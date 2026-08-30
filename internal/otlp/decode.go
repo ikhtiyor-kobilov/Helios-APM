@@ -1,0 +1,273 @@
+// Package otlp receives OpenTelemetry traces and converts them into HELIOS
+// domain spans.
+//
+// HELIOS speaks OTLP directly rather than embedding the OpenTelemetry Collector
+// framework: the pipeline that follows (ring buffer, WAL, tail sampling,
+// service graph) is the product, and wrapping it in the collector's processor
+// model would hide the parts that matter.
+package otlp
+
+import (
+	commonv1 "go.opentelemetry.io/proto/otlp/common/v1"
+	tracev1 "go.opentelemetry.io/proto/otlp/trace/v1"
+
+	"github.com/helios-io/helios/internal/model"
+)
+
+// unknownService is what the OpenTelemetry SDK spec mandates when a service
+// name is absent. Using the same string keeps HELIOS consistent with every
+// other OTLP backend.
+const unknownService = "unknown_service"
+
+// Decode flattens OTLP resource spans into domain spans.
+//
+// Malformed spans are dropped rather than returned as errors: a batch from a
+// misbehaving agent should not cost the whole batch, and the receiver reports
+// the drop count as a metric.
+func Decode(resourceSpans []*tracev1.ResourceSpans) []model.Span {
+	var out []model.Span
+
+	for _, rs := range resourceSpans {
+		if rs == nil {
+			continue
+		}
+
+		var resourceAttrs []*commonv1.KeyValue
+		if rs.Resource != nil {
+			resourceAttrs = rs.Resource.Attributes
+		}
+		res := decodeResource(resourceAttrs)
+
+		for _, ss := range rs.ScopeSpans {
+			if ss == nil {
+				continue
+			}
+			scopeName, scopeVersion := "", ""
+			if ss.Scope != nil {
+				scopeName, scopeVersion = ss.Scope.Name, ss.Scope.Version
+			}
+
+			for _, s := range ss.Spans {
+				span, ok := decodeSpan(s, res, scopeName, scopeVersion)
+				if !ok {
+					continue
+				}
+				out = append(out, span)
+			}
+		}
+	}
+
+	return out
+}
+
+// resource is the per-resource information every span under it inherits.
+type resource struct {
+	serviceName    string
+	serviceVersion string
+	instanceID     string
+	environment    string
+	attributes     map[string]string
+}
+
+func decodeResource(attrs []*commonv1.KeyValue) resource {
+	res := resource{
+		serviceName: unknownService,
+		attributes:  make(map[string]string, len(attrs)),
+	}
+
+	for _, kv := range attrs {
+		if kv == nil {
+			continue
+		}
+		value := attributeValue(kv.Value)
+		res.attributes[kv.Key] = value
+
+		switch kv.Key {
+		case "service.name":
+			if value != "" {
+				res.serviceName = value
+			}
+		case "service.version":
+			res.serviceVersion = value
+		case "service.instance.id":
+			res.instanceID = value
+		// Renamed in semconv 1.27; agents in the field still send both.
+		case "deployment.environment", "deployment.environment.name":
+			if value != "" {
+				res.environment = value
+			}
+		}
+	}
+
+	return res
+}
+
+func decodeSpan(s *tracev1.Span, res resource, scopeName, scopeVersion string) (model.Span, bool) {
+	if s == nil || len(s.TraceId) != 16 || len(s.SpanId) != 8 {
+		return model.Span{}, false
+	}
+
+	span := model.Span{
+		Timestamp:          unixNano(s.StartTimeUnixNano),
+		TraceFlags:         uint8(s.Flags),
+		ServiceName:        res.serviceName,
+		ServiceVersion:     res.serviceVersion,
+		ServiceInstanceID:  res.instanceID,
+		DeploymentEnv:      res.environment,
+		ScopeName:          scopeName,
+		ScopeVersion:       scopeVersion,
+		Name:               s.Name,
+		Kind:               decodeKind(s.Kind),
+		DurationNS:         duration(s.StartTimeUnixNano, s.EndTimeUnixNano),
+		ResourceAttributes: res.attributes,
+	}
+	copy(span.TraceID[:], s.TraceId)
+	copy(span.SpanID[:], s.SpanId)
+	if len(s.ParentSpanId) == 8 {
+		copy(span.ParentSpanID[:], s.ParentSpanId)
+	}
+
+	if s.Status != nil {
+		span.StatusCode = decodeStatus(s.Status.Code)
+		span.StatusMessage = s.Status.Message
+	}
+
+	span.Attributes = make(map[string]string, len(s.Attributes))
+	for _, kv := range s.Attributes {
+		if kv == nil {
+			continue
+		}
+		if promote(&span, kv.Key, kv.Value) {
+			continue
+		}
+		span.Attributes[kv.Key] = attributeValue(kv.Value)
+	}
+
+	span.Events = decodeEvents(s.Events)
+	span.Links = decodeLinks(s.Links)
+
+	return span, true
+}
+
+// promote moves a semantic-convention attribute into its typed field and
+// reports whether it did. A promoted attribute is not also stored in the map:
+// these are the highest-cardinality keys in a trace, and duplicating them
+// roughly doubles the bytes on disk for no query benefit.
+//
+// Both the legacy and current semantic conventions are accepted, because a
+// real deployment always has a mix of SDK versions.
+func promote(span *model.Span, key string, value *commonv1.AnyValue) bool {
+	switch key {
+	case "http.method", "http.request.method":
+		span.HTTPMethod = attributeValue(value)
+	case "http.route":
+		span.HTTPRoute = attributeValue(value)
+	case "http.url", "url.full":
+		span.HTTPURL = attributeValue(value)
+	case "http.status_code", "http.response.status_code":
+		span.HTTPStatusCode = uint16(attributeInt(value))
+	case "rpc.system":
+		span.RPCSystem = attributeValue(value)
+	case "rpc.service":
+		span.RPCService = attributeValue(value)
+	case "rpc.method":
+		span.RPCMethod = attributeValue(value)
+	case "db.system", "db.system.name":
+		span.DBSystem = attributeValue(value)
+	case "db.name", "db.namespace":
+		span.DBName = attributeValue(value)
+	case "db.operation", "db.operation.name":
+		span.DBOperation = attributeValue(value)
+	case "db.statement", "db.query.text":
+		span.DBStatement = attributeValue(value)
+	case "messaging.system":
+		span.MessagingSystem = attributeValue(value)
+	case "messaging.operation", "messaging.operation.type":
+		span.MessagingOperation = attributeValue(value)
+	case "peer.service":
+		span.PeerService = attributeValue(value)
+	case "net.peer.name", "server.address":
+		span.NetPeerName = attributeValue(value)
+	default:
+		return false
+	}
+	return true
+}
+
+func decodeEvents(events []*tracev1.Span_Event) []model.Event {
+	if len(events) == 0 {
+		return nil
+	}
+	out := make([]model.Event, 0, len(events))
+	for _, e := range events {
+		if e == nil {
+			continue
+		}
+		attrs := make(map[string]string, len(e.Attributes))
+		for _, kv := range e.Attributes {
+			if kv != nil {
+				attrs[kv.Key] = attributeValue(kv.Value)
+			}
+		}
+		out = append(out, model.Event{
+			Timestamp:  unixNano(e.TimeUnixNano),
+			Name:       e.Name,
+			Attributes: attrs,
+		})
+	}
+	return out
+}
+
+func decodeLinks(links []*tracev1.Span_Link) []model.Link {
+	if len(links) == 0 {
+		return nil
+	}
+	out := make([]model.Link, 0, len(links))
+	for _, l := range links {
+		if l == nil || len(l.TraceId) != 16 || len(l.SpanId) != 8 {
+			continue
+		}
+		var link model.Link
+		copy(link.TraceID[:], l.TraceId)
+		copy(link.SpanID[:], l.SpanId)
+		out = append(out, link)
+	}
+	return out
+}
+
+func decodeKind(k tracev1.Span_SpanKind) model.Kind {
+	switch k {
+	case tracev1.Span_SPAN_KIND_INTERNAL:
+		return model.KindInternal
+	case tracev1.Span_SPAN_KIND_SERVER:
+		return model.KindServer
+	case tracev1.Span_SPAN_KIND_CLIENT:
+		return model.KindClient
+	case tracev1.Span_SPAN_KIND_PRODUCER:
+		return model.KindProducer
+	case tracev1.Span_SPAN_KIND_CONSUMER:
+		return model.KindConsumer
+	default:
+		return model.KindUnspecified
+	}
+}
+
+func decodeStatus(c tracev1.Status_StatusCode) model.StatusCode {
+	switch c {
+	case tracev1.Status_STATUS_CODE_OK:
+		return model.StatusOK
+	case tracev1.Status_STATUS_CODE_ERROR:
+		return model.StatusError
+	default:
+		return model.StatusUnset
+	}
+}
+
+// duration guards against clock skew. An end before the start would underflow
+// into an enormous uint64 and poison every latency percentile it reaches.
+func duration(startNano, endNano uint64) uint64 {
+	if endNano <= startNano {
+		return 0
+	}
+	return endNano - startNano
+}

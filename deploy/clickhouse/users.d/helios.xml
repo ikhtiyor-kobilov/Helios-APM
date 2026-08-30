@@ -5,7 +5,9 @@
                  coalesced server-side into few parts, which keeps merge pressure
                  (and therefore memory) low. -->
             <async_insert>1</async_insert>
-            <wait_for_async_insert>0</wait_for_async_insert>
+            <!-- Acknowledge only once the flush is durable; see the comment in
+                 internal/storage/clickhouse/clickhouse.go. -->
+            <wait_for_async_insert>1</wait_for_async_insert>
             <async_insert_max_data_size>10485760</async_insert_max_data_size>
             <async_insert_busy_timeout_ms>1000</async_insert_busy_timeout_ms>
 

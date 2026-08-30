@@ -21,8 +21,8 @@ for the full design and the build sequence.
 | Phase | Scope | State |
 |-------|-------|-------|
 | 0 | Scaffold, infra stack, schema migrations, CI | done |
-| 1 | OTLP receiver, WAL, ClickHouse writer | next |
-| 2 | Demo services, load generator, chaos injector | |
+| 1 | OTLP receiver, WAL, ClickHouse writer | done |
+| 2 | Demo services, load generator, chaos injector | next |
 | 3 | Service graph, query layer, REST API | |
 | 4 | Console shell, design system, WebGL service map | |
 | 5 | Trace waterfall, RED charts, service detail | |
@@ -34,10 +34,16 @@ for the full design and the build sequence.
 ## Quick start
 
 ```bash
-make up        # ClickHouse, PostgreSQL, Redis
-make migrate   # apply both schemas
-make check     # formatting, vet, unit tests
+make up          # ClickHouse, PostgreSQL, Redis
+make migrate     # apply both schemas
+make check       # formatting, vet, unit tests
+make collector   # OTLP on :4317 (gRPC) and :4318 (HTTP)
 ```
+
+Point any OpenTelemetry SDK at `http://localhost:4318` and its traces appear in
+ClickHouse. Both OTLP/protobuf and OTLP/JSON are accepted, gzip included; the
+JSON form's hex-encoded identifiers are handled, which the plain protobuf JSON
+mapping does not cover.
 
 `make up` can take several minutes the first time: ClickHouse is memory-capped
 to 1 GiB and starts slowly on a small host.
