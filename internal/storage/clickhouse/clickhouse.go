@@ -46,10 +46,14 @@ func Connect(ctx context.Context, cfg config.ClickHouseConfig) (*Client, error) 
 		ConnMaxLifetime: 10 * time.Minute,
 		Compression:     &ch.Compression{Method: ch.CompressionLZ4},
 		Settings: ch.Settings{
-			// The collector inserts continuously in small batches; letting the
-			// server coalesce them keeps part count and merge pressure low.
-			"async_insert":          1,
-			"wait_for_async_insert": 0,
+			// The collector inserts continuously; letting the server coalesce
+			// batches keeps part count and merge pressure low.
+			"async_insert": 1,
+			// Wait for the flush. Returning before ClickHouse has the data
+			// would make WriteSpans lie: the batcher drops the batch from the
+			// WAL on success, so a "success" that is still sitting in an
+			// in-memory async buffer is a silent data-loss window on crash.
+			"wait_for_async_insert": 1,
 		},
 	})
 	if err != nil {

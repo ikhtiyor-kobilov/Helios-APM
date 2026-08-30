@@ -52,8 +52,7 @@ ps: ## Show infra status
 build: ## Build all binaries into bin/
 	@mkdir -p bin
 	go build -ldflags "$(LDFLAGS)" -o bin/helios ./cmd/helios
-	@test -d cmd/helios-collector && ls cmd/helios-collector/*.go >/dev/null 2>&1 && \
-		go build -ldflags "$(LDFLAGS)" -o bin/helios-collector ./cmd/helios-collector || true
+	go build -ldflags "$(LDFLAGS)" -o bin/helios-collector ./cmd/helios-collector
 	@ls -1 bin/
 
 .PHONY: test
@@ -94,6 +93,10 @@ check: fmt-check vet test ## Everything CI runs
 .PHONY: migrate
 migrate: build ## Apply ClickHouse and PostgreSQL migrations
 	./bin/helios migrate
+
+.PHONY: collector
+collector: build ## Run the OTLP collector in the foreground
+	./bin/helios-collector
 
 .PHONY: schema
 schema: ## Print the current ClickHouse and PostgreSQL objects
