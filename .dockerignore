@@ -1,0 +1,12 @@
+.git
+.github
+bin/
+dist/
+data/
+docs/
+web/*/node_modules
+web/*/dist
+coverage.out
+*.md
+.env
+.env.local

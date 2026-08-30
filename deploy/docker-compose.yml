@@ -28,11 +28,16 @@ services:
       resources:
         limits: { memory: 1400M }
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8123/ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-      start_period: 20s
+      # 127.0.0.1, not localhost: localhost resolves to ::1 first, and the
+      # listener is IPv4-only because IPv6 is disabled inside the container.
+      # With `localhost` the server is healthy and the check still fails.
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:8123/ping"]
+      interval: 10s
+      timeout: 5s
+      # ClickHouse needs minutes to start on a small, busy host. A short
+      # start_period makes every dependent service fail to launch.
+      retries: 30
+      start_period: 180s
 
   postgres:
     image: postgres:16-alpine
