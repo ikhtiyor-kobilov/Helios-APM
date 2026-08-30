@@ -1,0 +1,69 @@
+<clickhouse>
+    <!-- Mounting config.d shadows the image's own docker_related_config.xml,
+         which is what normally opens the listener beyond loopback. Restore it
+         here or the container is only reachable from inside itself.
+         IPv6 is disabled in this container, so bind 0.0.0.0, not ::. -->
+    <listen_host>0.0.0.0</listen_host>
+    <listen_try>1</listen_try>
+
+    <!-- Hard memory ceiling. The host cannot give ClickHouse more than this. -->
+    <max_server_memory_usage>1073741824</max_server_memory_usage>
+    <max_server_memory_usage_to_ram_ratio>0</max_server_memory_usage_to_ram_ratio>
+
+    <!-- Caches trimmed: span queries are range scans, not point lookups, so a
+         large uncompressed cache buys nothing and costs resident memory. -->
+    <mark_cache_size>134217728</mark_cache_size>
+    <uncompressed_cache_size>0</uncompressed_cache_size>
+    <index_mark_cache_size>33554432</index_mark_cache_size>
+
+    <!-- Fewer, larger merges. The box has 8 cores shared with ingest. -->
+    <background_pool_size>6</background_pool_size>
+    <background_schedule_pool_size>4</background_schedule_pool_size>
+    <background_merges_mutations_concurrency_ratio>2</background_merges_mutations_concurrency_ratio>
+
+    <!-- ClickHouse refuses to start if the merge pool is smaller than the number
+         of free slots it reserves for mutations. The defaults assume a much
+         bigger pool than this host can afford, so lower the reservations to
+         match a 6-thread pool instead of inflating the pool. -->
+    <merge_tree>
+        <number_of_free_entries_in_pool_to_execute_mutation>2</number_of_free_entries_in_pool_to_execute_mutation>
+        <number_of_free_entries_in_pool_to_lower_max_size_of_merge>2</number_of_free_entries_in_pool_to_lower_max_size_of_merge>
+        <number_of_free_entries_in_pool_to_execute_optimize_entire_partition>2</number_of_free_entries_in_pool_to_execute_optimize_entire_partition>
+        <!-- 55 GiB of disk, so never attempt a merge that could dominate it. -->
+        <max_bytes_to_merge_at_max_space_in_pool>10737418240</max_bytes_to_merge_at_max_space_in_pool>
+        <merge_max_block_size>4096</merge_max_block_size>
+    </merge_tree>
+    <max_concurrent_queries>24</max_concurrent_queries>
+
+    <!-- max_thread_pool_size is deliberately NOT capped here. ClickHouse runs
+         ~134 threads for its own background work on this configuration, so any
+         cap below that starves the query path: the server accepts TCP, answers
+         /ping, and then blocks forever waiting for a free pool slot. The
+         symptom looks like a hang with no error in any log. -->
+
+
+    <!-- System logs are the single biggest source of idle memory and disk churn
+         in a small ClickHouse. Keep query_log only, with a short TTL. -->
+    <metric_log remove="1"/>
+    <asynchronous_metric_log remove="1"/>
+    <trace_log remove="1"/>
+    <part_log remove="1"/>
+    <session_log remove="1"/>
+    <text_log remove="1"/>
+    <crash_log remove="1"/>
+    <processors_profile_log remove="1"/>
+    <query_views_log remove="1"/>
+    <query_log>
+        <database>system</database>
+        <table>query_log</table>
+        <flush_interval_milliseconds>15000</flush_interval_milliseconds>
+        <ttl>event_date + INTERVAL 2 DAY DELETE</ttl>
+    </query_log>
+
+    <logger>
+        <level>warning</level>
+        <console>1</console>
+        <size>50M</size>
+        <count>2</count>
+    </logger>
+</clickhouse>

@@ -1,0 +1,19 @@
+<clickhouse>
+    <profiles>
+        <default>
+            <!-- async_insert is how the collector batches: many small inserts are
+                 coalesced server-side into few parts, which keeps merge pressure
+                 (and therefore memory) low. -->
+            <async_insert>1</async_insert>
+            <wait_for_async_insert>0</wait_for_async_insert>
+            <async_insert_max_data_size>10485760</async_insert_max_data_size>
+            <async_insert_busy_timeout_ms>1000</async_insert_busy_timeout_ms>
+
+            <max_memory_usage>805306368</max_memory_usage>
+            <max_bytes_before_external_group_by>402653184</max_bytes_before_external_group_by>
+            <max_execution_time>30</max_execution_time>
+            <max_threads>4</max_threads>
+            <join_algorithm>parallel_hash,partial_merge</join_algorithm>
+        </default>
+    </profiles>
+</clickhouse>
