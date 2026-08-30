@@ -3,6 +3,7 @@
 
 SHELL       := /bin/bash
 COMPOSE     := docker compose -f deploy/docker-compose.yml
+COMPOSE_DEMO := $(COMPOSE) -f deploy/docker-compose.demo.yml
 VERSION     ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS     := -s -w -X main.version=$(VERSION)
 GO_PACKAGES := ./...
@@ -45,6 +46,42 @@ logs: ## Tail infra logs
 .PHONY: ps
 ps: ## Show infra status
 	$(COMPOSE) ps
+
+## ------------------------------------------------------------------ demo ---
+
+.PHONY: demo
+demo: ## Build and start the collector, demo topology and load generator
+	$(COMPOSE_DEMO) build
+	$(COMPOSE_DEMO) up -d
+	@echo "edge-gateway on http://localhost:8081  collector on http://localhost:4318"
+
+.PHONY: demo-down
+demo-down: ## Stop the demo, keep the infra stack
+	$(COMPOSE_DEMO) rm -sf collector loadgen edge-gateway checkout payment inventory auth notification demo-db-init
+
+.PHONY: demo-logs
+demo-logs: ## Tail demo logs
+	$(COMPOSE_DEMO) logs -f --tail 100 collector loadgen edge-gateway checkout payment inventory auth notification
+
+.PHONY: demo-ps
+demo-ps: ## Show demo status
+	$(COMPOSE_DEMO) ps
+
+.PHONY: demo-traffic
+demo-traffic: ## Show what has arrived in ClickHouse over the last 5 minutes
+	@docker exec helios-clickhouse clickhouse-client --user helios --password helios_dev --query "\
+		SELECT service_name, span_name, count() AS calls, \
+		       countIf(status_code = 'error') AS errors, \
+		       round(quantile(0.99)(duration_ns) / 1e6, 1) AS p99_ms \
+		FROM helios.spans WHERE timestamp > now() - INTERVAL 5 MINUTE \
+		GROUP BY service_name, span_name ORDER BY calls DESC FORMAT PrettyCompact"
+
+.PHONY: demo-graph
+demo-graph: ## Show the discovered service graph
+	@docker exec helios-clickhouse clickhouse-client --user helios --password helios_dev --query "\
+		SELECT client_service, server_service, connection_type, sum(calls) AS calls, sum(errors) AS errors \
+		FROM helios.service_edges_1m WHERE ts > now() - INTERVAL 15 MINUTE \
+		GROUP BY 1, 2, 3 ORDER BY calls DESC FORMAT PrettyCompact"
 
 ## ------------------------------------------------------------------ go -----
 

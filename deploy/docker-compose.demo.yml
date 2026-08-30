@@ -1,0 +1,176 @@
+# The HELIOS demo: the collector plus an instrumented microservice topology and
+# a load generator.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d
+#
+# Memory limits are deliberately tight. The reference host has roughly 1.8 GiB
+# free once ClickHouse, PostgreSQL, Redis and unrelated containers are running,
+# so every service here is capped and the topology is six services rather than
+# the eight the design sketches.
+
+name: helios
+
+x-demo-service: &demo-service
+  # No build stanza: the collector below builds helios:local, and every other
+  # service reuses it. Declaring the build on each service makes compose run
+  # eight builds of one identical image.
+  image: helios:local
+  command: ["/usr/local/bin/helios-demo-service"]
+  restart: unless-stopped
+  environment: &demo-env
+    HELIOS_DEMO_OTLP_ENDPOINT: http://helios-collector:4318
+    HELIOS_DEMO_POSTGRES_DSN: postgres://helios:helios_dev@helios-postgres:5432/demo?sslmode=disable
+    HELIOS_DEMO_REDIS_ADDR: helios-redis:6379
+    HELIOS_DEMO_REDIS_DB: "1"
+    HELIOS_DEMO_ENVIRONMENT: production
+    HELIOS_LOG_LEVEL: info
+  depends_on:
+    collector:
+      condition: service_started
+  deploy:
+    resources:
+      limits: { memory: 64M }
+  healthcheck:
+    test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/health"]
+    interval: 10s
+    timeout: 3s
+    retries: 12
+    start_period: 30s
+
+services:
+  # One-shot: the demo services need their own database, and the Postgres
+  # entrypoint's init scripts only run on a fresh volume.
+  demo-db-init:
+    image: postgres:16-alpine
+    container_name: helios-demo-db-init
+    restart: "no"
+    environment:
+      PGPASSWORD: helios_dev
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        psql -h helios-postgres -U helios -d helios -tc \
+          "SELECT 1 FROM pg_database WHERE datname = 'demo'" | grep -q 1 \
+        || psql -h helios-postgres -U helios -d helios -c "CREATE DATABASE demo"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  collector:
+    image: helios:local
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    container_name: helios-collector
+    command: ["/usr/local/bin/helios-collector"]
+    restart: unless-stopped
+    environment:
+      HELIOS_CLICKHOUSE_ADDR: helios-clickhouse:9000
+      HELIOS_CLICKHOUSE_DATABASE: helios
+      HELIOS_CLICKHOUSE_USER: helios
+      HELIOS_CLICKHOUSE_PASSWORD: helios_dev
+      HELIOS_OTLP_GRPC_ADDR: ":4317"
+      HELIOS_OTLP_HTTP_ADDR: ":4318"
+      HELIOS_WAL_DIR: /var/lib/helios/wal
+      HELIOS_LOG_LEVEL: info
+    volumes:
+      - collector-wal:/var/lib/helios
+    ports:
+      - "127.0.0.1:4317:4317"
+      - "127.0.0.1:4318:4318"
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits: { memory: 320M }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:4318/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 20s
+
+  auth:
+    <<: *demo-service
+    container_name: helios-demo-auth
+    environment:
+      <<: *demo-env
+      HELIOS_DEMO_ROLE: auth
+
+  inventory:
+    <<: *demo-service
+    container_name: helios-demo-inventory
+    environment:
+      <<: *demo-env
+      HELIOS_DEMO_ROLE: inventory
+    depends_on:
+      collector:
+        condition: service_started
+      demo-db-init:
+        condition: service_completed_successfully
+
+  payment:
+    <<: *demo-service
+    container_name: helios-demo-payment
+    environment:
+      <<: *demo-env
+      HELIOS_DEMO_ROLE: payment
+    depends_on:
+      collector:
+        condition: service_started
+      demo-db-init:
+        condition: service_completed_successfully
+
+  notification:
+    <<: *demo-service
+    container_name: helios-demo-notification
+    environment:
+      <<: *demo-env
+      HELIOS_DEMO_ROLE: notification
+
+  checkout:
+    <<: *demo-service
+    container_name: helios-demo-checkout
+    environment:
+      <<: *demo-env
+      HELIOS_DEMO_ROLE: checkout
+    depends_on:
+      collector:
+        condition: service_started
+      demo-db-init:
+        condition: service_completed_successfully
+
+  edge-gateway:
+    <<: *demo-service
+    container_name: helios-demo-edge-gateway
+    environment:
+      <<: *demo-env
+      HELIOS_DEMO_ROLE: edge-gateway
+    ports:
+      - "127.0.0.1:8081:8080"
+
+  loadgen:
+    image: helios:local
+    container_name: helios-demo-loadgen
+    command: ["/usr/local/bin/helios-loadgen"]
+    restart: unless-stopped
+    environment:
+      HELIOS_LOADGEN_TARGET: http://edge-gateway:8080
+      # Deliberately modest. The reference host already runs unrelated
+      # workloads, and a demo that saturates the box measures the box rather
+      # than the services.
+      HELIOS_LOADGEN_RPS: "4"
+      HELIOS_LOADGEN_CONCURRENCY: "3"
+      HELIOS_LOADGEN_CYCLE: 20m
+      HELIOS_LOADGEN_CYCLE_DEPTH: "0.6"
+      HELIOS_LOG_LEVEL: info
+    depends_on:
+      edge-gateway:
+        condition: service_started
+    deploy:
+      resources:
+        limits: { memory: 48M }
+
+volumes:
+  collector-wal:
