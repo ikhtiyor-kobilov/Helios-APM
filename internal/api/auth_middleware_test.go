@@ -63,6 +63,7 @@ func newAuthServer(t *testing.T, cfg config.AuthConfig) *authHarness {
 		Version:     "test",
 		Auth:        authenticator,
 		Audit:       sink,
+		Directory:   dir,
 	})
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)

@@ -607,3 +607,25 @@ func (a *Authenticator) RevokeOtherSessions(ctx context.Context, userID int64, k
 	}
 	return a.store.RevokeUserSessionsExcept(ctx, userID, keep)
 }
+
+// SetUserPassword is an administrative reset: it does not know the old
+// password, so it checks rank instead.
+//
+// Every session of the target ends. An administrative reset that leaves them
+// alive has not taken the account back from anybody.
+func (a *Authenticator) SetUserPassword(ctx context.Context, actor *Principal, target User, password string) error {
+	if actor == nil || !actor.Role.AtLeast(target.Role) {
+		return fmt.Errorf("%w: resetting a %s needs at least that role", ErrForbidden, target.Role)
+	}
+	if err := ValidatePassword(password); err != nil {
+		return err
+	}
+	hash, err := HashPassword(password, a.params)
+	if err != nil {
+		return err
+	}
+	if err := a.store.SetPasswordHash(ctx, target.ID, hash); err != nil {
+		return err
+	}
+	return a.store.RevokeUserSessionsExcept(ctx, target.ID, 0)
+}

@@ -10,6 +10,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/helios-io/helios/internal/auth"
@@ -105,6 +106,9 @@ type Server struct {
 	// lockout: one stops an attacker grinding a single account, the other
 	// stops them spraying one guess across many.
 	loginLimiter *rateLimiter
+	// allowed records which methods each pattern answers, so the 405 fallback
+	// can be registered once per path with a complete Allow header.
+	allowed map[string][]string
 
 	handler http.Handler
 }
@@ -159,6 +163,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.handler.S
 
 func (s *Server) routes() http.Handler {
 	mux := http.NewServeMux()
+	s.allowed = make(map[string][]string, 24)
 
 	// A health check that needs a credential is a health check that pages when
 	// the credential expires, so it is the one public route.
@@ -178,6 +183,8 @@ func (s *Server) routes() http.Handler {
 	s.authRoutes(mux)
 	s.adminRoutes(mux)
 
+	s.registerMethodFallbacks(mux)
+
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, codeNotFound, "no such endpoint: "+r.URL.Path)
 	})
@@ -185,19 +192,33 @@ func (s *Server) routes() http.Handler {
 	return mux
 }
 
-// route registers a handler for one method and, on the same path, a handler
-// for every other method.
+// route registers a handler for one method, and remembers the method so the
+// path can answer 405 for every other one.
 //
-// The second registration is what keeps a wrong method a 405: without it the
-// catch-all below would claim the request and report the path as missing, when
-// the path is right and only the verb is wrong.
+// The permission is an argument rather than something a handler looks up: a
+// route added without one is an argument the compiler asks for, not an open
+// endpoint nobody noticed.
 func (s *Server) route(mux *http.ServeMux, method, pattern string, perm auth.Permission, h handlerFunc) {
 	mux.Handle(method+" "+pattern, s.audited(method, pattern, s.require(perm, s.handle(h))))
-	mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Allow", method)
-		writeError(w, http.StatusMethodNotAllowed, codeMethodNotAllowed,
-			r.Method+" is not allowed on "+pattern)
-	})
+	s.allowed[pattern] = append(s.allowed[pattern], method)
+}
+
+// registerMethodFallbacks gives every known path a handler for the methods it
+// does not implement.
+//
+// Without it the catch-all would claim the request and report the path as
+// missing, when the path is right and only the verb is wrong. It is registered
+// once per pattern rather than once per route, because a path that answers two
+// methods would otherwise register the same pattern twice and panic.
+func (s *Server) registerMethodFallbacks(mux *http.ServeMux) {
+	for pattern, methods := range s.allowed {
+		allow := strings.Join(methods, ", ")
+		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Allow", allow)
+			writeError(w, http.StatusMethodNotAllowed, codeMethodNotAllowed,
+				r.Method+" is not allowed on "+pattern)
+		})
+	}
 }
 
 // handlerFunc lets a handler return an error instead of writing one, so the
