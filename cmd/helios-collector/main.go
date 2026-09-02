@@ -41,9 +41,20 @@ const (
 	shutdownTimeout = 30 * time.Second
 
 	// graphExpireInterval is how often the service-graph matcher releases
-	// spans whose window has closed. It is well under the window itself so an
-	// inferred edge reaches storage in the minute it belongs to.
-	graphExpireInterval = 2 * time.Second
+	// spans whose window has closed.
+	//
+	// Every tick that finds an expired span costs one INSERT into
+	// service_edges_raw, which becomes one part there and one more in the
+	// service_edges_1m materialised view. At 2s that was 30 inserts a minute
+	// carrying a handful of rows each -- ClickHouse then re-merged the same
+	// data thousands of times over and spent most of a core doing it. Keep
+	// this at the batcher's cadence so the graph writes at the same rhythm as
+	// the span path instead of drizzling parts between its flushes.
+	//
+	// Delaying the sweep does not misplace an edge in time: the rollup buckets
+	// on toStartOfMinute(timestamp) of the edge itself, not on when it was
+	// inserted. Only freshness moves, by at most one interval.
+	graphExpireInterval = 10 * time.Second
 )
 
 func main() {

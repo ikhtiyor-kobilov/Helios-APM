@@ -124,6 +124,7 @@ services:
     deploy:
       resources:
         limits:
+          cpus: "${CLICKHOUSE_CPU_LIMIT}"
           memory: ${CLICKHOUSE_MEMORY_LIMIT}
     healthcheck:
       # 127.0.0.1, not localhost: localhost resolves to ::1 first, and the
@@ -172,6 +173,7 @@ services:
     deploy:
       resources:
         limits:
+          cpus: "${POSTGRES_CPU_LIMIT}"
           memory: ${POSTGRES_MEMORY_LIMIT}
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -p ${POSTGRES_PORT} -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
@@ -217,6 +219,7 @@ services:
     deploy:
       resources:
         limits:
+          cpus: "${REDIS_CPU_LIMIT}"
           memory: ${REDIS_MEMORY_LIMIT}
     healthcheck:
       test:
@@ -250,6 +253,7 @@ services:
     deploy:
       resources:
         limits:
+          cpus: "${HELIOS_MIGRATE_CPU_LIMIT}"
           memory: ${HELIOS_MIGRATE_MEMORY_LIMIT}
 
   # --- ingest ----------------------------------------------------------------
@@ -290,6 +294,7 @@ services:
     deploy:
       resources:
         limits:
+          cpus: "${HELIOS_COLLECTOR_CPU_LIMIT}"
           memory: ${HELIOS_COLLECTOR_MEMORY_LIMIT}
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:${HELIOS_OTLP_HTTP_PORT}/health"]
@@ -329,6 +334,7 @@ services:
     deploy:
       resources:
         limits:
+          cpus: "${HELIOS_API_CPU_LIMIT}"
           memory: ${HELIOS_API_MEMORY_LIMIT}
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:${HELIOS_API_PORT}/api/v1/health"]
