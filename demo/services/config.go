@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -17,8 +18,12 @@ type serviceConfig struct {
 	ListenAddr   string
 	OTLPEndpoint string
 	PostgresDSN  string
-	RedisAddr    string
-	RedisDB      int
+	// PostgresMaxConns bounds one service's pool. Six services share one small
+	// Postgres, so an unbounded pool per service would exhaust max_connections.
+	PostgresMaxConns int
+	RedisAddr        string
+	RedisPassword    string
+	RedisDB          int
 	// Peers maps a logical service name to its base URL. Docker Compose
 	// resolves the service names, so the defaults work unchanged there.
 	Peers map[string]string
@@ -44,7 +49,9 @@ func loadServiceConfig() (serviceConfig, error) {
 		OTLPEndpoint: envOr("HELIOS_DEMO_OTLP_ENDPOINT", "http://helios-collector:4318"),
 		PostgresDSN:  envOr("HELIOS_DEMO_POSTGRES_DSN", "postgres://helios:helios_dev@helios-postgres:5432/demo?sslmode=disable"),
 		RedisAddr:    envOr("HELIOS_DEMO_REDIS_ADDR", "helios-redis:6379"),
-		Peers:        map[string]string{},
+		// Empty means no AUTH, which is what an unconfigured Redis expects.
+		RedisPassword: os.Getenv("HELIOS_DEMO_REDIS_PASSWORD"),
+		Peers:         map[string]string{},
 	}
 
 	redisDB, err := strconv.Atoi(envOr("HELIOS_DEMO_REDIS_DB", "1"))
@@ -52,6 +59,15 @@ func loadServiceConfig() (serviceConfig, error) {
 		return serviceConfig{}, fmt.Errorf("HELIOS_DEMO_REDIS_DB is not a number: %w", err)
 	}
 	cfg.RedisDB = redisDB
+
+	maxConns, err := strconv.Atoi(envOr("HELIOS_DEMO_POSTGRES_MAX_CONNS", "4"))
+	if err != nil {
+		return serviceConfig{}, fmt.Errorf("HELIOS_DEMO_POSTGRES_MAX_CONNS is not a number: %w", err)
+	}
+	if maxConns <= 0 {
+		return serviceConfig{}, errors.New("HELIOS_DEMO_POSTGRES_MAX_CONNS must be positive")
+	}
+	cfg.PostgresMaxConns = maxConns
 
 	// Every service the role talks to needs an address. Resolve it from the
 	// environment, falling back to the Compose service name.

@@ -1,12 +1,65 @@
 # HELIOS developer entry points.
 # Run `make help` for the list.
+#
+# Every value this file needs — image names, ports, credentials, limits — comes
+# from .env. Nothing is duplicated here; if a target needs a new knob, it goes
+# into .env.example first.
 
-SHELL       := /bin/bash
-COMPOSE     := docker compose -f deploy/docker-compose.yml
-COMPOSE_DEMO := $(COMPOSE) -f deploy/docker-compose.demo.yml
+SHELL := /bin/bash
+
+ENV_FILE     ?= .env
+ENV_TEMPLATE := .env.example
+
+# Read .env into make variables so recipes can use $(CLICKHOUSE_USER) and
+# friends. Deliberately not `export`ed: the container-side values (a host of
+# `clickhouse`, say) would then leak into `go test` and break every test that
+# talks to the stack over the published host ports.
+-include $(ENV_FILE)
+
+COMPOSE      := docker compose --env-file $(ENV_FILE) -f docker-compose.yml
+COMPOSE_DEMO := $(COMPOSE) -f docker-compose.demo.yml
+
+# Roles started by the demo overlay, in the order they are useful in logs.
+DEMO_SERVICES := collector loadgen edge-gateway checkout payment inventory auth notification
+
+# The console: built by npm in web/console, then copied into the directory
+# cmd/helios embeds. Two paths rather than one because the embed directory is
+# generated and the source tree is not.
+NPM          := npm --prefix web/console
+CONSOLE_SRC  := web/console
+CONSOLE_OUT  := cmd/helios/webdist
+
 VERSION     ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS     := -s -w -X main.version=$(VERSION)
 GO_PACKAGES := ./...
+
+CH_EXEC := docker exec $(CLICKHOUSE_CONTAINER_NAME) clickhouse-client \
+	--user $(CLICKHOUSE_USER) --password $(CLICKHOUSE_PASSWORD) --database $(CLICKHOUSE_DB)
+PG_EXEC := docker exec $(POSTGRES_CONTAINER_NAME) psql -U $(POSTGRES_USER) -d $(POSTGRES_DB)
+
+# Host-side coordinates for the binaries when they run outside Docker. Inside
+# Compose the services reach each other by service name; from the host they are
+# only reachable on the published ports, so those two views are kept apart.
+LOCAL_ENV := \
+	HELIOS_CLICKHOUSE_ADDR=$(HELIOS_LOCALHOST):$(CLICKHOUSE_NATIVE_HOST_PORT) \
+	HELIOS_CLICKHOUSE_DATABASE=$(CLICKHOUSE_DB) \
+	HELIOS_CLICKHOUSE_USER=$(CLICKHOUSE_USER) \
+	HELIOS_CLICKHOUSE_PASSWORD=$(CLICKHOUSE_PASSWORD) \
+	HELIOS_POSTGRES_HOST=$(HELIOS_LOCALHOST) \
+	HELIOS_POSTGRES_PORT=$(POSTGRES_HOST_PORT) \
+	HELIOS_POSTGRES_DATABASE=$(POSTGRES_DB) \
+	HELIOS_POSTGRES_USER=$(POSTGRES_USER) \
+	HELIOS_POSTGRES_PASSWORD=$(POSTGRES_PASSWORD) \
+	HELIOS_POSTGRES_SSLMODE=$(POSTGRES_SSLMODE) \
+	HELIOS_REDIS_ADDR=$(HELIOS_LOCALHOST):$(REDIS_HOST_PORT) \
+	HELIOS_REDIS_PASSWORD=$(REDIS_PASSWORD) \
+	HELIOS_API_ADDR=:$(HELIOS_API_HOST_PORT) \
+	HELIOS_CONSOLE_ADDR=:$(HELIOS_CONSOLE_HOST_PORT) \
+	HELIOS_API_CORS_ORIGINS=$(HELIOS_API_CORS_ORIGINS) \
+	HELIOS_OTLP_GRPC_ADDR=:$(HELIOS_OTLP_GRPC_HOST_PORT) \
+	HELIOS_OTLP_HTTP_ADDR=:$(HELIOS_OTLP_HTTP_HOST_PORT) \
+	HELIOS_LOG_LEVEL=$(HELIOS_LOG_LEVEL) \
+	HELIOS_LOG_FORMAT=$(HELIOS_LOG_FORMAT)
 
 .DEFAULT_GOAL := help
 
@@ -15,53 +68,90 @@ help: ## Show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
 		awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
 
-## ---------------------------------------------------------------- infra ----
+## ------------------------------------------------------------------ env ----
+
+.PHONY: env
+env: ## Create .env from .env.example if it does not exist yet
+	@if [ -f $(ENV_FILE) ]; then \
+		echo "$(ENV_FILE) already exists, leaving it alone"; \
+	else \
+		cp $(ENV_TEMPLATE) $(ENV_FILE) && echo "created $(ENV_FILE) from $(ENV_TEMPLATE)"; \
+	fi
+
+.PHONY: check-env
+check-env: ## Fail if .env is missing any key that .env.example defines
+	@test -f $(ENV_FILE) || { echo "$(ENV_FILE) is missing; run 'make env'"; exit 1; }
+	@missing=$$(comm -23 \
+		<(grep -oE '^[A-Za-z_][A-Za-z0-9_]*=' $(ENV_TEMPLATE) | sort -u) \
+		<(grep -oE '^[A-Za-z_][A-Za-z0-9_]*=' $(ENV_FILE) | sort -u)); \
+	if [ -n "$$missing" ]; then \
+		echo "$(ENV_FILE) is missing keys defined in $(ENV_TEMPLATE):"; \
+		echo "$$missing" | sed 's/=$$//; s/^/  /'; exit 1; \
+	fi
+	@echo "$(ENV_FILE) defines every key in $(ENV_TEMPLATE)"
+
+.PHONY: config
+config: check-env ## Print the fully interpolated compose configuration
+	$(COMPOSE_DEMO) config
+
+## ---------------------------------------------------------------- stack ----
+
+.PHONY: image
+image: check-env ## Build the HELIOS image every service runs
+	$(COMPOSE) build
 
 .PHONY: up
-up: ## Start ClickHouse, PostgreSQL and Redis
+up: image ## Build and start the whole stack: storage, migrations, collector, API
 	$(COMPOSE) up -d
 	@echo "waiting for services (ClickHouse takes a few minutes on a cold, busy host)"
 	@$(MAKE) --no-print-directory wait
+	@echo "console on http://$(HELIOS_LOCALHOST):$(HELIOS_CONSOLE_HOST_PORT)"
+	@echo "api     on http://$(HELIOS_LOCALHOST):$(HELIOS_API_HOST_PORT)"
+	@echo "otlp    on http://$(HELIOS_LOCALHOST):$(HELIOS_OTLP_HTTP_HOST_PORT)"
+	@echo "published on $(HELIOS_BIND_IP); from another machine use this host's address"
 
 .PHONY: wait
-wait: ## Block until every infra service answers
-	@timeout 300 bash -c 'until docker exec helios-clickhouse clickhouse-client \
-		--user helios --password helios_dev --query "SELECT 1" >/dev/null 2>&1; \
+wait: ## Block until every stack service answers
+	@timeout 300 bash -c 'until $(CH_EXEC) --query "SELECT 1" >/dev/null 2>&1; \
 		do sleep 3; done' && echo "clickhouse ready" || { echo "clickhouse did not become ready"; exit 1; }
-	@docker exec helios-postgres pg_isready -U helios -d helios >/dev/null && echo "postgres ready"
-	@docker exec helios-redis redis-cli ping >/dev/null && echo "redis ready"
+	@docker exec $(POSTGRES_CONTAINER_NAME) pg_isready -p $(POSTGRES_PORT) -U $(POSTGRES_USER) -d $(POSTGRES_DB) >/dev/null && echo "postgres ready"
+	@docker exec $(REDIS_CONTAINER_NAME) redis-cli -p $(REDIS_PORT) ping >/dev/null && echo "redis ready"
 
 .PHONY: down
-down: ## Stop infra, keep data
-	$(COMPOSE) down
+down: ## Stop the stack, keep data
+	$(COMPOSE_DEMO) down
 
 .PHONY: reset
-reset: ## Stop infra and DELETE all telemetry and control-plane data
-	$(COMPOSE) down -v
+reset: ## Stop everything and DELETE all telemetry and control-plane data
+	$(COMPOSE_DEMO) down -v
 
 .PHONY: logs
-logs: ## Tail infra logs
+logs: ## Tail stack logs
 	$(COMPOSE) logs -f --tail 100
 
 .PHONY: ps
-ps: ## Show infra status
+ps: ## Show stack status
 	$(COMPOSE) ps
+
+.PHONY: migrate
+migrate: check-env ## Re-run the ClickHouse and PostgreSQL migrations
+	$(COMPOSE) run --rm migrate
 
 ## ------------------------------------------------------------------ demo ---
 
 .PHONY: demo
-demo: ## Build and start the collector, demo topology and load generator
-	$(COMPOSE_DEMO) build
+demo: image ## Start the demo topology and load generator on top of the stack
 	$(COMPOSE_DEMO) up -d
-	@echo "edge-gateway on http://localhost:8081  collector on http://localhost:4318"
+	@echo "demo topology started; the load generator drives it on the compose network"
+	@echo "watch it arrive on http://$(HELIOS_LOCALHOST):$(HELIOS_CONSOLE_HOST_PORT)"
 
 .PHONY: demo-down
-demo-down: ## Stop the demo, keep the infra stack
-	$(COMPOSE_DEMO) rm -sf collector loadgen edge-gateway checkout payment inventory auth notification demo-db-init
+demo-down: ## Stop the demo, keep the stack
+	$(COMPOSE_DEMO) rm -sf loadgen edge-gateway checkout payment inventory auth notification demo-db-init
 
 .PHONY: demo-logs
 demo-logs: ## Tail demo logs
-	$(COMPOSE_DEMO) logs -f --tail 100 collector loadgen edge-gateway checkout payment inventory auth notification
+	$(COMPOSE_DEMO) logs -f --tail 100 $(DEMO_SERVICES)
 
 .PHONY: demo-ps
 demo-ps: ## Show demo status
@@ -69,24 +159,64 @@ demo-ps: ## Show demo status
 
 .PHONY: demo-traffic
 demo-traffic: ## Show what has arrived in ClickHouse over the last 5 minutes
-	@docker exec helios-clickhouse clickhouse-client --user helios --password helios_dev --query "\
+	@$(CH_EXEC) --query "\
 		SELECT service_name, span_name, count() AS calls, \
 		       countIf(status_code = 'error') AS errors, \
 		       round(quantile(0.99)(duration_ns) / 1e6, 1) AS p99_ms \
-		FROM helios.spans WHERE timestamp > now() - INTERVAL 5 MINUTE \
+		FROM spans WHERE timestamp > now() - INTERVAL 5 MINUTE \
 		GROUP BY service_name, span_name ORDER BY calls DESC FORMAT PrettyCompact"
 
 .PHONY: demo-graph
 demo-graph: ## Show the discovered service graph
-	@docker exec helios-clickhouse clickhouse-client --user helios --password helios_dev --query "\
+	@$(CH_EXEC) --query "\
 		SELECT client_service, server_service, connection_type, sum(calls) AS calls, sum(errors) AS errors \
-		FROM helios.service_edges_1m WHERE ts > now() - INTERVAL 15 MINUTE \
+		FROM service_edges_1m WHERE ts > now() - INTERVAL 15 MINUTE \
 		GROUP BY 1, 2, 3 ORDER BY calls DESC FORMAT PrettyCompact"
+
+.PHONY: api-smoke
+api-smoke: ## Hit every read endpoint against the running API
+	@set -e; base=http://$(HELIOS_LOCALHOST):$(HELIOS_API_HOST_PORT)/api/v1; \
+	for path in health services topology "traces?limit=1" "metrics/red?service=checkout"; do \
+		printf '%-34s %s\n' "$$path" "$$(curl -s -o /dev/null -w '%{http_code}' "$$base/$$path")"; \
+	done
+
+.PHONY: console-smoke
+console-smoke: ## Check the console port serves the app and the API beside it
+	@printf '%-34s %s\n' "/" \
+		"$$(curl -s -o /dev/null -w '%{http_code}' http://$(HELIOS_LOCALHOST):$(HELIOS_CONSOLE_HOST_PORT)/)"
+	@printf '%-34s %s\n' "/api/v1/health" \
+		"$$(curl -s -o /dev/null -w '%{http_code}' http://$(HELIOS_LOCALHOST):$(HELIOS_CONSOLE_HOST_PORT)/api/v1/health)"
+
+## -------------------------------------------------------------- console ----
+
+.PHONY: console-deps
+console-deps: ## Install the console's node dependencies from its lock file
+	$(NPM) ci --no-audit --no-fund
+
+.PHONY: console
+console: ## Build the console into the directory the helios binary embeds
+	$(NPM) run build
+	@find $(CONSOLE_OUT) -mindepth 1 ! -name .gitkeep -delete
+	@cp -R $(CONSOLE_SRC)/dist/. $(CONSOLE_OUT)/
+	@echo "console embedded into $(CONSOLE_OUT); rebuild the binary to pick it up"
+
+.PHONY: console-dev
+console-dev: ## Run the console dev server, proxying /api to a local `helios serve`
+	$(NPM) run dev
+
+.PHONY: console-test
+console-test: ## Run the console unit tests
+	$(NPM) test
+
+.PHONY: console-check
+console-check: ## Typecheck and test the console
+	$(NPM) run typecheck
+	$(NPM) test
 
 ## ------------------------------------------------------------------ go -----
 
 .PHONY: build
-build: ## Build all binaries into bin/
+build: ## Build all binaries into bin/ (run `make console` first to embed the UI)
 	@mkdir -p bin
 	go build -ldflags "$(LDFLAGS)" -o bin/helios ./cmd/helios
 	go build -ldflags "$(LDFLAGS)" -o bin/helios-collector ./cmd/helios-collector
@@ -97,8 +227,8 @@ test: ## Run unit tests
 	go test -race -count=1 $(GO_PACKAGES)
 
 .PHONY: test-integration
-test-integration: ## Run tests that need the infra stack
-	go test -race -count=1 -tags=integration $(GO_PACKAGES)
+test-integration: ## Run tests that need the stack (uses the published host ports)
+	env $(LOCAL_ENV) go test -race -count=1 -tags=integration $(GO_PACKAGES)
 
 .PHONY: cover
 cover: ## Run tests with a coverage summary
@@ -123,29 +253,39 @@ tidy: ## Tidy go.mod
 	go mod tidy
 
 .PHONY: check
-check: fmt-check vet test ## Everything CI runs
+check: fmt-check vet test ## Everything the Go CI job runs
 
-## ------------------------------------------------------------- schema ------
+.PHONY: check-all
+check-all: check console-check ## The Go checks and the console checks together
 
-.PHONY: migrate
-migrate: build ## Apply ClickHouse and PostgreSQL migrations
-	./bin/helios migrate
+## ------------------------------------------------- run without docker ------
+# The stack is the supported way to run HELIOS; these exist for step-debugging
+# a single binary against containerised storage.
 
-.PHONY: collector
-collector: build ## Run the OTLP collector in the foreground
-	./bin/helios-collector
+.PHONY: serve-local
+serve-local: build ## Run the API on the host against the containerised stores
+	env $(LOCAL_ENV) ./bin/helios serve
+
+.PHONY: collector-local
+collector-local: build ## Run the collector on the host against the containerised stores
+	env $(LOCAL_ENV) ./bin/helios-collector
+
+.PHONY: migrate-local
+migrate-local: build ## Apply migrations from the host
+	env $(LOCAL_ENV) ./bin/helios migrate
+
+## -------------------------------------------------------------- schema ------
 
 .PHONY: schema
 schema: ## Print the current ClickHouse and PostgreSQL objects
 	@echo "-- clickhouse --"
-	@docker exec helios-clickhouse clickhouse-client --user helios --password helios_dev \
-		--query "SELECT name, engine FROM system.tables WHERE database = 'helios' ORDER BY name"
+	@$(CH_EXEC) --query "SELECT name, engine FROM system.tables WHERE database = '$(CLICKHOUSE_DB)' ORDER BY name"
 	@echo "-- postgres --"
-	@docker exec helios-postgres psql -U helios -d helios -tAc \
-		"SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY 1"
+	@$(PG_EXEC) -tAc "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY 1"
 
 ## -------------------------------------------------------------- misc -------
 
 .PHONY: clean
 clean: ## Remove build output
-	rm -rf bin dist coverage.out
+	rm -rf bin dist coverage.out $(CONSOLE_SRC)/dist
+	@find $(CONSOLE_OUT) -mindepth 1 ! -name .gitkeep -delete

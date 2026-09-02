@@ -1,0 +1,343 @@
+# HELIOS — the full stack: storage, schema migration, OTLP collector and API.
+#
+#   docker compose up -d
+#
+# Nothing in this file is a literal. Every image, port, credential, limit and
+# timeout is interpolated from .env (see .env.example for what each one does),
+# so a deployment differs from the one next to it by that file alone.
+#
+# Memory budget is deliberate: the reference host has ~2.2 GiB free, so every
+# service is capped. See docs/design/2026-08-30-helios-design.md
+# section 12.
+
+name: ${COMPOSE_PROJECT_NAME}
+
+# --- shared fragments --------------------------------------------------------
+
+x-logging: &logging
+  driver: ${DOCKER_LOG_DRIVER}
+  options:
+    max-size: ${DOCKER_LOG_MAX_SIZE}
+    max-file: "${DOCKER_LOG_MAX_FILE}"
+
+# Storage coordinates handed to every HELIOS binary. Hosts are compose service
+# names, so they resolve on the project network without any host mapping.
+x-helios-env: &helios-env
+  HELIOS_CLICKHOUSE_ADDR: "${CLICKHOUSE_SERVICE_HOST}:${CLICKHOUSE_NATIVE_PORT}"
+  HELIOS_CLICKHOUSE_DATABASE: "${CLICKHOUSE_DB}"
+  HELIOS_CLICKHOUSE_USER: "${CLICKHOUSE_USER}"
+  HELIOS_CLICKHOUSE_PASSWORD: "${CLICKHOUSE_PASSWORD}"
+  HELIOS_CLICKHOUSE_DIAL_TIMEOUT: "${HELIOS_CLICKHOUSE_DIAL_TIMEOUT}"
+  HELIOS_CLICKHOUSE_MAX_CONNS: "${HELIOS_CLICKHOUSE_MAX_CONNS}"
+  HELIOS_POSTGRES_HOST: "${POSTGRES_SERVICE_HOST}"
+  HELIOS_POSTGRES_PORT: "${POSTGRES_PORT}"
+  HELIOS_POSTGRES_DATABASE: "${POSTGRES_DB}"
+  HELIOS_POSTGRES_USER: "${POSTGRES_USER}"
+  HELIOS_POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
+  HELIOS_POSTGRES_SSLMODE: "${POSTGRES_SSLMODE}"
+  HELIOS_POSTGRES_MAX_CONNS: "${HELIOS_POSTGRES_MAX_CONNS}"
+  HELIOS_REDIS_ADDR: "${REDIS_SERVICE_HOST}:${REDIS_PORT}"
+  HELIOS_REDIS_PASSWORD: "${REDIS_PASSWORD}"
+  HELIOS_REDIS_DB: "${HELIOS_REDIS_DB}"
+  HELIOS_LOG_LEVEL: "${HELIOS_LOG_LEVEL}"
+  HELIOS_LOG_FORMAT: "${HELIOS_LOG_FORMAT}"
+
+# Build definition for the one image every HELIOS binary ships in. It is
+# declared on a single service on purpose: repeating it would make compose run
+# one build per service for an image that is byte-identical each time.
+x-helios-build: &helios-build
+  context: .
+  dockerfile: Dockerfile
+  args:
+    HELIOS_GO_IMAGE: "${HELIOS_GO_IMAGE}"
+    HELIOS_NODE_IMAGE: "${HELIOS_NODE_IMAGE}"
+    HELIOS_RUNTIME_IMAGE: "${HELIOS_RUNTIME_IMAGE}"
+    HELIOS_VERSION: "${HELIOS_VERSION}"
+    HELIOS_RUN_USER: "${HELIOS_RUN_USER}"
+    HELIOS_RUN_UID: "${HELIOS_RUN_UID}"
+    HELIOS_DATA_DIR: "${HELIOS_DATA_DIR}"
+
+services:
+
+  # --- storage ---------------------------------------------------------------
+
+  clickhouse:
+    image: ${CLICKHOUSE_IMAGE}
+    container_name: ${CLICKHOUSE_CONTAINER_NAME}
+    restart: ${RESTART_POLICY}
+    logging: *logging
+    ulimits:
+      nofile:
+        soft: ${CLICKHOUSE_NOFILE}
+        hard: ${CLICKHOUSE_NOFILE}
+    environment:
+      # Read by the image entrypoint, which generates users.d/default-user.xml
+      # from them at every boot.
+      CLICKHOUSE_DB: "${CLICKHOUSE_DB}"
+      CLICKHOUSE_USER: "${CLICKHOUSE_USER}"
+      CLICKHOUSE_PASSWORD: "${CLICKHOUSE_PASSWORD}"
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "${CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT}"
+      # Read by deploy/clickhouse/*.xml through `from_env`. An unset one here is
+      # a boot failure, which is the intent: silent defaults on a small host are
+      # how a 1 GiB cap becomes an OOM kill.
+      CH_LISTEN_HOST: "${CH_LISTEN_HOST}"
+      CH_LISTEN_TRY: "${CH_LISTEN_TRY}"
+      CH_MAX_SERVER_MEMORY_USAGE: "${CH_MAX_SERVER_MEMORY_USAGE}"
+      CH_MAX_SERVER_MEMORY_USAGE_TO_RAM_RATIO: "${CH_MAX_SERVER_MEMORY_USAGE_TO_RAM_RATIO}"
+      CH_MARK_CACHE_SIZE: "${CH_MARK_CACHE_SIZE}"
+      CH_UNCOMPRESSED_CACHE_SIZE: "${CH_UNCOMPRESSED_CACHE_SIZE}"
+      CH_INDEX_MARK_CACHE_SIZE: "${CH_INDEX_MARK_CACHE_SIZE}"
+      CH_BACKGROUND_POOL_SIZE: "${CH_BACKGROUND_POOL_SIZE}"
+      CH_BACKGROUND_SCHEDULE_POOL_SIZE: "${CH_BACKGROUND_SCHEDULE_POOL_SIZE}"
+      CH_BACKGROUND_MERGES_MUTATIONS_CONCURRENCY_RATIO: "${CH_BACKGROUND_MERGES_MUTATIONS_CONCURRENCY_RATIO}"
+      CH_MAX_CONCURRENT_QUERIES: "${CH_MAX_CONCURRENT_QUERIES}"
+      CH_FREE_ENTRIES_TO_EXECUTE_MUTATION: "${CH_FREE_ENTRIES_TO_EXECUTE_MUTATION}"
+      CH_FREE_ENTRIES_TO_LOWER_MAX_SIZE_OF_MERGE: "${CH_FREE_ENTRIES_TO_LOWER_MAX_SIZE_OF_MERGE}"
+      CH_FREE_ENTRIES_TO_EXECUTE_OPTIMIZE_ENTIRE_PARTITION: "${CH_FREE_ENTRIES_TO_EXECUTE_OPTIMIZE_ENTIRE_PARTITION}"
+      CH_MAX_BYTES_TO_MERGE_AT_MAX_SPACE_IN_POOL: "${CH_MAX_BYTES_TO_MERGE_AT_MAX_SPACE_IN_POOL}"
+      CH_MERGE_MAX_BLOCK_SIZE: "${CH_MERGE_MAX_BLOCK_SIZE}"
+      CH_QUERY_LOG_DATABASE: "${CH_QUERY_LOG_DATABASE}"
+      CH_QUERY_LOG_TABLE: "${CH_QUERY_LOG_TABLE}"
+      CH_QUERY_LOG_FLUSH_INTERVAL_MS: "${CH_QUERY_LOG_FLUSH_INTERVAL_MS}"
+      CH_QUERY_LOG_TTL: "${CH_QUERY_LOG_TTL}"
+      CH_LOG_LEVEL: "${CH_LOG_LEVEL}"
+      CH_LOG_CONSOLE: "${CH_LOG_CONSOLE}"
+      CH_LOG_SIZE: "${CH_LOG_SIZE}"
+      CH_LOG_COUNT: "${CH_LOG_COUNT}"
+      CH_ASYNC_INSERT: "${CH_ASYNC_INSERT}"
+      CH_WAIT_FOR_ASYNC_INSERT: "${CH_WAIT_FOR_ASYNC_INSERT}"
+      CH_ASYNC_INSERT_MAX_DATA_SIZE: "${CH_ASYNC_INSERT_MAX_DATA_SIZE}"
+      CH_ASYNC_INSERT_BUSY_TIMEOUT_MS: "${CH_ASYNC_INSERT_BUSY_TIMEOUT_MS}"
+      CH_MAX_MEMORY_USAGE: "${CH_MAX_MEMORY_USAGE}"
+      CH_MAX_BYTES_BEFORE_EXTERNAL_GROUP_BY: "${CH_MAX_BYTES_BEFORE_EXTERNAL_GROUP_BY}"
+      CH_MAX_EXECUTION_TIME: "${CH_MAX_EXECUTION_TIME}"
+      CH_MAX_THREADS: "${CH_MAX_THREADS}"
+      CH_JOIN_ALGORITHM: "${CH_JOIN_ALGORITHM}"
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+      - ./deploy/clickhouse/config.d:/etc/clickhouse-server/config.d:ro
+      # NOT :ro — the official entrypoint writes default-user.xml here at boot.
+      - ./deploy/clickhouse/users.d:/etc/clickhouse-server/users.d
+    ports:
+      - "${HELIOS_BIND_IP}:${CLICKHOUSE_HTTP_HOST_PORT}:${CLICKHOUSE_HTTP_PORT}"
+      - "${HELIOS_BIND_IP}:${CLICKHOUSE_NATIVE_HOST_PORT}:${CLICKHOUSE_NATIVE_PORT}"
+    deploy:
+      resources:
+        limits:
+          memory: ${CLICKHOUSE_MEMORY_LIMIT}
+    healthcheck:
+      # 127.0.0.1, not localhost: localhost resolves to ::1 first, and the
+      # listener is IPv4-only because IPv6 is disabled inside the container.
+      # With `localhost` the server is healthy and the check still fails.
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:${CLICKHOUSE_HTTP_PORT}/ping"]
+      interval: ${CLICKHOUSE_HEALTHCHECK_INTERVAL}
+      timeout: ${CLICKHOUSE_HEALTHCHECK_TIMEOUT}
+      # ClickHouse needs minutes to start on a small, busy host. A short
+      # start_period makes every dependent service fail to launch.
+      retries: ${CLICKHOUSE_HEALTHCHECK_RETRIES}
+      start_period: ${CLICKHOUSE_HEALTHCHECK_START_PERIOD}
+
+  postgres:
+    image: ${POSTGRES_IMAGE}
+    container_name: ${POSTGRES_CONTAINER_NAME}
+    restart: ${RESTART_POLICY}
+    logging: *logging
+    environment:
+      POSTGRES_DB: "${POSTGRES_DB}"
+      POSTGRES_USER: "${POSTGRES_USER}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
+      PGDATA: "${PGDATA}"
+    command:
+      - postgres
+      - -c
+      - port=${POSTGRES_PORT}
+      - -c
+      - shared_buffers=${POSTGRES_SHARED_BUFFERS}
+      - -c
+      - work_mem=${POSTGRES_WORK_MEM}
+      - -c
+      - maintenance_work_mem=${POSTGRES_MAINTENANCE_WORK_MEM}
+      - -c
+      - max_connections=${POSTGRES_MAX_CONNECTIONS}
+      - -c
+      - effective_cache_size=${POSTGRES_EFFECTIVE_CACHE_SIZE}
+      - -c
+      - random_page_cost=${POSTGRES_RANDOM_PAGE_COST}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      # The host port is separate from the container port because 5432 on the
+      # reference host belongs to an unrelated container.
+      - "${HELIOS_BIND_IP}:${POSTGRES_HOST_PORT}:${POSTGRES_PORT}"
+    deploy:
+      resources:
+        limits:
+          memory: ${POSTGRES_MEMORY_LIMIT}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -p ${POSTGRES_PORT} -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: ${POSTGRES_HEALTHCHECK_INTERVAL}
+      timeout: ${POSTGRES_HEALTHCHECK_TIMEOUT}
+      retries: ${POSTGRES_HEALTHCHECK_RETRIES}
+      start_period: ${POSTGRES_HEALTHCHECK_START_PERIOD}
+
+  redis:
+    image: ${REDIS_IMAGE}
+    container_name: ${REDIS_CONTAINER_NAME}
+    restart: ${RESTART_POLICY}
+    logging: *logging
+    environment:
+      REDIS_PORT: "${REDIS_PORT}"
+      REDIS_PASSWORD: "${REDIS_PASSWORD}"
+      REDIS_MAXMEMORY: "${REDIS_MAXMEMORY}"
+      REDIS_MAXMEMORY_POLICY: "${REDIS_MAXMEMORY_POLICY}"
+      REDIS_SAVE: "${REDIS_SAVE}"
+      REDIS_APPENDONLY: "${REDIS_APPENDONLY}"
+    # Built in the shell rather than as a static argv because --requirepass has
+    # to disappear entirely when no password is configured: passing it an empty
+    # value is a startup error, not "no auth".
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        if [ -n "$$REDIS_PASSWORD" ]; then
+          exec redis-server --port "$$REDIS_PORT" \
+            --maxmemory "$$REDIS_MAXMEMORY" \
+            --maxmemory-policy "$$REDIS_MAXMEMORY_POLICY" \
+            --save "$$REDIS_SAVE" \
+            --appendonly "$$REDIS_APPENDONLY" \
+            --requirepass "$$REDIS_PASSWORD"
+        fi
+        exec redis-server --port "$$REDIS_PORT" \
+          --maxmemory "$$REDIS_MAXMEMORY" \
+          --maxmemory-policy "$$REDIS_MAXMEMORY_POLICY" \
+          --save "$$REDIS_SAVE" \
+          --appendonly "$$REDIS_APPENDONLY"
+    ports:
+      - "${HELIOS_BIND_IP}:${REDIS_HOST_PORT}:${REDIS_PORT}"
+    deploy:
+      resources:
+        limits:
+          memory: ${REDIS_MEMORY_LIMIT}
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          if [ -n "$$REDIS_PASSWORD" ];
+          then redis-cli -p "$$REDIS_PORT" -a "$$REDIS_PASSWORD" --no-auth-warning ping;
+          else redis-cli -p "$$REDIS_PORT" ping; fi
+      interval: ${REDIS_HEALTHCHECK_INTERVAL}
+      timeout: ${REDIS_HEALTHCHECK_TIMEOUT}
+      retries: ${REDIS_HEALTHCHECK_RETRIES}
+      start_period: ${REDIS_HEALTHCHECK_START_PERIOD}
+
+  # --- schema ----------------------------------------------------------------
+
+  # One-shot. It owns every schema change for both stores, and the API waits for
+  # it to succeed, so the API never serves against a stale schema.
+  migrate:
+    image: ${HELIOS_IMAGE_NAME}:${HELIOS_IMAGE_TAG}
+    container_name: ${HELIOS_MIGRATE_CONTAINER_NAME}
+    command: ["/usr/local/bin/helios", "migrate"]
+    restart: "no"
+    logging: *logging
+    environment:
+      <<: *helios-env
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: ${HELIOS_MIGRATE_MEMORY_LIMIT}
+
+  # --- ingest ----------------------------------------------------------------
+
+  collector:
+    image: ${HELIOS_IMAGE_NAME}:${HELIOS_IMAGE_TAG}
+    # The only build stanza in the project; every other HELIOS service reuses
+    # the image it produces.
+    build: *helios-build
+    container_name: ${HELIOS_COLLECTOR_CONTAINER_NAME}
+    command: ["/usr/local/bin/helios-collector"]
+    restart: ${RESTART_POLICY}
+    logging: *logging
+    environment:
+      <<: *helios-env
+      HELIOS_OTLP_GRPC_ADDR: ":${HELIOS_OTLP_GRPC_PORT}"
+      HELIOS_OTLP_HTTP_ADDR: ":${HELIOS_OTLP_HTTP_PORT}"
+      HELIOS_RING_BUFFER_SIZE: "${HELIOS_RING_BUFFER_SIZE}"
+      HELIOS_WAL_DIR: "${HELIOS_DATA_DIR}/${HELIOS_WAL_SUBDIR}"
+      HELIOS_WAL_MAX_BYTES: "${HELIOS_WAL_MAX_BYTES}"
+      HELIOS_BATCH_MAX_SPANS: "${HELIOS_BATCH_MAX_SPANS}"
+      HELIOS_BATCH_MAX_DELAY: "${HELIOS_BATCH_MAX_DELAY}"
+      HELIOS_TRACE_ASSEMBLY_WINDOW: "${HELIOS_TRACE_ASSEMBLY_WINDOW}"
+      HELIOS_SAMPLING_PROBABILITY: "${HELIOS_SAMPLING_PROBABILITY}"
+      HELIOS_PER_SERVICE_RATE_LIMIT: "${HELIOS_PER_SERVICE_RATE_LIMIT}"
+      HELIOS_SERVICE_GRAPH_WINDOW: "${HELIOS_SERVICE_GRAPH_WINDOW}"
+      HELIOS_SERVICE_GRAPH_MAX_PENDING: "${HELIOS_SERVICE_GRAPH_MAX_PENDING}"
+    volumes:
+      - collector-wal:${HELIOS_DATA_DIR}
+    ports:
+      - "${HELIOS_BIND_IP}:${HELIOS_OTLP_GRPC_HOST_PORT}:${HELIOS_OTLP_GRPC_PORT}"
+      - "${HELIOS_BIND_IP}:${HELIOS_OTLP_HTTP_HOST_PORT}:${HELIOS_OTLP_HTTP_PORT}"
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    deploy:
+      resources:
+        limits:
+          memory: ${HELIOS_COLLECTOR_MEMORY_LIMIT}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:${HELIOS_OTLP_HTTP_PORT}/health"]
+      interval: ${HELIOS_COLLECTOR_HEALTHCHECK_INTERVAL}
+      timeout: ${HELIOS_COLLECTOR_HEALTHCHECK_TIMEOUT}
+      retries: ${HELIOS_COLLECTOR_HEALTHCHECK_RETRIES}
+      start_period: ${HELIOS_COLLECTOR_HEALTHCHECK_START_PERIOD}
+
+  # --- read path -------------------------------------------------------------
+
+  # One process, two listeners: the REST API on its own port, and the console —
+  # the SPA plus the same API mounted under /api/ — on another. The console is
+  # same-origin with the API it calls, so it works at any address the operator
+  # publishes it on without a CORS entry per address.
+  api:
+    image: ${HELIOS_IMAGE_NAME}:${HELIOS_IMAGE_TAG}
+    container_name: ${HELIOS_API_CONTAINER_NAME}
+    command: ["/usr/local/bin/helios", "serve"]
+    restart: ${RESTART_POLICY}
+    logging: *logging
+    environment:
+      <<: *helios-env
+      HELIOS_API_ADDR: ":${HELIOS_API_PORT}"
+      HELIOS_CONSOLE_ADDR: ":${HELIOS_CONSOLE_PORT}"
+      HELIOS_API_CORS_ORIGINS: "${HELIOS_API_CORS_ORIGINS}"
+      HELIOS_API_READ_TIMEOUT: "${HELIOS_API_READ_TIMEOUT}"
+      HELIOS_API_WRITE_TIMEOUT: "${HELIOS_API_WRITE_TIMEOUT}"
+      HELIOS_API_SHUTDOWN_TIMEOUT: "${HELIOS_API_SHUTDOWN_TIMEOUT}"
+    ports:
+      - "${HELIOS_BIND_IP}:${HELIOS_API_HOST_PORT}:${HELIOS_API_PORT}"
+      - "${HELIOS_BIND_IP}:${HELIOS_CONSOLE_HOST_PORT}:${HELIOS_CONSOLE_PORT}"
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    deploy:
+      resources:
+        limits:
+          memory: ${HELIOS_API_MEMORY_LIMIT}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:${HELIOS_API_PORT}/api/v1/health"]
+      interval: ${HELIOS_API_HEALTHCHECK_INTERVAL}
+      timeout: ${HELIOS_API_HEALTHCHECK_TIMEOUT}
+      retries: ${HELIOS_API_HEALTHCHECK_RETRIES}
+      start_period: ${HELIOS_API_HEALTHCHECK_START_PERIOD}
+
+volumes:
+  clickhouse-data:
+  postgres-data:
+  collector-wal:

@@ -66,16 +66,25 @@ type store struct {
 }
 
 func openStore(ctx context.Context, cfg serviceConfig) (*store, error) {
-	s := &store{dbName: "demo"}
+	s := &store{}
 
 	if cfg.needsPostgres() {
-		pool, err := pgxpool.New(ctx, cfg.PostgresDSN)
+		// ParseConfig, not New: pool settings have to be in place before the
+		// pool is built. Mutating pool.Config() afterwards changes a copy and
+		// silently leaves the default pool size in force.
+		poolCfg, err := pgxpool.ParseConfig(cfg.PostgresDSN)
+		if err != nil {
+			return nil, fmt.Errorf("postgres dsn: %w", err)
+		}
+		poolCfg.MaxConns = int32(cfg.PostgresMaxConns)
+		// The database name is reported on every db span, so take it from the
+		// DSN rather than restating it.
+		s.dbName = poolCfg.ConnConfig.Database
+
+		pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
 		if err != nil {
 			return nil, fmt.Errorf("postgres: %w", err)
 		}
-		// The demo runs six services against one small Postgres; an unbounded
-		// pool per service would exhaust max_connections.
-		pool.Config().MaxConns = 4
 
 		if err := pool.Ping(ctx); err != nil {
 			pool.Close()
@@ -94,8 +103,9 @@ func openStore(ctx context.Context, cfg serviceConfig) (*store, error) {
 
 	if cfg.needsRedis() {
 		client := redis.NewClient(&redis.Options{
-			Addr: cfg.RedisAddr,
-			DB:   cfg.RedisDB,
+			Addr:     cfg.RedisAddr,
+			Password: cfg.RedisPassword,
+			DB:       cfg.RedisDB,
 		})
 		if err := client.Ping(ctx).Err(); err != nil {
 			_ = client.Close()

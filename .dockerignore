@@ -6,7 +6,15 @@ data/
 docs/
 web/*/node_modules
 web/*/dist
+cmd/helios/webdist/
 coverage.out
 *.md
 .env
 .env.local
+
+# deployment assets: not needed to compile the binaries, and changing them
+# should not invalidate the build cache
+docker-compose*.yml
+deploy/
+Makefile
+.env.example
