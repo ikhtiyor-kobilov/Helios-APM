@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router'
 
+import { useAuth } from '../auth/AuthProvider'
+
 /*
  * Navigation keeps the query string.
  *
@@ -14,6 +16,9 @@ interface Item {
   label: string
   icon: ReactNode
   end?: boolean
+  /** Hidden from a principal that does not hold this. The API refuses too;
+   *  this only saves them a click that was always going to 403. */
+  permission?: string
 }
 
 const items: Item[] = [
@@ -64,15 +69,30 @@ const items: Item[] = [
       </svg>
     ),
   },
+  {
+    to: '/admin/users',
+    label: 'Users',
+    permission: 'users:read',
+    icon: (
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <circle cx="6" cy="5.2" r="2.6" />
+        <path d="M1.6 13.4c0-2.5 2-4.2 4.4-4.2s4.4 1.7 4.4 4.2" />
+        <path d="M11 3.2a2.6 2.6 0 0 1 0 4.6M12.2 9.6c1.4.5 2.2 1.9 2.2 3.8" />
+      </svg>
+    ),
+  },
 ]
 
 export function Sidebar() {
   const { search } = useLocation()
+  const { can } = useAuth()
+
+  const visible = items.filter((item) => !item.permission || can(item.permission))
 
   return (
     <nav className="sidebar" aria-label="Primary">
       <ul className="nav-list">
-        {items.map((item) => (
+        {visible.map((item) => (
           <li key={item.to}>
             <NavLink
               to={{ pathname: item.to, search }}

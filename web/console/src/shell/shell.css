@@ -265,3 +265,34 @@
 .live-off {
   background: transparent;
 }
+
+/* --- who is signed in ------------------------------------------------------ */
+
+.topbar-user {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-left: 0.6rem;
+  padding-left: 0.6rem;
+  border-left: 1px solid var(--border, #232a33);
+}
+
+.topbar-email {
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8rem;
+}
+
+/* The role is worth showing at a glance: half of "why can't I do this" is
+   somebody who did not know which account they were on. */
+.role-badge {
+  padding: 0.1rem 0.4rem;
+  border: 1px solid var(--border, #232a33);
+  border-radius: 0.6rem;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted, #9aa7b4);
+}

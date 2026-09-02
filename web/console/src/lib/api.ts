@@ -249,7 +249,72 @@ export interface RCAResult {
   notes?: string[] | null
 }
 
+/* --- identity ------------------------------------------------------------- */
+
+export type Role = 'viewer' | 'editor' | 'admin' | 'owner'
+
+export interface PrincipalUser {
+  id: number
+  email: string
+  display_name: string
+  role: Role | ''
+  kind: 'user' | 'api_key'
+}
+
+export interface Principal {
+  user: PrincipalUser
+  /** What this principal actually holds, which for a key is its role narrowed
+   *  by its scopes. The console renders navigation from this rather than from
+   *  a second copy of the role matrix, because a second copy is one that
+   *  drifts. */
+  permissions: string[]
+  scope: { mode: 'all' | 'teams'; services: string[] }
+  /** False when the server is running with HELIOS_AUTH_ENABLED=false. */
+  auth_enabled: boolean
+}
+
+export interface SessionSummary {
+  id: number
+  user_agent: string
+  ip: string
+  created_at: string
+  last_seen_at: string
+  expires_at: string
+  current: boolean
+}
+
+export interface AdminUser {
+  id: number
+  email: string
+  display_name: string
+  role: Role
+  scope_mode: 'all' | 'teams'
+  is_active: boolean
+  last_login_at?: string
+  locked_until?: string
+  created_at: string
+}
+
 /* --- transport ------------------------------------------------------------ */
+
+/** The name of the event dispatched when the API says the session is over.
+ *
+ *  Any call can be the one that discovers it, so the discovery is broadcast
+ *  rather than returned: a provider listens once instead of every caller
+ *  having to handle a 401 it did not ask about. */
+export const SESSION_ENDED_EVENT = 'helios:session-ended'
+
+/** Reads the double-submit CSRF token the server set at login.
+ *
+ *  It is a readable cookie on purpose: this page can read it and a page on
+ *  another origin cannot, which is the whole of the scheme. */
+export function csrfToken(): string {
+  for (const part of document.cookie.split(';')) {
+    const [name, ...rest] = part.trim().split('=')
+    if (name === 'helios_csrf') return decodeURIComponent(rest.join('='))
+  }
+  return ''
+}
 
 /** An error the API described, carrying the code it chose. */
 export class ApiError extends Error {
@@ -286,11 +351,19 @@ export interface RequestOptions {
 /** Performs one request and decodes it, turning the API's error envelope into
  *  an ApiError so callers never have to look at two failure shapes. */
 async function send<T>(url: string, init: RequestInit): Promise<T> {
-  const response = await fetch(url, init)
-  const body: unknown = await response.json().catch(() => null)
+  const response = await fetch(url, { credentials: 'same-origin', ...init })
+
+  // 204 is the answer to every write that has nothing to say. Asking it for
+  // JSON would throw on an empty body.
+  const body: unknown =
+    response.status === 204 ? null : await response.json().catch(() => null)
 
   if (!response.ok) {
     const envelope = body as { error?: { code?: string; message?: string } } | null
+    if (response.status === 401) {
+      // The credential is gone, whichever call happened to find out.
+      window.dispatchEvent(new CustomEvent(SESSION_ENDED_EVENT))
+    }
     throw new ApiError(
       response.status,
       envelope?.error?.code ?? 'unknown',
@@ -298,6 +371,18 @@ async function send<T>(url: string, init: RequestInit): Promise<T> {
     )
   }
   return body as T
+}
+
+/** Headers for a request that changes something.
+ *
+ *  The CSRF token goes only on these: a GET carries no side effect worth
+ *  forging, and the server does not ask for one. */
+function writeHeaders(): HeadersInit {
+  return {
+    Accept: 'application/json',
+    'Content-Type': 'application/json',
+    'X-Helios-CSRF': csrfToken(),
+  }
 }
 
 export function apiGet<T>(path: string, options: RequestOptions = {}): Promise<T> {
@@ -316,10 +401,22 @@ export function apiPost<T>(path: string, body: unknown, options: RequestOptions 
   const url = `${API_BASE}${path}${buildQuery(options.params ?? {})}`
   return send<T>(url, {
     method: 'POST',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    headers: writeHeaders(),
     body: JSON.stringify(body),
     ...(options.signal ? { signal: options.signal } : {}),
   })
+}
+
+export function apiPatch<T>(path: string, body: unknown): Promise<T> {
+  return send<T>(`${API_BASE}${path}`, {
+    method: 'PATCH',
+    headers: writeHeaders(),
+    body: JSON.stringify(body),
+  })
+}
+
+export function apiDelete<T>(path: string): Promise<T> {
+  return send<T>(`${API_BASE}${path}`, { method: 'DELETE', headers: writeHeaders() })
 }
 
 /* --- endpoints ------------------------------------------------------------ */
@@ -414,4 +511,57 @@ export interface RCAQuery extends WindowParams {
  *  every score carries the numbers behind it. */
 export function analyzeRootCause(query: RCAQuery, signal?: AbortSignal): Promise<RCAResult> {
   return apiPost<RCAResult>('/rca', query, signal ? { signal } : {})
+}
+
+/* --- identity endpoints --------------------------------------------------- */
+
+export function getPrincipal(signal?: AbortSignal): Promise<Principal> {
+  return apiGet<Principal>('/auth/me', signal ? { signal } : {})
+}
+
+export function login(email: string, password: string): Promise<Principal> {
+  return apiPost<Principal>('/auth/login', { email, password })
+}
+
+export function logout(): Promise<void> {
+  return apiPost<void>('/auth/logout', {})
+}
+
+export function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  return apiPost<void>('/auth/password', {
+    current_password: currentPassword,
+    new_password: newPassword,
+  })
+}
+
+export function getSessions(signal?: AbortSignal): Promise<{ sessions: SessionSummary[] }> {
+  return apiGet<{ sessions: SessionSummary[] }>('/auth/sessions', signal ? { signal } : {})
+}
+
+export function revokeSession(id: number): Promise<void> {
+  return apiDelete<void>(`/auth/sessions/${id}`)
+}
+
+export function getUsers(signal?: AbortSignal): Promise<{ users: AdminUser[] }> {
+  return apiGet<{ users: AdminUser[] }>('/admin/users', signal ? { signal } : {})
+}
+
+export function createUser(input: {
+  email: string
+  display_name: string
+  role: Role
+  password: string
+}): Promise<AdminUser> {
+  return apiPost<AdminUser>('/admin/users', input)
+}
+
+export function updateUser(
+  id: number,
+  patch: { display_name?: string; role?: Role; is_active?: boolean },
+): Promise<AdminUser> {
+  return apiPatch<AdminUser>(`/admin/users/${id}`, patch)
+}
+
+export function deleteUser(id: number): Promise<void> {
+  return apiDelete<void>(`/admin/users/${id}`)
 }
