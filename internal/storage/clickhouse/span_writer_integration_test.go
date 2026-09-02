@@ -295,7 +295,7 @@ func TestEdgeWriter_FeedsTheServiceGraphRollup(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
-	edge := chstore.Edge{
+	edge := model.Edge{
 		Timestamp:       time.Now().UTC(),
 		ClientService:   service,
 		ServerService:   service + "_downstream",
@@ -308,7 +308,7 @@ func TestEdgeWriter_FeedsTheServiceGraphRollup(t *testing.T) {
 	}
 	edge.TraceID = uniqueTraceID(t)
 
-	if err := chstore.NewEdgeWriter(client).WriteEdges(ctx, []chstore.Edge{edge}); err != nil {
+	if err := chstore.NewEdgeWriter(client).WriteEdges(ctx, []model.Edge{edge}); err != nil {
 		t.Fatalf("WriteEdges: %v", err)
 	}
 

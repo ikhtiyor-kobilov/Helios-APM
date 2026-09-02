@@ -1,0 +1,655 @@
+package clickhouse
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/helios-io/helios/internal/model"
+)
+
+// ErrNotFound means the store holds nothing for the identifier asked about.
+// It is model's sentinel rather than a new one, so the API can recognise a
+// missing trace without importing the storage layer.
+var ErrNotFound = model.ErrNotFound
+
+const (
+	defaultTraceLimit = 100
+	maxTraceLimit     = 1000
+
+	// maxOperations bounds a service's endpoint list. A service with more
+	// distinct operations than this has a cardinality problem, and returning
+	// all of them would make the page unusable anyway.
+	maxOperations = 500
+
+	// maxTraceSpans bounds one trace fetch. A runaway trace must not be able
+	// to exhaust the API process's memory.
+	maxTraceSpans = 20000
+
+	// rollupGrain is the granularity of service_ops_1m. No chart can ask for
+	// anything finer, because nothing finer was stored.
+	rollupGrain = time.Minute
+)
+
+// latencyLevels are the percentiles every rollup reports. t-digest states are
+// level-agnostic, so these need not match the levels used at write time.
+const latencyLevels = "quantilesTDigestMerge(0.5, 0.95, 0.99)(duration_quantiles)"
+
+// Queries is the read side of the span store.
+//
+// It is deliberately separate from the writers: the collector process needs
+// SpanWriter and never these, and the API process needs these and never the
+// writers.
+type Queries struct {
+	client *Client
+}
+
+func NewQueries(c *Client) *Queries { return &Queries{client: c} }
+
+func (q *Queries) db() string { return quoteIdent(q.client.Database) }
+
+// --- filter plumbing --------------------------------------------------------
+
+// predicates accumulates conditions together with the arguments that bind
+// them, so a clause can never be added without its value and the two cannot
+// drift out of order.
+type predicates struct {
+	clauses []string
+	args    []any
+}
+
+func (p *predicates) add(clause string, args ...any) {
+	p.clauses = append(p.clauses, clause)
+	p.args = append(p.args, args...)
+}
+
+func (p *predicates) addIf(cond bool, clause string, args ...any) {
+	if cond {
+		p.add(clause, args...)
+	}
+}
+
+func (p *predicates) join(keyword string) string {
+	if len(p.clauses) == 0 {
+		return ""
+	}
+	return "\n" + keyword + " " + strings.Join(p.clauses, "\n  AND ")
+}
+
+func (p *predicates) where() string { return p.join("WHERE") }
+
+// boundedLimit keeps one request from pulling the whole retention window
+// through the API process.
+func boundedLimit(n int) int {
+	switch {
+	case n <= 0:
+		return defaultTraceLimit
+	case n > maxTraceLimit:
+		return maxTraceLimit
+	default:
+		return n
+	}
+}
+
+// boundedStep snaps a chart step to the rollup grain. Asking for finer
+// resolution than was stored produces empty buckets, not detail.
+func boundedStep(step time.Duration) time.Duration {
+	if step < rollupGrain {
+		return rollupGrain
+	}
+	return step.Truncate(rollupGrain)
+}
+
+// --- services ---------------------------------------------------------------
+
+func buildServicesQuery(db string, f model.ServiceFilter) (string, []any) {
+	p := &predicates{}
+	// A service's own throughput is what was asked of it. Counting its client
+	// spans too would double every call in the system.
+	p.add("span_kind = 'server'")
+	p.add("ts >= ? AND ts < ?", f.Range.From, f.Range.To)
+	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
+
+	sql := fmt.Sprintf(`SELECT
+	service_name,
+	groupUniqArray(toString(deployment_env))  AS environments,
+	groupUniqArray(toString(service_version)) AS versions,
+	max(ts)     AS last_seen,
+	sum(calls)  AS calls,
+	sum(errors) AS errors,
+	%s AS latency
+FROM %s.service_ops_1m%s
+GROUP BY service_name
+ORDER BY calls DESC`, latencyLevels, db, p.where())
+
+	return sql, p.args
+}
+
+// Services lists every service seen in the window with its RED rollup.
+func (q *Queries) Services(ctx context.Context, f model.ServiceFilter) ([]model.ServiceSummary, error) {
+	sql, args := buildServicesQuery(q.db(), f)
+
+	rows, err := q.client.Conn.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, fmt.Errorf("query services: %w", err)
+	}
+	defer rows.Close()
+
+	summaries := make([]model.ServiceSummary, 0, 16)
+	for rows.Next() {
+		var (
+			s       model.ServiceSummary
+			calls   uint64
+			errs    uint64
+			latency []float64
+		)
+		if err := rows.Scan(&s.Name, &s.Environments, &s.Versions, &s.LastSeen, &calls, &errs, &latency); err != nil {
+			return nil, fmt.Errorf("scan service: %w", err)
+		}
+		s.RED = model.NewRED(calls, errs, quantilesFrom(latency), f.Range.Duration())
+		summaries = append(summaries, s)
+	}
+	return summaries, rows.Err()
+}
+
+func buildOperationsQuery(db, service string, f model.ServiceFilter) (string, []any) {
+	p := &predicates{}
+	p.add("service_name = ?", service)
+	p.add("ts >= ? AND ts < ?", f.Range.From, f.Range.To)
+	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
+
+	sql := fmt.Sprintf(`SELECT
+	span_name,
+	toString(span_kind) AS kind,
+	sum(calls)  AS calls,
+	sum(errors) AS errors,
+	%s AS latency
+FROM %s.service_ops_1m%s
+GROUP BY span_name, kind
+ORDER BY calls DESC
+LIMIT %d`, latencyLevels, db, p.where(), maxOperations)
+
+	return sql, p.args
+}
+
+// Operations lists what a service was asked to do, and what it asked of others.
+func (q *Queries) Operations(ctx context.Context, service string, f model.ServiceFilter) ([]model.OperationSummary, error) {
+	sql, args := buildOperationsQuery(q.db(), service, f)
+
+	rows, err := q.client.Conn.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, fmt.Errorf("query operations of %s: %w", service, err)
+	}
+	defer rows.Close()
+
+	ops := make([]model.OperationSummary, 0, 16)
+	for rows.Next() {
+		var (
+			op      model.OperationSummary
+			calls   uint64
+			errs    uint64
+			latency []float64
+		)
+		if err := rows.Scan(&op.Name, &op.Kind, &calls, &errs, &latency); err != nil {
+			return nil, fmt.Errorf("scan operation: %w", err)
+		}
+		op.RED = model.NewRED(calls, errs, quantilesFrom(latency), f.Range.Duration())
+		ops = append(ops, op)
+	}
+	return ops, rows.Err()
+}
+
+// direction says which side of an edge the service under inspection sits on.
+type direction int
+
+const (
+	// downstream: the service is the caller, so the peers are what it depends on.
+	downstream direction = iota
+	// upstream: the service is the callee, so the peers are what depends on it.
+	upstream
+)
+
+func buildDependenciesQuery(db, service string, f model.ServiceFilter, dir direction) (string, []any) {
+	self, peer := "client_service", "server_service"
+	if dir == upstream {
+		self, peer = "server_service", "client_service"
+	}
+
+	p := &predicates{}
+	p.add(self+" = ?", service)
+	p.add("ts >= ? AND ts < ?", f.Range.From, f.Range.To)
+	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
+
+	sql := fmt.Sprintf(`SELECT
+	%s AS peer,
+	connection_type,
+	sum(calls)  AS calls,
+	sum(errors) AS errors,
+	%s AS latency
+FROM %s.service_edges_1m%s
+GROUP BY peer, connection_type
+ORDER BY calls DESC`, peer, latencyLevels, db, p.where())
+
+	return sql, p.args
+}
+
+func (q *Queries) dependencies(ctx context.Context, service string, f model.ServiceFilter, dir direction) ([]model.Dependency, error) {
+	sql, args := buildDependenciesQuery(q.db(), service, f, dir)
+
+	rows, err := q.client.Conn.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, fmt.Errorf("query dependencies of %s: %w", service, err)
+	}
+	defer rows.Close()
+
+	deps := make([]model.Dependency, 0, 8)
+	for rows.Next() {
+		var (
+			d       model.Dependency
+			calls   uint64
+			errs    uint64
+			latency []float64
+		)
+		if err := rows.Scan(&d.Service, &d.ConnectionType, &calls, &errs, &latency); err != nil {
+			return nil, fmt.Errorf("scan dependency: %w", err)
+		}
+		d.RED = model.NewRED(calls, errs, quantilesFrom(latency), f.Range.Duration())
+		deps = append(deps, d)
+	}
+	return deps, rows.Err()
+}
+
+// Service returns everything the service page shows, or ErrNotFound if the
+// service reported nothing in the window.
+func (q *Queries) Service(ctx context.Context, name string, f model.ServiceFilter) (model.ServiceDetail, error) {
+	services, err := q.Services(ctx, f)
+	if err != nil {
+		return model.ServiceDetail{}, err
+	}
+
+	detail := model.ServiceDetail{Range: f.Range}
+	found := false
+	for _, s := range services {
+		if s.Name == name {
+			detail.ServiceSummary = s
+			found = true
+			break
+		}
+	}
+	if !found {
+		return model.ServiceDetail{}, fmt.Errorf("service %q: %w", name, ErrNotFound)
+	}
+
+	if detail.Operations, err = q.Operations(ctx, name, f); err != nil {
+		return model.ServiceDetail{}, err
+	}
+	if detail.Downstreams, err = q.dependencies(ctx, name, f, downstream); err != nil {
+		return model.ServiceDetail{}, err
+	}
+	if detail.Upstreams, err = q.dependencies(ctx, name, f, upstream); err != nil {
+		return model.ServiceDetail{}, err
+	}
+	return detail, nil
+}
+
+// --- topology ---------------------------------------------------------------
+
+func buildTopologyNodesQuery(db string, f model.TopologyFilter) (string, []any) {
+	return buildServicesQuery(db, model.ServiceFilter{Range: f.Range, Environment: f.Environment})
+}
+
+func buildTopologyEdgesQuery(db string, f model.TopologyFilter) (string, []any) {
+	p := &predicates{}
+	p.add("ts >= ? AND ts < ?", f.Range.From, f.Range.To)
+	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
+
+	sql := fmt.Sprintf(`SELECT
+	client_service,
+	server_service,
+	connection_type,
+	sum(calls)  AS calls,
+	sum(errors) AS errors,
+	%s AS latency
+FROM %s.service_edges_1m%s
+GROUP BY client_service, server_service, connection_type
+ORDER BY calls DESC`, latencyLevels, db, p.where())
+
+	return sql, p.args
+}
+
+// Topology returns the service map for a window.
+//
+// Nodes come from the operation rollup and edges from the graph rollup, then
+// any edge endpoint with no rollup of its own is added as infrastructure. That
+// last step is what puts PostgreSQL and Redis on the map: they never emit a
+// span, so the only evidence they exist is that something called them.
+func (q *Queries) Topology(ctx context.Context, f model.TopologyFilter) (model.Topology, error) {
+	services, err := q.Services(ctx, model.ServiceFilter{Range: f.Range, Environment: f.Environment})
+	if err != nil {
+		return model.Topology{}, err
+	}
+
+	topo := model.Topology{
+		Range: f.Range,
+		Nodes: make([]model.TopologyNode, 0, len(services)),
+		Edges: make([]model.TopologyEdge, 0, 16),
+	}
+
+	known := make(map[string]struct{}, len(services))
+	for _, s := range services {
+		known[s.Name] = struct{}{}
+		topo.Nodes = append(topo.Nodes, model.TopologyNode{
+			Name:         s.Name,
+			Kind:         model.NodeService,
+			Environments: s.Environments,
+			LastSeen:     s.LastSeen,
+			RED:          s.RED,
+		})
+	}
+
+	sql, args := buildTopologyEdgesQuery(q.db(), f)
+	rows, err := q.client.Conn.Query(ctx, sql, args...)
+	if err != nil {
+		return model.Topology{}, fmt.Errorf("query topology edges: %w", err)
+	}
+	defer rows.Close()
+
+	// An infrastructure node's RED is the sum of the calls made to it, which is
+	// the only measurement anyone has of it.
+	infra := make(map[string]*model.TopologyNode)
+	for rows.Next() {
+		var (
+			e       model.TopologyEdge
+			calls   uint64
+			errs    uint64
+			latency []float64
+		)
+		if err := rows.Scan(&e.Client, &e.Server, &e.ConnectionType, &calls, &errs, &latency); err != nil {
+			return model.Topology{}, fmt.Errorf("scan topology edge: %w", err)
+		}
+		e.RED = model.NewRED(calls, errs, quantilesFrom(latency), f.Range.Duration())
+		topo.Edges = append(topo.Edges, e)
+
+		if _, ok := known[e.Server]; ok {
+			continue
+		}
+		node, ok := infra[e.Server]
+		if !ok {
+			node = &model.TopologyNode{Name: e.Server, Kind: model.NodeInfrastructure}
+			infra[e.Server] = node
+		}
+		node.Calls += calls
+		node.Errors += errs
+		if e.Latency.P99 > node.Latency.P99 {
+			node.Latency = e.Latency
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return model.Topology{}, err
+	}
+
+	for _, node := range infra {
+		node.RED = model.NewRED(node.Calls, node.Errors, node.Latency, f.Range.Duration())
+		topo.Nodes = append(topo.Nodes, *node)
+	}
+	return topo, nil
+}
+
+// --- traces -----------------------------------------------------------------
+
+// traceIndexColumns is shared by the list and the single-trace lookup so the
+// two can never disagree about what a trace summary contains.
+const traceIndexColumns = `
+	min(t.start_ts)                 AS trace_start,
+	max(t.end_ts)                   AS trace_end,
+	max(t.duration_ns)              AS duration_ns,
+	max(t.root_service)             AS root_service,
+	max(t.root_operation)           AS root_operation,
+	sum(t.span_count)               AS span_count,
+	sum(t.error_count)              AS error_count,
+	groupUniqArrayArray(t.services) AS services,
+	max(t.deployment_env)           AS environment`
+
+func buildTracesQuery(db string, f model.TraceFilter) (string, []any) {
+	// Source columns stay qualified with the table alias. An unqualified
+	// start_ts in WHERE resolves to the aggregate alias in the SELECT list,
+	// and ClickHouse rejects an aggregate in WHERE.
+	where := &predicates{}
+	where.add("t.start_ts >= ? AND t.start_ts < ?", f.Range.From, f.Range.To)
+
+	// Everything else is a property of the whole trace, so it can only be
+	// tested after the group is formed.
+	having := &predicates{}
+	having.addIf(f.Service != "", "has(services, ?)", f.Service)
+	having.addIf(f.Operation != "", "root_operation = ?", f.Operation)
+	having.addIf(f.Environment != "", "environment = ?", f.Environment)
+	having.addIf(f.MinDurationNS > 0, "duration_ns >= ?", f.MinDurationNS)
+	having.addIf(f.Status == model.StatusFilterError, "error_count > 0")
+	having.addIf(f.Status == model.StatusFilterOK, "error_count = 0")
+
+	sql := fmt.Sprintf(`SELECT
+	t.trace_id,%s
+FROM %s.trace_index AS t%s
+GROUP BY t.trace_id%s
+ORDER BY trace_start DESC
+LIMIT ?`, traceIndexColumns, db, where.where(), having.join("HAVING"))
+
+	args := append(where.args, having.args...)
+	return sql, append(args, boundedLimit(f.Limit))
+}
+
+// Traces lists the traces matching a filter, newest first.
+func (q *Queries) Traces(ctx context.Context, f model.TraceFilter) ([]model.TraceSummary, error) {
+	sql, args := buildTracesQuery(q.db(), f)
+
+	rows, err := q.client.Conn.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, fmt.Errorf("query traces: %w", err)
+	}
+	defer rows.Close()
+
+	traces := make([]model.TraceSummary, 0, boundedLimit(f.Limit))
+	for rows.Next() {
+		summary, err := scanTraceSummary(rows)
+		if err != nil {
+			return nil, err
+		}
+		traces = append(traces, summary)
+	}
+	return traces, rows.Err()
+}
+
+// scanner is the subset of driver.Rows and driver.Row that both trace readers
+// need, so the summary is scanned by one function in both paths.
+type scanner interface {
+	Scan(dest ...any) error
+}
+
+func scanTraceSummary(s scanner) (model.TraceSummary, error) {
+	var (
+		summary model.TraceSummary
+		id      []byte
+	)
+	err := s.Scan(&id, &summary.Start, &summary.End, &summary.DurationNS,
+		&summary.RootService, &summary.RootOperation,
+		&summary.SpanCount, &summary.ErrorCount, &summary.Services, &summary.Environment)
+	if err != nil {
+		return model.TraceSummary{}, fmt.Errorf("scan trace: %w", err)
+	}
+	copy(summary.TraceID[:], id)
+	return summary, nil
+}
+
+func buildTraceSummaryQuery(db string) (string, []any) {
+	return fmt.Sprintf(`SELECT
+	t.trace_id,%s
+FROM %s.trace_index AS t
+WHERE t.trace_id = ?
+GROUP BY t.trace_id`, traceIndexColumns, db), nil
+}
+
+func buildTraceSpansQuery(db string, id model.TraceID, window model.TimeRange) (string, []any) {
+	sql := fmt.Sprintf(`SELECT
+	span_id, parent_span_id,
+	service_name, service_version, span_name, toString(span_kind),
+	timestamp, duration_ns,
+	toString(status_code), status_message,
+	http_method, http_route, http_status_code,
+	db_system, db_operation, db_statement,
+	peer_service, span_attrs
+FROM %s.spans
+WHERE trace_id = ?
+  AND timestamp >= fromUnixTimestamp64Nano(?)
+  AND timestamp <= fromUnixTimestamp64Nano(?)
+ORDER BY timestamp
+LIMIT ?`, db)
+
+	// The bounds go over the wire as nanoseconds rather than as time values.
+	// A time parameter binds as DateTime, and comparing that against the
+	// DateTime64(9) column truncates the bound to the second — which silently
+	// drops every span in the last fractional second of the trace.
+	return sql, []any{
+		fixedString(id.Bytes()),
+		window.From.UnixNano(),
+		window.To.UnixNano(),
+		maxTraceSpans,
+	}
+}
+
+// Trace fetches one trace and every span the store kept for it.
+//
+// The window comes from trace_index first. Without it the span scan would have
+// no partition to prune to, because trace_id is not part of the spans sort key.
+func (q *Queries) Trace(ctx context.Context, id model.TraceID) (model.Trace, error) {
+	summarySQL, _ := buildTraceSummaryQuery(q.db())
+
+	summary, err := scanTraceSummary(q.client.Conn.QueryRow(ctx, summarySQL, fixedString(id.Bytes())))
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return model.Trace{}, fmt.Errorf("trace %s: %w", id, ErrNotFound)
+	case err != nil:
+		// A scan failure is a schema problem, not a missing trace. Reporting
+		// it as 404 would send someone hunting for a trace that is right there.
+		return model.Trace{}, fmt.Errorf("trace %s: %w", id, err)
+	case summary.SpanCount == 0:
+		return model.Trace{}, fmt.Errorf("trace %s: %w", id, ErrNotFound)
+	}
+	summary.TraceID = id
+
+	sql, args := buildTraceSpansQuery(q.db(), id, model.TimeRange{From: summary.Start, To: summary.End})
+	rows, err := q.client.Conn.Query(ctx, sql, args...)
+	if err != nil {
+		return model.Trace{}, fmt.Errorf("query spans of trace %s: %w", id, err)
+	}
+	defer rows.Close()
+
+	trace := model.Trace{TraceSummary: summary, Spans: make([]model.TraceSpan, 0, summary.SpanCount)}
+	for rows.Next() {
+		var (
+			s                model.TraceSpan
+			spanID, parentID []byte
+		)
+		err := rows.Scan(&spanID, &parentID,
+			&s.Service, &s.ServiceVersion, &s.Operation, &s.Kind,
+			&s.Start, &s.DurationNS,
+			&s.Status, &s.StatusMessage,
+			&s.HTTPMethod, &s.HTTPRoute, &s.HTTPStatusCode,
+			&s.DBSystem, &s.DBOperation, &s.DBStatement,
+			&s.PeerService, &s.Attributes)
+		if err != nil {
+			return model.Trace{}, fmt.Errorf("scan trace span: %w", err)
+		}
+		copy(s.SpanID[:], spanID)
+		copy(s.ParentSpanID[:], parentID)
+		trace.Spans = append(trace.Spans, s)
+	}
+	return trace, rows.Err()
+}
+
+// --- RED series -------------------------------------------------------------
+
+func buildREDQuery(db string, f model.REDFilter) (string, []any) {
+	kind := f.Kind
+	if kind == "" {
+		kind = model.KindServer.String()
+	}
+	stepSeconds := int64(boundedStep(f.Step).Seconds())
+
+	p := &predicates{}
+	p.add("service_name = ?", f.Service)
+	p.add("span_kind = ?", kind)
+	p.add("ts >= ? AND ts < ?", f.Range.From, f.Range.To)
+	p.addIf(f.Operation != "", "span_name = ?", f.Operation)
+	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
+
+	// The bucket is computed rather than expressed as INTERVAL ? SECOND
+	// because the interval unit is part of the syntax and cannot be bound.
+	sql := fmt.Sprintf(`SELECT
+	toDateTime(intDiv(toUnixTimestamp(ts), ?) * ?) AS bucket,
+	sum(calls)  AS calls,
+	sum(errors) AS errors,
+	%s AS latency
+FROM %s.service_ops_1m%s
+GROUP BY bucket
+ORDER BY bucket`, latencyLevels, db, p.where())
+
+	return sql, append([]any{stepSeconds, stepSeconds}, p.args...)
+}
+
+// RED returns the time series behind a rate/error/duration chart.
+func (q *Queries) RED(ctx context.Context, f model.REDFilter) (model.REDSeries, error) {
+	step := boundedStep(f.Step)
+	sql, args := buildREDQuery(q.db(), f)
+
+	rows, err := q.client.Conn.Query(ctx, sql, args...)
+	if err != nil {
+		return model.REDSeries{}, fmt.Errorf("query red series for %s: %w", f.Service, err)
+	}
+	defer rows.Close()
+
+	series := model.REDSeries{
+		Service:     f.Service,
+		Operation:   f.Operation,
+		Range:       f.Range,
+		StepSeconds: int(step.Seconds()),
+		Points:      make([]model.REDPoint, 0, 64),
+	}
+	for rows.Next() {
+		var (
+			point   model.REDPoint
+			calls   uint64
+			errs    uint64
+			latency []float64
+		)
+		if err := rows.Scan(&point.Timestamp, &calls, &errs, &latency); err != nil {
+			return model.REDSeries{}, fmt.Errorf("scan red point: %w", err)
+		}
+		// Each point's rate is over its own bucket, not the whole range.
+		point.RED = model.NewRED(calls, errs, quantilesFrom(latency), step)
+		series.Points = append(series.Points, point)
+	}
+	return series, rows.Err()
+}
+
+// fixedString binds an identifier to a FixedString column.
+//
+// A []byte argument is sent as Array(UInt8), which ClickHouse refuses to
+// compare with FixedString; the same bytes as a string are accepted. The
+// insert path does not need this because a prepared batch knows the column
+// type in advance, while a query parameter does not.
+func fixedString(b []byte) string { return string(b) }
+
+// quantilesFrom converts the array a t-digest merge returns into named
+// percentiles, tolerating a short array rather than panicking on one.
+func quantilesFrom(values []float64) model.Quantiles {
+	at := func(i int) uint64 {
+		if i >= len(values) || values[i] < 0 {
+			return 0
+		}
+		return uint64(values[i])
+	}
+	return model.Quantiles{P50: at(0), P95: at(1), P99: at(2)}
+}

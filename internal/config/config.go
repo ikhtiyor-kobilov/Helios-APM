@@ -93,6 +93,13 @@ type CollectorConfig struct {
 	TraceAssemblyWindow time.Duration
 	SamplingProbability float64
 	PerServiceRateLimit int
+
+	// ServiceGraphWindow is how long an unmatched span waits for the other
+	// side of its call before the edge is inferred or given up on.
+	ServiceGraphWindow time.Duration
+	// ServiceGraphMaxPending bounds the matcher's memory. It is a cap on
+	// spans held in flight, not a tuning knob for accuracy.
+	ServiceGraphMaxPending int
 }
 
 func Load(lookup LookupFunc) (Config, error) {
@@ -140,6 +147,9 @@ func Load(lookup LookupFunc) (Config, error) {
 			TraceAssemblyWindow: l.dur("HELIOS_TRACE_ASSEMBLY_WINDOW", 10*time.Second),
 			SamplingProbability: l.float("HELIOS_SAMPLING_PROBABILITY", 0.10),
 			PerServiceRateLimit: l.int("HELIOS_PER_SERVICE_RATE_LIMIT", 500),
+
+			ServiceGraphWindow:     l.dur("HELIOS_SERVICE_GRAPH_WINDOW", 10*time.Second),
+			ServiceGraphMaxPending: l.int("HELIOS_SERVICE_GRAPH_MAX_PENDING", 50000),
 		},
 	}
 
@@ -181,6 +191,12 @@ func (c Config) validate() error {
 	}
 	if c.Collector.TraceAssemblyWindow <= 0 {
 		problems = append(problems, "HELIOS_TRACE_ASSEMBLY_WINDOW must be positive")
+	}
+	if c.Collector.ServiceGraphWindow <= 0 {
+		problems = append(problems, "HELIOS_SERVICE_GRAPH_WINDOW must be positive")
+	}
+	if c.Collector.ServiceGraphMaxPending <= 0 {
+		problems = append(problems, "HELIOS_SERVICE_GRAPH_MAX_PENDING must be positive")
 	}
 
 	if len(problems) > 0 {

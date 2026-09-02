@@ -1,0 +1,82 @@
+package api
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+
+	"github.com/helios-io/helios/internal/model"
+)
+
+// errorBody is the one shape every failure takes. A console that has to parse
+// two different error formats will get one of them wrong.
+type errorBody struct {
+	Error errorDetail `json:"error"`
+}
+
+type errorDetail struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+// Error codes returned by the API.
+const (
+	codeBadRequest       = "bad_request"
+	codeNotFound         = "not_found"
+	codeMethodNotAllowed = "method_not_allowed"
+	codeInternal         = "internal"
+)
+
+// httpError is a failure the caller can act on, so its message is safe to
+// return. Anything else becomes a generic 500.
+type httpError struct {
+	status  int
+	code    string
+	message string
+}
+
+func (e *httpError) Error() string { return e.message }
+
+func badRequest(format string, args ...any) *httpError {
+	return &httpError{status: http.StatusBadRequest, code: codeBadRequest, message: fmt.Sprintf(format, args...)}
+}
+
+func notFound(format string, args ...any) *httpError {
+	return &httpError{status: http.StatusNotFound, code: codeNotFound, message: fmt.Sprintf(format, args...)}
+}
+
+// writeJSON sends a value as the whole response body.
+func writeJSON(w http.ResponseWriter, status int, payload any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	if err := json.NewEncoder(w).Encode(payload); err != nil {
+		// The status line is already gone; all that is left is to stop.
+		slog.Default().Warn("response encode failed", "error", err)
+	}
+}
+
+func writeError(w http.ResponseWriter, status int, code, message string) {
+	writeJSON(w, status, errorBody{Error: errorDetail{Code: code, Message: message}})
+}
+
+// respondError maps an error to a status.
+//
+// Only errors the API constructed itself reach the caller intact. A store
+// failure carries connection strings and table names, so it goes to the log and
+// the caller gets a sentence that says something broke.
+func (s *Server) respondError(w http.ResponseWriter, r *http.Request, err error) {
+	var apiErr *httpError
+	switch {
+	case errors.As(err, &apiErr):
+		writeError(w, apiErr.status, apiErr.code, apiErr.message)
+	case errors.Is(err, model.ErrNotFound):
+		writeError(w, http.StatusNotFound, codeNotFound, "not found")
+	default:
+		s.logger.Error("request failed",
+			"method", r.Method, "path", r.URL.Path, "error", err)
+		writeError(w, http.StatusInternalServerError, codeInternal,
+			"the request could not be completed")
+	}
+}
