@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/helios-io/helios/internal/auth"
 	"github.com/helios-io/helios/internal/model"
 )
 
@@ -58,6 +59,15 @@ type Options struct {
 	Logger      *slog.Logger
 	CORSOrigins []string
 	Version     string
+
+	// Auth resolves credentials. It is optional, and a nil one serves every
+	// route unauthenticated — which is what the existing handler tests and
+	// HELIOS_AUTH_ENABLED=false rely on. Whether identity is actually enforced
+	// is the Authenticator's own configuration, so there is one answer to
+	// "is auth on" rather than two that can disagree.
+	Auth *auth.Authenticator
+	// Audit receives a row per mutating request. Nil discards them.
+	Audit auth.AuditSink
 	// Now is injectable so a test can assert the default time window instead
 	// of guessing at it.
 	Now func() time.Time
@@ -82,7 +92,12 @@ type Server struct {
 	// a different IP from every network — without an allow-list entry per
 	// address.
 	anyOrigin bool
-	handler   http.Handler
+
+	auth        *auth.Authenticator
+	audit       auth.AuditSink
+	authEnabled bool
+
+	handler http.Handler
 }
 
 func NewServer(opts Options) (*Server, error) {
@@ -96,7 +111,14 @@ func NewServer(opts Options) (*Server, error) {
 		opts.Now = time.Now
 	}
 
+	if opts.Audit == nil {
+		opts.Audit = auth.NopAudit{}
+	}
+
 	s := &Server{
+		auth:        opts.Auth,
+		audit:       opts.Audit,
+		authEnabled: opts.Auth != nil && opts.Auth.Config().Enabled,
 		store:       opts.Store,
 		rca:         opts.RCA,
 		changes:     opts.Changes,
@@ -114,7 +136,11 @@ func NewServer(opts Options) (*Server, error) {
 		s.origins[origin] = struct{}{}
 	}
 
-	s.handler = s.recover(s.logRequests(secureHeaders(s.cors(s.routes()))))
+	if !s.authEnabled {
+		s.logger.Warn("authentication is disabled: every endpoint is served to anyone who can reach it")
+	}
+
+	s.handler = s.recover(s.logRequests(secureHeaders(s.cors(s.authenticate(s.routes())))))
 	return s, nil
 }
 
@@ -123,17 +149,23 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.handler.S
 func (s *Server) routes() http.Handler {
 	mux := http.NewServeMux()
 
-	s.route(mux, http.MethodGet, "/api/v1/health", s.handleHealth)
-	s.route(mux, http.MethodGet, "/api/v1/services", s.handleServices)
-	s.route(mux, http.MethodGet, "/api/v1/services/{name}", s.handleService)
-	s.route(mux, http.MethodGet, "/api/v1/topology", s.handleTopology)
-	s.route(mux, http.MethodGet, "/api/v1/traces", s.handleTraces)
-	s.route(mux, http.MethodGet, "/api/v1/traces/{id}", s.handleTrace)
-	s.route(mux, http.MethodGet, "/api/v1/metrics/red", s.handleRED)
-	s.route(mux, http.MethodPost, "/api/v1/rca", s.handleRCA)
-	s.route(mux, http.MethodGet, "/api/v1/changes", s.handleChanges)
-	s.route(mux, http.MethodPost, "/api/v1/ingest/changes", s.handleIngestChange)
-	s.route(mux, http.MethodGet, "/api/v1/stream", s.handleStream)
+	// A health check that needs a credential is a health check that pages when
+	// the credential expires, so it is the one public route.
+	s.route(mux, http.MethodGet, "/api/v1/health", "", s.handleHealth)
+
+	s.route(mux, http.MethodGet, "/api/v1/services", auth.PermTelemetryRead, s.handleServices)
+	s.route(mux, http.MethodGet, "/api/v1/services/{name}", auth.PermTelemetryRead, s.handleService)
+	s.route(mux, http.MethodGet, "/api/v1/topology", auth.PermTelemetryRead, s.handleTopology)
+	s.route(mux, http.MethodGet, "/api/v1/traces", auth.PermTelemetryRead, s.handleTraces)
+	s.route(mux, http.MethodGet, "/api/v1/traces/{id}", auth.PermTelemetryRead, s.handleTrace)
+	s.route(mux, http.MethodGet, "/api/v1/metrics/red", auth.PermTelemetryRead, s.handleRED)
+	s.route(mux, http.MethodGet, "/api/v1/stream", auth.PermTelemetryRead, s.handleStream)
+	s.route(mux, http.MethodPost, "/api/v1/rca", auth.PermRCARun, s.handleRCA)
+	s.route(mux, http.MethodGet, "/api/v1/changes", auth.PermChangesRead, s.handleChanges)
+	s.route(mux, http.MethodPost, "/api/v1/ingest/changes", auth.PermIngestWrite, s.handleIngestChange)
+
+	s.authRoutes(mux)
+	s.adminRoutes(mux)
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, codeNotFound, "no such endpoint: "+r.URL.Path)
@@ -148,8 +180,8 @@ func (s *Server) routes() http.Handler {
 // The second registration is what keeps a wrong method a 405: without it the
 // catch-all below would claim the request and report the path as missing, when
 // the path is right and only the verb is wrong.
-func (s *Server) route(mux *http.ServeMux, method, pattern string, h handlerFunc) {
-	mux.Handle(method+" "+pattern, s.handle(h))
+func (s *Server) route(mux *http.ServeMux, method, pattern string, perm auth.Permission, h handlerFunc) {
+	mux.Handle(method+" "+pattern, s.audited(method, pattern, s.require(perm, s.handle(h))))
 	mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Allow", method)
 		writeError(w, http.StatusMethodNotAllowed, codeMethodNotAllowed,
@@ -186,12 +218,15 @@ func (s *Server) cors(next http.Handler) http.Handler {
 		origin := r.Header.Get("Origin")
 		if _, ok := s.origins[origin]; (ok || s.anyOrigin) && origin != "" {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
+			// Without this the console cannot send its session cookie to an
+			// API on another origin, which is exactly the development setup.
+			w.Header().Set("Access-Control-Allow-Credentials", "true")
 			w.Header().Add("Vary", "Origin")
 		}
 
 		if r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != "" {
-			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, "+auth.CSRFHeader)
 			w.Header().Set("Access-Control-Max-Age", "600")
 			w.WriteHeader(http.StatusNoContent)
 			return
