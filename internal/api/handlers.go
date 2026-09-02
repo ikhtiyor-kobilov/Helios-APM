@@ -42,6 +42,9 @@ func (s *Server) handleService(w http.ResponseWriter, r *http.Request) error {
 	if name == "" {
 		return badRequest("a service name is required")
 	}
+	if err := requireServiceInScope(r, name); err != nil {
+		return err
+	}
 
 	filter, err := serviceFilter(r, s.now())
 	if err != nil {
@@ -105,14 +108,21 @@ func (s *Server) handleTraces(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
+	if service := q.Get("service"); service != "" {
+		if err := requireServiceInScope(r, service); err != nil {
+			return err
+		}
+	}
+
 	traces, err := s.store.Traces(r.Context(), model.TraceFilter{
-		Range:         window,
-		Service:       q.Get("service"),
-		Operation:     q.Get("operation"),
-		Environment:   q.Get("env"),
-		MinDurationNS: minDuration,
-		Status:        status,
-		Limit:         limit,
+		Range:           window,
+		Service:         q.Get("service"),
+		Operation:       q.Get("operation"),
+		Environment:     q.Get("env"),
+		MinDurationNS:   minDuration,
+		Status:          status,
+		Limit:           limit,
+		AllowedServices: principal(r).AllowedServices(),
 	})
 	if err != nil {
 		return err
@@ -142,6 +152,17 @@ func (s *Server) handleTrace(w http.ResponseWriter, r *http.Request) error {
 	if trace.Spans == nil {
 		trace.Spans = []model.TraceSpan{}
 	}
+	// A trace spans services by nature. A scoped caller may open one that
+	// touches a service they are allowed to see, and the spans belonging to
+	// the others are removed rather than the whole trace being refused —
+	// refusing it would hide the half of the incident that is theirs.
+	if allowed := principal(r).AllowedServices(); allowed != nil {
+		visible, ok := scopeTrace(trace, allowed)
+		if !ok {
+			return notFound("no such trace")
+		}
+		trace = visible
+	}
 
 	writeJSON(w, http.StatusOK, trace)
 	return nil
@@ -154,6 +175,9 @@ func (s *Server) handleRED(w http.ResponseWriter, r *http.Request) error {
 	service := q.Get("service")
 	if service == "" {
 		return badRequest("service is required")
+	}
+	if err := requireServiceInScope(r, service); err != nil {
+		return err
 	}
 
 	window, err := parseTimeRange(q, s.now())

@@ -9,6 +9,14 @@ import (
 	"github.com/helios-io/helios/internal/model"
 )
 
+// stubAnalyzer answers every RCA request, so a scope test can assert that a
+// request was refused before it reached one rather than because none existed.
+type stubAnalyzer struct{}
+
+func (stubAnalyzer) Analyze(_ context.Context, req model.RCARequest) (model.RCAResult, error) {
+	return model.RCAResult{Symptom: req.Symptom}, nil
+}
+
 // memoryDirectory is an in-memory auth.Directory. The identity middleware is
 // HTTP logic and is exercised without a database, the way the handler tests are
 // exercised without ClickHouse.

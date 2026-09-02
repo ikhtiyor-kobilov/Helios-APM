@@ -46,6 +46,12 @@ func (s *Server) handleRCA(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	// Root cause analysis walks the dependency graph outward from the symptom,
+	// so a scoped caller asking about a service they cannot see would be
+	// handed the neighbourhood of one.
+	if err := requireServiceInScope(r, req.Symptom.Service); err != nil {
+		return err
+	}
 
 	result, err := s.rca.Analyze(r.Context(), req)
 	if err != nil {

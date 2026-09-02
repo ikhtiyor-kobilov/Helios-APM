@@ -180,5 +180,73 @@ func serviceFilter(r *http.Request, now time.Time) (model.ServiceFilter, error) 
 	if err != nil {
 		return model.ServiceFilter{}, err
 	}
-	return model.ServiceFilter{Range: window, Environment: q.Get("env")}, nil
+	return model.ServiceFilter{
+		Range:           window,
+		Environment:     q.Get("env"),
+		AllowedServices: principal(r).AllowedServices(),
+	}, nil
+}
+
+// requireServiceInScope refuses a request that names a service the caller may
+// not see.
+//
+// It answers 404 rather than 403 for the same reason a foreign session id
+// does: telling somebody that a service exists but is not theirs is telling
+// them it exists.
+func requireServiceInScope(r *http.Request, name string) error {
+	allowed := principal(r).AllowedServices()
+	if allowed == nil {
+		return nil
+	}
+	for _, s := range allowed {
+		if s == name {
+			return nil
+		}
+	}
+	return notFound("no such service: %s", name)
+}
+
+// scopeTrace removes the spans of services the caller may not see.
+//
+// The second return is false when nothing is left to show, which the handler
+// reports as a missing trace: a caller who may see none of a trace's services
+// has no business knowing the trace id was real.
+func scopeTrace(trace model.Trace, allowed []string) (model.Trace, bool) {
+	permitted := make(map[string]struct{}, len(allowed))
+	for _, name := range allowed {
+		permitted[name] = struct{}{}
+	}
+
+	spans := make([]model.TraceSpan, 0, len(trace.Spans))
+	for _, span := range trace.Spans {
+		if _, ok := permitted[span.Service]; ok {
+			spans = append(spans, span)
+		}
+	}
+	if len(spans) == 0 {
+		return model.Trace{}, false
+	}
+
+	// The summary is recomputed from what is left rather than kept, so the
+	// span count and the service list describe the response instead of the
+	// trace the caller was not shown.
+	services := make([]string, 0, len(trace.Services))
+	for _, name := range trace.Services {
+		if _, ok := permitted[name]; ok {
+			services = append(services, name)
+		}
+	}
+	trace.Spans = spans
+	trace.Services = services
+	trace.SpanCount = uint64(len(spans))
+
+	var errorCount uint64
+	for _, span := range spans {
+		if span.Status == model.StatusError.String() {
+			errorCount++
+		}
+	}
+	trace.ErrorCount = errorCount
+
+	return trace, true
 }

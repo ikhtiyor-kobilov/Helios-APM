@@ -72,6 +72,49 @@ func (p *predicates) addIf(cond bool, clause string, args ...any) {
 	}
 }
 
+// addScope restricts a column to the services a principal may see.
+//
+// Nil is unrestricted and adds nothing. An empty non-nil slice is a caller
+// scoped to no services at all, which must match no rows rather than be
+// skipped — skipping it would turn "sees nothing" into "sees everything".
+//
+// The list is expanded into one placeholder per value rather than bound as a
+// slice, so the generated SQL is the same shape whatever the driver does with
+// array arguments.
+func (p *predicates) addScope(column string, services []string) {
+	if services == nil {
+		return
+	}
+	if len(services) == 0 {
+		p.add("1 = 0")
+		return
+	}
+
+	args := make([]any, len(services))
+	for i, name := range services {
+		args[i] = name
+	}
+	p.add(column+" IN ("+strings.TrimSuffix(strings.Repeat("?, ", len(services)), ", ")+")", args...)
+}
+
+// addScopeAny restricts a row whose subject is an array of services — a trace
+// touches several — to those overlapping the caller's scope.
+func (p *predicates) addScopeAny(column string, services []string) {
+	if services == nil {
+		return
+	}
+	if len(services) == 0 {
+		p.add("1 = 0")
+		return
+	}
+
+	args := make([]any, len(services))
+	for i, name := range services {
+		args[i] = name
+	}
+	p.add("hasAny("+column+", ["+strings.TrimSuffix(strings.Repeat("?, ", len(services)), ", ")+"])", args...)
+}
+
 func (p *predicates) join(keyword string) string {
 	if len(p.clauses) == 0 {
 		return ""
@@ -112,6 +155,7 @@ func buildServicesQuery(db string, f model.ServiceFilter) (string, []any) {
 	p.add("span_kind = 'server'")
 	p.add("ts >= ? AND ts < ?", f.Range.From, f.Range.To)
 	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
+	p.addScope("service_name", f.AllowedServices)
 
 	sql := fmt.Sprintf(`SELECT
 	service_name,
@@ -222,6 +266,9 @@ func buildDependenciesQuery(db, service string, f model.ServiceFilter, dir direc
 	p.add(self+" = ?", service)
 	p.add("ts >= ? AND ts < ?", f.Range.From, f.Range.To)
 	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
+	// The peer is a service name, so listing it to somebody who may not see
+	// that service tells them it exists.
+	p.addScope(peer, f.AllowedServices)
 
 	sql := fmt.Sprintf(`SELECT
 	%s AS peer,
@@ -298,13 +345,19 @@ func (q *Queries) Service(ctx context.Context, name string, f model.ServiceFilte
 // --- topology ---------------------------------------------------------------
 
 func buildTopologyNodesQuery(db string, f model.TopologyFilter) (string, []any) {
-	return buildServicesQuery(db, model.ServiceFilter{Range: f.Range, Environment: f.Environment})
+	return buildServicesQuery(db, model.ServiceFilter{
+		Range: f.Range, Environment: f.Environment, AllowedServices: f.AllowedServices,
+	})
 }
 
 func buildTopologyEdgesQuery(db string, f model.TopologyFilter) (string, []any) {
 	p := &predicates{}
 	p.add("ts >= ? AND ts < ?", f.Range.From, f.Range.To)
 	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
+	// Both ends: an edge with one end outside the scope would name a service
+	// the caller is not allowed to know exists.
+	p.addScope("client_service", f.AllowedServices)
+	p.addScope("server_service", f.AllowedServices)
 
 	sql := fmt.Sprintf(`SELECT
 	client_service,
@@ -429,6 +482,11 @@ func buildTracesQuery(db string, f model.TraceFilter) (string, []any) {
 	having.addIf(f.MinDurationNS > 0, "duration_ns >= ?", f.MinDurationNS)
 	having.addIf(f.Status == model.StatusFilterError, "error_count > 0")
 	having.addIf(f.Status == model.StatusFilterOK, "error_count = 0")
+	// A trace spans services by nature, so the rule is overlap rather than
+	// containment: a scoped caller may open a trace that touches at least one
+	// service they are allowed to see. The spans of the others are removed at
+	// the API, not here.
+	having.addScopeAny("services", f.AllowedServices)
 
 	sql := fmt.Sprintf(`SELECT
 	t.trace_id,%s

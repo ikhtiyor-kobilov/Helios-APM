@@ -71,6 +71,9 @@ func (s *Server) handleStream(w http.ResponseWriter, r *http.Request) error {
 
 	out := &sse{w: w, flusher: flusher}
 	state := &streamState{lastChangeID: lastEventID(r)}
+	// Resolved once: the stream outlives many ticks, and re-reading the scope
+	// on each of them would put a control-plane query on a timer.
+	allowed := principal(r).AllowedServices()
 
 	out.event("hello", "", map[string]any{
 		"version":          s.version,
@@ -81,7 +84,7 @@ func (s *Server) handleStream(w http.ResponseWriter, r *http.Request) error {
 
 	// Send the current state at once: a client that had to wait a full
 	// interval for its first frame would render an empty page for ten seconds.
-	s.publish(r.Context(), out, state, env)
+	s.publish(r.Context(), out, state, env, allowed)
 
 	ticker := time.NewTicker(s.streamInterval())
 	defer ticker.Stop()
@@ -93,7 +96,7 @@ func (s *Server) handleStream(w http.ResponseWriter, r *http.Request) error {
 		case <-r.Context().Done():
 			return nil
 		case <-ticker.C:
-			s.publish(r.Context(), out, state, env)
+			s.publish(r.Context(), out, state, env, allowed)
 		case <-beat.C:
 			out.comment("heartbeat")
 		}
@@ -120,11 +123,13 @@ func (s *Server) streamInterval() time.Duration {
 // than ending the stream: ClickHouse being briefly unavailable should not
 // disconnect every console in the building, and a silent stream would look
 // alive while going stale.
-func (s *Server) publish(ctx context.Context, out *sse, state *streamState, env string) {
+func (s *Server) publish(ctx context.Context, out *sse, state *streamState, env string, allowed []string) {
 	now := s.now()
 	window := model.TimeRange{From: now.Add(-streamWindow), To: now}
 
-	services, err := s.store.Services(ctx, model.ServiceFilter{Range: window, Environment: env})
+	services, err := s.store.Services(ctx, model.ServiceFilter{
+		Range: window, Environment: env, AllowedServices: allowed,
+	})
 	if err != nil {
 		if ctx.Err() != nil {
 			return
