@@ -224,3 +224,9 @@ type REDSeries struct {
 // It lives here because both the store that raises it and the API that turns
 // it into a 404 need it, and neither should have to import the other.
 var ErrNotFound = errors.New("not found")
+
+// ErrConflict means the write would collide with something already stored — a
+// second account on one email address, a second team on one slug. It is
+// separate from a validation error because the request was well formed and the
+// caller can act on it, which is a 409 rather than a 400.
+var ErrConflict = errors.New("already exists")
