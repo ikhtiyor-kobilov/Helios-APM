@@ -1,0 +1,415 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router'
+
+import { ApiError, getTrace } from '../lib/api'
+import type { Trace } from '../lib/api'
+import { useResource } from '../hooks/useResource'
+import { buildWaterfall, visibleRows } from '../trace/waterfall'
+import type { WaterfallRow } from '../trace/waterfall'
+import { serviceColors } from '../trace/colors'
+import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner, Stat } from '../ui/primitives'
+import { formatClock, formatCount, formatDurationNs, formatPercent } from '../lib/format'
+import './trace.css'
+
+/*
+ * One trace, as a waterfall.
+ *
+ * The bar is the whole point: a list of durations tells you which span was
+ * slow, and only the layout tells you whether the slow span was waiting on a
+ * child or working. Depth is indentation, time is horizontal, and the two
+ * together are the explanation.
+ *
+ * The selected span lives in the URL next to the trace id, so the link someone
+ * pastes into an incident channel opens on the span they were looking at.
+ */
+
+const RULER_TICKS = 4
+
+export function TraceDetail() {
+  const { traceId = '' } = useParams()
+  const { search } = useLocation()
+  const [params, setParams] = useSearchParams()
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
+
+  // A trace never changes once it is stored, so this one is fetched and not
+  // polled: re-asking every ten seconds would be a query for an answer that
+  // cannot have moved.
+  const trace = useResource<Trace>((signal) => getTrace(traceId, signal), [traceId])
+
+  const waterfall = useMemo(() => buildWaterfall(trace.data?.spans ?? []), [trace.data])
+  const colors = useMemo(() => serviceColors(waterfall.services), [waterfall.services])
+  const rows = useMemo(() => visibleRows(waterfall.rows, collapsed), [waterfall.rows, collapsed])
+
+  const selectedId = params.get('span')
+  const selected = useMemo(
+    () => waterfall.rows.find((row) => row.span.span_id === selectedId) ?? null,
+    [waterfall.rows, selectedId],
+  )
+
+  const select = useCallback(
+    (spanId: string | null) => {
+      setParams(
+        (previous) => {
+          const next = new URLSearchParams(previous)
+          if (spanId) next.set('span', spanId)
+          else next.delete('span')
+          return next
+        },
+        { replace: true },
+      )
+    },
+    [setParams],
+  )
+
+  const toggle = useCallback((spanId: string) => {
+    setCollapsed((previous) => {
+      const next = new Set(previous)
+      if (next.has(spanId)) next.delete(spanId)
+      else next.add(spanId)
+      return next
+    })
+  }, [])
+
+  // Bring a span chosen from the header — or arrived at by link — into view.
+  // Optional call: scrolling is a convenience, and an environment without it
+  // must still render the trace.
+  useEffect(() => {
+    if (!selectedId) return
+    const element = document.getElementById(`span-${selectedId}`)
+    element?.scrollIntoView?.({ block: 'nearest' })
+  }, [selectedId, rows])
+
+  const firstError = waterfall.rows.find((row) => row.hasError)
+
+  if (trace.loading) {
+    return (
+      <>
+        <PageHeader title="Trace" />
+        <Panel>
+          <Spinner label="Loading the trace" />
+        </Panel>
+      </>
+    )
+  }
+
+  if (trace.error) {
+    const missing = trace.error instanceof ApiError && trace.error.status === 404
+    return (
+      <>
+        <PageHeader title="Trace" meta={<span className="mono">{traceId}</span>} />
+        <Panel>
+          {missing ? (
+            <EmptyState
+              title="No trace with that id"
+              hint="Only sampled traces are stored, and they are kept for seven days. The link may be older than the retention window."
+            />
+          ) : (
+            <ErrorState error={trace.error} onRetry={trace.reload} />
+          )}
+        </Panel>
+      </>
+    )
+  }
+
+  const summary = trace.data
+
+  return (
+    <>
+      <PageHeader
+        title={
+          <>
+            {summary?.root_service}
+            <span className="page-title-sub">{summary?.root_operation}</span>
+          </>
+        }
+        meta={
+          <>
+            <span className="mono">{traceId}</span>
+            {summary?.environment && <Pill>{summary.environment}</Pill>}
+            <span>{formatClock(summary?.start ?? '')}</span>
+          </>
+        }
+        actions={
+          <>
+            {firstError && (
+              <button type="button" className="button" onClick={() => select(firstError.span.span_id)}>
+                First error
+              </button>
+            )}
+            <Link
+              className="button"
+              to={{ pathname: '/traces', search: search || undefined }}
+            >
+              Back to traces
+            </Link>
+          </>
+        }
+      />
+
+      <div className="stat-row">
+        <Stat label="Duration" value={formatDurationNs(summary?.duration_ns ?? 0)} hint="root to last span" />
+        <Stat
+          label="Spans"
+          value={formatCount(waterfall.rows.length)}
+          hint={`${waterfall.services.length} services`}
+        />
+        <Stat
+          label="Errors"
+          value={formatCount(waterfall.errorCount)}
+          hint={
+            waterfall.rows.length > 0
+              ? `${formatPercent(waterfall.errorCount / waterfall.rows.length)} of spans`
+              : undefined
+          }
+          tone={waterfall.errorCount > 0 ? 'error' : 'ok'}
+        />
+        <Stat label="Depth" value={String(waterfall.maxDepth + 1)} hint="levels of nesting" />
+      </div>
+
+      <div className="trace-layout">
+        <Panel
+          title="Waterfall"
+          subtitle="Position is time, indentation is the call it was made from"
+          flush
+        >
+          {rows.length === 0 ? (
+            <EmptyState
+              title="This trace has no spans"
+              hint="The trace index knows it, but its spans have aged out of the span table."
+            />
+          ) : (
+            <div className="wf">
+              <Ruler durationNs={waterfall.durationNs} />
+              <ul className="wf-rows" aria-label="Spans, deepest call last">
+                {rows.map((row) => (
+                  <Row
+                    key={row.span.span_id}
+                    row={row}
+                    color={colors.get(row.span.service) ?? 'var(--idle)'}
+                    selected={row.span.span_id === selectedId}
+                    collapsed={collapsed.has(row.span.span_id)}
+                    onSelect={select}
+                    onToggle={toggle}
+                  />
+                ))}
+              </ul>
+            </div>
+          )}
+        </Panel>
+
+        <aside className="trace-detail">
+          {selected ? (
+            <SpanDetail row={selected} search={search} durationNs={waterfall.durationNs} />
+          ) : (
+            <div className="trace-detail-empty">
+              <p className="trace-detail-title">No span selected</p>
+              <p>
+                Pick a bar to see its attributes, its own time and the call it was made from.
+                {waterfall.errorCount > 0 && ' Failed spans are marked in red.'}
+              </p>
+            </div>
+          )}
+        </aside>
+      </div>
+    </>
+  )
+}
+
+function Ruler({ durationNs }: { durationNs: number }) {
+  const ticks = Array.from({ length: RULER_TICKS + 1 }, (_, index) => index / RULER_TICKS)
+  return (
+    <div className="wf-ruler" aria-hidden="true">
+      <div className="wf-ruler-label" />
+      <div className="wf-ruler-track">
+        {ticks.map((fraction) => (
+          <span key={fraction} className="wf-tick" style={{ left: `${fraction * 100}%` }}>
+            {formatDurationNs(durationNs * fraction)}
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function Row({
+  row,
+  color,
+  selected,
+  collapsed,
+  onSelect,
+  onToggle,
+}: {
+  row: WaterfallRow
+  color: string
+  selected: boolean
+  collapsed: boolean
+  onSelect: (id: string | null) => void
+  onToggle: (id: string) => void
+}) {
+  const { span } = row
+  // A span far shorter than the trace still has to be clickable, so the bar
+  // has a floor. It is drawn in the same place either way, so the floor
+  // changes what can be hit, not where the span appears to start.
+  const width = Math.max(row.width * 100, 0.4)
+
+  return (
+    <li
+      id={`span-${span.span_id}`}
+      className={rowClass(row, selected)}
+      style={{ '--depth': row.depth } as React.CSSProperties}
+    >
+      <div className="wf-label">
+        {row.childCount > 0 ? (
+          <button
+            type="button"
+            className="wf-toggle"
+            aria-expanded={!collapsed}
+            aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${span.operation}`}
+            onClick={() => onToggle(span.span_id)}
+          >
+            <span aria-hidden="true">{collapsed ? '▸' : '▾'}</span>
+          </button>
+        ) : (
+          <span className="wf-toggle wf-toggle-empty" aria-hidden="true" />
+        )}
+
+        <button type="button" className="wf-name" onClick={() => onSelect(span.span_id)}>
+          <i className="wf-swatch" style={{ background: color }} aria-hidden="true" />
+          <span className="wf-service">{span.service}</span>
+          <span className="wf-operation">{span.operation}</span>
+          {row.orphan && (
+            <span className="wf-flag" title="This span's parent is not in the trace">
+              detached
+            </span>
+          )}
+        </button>
+      </div>
+
+      <button
+        type="button"
+        className="wf-track"
+        onClick={() => onSelect(span.span_id)}
+        aria-label={`${span.operation}, ${formatDurationNs(span.duration_ns)}${
+          row.hasError ? ', failed' : ''
+        }`}
+      >
+        <span
+          className="wf-bar"
+          style={{ left: `${row.offset * 100}%`, width: `${width}%`, background: color }}
+        />
+        <span className="wf-bar-label" style={{ left: `${row.offset * 100}%` }}>
+          {formatDurationNs(span.duration_ns)}
+        </span>
+      </button>
+    </li>
+  )
+}
+
+function rowClass(row: WaterfallRow, selected: boolean): string {
+  const classes = ['wf-row']
+  if (selected) classes.push('wf-row-selected')
+  if (row.hasError) classes.push('wf-row-error')
+  return classes.join(' ')
+}
+
+function SpanDetail({
+  row,
+  search,
+  durationNs,
+}: {
+  row: WaterfallRow
+  search: string
+  durationNs: number
+}) {
+  const { span } = row
+  const attributes = Object.entries(span.attributes ?? {}).sort(([a], [b]) => a.localeCompare(b))
+
+  return (
+    <>
+      <header className="trace-detail-head">
+        <h2 className="trace-detail-name">{span.operation}</h2>
+        <div className="trace-detail-tags">
+          <Link
+            className="cell-link"
+            to={{ pathname: `/services/${encodeURIComponent(span.service)}`, search }}
+          >
+            {span.service}
+          </Link>
+          <Pill>{span.kind}</Pill>
+          {span.service_version && <Pill>{span.service_version}</Pill>}
+          {row.hasError && <span className="trace-detail-error">failed</span>}
+        </div>
+        {span.status_message && <p className="trace-detail-message">{span.status_message}</p>}
+      </header>
+
+      <dl className="trace-detail-grid">
+        <Field label="Duration" value={formatDurationNs(span.duration_ns)} />
+        <Field label="Self time" value={formatDurationNs(row.selfNs)} />
+        <Field label="Starts at" value={`+${formatDurationNs(row.startNs)}`} />
+        <Field
+          label="Share of trace"
+          value={durationNs > 0 ? formatPercent(span.duration_ns / durationNs) : '—'}
+        />
+        <Field label="Children" value={String(row.childCount)} />
+        <Field label="Span" value={span.span_id} mono />
+      </dl>
+
+      {(span.http_method || span.http_route || span.http_status_code) && (
+        <Section title="HTTP">
+          <Field label="Method" value={span.http_method ?? '—'} />
+          <Field label="Route" value={span.http_route ?? '—'} />
+          <Field label="Status" value={span.http_status_code ? String(span.http_status_code) : '—'} />
+        </Section>
+      )}
+
+      {(span.db_system || span.db_operation || span.db_statement) && (
+        <Section title="Database">
+          <Field label="System" value={span.db_system ?? '—'} />
+          <Field label="Operation" value={span.db_operation ?? '—'} />
+          {span.db_statement && (
+            <div className="trace-statement">
+              <dt>Statement</dt>
+              <dd>
+                <code>{span.db_statement}</code>
+              </dd>
+            </div>
+          )}
+        </Section>
+      )}
+
+      {span.peer_service && (
+        <Section title="Peer">
+          <Field label="Service" value={span.peer_service} />
+        </Section>
+      )}
+
+      {attributes.length > 0 && (
+        <Section title="Attributes">
+          {attributes.map(([key, value]) => (
+            <Field key={key} label={key} value={value} mono />
+          ))}
+        </Section>
+      )}
+    </>
+  )
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="trace-section">
+      <h3 className="trace-section-title">{title}</h3>
+      <dl className="trace-detail-grid">{children}</dl>
+    </section>
+  )
+}
+
+function Field({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+  return (
+    <div className="trace-field">
+      <dt>{label}</dt>
+      <dd className={mono ? 'mono' : undefined} title={value}>
+        {value}
+      </dd>
+    </div>
+  )
+}

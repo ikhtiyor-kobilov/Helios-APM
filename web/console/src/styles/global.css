@@ -33,6 +33,14 @@ th.num {
   font-feature-settings: "tnum" 1;
 }
 
+/* Identifiers rather than quantities: hex ids, attribute values, statements.
+   Monospaced for the same reason, without the tabular figures. */
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  word-break: break-all;
+}
+
 a {
   color: var(--plasma-300);
   text-decoration: none;
@@ -77,6 +85,21 @@ button {
 *::-webkit-scrollbar-thumb:hover {
   background: #48587a;
   background-clip: padding-box;
+}
+
+/* Content for assistive technology only: a table caption, or the numbers
+   behind a chart. Kept here rather than beside one component because more than
+   one of them needs it. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

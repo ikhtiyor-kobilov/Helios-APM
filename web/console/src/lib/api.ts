@@ -101,6 +101,47 @@ export interface TracesResponse {
   traces: TraceSummary[]
 }
 
+/** One span as the waterfall draws it. The API sends the fields that explain a
+ *  slow or failed call, not the whole span: a thousand-span trace carrying every
+ *  resource attribute would be megabytes to render one screen. */
+export interface TraceSpan {
+  span_id: string
+  /** Empty on a root span, and on one whose parent was not sampled. */
+  parent_span_id: string
+  service: string
+  service_version: string
+  operation: string
+  kind: string
+  start: string
+  duration_ns: number
+  status: string
+  status_message?: string
+  http_method?: string
+  http_route?: string
+  http_status_code?: number
+  db_system?: string
+  db_operation?: string
+  db_statement?: string
+  peer_service?: string
+  attributes?: Record<string, string> | null
+}
+
+export interface Trace extends TraceSummary {
+  spans: TraceSpan[]
+}
+
+export interface REDPoint extends RED {
+  timestamp: string
+}
+
+export interface REDSeries {
+  service: string
+  operation?: string
+  range: TimeRangeJSON
+  step_seconds: number
+  points: REDPoint[]
+}
+
 export interface Health {
   status: string
   version: string
@@ -205,4 +246,22 @@ export interface TraceQuery extends WindowParams {
 
 export function getTraces(query: TraceQuery, signal?: AbortSignal): Promise<TracesResponse> {
   return apiGet<TracesResponse>('/traces', { params: { ...query }, ...(signal ? { signal } : {}) })
+}
+
+export function getTrace(id: string, signal?: AbortSignal): Promise<Trace> {
+  return apiGet<Trace>(`/traces/${encodeURIComponent(id)}`, signal ? { signal } : {})
+}
+
+export interface REDQuery extends WindowParams {
+  service: string
+  operation?: string
+  /** Span kind the series covers. The API defaults to `server`: a service's own
+   *  throughput is what was asked of it, not what it asked of others. */
+  kind?: string
+  /** Bucket width, as a Go duration such as `30s`. */
+  step?: string
+}
+
+export function getRED(query: REDQuery, signal?: AbortSignal): Promise<REDSeries> {
+  return apiGet<REDSeries>('/metrics/red', { params: { ...query }, ...(signal ? { signal } : {}) })
 }

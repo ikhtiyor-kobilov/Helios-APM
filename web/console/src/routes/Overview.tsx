@@ -180,7 +180,7 @@ export function Overview() {
 
       <Panel
         title="Service registry"
-        subtitle="Click a service to focus it on the map."
+        subtitle="Click a service for its charts, operations and neighbours."
         flush
       >
         {services.loading ? (
@@ -200,9 +200,10 @@ export function Overview() {
             rowKey={(row) => row.name}
             initialSort={{ key: 'health', direction: 'desc' }}
             onRowClick={(row) => {
-              const params = new URLSearchParams(search)
-              params.set('service', row.name)
-              navigate({ pathname: '/map', search: `?${params.toString()}` })
+              navigate({
+                pathname: `/services/${encodeURIComponent(row.name)}`,
+                search,
+              })
             }}
           />
         )}

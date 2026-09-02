@@ -1,0 +1,143 @@
+/* --- chart ---------------------------------------------------------------- */
+
+.chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.chart-plot {
+  position: relative;
+  min-width: 0;
+}
+
+.chart-svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  touch-action: none;
+}
+
+.chart-svg:focus-visible {
+  outline: 2px solid var(--plasma-500);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* Grid and axes recede: they are the ruler, not the reading. */
+.chart-grid {
+  stroke: var(--line-soft);
+  stroke-width: 1;
+}
+
+.chart-axis-label {
+  fill: var(--fg-faint);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chart-line-soft {
+  stroke-width: 1;
+  opacity: 0.55;
+}
+
+.chart-area {
+  opacity: 0.16;
+  stroke: none;
+}
+
+.chart-band {
+  opacity: 0.14;
+  stroke: none;
+}
+
+.chart-reference {
+  stroke: var(--warn);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+  opacity: 0.7;
+}
+
+.chart-reference-label {
+  fill: var(--fg-faint);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+.chart-cursor line {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+/* --- tooltip -------------------------------------------------------------- */
+
+.chart-tooltip {
+  position: absolute;
+  top: 0;
+  z-index: 2;
+  min-width: 168px;
+  padding: var(--sp-2);
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-pop);
+  font-size: var(--text-sm);
+  pointer-events: none;
+}
+
+.chart-tooltip-time {
+  margin-bottom: var(--sp-1);
+  color: var(--fg-faint);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.chart-tooltip-row {
+  display: grid;
+  grid-template-columns: 8px 1fr auto;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--fg-muted);
+  line-height: 1.7;
+}
+
+.chart-tooltip-row .num {
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- legend --------------------------------------------------------------- */
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.chart-legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.chart-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex: none;
+}

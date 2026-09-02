@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ApiError, apiGet, buildQuery, getServices, getTraces } from './api'
+import { ApiError, apiGet, buildQuery, getRED, getServices, getTrace, getTraces } from './api'
 
 function mockFetch(response: { status?: number; body: unknown }) {
   const fetchMock = vi.fn(async (_input: RequestInfo | URL) =>
@@ -93,5 +93,30 @@ describe('endpoints', () => {
     expect(url).toContain('limit=100')
     expect(url).not.toContain('service=')
     expect(url).not.toContain('status=')
+  })
+
+  it('puts the trace id in the path, escaped', async () => {
+    const fetchMock = mockFetch({ body: { trace_id: 'abc', spans: [] } })
+
+    await getTrace('4bf92f3577b34da6a3ce929d0e0e4736')
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/v1/traces/4bf92f3577b34da6a3ce929d0e0e4736')
+  })
+
+  it('sends the bucket width with a RED series, and no kind unless asked', async () => {
+    const fetchMock = mockFetch({ body: { service: 'checkout', points: [] } })
+
+    await getRED({
+      from: '2026-08-31T11:45:00Z',
+      to: '2026-08-31T12:00:00Z',
+      service: 'checkout',
+      step: '30s',
+    })
+
+    const url = String(fetchMock.mock.calls[0]?.[0])
+    expect(url).toContain('/api/v1/metrics/red?')
+    expect(url).toContain('service=checkout')
+    expect(url).toContain('step=30s')
+    expect(url).not.toContain('kind=')
   })
 })

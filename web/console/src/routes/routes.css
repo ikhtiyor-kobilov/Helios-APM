@@ -38,3 +38,30 @@
   gap: var(--sp-4);
   flex-wrap: wrap;
 }
+
+/* A link inside a table cell, which must not look like the surrounding text. */
+.cell-link {
+  color: var(--plasma-300);
+  font-weight: 500;
+}
+
+.cell-link:hover {
+  color: var(--plasma-500);
+  text-decoration: underline;
+}
+
+/* Two charts side by side while there is room. They share nothing but the
+   window, so they wrap freely. */
+.chart-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: var(--sp-4);
+}
+
+/* The operation under a service name in a page title. */
+.page-title-sub {
+  margin-left: var(--sp-3);
+  color: var(--fg-muted);
+  font-size: var(--text-md);
+  font-weight: 400;
+}
