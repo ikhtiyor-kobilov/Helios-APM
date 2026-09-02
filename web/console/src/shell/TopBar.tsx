@@ -1,11 +1,14 @@
-import { Link, useLocation } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 
 import { useQueryState } from '../state/query'
+import { useAuth } from '../auth/AuthProvider'
 import { RANGE_PRESETS, REFRESH_OPTIONS } from '../lib/timeRange'
 import { formatClock } from '../lib/format'
 
 export function TopBar() {
   const { search } = useLocation()
+  const navigate = useNavigate()
+  const { principal, logout } = useAuth()
   const {
     range,
     env,
@@ -113,6 +116,24 @@ export function TopBar() {
           aria-label={reachable ? 'API reachable' : 'API unreachable'}
         />
         {version && <span className="topbar-version">{version}</span>}
+
+        {principal && principal.auth_enabled && (
+          <div className="topbar-user">
+            <span className="topbar-email" title={principal.user.email}>
+              {principal.user.display_name || principal.user.email}
+            </span>
+            <span className="role-badge">{principal.user.role}</span>
+            <button
+              type="button"
+              className="button"
+              onClick={() => {
+                void logout().then(() => navigate('/login', { replace: true }))
+              }}
+            >
+              Sign out
+            </button>
+          </div>
+        )}
       </div>
     </header>
   )
