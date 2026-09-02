@@ -99,6 +99,37 @@ func TestBuilders_BindEveryPlaceholder(t *testing.T) {
 			assertBindable(t, sql, args)
 		}
 	})
+
+	t.Run("edge red", func(t *testing.T) {
+		edgeCases := []model.EdgeREDFilter{
+			{Range: window, Client: "payment", Server: "postgres"},
+			{Range: window, Client: "payment", Server: "postgres", ConnectionType: "db"},
+			{
+				Range: window, Client: "payment", Server: "postgres",
+				ConnectionType: "db", Environment: "production", Step: 5 * time.Minute,
+			},
+		}
+		for _, f := range edgeCases {
+			sql, args := buildEdgeREDQuery("helios", f)
+			assertBindable(t, sql, args)
+		}
+	})
+}
+
+// The edge rollup is the only series an uninstrumented dependency has, and it
+// is keyed by both ends: reading it with one end unbound would sum every call
+// in the system into one line.
+func TestBuildEdgeREDQuery_BindsBothEndsOfTheCall(t *testing.T) {
+	sql, args := buildEdgeREDQuery("helios", model.EdgeREDFilter{
+		Range: window, Client: "payment", Server: "postgres",
+	})
+	assertBindable(t, sql, args)
+
+	for _, want := range []string{"client_service = ?", "server_service = ?", "service_edges_1m"} {
+		if !strings.Contains(sql, want) {
+			t.Errorf("query is missing %q\n%s", want, sql)
+		}
+	}
 }
 
 func TestBuildTracesQuery_OmitsFiltersThatWereNotAsked(t *testing.T) {

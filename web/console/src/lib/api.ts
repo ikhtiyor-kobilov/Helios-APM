@@ -147,6 +147,108 @@ export interface Health {
   version: string
 }
 
+/* --- intelligence plane --------------------------------------------------- */
+
+/** The metrics the intelligence plane can be asked about. Latency is in
+ *  nanoseconds, an error rate is a 0..1 fraction and a rate is per second, so
+ *  a renderer has to know which it is holding. */
+export type MetricKind = 'latency_p99' | 'latency_p50' | 'error_rate' | 'rate'
+
+export interface SeriesPoint {
+  timestamp: string
+  value: number
+}
+
+/** The bucket at which a series changed regime, not the bucket at which the
+ *  detector became sure of it. */
+export interface ChangePoint {
+  index: number
+  timestamp: string
+  /** +1 for a rise, -1 for a fall. */
+  direction: number
+  before: number
+  after: number
+  /** The shift in standard deviations of the previous regime. */
+  magnitude: number
+}
+
+export interface ChangeEvent {
+  id: number
+  kind: string
+  service: string
+  environment: string
+  version?: string
+  previous_version?: string
+  title?: string
+  description?: string
+  author?: string
+  source?: string
+  commit_sha?: string
+  links?: Record<string, string> | null
+  metadata?: Record<string, string> | null
+  occurred_at: string
+  created_at?: string
+}
+
+/** Each weighted term of a score. They sum to the score exactly, which is what
+ *  lets the panel show the arithmetic instead of asking for trust. */
+export interface RCAComponents {
+  correlation: number
+  contribution: number
+  lead_time: number
+  change_proximity: number
+}
+
+export interface RCAEvidence {
+  correlation: number
+  contribution: number
+  /** Positive means the candidate moved before the symptom. */
+  lead_seconds: number
+  change_proximity_seconds?: number
+  sample_count: number
+  change_point?: ChangePoint
+  before: number
+  after: number
+  delta: number
+  components: RCAComponents
+}
+
+export interface RCACause {
+  kind: 'service' | 'call'
+  service?: string
+  operation?: string
+  client?: string
+  server?: string
+  hops: number
+  score: number
+  evidence: RCAEvidence
+  change?: ChangeEvent
+  summary: string
+  series?: SeriesPoint[] | null
+  metric: MetricKind
+}
+
+export interface RCAWeights {
+  correlation: number
+  contribution: number
+  lead_time: number
+  change_proximity: number
+}
+
+export interface RCAResult {
+  symptom: { service: string; operation?: string; metric: MetricKind }
+  range: TimeRangeJSON
+  step_seconds: number
+  environment?: string
+  change_point?: ChangePoint
+  symptom_series?: SeriesPoint[] | null
+  weights: RCAWeights
+  causes: RCACause[]
+  narrative: string
+  /** Why an answer is thin: no change log, no downstream, nothing to explain. */
+  notes?: string[] | null
+}
+
 /* --- transport ------------------------------------------------------------ */
 
 /** An error the API described, carrying the code it chose. */
@@ -181,17 +283,10 @@ export interface RequestOptions {
   params?: Record<string, QueryValue>
 }
 
-/** Performs one GET and decodes it, turning the API's error envelope into an
- *  ApiError so callers never have to look at two failure shapes. */
-export async function apiGet<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const url = `${API_BASE}${path}${buildQuery(options.params ?? {})}`
-
-  const response = await fetch(url, {
-    method: 'GET',
-    headers: { Accept: 'application/json' },
-    ...(options.signal ? { signal: options.signal } : {}),
-  })
-
+/** Performs one request and decodes it, turning the API's error envelope into
+ *  an ApiError so callers never have to look at two failure shapes. */
+async function send<T>(url: string, init: RequestInit): Promise<T> {
+  const response = await fetch(url, init)
   const body: unknown = await response.json().catch(() => null)
 
   if (!response.ok) {
@@ -203,6 +298,28 @@ export async function apiGet<T>(path: string, options: RequestOptions = {}): Pro
     )
   }
   return body as T
+}
+
+export function apiGet<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const url = `${API_BASE}${path}${buildQuery(options.params ?? {})}`
+  return send<T>(url, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    ...(options.signal ? { signal: options.signal } : {}),
+  })
+}
+
+/** Performs one POST with a JSON body. Only the analysis endpoints take one:
+ *  a question with a window, a metric and a set of bounds does not fit in a
+ *  path, and it is not a resource to GET. */
+export function apiPost<T>(path: string, body: unknown, options: RequestOptions = {}): Promise<T> {
+  const url = `${API_BASE}${path}${buildQuery(options.params ?? {})}`
+  return send<T>(url, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    ...(options.signal ? { signal: options.signal } : {}),
+  })
 }
 
 /* --- endpoints ------------------------------------------------------------ */
@@ -264,4 +381,20 @@ export interface REDQuery extends WindowParams {
 
 export function getRED(query: REDQuery, signal?: AbortSignal): Promise<REDSeries> {
   return apiGet<REDSeries>('/metrics/red', { params: { ...query }, ...(signal ? { signal } : {}) })
+}
+
+export interface RCAQuery extends WindowParams {
+  service: string
+  operation?: string
+  metric?: MetricKind
+  /** How far downstream a candidate may be. The API defaults to three hops. */
+  max_hops?: number
+  max_causes?: number
+  step_seconds?: number
+}
+
+/** Asks why one service's metric changed, and gets back a ranked list in which
+ *  every score carries the numbers behind it. */
+export function analyzeRootCause(query: RCAQuery, signal?: AbortSignal): Promise<RCAResult> {
+  return apiPost<RCAResult>('/rca', query, signal ? { signal } : {})
 }

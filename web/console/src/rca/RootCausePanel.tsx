@@ -1,0 +1,353 @@
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router'
+
+import { analyzeRootCause, ApiError } from '../lib/api'
+import type { MetricKind, RCACause, RCAResult, RCAWeights, SeriesPoint } from '../lib/api'
+import { useResource } from '../hooks/useResource'
+import { useQueryState, useWindowResolver } from '../state/query'
+import { TimeSeriesChart } from '../charts/TimeSeriesChart'
+import { EmptyState, ErrorState, Panel, Pill, Spinner } from '../ui/primitives'
+import { formatClock } from '../lib/format'
+import {
+  CONFIDENCE_LABEL,
+  causeSubject,
+  changeLabel,
+  confidenceOf,
+  evidenceTerms,
+  formatMetricValue,
+  metricLabel,
+} from './evidence'
+import './rca.css'
+
+/*
+ * The answer to "why", with its working shown.
+ *
+ * Every other view here reports what happened. This one makes a claim about
+ * cause, which is a different kind of statement and needs a different kind of
+ * evidence: the ranking is a weighted sum of four terms, and each term is on
+ * screen with the number it came from and the points it contributed. An
+ * operator who disagrees with a rank can see exactly which term produced it.
+ *
+ * The analysis runs once per service, window and metric, and never on the
+ * refresh interval: it is a dozen ClickHouse queries and a question somebody
+ * asked, not a dashboard tile.
+ */
+
+const SYMPTOM = 'var(--solar-500)'
+const CANDIDATE = 'var(--plasma-500)'
+
+const METRICS: { id: MetricKind; label: string }[] = [
+  { id: 'latency_p99', label: 'p99' },
+  { id: 'error_rate', label: 'Errors' },
+  { id: 'rate', label: 'Throughput' },
+]
+
+export function RootCausePanel({ service, operation }: { service: string; operation?: string }) {
+  const { range, env } = useQueryState()
+  const resolveWindow = useWindowResolver()
+  const [metric, setMetric] = useState<MetricKind>('latency_p99')
+
+  const analysis = useResource<RCAResult>(
+    (signal) =>
+      analyzeRootCause({ ...resolveWindow(), service, ...(operation ? { operation } : {}), metric }, signal),
+    [service, operation, metric, range.id, env],
+  )
+
+  return (
+    <Panel
+      title="Why"
+      subtitle={`What changed downstream of ${service}, ranked by the evidence for it`}
+      actions={
+        <div className="rca-controls">
+          <div className="rca-metrics" role="group" aria-label="Metric to explain">
+            {METRICS.map((choice) => (
+              <button
+                key={choice.id}
+                type="button"
+                className="button"
+                aria-pressed={choice.id === metric}
+                onClick={() => setMetric(choice.id)}
+              >
+                {choice.label}
+              </button>
+            ))}
+          </div>
+          <button type="button" className="button" onClick={analysis.reload} disabled={analysis.loading}>
+            {analysis.refreshing ? 'Analysing…' : 'Re-run'}
+          </button>
+        </div>
+      }
+    >
+      <PanelBody analysis={analysis} metric={metric} service={service} />
+    </Panel>
+  )
+}
+
+function PanelBody({
+  analysis,
+  metric,
+  service,
+}: {
+  analysis: ReturnType<typeof useResource<RCAResult>>
+  metric: MetricKind
+  service: string
+}) {
+  if (analysis.loading) return <Spinner label={`Analysing ${metricLabel(metric)} for ${service}`} />
+
+  if (analysis.error) {
+    // A server without a control plane answers 503 here. That is a deployment
+    // fact, not a failure of the request, and it reads better as a state than
+    // as an error with a retry button.
+    if (analysis.error instanceof ApiError && analysis.error.status === 503) {
+      return (
+        <EmptyState
+          title="Root cause analysis is not available on this server"
+          hint={analysis.error.message}
+        />
+      )
+    }
+    if (analysis.error instanceof ApiError && analysis.error.status === 404) {
+      return (
+        <EmptyState
+          title={`Not enough of ${service} in this window to analyse`}
+          hint="The analysis needs a dozen buckets of history. Widen the window."
+        />
+      )
+    }
+    return <ErrorState error={analysis.error} onRetry={analysis.reload} />
+  }
+
+  const result = analysis.data
+  if (!result) return <EmptyState title="Nothing to analyse yet" />
+
+  return <Result result={result} />
+}
+
+function Result({ result }: { result: RCAResult }) {
+  const shift = result.change_point
+  const metric = result.symptom.metric
+
+  return (
+    <div className="rca">
+      <p className="rca-narrative">{result.narrative}</p>
+
+      {shift && (
+        <dl className="rca-shift" role="group" aria-label="The shift being explained">
+          <div>
+            <dt>Changed at</dt>
+            <dd className="num">{formatClock(shift.timestamp)}</dd>
+          </div>
+          <div>
+            <dt>Before</dt>
+            <dd className="num">{formatMetricValue(metric, shift.before)}</dd>
+          </div>
+          <div>
+            <dt>After</dt>
+            <dd className="num">{formatMetricValue(metric, shift.after)}</dd>
+          </div>
+          <div>
+            <dt>Shift</dt>
+            <dd className="num">{shift.magnitude.toFixed(1)}σ</dd>
+          </div>
+        </dl>
+      )}
+
+      {result.causes.length === 0 ? (
+        <EmptyState
+          title={shift ? 'No downstream candidate accounts for it' : 'Nothing changed regime in this window'}
+          hint={
+            shift
+              ? 'Every candidate either moved after this service did, or did not move at all.'
+              : 'The metric stayed within its normal range for the whole window.'
+          }
+        />
+      ) : (
+        <ol className="rca-list">
+          {result.causes.map((cause, index) => (
+            <Cause
+              key={`${cause.kind}:${causeSubject(cause)}`}
+              cause={cause}
+              rank={index + 1}
+              weights={result.weights}
+              symptomSeries={result.symptom_series ?? []}
+              symptomLabel={result.symptom.service}
+              expanded={index === 0}
+            />
+          ))}
+        </ol>
+      )}
+
+      {(result.notes ?? []).length > 0 && (
+        <ul className="rca-notes">
+          {(result.notes ?? []).map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+function Cause({
+  cause,
+  rank,
+  weights,
+  symptomSeries,
+  symptomLabel,
+  expanded: initiallyExpanded,
+}: {
+  cause: RCACause
+  rank: number
+  weights: RCAWeights
+  symptomSeries: SeriesPoint[]
+  symptomLabel: string
+  expanded: boolean
+}) {
+  const [open, setOpen] = useState(initiallyExpanded)
+  const subject = causeSubject(cause)
+  const confidence = confidenceOf(cause.score)
+  const terms = useMemo(() => evidenceTerms(cause, weights), [cause, weights])
+  const chart = useMemo(
+    () => alignSeries(symptomSeries, cause.series ?? []),
+    [symptomSeries, cause.series],
+  )
+
+  return (
+    <li className={`rca-cause rca-${confidence}`}>
+      <button
+        type="button"
+        className="rca-head"
+        aria-expanded={open}
+        onClick={() => setOpen((was) => !was)}
+      >
+        <span className="rca-rank num">{rank}</span>
+        <span className="rca-subject">
+          <span className="rca-name">{subject}</span>
+          <span className="rca-sub">
+            {cause.kind === 'call' ? 'call' : 'service'} · {cause.hops} hop{cause.hops === 1 ? '' : 's'} away
+          </span>
+        </span>
+        <span className="rca-score">
+          <span className="rca-bar" aria-hidden="true">
+            <span className="rca-bar-fill" style={{ width: `${Math.round(cause.score * 100)}%` }} />
+          </span>
+          <span className="rca-score-value num">{cause.score.toFixed(2)}</span>
+          <span className="rca-confidence">{CONFIDENCE_LABEL[confidence]}</span>
+        </span>
+      </button>
+
+      {open && (
+        <div className="rca-body">
+          <p className="rca-summary">{cause.summary}</p>
+
+          <table className="rca-terms">
+            <caption className="sr-only">
+              How the score for {subject} was made up: each term, what it measured, and the points it
+              contributed
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Term</th>
+                <th scope="col">Evidence</th>
+                <th scope="col" className="num">
+                  Weight
+                </th>
+                <th scope="col" className="num">
+                  Points
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {terms.map((term) => (
+                <tr key={term.id}>
+                  <th scope="row">{term.label}</th>
+                  <td>
+                    <span className="rca-term-detail">{term.detail}</span>
+                    <span className="rca-term-bar" aria-hidden="true">
+                      <span className="rca-term-fill" style={{ width: `${Math.round(term.share * 100)}%` }} />
+                    </span>
+                  </td>
+                  <td className="num">{term.weight.toFixed(2)}</td>
+                  <td className="num">{term.points.toFixed(3)}</td>
+                </tr>
+              ))}
+              <tr className="rca-total">
+                <th scope="row">Score</th>
+                <td>the four terms, added</td>
+                <td className="num">1.00</td>
+                <td className="num">{cause.score.toFixed(3)}</td>
+              </tr>
+            </tbody>
+          </table>
+
+          {chart.timestamps.length > 0 && (
+            <div className="rca-chart">
+              <TimeSeriesChart
+                label={`${metricLabel(cause.metric)} of ${subject} against ${symptomLabel}`}
+                height={150}
+                timestamps={chart.timestamps}
+                format={(value) => formatMetricValue(cause.metric, value)}
+                series={[
+                  { id: 'candidate', label: subject, values: chart.candidate, color: CANDIDATE },
+                  { id: 'symptom', label: symptomLabel, values: chart.symptom, color: SYMPTOM, weight: 'soft' },
+                ]}
+              />
+            </div>
+          )}
+
+          {cause.change && (
+            <div className="rca-change">
+              <div className="rca-change-head">
+                <Pill>{cause.change.kind}</Pill>
+                <span className="rca-change-label">{changeLabel(cause.change)}</span>
+                <span className="rca-change-time num">{formatClock(cause.change.occurred_at)}</span>
+              </div>
+              <p className="rca-change-detail">
+                {[
+                  cause.change.title,
+                  cause.change.author && `by ${cause.change.author}`,
+                  cause.change.previous_version && `from ${cause.change.previous_version}`,
+                  cause.change.commit_sha && cause.change.commit_sha.slice(0, 10),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+            </div>
+          )}
+
+          {cause.kind === 'service' && cause.service && (
+            <Link className="button" to={`/services/${encodeURIComponent(cause.service)}`}>
+              Open {cause.service}
+            </Link>
+          )}
+        </div>
+      )}
+    </li>
+  )
+}
+
+/** Puts both series on one x axis by timestamp.
+ *
+ *  A bucket either series is missing becomes a gap rather than a zero: the two
+ *  are read against each other, and inventing a value in one of them is
+ *  exactly the kind of thing this panel exists to avoid. */
+export function alignSeries(
+  symptom: SeriesPoint[],
+  candidate: SeriesPoint[],
+): { timestamps: string[]; symptom: (number | null)[]; candidate: (number | null)[] } {
+  // Keyed by instant rather than by the string: the two series come from the
+  // same API and agree today, but pairing on text would fail silently the day
+  // one of them is rendered with milliseconds and the other without.
+  const index = (points: SeriesPoint[]) =>
+    new Map(points.map((point) => [new Date(point.timestamp).getTime(), point.value]))
+
+  const bySymptom = index(symptom)
+  const byCandidate = index(candidate)
+
+  const instants = [...new Set([...bySymptom.keys(), ...byCandidate.keys()])].sort((a, b) => a - b)
+  return {
+    timestamps: instants.map((at) => new Date(at).toISOString()),
+    symptom: instants.map((at) => bySymptom.get(at) ?? null),
+    candidate: instants.map((at) => byCandidate.get(at) ?? null),
+  }
+}

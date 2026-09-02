@@ -653,3 +653,65 @@ func quantilesFrom(values []float64) model.Quantiles {
 	}
 	return model.Quantiles{P50: at(0), P95: at(1), P99: at(2)}
 }
+
+// --- edge series ------------------------------------------------------------
+
+func buildEdgeREDQuery(db string, f model.EdgeREDFilter) (string, []any) {
+	stepSeconds := int64(boundedStep(f.Step).Seconds())
+
+	p := &predicates{}
+	p.add("client_service = ?", f.Client)
+	p.add("server_service = ?", f.Server)
+	p.add("ts >= ? AND ts < ?", f.Range.From, f.Range.To)
+	p.addIf(f.ConnectionType != "", "connection_type = ?", f.ConnectionType)
+	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
+
+	sql := fmt.Sprintf(`SELECT
+	toDateTime(intDiv(toUnixTimestamp(ts), ?) * ?) AS bucket,
+	sum(calls)  AS calls,
+	sum(errors) AS errors,
+	%s AS latency
+FROM %s.service_edges_1m%s
+GROUP BY bucket
+ORDER BY bucket`, latencyLevels, db, p.where())
+
+	return sql, append([]any{stepSeconds, stepSeconds}, p.args...)
+}
+
+// EdgeRED returns the RED series of one call relationship.
+//
+// It is what makes an uninstrumented dependency analysable at all: PostgreSQL
+// and Redis emit no spans, so the only measurement of them that exists is the
+// one their callers took.
+func (q *Queries) EdgeRED(ctx context.Context, f model.EdgeREDFilter) (model.REDSeries, error) {
+	step := boundedStep(f.Step)
+	sql, args := buildEdgeREDQuery(q.db(), f)
+
+	rows, err := q.client.Conn.Query(ctx, sql, args...)
+	if err != nil {
+		return model.REDSeries{}, fmt.Errorf("query edge series %s -> %s: %w", f.Client, f.Server, err)
+	}
+	defer rows.Close()
+
+	series := model.REDSeries{
+		Service:     f.Client,
+		Operation:   "-> " + f.Server,
+		Range:       f.Range,
+		StepSeconds: int(step.Seconds()),
+		Points:      make([]model.REDPoint, 0, 64),
+	}
+	for rows.Next() {
+		var (
+			point   model.REDPoint
+			calls   uint64
+			errs    uint64
+			latency []float64
+		)
+		if err := rows.Scan(&point.Timestamp, &calls, &errs, &latency); err != nil {
+			return model.REDSeries{}, fmt.Errorf("scan edge series point: %w", err)
+		}
+		point.RED = model.NewRED(calls, errs, quantilesFrom(latency), step)
+		series.Points = append(series.Points, point)
+	}
+	return series, rows.Err()
+}

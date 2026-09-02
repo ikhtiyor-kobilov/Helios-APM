@@ -26,6 +26,7 @@ const (
 	codeBadRequest       = "bad_request"
 	codeNotFound         = "not_found"
 	codeMethodNotAllowed = "method_not_allowed"
+	codeUnavailable      = "unavailable"
 	codeInternal         = "internal"
 )
 

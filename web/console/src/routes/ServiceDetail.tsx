@@ -7,6 +7,7 @@ import { ApiError } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { TimeSeriesChart } from '../charts/TimeSeriesChart'
+import { RootCausePanel } from '../rca/RootCausePanel'
 import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
 import {
@@ -147,6 +148,10 @@ export function ServiceDetail() {
               hint={`p99 ${formatDurationNs(detail.data?.latency.p99_ns ?? 0)}`}
             />
           </div>
+
+          {/* Why comes before what: during an incident the rollup above says
+              something is wrong, and this says what to look at next. */}
+          <RootCausePanel service={name} />
 
           <div className="chart-grid-2">
             <Panel title="Throughput" subtitle="Calls per second, server spans">

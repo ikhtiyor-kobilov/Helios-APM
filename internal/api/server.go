@@ -29,9 +29,20 @@ type Store interface {
 	RED(ctx context.Context, f model.REDFilter) (model.REDSeries, error)
 }
 
+// Analyzer answers "why" for one symptom. It is an interface here for the same
+// reason Store is: the handler is HTTP logic and is tested without one.
+//
+// It is optional. Root cause analysis reads the change log, which lives in the
+// control plane, and the API is expected to serve the span store even when the
+// control plane is unreachable.
+type Analyzer interface {
+	Analyze(ctx context.Context, req model.RCARequest) (model.RCAResult, error)
+}
+
 // Options configures a Server.
 type Options struct {
 	Store       Store
+	RCA         Analyzer
 	Logger      *slog.Logger
 	CORSOrigins []string
 	Version     string
@@ -43,11 +54,18 @@ type Options struct {
 // Server routes and serves the API.
 type Server struct {
 	store   Store
+	rca     Analyzer
 	logger  *slog.Logger
 	version string
 	now     func() time.Time
 	origins map[string]struct{}
-	handler http.Handler
+	// anyOrigin is set by the "*" entry in the allow-list: every Origin is
+	// echoed back. It is how the API is published on an address nobody knew at
+	// configuration time — a DHCP lease, a container host, a machine reached by
+	// a different IP from every network — without an allow-list entry per
+	// address.
+	anyOrigin bool
+	handler   http.Handler
 }
 
 func NewServer(opts Options) (*Server, error) {
@@ -63,12 +81,17 @@ func NewServer(opts Options) (*Server, error) {
 
 	s := &Server{
 		store:   opts.Store,
+		rca:     opts.RCA,
 		logger:  opts.Logger,
 		version: opts.Version,
 		now:     func() time.Time { return opts.Now().UTC() },
 		origins: make(map[string]struct{}, len(opts.CORSOrigins)),
 	}
 	for _, origin := range opts.CORSOrigins {
+		if origin == originWildcard {
+			s.anyOrigin = true
+			continue
+		}
 		s.origins[origin] = struct{}{}
 	}
 
@@ -88,6 +111,7 @@ func (s *Server) routes() http.Handler {
 	s.route(mux, http.MethodGet, "/api/v1/traces", s.handleTraces)
 	s.route(mux, http.MethodGet, "/api/v1/traces/{id}", s.handleTrace)
 	s.route(mux, http.MethodGet, "/api/v1/metrics/red", s.handleRED)
+	s.route(mux, http.MethodPost, "/api/v1/rca", s.handleRCA)
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, codeNotFound, "no such endpoint: "+r.URL.Path)
@@ -125,14 +149,20 @@ func (s *Server) handle(h handlerFunc) http.HandlerFunc {
 
 // --- middleware -------------------------------------------------------------
 
-// cors answers preflight requests and echoes only origins that were configured.
+// originWildcard is the allow-list entry that accepts whatever Origin the
+// browser sends.
+const originWildcard = "*"
+
+// cors answers preflight requests and echoes the origins that were configured,
+// or any origin at all when the allow-list holds "*".
 //
-// The allowed origin is echoed rather than wildcarded so a browser will send
-// credentials once the console needs them.
+// The origin is echoed rather than answered with a literal "*", in the wildcard
+// case too, so a browser will send credentials once the console needs them: a
+// literal "*" is rejected on a credentialed request.
 func (s *Server) cors(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := r.Header.Get("Origin")
-		if _, ok := s.origins[origin]; ok && origin != "" {
+		if _, ok := s.origins[origin]; (ok || s.anyOrigin) && origin != "" {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Add("Vary", "Origin")
 		}
