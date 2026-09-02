@@ -103,6 +103,7 @@ func (s *Server) require(perm auth.Permission, next http.Handler) http.Handler {
 	if perm == "" {
 		return next
 	}
+	needsPermission := perm != permAny
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		principal, ok := auth.PrincipalFrom(r.Context())
 		if !ok {
@@ -113,7 +114,7 @@ func (s *Server) require(perm auth.Permission, next http.Handler) http.Handler {
 				"this endpoint needs a session or an API key")
 			return
 		}
-		if !principal.Can(perm) {
+		if needsPermission && !principal.Can(perm) {
 			// Naming the permission is not a disclosure: the caller already
 			// knows who they are, and "forbidden" with no detail is the
 			// difference between a fixable and an unfixable error.
