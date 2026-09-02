@@ -214,3 +214,88 @@ func TestLoad_RejectsProfilingOnAPublicListener(t *testing.T) {
 		}
 	}
 }
+
+func TestLoad_AuthDefaults(t *testing.T) {
+	cfg, err := Load(func(string) (string, bool) { return "", false })
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if !cfg.Auth.Enabled {
+		t.Error("auth should be enabled by default: an open API is not a safe default")
+	}
+	if cfg.Auth.SessionTTL != 720*time.Hour {
+		t.Errorf("SessionTTL = %s, want 720h", cfg.Auth.SessionTTL)
+	}
+	if cfg.Auth.SessionIdleTimeout != 24*time.Hour {
+		t.Errorf("SessionIdleTimeout = %s, want 24h", cfg.Auth.SessionIdleTimeout)
+	}
+	if cfg.Auth.CookieSecure {
+		t.Error("CookieSecure defaults off: the stack is routinely reached over plain HTTP")
+	}
+	if cfg.Auth.Argon2MemoryKiB != 65536 || cfg.Auth.Argon2Time != 3 || cfg.Auth.Argon2Parallelism != 4 {
+		t.Errorf("argon2 params = %d/%d/%d, want 65536/3/4",
+			cfg.Auth.Argon2MemoryKiB, cfg.Auth.Argon2Time, cfg.Auth.Argon2Parallelism)
+	}
+	if cfg.Auth.LoginMaxAttempts != 5 || cfg.Auth.LoginLockout != 15*time.Minute {
+		t.Errorf("lockout = %d/%s, want 5/15m", cfg.Auth.LoginMaxAttempts, cfg.Auth.LoginLockout)
+	}
+	if cfg.Auth.IngestRequireKey {
+		t.Error("IngestRequireKey defaults off so an upgrade does not break a running collector")
+	}
+}
+
+func TestLoad_AuthOverrides(t *testing.T) {
+	env := map[string]string{
+		"HELIOS_AUTH_ENABLED":          "false",
+		"HELIOS_SESSION_TTL":           "48h",
+		"HELIOS_SESSION_IDLE_TIMEOUT":  "1h",
+		"HELIOS_SESSION_COOKIE_SECURE": "true",
+		"HELIOS_ARGON2_MEMORY_KIB":     "32768",
+		"HELIOS_ARGON2_TIME":           "2",
+		"HELIOS_ARGON2_PARALLELISM":    "2",
+		"HELIOS_LOGIN_MAX_ATTEMPTS":    "3",
+		"HELIOS_LOGIN_LOCKOUT":         "5m",
+		"HELIOS_BOOTSTRAP_EMAIL":       "owner@example.com",
+		"HELIOS_BOOTSTRAP_PASSWORD":    "correct horse battery staple",
+		"HELIOS_INGEST_REQUIRE_KEY":    "true",
+	}
+	cfg, err := Load(func(k string) (string, bool) { v, ok := env[k]; return v, ok })
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.Auth.Enabled {
+		t.Error("HELIOS_AUTH_ENABLED=false should disable auth")
+	}
+	if cfg.Auth.SessionTTL != 48*time.Hour || cfg.Auth.SessionIdleTimeout != time.Hour {
+		t.Errorf("ttl/idle = %s/%s", cfg.Auth.SessionTTL, cfg.Auth.SessionIdleTimeout)
+	}
+	if !cfg.Auth.CookieSecure || cfg.Auth.Argon2MemoryKiB != 32768 || cfg.Auth.Argon2Time != 2 ||
+		cfg.Auth.Argon2Parallelism != 2 || cfg.Auth.LoginMaxAttempts != 3 || cfg.Auth.LoginLockout != 5*time.Minute {
+		t.Error("overrides not applied")
+	}
+	if cfg.Auth.BootstrapEmail != "owner@example.com" || cfg.Auth.BootstrapPassword == "" {
+		t.Errorf("bootstrap credentials not read: %q", cfg.Auth.BootstrapEmail)
+	}
+	if !cfg.Auth.IngestRequireKey {
+		t.Error("HELIOS_INGEST_REQUIRE_KEY=true should be honoured")
+	}
+}
+
+func TestLoad_AuthRejectsBadSettings(t *testing.T) {
+	for name, env := range map[string]map[string]string{
+		"idle longer than ttl":  {"HELIOS_SESSION_TTL": "1h", "HELIOS_SESSION_IDLE_TIMEOUT": "2h"},
+		"zero ttl":              {"HELIOS_SESSION_TTL": "0s"},
+		"argon2 memory too low": {"HELIOS_ARGON2_MEMORY_KIB": "1024"},
+		"zero argon2 time":      {"HELIOS_ARGON2_TIME": "0"},
+		"zero parallelism":      {"HELIOS_ARGON2_PARALLELISM": "0"},
+		"zero login attempts":   {"HELIOS_LOGIN_MAX_ATTEMPTS": "0"},
+		"unparseable bool":      {"HELIOS_AUTH_ENABLED": "yes please"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := env
+			if _, err := Load(func(k string) (string, bool) { v, ok := e[k]; return v, ok }); err == nil {
+				t.Fatal("bad auth configuration must stop the process at boot, not at the first login")
+			}
+		})
+	}
+}
