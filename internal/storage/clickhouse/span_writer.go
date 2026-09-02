@@ -123,26 +123,12 @@ type EdgeWriter struct {
 
 func NewEdgeWriter(c *Client) *EdgeWriter { return &EdgeWriter{client: c} }
 
-// Edge is one matched client/server call.
-type Edge struct {
-	Timestamp       time.Time
-	ClientService   string
-	ServerService   string
-	ClientOperation string
-	ServerOperation string
-	ConnectionType  string
-	DeploymentEnv   string
-	DurationNS      uint64
-	IsError         bool
-	TraceID         model.TraceID
-}
-
 const insertEdges = `INSERT INTO %s.service_edges_raw (
 	timestamp, client_service, server_service, client_operation, server_operation,
 	connection_type, deployment_env, duration_ns, is_error, trace_id
 )`
 
-func (w *EdgeWriter) WriteEdges(ctx context.Context, edges []Edge) error {
+func (w *EdgeWriter) WriteEdges(ctx context.Context, edges []model.Edge) error {
 	if len(edges) == 0 {
 		return nil
 	}

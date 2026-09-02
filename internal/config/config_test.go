@@ -23,6 +23,12 @@ func TestLoad_DefaultsAreUsable(t *testing.T) {
 	if cfg.Collector.BatchMaxSpans <= 0 {
 		t.Error("BatchMaxSpans default must be positive")
 	}
+	if cfg.Collector.ServiceGraphWindow <= 0 {
+		t.Error("ServiceGraphWindow default must be positive")
+	}
+	if cfg.Collector.ServiceGraphMaxPending <= 0 {
+		t.Error("ServiceGraphMaxPending default must be positive")
+	}
 }
 
 func TestLoad_EnvOverridesDefaults(t *testing.T) {
@@ -32,6 +38,9 @@ func TestLoad_EnvOverridesDefaults(t *testing.T) {
 		"HELIOS_API_ADDR":            ":9999",
 		"HELIOS_BATCH_MAX_SPANS":     "5000",
 		"HELIOS_BATCH_MAX_DELAY":     "250ms",
+
+		"HELIOS_SERVICE_GRAPH_WINDOW":      "30s",
+		"HELIOS_SERVICE_GRAPH_MAX_PENDING": "1234",
 	}
 	cfg, err := Load(lookupFrom(env))
 	if err != nil {
@@ -52,6 +61,12 @@ func TestLoad_EnvOverridesDefaults(t *testing.T) {
 	}
 	if cfg.Collector.BatchMaxDelay != 250*time.Millisecond {
 		t.Errorf("BatchMaxDelay = %v", cfg.Collector.BatchMaxDelay)
+	}
+	if cfg.Collector.ServiceGraphWindow != 30*time.Second {
+		t.Errorf("ServiceGraphWindow = %v", cfg.Collector.ServiceGraphWindow)
+	}
+	if cfg.Collector.ServiceGraphMaxPending != 1234 {
+		t.Errorf("ServiceGraphMaxPending = %d", cfg.Collector.ServiceGraphMaxPending)
 	}
 }
 
@@ -77,6 +92,8 @@ func TestLoad_ValidatesRanges(t *testing.T) {
 		"probability above one":     {"HELIOS_SAMPLING_PROBABILITY": "1.5"},
 		"probability below zero":    {"HELIOS_SAMPLING_PROBABILITY": "-0.1"},
 		"empty clickhouse database": {"HELIOS_CLICKHOUSE_DATABASE": ""},
+		"zero graph window":         {"HELIOS_SERVICE_GRAPH_WINDOW": "0s"},
+		"zero graph max pending":    {"HELIOS_SERVICE_GRAPH_MAX_PENDING": "0"},
 	}
 	for name, env := range tests {
 		t.Run(name, func(t *testing.T) {

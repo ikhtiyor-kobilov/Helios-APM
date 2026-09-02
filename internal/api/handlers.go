@@ -1,0 +1,189 @@
+package api
+
+import (
+	"net/http"
+
+	"github.com/helios-io/helios/internal/model"
+)
+
+func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) error {
+	writeJSON(w, http.StatusOK, map[string]string{
+		"status":  "ok",
+		"version": s.version,
+	})
+	return nil
+}
+
+// handleServices lists every service seen in the window.
+func (s *Server) handleServices(w http.ResponseWriter, r *http.Request) error {
+	filter, err := serviceFilter(r, s.now())
+	if err != nil {
+		return err
+	}
+
+	services, err := s.store.Services(r.Context(), filter)
+	if err != nil {
+		return err
+	}
+	if services == nil {
+		services = []model.ServiceSummary{}
+	}
+
+	writeJSON(w, http.StatusOK, struct {
+		Range    model.TimeRange        `json:"range"`
+		Services []model.ServiceSummary `json:"services"`
+	}{filter.Range, services})
+	return nil
+}
+
+// handleService returns one service with its operations and neighbours.
+func (s *Server) handleService(w http.ResponseWriter, r *http.Request) error {
+	name := r.PathValue("name")
+	if name == "" {
+		return badRequest("a service name is required")
+	}
+
+	filter, err := serviceFilter(r, s.now())
+	if err != nil {
+		return err
+	}
+
+	detail, err := s.store.Service(r.Context(), name, filter)
+	if err != nil {
+		return err
+	}
+
+	writeJSON(w, http.StatusOK, detail)
+	return nil
+}
+
+// handleTopology returns the service map.
+func (s *Server) handleTopology(w http.ResponseWriter, r *http.Request) error {
+	q := r.URL.Query()
+	window, err := parseTimeRange(q, s.now())
+	if err != nil {
+		return err
+	}
+
+	topo, err := s.store.Topology(r.Context(), model.TopologyFilter{
+		Range:       window,
+		Environment: q.Get("env"),
+	})
+	if err != nil {
+		return err
+	}
+	if topo.Nodes == nil {
+		topo.Nodes = []model.TopologyNode{}
+	}
+	if topo.Edges == nil {
+		topo.Edges = []model.TopologyEdge{}
+	}
+	topo.Range = window
+
+	writeJSON(w, http.StatusOK, topo)
+	return nil
+}
+
+// handleTraces lists traces matching the filter, newest first.
+func (s *Server) handleTraces(w http.ResponseWriter, r *http.Request) error {
+	q := r.URL.Query()
+
+	window, err := parseTimeRange(q, s.now())
+	if err != nil {
+		return err
+	}
+	status, err := parseStatus(q)
+	if err != nil {
+		return err
+	}
+	minDuration, err := parseUint(q, "min_duration_ns")
+	if err != nil {
+		return err
+	}
+	limit, err := parseInt(q, "limit")
+	if err != nil {
+		return err
+	}
+
+	traces, err := s.store.Traces(r.Context(), model.TraceFilter{
+		Range:         window,
+		Service:       q.Get("service"),
+		Operation:     q.Get("operation"),
+		Environment:   q.Get("env"),
+		MinDurationNS: minDuration,
+		Status:        status,
+		Limit:         limit,
+	})
+	if err != nil {
+		return err
+	}
+	if traces == nil {
+		traces = []model.TraceSummary{}
+	}
+
+	writeJSON(w, http.StatusOK, struct {
+		Range  model.TimeRange      `json:"range"`
+		Traces []model.TraceSummary `json:"traces"`
+	}{window, traces})
+	return nil
+}
+
+// handleTrace returns one trace and every span stored for it.
+func (s *Server) handleTrace(w http.ResponseWriter, r *http.Request) error {
+	id, err := model.ParseTraceID(r.PathValue("id"))
+	if err != nil {
+		return badRequest("%s", err)
+	}
+
+	trace, err := s.store.Trace(r.Context(), id)
+	if err != nil {
+		return err
+	}
+	if trace.Spans == nil {
+		trace.Spans = []model.TraceSpan{}
+	}
+
+	writeJSON(w, http.StatusOK, trace)
+	return nil
+}
+
+// handleRED returns the time series behind a rate/error/duration chart.
+func (s *Server) handleRED(w http.ResponseWriter, r *http.Request) error {
+	q := r.URL.Query()
+
+	service := q.Get("service")
+	if service == "" {
+		return badRequest("service is required")
+	}
+
+	window, err := parseTimeRange(q, s.now())
+	if err != nil {
+		return err
+	}
+	step, err := parseStep(q)
+	if err != nil {
+		return err
+	}
+	kind, err := parseSpanKind(q)
+	if err != nil {
+		return err
+	}
+
+	series, err := s.store.RED(r.Context(), model.REDFilter{
+		Range:       window,
+		Service:     service,
+		Operation:   q.Get("operation"),
+		Environment: q.Get("env"),
+		Kind:        kind,
+		Step:        step,
+	})
+	if err != nil {
+		return err
+	}
+	if series.Points == nil {
+		series.Points = []model.REDPoint{}
+	}
+
+	writeJSON(w, http.StatusOK, series)
+	return nil
+}

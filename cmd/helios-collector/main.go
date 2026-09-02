@@ -23,6 +23,7 @@ import (
 	"github.com/helios-io/helios/internal/config"
 	"github.com/helios-io/helios/internal/otlp"
 	"github.com/helios-io/helios/internal/pipeline"
+	"github.com/helios-io/helios/internal/servicegraph"
 	"github.com/helios-io/helios/internal/storage/clickhouse"
 	"github.com/helios-io/helios/internal/telemetry"
 )
@@ -38,6 +39,11 @@ const (
 
 	statsInterval   = 30 * time.Second
 	shutdownTimeout = 30 * time.Second
+
+	// graphExpireInterval is how often the service-graph matcher releases
+	// spans whose window has closed. It is well under the window itself so an
+	// inferred edge reaches storage in the minute it belongs to.
+	graphExpireInterval = 2 * time.Second
 )
 
 func main() {
@@ -96,9 +102,29 @@ func run(logger *slog.Logger) error {
 		return fmt.Errorf("ingress: %w", err)
 	}
 
+	graphBuilder, err := servicegraph.New(servicegraph.Options{
+		Window:     cfg.Collector.ServiceGraphWindow,
+		MaxPending: cfg.Collector.ServiceGraphMaxPending,
+	})
+	if err != nil {
+		return fmt.Errorf("service graph: %w", err)
+	}
+
+	graph, err := servicegraph.NewRecorder(servicegraph.RecorderOptions{
+		Builder: graphBuilder,
+		Edges:   clickhouse.NewEdgeWriter(chClient),
+		Logger:  logger,
+	})
+	if err != nil {
+		return fmt.Errorf("service graph: %w", err)
+	}
+
 	batcher := pipeline.NewBatcher(pipeline.BatcherOptions{
-		Ingress:  ingress,
-		Sink:     clickhouse.NewSpanWriter(chClient),
+		Ingress: ingress,
+		// Spans first, graph second. Tee stops at the first failure, so the
+		// matcher only ever sees a batch ClickHouse has already accepted and a
+		// WAL retry cannot double-count its edges.
+		Sink:     pipeline.Tee(clickhouse.NewSpanWriter(chClient), graph),
 		MaxSpans: cfg.Collector.BatchMaxSpans,
 		MaxDelay: cfg.Collector.BatchMaxDelay,
 		Logger:   logger,
@@ -110,10 +136,11 @@ func run(logger *slog.Logger) error {
 	defer stopPipeline()
 
 	var workers sync.WaitGroup
-	workers.Add(3)
+	workers.Add(4)
 	go func() { defer workers.Done(); batcher.Run(pipelineCtx) }()
 	go func() { defer workers.Done(); runDrainLoop(pipelineCtx, ingress, logger) }()
-	go func() { defer workers.Done(); runStatsLoop(pipelineCtx, ingress, batcher, logger) }()
+	go func() { defer workers.Done(); runGraphExpiryLoop(pipelineCtx, graph) }()
+	go func() { defer workers.Done(); runStatsLoop(pipelineCtx, ingress, batcher, graph, logger) }()
 
 	// --- receivers ----------------------------------------------------------
 
@@ -179,12 +206,18 @@ func run(logger *slog.Logger) error {
 	stopPipeline()
 	workers.Wait()
 
+	// The matcher still holds spans whose counterpart will now never arrive.
+	// Releasing them here turns the ones with a nameable peer into edges
+	// instead of losing them with the process.
+	graph.Expire(shutdownCtx, time.Now())
+
 	stats := ingress.Stats()
 	logger.Info("pipeline drained",
 		"accepted", stats.Accepted,
 		"spilled", stats.Spilled,
 		"dropped", stats.Dropped,
 		"flushed", batcher.Stats().Flushed,
+		"edges", graph.Stats().EdgesWritten,
 		"wal_bytes", wal.Size())
 
 	return runErr
@@ -215,9 +248,27 @@ func runDrainLoop(ctx context.Context, ingress *pipeline.Ingress, logger *slog.L
 	}
 }
 
+// runGraphExpiryLoop releases spans whose matching window has closed.
+//
+// Without it an unmatched database call would sit in memory until eviction and
+// never reach the graph, because nothing else ever asks the matcher to give up.
+func runGraphExpiryLoop(ctx context.Context, graph *servicegraph.Recorder) {
+	ticker := time.NewTicker(graphExpireInterval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-ticker.C:
+			graph.Expire(ctx, now)
+		}
+	}
+}
+
 // runStatsLoop reports the collector's own health. A monitoring system that
 // cannot be monitored is not one you can run.
-func runStatsLoop(ctx context.Context, ingress *pipeline.Ingress, batcher *pipeline.Batcher, logger *slog.Logger) {
+func runStatsLoop(ctx context.Context, ingress *pipeline.Ingress, batcher *pipeline.Batcher, graph *servicegraph.Recorder, logger *slog.Logger) {
 	ticker := time.NewTicker(statsInterval)
 	defer ticker.Stop()
 
@@ -228,6 +279,8 @@ func runStatsLoop(ctx context.Context, ingress *pipeline.Ingress, batcher *pipel
 		case <-ticker.C:
 			in := ingress.Stats()
 			out := batcher.Stats()
+			g := graph.Stats()
+			gb := graph.Builder().Stats()
 			logger.Info("pipeline stats",
 				"accepted", in.Accepted,
 				"spilled", in.Spilled,
@@ -237,6 +290,11 @@ func runStatsLoop(ctx context.Context, ingress *pipeline.Ingress, batcher *pipel
 				"batches", out.Batches,
 				"flush_failures", out.FlushFailures,
 				"lost", out.Lost,
+				"edges_written", g.EdgesWritten,
+				"edges_lost", g.EdgesLost,
+				"edges_matched", gb.Matched,
+				"edges_inferred", gb.Inferred,
+				"graph_pending", graph.Builder().Pending(),
 				"wal_bytes", ingress.WAL().Size())
 		}
 	}

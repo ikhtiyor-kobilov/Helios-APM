@@ -1,0 +1,190 @@
+package clickhouse
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/helios-io/helios/internal/model"
+)
+
+var window = model.TimeRange{
+	From: time.Date(2026, 8, 30, 12, 0, 0, 0, time.UTC),
+	To:   time.Date(2026, 8, 30, 13, 0, 0, 0, time.UTC),
+}
+
+// placeholders counts the bind markers in a statement. Every builder must emit
+// exactly as many as it supplies arguments; a mismatch is the failure mode that
+// turns an optional filter into a runtime error nobody sees until production.
+func placeholders(sql string) int { return strings.Count(sql, "?") }
+
+func assertBindable(t *testing.T, sql string, args []any) {
+	t.Helper()
+	if got := placeholders(sql); got != len(args) {
+		t.Errorf("%d placeholders but %d args\n%s", got, len(args), sql)
+	}
+}
+
+func TestBuilders_BindEveryPlaceholder(t *testing.T) {
+	service := model.ServiceFilter{Range: window}
+	serviceEnv := model.ServiceFilter{Range: window, Environment: "production"}
+
+	traceCases := []model.TraceFilter{
+		{Range: window},
+		{Range: window, Service: "checkout"},
+		{Range: window, Operation: "POST /checkout"},
+		{Range: window, Environment: "production"},
+		{Range: window, MinDurationNS: 500_000_000},
+		{Range: window, Status: model.StatusFilterError},
+		{Range: window, Status: model.StatusFilterOK},
+		{
+			Range: window, Service: "checkout", Operation: "POST /checkout",
+			Environment: "production", MinDurationNS: 1, Status: model.StatusFilterError, Limit: 10,
+		},
+	}
+
+	redCases := []model.REDFilter{
+		{Range: window, Service: "checkout"},
+		{Range: window, Service: "checkout", Operation: "POST /checkout"},
+		{Range: window, Service: "checkout", Environment: "production", Kind: "client", Step: 5 * time.Minute},
+	}
+
+	t.Run("services", func(t *testing.T) {
+		for _, f := range []model.ServiceFilter{service, serviceEnv} {
+			sql, args := buildServicesQuery("helios", f)
+			assertBindable(t, sql, args)
+		}
+	})
+
+	t.Run("operations", func(t *testing.T) {
+		for _, f := range []model.ServiceFilter{service, serviceEnv} {
+			sql, args := buildOperationsQuery("helios", "checkout", f)
+			assertBindable(t, sql, args)
+		}
+	})
+
+	t.Run("dependencies", func(t *testing.T) {
+		for _, f := range []model.ServiceFilter{service, serviceEnv} {
+			for _, dir := range []direction{downstream, upstream} {
+				sql, args := buildDependenciesQuery("helios", "checkout", f, dir)
+				assertBindable(t, sql, args)
+			}
+		}
+	})
+
+	t.Run("topology", func(t *testing.T) {
+		for _, f := range []model.TopologyFilter{{Range: window}, {Range: window, Environment: "production"}} {
+			nodeSQL, nodeArgs := buildTopologyNodesQuery("helios", f)
+			assertBindable(t, nodeSQL, nodeArgs)
+			edgeSQL, edgeArgs := buildTopologyEdgesQuery("helios", f)
+			assertBindable(t, edgeSQL, edgeArgs)
+		}
+	})
+
+	t.Run("traces", func(t *testing.T) {
+		for _, f := range traceCases {
+			sql, args := buildTracesQuery("helios", f)
+			assertBindable(t, sql, args)
+		}
+	})
+
+	t.Run("trace spans", func(t *testing.T) {
+		sql, args := buildTraceSpansQuery("helios", model.TraceID{1}, window)
+		assertBindable(t, sql, args)
+	})
+
+	t.Run("red", func(t *testing.T) {
+		for _, f := range redCases {
+			sql, args := buildREDQuery("helios", f)
+			assertBindable(t, sql, args)
+		}
+	})
+}
+
+func TestBuildTracesQuery_OmitsFiltersThatWereNotAsked(t *testing.T) {
+	sql, _ := buildTracesQuery("helios", model.TraceFilter{Range: window})
+
+	for _, unwanted := range []string{"has(services", "root_operation =", "duration_ns >=", "error_count > 0", "error_count = 0"} {
+		if strings.Contains(sql, unwanted) {
+			t.Errorf("empty filter still produced %q\n%s", unwanted, sql)
+		}
+	}
+}
+
+func TestBuildTracesQuery_StatusSelectsTheRightSide(t *testing.T) {
+	errored, _ := buildTracesQuery("helios", model.TraceFilter{Range: window, Status: model.StatusFilterError})
+	if !strings.Contains(errored, "error_count > 0") {
+		t.Errorf("error filter missing\n%s", errored)
+	}
+
+	ok, _ := buildTracesQuery("helios", model.TraceFilter{Range: window, Status: model.StatusFilterOK})
+	if !strings.Contains(ok, "error_count = 0") {
+		t.Errorf("ok filter missing\n%s", ok)
+	}
+}
+
+// The trace list is a list, not an export. An unbounded LIMIT would let one
+// request pull a week of traces through the API process.
+func TestTraceFilter_LimitIsAlwaysBounded(t *testing.T) {
+	tests := []struct {
+		name string
+		in   int
+		want int
+	}{
+		{"unset gets a default", 0, defaultTraceLimit},
+		{"negative gets a default", -5, defaultTraceLimit},
+		{"in range is kept", 25, 25},
+		{"above the cap is clamped", 100000, maxTraceLimit},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := boundedLimit(tt.in); got != tt.want {
+				t.Errorf("boundedLimit(%d) = %d, want %d", tt.in, got, tt.want)
+			}
+		})
+	}
+}
+
+// service_ops_1m is minute-grained. A step finer than that cannot add
+// information, it only multiplies the number of empty buckets.
+func TestREDStep_SnapsToTheRollupGrain(t *testing.T) {
+	tests := []struct {
+		name string
+		in   time.Duration
+		want time.Duration
+	}{
+		{"unset becomes one minute", 0, time.Minute},
+		{"below the grain is raised", 5 * time.Second, time.Minute},
+		{"a whole number of minutes is kept", 5 * time.Minute, 5 * time.Minute},
+		{"a partial minute is rounded down to whole minutes", 150 * time.Second, 2 * time.Minute},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := boundedStep(tt.in); got != tt.want {
+				t.Errorf("boundedStep(%v) = %v, want %v", tt.in, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestBuildREDQuery_DefaultsToServerSpans(t *testing.T) {
+	sql, args := buildREDQuery("helios", model.REDFilter{Range: window, Service: "checkout"})
+	assertBindable(t, sql, args)
+
+	found := false
+	for _, a := range args {
+		if a == "server" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("no span kind bound; a service's throughput is its inbound calls\n%v", args)
+	}
+}
+
+func TestBuildersQualifyTheDatabase(t *testing.T) {
+	sql, _ := buildServicesQuery("other_db", model.ServiceFilter{Range: window})
+	if !strings.Contains(sql, "other_db") {
+		t.Errorf("query ignores the configured database\n%s", sql)
+	}
+}
