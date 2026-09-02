@@ -570,3 +570,40 @@ func AnonymousPrincipal() *Principal {
 func NormalizeEmail(email string) string {
 	return strings.ToLower(strings.TrimSpace(email))
 }
+
+// Sessions lists a user's live sessions, so a person can see where they are
+// logged in and end one they do not recognise.
+func (a *Authenticator) Sessions(ctx context.Context, userID int64) ([]Session, error) {
+	return a.store.ListSessions(ctx, userID)
+}
+
+// RevokeOwnSession ends one of a user's own sessions.
+//
+// Ownership is checked by listing rather than by fetching the session by id: a
+// session that is not theirs must be indistinguishable from one that does not
+// exist, or the ids of other people's sessions can be enumerated.
+func (a *Authenticator) RevokeOwnSession(ctx context.Context, userID, sessionID int64) error {
+	sessions, err := a.store.ListSessions(ctx, userID)
+	if err != nil {
+		return fmt.Errorf("auth: list sessions: %w", err)
+	}
+	for _, s := range sessions {
+		if s.ID == sessionID {
+			return a.store.RevokeSession(ctx, sessionID)
+		}
+	}
+	return model.ErrNotFound
+}
+
+// RevokeOtherSessions ends every session but the one holding this token. A
+// password change is usually a response to the suspicion that somebody else
+// has a session, so leaving the others alive would defeat it.
+func (a *Authenticator) RevokeOtherSessions(ctx context.Context, userID int64, keepToken string) error {
+	var keep int64
+	if keepToken != "" {
+		if session, _, err := a.store.SessionByTokenHash(ctx, HashToken(keepToken)); err == nil {
+			keep = session.ID
+		}
+	}
+	return a.store.RevokeUserSessionsExcept(ctx, userID, keep)
+}

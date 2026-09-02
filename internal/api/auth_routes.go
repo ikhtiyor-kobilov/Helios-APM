@@ -1,6 +1,323 @@
 package api
 
-import "net/http"
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+	"sync"
+	"time"
+
+	"github.com/helios-io/helios/internal/auth"
+	"github.com/helios-io/helios/internal/model"
+)
+
+// permAny marks a route that needs a principal but no particular permission.
+//
+// It is distinct from the empty permission, which means public: /auth/me must
+// refuse an anonymous caller, and /health must not.
+const permAny auth.Permission = "*"
+
+// maxAuthBody bounds a credential payload. An email and a password are a few
+// hundred bytes; anything larger is either a mistake or an attempt to make the
+// process allocate.
+const maxAuthBody = 4 << 10
+
+// loginRateLimit is per client address, on top of the per-account lockout. The
+// lockout stops an attacker grinding one account; this stops them spraying one
+// guess across many.
+const (
+	loginRateLimit  = 10
+	loginRateWindow = time.Minute
+)
 
 // authRoutes registers the endpoints a person uses to get and keep a session.
-func (s *Server) authRoutes(mux *http.ServeMux) {}
+func (s *Server) authRoutes(mux *http.ServeMux) {
+	if s.auth == nil {
+		return
+	}
+	s.route(mux, http.MethodPost, "/api/v1/auth/login", "", s.handleLogin)
+	s.route(mux, http.MethodPost, "/api/v1/auth/logout", "", s.handleLogout)
+	s.route(mux, http.MethodGet, "/api/v1/auth/me", permAny, s.handleMe)
+	s.route(mux, http.MethodPost, "/api/v1/auth/password", permAny, s.handleChangePassword)
+	s.route(mux, http.MethodGet, "/api/v1/auth/sessions", permAny, s.handleListSessions)
+	s.route(mux, http.MethodDelete, "/api/v1/auth/sessions/{id}", permAny, s.handleRevokeSession)
+}
+
+// --- payloads ----------------------------------------------------------------
+
+type loginRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+type changePasswordRequest struct {
+	CurrentPassword string `json:"current_password"`
+	NewPassword     string `json:"new_password"`
+}
+
+// principalResponse is what the console renders itself from. Permissions are
+// sent rather than the role alone so the app never has to keep its own copy of
+// the matrix — a second copy is a copy that drifts.
+type principalResponse struct {
+	User struct {
+		ID          int64  `json:"id"`
+		Email       string `json:"email"`
+		DisplayName string `json:"display_name"`
+		Role        string `json:"role"`
+		Kind        string `json:"kind"`
+	} `json:"user"`
+	Permissions []auth.Permission `json:"permissions"`
+	Scope       struct {
+		Mode     string   `json:"mode"`
+		Services []string `json:"services"`
+	} `json:"scope"`
+	AuthEnabled bool `json:"auth_enabled"`
+}
+
+func (s *Server) principalResponse(p *auth.Principal) principalResponse {
+	var out principalResponse
+	out.User.ID = p.UserID
+	out.User.Email = p.Email
+	out.User.DisplayName = p.DisplayName
+	out.User.Role = string(p.Role)
+	out.User.Kind = string(p.Kind)
+	out.AuthEnabled = s.authEnabled
+
+	// What the principal actually holds, which for a key is the role narrowed
+	// by its scopes.
+	perms := make([]auth.Permission, 0, 24)
+	for _, perm := range p.Role.Permissions() {
+		if p.Can(perm) {
+			perms = append(perms, perm)
+		}
+	}
+	out.Permissions = perms
+
+	out.Scope.Mode = string(p.ScopeMode)
+	if services := p.AllowedServices(); services != nil {
+		out.Scope.Services = services
+	} else {
+		out.Scope.Services = []string{}
+		out.Scope.Mode = string(auth.ScopeModeAll)
+	}
+	return out
+}
+
+type sessionResponse struct {
+	ID         int64     `json:"id"`
+	UserAgent  string    `json:"user_agent"`
+	IP         string    `json:"ip"`
+	CreatedAt  time.Time `json:"created_at"`
+	LastSeenAt time.Time `json:"last_seen_at"`
+	ExpiresAt  time.Time `json:"expires_at"`
+	Current    bool      `json:"current"`
+}
+
+// --- handlers ----------------------------------------------------------------
+
+func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) error {
+	ip := clientIP(r)
+	if !s.loginLimiter.allow(ip, s.now()) {
+		// Deliberately before the store is touched: a spray costs the attacker
+		// a connection and costs this process nothing.
+		s.recordAudit(r, nil, "POST /api/v1/auth/login", "login", "", http.StatusTooManyRequests,
+			map[string]any{"reason": "rate limited"})
+		return &httpError{status: http.StatusTooManyRequests, code: "rate_limited",
+			message: "too many login attempts from this address; wait a minute and try again"}
+	}
+
+	var req loginRequest
+	if err := decodeJSON(w, r, &req); err != nil {
+		return err
+	}
+
+	result, err := s.auth.Login(r.Context(), req.Email, req.Password, ip, r.UserAgent())
+	if err != nil {
+		status := http.StatusUnauthorized
+		message := "the email or password is wrong"
+		if errors.Is(err, auth.ErrAccountLocked) {
+			// Saying so is worth more than it costs: the person is already
+			// authenticated enough to have locked the account, and without it
+			// they retry into a wall.
+			status, message = http.StatusLocked, "this account is locked after repeated failures; try again later"
+		} else if errors.Is(err, auth.ErrAccountDisabled) {
+			status, message = http.StatusForbidden, "this account has been disabled"
+		} else if !errors.Is(err, auth.ErrInvalidCredentials) {
+			return err
+		}
+
+		s.recordAudit(r, nil, "POST /api/v1/auth/login", "login", auth.NormalizeEmail(req.Email), status,
+			map[string]any{"outcome": "refused"})
+		return &httpError{status: status, code: codeUnauthenticated, message: message}
+	}
+
+	secure := s.auth.Config().CookieSecure
+	auth.SetSessionCookie(w, result.Token, result.Session.ExpiresAt, secure)
+	auth.SetCSRFCookie(w, result.CSRFToken, result.Session.ExpiresAt, secure)
+
+	s.recordAudit(r, result.Principal, "POST /api/v1/auth/login", "login", result.Principal.Email,
+		http.StatusOK, map[string]any{"outcome": "success"})
+
+	writeJSON(w, http.StatusOK, s.principalResponse(result.Principal))
+	return nil
+}
+
+// handleLogout ends the session behind the request's own credential.
+//
+// It is public and idempotent: a browser holding a cookie that is already dead
+// is exactly the browser that needs to log out, and answering it with a 401
+// would leave the cookie in place.
+func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) error {
+	if token, _ := auth.TokenFromRequest(r); token != "" {
+		if err := s.auth.Logout(r.Context(), token); err != nil {
+			return err
+		}
+	}
+	auth.ClearAuthCookies(w, s.auth.Config().CookieSecure)
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) error {
+	writeJSON(w, http.StatusOK, s.principalResponse(principal(r)))
+	return nil
+}
+
+func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) error {
+	p := principal(r)
+	if p.Kind != auth.KindUser || p.UserID == 0 {
+		return &httpError{status: http.StatusForbidden, code: codeForbidden,
+			message: "an API key has no password to change"}
+	}
+
+	var req changePasswordRequest
+	if err := decodeJSON(w, r, &req); err != nil {
+		return err
+	}
+
+	if err := s.auth.ChangePassword(r.Context(), p.UserID, req.CurrentPassword, req.NewPassword); err != nil {
+		switch {
+		case errors.Is(err, auth.ErrInvalidCredentials):
+			return &httpError{status: http.StatusBadRequest, code: codeBadRequest,
+				message: "the current password is wrong"}
+		case errors.Is(err, auth.ErrWeakPassword):
+			return badRequest("%s", err.Error())
+		default:
+			return err
+		}
+	}
+
+	// Every other session is ended: a password change is usually a response to
+	// the suspicion that somebody else has one.
+	token, _ := auth.TokenFromRequest(r)
+	if err := s.auth.RevokeOtherSessions(r.Context(), p.UserID, token); err != nil {
+		s.logger.Warn("could not revoke the other sessions after a password change",
+			"user", p.UserID, "error", err)
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (s *Server) handleListSessions(w http.ResponseWriter, r *http.Request) error {
+	p := principal(r)
+	sessions, err := s.auth.Sessions(r.Context(), p.UserID)
+	if err != nil {
+		return err
+	}
+
+	token, _ := auth.TokenFromRequest(r)
+	currentHash := auth.HashToken(token)
+
+	out := make([]sessionResponse, 0, len(sessions))
+	for _, session := range sessions {
+		out = append(out, sessionResponse{
+			ID: session.ID, UserAgent: session.UserAgent, IP: session.IP,
+			CreatedAt: session.CreatedAt, LastSeenAt: session.LastSeenAt,
+			ExpiresAt: session.ExpiresAt, Current: session.TokenHash == currentHash,
+		})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"sessions": out})
+	return nil
+}
+
+func (s *Server) handleRevokeSession(w http.ResponseWriter, r *http.Request) error {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		return badRequest("session id must be a number")
+	}
+
+	p := principal(r)
+	// A session that is not theirs is reported as missing rather than
+	// forbidden, so the ids of other people's sessions cannot be enumerated by
+	// watching which ones answer differently.
+	if err := s.auth.RevokeOwnSession(r.Context(), p.UserID, id); err != nil {
+		if errors.Is(err, model.ErrNotFound) {
+			return notFound("no such session")
+		}
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// --- helpers -----------------------------------------------------------------
+
+// decodeJSON reads a bounded request body and refuses unknown fields, so a
+// misspelled key is an error rather than a silently ignored setting.
+func decodeJSON(w http.ResponseWriter, r *http.Request, into any) error {
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxAuthBody))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(into); err != nil {
+		return badRequest("the request body is not the JSON this endpoint expects: %s", err.Error())
+	}
+	return nil
+}
+
+// rateLimiter is a fixed-window counter per key.
+//
+// A window rather than a token bucket because the thing being limited is a
+// human retrying a password: the burst it allows at a window boundary is not
+// worth the extra state, and the memory it costs is bounded by a sweep.
+type rateLimiter struct {
+	mu     sync.Mutex
+	hits   map[string][]time.Time
+	limit  int
+	window time.Duration
+	swept  time.Time
+}
+
+func newRateLimiter(limit int, window time.Duration) *rateLimiter {
+	return &rateLimiter{hits: make(map[string][]time.Time), limit: limit, window: window}
+}
+
+func (l *rateLimiter) allow(key string, now time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	cutoff := now.Add(-l.window)
+	if now.Sub(l.swept) > l.window {
+		// Without this the map grows by one entry per address that ever tried
+		// to log in, which is a slow leak an attacker controls.
+		for k, times := range l.hits {
+			if len(times) == 0 || times[len(times)-1].Before(cutoff) {
+				delete(l.hits, k)
+			}
+		}
+		l.swept = now
+	}
+
+	kept := l.hits[key][:0]
+	for _, t := range l.hits[key] {
+		if t.After(cutoff) {
+			kept = append(kept, t)
+		}
+	}
+	if len(kept) >= l.limit {
+		l.hits[key] = kept
+		return false
+	}
+	l.hits[key] = append(kept, now)
+	return true
+}

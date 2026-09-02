@@ -68,6 +68,10 @@ type Options struct {
 	Auth *auth.Authenticator
 	// Audit receives a row per mutating request. Nil discards them.
 	Audit auth.AuditSink
+	// Directory backs user and key administration. It is optional: without
+	// one the admin endpoints are not registered at all, which is a 404
+	// rather than a route that fails at the first click.
+	Directory auth.Directory
 	// Now is injectable so a test can assert the default time window instead
 	// of guessing at it.
 	Now func() time.Time
@@ -94,8 +98,13 @@ type Server struct {
 	anyOrigin bool
 
 	auth        *auth.Authenticator
+	directory   auth.Directory
 	audit       auth.AuditSink
 	authEnabled bool
+	// loginLimiter throttles by client address, on top of the per-account
+	// lockout: one stops an attacker grinding a single account, the other
+	// stops them spraying one guess across many.
+	loginLimiter *rateLimiter
 
 	handler http.Handler
 }
@@ -116,17 +125,19 @@ func NewServer(opts Options) (*Server, error) {
 	}
 
 	s := &Server{
-		auth:        opts.Auth,
-		audit:       opts.Audit,
-		authEnabled: opts.Auth != nil && opts.Auth.Config().Enabled,
-		store:       opts.Store,
-		rca:         opts.RCA,
-		changes:     opts.Changes,
-		streamEvery: opts.StreamInterval,
-		logger:      opts.Logger,
-		version:     opts.Version,
-		now:         func() time.Time { return opts.Now().UTC() },
-		origins:     make(map[string]struct{}, len(opts.CORSOrigins)),
+		auth:         opts.Auth,
+		directory:    opts.Directory,
+		loginLimiter: newRateLimiter(loginRateLimit, loginRateWindow),
+		audit:        opts.Audit,
+		authEnabled:  opts.Auth != nil && opts.Auth.Config().Enabled,
+		store:        opts.Store,
+		rca:          opts.RCA,
+		changes:      opts.Changes,
+		streamEvery:  opts.StreamInterval,
+		logger:       opts.Logger,
+		version:      opts.Version,
+		now:          func() time.Time { return opts.Now().UTC() },
+		origins:      make(map[string]struct{}, len(opts.CORSOrigins)),
 	}
 	for _, origin := range opts.CORSOrigins {
 		if origin == originWildcard {
