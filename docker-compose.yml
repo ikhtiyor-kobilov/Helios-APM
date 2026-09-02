@@ -328,11 +328,27 @@ services:
       HELIOS_API_READ_TIMEOUT: "${HELIOS_API_READ_TIMEOUT}"
       HELIOS_API_WRITE_TIMEOUT: "${HELIOS_API_WRITE_TIMEOUT}"
       HELIOS_API_SHUTDOWN_TIMEOUT: "${HELIOS_API_SHUTDOWN_TIMEOUT}"
+      HELIOS_AUTH_ENABLED: "${HELIOS_AUTH_ENABLED}"
+      HELIOS_SESSION_TTL: "${HELIOS_SESSION_TTL}"
+      HELIOS_SESSION_IDLE_TIMEOUT: "${HELIOS_SESSION_IDLE_TIMEOUT}"
+      HELIOS_SESSION_COOKIE_SECURE: "${HELIOS_SESSION_COOKIE_SECURE}"
+      HELIOS_ARGON2_MEMORY_KIB: "${HELIOS_ARGON2_MEMORY_KIB}"
+      HELIOS_ARGON2_TIME: "${HELIOS_ARGON2_TIME}"
+      HELIOS_ARGON2_PARALLELISM: "${HELIOS_ARGON2_PARALLELISM}"
+      HELIOS_LOGIN_MAX_ATTEMPTS: "${HELIOS_LOGIN_MAX_ATTEMPTS}"
+      HELIOS_LOGIN_LOCKOUT: "${HELIOS_LOGIN_LOCKOUT}"
+      HELIOS_BOOTSTRAP_EMAIL: "${HELIOS_BOOTSTRAP_EMAIL}"
+      HELIOS_BOOTSTRAP_PASSWORD: "${HELIOS_BOOTSTRAP_PASSWORD}"
+      HELIOS_INGEST_REQUIRE_KEY: "${HELIOS_INGEST_REQUIRE_KEY}"
     ports:
       - "${HELIOS_BIND_IP}:${HELIOS_API_HOST_PORT}:${HELIOS_API_PORT}"
       - "${HELIOS_BIND_IP}:${HELIOS_CONSOLE_HOST_PORT}:${HELIOS_CONSOLE_PORT}"
     depends_on:
       clickhouse:
+        condition: service_healthy
+      # The control plane holds identity, so with authentication on it is no
+      # longer optional at start-up: the API refuses to serve without it.
+      postgres:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully

@@ -149,13 +149,100 @@ Downgrades are not automatic. A migration that adds a column is safe to leave in
 place; one that changes a sort key is not, and the schema is deliberately
 single-tenant so that this stays true.
 
+## Identity
+
+Every endpoint but `/api/v1/health` needs a credential. There are two: a session
+cookie, minted by `POST /api/v1/auth/login` and held by the console, and an API
+key sent as `Authorization: Bearer hlsk_…`.
+
+### First login
+
+There is no default account and no default password. An instance nobody
+bootstrapped serves the login screen and refuses every credential, and says so
+in its startup log.
+
+```bash
+# set both in .env first
+# HELIOS_BOOTSTRAP_EMAIL=you@example.com
+# HELIOS_BOOTSTRAP_PASSWORD=<at least twelve characters>
+make bootstrap
+```
+
+The same variables are read at start-up: if the `users` table is empty when the
+API boots, the owner is created then, so a fresh `make up` needs no second step.
+It never overwrites an account that already exists — an environment file that
+leaked would otherwise be a takeover.
+
+### A lost owner password
+
+```bash
+make reset-password    # rewrites HELIOS_BOOTSTRAP_EMAIL's password
+```
+
+Every session of that account ends. This is the only path that rewrites a
+password without knowing the old one, and it is deliberately not reachable over
+HTTP.
+
+### Roles
+
+| Role | Holds |
+|---|---|
+| `viewer` | reads: telemetry, changes, SLOs, alerts, incidents; may run RCA |
+| `editor` | viewer, plus writing changes, services, SLOs, alerts and incidents, and posting telemetry |
+| `admin` | editor, plus users, API keys, teams, channels, settings and the audit log |
+| `owner` | admin, plus ownership transfer |
+
+Roles are fixed. An admin cannot create or edit an owner, and nobody can change
+their own role, deactivate themselves, or delete their own account: recovering
+from that needs a database client.
+
+### Service scoping
+
+A user whose `scope_mode` is `teams` sees only the services their teams are
+bound to — service lists, the map, traces and RED series are all filtered in
+the query rather than in the process. A named service outside the scope answers
+404 rather than 403, because saying it exists but is not theirs still says it
+exists. Admins and owners are never scoped: an operator who cannot see a
+service cannot debug it.
+
+### API keys
+
+Issued from `POST /api/v1/admin/api-keys`, with scopes `ingest`, `read`,
+`write` and `admin`. A key never grants more than the role of whoever created
+it, and no key can transfer ownership. The plaintext is shown once, in the
+response that creates it; afterwards only the eight-character prefix is
+visible, which is enough to identify and revoke it.
+
+`HELIOS_INGEST_REQUIRE_KEY` is off by default so that upgrading does not
+silently stop a running collector. It becomes the default once quick setup
+mints these keys.
+
+### Turning it off
+
+`HELIOS_AUTH_ENABLED=false` serves every route to anyone who can reach it. It
+exists for the local development loop and the integration suite, the API logs a
+warning on every start while it is set, and it is not a supported production
+setting.
+
 ## Security posture
 
-- The API serves reads and one write: `POST /api/v1/ingest/changes`. There is
-  no authentication in front of it, so it belongs behind whatever already
-  fronts the network — this is a self-hosted tool for an internal network, and
-  pretending otherwise with a bearer token nobody rotates would be worse.
-- Bodies are capped: 16 MiB for OTLP, 64 KiB for the JSON POSTs.
+- Every endpoint but `/api/v1/health` requires a session or an API key, and
+  each route names the permission it needs. See **Identity** above.
+- Passwords are Argon2id with the cost parameters stored beside each hash, so
+  raising them re-hashes on next login rather than invalidating the table.
+  Session tokens and API keys are stored only as SHA-256 digests.
+- Cookie-authenticated writes carry a double-submit CSRF token; API keys are
+  exempt, since a header credential is never sent ambiently by a browser.
+- Failed logins lock an account after five attempts and are rate limited per
+  client address, so neither grinding one account nor spraying many works.
+- Every mutating request writes an audit row naming the actor, the route, the
+  target and the status. The actor is kept as text as well as a foreign key, so
+  a deleted user's actions still say who took them.
+- `HELIOS_SESSION_COOKIE_SECURE` should be `true` wherever the console is
+  reached over TLS. It is off by default because the stack is routinely reached
+  over plain HTTP on a LAN address.
+- Bodies are capped: 16 MiB for OTLP, 64 KiB for the JSON POSTs, 4 KiB for
+  credentials.
 - List endpoints cap `limit` at 1000 and series at 5000 buckets, so no single
   URL can ask ClickHouse for the whole retention window.
 - Every response carries `nosniff`, `no-referrer` and `DENY`; the console

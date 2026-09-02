@@ -41,7 +41,9 @@ multi-tenancy each have a seam in the code, and none of them is half-finished.
 
 ```bash
 cp .env.example .env   # the single source of configuration; edit if you like
+                       # set HELIOS_BOOTSTRAP_EMAIL and HELIOS_BOOTSTRAP_PASSWORD
 make up                # build the image, start storage, migrate, collector, API, console
+make bootstrap         # create the first owner, if the variables were not set before `make up`
 make demo              # six instrumented services and a load generator
 make demo-traffic      # what has arrived in the last five minutes
 make demo-graph        # the service graph discovered from those traces
@@ -49,7 +51,13 @@ make api-smoke         # every read endpoint, with its status code
 make console-smoke     # the console port, and the API served beside it
 ```
 
-Then open the console on **`http://<host>:8081`**.
+Then open the console on **`http://<host>:8081`** and sign in as the owner.
+
+Every endpoint but `/api/v1/health` needs a credential: a session cookie for
+the console, or an API key for a machine. There is no default account and no
+default password — an instance nobody bootstrapped refuses every credential and
+says so at start-up. `docs/operations.md` covers roles, service scoping, API
+keys and recovering a lost owner password.
 
 Everything runs in Docker. `make up` brings up ClickHouse, PostgreSQL and Redis,
 applies both schemas with a one-shot `migrate` container, then starts the OTLP
