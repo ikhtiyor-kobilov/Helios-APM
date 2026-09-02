@@ -53,6 +53,7 @@ x-demo-service: &demo-service
   deploy:
     resources:
       limits:
+        cpus: "${DEMO_SERVICE_CPU_LIMIT}"
         memory: ${DEMO_SERVICE_MEMORY_LIMIT}
   healthcheck:
     test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:${DEMO_SERVICE_PORT}/health"]
@@ -162,4 +163,5 @@ services:
     deploy:
       resources:
         limits:
+          cpus: "${LOADGEN_CPU_LIMIT}"
           memory: ${LOADGEN_MEMORY_LIMIT}
