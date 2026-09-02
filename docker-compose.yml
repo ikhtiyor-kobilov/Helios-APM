@@ -41,6 +41,11 @@ x-helios-env: &helios-env
   HELIOS_REDIS_DB: "${HELIOS_REDIS_DB}"
   HELIOS_LOG_LEVEL: "${HELIOS_LOG_LEVEL}"
   HELIOS_LOG_FORMAT: "${HELIOS_LOG_FORMAT}"
+  # Empty by default, which turns the profiling listener off. Note that a port
+  # bound inside a container is not published: profiling a container means
+  # `docker exec` or an explicit port mapping, which is one more deliberate
+  # step before the profiles are reachable.
+  HELIOS_PPROF_ADDR: "${HELIOS_PPROF_ADDR}"
 
 # Build definition for the one image every HELIOS binary ships in. It is
 # declared on a single service on purpose: repeating it would make compose run

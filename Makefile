@@ -270,6 +270,11 @@ cover: ## Run tests with a coverage summary
 	go test -count=1 -coverprofile=coverage.out $(GO_PACKAGES)
 	go tool cover -func=coverage.out | tail -1
 
+.PHONY: bench
+bench: ## Run the benchmarks (a comparison against a baseline, not a claim)
+	@echo "stop the demo stack first: a loaded host measures the scheduler"
+	go test -run '^$$' -bench . -benchmem $(GO_PACKAGES)
+
 .PHONY: vet
 vet: ## Run go vet
 	go vet $(GO_PACKAGES)

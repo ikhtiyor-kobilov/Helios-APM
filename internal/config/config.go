@@ -26,7 +26,20 @@ type Config struct {
 	API        APIConfig
 	Console    ConsoleConfig
 	Collector  CollectorConfig
+	Profiling  ProfilingConfig
 }
+
+// ProfilingConfig controls the runtime profiles both binaries can expose.
+type ProfilingConfig struct {
+	// Addr is the pprof listener. Empty — the default — means no profiling
+	// listener at all: /debug/pprof hands out heap dumps and the process
+	// command line, so it is opt-in and belongs on a loopback or an internal
+	// address, never beside the public API.
+	Addr string
+}
+
+// Enabled reports whether a profiling listener was asked for.
+func (c ProfilingConfig) Enabled() bool { return c.Addr != "" }
 
 type ClickHouseConfig struct {
 	Addr         string
@@ -155,6 +168,9 @@ func Load(lookup LookupFunc) (Config, error) {
 		Console: ConsoleConfig{
 			Addr: l.str("HELIOS_CONSOLE_ADDR", ":8081"),
 		},
+		Profiling: ProfilingConfig{
+			Addr: l.str("HELIOS_PPROF_ADDR", ""),
+		},
 		Collector: CollectorConfig{
 			OTLPGRPCAddr:        l.str("HELIOS_OTLP_GRPC_ADDR", ":4317"),
 			OTLPHTTPAddr:        l.str("HELIOS_OTLP_HTTP_ADDR", ":4318"),
@@ -196,6 +212,21 @@ func (c Config) validate() error {
 	if c.Console.Enabled() && c.Console.Addr == c.API.Addr {
 		problems = append(problems,
 			"HELIOS_CONSOLE_ADDR and HELIOS_API_ADDR must differ; one listener cannot bind both")
+	}
+	if c.Profiling.Enabled() {
+		// Sharing a port is a configuration error that would otherwise show up
+		// as one of the two listeners silently failing to bind at boot.
+		for _, other := range []struct{ name, addr string }{
+			{"HELIOS_API_ADDR", c.API.Addr},
+			{"HELIOS_CONSOLE_ADDR", c.Console.Addr},
+			{"HELIOS_OTLP_HTTP_ADDR", c.Collector.OTLPHTTPAddr},
+			{"HELIOS_OTLP_GRPC_ADDR", c.Collector.OTLPGRPCAddr},
+		} {
+			if other.addr != "" && c.Profiling.Addr == other.addr {
+				problems = append(problems,
+					"HELIOS_PPROF_ADDR must differ from "+other.name+"; the profiles are not a public surface")
+			}
+		}
 	}
 	if c.Collector.RingBufferSize <= 0 {
 		problems = append(problems, "HELIOS_RING_BUFFER_SIZE must be positive")

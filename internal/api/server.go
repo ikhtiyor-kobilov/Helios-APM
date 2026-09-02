@@ -114,7 +114,7 @@ func NewServer(opts Options) (*Server, error) {
 		s.origins[origin] = struct{}{}
 	}
 
-	s.handler = s.recover(s.logRequests(s.cors(s.routes())))
+	s.handler = s.recover(s.logRequests(secureHeaders(s.cors(s.routes()))))
 	return s, nil
 }
 
@@ -255,6 +255,29 @@ func (s *Server) recover(next http.Handler) http.Handler {
 					"the request could not be completed")
 			}
 		}()
+		next.ServeHTTP(w, r)
+	})
+}
+
+// secureHeaders sets the handful of headers that apply to every response,
+// including the error ones.
+//
+// They are set on the way in rather than in writeJSON: a 404 from the mux and
+// a panic caught by the recover middleware never reach writeJSON, and those
+// are exactly the responses an attacker is looking at. Nothing here is
+// content-specific — the console's own policy lives with the console, which is
+// the only part of this process that serves HTML.
+func secureHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		// JSON that a browser is free to guess at is JSON that can be run.
+		h.Set("X-Content-Type-Options", "nosniff")
+		// An API URL carries the service and the window somebody was looking
+		// at during an incident; it does not belong in a third party's logs.
+		h.Set("Referrer-Policy", "no-referrer")
+		// There is nothing here worth framing, and a framed API is a
+		// clickjacking surface for the console beside it.
+		h.Set("X-Frame-Options", "DENY")
 		next.ServeHTTP(w, r)
 	})
 }

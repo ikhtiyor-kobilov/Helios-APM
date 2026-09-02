@@ -17,6 +17,18 @@ const (
 	maxWindow = 7 * 24 * time.Hour
 
 	defaultStep = time.Minute
+
+	// maxLimit bounds a list endpoint. A console shows tens of rows; anything
+	// past this is a mistake or a scraper, and either way it is a query that
+	// reads far more of ClickHouse than the answer justifies.
+	maxLimit = 1000
+
+	// maxSeriesBuckets bounds a time series. A week at one-second resolution is
+	// 604 800 points: nothing can draw it, nobody can read it, and ClickHouse
+	// would group every span in retention to produce it. The caller is told to
+	// widen the step rather than being handed a truncated series, because a
+	// silently coarsened chart is a wrong chart.
+	maxSeriesBuckets = 5000
 )
 
 // parseTimeRange reads from/to, filling in whatever was not given.
@@ -88,6 +100,32 @@ func parseInt(q url.Values, key string) (int, error) {
 		return 0, badRequest("%s must not be negative", key)
 	}
 	return n, nil
+}
+
+// parseLimit reads a row limit and refuses one past the cap. Zero means the
+// store's own default, which is why an absent limit is not an error.
+func parseLimit(q url.Values) (int, error) {
+	limit, err := parseInt(q, "limit")
+	if err != nil {
+		return 0, err
+	}
+	if limit > maxLimit {
+		return 0, badRequest("limit: %d exceeds the maximum of %d", limit, maxLimit)
+	}
+	return limit, nil
+}
+
+// checkBuckets rejects a window and step that would produce a series nothing
+// can use, naming the knob that fixes it.
+func checkBuckets(window model.TimeRange, step time.Duration) error {
+	if step <= 0 {
+		return badRequest("step must be positive")
+	}
+	if buckets := int64(window.Duration() / step); buckets > maxSeriesBuckets {
+		return badRequest("step of %s over %s is %d points, more than the %d maximum: widen the step",
+			step, window.Duration(), buckets, maxSeriesBuckets)
+	}
+	return nil
 }
 
 func parseStep(q url.Values) (time.Duration, error) {

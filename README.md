@@ -14,9 +14,15 @@ around the why:
 
 ## Status
 
-Under active construction. See
+The build sequence in the design document is complete: phases 0–9 are done. See
 [`docs/design/2026-08-30-helios-design.md`](docs/design/2026-08-30-helios-design.md)
-for the full design and the build sequence.
+for the design behind it, [`docs/api.md`](docs/api.md) for the endpoint
+reference, and [`docs/operations.md`](docs/operations.md) for running, tuning
+and profiling it.
+
+What is deliberately not built is listed at the bottom of the design document —
+SLO burn rates, Kafka-backed ingest durability, ML anomaly detection and
+multi-tenancy each have a seam in the code, and none of them is half-finished.
 
 | Phase | Scope | State |
 |-------|-------|-------|
@@ -29,7 +35,7 @@ for the full design and the build sequence.
 | 6 | Baseline, change-point detection, RCA | done |
 | 7 | Change intelligence, deploy timeline, live SSE | done |
 | 8 | Landing page | done |
-| 9 | Hardening, performance, docs | next |
+| 9 | Hardening, performance, docs | done |
 
 ## Quick start
 
@@ -191,6 +197,11 @@ defaulting to the last fifteen minutes. `/traces` also takes `service`,
 `operation`, `status` (`error` or `ok`), `min_duration_ns` and `limit`;
 `/metrics/red` takes `service` (required), `operation`, `kind` and `step`.
 
+A list endpoint caps `limit` at 1000, and `/metrics/red` caps a series at 5000
+buckets: a week at one-second resolution is 604 800 points, which nothing can
+draw and no operator asked for. Past either the API answers 400 and names the
+knob rather than silently returning less than it was asked for.
+
 `/rca` takes the same window, plus `service` (required), `operation`, `metric`
 (`latency_p99`, `latency_p50`, `error_rate` or `rate`), `max_hops` and
 `max_causes`. It reads a JSON body or a query string, so it can be asked from a
@@ -226,6 +237,8 @@ curl -XPOST localhost:8080/api/v1/ingest/changes \
   -d '{"service":"checkout","kind":"deploy","version":"v2.4.1","author":"ci"}'
 curl -N 'localhost:8080/api/v1/stream'
 ```
+
+Full parameter, error and streaming reference: [`docs/api.md`](docs/api.md).
 
 ## Why, not just what
 
@@ -328,6 +341,22 @@ demo services --OTLP--> helios-collector --> ClickHouse --> helios --> console
 `helios-collector` owns the ingest hot path and holds no query state.
 `helios` serves the API and the embedded console, and is the only component
 permitted to change the schema.
+
+## Operating it
+
+[`docs/operations.md`](docs/operations.md) covers the deployment shape, the
+knobs that matter on a small host and what one wrong number does to ClickHouse,
+sizing, a troubleshooting table, upgrades, and the security posture.
+
+Both binaries can serve `net/http/pprof` on a separate listener, off unless
+`HELIOS_PPROF_ADDR` is set and refused at boot if it collides with a public
+port:
+
+```bash
+HELIOS_PPROF_ADDR=127.0.0.1:6060
+go tool pprof http://127.0.0.1:6060/debug/pprof/profile?seconds=30
+make bench   # the per-span and per-question paths, for comparison
+```
 
 ## Layout
 

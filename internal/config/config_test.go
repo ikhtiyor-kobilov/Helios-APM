@@ -182,3 +182,35 @@ func TestLoad_RejectsConsoleAndAPIOnOneAddress(t *testing.T) {
 		t.Errorf("error does not name the offending setting: %v", err)
 	}
 }
+
+func TestLoad_ProfilingIsOffByDefault(t *testing.T) {
+	cfg, err := Load(func(string) (string, bool) { return "", false })
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.Profiling.Enabled() {
+		t.Fatalf("profiling is on by default, at %q", cfg.Profiling.Addr)
+	}
+}
+
+func TestLoad_ProfilingAddressIsTakenFromTheEnvironment(t *testing.T) {
+	cfg, err := Load(lookupFrom(map[string]string{"HELIOS_PPROF_ADDR": "127.0.0.1:6060"}))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if !cfg.Profiling.Enabled() || cfg.Profiling.Addr != "127.0.0.1:6060" {
+		t.Fatalf("Profiling.Addr = %q", cfg.Profiling.Addr)
+	}
+}
+
+func TestLoad_RejectsProfilingOnAPublicListener(t *testing.T) {
+	for _, env := range []map[string]string{
+		{"HELIOS_PPROF_ADDR": ":8080"},
+		{"HELIOS_PPROF_ADDR": ":8081"},
+		{"HELIOS_PPROF_ADDR": ":4318"},
+	} {
+		if _, err := Load(lookupFrom(env)); err == nil {
+			t.Errorf("%v was accepted: the profiles would share a public port", env)
+		}
+	}
+}

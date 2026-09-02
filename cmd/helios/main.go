@@ -148,6 +148,15 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 
 	listeners := []listener{{name: "api", server: newHTTPServer(cfg, cfg.API.Addr, apiHandler)}}
 
+	// Opt-in, and on its own listener: the profiles are an operator's tool,
+	// not a route on the surface the console is published on.
+	if cfg.Profiling.Enabled() {
+		listeners = append(listeners, listener{
+			name:   "pprof",
+			server: telemetry.ProfilingServer(cfg.Profiling.Addr, logger),
+		})
+	}
+
 	if cfg.Console.Enabled() {
 		assets, err := consoleAssets()
 		if err != nil {
