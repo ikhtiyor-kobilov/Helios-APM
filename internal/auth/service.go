@@ -1,0 +1,572 @@
+package auth
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"strings"
+	"time"
+
+	"github.com/helios-io/helios/internal/config"
+	"github.com/helios-io/helios/internal/model"
+)
+
+// Errors the API turns into status codes. They are distinguished here and
+// deliberately flattened at the edge: a caller learns that a login failed, not
+// which of the reasons applied.
+var (
+	ErrInvalidCredentials = errors.New("auth: invalid credentials")
+	ErrAccountLocked      = errors.New("auth: account locked")
+	ErrAccountDisabled    = errors.New("auth: account disabled")
+	ErrSessionExpired     = errors.New("auth: session expired")
+	ErrForbidden          = errors.New("auth: forbidden")
+)
+
+// touchInterval is how stale last_seen_at is allowed to get before a request
+// pays for a write. The idle timeout is measured in hours, so a minute of
+// imprecision costs nothing and saves a write on every request.
+const touchInterval = time.Minute
+
+// User is an account in the control plane.
+type User struct {
+	ID           int64
+	Email        string
+	DisplayName  string
+	Role         Role
+	PasswordHash string
+	ScopeMode    ScopeMode
+	IsActive     bool
+
+	FailedLoginCount int
+	LockedUntil      *time.Time
+	LastLoginAt      *time.Time
+
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+// NewUser is what CreateUser is given. It carries a hash, never a password:
+// the only place a plaintext password exists is inside the Authenticator.
+type NewUser struct {
+	Email        string
+	DisplayName  string
+	Role         Role
+	PasswordHash string
+	CreatedBy    int64
+}
+
+// UserPatch is a partial update. Nil fields are left alone, which is what lets
+// one endpoint change a role without also resetting a display name.
+type UserPatch struct {
+	DisplayName *string
+	Role        *Role
+	IsActive    *bool
+	ScopeMode   *ScopeMode
+}
+
+// Session is one logged-in browser.
+type Session struct {
+	ID         int64
+	UserID     int64
+	TokenHash  string
+	UserAgent  string
+	IP         string
+	CreatedAt  time.Time
+	LastSeenAt time.Time
+	ExpiresAt  time.Time
+	RevokedAt  *time.Time
+}
+
+// APIKey is a machine credential.
+type APIKey struct {
+	ID         int64
+	Name       string
+	KeyHash    string
+	KeyPrefix  string
+	Scopes     []Scope
+	CreatedBy  int64
+	LastUsedAt *time.Time
+	ExpiresAt  *time.Time
+	RevokedAt  *time.Time
+	CreatedAt  time.Time
+}
+
+// Store is the control-plane state the Authenticator needs.
+//
+// It is declared here rather than in the storage package, the way internal/api
+// declares its own Store: the login flow is tested against a fake, and the
+// Postgres implementation satisfies this without knowing it exists.
+type Store interface {
+	CountUsers(ctx context.Context) (int, error)
+	CreateUser(ctx context.Context, u NewUser) (User, error)
+	UserByID(ctx context.Context, id int64) (User, error)
+	UserByEmail(ctx context.Context, email string) (User, error)
+	SetPasswordHash(ctx context.Context, id int64, hash string) error
+	RecordLoginSuccess(ctx context.Context, id int64, at time.Time) error
+	RecordLoginFailure(ctx context.Context, id int64, max int, lockout time.Duration, at time.Time) (locked bool, err error)
+
+	CreateSession(ctx context.Context, s Session) (Session, error)
+	SessionByTokenHash(ctx context.Context, hash string) (Session, User, error)
+	TouchSession(ctx context.Context, id int64, at time.Time) error
+	RevokeSession(ctx context.Context, id int64) error
+	RevokeUserSessionsExcept(ctx context.Context, userID, keep int64) error
+	ListSessions(ctx context.Context, userID int64) ([]Session, error)
+
+	CreateAPIKey(ctx context.Context, k APIKey) (APIKey, error)
+	APIKeyByHash(ctx context.Context, hash string) (APIKey, User, error)
+	TouchAPIKey(ctx context.Context, id int64, at time.Time) error
+
+	ServicesForUser(ctx context.Context, userID int64) ([]string, error)
+	AppendAudit(ctx context.Context, e AuditEntry) error
+}
+
+// Directory is Store plus the listing and editing the admin endpoints need. It
+// is separate so the login flow's fake stays small: most of what protects the
+// API is exercised without implementing user administration.
+type Directory interface {
+	Store
+
+	ListUsers(ctx context.Context) ([]User, error)
+	UpdateUser(ctx context.Context, id int64, p UserPatch) (User, error)
+	DeleteUser(ctx context.Context, id int64) error
+
+	ListAPIKeys(ctx context.Context) ([]APIKey, error)
+	RevokeAPIKey(ctx context.Context, id int64) error
+
+	ListAudit(ctx context.Context, f AuditFilter) ([]AuditEntry, error)
+	DeleteExpiredSessions(ctx context.Context, before time.Time) (int64, error)
+}
+
+// Options configures an Authenticator.
+type Options struct {
+	Store  Store
+	Config config.AuthConfig
+	Logger *slog.Logger
+	// Now is injectable so a test can move a session past its idle window
+	// without sleeping.
+	Now func() time.Time
+}
+
+// Authenticator resolves credentials to principals and is the only place a
+// plaintext password or a plaintext token is handled.
+type Authenticator struct {
+	store  Store
+	cfg    config.AuthConfig
+	params Params
+	logger *slog.Logger
+	now    func() time.Time
+}
+
+func NewAuthenticator(opts Options) (*Authenticator, error) {
+	if opts.Store == nil {
+		return nil, errors.New("auth: Authenticator requires a Store")
+	}
+	if opts.Logger == nil {
+		opts.Logger = slog.Default()
+	}
+	if opts.Now == nil {
+		opts.Now = time.Now
+	}
+
+	params := DefaultParams()
+	if opts.Config.Argon2MemoryKiB > 0 {
+		params.MemoryKiB = opts.Config.Argon2MemoryKiB
+		params.Time = opts.Config.Argon2Time
+		params.Parallelism = opts.Config.Argon2Parallelism
+	}
+
+	return &Authenticator{
+		store:  opts.Store,
+		cfg:    opts.Config,
+		params: params,
+		logger: opts.Logger,
+		now:    func() time.Time { return opts.Now().UTC() },
+	}, nil
+}
+
+// LoginResult is what a successful login produces. The two tokens are returned
+// rather than written to a response so the transport decides how they travel.
+type LoginResult struct {
+	Principal *Principal
+	Session   Session
+	Token     string
+	CSRFToken string
+}
+
+// Login verifies a password and mints a session.
+func (a *Authenticator) Login(ctx context.Context, email, password, ip, userAgent string) (LoginResult, error) {
+	now := a.now()
+	email = NormalizeEmail(email)
+
+	user, err := a.store.UserByEmail(ctx, email)
+	if err != nil {
+		if errors.Is(err, model.ErrNotFound) {
+			// Spend what a real verification costs. Without this the response
+			// time says whether the address has an account.
+			VerifyDummy(password, a.params)
+			return LoginResult{}, ErrInvalidCredentials
+		}
+		return LoginResult{}, fmt.Errorf("auth: look up %s: %w", email, err)
+	}
+
+	if !user.IsActive {
+		return LoginResult{}, ErrAccountDisabled
+	}
+	if user.LockedUntil != nil && now.Before(*user.LockedUntil) {
+		return LoginResult{}, ErrAccountLocked
+	}
+
+	ok, needsRehash := VerifyPassword(user.PasswordHash, password, a.params)
+	if !ok {
+		locked, ferr := a.store.RecordLoginFailure(ctx, user.ID, a.cfg.LoginMaxAttempts, a.cfg.LoginLockout, now)
+		if ferr != nil {
+			a.logger.Error("could not record a failed login", "user", user.ID, "error", ferr)
+		}
+		if locked {
+			a.logger.Warn("account locked after repeated failures", "email", email, "ip", ip)
+		}
+		return LoginResult{}, ErrInvalidCredentials
+	}
+
+	if needsRehash {
+		// The operator raised the cost since this password was stored. This is
+		// the one moment the plaintext is available to rewrite it.
+		if hash, herr := HashPassword(password, a.params); herr == nil {
+			if serr := a.store.SetPasswordHash(ctx, user.ID, hash); serr != nil {
+				a.logger.Warn("could not rewrite a password at the new cost", "user", user.ID, "error", serr)
+			}
+		}
+	}
+
+	if err := a.store.RecordLoginSuccess(ctx, user.ID, now); err != nil {
+		return LoginResult{}, fmt.Errorf("auth: record login: %w", err)
+	}
+
+	token, hash, err := NewToken()
+	if err != nil {
+		return LoginResult{}, err
+	}
+	csrf, _, err := NewToken()
+	if err != nil {
+		return LoginResult{}, err
+	}
+
+	session, err := a.store.CreateSession(ctx, Session{
+		UserID:     user.ID,
+		TokenHash:  hash,
+		UserAgent:  userAgent,
+		IP:         ip,
+		CreatedAt:  now,
+		LastSeenAt: now,
+		ExpiresAt:  now.Add(a.cfg.SessionTTL),
+	})
+	if err != nil {
+		return LoginResult{}, fmt.Errorf("auth: create session: %w", err)
+	}
+
+	principal, err := a.principalFor(ctx, user)
+	if err != nil {
+		return LoginResult{}, err
+	}
+
+	return LoginResult{Principal: principal, Session: session, Token: token, CSRFToken: csrf}, nil
+}
+
+// Logout revokes the session behind a token. It is idempotent: a token that
+// resolves to nothing is already logged out, and saying so as an error would
+// make a double-click an error page.
+func (a *Authenticator) Logout(ctx context.Context, token string) error {
+	session, _, err := a.store.SessionByTokenHash(ctx, HashToken(token))
+	if err != nil {
+		if errors.Is(err, model.ErrNotFound) {
+			return nil
+		}
+		return fmt.Errorf("auth: look up session: %w", err)
+	}
+	return a.store.RevokeSession(ctx, session.ID)
+}
+
+// Resolve turns a credential into a principal.
+//
+// viaCookie is not used to decide validity — a token is a token — but it is
+// what the middleware uses afterwards to decide whether CSRF applies, so it is
+// threaded through here to keep the two decisions reading from one source.
+func (a *Authenticator) Resolve(ctx context.Context, credential string, viaCookie bool) (*Principal, error) {
+	if credential == "" {
+		return nil, ErrInvalidCredentials
+	}
+	if _, isKey := ParseAPIKey(credential); isKey {
+		return a.resolveAPIKey(ctx, credential)
+	}
+	return a.resolveSession(ctx, credential)
+}
+
+func (a *Authenticator) resolveSession(ctx context.Context, token string) (*Principal, error) {
+	now := a.now()
+
+	session, user, err := a.store.SessionByTokenHash(ctx, HashToken(token))
+	if err != nil {
+		if errors.Is(err, model.ErrNotFound) {
+			return nil, ErrInvalidCredentials
+		}
+		return nil, fmt.Errorf("auth: look up session: %w", err)
+	}
+
+	// Two expiries, two questions. The absolute one bounds a stolen token
+	// however much it is used; the idle one ends a session nobody came back to.
+	if !now.Before(session.ExpiresAt) || now.Sub(session.LastSeenAt) > a.cfg.SessionIdleTimeout {
+		return nil, ErrSessionExpired
+	}
+	if !user.IsActive {
+		return nil, ErrAccountDisabled
+	}
+
+	if now.Sub(session.LastSeenAt) > touchInterval {
+		if err := a.store.TouchSession(ctx, session.ID, now); err != nil {
+			// Losing a touch costs precision on the idle timeout and nothing
+			// else, so it must not fail the request.
+			a.logger.Warn("could not touch a session", "session", session.ID, "error", err)
+		}
+	}
+
+	return a.principalFor(ctx, user)
+}
+
+func (a *Authenticator) resolveAPIKey(ctx context.Context, plain string) (*Principal, error) {
+	now := a.now()
+
+	key, owner, err := a.store.APIKeyByHash(ctx, HashAPIKey(plain))
+	if err != nil {
+		if errors.Is(err, model.ErrNotFound) {
+			return nil, ErrInvalidCredentials
+		}
+		return nil, fmt.Errorf("auth: look up api key: %w", err)
+	}
+	if key.ExpiresAt != nil && !now.Before(*key.ExpiresAt) {
+		return nil, ErrSessionExpired
+	}
+	// A key outlives the person who made it only as far as their account: a
+	// departed employee's key stops working when their account is disabled.
+	if owner.ID != 0 && !owner.IsActive {
+		return nil, ErrAccountDisabled
+	}
+
+	if key.LastUsedAt == nil || now.Sub(*key.LastUsedAt) > touchInterval {
+		if err := a.store.TouchAPIKey(ctx, key.ID, now); err != nil {
+			a.logger.Warn("could not touch an api key", "key", key.ID, "error", err)
+		}
+	}
+
+	role := owner.Role
+	if role == "" {
+		// A key whose creator was deleted keeps working at the weakest role
+		// rather than at the strongest, which is the safe direction to fail.
+		role = RoleViewer
+	}
+
+	return &Principal{
+		Kind:        KindAPIKey,
+		APIKeyID:    key.ID,
+		UserID:      owner.ID,
+		Email:       owner.Email,
+		DisplayName: key.Name,
+		Role:        role,
+		Scopes:      key.Scopes,
+		ScopeMode:   ScopeModeAll,
+	}, nil
+}
+
+// principalFor loads the service scope a user's teams grant, if any.
+func (a *Authenticator) principalFor(ctx context.Context, user User) (*Principal, error) {
+	p := &Principal{
+		Kind:        KindUser,
+		UserID:      user.ID,
+		Email:       user.Email,
+		DisplayName: user.DisplayName,
+		Role:        user.Role,
+		ScopeMode:   user.ScopeMode,
+	}
+
+	// Admins and owners are never scoped, so their teams are not worth a query.
+	if user.ScopeMode == ScopeModeTeams && !user.Role.AtLeast(RoleAdmin) {
+		services, err := a.store.ServicesForUser(ctx, user.ID)
+		if err != nil {
+			return nil, fmt.Errorf("auth: load service scope: %w", err)
+		}
+		if services == nil {
+			services = []string{}
+		}
+		p.Services = services
+	}
+
+	return p, nil
+}
+
+// ChangePassword rotates a user's own password.
+func (a *Authenticator) ChangePassword(ctx context.Context, userID int64, current, next string) error {
+	user, err := a.store.UserByID(ctx, userID)
+	if err != nil {
+		return fmt.Errorf("auth: load user: %w", err)
+	}
+	if ok, _ := VerifyPassword(user.PasswordHash, current, a.params); !ok {
+		return ErrInvalidCredentials
+	}
+	if err := ValidatePassword(next); err != nil {
+		return err
+	}
+	hash, err := HashPassword(next, a.params)
+	if err != nil {
+		return err
+	}
+	return a.store.SetPasswordHash(ctx, userID, hash)
+}
+
+// CreateUser adds an account on an actor's behalf.
+func (a *Authenticator) CreateUser(ctx context.Context, actor *Principal, email, displayName string, role Role, password string) (User, error) {
+	if _, err := ParseRole(string(role)); err != nil {
+		return User{}, err
+	}
+	// An admin runs the instance; an owner decides who else may. Checking rank
+	// rather than a permission is what stops an admin minting an owner and
+	// promoting themselves by proxy.
+	if actor == nil || !actor.Role.AtLeast(role) {
+		return User{}, fmt.Errorf("%w: creating a %s needs at least that role", ErrForbidden, role)
+	}
+	if err := ValidatePassword(password); err != nil {
+		return User{}, err
+	}
+	hash, err := HashPassword(password, a.params)
+	if err != nil {
+		return User{}, err
+	}
+
+	email = NormalizeEmail(email)
+	if displayName == "" {
+		displayName = email
+	}
+	return a.store.CreateUser(ctx, NewUser{
+		Email: email, DisplayName: displayName, Role: role,
+		PasswordHash: hash, CreatedBy: actor.UserID,
+	})
+}
+
+// IssueAPIKey mints a key and returns the plaintext exactly once.
+func (a *Authenticator) IssueAPIKey(ctx context.Context, actor *Principal, name string, scopes []Scope, expiresAt *time.Time) (APIKey, string, error) {
+	if actor == nil {
+		return APIKey{}, "", ErrForbidden
+	}
+	if strings.TrimSpace(name) == "" {
+		return APIKey{}, "", errors.New("auth: a key needs a name; an unnamed key cannot be revoked with confidence")
+	}
+	if len(scopes) == 0 {
+		return APIKey{}, "", errors.New("auth: a key needs at least one scope")
+	}
+	// A key must never be a way to gain what its creator did not have.
+	for _, scope := range scopes {
+		for perm := range scopePermissions[scope] {
+			if !actor.Role.Can(perm) {
+				return APIKey{}, "", fmt.Errorf("%w: scope %s grants %s, which a %s does not hold",
+					ErrForbidden, scope, perm, actor.Role)
+			}
+		}
+	}
+
+	plain, prefix, hash, err := NewAPIKey()
+	if err != nil {
+		return APIKey{}, "", err
+	}
+	key, err := a.store.CreateAPIKey(ctx, APIKey{
+		Name: name, KeyHash: hash, KeyPrefix: prefix, Scopes: scopes,
+		CreatedBy: actor.UserID, ExpiresAt: expiresAt, CreatedAt: a.now(),
+	})
+	if err != nil {
+		return APIKey{}, "", fmt.Errorf("auth: create api key: %w", err)
+	}
+	return key, plain, nil
+}
+
+// Bootstrap creates the first owner, and only the first.
+//
+// It never overwrites an existing account: an instance that already has users
+// has an owner, and silently resetting them from an environment variable is
+// how a leaked .env becomes a takeover.
+func (a *Authenticator) Bootstrap(ctx context.Context, email, password string) (User, bool, error) {
+	if email = NormalizeEmail(email); email == "" {
+		return User{}, false, errors.New("auth: bootstrap needs an email address")
+	}
+	// Validated before the count, so a bad password is reported as a bad
+	// password rather than silently ignored on a populated instance.
+	if err := ValidatePassword(password); err != nil {
+		return User{}, false, err
+	}
+
+	count, err := a.store.CountUsers(ctx)
+	if err != nil {
+		return User{}, false, fmt.Errorf("auth: count users: %w", err)
+	}
+	if count > 0 {
+		return User{}, false, nil
+	}
+
+	hash, err := HashPassword(password, a.params)
+	if err != nil {
+		return User{}, false, err
+	}
+	user, err := a.store.CreateUser(ctx, NewUser{
+		Email: email, DisplayName: email, Role: RoleOwner, PasswordHash: hash,
+	})
+	if err != nil {
+		return User{}, false, fmt.Errorf("auth: create owner: %w", err)
+	}
+	return user, true, nil
+}
+
+// ResetPassword rewrites an account's password without knowing the old one. It
+// is the documented recovery from a lost owner password and is reachable only
+// from the command line, never from the API.
+func (a *Authenticator) ResetPassword(ctx context.Context, email, password string) (User, error) {
+	if err := ValidatePassword(password); err != nil {
+		return User{}, err
+	}
+	user, err := a.store.UserByEmail(ctx, NormalizeEmail(email))
+	if err != nil {
+		return User{}, fmt.Errorf("auth: look up %s: %w", email, err)
+	}
+	hash, err := HashPassword(password, a.params)
+	if err != nil {
+		return User{}, err
+	}
+	if err := a.store.SetPasswordHash(ctx, user.ID, hash); err != nil {
+		return User{}, err
+	}
+	// A reset that leaves the old sessions alive has not locked anyone out of
+	// anything.
+	if err := a.store.RevokeUserSessionsExcept(ctx, user.ID, 0); err != nil {
+		a.logger.Warn("could not revoke sessions after a password reset", "user", user.ID, "error", err)
+	}
+	return user, nil
+}
+
+// Config exposes the settings the transport needs — cookie flags and session
+// lifetime — without handing it the whole Authenticator's internals.
+func (a *Authenticator) Config() config.AuthConfig { return a.cfg }
+
+// AnonymousPrincipal is what the middleware installs when authentication is
+// switched off. It is an owner so every route behaves exactly as it did before
+// this phase, which is what keeps HELIOS_AUTH_ENABLED=false honest.
+func AnonymousPrincipal() *Principal {
+	return &Principal{
+		Kind:        KindUser,
+		Email:       "anonymous",
+		DisplayName: "anonymous",
+		Role:        RoleOwner,
+		ScopeMode:   ScopeModeAll,
+	}
+}
+
+// NormalizeEmail is how an address is compared and stored: trimmed and lower
+// cased, so "SRE@Example.com " and "sre@example.com" are one account.
+func NormalizeEmail(email string) string {
+	return strings.ToLower(strings.TrimSpace(email))
+}
