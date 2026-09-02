@@ -1,0 +1,313 @@
+import { useCallback, useMemo, useRef, useState } from 'react'
+
+import { formatClock } from '../lib/format'
+import type { Geometry, Series } from './scale'
+import { areaPath, bandPath, indexAtFraction, linePath, maxOf, niceCeiling, ticksTo, xAt, yAt } from './scale'
+import './chart.css'
+
+/*
+ * One measure over time.
+ *
+ * Deliberately one y axis. A chart with throughput on the left and latency on
+ * the right invites the reader to see a relationship in what is really two
+ * arbitrary scalings, so the service page stacks separate charts instead —
+ * they share an x axis, and comparing them is honest.
+ *
+ * The hover layer is not an extra: a chart in a console is asked "what was the
+ * value at 14:32", and a picture that cannot answer that sends the operator to
+ * a query console instead.
+ */
+
+export interface ChartSeries {
+  id: string
+  label: string
+  values: Series
+  /** CSS colour for the mark. Text stays in the ink tokens; the swatch beside
+   *  it carries the identity. */
+  color: string
+  kind?: 'line' | 'area'
+  /** Soft is the thin edge of a band, strong the line being read. */
+  weight?: 'strong' | 'soft'
+}
+
+export interface ChartBand {
+  label: string
+  lower: Series
+  upper: Series
+  color: string
+}
+
+export interface ChartReference {
+  value: number
+  label: string
+}
+
+export interface TimeSeriesChartProps {
+  timestamps: readonly string[]
+  series: ChartSeries[]
+  band?: ChartBand
+  /** Renders a value for the axis, the tooltip and the accessible table. */
+  format: (value: number) => string
+  reference?: ChartReference
+  height?: number
+  /** What the chart shows, for a reader who cannot see it. */
+  label: string
+}
+
+const VIEW_WIDTH = 720
+const PADDING = { top: 10, right: 14, bottom: 20, left: 52 }
+
+export function TimeSeriesChart({
+  timestamps,
+  series,
+  band,
+  format,
+  reference,
+  height = 168,
+  label,
+}: TimeSeriesChartProps) {
+  const [hover, setHover] = useState<number | null>(null)
+  const plotRef = useRef<SVGSVGElement | null>(null)
+
+  const geometry: Geometry = { width: VIEW_WIDTH, height, ...PADDING }
+
+  const max = useMemo(() => {
+    const fromSeries = maxOf(...series.map((s) => s.values))
+    const fromBand = band ? maxOf(band.upper) : 0
+    // The reference line is part of the picture: a 1% threshold on a chart
+    // that peaks at 0.2% must still be visible, or the rule is a claim the
+    // chart quietly hides.
+    return niceCeiling(Math.max(fromSeries, fromBand, reference?.value ?? 0))
+  }, [series, band, reference])
+
+  const count = timestamps.length
+  const ticks = useMemo(() => ticksTo(max, 4), [max])
+
+  const onPointer = useCallback(
+    (event: React.PointerEvent<SVGSVGElement>) => {
+      const svg = plotRef.current
+      if (!svg || count === 0) return
+      const box = svg.getBoundingClientRect()
+      // The plot is inset by the axis padding, in viewBox units; convert once
+      // rather than trying to read pixel positions off a scaled SVG.
+      const scale = box.width / VIEW_WIDTH
+      const left = box.left + PADDING.left * scale
+      const width = (VIEW_WIDTH - PADDING.left - PADDING.right) * scale
+      setHover(indexAtFraction((event.clientX - left) / width, count))
+    },
+    [count],
+  )
+
+  const onKey = useCallback(
+    (event: React.KeyboardEvent<SVGSVGElement>) => {
+      if (count === 0) return
+      if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+        event.preventDefault()
+        const step = event.key === 'ArrowRight' ? 1 : -1
+        setHover((current) => {
+          const next = (current ?? (step > 0 ? -1 : count)) + step
+          return Math.min(count - 1, Math.max(0, next))
+        })
+      } else if (event.key === 'Escape') {
+        setHover(null)
+      }
+    },
+    [count],
+  )
+
+  const hoverX = hover === null ? 0 : xAt(hover, count, geometry)
+  const legendItems = band ? [{ id: band.label, label: band.label, color: band.color }, ...series] : series
+
+  return (
+    <div className="chart">
+      <div className="chart-plot">
+        <svg
+          ref={plotRef}
+          className="chart-svg"
+          viewBox={`0 0 ${VIEW_WIDTH} ${height}`}
+          style={{ height }}
+          role="img"
+          aria-label={label}
+          tabIndex={0}
+          onPointerMove={onPointer}
+          onPointerLeave={() => setHover(null)}
+          onKeyDown={onKey}
+        >
+          {ticks.map((tick) => {
+            const y = yAt(tick, max, geometry)
+            return (
+              <g key={tick}>
+                <line
+                  className="chart-grid"
+                  x1={PADDING.left}
+                  x2={VIEW_WIDTH - PADDING.right}
+                  y1={y}
+                  y2={y}
+                />
+                <text className="chart-axis-label" x={PADDING.left - 8} y={y + 3} textAnchor="end">
+                  {format(tick)}
+                </text>
+              </g>
+            )
+          })}
+
+          {band && (
+            <path
+              className="chart-band"
+              d={bandPath(band.lower, band.upper, max, geometry)}
+              fill={band.color}
+            />
+          )}
+
+          {series.map((line) =>
+            line.kind === 'area' ? (
+              <g key={line.id}>
+                <path className="chart-area" d={areaPath(line.values, max, geometry)} fill={line.color} />
+                <path
+                  className="chart-line"
+                  d={linePath(line.values, max, geometry)}
+                  stroke={line.color}
+                />
+              </g>
+            ) : (
+              <path
+                key={line.id}
+                className={line.weight === 'soft' ? 'chart-line chart-line-soft' : 'chart-line'}
+                d={linePath(line.values, max, geometry)}
+                stroke={line.color}
+              />
+            ),
+          )}
+
+          {reference && reference.value <= max && (
+            <g>
+              <line
+                className="chart-reference"
+                x1={PADDING.left}
+                x2={VIEW_WIDTH - PADDING.right}
+                y1={yAt(reference.value, max, geometry)}
+                y2={yAt(reference.value, max, geometry)}
+              />
+              <text
+                className="chart-reference-label"
+                x={VIEW_WIDTH - PADDING.right}
+                y={yAt(reference.value, max, geometry) - 5}
+                textAnchor="end"
+              >
+                {reference.label}
+              </text>
+            </g>
+          )}
+
+          {hover !== null && (
+            <g className="chart-cursor">
+              <line x1={hoverX} x2={hoverX} y1={PADDING.top} y2={height - PADDING.bottom} />
+              {series.map((line) => {
+                const value = line.values[hover]
+                if (value === null || value === undefined) return null
+                return (
+                  <circle
+                    key={line.id}
+                    cx={hoverX}
+                    cy={yAt(value, max, geometry)}
+                    r={3.5}
+                    fill={line.color}
+                  />
+                )
+              })}
+            </g>
+          )}
+
+          {count > 1 && (
+            <>
+              <text className="chart-axis-label" x={PADDING.left} y={height - 6}>
+                {formatClock(timestamps[0]!)}
+              </text>
+              <text
+                className="chart-axis-label"
+                x={VIEW_WIDTH - PADDING.right}
+                y={height - 6}
+                textAnchor="end"
+              >
+                {formatClock(timestamps[count - 1]!)}
+              </text>
+            </>
+          )}
+        </svg>
+
+        {hover !== null && timestamps[hover] && (
+          <div
+            className="chart-tooltip"
+            style={{
+              left: `${(hover / Math.max(1, count - 1)) * 100}%`,
+              transform: hover > count / 2 ? 'translate(-100%, 0)' : 'none',
+            }}
+          >
+            <div className="chart-tooltip-time">{formatClock(timestamps[hover]!)}</div>
+            {band && (
+              <div className="chart-tooltip-row">
+                <i className="chart-swatch" style={{ background: band.color }} />
+                <span>{band.label}</span>
+                <span className="num">
+                  {format(band.lower[hover] ?? 0)} – {format(band.upper[hover] ?? 0)}
+                </span>
+              </div>
+            )}
+            {series.map((line) => (
+              <div className="chart-tooltip-row" key={line.id}>
+                <i className="chart-swatch" style={{ background: line.color }} />
+                <span>{line.label}</span>
+                <span className="num">
+                  {line.values[hover] === null || line.values[hover] === undefined
+                    ? '—'
+                    : format(line.values[hover]!)}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {legendItems.length > 1 && (
+        <ul className="chart-legend">
+          {legendItems.map((item) => (
+            <li key={item.id}>
+              <i className="chart-swatch" style={{ background: item.color }} />
+              {item.label}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {/* The same numbers as a table, for a screen reader and for anyone who
+          needs the value rather than the shape. */}
+      <table className="sr-only">
+        <caption>{label}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Time</th>
+            {series.map((line) => (
+              <th scope="col" key={line.id}>
+                {line.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {timestamps.map((timestamp, index) => (
+            <tr key={timestamp}>
+              <th scope="row">{formatClock(timestamp)}</th>
+              {series.map((line) => (
+                <td key={line.id}>
+                  {line.values[index] === null || line.values[index] === undefined
+                    ? 'no data'
+                    : format(line.values[index]!)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}

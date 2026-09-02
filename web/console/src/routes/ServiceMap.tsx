@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useLocation, useSearchParams } from 'react-router'
 
 import { getTopology } from '../lib/api'
 import type { Topology } from '../lib/api'
@@ -27,6 +27,7 @@ export function ServiceMap() {
   const resolveWindow = useWindowResolver()
   const { range, env, refresh } = useQueryState()
   const [params, setParams] = useSearchParams()
+  const { search } = useLocation()
   const [fitToken, setFitToken] = useState(0)
 
   const topology = useResource<Topology>(
@@ -149,7 +150,17 @@ export function ServiceMap() {
         ) : (
           <>
             <header className="map-detail-head">
-              <h2 className="map-detail-name">{detail.node.name}</h2>
+              <h2 className="map-detail-name">
+                {/* Infrastructure is only known through the calls made to it:
+                    there is no service page behind a Postgres node. */}
+                {detail.node.kind === 'service' ? (
+                  <Link to={{ pathname: `/services/${encodeURIComponent(detail.node.name)}`, search }}>
+                    {detail.node.name}
+                  </Link>
+                ) : (
+                  detail.node.name
+                )}
+              </h2>
               <div className="map-detail-tags">
                 <HealthBadge health={detail.health} />
                 <Pill>{detail.node.kind}</Pill>

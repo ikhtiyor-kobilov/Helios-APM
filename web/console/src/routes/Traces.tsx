@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useSearchParams } from 'react-router'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
 
 import { getTraces } from '../lib/api'
 import type { TracesResponse, TraceSummary } from '../lib/api'
@@ -15,8 +15,8 @@ import './routes.css'
  * The trace list.
  *
  * Filters live in the URL for the same reason the window does: the useful
- * artefact of a search during an incident is the link to it. The waterfall
- * that a row opens onto is phase 5; this is the list that finds the trace.
+ * artefact of a search during an incident is the link to it. A row opens the
+ * waterfall for that trace, carrying the window with it.
  */
 
 const LIMITS = [50, 100, 200, 500]
@@ -25,6 +25,8 @@ export function Traces() {
   const resolveWindow = useWindowResolver()
   const { range, env, refresh, services } = useQueryState()
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
+  const { search } = useLocation()
 
   const service = params.get('service') ?? ''
   const status = (params.get('status') ?? '') as 'error' | 'ok' | ''
@@ -223,6 +225,9 @@ export function Traces() {
             rows={rows}
             rowKey={(row) => row.trace_id}
             initialSort={{ key: 'duration', direction: 'desc' }}
+            onRowClick={(row) =>
+              navigate({ pathname: `/traces/${row.trace_id}`, search })
+            }
           />
         )}
       </Panel>

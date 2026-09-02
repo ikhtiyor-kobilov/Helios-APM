@@ -1,0 +1,331 @@
+/* --- layout --------------------------------------------------------------- */
+
+.trace-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: var(--sp-4);
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .trace-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* --- waterfall ------------------------------------------------------------ */
+
+.wf {
+  --wf-label: 320px;
+  font-size: var(--text-sm);
+}
+
+.wf-ruler,
+.wf-row {
+  display: grid;
+  grid-template-columns: var(--wf-label) minmax(0, 1fr);
+  align-items: center;
+}
+
+.wf-ruler {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 26px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.wf-ruler-track {
+  position: relative;
+  height: 100%;
+  padding-right: var(--sp-4);
+}
+
+.wf-tick {
+  position: absolute;
+  top: 7px;
+  transform: translateX(-100%);
+  padding-right: 4px;
+  color: var(--fg-faint);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+/* The first tick is zero and has nothing to its left to sit over. */
+.wf-tick:first-child {
+  transform: none;
+  padding-left: 2px;
+  padding-right: 0;
+}
+
+.wf-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 62vh;
+  overflow-y: auto;
+}
+
+.wf-row {
+  min-height: 26px;
+  border-bottom: 1px solid var(--line-soft);
+  border-left: 2px solid transparent;
+}
+
+.wf-row:hover {
+  background: var(--bg-hover);
+}
+
+.wf-row-selected {
+  background: var(--bg-active);
+  border-left-color: var(--plasma-500);
+}
+
+.wf-row-error {
+  border-left-color: var(--error);
+}
+
+/* --- the label column ----------------------------------------------------- */
+
+.wf-label {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  /* Depth is indentation. 14px a level keeps a ten-deep trace on screen. */
+  padding-left: calc(var(--sp-2) + var(--depth, 0) * 14px);
+}
+
+.wf-toggle {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-xs);
+  color: var(--fg-faint);
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.wf-toggle:hover {
+  background: var(--bg-raised);
+  color: var(--fg);
+}
+
+.wf-toggle-empty {
+  cursor: default;
+}
+
+.wf-name {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: 4px var(--sp-2);
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wf-swatch {
+  align-self: center;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+}
+
+.wf-service {
+  flex: none;
+  color: var(--fg);
+  font-weight: 500;
+}
+
+.wf-operation {
+  overflow: hidden;
+  color: var(--fg-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wf-flag {
+  flex: none;
+  padding: 1px 5px;
+  background: var(--warn-glow);
+  border-radius: var(--radius-xs);
+  color: var(--warn);
+  font-size: var(--text-xs);
+}
+
+/* --- the bar column ------------------------------------------------------- */
+
+.wf-track {
+  position: relative;
+  height: 22px;
+  margin-right: var(--sp-4);
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.wf-bar {
+  position: absolute;
+  top: 6px;
+  height: 10px;
+  min-width: 2px;
+  border-radius: 2px;
+  opacity: 0.85;
+}
+
+.wf-row-error .wf-bar {
+  background: var(--error) !important;
+  opacity: 1;
+}
+
+.wf-bar-label {
+  position: absolute;
+  top: 5px;
+  margin-left: 6px;
+  color: var(--fg-faint);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* --- the span detail ------------------------------------------------------ */
+
+.trace-detail {
+  position: sticky;
+  top: var(--sp-4);
+  padding: var(--sp-4);
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-panel);
+  max-height: calc(100vh - var(--shell-topbar) - var(--sp-6));
+  overflow-y: auto;
+}
+
+.trace-detail-empty {
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+.trace-detail-title {
+  margin: 0 0 var(--sp-2);
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.trace-detail-head {
+  padding-bottom: var(--sp-3);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.trace-detail-name {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--text-md);
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.trace-detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--text-sm);
+}
+
+.trace-detail-error {
+  padding: 1px 6px;
+  background: var(--error-glow);
+  border-radius: var(--radius-xs);
+  color: var(--error);
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.trace-detail-message {
+  margin: var(--sp-2) 0 0;
+  color: var(--error);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.trace-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--sp-3);
+  margin: var(--sp-3) 0 0;
+}
+
+.trace-field dt {
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.trace-field dd {
+  margin: 2px 0 0;
+  color: var(--fg);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.trace-section {
+  margin-top: var(--sp-4);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--line-soft);
+}
+
+.trace-section-title {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.trace-statement {
+  grid-column: 1 / -1;
+}
+
+.trace-statement dt {
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.trace-statement dd {
+  margin: var(--sp-1) 0 0;
+}
+
+.trace-statement code {
+  display: block;
+  padding: var(--sp-2);
+  background: var(--bg-void);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  color: var(--plasma-300);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

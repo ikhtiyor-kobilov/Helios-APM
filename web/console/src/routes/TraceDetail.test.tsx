@@ -1,0 +1,179 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { App } from '../App'
+
+/*
+ * The waterfall end to end: the trace the API returns, the tree the page
+ * builds from it, and the panel a span opens. The layout arithmetic is unit
+ * tested next to the code that does it; this is the test that fails when the
+ * page stops fitting the API.
+ */
+
+const TRACE_ID = '4bf92f3577b34da6a3ce929d0e0e4736'
+
+const spans = [
+  {
+    span_id: '0000000000000001',
+    parent_span_id: '',
+    service: 'edge-gateway',
+    service_version: 'v1.4.0',
+    operation: 'POST /checkout',
+    kind: 'server',
+    start: '2026-09-02T10:00:00.000000000Z',
+    duration_ns: 240_000_000,
+    status: 'ok',
+    http_method: 'POST',
+    http_route: '/checkout',
+    http_status_code: 200,
+  },
+  {
+    span_id: '0000000000000002',
+    parent_span_id: '0000000000000001',
+    service: 'payment',
+    service_version: 'v2.0.1',
+    operation: 'POST /charge',
+    kind: 'client',
+    start: '2026-09-02T10:00:00.040000000Z',
+    duration_ns: 180_000_000,
+    status: 'error',
+    status_message: 'upstream timeout',
+    attributes: { 'retry.count': '2' },
+  },
+  {
+    span_id: '0000000000000003',
+    parent_span_id: '0000000000000002',
+    service: 'payment',
+    service_version: 'v2.0.1',
+    operation: 'SELECT ledger',
+    kind: 'client',
+    start: '2026-09-02T10:00:00.060000000Z',
+    duration_ns: 20_000_000,
+    status: 'ok',
+    db_system: 'postgresql',
+    db_operation: 'SELECT',
+    db_statement: 'SELECT * FROM ledger WHERE id = $1',
+  },
+]
+
+const trace = {
+  trace_id: TRACE_ID,
+  start: '2026-09-02T10:00:00.000Z',
+  end: '2026-09-02T10:00:00.240Z',
+  duration_ns: 240_000_000,
+  root_service: 'edge-gateway',
+  root_operation: 'POST /checkout',
+  span_count: spans.length,
+  error_count: 1,
+  services: ['edge-gateway', 'payment'],
+  environment: 'production',
+  spans,
+}
+
+function stubApi(traceResponse: { status?: number; body: unknown } = { body: trace }) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+
+      if (url.startsWith('/api/v1/traces/')) {
+        return new Response(JSON.stringify(traceResponse.body), {
+          status: traceResponse.status ?? 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      const body = url.startsWith('/api/v1/health')
+        ? { status: 'ok', version: 'v2.4.1' }
+        : { range: { from: '', to: '' }, services: [] }
+      return new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }),
+  )
+}
+
+function renderTrace() {
+  return render(
+    <MemoryRouter initialEntries={[`/traces/${TRACE_ID}`]}>
+      <App />
+    </MemoryRouter>,
+  )
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('the trace waterfall', () => {
+  it('lists every span, parents before the calls they made', async () => {
+    stubApi()
+    renderTrace()
+
+    await waitFor(() => expect(screen.getByText('POST /charge')).toBeInTheDocument())
+
+    const waterfall = screen.getByRole('list', { name: /^Spans/ })
+    const rows = within(waterfall).getAllByRole('listitem')
+    expect(rows.map((row) => within(row).getByText(/POST|SELECT/).textContent)).toEqual([
+      'POST /checkout',
+      'POST /charge',
+      'SELECT ledger',
+    ])
+  })
+
+  it('summarises the trace before any span is chosen', async () => {
+    stubApi()
+    renderTrace()
+
+    // The duration appears twice: once as the headline, once on the root bar.
+    await waitFor(() => expect(screen.getAllByText('240 ms').length).toBeGreaterThan(0))
+    expect(screen.getByText('No span selected')).toBeInTheDocument()
+    expect(screen.getByText('2 services')).toBeInTheDocument()
+  })
+
+  it('opens the span that was clicked, with its own time and its attributes', async () => {
+    stubApi()
+    const user = userEvent.setup()
+    renderTrace()
+
+    await waitFor(() => expect(screen.getByText('SELECT ledger')).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /SELECT ledger, 20 ms/ }))
+
+    const detail = screen.getByRole('complementary')
+    expect(within(detail).getByText('postgresql')).toBeInTheDocument()
+    expect(within(detail).getByText('SELECT * FROM ledger WHERE id = $1')).toBeInTheDocument()
+  })
+
+  it('reports the failure message on a failed span', async () => {
+    stubApi()
+    const user = userEvent.setup()
+    renderTrace()
+
+    await waitFor(() => expect(screen.getByText('POST /charge')).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /POST \/charge, 180 ms, failed/ }))
+
+    expect(screen.getByText('upstream timeout')).toBeInTheDocument()
+  })
+
+  it('hides the calls under a span that was collapsed', async () => {
+    stubApi()
+    const user = userEvent.setup()
+    renderTrace()
+
+    await waitFor(() => expect(screen.getByText('SELECT ledger')).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /Collapse POST \/charge/ }))
+
+    expect(screen.queryByText('SELECT ledger')).not.toBeInTheDocument()
+    expect(screen.getByText('POST /charge')).toBeInTheDocument()
+  })
+
+  it('explains a trace that has aged out rather than showing an error code', async () => {
+    stubApi({ status: 404, body: { error: { code: 'not_found', message: 'trace not found' } } })
+    renderTrace()
+
+    await waitFor(() => expect(screen.getByText('No trace with that id')).toBeInTheDocument())
+    expect(screen.getByText(/seven days/)).toBeInTheDocument()
+  })
+})

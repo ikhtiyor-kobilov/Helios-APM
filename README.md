@@ -25,8 +25,8 @@ for the full design and the build sequence.
 | 2 | Demo services, load generator, chaos injector | done |
 | 3 | Service graph, query layer, REST API | done |
 | 4 | Console shell, design system, WebGL service map | done |
-| 5 | Trace waterfall, RED charts, service detail | next |
-| 6 | Baseline, change-point detection, RCA | |
+| 5 | Trace waterfall, RED charts, service detail | done |
+| 6 | Baseline, change-point detection, RCA | next |
 | 7 | Change intelligence, deploy timeline, live SSE | |
 | 8 | Landing page | |
 | 9 | Hardening, performance, docs | |
@@ -76,16 +76,33 @@ app then calls its own origin, and works at whatever address it is published on
 bundle or a CORS entry added per address. Port `8080` stays the API-only surface
 for scrape jobs and `curl`.
 
-Three views, all reading the phase-3 endpoints:
+Five views, all reading the phase-3 endpoints:
 
 | View | What it shows |
 |------|---------------|
 | Services | the RED rollup per service, worst health first |
 | Service map | the discovered graph, drawn in WebGL2 |
+| Service detail | one service: throughput, errors and latency over time, its operations and its neighbours |
 | Traces | the trace list, filterable by service and status |
+| Trace waterfall | one trace: every span in time and depth, with the attributes behind a slow or failed call |
 
-The window, the environment, the refresh interval and the selected node all
-live in the query string, so the useful artefact of any view is its link.
+The window, the environment, the refresh interval, the selected node and the
+selected span all live in the query string, so the useful artefact of any view
+is its link.
+
+Charts are drawn as SVG by the console itself rather than by a plotting
+library, and each measure gets its own axes: throughput, error rate and latency
+share nothing as numbers, and putting two of them on one pair of axes would
+draw a relationship the data does not claim. Every chart answers "what was the
+value at 14:32" on hover and carries the same numbers as a table for screen
+readers.
+
+The waterfall keeps working on the traces that matter during an incident: a
+span whose parent was never sampled is shown at the top level and marked
+detached rather than dropped, a child that outlives its root widens the window
+instead of overflowing it, and a parent cycle from broken instrumentation is
+drawn rather than recursed into. Self time is the span minus the *union* of its
+children, so a service that fans out never reports a negative.
 
 The map is drawn with two WebGL2 draw calls — instanced quads for nodes,
 triangle pairs for edges — over a force-directed layout seeded by a hash of the
