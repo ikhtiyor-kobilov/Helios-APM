@@ -1,11 +1,13 @@
-import { createContext, useCallback, useContext, useMemo } from 'react'
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { getServices, getHealth } from '../lib/api'
-import type { ServicesResponse, Health } from '../lib/api'
+import type { ChangeEvent, ServicesResponse, Health } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import type { Resource } from '../hooks/useResource'
+import { useEventStream } from '../hooks/useEventStream'
+import type { StreamState } from '../hooks/useEventStream'
 import {
   DEFAULT_REFRESH_ID,
   rangeById,
@@ -35,6 +37,29 @@ interface QueryContextValue {
   services: Resource<ServicesResponse>
   environments: string[]
   health: Resource<Health>
+
+  /** The live channel: whether it is connected, and when it last said
+   *  anything. A console on a wall is only trustworthy if it can say it has
+   *  stopped being live. */
+  live: StreamState
+  /** Change events that arrived on the stream since the page was opened,
+   *  newest first. */
+  liveChanges: ChangeEvent[]
+}
+
+/** maxLiveChanges bounds what a console left open for a week accumulates. The
+ *  timeline endpoint is the record; this is only what arrived since. */
+const maxLiveChanges = 50
+
+/** Merges arriving changes into what is held, newest first and without
+ *  duplicates: a reconnect can redeliver an event the console already has. */
+export function mergeChanges(held: ChangeEvent[], arriving: ChangeEvent[]): ChangeEvent[] {
+  const byId = new Map(held.map((change) => [change.id, change]))
+  for (const change of arriving) byId.set(change.id, change)
+
+  return [...byId.values()]
+    .sort((a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at) || b.id - a.id)
+    .slice(0, maxLiveChanges)
 }
 
 const QueryContext = createContext<QueryContextValue | null>(null)
@@ -61,11 +86,28 @@ export function QueryProvider({ children }: { children: ReactNode }) {
     [setParams],
   )
 
+  const [liveChanges, setLiveChanges] = useState<ChangeEvent[]>([])
+
+  // The reload is reached through a ref because the stream is subscribed
+  // before the resource exists: the resource's poll interval depends on
+  // whether the stream is connected, and the two cannot both be first.
+  const reloadServices = useRef<() => void>(() => {})
+  const live = useEventStream(
+    {
+      onServices: () => reloadServices.current(),
+      onChanges: (arriving) => setLiveChanges((held) => mergeChanges(held, arriving)),
+    },
+    env,
+  )
+
+  // While the stream is connected it says when the rollup moved, so polling
+  // would only ask the same question again on a timer.
   const services = useResource<ServicesResponse>(
     (signal) => getServices({ ...resolveRange(range), env }, signal),
     [range.id, env],
-    refresh.ms,
+    live.connected ? 0 : refresh.ms,
   )
+  reloadServices.current = services.reload
 
   // The build version changes only on deploy, so it is fetched once and never
   // polled.
@@ -90,8 +132,10 @@ export function QueryProvider({ children }: { children: ReactNode }) {
       services,
       environments,
       health,
+      live,
+      liveChanges,
     }),
-    [range, env, refresh, setParam, services, environments, health],
+    [range, env, refresh, setParam, services, environments, health, live, liveChanges],
   )
 
   return <QueryContext.Provider value={value}>{children}</QueryContext.Provider>

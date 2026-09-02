@@ -112,19 +112,24 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 
 	queries := clickhouse.NewQueries(chClient)
 
-	// The change log is optional. When it is missing every RCA response
-	// carries a note saying deploy proximity did not contribute, rather than
-	// quietly scoring as though nothing had been deployed.
-	var changeLog rca.ChangeLog
+	// The change log is optional. When it is missing every RCA response carries
+	// a note saying deploy proximity did not contribute, and the timeline and
+	// ingest endpoints answer 503, rather than either quietly scoring as though
+	// nothing had been deployed or refusing to start.
+	var (
+		changeLog  api.ChangeLog
+		rcaChanges rca.ChangeLog
+	)
 	if pgClient, err := postgres.Connect(connectCtx, cfg.Postgres); err != nil {
 		logger.Warn("control plane unavailable: change intelligence is disabled",
 			"error", err, "postgres", fmt.Sprintf("%s:%d", cfg.Postgres.Host, cfg.Postgres.Port))
 	} else {
 		defer pgClient.Close()
-		changeLog = postgres.NewChangeStore(pgClient)
+		store := postgres.NewChangeStore(pgClient)
+		changeLog, rcaChanges = store, store
 	}
 
-	analyzer, err := rca.New(rca.Options{Store: queries, Changes: changeLog, Logger: logger})
+	analyzer, err := rca.New(rca.Options{Store: queries, Changes: rcaChanges, Logger: logger})
 	if err != nil {
 		return err
 	}
@@ -132,6 +137,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 	apiHandler, err := api.NewServer(api.Options{
 		Store:       queries,
 		RCA:         analyzer,
+		Changes:     changeLog,
 		Logger:      logger,
 		CORSOrigins: cfg.API.CORSOrigins,
 		Version:     version,

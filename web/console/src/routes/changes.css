@@ -1,0 +1,204 @@
+/*
+ * The deploy timeline.
+ *
+ * A rail with the time on the left and the change on the right: the question
+ * being asked here is always "what happened around 14:22", so the clock is the
+ * axis and everything else hangs off it.
+ */
+
+.changes-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ok);
+}
+
+.changes-live::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 0 3px var(--ok-glow);
+}
+
+.changes-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.timeline-day + .timeline-day {
+  margin-top: var(--sp-5);
+}
+
+.timeline-date {
+  margin: 0 0 var(--sp-3);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fg-faint);
+}
+
+.timeline-events {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.timeline-event {
+  display: grid;
+  grid-template-columns: 68px 16px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--sp-2);
+  padding: var(--sp-3) 0;
+  border-top: 1px solid var(--line-soft);
+  /* The tone is per kind: a rollback and a deploy are not the same news. */
+  --tone: var(--plasma-500);
+}
+
+.timeline-event:first-child {
+  border-top: 0;
+}
+
+.kind-deploy {
+  --tone: var(--solar-500);
+}
+
+.kind-rollback {
+  --tone: var(--warn);
+}
+
+.kind-config,
+.kind-feature_flag {
+  --tone: var(--plasma-500);
+}
+
+.kind-scale,
+.kind-infrastructure {
+  --tone: var(--idle);
+}
+
+.timeline-time {
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  padding-top: 2px;
+}
+
+.timeline-mark {
+  position: relative;
+  width: 16px;
+  align-self: stretch;
+}
+
+.timeline-mark::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 6px;
+  bottom: -18px;
+  width: 1px;
+  background: var(--line);
+}
+
+.timeline-event:last-child .timeline-mark::before {
+  display: none;
+}
+
+.timeline-mark::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone) 18%, transparent);
+}
+
+.timeline-body {
+  min-width: 0;
+}
+
+.timeline-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+.timeline-service {
+  color: var(--fg);
+  font-size: var(--text-md);
+}
+
+.timeline-service:hover {
+  color: var(--solar-300);
+}
+
+.timeline-version {
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.timeline-ago {
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+}
+
+.timeline-title {
+  margin: var(--sp-2) 0 0;
+  color: var(--fg);
+}
+
+.timeline-detail {
+  margin: 2px 0 0;
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+}
+
+.timeline-more {
+  margin-top: var(--sp-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--plasma-300);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.timeline-extra {
+  margin-top: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border-left: 2px solid var(--line);
+  background: var(--bg-base);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.timeline-description {
+  margin: 0;
+  color: var(--fg-muted);
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.timeline-links {
+  display: flex;
+  gap: var(--sp-3);
+  margin: var(--sp-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline-links a {
+  color: var(--plasma-300);
+  font-size: var(--text-sm);
+}

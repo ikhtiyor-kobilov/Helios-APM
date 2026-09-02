@@ -53,6 +53,17 @@ const items: Item[] = [
       </svg>
     ),
   },
+  {
+    to: '/changes',
+    label: 'Changes',
+    icon: (
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M8 1.8v12.4" />
+        <circle cx="8" cy="4.4" r="1.8" />
+        <circle cx="8" cy="11.4" r="1.8" />
+      </svg>
+    ),
+  },
 ]
 
 export function Sidebar() {
@@ -77,8 +88,8 @@ export function Sidebar() {
 
       <div className="nav-footer">
         <p className="nav-note">
-          Baseline, RCA and change intelligence arrive with the later phases; this build
-          reads the span store directly.
+          Root cause analysis sits on each service page. The change log is fed by
+          <code> POST /api/v1/ingest/changes</code>.
         </p>
       </div>
     </nav>
