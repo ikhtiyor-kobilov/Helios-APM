@@ -8,23 +8,28 @@ import (
 )
 
 // AuditEntry is one recorded action.
+//
+// The tags are here rather than on a separate response type because this
+// struct is what the audit endpoint returns: the rest of the API is snake_case,
+// and a single endpoint answering in Go field names would be a shape every
+// client had to special-case.
 type AuditEntry struct {
-	ActorUserID   int64
-	ActorAPIKeyID int64
+	ActorUserID   int64 `json:"actor_user_id,omitempty"`
+	ActorAPIKeyID int64 `json:"actor_api_key_id,omitempty"`
 	// ActorLabel is stored as text as well, so a deleted user's actions still
 	// say who took them.
-	ActorLabel string
+	ActorLabel string `json:"actor"`
 
-	Action     string
-	TargetKind string
-	TargetID   string
-	StatusCode int
+	Action     string `json:"action"`
+	TargetKind string `json:"target_kind,omitempty"`
+	TargetID   string `json:"target_id,omitempty"`
+	StatusCode int    `json:"status_code"`
 
-	IP        string
-	UserAgent string
-	Metadata  map[string]any
+	IP        string         `json:"ip,omitempty"`
+	UserAgent string         `json:"user_agent,omitempty"`
+	Metadata  map[string]any `json:"metadata,omitempty"`
 
-	OccurredAt time.Time
+	OccurredAt time.Time `json:"occurred_at"`
 }
 
 // AuditFilter selects rows for the audit endpoint.
