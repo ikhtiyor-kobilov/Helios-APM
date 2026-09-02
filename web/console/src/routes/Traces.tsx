@@ -1,0 +1,231 @@
+import { useMemo } from 'react'
+import { useSearchParams } from 'react-router'
+
+import { getTraces } from '../lib/api'
+import type { TracesResponse, TraceSummary } from '../lib/api'
+import { useResource } from '../hooks/useResource'
+import { useQueryState, useWindowResolver } from '../state/query'
+import { DataTable } from '../ui/DataTable'
+import type { Column } from '../ui/DataTable'
+import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
+import { formatClock, formatCount, formatDurationNs, shortId } from '../lib/format'
+import './routes.css'
+
+/*
+ * The trace list.
+ *
+ * Filters live in the URL for the same reason the window does: the useful
+ * artefact of a search during an incident is the link to it. The waterfall
+ * that a row opens onto is phase 5; this is the list that finds the trace.
+ */
+
+const LIMITS = [50, 100, 200, 500]
+
+export function Traces() {
+  const resolveWindow = useWindowResolver()
+  const { range, env, refresh, services } = useQueryState()
+  const [params, setParams] = useSearchParams()
+
+  const service = params.get('service') ?? ''
+  const status = (params.get('status') ?? '') as 'error' | 'ok' | ''
+  const limit = Number(params.get('limit')) || 100
+
+  const traces = useResource<TracesResponse>(
+    (signal) =>
+      getTraces(
+        {
+          ...resolveWindow(),
+          ...(service ? { service } : {}),
+          ...(status ? { status } : {}),
+          limit,
+        },
+        signal,
+      ),
+    [range.id, env, service, status, limit],
+    refresh.ms,
+  )
+
+  const setParam = (key: string, value: string) => {
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous)
+        if (value) next.set(key, value)
+        else next.delete(key)
+        return next
+      },
+      { replace: true },
+    )
+  }
+
+  const rows = traces.data?.traces ?? []
+  const serviceNames = useMemo(
+    () => (services.data?.services ?? []).map((s) => s.name).sort(),
+    [services.data],
+  )
+
+  const columns: Column<TraceSummary>[] = [
+    {
+      key: 'start',
+      header: 'Started',
+      numeric: true,
+      compare: (a, b) => Date.parse(a.start) - Date.parse(b.start),
+      render: (row) => formatClock(row.start),
+    },
+    {
+      key: 'root',
+      header: 'Root',
+      compare: (a, b) => a.root_service.localeCompare(b.root_service),
+      render: (row) => (
+        <span className="cell-service">
+          <span className="cell-name">{row.root_service}</span>
+          <span className="cell-sub">{row.root_operation}</span>
+        </span>
+      ),
+    },
+    {
+      key: 'duration',
+      header: 'Duration',
+      numeric: true,
+      align: 'right',
+      compare: (a, b) => a.duration_ns - b.duration_ns,
+      render: (row) => formatDurationNs(row.duration_ns),
+    },
+    {
+      key: 'spans',
+      header: 'Spans',
+      numeric: true,
+      align: 'right',
+      compare: (a, b) => a.span_count - b.span_count,
+      render: (row) => formatCount(row.span_count),
+    },
+    {
+      key: 'errors',
+      header: 'Errors',
+      numeric: true,
+      align: 'right',
+      compare: (a, b) => a.error_count - b.error_count,
+      render: (row) =>
+        row.error_count > 0 ? (
+          <span className="cell-bad">{formatCount(row.error_count)}</span>
+        ) : (
+          <span className="cell-sub">0</span>
+        ),
+    },
+    {
+      key: 'services',
+      header: 'Services',
+      render: (row) => (
+        <span className="cell-tags">
+          {(row.services ?? []).slice(0, 4).map((name) => (
+            <Pill key={name}>{name}</Pill>
+          ))}
+          {(row.services?.length ?? 0) > 4 && (
+            <span className="cell-sub">+{(row.services?.length ?? 0) - 4}</span>
+          )}
+        </span>
+      ),
+    },
+    {
+      key: 'id',
+      header: 'Trace',
+      numeric: true,
+      align: 'right',
+      render: (row) => (
+        <span className="cell-sub" title={row.trace_id}>
+          {shortId(row.trace_id, 12)}
+        </span>
+      ),
+    },
+  ]
+
+  return (
+    <>
+      <PageHeader
+        title="Traces"
+        meta={
+          <>
+            <span>{range.label.toLowerCase()}</span>
+            {env && <Pill>{env}</Pill>}
+            <span>{rows.length} shown</span>
+          </>
+        }
+      />
+
+      <Panel
+        title="Filters"
+        actions={
+          <button type="button" className="button" onClick={traces.reload} disabled={traces.refreshing}>
+            {traces.refreshing ? 'Refreshing…' : 'Refresh'}
+          </button>
+        }
+      >
+        <div className="filter-row">
+          <label className="control">
+            <span className="control-label">Service</span>
+            <select
+              className="select"
+              value={service}
+              onChange={(event) => setParam('service', event.target.value)}
+            >
+              <option value="">Any</option>
+              {serviceNames.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="control">
+            <span className="control-label">Status</span>
+            <select
+              className="select"
+              value={status}
+              onChange={(event) => setParam('status', event.target.value)}
+            >
+              <option value="">Any</option>
+              <option value="error">Errors only</option>
+              <option value="ok">Successful only</option>
+            </select>
+          </label>
+
+          <label className="control">
+            <span className="control-label">Limit</span>
+            <select
+              className="select"
+              value={String(limit)}
+              onChange={(event) => setParam('limit', event.target.value)}
+            >
+              {LIMITS.map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </Panel>
+
+      <Panel title="Matching traces" flush>
+        {traces.loading ? (
+          <Spinner label="Loading traces" />
+        ) : traces.error ? (
+          <ErrorState error={traces.error} onRetry={traces.reload} />
+        ) : rows.length === 0 ? (
+          <EmptyState
+            title="No traces matched"
+            hint="Only sampled traces are stored. Widen the window or relax the filters."
+          />
+        ) : (
+          <DataTable
+            caption="Traces matching the current filters"
+            columns={columns}
+            rows={rows}
+            rowKey={(row) => row.trace_id}
+            initialSort={{ key: 'duration', direction: 'desc' }}
+          />
+        )}
+      </Panel>
+    </>
+  )
+}

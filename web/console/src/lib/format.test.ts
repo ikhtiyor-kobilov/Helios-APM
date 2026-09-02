@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest'
+
+import {
+  formatCount,
+  formatDurationNs,
+  formatPercent,
+  formatRate,
+  formatRelative,
+  shortId,
+} from './format'
+
+describe('formatDurationNs', () => {
+  it('picks the unit the magnitude deserves', () => {
+    expect(formatDurationNs(0)).toBe('0')
+    expect(formatDurationNs(420)).toBe('420 ns')
+    expect(formatDurationNs(1_500)).toBe('1.5 µs')
+    expect(formatDurationNs(2_400_000)).toBe('2.4 ms')
+    expect(formatDurationNs(1_250_000_000)).toBe('1.25 s')
+  })
+
+  it('splits long durations into two units', () => {
+    expect(formatDurationNs(90 * 1e9)).toBe('1m 30s')
+    expect(formatDurationNs(120 * 1e9)).toBe('2m')
+    expect(formatDurationNs(3 * 3600 * 1e9 + 30 * 60 * 1e9)).toBe('3h 30m')
+  })
+
+  it('refuses to invent a number it does not have', () => {
+    expect(formatDurationNs(Number.NaN)).toBe('—')
+    expect(formatDurationNs(-1)).toBe('—')
+  })
+})
+
+describe('formatPercent', () => {
+  it('never rounds a failing service down to zero', () => {
+    expect(formatPercent(0)).toBe('0%')
+    expect(formatPercent(0.00004)).toBe('<0.01%')
+    expect(formatPercent(0.0012)).toBe('0.12%')
+    expect(formatPercent(0.052)).toBe('5.2%')
+    expect(formatPercent(0.5)).toBe('50%')
+  })
+})
+
+describe('formatRate', () => {
+  it('keeps sub-unit rates distinguishable from silence', () => {
+    expect(formatRate(0)).toBe('0/s')
+    expect(formatRate(0.004)).toBe('<0.01/s')
+    expect(formatRate(0.42)).toBe('0.42/s')
+    expect(formatRate(41.6)).toBe('41.6/s')
+  })
+})
+
+describe('formatCount', () => {
+  it('is exact below a thousand and abbreviated above it', () => {
+    expect(formatCount(0)).toBe('0')
+    expect(formatCount(942)).toBe('942')
+    expect(formatCount(1_240)).toBe('1.24k')
+    expect(formatCount(3_400_000)).toBe('3.4M')
+  })
+})
+
+describe('formatRelative', () => {
+  const now = new Date('2026-08-31T12:00:00Z')
+
+  it('reads as an age, not a timestamp', () => {
+    expect(formatRelative('2026-08-31T11:59:58Z', now)).toBe('just now')
+    expect(formatRelative('2026-08-31T11:59:20Z', now)).toBe('40s ago')
+    expect(formatRelative('2026-08-31T11:30:00Z', now)).toBe('30m ago')
+    expect(formatRelative('2026-08-31T06:00:00Z', now)).toBe('6h ago')
+    expect(formatRelative('2026-08-28T12:00:00Z', now)).toBe('3d ago')
+  })
+
+  it('handles a clock that is behind the data', () => {
+    expect(formatRelative('2026-08-31T12:05:00Z', now)).toBe('in the future')
+  })
+})
+
+describe('shortId', () => {
+  it('shortens only what is too long', () => {
+    expect(shortId('abcd', 8)).toBe('abcd')
+    expect(shortId('0123456789abcdef', 8)).toBe('01234567…')
+  })
+})

@@ -1,0 +1,343 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+import { HEALTH_RGB } from '../lib/health'
+import { MapRenderer } from './renderer'
+import type { Camera, MapEdgeView, MapNodeView } from './renderer'
+import { SETTLED_ENERGY } from './layout'
+import { edgeWidthFor } from './scene'
+import type { MapModel } from './scene'
+
+/*
+ * The interactive half of the map: camera, hit testing and the animation loop.
+ *
+ * Camera and hover live in refs rather than state. A pan is a stream of
+ * pointer events at display rate, and routing each one through React would
+ * re-render the surrounding page sixty times a second to move a uniform.
+ * Only the selection — which the detail panel reads — is state.
+ */
+
+interface Props {
+  model: MapModel
+  selected: string | null
+  onSelect: (name: string | null) => void
+  /** Bumped by the caller to re-fit the view. */
+  fitToken?: number
+}
+
+const MIN_SCALE = 0.18
+const MAX_SCALE = 3.2
+
+export function ServiceMapCanvas({ model, selected, onSelect, fitToken = 0 }: Props) {
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const glCanvasRef = useRef<HTMLCanvasElement | null>(null)
+  const labelCanvasRef = useRef<HTMLCanvasElement | null>(null)
+
+  const cameraRef = useRef<Camera>({ x: 0, y: 0, scale: 1 })
+  const sizeRef = useRef({ width: 0, height: 0 })
+  const hoverRef = useRef<string | null>(null)
+  const selectedRef = useRef<string | null>(selected)
+  const dragRef = useRef<
+    | { kind: 'pan'; pointerX: number; pointerY: number }
+    | { kind: 'node'; id: string; pointerX: number; pointerY: number }
+    | null
+  >(null)
+  const movedRef = useRef(false)
+
+  const [hovered, setHovered] = useState<string | null>(null)
+  const [unsupported, setUnsupported] = useState(false)
+
+  selectedRef.current = selected
+
+  /** Screen (CSS pixels, relative to the canvas) to world. */
+  const toWorld = useCallback((screenX: number, screenY: number) => {
+    const camera = cameraRef.current
+    return {
+      x: (screenX - camera.x) / camera.scale,
+      y: (screenY - camera.y) / camera.scale,
+    }
+  }, [])
+
+  const fit = useCallback(() => {
+    const { width, height } = sizeRef.current
+    if (!width || !height) return
+    const bounds = model.layout.bounds(70)
+    const spanX = Math.max(bounds.maxX - bounds.minX, 1)
+    const spanY = Math.max(bounds.maxY - bounds.minY, 1)
+    const scale = clamp(Math.min(width / spanX, height / spanY), MIN_SCALE, 1.25)
+    cameraRef.current = {
+      scale,
+      x: width / 2 - ((bounds.minX + bounds.maxX) / 2) * scale,
+      y: height / 2 - ((bounds.minY + bounds.maxY) / 2) * scale,
+    }
+  }, [model])
+
+  // --- the loop ------------------------------------------------------------
+  useEffect(() => {
+    const container = containerRef.current
+    const glCanvas = glCanvasRef.current
+    const labelCanvas = labelCanvasRef.current
+    if (!container || !glCanvas || !labelCanvas) return
+
+    const renderer = MapRenderer.create(glCanvas)
+    if (!renderer) {
+      setUnsupported(true)
+      return
+    }
+    const labels = labelCanvas.getContext('2d')
+
+    const observer = new ResizeObserver(([entry]) => {
+      const box = entry?.contentRect
+      if (!box) return
+      const width = Math.max(1, Math.round(box.width))
+      const height = Math.max(1, Math.round(box.height))
+      const first = sizeRef.current.width === 0
+      sizeRef.current = { width, height }
+
+      const ratio = window.devicePixelRatio || 1
+      renderer.resize(width, height, ratio)
+      labelCanvas.width = Math.round(width * Math.min(ratio, 2))
+      labelCanvas.height = Math.round(height * Math.min(ratio, 2))
+      if (first) fit()
+    })
+    observer.observe(container)
+
+    const started = performance.now()
+    let frame = 0
+
+    const render = () => {
+      frame = requestAnimationFrame(render)
+
+      // Keep stepping until the layout settles, then stop spending frames on
+      // physics; the flow animation still needs the draw.
+      if (model.layout.energy() > SETTLED_ENERGY) model.layout.step()
+
+      const camera = cameraRef.current
+      const focus = selectedRef.current ?? hoverRef.current
+      const near = focus ? model.neighbours.get(focus) : undefined
+
+      const edges: MapEdgeView[] = []
+      for (const edge of model.edges) {
+        const from = model.layout.get(edge.client)
+        const to = model.layout.get(edge.server)
+        if (!from || !to) continue
+
+        const related = !focus || edge.client === focus || edge.server === focus
+        const color = edge.errors > 0 ? HEALTH_RGB.error : EDGE_COLOR
+        edges.push({
+          ax: from.x,
+          ay: from.y,
+          bx: to.x,
+          by: to.y,
+          width: edgeWidthFor(edge.calls, model.maxEdgeCalls),
+          color,
+          alpha: related ? 0.85 : 0.16,
+        })
+      }
+
+      const nodes: MapNodeView[] = []
+      for (const name of model.order) {
+        const view = model.nodes.get(name)
+        const placed = model.layout.get(name)
+        if (!view || !placed) continue
+
+        const state: 0 | 1 | 2 =
+          selectedRef.current === name ? 2 : hoverRef.current === name ? 1 : 0
+        const dimmed = focus && name !== focus && !(near?.has(name) ?? false)
+        nodes.push({
+          id: name,
+          x: placed.x,
+          y: placed.y,
+          radius: view.radius,
+          color: view.color,
+          state,
+          dim: dimmed ? 1 : 0,
+        })
+      }
+
+      renderer.draw({
+        nodes,
+        edges,
+        camera,
+        time: (performance.now() - started) / 1000,
+      })
+
+      if (labels) drawLabels(labels, labelCanvas, model, camera, focus, near)
+    }
+
+    frame = requestAnimationFrame(render)
+
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+      renderer.destroy()
+    }
+  }, [model, fit])
+
+  // Re-fit when the caller asks, and whenever the graph itself changes.
+  useEffect(() => {
+    fit()
+  }, [fit, fitToken])
+
+  // --- pointer -------------------------------------------------------------
+
+  const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    const point = localPoint(event)
+    const world = toWorld(point.x, point.y)
+    const hit = model.layout.hit(world.x, world.y)
+    movedRef.current = false
+
+    event.currentTarget.setPointerCapture(event.pointerId)
+    if (hit) {
+      hit.fixed = true
+      dragRef.current = { kind: 'node', id: hit.id, pointerX: point.x, pointerY: point.y }
+    } else {
+      dragRef.current = { kind: 'pan', pointerX: point.x, pointerY: point.y }
+    }
+  }
+
+  const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const point = localPoint(event)
+    const drag = dragRef.current
+
+    if (drag) {
+      const dx = point.x - drag.pointerX
+      const dy = point.y - drag.pointerY
+      if (Math.abs(dx) > 2 || Math.abs(dy) > 2) movedRef.current = true
+
+      if (drag.kind === 'pan') {
+        cameraRef.current = {
+          ...cameraRef.current,
+          x: cameraRef.current.x + dx,
+          y: cameraRef.current.y + dy,
+        }
+      } else {
+        const node = model.layout.get(drag.id)
+        if (node) {
+          node.x += dx / cameraRef.current.scale
+          node.y += dy / cameraRef.current.scale
+          model.layout.reheat(0.4)
+        }
+      }
+      drag.pointerX = point.x
+      drag.pointerY = point.y
+      return
+    }
+
+    const world = toWorld(point.x, point.y)
+    const hit = model.layout.hit(world.x, world.y)
+    const id = hit?.id ?? null
+    if (id !== hoverRef.current) {
+      hoverRef.current = id
+      setHovered(id)
+    }
+  }
+
+  const endDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current
+    dragRef.current = null
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+    if (!drag) return
+
+    if (drag.kind === 'node') {
+      const node = model.layout.get(drag.id)
+      if (node) node.fixed = false
+      model.layout.reheat(0.35)
+      // A drag is a rearrangement, not a selection.
+      if (!movedRef.current) onSelect(selected === drag.id ? null : drag.id)
+    } else if (!movedRef.current) {
+      onSelect(null)
+    }
+  }
+
+  const onWheel = (event: React.WheelEvent<HTMLDivElement>) => {
+    const point = localPoint(event)
+    const camera = cameraRef.current
+    const factor = Math.exp(-event.deltaY * 0.0016)
+    const scale = clamp(camera.scale * factor, MIN_SCALE, MAX_SCALE)
+    // Zoom about the cursor: the thing under the pointer stays under it.
+    cameraRef.current = {
+      scale,
+      x: point.x - ((point.x - camera.x) / camera.scale) * scale,
+      y: point.y - ((point.y - camera.y) / camera.scale) * scale,
+    }
+  }
+
+  if (unsupported) {
+    return (
+      <div className="map-unsupported">
+        <p>This browser has no WebGL2 context, so the service map cannot be drawn.</p>
+        <p>The service list and the trace list do not need it.</p>
+      </div>
+    )
+  }
+
+  return (
+    <div
+      ref={containerRef}
+      className={hovered || selected ? 'map-surface map-surface-pointing' : 'map-surface'}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+      onWheel={onWheel}
+    >
+      <canvas ref={glCanvasRef} className="map-canvas" />
+      <canvas ref={labelCanvasRef} className="map-canvas map-labels" />
+    </div>
+  )
+}
+
+const EDGE_COLOR: [number, number, number] = [0.29, 0.42, 0.62]
+
+function clamp(value: number, low: number, high: number): number {
+  return value < low ? low : value > high ? high : value
+}
+
+function localPoint(event: { clientX: number; clientY: number; currentTarget: Element }) {
+  const box = event.currentTarget.getBoundingClientRect()
+  return { x: event.clientX - box.left, y: event.clientY - box.top }
+}
+
+/** Labels are 2D canvas over the GL canvas: a glyph atlas would buy nothing at
+ *  a few dozen names, and this way the text is the browser's own hinting. */
+function drawLabels(
+  ctx: CanvasRenderingContext2D,
+  canvas: HTMLCanvasElement,
+  model: MapModel,
+  camera: Camera,
+  focus: string | null | undefined,
+  near: Set<string> | undefined,
+): void {
+  const ratio = Math.min(window.devicePixelRatio || 1, 2)
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+  ctx.clearRect(0, 0, canvas.width, canvas.height)
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'top'
+
+  for (const name of model.order) {
+    const view = model.nodes.get(name)
+    const placed = model.layout.get(name)
+    if (!view || !placed) continue
+
+    const screenRadius = view.radius * camera.scale
+    const emphasised = focus === name
+    // Below this the label would overlap its neighbours into noise; the
+    // focused node keeps its name at any zoom.
+    if (screenRadius < 11 && !emphasised) continue
+
+    const dimmed = focus && !emphasised && !(near?.has(name) ?? false)
+    const x = placed.x * camera.scale + camera.x
+    const y = placed.y * camera.scale + camera.y + screenRadius + 7
+
+    ctx.font = `${emphasised ? '600 ' : ''}12px ui-sans-serif, system-ui, sans-serif`
+    ctx.fillStyle = dimmed ? 'rgba(152,161,182,0.28)' : emphasised ? '#e8ebf2' : 'rgba(198,206,222,0.9)'
+    // A shadow rather than a plate: a filled box behind every label turns a
+    // dense graph into a wall of rectangles.
+    ctx.shadowColor = 'rgba(7,9,13,0.95)'
+    ctx.shadowBlur = 6
+    ctx.fillText(name, x, y)
+    ctx.shadowBlur = 0
+  }
+}

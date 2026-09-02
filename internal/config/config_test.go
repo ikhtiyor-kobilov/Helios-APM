@@ -1,6 +1,7 @@
 package config
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -143,4 +144,41 @@ func contains(haystack, needle string) bool {
 			}
 			return false
 		}()
+}
+
+func TestLoad_ConsoleListensOnItsOwnPortByDefault(t *testing.T) {
+	cfg, err := Load(func(string) (string, bool) { return "", false })
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if !cfg.Console.Enabled() {
+		t.Fatal("the console is disabled by default")
+	}
+	if cfg.Console.Addr == cfg.API.Addr {
+		t.Errorf("console and API share the address %q", cfg.Console.Addr)
+	}
+}
+
+func TestLoad_ConsoleCanBeDisabled(t *testing.T) {
+	cfg, err := Load(lookupFrom(map[string]string{"HELIOS_CONSOLE_ADDR": ""}))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.Console.Enabled() {
+		t.Error("an empty HELIOS_CONSOLE_ADDR still enabled the console")
+	}
+}
+
+func TestLoad_RejectsConsoleAndAPIOnOneAddress(t *testing.T) {
+	_, err := Load(lookupFrom(map[string]string{
+		"HELIOS_API_ADDR":     ":8080",
+		"HELIOS_CONSOLE_ADDR": ":8080",
+	}))
+	if err == nil {
+		t.Fatal("Load accepted the same address for the API and the console")
+	}
+	if !strings.Contains(err.Error(), "HELIOS_CONSOLE_ADDR") {
+		t.Errorf("error does not name the offending setting: %v", err)
+	}
 }

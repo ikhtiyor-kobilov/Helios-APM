@@ -1,0 +1,258 @@
+/*
+ * The map takes the whole pane: a graph in a card is a graph you cannot read.
+ * Controls float over it rather than stealing height from it.
+ */
+
+.map-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: var(--sp-4);
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.map-stage {
+  position: relative;
+  min-height: 420px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background:
+    radial-gradient(circle at 50% 42%, rgba(245, 165, 36, 0.05), transparent 62%),
+    radial-gradient(circle at 18% 88%, rgba(56, 189, 248, 0.045), transparent 55%),
+    var(--bg-void);
+  overflow: hidden;
+  display: flex;
+}
+
+.map-surface {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: grab;
+}
+
+.map-surface:active {
+  cursor: grabbing;
+}
+
+.map-surface-pointing {
+  cursor: pointer;
+}
+
+.map-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.map-labels {
+  pointer-events: none;
+}
+
+.map-unsupported {
+  margin: auto;
+  padding: var(--sp-6);
+  max-width: 40ch;
+  text-align: center;
+  color: var(--fg-faint);
+}
+
+.map-overlay {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  gap: var(--sp-3);
+  align-items: center;
+  padding: var(--sp-2) var(--sp-3);
+  background: color-mix(in srgb, var(--bg-panel) 88%, transparent);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  backdrop-filter: blur(6px);
+  font-size: var(--text-xs);
+  color: var(--fg-muted);
+  pointer-events: none;
+}
+
+.map-legend {
+  left: var(--sp-3);
+  top: var(--sp-3);
+  flex-wrap: wrap;
+  max-width: min(560px, calc(100% - var(--sp-6)));
+}
+
+.map-overlay-title {
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--fg-faint);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legend-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.legend-note {
+  color: var(--fg-faint);
+  border-left: 1px solid var(--line);
+  padding-left: var(--sp-3);
+}
+
+.map-controls {
+  left: var(--sp-3);
+  bottom: var(--sp-3);
+  pointer-events: auto;
+}
+
+.map-hint {
+  color: var(--fg-faint);
+}
+
+/* --- detail panel --------------------------------------------------------- */
+
+.map-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: var(--sp-4);
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow-y: auto;
+  min-width: 0;
+}
+
+.map-detail-empty {
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+}
+
+.map-detail-title {
+  margin: 0 0 var(--sp-2);
+  color: var(--fg-muted);
+  font-size: var(--text-base);
+}
+
+.map-detail-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.map-detail-name {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.map-detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.map-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-3) var(--sp-2);
+  margin: 0;
+}
+
+.map-metric dt {
+  font-size: var(--text-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fg-faint);
+}
+
+.map-metric dd {
+  margin: 2px 0 0;
+  font-size: var(--text-md);
+}
+
+.map-detail-seen {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--fg-faint);
+}
+
+.map-edges-title {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--text-xs);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--fg-faint);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.map-edges-count {
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--bg-raised);
+  color: var(--fg-muted);
+}
+
+.map-edges-empty {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--fg-faint);
+}
+
+.map-edges-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.map-edge {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+  text-align: left;
+}
+
+.map-edge:hover {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+
+.map-edge-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-edge-meta {
+  flex: none;
+  font-size: var(--text-xs);
+}
+
+@media (max-width: 1100px) {
+  .map-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .map-detail {
+    max-height: 320px;
+  }
+}
