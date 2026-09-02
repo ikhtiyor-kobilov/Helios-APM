@@ -3,6 +3,7 @@ package auth
 import (
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/hex"
 	"fmt"
 	"strings"
 )
@@ -16,7 +17,10 @@ const APIKeyPrefix = "hlsk"
 const (
 	// keyPrefixLength is the public half stored in clear. Eight characters is
 	// enough to identify a key in a list and to revoke it, and reveals nothing.
+	// It is hex rather than base64: the separator is "_", and base64url would
+	// put one inside the prefix itself.
 	keyPrefixLength = 8
+	keyPrefixBytes  = 4
 	// keySecretBytes is 256 bits, encoded to 43 characters.
 	keySecretBytes = 32
 	// minSecretLength is what ParseAPIKey demands before it spends a hash.
@@ -70,7 +74,7 @@ var (
 // NewAPIKey mints a key and returns it with the two things to store: the public
 // prefix and the digest. The plaintext is shown once and never recoverable.
 func NewAPIKey() (plain, prefix, hash string, err error) {
-	prefixBuf := make([]byte, 6) // six bytes encode to eight characters
+	prefixBuf := make([]byte, keyPrefixBytes)
 	if _, err := rand.Read(prefixBuf); err != nil {
 		return "", "", "", fmt.Errorf("auth: read key prefix: %w", err)
 	}
@@ -79,7 +83,7 @@ func NewAPIKey() (plain, prefix, hash string, err error) {
 		return "", "", "", fmt.Errorf("auth: read key secret: %w", err)
 	}
 
-	prefix = base64.RawURLEncoding.EncodeToString(prefixBuf)
+	prefix = hex.EncodeToString(prefixBuf)
 	plain = APIKeyPrefix + "_" + prefix + "_" + base64.RawURLEncoding.EncodeToString(secretBuf)
 	return plain, prefix, HashAPIKey(plain), nil
 }
@@ -94,7 +98,9 @@ func HashAPIKey(plain string) string { return HashToken(plain) }
 // route a credential to the key store rather than the session store, and so a
 // malformed value is rejected before it costs a query.
 func ParseAPIKey(s string) (prefix string, ok bool) {
-	parts := strings.Split(s, "_")
+	// SplitN, not Split: the secret is base64url and routinely contains "_",
+	// so a plain split would cut the key into more pieces than it has fields.
+	parts := strings.SplitN(s, "_", 3)
 	if len(parts) != 3 || parts[0] != APIKeyPrefix {
 		return "", false
 	}
