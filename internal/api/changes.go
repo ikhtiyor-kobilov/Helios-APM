@@ -46,7 +46,7 @@ func (s *Server) handleChanges(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	limit, err := parseInt(q, "limit")
+	limit, err := parseLimit(q)
 	if err != nil {
 		return err
 	}

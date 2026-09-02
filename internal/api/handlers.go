@@ -100,7 +100,7 @@ func (s *Server) handleTraces(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	limit, err := parseInt(q, "limit")
+	limit, err := parseLimit(q)
 	if err != nil {
 		return err
 	}
@@ -166,6 +166,9 @@ func (s *Server) handleRED(w http.ResponseWriter, r *http.Request) error {
 	}
 	kind, err := parseSpanKind(q)
 	if err != nil {
+		return err
+	}
+	if err := checkBuckets(window, step); err != nil {
 		return err
 	}
 

@@ -180,7 +180,14 @@ func run(logger *slog.Logger) error {
 		IdleTimeout:       120 * time.Second,
 	}
 
-	serveErrs := make(chan error, 2)
+	// The collector is the process that gets profiled: it owns the hot path.
+	// Off unless an address is configured, and never on the OTLP listeners.
+	var pprofServer *http.Server
+	if cfg.Profiling.Enabled() {
+		pprofServer = telemetry.ProfilingServer(cfg.Profiling.Addr, logger)
+	}
+
+	serveErrs := make(chan error, 3)
 	go func() {
 		logger.Info("otlp grpc listening", "addr", grpcListener.Addr().String())
 		if err := grpcServer.Serve(grpcListener); err != nil {
@@ -193,6 +200,14 @@ func run(logger *slog.Logger) error {
 			serveErrs <- fmt.Errorf("http: %w", err)
 		}
 	}()
+	if pprofServer != nil {
+		go func() {
+			logger.Info("pprof listening", "addr", pprofServer.Addr)
+			if err := pprofServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				serveErrs <- fmt.Errorf("pprof: %w", err)
+			}
+		}()
+	}
 
 	// --- shutdown -----------------------------------------------------------
 
@@ -210,6 +225,11 @@ func run(logger *slog.Logger) error {
 
 	if err := httpServer.Shutdown(shutdownCtx); err != nil {
 		logger.Warn("http shutdown", "error", err)
+	}
+	if pprofServer != nil {
+		if err := pprofServer.Shutdown(shutdownCtx); err != nil {
+			logger.Warn("pprof shutdown", "error", err)
+		}
 	}
 	grpcServer.GracefulStop()
 
