@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <title>HELIOS — observability that answers why</title>
+    <meta
+      name="description"
+      content="Self-hosted, OpenTelemetry-native observability with causal root-cause analysis: ranked causes with the numbers behind every score."
+    />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="HELIOS — observability that answers why" />
+    <meta
+      property="og:description"
+      content="OTLP in, ClickHouse underneath, ranked root causes out. Self-hosted, one image, no per-host pricing."
+    />
+  </head>
+
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="nav">
+      <a class="wordmark" href="#top" aria-label="HELIOS home">
+        <span class="wordmark-dot" aria-hidden="true"></span>
+        HELIOS
+      </a>
+      <nav aria-label="Sections">
+        <a href="#why">Why</a>
+        <a href="#capabilities">Capabilities</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#start">Quick start</a>
+      </nav>
+      <a class="button button-ghost" href="https://github.com/helios-io/helios">Source</a>
+    </header>
+
+    <main id="main">
+      <section class="hero" id="top">
+        <div class="hero-canvas-wrap" aria-hidden="true">
+          <canvas id="hero-canvas"></canvas>
+          <div id="hero-labels" class="hero-labels"></div>
+        </div>
+
+        <div class="hero-copy">
+          <p class="eyebrow">OpenTelemetry-native · self-hosted</p>
+          <h1>
+            Every tool shows you <em>what</em> changed.<br />
+            This one answers <em>why</em>.
+          </h1>
+          <p class="lede">
+            HELIOS ingests OTLP spans, builds the service graph from the traffic itself, and
+            ranks the causes of a regression — with the four weighted numbers behind every
+            score on screen, because an opaque ranking is not trusted at 03:00.
+          </p>
+
+          <div class="hero-actions">
+            <a class="button button-solid" href="#start">Run it in five minutes</a>
+            <a class="button button-ghost" href="#why">See how the score is built</a>
+          </div>
+
+          <ul class="hero-facts">
+            <li><strong>2</strong><span>binaries: ingest and read</span></li>
+            <li><strong>~2 GB</strong><span>RAM for the whole demo stack</span></li>
+            <li><strong>0</strong><span>agents, SDKs or per-host fees</span></li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="section" id="why" data-reveal>
+        <div class="section-head">
+          <h2>The answer, with its arithmetic</h2>
+          <p>
+            Root cause analysis walks the service graph downstream from the symptom, up to
+            three hops, and scores every candidate on four terms. The weights are in the
+            response, the intermediate values are in the response, and they add up to the
+            score exactly.
+          </p>
+        </div>
+
+        <figure class="rca">
+          <figcaption class="rca-head">
+            <span class="pill pill-crit">latency p99</span>
+            <span class="rca-symptom">checkout</span>
+            <span class="rca-note">rose 4.2× at 14:20:14 — change point, not alert time</span>
+          </figcaption>
+
+          <ol class="rca-list">
+            <li class="rca-cause">
+              <div class="rca-cause-head">
+                <span class="rca-rank">1</span>
+                <span class="rca-name">payment</span>
+                <span class="rca-kind">deploy v2.4.0 → v2.4.1, 23s before</span>
+                <span class="rca-score num">0.87</span>
+              </div>
+              <div class="rca-terms">
+                <span class="term" style="--w: 27"><i>correlation</i><b class="num">0.27</b></span>
+                <span class="term" style="--w: 31"><i>contribution</i><b class="num">0.31</b></span>
+                <span class="term" style="--w: 16"><i>lead time</i><b class="num">0.16</b></span>
+                <span class="term term-change" style="--w: 13"><i>change</i><b class="num">0.13</b></span>
+              </div>
+            </li>
+
+            <li class="rca-cause">
+              <div class="rca-cause-head">
+                <span class="rca-rank">2</span>
+                <span class="rca-name">payment → postgres</span>
+                <span class="rca-kind">call, no spans of its own</span>
+                <span class="rca-score num">0.41</span>
+              </div>
+              <div class="rca-terms">
+                <span class="term" style="--w: 18"><i>correlation</i><b class="num">0.18</b></span>
+                <span class="term" style="--w: 14"><i>contribution</i><b class="num">0.14</b></span>
+                <span class="term" style="--w: 9"><i>lead time</i><b class="num">0.09</b></span>
+                <span class="term term-change" style="--w: 0"><i>change</i><b class="num">0.00</b></span>
+              </div>
+            </li>
+          </ol>
+
+          <p class="rca-foot">
+            A candidate can be a call rather than a service. PostgreSQL and Redis emit no
+            spans, so the edge that reaches them is the only evidence they exist — and the
+            only way they can be named as a cause.
+          </p>
+        </figure>
+      </section>
+
+      <section class="section" id="capabilities" data-reveal>
+        <div class="section-head">
+          <h2>What is in the box</h2>
+          <p>Everything below is built and tested. What is not built is further down, by name.</p>
+        </div>
+
+        <div class="cards">
+          <article class="card">
+            <h3>Causal RCA</h3>
+            <p>
+              Correlation, contribution, lead time and deploy proximity, weighted 0.30 / 0.35 /
+              0.20 / 0.15. When the change log is missing the response says so instead of
+              scoring as though nothing had been deployed.
+            </p>
+          </article>
+
+          <article class="card">
+            <h3>Change Intelligence</h3>
+            <p>
+              A pipeline posts a deploy to <code>/api/v1/ingest/changes</code>; the timeline
+              reads it back, grouped by day. A regression is joined to the change that caused
+              it automatically.
+            </p>
+          </article>
+
+          <article class="card">
+            <h3>Baselines that fit</h3>
+            <p>
+              Holt-Winters over each series — level, trend and repeating shape — reporting a
+              departure as a multiple of its own prediction interval. Abnormal becomes a
+              number rather than a threshold somebody guessed.
+            </p>
+          </article>
+
+          <article class="card">
+            <h3>Change-point detection</h3>
+            <p>
+              CUSUM reports the bucket at which a shift <em>began</em>, not the one at which it
+              became obvious. That is the difference between "the deploy landed 23 seconds
+              before" and "two minutes after".
+            </p>
+          </article>
+
+          <article class="card">
+            <h3>A map drawn from traffic</h3>
+            <p>
+              The graph is inferred by matching client spans to the server spans they invoked
+              — no configuration, no manifest. Drawn in WebGL2, seeded so it keeps its shape
+              across a refresh.
+            </p>
+          </article>
+
+          <article class="card">
+            <h3>Live, without polling</h3>
+            <p>
+              One SSE stream tells the console when the rollup actually moved, and carries new
+              deploys as they land. Unchanged data is never resent, so a wall display can tell
+              live from frozen.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section class="section" id="architecture" data-reveal>
+        <div class="section-head">
+          <h2>Two planes, on purpose</h2>
+          <p>Query load must never throttle ingest. The collector owns the hot path and holds no query state; the read binary is stateless apart from its caches and can be restarted freely.</p>
+        </div>
+
+        <div class="planes">
+          <div class="plane">
+            <span class="plane-tag">ingest</span>
+            <h3>helios-collector</h3>
+            <p>OTLP/gRPC and OTLP/HTTP → ring buffer → write-ahead log → batched ClickHouse writes, with the service graph built on the way past.</p>
+          </div>
+
+          <div class="plane plane-store">
+            <span class="plane-tag">storage</span>
+            <h3>ClickHouse · PostgreSQL · Redis</h3>
+            <p>Spans and rollups in ClickHouse, the change log and control plane in PostgreSQL, query cache in Redis.</p>
+          </div>
+
+          <div class="plane">
+            <span class="plane-tag">read</span>
+            <h3>helios</h3>
+            <p>The REST API, the SSE stream, the intelligence plane, and the console embedded in the same binary with <code>go:embed</code>. One image, one process.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section section-start" id="start" data-reveal>
+        <div class="section-head">
+          <h2>Five minutes, one host</h2>
+          <p>Docker and a couple of gigabytes of RAM. No account, no agent, no licence key.</p>
+        </div>
+
+        <pre class="code"><code>git clone https://github.com/helios-io/helios &amp;&amp; cd helios
+cp .env.example .env    <span class="c"># the single source of configuration</span>
+make up                 <span class="c"># storage, migrations, collector, API, console</span>
+make demo               <span class="c"># six instrumented services and a load generator</span></code></pre>
+
+        <p class="start-note">
+          Then open the console on <code>http://&lt;host&gt;:8081</code> and point any
+          OpenTelemetry SDK at <code>http://&lt;host&gt;:4318</code>. Both OTLP/protobuf and
+          OTLP/JSON are accepted, gzip included.
+        </p>
+      </section>
+
+      <section class="section section-status" data-reveal>
+        <div class="section-head">
+          <h2>What is not built yet</h2>
+          <p>A landing page that only lists strengths is an advertisement. This is the state of the work.</p>
+        </div>
+
+        <ul class="status">
+          <li><span class="tick">shipped</span> ingest, storage, service graph, read API, console, RCA, change intelligence, live updates</li>
+          <li><span class="tick tick-next">next</span> hardening, performance profiling, documentation</li>
+          <li><span class="tick tick-off">deferred</span> SLO burn rates, Kafka-backed ingest durability, ML anomaly detection, multi-tenancy — each has a seam in the code and none is half-built</li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>
+        HELIOS — self-hosted observability. Source on
+        <a href="https://github.com/helios-io/helios">GitHub</a>.
+      </p>
+      <p class="footer-fine">
+        © <span data-year>2026</span> · Built with OpenTelemetry, ClickHouse and Go.
+      </p>
+    </footer>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

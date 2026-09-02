@@ -28,8 +28,8 @@ for the full design and the build sequence.
 | 5 | Trace waterfall, RED charts, service detail | done |
 | 6 | Baseline, change-point detection, RCA | done |
 | 7 | Change intelligence, deploy timeline, live SSE | done |
-| 8 | Landing page | next |
-| 9 | Hardening, performance, docs | |
+| 8 | Landing page | done |
+| 9 | Hardening, performance, docs | next |
 
 ## Quick start
 
@@ -137,6 +137,35 @@ build works on a checkout that has never run the frontend build. A binary built
 that way serves the API normally and answers the console port with instructions
 rather than a blank page. Setting `HELIOS_CONSOLE_ADDR` empty turns the listener
 off entirely.
+
+## Landing page
+
+`web/landing/` is the marketing site: a static bundle with no API, no runtime
+configuration and no server of its own, built for whatever fronts the domain.
+
+```bash
+make landing-deps   # once
+make landing-dev    # the page on :5174
+make landing-check  # typecheck and unit tests
+make landing        # the bundle, into web/landing/dist
+```
+
+It is plain TypeScript and Vite — no framework, no animation library, no
+3D engine. The console already hand-writes its WebGL2 and its charts, and a
+page advertising a tool that talks about resource cost should not ship a
+heavier runtime than the product it advertises. The whole thing is about 5 kB
+of JavaScript over the wire.
+
+The hero draws the demo topology — the same six services and two stores
+`make demo` starts — with one particle per request travelling the edge it was
+made on. Successful calls arrive and vanish; failed ones hold at the callee,
+redden and decay, which is the page's argument stated as a picture. The
+simulation is seeded, so everyone sees the same field and a screenshot can be
+reproduced. Without WebGL2 the canvas falls back to a still gradient, and the
+loop stops entirely when the tab is hidden or the hero scrolls out of view.
+
+Reduced motion is honoured throughout: no reveals, no loop, and the hero draws
+one primed frame instead of an empty graph.
 
 ## API
 

@@ -29,6 +29,13 @@ NPM          := npm --prefix web/console
 CONSOLE_SRC  := web/console
 CONSOLE_OUT  := cmd/helios/webdist
 
+# The landing page: a separate bundle with its own dependencies, built for a
+# static host rather than embedded. It shares the design tokens with the
+# console and nothing else, on purpose — the marketing site must not be able
+# to break the app's build.
+LANDING_NPM  := npm --prefix web/landing
+LANDING_SRC  := web/landing
+
 VERSION     ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS     := -s -w -X main.version=$(VERSION)
 GO_PACKAGES := ./...
@@ -213,6 +220,34 @@ console-check: ## Typecheck and test the console
 	$(NPM) run typecheck
 	$(NPM) test
 
+## -------------------------------------------------------------- landing ----
+
+.PHONY: landing-deps
+landing-deps: ## Install the landing page's node dependencies from its lock file
+	$(LANDING_NPM) ci --no-audit --no-fund
+
+.PHONY: landing
+landing: ## Build the landing page into web/landing/dist for a static host
+	$(LANDING_NPM) run build
+	@echo "landing built into $(LANDING_SRC)/dist; copy it to whatever serves the site"
+
+.PHONY: landing-dev
+landing-dev: ## Run the landing page dev server on :5174
+	$(LANDING_NPM) run dev
+
+.PHONY: landing-preview
+landing-preview: ## Serve the built landing page as a static host would
+	$(LANDING_NPM) run preview
+
+.PHONY: landing-test
+landing-test: ## Run the landing page unit tests
+	$(LANDING_NPM) test
+
+.PHONY: landing-check
+landing-check: ## Typecheck and test the landing page
+	$(LANDING_NPM) run typecheck
+	$(LANDING_NPM) test
+
 ## ------------------------------------------------------------------ go -----
 
 .PHONY: build
@@ -256,7 +291,7 @@ tidy: ## Tidy go.mod
 check: fmt-check vet test ## Everything the Go CI job runs
 
 .PHONY: check-all
-check-all: check console-check ## The Go checks and the console checks together
+check-all: check console-check landing-check ## The Go checks and both web checks
 
 ## ------------------------------------------------- run without docker ------
 # The stack is the supported way to run HELIOS; these exist for step-debugging
@@ -287,5 +322,5 @@ schema: ## Print the current ClickHouse and PostgreSQL objects
 
 .PHONY: clean
 clean: ## Remove build output
-	rm -rf bin dist coverage.out $(CONSOLE_SRC)/dist
+	rm -rf bin dist coverage.out $(CONSOLE_SRC)/dist $(LANDING_SRC)/dist
 	@find $(CONSOLE_OUT) -mindepth 1 ! -name .gitkeep -delete
