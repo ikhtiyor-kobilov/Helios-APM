@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/helios-io/helios/internal/api"
+	"github.com/helios-io/helios/internal/auth"
 	"github.com/helios-io/helios/internal/config"
 	"github.com/helios-io/helios/internal/console"
 	"github.com/helios-io/helios/internal/intelligence/rca"
@@ -28,9 +29,14 @@ import (
 const usage = `helios — observability control plane
 
 usage:
-  helios serve      run the HTTP API
-  helios migrate    apply ClickHouse and PostgreSQL schema migrations
-  helios version    print the build version
+  helios serve       run the HTTP API
+  helios migrate     apply ClickHouse and PostgreSQL schema migrations
+  helios bootstrap   create the first owner account
+  helios version     print the build version
+
+  bootstrap flags:
+    --reset-password   rewrite the password of an account that already exists,
+                       which is how a lost owner password is recovered
 
 environment:
   HELIOS_API_ADDR              default :8080
@@ -38,12 +44,20 @@ environment:
   HELIOS_API_CORS_ORIGINS      comma separated, default http://localhost:5173
   HELIOS_CLICKHOUSE_ADDR       default 127.0.0.1:9000
   HELIOS_POSTGRES_HOST/PORT    default 127.0.0.1:15432
+  HELIOS_AUTH_ENABLED          default true; false serves every route openly
+  HELIOS_BOOTSTRAP_EMAIL       the first owner's address
+  HELIOS_BOOTSTRAP_PASSWORD    the first owner's password
   HELIOS_LOG_LEVEL             debug|info|warn|error   (default info)
   HELIOS_LOG_FORMAT            text|json               (default text)
 `
 
 // version is set at build time with -ldflags.
 var version = "dev"
+
+// auditBuffer is how many audit rows may be in flight before a request pays
+// for its own write. Large enough to absorb a burst of administration, small
+// enough that a stalled control plane is noticed rather than accumulated.
+const auditBuffer = 256
 
 func main() {
 	if err := run(); err != nil {
@@ -76,6 +90,12 @@ func run() error {
 			return err
 		}
 		return runMigrate(ctx, cfg, logger)
+	case "bootstrap":
+		cfg, err := config.Load(os.LookupEnv)
+		if err != nil {
+			return err
+		}
+		return runBootstrap(ctx, cfg, logger, os.Args[2:])
 	case "version":
 		fmt.Println(version)
 		return nil
@@ -95,11 +115,15 @@ func run() error {
 // its own would add a service to operate for no isolation anyone benefits from.
 // They listen on separate ports so the two can be exposed independently.
 //
-// ClickHouse is required and PostgreSQL is not: every read endpoint reads the
-// span store, so refusing to start without it would serve nothing, while the
-// control plane is needed only to join a regression to a deploy. Losing that
-// costs one term of the RCA score, which the response says out loud, and is
-// not a reason to take the console offline.
+// ClickHouse is required and PostgreSQL usually is not: every read endpoint
+// reads the span store, so refusing to start without it would serve nothing,
+// while the control plane is needed only to join a regression to a deploy.
+// Losing that costs one term of the RCA score, which the response says out
+// loud, and is not a reason to take the console offline.
+//
+// With authentication enabled the control plane stops being optional. Serving
+// an unauthenticated API because the database happened to be down is exactly
+// the failure this layer exists to prevent, so the process refuses to start.
 func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	connectCtx, cancelConnect := context.WithTimeout(ctx, 60*time.Second)
 	defer cancelConnect()
@@ -117,16 +141,42 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 	// ingest endpoints answer 503, rather than either quietly scoring as though
 	// nothing had been deployed or refusing to start.
 	var (
-		changeLog  api.ChangeLog
-		rcaChanges rca.ChangeLog
+		changeLog     api.ChangeLog
+		rcaChanges    rca.ChangeLog
+		authenticator *auth.Authenticator
+		directory     auth.Directory
+		auditSink     auth.AuditSink
 	)
 	if pgClient, err := postgres.Connect(connectCtx, cfg.Postgres); err != nil {
+		if cfg.Auth.Enabled {
+			return fmt.Errorf("control plane required for authentication: %w", err)
+		}
 		logger.Warn("control plane unavailable: change intelligence is disabled",
 			"error", err, "postgres", fmt.Sprintf("%s:%d", cfg.Postgres.Host, cfg.Postgres.Port))
 	} else {
 		defer pgClient.Close()
 		store := postgres.NewChangeStore(pgClient)
 		changeLog, rcaChanges = store, store
+
+		identity := postgres.NewIdentityStore(pgClient)
+		directory = identity
+
+		buffered := auth.NewBufferedAudit(identity, logger, auditBuffer)
+		defer func() {
+			if err := buffered.Close(context.Background()); err != nil {
+				logger.Warn("audit sink did not drain cleanly", "error", err)
+			}
+		}()
+		auditSink = buffered
+
+		if authenticator, err = auth.NewAuthenticator(auth.Options{
+			Store: identity, Config: cfg.Auth, Logger: logger,
+		}); err != nil {
+			return err
+		}
+		if err := bootstrapOwner(ctx, authenticator, identity, cfg, logger); err != nil {
+			return err
+		}
 	}
 
 	analyzer, err := rca.New(rca.Options{Store: queries, Changes: rcaChanges, Logger: logger})
@@ -141,6 +191,9 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		Logger:      logger,
 		CORSOrigins: cfg.API.CORSOrigins,
 		Version:     version,
+		Auth:        authenticator,
+		Directory:   directory,
+		Audit:       auditSink,
 	})
 	if err != nil {
 		return err
@@ -280,5 +333,93 @@ func applyAll(ctx context.Context, store string, fsys fs.FS, driver migrate.Driv
 		return nil
 	}
 	logger.Info("migrations applied", "store", store, "versions", applied)
+	return nil
+}
+
+// bootstrapOwner creates the first owner at startup when the environment names
+// one, and warns when an instance has authentication on and nobody to use it.
+func bootstrapOwner(ctx context.Context, a *auth.Authenticator, store auth.Directory, cfg config.Config, logger *slog.Logger) error {
+	if cfg.Auth.BootstrapEmail != "" && cfg.Auth.BootstrapPassword != "" {
+		user, created, err := a.Bootstrap(ctx, cfg.Auth.BootstrapEmail, cfg.Auth.BootstrapPassword)
+		if err != nil {
+			return fmt.Errorf("bootstrap: %w", err)
+		}
+		if created {
+			logger.Info("first owner created", "email", user.Email)
+			return nil
+		}
+	}
+
+	if !cfg.Auth.Enabled {
+		return nil
+	}
+	count, err := store.CountUsers(ctx)
+	if err != nil {
+		return fmt.Errorf("count users: %w", err)
+	}
+	if count == 0 {
+		// There is no default account and no default password, so an instance
+		// in this state serves the login screen and refuses every credential.
+		// Saying so at boot is the difference between a five-minute fix and an
+		// afternoon.
+		logger.Warn("no accounts exist: nobody can log in until `helios bootstrap` is run, " +
+			"or HELIOS_BOOTSTRAP_EMAIL and HELIOS_BOOTSTRAP_PASSWORD are set")
+	}
+	return nil
+}
+
+// runBootstrap creates the first owner, or resets an existing account's
+// password.
+//
+// The reset is the documented recovery from a lost owner password, and it is
+// reachable only from the command line: an endpoint that rewrote a password
+// without knowing the old one would be the way into every instance.
+func runBootstrap(ctx context.Context, cfg config.Config, logger *slog.Logger, args []string) error {
+	var reset bool
+	for _, arg := range args {
+		switch arg {
+		case "--reset-password":
+			reset = true
+		default:
+			return fmt.Errorf("unknown flag %q", arg)
+		}
+	}
+
+	if cfg.Auth.BootstrapEmail == "" || cfg.Auth.BootstrapPassword == "" {
+		return errors.New("set HELIOS_BOOTSTRAP_EMAIL and HELIOS_BOOTSTRAP_PASSWORD first")
+	}
+
+	connectCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+
+	pgClient, err := postgres.Connect(connectCtx, cfg.Postgres)
+	if err != nil {
+		return fmt.Errorf("postgres: %w", err)
+	}
+	defer pgClient.Close()
+
+	identity := postgres.NewIdentityStore(pgClient)
+	authenticator, err := auth.NewAuthenticator(auth.Options{Store: identity, Config: cfg.Auth, Logger: logger})
+	if err != nil {
+		return err
+	}
+
+	if reset {
+		user, err := authenticator.ResetPassword(ctx, cfg.Auth.BootstrapEmail, cfg.Auth.BootstrapPassword)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("password reset for %s; every session of that account has been ended\n", user.Email)
+		return nil
+	}
+
+	user, created, err := authenticator.Bootstrap(ctx, cfg.Auth.BootstrapEmail, cfg.Auth.BootstrapPassword)
+	if err != nil {
+		return err
+	}
+	if !created {
+		return errors.New("this instance already has accounts; use --reset-password to change one")
+	}
+	fmt.Printf("owner %s created\n", user.Email)
 	return nil
 }

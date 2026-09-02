@@ -144,6 +144,14 @@ ps: ## Show stack status
 migrate: check-env ## Re-run the ClickHouse and PostgreSQL migrations
 	$(COMPOSE) run --rm migrate
 
+.PHONY: bootstrap
+bootstrap: check-env ## Create the first owner from HELIOS_BOOTSTRAP_EMAIL and _PASSWORD
+	$(COMPOSE) exec api helios bootstrap
+
+.PHONY: reset-password
+reset-password: check-env ## Reset HELIOS_BOOTSTRAP_EMAIL's password; the recovery from a lost owner login
+	$(COMPOSE) exec api helios bootstrap --reset-password
+
 ## ------------------------------------------------------------------ demo ---
 
 .PHONY: demo
@@ -183,9 +191,16 @@ demo-graph: ## Show the discovered service graph
 .PHONY: api-smoke
 api-smoke: ## Hit every read endpoint against the running API
 	@set -e; base=http://$(HELIOS_LOCALHOST):$(HELIOS_API_HOST_PORT)/api/v1; \
+	jar=$$(mktemp); trap 'rm -f "$$jar"' EXIT; \
+	if [ -n "$(HELIOS_BOOTSTRAP_EMAIL)" ]; then \
+		curl -s -c "$$jar" -o /dev/null -H 'Content-Type: application/json' \
+			-d "{\"email\":\"$(HELIOS_BOOTSTRAP_EMAIL)\",\"password\":\"$(HELIOS_BOOTSTRAP_PASSWORD)\"}" \
+			"$$base/auth/login" || true; \
+	fi; \
 	for path in health services topology "traces?limit=1" "metrics/red?service=checkout"; do \
-		printf '%-34s %s\n' "$$path" "$$(curl -s -o /dev/null -w '%{http_code}' "$$base/$$path")"; \
+		printf '%-34s %s\n' "$$path" "$$(curl -s -b "$$jar" -o /dev/null -w '%{http_code}' "$$base/$$path")"; \
 	done
+	@echo "401 on everything but health means the smoke test could not log in: check HELIOS_BOOTSTRAP_*"
 
 .PHONY: console-smoke
 console-smoke: ## Check the console port serves the app and the API beside it
