@@ -1,0 +1,605 @@
+package postgres
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/helios-io/helios/internal/auth"
+	"github.com/helios-io/helios/internal/model"
+)
+
+// Identity is the control plane's other half: who may call, and what they did.
+// It is one store rather than five because users, sessions, keys, teams and the
+// audit log are read together on nearly every request, and splitting them would
+// mean five round trips to answer one question.
+
+const userColumns = `id, email, display_name, role, password_hash, scope_mode, is_active,
+	failed_login_count, locked_until, last_login_at, created_at, updated_at`
+
+const sessionColumns = `id, user_id, token_hash, user_agent, ip, created_at, last_seen_at, expires_at, revoked_at`
+
+const apiKeyColumns = `id, name, key_hash, key_prefix, scopes, created_by,
+	last_used_at, expires_at, revoked_at, created_at`
+
+// IdentityStore implements auth.Directory against PostgreSQL.
+type IdentityStore struct {
+	client *Client
+}
+
+func NewIdentityStore(c *Client) *IdentityStore { return &IdentityStore{client: c} }
+
+// The interface is asserted here rather than discovered at wiring time: a
+// missing method should fail the build, not the first login after a deploy.
+var _ auth.Directory = (*IdentityStore)(nil)
+
+// --- users -------------------------------------------------------------------
+
+func (s *IdentityStore) CountUsers(ctx context.Context) (int, error) {
+	var n int
+	if err := s.client.Pool.QueryRow(ctx, "SELECT count(*) FROM users").Scan(&n); err != nil {
+		return 0, fmt.Errorf("count users: %w", err)
+	}
+	return n, nil
+}
+
+func (s *IdentityStore) CreateUser(ctx context.Context, u auth.NewUser) (auth.User, error) {
+	var createdBy any
+	if u.CreatedBy > 0 {
+		createdBy = u.CreatedBy
+	}
+
+	row := s.client.Pool.QueryRow(ctx, `
+INSERT INTO users (email, display_name, role, password_hash, created_by)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING `+userColumns,
+		auth.NormalizeEmail(u.Email), u.DisplayName, string(u.Role), u.PasswordHash, createdBy)
+
+	user, err := scanUser(row)
+	if err != nil {
+		return auth.User{}, fmt.Errorf("create user %s: %w", u.Email, err)
+	}
+	return user, nil
+}
+
+func (s *IdentityStore) UserByID(ctx context.Context, id int64) (auth.User, error) {
+	row := s.client.Pool.QueryRow(ctx, "SELECT "+userColumns+" FROM users WHERE id = $1", id)
+	user, err := scanUser(row)
+	if err != nil {
+		return auth.User{}, fmt.Errorf("user %d: %w", id, err)
+	}
+	return user, nil
+}
+
+// UserByEmail matches case-insensitively. Addresses are stored lower-cased, so
+// the lower() index carries the comparison and a mixed-case login still lands.
+func (s *IdentityStore) UserByEmail(ctx context.Context, email string) (auth.User, error) {
+	row := s.client.Pool.QueryRow(ctx,
+		"SELECT "+userColumns+" FROM users WHERE lower(email) = $1", auth.NormalizeEmail(email))
+	user, err := scanUser(row)
+	if err != nil {
+		return auth.User{}, fmt.Errorf("user %s: %w", email, err)
+	}
+	return user, nil
+}
+
+func (s *IdentityStore) ListUsers(ctx context.Context) ([]auth.User, error) {
+	rows, err := s.client.Pool.Query(ctx, "SELECT "+userColumns+" FROM users ORDER BY email")
+	if err != nil {
+		return nil, fmt.Errorf("list users: %w", err)
+	}
+	defer rows.Close()
+
+	users := make([]auth.User, 0, 8)
+	for rows.Next() {
+		u, err := scanUser(rows)
+		if err != nil {
+			return nil, fmt.Errorf("scan user: %w", err)
+		}
+		users = append(users, u)
+	}
+	return users, rows.Err()
+}
+
+// UpdateUser applies a partial change. COALESCE lets one statement carry every
+// optional field, so a role change does not also have to resend a display name.
+func (s *IdentityStore) UpdateUser(ctx context.Context, id int64, p auth.UserPatch) (auth.User, error) {
+	var role *string
+	if p.Role != nil {
+		r := string(*p.Role)
+		role = &r
+	}
+	var scope *string
+	if p.ScopeMode != nil {
+		m := string(*p.ScopeMode)
+		scope = &m
+	}
+
+	row := s.client.Pool.QueryRow(ctx, `
+UPDATE users SET
+	display_name = COALESCE($2, display_name),
+	role         = COALESCE($3, role),
+	is_active    = COALESCE($4, is_active),
+	scope_mode   = COALESCE($5, scope_mode),
+	updated_at   = now()
+WHERE id = $1
+RETURNING `+userColumns, id, p.DisplayName, role, p.IsActive, scope)
+
+	user, err := scanUser(row)
+	if err != nil {
+		return auth.User{}, fmt.Errorf("update user %d: %w", id, err)
+	}
+	return user, nil
+}
+
+func (s *IdentityStore) DeleteUser(ctx context.Context, id int64) error {
+	// Sessions cascade from the foreign key; audit rows do not, by design.
+	tag, err := s.client.Pool.Exec(ctx, "DELETE FROM users WHERE id = $1", id)
+	if err != nil {
+		return fmt.Errorf("delete user %d: %w", id, err)
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("user %d: %w", id, model.ErrNotFound)
+	}
+	return nil
+}
+
+func (s *IdentityStore) SetPasswordHash(ctx context.Context, id int64, hash string) error {
+	tag, err := s.client.Pool.Exec(ctx,
+		"UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1", id, hash)
+	if err != nil {
+		return fmt.Errorf("set password for %d: %w", id, err)
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("user %d: %w", id, model.ErrNotFound)
+	}
+	return nil
+}
+
+func (s *IdentityStore) RecordLoginSuccess(ctx context.Context, id int64, at time.Time) error {
+	_, err := s.client.Pool.Exec(ctx, `
+UPDATE users SET last_login_at = $2, failed_login_count = 0, locked_until = NULL, updated_at = now()
+WHERE id = $1`, id, at)
+	if err != nil {
+		return fmt.Errorf("record login for %d: %w", id, err)
+	}
+	return nil
+}
+
+// RecordLoginFailure counts the attempt and locks the account when it reaches
+// the limit.
+//
+// The count and the comparison happen in one statement on purpose: two
+// concurrent wrong guesses must not both read the old count and each write
+// old+1, which is how a lockout of five becomes a lockout of nine.
+func (s *IdentityStore) RecordLoginFailure(ctx context.Context, id int64, max int, lockout time.Duration, at time.Time) (bool, error) {
+	var lockedUntil *time.Time
+	err := s.client.Pool.QueryRow(ctx, `
+UPDATE users SET
+	failed_login_count = failed_login_count + 1,
+	locked_until = CASE WHEN failed_login_count + 1 >= $2 THEN $3::timestamptz ELSE locked_until END,
+	updated_at = now()
+WHERE id = $1
+RETURNING locked_until`, id, max, at.Add(lockout)).Scan(&lockedUntil)
+	if err != nil {
+		return false, fmt.Errorf("record failed login for %d: %w", id, err)
+	}
+	return lockedUntil != nil && lockedUntil.After(at), nil
+}
+
+// --- sessions ----------------------------------------------------------------
+
+func (s *IdentityStore) CreateSession(ctx context.Context, in auth.Session) (auth.Session, error) {
+	row := s.client.Pool.QueryRow(ctx, `
+INSERT INTO sessions (user_id, token_hash, user_agent, ip, created_at, last_seen_at, expires_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+RETURNING `+sessionColumns,
+		in.UserID, in.TokenHash, in.UserAgent, in.IP, in.CreatedAt, in.LastSeenAt, in.ExpiresAt)
+
+	session, err := scanSession(row)
+	if err != nil {
+		return auth.Session{}, fmt.Errorf("create session: %w", err)
+	}
+	return session, nil
+}
+
+// SessionByTokenHash returns a live session and its user in one round trip.
+//
+// Expiry and revocation are enforced in SQL rather than remembered by a caller:
+// a query that can return a dead session eventually will.
+func (s *IdentityStore) SessionByTokenHash(ctx context.Context, hash string) (auth.Session, auth.User, error) {
+	row := s.client.Pool.QueryRow(ctx, `
+SELECT s.id, s.user_id, s.token_hash, s.user_agent, s.ip, s.created_at, s.last_seen_at, s.expires_at, s.revoked_at,
+       u.id, u.email, u.display_name, u.role, u.password_hash, u.scope_mode, u.is_active,
+       u.failed_login_count, u.locked_until, u.last_login_at, u.created_at, u.updated_at
+FROM sessions s
+JOIN users u ON u.id = s.user_id
+WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > now()`, hash)
+
+	var (
+		s2 auth.Session
+		u  auth.User
+		rl string
+		sm string
+	)
+	err := row.Scan(
+		&s2.ID, &s2.UserID, &s2.TokenHash, &s2.UserAgent, &s2.IP,
+		&s2.CreatedAt, &s2.LastSeenAt, &s2.ExpiresAt, &s2.RevokedAt,
+		&u.ID, &u.Email, &u.DisplayName, &rl, &u.PasswordHash, &sm, &u.IsActive,
+		&u.FailedLoginCount, &u.LockedUntil, &u.LastLoginAt, &u.CreatedAt, &u.UpdatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return auth.Session{}, auth.User{}, model.ErrNotFound
+		}
+		return auth.Session{}, auth.User{}, fmt.Errorf("look up session: %w", err)
+	}
+
+	u.Role = auth.Role(rl)
+	u.ScopeMode = auth.ScopeMode(sm)
+	return s2, u, nil
+}
+
+func (s *IdentityStore) TouchSession(ctx context.Context, id int64, at time.Time) error {
+	_, err := s.client.Pool.Exec(ctx, "UPDATE sessions SET last_seen_at = $2 WHERE id = $1", id, at)
+	if err != nil {
+		return fmt.Errorf("touch session %d: %w", id, err)
+	}
+	return nil
+}
+
+func (s *IdentityStore) RevokeSession(ctx context.Context, id int64) error {
+	tag, err := s.client.Pool.Exec(ctx,
+		"UPDATE sessions SET revoked_at = now() WHERE id = $1 AND revoked_at IS NULL", id)
+	if err != nil {
+		return fmt.Errorf("revoke session %d: %w", id, err)
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("session %d: %w", id, model.ErrNotFound)
+	}
+	return nil
+}
+
+// RevokeUserSessionsExcept ends every session but one. Passing zero as keep
+// ends them all, which is what a password reset does.
+func (s *IdentityStore) RevokeUserSessionsExcept(ctx context.Context, userID, keep int64) error {
+	_, err := s.client.Pool.Exec(ctx,
+		"UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND id <> $2 AND revoked_at IS NULL",
+		userID, keep)
+	if err != nil {
+		return fmt.Errorf("revoke sessions of %d: %w", userID, err)
+	}
+	return nil
+}
+
+func (s *IdentityStore) ListSessions(ctx context.Context, userID int64) ([]auth.Session, error) {
+	rows, err := s.client.Pool.Query(ctx, "SELECT "+sessionColumns+`
+FROM sessions
+WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > now()
+ORDER BY last_seen_at DESC`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list sessions of %d: %w", userID, err)
+	}
+	defer rows.Close()
+
+	sessions := make([]auth.Session, 0, 4)
+	for rows.Next() {
+		s2, err := scanSession(rows)
+		if err != nil {
+			return nil, fmt.Errorf("scan session: %w", err)
+		}
+		sessions = append(sessions, s2)
+	}
+	return sessions, rows.Err()
+}
+
+// DeleteExpiredSessions removes what can never resolve again. Revoked rows are
+// kept for a grace period rather than deleted at once, so "signed out on
+// another device" is still explicable a day later.
+func (s *IdentityStore) DeleteExpiredSessions(ctx context.Context, before time.Time) (int64, error) {
+	tag, err := s.client.Pool.Exec(ctx,
+		"DELETE FROM sessions WHERE expires_at < $1 OR (revoked_at IS NOT NULL AND revoked_at < $1)", before)
+	if err != nil {
+		return 0, fmt.Errorf("delete expired sessions: %w", err)
+	}
+	return tag.RowsAffected(), nil
+}
+
+// --- api keys ----------------------------------------------------------------
+
+func (s *IdentityStore) CreateAPIKey(ctx context.Context, k auth.APIKey) (auth.APIKey, error) {
+	var createdBy any
+	if k.CreatedBy > 0 {
+		createdBy = k.CreatedBy
+	}
+
+	row := s.client.Pool.QueryRow(ctx, `
+INSERT INTO api_keys (name, key_hash, key_prefix, scopes, created_by, expires_at)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING `+apiKeyColumns,
+		k.Name, k.KeyHash, k.KeyPrefix, auth.Strings(k.Scopes), createdBy, k.ExpiresAt)
+
+	key, err := scanAPIKey(row)
+	if err != nil {
+		return auth.APIKey{}, fmt.Errorf("create api key %s: %w", k.Name, err)
+	}
+	return key, nil
+}
+
+// APIKeyByHash returns a live key and the user who created it.
+//
+// The join is LEFT: a key whose creator was deleted must still resolve, because
+// revoking it is the operator's decision and not a side effect of staff
+// turnover. The caller decides what role a creatorless key gets.
+func (s *IdentityStore) APIKeyByHash(ctx context.Context, hash string) (auth.APIKey, auth.User, error) {
+	row := s.client.Pool.QueryRow(ctx, `
+SELECT k.id, k.name, k.key_hash, k.key_prefix, k.scopes, coalesce(k.created_by, 0),
+       k.last_used_at, k.expires_at, k.revoked_at, k.created_at,
+       coalesce(u.id, 0), coalesce(u.email, ''), coalesce(u.display_name, ''),
+       coalesce(u.role, ''), coalesce(u.scope_mode, 'all'), coalesce(u.is_active, false)
+FROM api_keys k
+LEFT JOIN users u ON u.id = k.created_by
+WHERE k.key_hash = $1
+  AND k.revoked_at IS NULL
+  AND (k.expires_at IS NULL OR k.expires_at > now())`, hash)
+
+	var (
+		k      auth.APIKey
+		u      auth.User
+		scopes []string
+		role   string
+		scope  string
+	)
+	err := row.Scan(&k.ID, &k.Name, &k.KeyHash, &k.KeyPrefix, &scopes, &k.CreatedBy,
+		&k.LastUsedAt, &k.ExpiresAt, &k.RevokedAt, &k.CreatedAt,
+		&u.ID, &u.Email, &u.DisplayName, &role, &scope, &u.IsActive)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return auth.APIKey{}, auth.User{}, model.ErrNotFound
+		}
+		return auth.APIKey{}, auth.User{}, fmt.Errorf("look up api key: %w", err)
+	}
+
+	// A stored scope this build does not know is dropped rather than fatal: an
+	// older key must not stop working because a scope was renamed.
+	k.Scopes = parseKnownScopes(scopes)
+	u.Role = auth.Role(role)
+	u.ScopeMode = auth.ScopeMode(scope)
+	return k, u, nil
+}
+
+func (s *IdentityStore) ListAPIKeys(ctx context.Context) ([]auth.APIKey, error) {
+	rows, err := s.client.Pool.Query(ctx, "SELECT "+apiKeyColumns+`
+FROM api_keys WHERE revoked_at IS NULL ORDER BY created_at DESC`)
+	if err != nil {
+		return nil, fmt.Errorf("list api keys: %w", err)
+	}
+	defer rows.Close()
+
+	keys := make([]auth.APIKey, 0, 8)
+	for rows.Next() {
+		k, err := scanAPIKey(rows)
+		if err != nil {
+			return nil, fmt.Errorf("scan api key: %w", err)
+		}
+		keys = append(keys, k)
+	}
+	return keys, rows.Err()
+}
+
+func (s *IdentityStore) RevokeAPIKey(ctx context.Context, id int64) error {
+	tag, err := s.client.Pool.Exec(ctx,
+		"UPDATE api_keys SET revoked_at = now() WHERE id = $1 AND revoked_at IS NULL", id)
+	if err != nil {
+		return fmt.Errorf("revoke api key %d: %w", id, err)
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("api key %d: %w", id, model.ErrNotFound)
+	}
+	return nil
+}
+
+func (s *IdentityStore) TouchAPIKey(ctx context.Context, id int64, at time.Time) error {
+	_, err := s.client.Pool.Exec(ctx, "UPDATE api_keys SET last_used_at = $2 WHERE id = $1", id, at)
+	if err != nil {
+		return fmt.Errorf("touch api key %d: %w", id, err)
+	}
+	return nil
+}
+
+// --- teams and scope ---------------------------------------------------------
+
+// ServicesForUser is the union of what this user's teams may see.
+//
+// It returns an empty slice, not an error, for a user in no team: under
+// scope_mode 'teams' that means they see nothing, which is a valid state and
+// the caller's business to interpret.
+func (s *IdentityStore) ServicesForUser(ctx context.Context, userID int64) ([]string, error) {
+	rows, err := s.client.Pool.Query(ctx, `
+SELECT DISTINCT ts.service_name
+FROM team_services ts
+JOIN team_members tm ON tm.team_id = ts.team_id
+WHERE tm.user_id = $1
+ORDER BY ts.service_name`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("services for user %d: %w", userID, err)
+	}
+	defer rows.Close()
+
+	services := make([]string, 0, 8)
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, fmt.Errorf("scan service scope: %w", err)
+		}
+		services = append(services, name)
+	}
+	return services, rows.Err()
+}
+
+// --- audit -------------------------------------------------------------------
+
+func (s *IdentityStore) AppendAudit(ctx context.Context, e auth.AuditEntry) error {
+	metadata := []byte("{}")
+	if len(e.Metadata) > 0 {
+		encoded, err := json.Marshal(e.Metadata)
+		if err != nil {
+			// Metadata is context, not evidence. A row with unencodable extras
+			// is still worth more than no row.
+			metadata = []byte("{}")
+		} else {
+			metadata = encoded
+		}
+	}
+
+	var actorUser, actorKey any
+	if e.ActorUserID > 0 {
+		actorUser = e.ActorUserID
+	}
+	if e.ActorAPIKeyID > 0 {
+		actorKey = e.ActorAPIKeyID
+	}
+	occurred := e.OccurredAt
+	if occurred.IsZero() {
+		occurred = time.Now().UTC()
+	}
+
+	_, err := s.client.Pool.Exec(ctx, `
+INSERT INTO audit_log (actor_user_id, actor_api_key_id, actor_label, action,
+                       target_kind, target_id, status_code, ip, user_agent, metadata, occurred_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+		actorUser, actorKey, e.ActorLabel, e.Action,
+		e.TargetKind, e.TargetID, e.StatusCode, e.IP, e.UserAgent, metadata, occurred)
+	if err != nil {
+		return fmt.Errorf("append audit: %w", err)
+	}
+	return nil
+}
+
+func (s *IdentityStore) ListAudit(ctx context.Context, f auth.AuditFilter) ([]auth.AuditEntry, error) {
+	b := &binder{}
+	if f.ActorUserID > 0 {
+		b.add("actor_user_id = ?", f.ActorUserID)
+	}
+	if !f.From.IsZero() {
+		b.add("occurred_at >= ?", f.From)
+	}
+	if !f.To.IsZero() {
+		b.add("occurred_at < ?", f.To)
+	}
+	limit := f.Limit
+	if limit <= 0 || limit > maxAuditLimit {
+		limit = defaultAuditLimit
+	}
+
+	rows, err := s.client.Pool.Query(ctx, `
+SELECT coalesce(actor_user_id, 0), coalesce(actor_api_key_id, 0), actor_label, action,
+       target_kind, target_id, status_code, ip, user_agent, metadata, occurred_at
+FROM audit_log`+b.where()+`
+ORDER BY occurred_at DESC
+LIMIT `+b.next(limit), b.args...)
+	if err != nil {
+		return nil, fmt.Errorf("list audit: %w", err)
+	}
+	defer rows.Close()
+
+	entries := make([]auth.AuditEntry, 0, 32)
+	for rows.Next() {
+		var (
+			e   auth.AuditEntry
+			raw []byte
+		)
+		if err := rows.Scan(&e.ActorUserID, &e.ActorAPIKeyID, &e.ActorLabel, &e.Action,
+			&e.TargetKind, &e.TargetID, &e.StatusCode, &e.IP, &e.UserAgent, &raw, &e.OccurredAt); err != nil {
+			return nil, fmt.Errorf("scan audit row: %w", err)
+		}
+		if len(raw) > 0 {
+			_ = json.Unmarshal(raw, &e.Metadata)
+		}
+		entries = append(entries, e)
+	}
+	return entries, rows.Err()
+}
+
+const (
+	defaultAuditLimit = 200
+	maxAuditLimit     = 1000
+)
+
+// --- scanning ----------------------------------------------------------------
+
+// scanner is what pgx.Row and pgx.Rows have in common, so one scan function
+// serves both the single-row and the list query.
+type scanner interface {
+	Scan(dest ...any) error
+}
+
+func scanUser(row scanner) (auth.User, error) {
+	var (
+		u     auth.User
+		role  string
+		scope string
+	)
+	err := row.Scan(&u.ID, &u.Email, &u.DisplayName, &role, &u.PasswordHash, &scope, &u.IsActive,
+		&u.FailedLoginCount, &u.LockedUntil, &u.LastLoginAt, &u.CreatedAt, &u.UpdatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return auth.User{}, model.ErrNotFound
+		}
+		return auth.User{}, err
+	}
+	u.Role = auth.Role(role)
+	u.ScopeMode = auth.ScopeMode(scope)
+	return u, nil
+}
+
+func scanSession(row scanner) (auth.Session, error) {
+	var s auth.Session
+	err := row.Scan(&s.ID, &s.UserID, &s.TokenHash, &s.UserAgent, &s.IP,
+		&s.CreatedAt, &s.LastSeenAt, &s.ExpiresAt, &s.RevokedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return auth.Session{}, model.ErrNotFound
+		}
+		return auth.Session{}, err
+	}
+	return s, nil
+}
+
+func scanAPIKey(row scanner) (auth.APIKey, error) {
+	var (
+		k      auth.APIKey
+		scopes []string
+		owner  *int64
+	)
+	err := row.Scan(&k.ID, &k.Name, &k.KeyHash, &k.KeyPrefix, &scopes, &owner,
+		&k.LastUsedAt, &k.ExpiresAt, &k.RevokedAt, &k.CreatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return auth.APIKey{}, model.ErrNotFound
+		}
+		return auth.APIKey{}, err
+	}
+	if owner != nil {
+		k.CreatedBy = *owner
+	}
+	k.Scopes = parseKnownScopes(scopes)
+	return k, nil
+}
+
+// parseKnownScopes drops a stored scope this build does not recognise.
+//
+// The alternative — failing the lookup — would take a working key offline
+// because a newer version of HELIOS once wrote a scope name into it.
+func parseKnownScopes(raw []string) []auth.Scope {
+	scopes := make([]auth.Scope, 0, len(raw))
+	for _, s := range raw {
+		if parsed, err := auth.ParseScopes([]string{s}); err == nil {
+			scopes = append(scopes, parsed...)
+		}
+	}
+	return scopes
+}
