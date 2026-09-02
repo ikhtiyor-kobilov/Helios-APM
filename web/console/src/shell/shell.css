@@ -246,3 +246,22 @@
     width: auto;
   }
 }
+
+/* The live channel's state. Green while the stream is connected, hollow when
+   the console has fallen back to polling. */
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+}
+
+.live-on {
+  background: var(--ok);
+  border-color: var(--ok);
+  box-shadow: 0 0 0 3px var(--ok-glow);
+}
+
+.live-off {
+  background: transparent;
+}

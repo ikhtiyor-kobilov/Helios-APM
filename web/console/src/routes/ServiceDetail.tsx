@@ -123,6 +123,9 @@ export function ServiceDetail() {
             <Link className="button" to={{ pathname: '/traces', search: withParam(search, 'service', name) }}>
               Its traces
             </Link>
+            <Link className="button" to={{ pathname: '/changes', search: withParam(search, 'service', name) }}>
+              What changed
+            </Link>
           </>
         }
       />

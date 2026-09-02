@@ -168,6 +168,27 @@ const (
 	ChangeManual         = "manual"
 )
 
+// changeKinds is every kind the schema accepts, so a webhook posting a typo
+// gets a 400 that names the alternatives rather than a constraint violation
+// from three layers down.
+var changeKinds = map[string]bool{
+	ChangeDeploy: true, ChangeRollback: true, ChangeConfig: true,
+	ChangeFeatureFlag: true, ChangeScale: true, ChangeInfrastructure: true,
+	ChangeManual: true,
+}
+
+// ValidChangeKind reports whether a kind can be stored.
+func ValidChangeKind(kind string) bool { return changeKinds[kind] }
+
+// ChangeKinds lists the accepted kinds in a stable order, for an error message
+// and for the console's filter.
+func ChangeKinds() []string {
+	return []string{
+		ChangeDeploy, ChangeRollback, ChangeConfig, ChangeFeatureFlag,
+		ChangeScale, ChangeInfrastructure, ChangeManual,
+	}
+}
+
 // ChangeEvent is one entry of the Change Intelligence log: a deploy, a config
 // edit, a flag flip, anything a human or a pipeline did to the system.
 type ChangeEvent struct {

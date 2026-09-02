@@ -27,8 +27,8 @@ for the full design and the build sequence.
 | 4 | Console shell, design system, WebGL service map | done |
 | 5 | Trace waterfall, RED charts, service detail | done |
 | 6 | Baseline, change-point detection, RCA | done |
-| 7 | Change intelligence, deploy timeline, live SSE | next |
-| 8 | Landing page | |
+| 7 | Change intelligence, deploy timeline, live SSE | done |
+| 8 | Landing page | next |
 | 9 | Hardening, performance, docs | |
 
 ## Quick start
@@ -76,7 +76,7 @@ app then calls its own origin, and works at whatever address it is published on
 bundle or a CORS entry added per address. Port `8080` stays the API-only surface
 for scrape jobs and `curl`.
 
-Five views, all reading the phase-3 endpoints:
+Six views, reading the API below:
 
 | View | What it shows |
 |------|---------------|
@@ -85,10 +85,20 @@ Five views, all reading the phase-3 endpoints:
 | Service detail | one service: throughput, errors and latency over time, its operations and its neighbours |
 | Traces | the trace list, filterable by service and status |
 | Trace waterfall | one trace: every span in time and depth, with the attributes behind a slow or failed call |
+| Changes | the deploy and config timeline, grouped by day, filterable by kind |
 
 The window, the environment, the refresh interval, the selected node and the
 selected span all live in the query string, so the useful artefact of any view
 is its link.
+
+The shell subscribes to `/api/v1/stream` once and stops polling while that
+subscription is up: a live connection already says when the rollup moved, so a
+timer asking the same question would be duplicate load and a second source of
+truth. The header says **live** when the stream is connected, because a console
+on a wall display is only trustworthy if it can admit it has stopped being one.
+Change events arrive on the same channel and are merged into the timeline as
+they land — a deploy that happens while somebody is looking at that page is
+exactly the deploy they need to see.
 
 Charts are drawn as SVG by the console itself rather than by a plotting
 library, and each measure gets its own axes: throughput, error rate and latency
@@ -142,6 +152,9 @@ GET /api/v1/traces                    trace list
 GET /api/v1/traces/{id}               one trace with every stored span
 GET /api/v1/metrics/red               a rate/error/duration time series
 POST /api/v1/rca                      ranked causes, with the evidence for each
+GET /api/v1/changes                   the deploy and config timeline
+POST /api/v1/ingest/changes           record what a pipeline just did
+GET /api/v1/stream                    live updates, as server-sent events
 ```
 
 Every endpoint takes `from` and `to` (RFC 3339 or a Unix timestamp) and `env`,
@@ -154,11 +167,35 @@ defaulting to the last fifteen minutes. `/traces` also takes `service`,
 `max_causes`. It reads a JSON body or a query string, so it can be asked from a
 script without writing one.
 
+`/changes` takes the window plus `service`, `limit` and `kind` — one or more of
+`deploy`, `rollback`, `config`, `feature_flag`, `scale`, `infrastructure` and
+`manual`, comma-separated. `/ingest/changes` takes one JSON event: `service` is
+required, `kind` defaults to `deploy`, `occurred_at` defaults to now, and an
+unknown field is rejected rather than quietly dropped — a deploy job that
+misspells `commit_sha` runs unattended and should hear about it on the first
+run, not lose the field for a year. Both endpoints need the control-plane
+database; without PostgreSQL they answer 503, because "nothing was deployed"
+and "nobody told us what was deployed" are different claims.
+
+`/stream` is server-sent events, not a socket: everything flows one way, the
+browser reconnects on its own, and `curl -N` reads it during an incident. It
+sends a `hello` frame naming what the server has behind it, a `services` frame
+when the five-minute rollup actually moves, and a `changes` frame per new event,
+plus a comment every 20 seconds so no proxy closes an idle connection.
+Unchanged rollups are not resent — a wall display would otherwise receive the
+same numbers forever, with no way to tell a live system from a frozen one — and
+`Last-Event-ID` is honoured, so a reconnect after a short outage still catches
+the deploy it missed.
+
 ```bash
 curl 'localhost:8080/api/v1/topology'
 curl 'localhost:8080/api/v1/traces?service=checkout&status=error&limit=10'
 curl 'localhost:8080/api/v1/metrics/red?service=checkout&step=1m'
 curl -XPOST 'localhost:8080/api/v1/rca?service=checkout&from=1756814400&to=1756818000'
+curl 'localhost:8080/api/v1/changes?kind=deploy,rollback&limit=20'
+curl -XPOST localhost:8080/api/v1/ingest/changes \
+  -d '{"service":"checkout","kind":"deploy","version":"v2.4.1","author":"ci"}'
+curl -N 'localhost:8080/api/v1/stream'
 ```
 
 ## Why, not just what

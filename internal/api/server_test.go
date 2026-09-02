@@ -603,3 +603,142 @@ func TestRCA_RejectsAGet(t *testing.T) {
 	rec := get(t, newServerWithRCA(t, &fakeAnalyzer{}), "/api/v1/rca?service=checkout")
 	assertStatus(t, rec, http.StatusMethodNotAllowed)
 }
+
+// --- change intelligence ----------------------------------------------------
+
+type fakeChangeLog struct {
+	filter   model.ChangeFilter
+	inserted model.ChangeEvent
+	changes  []model.ChangeEvent
+	err      error
+}
+
+func (f *fakeChangeLog) Changes(_ context.Context, filter model.ChangeFilter) ([]model.ChangeEvent, error) {
+	f.filter = filter
+	return f.changes, f.err
+}
+
+func (f *fakeChangeLog) Insert(_ context.Context, event model.ChangeEvent) (model.ChangeEvent, error) {
+	f.inserted = event
+	if f.err != nil {
+		return model.ChangeEvent{}, f.err
+	}
+	event.ID = 42
+	event.CreatedAt = now
+	return event, nil
+}
+
+func newServerWithChanges(t *testing.T, log api.ChangeLog) http.Handler {
+	t.Helper()
+	srv, err := api.NewServer(api.Options{
+		Store:   &fakeStore{},
+		Changes: log,
+		Logger:  slog.New(slog.DiscardHandler),
+		Version: "test",
+		Now:     func() time.Time { return now },
+	})
+	if err != nil {
+		t.Fatalf("NewServer: %v", err)
+	}
+	return srv
+}
+
+func TestChanges_ReturnsTheTimeline(t *testing.T) {
+	log := &fakeChangeLog{changes: []model.ChangeEvent{
+		{ID: 7, Kind: "deploy", Service: "payment", Version: "v2.4.1", OccurredAt: now},
+	}}
+
+	rec := get(t, newServerWithChanges(t, log), "/api/v1/changes?service=payment&kind=deploy,rollback&env=production&limit=10")
+	assertStatus(t, rec, http.StatusOK)
+
+	body := decode[struct {
+		Range   model.TimeRange     `json:"range"`
+		Changes []model.ChangeEvent `json:"changes"`
+	}](t, rec)
+	if len(body.Changes) != 1 || body.Changes[0].Version != "v2.4.1" {
+		t.Fatalf("changes = %+v", body.Changes)
+	}
+	if len(log.filter.Services) != 1 || log.filter.Services[0] != "payment" {
+		t.Errorf("services filter = %v", log.filter.Services)
+	}
+	if len(log.filter.Kinds) != 2 {
+		t.Errorf("kinds filter = %v", log.filter.Kinds)
+	}
+	if log.filter.Environment != "production" || log.filter.Limit != 10 {
+		t.Errorf("filter = %+v", log.filter)
+	}
+	if log.filter.Range.To != now {
+		t.Errorf("window ends at %s, want %s", log.filter.Range.To, now)
+	}
+}
+
+func TestChanges_RejectsAKindThatCouldNeverMatch(t *testing.T) {
+	rec := get(t, newServerWithChanges(t, &fakeChangeLog{}), "/api/v1/changes?kind=redeploy")
+	assertStatus(t, rec, http.StatusBadRequest)
+}
+
+func TestChanges_WithoutAControlPlaneSaysSo(t *testing.T) {
+	rec := get(t, newServer(t, &fakeStore{}), "/api/v1/changes")
+	assertStatus(t, rec, http.StatusServiceUnavailable)
+}
+
+func TestIngestChange_StoresWhatThePipelineSent(t *testing.T) {
+	log := &fakeChangeLog{}
+	body := `{"kind":"deploy","service":"payment","env":"production","version":"v2.4.1",
+		"previous_version":"v2.4.0","author":"release-bot","commit_sha":"abc123",
+		"links":{"pr":"https://example/1"},"occurred_at":"2026-08-30T11:59:37Z"}`
+
+	rec := post(t, newServerWithChanges(t, log), "/api/v1/ingest/changes", body)
+	assertStatus(t, rec, http.StatusCreated)
+
+	if log.inserted.Service != "payment" || log.inserted.Version != "v2.4.1" {
+		t.Errorf("inserted = %+v", log.inserted)
+	}
+	if want := time.Date(2026, 8, 30, 11, 59, 37, 0, time.UTC); !log.inserted.OccurredAt.Equal(want) {
+		t.Errorf("occurred_at = %s, want %s", log.inserted.OccurredAt, want)
+	}
+	if log.inserted.Links["pr"] != "https://example/1" {
+		t.Errorf("links = %v", log.inserted.Links)
+	}
+	if stored := decode[model.ChangeEvent](t, rec); stored.ID != 42 {
+		t.Errorf("stored id = %d, want the one the store assigned", stored.ID)
+	}
+}
+
+func TestIngestChange_DefaultsWhatAPipelineWillNotSend(t *testing.T) {
+	// A deploy job posts the service and the version. Everything else it can
+	// leave out, and "now" is the honest reading of a missing timestamp.
+	log := &fakeChangeLog{}
+
+	rec := post(t, newServerWithChanges(t, log), "/api/v1/ingest/changes", `{"service":"payment"}`)
+	assertStatus(t, rec, http.StatusCreated)
+
+	if log.inserted.Kind != model.ChangeDeploy {
+		t.Errorf("kind = %q, want deploy", log.inserted.Kind)
+	}
+	if !log.inserted.OccurredAt.Equal(now) {
+		t.Errorf("occurred_at = %s, want the server clock %s", log.inserted.OccurredAt, now)
+	}
+}
+
+func TestIngestChange_RejectsWhatCannotBeStored(t *testing.T) {
+	cases := []struct{ name, body string }{
+		{"no service", `{"kind":"deploy"}`},
+		{"blank service", `{"service":"   "}`},
+		{"unknown kind", `{"service":"payment","kind":"redeploy"}`},
+		{"bad timestamp", `{"service":"payment","occurred_at":"yesterday"}`},
+		{"unknown field", `{"service":"payment","versions":"v1"}`},
+		{"empty body", ``},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			rec := post(t, newServerWithChanges(t, &fakeChangeLog{}), "/api/v1/ingest/changes", c.body)
+			assertStatus(t, rec, http.StatusBadRequest)
+		})
+	}
+}
+
+func TestIngestChange_WithoutAControlPlaneSaysSo(t *testing.T) {
+	rec := post(t, newServer(t, &fakeStore{}), "/api/v1/ingest/changes", `{"service":"payment"}`)
+	assertStatus(t, rec, http.StatusServiceUnavailable)
+}

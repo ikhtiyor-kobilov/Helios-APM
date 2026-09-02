@@ -16,6 +16,7 @@ export function TopBar() {
     environments,
     services,
     health,
+    live,
   } = useQueryState()
 
   const version = health.data?.version
@@ -87,6 +88,19 @@ export function TopBar() {
       </div>
 
       <div className="topbar-status">
+        {/* A wall display is only trustworthy if it can say it has stopped
+            being live: the dot is the difference between fresh numbers and
+            numbers that stopped arriving an hour ago. */}
+        <span
+          className={live.connected ? 'live-dot live-on' : 'live-dot live-off'}
+          title={
+            live.connected
+              ? 'Live: updates are pushed as they happen'
+              : 'Not live: falling back to the refresh interval'
+          }
+          role="img"
+          aria-label={live.connected ? 'Live updates connected' : 'Live updates disconnected'}
+        />
         {services.updatedAt && (
           <span className="topbar-updated num" title="Time of the last successful load">
             {formatClock(services.updatedAt)}

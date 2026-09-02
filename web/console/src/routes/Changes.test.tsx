@@ -1,0 +1,260 @@
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { App } from '../App'
+
+/*
+ * The deploy timeline, end to end: the window query, the day grouping, the
+ * kind filter in the URL, and an event that arrives on the stream while the
+ * page is open. The last one is the point of the page — a deploy that happens
+ * while somebody is watching is the deploy they need to see — so it is tested
+ * through the same provider the app uses rather than against the hook.
+ */
+
+const now = new Date()
+
+/** Today, far enough back that the row reads as history rather than "just now". */
+const earlier = new Date(now.getTime() - 90_000)
+
+/** Yesterday at a fixed hour, so the day heading does not depend on the clock
+ *  the test happens to run at. */
+const yesterday = (() => {
+  const date = new Date(now)
+  date.setDate(date.getDate() - 1)
+  date.setHours(10, 15, 0, 0)
+  return date
+})()
+
+const deploy = {
+  id: 12,
+  kind: 'deploy',
+  service: 'checkout',
+  environment: 'production',
+  version: 'v2.4.1',
+  previous_version: 'v2.4.0',
+  title: 'Ship the new pricing rules',
+  description: 'Replaces the flat fee with the tiered table.',
+  author: 'release-bot',
+  source: 'github-actions',
+  commit_sha: 'a1b2c3d4e5f60718293a',
+  links: { 'pull request': 'https://example.invalid/pr/412' },
+  occurred_at: earlier.toISOString(),
+}
+
+const configChange = {
+  id: 11,
+  kind: 'config',
+  service: 'payment',
+  environment: 'production',
+  title: 'Raise the connection pool to 64',
+  author: 'ikhtiyor',
+  occurred_at: yesterday.toISOString(),
+}
+
+function stubApi(changes: { status?: number; body: unknown } = { body: { range: { from: '', to: '' }, changes: [deploy, configChange] } }) {
+  const urls: string[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      urls.push(url)
+
+      if (url.startsWith('/api/v1/changes')) {
+        return new Response(JSON.stringify(changes.body), {
+          status: changes.status ?? 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+
+      const body = url.startsWith('/api/v1/health')
+        ? { status: 'ok', version: 'v2.4.1' }
+        : { range: { from: '', to: '' }, services: [] }
+
+      return new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }),
+  )
+  return urls
+}
+
+/** The stream the console subscribes to. jsdom has no EventSource, so the page
+ *  is offline unless a test asks for one. */
+class FakeEventSource {
+  static instances: FakeEventSource[] = []
+
+  readonly listeners = new Map<string, ((event: MessageEvent<string>) => void)[]>()
+  onerror: (() => void) | null = null
+
+  constructor(readonly url: string) {
+    FakeEventSource.instances.push(this)
+  }
+
+  addEventListener(name: string, handler: (event: MessageEvent<string>) => void) {
+    this.listeners.set(name, [...(this.listeners.get(name) ?? []), handler])
+  }
+
+  close() {}
+
+  emit(name: string, data: unknown) {
+    const event = new MessageEvent(name, { data: JSON.stringify(data) })
+    for (const handler of this.listeners.get(name) ?? []) handler(event)
+  }
+}
+
+function stubStream() {
+  FakeEventSource.instances = []
+  vi.stubGlobal('EventSource', FakeEventSource)
+  return () => FakeEventSource.instances[FakeEventSource.instances.length - 1]!
+}
+
+function renderChanges(path = '/changes?range=6h') {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <App />
+    </MemoryRouter>,
+  )
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('the deploy timeline', () => {
+  it('groups the change log by day, newest first', async () => {
+    stubApi()
+    renderChanges()
+
+    await waitFor(() => expect(screen.getByText('Ship the new pricing rules')).toBeInTheDocument())
+
+    const days = screen.getAllByRole('heading', { level: 3 })
+    expect(days.map((day) => day.textContent)).toEqual(['Today', 'Yesterday'])
+
+    const events = screen.getAllByRole('listitem').filter((item) => item.className.includes('timeline-event'))
+    expect(within(events[0]!).getByText('Ship the new pricing rules')).toBeInTheDocument()
+    expect(within(events[1]!).getByText('Raise the connection pool to 64')).toBeInTheDocument()
+  })
+
+  it('shows what a deploy replaced, and who shipped it', async () => {
+    stubApi()
+    renderChanges()
+
+    await waitFor(() => expect(screen.getByText('v2.4.0 → v2.4.1')).toBeInTheDocument())
+    expect(screen.getByText('by release-bot · github-actions · production')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'checkout' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/services/checkout'),
+    )
+  })
+
+  it('keeps the commit and the links out of the way until they are asked for', async () => {
+    const user = userEvent.setup()
+    stubApi()
+    renderChanges()
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'More' })).toBeInTheDocument())
+    expect(screen.queryByText('Replaces the flat fee with the tiered table.')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'More' }))
+
+    expect(screen.getByText('Replaces the flat fee with the tiered table.')).toBeInTheDocument()
+    expect(screen.getByText('commit a1b2c3d4e5f6')).toBeInTheDocument()
+    // Out of the console is out of our control: new tab, no referrer.
+    expect(screen.getByRole('link', { name: 'pull request' })).toHaveAttribute('rel', 'noreferrer noopener')
+  })
+
+  it('puts the kind filter in the URL and asks the API for it', async () => {
+    const user = userEvent.setup()
+    const urls = stubApi()
+    renderChanges()
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'deploy' })).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: 'deploy' }))
+
+    await waitFor(() => expect(urls.some((url) => url.includes('kind=deploy'))).toBe(true))
+    expect(screen.getByRole('button', { name: 'deploy' })).toHaveAttribute('aria-pressed', 'true')
+
+    // Clicking it again is how an operator gets back to everything.
+    await user.click(screen.getByRole('button', { name: 'deploy' }))
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Everything' })).toHaveAttribute('aria-pressed', 'true'),
+    )
+  })
+
+  it('merges a deploy that lands while the page is open', async () => {
+    const latest = stubStream()
+    stubApi()
+    renderChanges()
+
+    await waitFor(() => expect(screen.getByText('Ship the new pricing rules')).toBeInTheDocument())
+    expect(screen.getByText('2 changes')).toBeInTheDocument()
+
+    act(() => latest().emit('hello', { version: 'test', changes: true }))
+    await waitFor(() => expect(screen.getByText('live')).toBeInTheDocument())
+
+    act(() =>
+      latest().emit('changes', {
+        changes: [
+          {
+            id: 13,
+            kind: 'rollback',
+            service: 'payment',
+            environment: 'production',
+            version: 'v9.0.0',
+            title: 'Roll back the pool change',
+            occurred_at: new Date().toISOString(),
+          },
+        ],
+      }),
+    )
+
+    await waitFor(() => expect(screen.getByText('Roll back the pool change')).toBeInTheDocument())
+    expect(screen.getByText('3 changes')).toBeInTheDocument()
+  })
+
+  it('does not merge an event the current filter excludes', async () => {
+    const latest = stubStream()
+    stubApi()
+    renderChanges('/changes?range=6h&kind=deploy')
+
+    await waitFor(() => expect(screen.getByText('Ship the new pricing rules')).toBeInTheDocument())
+
+    act(() =>
+      latest().emit('changes', {
+        changes: [
+          {
+            id: 14,
+            kind: 'config',
+            service: 'payment',
+            environment: 'production',
+            title: 'Something the filter hides',
+            occurred_at: new Date().toISOString(),
+          },
+        ],
+      }),
+    )
+
+    await waitFor(() => expect(screen.queryByText('Something the filter hides')).not.toBeInTheDocument())
+  })
+
+  it('explains a server with no change log instead of showing an error', async () => {
+    stubApi({
+      status: 503,
+      body: { error: { code: 'unavailable', message: 'no change log configured' } },
+    })
+    renderChanges()
+
+    expect(await screen.findByText('No change log on this server')).toBeInTheDocument()
+    expect(screen.queryByText('Could not load this view')).not.toBeInTheDocument()
+  })
+
+  it('says nothing changed rather than leaving the panel blank', async () => {
+    stubApi({ body: { range: { from: '', to: '' }, changes: [] } })
+    renderChanges()
+
+    expect(await screen.findByText('Nothing changed in this window')).toBeInTheDocument()
+  })
+})

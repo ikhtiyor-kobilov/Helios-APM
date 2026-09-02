@@ -383,6 +383,23 @@ export function getRED(query: REDQuery, signal?: AbortSignal): Promise<REDSeries
   return apiGet<REDSeries>('/metrics/red', { params: { ...query }, ...(signal ? { signal } : {}) })
 }
 
+export interface ChangesResponse {
+  range: TimeRangeJSON
+  changes: ChangeEvent[]
+}
+
+export interface ChangeQuery extends WindowParams {
+  service?: string
+  /** Comma-separated kinds, e.g. `deploy,rollback`. */
+  kind?: string
+  limit?: number
+}
+
+/** The deploy and config timeline. */
+export function getChanges(query: ChangeQuery, signal?: AbortSignal): Promise<ChangesResponse> {
+  return apiGet<ChangesResponse>('/changes', { params: { ...query }, ...(signal ? { signal } : {}) })
+}
+
 export interface RCAQuery extends WindowParams {
   service: string
   operation?: string

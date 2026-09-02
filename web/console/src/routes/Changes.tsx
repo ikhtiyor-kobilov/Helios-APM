@@ -1,0 +1,275 @@
+import { useMemo, useState } from 'react'
+import { Link, useLocation, useSearchParams } from 'react-router'
+
+import { getChanges } from '../lib/api'
+import type { ChangeEvent, ChangesResponse } from '../lib/api'
+import { ApiError } from '../lib/api'
+import { useResource } from '../hooks/useResource'
+import { useQueryState, useWindowResolver } from '../state/query'
+import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
+import { formatClock, formatRelative } from '../lib/format'
+import './changes.css'
+
+/*
+ * The deploy timeline.
+ *
+ * This is the other half of Change Intelligence: RCA joins a regression to a
+ * change automatically, and this is where an operator goes to read the change
+ * log directly — what shipped, when, by whom, and what it replaced.
+ *
+ * Events arriving on the live stream are merged in as they land, so the page
+ * is correct without being refreshed. A deploy that happens while somebody is
+ * looking at this page is exactly the deploy they need to see.
+ */
+
+/** The kinds worth filtering by, in the order they matter during an incident. */
+const KINDS = ['deploy', 'rollback', 'config', 'feature_flag', 'scale', 'infrastructure', 'manual']
+
+export function Changes() {
+  const { search } = useLocation()
+  const [params, setParams] = useSearchParams()
+  const resolveWindow = useWindowResolver()
+  const { range, env, refresh, liveChanges, live } = useQueryState()
+
+  const service = params.get('service') ?? ''
+  const kind = params.get('kind') ?? ''
+
+  const timeline = useResource<ChangesResponse>(
+    (signal) =>
+      getChanges({ ...resolveWindow(), ...(service ? { service } : {}), ...(kind ? { kind } : {}) }, signal),
+    [range.id, env, service, kind],
+    live.connected ? 0 : refresh.ms,
+  )
+
+  // What the window returned, plus what has landed since, without duplicates.
+  // A change delivered on the stream is inside the window by definition: it
+  // happened now, and every window here ends now.
+  const changes = useMemo(() => {
+    const byId = new Map<number, ChangeEvent>()
+    for (const change of timeline.data?.changes ?? []) byId.set(change.id, change)
+    for (const change of liveChanges) {
+      if (service && change.service !== service) continue
+      if (kind && !kind.split(',').includes(change.kind)) continue
+      if (env && change.environment !== env) continue
+      byId.set(change.id, change)
+    }
+    return [...byId.values()].sort(
+      (a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at) || b.id - a.id,
+    )
+  }, [timeline.data, liveChanges, service, kind, env])
+
+  const days = useMemo(() => groupByDay(changes), [changes])
+
+  const setFilter = (key: string, value: string) => {
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous)
+        if (value) next.set(key, value)
+        else next.delete(key)
+        return next
+      },
+      { replace: true },
+    )
+  }
+
+  const unavailable = timeline.error instanceof ApiError && timeline.error.status === 503
+
+  return (
+    <>
+      <PageHeader
+        title="Changes"
+        meta={
+          <>
+            <span>{range.label.toLowerCase()}</span>
+            <span>
+              {changes.length} {changes.length === 1 ? 'change' : 'changes'}
+            </span>
+            {service && <Pill>{service}</Pill>}
+            {live.connected && <span className="changes-live">live</span>}
+          </>
+        }
+        actions={
+          service ? (
+            <Link className="button" to={{ pathname: '/changes', search: withoutParam(search, 'service') }}>
+              All services
+            </Link>
+          ) : undefined
+        }
+      />
+
+      <Panel title="Filter" subtitle="What kind of change to show">
+        <div className="changes-filters">
+          <button
+            type="button"
+            className="button"
+            aria-pressed={kind === ''}
+            onClick={() => setFilter('kind', '')}
+          >
+            Everything
+          </button>
+          {KINDS.map((choice) => (
+            <button
+              key={choice}
+              type="button"
+              className="button"
+              aria-pressed={kind === choice}
+              onClick={() => setFilter('kind', kind === choice ? '' : choice)}
+            >
+              {choice.replace('_', ' ')}
+            </button>
+          ))}
+        </div>
+      </Panel>
+
+      <Panel title="Timeline" subtitle="Newest first, in your local time">
+        {timeline.loading ? (
+          <Spinner label="Loading the change log" />
+        ) : unavailable ? (
+          <EmptyState
+            title="No change log on this server"
+            hint="Change Intelligence needs the control-plane database. Start PostgreSQL and restart the API, and every deploy posted to /api/v1/ingest/changes will appear here."
+          />
+        ) : timeline.error ? (
+          <ErrorState error={timeline.error} onRetry={timeline.reload} />
+        ) : changes.length === 0 ? (
+          <EmptyState
+            title="Nothing changed in this window"
+            hint="A pipeline records a deploy with POST /api/v1/ingest/changes. Until something does, RCA scores every candidate without the deploy term."
+          />
+        ) : (
+          <ol className="timeline">
+            {days.map((day) => (
+              <li key={day.label} className="timeline-day">
+                <h3 className="timeline-date">{day.label}</h3>
+                <ol className="timeline-events">
+                  {day.changes.map((change) => (
+                    <ChangeRow key={change.id} change={change} search={search} />
+                  ))}
+                </ol>
+              </li>
+            ))}
+          </ol>
+        )}
+      </Panel>
+    </>
+  )
+}
+
+function ChangeRow({ change, search }: { change: ChangeEvent; search: string }) {
+  const [open, setOpen] = useState(false)
+  const detail = [change.author && `by ${change.author}`, change.source, change.environment]
+    .filter(Boolean)
+    .join(' · ')
+
+  return (
+    <li className={`timeline-event kind-${change.kind}`}>
+      <span className="timeline-time num" title={change.occurred_at}>
+        {formatClock(change.occurred_at)}
+      </span>
+
+      <span className="timeline-mark" aria-hidden="true" />
+
+      <div className="timeline-body">
+        <div className="timeline-head">
+          <Pill title={`kind: ${change.kind}`}>{change.kind.replace('_', ' ')}</Pill>
+          <Link
+            className="timeline-service"
+            to={{ pathname: `/services/${encodeURIComponent(change.service)}`, search }}
+          >
+            {change.service}
+          </Link>
+          {change.version && (
+            <span className="timeline-version num">
+              {change.previous_version ? `${change.previous_version} → ${change.version}` : change.version}
+            </span>
+          )}
+          <span className="timeline-ago">{formatRelative(change.occurred_at)}</span>
+        </div>
+
+        {change.title && <p className="timeline-title">{change.title}</p>}
+        {detail && <p className="timeline-detail">{detail}</p>}
+
+        {(change.description || change.commit_sha || hasLinks(change)) && (
+          <>
+            <button
+              type="button"
+              className="timeline-more"
+              aria-expanded={open}
+              onClick={() => setOpen((was) => !was)}
+            >
+              {open ? 'Less' : 'More'}
+            </button>
+            {open && (
+              <div className="timeline-extra">
+                {change.description && <p className="timeline-description">{change.description}</p>}
+                {change.commit_sha && (
+                  <p className="timeline-detail num">commit {change.commit_sha.slice(0, 12)}</p>
+                )}
+                {hasLinks(change) && (
+                  <ul className="timeline-links">
+                    {Object.entries(change.links ?? {}).map(([label, href]) => (
+                      <li key={label}>
+                        {/* A link out of the console goes to a system nobody
+                            here controls, so it opens in its own tab and
+                            carries no referrer. */}
+                        <a href={href} target="_blank" rel="noreferrer noopener">
+                          {label}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </li>
+  )
+}
+
+interface Day {
+  label: string
+  changes: ChangeEvent[]
+}
+
+/** Groups changes by local calendar day, keeping the order they arrived in.
+ *
+ *  Local rather than UTC: somebody reading this is comparing it with when they
+ *  were awake. */
+export function groupByDay(changes: ChangeEvent[]): Day[] {
+  const days: Day[] = []
+  for (const change of changes) {
+    const label = dayLabel(change.occurred_at)
+    const last = days[days.length - 1]
+    if (last && last.label === label) last.changes.push(change)
+    else days.push({ label, changes: [change] })
+  }
+  return days
+}
+
+function dayLabel(instant: string): string {
+  const date = new Date(instant)
+  if (!Number.isFinite(date.getTime())) return 'Unknown'
+
+  const today = new Date()
+  const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString()
+  if (sameDay(date, today)) return 'Today'
+
+  const yesterday = new Date(today)
+  yesterday.setDate(today.getDate() - 1)
+  if (sameDay(date, yesterday)) return 'Yesterday'
+
+  return date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
+}
+
+function hasLinks(change: ChangeEvent): boolean {
+  return Object.keys(change.links ?? {}).length > 0
+}
+
+function withoutParam(search: string, key: string): string {
+  const params = new URLSearchParams(search)
+  params.delete(key)
+  const query = params.toString()
+  return query ? `?${query}` : ''
+}

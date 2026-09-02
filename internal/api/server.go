@@ -39,26 +39,43 @@ type Analyzer interface {
 	Analyze(ctx context.Context, req model.RCARequest) (model.RCAResult, error)
 }
 
+// ChangeLog is the control-plane side of Change Intelligence: what a pipeline
+// did, and when.
+//
+// Like Analyzer it is optional. The API is expected to serve the span store
+// even when PostgreSQL is unreachable, and the endpoints that need the change
+// log say so with a 503 rather than pretending nothing was ever deployed.
+type ChangeLog interface {
+	Changes(ctx context.Context, f model.ChangeFilter) ([]model.ChangeEvent, error)
+	Insert(ctx context.Context, e model.ChangeEvent) (model.ChangeEvent, error)
+}
+
 // Options configures a Server.
 type Options struct {
 	Store       Store
 	RCA         Analyzer
+	Changes     ChangeLog
 	Logger      *slog.Logger
 	CORSOrigins []string
 	Version     string
 	// Now is injectable so a test can assert the default time window instead
 	// of guessing at it.
 	Now func() time.Time
+	// StreamInterval is how often the live stream polls the store. Zero uses
+	// the default; a test sets it to milliseconds.
+	StreamInterval time.Duration
 }
 
 // Server routes and serves the API.
 type Server struct {
-	store   Store
-	rca     Analyzer
-	logger  *slog.Logger
-	version string
-	now     func() time.Time
-	origins map[string]struct{}
+	store       Store
+	rca         Analyzer
+	changes     ChangeLog
+	streamEvery time.Duration
+	logger      *slog.Logger
+	version     string
+	now         func() time.Time
+	origins     map[string]struct{}
 	// anyOrigin is set by the "*" entry in the allow-list: every Origin is
 	// echoed back. It is how the API is published on an address nobody knew at
 	// configuration time — a DHCP lease, a container host, a machine reached by
@@ -80,12 +97,14 @@ func NewServer(opts Options) (*Server, error) {
 	}
 
 	s := &Server{
-		store:   opts.Store,
-		rca:     opts.RCA,
-		logger:  opts.Logger,
-		version: opts.Version,
-		now:     func() time.Time { return opts.Now().UTC() },
-		origins: make(map[string]struct{}, len(opts.CORSOrigins)),
+		store:       opts.Store,
+		rca:         opts.RCA,
+		changes:     opts.Changes,
+		streamEvery: opts.StreamInterval,
+		logger:      opts.Logger,
+		version:     opts.Version,
+		now:         func() time.Time { return opts.Now().UTC() },
+		origins:     make(map[string]struct{}, len(opts.CORSOrigins)),
 	}
 	for _, origin := range opts.CORSOrigins {
 		if origin == originWildcard {
@@ -112,6 +131,9 @@ func (s *Server) routes() http.Handler {
 	s.route(mux, http.MethodGet, "/api/v1/traces/{id}", s.handleTrace)
 	s.route(mux, http.MethodGet, "/api/v1/metrics/red", s.handleRED)
 	s.route(mux, http.MethodPost, "/api/v1/rca", s.handleRCA)
+	s.route(mux, http.MethodGet, "/api/v1/changes", s.handleChanges)
+	s.route(mux, http.MethodPost, "/api/v1/ingest/changes", s.handleIngestChange)
+	s.route(mux, http.MethodGet, "/api/v1/stream", s.handleStream)
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, codeNotFound, "no such endpoint: "+r.URL.Path)
@@ -189,6 +211,18 @@ func (w *statusRecorder) WriteHeader(code int) {
 	w.status = code
 	w.ResponseWriter.WriteHeader(code)
 }
+
+// Flush and Unwrap keep the live stream working through this wrapper: a
+// wrapper only carries the methods it declares, so without these the access
+// log would silently cost the console its updates and leave the stream subject
+// to the write timeout.
+func (w *statusRecorder) Flush() {
+	if f, ok := w.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
+func (w *statusRecorder) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 func (s *Server) logRequests(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
