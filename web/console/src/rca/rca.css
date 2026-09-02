@@ -1,0 +1,303 @@
+/*
+ * The root cause panel.
+ *
+ * The visual weight of a row follows its confidence, not its rank: a list of
+ * five candidates in which the top one scored 0.2 should not look like a list
+ * in which it scored 0.9, because those are different answers.
+ */
+
+.rca {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.rca-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.rca-metrics {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.rca-narrative {
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 1.5;
+  color: var(--fg);
+}
+
+/* --- the symptom's own shift ---------------------------------------------- */
+
+.rca-shift {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--sp-3);
+  margin: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: var(--bg-base);
+}
+
+.rca-shift dt {
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--fg-faint);
+}
+
+.rca-shift dd {
+  margin: 2px 0 0;
+  font-size: var(--text-md);
+  color: var(--fg);
+}
+
+/* --- the ranked list ------------------------------------------------------ */
+
+.rca-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.rca-cause {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-panel);
+  overflow: hidden;
+}
+
+.rca-strong {
+  border-color: color-mix(in srgb, var(--solar-500) 40%, var(--line));
+  background: linear-gradient(var(--solar-glow), transparent 60%), var(--bg-panel);
+  --tone: var(--solar-500);
+}
+
+.rca-likely {
+  --tone: var(--plasma-500);
+}
+
+.rca-weak {
+  --tone: var(--idle);
+}
+
+.rca-head {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  padding: var(--sp-3);
+  background: none;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rca-head:hover {
+  background: var(--bg-hover);
+}
+
+.rca-rank {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+}
+
+.rca-subject {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rca-name {
+  color: var(--fg);
+  font-size: var(--text-md);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rca-sub {
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+}
+
+.rca-score {
+  display: grid;
+  grid-template-columns: 120px 44px;
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: 2px var(--sp-2);
+  justify-items: end;
+}
+
+.rca-bar {
+  grid-column: 1;
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--bg-active);
+  overflow: hidden;
+}
+
+.rca-bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--tone);
+}
+
+.rca-score-value {
+  grid-column: 2;
+  grid-row: 1;
+  color: var(--fg);
+  font-size: var(--text-md);
+}
+
+.rca-confidence {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+}
+
+/* --- the working ---------------------------------------------------------- */
+
+.rca-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: 0 var(--sp-3) var(--sp-3);
+  border-top: 1px solid var(--line-soft);
+}
+
+.rca-summary {
+  margin: var(--sp-3) 0 0;
+  color: var(--fg-muted);
+  line-height: 1.55;
+}
+
+.rca-terms {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.rca-terms th,
+.rca-terms td {
+  padding: 6px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--line-soft);
+  vertical-align: middle;
+}
+
+.rca-terms thead th {
+  color: var(--fg-faint);
+  font-weight: 500;
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.rca-terms tbody th {
+  color: var(--fg);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.rca-terms .num {
+  text-align: right;
+  color: var(--fg-muted);
+}
+
+.rca-term-detail {
+  display: block;
+  color: var(--fg-muted);
+}
+
+.rca-term-bar {
+  display: block;
+  margin-top: 4px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--bg-active);
+  overflow: hidden;
+}
+
+.rca-term-fill {
+  display: block;
+  height: 100%;
+  background: var(--tone);
+  opacity: 0.75;
+}
+
+.rca-total th,
+.rca-total td {
+  border-bottom: 0;
+  color: var(--fg);
+}
+
+.rca-chart {
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  padding: var(--sp-2);
+  background: var(--bg-base);
+}
+
+/* --- the change that landed ----------------------------------------------- */
+
+.rca-change {
+  border: 1px solid color-mix(in srgb, var(--solar-500) 30%, var(--line));
+  border-radius: var(--radius);
+  padding: var(--sp-3);
+  background: var(--solar-glow);
+}
+
+.rca-change-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+.rca-change-label {
+  color: var(--fg);
+  font-size: var(--text-md);
+}
+
+.rca-change-time {
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.rca-change-detail:empty {
+  display: none;
+}
+
+.rca-change-detail {
+  margin: var(--sp-2) 0 0;
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+/* --- notes ---------------------------------------------------------------- */
+
+.rca-notes {
+  margin: 0;
+  padding-left: var(--sp-4);
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}

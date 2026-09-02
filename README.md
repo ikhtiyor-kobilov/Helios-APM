@@ -26,8 +26,8 @@ for the full design and the build sequence.
 | 3 | Service graph, query layer, REST API | done |
 | 4 | Console shell, design system, WebGL service map | done |
 | 5 | Trace waterfall, RED charts, service detail | done |
-| 6 | Baseline, change-point detection, RCA | next |
-| 7 | Change intelligence, deploy timeline, live SSE | |
+| 6 | Baseline, change-point detection, RCA | done |
+| 7 | Change intelligence, deploy timeline, live SSE | next |
 | 8 | Landing page | |
 | 9 | Hardening, performance, docs | |
 
@@ -141,6 +141,7 @@ GET /api/v1/topology                  nodes and edges of the service map
 GET /api/v1/traces                    trace list
 GET /api/v1/traces/{id}               one trace with every stored span
 GET /api/v1/metrics/red               a rate/error/duration time series
+POST /api/v1/rca                      ranked causes, with the evidence for each
 ```
 
 Every endpoint takes `from` and `to` (RFC 3339 or a Unix timestamp) and `env`,
@@ -148,11 +149,50 @@ defaulting to the last fifteen minutes. `/traces` also takes `service`,
 `operation`, `status` (`error` or `ok`), `min_duration_ns` and `limit`;
 `/metrics/red` takes `service` (required), `operation`, `kind` and `step`.
 
+`/rca` takes the same window, plus `service` (required), `operation`, `metric`
+(`latency_p99`, `latency_p50`, `error_rate` or `rate`), `max_hops` and
+`max_causes`. It reads a JSON body or a query string, so it can be asked from a
+script without writing one.
+
 ```bash
 curl 'localhost:8080/api/v1/topology'
 curl 'localhost:8080/api/v1/traces?service=checkout&status=error&limit=10'
 curl 'localhost:8080/api/v1/metrics/red?service=checkout&step=1m'
+curl -XPOST 'localhost:8080/api/v1/rca?service=checkout&from=1756814400&to=1756818000'
 ```
+
+## Why, not just what
+
+The intelligence plane answers the question an operator actually has at 03:00.
+
+- **Baseline** (`internal/intelligence/baseline`) fits Holt-Winters triple
+  exponential smoothing per series — a level, a trend and a repeating shape —
+  and reports a departure as a multiple of its own prediction interval, so
+  "abnormal" is a number rather than a threshold somebody guessed.
+- **Change-point detection** (`internal/intelligence/changepoint`) runs CUSUM
+  over a series and reports the bucket at which a shift *began*, not the one at
+  which it became obvious. That distinction is the difference between "the
+  deploy landed 23 seconds before" and "the deploy landed two minutes after".
+- **RCA** (`internal/intelligence/rca`) walks the service graph downstream from
+  the symptom, up to three hops, and scores every candidate on four terms:
+  correlation (0.30), how much of the symptom's change it accounts for (0.35),
+  whether it moved first (0.20), and how close a logged deploy or config change
+  was (0.15).
+
+A candidate can be a service or a *call*: PostgreSQL and Redis emit no spans, so
+the edge that reaches them is the only evidence they exist, and the only way
+they can be named as a cause.
+
+Every weight and every intermediate value is in the response, and the console
+puts the four terms on screen with the numbers they came from — they add up to
+the score exactly. An opaque ranking would not be trusted during an incident, so
+the design refuses one. The response also carries `notes`: when the control
+plane is unreachable, "nothing was deployed" and "nobody told us what was
+deployed" are different claims, and the API makes the second one out loud.
+
+The service page shows the ranking under the rollup, one metric at a time, and
+re-runs only when asked. Analysis is a dozen ClickHouse queries and a question
+somebody asked, not a dashboard tile that polls.
 
 ## Service graph
 

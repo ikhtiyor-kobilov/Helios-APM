@@ -18,6 +18,7 @@ import (
 	"github.com/helios-io/helios/internal/api"
 	"github.com/helios-io/helios/internal/config"
 	"github.com/helios-io/helios/internal/console"
+	"github.com/helios-io/helios/internal/intelligence/rca"
 	"github.com/helios-io/helios/internal/storage/clickhouse"
 	"github.com/helios-io/helios/internal/storage/migrate"
 	"github.com/helios-io/helios/internal/storage/postgres"
@@ -94,9 +95,11 @@ func run() error {
 // its own would add a service to operate for no isolation anyone benefits from.
 // They listen on separate ports so the two can be exposed independently.
 //
-// It connects only to ClickHouse: every phase-3 endpoint reads the span store,
-// and refusing to start because the control-plane database is down would take
-// the console offline for a dependency none of these endpoints use.
+// ClickHouse is required and PostgreSQL is not: every read endpoint reads the
+// span store, so refusing to start without it would serve nothing, while the
+// control plane is needed only to join a regression to a deploy. Losing that
+// costs one term of the RCA score, which the response says out loud, and is
+// not a reason to take the console offline.
 func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	connectCtx, cancelConnect := context.WithTimeout(ctx, 60*time.Second)
 	defer cancelConnect()
@@ -107,8 +110,28 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 	}
 	defer chClient.Close()
 
+	queries := clickhouse.NewQueries(chClient)
+
+	// The change log is optional. When it is missing every RCA response
+	// carries a note saying deploy proximity did not contribute, rather than
+	// quietly scoring as though nothing had been deployed.
+	var changeLog rca.ChangeLog
+	if pgClient, err := postgres.Connect(connectCtx, cfg.Postgres); err != nil {
+		logger.Warn("control plane unavailable: change intelligence is disabled",
+			"error", err, "postgres", fmt.Sprintf("%s:%d", cfg.Postgres.Host, cfg.Postgres.Port))
+	} else {
+		defer pgClient.Close()
+		changeLog = postgres.NewChangeStore(pgClient)
+	}
+
+	analyzer, err := rca.New(rca.Options{Store: queries, Changes: changeLog, Logger: logger})
+	if err != nil {
+		return err
+	}
+
 	apiHandler, err := api.NewServer(api.Options{
-		Store:       clickhouse.NewQueries(chClient),
+		Store:       queries,
+		RCA:         analyzer,
 		Logger:      logger,
 		CORSOrigins: cfg.API.CORSOrigins,
 		Version:     version,

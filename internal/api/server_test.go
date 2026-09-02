@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -390,6 +391,42 @@ func TestCORS_AllowsTheConfiguredOriginOnly(t *testing.T) {
 	}
 }
 
+func TestCORS_WildcardEchoesAnyOrigin(t *testing.T) {
+	srv, err := api.NewServer(api.Options{
+		Store:       &fakeStore{},
+		Logger:      slog.New(slog.DiscardHandler),
+		CORSOrigins: []string{"*"},
+		Version:     "test",
+		Now:         func() time.Time { return now },
+	})
+	if err != nil {
+		t.Fatalf("NewServer: %v", err)
+	}
+
+	// The address the console is published on is not known when the allow-list
+	// is written, so an origin nobody listed still has to be answered.
+	for _, origin := range []string{"http://10.0.2.15:8081", "https://helios.example:9000"} {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/services", nil)
+		req.Header.Set("Origin", origin)
+		rec := httptest.NewRecorder()
+		srv.ServeHTTP(rec, req)
+
+		if got := rec.Header().Get("Access-Control-Allow-Origin"); got != origin {
+			t.Errorf("Allow-Origin = %q for %s, want the origin echoed back", got, origin)
+		}
+		if got := rec.Header().Get("Vary"); !strings.Contains(got, "Origin") {
+			t.Errorf("Vary = %q, want it to include Origin", got)
+		}
+	}
+
+	// A request with no Origin is not a browser request, and gets no header.
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/services", nil))
+	if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "" {
+		t.Errorf("Allow-Origin = %q without an Origin header, want none", got)
+	}
+}
+
 func TestCORS_AnswersPreflight(t *testing.T) {
 	req := httptest.NewRequest(http.MethodOptions, "/api/v1/services", nil)
 	req.Header.Set("Origin", "http://localhost:5173")
@@ -421,4 +458,148 @@ func contains(haystack, needle string) bool {
 		}
 		return false
 	})()
+}
+
+// --- root cause analysis ----------------------------------------------------
+
+type fakeAnalyzer struct {
+	request model.RCARequest
+	result  model.RCAResult
+	err     error
+}
+
+func (f *fakeAnalyzer) Analyze(_ context.Context, req model.RCARequest) (model.RCAResult, error) {
+	f.request = req
+	return f.result, f.err
+}
+
+func newServerWithRCA(t *testing.T, analyzer api.Analyzer) http.Handler {
+	t.Helper()
+	srv, err := api.NewServer(api.Options{
+		Store:   &fakeStore{},
+		RCA:     analyzer,
+		Logger:  slog.New(slog.DiscardHandler),
+		Version: "test",
+		Now:     func() time.Time { return now },
+	})
+	if err != nil {
+		t.Fatalf("NewServer: %v", err)
+	}
+	return srv
+}
+
+func post(t *testing.T, h http.Handler, target, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodPost, target, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestRCA_PassesTheRequestThrough(t *testing.T) {
+	analyzer := &fakeAnalyzer{result: model.RCAResult{Narrative: "payment did it"}}
+	body := `{"service":"checkout","operation":"POST /checkout","metric":"error_rate",
+		"from":"2026-08-30T11:00:00Z","to":"2026-08-30T12:00:00Z","env":"production",
+		"max_hops":2,"max_causes":4,"step_seconds":300}`
+
+	rec := post(t, newServerWithRCA(t, analyzer), "/api/v1/rca", body)
+	assertStatus(t, rec, http.StatusOK)
+
+	got := analyzer.request
+	if got.Symptom.Service != "checkout" || got.Symptom.Operation != "POST /checkout" {
+		t.Errorf("symptom = %+v", got.Symptom)
+	}
+	if got.Symptom.Metric != model.MetricErrorRate {
+		t.Errorf("metric = %q, want error_rate", got.Symptom.Metric)
+	}
+	if got.Range.Duration() != time.Hour {
+		t.Errorf("range = %v, want an hour", got.Range.Duration())
+	}
+	if got.Environment != "production" || got.MaxHops != 2 || got.MaxCauses != 4 {
+		t.Errorf("request = %+v", got)
+	}
+	if got.Step != 5*time.Minute {
+		t.Errorf("step = %v, want 5m", got.Step)
+	}
+	if decode[model.RCAResult](t, rec).Narrative != "payment did it" {
+		t.Errorf("body = %s", rec.Body.String())
+	}
+}
+
+func TestRCA_AcceptsAQueryStringWithNoBody(t *testing.T) {
+	// During an incident the fastest thing anyone can type is a curl without a
+	// body, and the endpoint should not make that harder than it has to be.
+	analyzer := &fakeAnalyzer{}
+	rec := post(t, newServerWithRCA(t, analyzer), "/api/v1/rca?service=checkout&metric=latency_p50", "")
+	assertStatus(t, rec, http.StatusOK)
+
+	if analyzer.request.Symptom.Service != "checkout" {
+		t.Errorf("service = %q", analyzer.request.Symptom.Service)
+	}
+	if analyzer.request.Symptom.Metric != model.MetricLatencyP50 {
+		t.Errorf("metric = %q", analyzer.request.Symptom.Metric)
+	}
+	// The window defaults the same way every other endpoint's does.
+	if analyzer.request.Range.To != now {
+		t.Errorf("range ends at %s, want %s", analyzer.request.Range.To, now)
+	}
+}
+
+func TestRCA_DefaultsTheMetricToP99Latency(t *testing.T) {
+	analyzer := &fakeAnalyzer{}
+	rec := post(t, newServerWithRCA(t, analyzer), "/api/v1/rca", `{"service":"checkout"}`)
+	assertStatus(t, rec, http.StatusOK)
+
+	if analyzer.request.Symptom.Metric != model.MetricLatencyP99 {
+		t.Errorf("metric = %q, want latency_p99", analyzer.request.Symptom.Metric)
+	}
+}
+
+func TestRCA_RejectsWhatItCannotAnswer(t *testing.T) {
+	cases := []struct {
+		name string
+		body string
+	}{
+		{"no service", `{"metric":"latency_p99"}`},
+		{"unknown metric", `{"service":"checkout","metric":"saturation"}`},
+		// A misspelled field would otherwise be answered about the wrong thing.
+		{"unknown field", `{"service":"checkout","metrics":"latency_p99"}`},
+		{"malformed json", `{"service":`},
+		{"inverted window", `{"service":"checkout","from":"2026-08-30T12:00:00Z","to":"2026-08-30T11:00:00Z"}`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			rec := post(t, newServerWithRCA(t, &fakeAnalyzer{}), "/api/v1/rca", c.body)
+			assertStatus(t, rec, http.StatusBadRequest)
+		})
+	}
+}
+
+func TestRCA_WithoutTelemetryIsA404(t *testing.T) {
+	analyzer := &fakeAnalyzer{err: fmt.Errorf("%w: checkout has no data", model.ErrNotFound)}
+	rec := post(t, newServerWithRCA(t, analyzer), "/api/v1/rca", `{"service":"checkout"}`)
+	assertStatus(t, rec, http.StatusNotFound)
+}
+
+func TestRCA_WithoutAnAnalyzerSaysSo(t *testing.T) {
+	// The API serves the span store even when the control plane is down. The
+	// endpoint has to say it is unavailable rather than pretend it found
+	// nothing.
+	rec := post(t, newServer(t, &fakeStore{}), "/api/v1/rca", `{"service":"checkout"}`)
+	assertStatus(t, rec, http.StatusServiceUnavailable)
+
+	body := decode[struct {
+		Error struct {
+			Code string `json:"code"`
+		} `json:"error"`
+	}](t, rec)
+	if body.Error.Code != "unavailable" {
+		t.Errorf("code = %q, want unavailable", body.Error.Code)
+	}
+}
+
+func TestRCA_RejectsAGet(t *testing.T) {
+	rec := get(t, newServerWithRCA(t, &fakeAnalyzer{}), "/api/v1/rca?service=checkout")
+	assertStatus(t, rec, http.StatusMethodNotAllowed)
 }
