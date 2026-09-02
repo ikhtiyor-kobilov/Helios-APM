@@ -33,9 +33,35 @@ jobs:
       - name: build
         run: make build
 
+  console:
+    name: console
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/console/package-lock.json
+
+      - name: dependencies
+        run: make console-deps
+
+      - name: typecheck and unit tests
+        run: make console-check
+
+      # Proves the bundle builds and lands where //go:embed expects it. The Go
+      # job compiles without it on purpose, so a broken front end cannot stop
+      # the API from being built and shipped.
+      - name: build
+        run: make console
+
   integration:
     name: integration
     runs-on: ubuntu-latest
+    # These literals have to stay: GitHub evaluates `services:` before any step
+    # runs, so it cannot read .env. Keep them in step with .env.example.
     services:
       clickhouse:
         image: clickhouse/clickhouse-server:24.8-alpine
@@ -65,13 +91,16 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      - name: configuration
+        run: make env
+
       - name: wait for clickhouse
         run: |
           timeout 120 bash -c 'until curl -sf -u helios:helios_dev \
             "http://localhost:8123/?query=SELECT+1" >/dev/null; do sleep 3; done'
 
       - name: apply migrations
-        run: make migrate
+        run: make migrate-local
 
       - name: integration tests
         run: make test-integration

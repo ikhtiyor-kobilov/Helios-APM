@@ -1,39 +1,47 @@
 <clickhouse>
+    <!-- Every value in this file comes from the environment via `from_env`, and
+         the environment comes from .env through docker-compose.yml. Nothing is
+         tuned by editing XML.
+
+         Note: an unset variable is a startup failure, not a fallback to the
+         built-in default. That is deliberate — a silently ignored memory cap on
+         a 2 GiB host is worse than a loud refusal to start. -->
+
     <!-- Mounting config.d shadows the image's own docker_related_config.xml,
          which is what normally opens the listener beyond loopback. Restore it
          here or the container is only reachable from inside itself.
          IPv6 is disabled in this container, so bind 0.0.0.0, not ::. -->
-    <listen_host>0.0.0.0</listen_host>
-    <listen_try>1</listen_try>
+    <listen_host from_env="CH_LISTEN_HOST"/>
+    <listen_try from_env="CH_LISTEN_TRY"/>
 
     <!-- Hard memory ceiling. The host cannot give ClickHouse more than this. -->
-    <max_server_memory_usage>1073741824</max_server_memory_usage>
-    <max_server_memory_usage_to_ram_ratio>0</max_server_memory_usage_to_ram_ratio>
+    <max_server_memory_usage from_env="CH_MAX_SERVER_MEMORY_USAGE"/>
+    <max_server_memory_usage_to_ram_ratio from_env="CH_MAX_SERVER_MEMORY_USAGE_TO_RAM_RATIO"/>
 
     <!-- Caches trimmed: span queries are range scans, not point lookups, so a
          large uncompressed cache buys nothing and costs resident memory. -->
-    <mark_cache_size>134217728</mark_cache_size>
-    <uncompressed_cache_size>0</uncompressed_cache_size>
-    <index_mark_cache_size>33554432</index_mark_cache_size>
+    <mark_cache_size from_env="CH_MARK_CACHE_SIZE"/>
+    <uncompressed_cache_size from_env="CH_UNCOMPRESSED_CACHE_SIZE"/>
+    <index_mark_cache_size from_env="CH_INDEX_MARK_CACHE_SIZE"/>
 
     <!-- Fewer, larger merges. The box has 8 cores shared with ingest. -->
-    <background_pool_size>6</background_pool_size>
-    <background_schedule_pool_size>4</background_schedule_pool_size>
-    <background_merges_mutations_concurrency_ratio>2</background_merges_mutations_concurrency_ratio>
+    <background_pool_size from_env="CH_BACKGROUND_POOL_SIZE"/>
+    <background_schedule_pool_size from_env="CH_BACKGROUND_SCHEDULE_POOL_SIZE"/>
+    <background_merges_mutations_concurrency_ratio from_env="CH_BACKGROUND_MERGES_MUTATIONS_CONCURRENCY_RATIO"/>
 
     <!-- ClickHouse refuses to start if the merge pool is smaller than the number
          of free slots it reserves for mutations. The defaults assume a much
          bigger pool than this host can afford, so lower the reservations to
-         match a 6-thread pool instead of inflating the pool. -->
+         match the configured pool instead of inflating the pool. -->
     <merge_tree>
-        <number_of_free_entries_in_pool_to_execute_mutation>2</number_of_free_entries_in_pool_to_execute_mutation>
-        <number_of_free_entries_in_pool_to_lower_max_size_of_merge>2</number_of_free_entries_in_pool_to_lower_max_size_of_merge>
-        <number_of_free_entries_in_pool_to_execute_optimize_entire_partition>2</number_of_free_entries_in_pool_to_execute_optimize_entire_partition>
-        <!-- 55 GiB of disk, so never attempt a merge that could dominate it. -->
-        <max_bytes_to_merge_at_max_space_in_pool>10737418240</max_bytes_to_merge_at_max_space_in_pool>
-        <merge_max_block_size>4096</merge_max_block_size>
+        <number_of_free_entries_in_pool_to_execute_mutation from_env="CH_FREE_ENTRIES_TO_EXECUTE_MUTATION"/>
+        <number_of_free_entries_in_pool_to_lower_max_size_of_merge from_env="CH_FREE_ENTRIES_TO_LOWER_MAX_SIZE_OF_MERGE"/>
+        <number_of_free_entries_in_pool_to_execute_optimize_entire_partition from_env="CH_FREE_ENTRIES_TO_EXECUTE_OPTIMIZE_ENTIRE_PARTITION"/>
+        <!-- Never attempt a merge that could dominate the data disk. -->
+        <max_bytes_to_merge_at_max_space_in_pool from_env="CH_MAX_BYTES_TO_MERGE_AT_MAX_SPACE_IN_POOL"/>
+        <merge_max_block_size from_env="CH_MERGE_MAX_BLOCK_SIZE"/>
     </merge_tree>
-    <max_concurrent_queries>24</max_concurrent_queries>
+    <max_concurrent_queries from_env="CH_MAX_CONCURRENT_QUERIES"/>
 
     <!-- max_thread_pool_size is deliberately NOT capped here. ClickHouse runs
          ~134 threads for its own background work on this configuration, so any
@@ -54,16 +62,16 @@
     <processors_profile_log remove="1"/>
     <query_views_log remove="1"/>
     <query_log>
-        <database>system</database>
-        <table>query_log</table>
-        <flush_interval_milliseconds>15000</flush_interval_milliseconds>
-        <ttl>event_date + INTERVAL 2 DAY DELETE</ttl>
+        <database from_env="CH_QUERY_LOG_DATABASE"/>
+        <table from_env="CH_QUERY_LOG_TABLE"/>
+        <flush_interval_milliseconds from_env="CH_QUERY_LOG_FLUSH_INTERVAL_MS"/>
+        <ttl from_env="CH_QUERY_LOG_TTL"/>
     </query_log>
 
     <logger>
-        <level>warning</level>
-        <console>1</console>
-        <size>50M</size>
-        <count>2</count>
+        <level from_env="CH_LOG_LEVEL"/>
+        <console from_env="CH_LOG_CONSOLE"/>
+        <size from_env="CH_LOG_SIZE"/>
+        <count from_env="CH_LOG_COUNT"/>
     </logger>
 </clickhouse>

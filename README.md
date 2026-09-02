@@ -23,9 +23,9 @@ for the full design and the build sequence.
 | 0 | Scaffold, infra stack, schema migrations, CI | done |
 | 1 | OTLP receiver, WAL, ClickHouse writer | done |
 | 2 | Demo services, load generator, chaos injector | done |
-| 3 | Service graph, query layer, REST API | next |
-| 4 | Console shell, design system, WebGL service map | |
-| 5 | Trace waterfall, RED charts, service detail | |
+| 3 | Service graph, query layer, REST API | done |
+| 4 | Console shell, design system, WebGL service map | done |
+| 5 | Trace waterfall, RED charts, service detail | next |
 | 6 | Baseline, change-point detection, RCA | |
 | 7 | Change intelligence, deploy timeline, live SSE | |
 | 8 | Landing page | |
@@ -34,12 +34,21 @@ for the full design and the build sequence.
 ## Quick start
 
 ```bash
-make up            # ClickHouse, PostgreSQL, Redis
-make migrate       # apply both schemas
-make demo          # collector, six instrumented services, load generator
-make demo-traffic  # what has arrived in the last five minutes
-make demo-graph    # the service graph discovered from those traces
+cp .env.example .env   # the single source of configuration; edit if you like
+make up                # build the image, start storage, migrate, collector, API, console
+make demo              # six instrumented services and a load generator
+make demo-traffic      # what has arrived in the last five minutes
+make demo-graph        # the service graph discovered from those traces
+make api-smoke         # every read endpoint, with its status code
+make console-smoke     # the console port, and the API served beside it
 ```
+
+Then open the console on **`http://<host>:8081`**.
+
+Everything runs in Docker. `make up` brings up ClickHouse, PostgreSQL and Redis,
+applies both schemas with a one-shot `migrate` container, then starts the OTLP
+collector and the read API — the API waits for the migration to succeed, so it
+never serves against a stale schema.
 
 Point any OpenTelemetry SDK at `http://localhost:4318` and its traces appear in
 ClickHouse. Both OTLP/protobuf and OTLP/JSON are accepted, gzip included; the
@@ -47,7 +56,103 @@ JSON form's hex-encoded identifiers are handled, which the plain protobuf JSON
 mapping does not cover.
 
 `make up` can take several minutes the first time: ClickHouse is memory-capped
-to 1 GiB and starts slowly on a small host.
+to 1 GiB and starts slowly on a small host, and the image build compiles the
+console as well as the binaries.
+
+To step-debug a single binary against the containerised stores, `make
+serve-local`, `make collector-local` and `make migrate-local` run it on the host
+with the published ports wired in from the same `.env`.
+
+## Console
+
+`make up` publishes the console on `:8081` (`HELIOS_CONSOLE_HOST_PORT`). It is a
+React 19 + Vite single-page app compiled into the `helios` binary with
+`//go:embed`, so a deployment is still one image and one process.
+
+The console listener serves the SPA **and** the same REST API under `/api/`. It
+is the same handler as the one on `:8080`, mounted a second time on purpose: the
+app then calls its own origin, and works at whatever address it is published on
+— a bare IP, a hostname, behind a proxy — without an API base URL baked into the
+bundle or a CORS entry added per address. Port `8080` stays the API-only surface
+for scrape jobs and `curl`.
+
+Three views, all reading the phase-3 endpoints:
+
+| View | What it shows |
+|------|---------------|
+| Services | the RED rollup per service, worst health first |
+| Service map | the discovered graph, drawn in WebGL2 |
+| Traces | the trace list, filterable by service and status |
+
+The window, the environment, the refresh interval and the selected node all
+live in the query string, so the useful artefact of any view is its link.
+
+The map is drawn with two WebGL2 draw calls — instanced quads for nodes,
+triangle pairs for edges — over a force-directed layout seeded by a hash of the
+service names. That seeding is what keeps the graph in the same shape across a
+thirty-second poll: a map that reshuffles itself on every refresh cannot be
+learned. Node size is call volume, edge width is calls between the pair, and
+colour is the error rate. Drag to pan, scroll to zoom, drag a node to pin it,
+click one to focus its neighbourhood.
+
+To work on it:
+
+```bash
+make console-deps   # once
+make serve-local &  # the API on :8080, against the containerised stores
+make console-dev    # Vite on :5173, proxying /api to it
+make console-check  # typecheck and unit tests
+make console        # build the bundle into cmd/helios/webdist
+```
+
+`cmd/helios/webdist/` is generated; only a `.gitkeep` is tracked, so the Go
+build works on a checkout that has never run the frontend build. A binary built
+that way serves the API normally and answers the console port with instructions
+rather than a blank page. Setting `HELIOS_CONSOLE_ADDR` empty turns the listener
+off entirely.
+
+## API
+
+`make up` starts the read API on `:8080` (`HELIOS_API_HOST_PORT` in `.env`). Every endpoint is REST and JSON;
+durations are nanoseconds throughout, named with an `_ns` suffix.
+
+```
+GET /api/v1/health
+GET /api/v1/services                  registry with a RED rollup per service
+GET /api/v1/services/{name}           operations, upstreams, downstreams
+GET /api/v1/topology                  nodes and edges of the service map
+GET /api/v1/traces                    trace list
+GET /api/v1/traces/{id}               one trace with every stored span
+GET /api/v1/metrics/red               a rate/error/duration time series
+```
+
+Every endpoint takes `from` and `to` (RFC 3339 or a Unix timestamp) and `env`,
+defaulting to the last fifteen minutes. `/traces` also takes `service`,
+`operation`, `status` (`error` or `ok`), `min_duration_ns` and `limit`;
+`/metrics/red` takes `service` (required), `operation`, `kind` and `step`.
+
+```bash
+curl 'localhost:8080/api/v1/topology'
+curl 'localhost:8080/api/v1/traces?service=checkout&status=error&limit=10'
+curl 'localhost:8080/api/v1/metrics/red?service=checkout&step=1m'
+```
+
+## Service graph
+
+The collector matches each client span to the server span it invoked, joining
+them on the server span's parent id inside a ten-second window. The join cannot
+be done in SQL: the two spans arrive independently, from two processes, seconds
+apart.
+
+A client span whose peer never reports is not always a lost edge. A database,
+a broker or a third-party API emits no span of its own, so where the span names
+its peer — `db.system`, `messaging.system` or an explicit `peer.service` — the
+edge is inferred. Where it does not, the span is dropped rather than inventing
+a node from a hostname: `payment.internal` and `payment` as two nodes would be
+worse than one missing edge.
+
+That is why PostgreSQL, Redis and Kafka appear on the map without being
+instrumented, tagged `infrastructure` rather than `service`.
 
 ## Demo topology
 
@@ -64,11 +169,15 @@ Six services, one binary; `HELIOS_DEMO_ROLE` selects the role and the topology
 lives in `demo/services/topology.go`. The queries are real, so the database
 spans carry genuine statements and durations.
 
-Each service exposes `/chaos`, which sets a failure profile:
+Each service exposes `/chaos`, which sets a failure profile. The demo publishes
+no host ports — the load generator reaches it on the compose network, and `8081`
+belongs to the console — so drive it from inside:
 
 ```bash
-curl -X POST localhost:8081/chaos -d '{"error_rate":0.3}'   # inject errors
-curl -X DELETE localhost:8081/chaos                          # stop
+docker exec helios-demo-loadgen \
+  wget -qO- --method=POST --body-data='{"error_rate":0.3}' http://checkout:8080/chaos
+docker exec helios-demo-loadgen \
+  wget -qO- --method=DELETE http://checkout:8080/chaos
 ```
 
 `demo/chaos` defines five scripted incidents — `deploy-regression`,
@@ -106,17 +215,39 @@ permitted to change the schema.
 | `internal/pipeline/` | ring buffer, WAL, batching, backpressure |
 | `internal/sampler/` | tail-sampling policies |
 | `internal/servicegraph/` | client/server span matching |
+| `internal/api/` | REST handlers, routing, request validation |
 | `internal/storage/` | ClickHouse and PostgreSQL, plus shared migrations |
 | `internal/intelligence/` | baseline, change-point, correlation, RCA |
-| `web/console/` | React 19 + Vite console |
+| `web/console/` | React 19 + Vite console; `make console` embeds it into `cmd/helios` |
 | `web/landing/` | marketing site |
 | `demo/` | instrumented microservices, load generator, chaos injector |
-| `deploy/` | docker-compose and ClickHouse tuning |
+| `deploy/` | ClickHouse server and profile configuration |
 
 ## Configuration
 
-Every setting has a default that works against `make up`. See
-[`.env.example`](.env.example).
+`.env` is the only place configuration lives. Compose interpolates it, the
+Makefile includes it, the Go binaries receive it as environment variables, and
+the ClickHouse XML in `deploy/clickhouse/` reads it through `from_env` — so
+there is no port, credential, image tag, memory cap or timeout written into any
+tracked file.
+
+```bash
+cp .env.example .env   # or: make env
+make check-env         # fails if .env is missing a key .env.example defines
+make config            # the fully interpolated compose configuration
+```
+
+`.env.example` documents every variable in place: what it does and what changes
+if you alter it. Two rules are worth repeating here:
+
+- Compose reads `.env` when a container is **created**, so apply changes with
+  `make down && make up`, not `docker restart`.
+- Container-side and host-side addresses are separate on purpose. Services reach
+  each other by compose service name (`clickhouse:9000`); the host reaches them
+  only on the published ports (`CLICKHOUSE_NATIVE_HOST_PORT`).
+
+The Go binaries still carry a working default for every setting, so `go run`
+without any environment starts against a stack on the standard host ports.
 
 ## License
 

@@ -1,0 +1,165 @@
+# The HELIOS demo: an instrumented microservice topology and a load generator
+# feeding the collector defined in docker-compose.yml.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d
+#
+# Like the base file, this one contains no literals: names, ports, limits and
+# traffic shape all come from .env.
+#
+# Memory limits are deliberately tight. The reference host has roughly 1.8 GiB
+# free once ClickHouse, PostgreSQL, Redis and unrelated containers are running,
+# so every service here is capped and the topology is six services rather than
+# the eight the design sketches.
+
+name: ${COMPOSE_PROJECT_NAME}
+
+x-logging: &logging
+  driver: ${DOCKER_LOG_DRIVER}
+  options:
+    max-size: ${DOCKER_LOG_MAX_SIZE}
+    max-file: "${DOCKER_LOG_MAX_FILE}"
+
+x-demo-service: &demo-service
+  # No build stanza: the collector in docker-compose.yml builds the image, and
+  # every service here reuses it. Declaring the build on each one makes compose
+  # run eight builds of one identical image.
+  image: ${HELIOS_IMAGE_NAME}:${HELIOS_IMAGE_TAG}
+  command: ["/usr/local/bin/helios-demo-service"]
+  restart: ${RESTART_POLICY}
+  logging: *logging
+  environment: &demo-env
+    HELIOS_DEMO_LISTEN_ADDR: ":${DEMO_SERVICE_PORT}"
+    HELIOS_DEMO_OTLP_ENDPOINT: "http://${HELIOS_COLLECTOR_SERVICE_HOST}:${HELIOS_OTLP_HTTP_PORT}"
+    HELIOS_DEMO_POSTGRES_DSN: "postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${POSTGRES_SERVICE_HOST}:${POSTGRES_PORT}/${DEMO_POSTGRES_DB}?sslmode=${POSTGRES_SSLMODE}"
+    HELIOS_DEMO_POSTGRES_MAX_CONNS: "${HELIOS_DEMO_POSTGRES_MAX_CONNS}"
+    HELIOS_DEMO_REDIS_ADDR: "${REDIS_SERVICE_HOST}:${REDIS_PORT}"
+    HELIOS_DEMO_REDIS_PASSWORD: "${REDIS_PASSWORD}"
+    HELIOS_DEMO_REDIS_DB: "${HELIOS_DEMO_REDIS_DB}"
+    HELIOS_DEMO_ENVIRONMENT: "${HELIOS_DEMO_ENVIRONMENT}"
+    HELIOS_DEMO_VERSION: ""
+    # Peer addresses. The binary would fall back to http://<service>:8080, but
+    # spelling them out keeps the port a single .env value rather than a default
+    # buried in demo/services/config.go.
+    HELIOS_DEMO_PEER_AUTH: "http://auth:${DEMO_SERVICE_PORT}"
+    HELIOS_DEMO_PEER_CHECKOUT: "http://checkout:${DEMO_SERVICE_PORT}"
+    HELIOS_DEMO_PEER_INVENTORY: "http://inventory:${DEMO_SERVICE_PORT}"
+    HELIOS_DEMO_PEER_PAYMENT: "http://payment:${DEMO_SERVICE_PORT}"
+    HELIOS_DEMO_PEER_NOTIFICATION: "http://notification:${DEMO_SERVICE_PORT}"
+    HELIOS_LOG_LEVEL: "${HELIOS_LOG_LEVEL}"
+    HELIOS_LOG_FORMAT: "${HELIOS_LOG_FORMAT}"
+  depends_on: &demo-depends
+    collector:
+      condition: service_started
+  deploy:
+    resources:
+      limits:
+        memory: ${DEMO_SERVICE_MEMORY_LIMIT}
+  healthcheck:
+    test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:${DEMO_SERVICE_PORT}/health"]
+    interval: ${DEMO_HEALTHCHECK_INTERVAL}
+    timeout: ${DEMO_HEALTHCHECK_TIMEOUT}
+    retries: ${DEMO_HEALTHCHECK_RETRIES}
+    start_period: ${DEMO_HEALTHCHECK_START_PERIOD}
+
+# Roles that talk to Postgres must wait for the demo database to exist.
+x-demo-service-with-db: &demo-depends-db
+  collector:
+    condition: service_started
+  demo-db-init:
+    condition: service_completed_successfully
+
+services:
+  # One-shot: the demo services need their own database, and the Postgres
+  # entrypoint's init scripts only run on a fresh volume.
+  demo-db-init:
+    image: ${POSTGRES_IMAGE}
+    container_name: ${DEMO_DB_INIT_CONTAINER_NAME}
+    restart: "no"
+    logging: *logging
+    environment:
+      PGPASSWORD: "${POSTGRES_PASSWORD}"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        psql -h ${POSTGRES_SERVICE_HOST} -p ${POSTGRES_PORT} -U ${POSTGRES_USER} -d ${POSTGRES_DB} -tc \
+          "SELECT 1 FROM pg_database WHERE datname = '${DEMO_POSTGRES_DB}'" | grep -q 1 \
+        || psql -h ${POSTGRES_SERVICE_HOST} -p ${POSTGRES_PORT} -U ${POSTGRES_USER} -d ${POSTGRES_DB} \
+             -c "CREATE DATABASE ${DEMO_POSTGRES_DB}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  auth:
+    <<: *demo-service
+    container_name: ${COMPOSE_PROJECT_NAME}-demo-auth
+    environment:
+      <<: *demo-env
+      HELIOS_DEMO_ROLE: auth
+
+  inventory:
+    <<: *demo-service
+    container_name: ${COMPOSE_PROJECT_NAME}-demo-inventory
+    environment:
+      <<: *demo-env
+      HELIOS_DEMO_ROLE: inventory
+    depends_on: *demo-depends-db
+
+  payment:
+    <<: *demo-service
+    container_name: ${COMPOSE_PROJECT_NAME}-demo-payment
+    environment:
+      <<: *demo-env
+      HELIOS_DEMO_ROLE: payment
+    depends_on: *demo-depends-db
+
+  notification:
+    <<: *demo-service
+    container_name: ${COMPOSE_PROJECT_NAME}-demo-notification
+    environment:
+      <<: *demo-env
+      HELIOS_DEMO_ROLE: notification
+
+  checkout:
+    <<: *demo-service
+    container_name: ${COMPOSE_PROJECT_NAME}-demo-checkout
+    environment:
+      <<: *demo-env
+      HELIOS_DEMO_ROLE: checkout
+    depends_on: *demo-depends-db
+
+  # No host port. The load generator reaches the gateway over the compose
+  # network, and the console owns the port this used to publish. To drive the
+  # demo by hand, `docker exec` into a container on the network or add a
+  # temporary mapping.
+  edge-gateway:
+    <<: *demo-service
+    container_name: ${COMPOSE_PROJECT_NAME}-demo-edge-gateway
+    environment:
+      <<: *demo-env
+      HELIOS_DEMO_ROLE: edge-gateway
+
+  loadgen:
+    image: ${HELIOS_IMAGE_NAME}:${HELIOS_IMAGE_TAG}
+    container_name: ${LOADGEN_CONTAINER_NAME}
+    command: ["/usr/local/bin/helios-loadgen"]
+    restart: ${RESTART_POLICY}
+    logging: *logging
+    environment:
+      HELIOS_LOADGEN_TARGET: "http://edge-gateway:${DEMO_SERVICE_PORT}"
+      # Deliberately modest. The reference host already runs unrelated
+      # workloads, and a demo that saturates the box measures the box rather
+      # than the services.
+      HELIOS_LOADGEN_RPS: "${HELIOS_LOADGEN_RPS}"
+      HELIOS_LOADGEN_CONCURRENCY: "${HELIOS_LOADGEN_CONCURRENCY}"
+      HELIOS_LOADGEN_CYCLE: "${HELIOS_LOADGEN_CYCLE}"
+      HELIOS_LOADGEN_CYCLE_DEPTH: "${HELIOS_LOADGEN_CYCLE_DEPTH}"
+      HELIOS_LOADGEN_DURATION: "${HELIOS_LOADGEN_DURATION}"
+      HELIOS_LOG_LEVEL: "${HELIOS_LOG_LEVEL}"
+      HELIOS_LOG_FORMAT: "${HELIOS_LOG_FORMAT}"
+    depends_on:
+      edge-gateway:
+        condition: service_started
+    deploy:
+      resources:
+        limits:
+          memory: ${LOADGEN_MEMORY_LIMIT}
