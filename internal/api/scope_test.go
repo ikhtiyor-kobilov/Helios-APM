@@ -1,0 +1,180 @@
+package api_test
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/helios-io/helios/internal/auth"
+	"github.com/helios-io/helios/internal/model"
+)
+
+// scopedSession returns a viewer restricted to the named services.
+func (h *authHarness) scopedSession(t *testing.T, email string, services ...string) (string, string) {
+	t.Helper()
+	ctx := context.Background()
+
+	owner := &auth.Principal{Kind: auth.KindUser, Role: auth.RoleOwner}
+	user, err := h.auth.CreateUser(ctx, owner, email, email, auth.RoleViewer, "a fine passphrase")
+	if err != nil {
+		t.Fatalf("CreateUser: %v", err)
+	}
+
+	mode := auth.ScopeModeTeams
+	if _, err := h.dir.UpdateUser(ctx, user.ID, auth.UserPatch{ScopeMode: &mode}); err != nil {
+		t.Fatalf("UpdateUser: %v", err)
+	}
+	h.dir.mu.Lock()
+	h.dir.services[user.ID] = services
+	h.dir.mu.Unlock()
+
+	res, err := h.auth.Login(ctx, email, "a fine passphrase", "", "")
+	if err != nil {
+		t.Fatalf("Login: %v", err)
+	}
+	if got := res.Principal.AllowedServices(); len(got) != len(services) {
+		t.Fatalf("the session is not scoped: %v", got)
+	}
+	return res.Token, res.CSRFToken
+}
+
+func TestScope_FilterReachesTheStore(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.scopedSession(t, "guest@example.com", "checkout", "payment")
+
+	if rec := request(t, h.handler, http.MethodGet, "/api/v1/services", "", withSession(token, csrf)); rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+	// The filtering is the store's job; what this asserts is that the handler
+	// actually passed the scope down instead of answering from the full set.
+	if got := h.testStore.serviceFilter.AllowedServices; len(got) != 2 {
+		t.Fatalf("AllowedServices reached the store as %v", got)
+	}
+}
+
+func TestScope_UnscopedUserSendsNoPredicate(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "viewer@example.com", auth.RoleViewer)
+
+	request(t, h.handler, http.MethodGet, "/api/v1/services", "", withSession(token, csrf))
+	if h.testStore.serviceFilter.AllowedServices != nil {
+		t.Fatalf("an unscoped caller must add no predicate, got %v", h.testStore.serviceFilter.AllowedServices)
+	}
+}
+
+func TestScope_AdminIsNeverScoped(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	ctx := context.Background()
+
+	owner := &auth.Principal{Kind: auth.KindUser, Role: auth.RoleOwner}
+	user, err := h.auth.CreateUser(ctx, owner, "admin@example.com", "Admin", auth.RoleAdmin, "a fine passphrase")
+	if err != nil {
+		t.Fatalf("CreateUser: %v", err)
+	}
+	mode := auth.ScopeModeTeams
+	if _, err := h.dir.UpdateUser(ctx, user.ID, auth.UserPatch{ScopeMode: &mode}); err != nil {
+		t.Fatalf("UpdateUser: %v", err)
+	}
+	h.dir.mu.Lock()
+	h.dir.services[user.ID] = []string{"checkout"}
+	h.dir.mu.Unlock()
+
+	res, _ := h.auth.Login(ctx, "admin@example.com", "a fine passphrase", "", "")
+	request(t, h.handler, http.MethodGet, "/api/v1/services", "", withSession(res.Token, res.CSRFToken))
+
+	// An instance operator who cannot see a service cannot debug it.
+	if h.testStore.serviceFilter.AllowedServices != nil {
+		t.Fatalf("an admin was scoped to %v", h.testStore.serviceFilter.AllowedServices)
+	}
+}
+
+func TestScope_NamedServiceOutsideTheScopeIsNotFound(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.scopedSession(t, "guest@example.com", "checkout")
+
+	for _, target := range []string{
+		"/api/v1/services/payment",
+		"/api/v1/traces?service=payment",
+		"/api/v1/metrics/red?service=payment",
+	} {
+		rec := request(t, h.handler, http.MethodGet, target, "", withSession(token, csrf))
+		// 404 rather than 403: telling somebody a service exists but is not
+		// theirs is telling them it exists.
+		if rec.Code != http.StatusNotFound {
+			t.Errorf("%s = %d, want 404", target, rec.Code)
+		}
+	}
+
+	if rec := request(t, h.handler, http.MethodGet, "/api/v1/services/checkout", "",
+		withSession(token, csrf)); rec.Code != http.StatusOK {
+		t.Errorf("a service inside the scope = %d, want 200", rec.Code)
+	}
+}
+
+func TestScope_RCAOutsideTheScopeIsNotFound(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.scopedSession(t, "guest@example.com", "checkout")
+
+	rec := request(t, h.handler, http.MethodPost, "/api/v1/rca",
+		`{"service":"payment","metric":"latency_p99"}`, withSession(token, csrf))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("status = %d; RCA walks outward from the symptom, so an out-of-scope one hands over a neighbourhood", rec.Code)
+	}
+}
+
+func TestScope_TraceKeepsOnlyThePermittedSpans(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.scopedSession(t, "guest@example.com", "checkout")
+
+	h.testStore.trace = model.Trace{
+		TraceSummary: model.TraceSummary{
+			TraceID: model.TraceID{1}, SpanCount: 3, ErrorCount: 1,
+			Services: []string{"checkout", "payment", "auth"},
+		},
+		Spans: []model.TraceSpan{
+			{SpanID: model.SpanID{1}, Service: "checkout", Operation: "POST /checkout", Status: "ok"},
+			{SpanID: model.SpanID{2}, Service: "payment", Operation: "POST /charge", Status: "error"},
+			{SpanID: model.SpanID{3}, Service: "auth", Operation: "GET /verify", Status: "ok"},
+		},
+	}
+
+	rec := request(t, h.handler, http.MethodGet,
+		"/api/v1/traces/01000000000000000000000000000000", "", withSession(token, csrf))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+
+	var got model.Trace
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if len(got.Spans) != 1 || got.Spans[0].Service != "checkout" {
+		t.Fatalf("spans = %+v; only the permitted service's spans may be returned", got.Spans)
+	}
+	// The summary must describe the response, not the trace the caller was not
+	// shown.
+	if got.SpanCount != 1 || got.ErrorCount != 0 {
+		t.Errorf("summary = %d spans / %d errors, want it recomputed from what is left", got.SpanCount, got.ErrorCount)
+	}
+	if strings.Contains(rec.Body.String(), "payment") {
+		t.Errorf("the response names a service outside the scope: %s", rec.Body)
+	}
+}
+
+func TestScope_TraceWhollyOutsideTheScopeIsNotFound(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.scopedSession(t, "guest@example.com", "checkout")
+
+	h.testStore.trace = model.Trace{
+		TraceSummary: model.TraceSummary{TraceID: model.TraceID{2}, SpanCount: 1, Services: []string{"payment"}},
+		Spans:        []model.TraceSpan{{SpanID: model.SpanID{9}, Service: "payment", Status: "ok"}},
+	}
+
+	rec := request(t, h.handler, http.MethodGet,
+		"/api/v1/traces/02000000000000000000000000000000", "", withSession(token, csrf))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", rec.Code)
+	}
+}

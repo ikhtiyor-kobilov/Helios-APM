@@ -50,6 +50,12 @@ type RED struct {
 type ServiceFilter struct {
 	Range       TimeRange
 	Environment string
+	// AllowedServices restricts the answer to the services the caller may see.
+	//
+	// Nil means unrestricted. An empty non-nil slice means "scoped to nothing"
+	// and must match no rows — collapsing the two would promote a user scoped
+	// to no teams into one who sees everything.
+	AllowedServices []string
 }
 
 // ServiceSummary is one row of the service list.
@@ -119,6 +125,9 @@ type Topology struct {
 type TopologyFilter struct {
 	Range       TimeRange
 	Environment string
+	// AllowedServices restricts the graph. Nil is unrestricted; see
+	// ServiceFilter for why empty is not.
+	AllowedServices []string
 }
 
 // Status values accepted by TraceFilter.
@@ -137,6 +146,9 @@ type TraceFilter struct {
 	MinDurationNS uint64
 	Status        string
 	Limit         int
+	// AllowedServices restricts the list. Nil is unrestricted; see
+	// ServiceFilter for why empty is not.
+	AllowedServices []string
 }
 
 // TraceSummary is one row of the trace list.

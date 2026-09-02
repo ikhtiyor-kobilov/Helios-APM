@@ -219,3 +219,64 @@ func TestBuildersQualifyTheDatabase(t *testing.T) {
 		t.Errorf("query ignores the configured database\n%s", sql)
 	}
 }
+
+// TestScopePredicates pins the generated SQL, because the difference between
+// "no scope" and "scoped to nothing" is the difference between a caller who
+// sees everything and one who sees nothing.
+func TestScopePredicates(t *testing.T) {
+	t.Run("nil adds no predicate", func(t *testing.T) {
+		sql, args := buildServicesQuery("helios", model.ServiceFilter{Range: window})
+		if strings.Contains(sql, "service_name IN") {
+			t.Fatalf("an unscoped caller must add no predicate:\n%s", sql)
+		}
+		if strings.Contains(sql, "1 = 0") {
+			t.Fatalf("an unscoped caller must not be filtered to nothing:\n%s", sql)
+		}
+		_ = args
+	})
+
+	t.Run("a list becomes an IN clause", func(t *testing.T) {
+		sql, args := buildServicesQuery("helios", model.ServiceFilter{
+			Range: window, AllowedServices: []string{"checkout", "payment"},
+		})
+		if !strings.Contains(sql, "service_name IN (?, ?)") {
+			t.Fatalf("scope did not reach the SQL:\n%s", sql)
+		}
+		var found int
+		for _, a := range args {
+			if a == "checkout" || a == "payment" {
+				found++
+			}
+		}
+		if found != 2 {
+			t.Fatalf("args = %v, want both service names bound", args)
+		}
+	})
+
+	t.Run("empty matches nothing", func(t *testing.T) {
+		sql, _ := buildServicesQuery("helios", model.ServiceFilter{
+			Range: window, AllowedServices: []string{},
+		})
+		if !strings.Contains(sql, "1 = 0") {
+			t.Fatalf("a caller scoped to no services must match no rows:\n%s", sql)
+		}
+	})
+
+	t.Run("a trace overlaps rather than being contained", func(t *testing.T) {
+		sql, _ := buildTracesQuery("helios", model.TraceFilter{
+			Range: window, AllowedServices: []string{"checkout"},
+		})
+		if !strings.Contains(sql, "hasAny(services, [?])") {
+			t.Fatalf("a trace spans services, so the test is overlap:\n%s", sql)
+		}
+	})
+
+	t.Run("both ends of an edge are scoped", func(t *testing.T) {
+		sql, _ := buildTopologyEdgesQuery("helios", model.TopologyFilter{
+			Range: window, AllowedServices: []string{"checkout"},
+		})
+		if !strings.Contains(sql, "client_service IN (?)") || !strings.Contains(sql, "server_service IN (?)") {
+			t.Fatalf("an edge with one end outside the scope names a service the caller may not know exists:\n%s", sql)
+		}
+	})
+}

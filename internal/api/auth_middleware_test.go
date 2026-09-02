@@ -57,6 +57,7 @@ func newAuthServer(t *testing.T, cfg config.AuthConfig) *authHarness {
 	store := &fakeStore{}
 	srv, err := api.NewServer(api.Options{
 		Store:       store,
+		RCA:         stubAnalyzer{},
 		Changes:     &fakeChangeLog{},
 		Logger:      logger,
 		CORSOrigins: []string{"http://localhost:5173"},
