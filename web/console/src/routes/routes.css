@@ -1,0 +1,40 @@
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--sp-3);
+}
+
+.cell-service {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.cell-name {
+  font-weight: 500;
+  color: var(--fg);
+}
+
+.cell-sub {
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+}
+
+.cell-bad {
+  color: var(--error);
+}
+
+.cell-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.filter-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  flex-wrap: wrap;
+}

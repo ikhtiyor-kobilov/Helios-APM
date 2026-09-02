@@ -24,6 +24,7 @@ type Config struct {
 	Postgres   PostgresConfig
 	Redis      RedisConfig
 	API        APIConfig
+	Console    ConsoleConfig
 	Collector  CollectorConfig
 }
 
@@ -74,6 +75,21 @@ type APIConfig struct {
 	ShutdownTimeout time.Duration
 	CORSOrigins     []string
 }
+
+// ConsoleConfig is the listener the web console is published on.
+//
+// It is separate from the API listener rather than a path on it: the API is an
+// integration surface that a scrape job or a curl during an incident reaches on
+// a known port, and the console is a page people open. Giving each its own port
+// means either can be firewalled without taking the other with it.
+type ConsoleConfig struct {
+	// Addr is the console listener. Empty disables the console entirely, which
+	// is what a deployment that only wants the API should set.
+	Addr string
+}
+
+// Enabled reports whether the console listener should be started.
+func (c ConsoleConfig) Enabled() bool { return c.Addr != "" }
 
 type CollectorConfig struct {
 	OTLPGRPCAddr string
@@ -136,6 +152,9 @@ func Load(lookup LookupFunc) (Config, error) {
 			ShutdownTimeout: l.dur("HELIOS_API_SHUTDOWN_TIMEOUT", 15*time.Second),
 			CORSOrigins:     l.list("HELIOS_API_CORS_ORIGINS", []string{"http://localhost:5173"}),
 		},
+		Console: ConsoleConfig{
+			Addr: l.str("HELIOS_CONSOLE_ADDR", ":8081"),
+		},
 		Collector: CollectorConfig{
 			OTLPGRPCAddr:        l.str("HELIOS_OTLP_GRPC_ADDR", ":4317"),
 			OTLPHTTPAddr:        l.str("HELIOS_OTLP_HTTP_ADDR", ":4318"),
@@ -173,6 +192,10 @@ func (c Config) validate() error {
 	}
 	if c.Postgres.Port <= 0 || c.Postgres.Port > 65535 {
 		problems = append(problems, "HELIOS_POSTGRES_PORT must be a valid port")
+	}
+	if c.Console.Enabled() && c.Console.Addr == c.API.Addr {
+		problems = append(problems,
+			"HELIOS_CONSOLE_ADDR and HELIOS_API_ADDR must differ; one listener cannot bind both")
 	}
 	if c.Collector.RingBufferSize <= 0 {
 		problems = append(problems, "HELIOS_RING_BUFFER_SIZE must be positive")

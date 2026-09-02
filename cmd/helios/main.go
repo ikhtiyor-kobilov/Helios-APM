@@ -9,11 +9,15 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
+	"github.com/helios-io/helios/internal/api"
 	"github.com/helios-io/helios/internal/config"
+	"github.com/helios-io/helios/internal/console"
 	"github.com/helios-io/helios/internal/storage/clickhouse"
 	"github.com/helios-io/helios/internal/storage/migrate"
 	"github.com/helios-io/helios/internal/storage/postgres"
@@ -23,10 +27,14 @@ import (
 const usage = `helios — observability control plane
 
 usage:
+  helios serve      run the HTTP API
   helios migrate    apply ClickHouse and PostgreSQL schema migrations
   helios version    print the build version
 
 environment:
+  HELIOS_API_ADDR              default :8080
+  HELIOS_CONSOLE_ADDR          default :8081, empty to serve no console
+  HELIOS_API_CORS_ORIGINS      comma separated, default http://localhost:5173
   HELIOS_CLICKHOUSE_ADDR       default 127.0.0.1:9000
   HELIOS_POSTGRES_HOST/PORT    default 127.0.0.1:15432
   HELIOS_LOG_LEVEL             debug|info|warn|error   (default info)
@@ -55,6 +63,12 @@ func run() error {
 	logger := telemetry.NewLogger(os.Getenv("HELIOS_LOG_LEVEL"), os.Getenv("HELIOS_LOG_FORMAT"))
 
 	switch os.Args[1] {
+	case "serve":
+		cfg, err := config.Load(os.LookupEnv)
+		if err != nil {
+			return err
+		}
+		return runServe(ctx, cfg, logger)
 	case "migrate":
 		cfg, err := config.Load(os.LookupEnv)
 		if err != nil {
@@ -70,6 +84,115 @@ func run() error {
 	default:
 		fmt.Print(usage)
 		return fmt.Errorf("unknown command %q", os.Args[1])
+	}
+}
+
+// runServe starts the read API and, unless it is disabled, the console.
+//
+// Both are served by one process because they are one deployment: the console
+// is a static bundle compiled into this binary, and giving it a container of
+// its own would add a service to operate for no isolation anyone benefits from.
+// They listen on separate ports so the two can be exposed independently.
+//
+// It connects only to ClickHouse: every phase-3 endpoint reads the span store,
+// and refusing to start because the control-plane database is down would take
+// the console offline for a dependency none of these endpoints use.
+func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
+	connectCtx, cancelConnect := context.WithTimeout(ctx, 60*time.Second)
+	defer cancelConnect()
+
+	chClient, err := clickhouse.Connect(connectCtx, cfg.ClickHouse)
+	if err != nil {
+		return fmt.Errorf("clickhouse: %w", err)
+	}
+	defer chClient.Close()
+
+	apiHandler, err := api.NewServer(api.Options{
+		Store:       clickhouse.NewQueries(chClient),
+		Logger:      logger,
+		CORSOrigins: cfg.API.CORSOrigins,
+		Version:     version,
+	})
+	if err != nil {
+		return err
+	}
+
+	listeners := []listener{{name: "api", server: newHTTPServer(cfg, cfg.API.Addr, apiHandler)}}
+
+	if cfg.Console.Enabled() {
+		assets, err := consoleAssets()
+		if err != nil {
+			return fmt.Errorf("console assets: %w", err)
+		}
+		// The same API handler, mounted under /api/ on the console port. The
+		// app then calls its own origin and needs no CORS entry per address it
+		// happens to be published on.
+		consoleHandler, err := console.Handler(console.Options{
+			Assets: assets,
+			API:    apiHandler,
+			Logger: logger,
+		})
+		if err != nil {
+			return err
+		}
+		listeners = append(listeners,
+			listener{name: "console", server: newHTTPServer(cfg, cfg.Console.Addr, consoleHandler)})
+	}
+
+	// Buffered for every listener: a second failure must not block its
+	// goroutine while the first one is being shut down.
+	serveErr := make(chan error, len(listeners))
+	for _, l := range listeners {
+		logger.Info(l.name+" listening",
+			"addr", l.server.Addr, "version", version, "clickhouse", cfg.ClickHouse.Addr)
+		go func() {
+			if err := l.server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				serveErr <- fmt.Errorf("%s: %w", l.name, err)
+			}
+		}()
+	}
+
+	var failure error
+	select {
+	case failure = <-serveErr:
+		logger.Error("listener failed, stopping the rest", "error", failure)
+	case <-ctx.Done():
+		logger.Info("shutdown signal received")
+	}
+
+	shutdownCtx, cancelShutdown := context.WithTimeout(
+		context.WithoutCancel(context.Background()), cfg.API.ShutdownTimeout)
+	defer cancelShutdown()
+
+	for _, l := range listeners {
+		if err := l.server.Shutdown(shutdownCtx); err != nil {
+			failure = errors.Join(failure, fmt.Errorf("%s shutdown: %w", l.name, err))
+		}
+	}
+	if failure != nil {
+		return failure
+	}
+	logger.Info("stopped cleanly")
+	return nil
+}
+
+// listener is one HTTP endpoint the serve command owns.
+type listener struct {
+	name   string
+	server *http.Server
+}
+
+// newHTTPServer applies the API timeouts to every listener. The console serves
+// the API too, so a second set of numbers would only mean one of them is the
+// one that actually applies.
+func newHTTPServer(cfg config.Config, addr string, h http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              addr,
+		Handler:           h,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       cfg.API.ReadTimeout,
+		WriteTimeout:      cfg.API.WriteTimeout,
+		IdleTimeout:       120 * time.Second,
 	}
 }
 

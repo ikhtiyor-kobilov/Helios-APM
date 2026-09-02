@@ -1,0 +1,95 @@
+/*
+ * The HELIOS design system, as custom properties.
+ *
+ * Dark only, and deliberately so: this is a console people stare at during an
+ * incident, in a room where every other pane is dark. Surfaces are a very low
+ * chroma blue rather than neutral grey so the one warm accent — the solar
+ * amber the product is named for — reads as light rather than as another
+ * status colour.
+ *
+ * Status hues are never the accent, and never each other's neighbours: an
+ * error must be distinguishable from a warning at a glance and at a distance.
+ */
+
+:root {
+  color-scheme: dark;
+
+  /* --- surfaces, by elevation ------------------------------------------- */
+  --bg-void: #07090d;
+  --bg-base: #0b0e14;
+  --bg-panel: #11151d;
+  --bg-raised: #171c26;
+  --bg-hover: #1d2431;
+  --bg-active: #232b3a;
+
+  --line: #232a38;
+  --line-soft: #191f2a;
+  --line-strong: #33405a;
+
+  /* --- text ------------------------------------------------------------- */
+  --fg: #e8ebf2;
+  --fg-muted: #98a1b6;
+  --fg-faint: #626d84;
+
+  /* --- solar accent ----------------------------------------------------- */
+  --solar-100: #ffe7b6;
+  --solar-300: #ffc861;
+  --solar-500: #f5a524;
+  --solar-700: #a86d09;
+  --solar-glow: rgba(245, 165, 36, 0.16);
+
+  /* --- secondary, for selection and links ------------------------------- */
+  --plasma-300: #7dd3fc;
+  --plasma-500: #38bdf8;
+  --plasma-glow: rgba(56, 189, 248, 0.16);
+
+  /* --- status ----------------------------------------------------------- */
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --error: #fb7185;
+  --crit: #f43f5e;
+  --idle: #64748b;
+
+  --ok-glow: rgba(52, 211, 153, 0.14);
+  --warn-glow: rgba(251, 191, 36, 0.14);
+  --error-glow: rgba(251, 113, 133, 0.14);
+  --crit-glow: rgba(244, 63, 94, 0.18);
+  --idle-glow: rgba(100, 116, 139, 0.14);
+
+  /* --- geometry --------------------------------------------------------- */
+  --radius-xs: 3px;
+  --radius-sm: 5px;
+  --radius: 9px;
+  --radius-lg: 14px;
+
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+
+  --shell-topbar: 56px;
+  --shell-sidebar: 216px;
+
+  --shadow-panel: 0 1px 0 rgba(255, 255, 255, 0.03) inset,
+    0 10px 30px -18px rgba(0, 0, 0, 0.9);
+  --shadow-pop: 0 12px 32px -12px rgba(0, 0, 0, 0.85),
+    0 0 0 1px var(--line) inset;
+
+  /* --- type ------------------------------------------------------------- */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Mono",
+    Menlo, Consolas, monospace;
+
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-base: 13px;
+  --text-md: 15px;
+  --text-lg: 19px;
+  --text-xl: 25px;
+
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
