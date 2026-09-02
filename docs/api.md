@@ -32,6 +32,10 @@ it. `from` must be before `to`.
 | Code | Status | When |
 |---|---|---|
 | `bad_request` | 400 | A parameter is missing, malformed, or past a limit. The message names the parameter. |
+| `unauthenticated` | 401 | No credential, or one that no longer resolves. The response carries `WWW-Authenticate`. |
+| `forbidden` | 403 | A valid principal without the permission. The message names the permission. |
+| `csrf_token_mismatch` | 403 | A cookie-authenticated write without a matching `X-Helios-CSRF` header. |
+| `rate_limited` | 429 | Too many login attempts from one address. |
 | `not_found` | 404 | The trace aged out, or the service emitted no spans in the window. |
 | `method_not_allowed` | 405 | Right path, wrong verb. |
 | `unavailable` | 503 | The endpoint needs a component this deployment does not have — the change log without PostgreSQL, RCA without an analyzer. |
@@ -41,9 +45,91 @@ A 503 is deliberately not an empty success. "Nothing was deployed" and "nobody
 told us what was deployed" are different claims, and the console shows them
 differently.
 
+## Authentication
+
+Every endpoint but `/api/v1/health` needs a credential.
+
+```bash
+# a session, as the console holds one
+curl -c jar -X POST localhost:8080/api/v1/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"you@example.com","password":"…"}'
+curl -b jar localhost:8080/api/v1/services
+
+# an API key, as a machine holds one
+curl -H 'Authorization: Bearer hlsk_…' localhost:8080/api/v1/services
+```
+
+A write authenticated by cookie must echo the `helios_csrf` cookie in an
+`X-Helios-CSRF` header. A write authenticated by key does not: a header
+credential is never sent ambiently by a browser, so there is nothing to forge.
+
+Each route names one permission. The four roles are cumulative — `viewer`,
+`editor`, `admin`, `owner` — and `GET /api/v1/auth/me` returns exactly what the
+calling principal holds, which is what the console renders its navigation from.
+
+A user whose `scope_mode` is `teams` sees only their teams' services. Lists are
+filtered; a named service outside the scope answers 404, because saying it
+exists but is not theirs still says it exists. Admins and owners are never
+scoped.
+
 ## Endpoints
 
-### `GET /api/v1/health`
+### `POST /api/v1/auth/login`
+
+`{"email": "…", "password": "…"}`. Sets `helios_session` (HttpOnly) and
+`helios_csrf` (readable), and returns the principal. Rate limited per client
+address; an unknown address and a wrong password give byte-identical answers.
+
+### `POST /api/v1/auth/logout`
+
+Public and idempotent: a browser holding a dead cookie is exactly the one that
+needs to log out. Clears both cookies. `204`.
+
+### `GET /api/v1/auth/me`
+
+```json
+{
+  "user": { "id": 1, "email": "you@example.com", "display_name": "You",
+            "role": "admin", "kind": "user" },
+  "permissions": ["alerts:read", "apikeys:read", "…"],
+  "scope": { "mode": "all", "services": [] },
+  "auth_enabled": true
+}
+```
+
+### `POST /api/v1/auth/password`
+
+`{"current_password": "…", "new_password": "…"}`. Ends every other session of
+that account and keeps the current one. `204`.
+
+### `GET /api/v1/auth/sessions`, `DELETE /api/v1/auth/sessions/{id}`
+
+The caller's own live sessions, one marked `current`. Another user's id answers
+404 rather than 403, so ids cannot be enumerated.
+
+### `GET|POST /api/v1/admin/users`, `PATCH|DELETE /api/v1/admin/users/{id}`
+
+`users:read` and `users:write`. An actor may not create, edit or delete an
+account that outranks theirs, and may not change their own role, deactivate
+themselves, or delete themselves. Deactivating or deleting an account ends its
+sessions.
+
+### `GET|POST /api/v1/admin/api-keys`, `DELETE /api/v1/admin/api-keys/{id}`
+
+`apikeys:read` and `apikeys:write`. `POST` takes
+`{"name": "collector", "scopes": ["ingest"], "expires_at": null}` and answers
+with the key **and** its plaintext under `key_shown_once` — the only response
+that ever carries it. Scopes are `ingest`, `read`, `write`, `admin`; a key
+never grants more than the role of whoever issued it, and none grants
+ownership transfer.
+
+### `GET /api/v1/admin/audit`
+
+`audit:read`. `?limit`, `?actor`, `?from`, `?to`. One row per mutating request,
+plus the security events — logins, failures, lockouts.
+
+### `GET /api/v1/health` — public
 
 Liveness plus the build version. Takes no parameters and touches no store, so
 it stays useful when ClickHouse is the thing that is broken.
@@ -52,7 +138,7 @@ it stays useful when ClickHouse is the thing that is broken.
 { "status": "ok", "version": "v0.9.0" }
 ```
 
-### `GET /api/v1/services`
+### `GET /api/v1/services` — `telemetry:read`
 
 The service registry with a RED rollup each: calls, errors, error rate, calls
 per second and p50/p95/p99 over the window.
@@ -61,19 +147,19 @@ per second and p50/p95/p99 over the window.
 curl 'localhost:8080/api/v1/services?from=2026-09-02T09:00:00Z&to=2026-09-02T10:00:00Z'
 ```
 
-### `GET /api/v1/services/{name}`
+### `GET /api/v1/services/{name}` — `telemetry:read`
 
 One service: the same rollup, plus its operations, its upstreams and its
 downstreams. A service with no spans in the window is a 404, not an empty
 object — an idle service and a misspelled one should not look the same.
 
-### `GET /api/v1/topology`
+### `GET /api/v1/topology` — `telemetry:read`
 
 Nodes and edges of the service map, each carrying its own RED numbers. Nodes
 are `service` or `infrastructure`; the second kind is inferred from client
 spans, because PostgreSQL and Redis emit none of their own.
 
-### `GET /api/v1/traces`
+### `GET /api/v1/traces` — `telemetry:read`
 
 The trace list.
 
@@ -88,12 +174,12 @@ The trace list.
 curl 'localhost:8080/api/v1/traces?service=checkout&status=error&limit=10'
 ```
 
-### `GET /api/v1/traces/{id}`
+### `GET /api/v1/traces/{id}` — `telemetry:read`
 
 One trace with every stored span: parents, children, attributes, events and
 links. A trace that has aged out of the TTL is a 404.
 
-### `GET /api/v1/metrics/red`
+### `GET /api/v1/metrics/red` — `telemetry:read`
 
 A rate/error/duration time series.
 
@@ -112,7 +198,7 @@ a chart that quietly changed its resolution is a wrong chart.
 A bucket in which the service handled no calls carries no error rate and no
 latency. It is absent, not zero.
 
-### `POST /api/v1/rca`
+### `POST /api/v1/rca` — `rca:run`
 
 Why one metric moved. Takes a JSON body or a query string, so it can be asked
 from a script without writing one.
@@ -142,7 +228,7 @@ not look alike.
 A candidate can be a call rather than a service: the edge to PostgreSQL is the
 only evidence it exists, and the only way it can be named as a cause.
 
-### `GET /api/v1/changes`
+### `GET /api/v1/changes` — `changes:read`
 
 The deploy and config timeline.
 
@@ -152,7 +238,7 @@ The deploy and config timeline.
 | `kind` | Comma-separated: `deploy`, `rollback`, `config`, `feature_flag`, `scale`, `infrastructure`, `manual`. |
 | `limit` | At most 1000. |
 
-### `POST /api/v1/ingest/changes`
+### `POST /api/v1/ingest/changes` — `ingest:write`
 
 What a pipeline just did. This is the endpoint that makes RCA's change term
 mean anything.
@@ -182,7 +268,7 @@ for a year. The response is the stored event, including its id.
 Both change endpoints need the control-plane database. Without PostgreSQL they
 answer 503.
 
-### `GET /api/v1/stream`
+### `GET /api/v1/stream` — `telemetry:read`
 
 Live updates as server-sent events. One way, so SSE rather than a socket: the
 browser reconnects on its own, a proxy understands it, and `curl -N` reads it.
