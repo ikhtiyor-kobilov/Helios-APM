@@ -27,6 +27,49 @@ type Config struct {
 	Console    ConsoleConfig
 	Collector  CollectorConfig
 	Profiling  ProfilingConfig
+	Auth       AuthConfig
+}
+
+// AuthConfig controls identity: how a password is hashed, how long a session
+// lives, and what a run of failed logins costs.
+type AuthConfig struct {
+	// Enabled false serves every route unauthenticated. It exists for the
+	// local development loop and for the integration suite; the API logs a
+	// warning on every start while it is off, and the operator documentation
+	// says it is not a production setting.
+	Enabled bool
+
+	// SessionTTL is absolute: a session stops working this long after it was
+	// minted however much it is used, so a stolen cookie eventually expires.
+	SessionTTL time.Duration
+	// SessionIdleTimeout ends a session that stopped being used. It is checked
+	// against last_seen_at, which is written at most once a minute — touching
+	// a session on every request would turn a read-mostly API into a
+	// write-per-request one.
+	SessionIdleTimeout time.Duration
+	// CookieSecure marks the session cookie HTTPS-only. Off by default because
+	// the stack is routinely reached over plain HTTP on a LAN address, and a
+	// cookie the browser refuses to send is a login screen that never ends.
+	CookieSecure bool
+
+	Argon2MemoryKiB   uint32
+	Argon2Time        uint32
+	Argon2Parallelism uint8
+
+	LoginMaxAttempts int
+	LoginLockout     time.Duration
+
+	// BootstrapEmail and BootstrapPassword create the first owner when the
+	// users table is empty. There is no default account: an instance nobody
+	// bootstrapped refuses every credential, which is the right behaviour for
+	// a tool about to hold production traces.
+	BootstrapEmail    string
+	BootstrapPassword string
+
+	// IngestRequireKey makes the ingest paths demand an API key carrying the
+	// ingest scope. Off until quick setup mints those keys, so upgrading does
+	// not silently stop a running collector.
+	IngestRequireKey bool
 }
 
 // ProfilingConfig controls the runtime profiles both binaries can expose.
@@ -186,6 +229,23 @@ func Load(lookup LookupFunc) (Config, error) {
 			ServiceGraphWindow:     l.dur("HELIOS_SERVICE_GRAPH_WINDOW", 10*time.Second),
 			ServiceGraphMaxPending: l.int("HELIOS_SERVICE_GRAPH_MAX_PENDING", 50000),
 		},
+		Auth: AuthConfig{
+			Enabled:            l.boolean("HELIOS_AUTH_ENABLED", true),
+			SessionTTL:         l.dur("HELIOS_SESSION_TTL", 720*time.Hour),
+			SessionIdleTimeout: l.dur("HELIOS_SESSION_IDLE_TIMEOUT", 24*time.Hour),
+			CookieSecure:       l.boolean("HELIOS_SESSION_COOKIE_SECURE", false),
+			// 64 MiB, three passes, four lanes: about 60ms on this host, which
+			// is slow enough to matter to an attacker and fast enough that a
+			// login does not feel broken.
+			Argon2MemoryKiB:   l.uint32("HELIOS_ARGON2_MEMORY_KIB", 65536),
+			Argon2Time:        l.uint32("HELIOS_ARGON2_TIME", 3),
+			Argon2Parallelism: l.uint8("HELIOS_ARGON2_PARALLELISM", 4),
+			LoginMaxAttempts:  l.int("HELIOS_LOGIN_MAX_ATTEMPTS", 5),
+			LoginLockout:      l.dur("HELIOS_LOGIN_LOCKOUT", 15*time.Minute),
+			BootstrapEmail:    l.str("HELIOS_BOOTSTRAP_EMAIL", ""),
+			BootstrapPassword: l.str("HELIOS_BOOTSTRAP_PASSWORD", ""),
+			IngestRequireKey:  l.boolean("HELIOS_INGEST_REQUIRE_KEY", false),
+		},
 	}
 
 	if err := l.err(); err != nil {
@@ -253,10 +313,55 @@ func (c Config) validate() error {
 		problems = append(problems, "HELIOS_SERVICE_GRAPH_MAX_PENDING must be positive")
 	}
 
+	problems = append(problems, c.Auth.problems()...)
+
 	if len(problems) > 0 {
 		return errors.New("invalid configuration: " + strings.Join(problems, "; "))
 	}
 	return nil
+}
+
+// problems reports what is wrong with the identity settings.
+//
+// These are checked at boot rather than at first use: a session TTL that does
+// not parse should stop the process, not surface as a login that mysteriously
+// never persists.
+func (a AuthConfig) problems() []string {
+	var problems []string
+
+	if a.SessionTTL <= 0 {
+		problems = append(problems, "HELIOS_SESSION_TTL must be positive")
+	}
+	if a.SessionIdleTimeout <= 0 {
+		problems = append(problems, "HELIOS_SESSION_IDLE_TIMEOUT must be positive")
+	}
+	if a.SessionIdleTimeout > a.SessionTTL {
+		problems = append(problems,
+			"HELIOS_SESSION_IDLE_TIMEOUT must not exceed HELIOS_SESSION_TTL; an idle window past the absolute one never fires")
+	}
+	// Below 8 MiB Argon2id stops being memory-hard, which is the whole reason
+	// it was chosen over a plain hash.
+	if a.Argon2MemoryKiB < 8192 {
+		problems = append(problems, "HELIOS_ARGON2_MEMORY_KIB must be at least 8192")
+	}
+	if a.Argon2Time < 1 {
+		problems = append(problems, "HELIOS_ARGON2_TIME must be at least 1")
+	}
+	if a.Argon2Parallelism < 1 {
+		problems = append(problems, "HELIOS_ARGON2_PARALLELISM must be at least 1")
+	}
+	if a.LoginMaxAttempts < 1 {
+		problems = append(problems, "HELIOS_LOGIN_MAX_ATTEMPTS must be at least 1")
+	}
+	if a.LoginLockout < 0 {
+		problems = append(problems, "HELIOS_LOGIN_LOCKOUT must not be negative")
+	}
+	if a.BootstrapEmail != "" && a.BootstrapPassword == "" {
+		problems = append(problems,
+			"HELIOS_BOOTSTRAP_EMAIL was set without HELIOS_BOOTSTRAP_PASSWORD; the first owner cannot be created without one")
+	}
+
+	return problems
 }
 
 // loader accumulates parse errors so one bad boot reports every problem at
@@ -350,4 +455,46 @@ func (l *loader) list(key string, def []string) []string {
 		}
 	}
 	return out
+}
+
+func (l *loader) boolean(key string, def bool) bool {
+	v, ok := l.raw(key)
+	if !ok {
+		return def
+	}
+	b, err := strconv.ParseBool(v)
+	if err != nil {
+		l.problems = append(l.problems, fmt.Sprintf("%s=%q is not a boolean", key, v))
+		return def
+	}
+	return b
+}
+
+// uint32 and uint8 exist because the Argon2 API takes those widths, and a
+// parameter that overflows should be reported here rather than wrap silently
+// into a weaker hash.
+func (l *loader) uint32(key string, def uint32) uint32 {
+	v, ok := l.raw(key)
+	if !ok {
+		return def
+	}
+	n, err := strconv.ParseUint(v, 10, 32)
+	if err != nil {
+		l.problems = append(l.problems, fmt.Sprintf("%s=%q is not a 32-bit unsigned integer", key, v))
+		return def
+	}
+	return uint32(n)
+}
+
+func (l *loader) uint8(key string, def uint8) uint8 {
+	v, ok := l.raw(key)
+	if !ok {
+		return def
+	}
+	n, err := strconv.ParseUint(v, 10, 8)
+	if err != nil {
+		l.problems = append(l.problems, fmt.Sprintf("%s=%q is not an 8-bit unsigned integer", key, v))
+		return def
+	}
+	return uint8(n)
 }
