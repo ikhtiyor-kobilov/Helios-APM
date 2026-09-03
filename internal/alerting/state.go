@@ -134,13 +134,13 @@ func (r Rule) Step(previous State, breach Breach, now time.Time) Decision {
 		next.Since = now
 		// A rule with no `for` fires on the first evaluation, which is what a
 		// heartbeat wants: the delay is already in its staleness window.
-		if r.For <= 0 {
+		if r.pendingFor() <= 0 {
 			return r.fire(next, now)
 		}
 		return Decision{State: next}
 
 	case PhasePending:
-		if now.Sub(next.Since) >= r.For {
+		if now.Sub(next.Since) >= r.pendingFor() {
 			return r.fire(next, now)
 		}
 		return Decision{State: next}
@@ -157,6 +157,19 @@ func (r Rule) Step(previous State, breach Breach, now time.Time) Decision {
 		return Decision{State: next}
 	}
 	return Decision{State: next}
+}
+
+// pendingFor is how long a breach must hold before it is announced.
+//
+// A burn rule's short window already is that delay — it is the half of the pair
+// that says the burn is still happening — so applying `for` on top would delay
+// every SLO alert twice, and a 14.4x burn is not something to sit on for five
+// more minutes.
+func (r Rule) pendingFor() time.Duration {
+	if r.Kind == KindSLOBurn {
+		return 0
+	}
+	return r.For
 }
 
 func (r Rule) fire(next State, now time.Time) Decision {

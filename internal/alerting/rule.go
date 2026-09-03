@@ -126,7 +126,36 @@ type Sample struct {
 	Missing bool
 	// Baseline is the model's prediction, when there is one.
 	Baseline *Band
-	At       time.Time
+	// Burn is the evaluated state of the objective a slo_burn rule watches.
+	// The arithmetic is `internal/slo`'s and the queries are the runner's;
+	// what arrives here is the verdict, so this package stays pure.
+	Burn *BurnState
+	At   time.Time
+}
+
+// BurnState is what a slo_burn rule is evaluated against.
+type BurnState struct {
+	// Objective names the promise, for the message.
+	Objective string
+	// Breached is whether any window pair tripped.
+	Breached bool
+	// Rate is the long-window burn rate of the worst pair that tripped, or the
+	// worst rate seen when none did.
+	Rate float64
+	// Summary is the sentence slo.Describe produced: the rate, both windows
+	// and what is left of the budget.
+	Summary string
+	// service, environment and operation attribute the alert to what the
+	// objective is a promise about, which is where a fingerprint and a scope
+	// check have to look. They are set by the runner and read by it.
+	service     string
+	environment string
+	operation   string
+	// Pair names which pair tripped, e.g. "critical 14.4x". The rule's
+	// own severity still decides how loudly it is said — severity is what
+	// silences match on and what channels route by, and a severity that
+	// changed from tick to tick would slip past a silence somebody set.
+	Pair string
 }
 
 // Band is a prediction and the spread around it.
@@ -157,9 +186,31 @@ func (r Rule) Evaluate(s Sample, now time.Time) Breach {
 	case KindHeartbeat:
 		return r.evaluateHeartbeat(s, now)
 	case KindSLOBurn:
-		return Breach{Err: fmt.Errorf("alerting: slo_burn rules are evaluated from phase 13 onwards")}
+		return r.evaluateSLOBurn(s)
 	default:
 		return Breach{Err: fmt.Errorf("alerting: unknown rule kind %q", r.Kind)}
+	}
+}
+
+// evaluateSLOBurn reads the verdict the runner computed. There is nothing to
+// decide here beyond whether a pair tripped: the multi-window arithmetic is in
+// internal/slo, where it is tested against hand-computed budgets.
+func (r Rule) evaluateSLOBurn(s Sample) Breach {
+	if r.SLOID <= 0 {
+		return Breach{Err: fmt.Errorf("alerting: rule %q is a slo_burn rule with no objective", r.Name)}
+	}
+	if s.Burn == nil {
+		// The objective was deleted, disabled, or could not be read. Silence
+		// would be indistinguishable from "nothing is burning".
+		return Breach{Err: fmt.Errorf("alerting: rule %q could not read objective %d", r.Name, r.SLOID)}
+	}
+	if !s.Burn.Breached {
+		return Breach{Value: s.Burn.Rate}
+	}
+	return Breach{
+		Firing:  true,
+		Value:   s.Burn.Rate,
+		Summary: s.Burn.Summary,
 	}
 }
 
