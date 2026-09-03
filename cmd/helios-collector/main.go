@@ -20,11 +20,14 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/keepalive"
 
+	"github.com/helios-io/helios/internal/auth"
 	"github.com/helios-io/helios/internal/config"
+	"github.com/helios-io/helios/internal/ingest"
 	"github.com/helios-io/helios/internal/otlp"
 	"github.com/helios-io/helios/internal/pipeline"
 	"github.com/helios-io/helios/internal/servicegraph"
 	"github.com/helios-io/helios/internal/storage/clickhouse"
+	"github.com/helios-io/helios/internal/storage/postgres"
 	"github.com/helios-io/helios/internal/telemetry"
 )
 
@@ -153,9 +156,49 @@ func run(logger *slog.Logger) error {
 	go func() { defer workers.Done(); runGraphExpiryLoop(pipelineCtx, graph) }()
 	go func() { defer workers.Done(); runStatsLoop(pipelineCtx, ingress, batcher, graph, logger) }()
 
+	// --- ingest identity ----------------------------------------------------
+
+	// The control plane is optional here, exactly as it is for the API, and for
+	// the same reason: telemetry must keep flowing when it is down. Demanding a
+	// key is the one exception — a collector configured to check credentials
+	// with nothing to check them against would accept everything.
+	var (
+		resolver ingest.Resolver
+		recorder *ingest.Recorder
+	)
+	if pgClient, err := postgres.Connect(connectCtx, cfg.Postgres); err != nil {
+		if cfg.Auth.IngestRequireKey {
+			return fmt.Errorf("control plane required to verify ingest keys: %w", err)
+		}
+		logger.Warn("control plane unavailable: ingest keys are not verified and outcomes are not recorded",
+			"error", err)
+		recorder = ingest.NewRecorder(ingest.RecorderOptions{Logger: logger})
+	} else {
+		defer pgClient.Close()
+
+		identity := postgres.NewIdentityStore(pgClient)
+		authenticator, err := auth.NewAuthenticator(auth.Options{
+			Store: identity, Config: cfg.Auth, Logger: logger,
+		})
+		if err != nil {
+			return err
+		}
+		resolver = authenticator
+		recorder = ingest.NewRecorder(ingest.RecorderOptions{
+			Sink: postgres.NewIngestStore(pgClient), Logger: logger,
+		})
+	}
+	// Closed after the receivers stop, so the last counters of a shutdown are
+	// written rather than discarded.
+	defer func() {
+		if err := recorder.Close(context.Background()); err != nil {
+			logger.Warn("ingest counters did not drain cleanly", "error", err)
+		}
+	}()
+
 	// --- receivers ----------------------------------------------------------
 
-	receiverOpts := otlp.ReceiverOptions{Consumer: ingress, Logger: logger}
+	receiverOpts := otlp.ReceiverOptions{Consumer: ingress, Logger: logger, Observer: recorder}
 
 	grpcServer := grpc.NewServer(
 		grpc.MaxRecvMsgSize(16<<20),
@@ -172,8 +215,13 @@ func run(logger *slog.Logger) error {
 	}
 
 	httpServer := &http.Server{
-		Addr:              cfg.Collector.OTLPHTTPAddr,
-		Handler:           otlp.NewHTTPHandler(receiverOpts),
+		Addr: cfg.Collector.OTLPHTTPAddr,
+		Handler: ingest.Guard(otlp.NewHTTPHandler(receiverOpts), ingest.GuardOptions{
+			Resolver: resolver,
+			Recorder: recorder,
+			Required: cfg.Auth.IngestRequireKey,
+			Logger:   logger,
+		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,

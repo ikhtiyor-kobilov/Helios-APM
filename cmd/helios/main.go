@@ -146,6 +146,9 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		authenticator *auth.Authenticator
 		directory     auth.Directory
 		auditSink     auth.AuditSink
+		registry      api.Registry
+		settings      api.Settings
+		ingestEvents  api.IngestEvents
 	)
 	if pgClient, err := postgres.Connect(connectCtx, cfg.Postgres); err != nil {
 		if cfg.Auth.Enabled {
@@ -160,6 +163,9 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 
 		identity := postgres.NewIdentityStore(pgClient)
 		directory = identity
+		registry = postgres.NewRegistryStore(pgClient)
+		settings = postgres.NewSettingsStore(pgClient)
+		ingestEvents = postgres.NewIngestStore(pgClient)
 
 		buffered := auth.NewBufferedAudit(identity, logger, auditBuffer)
 		defer func() {
@@ -194,6 +200,13 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		Auth:        authenticator,
 		Directory:   directory,
 		Audit:       auditSink,
+		Registry:    registry,
+		Settings:    settings,
+		// Retention is the only write the API makes to the span store, so it
+		// is handed the same Queries the reads go through rather than a second
+		// connection nobody would think to configure.
+		Retention:    queries,
+		IngestEvents: ingestEvents,
 	})
 	if err != nil {
 		return err
