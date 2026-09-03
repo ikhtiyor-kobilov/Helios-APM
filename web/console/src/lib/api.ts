@@ -873,3 +873,182 @@ export function getSetupStatus(
 ): Promise<SetupStatus> {
   return apiGet<SetupStatus>('/setup/status', { params, ...(signal ? { signal } : {}) })
 }
+
+/* --- alerting ------------------------------------------------------------- */
+
+export type AlertPhase = 'ok' | 'pending' | 'firing' | 'resolved'
+export type Severity = 'info' | 'warning' | 'critical'
+export type RuleKind = 'threshold' | 'baseline_deviation' | 'heartbeat' | 'slo_burn'
+export type AlertMetric = 'latency_p99' | 'latency_p50' | 'error_rate' | 'rate'
+
+export interface Alert {
+  fingerprint: string
+  rule_id: number
+  rule: string
+  severity: Severity
+  service: string
+  environment?: string
+  operation?: string
+  phase: AlertPhase
+  summary: string
+  value: number
+  since: string
+  firing_since?: string
+  acknowledged_at?: string
+  acknowledged_by?: string
+  /** Who silenced it, and why. Present when something is firing and nobody was
+   *  told, which is the question that screen has to answer. */
+  silenced?: string
+  silenced_reason?: string
+}
+
+export interface AlertRuleDefinition {
+  metric?: AlertMetric
+  comparator?: '>' | '<'
+  threshold?: number
+  sigma?: number
+  stale_after_seconds?: number
+  group_by?: string[]
+}
+
+export interface AlertRule {
+  id: number
+  name: string
+  kind: RuleKind
+  service: string
+  environment: string
+  operation?: string
+  severity: Severity
+  enabled: boolean
+  for_seconds: number
+  escalate_after_seconds: number
+  definition: AlertRuleDefinition
+  channel_ids: number[]
+  escalation_channel_ids: number[]
+}
+
+export interface Silence {
+  id: number
+  reason: string
+  author: string
+  service?: string
+  environment?: string
+  operation?: string
+  rule_id?: number
+  severity?: string
+  starts_at: string
+  ends_at: string
+  recurrence: 'none' | 'weekly'
+}
+
+export interface NotificationChannel {
+  id: number
+  name: string
+  kind: 'telegram' | 'webhook' | 'slack' | 'email'
+  enabled: boolean
+  created_at: string
+  /** Secrets arrive as a fixed marker, never as their value. Sending the marker
+   *  back keeps whatever is stored. */
+  config: Record<string, unknown>
+}
+
+export interface DeliveryReceipt {
+  id: number
+  channel_id: number
+  fingerprint?: string
+  notification: string
+  status: string
+  attempts: number
+  last_error?: string
+  created_at: string
+  delivered_at?: string
+}
+
+export function getAlerts(
+  includeResolved = false,
+  signal?: AbortSignal,
+): Promise<{ alerts: Alert[] | null }> {
+  return apiGet<{ alerts: Alert[] | null }>('/alerts', {
+    params: includeResolved ? { include: 'all' } : {},
+    ...(signal ? { signal } : {}),
+  })
+}
+
+export function acknowledgeAlert(fingerprint: string): Promise<{ acknowledged_by: string }> {
+  return apiPost<{ acknowledged_by: string }>(`/alerts/${encodeURIComponent(fingerprint)}/ack`, {})
+}
+
+/** The RCA answer frozen when the alert fired, not a fresh one: the telemetry
+ *  has moved on, and what fired it is the question. */
+export function getAlertCause(fingerprint: string, signal?: AbortSignal): Promise<RCAResult> {
+  return apiGet<RCAResult>(`/alerts/${encodeURIComponent(fingerprint)}/cause`, signal ? { signal } : {})
+}
+
+export function getAlertRules(signal?: AbortSignal): Promise<{ rules: AlertRule[] | null }> {
+  return apiGet<{ rules: AlertRule[] | null }>('/alert-rules', signal ? { signal } : {})
+}
+
+export type AlertRuleInput = Omit<AlertRule, 'id'>
+
+export function createAlertRule(rule: AlertRuleInput): Promise<AlertRule> {
+  return apiPost<AlertRule>('/alert-rules', rule)
+}
+
+export function updateAlertRule(id: number, rule: AlertRuleInput): Promise<AlertRule> {
+  return apiPut<AlertRule>(`/alert-rules/${id}`, rule)
+}
+
+export function deleteAlertRule(id: number): Promise<void> {
+  return apiDelete<void>(`/alert-rules/${id}`)
+}
+
+export function getSilences(signal?: AbortSignal): Promise<{ silences: Silence[] | null }> {
+  return apiGet<{ silences: Silence[] | null }>('/silences', signal ? { signal } : {})
+}
+
+export function createSilence(input: {
+  reason: string
+  service?: string
+  rule_id?: number
+  minutes: number
+}): Promise<Silence> {
+  return apiPost<Silence>('/silences', input)
+}
+
+export function deleteSilence(id: number): Promise<void> {
+  return apiDelete<void>(`/silences/${id}`)
+}
+
+export function getChannels(signal?: AbortSignal): Promise<{ channels: NotificationChannel[] | null }> {
+  return apiGet<{ channels: NotificationChannel[] | null }>('/channels', signal ? { signal } : {})
+}
+
+export function createChannel(input: {
+  name: string
+  kind: NotificationChannel['kind']
+  config: Record<string, unknown>
+  enabled?: boolean
+}): Promise<NotificationChannel> {
+  return apiPost<NotificationChannel>('/channels', input)
+}
+
+export function updateChannel(
+  id: number,
+  input: { name: string; kind: NotificationChannel['kind']; config: Record<string, unknown>; enabled?: boolean },
+): Promise<NotificationChannel> {
+  return apiPut<NotificationChannel>(`/channels/${id}`, input)
+}
+
+export function deleteChannel(id: number): Promise<void> {
+  return apiDelete<void>(`/channels/${id}`)
+}
+
+/** Sends a real message now. A channel that has never been tested is a channel
+ *  that fails during the first outage. */
+export function testChannel(id: number): Promise<{ sent: boolean }> {
+  return apiPost<{ sent: boolean }>(`/channels/${id}/test`, {})
+}
+
+export function getDeliveries(signal?: AbortSignal): Promise<{ deliveries: DeliveryReceipt[] | null }> {
+  return apiGet<{ deliveries: DeliveryReceipt[] | null }>('/notifications', signal ? { signal } : {})
+}
