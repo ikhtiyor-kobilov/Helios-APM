@@ -1,0 +1,199 @@
+/* The admin section: one layout, one set of table and form rules, six screens.
+   Each screen is a list plus the one form that adds to it, because that is what
+   administration is, and inventing a different shape per screen would make the
+   section harder to learn than the thing it configures. */
+
+.admin {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: var(--sp-5);
+  min-width: 0;
+}
+
+.admin-head h1 {
+  margin: 0 0 var(--sp-1);
+  font-size: var(--text-lg);
+}
+
+.admin-lede {
+  margin: 0;
+  max-width: 62ch;
+  font-size: var(--text-base);
+  color: var(--fg-muted);
+}
+
+.admin-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  border-bottom: 1px solid var(--line);
+  padding-bottom: var(--sp-2);
+}
+
+.admin-tab {
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-sm);
+  color: var(--fg-muted);
+  text-decoration: none;
+  font-size: var(--text-base);
+}
+
+.admin-tab:hover {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+
+.admin-tab-active {
+  background: var(--bg-active);
+  color: var(--fg);
+}
+
+.admin-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.admin-note {
+  margin: 0;
+  max-width: 72ch;
+  font-size: var(--text-sm);
+  color: var(--fg-faint);
+}
+
+.admin-error,
+.admin-notice {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-base);
+}
+
+.admin-error {
+  background: var(--error-glow);
+  color: var(--error);
+}
+
+.admin-notice {
+  background: var(--solar-glow);
+  color: var(--solar-100);
+}
+
+.admin-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}
+
+.admin-form input,
+.admin-form select,
+.admin-table input,
+.admin-table select,
+.admin-fields input,
+.admin-fields select {
+  padding: var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-base);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-base);
+  min-width: 0;
+}
+
+.admin-fields {
+  display: grid;
+  grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr);
+  gap: var(--sp-2) var(--sp-3);
+  align-items: center;
+  max-width: 46rem;
+}
+
+.admin-fields label {
+  font-size: var(--text-base);
+  color: var(--fg-muted);
+}
+
+.admin-fields-hint {
+  grid-column: 2;
+  margin: 0 0 var(--sp-2);
+  font-size: var(--text-sm);
+  color: var(--fg-faint);
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-base);
+}
+
+.admin-table th,
+.admin-table td {
+  padding: var(--sp-2) var(--sp-3);
+  border-bottom: 1px solid var(--line-soft);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.admin-table th {
+  font-size: var(--text-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--fg-muted);
+}
+
+.admin-table code {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.admin-actions {
+  display: flex;
+  gap: var(--sp-2);
+  justify-content: flex-end;
+}
+
+.admin-empty {
+  margin: 0;
+  padding: var(--sp-5);
+  text-align: center;
+  color: var(--fg-faint);
+  font-size: var(--text-base);
+}
+
+.admin-chip {
+  display: inline-block;
+  padding: 2px var(--sp-2);
+  margin: 0 var(--sp-1) var(--sp-1) 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+}
+
+.admin-status-pending { color: var(--warn); }
+.admin-status-accepted { color: var(--ok); }
+.admin-status-expired { color: var(--fg-faint); }
+
+/* A secret is shown once. It gets a box of its own that stays until it is
+   dismissed, because a value that cannot be recovered must not scroll away. */
+.admin-secret {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: 1px solid var(--solar-700);
+  border-radius: var(--radius-sm);
+  background: var(--solar-glow);
+}
+
+.admin-secret code {
+  flex: 1 1 22rem;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  word-break: break-all;
+  color: var(--solar-100);
+}

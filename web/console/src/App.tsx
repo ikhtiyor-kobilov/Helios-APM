@@ -11,7 +11,16 @@ import { Traces } from './routes/Traces'
 import { Changes } from './routes/Changes'
 import { TraceDetail } from './routes/TraceDetail'
 import { ServiceDetail } from './routes/ServiceDetail'
+import { Setup } from './routes/Setup'
+import { AcceptInvitation } from './routes/AcceptInvitation'
+import { AdminLayout } from './routes/admin/AdminLayout'
 import { Users } from './routes/admin/Users'
+import { Invitations } from './routes/admin/Invitations'
+import { Teams } from './routes/admin/Teams'
+import { ApiKeys } from './routes/admin/ApiKeys'
+import { Registry } from './routes/admin/Registry'
+import { Settings } from './routes/admin/Settings'
+import { Audit } from './routes/admin/Audit'
 import { NotFound } from './routes/NotFound'
 
 export function App() {
@@ -22,6 +31,9 @@ export function App() {
             API on a timer, and doing that behind a login screen would be a
             wall of 401s nobody asked for. */}
         <Route path="/login" element={<Login />} />
+        {/* Also outside the shell, and for a stronger reason: the visitor has
+            no account yet, so a guard here would be a loop with no exit. */}
+        <Route path="/invitations/:token" element={<AcceptInvitation />} />
 
         <Route
           element={
@@ -40,7 +52,17 @@ export function App() {
           {/* The list of services is the index; a named one is its own page. */}
           <Route path="services" element={<Navigate to="/" replace />} />
           <Route path="services/:name" element={<ServiceDetail />} />
-          <Route path="admin/users" element={<Users />} />
+          <Route path="setup" element={<Setup />} />
+          <Route path="admin" element={<AdminLayout />}>
+            <Route index element={<Navigate to="/admin/users" replace />} />
+            <Route path="users" element={<Users />} />
+            <Route path="invitations" element={<Invitations />} />
+            <Route path="teams" element={<Teams />} />
+            <Route path="keys" element={<ApiKeys />} />
+            <Route path="registry" element={<Registry />} />
+            <Route path="settings" element={<Settings />} />
+            <Route path="audit" element={<Audit />} />
+          </Route>
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

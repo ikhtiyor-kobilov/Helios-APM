@@ -1,0 +1,186 @@
+/* Quick setup. Three steps down the page rather than a modal per step: the
+   reader is switching to a terminal between them, and a wizard that loses its
+   place when the window loses focus is one people abandon. */
+
+.setup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: var(--sp-5);
+  max-width: 68rem;
+  min-width: 0;
+}
+
+.setup-head h1 {
+  margin: 0 0 var(--sp-1);
+  font-size: var(--text-lg);
+}
+
+.setup-lede {
+  margin: 0;
+  max-width: 64ch;
+  color: var(--fg-muted);
+  font-size: var(--text-base);
+}
+
+.setup-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.setup-step h2 {
+  margin: 0;
+  font-size: var(--text-sm);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+.setup-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}
+
+.setup-form input,
+.setup-form select {
+  padding: var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-base);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-base);
+}
+
+.setup-targets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--sp-2);
+}
+
+.setup-target {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.setup-target:hover {
+  border-color: var(--line-strong);
+  background: var(--bg-hover);
+}
+
+.setup-target-active {
+  border-color: var(--solar-500);
+  box-shadow: 0 0 0 1px var(--solar-700) inset;
+}
+
+.setup-target-label {
+  font-weight: 600;
+  font-size: var(--text-md);
+}
+
+.setup-target-summary {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.setup-target-badge {
+  align-self: flex-start;
+  padding: 1px var(--sp-2);
+  border-radius: var(--radius-xs);
+  background: var(--ok-glow);
+  color: var(--ok);
+  font-size: var(--text-xs);
+}
+
+.setup-group-title {
+  margin: var(--sp-3) 0 0;
+  font-size: var(--text-sm);
+  color: var(--fg-faint);
+}
+
+.setup-snippet {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.setup-snippet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--bg-raised);
+  border-bottom: 1px solid var(--line-soft);
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+}
+
+.setup-snippet pre {
+  margin: 0;
+  padding: var(--sp-3);
+  overflow-x: auto;
+  background: var(--bg-void);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  color: var(--fg);
+}
+
+.setup-notes {
+  margin: 0;
+  padding-left: var(--sp-5);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.setup-status {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-4);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--tone, var(--idle));
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+}
+
+.setup-status-headline {
+  margin: 0;
+  font-size: var(--text-md);
+  color: var(--fg);
+}
+
+.setup-status-hint,
+.setup-status-detail {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+}
+
+.setup-status-detail {
+  font-family: var(--font-mono);
+  color: var(--fg-faint);
+}
+
+.setup-error {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-sm);
+  background: var(--error-glow);
+  color: var(--error);
+  font-size: var(--text-base);
+}

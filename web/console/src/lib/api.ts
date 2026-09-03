@@ -415,6 +415,17 @@ export function apiPatch<T>(path: string, body: unknown): Promise<T> {
   })
 }
 
+/** PUT is a full replacement, which is what the admin screens send: they edit a
+ *  form they loaded a moment earlier, and a partial update of a document with
+ *  nested fields is where two editors quietly overwrite each other. */
+export function apiPut<T>(path: string, body: unknown): Promise<T> {
+  return send<T>(`${API_BASE}${path}`, {
+    method: 'PUT',
+    headers: writeHeaders(),
+    body: JSON.stringify(body),
+  })
+}
+
 export function apiDelete<T>(path: string): Promise<T> {
   return send<T>(`${API_BASE}${path}`, { method: 'DELETE', headers: writeHeaders() })
 }
@@ -564,4 +575,301 @@ export function updateUser(
 
 export function deleteUser(id: number): Promise<void> {
   return apiDelete<void>(`/admin/users/${id}`)
+}
+
+/* --- administration ------------------------------------------------------- */
+
+export interface ServiceRef {
+  name: string
+  environment: string
+}
+
+export interface TeamMember {
+  user_id: number
+  email: string
+  display_name: string
+  joined_at: string
+}
+
+export interface Team {
+  id: number
+  name: string
+  slug: string
+  description: string
+  created_at: string
+  members: TeamMember[] | null
+  services: ServiceRef[] | null
+}
+
+export type InvitationStatus = 'pending' | 'accepted' | 'expired'
+
+export interface Invitation {
+  id: number
+  email: string
+  role: Role
+  status: InvitationStatus
+  invited_by?: number
+  expires_at: string
+  created_at: string
+}
+
+export interface ApiKey {
+  id: number
+  name: string
+  prefix: string
+  scopes: string[]
+  service?: string
+  created_by: number
+  last_used_at?: string
+  expires_at?: string
+  created_at: string
+}
+
+export interface AuditEntry {
+  actor_user_id?: number
+  actor_api_key_id?: number
+  actor: string
+  action: string
+  target_kind?: string
+  target_id?: string
+  status_code: number
+  ip?: string
+  user_agent?: string
+  metadata?: Record<string, unknown> | null
+  occurred_at: string
+}
+
+export interface RetentionPolicy {
+  raw_days: number
+  rollup_days: number
+}
+
+export interface InstanceSettings {
+  instance_name: string
+  otlp_http_endpoint: string
+  otlp_grpc_endpoint: string
+  default_environment: string
+  retention: RetentionPolicy
+}
+
+export interface SettingsResponse {
+  settings: InstanceSettings
+  /** The storage tables whose TTL the write rewrote, empty when retention was
+   *  unchanged. Rendered so the answer to "did that do anything" is on screen. */
+  applied_to?: string[] | null
+}
+
+export interface RegistryEntry {
+  id: number
+  service: string
+  environment: string
+  display_name: string
+  team: string
+  tier: number
+  repository_url: string
+  runbook_url: string
+  first_seen_at: string
+  last_seen_at: string
+}
+
+export function getTeams(signal?: AbortSignal): Promise<{ teams: Team[] | null }> {
+  return apiGet<{ teams: Team[] | null }>('/admin/teams', signal ? { signal } : {})
+}
+
+export function createTeam(input: { name: string; description: string }): Promise<Team> {
+  return apiPost<Team>('/admin/teams', input)
+}
+
+export function deleteTeam(id: number): Promise<void> {
+  return apiDelete<void>(`/admin/teams/${id}`)
+}
+
+/** Both setters replace the whole list. The server takes the set it is sent,
+ *  so two people editing one team cannot merge into a state neither chose. */
+export function setTeamMembers(id: number, userIDs: number[]): Promise<Team> {
+  return apiPut<Team>(`/admin/teams/${id}/members`, { user_ids: userIDs })
+}
+
+export function setTeamServices(id: number, services: ServiceRef[]): Promise<Team> {
+  return apiPut<Team>(`/admin/teams/${id}/services`, { services })
+}
+
+export function getInvitations(signal?: AbortSignal): Promise<{ invitations: Invitation[] | null }> {
+  return apiGet<{ invitations: Invitation[] | null }>('/admin/invitations', signal ? { signal } : {})
+}
+
+export interface CreatedInvitation {
+  invitation: Invitation
+  /** The path of the link, shown once. It is not recoverable afterwards, which
+   *  is why the screen keeps it on display until it is dismissed. */
+  link_shown_once: string
+}
+
+export function createInvitation(input: { email: string; role: Role }): Promise<CreatedInvitation> {
+  return apiPost<CreatedInvitation>('/admin/invitations', input)
+}
+
+export function deleteInvitation(id: number): Promise<void> {
+  return apiDelete<void>(`/admin/invitations/${id}`)
+}
+
+export interface PendingInvitation {
+  email: string
+  role: Role
+  expires_at: string
+}
+
+/** Both of these are called without a session: the invitee has no account yet. */
+export function getInvitation(token: string): Promise<PendingInvitation> {
+  return apiGet<PendingInvitation>(`/invitations/${encodeURIComponent(token)}`)
+}
+
+export function acceptInvitation(
+  token: string,
+  input: { display_name: string; password: string },
+): Promise<{ email: string; role: Role }> {
+  return apiPost<{ email: string; role: Role }>(
+    `/invitations/${encodeURIComponent(token)}/accept`,
+    input,
+  )
+}
+
+export function getApiKeys(signal?: AbortSignal): Promise<{ api_keys: ApiKey[] | null }> {
+  return apiGet<{ api_keys: ApiKey[] | null }>('/admin/api-keys', signal ? { signal } : {})
+}
+
+export interface CreatedApiKey {
+  api_key: ApiKey
+  key_shown_once: string
+}
+
+export function createApiKey(input: {
+  name: string
+  scopes: string[]
+  service?: string
+}): Promise<CreatedApiKey> {
+  return apiPost<CreatedApiKey>('/admin/api-keys', input)
+}
+
+export function revokeApiKey(id: number): Promise<void> {
+  return apiDelete<void>(`/admin/api-keys/${id}`)
+}
+
+export function getAudit(
+  params: { limit?: number; actor?: number } = {},
+  signal?: AbortSignal,
+): Promise<{ entries: AuditEntry[] | null }> {
+  return apiGet<{ entries: AuditEntry[] | null }>('/admin/audit', {
+    params,
+    ...(signal ? { signal } : {}),
+  })
+}
+
+export function getSettings(signal?: AbortSignal): Promise<SettingsResponse> {
+  return apiGet<SettingsResponse>('/admin/settings', signal ? { signal } : {})
+}
+
+export function saveSettings(settings: InstanceSettings): Promise<SettingsResponse> {
+  return apiPut<SettingsResponse>('/admin/settings', settings)
+}
+
+export function getRegistry(
+  env?: string,
+  signal?: AbortSignal,
+): Promise<{ services: RegistryEntry[] | null }> {
+  return apiGet<{ services: RegistryEntry[] | null }>('/registry', {
+    params: { env },
+    ...(signal ? { signal } : {}),
+  })
+}
+
+export function updateRegistryEntry(
+  service: string,
+  patch: Partial<Pick<RegistryEntry, 'display_name' | 'team' | 'tier' | 'repository_url' | 'runbook_url'>> & {
+    environment?: string
+  },
+): Promise<RegistryEntry> {
+  return apiPut<RegistryEntry>(`/registry/${encodeURIComponent(service)}`, patch)
+}
+
+/* --- quick setup ---------------------------------------------------------- */
+
+export type SetupTargetKind = 'language' | 'platform'
+
+export interface SetupTarget {
+  id: string
+  label: string
+  kind: SetupTargetKind
+  summary: string
+  docs_url?: string
+  auto_instrumented: boolean
+}
+
+export interface SetupSnippet {
+  title: string
+  filename?: string
+  language: string
+  body: string
+}
+
+export interface SetupInstructions {
+  target: SetupTarget
+  snippets: SetupSnippet[]
+  notes: string[] | null
+}
+
+export type SetupState =
+  | 'waiting'
+  | 'connected'
+  | 'key_rejected'
+  | 'payload_rejected'
+  | 'wrong_service'
+
+export interface SetupStatus {
+  state: SetupState
+  service: string
+  headline: string
+  hint?: string
+  spans: number
+  first_seen_at?: string
+  last_seen_at?: string
+  other_services?: string[] | null
+  detail?: string
+}
+
+export function getSetupTargets(signal?: AbortSignal): Promise<{ targets: SetupTarget[] }> {
+  return apiGet<{ targets: SetupTarget[] }>('/setup/targets', signal ? { signal } : {})
+}
+
+/** The key travels in a POST body, never a query string: a key in a URL is a
+ *  key in an access log and in this browser's history. */
+export function getSetupSnippet(input: {
+  target: string
+  service: string
+  environment?: string
+  api_key?: string
+}): Promise<SetupInstructions> {
+  return apiPost<SetupInstructions>('/setup/snippet', input)
+}
+
+export interface MintedSetupKey {
+  api_key: ApiKey
+  key_shown_once: string
+  key_prefix: string
+  instructions?: SetupInstructions
+}
+
+export function mintSetupKey(input: {
+  service: string
+  environment?: string
+  target?: string
+}): Promise<MintedSetupKey> {
+  return apiPost<MintedSetupKey>('/setup/keys', input)
+}
+
+export function getSetupStatus(
+  params: { service: string; env?: string; key_prefix?: string },
+  signal?: AbortSignal,
+): Promise<SetupStatus> {
+  return apiGet<SetupStatus>('/setup/status', { params, ...(signal ? { signal } : {}) })
 }
