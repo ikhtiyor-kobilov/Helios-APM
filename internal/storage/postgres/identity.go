@@ -24,7 +24,7 @@ const userColumns = `id, email, display_name, role, password_hash, scope_mode, i
 const sessionColumns = `id, user_id, token_hash, user_agent, ip, created_at, last_seen_at, expires_at, revoked_at`
 
 const apiKeyColumns = `id, name, key_hash, key_prefix, scopes, created_by,
-	last_used_at, expires_at, revoked_at, created_at`
+	last_used_at, expires_at, revoked_at, created_at, service_name`
 
 // IdentityStore implements auth.Directory against PostgreSQL.
 type IdentityStore struct {
@@ -320,10 +320,10 @@ func (s *IdentityStore) CreateAPIKey(ctx context.Context, k auth.APIKey) (auth.A
 	}
 
 	row := s.client.Pool.QueryRow(ctx, `
-INSERT INTO api_keys (name, key_hash, key_prefix, scopes, created_by, expires_at)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO api_keys (name, key_hash, key_prefix, scopes, created_by, expires_at, service_name)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 RETURNING `+apiKeyColumns,
-		k.Name, k.KeyHash, k.KeyPrefix, auth.Strings(k.Scopes), createdBy, k.ExpiresAt)
+		k.Name, k.KeyHash, k.KeyPrefix, auth.Strings(k.Scopes), createdBy, k.ExpiresAt, k.Service)
 
 	key, err := scanAPIKey(row)
 	if err != nil {
@@ -579,7 +579,7 @@ func scanAPIKey(row scanner) (auth.APIKey, error) {
 		owner  *int64
 	)
 	err := row.Scan(&k.ID, &k.Name, &k.KeyHash, &k.KeyPrefix, &scopes, &owner,
-		&k.LastUsedAt, &k.ExpiresAt, &k.RevokedAt, &k.CreatedAt)
+		&k.LastUsedAt, &k.ExpiresAt, &k.RevokedAt, &k.CreatedAt, &k.Service)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return auth.APIKey{}, model.ErrNotFound

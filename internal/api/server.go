@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/helios-io/helios/internal/auth"
+	"github.com/helios-io/helios/internal/ingest"
 	"github.com/helios-io/helios/internal/model"
 )
 
@@ -52,6 +53,36 @@ type ChangeLog interface {
 	Insert(ctx context.Context, e model.ChangeEvent) (model.ChangeEvent, error)
 }
 
+// Registry is the service registry: what telemetry discovered, paired with
+// what a person knows. Optional, like the change log — the span store is
+// serveable without a control plane.
+type Registry interface {
+	Registry(ctx context.Context, environment string) ([]model.ServiceRegistryEntry, error)
+	RegistryEntry(ctx context.Context, service, environment string) (model.ServiceRegistryEntry, error)
+	UpdateRegistryEntry(ctx context.Context, service, environment string, p model.RegistryPatch) (model.ServiceRegistryEntry, error)
+}
+
+// Settings reads and writes the instance settings row. Optional.
+type Settings interface {
+	Settings(ctx context.Context) (model.InstanceSettings, error)
+	SaveSettings(ctx context.Context, s model.InstanceSettings, updatedBy int64) (model.InstanceSettings, error)
+}
+
+// IngestEvents is the counter side of quick setup's diagnosis. Optional: with
+// no control plane the panel still reports what the span store holds, it just
+// cannot say why nothing arrived.
+type IngestEvents interface {
+	IngestSummary(ctx context.Context, f ingest.SummaryFilter) ([]ingest.Summary, error)
+}
+
+// Retention pushes a retention policy into the span store's TTLs. Optional,
+// and separate from Store because it is the only write the API makes to
+// ClickHouse.
+type Retention interface {
+	ApplyRetention(ctx context.Context, policy model.RetentionPolicy) error
+	RetentionTables() []string
+}
+
 // Options configures a Server.
 type Options struct {
 	Store       Store
@@ -73,6 +104,13 @@ type Options struct {
 	// one the admin endpoints are not registered at all, which is a 404
 	// rather than a route that fails at the first click.
 	Directory auth.Directory
+	// Registry, Settings, IngestEvents and Retention back the admin panel and
+	// quick setup. Each is optional and each absent one removes its routes,
+	// for the same reason Directory does.
+	Registry     Registry
+	Settings     Settings
+	IngestEvents IngestEvents
+	Retention    Retention
 	// Now is injectable so a test can assert the default time window instead
 	// of guessing at it.
 	Now func() time.Time
@@ -98,10 +136,14 @@ type Server struct {
 	// address.
 	anyOrigin bool
 
-	auth        *auth.Authenticator
-	directory   auth.Directory
-	audit       auth.AuditSink
-	authEnabled bool
+	auth         *auth.Authenticator
+	directory    auth.Directory
+	registry     Registry
+	settings     Settings
+	ingestEvents IngestEvents
+	retention    Retention
+	audit        auth.AuditSink
+	authEnabled  bool
 	// loginLimiter throttles by client address, on top of the per-account
 	// lockout: one stops an attacker grinding a single account, the other
 	// stops them spraying one guess across many.
@@ -131,6 +173,10 @@ func NewServer(opts Options) (*Server, error) {
 	s := &Server{
 		auth:         opts.Auth,
 		directory:    opts.Directory,
+		registry:     opts.Registry,
+		settings:     opts.Settings,
+		ingestEvents: opts.IngestEvents,
+		retention:    opts.Retention,
 		loginLimiter: newRateLimiter(loginRateLimit, loginRateWindow),
 		audit:        opts.Audit,
 		authEnabled:  opts.Auth != nil && opts.Auth.Config().Enabled,
@@ -182,6 +228,8 @@ func (s *Server) routes() http.Handler {
 
 	s.authRoutes(mux)
 	s.adminRoutes(mux)
+	s.instanceRoutes(mux)
+	s.setupRoutes(mux)
 
 	s.registerMethodFallbacks(mux)
 

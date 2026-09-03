@@ -10,9 +10,9 @@ import (
 	"github.com/helios-io/helios/internal/model"
 )
 
-// Administration: enough of it to add the second person and issue the first
-// key without a database client. The screens these back are phase 11; what is
-// here is the surface they will call.
+// Administration: users, keys, teams, invitations and the audit trail. Phase 10
+// built the first two as the minimum needed to add a second person without a
+// database client; phase 11 added the rest and the console screens over them.
 
 // adminRoutes registers user, key and audit administration.
 func (s *Server) adminRoutes(mux *http.ServeMux) {
@@ -29,6 +29,9 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	s.route(mux, http.MethodDelete, "/api/v1/admin/api-keys/{id}", auth.PermAPIKeysWrite, s.handleRevokeAPIKey)
 
 	s.route(mux, http.MethodGet, "/api/v1/admin/audit", auth.PermAuditRead, s.handleListAudit)
+
+	s.teamRoutes(mux)
+	s.invitationRoutes(mux)
 }
 
 // --- payloads ----------------------------------------------------------------
@@ -75,6 +78,7 @@ type apiKeyResponse struct {
 	Name       string     `json:"name"`
 	Prefix     string     `json:"prefix"`
 	Scopes     []string   `json:"scopes"`
+	Service    string     `json:"service,omitempty"`
 	CreatedBy  int64      `json:"created_by"`
 	LastUsedAt *time.Time `json:"last_used_at,omitempty"`
 	ExpiresAt  *time.Time `json:"expires_at,omitempty"`
@@ -84,6 +88,7 @@ type apiKeyResponse struct {
 func toAPIKeyResponse(k auth.APIKey) apiKeyResponse {
 	return apiKeyResponse{
 		ID: k.ID, Name: k.Name, Prefix: k.KeyPrefix, Scopes: auth.Strings(k.Scopes),
+		Service:   k.Service,
 		CreatedBy: k.CreatedBy, LastUsedAt: k.LastUsedAt, ExpiresAt: k.ExpiresAt, CreatedAt: k.CreatedAt,
 	}
 }
@@ -92,6 +97,9 @@ type createAPIKeyRequest struct {
 	Name      string     `json:"name"`
 	Scopes    []string   `json:"scopes"`
 	ExpiresAt *time.Time `json:"expires_at"`
+	// Service is set by quick setup, so the key can be found again on a second
+	// visit rather than reissued.
+	Service string `json:"service"`
 }
 
 // --- users -------------------------------------------------------------------
@@ -249,7 +257,9 @@ func (s *Server) handleCreateAPIKey(w http.ResponseWriter, r *http.Request) erro
 		return badRequest("%s", err.Error())
 	}
 
-	key, plain, err := s.auth.IssueAPIKey(r.Context(), principal(r), req.Name, scopes, req.ExpiresAt)
+	key, plain, err := s.auth.IssueAPIKey(r.Context(), principal(r), auth.NewAPIKeyRequest{
+		Name: req.Name, Scopes: scopes, ExpiresAt: req.ExpiresAt, Service: req.Service,
+	})
 	if err != nil {
 		return adminError(err)
 	}
@@ -341,6 +351,8 @@ func adminError(err error) error {
 	case errors.Is(err, model.ErrConflict):
 		return &httpError{status: http.StatusConflict, code: "conflict",
 			message: "an account with that email already exists"}
+	case errors.Is(err, model.ErrInvalid):
+		return badRequest("%s", err.Error())
 	case errors.Is(err, model.ErrNotFound):
 		return notFound("no such record")
 	default:

@@ -38,6 +38,11 @@ type authHarness struct {
 	auth      *auth.Authenticator
 	sink      *auth.BufferedAudit
 	testStore *fakeStore
+
+	registry  *memoryRegistry
+	settings  *memorySettings
+	ingest    *memoryIngestEvents
+	retention *fakeRetention
 }
 
 // newAuthServer builds a server with identity switched on.
@@ -55,21 +60,31 @@ func newAuthServer(t *testing.T, cfg config.AuthConfig) *authHarness {
 	t.Cleanup(func() { _ = sink.Close(context.Background()) })
 
 	store := &fakeStore{}
+	registry, settings := newMemoryRegistry(), newMemorySettings()
+	events, retention := &memoryIngestEvents{}, &fakeRetention{}
+
 	srv, err := api.NewServer(api.Options{
-		Store:       store,
-		RCA:         stubAnalyzer{},
-		Changes:     &fakeChangeLog{},
-		Logger:      logger,
-		CORSOrigins: []string{"http://localhost:5173"},
-		Version:     "test",
-		Auth:        authenticator,
-		Audit:       sink,
-		Directory:   dir,
+		Store:        store,
+		RCA:          stubAnalyzer{},
+		Changes:      &fakeChangeLog{},
+		Logger:       logger,
+		CORSOrigins:  []string{"http://localhost:5173"},
+		Version:      "test",
+		Auth:         authenticator,
+		Audit:        sink,
+		Directory:    dir,
+		Registry:     registry,
+		Settings:     settings,
+		IngestEvents: events,
+		Retention:    retention,
 	})
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}
-	return &authHarness{handler: srv, dir: dir, auth: authenticator, sink: sink, testStore: store}
+	return &authHarness{
+		handler: srv, dir: dir, auth: authenticator, sink: sink, testStore: store,
+		registry: registry, settings: settings, ingest: events, retention: retention,
+	}
 }
 
 // seed creates an account and logs it in, returning the cookies a browser would
@@ -272,7 +287,7 @@ func TestAuth_APIKeyIsExemptFromCSRF(t *testing.T) {
 		t.Fatalf("CreateUser: %v", err)
 	}
 	actor := &auth.Principal{Kind: auth.KindUser, UserID: owner.ID, Role: auth.RoleAdmin}
-	_, plain, err := h.auth.IssueAPIKey(ctx, actor, "pipeline", []auth.Scope{auth.ScopeIngest}, nil)
+	_, plain, err := h.auth.IssueAPIKey(ctx, actor, auth.NewAPIKeyRequest{Name: "pipeline", Scopes: []auth.Scope{auth.ScopeIngest}})
 	if err != nil {
 		t.Fatalf("IssueAPIKey: %v", err)
 	}
@@ -294,7 +309,7 @@ func TestAuth_APIKeyScopeNarrowsItsCreator(t *testing.T) {
 	owner, _ := h.auth.CreateUser(ctx,
 		&auth.Principal{Kind: auth.KindUser, Role: auth.RoleOwner}, "owner@example.com", "Owner", auth.RoleAdmin, "a fine passphrase")
 	actor := &auth.Principal{Kind: auth.KindUser, UserID: owner.ID, Role: auth.RoleAdmin}
-	_, plain, err := h.auth.IssueAPIKey(ctx, actor, "pipeline", []auth.Scope{auth.ScopeIngest}, nil)
+	_, plain, err := h.auth.IssueAPIKey(ctx, actor, auth.NewAPIKeyRequest{Name: "pipeline", Scopes: []auth.Scope{auth.ScopeIngest}})
 	if err != nil {
 		t.Fatalf("IssueAPIKey: %v", err)
 	}

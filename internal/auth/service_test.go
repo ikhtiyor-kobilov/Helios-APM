@@ -477,7 +477,7 @@ func TestResolve_APIKey(t *testing.T) {
 	a := newTestAuthenticator(t, store, c)
 
 	actor := &auth.Principal{Kind: auth.KindUser, UserID: owner.ID, Role: auth.RoleAdmin}
-	key, plain, err := a.IssueAPIKey(context.Background(), actor, "collector", []auth.Scope{auth.ScopeIngest}, nil)
+	key, plain, err := a.IssueAPIKey(context.Background(), actor, auth.NewAPIKeyRequest{Name: "collector", Scopes: []auth.Scope{auth.ScopeIngest}})
 	if err != nil {
 		t.Fatalf("IssueAPIKey: %v", err)
 	}
@@ -534,10 +534,10 @@ func TestIssueAPIKey_CannotExceedTheActorsRole(t *testing.T) {
 	a := newTestAuthenticator(t, store, &clock{t: time.Now()})
 	editor := &auth.Principal{Kind: auth.KindUser, UserID: 1, Role: auth.RoleEditor}
 
-	if _, _, err := a.IssueAPIKey(context.Background(), editor, "k", []auth.Scope{auth.ScopeAdmin}, nil); err == nil {
+	if _, _, err := a.IssueAPIKey(context.Background(), editor, auth.NewAPIKeyRequest{Name: "k", Scopes: []auth.Scope{auth.ScopeAdmin}}); err == nil {
 		t.Fatal("an editor must not mint an admin-scoped key")
 	}
-	if _, _, err := a.IssueAPIKey(context.Background(), editor, "k", []auth.Scope{auth.ScopeWrite}, nil); err != nil {
+	if _, _, err := a.IssueAPIKey(context.Background(), editor, auth.NewAPIKeyRequest{Name: "k", Scopes: []auth.Scope{auth.ScopeWrite}}); err != nil {
 		t.Fatalf("an editor may mint a write key: %v", err)
 	}
 }

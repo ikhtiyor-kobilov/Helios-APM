@@ -80,11 +80,16 @@ type Session struct {
 
 // APIKey is a machine credential.
 type APIKey struct {
-	ID         int64
-	Name       string
-	KeyHash    string
-	KeyPrefix  string
-	Scopes     []Scope
+	ID        int64
+	Name      string
+	KeyHash   string
+	KeyPrefix string
+	Scopes    []Scope
+	// Service is the service quick setup minted this key for, empty for a key
+	// created by hand. It is what lets a second visit to the wizard show the
+	// key that is already live instead of issuing another one nobody can tell
+	// apart from the first.
+	Service    string
 	CreatedBy  int64
 	LastUsedAt *time.Time
 	ExpiresAt  *time.Time
@@ -476,19 +481,30 @@ func (a *Authenticator) CreateUser(ctx context.Context, actor *Principal, email,
 	})
 }
 
+// NewAPIKeyRequest is what IssueAPIKey is given. It is a struct because quick
+// setup adds a fourth field, and a fourth positional argument is the point at
+// which a call site stops being readable.
+type NewAPIKeyRequest struct {
+	Name      string
+	Scopes    []Scope
+	ExpiresAt *time.Time
+	// Service ties the key to what it was minted for. Optional.
+	Service string
+}
+
 // IssueAPIKey mints a key and returns the plaintext exactly once.
-func (a *Authenticator) IssueAPIKey(ctx context.Context, actor *Principal, name string, scopes []Scope, expiresAt *time.Time) (APIKey, string, error) {
+func (a *Authenticator) IssueAPIKey(ctx context.Context, actor *Principal, req NewAPIKeyRequest) (APIKey, string, error) {
 	if actor == nil {
 		return APIKey{}, "", ErrForbidden
 	}
-	if strings.TrimSpace(name) == "" {
+	if strings.TrimSpace(req.Name) == "" {
 		return APIKey{}, "", errors.New("auth: a key needs a name; an unnamed key cannot be revoked with confidence")
 	}
-	if len(scopes) == 0 {
+	if len(req.Scopes) == 0 {
 		return APIKey{}, "", errors.New("auth: a key needs at least one scope")
 	}
 	// A key must never be a way to gain what its creator did not have.
-	for _, scope := range scopes {
+	for _, scope := range req.Scopes {
 		for perm := range scopePermissions[scope] {
 			if !actor.Role.Can(perm) {
 				return APIKey{}, "", fmt.Errorf("%w: scope %s grants %s, which a %s does not hold",
@@ -502,8 +518,9 @@ func (a *Authenticator) IssueAPIKey(ctx context.Context, actor *Principal, name 
 		return APIKey{}, "", err
 	}
 	key, err := a.store.CreateAPIKey(ctx, APIKey{
-		Name: name, KeyHash: hash, KeyPrefix: prefix, Scopes: scopes,
-		CreatedBy: actor.UserID, ExpiresAt: expiresAt, CreatedAt: a.now(),
+		Name: req.Name, KeyHash: hash, KeyPrefix: prefix, Scopes: req.Scopes,
+		Service:   strings.TrimSpace(req.Service),
+		CreatedBy: actor.UserID, ExpiresAt: req.ExpiresAt, CreatedAt: a.now(),
 	})
 	if err != nil {
 		return APIKey{}, "", fmt.Errorf("auth: create api key: %w", err)
