@@ -44,6 +44,7 @@ multi-tenancy each have a seam in the code, and none of them is half-finished.
 | 10 | Identity, RBAC, service scoping, audit log | done |
 | 11 | Admin panel, service registry, quick setup onboarding | done |
 | 12 | Alerting, notifications, Telegram with inline Ack and Silence | done |
+| 13 | SLOs, error budgets, burn-rate alerting | done |
 
 ## Quick start
 
@@ -102,7 +103,7 @@ app then calls its own origin, and works at whatever address it is published on
 bundle or a CORS entry added per address. Port `8080` stays the API-only surface
 for scrape jobs and `curl`.
 
-Seven views, reading the API below:
+Eight views, reading the API below:
 
 | View | What it shows |
 |------|---------------|
@@ -113,6 +114,7 @@ Seven views, reading the API below:
 | Trace waterfall | one trace: every span in time and depth, with the attributes behind a slow or failed call |
 | Changes | the deploy and config timeline, grouped by day, filterable by kind |
 | Alerts | what is firing, the cause frozen when it fired, and the silences in force |
+| SLOs | every objective ranked by budget remaining, and the burndown behind one |
 
 The window, the environment, the refresh interval, the selected node and the
 selected span all live in the query string, so the useful artefact of any view
@@ -220,6 +222,10 @@ GET|POST /api/v1/silences             silences; DELETE on /silences/{id}
 GET|POST /api/v1/channels             channels; PUT|DELETE on /channels/{id}
 POST /api/v1/channels/{id}/test       send a real message now
 GET  /api/v1/notifications            delivery receipts, one row per attempt
+
+GET|POST /api/v1/slos                 objectives, each with its budget
+PUT|DELETE /api/v1/slos/{id}          edit or remove one
+GET  /api/v1/slos/{id}/burndown       the budget remaining over the window
 ```
 
 Every endpoint takes `from` and `to` (RFC 3339 or a Unix timestamp) and `env`,
@@ -312,6 +318,40 @@ console, not in `.env` — a bot token in an environment file ends up in every
 `docker compose config` and every backup. The evaluator runs inside `helios
 serve` on a 30-second ticker, holding a PostgreSQL advisory lock so two API
 replicas cannot both evaluate and both notify.
+
+## SLOs and error budgets
+
+An SLO is a sentence — *99.9% of checkout requests succeed in under 300ms over
+30 days* — and everything else is arithmetic on it. 99.9% over 30 days is 43
+minutes of failure; a **burn rate** says how fast that allowance is going. Rate
+1 spends it exactly over the window, rate 14.4 spends it in two days.
+
+Two kinds of indicator are measured, both from what a service *served*:
+
+- **availability** — a request that did not fail.
+- **latency** — and finished inside a threshold. An error is never good however
+  fast it was: a request that fails in 4ms served nobody.
+
+A latency threshold must be one of a fixed ladder (5ms … 10s). The counts
+behind it are pre-aggregated per minute at write time, which is the only way to
+answer "how many requests were under 300ms" over thirty days when raw spans are
+kept for seven; interpolating between rungs would put an estimate inside a
+number people freeze releases on, so the console offers a dropdown instead.
+
+The console ranks objectives by **budget remaining**, not by name — during an
+incident the only question is which promise is closest to broken — and each row
+carries its SLI, its current burn rate and, when the rate is one the window
+cannot absorb, when the budget runs out at it. Opening one draws the burndown:
+budget consumed across the window, with a line at the point it is exhausted.
+That shape is what says whether an incident was survived or is still being paid
+for.
+
+Alerting on a budget is **multi-window, multi-burn-rate**: four pairs, each a
+long window that says the burn is real and a short one that says it is still
+happening, at 14.4x, 6x, 3x and 1x. Both windows must exceed the factor, which
+is what stops an alert firing for an hour after the incident ended. A phase 12
+`slo_burn` rule points at an objective and ignores its own `for` window — the
+short half of the pair already is that delay.
 
 ## Why, not just what
 
@@ -444,6 +484,7 @@ make bench   # the per-span and per-question paths, for comparison
 | `internal/storage/` | ClickHouse and PostgreSQL, plus shared migrations |
 | `internal/intelligence/` | baseline, change-point, correlation, RCA |
 | `internal/alerting/` | rule kinds, the state machine, silences, grouping, the evaluator |
+| `internal/slo/` | error budgets, burn rates, the multi-window pairs |
 | `internal/notify/` | delivery channels: Telegram, webhook, Slack, email |
 | `web/console/` | React 19 + Vite console; `make console` embeds it into `cmd/helios` |
 | `web/landing/` | marketing site |

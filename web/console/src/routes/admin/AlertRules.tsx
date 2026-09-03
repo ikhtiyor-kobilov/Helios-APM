@@ -8,9 +8,18 @@ import {
   getAlertRules,
   getChannels,
   getRED,
+  getSLOs,
   updateAlertRule,
 } from '../../lib/api'
-import type { AlertMetric, AlertRule, AlertRuleInput, NotificationChannel, RuleKind, Severity } from '../../lib/api'
+import type {
+  AlertMetric,
+  AlertRule,
+  AlertRuleInput,
+  NotificationChannel,
+  RuleKind,
+  Severity,
+  SLO,
+} from '../../lib/api'
 import { describePreview, previewRule } from './rulePreview'
 import type { RulePreview } from './rulePreview'
 import './admin.css'
@@ -23,15 +32,17 @@ import './admin.css'
  * hears about it — and nothing else. Everything the evaluator supports beyond
  * that has a default that is right most of the time.
  *
- * `slo_burn` is deliberately absent from the kinds offered: the schema accepts
- * it, but `internal/slo` is phase 13 and the evaluator refuses it today. A
- * dropdown entry that always errors is worse than a missing feature.
+ * `slo_burn` became real in phase 13. It asks for an objective rather than a
+ * metric and a bound, and it ignores the `for` window — the short half of each
+ * burn pair is already that delay, and applying both would sit on a 14x burn
+ * for another five minutes.
  */
 
 const KINDS: { value: RuleKind; label: string; hint: string }[] = [
   { value: 'threshold', label: 'Threshold', hint: 'a metric crosses a bound' },
   { value: 'baseline_deviation', label: 'Baseline deviation', hint: 'the metric leaves its learned band' },
   { value: 'heartbeat', label: 'Heartbeat', hint: 'a service that was reporting stops' },
+  { value: 'slo_burn', label: 'SLO burn', hint: 'an error budget is going too fast' },
 ]
 
 const METRICS: AlertMetric[] = ['latency_p99', 'latency_p50', 'error_rate', 'rate']
@@ -77,12 +88,20 @@ export function AlertRules() {
   const [draft, setDraft] = useState<AlertRuleInput>(blankRule)
   const [editing, setEditing] = useState<number | null>(null)
   const [previews, setPreviews] = useState<Record<number, RulePreview | 'loading'>>({})
+  const [slos, setSLOs] = useState<SLO[]>([])
 
   const load = useCallback(async () => {
     try {
-      const [ruleResponse, channelResponse] = await Promise.all([getAlertRules(), getChannels()])
+      const [ruleResponse, channelResponse, sloResponse] = await Promise.all([
+        getAlertRules(),
+        getChannels(),
+        // A burn rule needs an objective to point at, and a dropdown with
+        // nothing in it is how somebody saves a rule that watches nothing.
+        getSLOs().catch(() => ({ slos: [] })),
+      ])
       setRules(ruleResponse.rules ?? [])
       setChannels(channelResponse.channels ?? [])
+      setSLOs(sloResponse.slos ?? [])
       setError(null)
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : 'The rules could not be read.')
@@ -211,21 +230,38 @@ export function AlertRules() {
             </option>
           ))}
         </select>
-        <input
-          required
-          placeholder="service"
-          aria-label="Service"
-          value={draft.service}
-          onChange={(event) => setDraft({ ...draft, service: event.target.value })}
-        />
-        <input
-          placeholder="environment"
-          aria-label="Environment"
-          value={draft.environment}
-          onChange={(event) => setDraft({ ...draft, environment: event.target.value })}
-        />
+        {draft.kind === 'slo_burn' ? (
+          <select
+            aria-label="Objective"
+            value={draft.slo_id ?? 0}
+            onChange={(event) => setDraft({ ...draft, slo_id: Number(event.target.value) })}
+          >
+            <option value={0}>choose an objective…</option>
+            {slos.map((slo) => (
+              <option key={slo.id} value={slo.id}>
+                {slo.name} ({slo.service})
+              </option>
+            ))}
+          </select>
+        ) : (
+          <>
+            <input
+              required
+              placeholder="service"
+              aria-label="Service"
+              value={draft.service}
+              onChange={(event) => setDraft({ ...draft, service: event.target.value })}
+            />
+            <input
+              placeholder="environment"
+              aria-label="Environment"
+              value={draft.environment}
+              onChange={(event) => setDraft({ ...draft, environment: event.target.value })}
+            />
+          </>
+        )}
 
-        {draft.kind !== 'heartbeat' && (
+        {draft.kind !== 'heartbeat' && draft.kind !== 'slo_burn' && (
           <>
             <select
               aria-label="Metric"
@@ -291,13 +327,15 @@ export function AlertRules() {
             </option>
           ))}
         </select>
-        <input
-          type="number"
-          aria-label="For seconds"
-          placeholder="for (s)"
-          value={draft.for_seconds}
-          onChange={(event) => setDraft({ ...draft, for_seconds: Number(event.target.value) })}
-        />
+        {draft.kind !== 'slo_burn' && (
+          <input
+            type="number"
+            aria-label="For seconds"
+            placeholder="for (s)"
+            value={draft.for_seconds}
+            onChange={(event) => setDraft({ ...draft, for_seconds: Number(event.target.value) })}
+          />
+        )}
         <input
           type="number"
           aria-label="Escalate after seconds"
@@ -372,12 +410,14 @@ export function AlertRules() {
                 <td>{rule.name}</td>
                 <td>{rule.kind}</td>
                 <td>
-                  {rule.service}
-                  {rule.environment ? ` · ${rule.environment}` : ''}
-                  {rule.operation ? ` · ${rule.operation}` : ''}
+                  {rule.kind === 'slo_burn'
+                    ? (slos.find((slo) => slo.id === rule.slo_id)?.name ?? `SLO #${rule.slo_id}`)
+                    : `${rule.service}${rule.environment ? ` · ${rule.environment}` : ''}${
+                        rule.operation ? ` · ${rule.operation}` : ''
+                      }`}
                 </td>
                 <td className="num">{describeCondition(rule)}</td>
-                <td className="num">{rule.for_seconds}s</td>
+                <td className="num">{rule.kind === 'slo_burn' ? '—' : `${rule.for_seconds}s`}</td>
                 <td>{channelNames(rule.channel_ids, channels)}</td>
                 <td className="admin-faint">
                   {previews[rule.id] === undefined ? (
@@ -421,8 +461,12 @@ export function describeCondition(rule: AlertRule): string {
       return `${metric ?? 'value'} outside ${sigma ?? 3}σ`
     case 'heartbeat':
       return `no data for ${stale_after_seconds ?? 300}s`
+    case 'slo_burn':
+      // The pairs are fixed and not per rule, so there is nothing to show but
+      // the fact that they are being applied.
+      return 'multi-window burn'
     default:
-      return 'phase 13'
+      return ''
   }
 }
 

@@ -915,6 +915,9 @@ export interface AlertRule {
   id: number
   name: string
   kind: RuleKind
+  /** The objective a `slo_burn` rule watches. Zero for every other kind: the
+   *  subject of a burn rule is a promise, not a metric on a service. */
+  slo_id?: number
   service: string
   environment: string
   operation?: string
@@ -1051,4 +1054,91 @@ export function testChannel(id: number): Promise<{ sent: boolean }> {
 
 export function getDeliveries(signal?: AbortSignal): Promise<{ deliveries: DeliveryReceipt[] | null }> {
   return apiGet<{ deliveries: DeliveryReceipt[] | null }>('/notifications', signal ? { signal } : {})
+}
+
+/* --- SLOs and error budgets ------------------------------------------------ */
+
+export type SLOKind = 'availability' | 'latency'
+
+/** The thresholds a latency objective may use. The counts behind them are
+ *  pre-aggregated per minute, so a value off this ladder cannot be answered —
+ *  which is why this is a dropdown and not a number field. */
+export const LATENCY_LADDER_MS = [
+  5, 10, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750, 1000, 1500, 2000, 3000, 5000, 10000,
+]
+
+export interface SLOBudget {
+  total: number
+  good: number
+  bad: number
+  sli: number
+  allowed: number
+  remaining: number
+  /** 1 is untouched, 0 spent, negative overspent. It is not clamped: how far
+   *  past the budget is matters. */
+  remaining_fraction: number
+  /** The average over the objective's own window — exactly 1 minus the
+   *  remaining fraction — as opposed to the last hour. */
+  window_burn_rate: number
+  current_burn_rate: number
+  exhausted_in?: string
+  exhausted_at?: string
+  summary: string
+}
+
+export interface SLO {
+  id: number
+  name: string
+  service: string
+  environment: string
+  operation?: string
+  kind: SLOKind
+  latency_threshold_ms?: number
+  /** A fraction, not a percentage: 0.999. */
+  objective: number
+  window_days: number
+  enabled: boolean
+  budget?: SLOBudget
+}
+
+export interface BurndownPoint {
+  timestamp: string
+  total: number
+  good: number
+  bad: number
+  remaining_fraction: number
+}
+
+export interface Burndown {
+  slo: SLO
+  range: TimeRangeJSON
+  step_seconds: number
+  allowed: number
+  points: BurndownPoint[]
+}
+
+export function getSLOs(signal?: AbortSignal): Promise<{ slos: SLO[] | null }> {
+  return apiGet<{ slos: SLO[] | null }>('/slos', signal ? { signal } : {})
+}
+
+export function getSLO(id: number, signal?: AbortSignal): Promise<SLO> {
+  return apiGet<SLO>(`/slos/${id}`, signal ? { signal } : {})
+}
+
+export type SLOInput = Omit<SLO, 'id' | 'budget'>
+
+export function createSLO(objective: SLOInput): Promise<SLO> {
+  return apiPost<SLO>('/slos', objective)
+}
+
+export function updateSLO(id: number, objective: SLOInput): Promise<SLO> {
+  return apiPut<SLO>(`/slos/${id}`, objective)
+}
+
+export function deleteSLO(id: number): Promise<void> {
+  return apiDelete<void>(`/slos/${id}`)
+}
+
+export function getBurndown(id: number, signal?: AbortSignal): Promise<Burndown> {
+  return apiGet<Burndown>(`/slos/${id}/burndown`, signal ? { signal } : {})
 }

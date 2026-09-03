@@ -495,6 +495,95 @@ notification that failed silently is indistinguishable from one nobody read.
 All of these need the control-plane database. Without PostgreSQL they answer
 503.
 
+### `GET|POST /api/v1/slos` — `slo:read` / `slo:write`
+
+The objectives. Every row in the list carries its budget, because ranking by
+what is left is the only reason to open the list during an incident, and a
+budget per request would make ranking cost a request per row.
+
+```json
+{
+  "slos": [
+    {
+      "id": 3,
+      "name": "checkout availability",
+      "service": "checkout",
+      "environment": "production",
+      "kind": "availability",
+      "objective": 0.999,
+      "window_days": 30,
+      "enabled": true,
+      "budget": {
+        "total": 1000000, "good": 999750, "bad": 250,
+        "sli": 0.99975,
+        "allowed": 1000, "remaining": 750, "remaining_fraction": 0.75,
+        "window_burn_rate": 0.25, "current_burn_rate": 6,
+        "exhausted_in": "90h0m0s",
+        "exhausted_at": "2026-09-08T06:00:00Z",
+        "summary": "75.00% of the budget left, burning at 6.0x"
+      }
+    }
+  ]
+}
+```
+
+`objective` is a fraction, never a percentage. `kind` is `availability` or
+`latency`; a latency objective also carries `latency_threshold_ms`, which
+**must be one of** 5, 10, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750,
+1000, 1500, 2000, 3000, 5000, 10000. Anything else is a 400 naming the ladder:
+the counts are pre-aggregated per minute against exactly these bounds, and
+snapping silently to the nearest one would change the promise without saying so.
+
+`remaining_fraction` is not clamped. Negative means the budget was overspent,
+and by how much — "40 minutes past a 43-minute budget" is the true statement.
+
+The two burn rates are from different windows on purpose. `window_burn_rate` is
+the average over the objective's own window and is exactly `1 -
+remaining_fraction`; `current_burn_rate` is the last hour, and it is the one the
+projection uses. Deriving both from one window would be circular, and no
+projection could ever fire.
+
+`exhausted_in` and `exhausted_at` are absent when the current rate is one the
+window absorbs (at or below 1), and when the budget is already spent — there is
+no "when" left to project.
+
+### `GET|PUT|DELETE /api/v1/slos/{id}`
+
+`slo:read` to read, `slo:write` to change. The single read carries the same
+budget the list does. An objective about a service outside the caller's scope
+is a 404 rather than a 403, so the API does not confirm that it exists.
+
+### `GET /api/v1/slos/{id}/burndown` — `slo:read`
+
+The budget across the objective's window, in 720 buckets — so a one-day
+objective and a thirty-day one both draw smoothly.
+
+```json
+{
+  "slo": { "id": 3, "name": "checkout availability" },
+  "range": { "from": "2026-08-05T00:00:00Z", "to": "2026-09-04T00:00:00Z" },
+  "step_seconds": 3600,
+  "allowed": 1000,
+  "points": [
+    { "timestamp": "…", "total": 1400, "good": 1400, "bad": 0, "remaining_fraction": 1 },
+    { "timestamp": "…", "total": 1390, "good": 1290, "bad": 100, "remaining_fraction": 0.9 }
+  ]
+}
+```
+
+`remaining_fraction` is a running total: the allowance minus everything spent
+before that bucket. A clean bucket does not refill it — a budget is spent, not
+borrowed — which is what makes the line's shape say whether an incident was
+survived or is still being paid for.
+
+### `slo_burn` alert rules
+
+A `slo_burn` rule takes `slo_id` instead of a service and a definition, and
+ignores its own `for_seconds`: the short window of each burn pair is already
+that delay. The pairs are fixed — 14.4x over 1h/5m, 6x over 6h/30m, 3x over
+1d/2h and 1x over 3d/6h — and both windows of a pair must exceed the factor
+before anything is said.
+
 ### `GET /api/v1/stream` — `telemetry:read`
 
 Live updates as server-sent events. One way, so SSE rather than a socket: the

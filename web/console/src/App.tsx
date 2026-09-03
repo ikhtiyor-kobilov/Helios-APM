@@ -10,6 +10,7 @@ import { ServiceMap } from './routes/ServiceMap'
 import { Traces } from './routes/Traces'
 import { Changes } from './routes/Changes'
 import { Alerts } from './routes/Alerts'
+import { SLOs } from './routes/SLOs'
 import { TraceDetail } from './routes/TraceDetail'
 import { ServiceDetail } from './routes/ServiceDetail'
 import { Setup } from './routes/Setup'
@@ -52,6 +53,7 @@ export function App() {
           <Route path="traces" element={<Traces />} />
           <Route path="changes" element={<Changes />} />
           <Route path="alerts" element={<Alerts />} />
+          <Route path="slos" element={<SLOs />} />
           <Route path="traces/:traceId" element={<TraceDetail />} />
           {/* The list of services is the index; a named one is its own page. */}
           <Route path="services" element={<Navigate to="/" replace />} />

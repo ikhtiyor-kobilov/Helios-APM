@@ -81,6 +81,17 @@ const items: Item[] = [
     ),
   },
   {
+    to: '/slos',
+    label: 'SLOs',
+    permission: 'slo:read',
+    icon: (
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M2 12.6A6.4 6.4 0 1 1 14 12.6" />
+        <path d="M8 12.4 11.4 6" />
+      </svg>
+    ),
+  },
+  {
     to: '/setup',
     label: 'Quick setup',
     icon: (
