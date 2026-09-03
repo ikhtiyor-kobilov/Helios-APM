@@ -43,6 +43,7 @@ multi-tenancy each have a seam in the code, and none of them is half-finished.
 | 9 | Hardening, performance, docs | done |
 | 10 | Identity, RBAC, service scoping, audit log | done |
 | 11 | Admin panel, service registry, quick setup onboarding | done |
+| 12 | Alerting, notifications, Telegram with inline Ack and Silence | done |
 
 ## Quick start
 
@@ -101,7 +102,7 @@ app then calls its own origin, and works at whatever address it is published on
 bundle or a CORS entry added per address. Port `8080` stays the API-only surface
 for scrape jobs and `curl`.
 
-Six views, reading the API below:
+Seven views, reading the API below:
 
 | View | What it shows |
 |------|---------------|
@@ -111,6 +112,7 @@ Six views, reading the API below:
 | Traces | the trace list, filterable by service and status |
 | Trace waterfall | one trace: every span in time and depth, with the attributes behind a slow or failed call |
 | Changes | the deploy and config timeline, grouped by day, filterable by kind |
+| Alerts | what is firing, the cause frozen when it fired, and the silences in force |
 
 The window, the environment, the refresh interval, the selected node and the
 selected span all live in the query string, so the useful artefact of any view
@@ -209,6 +211,15 @@ POST /api/v1/rca                      ranked causes, with the evidence for each
 GET /api/v1/changes                   the deploy and config timeline
 POST /api/v1/ingest/changes           record what a pipeline just did
 GET /api/v1/stream                    live updates, as server-sent events
+
+GET  /api/v1/alerts                   firing and recent alerts
+POST /api/v1/alerts/{fp}/ack          acknowledge one, by fingerprint
+GET  /api/v1/alerts/{fp}/cause        the RCA snapshot taken when it fired
+GET|POST /api/v1/alert-rules          rules; PUT|DELETE on /alert-rules/{id}
+GET|POST /api/v1/silences             silences; DELETE on /silences/{id}
+GET|POST /api/v1/channels             channels; PUT|DELETE on /channels/{id}
+POST /api/v1/channels/{id}/test       send a real message now
+GET  /api/v1/notifications            delivery receipts, one row per attempt
 ```
 
 Every endpoint takes `from` and `to` (RFC 3339 or a Unix timestamp) and `env`,
@@ -258,6 +269,49 @@ curl -N 'localhost:8080/api/v1/stream'
 ```
 
 Full parameter, error and streaming reference: [`docs/api.md`](docs/api.md).
+
+## Alerting
+
+A rule fires when its condition holds for its whole `for` window: one scrape
+over a bound is a spike, five minutes over it is a problem. Three kinds are
+evaluated today — a `threshold` on a metric, a `baseline_deviation` from the
+band the Holt-Winters model predicts, and a `heartbeat` for a service that was
+reporting and stopped, which is the failure a threshold cannot see. `slo_burn`
+is in the schema and refused by the evaluator until phase 13 fills
+`internal/slo/`.
+
+The state machine is `ok → pending → firing → resolved`, and only the firing
+transition notifies. What keeps that survivable is everything around it:
+
+- **Deduplication** by a fingerprint over rule, service, environment and
+  operation, so a condition re-evaluated every 30 seconds updates one row
+  rather than sending a message every 30 seconds.
+- **Grouping** of alerts that fire together and share their group labels: a
+  deploy that breaks six services is one incident to a human.
+- **Silences** with a matcher, a reason, an author and an expiry — and a weekly
+  recurrence for the batch job that always spikes at 02:00. Nothing is silenced
+  forever by accident.
+- **Escalation** to a second set of channels when nobody acknowledges in time,
+  which stops on acknowledgement or resolution and never on repetition.
+- **The cause**, frozen at the moment the alert fired. By the time somebody
+  opens it the telemetry has moved on, and what fired it is the question.
+
+**Telegram** is the first-class channel, because it is the one that works on
+the device an engineer actually has at 03:00. It uses long polling rather than
+a webhook: `getUpdates` needs no inbound port, no public DNS name and no TLS
+certificate, none of which a self-hosted install behind NAT can assume. The
+message carries the RCA summary and inline **Acknowledge**, **Silence 1h** and
+**Open** buttons, and is edited in place when somebody taps one, so a group
+chat shows who acknowledged instead of accumulating replies. A tap is recorded
+as the Telegram user who made it, not as a HELIOS account: claiming otherwise
+would put a name in the audit log that nobody proved. Webhook, Slack and email
+share the same queue, retry policy and receipts.
+
+Channels, rules and silences are stored in PostgreSQL and edited in the
+console, not in `.env` — a bot token in an environment file ends up in every
+`docker compose config` and every backup. The evaluator runs inside `helios
+serve` on a 30-second ticker, holding a PostgreSQL advisory lock so two API
+replicas cannot both evaluate and both notify.
 
 ## Why, not just what
 
@@ -389,6 +443,8 @@ make bench   # the per-span and per-question paths, for comparison
 | `internal/api/` | REST handlers, routing, request validation |
 | `internal/storage/` | ClickHouse and PostgreSQL, plus shared migrations |
 | `internal/intelligence/` | baseline, change-point, correlation, RCA |
+| `internal/alerting/` | rule kinds, the state machine, silences, grouping, the evaluator |
+| `internal/notify/` | delivery channels: Telegram, webhook, Slack, email |
 | `web/console/` | React 19 + Vite console; `make console` embeds it into `cmd/helios` |
 | `web/landing/` | marketing site |
 | `demo/` | instrumented microservices, load generator, chaos injector |

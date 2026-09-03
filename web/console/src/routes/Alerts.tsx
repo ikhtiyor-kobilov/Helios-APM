@@ -280,13 +280,18 @@ function CausePanel({ fingerprint }: { fingerprint: string }) {
   }
   const result = cause.data
   if (!result) return null
+  // An alert that fired with nothing to analyse is stored as an empty snapshot,
+  // and the endpoint answers `{}`. Saying so beats an empty box.
+  if (!result.narrative && (result.causes ?? []).length === 0) {
+    return <p className="alert-cause-empty">No cause was recorded when this alert fired.</p>
+  }
 
   return (
     <div className="alert-cause">
       <p className="alert-narrative">{result.narrative}</p>
-      {result.causes.length > 0 && (
+      {(result.causes ?? []).length > 0 && (
         <ol className="alert-causes">
-          {result.causes.slice(0, 3).map((item, index) => (
+          {(result.causes ?? []).slice(0, 3).map((item, index) => (
             <li key={`${item.kind}-${item.service ?? ''}-${item.operation ?? ''}-${index}`}>
               <span className="num alert-score">{item.score.toFixed(2)}</span>
               {item.summary}

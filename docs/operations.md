@@ -265,6 +265,101 @@ exists for the local development loop and the integration suite, the API logs a
 warning on every start while it is set, and it is not a supported production
 setting.
 
+## Alerting
+
+The evaluator runs inside `helios serve` — one goroutine on a 30-second ticker,
+not a second binary. It holds a PostgreSQL advisory lock, so running two API
+replicas is safe: exactly one of them evaluates, the other logs that the lock is
+held and carries on serving. Which one has it does not matter, and losing it is
+a log line rather than an error.
+
+Nothing about alerting is configured in `.env`. Rules, channels and silences
+live in PostgreSQL and are edited in the console, because a bot token in an
+environment file ends up in every `docker compose config`, every backup and
+every screen share.
+
+### Setting up Telegram
+
+1. Talk to [@BotFather](https://t.me/BotFather), `/newbot`, and keep the token.
+2. Add the bot to the group that should receive alerts, and — if it is a group
+   rather than a direct chat — make it an administrator, or Telegram will not
+   deliver its messages.
+3. Get the chat ID: send one message in the group, then
+   `curl 'https://api.telegram.org/bot<TOKEN>/getUpdates'` and read
+   `result[].message.chat.id`. A group ID is negative (`-1001234567890`).
+4. Administration → Channels → add a `telegram` channel with the token and the
+   chat ID, then press **Send test**. The failure message is the point of that
+   button: `chat not found` means step 2 was skipped, `Unauthorized` means the
+   token is wrong.
+5. Administration → Settings → `console_url`: the address the **Open** button in
+   a message points at. With it empty the button is not shown, which is better
+   than a link that does not work.
+
+HELIOS long-polls `getUpdates` rather than registering a webhook, so it needs no
+inbound port, no public DNS name and no TLS certificate. One poller runs per
+enabled Telegram channel, reconciled on a timer, so a bot configured from the
+console starts answering without a restart.
+
+A tap on **Acknowledge** or **Silence 1h** is recorded as the Telegram user who
+made it — recorded as `telegram:<username>` — not as a HELIOS account, unless an operator has
+linked the two. Putting an unproven name in the audit log would be worse than a
+vague one.
+
+### Writing a rule
+
+Administration → Alert rules. A rule needs a service, a condition, a `for`
+window and at least one channel; a rule with no channel fires into nothing and
+the form says so.
+
+- **Threshold** — the rule everybody writes first. `latency_p99 > 1000` on
+  `checkout`, `for` 300 seconds.
+- **Baseline deviation** — fires when the metric leaves the band the
+  Holt-Winters model predicts, which catches "slower than this service normally
+  is at 3pm on a Tuesday". Needs a few days of history to be worth anything.
+- **Heartbeat** — fires when a service that was reporting stops. This is the
+  failure a threshold cannot see: no data means no metric to breach.
+
+`slo_burn` is in the schema and refused by the evaluator until phase 13.
+
+Start with `for` at five minutes and severity at `warning`. A rule that pages
+on one bad scrape is a rule somebody will silence permanently within a week,
+which is worse than not having written it.
+
+### Silences and maintenance windows
+
+Every silence carries a matcher, a reason, an author and an expiry. The author
+comes from the credential and the reason is required — a silence nobody can
+explain next week is how an outage goes unnoticed for a quarter, and nothing is
+silenced forever by accident.
+
+From the Alerts page, **Silence** on a row defaults to silencing that *rule*,
+not the whole service: silencing the service during one bad deploy also
+silences every other rule watching it.
+
+For the batch job that always spikes latency at 02:00, create a silence with
+`recurrence: "weekly"`, the weekdays and a daily window (`POST /api/v1/silences`
+— see `docs/api.md`). A recurring silence is the honest form of "this is normal
+at this hour"; disabling the rule outright loses it for the other 23.
+
+### When a notification does not arrive
+
+Administration → Channels lists the recent deliveries, one row per attempt with
+the status and the last error. Work down this list:
+
+1. Is the alert firing, or still `pending`? Only the firing transition
+   notifies, and a rule with a five-minute `for` window is silent for five
+   minutes by design.
+2. Is it silenced? The Alerts page names the silence and its author on the row.
+3. Did the delivery fail? The receipt carries the channel's own error.
+4. Did the rule have a channel at all? Administration → Alert rules shows the
+   channels per rule, and `—` means nobody was ever going to hear about it.
+5. Is PostgreSQL up? Alerting is entirely control-plane; without it the
+   endpoints answer 503 and the evaluator does not run.
+
+Escalation delivers a second time to the escalation channels when nobody
+acknowledges within `escalate_after_seconds`. It stops on acknowledgement or
+resolution, never on repetition.
+
 ## Security posture
 
 - Every endpoint but `/api/v1/health` requires a session or an API key, and
@@ -291,3 +386,7 @@ setting.
   nothing else.
 - Profiling is off unless configured, and cannot share a port with a public
   listener.
+- A notification channel's secrets — a bot token, an SMTP password, a webhook
+  secret — are never returned by any endpoint and are redacted in every log
+  line. Any config key containing `token`, `password`, `secret` or `key` is
+  treated as one, so a new channel kind fails closed rather than leaking.
