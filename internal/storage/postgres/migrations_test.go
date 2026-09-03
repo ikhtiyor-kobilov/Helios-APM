@@ -72,6 +72,37 @@ func TestMigrations_OnboardingSchemaIsPresent(t *testing.T) {
 	}
 }
 
+func TestMigrations_AlertingSchemaIsPresent(t *testing.T) {
+	var found string
+	for _, m := range parsedMigrations(t) {
+		if m.Version == 4 {
+			found = strings.Join(m.Statements, ";\n")
+			break
+		}
+	}
+	if found == "" {
+		t.Fatal("migration 004 is missing: the evaluator has nowhere to keep alert state")
+	}
+
+	for _, table := range []string{
+		"alert_state", "silences", "alert_rule_channels", "notification_deliveries",
+		"oncall_rotas", "oncall_shifts",
+	} {
+		if !strings.Contains(found, "CREATE TABLE IF NOT EXISTS "+table) {
+			t.Errorf("migration 004 does not create %s", table)
+		}
+	}
+	// Phase 0's constraints predate the rule kinds and channels that were
+	// decided later; a rule kind the evaluator implements but the schema
+	// refuses is a rule nobody can save.
+	if !strings.Contains(found, "'heartbeat'") {
+		t.Error("migration 004 does not widen alert_rules.kind to allow heartbeat")
+	}
+	if !strings.Contains(found, "'telegram'") {
+		t.Error("migration 004 does not widen notification_channels.kind to allow telegram")
+	}
+}
+
 // TestMigrations_AreAdditive is a guard rather than a schema assertion. The
 // migrator checksums what it applied, so a destructive statement slipped into
 // this directory would run once against production and be unrecoverable. A

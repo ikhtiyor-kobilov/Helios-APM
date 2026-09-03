@@ -19,6 +19,12 @@ type Alert struct {
 	Rule  Rule
 	// Silenced carries the silence that suppressed this alert, when one did.
 	Silenced *Silence
+	// Runbook is the URL the service registry holds for this service, copied
+	// in by the runner. It is on the alert rather than looked up at render
+	// time so the message and the API answer from the same fact.
+	Runbook string
+	// Cause is the RCA narrative as it stood when the alert fired.
+	Cause string
 }
 
 // Group is a set of alerts delivered together.

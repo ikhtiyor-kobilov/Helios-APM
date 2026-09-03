@@ -1,0 +1,534 @@
+package alerting
+
+import (
+	"context"
+	"encoding/json"
+	"log/slog"
+	"sync"
+	"time"
+
+	"github.com/helios-io/helios/internal/intelligence/baseline"
+	"github.com/helios-io/helios/internal/model"
+	"github.com/helios-io/helios/internal/notify"
+)
+
+// The loop. It ticks, reads what the span store says about every service,
+// applies the rules, stores the new state and delivers what changed.
+//
+// It runs inside `helios serve` rather than as a second binary: it reads the
+// same two stores the API does, and a separate deployable would double the
+// operational surface for one goroutine. What that costs is the possibility of
+// two replicas both evaluating, which the advisory lock removes.
+
+// Series is the telemetry side of an evaluation.
+type Series interface {
+	Services(ctx context.Context, f model.ServiceFilter) ([]model.ServiceSummary, error)
+	RED(ctx context.Context, f model.REDFilter) (model.REDSeries, error)
+}
+
+// Analyzer produces the "likely cause" line. Optional: without it an alert
+// still says what broke, just not what probably caused it.
+type Analyzer interface {
+	Analyze(ctx context.Context, req model.RCARequest) (model.RCAResult, error)
+}
+
+// Channels supplies the delivery destinations.
+type Channels interface {
+	Channels(ctx context.Context) ([]notify.Channel, error)
+}
+
+// Runbooks is the service registry, used for the runbook link in a message.
+// Optional.
+type Runbooks interface {
+	RegistryEntry(ctx context.Context, service, environment string) (model.ServiceRegistryEntry, error)
+}
+
+// Lock is the guarantee that exactly one process evaluates.
+type Lock interface {
+	// Acquire reports whether this process now holds the lock. It is called
+	// every tick: a process that lost it must stop evaluating, and one that
+	// starts while another holds it must be able to take over later.
+	Acquire(ctx context.Context) (bool, error)
+	Release(ctx context.Context) error
+}
+
+// Writer is the write half of the store the runner needs on top of Store,
+// separated so the read-only fake in a test stays small.
+type Writer interface {
+	AcknowledgeAlert(ctx context.Context, fingerprint, by string, at time.Time) (State, error)
+	CreateSilence(ctx context.Context, s Silence, authorUserID int64) (Silence, error)
+}
+
+// RunnerOptions configures the loop.
+type RunnerOptions struct {
+	Store    Store
+	Writer   Writer
+	Series   Series
+	Channels Channels
+	Dispatch *notify.Dispatcher
+	RCA      Analyzer
+	Runbooks Runbooks
+	Lock     Lock
+	Logger   *slog.Logger
+	// ConsoleURL is what the Open button points at. Empty drops the button
+	// rather than rendering a dead link.
+	ConsoleURL string
+	// Interval is how often rules are evaluated. Thirty seconds is a
+	// compromise: fast enough that a `for` of two minutes means what it says,
+	// slow enough that the span store is queried twice a minute rather than
+	// per second.
+	Interval time.Duration
+	// Window is how much history each evaluation reads. It is wider than the
+	// interval so a rollup that has not finished merging does not read as a
+	// service falling silent.
+	Window time.Duration
+	Now    func() time.Time
+}
+
+const (
+	defaultInterval = 30 * time.Second
+	defaultWindow   = 5 * time.Minute
+	// baselineWindow is how much history a deviation rule fits against, and
+	// baselineStep is its resolution. Twelve hours at five minutes is 144
+	// points: enough for the daily shape to appear, small enough to fit and
+	// forecast in microseconds.
+	baselineWindow = 12 * time.Hour
+	baselineStep   = 5 * time.Minute
+)
+
+// Runner evaluates rules and delivers what changed.
+type Runner struct {
+	opts   RunnerOptions
+	logger *slog.Logger
+	now    func() time.Time
+
+	mu        sync.Mutex
+	holdsLock bool
+}
+
+func NewRunner(opts RunnerOptions) *Runner {
+	if opts.Logger == nil {
+		opts.Logger = slog.Default()
+	}
+	if opts.Interval <= 0 {
+		opts.Interval = defaultInterval
+	}
+	if opts.Window <= 0 {
+		opts.Window = defaultWindow
+	}
+	if opts.Now == nil {
+		opts.Now = time.Now
+	}
+	return &Runner{opts: opts, logger: opts.Logger, now: func() time.Time { return opts.Now().UTC() }}
+}
+
+// Run evaluates until the context ends.
+func (r *Runner) Run(ctx context.Context) {
+	ticker := time.NewTicker(r.opts.Interval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			if r.opts.Lock != nil && r.heldLock() {
+				if err := r.opts.Lock.Release(context.WithoutCancel(ctx)); err != nil {
+					r.logger.Warn("evaluator lock could not be released", "error", err)
+				}
+			}
+			return
+		case <-ticker.C:
+			if err := r.Tick(ctx); err != nil {
+				r.logger.Error("alert evaluation failed", "error", err)
+			}
+		}
+	}
+}
+
+// Tick is one evaluation round. It is exported so a test drives it directly
+// rather than waiting for a ticker.
+func (r *Runner) Tick(ctx context.Context) error {
+	if !r.claim(ctx) {
+		return nil
+	}
+	now := r.now()
+
+	rules, err := r.opts.Store.EnabledRules(ctx)
+	if err != nil {
+		return err
+	}
+	if len(rules) == 0 {
+		return nil
+	}
+	states, err := r.opts.Store.AlertStates(ctx)
+	if err != nil {
+		return err
+	}
+	silences, err := r.opts.Store.ActiveSilences(ctx, now)
+	if err != nil {
+		return err
+	}
+
+	// One query for every service, reused by every rule that names one. A
+	// query per rule would make an instance with fifty rules issue fifty
+	// identical reads a minute.
+	summaries, err := r.opts.Series.Services(ctx, model.ServiceFilter{
+		Range: model.TimeRange{From: now.Add(-r.opts.Window), To: now},
+	})
+	if err != nil {
+		return err
+	}
+	byService := make(map[string]model.ServiceSummary, len(summaries))
+	for _, summary := range summaries {
+		byService[summary.Name] = summary
+	}
+
+	var (
+		firing     []Alert
+		resolved   []Alert
+		escalating []Alert
+	)
+	for _, rule := range rules {
+		sample := r.sample(ctx, rule, byService, now)
+		breach := rule.Evaluate(sample, now)
+		if breach.Err != nil {
+			// A rule that cannot be evaluated is visibly broken rather than
+			// quietly never firing.
+			r.logger.Warn("rule could not be evaluated", "rule", rule.Name, "error", breach.Err)
+			continue
+		}
+
+		fingerprint := Fingerprint(rule.ID, sample.Service, sample.Environment, sample.Operation)
+		previous := states[fingerprint]
+		previous.Fingerprint = fingerprint
+		previous.Service, previous.Environment, previous.Operation = sample.Service, sample.Environment, sample.Operation
+
+		decision := rule.Step(previous, breach, now)
+		alert := Alert{State: decision.State, Rule: rule}
+
+		var snapshot []byte
+		if decision.Notify == NotifyFiring {
+			// Taken at the moment it fires, and frozen: the telemetry this was
+			// computed from ages out, and a postmortem read next month still
+			// needs the evidence.
+			snapshot, alert.Cause = r.analyze(ctx, rule, sample, now)
+		}
+		if err := r.opts.Store.SaveAlertState(ctx, decision.State, snapshot); err != nil {
+			r.logger.Error("alert state could not be stored", "rule", rule.Name, "error", err)
+			continue
+		}
+		if decision.Notify == NotifyNone {
+			continue
+		}
+
+		if silence, ok := FirstSilencing(silences, decision.State, rule, now); ok {
+			r.logger.Info("notification suppressed by a silence",
+				"rule", rule.Name, "service", sample.Service, "reason", silence.Reason)
+			continue
+		}
+		alert.Runbook = r.runbook(ctx, sample)
+
+		switch decision.Notify {
+		case NotifyFiring:
+			firing = append(firing, alert)
+		case NotifyResolved:
+			resolved = append(resolved, alert)
+		case NotifyEscalation:
+			escalating = append(escalating, alert)
+		}
+	}
+
+	r.deliver(ctx, firing, NotifyFiring, now)
+	r.deliver(ctx, resolved, NotifyResolved, now)
+	r.deliver(ctx, escalating, NotifyEscalation, now)
+	return nil
+}
+
+// sample assembles what one rule needs to be evaluated.
+func (r *Runner) sample(ctx context.Context, rule Rule, byService map[string]model.ServiceSummary, now time.Time) Sample {
+	sample := Sample{
+		Service:     rule.Service,
+		Environment: rule.Environment,
+		Operation:   rule.Operation,
+		At:          now,
+	}
+
+	summary, ok := byService[rule.Service]
+	if !ok {
+		sample.Missing = true
+		return sample
+	}
+	sample.LastSeen = summary.LastSeen
+	sample.Value = metricValue(rule.Definition.Metric, summary.RED)
+	// A rollup with no calls in the window has no latency and no error rate;
+	// reading its zeroes as measurements is how a quiet service pages somebody.
+	sample.Missing = summary.Calls == 0
+
+	if rule.Kind == KindBaselineDeviation && !sample.Missing {
+		sample.Baseline = r.fitBaseline(ctx, rule, now)
+	}
+	return sample
+}
+
+func metricValue(metric Metric, red model.RED) float64 {
+	switch metric {
+	case MetricLatencyP99:
+		return float64(red.Latency.P99)
+	case MetricLatencyP50:
+		return float64(red.Latency.P50)
+	case MetricErrorRate:
+		return red.ErrorRate
+	case MetricRate:
+		return red.CallsPerSec
+	default:
+		return 0
+	}
+}
+
+// fitBaseline fits a seasonal model to the recent series.
+//
+// It is fitted per evaluation rather than stored, which costs one query and a
+// linear fit per deviation rule per tick. The alternative — the baseline_models
+// table — is a background refit job and a staleness question, and phase 12 does
+// not need one to answer "is this abnormal now".
+func (r *Runner) fitBaseline(ctx context.Context, rule Rule, now time.Time) *Band {
+	series, err := r.opts.Series.RED(ctx, model.REDFilter{
+		Service:     rule.Service,
+		Operation:   rule.Operation,
+		Environment: rule.Environment,
+		Range:       model.TimeRange{From: now.Add(-baselineWindow), To: now},
+		Step:        baselineStep,
+	})
+	if err != nil {
+		r.logger.Warn("baseline series could not be read", "rule", rule.Name, "error", err)
+		return nil
+	}
+
+	values := make([]float64, 0, len(series.Points))
+	for _, point := range series.Points {
+		if point.Calls == 0 {
+			continue
+		}
+		values = append(values, metricValue(rule.Definition.Metric, point.RED))
+	}
+	// A day's shape needs a day's points. Fewer than two seasons and the fit
+	// describes noise, so no band is reported and the rule stays quiet.
+	seasonLength := int(time.Hour / baselineStep)
+	if len(values) < 2*seasonLength {
+		return nil
+	}
+
+	// Named fitted, not model: the model package is imported here under that
+	// name and shadowing it is how the next edit to this function breaks.
+	fitted, err := baseline.Fit(values, seasonLength)
+	if err != nil {
+		return nil
+	}
+	forecast := fitted.Forecast(1)
+	if len(forecast) == 0 {
+		return nil
+	}
+	return &Band{Expected: forecast[0], StdDev: fitted.ResidualStdDev}
+}
+
+func (r *Runner) analyze(ctx context.Context, rule Rule, sample Sample, now time.Time) ([]byte, string) {
+	if r.opts.RCA == nil || sample.Service == "" {
+		return nil, ""
+	}
+
+	result, err := r.opts.RCA.Analyze(ctx, model.RCARequest{
+		Symptom: model.RCASymptom{
+			Service:   sample.Service,
+			Operation: sample.Operation,
+			Metric:    rcaMetric(rule.Definition.Metric),
+		},
+		Environment: sample.Environment,
+		Range:       model.TimeRange{From: now.Add(-time.Hour), To: now},
+	})
+	if err != nil {
+		r.logger.Warn("root cause analysis failed for an alert", "rule", rule.Name, "error", err)
+		return nil, ""
+	}
+
+	snapshot, err := json.Marshal(result)
+	if err != nil {
+		return nil, result.Narrative
+	}
+	return snapshot, result.Narrative
+}
+
+// rcaMetric maps a rule's metric onto the analyzer's vocabulary. A heartbeat
+// has no metric of its own, so it asks about error rate — the question "what
+// else changed when this went quiet" is the useful one.
+func rcaMetric(metric Metric) model.MetricKind {
+	if metric == "" {
+		return model.MetricKind(MetricErrorRate)
+	}
+	return model.MetricKind(metric)
+}
+
+func (r *Runner) runbook(ctx context.Context, sample Sample) string {
+	if r.opts.Runbooks == nil || sample.Service == "" {
+		return ""
+	}
+	entry, err := r.opts.Runbooks.RegistryEntry(ctx, sample.Service, sample.Environment)
+	if err != nil {
+		return ""
+	}
+	return entry.RunbookURL
+}
+
+// deliver groups what changed and sends one message per group.
+func (r *Runner) deliver(ctx context.Context, alerts []Alert, notification Notification, now time.Time) {
+	if len(alerts) == 0 || r.opts.Dispatch == nil || r.opts.Channels == nil {
+		return
+	}
+
+	channels, err := r.opts.Channels.Channels(ctx)
+	if err != nil {
+		r.logger.Error("channels could not be read", "error", err)
+		return
+	}
+	byID := make(map[int64]notify.Channel, len(channels))
+	for _, channel := range channels {
+		byID[channel.ID] = channel
+	}
+
+	var onCall []string
+	if names, err := r.opts.Store.OnCallAt(ctx, now); err == nil {
+		onCall = names
+	}
+
+	for _, group := range GroupAlerts(alerts) {
+		targets := r.targets(group, byID, notification)
+		if len(targets) == 0 {
+			// A rule with no channel is a rule that fires into nothing. It is
+			// worth saying out loud, because the state is stored and the
+			// console will show it firing while nobody was told.
+			r.logger.Warn("an alert fired with no channel to deliver it",
+				"group", group.Title(), "notification", notification)
+			continue
+		}
+		message := Render(group, notification, r.opts.ConsoleURL, onCall, causeOf(group))
+		if err := r.opts.Dispatch.Dispatch(ctx, targets, message, string(notification), group.Key); err != nil {
+			r.logger.Warn("alert notification failed", "group", group.Title(), "error", err)
+		}
+	}
+}
+
+// targets is the union of the channels every rule in the group names.
+// Escalation goes to the escalation channels instead: escalating to the chat
+// that already ignored the alert is not escalation.
+func (r *Runner) targets(group Group, byID map[int64]notify.Channel, notification Notification) []notify.Channel {
+	seen := make(map[int64]struct{}, 4)
+	targets := make([]notify.Channel, 0, 4)
+
+	for _, alert := range group.Alerts {
+		ids := alert.Rule.ChannelIDs
+		if notification == NotifyEscalation && len(alert.Rule.EscalationChannelIDs) > 0 {
+			ids = alert.Rule.EscalationChannelIDs
+		}
+		for _, id := range ids {
+			if _, ok := seen[id]; ok {
+				continue
+			}
+			channel, ok := byID[id]
+			if !ok {
+				continue
+			}
+			seen[id] = struct{}{}
+			targets = append(targets, channel)
+		}
+	}
+	return targets
+}
+
+func causeOf(group Group) string {
+	for _, alert := range group.Alerts {
+		if alert.Cause != "" {
+			return alert.Cause
+		}
+	}
+	return ""
+}
+
+// claim reports whether this process may evaluate this tick.
+func (r *Runner) claim(ctx context.Context) bool {
+	if r.opts.Lock == nil {
+		return true
+	}
+
+	held, err := r.opts.Lock.Acquire(ctx)
+	if err != nil {
+		r.logger.Warn("evaluator lock could not be taken", "error", err)
+		return false
+	}
+
+	r.mu.Lock()
+	was := r.holdsLock
+	r.holdsLock = held
+	r.mu.Unlock()
+
+	// Logged on the edge only. Another replica holding the lock is the system
+	// working as designed, and saying so every thirty seconds would bury the
+	// lines that matter.
+	if was != held {
+		if held {
+			r.logger.Info("this process is now the alert evaluator")
+		} else {
+			r.logger.Info("another process is the alert evaluator; not evaluating here")
+		}
+	}
+	return held
+}
+
+func (r *Runner) heldLock() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.holdsLock
+}
+
+// --- callbacks ----------------------------------------------------------------
+
+var _ notify.CallbackHandler = (*Runner)(nil)
+
+// Acknowledge is the Telegram button. The actor is whatever the channel could
+// prove, which for Telegram is a Telegram name.
+func (r *Runner) Acknowledge(ctx context.Context, fingerprint, by string) error {
+	if r.opts.Writer == nil {
+		return nil
+	}
+	_, err := r.opts.Writer.AcknowledgeAlert(ctx, fingerprint, by, r.now())
+	return err
+}
+
+// Silence suppresses an alert's own series for a while. It is deliberately
+// narrow — this rule, this service — because a button pressed on a phone should
+// not be able to silence an instance.
+func (r *Runner) Silence(ctx context.Context, fingerprint, by string, d time.Duration) error {
+	if r.opts.Writer == nil {
+		return nil
+	}
+
+	states, err := r.opts.Store.AlertStates(ctx)
+	if err != nil {
+		return err
+	}
+	state, ok := states[fingerprint]
+	if !ok {
+		return model.ErrNotFound
+	}
+
+	now := r.now()
+	_, err = r.opts.Writer.CreateSilence(ctx, Silence{
+		Reason:      "silenced from a notification",
+		Author:      by,
+		Service:     state.Service,
+		Environment: state.Environment,
+		Operation:   state.Operation,
+		RuleID:      state.RuleID,
+		StartsAt:    now,
+		EndsAt:      now.Add(d),
+		Recurrence:  RecurrenceNone,
+	}, 0)
+	return err
+}
