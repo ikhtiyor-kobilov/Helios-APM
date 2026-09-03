@@ -3,6 +3,7 @@ package alerting
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"sync"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/helios-io/helios/internal/intelligence/baseline"
 	"github.com/helios-io/helios/internal/model"
 	"github.com/helios-io/helios/internal/notify"
+	"github.com/helios-io/helios/internal/slo"
 )
 
 // The loop. It ticks, reads what the span store says about every service,
@@ -24,6 +26,20 @@ import (
 type Series interface {
 	Services(ctx context.Context, f model.ServiceFilter) ([]model.ServiceSummary, error)
 	RED(ctx context.Context, f model.REDFilter) (model.REDSeries, error)
+}
+
+// Objectives is the SLO half of the control plane. Optional: without it a
+// slo_burn rule reports that it could not read its objective, which is visibly
+// broken rather than quietly silent.
+type Objectives interface {
+	SLO(ctx context.Context, id int64) (slo.Objective, error)
+}
+
+// SLIWindows counts good and total events over one window. It is separate from
+// Series because an SLI is not a RED series: it is a pair of counts against a
+// threshold, read from a rollup built for exactly this question.
+type SLIWindows interface {
+	SLIWindow(ctx context.Context, objective slo.Objective, from, to time.Time) (slo.Counts, error)
 }
 
 // Analyzer produces the "likely cause" line. Optional: without it an alert
@@ -68,8 +84,13 @@ type RunnerOptions struct {
 	Dispatch *notify.Dispatcher
 	RCA      Analyzer
 	Runbooks Runbooks
-	Lock     Lock
-	Logger   *slog.Logger
+	// Objectives and SLI are what slo_burn rules need. Both nil is a valid
+	// deployment — one with no SLOs — and the rules say so rather than
+	// pretending nothing is burning.
+	Objectives Objectives
+	SLI        SLIWindows
+	Lock       Lock
+	Logger     *slog.Logger
 	// ConsoleURL resolves the address the Open button points at. It is a
 	// function because the setting behind it is editable at runtime, and a
 	// value captured at start-up would send people to the old address until
@@ -185,6 +206,10 @@ func (r *Runner) Tick(ctx context.Context) error {
 		byService[summary.Name] = summary
 	}
 
+	// One evaluation per objective, not per rule: two rules watching the same
+	// SLO would otherwise issue the same seven window queries twice.
+	burns := r.burnStates(ctx, rules, now)
+
 	var (
 		firing     []Alert
 		resolved   []Alert
@@ -192,6 +217,18 @@ func (r *Runner) Tick(ctx context.Context) error {
 	)
 	for _, rule := range rules {
 		sample := r.sample(ctx, rule, byService, now)
+		if rule.Kind == KindSLOBurn {
+			sample.Burn = burns[rule.SLOID]
+			if state, ok := burns[rule.SLOID]; ok && state != nil {
+				// A burn rule is about a promise, and the promise names the
+				// service. Attributing the alert to the rule's own (often
+				// empty) service would produce a fingerprint nobody can group
+				// or scope.
+				sample.Service, sample.Environment = state.service, state.environment
+				sample.Operation = state.operation
+				sample.Missing = false
+			}
+		}
 		breach := rule.Evaluate(sample, now)
 		if breach.Err != nil {
 			// A rule that cannot be evaluated is visibly broken rather than
@@ -244,6 +281,82 @@ func (r *Runner) Tick(ctx context.Context) error {
 	r.deliver(ctx, resolved, NotifyResolved, now)
 	r.deliver(ctx, escalating, NotifyEscalation, now)
 	return nil
+}
+
+// burnStates evaluates every objective a slo_burn rule in this tick watches.
+//
+// The budget and the burn rates deliberately come from different windows: the
+// budget is the objective's own window to date, and the rates are the pairs.
+// Reading both from one window would be circular — see slo.Exhaustion.
+func (r *Runner) burnStates(ctx context.Context, rules []Rule, now time.Time) map[int64]*BurnState {
+	wanted := make(map[int64]bool)
+	for _, rule := range rules {
+		if rule.Kind == KindSLOBurn && rule.SLOID > 0 {
+			wanted[rule.SLOID] = true
+		}
+	}
+	if len(wanted) == 0 {
+		return nil
+	}
+	if r.opts.Objectives == nil || r.opts.SLI == nil {
+		r.logger.Warn("slo_burn rules exist but this process has no SLO source",
+			"objectives", len(wanted))
+		return nil
+	}
+
+	states := make(map[int64]*BurnState, len(wanted))
+	for id := range wanted {
+		objective, err := r.opts.Objectives.SLO(ctx, id)
+		if err != nil {
+			r.logger.Warn("objective could not be read", "slo", id, "error", err)
+			continue
+		}
+		counts := make(map[time.Duration]slo.Counts, len(slo.Durations()))
+		failed := false
+		for _, window := range slo.Durations() {
+			window := window
+			got, err := r.opts.SLI.SLIWindow(ctx, objective, now.Add(-window), now)
+			if err != nil {
+				r.logger.Warn("sli window could not be read", "slo", id, "window", window, "error", err)
+				failed = true
+				break
+			}
+			counts[window] = got
+		}
+		if failed {
+			continue
+		}
+
+		full, err := r.opts.SLI.SLIWindow(ctx, objective, now.Add(-objective.Window()), now)
+		if err != nil {
+			r.logger.Warn("slo window could not be read", "slo", id, "error", err)
+			continue
+		}
+		budget := slo.Compute(objective, full)
+
+		results := slo.Evaluate(objective, counts)
+		state := &BurnState{
+			Objective:   objective.Name,
+			service:     objective.Service,
+			environment: objective.Environment,
+			operation:   objective.Operation,
+		}
+		if worst, ok := slo.Worst(results); ok {
+			state.Breached = true
+			state.Rate = worst.LongRate
+			state.Summary = slo.Describe(objective, worst, budget)
+			state.Pair = fmt.Sprintf("%s %.1fx", worst.Window.Severity, worst.Window.Factor)
+		} else {
+			for _, result := range results {
+				if result.LongRate > state.Rate {
+					state.Rate = result.LongRate
+				}
+			}
+			state.Summary = slo.FormatBudget(budget, state.Rate)
+		}
+		states[id] = state
+	}
+	return states
 }
 
 // sample assembles what one rule needs to be evaluated.

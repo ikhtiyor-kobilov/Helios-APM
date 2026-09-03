@@ -158,6 +158,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		alerts     api.Alerts
 		notifier   api.Notifier
 		alertStore *postgres.AlertStore
+		sloStore   *postgres.SLOStore
 		dispatcher *notify.Dispatcher
 	)
 	if pgClient, err := postgres.Connect(connectCtx, cfg.Postgres); err != nil {
@@ -177,6 +178,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		settings = postgres.NewSettingsStore(pgClient)
 		ingestEvents = postgres.NewIngestStore(pgClient)
 		alertStore = postgres.NewAlertStore(pgClient)
+		sloStore = postgres.NewSLOStore(pgClient)
 
 		// One dispatcher, shared by the evaluator and the channel test
 		// endpoint: a test that took a different path would prove the wrong
@@ -259,6 +261,10 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 			Runbooks: registryStore,
 			Lock:     alertStore.EvaluatorLock(),
 			Logger:   logger,
+			// The two halves of a burn rule: the promise from the control
+			// plane, and the counts that judge it from the span store.
+			Objectives: sloStore,
+			SLI:        queries,
 			ConsoleURL: func(ctx context.Context) string {
 				if settingsStore == nil {
 					return ""

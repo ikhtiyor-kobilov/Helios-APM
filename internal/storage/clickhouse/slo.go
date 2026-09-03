@@ -159,3 +159,20 @@ func (q *Queries) SLISeries(ctx context.Context, f SLIFilter) ([]SLIPoint, error
 	}
 	return points, rows.Err()
 }
+
+// SLIWindow counts one window for one objective.
+//
+// It is the shape the alert evaluator needs — an objective and two instants,
+// rather than a filter it would have to assemble itself — so the alerting
+// package can depend on a two-method interface instead of on this one.
+func (q *Queries) SLIWindow(ctx context.Context, objective slo.Objective, from, to time.Time) (slo.Counts, error) {
+	index, _ := slo.LadderIndex(objective.LatencyThresholdMs)
+	return q.SLICounts(ctx, SLIFilter{
+		Range:       model.TimeRange{From: from, To: to},
+		Service:     objective.Service,
+		Operation:   objective.Operation,
+		Environment: objective.Environment,
+		Kind:        objective.Kind,
+		LadderIndex: index,
+	})
+}
