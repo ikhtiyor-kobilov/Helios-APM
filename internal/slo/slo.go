@@ -126,6 +126,12 @@ func (c Counts) Add(other Counts) Counts {
 	return Counts{Total: c.Total + other.Total, Good: c.Good + other.Good}
 }
 
+// Bucket is one time slice of an SLI: the counts, and when they were.
+type Bucket struct {
+	Timestamp time.Time
+	Counts
+}
+
 // Budget is the state of the allowance.
 type Budget struct {
 	Counts

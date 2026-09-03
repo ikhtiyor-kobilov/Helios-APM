@@ -18,6 +18,7 @@ import (
 	"github.com/helios-io/helios/internal/ingest"
 	"github.com/helios-io/helios/internal/model"
 	"github.com/helios-io/helios/internal/notify"
+	"github.com/helios-io/helios/internal/slo"
 )
 
 // Store is the read side the API depends on.
@@ -109,6 +110,23 @@ type Alerts interface {
 	Deliveries(ctx context.Context, limit int) ([]notify.Delivery, error)
 }
 
+// SLOs is the objective half of the control plane. Optional: without it the
+// SLO endpoints are not registered, exactly like every other control-plane
+// dependency here.
+type SLOs interface {
+	SLOs(ctx context.Context) ([]slo.Objective, error)
+	SLO(ctx context.Context, id int64) (slo.Objective, error)
+	SaveSLO(ctx context.Context, objective slo.Objective) (slo.Objective, error)
+	DeleteSLO(ctx context.Context, id int64) error
+}
+
+// SLI counts good and total events. It is the span store rather than the
+// control plane: a promise is stored in PostgreSQL and judged in ClickHouse.
+type SLI interface {
+	SLIWindow(ctx context.Context, objective slo.Objective, from, to time.Time) (slo.Counts, error)
+	SLIBuckets(ctx context.Context, objective slo.Objective, from, to time.Time, step time.Duration) ([]slo.Bucket, error)
+}
+
 // Notifier sends a message now, for the channel test endpoint. It is the
 // dispatcher the evaluator uses, so a test proves the same path an alert takes.
 type Notifier interface {
@@ -145,6 +163,8 @@ type Options struct {
 	Retention    Retention
 	Alerts       Alerts
 	Notifier     Notifier
+	SLOs         SLOs
+	SLI          SLI
 	// Now is injectable so a test can assert the default time window instead
 	// of guessing at it.
 	Now func() time.Time
@@ -178,6 +198,8 @@ type Server struct {
 	retention    Retention
 	alerts       Alerts
 	notifier     Notifier
+	slos         SLOs
+	sli          SLI
 	audit        auth.AuditSink
 	authEnabled  bool
 	// loginLimiter throttles by client address, on top of the per-account
@@ -215,6 +237,8 @@ func NewServer(opts Options) (*Server, error) {
 		retention:    opts.Retention,
 		alerts:       opts.Alerts,
 		notifier:     opts.Notifier,
+		slos:         opts.SLOs,
+		sli:          opts.SLI,
 		loginLimiter: newRateLimiter(loginRateLimit, loginRateWindow),
 		audit:        opts.Audit,
 		authEnabled:  opts.Auth != nil && opts.Auth.Config().Enabled,
@@ -269,6 +293,7 @@ func (s *Server) routes() http.Handler {
 	s.instanceRoutes(mux)
 	s.setupRoutes(mux)
 	s.alertRoutes(mux)
+	s.sloRoutes(mux)
 
 	s.registerMethodFallbacks(mux)
 
