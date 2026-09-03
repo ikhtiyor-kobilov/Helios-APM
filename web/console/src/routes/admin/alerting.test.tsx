@@ -72,17 +72,59 @@ afterEach(() => {
 })
 
 describe('alert rules', () => {
-  it('does not offer slo_burn, because the evaluator refuses it until phase 13', async () => {
+  it('offers every kind the evaluator can actually evaluate', async () => {
     stub([
       { match: '/alert-rules', method: 'GET', body: { rules: [] } },
       { match: '/channels', method: 'GET', body: { channels: [] } },
+      { match: '/slos', method: 'GET', body: { slos: [] } },
     ])
 
     renderPage(<AlertRules />)
 
     const kinds = (await screen.findByLabelText('Rule kind')) as HTMLSelectElement
     const values = [...kinds.options].map((option) => option.value)
-    expect(values).toEqual(['threshold', 'baseline_deviation', 'heartbeat'])
+    expect(values).toEqual(['threshold', 'baseline_deviation', 'heartbeat', 'slo_burn'])
+  })
+
+  it('asks a burn rule for an objective instead of a service, a metric and a for window', async () => {
+    stub([
+      { match: '/alert-rules', method: 'POST', body: { id: 11 } },
+      { match: '/alert-rules', method: 'GET', body: { rules: [] } },
+      { match: '/channels', method: 'GET', body: { channels: [telegram] } },
+      {
+        match: '/slos',
+        method: 'GET',
+        body: {
+          slos: [
+            {
+              id: 6, name: 'checkout availability', service: 'checkout', environment: 'production',
+              kind: 'availability', objective: 0.999, window_days: 30, enabled: true,
+            },
+          ],
+        },
+      },
+    ])
+
+    const user = userEvent.setup()
+    renderPage(<AlertRules />)
+
+    await user.selectOptions(await screen.findByLabelText('Rule kind'), 'slo_burn')
+
+    // The pairs carry their own windows, so `for` and a metric would be two
+    // knobs that change nothing.
+    expect(screen.queryByLabelText('For seconds')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Metric')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Service')).not.toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Rule name'), 'checkout budget')
+    await user.selectOptions(screen.getByLabelText('Objective'), '6')
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: 'Add rule' }))
+
+    await waitFor(() => {
+      const post = calls.find((call) => call.method === 'POST' && call.url.includes('/alert-rules'))
+      expect(post?.body).toMatchObject({ name: 'checkout budget', kind: 'slo_burn', slo_id: 6, channel_ids: [5] })
+    })
   })
 
   it('sends the whole rule, with the channels it notifies', async () => {
@@ -90,6 +132,7 @@ describe('alert rules', () => {
       { match: '/alert-rules', method: 'POST', body: { id: 9 } },
       { match: '/alert-rules', method: 'GET', body: { rules: [] } },
       { match: '/channels', method: 'GET', body: { channels: [telegram] } },
+      { match: '/slos', method: 'GET', body: { slos: [] } },
     ])
 
     const user = userEvent.setup()
@@ -121,6 +164,7 @@ describe('alert rules', () => {
     stub([
       { match: '/alert-rules', method: 'GET', body: { rules: [] } },
       { match: '/channels', method: 'GET', body: { channels: [] } },
+      { match: '/slos', method: 'GET', body: { slos: [] } },
     ])
 
     const user = userEvent.setup()
@@ -158,6 +202,7 @@ describe('alert rules', () => {
         },
       },
       { match: '/channels', method: 'GET', body: { channels: [telegram] } },
+      { match: '/slos', method: 'GET', body: { slos: [] } },
     ])
 
     renderPage(<AlertRules />)
@@ -214,6 +259,7 @@ describe('alert rules', () => {
         },
       },
       { match: '/channels', method: 'GET', body: { channels: [] } },
+      { match: '/slos', method: 'GET', body: { slos: [] } },
     ])
 
     const user = userEvent.setup()

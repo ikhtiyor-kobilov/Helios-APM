@@ -372,6 +372,86 @@ Escalation delivers a second time to the escalation channels when nobody
 acknowledges within `escalate_after_seconds`. It stops on acknowledgement or
 resolution, never on repetition.
 
+## SLOs and error budgets
+
+An SLO is stored in PostgreSQL and judged in ClickHouse: the promise is
+control-plane data, and the counts that decide it are telemetry.
+
+### Writing one
+
+**SLOs → New objective.** Four decisions:
+
+- **Availability or latency.** Availability counts anything that did not fail.
+  Latency additionally requires the request to finish inside a threshold, and
+  an error is never counted as fast.
+- **The threshold**, for a latency objective. It is a dropdown, not a number
+  field: the counts behind it are pre-aggregated per minute against a fixed
+  ladder (5ms to 10s), because raw spans live seven days and an SLO window is
+  thirty. Interpolating between rungs would put an estimate inside a number
+  people freeze releases on.
+- **The objective.** 99.9% over 30 days is 43 minutes of failure. Start lower
+  than feels right: an objective nobody can meet is one nobody defends, and
+  moving it up later is easier than explaining a permanently red dashboard.
+- **The window.** Thirty days by default. A shorter window reacts faster and
+  forgives faster; a longer one is a stronger promise and a slower signal.
+
+The first budget appears within a minute. Objectives created on an instance
+that has been running a while show history immediately: migration 005 backfills
+from the spans still on disk, which is up to seven days.
+
+### Reading the page
+
+Objectives are ranked by **budget remaining**, not by name, because during an
+incident the only question is which promise is closest to broken. Each row
+carries the SLI over the window, the burn rate over the last hour and — when
+that rate is one the window cannot absorb — when the budget runs out at it.
+That last number is a projection of the current rate, not a forecast: it holds
+exactly as long as the rate does.
+
+Opening a row draws the burndown: the budget consumed across the window, with a
+line where it is exhausted. Flat, a step, then flat again is an incident that
+was survived. A steady climb is a service that is quietly missing its promise
+every day, which no threshold alert will ever tell you about.
+
+A budget below zero is shown as below zero. The bar empties, and the numbers say
+how far past.
+
+### Alerting on a budget
+
+Create a rule under Administration → Alert rules with kind **SLO burn**, point
+it at an objective, and give it channels. It has no `for` window and no metric:
+the four fixed pairs carry their own windows.
+
+| severity | long | short | factor | catches |
+|---|---|---|---|---|
+| critical | 1h | 5m | 14.4 | a hard outage, within minutes |
+| critical | 6h | 30m | 6 | a heavy but not total failure |
+| warning | 1d | 2h | 3 | a slow bleed worth a ticket |
+| warning | 3d | 6h | 1 | a chronic drift that will still miss the target |
+
+Both windows of a pair must exceed the factor. The long one says the burn is
+real; the short one says it is still happening, which is what stops an alert
+sitting on the screen for an hour after recovery.
+
+The rule's own severity is what fires and what silences match on — the pair that
+tripped is named in the message instead. A severity that changed from tick to
+tick would slip past a silence somebody set during the incident.
+
+### When an SLO shows no data
+
+1. Is anything reaching the service under that name and environment? SLIs are
+   counted from **server** spans: an SLO is a promise about what a service
+   serves, not about what it calls.
+2. Is the operation filter right? An objective naming an operation counts only
+   that span name, exactly as written.
+3. Was the objective created before the instance started receiving? The rollup
+   only has what arrived, plus whatever the migration backfilled from spans on
+   disk.
+
+`slo_events_1m` keeps 45 days — a 30-day window plus enough to look at the one
+that closed last week. Raising `window_days` past 45 will read as a shorter
+window than it promises until that TTL is raised with it.
+
 ## Security posture
 
 - Every endpoint but `/api/v1/health` requires a session or an API key, and

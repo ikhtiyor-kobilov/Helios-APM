@@ -77,12 +77,15 @@ type alertResponse struct {
 }
 
 type ruleResponse struct {
-	ID                   int64               `json:"id"`
-	Name                 string              `json:"name"`
-	Kind                 string              `json:"kind"`
-	Service              string              `json:"service"`
-	Environment          string              `json:"environment"`
-	Operation            string              `json:"operation,omitempty"`
+	ID          int64  `json:"id"`
+	Name        string `json:"name"`
+	Kind        string `json:"kind"`
+	Service     string `json:"service"`
+	Environment string `json:"environment"`
+	Operation   string `json:"operation,omitempty"`
+	// SLOID is the objective a slo_burn rule watches, and zero for every other
+	// kind: the subject of a burn rule is a promise, not a metric.
+	SLOID                int64               `json:"slo_id,omitempty"`
 	Severity             string              `json:"severity"`
 	Enabled              bool                `json:"enabled"`
 	ForSeconds           int                 `json:"for_seconds"`
@@ -97,6 +100,7 @@ type ruleRequest struct {
 	Kind                 string              `json:"kind"`
 	Service              string              `json:"service"`
 	Environment          string              `json:"environment"`
+	SLOID                int64               `json:"slo_id"`
 	Operation            string              `json:"operation"`
 	Severity             string              `json:"severity"`
 	Enabled              *bool               `json:"enabled"`
@@ -135,6 +139,7 @@ func toRuleResponse(rule alerting.Rule) ruleResponse {
 	return ruleResponse{
 		ID: rule.ID, Name: rule.Name, Kind: string(rule.Kind), Service: rule.Service,
 		Environment: rule.Environment, Operation: rule.Operation, Severity: string(rule.Severity),
+		SLOID:   rule.SLOID,
 		Enabled: rule.Enabled, ForSeconds: int(rule.For.Seconds()),
 		EscalateAfterSeconds: int(rule.EscalateAfter.Seconds()), Definition: rule.Definition,
 		ChannelIDs: orEmpty(rule.ChannelIDs), EscalationChannelIDs: orEmpty(rule.EscalationChannelIDs),
@@ -324,7 +329,11 @@ func (s *Server) decodeRule(w http.ResponseWriter, r *http.Request, id int64) (a
 			return alerting.Rule{}, badRequest("severity must be info, warning or critical")
 		}
 	}
-	if req.Service == "" && kind != alerting.KindThreshold {
+	if kind == alerting.KindSLOBurn {
+		if req.SLOID <= 0 {
+			return alerting.Rule{}, badRequest("an slo_burn rule watches an objective, so it needs slo_id")
+		}
+	} else if req.Service == "" && kind != alerting.KindThreshold {
 		return alerting.Rule{}, badRequest("%s rules watch one service, so this rule needs one", kind)
 	}
 	if err := requireServiceInScope(r, req.Service); req.Service != "" && err != nil {
@@ -348,6 +357,7 @@ func (s *Server) decodeRule(w http.ResponseWriter, r *http.Request, id int64) (a
 	return alerting.Rule{
 		ID: id, Name: strings.TrimSpace(req.Name), Kind: kind, Service: req.Service,
 		Environment: req.Environment, Operation: req.Operation, Severity: severity,
+		SLOID:   req.SLOID,
 		Enabled: enabled, Definition: req.Definition,
 		For:                  time.Duration(req.ForSeconds) * time.Second,
 		EscalateAfter:        time.Duration(req.EscalateAfterSeconds) * time.Second,
