@@ -32,10 +32,46 @@ type Consumer interface {
 	Push(spans []model.Span) error
 }
 
+// Observer is told how each ingest request ended.
+//
+// It is the seam quick setup is built on: the receiver knows whether a payload
+// decoded and which services were named in it, and nothing else does. The
+// interface is declared here, in primitive types, so the package that stores
+// the counters can depend on this one rather than the other way round.
+//
+// It is optional. A nil Observer means nobody is asking, which is the case for
+// every test in this package and for a collector running without a control
+// plane.
+type Observer interface {
+	// IngestAccepted reports a request whose payload decoded. services is
+	// every distinct service named in it.
+	IngestAccepted(keyPrefix string, services []string, spans int)
+	// IngestRejected reports a payload that could not be used, and why.
+	IngestRejected(keyPrefix, detail string)
+}
+
+// keyPrefixContextKey carries the public half of the API key that a request
+// authenticated with, from the guard that checked it to the handler that
+// records the outcome.
+type keyPrefixContextKey struct{}
+
+// WithKeyPrefix attaches the authenticated key's public prefix to a request.
+func WithKeyPrefix(ctx context.Context, prefix string) context.Context {
+	return context.WithValue(ctx, keyPrefixContextKey{}, prefix)
+}
+
+// KeyPrefixFromContext returns the prefix, or "" for an anonymous request.
+func KeyPrefixFromContext(ctx context.Context) string {
+	prefix, _ := ctx.Value(keyPrefixContextKey{}).(string)
+	return prefix
+}
+
 // ReceiverOptions configures both transports.
 type ReceiverOptions struct {
 	Consumer Consumer
 	Logger   *slog.Logger
+	// Observer records ingest outcomes. Optional.
+	Observer Observer
 	// MaxRequestBytes caps a single HTTP request body. Zero means the default.
 	MaxRequestBytes int64
 	// RetryAfterSeconds is the backoff hint sent with a 429.
@@ -94,26 +130,56 @@ func (c *counters) stats() ReceiverStats {
 // Undecodable spans are counted and skipped rather than failing the batch: one
 // misbehaving library should not cost every other service's telemetry in the
 // same request. The count is reported back as OTLP partial success.
-func consume(c Consumer, cnt *counters, req *coltracev1.ExportTraceServiceRequest) (rejected int64, err error) {
+func consume(c Consumer, cnt *counters, req *coltracev1.ExportTraceServiceRequest) (result consumeResult, err error) {
 	total := countSpans(req.GetResourceSpans())
 	spans := Decode(req.GetResourceSpans())
 
-	rejected = int64(total - len(spans))
-	if rejected > 0 {
-		cnt.rejected.Add(uint64(rejected))
+	result.rejected = int64(total - len(spans))
+	if result.rejected > 0 {
+		cnt.rejected.Add(uint64(result.rejected))
 	}
 
 	if len(spans) == 0 {
-		return rejected, nil
+		return result, nil
 	}
 
 	if err := c.Push(spans); err != nil {
 		cnt.refused.Add(uint64(len(spans)))
-		return rejected, err
+		return result, err
 	}
 
 	cnt.accepted.Add(uint64(len(spans)))
-	return rejected, nil
+	result.accepted = len(spans)
+	result.services = servicesIn(spans)
+	return result, nil
+}
+
+// consumeResult is what one request amounted to, for the response and for the
+// observer.
+type consumeResult struct {
+	rejected int64
+	accepted int
+	services []string
+}
+
+// servicesIn lists the distinct services a batch named, in the order they
+// first appear. The order is stable so a test can assert on it, and the count
+// is small: a batch carries one service in the common case and a handful when
+// it comes from a shared collector.
+func servicesIn(spans []model.Span) []string {
+	seen := make(map[string]struct{}, 4)
+	services := make([]string, 0, 4)
+	for _, span := range spans {
+		if span.ServiceName == "" {
+			continue
+		}
+		if _, ok := seen[span.ServiceName]; ok {
+			continue
+		}
+		seen[span.ServiceName] = struct{}{}
+		services = append(services, span.ServiceName)
+	}
+	return services
 }
 
 func countSpans(resourceSpans []*tracev1.ResourceSpans) int {
@@ -173,8 +239,11 @@ func (r *httpReceiver) handleTraces(w http.ResponseWriter, req *http.Request) {
 	}
 	r.counters.requests.Add(1)
 
+	keyPrefix := KeyPrefixFromContext(req.Context())
+
 	isJSON, ok := negotiate(req.Header.Get("Content-Type"))
 	if !ok {
+		r.rejected(keyPrefix, "unsupported content type "+req.Header.Get("Content-Type"))
 		http.Error(w, "expected application/x-protobuf or application/json",
 			http.StatusUnsupportedMediaType)
 		return
@@ -183,6 +252,7 @@ func (r *httpReceiver) handleTraces(w http.ResponseWriter, req *http.Request) {
 	body, err := readBody(req, r.opts.MaxRequestBytes)
 	if err != nil {
 		r.counters.badRequest.Add(1)
+		r.rejected(keyPrefix, err.Error())
 		var tooLarge *bodyTooLargeError
 		if errors.As(err, &tooLarge) {
 			http.Error(w, err.Error(), http.StatusRequestEntityTooLarge)
@@ -207,19 +277,39 @@ func (r *httpReceiver) handleTraces(w http.ResponseWriter, req *http.Request) {
 	}
 	if err != nil {
 		r.counters.badRequest.Add(1)
+		r.rejected(keyPrefix, "malformed OTLP payload: "+err.Error())
 		http.Error(w, "malformed OTLP payload: "+err.Error(), http.StatusBadRequest)
 		return
 	}
 
-	rejected, err := consume(r.opts.Consumer, &r.counters, &exportReq)
+	result, err := consume(r.opts.Consumer, &r.counters, &exportReq)
 	if err != nil {
+		// Not a rejection: the payload was fine and the pipeline is full. The
+		// sender is being asked to retry, and counting this against their key
+		// would tell them to go looking for a fault on their side.
 		w.Header().Set("Retry-After", fmt.Sprint(r.opts.RetryAfterSeconds))
 		http.Error(w, "pipeline is overloaded, retry later", http.StatusTooManyRequests)
 		r.opts.Logger.Warn("refused OTLP request", "error", err)
 		return
 	}
+	r.accepted(keyPrefix, result)
 
-	writeExportResponse(w, isJSON, rejected)
+	writeExportResponse(w, isJSON, result.rejected)
+}
+
+// rejected and accepted are the two observer calls, wrapped so every call site
+// does not repeat the nil check.
+func (r *httpReceiver) rejected(keyPrefix, detail string) {
+	if r.opts.Observer != nil {
+		r.opts.Observer.IngestRejected(keyPrefix, detail)
+	}
+}
+
+func (r *httpReceiver) accepted(keyPrefix string, result consumeResult) {
+	if r.opts.Observer == nil || result.accepted == 0 {
+		return
+	}
+	r.opts.Observer.IngestAccepted(keyPrefix, result.services, result.accepted)
 }
 
 func writeExportResponse(w http.ResponseWriter, isJSON bool, rejected int64) {
@@ -321,18 +411,23 @@ func (r *GRPCReceiver) Export(
 ) (*coltracev1.ExportTraceServiceResponse, error) {
 	r.counters.requests.Add(1)
 
-	rejected, err := consume(r.opts.Consumer, &r.counters, req)
+	result, err := consume(r.opts.Consumer, &r.counters, req)
 	if err != nil {
 		r.opts.Logger.Warn("refused OTLP request", "error", err)
 		// ResourceExhausted is the code the OTLP spec designates as retryable
 		// backpressure; agents already implement backoff for it.
 		return nil, status.Error(codes.ResourceExhausted, "pipeline is overloaded, retry later")
 	}
+	// Reported with no key prefix: this transport has no credential check yet,
+	// so claiming one would attribute somebody else's spans to a key.
+	if r.opts.Observer != nil && result.accepted > 0 {
+		r.opts.Observer.IngestAccepted("", result.services, result.accepted)
+	}
 
 	resp := &coltracev1.ExportTraceServiceResponse{}
-	if rejected > 0 {
+	if result.rejected > 0 {
 		resp.PartialSuccess = &coltracev1.ExportTracePartialSuccess{
-			RejectedSpans: rejected,
+			RejectedSpans: result.rejected,
 			ErrorMessage:  "spans with a missing or malformed trace or span id were dropped",
 		}
 	}

@@ -46,6 +46,32 @@ func TestMigrations_IdentitySchemaIsPresent(t *testing.T) {
 	}
 }
 
+func TestMigrations_OnboardingSchemaIsPresent(t *testing.T) {
+	var found string
+	for _, m := range parsedMigrations(t) {
+		if m.Version == 3 {
+			found = strings.Join(m.Statements, ";\n")
+			break
+		}
+	}
+	if found == "" {
+		t.Fatal("migration 003 is missing: quick setup has nowhere to read ingest outcomes from")
+	}
+	if !strings.Contains(found, "CREATE TABLE IF NOT EXISTS ingest_events") {
+		t.Error("migration 003 does not create ingest_events")
+	}
+	// The three outcomes are the three answers the wizard can give; a schema
+	// that allows a fourth would let one be recorded that nothing renders.
+	for _, outcome := range []string{"accepted", "auth_rejected", "payload_rejected"} {
+		if !strings.Contains(found, "'"+outcome+"'") {
+			t.Errorf("migration 003 does not allow the %q outcome", outcome)
+		}
+	}
+	if !strings.Contains(found, "service_name") {
+		t.Error("migration 003 does not add api_keys.service_name, so a key cannot be traced to its service")
+	}
+}
+
 // TestMigrations_AreAdditive is a guard rather than a schema assertion. The
 // migrator checksums what it applied, so a destructive statement slipped into
 // this directory would run once against production and be unrecoverable. A
