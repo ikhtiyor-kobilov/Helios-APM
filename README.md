@@ -14,14 +14,19 @@ around the why:
 
 ## Status
 
-The build sequence in the design document is complete: phases 0–9 are done. See
+The original build sequence is complete, and the platform roadmap is under way:
+phases 0–11 are done. See
 [`docs/design/2026-08-30-helios-design.md`](docs/design/2026-08-30-helios-design.md)
 for the design behind it, [`docs/api.md`](docs/api.md) for the endpoint
 reference, and [`docs/operations.md`](docs/operations.md) for running, tuning
 and profiling it.
 
+Phases 12–18 — alerting with Telegram, SLOs, logs and metrics, incidents,
+profiling, new-user experience and production hardening — are specified in
+[`docs/design/2026-09-02-helios-platform-roadmap.md`](docs/design/2026-09-02-helios-platform-roadmap.md).
+
 What is deliberately not built is listed at the bottom of the design document —
-SLO burn rates, Kafka-backed ingest durability, ML anomaly detection and
+Kafka-backed ingest durability, ML anomaly detection and storage-level
 multi-tenancy each have a seam in the code, and none of them is half-finished.
 
 | Phase | Scope | State |
@@ -36,6 +41,8 @@ multi-tenancy each have a seam in the code, and none of them is half-finished.
 | 7 | Change intelligence, deploy timeline, live SSE | done |
 | 8 | Landing page | done |
 | 9 | Hardening, performance, docs | done |
+| 10 | Identity, RBAC, service scoping, audit log | done |
+| 11 | Admin panel, service registry, quick setup onboarding | done |
 
 ## Quick start
 
@@ -51,7 +58,11 @@ make api-smoke         # every read endpoint, with its status code
 make console-smoke     # the console port, and the API served beside it
 ```
 
-Then open the console on **`http://<host>:8081`** and sign in as the owner.
+Then open the console on **`http://<host>:8081`**, sign in as the owner, and use
+**Quick setup** to connect the first service: pick a language or platform, get a
+snippet that already carries this instance's endpoint and a freshly minted
+ingest key, and watch the panel that says whether the first span arrived — and,
+when it did not, which of the three usual causes applies.
 
 Every endpoint but `/api/v1/health` needs a credential: a session cookie for
 the console, or an API key for a machine. There is no default account and no
