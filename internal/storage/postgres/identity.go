@@ -61,6 +61,9 @@ RETURNING `+userColumns,
 
 	user, err := scanUser(row)
 	if err != nil {
+		if isUniqueViolation(err) {
+			return auth.User{}, model.ErrConflict
+		}
 		return auth.User{}, fmt.Errorf("create user %s: %w", u.Email, err)
 	}
 	return user, nil

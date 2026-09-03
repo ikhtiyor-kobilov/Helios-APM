@@ -119,6 +119,16 @@ type Store interface {
 
 	ServicesForUser(ctx context.Context, userID int64) ([]string, error)
 	AppendAudit(ctx context.Context, e AuditEntry) error
+
+	// Invitations sit in Store rather than Directory because the Authenticator
+	// runs the flow itself: a token is a credential, and minting or spending
+	// one is not something an administration screen should be able to do
+	// behind this package's back.
+	CreateInvitation(ctx context.Context, inv Invitation) (Invitation, error)
+	InvitationByTokenHash(ctx context.Context, hash string) (Invitation, error)
+	// AcceptInvitation marks the invitation spent and creates its account in
+	// one transaction.
+	AcceptInvitation(ctx context.Context, id int64, at time.Time, u NewUser) (User, error)
 }
 
 // Directory is Store plus the listing and editing the admin endpoints need. It
@@ -136,6 +146,21 @@ type Directory interface {
 
 	ListAudit(ctx context.Context, f AuditFilter) ([]AuditEntry, error)
 	DeleteExpiredSessions(ctx context.Context, before time.Time) (int64, error)
+
+	ListInvitations(ctx context.Context) ([]Invitation, error)
+	DeleteInvitation(ctx context.Context, id int64) error
+
+	ListTeams(ctx context.Context) ([]Team, error)
+	TeamByID(ctx context.Context, id int64) (Team, error)
+	CreateTeam(ctx context.Context, name, description string) (Team, error)
+	UpdateTeam(ctx context.Context, id int64, p TeamPatch) (Team, error)
+	DeleteTeam(ctx context.Context, id int64) error
+	// The membership and service lists are replaced rather than edited one
+	// entry at a time: the console shows the whole set, so a diff computed in
+	// the browser and applied here is one round trip and cannot interleave
+	// with another editor's into a state neither of them chose.
+	SetTeamMembers(ctx context.Context, id int64, userIDs []int64) (Team, error)
+	SetTeamServices(ctx context.Context, id int64, services []ServiceRef) (Team, error)
 }
 
 // Options configures an Authenticator.

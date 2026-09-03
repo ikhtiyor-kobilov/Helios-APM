@@ -23,6 +23,8 @@ type fakeStore struct {
 	services map[int64][]string
 	audit    []auth.AuditEntry
 
+	invitations map[int64]auth.Invitation
+
 	nextID  int64
 	touches int // TouchSession calls, so the once-a-minute rule is observable
 	failErr error
@@ -38,7 +40,10 @@ func newFakeStore() *fakeStore {
 		sessions: map[int64]auth.Session{},
 		keys:     map[int64]auth.APIKey{},
 		services: map[int64][]string{},
-		nextID:   1,
+
+		invitations: map[int64]auth.Invitation{},
+
+		nextID: 1,
 	}
 }
 
@@ -186,6 +191,38 @@ func (f *fakeStore) AppendAudit(_ context.Context, e auth.AuditEntry) error {
 	defer f.mu.Unlock()
 	f.audit = append(f.audit, e)
 	return nil
+}
+
+func (f *fakeStore) CreateInvitation(_ context.Context, inv auth.Invitation) (auth.Invitation, error) {
+	if f.failErr != nil {
+		return auth.Invitation{}, f.failErr
+	}
+	inv.ID = f.id()
+	f.invitations[inv.ID] = inv
+	return inv, nil
+}
+
+func (f *fakeStore) InvitationByTokenHash(_ context.Context, hash string) (auth.Invitation, error) {
+	for _, inv := range f.invitations {
+		if inv.TokenHash == hash {
+			return inv, nil
+		}
+	}
+	return auth.Invitation{}, model.ErrNotFound
+}
+
+func (f *fakeStore) AcceptInvitation(ctx context.Context, id int64, at time.Time, u auth.NewUser) (auth.User, error) {
+	inv, ok := f.invitations[id]
+	if !ok {
+		return auth.User{}, model.ErrNotFound
+	}
+	user, err := f.CreateUser(ctx, u)
+	if err != nil {
+		return auth.User{}, err
+	}
+	inv.AcceptedAt = &at
+	f.invitations[id] = inv
+	return user, nil
 }
 
 func (f *fakeStore) auditLen() int {
