@@ -70,6 +70,17 @@ const items: Item[] = [
     ),
   },
   {
+    to: '/alerts',
+    label: 'Alerts',
+    permission: 'alerts:read',
+    icon: (
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M4 6.6a4 4 0 0 1 8 0c0 2.6.8 3.8 1.4 4.4H2.6C3.2 10.4 4 9.2 4 6.6Z" />
+        <path d="M6.6 13.2a1.6 1.6 0 0 0 2.8 0" />
+      </svg>
+    ),
+  },
+  {
     to: '/setup',
     label: 'Quick setup',
     icon: (
