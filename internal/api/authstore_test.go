@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"context"
+	"sort"
 	"sync"
 	"time"
 
@@ -21,22 +22,26 @@ func (stubAnalyzer) Analyze(_ context.Context, req model.RCARequest) (model.RCAR
 // HTTP logic and is exercised without a database, the way the handler tests are
 // exercised without ClickHouse.
 type memoryDirectory struct {
-	mu       sync.Mutex
-	users    map[int64]auth.User
-	sessions map[int64]auth.Session
-	keys     map[int64]auth.APIKey
-	services map[int64][]string
-	audit    []auth.AuditEntry
-	nextID   int64
+	mu          sync.Mutex
+	users       map[int64]auth.User
+	sessions    map[int64]auth.Session
+	keys        map[int64]auth.APIKey
+	services    map[int64][]string
+	audit       []auth.AuditEntry
+	invitations map[int64]auth.Invitation
+	teams       map[int64]auth.Team
+	nextID      int64
 }
 
 func newMemoryDirectory() *memoryDirectory {
 	return &memoryDirectory{
-		users:    map[int64]auth.User{},
-		sessions: map[int64]auth.Session{},
-		keys:     map[int64]auth.APIKey{},
-		services: map[int64][]string{},
-		nextID:   1,
+		users:       map[int64]auth.User{},
+		sessions:    map[int64]auth.Session{},
+		keys:        map[int64]auth.APIKey{},
+		services:    map[int64][]string{},
+		invitations: map[int64]auth.Invitation{},
+		teams:       map[int64]auth.Team{},
+		nextID:      1,
 	}
 }
 
@@ -327,4 +332,181 @@ func (m *memoryDirectory) auditEntries() []auth.AuditEntry {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return append([]auth.AuditEntry(nil), m.audit...)
+}
+
+// --- invitations and teams ---------------------------------------------------
+
+func (m *memoryDirectory) CreateInvitation(_ context.Context, inv auth.Invitation) (auth.Invitation, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	inv.ID = m.id()
+	m.invitations[inv.ID] = inv
+	return inv, nil
+}
+
+func (m *memoryDirectory) InvitationByTokenHash(_ context.Context, hash string) (auth.Invitation, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, inv := range m.invitations {
+		if inv.TokenHash == hash {
+			return inv, nil
+		}
+	}
+	return auth.Invitation{}, model.ErrNotFound
+}
+
+func (m *memoryDirectory) ListInvitations(context.Context) ([]auth.Invitation, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make([]auth.Invitation, 0, len(m.invitations))
+	for _, inv := range m.invitations {
+		out = append(out, inv)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out, nil
+}
+
+func (m *memoryDirectory) DeleteInvitation(_ context.Context, id int64) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.invitations[id]; !ok {
+		return model.ErrNotFound
+	}
+	delete(m.invitations, id)
+	return nil
+}
+
+// AcceptInvitation mirrors the store's transaction: the "still open" check is
+// part of the write, so two clicks on one link cannot both create an account.
+func (m *memoryDirectory) AcceptInvitation(ctx context.Context, id int64, at time.Time, u auth.NewUser) (auth.User, error) {
+	m.mu.Lock()
+	inv, ok := m.invitations[id]
+	if !ok || !inv.Usable(at) {
+		m.mu.Unlock()
+		return auth.User{}, auth.ErrInvitationInvalid
+	}
+	inv.AcceptedAt = &at
+	m.invitations[id] = inv
+	m.mu.Unlock()
+
+	return m.CreateUser(ctx, u)
+}
+
+func (m *memoryDirectory) ListTeams(context.Context) ([]auth.Team, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make([]auth.Team, 0, len(m.teams))
+	for _, t := range m.teams {
+		out = append(out, t)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out, nil
+}
+
+func (m *memoryDirectory) TeamByID(_ context.Context, id int64) (auth.Team, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	t, ok := m.teams[id]
+	if !ok {
+		return auth.Team{}, model.ErrNotFound
+	}
+	return t, nil
+}
+
+func (m *memoryDirectory) CreateTeam(_ context.Context, name, description string) (auth.Team, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	slug := auth.Slugify(name)
+	if slug == "" {
+		return auth.Team{}, model.ErrInvalid
+	}
+	for _, t := range m.teams {
+		if t.Slug == slug {
+			return auth.Team{}, model.ErrConflict
+		}
+	}
+	team := auth.Team{
+		ID: m.id(), Name: name, Slug: slug, Description: description,
+		CreatedAt: time.Now().UTC(),
+		Members:   []auth.TeamMember{}, Services: []auth.ServiceRef{},
+	}
+	m.teams[team.ID] = team
+	return team, nil
+}
+
+func (m *memoryDirectory) UpdateTeam(_ context.Context, id int64, p auth.TeamPatch) (auth.Team, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	t, ok := m.teams[id]
+	if !ok {
+		return auth.Team{}, model.ErrNotFound
+	}
+	if p.Name != nil {
+		t.Name = *p.Name
+	}
+	if p.Description != nil {
+		t.Description = *p.Description
+	}
+	m.teams[id] = t
+	return t, nil
+}
+
+func (m *memoryDirectory) DeleteTeam(_ context.Context, id int64) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.teams[id]; !ok {
+		return model.ErrNotFound
+	}
+	delete(m.teams, id)
+	return nil
+}
+
+func (m *memoryDirectory) SetTeamMembers(_ context.Context, id int64, userIDs []int64) (auth.Team, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	t, ok := m.teams[id]
+	if !ok {
+		return auth.Team{}, model.ErrNotFound
+	}
+	t.Members = make([]auth.TeamMember, 0, len(userIDs))
+	for _, userID := range userIDs {
+		u, ok := m.users[userID]
+		if !ok {
+			continue
+		}
+		t.Members = append(t.Members, auth.TeamMember{
+			UserID: u.ID, Email: u.Email, DisplayName: u.DisplayName, JoinedAt: time.Now().UTC(),
+		})
+		// The scope the API reads is the union of a user's teams, so the fake
+		// keeps it in step the way the store's join does.
+		m.services[userID] = servicesOf(t)
+	}
+	m.teams[id] = t
+	return t, nil
+}
+
+func (m *memoryDirectory) SetTeamServices(_ context.Context, id int64, refs []auth.ServiceRef) (auth.Team, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	t, ok := m.teams[id]
+	if !ok {
+		return auth.Team{}, model.ErrNotFound
+	}
+	t.Services = make([]auth.ServiceRef, 0, len(refs))
+	for _, ref := range refs {
+		t.Services = append(t.Services, ref.Normalized())
+	}
+	m.teams[id] = t
+	for _, member := range t.Members {
+		m.services[member.UserID] = servicesOf(t)
+	}
+	return t, nil
+}
+
+func servicesOf(t auth.Team) []string {
+	names := make([]string, 0, len(t.Services))
+	for _, ref := range t.Services {
+		names = append(names, ref.Name)
+	}
+	return names
 }

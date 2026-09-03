@@ -242,3 +242,9 @@ var ErrNotFound = errors.New("not found")
 // separate from a validation error because the request was well formed and the
 // caller can act on it, which is a 409 rather than a 400.
 var ErrConflict = errors.New("already exists")
+
+// ErrInvalid means the request was understood and refused: a team name with no
+// letters in it, a tier outside the range the schema allows. It is a 400, and
+// it exists so a store can refuse without every caller having to know which of
+// its rules it broke.
+var ErrInvalid = errors.New("invalid")

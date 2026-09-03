@@ -5,10 +5,12 @@ package postgres
 import (
 	"context"
 	"embed"
+	"errors"
 	"fmt"
 	"io/fs"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/helios-io/helios/internal/config"
@@ -48,6 +50,19 @@ func Connect(ctx context.Context, cfg config.PostgresConfig) (*Client, error) {
 
 	return &Client{Pool: pool}, nil
 }
+
+// isUniqueViolation reports whether an error is PostgreSQL refusing a duplicate.
+//
+// It is here rather than at each call site so a store returns model.ErrConflict
+// — which the API already turns into a 409 — instead of a driver error that
+// becomes a 500 and tells the caller nothing they can act on.
+func isUniqueViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == uniqueViolationCode
+}
+
+// uniqueViolationCode is SQLSTATE 23505.
+const uniqueViolationCode = "23505"
 
 func (c *Client) Close() {
 	if c != nil && c.Pool != nil {
