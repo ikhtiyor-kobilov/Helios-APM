@@ -196,6 +196,19 @@ Roles are fixed. An admin cannot create or edit an owner, and nobody can change
 their own role, deactivate themselves, or delete their own account: recovering
 from that needs a database client.
 
+### Teams and invitations
+
+A second account arrives by invitation, not by a password read out over chat:
+`POST /api/v1/admin/invitations`, or the Invitations tab, produces a link that
+works once and lapses in a week. The link is shown in exactly one response, so
+the console keeps it on screen until it is dismissed.
+
+Teams are pure visibility groupings — they grant no permissions. Create one,
+put people in it, and give it services; an account whose `scope_mode` is
+`teams` then sees the union of its teams' services. The membership and service
+lists are replaced wholesale rather than edited entry by entry, so two people
+editing one team cannot merge into a state neither of them chose.
+
 ### Service scoping
 
 A user whose `scope_mode` is `teams` sees only the services their teams are
@@ -214,8 +227,36 @@ response that creates it; afterwards only the eight-character prefix is
 visible, which is enough to identify and revoke it.
 
 `HELIOS_INGEST_REQUIRE_KEY` is off by default so that upgrading does not
-silently stop a running collector. It becomes the default once quick setup
-mints these keys.
+silently stop a running collector. Turn it on once every sender has a key from
+quick setup. Two things follow from switching it on: the collector needs
+PostgreSQL to verify keys and refuses to start without it, and enforcement
+covers OTLP over **HTTP** only — the gRPC receiver has no per-RPC credential
+check yet, so a network that can reach port 4317 can still write spans.
+
+Whether a key is required or not, a credential that *is* presented is always
+checked. Accepting a wrong key silently is what makes "no data" unexplainable,
+which is the thing quick setup exists to fix.
+
+### Onboarding a service
+
+Quick setup (`/setup` in the console) names a service, mints an ingest-scoped
+key for it, renders the snippet for one of twelve targets with this instance's
+endpoint already in it, and then watches. The panel distinguishes four
+outcomes, from what the collector actually recorded rather than from a timeout:
+the key is being refused, the payload cannot be read, telemetry is arriving
+under a different service name, or nothing has reached HELIOS at all.
+
+The endpoints it hands out are settings, not the listen address: set
+`otlp_http_endpoint` and `otlp_grpc_endpoint` under Administration → Settings
+to whatever a service on another host actually reaches this instance by.
+
+### Retention
+
+Administration → Settings carries two numbers: how long raw spans are kept, and
+how long the per-minute rollups are. Saving them rewrites the TTL on the
+ClickHouse tables immediately — the response names which ones — and the data
+itself goes at the next background merge. Raw spans are the bulk of the disk;
+the rollups draw every chart and are small enough to keep for months.
 
 ### Turning it off
 

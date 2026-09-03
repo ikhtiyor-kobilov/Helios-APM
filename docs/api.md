@@ -124,6 +124,102 @@ that ever carries it. Scopes are `ingest`, `read`, `write`, `admin`; a key
 never grants more than the role of whoever issued it, and none grants
 ownership transfer.
 
+### `GET|POST /api/v1/admin/invitations`, `DELETE /api/v1/admin/invitations/{id}`
+
+`users:read` and `users:write`. `POST` takes `{"email": "…", "role": "editor",
+"ttl_hours": 0}` — zero means the default week — and answers with the
+invitation and the link under `link_shown_once`, which is the only response
+that carries the token. An actor may not invite a role above their own, and may
+not invite an address that already has an account.
+
+### `GET /api/v1/invitations/{token}` — public
+
+What the link is for: the address it was sent to, the role it grants, and when
+it lapses. Every failure — unknown, expired, already spent — is the same 404,
+so the endpoint cannot be used to confirm a guessed token.
+
+### `POST /api/v1/invitations/{token}/accept` — public
+
+`{"display_name": "…", "password": "…"}`. Creates the account at the role the
+invitation carries — never one named in the payload — and spends the token. It
+mints no session: the new account signs in through `/auth/login` like every
+other, so there is one path that creates sessions. A rejected password is a
+400, because it is fixable; everything else is the same 404 as above.
+
+### `GET|POST /api/v1/admin/teams`, `PATCH|DELETE /api/v1/admin/teams/{id}`
+
+`teams:read` and `teams:write`. A team grants visibility, never permissions.
+The slug is derived from the name once, at creation, and is not rewritten by a
+rename, because it is what links and alert templates refer to.
+
+### `PUT /api/v1/admin/teams/{id}/members`, `PUT /api/v1/admin/teams/{id}/services`
+
+`teams:write`. Both take the whole set — `{"user_ids": [1,2]}` and
+`{"services": [{"name": "checkout", "environment": "production"}]}` — and
+replace it. The API takes a set rather than a diff so two editors cannot each
+apply a valid change and land on a membership neither of them chose. An account
+whose `scope_mode` is `teams` sees the union of its teams' services.
+
+### `GET|PUT /api/v1/admin/settings`
+
+`settings:read` and `settings:write`. The instance name, the OTLP endpoints
+quick setup hands out, the default environment, and retention:
+
+```json
+{
+  "instance_name": "HELIOS",
+  "otlp_http_endpoint": "https://helios.example.com:4318",
+  "otlp_grpc_endpoint": "helios.example.com:4317",
+  "default_environment": "production",
+  "retention": { "raw_days": 7, "rollup_days": 30 }
+}
+```
+
+`PUT` replaces the document. A changed retention is pushed into the ClickHouse
+table TTLs before the response returns, and the response names the tables it
+rewrote under `applied_to`; storage refusing the change is a 502, because an
+operator must not believe a retention that is not in force. Existing data goes
+at the next background merge, not instantly.
+
+### `GET /api/v1/registry` — `services:read`, `PUT /api/v1/registry/{name}` — `services:write`
+
+The service registry: what telemetry discovered, paired with what a person
+knows — display name, owning team, tier 0–5, repository and runbook. `?env`
+filters the list, and both are scoped like every other read, so a service
+outside the caller's scope is a 404 rather than a 403.
+
+### `GET /api/v1/setup/targets` — `services:read`
+
+Every way to connect a service: Go, Node.js, Python, Java, .NET, PHP, Ruby,
+Rust, and the zero-code paths — OpenTelemetry Collector, Docker Compose,
+Kubernetes DaemonSet, Helm. Platforms sort first.
+
+### `POST /api/v1/setup/snippet` — `services:read`
+
+`{"target": "python", "service": "checkout", "environment": "production",
+"api_key": "…"}` renders that target's instructions with this instance's
+endpoint substituted. It is a POST rather than a GET because the key is in the
+payload, and a key in a query string is a key in an access log.
+
+### `POST /api/v1/setup/keys` — `apikeys:write`
+
+`{"service": "checkout", "target": "go"}` mints an **ingest-scoped** key for one
+service — whatever the actor holds — pre-registers the service, and returns the
+plaintext once together with the rendered instructions carrying it.
+
+### `GET /api/v1/setup/status` — `services:read`
+
+`?service=`, `?env=`, `?key_prefix=`. The wizard's live panel. It answers with a
+state and the evidence behind it:
+
+| state | means |
+|---|---|
+| `connected` | spans are stored, or accepted and still being written |
+| `key_rejected` | requests arrived and the credential was refused |
+| `payload_rejected` | the credential was fine and the body was unreadable |
+| `wrong_service` | telemetry is arriving on this key under another name |
+| `waiting` | nothing has reached HELIOS at all |
+
 ### `GET /api/v1/admin/audit`
 
 `audit:read`. `?limit`, `?actor`, `?from`, `?to`. One row per mutating request,
