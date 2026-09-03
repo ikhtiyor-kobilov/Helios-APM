@@ -214,10 +214,12 @@ function AlertCard({
         </div>
       </div>
 
+      {/* The summary carries the breaching value already, rendered by the
+          evaluator in the metric's own unit. A bare `value` beside it would be
+          nanoseconds masquerading as milliseconds. */}
       <p className="alert-summary">{alert.summary}</p>
       <div className="alert-sub">
         <span className="alert-rule">{alert.rule}</span>
-        <span className="num">{formatValue(alert.value)}</span>
         {alert.acknowledged_by && (
           <span className="alert-ack" title={alert.acknowledged_at}>
             acknowledged by {alert.acknowledged_by}
@@ -448,9 +450,4 @@ function describeMatcher(silence: Silence): string {
     silence.severity && `severity ${silence.severity}`,
   ].filter(Boolean) as string[]
   return parts.length > 0 ? parts.join(', ') : 'everything'
-}
-
-function formatValue(value: number): string {
-  if (!Number.isFinite(value)) return '—'
-  return Math.abs(value) >= 100 ? value.toFixed(0) : value.toFixed(2)
 }

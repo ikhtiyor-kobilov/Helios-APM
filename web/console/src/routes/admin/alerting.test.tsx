@@ -111,7 +111,8 @@ describe('alert rules', () => {
         environment: 'production',
         for_seconds: 300,
         channel_ids: [5],
-        definition: { metric: 'latency_p99', comparator: '>', threshold: 1500 },
+        // Typed as 1500 ms, stored as the nanoseconds the evaluator compares.
+        definition: { metric: 'latency_p99', comparator: '>', threshold: 1.5e9 },
       })
     })
   })
@@ -168,7 +169,62 @@ describe('alert rules', () => {
     // Disabled, so the row offers to enable rather than to disable.
     expect(screen.getByRole('button', { name: 'Enable' })).toBeInTheDocument()
   })
+
+  it('replays the last day for one rule and says how often it would have fired', async () => {
+    const bucket = (p99Ms: number) => ({
+      timestamp: '2026-09-03T00:00:00Z',
+      calls: 100,
+      errors: 0,
+      error_rate: 0,
+      calls_per_sec: 1.6,
+      latency: { p50_ns: 1e8, p95_ns: 2e8, p99_ns: p99Ms * 1e6 },
+    })
+
+    stub([
+      {
+        match: '/metrics/red',
+        method: 'GET',
+        body: {
+          service: 'checkout',
+          range: { from: '2026-09-02T00:00:00Z', to: '2026-09-03T00:00:00Z' },
+          step_seconds: 60,
+          points: [bucket(100), ...Array.from({ length: 6 }, () => bucket(2000)), bucket(100)],
+        },
+      },
+      {
+        match: '/alert-rules',
+        method: 'GET',
+        body: {
+          rules: [
+            {
+              id: 3,
+              name: 'checkout p99',
+              kind: 'threshold',
+              service: 'checkout',
+              environment: 'production',
+              severity: 'warning',
+              enabled: true,
+              for_seconds: 300,
+              escalate_after_seconds: 900,
+              definition: { metric: 'latency_p99', comparator: '>', threshold: 1e9 },
+              channel_ids: [],
+              escalation_channel_ids: [],
+            },
+          ],
+        },
+      },
+      { match: '/channels', method: 'GET', body: { channels: [] } },
+    ])
+
+    const user = userEvent.setup()
+    renderPage(<AlertRules />)
+
+    await user.click(await screen.findByRole('button', { name: 'Preview' }))
+
+    expect(await screen.findByText('once, worst 2.00s')).toBeInTheDocument()
+  })
 })
+
 
 describe('channels', () => {
   it('sends a test and says where it went', async () => {
