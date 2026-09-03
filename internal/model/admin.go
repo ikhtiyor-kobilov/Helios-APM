@@ -56,6 +56,11 @@ type InstanceSettings struct {
 	// another host reaches it by.
 	OTLPHTTPEndpoint string `json:"otlp_http_endpoint"`
 	OTLPGRPCEndpoint string `json:"otlp_grpc_endpoint"`
+	// ConsoleURL is the address a notification links back to. Like the OTLP
+	// endpoints it is a setting rather than something derived from the listen
+	// address: the console is reached through whatever proxy or tunnel the
+	// operator put in front of it, and a link to 0.0.0.0:8081 helps nobody.
+	ConsoleURL string `json:"console_url"`
 	// DefaultEnvironment is what a service that does not set
 	// deployment.environment is filed under.
 	DefaultEnvironment string          `json:"default_environment"`

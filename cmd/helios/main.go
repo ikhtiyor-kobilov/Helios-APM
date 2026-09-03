@@ -15,11 +15,13 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/helios-io/helios/internal/alerting"
 	"github.com/helios-io/helios/internal/api"
 	"github.com/helios-io/helios/internal/auth"
 	"github.com/helios-io/helios/internal/config"
 	"github.com/helios-io/helios/internal/console"
 	"github.com/helios-io/helios/internal/intelligence/rca"
+	"github.com/helios-io/helios/internal/notify"
 	"github.com/helios-io/helios/internal/storage/clickhouse"
 	"github.com/helios-io/helios/internal/storage/migrate"
 	"github.com/helios-io/helios/internal/storage/postgres"
@@ -149,6 +151,14 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		registry      api.Registry
 		settings      api.Settings
 		ingestEvents  api.IngestEvents
+		// alerts and notifier are interfaces, assigned only when the control
+		// plane is there: assigning a typed nil pointer to an interface
+		// produces a non-nil interface, and the API would register endpoints
+		// that panic on the first click.
+		alerts     api.Alerts
+		notifier   api.Notifier
+		alertStore *postgres.AlertStore
+		dispatcher *notify.Dispatcher
 	)
 	if pgClient, err := postgres.Connect(connectCtx, cfg.Postgres); err != nil {
 		if cfg.Auth.Enabled {
@@ -166,6 +176,23 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		registry = postgres.NewRegistryStore(pgClient)
 		settings = postgres.NewSettingsStore(pgClient)
 		ingestEvents = postgres.NewIngestStore(pgClient)
+		alertStore = postgres.NewAlertStore(pgClient)
+
+		// One dispatcher, shared by the evaluator and the channel test
+		// endpoint: a test that took a different path would prove the wrong
+		// thing.
+		alerts = alertStore
+		dispatcher = notify.NewDispatcher(notify.DispatcherOptions{
+			Senders: []notify.Sender{
+				notify.NewTelegramSender(notify.TelegramOptions{}),
+				notify.NewWebhookSender(nil),
+				notify.NewSlackSender(nil),
+				notify.NewEmailSender(),
+			},
+			Recorder: alertStore,
+			Logger:   logger,
+		})
+		notifier = dispatcher
 
 		buffered := auth.NewBufferedAudit(identity, logger, auditBuffer)
 		defer func() {
@@ -207,9 +234,48 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		// connection nobody would think to configure.
 		Retention:    queries,
 		IngestEvents: ingestEvents,
+		Alerts:       alerts,
+		Notifier:     notifier,
 	})
 	if err != nil {
 		return err
+	}
+
+	// The evaluator runs here, as one goroutine, rather than as a second
+	// binary: it reads the same two stores the API does, and a separate
+	// deployable would double what an operator has to run for one loop. The
+	// advisory lock is what makes two API replicas safe.
+	if alertStore != nil {
+		registryStore, _ := registry.(*postgres.RegistryStore)
+		settingsStore, _ := settings.(*postgres.SettingsStore)
+
+		runner := alerting.NewRunner(alerting.RunnerOptions{
+			Store:    alertStore,
+			Writer:   alertStore,
+			Series:   queries,
+			Channels: alertStore,
+			Dispatch: dispatcher,
+			RCA:      analyzer,
+			Runbooks: registryStore,
+			Lock:     alertStore.EvaluatorLock(),
+			Logger:   logger,
+			ConsoleURL: func(ctx context.Context) string {
+				if settingsStore == nil {
+					return ""
+				}
+				current, err := settingsStore.Settings(ctx)
+				if err != nil {
+					return ""
+				}
+				return current.ConsoleURL
+			},
+		})
+		go runner.Run(ctx)
+
+		// One poller per enabled Telegram channel, reconciled on a timer so a
+		// bot configured from the console starts answering without a restart.
+		go notify.NewTelegramSupervisor(alertStore,
+			notify.NewTelegramSender(notify.TelegramOptions{}), runner, logger).Run(ctx)
 	}
 
 	listeners := []listener{{name: "api", server: newHTTPServer(cfg, cfg.API.Addr, apiHandler)}}

@@ -604,6 +604,13 @@ func NewAdvisoryLock(c *Client, key int64) *AdvisoryLock {
 	return &AdvisoryLock{client: c, key: key}
 }
 
+// EvaluatorLock is the lock this store's alerting loop should hold. It hangs
+// off the store so the caller does not have to keep a client around purely to
+// build one, and cannot pick a key that collides with another lock.
+func (s *AlertStore) EvaluatorLock() *AdvisoryLock {
+	return NewAdvisoryLock(s.client, EvaluatorLockKey)
+}
+
 // Acquire takes the lock, or reports that somebody else holds it. Calling it
 // while already holding it verifies the connection is still alive, so a process
 // that lost its connection stops evaluating instead of assuming.

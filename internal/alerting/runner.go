@@ -70,9 +70,12 @@ type RunnerOptions struct {
 	Runbooks Runbooks
 	Lock     Lock
 	Logger   *slog.Logger
-	// ConsoleURL is what the Open button points at. Empty drops the button
-	// rather than rendering a dead link.
-	ConsoleURL string
+	// ConsoleURL resolves the address the Open button points at. It is a
+	// function because the setting behind it is editable at runtime, and a
+	// value captured at start-up would send people to the old address until
+	// somebody restarted the process. Nil, or an empty answer, drops the
+	// button rather than rendering a dead link.
+	ConsoleURL func(context.Context) string
 	// Interval is how often rules are evaluated. Thirty seconds is a
 	// compromise: fast enough that a `for` of two minutes means what it says,
 	// slow enough that the span store is queried twice a minute rather than
@@ -408,7 +411,7 @@ func (r *Runner) deliver(ctx context.Context, alerts []Alert, notification Notif
 				"group", group.Title(), "notification", notification)
 			continue
 		}
-		message := Render(group, notification, r.opts.ConsoleURL, onCall, causeOf(group))
+		message := Render(group, notification, r.consoleURL(ctx), onCall, causeOf(group))
 		if err := r.opts.Dispatch.Dispatch(ctx, targets, message, string(notification), group.Key); err != nil {
 			r.logger.Warn("alert notification failed", "group", group.Title(), "error", err)
 		}
@@ -440,6 +443,13 @@ func (r *Runner) targets(group Group, byID map[int64]notify.Channel, notificatio
 		}
 	}
 	return targets
+}
+
+func (r *Runner) consoleURL(ctx context.Context) string {
+	if r.opts.ConsoleURL == nil {
+		return ""
+	}
+	return r.opts.ConsoleURL(ctx)
 }
 
 func causeOf(group Group) string {

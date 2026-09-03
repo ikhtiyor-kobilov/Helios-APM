@@ -349,3 +349,87 @@ func escapeHTML(s string) string {
 	replacer := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
 	return replacer.Replace(s)
 }
+
+// --- supervision ---------------------------------------------------------------
+
+// ChannelSource is where the supervisor reads the current channel list.
+type ChannelSource interface {
+	Channels(ctx context.Context) ([]Channel, error)
+}
+
+// TelegramSupervisor keeps one poller running per enabled Telegram channel.
+//
+// It reconciles rather than starting pollers once at boot, because a channel
+// added from the console must start working without a restart — an operator who
+// has just configured a bot and is told to restart the server assumes they
+// configured it wrong.
+type TelegramSupervisor struct {
+	source   ChannelSource
+	sender   *TelegramSender
+	handler  CallbackHandler
+	logger   *slog.Logger
+	interval time.Duration
+
+	running map[int64]context.CancelFunc
+}
+
+func NewTelegramSupervisor(source ChannelSource, sender *TelegramSender, handler CallbackHandler, logger *slog.Logger) *TelegramSupervisor {
+	if logger == nil {
+		logger = slog.Default()
+	}
+	return &TelegramSupervisor{
+		source: source, sender: sender, handler: handler, logger: logger,
+		interval: time.Minute, running: map[int64]context.CancelFunc{},
+	}
+}
+
+// Run reconciles until the context ends.
+func (s *TelegramSupervisor) Run(ctx context.Context) {
+	ticker := time.NewTicker(s.interval)
+	defer ticker.Stop()
+
+	s.reconcile(ctx)
+	for {
+		select {
+		case <-ctx.Done():
+			for _, stop := range s.running {
+				stop()
+			}
+			return
+		case <-ticker.C:
+			s.reconcile(ctx)
+		}
+	}
+}
+
+func (s *TelegramSupervisor) reconcile(ctx context.Context) {
+	channels, err := s.source.Channels(ctx)
+	if err != nil {
+		s.logger.Warn("telegram channels could not be read", "error", err)
+		return
+	}
+
+	wanted := make(map[int64]Channel, len(channels))
+	for _, channel := range channels {
+		if channel.Kind == KindTelegram && channel.Enabled && channel.Setting("bot_token") != "" {
+			wanted[channel.ID] = channel
+		}
+	}
+
+	for id, stop := range s.running {
+		if _, ok := wanted[id]; !ok {
+			stop()
+			delete(s.running, id)
+			s.logger.Info("stopped listening for taps on a telegram channel", "channel", id)
+		}
+	}
+	for id, channel := range wanted {
+		if _, ok := s.running[id]; ok {
+			continue
+		}
+		pollCtx, cancel := context.WithCancel(ctx)
+		s.running[id] = cancel
+		go NewTelegramPoller(s.sender, channel, s.handler, s.logger).Run(pollCtx)
+		s.logger.Info("listening for taps on a telegram channel", "channel", channel.Name)
+	}
+}

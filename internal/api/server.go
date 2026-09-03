@@ -13,9 +13,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/helios-io/helios/internal/alerting"
 	"github.com/helios-io/helios/internal/auth"
 	"github.com/helios-io/helios/internal/ingest"
 	"github.com/helios-io/helios/internal/model"
+	"github.com/helios-io/helios/internal/notify"
 )
 
 // Store is the read side the API depends on.
@@ -83,6 +85,36 @@ type Retention interface {
 	RetentionTables() []string
 }
 
+// Alerts is the alerting control plane: rules, state, silences and channels.
+// Optional, like every other control-plane dependency — without it the alerting
+// endpoints are not registered.
+type Alerts interface {
+	Rules(ctx context.Context) ([]alerting.Rule, error)
+	SaveRule(ctx context.Context, rule alerting.Rule) (alerting.Rule, error)
+	DeleteRule(ctx context.Context, id int64) error
+
+	Alerts(ctx context.Context, includeResolved bool, limit int) ([]alerting.State, error)
+	AlertState(ctx context.Context, fingerprint string) (alerting.State, error)
+	AlertSnapshot(ctx context.Context, fingerprint string) ([]byte, error)
+	AcknowledgeAlert(ctx context.Context, fingerprint, by string, at time.Time) (alerting.State, error)
+
+	Silences(ctx context.Context) ([]alerting.Silence, error)
+	CreateSilence(ctx context.Context, s alerting.Silence, authorUserID int64) (alerting.Silence, error)
+	DeleteSilence(ctx context.Context, id int64) error
+
+	Channels(ctx context.Context) ([]notify.Channel, error)
+	Channel(ctx context.Context, id int64) (notify.Channel, error)
+	SaveChannel(ctx context.Context, channel notify.Channel) (notify.Channel, error)
+	DeleteChannel(ctx context.Context, id int64) error
+	Deliveries(ctx context.Context, limit int) ([]notify.Delivery, error)
+}
+
+// Notifier sends a message now, for the channel test endpoint. It is the
+// dispatcher the evaluator uses, so a test proves the same path an alert takes.
+type Notifier interface {
+	Dispatch(ctx context.Context, channels []notify.Channel, message notify.Message, notification, groupKey string) error
+}
+
 // Options configures a Server.
 type Options struct {
 	Store       Store
@@ -111,6 +143,8 @@ type Options struct {
 	Settings     Settings
 	IngestEvents IngestEvents
 	Retention    Retention
+	Alerts       Alerts
+	Notifier     Notifier
 	// Now is injectable so a test can assert the default time window instead
 	// of guessing at it.
 	Now func() time.Time
@@ -142,6 +176,8 @@ type Server struct {
 	settings     Settings
 	ingestEvents IngestEvents
 	retention    Retention
+	alerts       Alerts
+	notifier     Notifier
 	audit        auth.AuditSink
 	authEnabled  bool
 	// loginLimiter throttles by client address, on top of the per-account
@@ -177,6 +213,8 @@ func NewServer(opts Options) (*Server, error) {
 		settings:     opts.Settings,
 		ingestEvents: opts.IngestEvents,
 		retention:    opts.Retention,
+		alerts:       opts.Alerts,
+		notifier:     opts.Notifier,
 		loginLimiter: newRateLimiter(loginRateLimit, loginRateWindow),
 		audit:        opts.Audit,
 		authEnabled:  opts.Auth != nil && opts.Auth.Config().Enabled,
@@ -230,6 +268,7 @@ func (s *Server) routes() http.Handler {
 	s.adminRoutes(mux)
 	s.instanceRoutes(mux)
 	s.setupRoutes(mux)
+	s.alertRoutes(mux)
 
 	s.registerMethodFallbacks(mux)
 
