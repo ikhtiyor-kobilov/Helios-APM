@@ -120,19 +120,13 @@ ORDER BY bucket`, goodExpression(f), db, p.where())
 	return sql, append([]any{stepSeconds, stepSeconds}, p.args...)
 }
 
-// SLIPoint is one bucket of the SLI series.
-type SLIPoint struct {
-	Timestamp time.Time
-	slo.Counts
-}
-
 // SLISeries returns the counts bucketed over time.
 //
 // The burndown is drawn from this by accumulating: the budget remaining at any
 // point is the allowance minus everything spent before it, which is a running
 // total the caller does rather than something the database can express without
 // a window function over a merged aggregate.
-func (q *Queries) SLISeries(ctx context.Context, f SLIFilter) ([]SLIPoint, error) {
+func (q *Queries) SLISeries(ctx context.Context, f SLIFilter) ([]slo.Bucket, error) {
 	sql, args := buildSLISeriesQuery(q.db(), f)
 
 	rows, err := q.client.Conn.Query(ctx, sql, args...)
@@ -141,10 +135,10 @@ func (q *Queries) SLISeries(ctx context.Context, f SLIFilter) ([]SLIPoint, error
 	}
 	defer rows.Close()
 
-	points := make([]SLIPoint, 0, 64)
+	points := make([]slo.Bucket, 0, 64)
 	for rows.Next() {
 		var (
-			point SLIPoint
+			point slo.Bucket
 			total uint64
 			good  float64
 		)
@@ -174,5 +168,19 @@ func (q *Queries) SLIWindow(ctx context.Context, objective slo.Objective, from, 
 		Environment: objective.Environment,
 		Kind:        objective.Kind,
 		LadderIndex: index,
+	})
+}
+
+// SLIBuckets is the burndown's read: the same counts, over time.
+func (q *Queries) SLIBuckets(ctx context.Context, objective slo.Objective, from, to time.Time, step time.Duration) ([]slo.Bucket, error) {
+	index, _ := slo.LadderIndex(objective.LatencyThresholdMs)
+	return q.SLISeries(ctx, SLIFilter{
+		Range:       model.TimeRange{From: from, To: to},
+		Service:     objective.Service,
+		Operation:   objective.Operation,
+		Environment: objective.Environment,
+		Kind:        objective.Kind,
+		LadderIndex: index,
+		Step:        step,
 	})
 }

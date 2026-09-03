@@ -159,7 +159,10 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		notifier   api.Notifier
 		alertStore *postgres.AlertStore
 		sloStore   *postgres.SLOStore
-		dispatcher *notify.Dispatcher
+		// Typed nil again: the API checks its dependency for nil, and a typed
+		// nil pointer in an interface is not nil.
+		sloObjectives api.SLOs
+		dispatcher    *notify.Dispatcher
 	)
 	if pgClient, err := postgres.Connect(connectCtx, cfg.Postgres); err != nil {
 		if cfg.Auth.Enabled {
@@ -179,6 +182,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		ingestEvents = postgres.NewIngestStore(pgClient)
 		alertStore = postgres.NewAlertStore(pgClient)
 		sloStore = postgres.NewSLOStore(pgClient)
+		sloObjectives = sloStore
 
 		// One dispatcher, shared by the evaluator and the channel test
 		// endpoint: a test that took a different path would prove the wrong
@@ -237,6 +241,8 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		Retention:    queries,
 		IngestEvents: ingestEvents,
 		Alerts:       alerts,
+		SLOs:         sloObjectives,
+		SLI:          queries,
 		Notifier:     notifier,
 	})
 	if err != nil {
