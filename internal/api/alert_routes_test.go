@@ -1,0 +1,329 @@
+package api_test
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/helios-io/helios/internal/alerting"
+	"github.com/helios-io/helios/internal/auth"
+	"github.com/helios-io/helios/internal/notify"
+)
+
+func latencyRule() alerting.Rule {
+	return alerting.Rule{
+		Name: "checkout p99", Kind: alerting.KindThreshold, Service: "checkout",
+		Environment: "production", Severity: alerting.SeverityCritical, Enabled: true,
+		ChannelIDs: []int64{1},
+		Definition: alerting.Definition{
+			Metric: alerting.MetricLatencyP99, Comparator: alerting.Above, Threshold: 500,
+		},
+	}
+}
+
+func TestAlerts_ListCarriesTheRuleAndTheSummary(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "editor@example.com", auth.RoleEditor)
+	h.alerts.seedAlert("checkout", latencyRule())
+
+	rec := request(t, h.handler, http.MethodGet, "/api/v1/alerts", "", withSession(token, csrf))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+
+	var body struct {
+		Alerts []struct {
+			Fingerprint string `json:"fingerprint"`
+			Rule        string `json:"rule"`
+			Severity    string `json:"severity"`
+			Summary     string `json:"summary"`
+			Phase       string `json:"phase"`
+		} `json:"alerts"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if len(body.Alerts) != 1 {
+		t.Fatalf("alerts = %+v, want the one firing", body.Alerts)
+	}
+	if body.Alerts[0].Rule != "checkout p99" || body.Alerts[0].Severity != "critical" {
+		t.Errorf("alert = %+v, want the rule joined in", body.Alerts[0])
+	}
+	if body.Alerts[0].Summary == "" {
+		t.Error("an alert with no summary is a row that says nothing")
+	}
+}
+
+func TestAlerts_SaysWhySomethingFiringIsQuiet(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "editor@example.com", auth.RoleEditor)
+	h.alerts.seedAlert("checkout", latencyRule())
+
+	rec := request(t, h.handler, http.MethodPost, "/api/v1/silences",
+		`{"reason":"migrating the database","service":"checkout","minutes":60}`, withSession(token, csrf))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("silence = %d, body = %s", rec.Code, rec.Body)
+	}
+
+	rec = request(t, h.handler, http.MethodGet, "/api/v1/alerts", "", withSession(token, csrf))
+	if !strings.Contains(rec.Body.String(), "migrating the database") {
+		t.Errorf("the list does not say why nobody was told: %s", rec.Body)
+	}
+}
+
+func TestAlerts_SilenceNeedsAReasonAndAnEnd(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "editor@example.com", auth.RoleEditor)
+
+	for _, body := range []string{
+		`{"reason":"","minutes":60}`,
+		`{"reason":"because"}`,
+	} {
+		rec := request(t, h.handler, http.MethodPost, "/api/v1/silences", body, withSession(token, csrf))
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("status = %d for %s, want 400", rec.Code, body)
+		}
+	}
+}
+
+func TestAlerts_AcknowledgeRecordsTheAccount(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "editor@example.com", auth.RoleEditor)
+	fingerprint := h.alerts.seedAlert("checkout", latencyRule())
+
+	rec := request(t, h.handler, http.MethodPost, "/api/v1/alerts/"+fingerprint+"/ack", `{}`, withSession(token, csrf))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+	if !strings.Contains(rec.Body.String(), "editor@example.com") {
+		t.Errorf("the acknowledgement does not name who took it: %s", rec.Body)
+	}
+}
+
+func TestAlerts_ViewerCannotAcknowledge(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "viewer@example.com", auth.RoleViewer)
+	fingerprint := h.alerts.seedAlert("checkout", latencyRule())
+
+	rec := request(t, h.handler, http.MethodPost, "/api/v1/alerts/"+fingerprint+"/ack", `{}`, withSession(token, csrf))
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("status = %d, want 403", rec.Code)
+	}
+}
+
+func TestAlerts_CauseIsTheSnapshotFrozenWhenItFired(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "editor@example.com", auth.RoleEditor)
+	fingerprint := h.alerts.seedAlert("checkout", latencyRule())
+
+	rec := request(t, h.handler, http.MethodGet, "/api/v1/alerts/"+fingerprint+"/cause", "", withSession(token, csrf))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+	if !strings.Contains(rec.Body.String(), "payment-api slowed first") {
+		t.Errorf("body = %s, want the frozen narrative", rec.Body)
+	}
+}
+
+func TestAlerts_AreScopedToWhatTheCallerMaySee(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "scoped@example.com", auth.RoleEditor)
+	fingerprint := h.alerts.seedAlert("checkout", latencyRule())
+
+	user, err := h.dir.UserByEmail(t.Context(), "scoped@example.com")
+	if err != nil {
+		t.Fatalf("UserByEmail: %v", err)
+	}
+	mode := auth.ScopeModeTeams
+	if _, err := h.dir.UpdateUser(t.Context(), user.ID, auth.UserPatch{ScopeMode: &mode}); err != nil {
+		t.Fatalf("UpdateUser: %v", err)
+	}
+	team, err := h.dir.CreateTeam(t.Context(), "Cart", "")
+	if err != nil {
+		t.Fatalf("CreateTeam: %v", err)
+	}
+	if _, err := h.dir.SetTeamServices(t.Context(), team.ID, []auth.ServiceRef{{Name: "cart"}}); err != nil {
+		t.Fatalf("SetTeamServices: %v", err)
+	}
+	if _, err := h.dir.SetTeamMembers(t.Context(), team.ID, []int64{user.ID}); err != nil {
+		t.Fatalf("SetTeamMembers: %v", err)
+	}
+
+	rec := request(t, h.handler, http.MethodGet, "/api/v1/alerts", "", withSession(token, csrf))
+	if strings.Contains(rec.Body.String(), "checkout") {
+		t.Errorf("an alert outside the caller's scope was listed: %s", rec.Body)
+	}
+	// And naming it directly is a 404: a 403 would confirm it exists.
+	rec = request(t, h.handler, http.MethodPost, "/api/v1/alerts/"+fingerprint+"/ack", `{}`, withSession(token, csrf))
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("status = %d, want 404", rec.Code)
+	}
+}
+
+func TestAlertRules_RefuseARuleThatCannotFire(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "editor@example.com", auth.RoleEditor)
+
+	cases := map[string]string{
+		"no name":    `{"name":"","kind":"threshold","service":"checkout","definition":{"metric":"latency_p99"},"channel_ids":[1]}`,
+		"no channel": `{"name":"p99","kind":"threshold","service":"checkout","definition":{"metric":"latency_p99"},"channel_ids":[]}`,
+		"no metric":  `{"name":"p99","kind":"threshold","service":"checkout","definition":{},"channel_ids":[1]}`,
+		"bad kind":   `{"name":"p99","kind":"vibes","service":"checkout","definition":{"metric":"latency_p99"},"channel_ids":[1]}`,
+	}
+	for name, body := range cases {
+		t.Run(name, func(t *testing.T) {
+			rec := request(t, h.handler, http.MethodPost, "/api/v1/alert-rules", body, withSession(token, csrf))
+			if rec.Code != http.StatusBadRequest {
+				t.Errorf("status = %d, want 400: %s", rec.Code, rec.Body)
+			}
+		})
+	}
+}
+
+func TestAlertRules_CreateAndDelete(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "editor@example.com", auth.RoleEditor)
+
+	rec := request(t, h.handler, http.MethodPost, "/api/v1/alert-rules", `{
+		"name":"checkout p99","kind":"threshold","service":"checkout","environment":"production",
+		"severity":"critical","for_seconds":300,
+		"definition":{"metric":"latency_p99","comparator":">","threshold":500000000},
+		"channel_ids":[1]
+	}`, withSession(token, csrf))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+
+	var created struct {
+		ID         int64   `json:"id"`
+		ForSeconds int     `json:"for_seconds"`
+		ChannelIDs []int64 `json:"channel_ids"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if created.ForSeconds != 300 || len(created.ChannelIDs) != 1 {
+		t.Fatalf("created = %+v", created)
+	}
+
+	rec = request(t, h.handler, http.MethodDelete, fmt.Sprintf("/api/v1/alert-rules/%d", created.ID), "", withSession(token, csrf))
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("delete = %d, body = %s", rec.Code, rec.Body)
+	}
+}
+
+func TestChannels_SecretsNeverComeBack(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "admin@example.com", auth.RoleAdmin)
+
+	rec := request(t, h.handler, http.MethodPost, "/api/v1/channels",
+		`{"name":"ops","kind":"telegram","config":{"bot_token":"12345:secret","chat_id":"-1001"}}`,
+		withSession(token, csrf))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+	if strings.Contains(rec.Body.String(), "12345:secret") {
+		t.Fatalf("the token came back in the response: %s", rec.Body)
+	}
+
+	rec = request(t, h.handler, http.MethodGet, "/api/v1/channels", "", withSession(token, csrf))
+	if strings.Contains(rec.Body.String(), "12345:secret") {
+		t.Fatalf("the token came back in the list: %s", rec.Body)
+	}
+	if !strings.Contains(rec.Body.String(), "chat_id") {
+		t.Errorf("non-secret settings were dropped: %s", rec.Body)
+	}
+}
+
+// The console renders redacted values; saving the form unchanged must not store
+// the redaction as the token.
+func TestChannels_EditingKeepsASecretTheFormNeverSaw(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "admin@example.com", auth.RoleAdmin)
+
+	rec := request(t, h.handler, http.MethodPost, "/api/v1/channels",
+		`{"name":"ops","kind":"telegram","config":{"bot_token":"12345:secret","chat_id":"-1001"}}`,
+		withSession(token, csrf))
+	var created struct {
+		ID int64 `json:"id"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+
+	rec = request(t, h.handler, http.MethodPut, fmt.Sprintf("/api/v1/channels/%d", created.ID),
+		`{"name":"ops on call","kind":"telegram","config":{"bot_token":"•••••","chat_id":"-1002"}}`,
+		withSession(token, csrf))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+
+	stored, err := h.alerts.Channel(t.Context(), created.ID)
+	if err != nil {
+		t.Fatalf("Channel: %v", err)
+	}
+	if stored.Setting("bot_token") != "12345:secret" {
+		t.Errorf("bot_token = %q; an edit screen destroyed the credential it was showing", stored.Setting("bot_token"))
+	}
+	if stored.Setting("chat_id") != "-1002" {
+		t.Errorf("chat_id = %q, want the edit applied", stored.Setting("chat_id"))
+	}
+}
+
+func TestChannels_TestSendsThroughTheSamePathAnAlertTakes(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "admin@example.com", auth.RoleAdmin)
+
+	channel, err := h.alerts.SaveChannel(t.Context(), notify.Channel{
+		Name: "ops", Kind: "telegram", Enabled: false,
+		Config: map[string]any{"bot_token": "t", "chat_id": "1"},
+	})
+	if err != nil {
+		t.Fatalf("SaveChannel: %v", err)
+	}
+
+	rec := request(t, h.handler, http.MethodPost, fmt.Sprintf("/api/v1/channels/%d/test", channel.ID), `{}`, withSession(token, csrf))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+	messages := h.notifier.all()
+	if len(messages) != 1 {
+		t.Fatalf("%d messages, want one — including for a channel not yet switched on", len(messages))
+	}
+	if !strings.Contains(messages[0].Body, "admin@example.com") {
+		t.Errorf("body = %q, want it to say who sent the test", messages[0].Body)
+	}
+}
+
+func TestChannels_ARefusedTestIsReportedAsSuch(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "admin@example.com", auth.RoleAdmin)
+	h.notifier.err = errors.New("telegram refused: chat not found")
+
+	channel, err := h.alerts.SaveChannel(t.Context(), notify.Channel{Name: "ops", Kind: "telegram", Enabled: true})
+	if err != nil {
+		t.Fatalf("SaveChannel: %v", err)
+	}
+
+	rec := request(t, h.handler, http.MethodPost, fmt.Sprintf("/api/v1/channels/%d/test", channel.ID), `{}`, withSession(token, csrf))
+	if rec.Code != http.StatusBadGateway {
+		t.Fatalf("status = %d, want 502", rec.Code)
+	}
+	if !strings.Contains(rec.Body.String(), "chat not found") {
+		t.Errorf("body = %s, want the channel's own reason", rec.Body)
+	}
+}
+
+func TestChannels_EditorCannotConfigureThem(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "editor@example.com", auth.RoleEditor)
+
+	rec := request(t, h.handler, http.MethodPost, "/api/v1/channels",
+		`{"name":"ops","kind":"telegram","config":{}}`, withSession(token, csrf))
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("status = %d, want 403: a channel holds a credential", rec.Code)
+	}
+}

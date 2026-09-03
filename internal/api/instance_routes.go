@@ -73,6 +73,9 @@ func (s *Server) handlePutSettings(w http.ResponseWriter, r *http.Request) error
 	if err := validateEndpoint("otlp_grpc_endpoint", req.OTLPGRPCEndpoint, false); err != nil {
 		return err
 	}
+	if err := validateEndpoint("console_url", req.ConsoleURL, true); err != nil {
+		return err
+	}
 	if req.DefaultEnvironment == "" {
 		req.DefaultEnvironment = current.DefaultEnvironment
 	}

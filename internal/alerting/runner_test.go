@@ -158,7 +158,7 @@ func newHarness(t *testing.T, rules []alerting.Rule, opts func(*alerting.RunnerO
 			Senders: []notify.Sender{sender}, Logger: logger, Sleep: func(time.Duration) {},
 		}),
 		Logger:     logger,
-		ConsoleURL: "https://helios.example",
+		ConsoleURL: func(context.Context) string { return "https://helios.example" },
 		Now:        func() time.Time { return now },
 	}
 	if opts != nil {
