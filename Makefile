@@ -197,7 +197,8 @@ api-smoke: ## Hit every read endpoint against the running API
 			-d "{\"email\":\"$(HELIOS_BOOTSTRAP_EMAIL)\",\"password\":\"$(HELIOS_BOOTSTRAP_PASSWORD)\"}" \
 			"$$base/auth/login" || true; \
 	fi; \
-	for path in health services topology "traces?limit=1" "metrics/red?service=checkout"; do \
+	for path in health services topology "traces?limit=1" "metrics/red?service=checkout" \
+		alerts alert-rules silences channels notifications; do \
 		printf '%-34s %s\n' "$$path" "$$(curl -s -b "$$jar" -o /dev/null -w '%{http_code}' "$$base/$$path")"; \
 	done
 	@echo "401 on everything but health means the smoke test could not log in: check HELIOS_BOOTSTRAP_*"
