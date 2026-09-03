@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useNavigate, useLocation } from 'react-router'
+import { Link, useNavigate, useLocation } from 'react-router'
 
 import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
@@ -190,7 +190,13 @@ export function Overview() {
         ) : rows.length === 0 ? (
           <EmptyState
             title="No spans arrived in this window"
-            hint="Widen the window, clear the environment filter, or start the demo topology with `make demo`."
+            hint={
+              <>
+                Widen the window or clear the environment filter. If nothing has
+                ever arrived, <Link to="/setup">connect a service</Link> — it
+                issues a key and says whether the first span landed.
+              </>
+            }
           />
         ) : (
           <DataTable

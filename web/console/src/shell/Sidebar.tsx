@@ -70,8 +70,18 @@ const items: Item[] = [
     ),
   },
   {
-    to: '/admin/users',
-    label: 'Users',
+    to: '/setup',
+    label: 'Quick setup',
+    icon: (
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M8 1.6v3.2M8 11.2v3.2M1.6 8h3.2M11.2 8h3.2" />
+        <circle cx="8" cy="8" r="3.1" />
+      </svg>
+    ),
+  },
+  {
+    to: '/admin',
+    label: 'Administration',
     permission: 'users:read',
     icon: (
       <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -108,8 +118,8 @@ export function Sidebar() {
 
       <div className="nav-footer">
         <p className="nav-note">
-          Root cause analysis sits on each service page. The change log is fed by
-          <code> POST /api/v1/ingest/changes</code>.
+          Root cause analysis sits on each service page. Quick setup issues an
+          ingest key and says whether the first span arrived.
         </p>
       </div>
     </nav>

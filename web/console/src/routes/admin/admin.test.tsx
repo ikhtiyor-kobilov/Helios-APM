@@ -1,0 +1,192 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+
+import { AuthProvider } from '../../auth/AuthProvider'
+import { Invitations } from './Invitations'
+import { Settings } from './Settings'
+import { Registry } from './Registry'
+
+/*
+ * The admin screens, through what each is actually for: an invitation link that
+ * can only be read once, a retention change that has to reach storage, and a
+ * registry that is filled in twenty rows at a time.
+ */
+
+function jsonResponse(status: number, body: unknown): Response {
+  return { ok: status < 400, status, statusText: String(status), json: async () => body } as Response
+}
+
+let calls: { url: string; method: string; body: unknown }[]
+
+function stub(handlers: { match: string; method?: string; body: unknown; status?: number }[]) {
+  calls = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      calls.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : undefined })
+      if (url.includes('/auth/me')) {
+        return jsonResponse(200, {
+          user: { id: 1, email: 'admin@example.com', display_name: 'admin', role: 'admin', kind: 'user' },
+          permissions: ['users:read', 'users:write', 'settings:read', 'settings:write', 'services:read', 'services:write'],
+          scope: { mode: 'all', services: [] },
+          auth_enabled: true,
+        })
+      }
+      for (const handler of handlers) {
+        if (url.includes(handler.match) && (!handler.method || handler.method === method)) {
+          return jsonResponse(handler.status ?? 200, handler.body)
+        }
+      }
+      return jsonResponse(404, { error: { code: 'not_found', message: url } })
+    }),
+  )
+}
+
+function renderPage(page: React.ReactNode) {
+  return render(
+    <MemoryRouter>
+      <AuthProvider>{page}</AuthProvider>
+    </MemoryRouter>,
+  )
+}
+
+beforeEach(() => {
+  document.cookie = 'helios_csrf=csrf-value'
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('invitations', () => {
+  it('keeps the link on screen until it is dismissed, because it is shown once', async () => {
+    stub([
+      { match: '/admin/invitations', method: 'GET', body: { invitations: [] } },
+      {
+        match: '/admin/invitations',
+        method: 'POST',
+        body: {
+          invitation: {
+            id: 1,
+            email: 'new@example.com',
+            role: 'editor',
+            status: 'pending',
+            expires_at: '2026-09-10T00:00:00Z',
+            created_at: '2026-09-03T00:00:00Z',
+          },
+          link_shown_once: '/invitations/tok3n',
+        },
+      },
+    ])
+
+    const user = userEvent.setup()
+    renderPage(<Invitations />)
+
+    await user.type(await screen.findByLabelText('Email to invite'), 'new@example.com')
+    await user.click(screen.getByRole('button', { name: 'Invite' }))
+
+    // Absolute, because the person receiving it is not on this page.
+    const link = await screen.findByText(`${window.location.origin}/invitations/tok3n`)
+    expect(link).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Dismiss' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Dismiss' }))
+    await waitFor(() =>
+      expect(screen.queryByText(`${window.location.origin}/invitations/tok3n`)).not.toBeInTheDocument(),
+    )
+  })
+})
+
+describe('settings', () => {
+  const settings = {
+    instance_name: 'HELIOS',
+    otlp_http_endpoint: 'https://helios.example.com:4318',
+    otlp_grpc_endpoint: 'helios.example.com:4317',
+    default_environment: 'production',
+    retention: { raw_days: 7, rollup_days: 30 },
+  }
+
+  it('says which tables a retention change reached', async () => {
+    stub([
+      { match: '/admin/settings', method: 'GET', body: { settings } },
+      {
+        match: '/admin/settings',
+        method: 'PUT',
+        body: {
+          settings: { ...settings, retention: { raw_days: 14, rollup_days: 30 } },
+          applied_to: ['spans', 'trace_index'],
+        },
+      },
+    ])
+
+    const user = userEvent.setup()
+    renderPage(<Settings />)
+
+    const raw = await screen.findByLabelText('Raw span retention (days)')
+    await user.clear(raw)
+    await user.type(raw, '14')
+    await user.click(screen.getByRole('button', { name: /save settings/i }))
+
+    expect(await screen.findByText(/Retention applied to spans, trace_index/)).toBeInTheDocument()
+
+    const write = calls.find((call) => call.method === 'PUT')
+    expect(write?.body).toMatchObject({ retention: { raw_days: 14 } })
+  })
+
+  it('shows the API refusal rather than pretending the write landed', async () => {
+    stub([
+      { match: '/admin/settings', method: 'GET', body: { settings } },
+      {
+        match: '/admin/settings',
+        method: 'PUT',
+        status: 502,
+        body: { error: { code: 'unavailable', message: 'storage refused the new retention' } },
+      },
+    ])
+
+    const user = userEvent.setup()
+    renderPage(<Settings />)
+
+    await user.click(await screen.findByRole('button', { name: /save settings/i }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('storage refused the new retention')
+  })
+})
+
+describe('registry', () => {
+  const entry = {
+    id: 1,
+    service: 'checkout',
+    environment: 'production',
+    display_name: '',
+    team: '',
+    tier: 3,
+    repository_url: '',
+    runbook_url: '',
+    first_seen_at: '2026-09-01T10:00:00Z',
+    last_seen_at: '2026-09-03T10:00:00Z',
+  }
+
+  it('saves a field on blur, so twenty services do not mean twenty forms', async () => {
+    stub([
+      { match: '/registry', method: 'GET', body: { services: [entry] } },
+      { match: '/registry/checkout', method: 'PUT', body: { ...entry, team: 'Payments' } },
+    ])
+
+    const user = userEvent.setup()
+    renderPage(<Registry />)
+
+    const owner = await screen.findByLabelText('Owner of checkout')
+    await user.type(owner, 'Payments')
+    await user.tab()
+
+    await waitFor(() => {
+      const write = calls.find((call) => call.method === 'PUT')
+      expect(write?.body).toMatchObject({ team: 'Payments', environment: 'production' })
+    })
+  })
+})
