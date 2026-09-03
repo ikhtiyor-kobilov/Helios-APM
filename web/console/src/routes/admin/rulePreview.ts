@@ -1,0 +1,138 @@
+import type { AlertRule, REDPoint } from '../../lib/api'
+
+/*
+ * "What would this rule have done yesterday?"
+ *
+ * A rule nobody can test is a rule that gets written, forgotten, and then
+ * silenced permanently the first night it pages six times. The preview replays
+ * the last day of the same series the evaluator reads and counts the episodes
+ * it would have fired on — an episode being a run of buckets that breached for
+ * at least the rule's `for` window, which is exactly the evaluator's own
+ * ok → pending → firing rule.
+ *
+ * It runs in the browser rather than behind an endpoint because it needs no
+ * data the console cannot already fetch, and a preview that costs a round trip
+ * per keystroke is a preview nobody presses twice.
+ */
+
+export interface RulePreview {
+  /** Separate episodes the rule would have fired on. */
+  episodes: number
+  /** The worst value seen inside a breaching episode, in the metric's own
+   *  unit, or null when nothing breached. */
+  worst: number | null
+  /** True when the answer is an approximation rather than the evaluator's own
+   *  arithmetic. See `baseline_deviation` below. */
+  approximate: boolean
+  /** False for a kind this cannot replay at all. */
+  supported: boolean
+}
+
+const UNSUPPORTED: RulePreview = { episodes: 0, worst: null, approximate: false, supported: false }
+
+/** The value the evaluator would read out of one bucket. Latency is in
+ *  nanoseconds, an error rate is a 0..1 fraction, a rate is per second — the
+ *  same units `internal/alerting` compares against. */
+export function metricValue(metric: AlertRule['definition']['metric'], point: REDPoint): number {
+  switch (metric) {
+    case 'latency_p50':
+      return point.latency.p50_ns
+    case 'error_rate':
+      return point.error_rate
+    case 'rate':
+      return point.calls_per_sec
+    case 'latency_p99':
+    default:
+      return point.latency.p99_ns
+  }
+}
+
+export function previewRule(rule: AlertRule, points: REDPoint[], stepSeconds: number): RulePreview {
+  if (rule.kind === 'slo_burn' || stepSeconds <= 0) return UNSUPPORTED
+
+  const breaches = points.map((point) => breached(rule, point, points))
+  const values = points.map((point) => metricValue(rule.definition.metric, point))
+
+  // A bucket is one sample of a condition; an episode is the condition holding
+  // long enough to matter. Buckets are counted, not seconds, so a run has to
+  // cover the `for` window at this resolution to count.
+  const needed = Math.max(1, Math.ceil(rule.for_seconds / stepSeconds))
+
+  let episodes = 0
+  let run = 0
+  let worst: number | null = null
+  const below = rule.definition.comparator === '<'
+
+  for (let index = 0; index <= breaches.length; index += 1) {
+    if (index < breaches.length && breaches[index]) {
+      run += 1
+      if (run >= needed) {
+        const value = values[index]
+        if (worst === null || (below ? value < worst : value > worst)) worst = value
+      }
+      continue
+    }
+    if (run >= needed) episodes += 1
+    run = 0
+  }
+
+  return {
+    episodes,
+    worst: rule.kind === 'heartbeat' ? null : worst,
+    approximate: rule.kind === 'baseline_deviation',
+    supported: true,
+  }
+}
+
+function breached(rule: AlertRule, point: REDPoint, all: REDPoint[]): boolean {
+  if (rule.kind === 'heartbeat') return point.calls === 0
+  // No traffic is not a breach of a threshold: there is no measurement to
+  // compare, and treating an empty bucket as a zero would fire every rule with
+  // a `below` comparator every night.
+  if (point.calls === 0) return false
+
+  const value = metricValue(rule.definition.metric, point)
+  if (rule.kind === 'threshold') {
+    const bound = rule.definition.threshold ?? 0
+    return rule.definition.comparator === '<' ? value < bound : value > bound
+  }
+
+  // baseline_deviation, approximately. The evaluator fits a seasonal model; the
+  // preview has one day of one series and uses its mean and standard deviation
+  // instead. That answers "roughly how noisy is this rule" and nothing finer,
+  // which is why the result is flagged as approximate.
+  const sigma = rule.definition.sigma ?? 3
+  const populated = all.filter((candidate) => candidate.calls > 0)
+  if (populated.length < 2) return false
+  const samples = populated.map((candidate) => metricValue(rule.definition.metric, candidate))
+  const mean = samples.reduce((total, sample) => total + sample, 0) / samples.length
+  const variance = samples.reduce((total, sample) => total + (sample - mean) ** 2, 0) / samples.length
+  const deviation = Math.sqrt(variance)
+  if (deviation === 0) return false
+  return Math.abs(value - mean) > sigma * deviation
+}
+
+/** The preview in the words the table shows it in. */
+export function describePreview(rule: AlertRule, preview: RulePreview): string {
+  if (!preview.supported) return 'not evaluated yet'
+  if (preview.episodes === 0) return 'would not have fired'
+  const times = preview.episodes === 1 ? 'once' : `${preview.episodes} times`
+  const prefix = preview.approximate ? '≈ ' : ''
+  if (preview.worst === null) return `${prefix}${times} in the last day`
+  return `${prefix}${times}, worst ${formatMetric(rule.definition.metric, preview.worst)}`
+}
+
+/** The same rendering `alerting.FormatMetric` does on the server, so a preview
+ *  and an alert message do not disagree about what 2.4 seconds looks like. */
+export function formatMetric(metric: AlertRule['definition']['metric'], value: number): string {
+  switch (metric) {
+    case 'error_rate':
+      return `${(value * 100).toFixed(2)}%`
+    case 'rate':
+      return `${value.toFixed(1)}/s`
+    default: {
+      const ms = value / 1e6
+      return ms >= 1000 ? `${(ms / 1000).toFixed(2)}s` : `${ms.toFixed(0)}ms`
+    }
+  }
+}

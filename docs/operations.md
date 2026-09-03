@@ -321,6 +321,18 @@ the form says so.
 
 `slo_burn` is in the schema and refused by the evaluator until phase 13.
 
+**Preview** on a rule row replays the last day of the same series the evaluator
+reads and says how many separate episodes the rule would have fired on, with
+the worst value in each. Use it before saving a rule that pages: a rule that
+would have fired eleven times yesterday will fire eleven times tomorrow. A
+baseline preview is marked `≈` — it approximates the seasonal model with the
+day's own mean and standard deviation, which answers "roughly how noisy is
+this" and nothing finer.
+
+A threshold is typed in the unit the metric is measured in — milliseconds for a
+latency, a percentage for an error rate — and stored in the nanoseconds and
+fractions the evaluator compares against.
+
 Start with `for` at five minutes and severity at `warning`. A rule that pages
 on one bad scrape is a rule somebody will silence permanently within a week,
 which is worse than not having written it.

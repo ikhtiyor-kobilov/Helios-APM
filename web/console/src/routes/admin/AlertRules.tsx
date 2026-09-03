@@ -7,9 +7,12 @@ import {
   deleteAlertRule,
   getAlertRules,
   getChannels,
+  getRED,
   updateAlertRule,
 } from '../../lib/api'
 import type { AlertMetric, AlertRule, AlertRuleInput, NotificationChannel, RuleKind, Severity } from '../../lib/api'
+import { describePreview, previewRule } from './rulePreview'
+import type { RulePreview } from './rulePreview'
 import './admin.css'
 
 /*
@@ -32,6 +35,19 @@ const KINDS: { value: RuleKind; label: string; hint: string }[] = [
 ]
 
 const METRICS: AlertMetric[] = ['latency_p99', 'latency_p50', 'error_rate', 'rate']
+
+/*
+ * Thresholds are stored in the units the evaluator compares in — nanoseconds
+ * for a latency, a 0..1 fraction for an error rate — and typed in the units a
+ * person thinks in. Asking for nanoseconds in a form is how somebody writes a
+ * rule that fires on every request forever.
+ */
+const UNIT: Record<AlertMetric, { label: string; toStored: (shown: number) => number; toShown: (stored: number) => number }> = {
+  latency_p99: { label: 'ms', toStored: (shown) => shown * 1e6, toShown: (stored) => stored / 1e6 },
+  latency_p50: { label: 'ms', toStored: (shown) => shown * 1e6, toShown: (stored) => stored / 1e6 },
+  error_rate: { label: '%', toStored: (shown) => shown / 100, toShown: (stored) => stored * 100 },
+  rate: { label: '/s', toStored: (shown) => shown, toShown: (stored) => stored },
+}
 const SEVERITIES: Severity[] = ['critical', 'warning', 'info']
 
 /** The shape a new rule starts in: a p99 threshold on production, which is the
@@ -46,7 +62,8 @@ function blankRule(): AlertRuleInput {
     enabled: true,
     for_seconds: 300,
     escalate_after_seconds: 900,
-    definition: { metric: 'latency_p99', comparator: '>', threshold: 1000, sigma: 3, stale_after_seconds: 300 },
+    // One second, in the nanoseconds the evaluator compares against.
+    definition: { metric: 'latency_p99', comparator: '>', threshold: 1e9, sigma: 3, stale_after_seconds: 300 },
     channel_ids: [],
     escalation_channel_ids: [],
   }
@@ -59,6 +76,7 @@ export function AlertRules() {
   const [busy, setBusy] = useState(false)
   const [draft, setDraft] = useState<AlertRuleInput>(blankRule)
   const [editing, setEditing] = useState<number | null>(null)
+  const [previews, setPreviews] = useState<Record<number, RulePreview | 'loading'>>({})
 
   const load = useCallback(async () => {
     try {
@@ -122,6 +140,41 @@ export function AlertRules() {
       setError(failure instanceof ApiError ? failure.message : 'The rule could not be changed.')
     }
   }
+
+  /*
+   * A rule nobody can test is a rule that gets silenced permanently the first
+   * night it pages six times. Preview replays the last day of the same series
+   * the evaluator reads and says how often this rule would have fired on it.
+   * It is per row and on demand: replaying every rule on load would be one
+   * ClickHouse query per rule for an answer nobody asked for.
+   */
+  async function preview(rule: AlertRule) {
+    setPreviews((current) => ({ ...current, [rule.id]: 'loading' }))
+    const to = new Date()
+    const from = new Date(to.getTime() - 24 * 60 * 60 * 1000)
+    try {
+      const series = await getRED({
+        from: from.toISOString(),
+        to: to.toISOString(),
+        service: rule.service,
+        ...(rule.environment ? { env: rule.environment } : {}),
+        ...(rule.operation ? { operation: rule.operation } : {}),
+        step: '60s',
+      })
+      const result = previewRule(rule, series.points ?? [], series.step_seconds || 60)
+      setPreviews((current) => ({ ...current, [rule.id]: result }))
+      setError(null)
+    } catch (failure) {
+      setPreviews((current) => {
+        const next = { ...current }
+        delete next[rule.id]
+        return next
+      })
+      setError(failure instanceof ApiError ? failure.message : 'The rule could not be previewed.')
+    }
+  }
+
+  const unit = UNIT[draft.definition.metric ?? 'latency_p99']
 
   const setDefinition = (patch: Partial<AlertRuleInput['definition']>) =>
     setDraft((current) => ({ ...current, definition: { ...current.definition, ...patch } }))
@@ -199,9 +252,9 @@ export function AlertRules() {
                   type="number"
                   step="any"
                   aria-label="Threshold"
-                  placeholder="threshold"
-                  value={draft.definition.threshold ?? 0}
-                  onChange={(event) => setDefinition({ threshold: Number(event.target.value) })}
+                  placeholder={`threshold (${unit.label})`}
+                  value={unit.toShown(draft.definition.threshold ?? 0)}
+                  onChange={(event) => setDefinition({ threshold: unit.toStored(Number(event.target.value)) })}
                 />
               </>
             ) : (
@@ -307,6 +360,7 @@ export function AlertRules() {
               <th scope="col">Condition</th>
               <th scope="col">For</th>
               <th scope="col">Channels</th>
+              <th scope="col">Last day</th>
               <th scope="col">
                 <span className="visually-hidden">Actions</span>
               </th>
@@ -325,6 +379,17 @@ export function AlertRules() {
                 <td className="num">{describeCondition(rule)}</td>
                 <td className="num">{rule.for_seconds}s</td>
                 <td>{channelNames(rule.channel_ids, channels)}</td>
+                <td className="admin-faint">
+                  {previews[rule.id] === undefined ? (
+                    <button type="button" className="button" onClick={() => void preview(rule)}>
+                      Preview
+                    </button>
+                  ) : previews[rule.id] === 'loading' ? (
+                    'replaying…'
+                  ) : (
+                    describePreview(rule, previews[rule.id] as RulePreview)
+                  )}
+                </td>
                 <td className="admin-actions">
                   <button type="button" className="button" onClick={() => void toggle(rule)}>
                     {rule.enabled ? 'Disable' : 'Enable'}
