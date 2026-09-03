@@ -46,7 +46,11 @@ type State struct {
 
 	// Since is when the current phase began: how long it has been pending, or
 	// how long it has been firing.
-	Since           time.Time
+	Since time.Time
+	// FiringSince survives the transition into resolved, which Since does not,
+	// so the recovery message can say how long the problem lasted. That number
+	// is the first thing asked in a postmortem.
+	FiringSince     *time.Time
 	LastEvaluatedAt time.Time
 	LastNotifiedAt  *time.Time
 	AcknowledgedAt  *time.Time
@@ -115,9 +119,11 @@ func (r Rule) Step(previous State, breach Breach, now time.Time) Decision {
 			// Never announced, so nothing to announce the end of.
 			next.Phase = PhaseOK
 			next.Since = now
+			next.FiringSince = nil
 		case PhaseResolved:
 			next.Phase = PhaseOK
 			next.Since = now
+			next.FiringSince = nil
 		}
 		return Decision{State: next}
 	}
@@ -156,6 +162,8 @@ func (r Rule) Step(previous State, breach Breach, now time.Time) Decision {
 func (r Rule) fire(next State, now time.Time) Decision {
 	next.Phase = PhaseFiring
 	next.Since = now
+	firingSince := now
+	next.FiringSince = &firingSince
 	next.LastNotifiedAt = &now
 	return Decision{State: next, Notify: NotifyFiring}
 }
