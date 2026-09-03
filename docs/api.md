@@ -364,6 +364,137 @@ for a year. The response is the stored event, including its id.
 Both change endpoints need the control-plane database. Without PostgreSQL they
 answer 503.
 
+### `GET /api/v1/alerts` — `alerts:read`
+
+Every alert that is firing or pending, plus the ones that resolved recently.
+`?include=all` adds the resolved ones. One row per fingerprint — the hash of
+rule, service, environment and operation — so a condition re-evaluated every 30
+seconds is one row that changes, not a new row per evaluation.
+
+```json
+{
+  "alerts": [
+    {
+      "fingerprint": "9f2c…",
+      "rule_id": 7,
+      "rule": "checkout p99",
+      "severity": "critical",
+      "service": "checkout",
+      "environment": "production",
+      "phase": "firing",
+      "summary": "p99 latency is 2.4s, above 1s for 6 minutes",
+      "value": 2400000000,
+      "since": "2026-09-03T09:00:00Z",
+      "firing_since": "2026-09-03T09:05:00Z",
+      "acknowledged_by": "sre@example.com",
+      "silenced": "sre@example.com",
+      "silenced_reason": "rolling back the deploy"
+    }
+  ]
+}
+```
+
+`silenced` is present when something is firing and nobody was told. It is the
+answer to "why did nobody get a message", which is otherwise a question with no
+evidence behind it.
+
+### `POST /api/v1/alerts/{fingerprint}/ack` — `alerts:ack`
+
+Acknowledges one alert. Escalation stops; the alert keeps firing, because an
+acknowledgement is a statement that somebody is looking, not that the problem
+went away. Answers `{"acknowledged_by": "…"}`.
+
+### `GET /api/v1/alerts/{fingerprint}/cause` — `alerts:read`
+
+The RCA answer frozen at the moment the alert fired — the same shape `/rca`
+returns. It is a snapshot rather than a fresh analysis: by the time somebody
+opens it the telemetry has moved on, and what fired the alert is the question.
+An alert that fired with nothing to analyse — no change log, no downstream —
+answers `{}` rather than 404: the alert exists, its cause was simply not
+recorded.
+
+### `GET|POST /api/v1/alert-rules`, `PUT|DELETE /api/v1/alert-rules/{id}`
+
+`alerts:read` to list, `alerts:write` to change. A rule is:
+
+```json
+{
+  "name": "checkout p99",
+  "kind": "threshold",
+  "service": "checkout",
+  "environment": "production",
+  "operation": "",
+  "severity": "critical",
+  "enabled": true,
+  "for_seconds": 300,
+  "escalate_after_seconds": 900,
+  "definition": { "metric": "latency_p99", "comparator": ">", "threshold": 1000 },
+  "channel_ids": [5],
+  "escalation_channel_ids": [6]
+}
+```
+
+| `kind` | `definition` | fires when |
+|---|---|---|
+| `threshold` | `metric`, `comparator` (`>` or `<`), `threshold` | the metric crosses the bound |
+| `baseline_deviation` | `metric`, `sigma` | the metric leaves the band the baseline predicts |
+| `heartbeat` | `stale_after_seconds` | a service that was reporting stops |
+| `slo_burn` | — | **not yet.** The schema accepts the kind; the evaluator answers 400 and says phase 13 |
+
+`metric` is one of `latency_p99`, `latency_p50`, `error_rate`, `rate`.
+`for_seconds` is the window the condition has to hold for: one scrape over a
+bound is a spike, five minutes over it is a problem.
+
+### `GET|POST /api/v1/silences`, `DELETE /api/v1/silences/{id}`
+
+`alerts:read` to list, `alerts:write` to change. The simple case is
+`{"reason": "rolling back", "rule_id": 7, "minutes": 60}` — silence this, for a
+while, starting now. `service`, `environment`, `operation` and `severity` are
+the other matchers; an empty matcher matches everything, which the console
+prints in words rather than leaving as a blank cell.
+
+A maintenance window is the same object with `recurrence: "weekly"`,
+`weekdays` (0 = Sunday), `daily_start` and `daily_end` — for the batch job that
+always spikes latency at 02:00 and should not page anyone for it.
+
+The author is taken from the credential, never from the payload, and the reason
+is required: a silence nobody can explain next week is how an outage goes
+unnoticed for a quarter.
+
+### `GET|POST /api/v1/channels`, `PUT|DELETE /api/v1/channels/{id}`
+
+`channels:read` to list, `channels:write` to change. `{"name": "oncall chat",
+"kind": "telegram", "config": {…}, "enabled": true}`, where `kind` is
+`telegram`, `webhook`, `slack` or `email`.
+
+| kind | config |
+|---|---|
+| `telegram` | `bot_token`, `chat_id` |
+| `webhook` | `url`, `secret` |
+| `slack` | `webhook_secret_url` |
+| `email` | `host`, `port`, `from`, `to`, `username`, `password` |
+
+**A secret is never returned.** Any config key containing `token`, `password`,
+`secret` or `key` comes back as `•••••` when one is set, and sending that
+marker back keeps what is stored — so renaming a channel cannot silently wipe
+its bot token. The list is deny-by-name rather than allow-by-name, so a new
+channel kind that adds a secret fails closed.
+
+### `POST /api/v1/channels/{id}/test` — `channels:write`
+
+Sends a real message through the channel, now, and answers `{"sent": true}` or
+the delivery error. A channel that has never been tested is a channel that
+fails during the first outage.
+
+### `GET /api/v1/notifications` — `channels:read`
+
+Delivery receipts: one row per attempt, with the channel, the notification, the
+status (`sent` or `failed`), the attempt count and the last error. A
+notification that failed silently is indistinguishable from one nobody read.
+
+All of these need the control-plane database. Without PostgreSQL they answer
+503.
+
 ### `GET /api/v1/stream` — `telemetry:read`
 
 Live updates as server-sent events. One way, so SSE rather than a socket: the

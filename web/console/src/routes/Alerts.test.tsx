@@ -154,6 +154,23 @@ describe('alerts', () => {
     expect(screen.getByText(/payments p99 rose first/)).toBeInTheDocument()
   })
 
+  it('says a cause was never recorded rather than showing an empty box', async () => {
+    stub([
+      // The endpoint answers `{}` for an alert that fired with nothing to
+      // analyse — no change log, no downstream.
+      { match: '/cause', method: 'GET', body: {} },
+      { match: '/alerts', method: 'GET', body: { alerts: [firing] } },
+      { match: '/silences', method: 'GET', body: { silences: [] } },
+    ])
+
+    const user = userEvent.setup()
+    renderAlerts()
+
+    await user.click(await screen.findByRole('button', { name: 'Why' }))
+
+    expect(await screen.findByText('No cause was recorded when this alert fired.')).toBeInTheDocument()
+  })
+
   it('silences the rule rather than the whole service by default, and demands a reason', async () => {
     stub([
       { match: '/alerts', method: 'GET', body: { alerts: [firing] } },
