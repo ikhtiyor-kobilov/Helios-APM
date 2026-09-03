@@ -91,6 +91,11 @@ type Rule struct {
 	Enabled     bool
 	Definition  Definition
 
+	// SLOID is the objective a slo_burn rule watches. It is the one rule kind
+	// whose subject is not a metric on a service but a promise about one, so
+	// it is a column of its own rather than a field of Definition.
+	SLOID int64
+
 	// For is how long the condition must hold before anybody is told. A
 	// condition true for one evaluation is a spike; one true for five minutes
 	// is a problem.

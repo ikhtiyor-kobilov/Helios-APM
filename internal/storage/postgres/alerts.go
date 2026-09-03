@@ -143,21 +143,21 @@ func (s *AlertStore) SaveRule(ctx context.Context, rule alerting.Rule) (alerting
 UPDATE alert_rules SET
 	name = $2, kind = $3, service_name = $4, deployment_env = $5, operation = $6,
 	definition = $7, severity = $8, is_enabled = $9, for_seconds = $10,
-	escalate_after_seconds = $11, updated_at = now()
+	escalate_after_seconds = $11, slo_id = $12, updated_at = now()
 WHERE id = $1
 RETURNING `+alertRuleColumns,
 			rule.ID, rule.Name, string(rule.Kind), rule.Service, rule.Environment, rule.Operation,
 			definition, string(rule.Severity), rule.Enabled,
-			int(rule.For.Seconds()), int(rule.EscalateAfter.Seconds()))
+			int(rule.For.Seconds()), int(rule.EscalateAfter.Seconds()), nullableID(rule.SLOID))
 	} else {
 		row = tx.QueryRow(ctx, `
 INSERT INTO alert_rules (name, kind, service_name, deployment_env, operation,
-	definition, severity, is_enabled, for_seconds, escalate_after_seconds)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+	definition, severity, is_enabled, for_seconds, escalate_after_seconds, slo_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 RETURNING `+alertRuleColumns,
 			rule.Name, string(rule.Kind), rule.Service, rule.Environment, rule.Operation,
 			definition, string(rule.Severity), rule.Enabled,
-			int(rule.For.Seconds()), int(rule.EscalateAfter.Seconds()))
+			int(rule.For.Seconds()), int(rule.EscalateAfter.Seconds()), nullableID(rule.SLOID))
 	}
 
 	saved, err := scanAlertRule(row)
@@ -484,6 +484,7 @@ func scanAlertRule(row scanner) (alerting.Rule, error) {
 	err := row.Scan(&rule.ID, &rule.Name, &kind, &rule.Service, &rule.Environment, &rule.Operation,
 		&sloID, &definition, &severity, &rule.Enabled, &forSeconds, &escalationSeconds,
 		&createdAt, &updatedAt)
+	rule.SLOID = sloID
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return alerting.Rule{}, model.ErrNotFound
@@ -694,4 +695,14 @@ FROM alert_state WHERE phase = ANY($1) ORDER BY since DESC LIMIT $2`, phases, li
 		states = append(states, state)
 	}
 	return states, rows.Err()
+}
+
+// nullableID turns the zero the API and the console use for "none" into the
+// NULL the schema's foreign key requires. Writing 0 would fail the reference,
+// and there is no slo_definitions row with id 0 to point at.
+func nullableID(id int64) *int64 {
+	if id <= 0 {
+		return nil
+	}
+	return &id
 }
