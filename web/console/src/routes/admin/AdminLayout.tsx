@@ -23,6 +23,8 @@ const tabs: Tab[] = [
   { to: '/admin/teams', label: 'Teams', permission: 'teams:read' },
   { to: '/admin/keys', label: 'API keys', permission: 'apikeys:read' },
   { to: '/admin/registry', label: 'Services', permission: 'services:read' },
+  { to: '/admin/rules', label: 'Alert rules', permission: 'alerts:read' },
+  { to: '/admin/channels', label: 'Channels', permission: 'channels:read' },
   { to: '/admin/settings', label: 'Settings', permission: 'settings:read' },
   { to: '/admin/audit', label: 'Audit', permission: 'audit:read' },
 ]

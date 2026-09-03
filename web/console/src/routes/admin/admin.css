@@ -197,3 +197,62 @@
   word-break: break-all;
   color: var(--solar-100);
 }
+
+/* --- alerting screens ----------------------------------------------------- */
+
+/* A rule and a channel have more fields than a user does, so their form wraps
+   into rows instead of pretending to fit on one line. */
+.admin-form-wide {
+  flex-wrap: wrap;
+}
+
+.admin-form-wide input,
+.admin-form-wide select {
+  flex: 0 1 auto;
+  min-width: 120px;
+}
+
+.admin-fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+  flex: 1 1 100%;
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.admin-fieldset legend {
+  padding: 0 var(--sp-1);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.admin-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--fg);
+  font-size: var(--text-base);
+}
+
+.admin-faint {
+  color: var(--fg-faint);
+}
+
+/* A disabled rule or channel stays in the table — it is a decision somebody
+   made, not a row to hide — but stops looking active. */
+.admin-row-off td {
+  opacity: 0.55;
+}
+
+.admin-subhead {
+  margin: var(--sp-3) 0 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.admin-status-sent { color: var(--ok); }
+.admin-status-failed { color: var(--error); }

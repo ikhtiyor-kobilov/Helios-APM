@@ -9,6 +9,7 @@ import { Overview } from './routes/Overview'
 import { ServiceMap } from './routes/ServiceMap'
 import { Traces } from './routes/Traces'
 import { Changes } from './routes/Changes'
+import { Alerts } from './routes/Alerts'
 import { TraceDetail } from './routes/TraceDetail'
 import { ServiceDetail } from './routes/ServiceDetail'
 import { Setup } from './routes/Setup'
@@ -21,6 +22,8 @@ import { ApiKeys } from './routes/admin/ApiKeys'
 import { Registry } from './routes/admin/Registry'
 import { Settings } from './routes/admin/Settings'
 import { Audit } from './routes/admin/Audit'
+import { AlertRules } from './routes/admin/AlertRules'
+import { Channels } from './routes/admin/Channels'
 import { NotFound } from './routes/NotFound'
 
 export function App() {
@@ -48,6 +51,7 @@ export function App() {
           <Route path="map" element={<ServiceMap />} />
           <Route path="traces" element={<Traces />} />
           <Route path="changes" element={<Changes />} />
+          <Route path="alerts" element={<Alerts />} />
           <Route path="traces/:traceId" element={<TraceDetail />} />
           {/* The list of services is the index; a named one is its own page. */}
           <Route path="services" element={<Navigate to="/" replace />} />
@@ -61,6 +65,8 @@ export function App() {
             <Route path="keys" element={<ApiKeys />} />
             <Route path="registry" element={<Registry />} />
             <Route path="settings" element={<Settings />} />
+            <Route path="rules" element={<AlertRules />} />
+            <Route path="channels" element={<Channels />} />
             <Route path="audit" element={<Audit />} />
           </Route>
           <Route path="*" element={<NotFound />} />

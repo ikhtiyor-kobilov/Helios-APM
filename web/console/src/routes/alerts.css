@@ -1,0 +1,235 @@
+/* The alerts page. Severity is carried by a left edge and a small caps label
+   rather than by a filled row: a wall of red says everything is equally urgent,
+   which is exactly the noise this phase exists to remove. */
+
+.alerts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: var(--sp-5);
+  min-width: 0;
+}
+
+.alerts-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.alerts-updated {
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+}
+
+.alerts-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--fg-muted);
+  font-size: var(--text-base);
+}
+
+.alerts-error {
+  margin: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--error);
+  border-radius: var(--radius-sm);
+  background: var(--error-glow);
+  color: var(--fg);
+  font-size: var(--text-base);
+}
+
+.alert-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.alert-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-4);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--tone, var(--idle));
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+}
+
+.alert-card.sev-critical {
+  --tone: var(--crit);
+}
+
+.alert-card.sev-warning {
+  --tone: var(--warn);
+}
+
+.alert-card.sev-info {
+  --tone: var(--plasma-500);
+}
+
+/* Resolved rows stay readable but stop competing: they are here as history. */
+.alert-card.alert-resolved,
+.alert-card.alert-ok {
+  opacity: 0.62;
+}
+
+.alert-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.alert-identity {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.alert-sev {
+  color: var(--tone, var(--fg-muted));
+  font-size: var(--text-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.alert-phase {
+  padding: 1px var(--sp-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-xs);
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+}
+
+.alert-service {
+  color: var(--fg);
+  font-size: var(--text-md);
+  text-decoration: none;
+}
+
+.alert-service:hover {
+  color: var(--plasma-300);
+}
+
+.alert-age {
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.alert-summary {
+  margin: 0;
+  color: var(--fg);
+  font-size: var(--text-base);
+}
+
+.alert-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.alert-rule {
+  color: var(--fg-faint);
+}
+
+.alert-ack {
+  color: var(--ok);
+}
+
+.alert-silenced {
+  color: var(--warn);
+}
+
+.alert-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.alert-silence-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  padding-top: var(--sp-2);
+  border-top: 1px dashed var(--line);
+}
+
+.alert-silence-form input {
+  flex: 1 1 220px;
+}
+
+.alert-cause {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+}
+
+.alert-narrative {
+  margin: 0;
+  max-width: 78ch;
+  color: var(--fg);
+  font-size: var(--text-base);
+}
+
+.alert-causes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: 0;
+  padding-left: var(--sp-5);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.alert-score {
+  margin-right: var(--sp-2);
+  color: var(--solar-300);
+}
+
+.alert-note,
+.alert-cause-empty {
+  margin: 0;
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+}
+
+.alert-weekly {
+  color: var(--fg-faint);
+}
+
+/* Used by the admin screens since phase 11 but never defined there, so the
+   primary action looked like every other button. It is defined once here. */
+.button-primary {
+  border-color: var(--solar-700);
+  background: var(--solar-glow);
+  color: var(--solar-100);
+}
+
+.button-primary:hover {
+  background: var(--solar-500);
+  color: var(--bg-void);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

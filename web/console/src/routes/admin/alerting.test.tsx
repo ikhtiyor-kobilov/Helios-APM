@@ -1,0 +1,263 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+
+import { AuthProvider } from '../../auth/AuthProvider'
+import { AlertRules } from './AlertRules'
+import { Channels } from './Channels'
+
+/*
+ * The two administration screens phase 12 adds, through what each is for: a
+ * rule cannot fire without a channel, and a channel nobody tested is a channel
+ * that fails during the first outage.
+ */
+
+function jsonResponse(status: number, body: unknown): Response {
+  return { ok: status < 400, status, statusText: String(status), json: async () => body } as Response
+}
+
+let calls: { url: string; method: string; body: unknown }[]
+
+function stub(handlers: { match: string; method?: string; body: unknown; status?: number }[]) {
+  calls = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      calls.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : undefined })
+      if (url.includes('/auth/me')) {
+        return jsonResponse(200, {
+          user: { id: 1, email: 'admin@example.com', display_name: 'admin', role: 'admin', kind: 'user' },
+          permissions: ['alerts:read', 'alerts:write', 'channels:read', 'channels:write'],
+          scope: { mode: 'all', services: [] },
+          auth_enabled: true,
+        })
+      }
+      for (const handler of handlers) {
+        if (url.includes(handler.match) && (!handler.method || handler.method === method)) {
+          return jsonResponse(handler.status ?? 200, handler.body)
+        }
+      }
+      return jsonResponse(404, { error: { code: 'not_found', message: url } })
+    }),
+  )
+}
+
+function renderPage(page: React.ReactNode) {
+  return render(
+    <MemoryRouter>
+      <AuthProvider>{page}</AuthProvider>
+    </MemoryRouter>,
+  )
+}
+
+const telegram = {
+  id: 5,
+  name: 'oncall chat',
+  kind: 'telegram',
+  enabled: true,
+  created_at: '2026-09-03T08:00:00Z',
+  config: { bot_token: '•••••', chat_id: '-1001' },
+}
+
+beforeEach(() => {
+  document.cookie = 'helios_csrf=csrf-value'
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('alert rules', () => {
+  it('does not offer slo_burn, because the evaluator refuses it until phase 13', async () => {
+    stub([
+      { match: '/alert-rules', method: 'GET', body: { rules: [] } },
+      { match: '/channels', method: 'GET', body: { channels: [] } },
+    ])
+
+    renderPage(<AlertRules />)
+
+    const kinds = (await screen.findByLabelText('Rule kind')) as HTMLSelectElement
+    const values = [...kinds.options].map((option) => option.value)
+    expect(values).toEqual(['threshold', 'baseline_deviation', 'heartbeat'])
+  })
+
+  it('sends the whole rule, with the channels it notifies', async () => {
+    stub([
+      { match: '/alert-rules', method: 'POST', body: { id: 9 } },
+      { match: '/alert-rules', method: 'GET', body: { rules: [] } },
+      { match: '/channels', method: 'GET', body: { channels: [telegram] } },
+    ])
+
+    const user = userEvent.setup()
+    renderPage(<AlertRules />)
+
+    await user.type(await screen.findByLabelText('Rule name'), 'checkout p99')
+    await user.type(screen.getByLabelText('Service'), 'checkout')
+    await user.clear(screen.getByLabelText('Threshold'))
+    await user.type(screen.getByLabelText('Threshold'), '1500')
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: 'Add rule' }))
+
+    await waitFor(() => {
+      const post = calls.find((call) => call.method === 'POST' && call.url.includes('/alert-rules'))
+      expect(post?.body).toMatchObject({
+        name: 'checkout p99',
+        kind: 'threshold',
+        service: 'checkout',
+        environment: 'production',
+        for_seconds: 300,
+        channel_ids: [5],
+        definition: { metric: 'latency_p99', comparator: '>', threshold: 1500 },
+      })
+    })
+  })
+
+  it('swaps the threshold field for a staleness one when the kind is a heartbeat', async () => {
+    stub([
+      { match: '/alert-rules', method: 'GET', body: { rules: [] } },
+      { match: '/channels', method: 'GET', body: { channels: [] } },
+    ])
+
+    const user = userEvent.setup()
+    renderPage(<AlertRules />)
+
+    await user.selectOptions(await screen.findByLabelText('Rule kind'), 'heartbeat')
+
+    // A heartbeat has no metric to compare: it fires on the absence of data.
+    expect(screen.queryByLabelText('Threshold')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Stale after seconds')).toBeInTheDocument()
+  })
+
+  it('reads a rule back in the words it was written in', async () => {
+    stub([
+      {
+        match: '/alert-rules',
+        method: 'GET',
+        body: {
+          rules: [
+            {
+              id: 2,
+              name: 'cart heartbeat',
+              kind: 'heartbeat',
+              service: 'cart',
+              environment: 'production',
+              severity: 'critical',
+              enabled: false,
+              for_seconds: 60,
+              escalate_after_seconds: 600,
+              definition: { stale_after_seconds: 120 },
+              channel_ids: [5],
+              escalation_channel_ids: [],
+            },
+          ],
+        },
+      },
+      { match: '/channels', method: 'GET', body: { channels: [telegram] } },
+    ])
+
+    renderPage(<AlertRules />)
+
+    expect(await screen.findByText('no data for 120s')).toBeInTheDocument()
+    // Scoped to the table: the channel's name is also a checkbox label in the
+    // form above it.
+    expect(within(screen.getByRole('table')).getByText('oncall chat')).toBeInTheDocument()
+    // Disabled, so the row offers to enable rather than to disable.
+    expect(screen.getByRole('button', { name: 'Enable' })).toBeInTheDocument()
+  })
+})
+
+describe('channels', () => {
+  it('sends a test and says where it went', async () => {
+    stub([
+      { match: '/channels/5/test', method: 'POST', body: { sent: true } },
+      { match: '/channels', method: 'GET', body: { channels: [telegram] } },
+      { match: '/notifications', method: 'GET', body: { deliveries: [] } },
+    ])
+
+    const user = userEvent.setup()
+    renderPage(<Channels />)
+
+    await user.click(await screen.findByRole('button', { name: 'Send test' }))
+
+    expect(await screen.findByText('A test message was sent to oncall chat.')).toBeInTheDocument()
+  })
+
+  it('reports the failure a test found, because that is the point of the button', async () => {
+    stub([
+      {
+        match: '/channels/5/test',
+        method: 'POST',
+        status: 502,
+        body: { error: { code: 'delivery_failed', message: 'telegram: chat not found' } },
+      },
+      { match: '/channels', method: 'GET', body: { channels: [telegram] } },
+      { match: '/notifications', method: 'GET', body: { deliveries: [] } },
+    ])
+
+    const user = userEvent.setup()
+    renderPage(<Channels />)
+
+    await user.click(await screen.findByRole('button', { name: 'Send test' }))
+
+    expect(await screen.findByText(/chat not found/)).toBeInTheDocument()
+  })
+
+  it('keeps a stored secret by sending its marker back unchanged', async () => {
+    stub([
+      { match: '/channels/5', method: 'PUT', body: telegram },
+      { match: '/channels', method: 'GET', body: { channels: [telegram] } },
+      { match: '/notifications', method: 'GET', body: { deliveries: [] } },
+    ])
+
+    const user = userEvent.setup()
+    renderPage(<Channels />)
+
+    await user.click(await screen.findByRole('button', { name: 'Edit' }))
+    await user.clear(screen.getByLabelText('Channel name'))
+    await user.type(screen.getByLabelText('Channel name'), 'oncall group')
+    await user.click(screen.getByRole('button', { name: 'Save channel' }))
+
+    await waitFor(() => {
+      const put = calls.find((call) => call.method === 'PUT' && call.url.includes('/channels/5'))
+      expect(put?.body).toMatchObject({
+        name: 'oncall group',
+        kind: 'telegram',
+        // The marker, not an empty string: an empty one would wipe the token.
+        config: { bot_token: '•••••', chat_id: '-1001' },
+      })
+    })
+  })
+
+  it('shows the fields each kind needs, and only those', async () => {
+    stub([
+      { match: '/channels', method: 'GET', body: { channels: [] } },
+      { match: '/notifications', method: 'GET', body: { deliveries: [] } },
+    ])
+
+    const user = userEvent.setup()
+    renderPage(<Channels />)
+
+    expect(await screen.findByLabelText('Bot token')).toBeInTheDocument()
+
+    await user.selectOptions(screen.getByLabelText('Channel kind'), 'email')
+
+    expect(screen.queryByLabelText('Bot token')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('SMTP host')).toBeInTheDocument()
+    expect(screen.getByLabelText('Password')).toBeInTheDocument()
+  })
+
+  it('says a channel has never been tested rather than leaving the cell empty', async () => {
+    stub([
+      { match: '/channels', method: 'GET', body: { channels: [telegram] } },
+      { match: '/notifications', method: 'GET', body: { deliveries: [] } },
+    ])
+
+    renderPage(<Channels />)
+
+    expect(await screen.findByText('never tested')).toBeInTheDocument()
+  })
+})
