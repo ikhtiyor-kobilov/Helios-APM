@@ -15,14 +15,14 @@ around the why:
 ## Status
 
 The original build sequence is complete, and the platform roadmap is under way:
-phases 0–11 are done. See
-[`docs/design/2026-08-30-helios-design.md`](docs/design/2026-08-30-helios-design.md)
+phases 0–14 are done — all three pillars are stored, correlated and queryable.
+See [`docs/design/2026-08-30-helios-design.md`](docs/design/2026-08-30-helios-design.md)
 for the design behind it, [`docs/api.md`](docs/api.md) for the endpoint
 reference, and [`docs/operations.md`](docs/operations.md) for running, tuning
 and profiling it.
 
-Phases 12–18 — alerting with Telegram, SLOs, logs and metrics, incidents,
-profiling, new-user experience and production hardening — are specified in
+Phases 15–18 — incidents and postmortems, profiling, new-user experience and
+production hardening — are specified in
 [`docs/design/2026-09-02-helios-platform-roadmap.md`](docs/design/2026-09-02-helios-platform-roadmap.md).
 
 What is deliberately not built is listed at the bottom of the design document —
@@ -45,6 +45,7 @@ multi-tenancy each have a seam in the code, and none of them is half-finished.
 | 11 | Admin panel, service registry, quick setup onboarding | done |
 | 12 | Alerting, notifications, Telegram with inline Ack and Silence | done |
 | 13 | SLOs, error budgets, burn-rate alerting | done |
+| 14 | Logs and metrics: the other two pillars, trace↔log correlation, patterns | done |
 
 ## Quick start
 
@@ -103,7 +104,7 @@ app then calls its own origin, and works at whatever address it is published on
 bundle or a CORS entry added per address. Port `8080` stays the API-only surface
 for scrape jobs and `curl`.
 
-Eight views, reading the API below:
+Ten views, reading the API below:
 
 | View | What it shows |
 |------|---------------|
@@ -115,6 +116,8 @@ Eight views, reading the API below:
 | Changes | the deploy and config timeline, grouped by day, filterable by kind |
 | Alerts | what is firing, the cause frozen when it fired, and the silences in force |
 | SLOs | every objective ranked by budget remaining, and the burndown behind one |
+| Logs | the stream with its volume histogram, and the patterns a million lines collapse into |
+| Metrics | a metric picker and one chart, broken down by any attribute the series carry |
 
 The window, the environment, the refresh interval, the selected node and the
 selected span all live in the query string, so the useful artefact of any view
@@ -222,6 +225,14 @@ GET|POST /api/v1/silences             silences; DELETE on /silences/{id}
 GET|POST /api/v1/channels             channels; PUT|DELETE on /channels/{id}
 POST /api/v1/channels/{id}/test       send a real message now
 GET  /api/v1/notifications            delivery receipts, one row per attempt
+
+GET /api/v1/logs                      the log stream, filtered and paged by timestamp
+GET /api/v1/logs/volume               the histogram above it, split by band
+GET /api/v1/logs/patterns             the shapes the window's lines take, busiest first
+GET /api/v1/logs/tail                 live tail, as server-sent events
+GET /api/v1/metrics/names             the metrics that have reported
+GET /api/v1/metrics/series            the series of one metric, with their attributes
+GET /api/v1/metrics/query             one chart: bucketed, grouped, aggregated
 
 GET|POST /api/v1/slos                 objectives, each with its budget
 PUT|DELETE /api/v1/slos/{id}          edit or remove one
@@ -485,6 +496,7 @@ make bench   # the per-span and per-question paths, for comparison
 | `internal/intelligence/` | baseline, change-point, correlation, RCA |
 | `internal/alerting/` | rule kinds, the state machine, silences, grouping, the evaluator |
 | `internal/slo/` | error budgets, burn rates, the multi-window pairs |
+| `internal/logs/` | log pattern templating, computed at ingest |
 | `internal/notify/` | delivery channels: Telegram, webhook, Slack, email |
 | `web/console/` | React 19 + Vite console; `make console` embeds it into `cmd/helios` |
 | `web/landing/` | marketing site |

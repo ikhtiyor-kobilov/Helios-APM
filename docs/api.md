@@ -584,6 +584,123 @@ that delay. The pairs are fixed — 14.4x over 1h/5m, 6x over 6h/30m, 3x over
 1d/2h and 1x over 3d/6h — and both windows of a pair must exceed the factor
 before anything is said.
 
+## Logs
+
+Logs are read with `telemetry:read` rather than with a permission of their own:
+a log line and a span from the same process are the same secret, and a role
+that could read one but not the other would be a role nobody could explain.
+Service scoping applies exactly as it does to traces.
+
+Every log route is absent — 404, not an empty result — when the instance runs
+with `HELIOS_LOGS_ENABLED=false`. An API that answered "no logs found" for a
+pillar nothing stores would read as "your service is quiet".
+
+### `GET /api/v1/logs` — `telemetry:read`
+
+The stream, newest first.
+
+| Parameter | Meaning |
+|---|---|
+| `from`, `to`, `env` | The window, as everywhere else. |
+| `service` | One service. Out of scope is a 404. |
+| `level` | `trace`, `debug`, `info`, `warn`, `error` or `fatal`, meaning *this band and above*. An emitter that sends warn3 still matches `warn`. |
+| `q` | A case-insensitive substring of the message. A token bloom filter prunes granules first, so this is a scan of what survives rather than of the window. |
+| `trace_id`, `span_id` | The correlation: the lines emitted inside one trace, or one span. |
+| `pattern` | A pattern hash, as a decimal string. This is what the pattern list drills into. |
+| `attr` | Repeatable `key=value`, matched exactly against the log attributes. |
+| `before` | A timestamp cursor for paging backwards. Not an offset: an offset over a table still being written to skips or repeats lines. |
+| `limit` | Up to 2000, defaulting to 200. |
+
+`pattern_hash` is a string in JSON. It is a 64-bit value, and a JavaScript
+number loses the low bits above 2^53, which would make two patterns look like
+one.
+
+### `GET /api/v1/logs/volume` — `telemetry:read`
+
+The histogram above the stream, taking the same parameters plus `step`. Counts
+are split into total, warnings and errors rather than totalled: the shape of an
+error spike against a flat info line is the reason the histogram is there.
+
+It runs against the same predicates as the stream and not against a rollup. A
+histogram counting something other than what the list shows would be worse than
+no histogram.
+
+### `GET /api/v1/logs/patterns` — `telemetry:read`
+
+The shapes a window's lines take, busiest first. Takes `from`, `to`, `env`,
+`service` and `limit` (up to 200).
+
+Each row carries the template, one real line of that shape, the count, how many
+of them were errors, and when the shape was last seen. The template is computed
+at ingest, so this reads a per-minute rollup rather than every body in the
+window — which is the whole reason patterns are affordable. The rollup keeps 30
+days, three weeks longer than the raw lines.
+
+### `GET /api/v1/logs/tail` — `telemetry:read`
+
+Live tail, as server-sent events. Takes the same filter as `/logs`.
+
+| Event | Payload |
+|---|---|
+| `hello` | The server's clock and the poll interval. |
+| `logs` | `{ "lines": [...], "truncated": bool }`, oldest first. |
+
+`truncated` is set when a frame hit its 200-line cap, because a tail that
+silently drops lines during a burst is a tail that lies about the burst. The
+cursor is a timestamp and only moves forward, so a line is never sent twice.
+
+## Metrics
+
+Also `telemetry:read`, also scoped by service, and also absent entirely when
+`HELIOS_METRICS_ENABLED=false`.
+
+### `GET /api/v1/metrics/names` — `telemetry:read`
+
+The metrics that have reported, for the picker. Takes `q` (a substring of the
+name), `service` and `limit`. Read from the series catalogue rather than from
+the points, so offering a list does not mean a `DISTINCT` over a month.
+
+### `GET /api/v1/metrics/series` — `telemetry:read`
+
+The series of one metric: `name`, plus the same `q`, `service` and `limit`.
+Each entry carries its attributes, which is the set a chart can be broken down
+by, and `last_seen`, so a series nothing has reported for a week can be hidden.
+
+### `GET /api/v1/metrics/query` — `telemetry:read`
+
+One chart.
+
+| Parameter | Meaning |
+|---|---|
+| `name` | Required. A chart has to be of something. |
+| `from`, `to`, `env`, `service` | The window and the narrowing. |
+| `step` | Bucket width, same rules and the same 5000-bucket cap as `/metrics/red`. |
+| `agg` | `avg`, `sum`, `min`, `max` or `quantile`. An unknown one is a 400 rather than a silent average. |
+| `quantile` | The level `agg=quantile` reads, in 0..1. Defaults to 0.99. |
+| `group_by` | Comma-separated attribute keys, one line per distinct combination. |
+| `attr` | Repeatable `key=value`, matched exactly. |
+| `max_series` | How many lines the chart may draw, capped at 100 and defaulting to 20. |
+
+Three things about the answer are worth knowing before reading it:
+
+- **A monotonic cumulative counter comes back as a per-second rate**, whatever
+  `agg` asked for, and `aggregation` in the response says `rate`. The stored
+  value of such a series is its running total, so charting its average would
+  chart how long the process has been up. The first bucket has no predecessor
+  and is dropped; so is a negative step, which is a process restart rather than
+  a counter running backwards.
+- **A histogram is read through its buckets.** `agg=quantile` merges the bucket
+  counts across the window and interpolates inside the containing bucket. A
+  quantile that falls in the unbounded last bucket is reported as its lower
+  bound: claiming a number above the highest boundary would be invention.
+- **`truncated` means the chart is showing some of the series, not all.** The
+  console says so out loud, because a silently cut chart reads as "this is all
+  there is", which is the wrong conclusion to draw during an incident.
+
+Summary and exponential histogram points are never stored. The receiver counts
+them and reports the count as OTLP partial success, so a sender learns the real
+size of the loss instead of believing an export succeeded.
+
 ### `GET /api/v1/stream` — `telemetry:read`
 
 Live updates as server-sent events. One way, so SSE rather than a socket: the

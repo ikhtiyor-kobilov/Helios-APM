@@ -452,6 +452,118 @@ tick would slip past a silence somebody set during the incident.
 that closed last week. Raising `window_days` past 45 will read as a shorter
 window than it promises until that TTL is raised with it.
 
+## Logs and metrics
+
+Three pillars, three pipelines. Each signal gets its own ring buffer, its own
+write-ahead log and its own batcher, because one shared buffer would make them
+compete for the same slots and the loser would be whichever signal happens to
+be quiet: a service logging a megabyte a second would push out the spans an
+incident is being diagnosed from.
+
+```
+HELIOS_LOGS_ENABLED=true       # serves /v1/logs on the collector, /api/v1/logs on the API
+HELIOS_METRICS_ENABLED=true    # serves /v1/metrics and /api/v1/metrics/*
+```
+
+Turning one off does not make its endpoint answer politely — it unregisters it.
+An exporter aimed at a disabled pillar gets a 404 rather than a 200 for
+telemetry nothing stored.
+
+`HELIOS_RING_BUFFER_SIZE`, `HELIOS_BATCH_MAX_SPANS`, `HELIOS_BATCH_MAX_DELAY`
+and `HELIOS_WAL_MAX_BYTES` apply to each stream. The WAL limit is therefore a
+limit per stream and not a total, deliberately: an operator sizing the WAL is
+answering "how long may a ClickHouse outage last", and that answer does not get
+shorter because a second signal was enabled.
+
+Spans keep the configured WAL directory itself; logs and metrics get `logs/`
+and `metrics/` subdirectories of it. An upgrade must find the span segments the
+previous version left at the root, and relocating them would lose whatever the
+collector was holding when it stopped.
+
+### Sending logs
+
+Any OTLP log exporter works. From an application already exporting traces, the
+same endpoint with `/v1/logs` and the same API key is all that changes; a
+logger that attaches the trace context is what makes the correlation panel on
+the trace page useful, and a logger that does not is why that panel is
+sometimes empty.
+
+Patterns are computed at ingest, not at query time. Digit runs are replaced
+only where they stand alone, so `v2`, `h2` and `utf8` stay part of the message,
+and only the first line of a body is templated — a stack trace's frames repeat
+the same shape, and keeping them would make every line number its own pattern.
+
+### Infrastructure metrics through the Collector
+
+Host, container, database and web-server metrics need no application change:
+run an OpenTelemetry Collector beside them and point its OTLP exporter at
+HELIOS.
+
+```yaml
+receivers:
+  hostmetrics:
+    collection_interval: 30s
+    scrapers: { cpu: {}, memory: {}, disk: {}, filesystem: {}, network: {}, load: {} }
+  postgresql:
+    endpoint: postgres:5432
+    username: helios
+    password: ${env:POSTGRES_PASSWORD}
+    tls: { insecure: true }
+
+processors:
+  resourcedetection: { detectors: [env, system] }
+  # Without a service.name the points arrive unattributed, and scoping cannot
+  # decide who may see them.
+  resource:
+    attributes:
+      - { key: service.name, value: infra, action: upsert }
+  batch: { timeout: 10s }
+
+exporters:
+  otlphttp:
+    endpoint: http://helios-collector:4318
+    headers: { "X-Helios-Key": "${env:HELIOS_INGEST_KEY}" }
+
+service:
+  pipelines:
+    metrics:
+      receivers: [hostmetrics, postgresql]
+      processors: [resourcedetection, resource, batch]
+      exporters: [otlphttp]
+```
+
+Two OTLP metric types are refused rather than stored: summary, whose
+pre-computed quantiles cannot be re-aggregated, and exponential histogram,
+which needs its own bucket layout. The refusal is counted per data point and
+returned as OTLP partial success, so the sender learns the size of the loss.
+Storing a summary's quantiles as a gauge would chart something that looks right
+and is wrong.
+
+### Retention
+
+Logs follow the **raw** retention setting, alongside spans — seven days by
+default. The pattern rollup and the metric points follow the **rollup**
+setting, thirty days by default. Metric points are raw rows but belong to the
+rollup budget on purpose: a point is already an aggregate, a month of them
+costs a fraction of a week of spans, and "was it always like this" is the
+question they exist to answer, which a seven-day window cannot.
+
+The metric series catalogue drops a series 30 days after it last reported, so
+the picker does not accumulate the names of things that no longer exist.
+
+### When logs or metrics show nothing
+
+1. Is the pillar on? `HELIOS_LOGS_ENABLED` / `HELIOS_METRICS_ENABLED`, and the
+   collector logs one line per stream at startup.
+2. Is the exporter pointed at the right path? `/v1/logs` and `/v1/metrics` are
+   separate endpoints from `/v1/traces`; a 404 in the exporter's own logs is
+   the answer.
+3. `docker logs helios-collector | grep 'pipeline stats'` reports each stream
+   separately — `kind=logs` accepted, spilled, dropped. Accepted rising with
+   nothing on screen is a query problem; accepted flat is an ingest problem.
+4. For metrics specifically: is the point type one HELIOS stores? A summary is
+   refused, and the export response says how many points were dropped.
+
 ## Security posture
 
 - Every endpoint but `/api/v1/health` requires a session or an API key, and
