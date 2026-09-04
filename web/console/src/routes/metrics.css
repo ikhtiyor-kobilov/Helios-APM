@@ -1,0 +1,106 @@
+/*
+ * The metric explorer: a fixed picker beside one chart. The picker does not
+ * scroll with the page, because choosing the next metric to look at is the
+ * action this page exists for.
+ */
+
+.metric-layout {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: var(--sp-4);
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .metric-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.metric-search {
+  width: 100%;
+  padding: 6px 8px;
+  margin-bottom: var(--sp-3);
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--fg);
+}
+
+.metric-names {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.metric-name {
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--fg-muted);
+  cursor: pointer;
+  display: block;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12px;
+  padding: 5px var(--sp-2);
+  text-align: left;
+  width: 100%;
+  word-break: break-all;
+}
+
+.metric-name:hover {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+
+.metric-name-active {
+  background: var(--bg-active);
+  color: var(--solar-300);
+}
+
+.metric-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.metric-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+}
+
+.metric-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+
+.metric-field select {
+  min-width: 180px;
+  padding: 6px 8px;
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--fg);
+}
+
+.metric-meta {
+  display: inline-flex;
+  gap: var(--sp-2);
+}
+
+.metric-note {
+  color: var(--fg-faint);
+  font-size: 12px;
+  margin: var(--sp-3) 0 0;
+  max-width: 72ch;
+}
+
+.metric-note-warn {
+  color: var(--warn);
+}

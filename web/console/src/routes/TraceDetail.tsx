@@ -8,6 +8,7 @@ import { buildWaterfall, visibleRows } from '../trace/waterfall'
 import type { WaterfallRow } from '../trace/waterfall'
 import { serviceColors } from '../trace/colors'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner, Stat } from '../ui/primitives'
+import { TraceLogs } from '../trace/TraceLogs'
 import { formatClock, formatCount, formatDurationNs, formatPercent } from '../lib/format'
 import './trace.css'
 
@@ -211,6 +212,13 @@ export function TraceDetail() {
           )}
         </aside>
       </div>
+
+      <TraceLogs
+        traceId={traceId}
+        spanId={selectedId}
+        {...(summary?.start ? { start: summary.start } : {})}
+        {...(summary?.end ? { end: summary.end } : {})}
+      />
     </>
   )
 }

@@ -59,6 +59,25 @@ const items: Item[] = [
     ),
   },
   {
+    to: '/logs',
+    label: 'Logs',
+    icon: (
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M2.6 3.6h10.8M2.6 6.6h7.6M2.6 9.6h10.8M2.6 12.6h5.4" />
+      </svg>
+    ),
+  },
+  {
+    to: '/metrics',
+    label: 'Metrics',
+    icon: (
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M1.8 12.4 5.4 7.6l3 2.6 5.8-6.6" />
+        <path d="M1.8 14.2h12.4" />
+      </svg>
+    ),
+  },
+  {
     to: '/changes',
     label: 'Changes',
     icon: (

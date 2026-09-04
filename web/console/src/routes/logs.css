@@ -1,0 +1,240 @@
+/*
+ * The log stream.
+ *
+ * The list is monospace and dense on purpose: a reader scans it for a shape,
+ * not for prose, and a proportional font makes two similar lines look
+ * different. Level is carried by a left border rather than by colouring the
+ * whole row, so a wall of errors stays readable.
+ */
+
+.log-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+  align-items: end;
+}
+
+.log-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+
+.log-field select,
+.log-field input[type='search'] {
+  min-width: 180px;
+  padding: 6px 8px;
+  background: var(--bg-raised);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.log-search input {
+  min-width: 260px;
+}
+
+.log-live {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--sp-2);
+  padding-bottom: 7px;
+}
+
+.log-chips {
+  display: flex;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+}
+
+.log-chip {
+  background: var(--bg-active);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--fg);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 3px 10px;
+}
+
+.log-tabs {
+  display: flex;
+  gap: var(--sp-2);
+  margin: var(--sp-4) 0 var(--sp-3);
+}
+
+.log-tab {
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--fg-muted);
+  cursor: pointer;
+  font-size: 13px;
+  padding: 6px 12px;
+}
+
+.log-tab-active {
+  background: var(--bg-raised);
+  border-color: var(--line);
+  color: var(--fg);
+}
+
+.log-count {
+  color: var(--fg-faint);
+  font-size: 12px;
+}
+
+.log-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12px;
+}
+
+.log-row {
+  border-left: 3px solid var(--idle);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.log-row.log-level-warn {
+  border-left-color: var(--warn);
+}
+
+.log-row.log-level-error,
+.log-row.log-level-fatal {
+  border-left-color: var(--error);
+}
+
+.log-row.log-level-info {
+  border-left-color: var(--plasma-500);
+}
+
+.log-line {
+  display: grid;
+  grid-template-columns: 92px 56px 140px 1fr;
+  gap: var(--sp-3);
+  width: 100%;
+  align-items: baseline;
+  background: none;
+  border: 0;
+  color: var(--fg);
+  cursor: pointer;
+  padding: 5px var(--sp-3);
+  text-align: left;
+}
+
+.log-line:hover {
+  background: var(--bg-hover);
+}
+
+.log-time,
+.log-service {
+  color: var(--fg-muted);
+}
+
+.log-badge {
+  color: var(--fg-faint);
+  text-transform: uppercase;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+
+.log-level-error .log-badge,
+.log-level-fatal .log-badge {
+  color: var(--error);
+}
+
+.log-level-warn .log-badge {
+  color: var(--warn);
+}
+
+.log-body {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.log-detail {
+  background: var(--bg-base);
+  padding: var(--sp-3) var(--sp-4);
+}
+
+.log-detail dl {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  gap: 2px var(--sp-3);
+  margin: 0 0 var(--sp-3);
+}
+
+.log-detail dt {
+  color: var(--fg-faint);
+}
+
+.log-attr {
+  display: contents;
+}
+
+.log-pattern-link,
+.log-pattern-open {
+  background: none;
+  border: 0;
+  color: var(--plasma-300);
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-align: left;
+}
+
+.log-patterns {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.log-patterns th,
+.log-patterns td {
+  border-bottom: 1px solid var(--line-soft);
+  padding: var(--sp-2) var(--sp-3);
+  text-align: left;
+  vertical-align: top;
+}
+
+.log-patterns .numeric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.log-template {
+  font-size: 12px;
+}
+
+.log-template.log-level-error,
+.log-template.log-level-fatal {
+  color: var(--error);
+}
+
+.log-template.log-level-warn {
+  color: var(--warn);
+}
+
+.log-sample {
+  color: var(--fg-faint);
+  font-size: 11px;
+  margin: 2px 0 0;
+  max-width: 68ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The trace page renders the same rows without the expand affordance: the
+   attributes are already on the span beside them. */
+.log-line-static {
+  cursor: default;
+}
+
+.log-row-selected {
+  background: var(--bg-active);
+}
