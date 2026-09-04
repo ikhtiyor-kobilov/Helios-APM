@@ -198,10 +198,23 @@ api-smoke: ## Hit every read endpoint against the running API
 			"$$base/auth/login" || true; \
 	fi; \
 	for path in health services topology "traces?limit=1" "metrics/red?service=checkout" \
-		alerts alert-rules silences channels notifications slos; do \
+		alerts alert-rules silences channels notifications slos \
+		"logs?limit=1" "logs/patterns?limit=1" metrics/names; do \
 		printf '%-34s %s\n' "$$path" "$$(curl -s -b "$$jar" -o /dev/null -w '%{http_code}' "$$base/$$path")"; \
 	done
 	@echo "401 on everything but health means the smoke test could not log in: check HELIOS_BOOTSTRAP_*"
+
+.PHONY: signals-smoke
+signals-smoke: ## Send one OTLP log and one metric, then read both back
+	@jar=$$(mktemp); trap 'rm -f "$$jar"' EXIT; \
+	if [ -n "$(HELIOS_BOOTSTRAP_EMAIL)" ]; then \
+		curl -s -c "$$jar" -o /dev/null -H 'Content-Type: application/json' \
+			-d "{\"email\":\"$(HELIOS_BOOTSTRAP_EMAIL)\",\"password\":\"$(HELIOS_BOOTSTRAP_PASSWORD)\"}" \
+			"http://$(HELIOS_LOCALHOST):$(HELIOS_API_HOST_PORT)/api/v1/auth/login" || true; \
+	fi; \
+	SMOKE_JAR="$$jar" scripts/signals-smoke.sh \
+		"http://$(HELIOS_LOCALHOST):$(HELIOS_OTLP_HTTP_HOST_PORT)" \
+		"http://$(HELIOS_LOCALHOST):$(HELIOS_API_HOST_PORT)/api/v1"
 
 .PHONY: console-smoke
 console-smoke: ## Check the console port serves the app and the API beside it
