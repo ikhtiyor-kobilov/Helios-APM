@@ -1,0 +1,121 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+
+import { AuthProvider } from '../auth/AuthProvider'
+import { QueryProvider } from '../state/query'
+import { Logs } from './Logs'
+
+/*
+ * The log page, through what it is for: filtering a window down to the lines
+ * that matter, and getting from a pattern to the lines that took its shape.
+ */
+
+function jsonResponse(status: number, body: unknown): Response {
+  return { ok: status < 400, status, statusText: String(status), json: async () => body } as Response
+}
+
+let urls: string[]
+
+function stub(handlers: { match: string; body: unknown }[]) {
+  urls = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      urls.push(url)
+      if (url.includes('/auth/me')) {
+        return jsonResponse(200, {
+          user: { id: 1, email: 'sre@example.com', display_name: 'sre', role: 'admin', kind: 'user' },
+          permissions: ['telemetry:read'],
+          scope: { mode: 'all', services: [] },
+          auth_enabled: true,
+        })
+      }
+      for (const handler of handlers) {
+        if (url.includes(handler.match)) return jsonResponse(200, handler.body)
+      }
+      return jsonResponse(200, {})
+    }),
+  )
+}
+
+function line(body: string, level = 'info', hash = '1234567890123456789') {
+  return {
+    timestamp: '2026-09-04T10:00:00Z',
+    observed: '2026-09-04T10:00:00Z',
+    trace_id: 'a'.repeat(32),
+    span_id: 'b'.repeat(16),
+    severity: level === 'error' ? 17 : 9,
+    level,
+    severity_text: level.toUpperCase(),
+    service: 'checkout',
+    environment: 'production',
+    scope: 'app/logger',
+    body,
+    pattern_hash: hash,
+    attributes: { pod: 'checkout-7' },
+  }
+}
+
+function renderLogs() {
+  return render(
+    <MemoryRouter initialEntries={['/logs']}>
+      <AuthProvider>
+        <QueryProvider>
+          <Logs />
+        </QueryProvider>
+      </AuthProvider>
+    </MemoryRouter>,
+  )
+}
+
+describe('Logs', () => {
+  beforeEach(() => {
+    stub([
+      { match: '/logs/volume', body: { range: {}, step_seconds: 60, points: [] } },
+      { match: '/logs/patterns', body: { range: {}, patterns: [] } },
+      { match: '/logs?', body: { range: {}, lines: [line('payment 42 declined', 'error')] } },
+      { match: '/services', body: { range: {}, services: [{ name: 'checkout' }] } },
+    ])
+  })
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('shows the lines the window holds', async () => {
+    renderLogs()
+
+    expect(await screen.findByText('payment 42 declined')).toBeInTheDocument()
+  })
+
+  it('sends the level filter as a band, so warn3 still matches', async () => {
+    renderLogs()
+    await screen.findByText('payment 42 declined')
+
+    await userEvent.selectOptions(screen.getByLabelText('Level'), 'warn')
+
+    await waitFor(() => {
+      expect(urls.some((url) => url.includes('level=warn'))).toBe(true)
+    })
+  })
+
+  it('keeps the pattern filter in the URL so a search can be shared', async () => {
+    renderLogs()
+    await screen.findByText('payment 42 declined')
+
+    await userEvent.click(screen.getByText('payment 42 declined'))
+    await userEvent.click(await screen.findByText('Show every line of this shape'))
+
+    await waitFor(() => {
+      expect(urls.some((url) => url.includes('pattern=1234567890123456789'))).toBe(true)
+    })
+  })
+
+  it('offers the two views of one window', async () => {
+    renderLogs()
+
+    expect(await screen.findByRole('tab', { name: 'Stream' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Patterns' })).toBeInTheDocument()
+  })
+})
