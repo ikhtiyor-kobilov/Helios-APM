@@ -28,10 +28,17 @@ var retentionTargets = struct {
 		{table: "spans", expression: "toDateTime(timestamp)"},
 		{table: "trace_index", expression: "toDateTime(start_ts)"},
 		{table: "service_edges_raw", expression: "toDateTime(timestamp)"},
+		{table: "logs", expression: "toDateTime(timestamp)"},
 	},
 	rollup: []retentionTarget{
 		{table: "service_ops_1m", expression: "ts"},
 		{table: "service_edges_1m", expression: "ts"},
+		{table: "log_patterns_1m", expression: "ts"},
+		// Metric points are raw rows but belong to the rollup budget: a point
+		// is already an aggregate, a month of them costs a fraction of a week
+		// of spans, and "was it always like this" is the question they exist to
+		// answer — which a seven-day raw window cannot.
+		{table: "metrics", expression: "toDateTime(timestamp)"},
 	},
 }
 

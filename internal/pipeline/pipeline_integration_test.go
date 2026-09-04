@@ -104,7 +104,7 @@ func TestPipeline_SpansSurviveTheWAL(t *testing.T) {
 	service := fmt.Sprintf("itest_wal_%d", time.Now().UnixNano())
 	cleanup(t, client, service)
 
-	wal, err := pipeline.OpenWAL(pipeline.WALOptions{
+	wal, err := pipeline.OpenWAL[model.Span](pipeline.WALOptions{
 		Dir: t.TempDir(), MaxBytes: 16 << 20, SegmentBytes: 64 << 10,
 	})
 	if err != nil {
@@ -113,7 +113,7 @@ func TestPipeline_SpansSurviveTheWAL(t *testing.T) {
 	defer wal.Close()
 
 	// A buffer of 4 against 40 spans forces 36 of them through the WAL.
-	ingress, err := pipeline.NewIngress(pipeline.IngressOptions{Capacity: 4, WAL: wal})
+	ingress, err := pipeline.NewIngress(pipeline.IngressOptions[model.Span]{Capacity: 4, WAL: wal})
 	if err != nil {
 		t.Fatalf("NewIngress: %v", err)
 	}
@@ -125,9 +125,9 @@ func TestPipeline_SpansSurviveTheWAL(t *testing.T) {
 		t.Fatal("nothing spilled to the WAL; the test is not exercising the path it claims to")
 	}
 
-	batcher := pipeline.NewBatcher(pipeline.BatcherOptions{
-		Ingress: ingress, Sink: chstore.NewSpanWriter(client),
-		MaxSpans: 8, MaxDelay: 200 * time.Millisecond,
+	batcher := pipeline.NewBatcher(pipeline.BatcherOptions[model.Span]{
+		Ingress: ingress, Sink: pipeline.SinkFunc[model.Span](chstore.NewSpanWriter(client).WriteSpans),
+		MaxRecords: 8, MaxDelay: 200 * time.Millisecond,
 	})
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -165,7 +165,7 @@ func TestPipeline_SinkOutageDoesNotLoseSpans(t *testing.T) {
 	service := fmt.Sprintf("itest_outage_%d", time.Now().UnixNano())
 	cleanup(t, client, service)
 
-	wal, err := pipeline.OpenWAL(pipeline.WALOptions{
+	wal, err := pipeline.OpenWAL[model.Span](pipeline.WALOptions{
 		Dir: t.TempDir(), MaxBytes: 16 << 20, SegmentBytes: 64 << 10,
 	})
 	if err != nil {
@@ -173,7 +173,7 @@ func TestPipeline_SinkOutageDoesNotLoseSpans(t *testing.T) {
 	}
 	defer wal.Close()
 
-	ingress, err := pipeline.NewIngress(pipeline.IngressOptions{Capacity: 64, WAL: wal})
+	ingress, err := pipeline.NewIngress(pipeline.IngressOptions[model.Span]{Capacity: 64, WAL: wal})
 	if err != nil {
 		t.Fatalf("NewIngress: %v", err)
 	}
@@ -181,9 +181,9 @@ func TestPipeline_SinkOutageDoesNotLoseSpans(t *testing.T) {
 	sink := &flakySink{real: chstore.NewSpanWriter(client)}
 	sink.fail(true)
 
-	batcher := pipeline.NewBatcher(pipeline.BatcherOptions{
+	batcher := pipeline.NewBatcher(pipeline.BatcherOptions[model.Span]{
 		Ingress: ingress, Sink: sink,
-		MaxSpans: 10, MaxDelay: 100 * time.Millisecond,
+		MaxRecords: 10, MaxDelay: 100 * time.Millisecond,
 	})
 
 	ctx, cancel := context.WithCancel(context.Background())

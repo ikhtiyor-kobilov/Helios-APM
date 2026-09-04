@@ -4,7 +4,6 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -17,8 +16,6 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
-	"google.golang.org/protobuf/encoding/protojson"
-	"google.golang.org/protobuf/proto"
 
 	"github.com/helios-io/helios/internal/model"
 )
@@ -45,7 +42,10 @@ type Consumer interface {
 type Observer interface {
 	// IngestAccepted reports a request whose payload decoded. services is
 	// every distinct service named in it.
-	IngestAccepted(keyPrefix string, services []string, spans int)
+	// records counts records of whichever signal arrived — spans, log records
+	// or metric points — because what onboarding asks is "did anything arrive
+	// under this key", not which pillar it belonged to.
+	IngestAccepted(keyPrefix string, services []string, records int)
 	// IngestRejected reports a payload that could not be used, and why.
 	IngestRejected(keyPrefix, detail string)
 }
@@ -69,7 +69,13 @@ func KeyPrefixFromContext(ctx context.Context) string {
 // ReceiverOptions configures both transports.
 type ReceiverOptions struct {
 	Consumer Consumer
-	Logger   *slog.Logger
+	// LogConsumer and MetricConsumer receive the other two signals. Both are
+	// optional: a collector left without one does not serve that endpoint at
+	// all, so an exporter aimed at it gets a 404 rather than a 200 for
+	// telemetry nothing stored.
+	LogConsumer    LogConsumer
+	MetricConsumer MetricConsumer
+	Logger         *slog.Logger
 	// Observer records ingest outcomes. Optional.
 	Observer Observer
 	// MaxRequestBytes caps a single HTTP request body. Zero means the default.
@@ -202,16 +208,28 @@ func countSpans(resourceSpans []*tracev1.ResourceSpans) int {
 type httpReceiver struct {
 	opts     ReceiverOptions
 	counters counters
+	// Counted apart from traces. One number across three signals would hide
+	// the case this separation exists for: logs flowing while traces are
+	// being refused.
+	logs    counters
+	metrics counters
 }
 
-// NewHTTPHandler serves the OTLP/HTTP trace endpoint at /v1/traces plus a
-// /health probe.
+// NewHTTPHandler serves the OTLP/HTTP endpoints — /v1/traces always, /v1/logs
+// and /v1/metrics when a consumer for them was configured — plus a /health
+// probe.
 func NewHTTPHandler(opts ReceiverOptions) http.Handler {
 	opts.applyDefaults()
 	r := &httpReceiver{opts: opts}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/v1/traces", r.handleTraces)
+	if opts.LogConsumer != nil {
+		mux.HandleFunc("/v1/logs", r.handleLogs)
+	}
+	if opts.MetricConsumer != nil {
+		mux.HandleFunc("/v1/metrics", r.handleMetrics)
+	}
 	mux.HandleFunc("/health", r.handleHealth)
 	return mux
 }
@@ -232,64 +250,17 @@ func (r *httpReceiver) handleHealth(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (r *httpReceiver) handleTraces(w http.ResponseWriter, req *http.Request) {
-	if req.Method != http.MethodPost {
-		w.Header().Set("Allow", http.MethodPost)
-		http.Error(w, "only POST is supported", http.StatusMethodNotAllowed)
+	var exportReq coltracev1.ExportTraceServiceRequest
+	isJSON, ok := r.readRequest(w, req, &r.counters, &exportReq)
+	if !ok {
 		return
 	}
-	r.counters.requests.Add(1)
 
 	keyPrefix := KeyPrefixFromContext(req.Context())
 
-	isJSON, ok := negotiate(req.Header.Get("Content-Type"))
-	if !ok {
-		r.rejected(keyPrefix, "unsupported content type "+req.Header.Get("Content-Type"))
-		http.Error(w, "expected application/x-protobuf or application/json",
-			http.StatusUnsupportedMediaType)
-		return
-	}
-
-	body, err := readBody(req, r.opts.MaxRequestBytes)
-	if err != nil {
-		r.counters.badRequest.Add(1)
-		r.rejected(keyPrefix, err.Error())
-		var tooLarge *bodyTooLargeError
-		if errors.As(err, &tooLarge) {
-			http.Error(w, err.Error(), http.StatusRequestEntityTooLarge)
-			return
-		}
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	var exportReq coltracev1.ExportTraceServiceRequest
-	if isJSON {
-		// OTLP/JSON is emitted by browser and edge agents that cannot link
-		// protobuf. Its identifiers are hex, not the base64 protojson expects.
-		var normalized []byte
-		normalized, err = normalizeJSONIDs(body)
-		if err == nil {
-			// DiscardUnknown keeps a newer agent's extra fields from failing.
-			err = (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(normalized, &exportReq)
-		}
-	} else {
-		err = proto.Unmarshal(body, &exportReq)
-	}
-	if err != nil {
-		r.counters.badRequest.Add(1)
-		r.rejected(keyPrefix, "malformed OTLP payload: "+err.Error())
-		http.Error(w, "malformed OTLP payload: "+err.Error(), http.StatusBadRequest)
-		return
-	}
-
 	result, err := consume(r.opts.Consumer, &r.counters, &exportReq)
 	if err != nil {
-		// Not a rejection: the payload was fine and the pipeline is full. The
-		// sender is being asked to retry, and counting this against their key
-		// would tell them to go looking for a fault on their side.
-		w.Header().Set("Retry-After", fmt.Sprint(r.opts.RetryAfterSeconds))
-		http.Error(w, "pipeline is overloaded, retry later", http.StatusTooManyRequests)
-		r.opts.Logger.Warn("refused OTLP request", "error", err)
+		r.overloaded(w, err)
 		return
 	}
 	r.accepted(keyPrefix, result)
@@ -320,25 +291,7 @@ func writeExportResponse(w http.ResponseWriter, isJSON bool, rejected int64) {
 			ErrorMessage:  "spans with a missing or malformed trace or span id were dropped",
 		}
 	}
-
-	var (
-		payload []byte
-		err     error
-	)
-	if isJSON {
-		payload, err = protojson.Marshal(resp)
-		w.Header().Set("Content-Type", contentTypeJSON)
-	} else {
-		payload, err = proto.Marshal(resp)
-		w.Header().Set("Content-Type", contentTypeProtobuf)
-	}
-	if err != nil {
-		http.Error(w, "encode response: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(payload)
+	writeProtoResponse(w, isJSON, resp)
 }
 
 // negotiate reports whether the request is JSON and whether it is supported.

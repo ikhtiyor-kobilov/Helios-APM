@@ -160,6 +160,14 @@ type CollectorConfig struct {
 	BatchMaxSpans int
 	BatchMaxDelay time.Duration
 
+	// LogsEnabled and MetricsEnabled turn the other two pillars on. Each gets
+	// its own ring buffer, WAL and batcher, so the three are switches and not
+	// one: an instance that only wants traces should not pay for two idle
+	// buffers, and a collector receiving logs it cannot store should refuse
+	// them at the door rather than accept and drop them.
+	LogsEnabled    bool
+	MetricsEnabled bool
+
 	// TraceAssemblyWindow is how long a trace stays open for late spans before
 	// the sampler decides its fate.
 	TraceAssemblyWindow time.Duration
@@ -222,6 +230,8 @@ func Load(lookup LookupFunc) (Config, error) {
 			WALMaxBytes:         l.int64("HELIOS_WAL_MAX_BYTES", 2<<30),
 			BatchMaxSpans:       l.int("HELIOS_BATCH_MAX_SPANS", 10000),
 			BatchMaxDelay:       l.dur("HELIOS_BATCH_MAX_DELAY", time.Second),
+			LogsEnabled:         l.boolean("HELIOS_LOGS_ENABLED", true),
+			MetricsEnabled:      l.boolean("HELIOS_METRICS_ENABLED", true),
 			TraceAssemblyWindow: l.dur("HELIOS_TRACE_ASSEMBLY_WINDOW", 10*time.Second),
 			SamplingProbability: l.float("HELIOS_SAMPLING_PROBABILITY", 0.10),
 			PerServiceRateLimit: l.int("HELIOS_PER_SERVICE_RATE_LIMIT", 500),
@@ -459,7 +469,10 @@ func (l *loader) list(key string, def []string) []string {
 
 func (l *loader) boolean(key string, def bool) bool {
 	v, ok := l.raw(key)
-	if !ok {
+	// An empty value is treated as absent. Compose interpolates an unset
+	// variable to "", so a stack whose .env predates a new switch would
+	// otherwise fail to boot on a variable nobody has ever set.
+	if !ok || strings.TrimSpace(v) == "" {
 		return def
 	}
 	b, err := strconv.ParseBool(v)

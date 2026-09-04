@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"sync"
 	"syscall"
 	"time"
@@ -23,6 +24,7 @@ import (
 	"github.com/helios-io/helios/internal/auth"
 	"github.com/helios-io/helios/internal/config"
 	"github.com/helios-io/helios/internal/ingest"
+	"github.com/helios-io/helios/internal/model"
 	"github.com/helios-io/helios/internal/otlp"
 	"github.com/helios-io/helios/internal/pipeline"
 	"github.com/helios-io/helios/internal/servicegraph"
@@ -99,23 +101,6 @@ func run(logger *slog.Logger) error {
 
 	// --- pipeline -----------------------------------------------------------
 
-	wal, err := pipeline.OpenWAL(pipeline.WALOptions{
-		Dir:      cfg.Collector.WALDir,
-		MaxBytes: cfg.Collector.WALMaxBytes,
-	})
-	if err != nil {
-		return fmt.Errorf("wal: %w", err)
-	}
-	defer wal.Close()
-
-	ingress, err := pipeline.NewIngress(pipeline.IngressOptions{
-		Capacity: cfg.Collector.RingBufferSize,
-		WAL:      wal,
-	})
-	if err != nil {
-		return fmt.Errorf("ingress: %w", err)
-	}
-
 	graphBuilder, err := servicegraph.New(servicegraph.Options{
 		Window:     cfg.Collector.ServiceGraphWindow,
 		MaxPending: cfg.Collector.ServiceGraphMaxPending,
@@ -133,28 +118,81 @@ func run(logger *slog.Logger) error {
 		return fmt.Errorf("service graph: %w", err)
 	}
 
-	batcher := pipeline.NewBatcher(pipeline.BatcherOptions{
-		Ingress: ingress,
+	// Spans keep the configured WAL directory itself and the other two signals
+	// get subdirectories of it, rather than all three being peers under it: an
+	// upgrade must find the span segments the previous version left at the
+	// root, and relocating them would lose whatever the collector was holding
+	// when it stopped.
+	spans, err := newStream(streamOptions[model.Span]{
+		Kind:   "spans",
+		Dir:    cfg.Collector.WALDir,
+		Config: cfg.Collector,
 		// Spans first, graph second. Tee stops at the first failure, so the
 		// matcher only ever sees a batch ClickHouse has already accepted and a
 		// WAL retry cannot double-count its edges.
-		Sink:     pipeline.Tee(clickhouse.NewSpanWriter(chClient), graph),
-		MaxSpans: cfg.Collector.BatchMaxSpans,
-		MaxDelay: cfg.Collector.BatchMaxDelay,
-		Logger:   logger,
+		Sink: pipeline.Tee[model.Span](
+			pipeline.SinkFunc[model.Span](clickhouse.NewSpanWriter(chClient).WriteSpans),
+			pipeline.SinkFunc[model.Span](graph.WriteSpans),
+		),
+		Logger: logger,
 	})
+	if err != nil {
+		return err
+	}
+	streams := []streamReporter{spans}
 
-	// pipelineCtx outlives the receivers: the batcher must keep draining while
-	// the servers shut down, or spans already accepted would be lost.
+	var logs *stream[model.LogRecord]
+	if cfg.Collector.LogsEnabled {
+		logs, err = newStream(streamOptions[model.LogRecord]{
+			Kind:   "logs",
+			Dir:    filepath.Join(cfg.Collector.WALDir, "logs"),
+			Config: cfg.Collector,
+			Sink:   pipeline.SinkFunc[model.LogRecord](clickhouse.NewLogWriter(chClient).WriteLogs),
+			Logger: logger,
+		})
+		if err != nil {
+			return err
+		}
+		streams = append(streams, logs)
+	}
+
+	var metrics *stream[model.MetricPoint]
+	if cfg.Collector.MetricsEnabled {
+		metrics, err = newStream(streamOptions[model.MetricPoint]{
+			Kind:   "metrics",
+			Dir:    filepath.Join(cfg.Collector.WALDir, "metrics"),
+			Config: cfg.Collector,
+			Sink:   pipeline.SinkFunc[model.MetricPoint](clickhouse.NewMetricWriter(chClient).WriteMetrics),
+			Logger: logger,
+		})
+		if err != nil {
+			return err
+		}
+		streams = append(streams, metrics)
+	}
+	defer func() {
+		for _, s := range streams {
+			s.close()
+		}
+	}()
+
+	// pipelineCtx outlives the receivers: the batchers must keep draining while
+	// the servers shut down, or telemetry already accepted would be lost.
 	pipelineCtx, stopPipeline := context.WithCancel(context.WithoutCancel(ctx))
 	defer stopPipeline()
 
 	var workers sync.WaitGroup
-	workers.Add(4)
-	go func() { defer workers.Done(); batcher.Run(pipelineCtx) }()
-	go func() { defer workers.Done(); runDrainLoop(pipelineCtx, ingress, logger) }()
+	spans.run(pipelineCtx, &workers)
+	if logs != nil {
+		logs.run(pipelineCtx, &workers)
+	}
+	if metrics != nil {
+		metrics.run(pipelineCtx, &workers)
+	}
+
+	workers.Add(2)
 	go func() { defer workers.Done(); runGraphExpiryLoop(pipelineCtx, graph) }()
-	go func() { defer workers.Done(); runStatsLoop(pipelineCtx, ingress, batcher, graph, logger) }()
+	go func() { defer workers.Done(); runStatsLoop(pipelineCtx, streams, graph, logger) }()
 
 	// --- ingest identity ----------------------------------------------------
 
@@ -198,7 +236,15 @@ func run(logger *slog.Logger) error {
 
 	// --- receivers ----------------------------------------------------------
 
-	receiverOpts := otlp.ReceiverOptions{Consumer: ingress, Logger: logger, Observer: recorder}
+	receiverOpts := otlp.ReceiverOptions{Consumer: spans.ingress, Logger: logger, Observer: recorder}
+	// A nil consumer is what keeps the endpoint unregistered, so a disabled
+	// pillar answers 404 instead of accepting an export it will not store.
+	if logs != nil {
+		receiverOpts.LogConsumer = logs.ingress
+	}
+	if metrics != nil {
+		receiverOpts.MetricConsumer = metrics.ingress
+	}
 
 	grpcServer := grpc.NewServer(
 		grpc.MaxRecvMsgSize(16<<20),
@@ -208,6 +254,12 @@ func run(logger *slog.Logger) error {
 		}),
 	)
 	otlp.NewGRPCReceiver(receiverOpts).Register(grpcServer)
+	if logs != nil {
+		otlp.NewGRPCLogsReceiver(receiverOpts).Register(grpcServer)
+	}
+	if metrics != nil {
+		otlp.NewGRPCMetricsReceiver(receiverOpts).Register(grpcServer)
+	}
 
 	grpcListener, err := net.Listen("tcp", cfg.Collector.OTLPGRPCAddr)
 	if err != nil {
@@ -290,41 +342,12 @@ func run(logger *slog.Logger) error {
 	// instead of losing them with the process.
 	graph.Expire(shutdownCtx, time.Now())
 
-	stats := ingress.Stats()
-	logger.Info("pipeline drained",
-		"accepted", stats.Accepted,
-		"spilled", stats.Spilled,
-		"dropped", stats.Dropped,
-		"flushed", batcher.Stats().Flushed,
-		"edges", graph.Stats().EdgesWritten,
-		"wal_bytes", wal.Size())
+	for _, stream := range streams {
+		stream.report(logger)
+	}
+	logger.Info("pipeline drained", "edges", graph.Stats().EdgesWritten)
 
 	return runErr
-}
-
-// runDrainLoop offers WAL contents back to the ring buffer.
-//
-// A failure here is expected and routine: the buffer being full is exactly why
-// the WAL has content. It is logged at debug so a busy collector does not fill
-// its own logs with its own backpressure.
-func runDrainLoop(ctx context.Context, ingress *pipeline.Ingress, logger *slog.Logger) {
-	ticker := time.NewTicker(drainInterval)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			if ingress.WAL().Size() == 0 {
-				continue
-			}
-			if err := ingress.Drain(ctx); err != nil && ctx.Err() == nil {
-				logger.Debug("wal drain incomplete", "error", err,
-					"wal_bytes", ingress.WAL().Size())
-			}
-		}
-	}
 }
 
 // runGraphExpiryLoop releases spans whose matching window has closed.
@@ -347,7 +370,11 @@ func runGraphExpiryLoop(ctx context.Context, graph *servicegraph.Recorder) {
 
 // runStatsLoop reports the collector's own health. A monitoring system that
 // cannot be monitored is not one you can run.
-func runStatsLoop(ctx context.Context, ingress *pipeline.Ingress, batcher *pipeline.Batcher, graph *servicegraph.Recorder, logger *slog.Logger) {
+//
+// Each stream reports separately rather than being summed: one number across
+// three signals would hide the case the streams exist to make visible, which is
+// logs flowing while spans are being refused.
+func runStatsLoop(ctx context.Context, streams []streamReporter, graph *servicegraph.Recorder, logger *slog.Logger) {
 	ticker := time.NewTicker(statsInterval)
 	defer ticker.Stop()
 
@@ -356,25 +383,18 @@ func runStatsLoop(ctx context.Context, ingress *pipeline.Ingress, batcher *pipel
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			in := ingress.Stats()
-			out := batcher.Stats()
+			for _, stream := range streams {
+				stream.report(logger)
+			}
+
 			g := graph.Stats()
 			gb := graph.Builder().Stats()
-			logger.Info("pipeline stats",
-				"accepted", in.Accepted,
-				"spilled", in.Spilled,
-				"dropped", in.Dropped,
-				"drained", in.Drained,
-				"flushed", out.Flushed,
-				"batches", out.Batches,
-				"flush_failures", out.FlushFailures,
-				"lost", out.Lost,
+			logger.Info("service graph stats",
 				"edges_written", g.EdgesWritten,
 				"edges_lost", g.EdgesLost,
 				"edges_matched", gb.Matched,
 				"edges_inferred", gb.Inferred,
-				"graph_pending", graph.Builder().Pending(),
-				"wal_bytes", ingress.WAL().Size())
+				"graph_pending", graph.Builder().Pending())
 		}
 	}
 }

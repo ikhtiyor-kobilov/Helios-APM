@@ -46,6 +46,8 @@ x-helios-env: &helios-env
   # `docker exec` or an explicit port mapping, which is one more deliberate
   # step before the profiles are reachable.
   HELIOS_PPROF_ADDR: "${HELIOS_PPROF_ADDR}"
+  HELIOS_LOGS_ENABLED: "${HELIOS_LOGS_ENABLED}"
+  HELIOS_METRICS_ENABLED: "${HELIOS_METRICS_ENABLED}"
 
 # Build definition for the one image every HELIOS binary ships in. It is
 # declared on a single service on purpose: repeating it would make compose run

@@ -1,5 +1,10 @@
-// Package pipeline moves spans from the OTLP receiver to storage: a bounded
+// Package pipeline moves telemetry from the OTLP receiver to storage: a bounded
 // ring buffer, a write-ahead log for overflow, tail sampling and batching.
+//
+// Every stage is generic over the record type. Spans, logs and metric points
+// have the same durability problem — a burst must not be dropped and a sink
+// outage must not lose what was already accepted — and solving it three times
+// would mean three chances to get the crash path subtly wrong.
 package pipeline
 
 import (
@@ -15,12 +20,10 @@ import (
 	"path/filepath"
 	"sort"
 	"sync"
-
-	"github.com/helios-io/helios/internal/model"
 )
 
 // ErrWALFull is returned when the log has reached its configured size limit.
-// The caller must shed load: there is nowhere left to put the spans.
+// The caller must shed load: there is nowhere left to put the records.
 var ErrWALFull = errors.New("write-ahead log is full")
 
 const (
@@ -45,17 +48,17 @@ type WALOptions struct {
 	SegmentBytes int64
 }
 
-// WAL is a segmented, append-only log of span batches.
+// WAL is a segmented, append-only log of record batches.
 //
 // It replaces a message broker in the HELIOS pipeline: when the ring buffer
-// fills, spans spill here instead of being dropped, and a crash loses only what
-// was never accepted. Records are self-contained, so a torn write at the tail
+// fills, records spill here instead of being dropped, and a crash loses only
+// what was never accepted. Records are self-contained, so a torn write at the tail
 // costs one batch rather than the segment.
 //
 // Encoding is gob. The hot path never touches the WAL — it is the overflow and
 // crash path — so a compact hand-rolled format would buy little and cost the
-// ability to evolve model.Span without a versioned decoder.
-type WAL struct {
+// ability to evolve the record type without a versioned decoder.
+type WAL[T any] struct {
 	dir          string
 	maxBytes     int64
 	segmentBytes int64
@@ -70,7 +73,7 @@ type WAL struct {
 }
 
 // OpenWAL opens or creates a log in dir, adopting any segments already there.
-func OpenWAL(opts WALOptions) (*WAL, error) {
+func OpenWAL[T any](opts WALOptions) (*WAL[T], error) {
 	if opts.Dir == "" {
 		return nil, errors.New("wal: Dir is required")
 	}
@@ -81,7 +84,7 @@ func OpenWAL(opts WALOptions) (*WAL, error) {
 		return nil, fmt.Errorf("wal: create %s: %w", opts.Dir, err)
 	}
 
-	w := &WAL{
+	w := &WAL[T]{
 		dir:          opts.Dir,
 		maxBytes:     opts.MaxBytes,
 		segmentBytes: opts.SegmentBytes,
@@ -110,13 +113,13 @@ func OpenWAL(opts WALOptions) (*WAL, error) {
 // The record is flushed and fsynced before Append returns: a batch that reached
 // the WAL must survive a crash, otherwise the WAL would be decoration. One
 // fsync per batch is the "batched fsync" the design calls for — batches are
-// thousands of spans.
-func (w *WAL) Append(spans []model.Span) error {
-	if len(spans) == 0 {
+// thousands of records.
+func (w *WAL[T]) Append(batch []T) error {
+	if len(batch) == 0 {
 		return nil
 	}
 
-	payload, err := encodeBatch(spans)
+	payload, err := encodeBatch(batch)
 	if err != nil {
 		return err
 	}
@@ -165,10 +168,10 @@ func (w *WAL) Append(spans []model.Span) error {
 // once fn has accepted all of it.
 //
 // If fn returns an error, replay stops and every remaining segment is kept, so
-// a sink outage does not destroy the buffered spans. fn may therefore see a
+// a sink outage does not destroy the buffered records. fn may therefore see a
 // batch twice: the pipeline downstream must tolerate duplicates, which
 // ClickHouse's ReplacingMergeTree-backed rollups already do.
-func (w *WAL) Replay(fn func([]model.Span) error) error {
+func (w *WAL[T]) Replay(fn func([]T) error) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
@@ -207,14 +210,14 @@ func (w *WAL) Replay(fn func([]model.Span) error) error {
 }
 
 // Size reports the bytes currently held by the log.
-func (w *WAL) Size() int64 {
+func (w *WAL[T]) Size() int64 {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.total
 }
 
 // Close flushes and closes the active segment. Stored records remain on disk.
-func (w *WAL) Close() error {
+func (w *WAL[T]) Close() error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
@@ -225,7 +228,7 @@ func (w *WAL) Close() error {
 	return w.closeSegmentLocked()
 }
 
-func (w *WAL) rotateLocked() error {
+func (w *WAL[T]) rotateLocked() error {
 	if err := w.closeSegmentLocked(); err != nil {
 		return err
 	}
@@ -243,7 +246,7 @@ func (w *WAL) rotateLocked() error {
 	return nil
 }
 
-func (w *WAL) closeSegmentLocked() error {
+func (w *WAL[T]) closeSegmentLocked() error {
 	if w.file == nil {
 		return nil
 	}
@@ -256,7 +259,7 @@ func (w *WAL) closeSegmentLocked() error {
 	return errors.Join(flushErr, syncErr, closeErr)
 }
 
-func (w *WAL) segments() ([]string, error) {
+func (w *WAL[T]) segments() ([]string, error) {
 	matches, err := filepath.Glob(filepath.Join(w.dir, "*"+segmentSuffix))
 	if err != nil {
 		return nil, fmt.Errorf("wal: list segments: %w", err)
@@ -266,7 +269,7 @@ func (w *WAL) segments() ([]string, error) {
 	return matches, nil
 }
 
-func replaySegment(path string, fn func([]model.Span) error) error {
+func replaySegment[T any](path string, fn func([]T) error) error {
 	file, err := os.Open(path)
 	if err != nil {
 		return fmt.Errorf("wal: open %s: %w", path, err)
@@ -303,30 +306,30 @@ func replaySegment(path string, fn func([]model.Span) error) error {
 			return nil
 		}
 
-		spans, err := decodeBatch(payload)
+		batch, err := decodeBatch[T](payload)
 		if err != nil {
 			return fmt.Errorf("wal: decode record in %s: %w", path, err)
 		}
-		if err := fn(spans); err != nil {
+		if err := fn(batch); err != nil {
 			return err
 		}
 	}
 }
 
-func encodeBatch(spans []model.Span) ([]byte, error) {
+func encodeBatch[T any](batch []T) ([]byte, error) {
 	var buf bytes.Buffer
-	if err := gob.NewEncoder(&buf).Encode(spans); err != nil {
+	if err := gob.NewEncoder(&buf).Encode(batch); err != nil {
 		return nil, fmt.Errorf("wal: encode batch: %w", err)
 	}
 	return buf.Bytes(), nil
 }
 
-func decodeBatch(payload []byte) ([]model.Span, error) {
-	var spans []model.Span
-	if err := gob.NewDecoder(bytes.NewReader(payload)).Decode(&spans); err != nil {
+func decodeBatch[T any](payload []byte) ([]T, error) {
+	var batch []T
+	if err := gob.NewDecoder(bytes.NewReader(payload)).Decode(&batch); err != nil {
 		return nil, err
 	}
-	return spans, nil
+	return batch, nil
 }
 
 func sequenceOf(path string) (uint64, bool) {

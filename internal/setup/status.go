@@ -131,7 +131,7 @@ func Diagnose(e Evidence) Status {
 	case payloadRejected != nil:
 		status.State = StatePayloadRejected
 		status.Headline = "The key was accepted and the payload could not be read."
-		status.Hint = "Check the exporter's protocol: HELIOS expects OTLP over HTTP with protobuf or JSON at /v1/traces."
+		status.Hint = "Check the exporter's protocol and its path: HELIOS expects OTLP over HTTP with protobuf or JSON, at /v1/traces, /v1/logs or /v1/metrics."
 		status.Detail = payloadRejected.Detail
 
 	case len(otherServices) > 0:

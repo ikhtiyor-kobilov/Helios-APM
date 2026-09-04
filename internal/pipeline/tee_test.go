@@ -15,7 +15,7 @@ type recordingSink struct {
 	err   error
 }
 
-func (r *recordingSink) WriteSpans(context.Context, []model.Span) error {
+func (r *recordingSink) Write(context.Context, []model.Span) error {
 	*r.order = append(*r.order, r.name)
 	return r.err
 }
@@ -27,7 +27,7 @@ func TestTee_WritesToEverySinkInOrder(t *testing.T) {
 		&recordingSink{name: "graph", order: &order},
 	)
 
-	if err := tee.WriteSpans(context.Background(), []model.Span{{}}); err != nil {
+	if err := tee.Write(context.Background(), []model.Span{{}}); err != nil {
 		t.Fatalf("WriteSpans: %v", err)
 	}
 	if len(order) != 2 || order[0] != "spans" || order[1] != "graph" {
@@ -45,7 +45,7 @@ func TestTee_StopsAtTheFirstFailure(t *testing.T) {
 		&recordingSink{name: "graph", order: &order},
 	)
 
-	err := tee.WriteSpans(context.Background(), []model.Span{{}})
+	err := tee.Write(context.Background(), []model.Span{{}})
 	if !errors.Is(err, want) {
 		t.Fatalf("WriteSpans error = %v, want %v", err, want)
 	}
@@ -56,7 +56,7 @@ func TestTee_StopsAtTheFirstFailure(t *testing.T) {
 
 func TestTee_WithOneSinkReturnsItUnwrapped(t *testing.T) {
 	only := &recordingSink{name: "spans", order: new([]string)}
-	if got := pipeline.Tee(only); got != pipeline.Sink(only) {
+	if got := pipeline.Tee(only); got != pipeline.Sink[model.Span](only) {
 		t.Errorf("Tee of one sink = %v, want the sink itself", got)
 	}
 }

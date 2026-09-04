@@ -6,34 +6,32 @@ import (
 	"fmt"
 	"sync/atomic"
 	"time"
-
-	"github.com/helios-io/helios/internal/model"
 )
 
-// ErrOverloaded means neither the ring buffer nor the WAL could take the spans.
+// ErrOverloaded means neither the ring buffer nor the WAL could take the batch.
 // The receiver turns it into an OTLP backpressure response so the agent retries
 // rather than assuming success.
 var ErrOverloaded = errors.New("pipeline is overloaded")
 
 // IngressOptions configures an Ingress.
-type IngressOptions struct {
-	// Capacity is the ring buffer size in spans.
+type IngressOptions[T any] struct {
+	// Capacity is the ring buffer size in records.
 	Capacity int
 	// WAL absorbs everything the ring buffer cannot hold. Required: without it
 	// an overflow would be a silent drop, which is the one failure mode an
 	// observability system must never have.
-	WAL *WAL
-	// DrainSendTimeout bounds how long a single span may block on its way from
+	WAL *WAL[T]
+	// DrainSendTimeout bounds how long a single record may block on its way from
 	// the WAL back into the ring buffer.
 	DrainSendTimeout time.Duration
 }
 
 // IngressStats is a snapshot of counters. Every field is monotonic.
 type IngressStats struct {
-	Accepted uint64 // spans that entered the pipeline
-	Spilled  uint64 // spans written to the WAL because the buffer was full
-	Dropped  uint64 // spans refused because the WAL was full too
-	Drained  uint64 // spans read back out of the WAL
+	Accepted uint64 // records that entered the pipeline
+	Spilled  uint64 // records written to the WAL because the buffer was full
+	Dropped  uint64 // records refused because the WAL was full too
+	Drained  uint64 // records read back out of the WAL
 }
 
 // Ingress is the front of the pipeline: a bounded ring buffer with the WAL
@@ -43,9 +41,13 @@ type IngressStats struct {
 // slow ClickHouse insert into timeouts across every instrumented service. The
 // buffer absorbs bursts, the WAL absorbs sustained overload, and only when both
 // are full does the receiver tell the agent to retry.
-type Ingress struct {
-	spans            chan model.Span
-	wal              *WAL
+//
+// One Ingress carries one record type. Spans, logs and metric points get their
+// own buffer and their own WAL directory so a flood of debug logs cannot push
+// out the traces an incident is being diagnosed from.
+type Ingress[T any] struct {
+	records          chan T
+	wal              *WAL[T]
 	drainSendTimeout time.Duration
 
 	accepted atomic.Uint64
@@ -56,7 +58,7 @@ type Ingress struct {
 
 const defaultDrainSendTimeout = 2 * time.Second
 
-func NewIngress(opts IngressOptions) (*Ingress, error) {
+func NewIngress[T any](opts IngressOptions[T]) (*Ingress[T], error) {
 	if opts.WAL == nil {
 		return nil, errors.New("pipeline: Ingress requires a WAL")
 	}
@@ -67,36 +69,36 @@ func NewIngress(opts IngressOptions) (*Ingress, error) {
 		opts.DrainSendTimeout = defaultDrainSendTimeout
 	}
 
-	return &Ingress{
-		spans:            make(chan model.Span, opts.Capacity),
+	return &Ingress[T]{
+		records:          make(chan T, opts.Capacity),
 		wal:              opts.WAL,
 		drainSendTimeout: opts.DrainSendTimeout,
 	}, nil
 }
 
-// Spans is the consumer side of the ring buffer.
-func (i *Ingress) Spans() <-chan model.Span { return i.spans }
+// Records is the consumer side of the ring buffer.
+func (i *Ingress[T]) Records() <-chan T { return i.records }
 
 // WAL exposes the overflow log so a supervisor can report its size.
-func (i *Ingress) WAL() *WAL { return i.wal }
+func (i *Ingress[T]) WAL() *WAL[T] { return i.wal }
 
 // Push accepts a decoded batch without blocking.
 //
-// Spans go into the ring buffer until it is full; the remainder is appended to
-// the WAL as one record. If the WAL is full too, the whole remainder is refused
-// with ErrOverloaded — partial acceptance would leave the agent unable to know
-// what to retry.
-func (i *Ingress) Push(spans []model.Span) error {
-	if len(spans) == 0 {
+// Records go into the ring buffer until it is full; the remainder is appended
+// to the WAL as one record. If the WAL is full too, the whole remainder is
+// refused with ErrOverloaded — partial acceptance would leave the agent unable
+// to know what to retry.
+func (i *Ingress[T]) Push(batch []T) error {
+	if len(batch) == 0 {
 		return nil
 	}
 
-	for idx, span := range spans {
+	for idx, record := range batch {
 		select {
-		case i.spans <- span:
+		case i.records <- record:
 			i.accepted.Add(1)
 		default:
-			overflow := spans[idx:]
+			overflow := batch[idx:]
 			if err := i.wal.Append(overflow); err != nil {
 				i.dropped.Add(uint64(len(overflow)))
 				return fmt.Errorf("%w: %v", ErrOverloaded, err)
@@ -116,11 +118,11 @@ func (i *Ingress) Push(spans []model.Span) error {
 // an error; the WAL keeps everything it has not delivered, and the caller
 // retries later. Blocking indefinitely here would hold the WAL lock and stall
 // Push, turning a slow sink into a receiver outage.
-func (i *Ingress) Drain(ctx context.Context) error {
-	return i.wal.Replay(func(batch []model.Span) error {
-		for idx, span := range batch {
-			if err := i.send(ctx, span); err != nil {
-				return fmt.Errorf("delivered %d of %d spans: %w", idx, len(batch), err)
+func (i *Ingress[T]) Drain(ctx context.Context) error {
+	return i.wal.Replay(func(batch []T) error {
+		for idx, record := range batch {
+			if err := i.send(ctx, record); err != nil {
+				return fmt.Errorf("delivered %d of %d records: %w", idx, len(batch), err)
 			}
 			i.drained.Add(1)
 		}
@@ -128,12 +130,12 @@ func (i *Ingress) Drain(ctx context.Context) error {
 	})
 }
 
-func (i *Ingress) send(ctx context.Context, span model.Span) error {
+func (i *Ingress[T]) send(ctx context.Context, record T) error {
 	timer := time.NewTimer(i.drainSendTimeout)
 	defer timer.Stop()
 
 	select {
-	case i.spans <- span:
+	case i.records <- record:
 		return nil
 	case <-timer.C:
 		return errors.New("ring buffer stayed full")
@@ -142,18 +144,18 @@ func (i *Ingress) send(ctx context.Context, span model.Span) error {
 	}
 }
 
-// Spill writes spans back to the WAL. The batcher uses it when a sink flush
+// Spill writes records back to the WAL. The batcher uses it when a sink flush
 // fails, so one log serves both overflow and sink outages.
-func (i *Ingress) Spill(spans []model.Span) error {
-	if err := i.wal.Append(spans); err != nil {
-		i.dropped.Add(uint64(len(spans)))
+func (i *Ingress[T]) Spill(batch []T) error {
+	if err := i.wal.Append(batch); err != nil {
+		i.dropped.Add(uint64(len(batch)))
 		return err
 	}
-	i.spilled.Add(uint64(len(spans)))
+	i.spilled.Add(uint64(len(batch)))
 	return nil
 }
 
-func (i *Ingress) Stats() IngressStats {
+func (i *Ingress[T]) Stats() IngressStats {
 	return IngressStats{
 		Accepted: i.accepted.Load(),
 		Spilled:  i.spilled.Load(),

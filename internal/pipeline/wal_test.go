@@ -29,9 +29,9 @@ func testSpans(n int, service string) []model.Span {
 	return spans
 }
 
-func openWAL(t *testing.T, dir string, maxBytes int64) *WAL {
+func openWAL(t *testing.T, dir string, maxBytes int64) *WAL[model.Span] {
 	t.Helper()
-	w, err := OpenWAL(WALOptions{Dir: dir, MaxBytes: maxBytes, SegmentBytes: 4096})
+	w, err := OpenWAL[model.Span](WALOptions{Dir: dir, MaxBytes: maxBytes, SegmentBytes: 4096})
 	if err != nil {
 		t.Fatalf("OpenWAL: %v", err)
 	}
@@ -39,7 +39,7 @@ func openWAL(t *testing.T, dir string, maxBytes int64) *WAL {
 	return w
 }
 
-func drain(t *testing.T, w *WAL) []model.Span {
+func drain(t *testing.T, w *WAL[model.Span]) []model.Span {
 	t.Helper()
 	var got []model.Span
 	if err := w.Replay(func(batch []model.Span) error {
@@ -167,7 +167,7 @@ func TestWAL_ReplayKeepsSegmentsWhenTheHandlerFails(t *testing.T) {
 func TestWAL_SurvivesProcessRestart(t *testing.T) {
 	dir := t.TempDir()
 
-	first, err := OpenWAL(WALOptions{Dir: dir, MaxBytes: 1 << 20, SegmentBytes: 4096})
+	first, err := OpenWAL[model.Span](WALOptions{Dir: dir, MaxBytes: 1 << 20, SegmentBytes: 4096})
 	if err != nil {
 		t.Fatal(err)
 	}

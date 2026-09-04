@@ -2,6 +2,8 @@ package pipeline
 
 import (
 	"testing"
+
+	"github.com/helios-io/helios/internal/model"
 )
 
 /*
@@ -16,9 +18,9 @@ import (
  * mostly the scheduler.
  */
 
-func benchWAL(b *testing.B, maxBytes int64) *WAL {
+func benchWAL(b *testing.B, maxBytes int64) *WAL[model.Span] {
 	b.Helper()
-	w, err := OpenWAL(WALOptions{Dir: b.TempDir(), MaxBytes: maxBytes, SegmentBytes: 1 << 20})
+	w, err := OpenWAL[model.Span](WALOptions{Dir: b.TempDir(), MaxBytes: maxBytes, SegmentBytes: 1 << 20})
 	if err != nil {
 		b.Fatalf("OpenWAL: %v", err)
 	}
@@ -28,7 +30,7 @@ func benchWAL(b *testing.B, maxBytes int64) *WAL {
 
 // The happy path: a consumer is keeping up, so every span goes to the channel.
 func BenchmarkIngress_PushToRing(b *testing.B) {
-	in, err := NewIngress(IngressOptions{Capacity: 4096, WAL: benchWAL(b, 1<<30)})
+	in, err := NewIngress(IngressOptions[model.Span]{Capacity: 4096, WAL: benchWAL(b, 1<<30)})
 	if err != nil {
 		b.Fatalf("NewIngress: %v", err)
 	}
@@ -36,7 +38,7 @@ func BenchmarkIngress_PushToRing(b *testing.B) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		for range in.Spans() {
+		for range in.Records() {
 		}
 	}()
 
@@ -56,7 +58,7 @@ func BenchmarkIngress_PushToRing(b *testing.B) {
 // The overflow path: nothing is reading, so the ring fills once and every
 // later batch is written to the log instead of dropped.
 func BenchmarkIngress_PushToWAL(b *testing.B) {
-	in, err := NewIngress(IngressOptions{Capacity: 8, WAL: benchWAL(b, 1<<30)})
+	in, err := NewIngress(IngressOptions[model.Span]{Capacity: 8, WAL: benchWAL(b, 1<<30)})
 	if err != nil {
 		b.Fatalf("NewIngress: %v", err)
 	}

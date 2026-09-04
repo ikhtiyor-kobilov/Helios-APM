@@ -18,7 +18,7 @@ type recordingSink struct {
 	calls   int
 }
 
-func (s *recordingSink) WriteSpans(_ context.Context, spans []model.Span) error {
+func (s *recordingSink) Write(_ context.Context, spans []model.Span) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.calls++
@@ -69,8 +69,8 @@ func waitFor(t *testing.T, cond func() bool, msg string) {
 func TestBatcher_FlushesWhenTheBatchIsFull(t *testing.T) {
 	in := newIngress(t, 64, 1<<20)
 	sink := &recordingSink{}
-	b := NewBatcher(BatcherOptions{
-		Ingress: in, Sink: sink, MaxSpans: 5, MaxDelay: time.Hour,
+	b := NewBatcher(BatcherOptions[model.Span]{
+		Ingress: in, Sink: sink, MaxRecords: 5, MaxDelay: time.Hour,
 	})
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -92,8 +92,8 @@ func TestBatcher_FlushesWhenTheBatchIsFull(t *testing.T) {
 func TestBatcher_FlushesOnTheDelayEvenWhenTheBatchIsShort(t *testing.T) {
 	in := newIngress(t, 64, 1<<20)
 	sink := &recordingSink{}
-	b := NewBatcher(BatcherOptions{
-		Ingress: in, Sink: sink, MaxSpans: 1000, MaxDelay: 50 * time.Millisecond,
+	b := NewBatcher(BatcherOptions[model.Span]{
+		Ingress: in, Sink: sink, MaxRecords: 1000, MaxDelay: 50 * time.Millisecond,
 	})
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -110,8 +110,8 @@ func TestBatcher_FlushesOnTheDelayEvenWhenTheBatchIsShort(t *testing.T) {
 func TestBatcher_DoesNotCallTheSinkWithAnEmptyBatch(t *testing.T) {
 	in := newIngress(t, 64, 1<<20)
 	sink := &recordingSink{}
-	b := NewBatcher(BatcherOptions{
-		Ingress: in, Sink: sink, MaxSpans: 10, MaxDelay: 20 * time.Millisecond,
+	b := NewBatcher(BatcherOptions[model.Span]{
+		Ingress: in, Sink: sink, MaxRecords: 10, MaxDelay: 20 * time.Millisecond,
 	})
 
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
@@ -130,8 +130,8 @@ func TestBatcher_ReturnsFailedBatchesToTheWAL(t *testing.T) {
 	sink := &recordingSink{}
 	sink.setErr(errors.New("clickhouse is down"))
 
-	b := NewBatcher(BatcherOptions{
-		Ingress: in, Sink: sink, MaxSpans: 3, MaxDelay: time.Hour,
+	b := NewBatcher(BatcherOptions[model.Span]{
+		Ingress: in, Sink: sink, MaxRecords: 3, MaxDelay: time.Hour,
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -154,8 +154,8 @@ func TestBatcher_ReturnsFailedBatchesToTheWAL(t *testing.T) {
 func TestBatcher_FlushesWhatItHasOnShutdown(t *testing.T) {
 	in := newIngress(t, 64, 1<<20)
 	sink := &recordingSink{}
-	b := NewBatcher(BatcherOptions{
-		Ingress: in, Sink: sink, MaxSpans: 1000, MaxDelay: time.Hour,
+	b := NewBatcher(BatcherOptions[model.Span]{
+		Ingress: in, Sink: sink, MaxRecords: 1000, MaxDelay: time.Hour,
 	})
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -178,8 +178,8 @@ func TestBatcher_FlushesWhatItHasOnShutdown(t *testing.T) {
 func TestBatcher_StatsCountFlushedSpans(t *testing.T) {
 	in := newIngress(t, 64, 1<<20)
 	sink := &recordingSink{}
-	b := NewBatcher(BatcherOptions{
-		Ingress: in, Sink: sink, MaxSpans: 2, MaxDelay: time.Hour,
+	b := NewBatcher(BatcherOptions[model.Span]{
+		Ingress: in, Sink: sink, MaxRecords: 2, MaxDelay: time.Hour,
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
