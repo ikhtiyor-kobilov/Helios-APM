@@ -7,9 +7,19 @@ import (
 )
 
 func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) error {
-	writeJSON(w, http.StatusOK, map[string]string{
+	writeJSON(w, http.StatusOK, map[string]any{
 		"status":  "ok",
 		"version": s.version,
+		// Which pillars this instance stores. The console reads it to hide a
+		// nav item rather than offer a page that can only 404, and it is on the
+		// public health route because "does this instance keep logs" is not a
+		// secret — it is the first thing anyone pointing an exporter at it
+		// needs to know.
+		"pillars": map[string]bool{
+			"traces":  true,
+			"logs":    s.logs != nil,
+			"metrics": s.metrics != nil,
+		},
 	})
 	return nil
 }
