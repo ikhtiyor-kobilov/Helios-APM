@@ -1,0 +1,246 @@
+package clickhouse
+
+import (
+	"context"
+	"fmt"
+	"sort"
+	"strconv"
+	"time"
+
+	"github.com/helios-io/helios/internal/model"
+)
+
+const (
+	defaultLogLimit = 200
+	maxLogLimit     = 2000
+
+	// maxLogPatterns bounds the pattern list. A window whose lines take more
+	// shapes than this has a templating problem of its own, and the list is
+	// read top-down anyway.
+	maxLogPatterns = 200
+)
+
+// Logs returns log lines newest first.
+//
+// Newest first is the order the stream is read in, and it is also what makes
+// paging safe: the cursor is a timestamp, so a line inserted while somebody is
+// paging appears at the top on the next poll instead of shifting every page
+// under them the way an offset would.
+func (q *Queries) Logs(ctx context.Context, f model.LogFilter) ([]model.LogLine, error) {
+	sql, args := buildLogsQuery(q.db(), f)
+
+	rows, err := q.client.Conn.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, fmt.Errorf("query logs: %w", err)
+	}
+	defer rows.Close()
+
+	lines := make([]model.LogLine, 0, boundedLogLimit(f.Limit))
+	for rows.Next() {
+		var (
+			line     model.LogLine
+			traceID  []byte
+			spanID   []byte
+			severity uint8
+			hash     uint64
+		)
+		if err := rows.Scan(
+			&line.Timestamp, &line.Observed,
+			&traceID, &spanID,
+			&severity, &line.SeverityText,
+			&line.Service, &line.Environment, &line.Scope,
+			&line.Body, &hash, &line.Attributes,
+		); err != nil {
+			return nil, fmt.Errorf("scan log line: %w", err)
+		}
+
+		line.Severity = severity
+		line.Level = model.Severity(severity).Level()
+		line.TraceID = hexOrEmpty(traceID)
+		line.SpanID = hexOrEmpty(spanID)
+		line.PatternHash = strconv.FormatUint(hash, 10)
+		lines = append(lines, line)
+	}
+	return lines, rows.Err()
+}
+
+func buildLogsQuery(db string, f model.LogFilter) (string, []any) {
+	p := logPredicates(f)
+
+	// Paging cursors. Only one is ever set: Before walks backwards through
+	// history, Since is what live tail asks between polls.
+	p.addIf(!f.Before.IsZero(), "timestamp < ?", f.Before)
+	p.addIf(!f.Since.IsZero(), "timestamp > ?", f.Since)
+
+	sql := fmt.Sprintf(`SELECT
+	timestamp, observed_timestamp,
+	trace_id, span_id,
+	severity_number, severity_text,
+	service_name, deployment_env, scope_name,
+	body, pattern_hash, log_attrs
+FROM %s.logs%s
+ORDER BY timestamp DESC
+LIMIT ?`, db, p.where())
+
+	return sql, append(p.args, boundedLogLimit(f.Limit))
+}
+
+// logPredicates is the filter every log query shares, so the stream, the
+// histogram and a pattern drill-down cannot disagree about what they are
+// looking at.
+func logPredicates(f model.LogFilter) *predicates {
+	p := &predicates{}
+	p.add("timestamp >= ? AND timestamp < ?", f.Range.From, f.Range.To)
+	p.addIf(f.Service != "", "service_name = ?", f.Service)
+	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
+	p.addIf(f.MinSeverity != model.SeverityUnspecified, "severity_number >= ?", uint8(f.MinSeverity))
+	// positionCaseInsensitive rather than ILIKE: the tokenbf_v1 index skips
+	// granules for either, and this one does not need the pattern escaped.
+	p.addIf(f.Search != "", "positionCaseInsensitive(body, ?) > 0", f.Search)
+	p.addIf(!f.TraceID.IsZero(), "trace_id = ?", fixedString(f.TraceID.Bytes()))
+	p.addIf(!f.SpanID.IsZero(), "span_id = ?", fixedString(f.SpanID.Bytes()))
+	p.addIf(f.PatternHash != 0, "pattern_hash = ?", f.PatternHash)
+	// Sorted so one filter always produces one query string: an unordered map
+	// would give the same request a different SQL text each time, which defeats
+	// ClickHouse's query cache and makes a test assert on luck.
+	for _, key := range sortedKeys(f.Attributes) {
+		p.add("log_attrs[?] = ?", key, f.Attributes[key])
+	}
+	p.addScope("service_name", f.AllowedServices)
+	return p
+}
+
+// LogVolume is the histogram drawn above the stream.
+//
+// It runs against the same predicates as the stream rather than against a
+// rollup: a histogram that counted something other than what the list shows
+// would be worse than no histogram, and the window it covers is already bounded
+// by the raw table's retention.
+func (q *Queries) LogVolume(ctx context.Context, f model.LogFilter, step time.Duration) (model.LogVolume, error) {
+	step = boundedStep(step)
+	stepSeconds := int64(step.Seconds())
+
+	p := logPredicates(f)
+
+	sql := fmt.Sprintf(`SELECT
+	toDateTime(intDiv(toUnixTimestamp(timestamp), ?) * ?) AS bucket,
+	count()                                               AS total,
+	countIf(severity_number >= ?)                         AS errors,
+	countIf(severity_number >= ? AND severity_number < ?) AS warnings
+FROM %s.logs%s
+GROUP BY bucket
+ORDER BY bucket`, q.db(), p.where())
+
+	args := append([]any{stepSeconds, stepSeconds,
+		uint8(model.SeverityError), uint8(model.SeverityWarn), uint8(model.SeverityError)}, p.args...)
+
+	rows, err := q.client.Conn.Query(ctx, sql, args...)
+	if err != nil {
+		return model.LogVolume{}, fmt.Errorf("query log volume: %w", err)
+	}
+	defer rows.Close()
+
+	volume := model.LogVolume{
+		Range:       f.Range,
+		StepSeconds: int(step.Seconds()),
+		Points:      make([]model.LogVolumePoint, 0, 64),
+	}
+	for rows.Next() {
+		var point model.LogVolumePoint
+		if err := rows.Scan(&point.Timestamp, &point.Total, &point.Errors, &point.Warnings); err != nil {
+			return model.LogVolume{}, fmt.Errorf("scan log volume point: %w", err)
+		}
+		volume.Points = append(volume.Points, point)
+	}
+	return volume, rows.Err()
+}
+
+// LogPatterns returns the shapes the window's lines take, busiest first.
+//
+// It reads the rollup and never the raw table. That is the whole point of
+// computing the template at ingest: this question costs a few thousand rows
+// instead of every body in the window.
+func (q *Queries) LogPatterns(ctx context.Context, f model.LogPatternFilter) ([]model.LogPattern, error) {
+	p := &predicates{}
+	p.add("ts >= ? AND ts < ?", f.Range.From, f.Range.To)
+	p.addIf(f.Service != "", "service_name = ?", f.Service)
+	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
+	p.addScope("service_name", f.AllowedServices)
+
+	sql := fmt.Sprintf(`SELECT
+	pattern_hash,
+	any(template)      AS template,
+	any(sample_body)   AS sample,
+	service_name,
+	deployment_env,
+	sum(lines)         AS lines,
+	sum(errors)        AS errors,
+	max(max_severity)  AS severity,
+	max(ts)            AS last_seen
+FROM %s.log_patterns_1m%s
+GROUP BY pattern_hash, service_name, deployment_env
+ORDER BY lines DESC
+LIMIT ?`, q.db(), p.where())
+
+	limit := f.Limit
+	if limit <= 0 || limit > maxLogPatterns {
+		limit = maxLogPatterns
+	}
+
+	rows, err := q.client.Conn.Query(ctx, sql, append(p.args, limit)...)
+	if err != nil {
+		return nil, fmt.Errorf("query log patterns: %w", err)
+	}
+	defer rows.Close()
+
+	patterns := make([]model.LogPattern, 0, limit)
+	for rows.Next() {
+		var (
+			pattern  model.LogPattern
+			hash     uint64
+			severity uint8
+		)
+		if err := rows.Scan(&hash, &pattern.Template, &pattern.Sample,
+			&pattern.Service, &pattern.Environment,
+			&pattern.Count, &pattern.Errors, &severity, &pattern.LastSeen); err != nil {
+			return nil, fmt.Errorf("scan log pattern: %w", err)
+		}
+		pattern.Hash = strconv.FormatUint(hash, 10)
+		pattern.Level = model.Severity(severity).Level()
+		patterns = append(patterns, pattern)
+	}
+	return patterns, rows.Err()
+}
+
+func boundedLogLimit(n int) int {
+	switch {
+	case n <= 0:
+		return defaultLogLimit
+	case n > maxLogLimit:
+		return maxLogLimit
+	default:
+		return n
+	}
+}
+
+// hexOrEmpty renders an identifier, and renders an all-zero one as the empty
+// string: a log line with no trace is the common case, and "0000..." in the
+// console would read as a trace that exists.
+func hexOrEmpty(b []byte) string {
+	for _, c := range b {
+		if c != 0 {
+			return fmt.Sprintf("%x", b)
+		}
+	}
+	return ""
+}
+
+// sortedKeys returns a map's keys in a stable order.
+func sortedKeys(m map[string]string) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}

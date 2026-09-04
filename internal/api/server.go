@@ -127,6 +127,26 @@ type SLI interface {
 	SLIBuckets(ctx context.Context, objective slo.Objective, from, to time.Time, step time.Duration) ([]slo.Bucket, error)
 }
 
+// LogStore and MetricStore are the other two pillars, read from the same
+// ClickHouse the span store lives in.
+//
+// They are optional and separate from Store rather than fields on it: a
+// collector can be run with logs or metrics turned off, and an API pointed at
+// such an instance should answer 404 on those routes instead of erroring on
+// tables nothing writes to.
+type LogStore interface {
+	Logs(ctx context.Context, f model.LogFilter) ([]model.LogLine, error)
+	LogVolume(ctx context.Context, f model.LogFilter, step time.Duration) (model.LogVolume, error)
+	LogPatterns(ctx context.Context, f model.LogPatternFilter) ([]model.LogPattern, error)
+}
+
+// MetricStore answers the metric picker and one chart.
+type MetricStore interface {
+	MetricNames(ctx context.Context, f model.MetricSeriesFilter) ([]string, error)
+	MetricSeries(ctx context.Context, f model.MetricSeriesFilter) ([]model.MetricSeriesInfo, error)
+	Metric(ctx context.Context, q model.MetricQuery) (model.MetricResult, error)
+}
+
 // Notifier sends a message now, for the channel test endpoint. It is the
 // dispatcher the evaluator uses, so a test proves the same path an alert takes.
 type Notifier interface {
@@ -165,6 +185,8 @@ type Options struct {
 	Notifier     Notifier
 	SLOs         SLOs
 	SLI          SLI
+	Logs         LogStore
+	Metrics      MetricStore
 	// Now is injectable so a test can assert the default time window instead
 	// of guessing at it.
 	Now func() time.Time
@@ -200,6 +222,8 @@ type Server struct {
 	notifier     Notifier
 	slos         SLOs
 	sli          SLI
+	logs         LogStore
+	metrics      MetricStore
 	audit        auth.AuditSink
 	authEnabled  bool
 	// loginLimiter throttles by client address, on top of the per-account
@@ -239,6 +263,8 @@ func NewServer(opts Options) (*Server, error) {
 		notifier:     opts.Notifier,
 		slos:         opts.SLOs,
 		sli:          opts.SLI,
+		logs:         opts.Logs,
+		metrics:      opts.Metrics,
 		loginLimiter: newRateLimiter(loginRateLimit, loginRateWindow),
 		audit:        opts.Audit,
 		authEnabled:  opts.Auth != nil && opts.Auth.Config().Enabled,
@@ -294,6 +320,7 @@ func (s *Server) routes() http.Handler {
 	s.setupRoutes(mux)
 	s.alertRoutes(mux)
 	s.sloRoutes(mux)
+	s.signalRoutes(mux)
 
 	s.registerMethodFallbacks(mux)
 
