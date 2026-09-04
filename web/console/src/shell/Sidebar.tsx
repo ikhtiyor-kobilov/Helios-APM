@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router'
 
 import { useAuth } from '../auth/AuthProvider'
+import { useQueryState } from '../state/query'
 
 /*
  * Navigation keeps the query string.
@@ -19,6 +20,9 @@ interface Item {
   /** Hidden from a principal that does not hold this. The API refuses too;
    *  this only saves them a click that was always going to 403. */
   permission?: string
+  /** Hidden when the instance does not store this pillar. Its routes are not
+   *  registered at all, so the link would only ever reach a 404. */
+  pillar?: 'logs' | 'metrics'
 }
 
 const items: Item[] = [
@@ -61,6 +65,7 @@ const items: Item[] = [
   {
     to: '/logs',
     label: 'Logs',
+    pillar: 'logs',
     icon: (
       <svg viewBox="0 0 16 16" aria-hidden="true">
         <path d="M2.6 3.6h10.8M2.6 6.6h7.6M2.6 9.6h10.8M2.6 12.6h5.4" />
@@ -70,6 +75,7 @@ const items: Item[] = [
   {
     to: '/metrics',
     label: 'Metrics',
+    pillar: 'metrics',
     icon: (
       <svg viewBox="0 0 16 16" aria-hidden="true">
         <path d="M1.8 12.4 5.4 7.6l3 2.6 5.8-6.6" />
@@ -137,8 +143,17 @@ const items: Item[] = [
 export function Sidebar() {
   const { search } = useLocation()
   const { can } = useAuth()
+  const { health } = useQueryState()
 
-  const visible = items.filter((item) => !item.permission || can(item.permission))
+  // An API that does not report its pillars is an older one, and every pillar
+  // is assumed on: hiding a working view is worse than offering one that turns
+  // out to be empty.
+  const pillars = health.data?.pillars
+  const visible = items.filter(
+    (item) =>
+      (!item.permission || can(item.permission)) &&
+      (!item.pillar || !pillars || pillars[item.pillar]),
+  )
 
   return (
     <nav className="sidebar" aria-label="Primary">
