@@ -5,46 +5,41 @@ import (
 	"log/slog"
 	"sync/atomic"
 	"time"
-
-	"github.com/helios-io/helios/internal/model"
 )
 
-// Sink accepts a batch of spans for storage.
-//
-// This is the seam the design reserves for a future Kafka producer: everything
-// upstream of it is unaware of where spans end up.
-type Sink interface {
-	WriteSpans(ctx context.Context, spans []model.Span) error
-}
-
 // BatcherOptions configures a Batcher.
-type BatcherOptions struct {
-	Ingress  *Ingress
-	Sink     Sink
-	MaxSpans int
-	MaxDelay time.Duration
-	Logger   *slog.Logger
+type BatcherOptions[T any] struct {
+	Ingress *Ingress[T]
+	Sink    Sink[T]
+	// Kind names the record type in log lines ("spans", "logs", "metrics").
+	// Three batchers run side by side, so a warning that does not say which
+	// stream stalled is a warning nobody can act on.
+	Kind       string
+	MaxRecords int
+	MaxDelay   time.Duration
+	Logger     *slog.Logger
 }
 
 // BatcherStats is a snapshot of counters.
 type BatcherStats struct {
-	Buffered      uint64 // spans currently accumulating
-	Flushed       uint64 // spans written to the sink
+	Buffered      uint64 // records currently accumulating
+	Flushed       uint64 // records written to the sink
 	Batches       uint64 // successful flushes
 	FlushFailures uint64 // sink errors
-	Lost          uint64 // spans a failed flush could not return to the WAL
+	Lost          uint64 // records a failed flush could not return to the WAL
 }
 
-// Batcher accumulates spans and writes them to the sink in batches.
+// Batcher accumulates records and writes them to the sink in batches.
 //
 // ClickHouse rewards few large inserts and punishes many small ones with merge
 // pressure, so the batch size is a storage constraint, not a throughput knob.
-type Batcher struct {
-	ingress  *Ingress
-	sink     Sink
-	maxSpans int
-	maxDelay time.Duration
-	logger   *slog.Logger
+type Batcher[T any] struct {
+	ingress    *Ingress[T]
+	sink       Sink[T]
+	kind       string
+	maxRecords int
+	maxDelay   time.Duration
+	logger     *slog.Logger
 
 	buffered      atomic.Uint64
 	flushed       atomic.Uint64
@@ -54,13 +49,13 @@ type Batcher struct {
 }
 
 const (
-	defaultMaxSpans = 10000
-	defaultMaxDelay = time.Second
+	defaultMaxRecords = 10000
+	defaultMaxDelay   = time.Second
 )
 
-func NewBatcher(opts BatcherOptions) *Batcher {
-	if opts.MaxSpans <= 0 {
-		opts.MaxSpans = defaultMaxSpans
+func NewBatcher[T any](opts BatcherOptions[T]) *Batcher[T] {
+	if opts.MaxRecords <= 0 {
+		opts.MaxRecords = defaultMaxRecords
 	}
 	if opts.MaxDelay <= 0 {
 		opts.MaxDelay = defaultMaxDelay
@@ -68,19 +63,23 @@ func NewBatcher(opts BatcherOptions) *Batcher {
 	if opts.Logger == nil {
 		opts.Logger = slog.Default()
 	}
+	if opts.Kind == "" {
+		opts.Kind = "records"
+	}
 
-	return &Batcher{
-		ingress:  opts.Ingress,
-		sink:     opts.Sink,
-		maxSpans: opts.MaxSpans,
-		maxDelay: opts.MaxDelay,
-		logger:   opts.Logger,
+	return &Batcher[T]{
+		ingress:    opts.Ingress,
+		sink:       opts.Sink,
+		kind:       opts.Kind,
+		maxRecords: opts.MaxRecords,
+		maxDelay:   opts.MaxDelay,
+		logger:     opts.Logger,
 	}
 }
 
-// Run consumes spans until ctx is cancelled, then flushes what it holds.
-func (b *Batcher) Run(ctx context.Context) {
-	batch := make([]model.Span, 0, b.maxSpans)
+// Run consumes records until ctx is cancelled, then flushes what it holds.
+func (b *Batcher[T]) Run(ctx context.Context) {
+	batch := make([]T, 0, b.maxRecords)
 	ticker := time.NewTicker(b.maxDelay)
 	defer ticker.Stop()
 
@@ -95,10 +94,10 @@ func (b *Batcher) Run(ctx context.Context) {
 
 	for {
 		select {
-		case span := <-b.ingress.Spans():
-			batch = append(batch, span)
+		case record := <-b.ingress.Records():
+			batch = append(batch, record)
 			b.buffered.Store(uint64(len(batch)))
-			if len(batch) >= b.maxSpans {
+			if len(batch) >= b.maxRecords {
 				flush()
 				ticker.Reset(b.maxDelay)
 			}
@@ -108,12 +107,12 @@ func (b *Batcher) Run(ctx context.Context) {
 
 		case <-ctx.Done():
 			// Drain whatever is already in the buffer so a clean shutdown does
-			// not lose accepted spans.
+			// not lose accepted records.
 			for {
 				select {
-				case span := <-b.ingress.Spans():
-					batch = append(batch, span)
-					if len(batch) >= b.maxSpans {
+				case record := <-b.ingress.Records():
+					batch = append(batch, record)
+					if len(batch) >= b.maxRecords {
 						b.flushDetached(batch)
 						batch = batch[:0]
 					}
@@ -131,8 +130,8 @@ func (b *Batcher) Run(ctx context.Context) {
 	}
 }
 
-func (b *Batcher) flush(ctx context.Context, batch []model.Span) {
-	if err := b.sink.WriteSpans(ctx, batch); err != nil {
+func (b *Batcher[T]) flush(ctx context.Context, batch []T) {
+	if err := b.sink.Write(ctx, batch); err != nil {
 		b.handleFlushFailure(batch, err)
 		return
 	}
@@ -142,7 +141,7 @@ func (b *Batcher) flush(ctx context.Context, batch []model.Span) {
 
 // flushDetached flushes during shutdown, when the run context is already
 // cancelled and would cancel the write immediately.
-func (b *Batcher) flushDetached(batch []model.Span) {
+func (b *Batcher[T]) flushDetached(batch []T) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(context.Background()), 10*time.Second)
 	defer cancel()
 	b.flush(ctx, batch)
@@ -150,23 +149,23 @@ func (b *Batcher) flushDetached(batch []model.Span) {
 
 // handleFlushFailure returns a rejected batch to the WAL. The drain loop will
 // offer it again, so a sink outage costs latency rather than data.
-func (b *Batcher) handleFlushFailure(batch []model.Span, cause error) {
+func (b *Batcher[T]) handleFlushFailure(batch []T, cause error) {
 	b.flushFailures.Add(1)
 
-	spill := make([]model.Span, len(batch))
+	spill := make([]T, len(batch))
 	copy(spill, batch)
 
 	if err := b.ingress.Spill(spill); err != nil {
 		b.lost.Add(uint64(len(batch)))
-		b.logger.Error("dropped spans: sink and WAL both failed",
-			"spans", len(batch), "sink_error", cause, "wal_error", err)
+		b.logger.Error("dropped records: sink and WAL both failed",
+			"kind", b.kind, "records", len(batch), "sink_error", cause, "wal_error", err)
 		return
 	}
-	b.logger.Warn("sink write failed, spans returned to the WAL",
-		"spans", len(batch), "error", cause)
+	b.logger.Warn("sink write failed, records returned to the WAL",
+		"kind", b.kind, "records", len(batch), "error", cause)
 }
 
-func (b *Batcher) Stats() BatcherStats {
+func (b *Batcher[T]) Stats() BatcherStats {
 	return BatcherStats{
 		Buffered:      b.buffered.Load(),
 		Flushed:       b.flushed.Load(),

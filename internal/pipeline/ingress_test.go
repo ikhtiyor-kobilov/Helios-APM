@@ -5,12 +5,14 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/helios-io/helios/internal/model"
 )
 
-func newIngress(t *testing.T, capacity int, walMax int64) *Ingress {
+func newIngress(t *testing.T, capacity int, walMax int64) *Ingress[model.Span] {
 	t.Helper()
 	w := openWAL(t, t.TempDir(), walMax)
-	in, err := NewIngress(IngressOptions{Capacity: capacity, WAL: w})
+	in, err := NewIngress(IngressOptions[model.Span]{Capacity: capacity, WAL: w})
 	if err != nil {
 		t.Fatalf("NewIngress: %v", err)
 	}
@@ -26,7 +28,7 @@ func TestIngress_PushDeliversSpansToConsumers(t *testing.T) {
 
 	for i := 0; i < 3; i++ {
 		select {
-		case got := <-in.Spans():
+		case got := <-in.Records():
 			if got.ServiceName != "checkout" {
 				t.Errorf("span %d from %q", i, got.ServiceName)
 			}
@@ -80,7 +82,7 @@ func TestIngress_DrainMovesWALSpansBackIntoTheBuffer(t *testing.T) {
 
 	// Free the buffer so the drain has somewhere to put the spilled spans.
 	for i := 0; i < 4; i++ {
-		<-in.Spans()
+		<-in.Records()
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -91,7 +93,7 @@ func TestIngress_DrainMovesWALSpansBackIntoTheBuffer(t *testing.T) {
 
 	for i := 0; i < 6; i++ {
 		select {
-		case <-in.Spans():
+		case <-in.Records():
 		case <-time.After(3 * time.Second):
 			t.Fatalf("spilled span %d never came back from the WAL", i)
 		}
@@ -156,7 +158,7 @@ func TestIngress_StatsCountAcceptedSpans(t *testing.T) {
 }
 
 func TestIngress_RequiresAWAL(t *testing.T) {
-	if _, err := NewIngress(IngressOptions{Capacity: 4}); err == nil {
+	if _, err := NewIngress(IngressOptions[model.Span]{Capacity: 4}); err == nil {
 		t.Error("NewIngress succeeded without a WAL; overflow would be silently dropped")
 	}
 }

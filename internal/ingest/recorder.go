@@ -147,9 +147,9 @@ func (r *Recorder) Record(ev Event) {
 // One event per service named in the payload: a single OTLP request may carry
 // resource spans from several services, and attributing them all to the first
 // one would make the wizard's "arrived under a different name" answer wrong.
-func (r *Recorder) IngestAccepted(keyPrefix string, services []string, spans int) {
+func (r *Recorder) IngestAccepted(keyPrefix string, services []string, records int) {
 	if len(services) == 0 {
-		r.Record(Event{KeyPrefix: keyPrefix, Outcome: OutcomeAccepted, Count: int64(spans)})
+		r.Record(Event{KeyPrefix: keyPrefix, Outcome: OutcomeAccepted, Count: int64(records)})
 		return
 	}
 	for _, service := range services {

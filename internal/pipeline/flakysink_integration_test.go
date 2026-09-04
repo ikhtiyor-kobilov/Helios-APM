@@ -25,7 +25,7 @@ func (s *flakySink) fail(on bool) {
 	s.failing = on
 }
 
-func (s *flakySink) WriteSpans(ctx context.Context, spans []model.Span) error {
+func (s *flakySink) Write(ctx context.Context, spans []model.Span) error {
 	s.mu.Lock()
 	failing := s.failing
 	s.mu.Unlock()
