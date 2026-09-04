@@ -1,0 +1,441 @@
+package api
+
+import (
+	"fmt"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/helios-io/helios/internal/auth"
+	"github.com/helios-io/helios/internal/model"
+)
+
+/*
+ * Logs and metrics over HTTP.
+ *
+ * Both are read through PermTelemetryRead rather than through permissions of
+ * their own: a log line and a span from the same process are the same secret,
+ * and a role that could read one but not the other would be a role nobody could
+ * explain. Service scoping is the same rule as everywhere else — a caller who
+ * may not see a service does not see its logs, its patterns or its metrics.
+ */
+
+const (
+	// tailInterval is how often live tail polls for new lines. Faster than the
+	// dashboard stream because a tail that lags by ten seconds is not a tail;
+	// each poll is a bounded query over the last few seconds.
+	tailInterval = 2 * time.Second
+	// tailBacklog is how far back the first frame of a tail reaches, so a
+	// reader sees context instead of an empty pane until something is logged.
+	tailBacklog = 5 * time.Minute
+	// maxTailLines bounds one tail frame. A service that logs a thousand lines
+	// a second cannot be tailed line by line, and sending them all would only
+	// move the failure into the browser.
+	maxTailLines = 200
+)
+
+func (s *Server) signalRoutes(mux *http.ServeMux) {
+	if s.logs != nil {
+		s.route(mux, http.MethodGet, "/api/v1/logs", auth.PermTelemetryRead, s.handleLogs)
+		s.route(mux, http.MethodGet, "/api/v1/logs/volume", auth.PermTelemetryRead, s.handleLogVolume)
+		s.route(mux, http.MethodGet, "/api/v1/logs/patterns", auth.PermTelemetryRead, s.handleLogPatterns)
+		s.route(mux, http.MethodGet, "/api/v1/logs/tail", auth.PermTelemetryRead, s.handleLogTail)
+	}
+	if s.metrics != nil {
+		s.route(mux, http.MethodGet, "/api/v1/metrics/names", auth.PermTelemetryRead, s.handleMetricNames)
+		s.route(mux, http.MethodGet, "/api/v1/metrics/series", auth.PermTelemetryRead, s.handleMetricSeries)
+		s.route(mux, http.MethodGet, "/api/v1/metrics/query", auth.PermTelemetryRead, s.handleMetricQuery)
+	}
+}
+
+// --- logs -------------------------------------------------------------------
+
+func (s *Server) handleLogs(w http.ResponseWriter, r *http.Request) error {
+	filter, err := logFilter(r, s.now())
+	if err != nil {
+		return err
+	}
+
+	lines, err := s.logs.Logs(r.Context(), filter)
+	if err != nil {
+		return err
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"range": filter.Range,
+		"lines": lines,
+	})
+	return nil
+}
+
+func (s *Server) handleLogVolume(w http.ResponseWriter, r *http.Request) error {
+	filter, err := logFilter(r, s.now())
+	if err != nil {
+		return err
+	}
+	step, err := parseStep(r.URL.Query())
+	if err != nil {
+		return err
+	}
+	if err := checkBuckets(filter.Range, step); err != nil {
+		return err
+	}
+
+	volume, err := s.logs.LogVolume(r.Context(), filter, step)
+	if err != nil {
+		return err
+	}
+
+	writeJSON(w, http.StatusOK, volume)
+	return nil
+}
+
+func (s *Server) handleLogPatterns(w http.ResponseWriter, r *http.Request) error {
+	q := r.URL.Query()
+	window, err := parseTimeRange(q, s.now())
+	if err != nil {
+		return err
+	}
+	limit, err := parseLimit(q)
+	if err != nil {
+		return err
+	}
+	if service := q.Get("service"); service != "" {
+		if err := requireServiceInScope(r, service); err != nil {
+			return err
+		}
+	}
+
+	patterns, err := s.logs.LogPatterns(r.Context(), model.LogPatternFilter{
+		Range:           window,
+		Service:         q.Get("service"),
+		Environment:     q.Get("env"),
+		Limit:           limit,
+		AllowedServices: principal(r).AllowedServices(),
+	})
+	if err != nil {
+		return err
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"range":    window,
+		"patterns": patterns,
+	})
+	return nil
+}
+
+// handleLogTail streams new lines as they land.
+//
+// It polls with the same filter the stream view was opened with rather than
+// subscribing to the pipeline: the API does not sit on the ingest path, and a
+// two-second poll of an indexed window costs less than a fan-out from the
+// collector to every open console would.
+func (s *Server) handleLogTail(w http.ResponseWriter, r *http.Request) error {
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		return fmt.Errorf("api: live tail needs a response writer that can flush")
+	}
+	control := http.NewResponseController(w)
+
+	filter, err := logFilter(r, s.now())
+	if err != nil {
+		return err
+	}
+
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+	w.Header().Set("X-Accel-Buffering", "no")
+	w.WriteHeader(http.StatusOK)
+
+	if err := control.SetWriteDeadline(time.Time{}); err != nil {
+		s.logger.Debug("tail: write deadline could not be cleared", "error", err)
+	}
+
+	out := &sse{w: w, flusher: flusher}
+	out.event("hello", "", map[string]any{
+		"now":              s.now(),
+		"interval_seconds": int(tailInterval.Seconds()),
+	})
+
+	// The cursor starts a few minutes back so the pane opens with context, and
+	// then only ever moves forward. Paging by timestamp rather than by offset
+	// is what keeps a line from being sent twice when inserts arrive between
+	// polls.
+	cursor := s.now().Add(-tailBacklog)
+
+	interval := s.streamEvery
+	if interval <= 0 {
+		interval = tailInterval
+	}
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	beat := time.NewTicker(streamHeartbeat)
+	defer beat.Stop()
+
+	for {
+		next := filter
+		next.Since = cursor
+		next.Before = time.Time{}
+		next.Range = model.TimeRange{From: cursor, To: s.now().Add(time.Minute)}
+		next.Limit = maxTailLines
+
+		lines, err := s.logs.Logs(r.Context(), next)
+		if err != nil {
+			if r.Context().Err() != nil {
+				return nil
+			}
+			s.logger.Warn("tail query failed", "error", err)
+		} else if len(lines) > 0 {
+			// Logs returns newest first; a tail reads oldest first.
+			for i, j := 0, len(lines)-1; i < j; i, j = i+1, j-1 {
+				lines[i], lines[j] = lines[j], lines[i]
+			}
+			cursor = lines[len(lines)-1].Timestamp
+			out.event("logs", "", map[string]any{
+				"lines": lines,
+				// A truncated frame is said out loud: a tail that silently
+				// drops lines during a burst is a tail that lies about the
+				// burst.
+				"truncated": len(lines) == maxTailLines,
+			})
+		}
+
+		select {
+		case <-r.Context().Done():
+			return nil
+		case <-ticker.C:
+		case <-beat.C:
+			out.comment("heartbeat")
+		}
+	}
+}
+
+// logFilter reads the query string every log endpoint shares.
+func logFilter(r *http.Request, now time.Time) (model.LogFilter, error) {
+	q := r.URL.Query()
+
+	window, err := parseTimeRange(q, now)
+	if err != nil {
+		return model.LogFilter{}, err
+	}
+	limit, err := parseLimit(q)
+	if err != nil {
+		return model.LogFilter{}, err
+	}
+
+	filter := model.LogFilter{
+		Range:           window,
+		Service:         q.Get("service"),
+		Environment:     q.Get("env"),
+		Search:          q.Get("q"),
+		Limit:           limit,
+		AllowedServices: principal(r).AllowedServices(),
+	}
+
+	if filter.Service != "" {
+		if err := requireServiceInScope(r, filter.Service); err != nil {
+			return model.LogFilter{}, err
+		}
+	}
+
+	if raw := q.Get("level"); raw != "" {
+		severity, ok := model.SeverityFromLevel(raw)
+		if !ok {
+			return model.LogFilter{}, badRequest("level: %q is not one of trace, debug, info, warn, error, fatal", raw)
+		}
+		filter.MinSeverity = severity
+	}
+
+	if raw := q.Get("trace_id"); raw != "" {
+		id, err := model.ParseTraceID(raw)
+		if err != nil {
+			return model.LogFilter{}, badRequest("trace_id: %s", err)
+		}
+		filter.TraceID = id
+	}
+
+	if raw := q.Get("span_id"); raw != "" {
+		id, err := model.ParseSpanID(raw)
+		if err != nil {
+			return model.LogFilter{}, badRequest("span_id: %s", err)
+		}
+		filter.SpanID = id
+	}
+
+	if raw := q.Get("pattern"); raw != "" {
+		// Decimal, and a string on the wire: a 64-bit hash does not survive a
+		// round trip through a JavaScript number.
+		hash, err := strconv.ParseUint(raw, 10, 64)
+		if err != nil {
+			return model.LogFilter{}, badRequest("pattern: %q is not a pattern hash", raw)
+		}
+		filter.PatternHash = hash
+	}
+
+	if raw := q.Get("before"); raw != "" {
+		before, err := parseTime(raw)
+		if err != nil {
+			return model.LogFilter{}, badRequest("before: %s", err)
+		}
+		filter.Before = before
+	}
+
+	filter.Attributes = attributePairs(q, "attr")
+	return filter, nil
+}
+
+// attributePairs reads repeated key=value parameters, which is how a filter on
+// an attribute is expressed without inventing a query language.
+func attributePairs(q url.Values, key string) map[string]string {
+	raw := q[key]
+	if len(raw) == 0 {
+		return nil
+	}
+	pairs := make(map[string]string, len(raw))
+	for _, entry := range raw {
+		name, value, ok := strings.Cut(entry, "=")
+		if !ok || name == "" {
+			continue
+		}
+		pairs[name] = value
+	}
+	if len(pairs) == 0 {
+		return nil
+	}
+	return pairs
+}
+
+// --- metrics ----------------------------------------------------------------
+
+func (s *Server) handleMetricNames(w http.ResponseWriter, r *http.Request) error {
+	q := r.URL.Query()
+	limit, err := parseLimit(q)
+	if err != nil {
+		return err
+	}
+	if service := q.Get("service"); service != "" {
+		if err := requireServiceInScope(r, service); err != nil {
+			return err
+		}
+	}
+
+	names, err := s.metrics.MetricNames(r.Context(), model.MetricSeriesFilter{
+		Search:          q.Get("q"),
+		Service:         q.Get("service"),
+		Limit:           limit,
+		AllowedServices: principal(r).AllowedServices(),
+	})
+	if err != nil {
+		return err
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{"names": names})
+	return nil
+}
+
+func (s *Server) handleMetricSeries(w http.ResponseWriter, r *http.Request) error {
+	q := r.URL.Query()
+	limit, err := parseLimit(q)
+	if err != nil {
+		return err
+	}
+	if service := q.Get("service"); service != "" {
+		if err := requireServiceInScope(r, service); err != nil {
+			return err
+		}
+	}
+
+	series, err := s.metrics.MetricSeries(r.Context(), model.MetricSeriesFilter{
+		Name:            q.Get("name"),
+		Search:          q.Get("q"),
+		Service:         q.Get("service"),
+		Limit:           limit,
+		AllowedServices: principal(r).AllowedServices(),
+	})
+	if err != nil {
+		return err
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{"series": series})
+	return nil
+}
+
+func (s *Server) handleMetricQuery(w http.ResponseWriter, r *http.Request) error {
+	q := r.URL.Query()
+
+	name := q.Get("name")
+	if name == "" {
+		return badRequest("name is required: a chart has to be of something")
+	}
+
+	window, err := parseTimeRange(q, s.now())
+	if err != nil {
+		return err
+	}
+	step, err := parseStep(q)
+	if err != nil {
+		return err
+	}
+	if err := checkBuckets(window, step); err != nil {
+		return err
+	}
+	if service := q.Get("service"); service != "" {
+		if err := requireServiceInScope(r, service); err != nil {
+			return err
+		}
+	}
+
+	aggregation := q.Get("agg")
+	if aggregation == "" {
+		aggregation = string(model.AggAvg)
+	}
+	if !model.ValidMetricAggregation(aggregation) {
+		return badRequest("agg: %q is not one of avg, sum, min, max, quantile", aggregation)
+	}
+
+	quantile := 0.99
+	if raw := q.Get("quantile"); raw != "" {
+		parsed, err := strconv.ParseFloat(raw, 64)
+		if err != nil || parsed <= 0 || parsed > 1 {
+			return badRequest("quantile: %q is not a level between 0 and 1", raw)
+		}
+		quantile = parsed
+	}
+
+	maxSeries, err := parseInt(q, "max_series")
+	if err != nil {
+		return err
+	}
+
+	var groupBy []string
+	if raw := q.Get("group_by"); raw != "" {
+		for _, key := range strings.Split(raw, ",") {
+			if key = strings.TrimSpace(key); key != "" {
+				groupBy = append(groupBy, key)
+			}
+		}
+	}
+
+	result, err := s.metrics.Metric(r.Context(), model.MetricQuery{
+		Range:           window,
+		Name:            name,
+		Service:         q.Get("service"),
+		Environment:     q.Get("env"),
+		Attributes:      attributePairs(q, "attr"),
+		GroupBy:         groupBy,
+		Aggregation:     model.MetricAggregation(aggregation),
+		Quantile:        quantile,
+		Step:            step,
+		MaxSeries:       maxSeries,
+		AllowedServices: principal(r).AllowedServices(),
+	})
+	if err != nil {
+		return err
+	}
+
+	writeJSON(w, http.StatusOK, result)
+	return nil
+}

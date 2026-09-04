@@ -223,6 +223,18 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		return err
 	}
 
+	// Nil when the pillar is off, which is what removes its routes.
+	var (
+		logStore    api.LogStore
+		metricStore api.MetricStore
+	)
+	if cfg.Collector.LogsEnabled {
+		logStore = queries
+	}
+	if cfg.Collector.MetricsEnabled {
+		metricStore = queries
+	}
+
 	apiHandler, err := api.NewServer(api.Options{
 		Store:       queries,
 		RCA:         analyzer,
@@ -244,6 +256,12 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		SLOs:         sloObjectives,
 		SLI:          queries,
 		Notifier:     notifier,
+		// The other two pillars come from the same Queries and are registered
+		// only when the collector is storing them: an API that served
+		// /api/v1/logs against a table nothing writes to would answer "no logs"
+		// where the honest answer is "logs are turned off".
+		Logs:    logStore,
+		Metrics: metricStore,
 	})
 	if err != nil {
 		return err
