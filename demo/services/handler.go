@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"math/rand"
 	"net/http"
 	"time"
@@ -95,11 +96,17 @@ func (s *service) endpointHandler(e Endpoint) http.HandlerFunc {
 		if decision.Unavailable {
 			span.SetAttributes(attribute.Bool("helios.chaos.unavailable", true))
 			span.SetStatus(codes.Error, "service unavailable")
+			// ctx, not context.Background(): the log bridge reads the trace
+			// context off it, and that is what puts this line inside the span
+			// on the trace page.
+			slog.ErrorContext(ctx, "refusing request: dependency unavailable", "route", e.Path)
 			http.Error(w, "service unavailable", http.StatusServiceUnavailable)
 			return
 		}
 		if decision.Delay > 0 {
 			span.SetAttributes(attribute.Int64("helios.chaos.delay_ms", decision.Delay.Milliseconds()))
+			slog.WarnContext(ctx, "request delayed by backpressure",
+				"route", e.Path, "delay_ms", decision.Delay.Milliseconds())
 			sleep(ctx, decision.Delay)
 		}
 
@@ -109,6 +116,7 @@ func (s *service) endpointHandler(e Endpoint) http.HandlerFunc {
 		if err := s.runEndpoint(ctx, e); err != nil {
 			span.RecordError(err)
 			span.SetStatus(codes.Error, err.Error())
+			slog.ErrorContext(ctx, "downstream call failed", "route", e.Path, "error", err)
 			http.Error(w, err.Error(), http.StatusBadGateway)
 			return
 		}
@@ -118,11 +126,17 @@ func (s *service) endpointHandler(e Endpoint) http.HandlerFunc {
 			span.SetAttributes(attribute.Bool("helios.chaos.injected_error", true))
 			span.RecordError(err)
 			span.SetStatus(codes.Error, err.Error())
+			// A digit in the message on purpose: the pattern view is supposed
+			// to collapse these into one shape, and a demo that never varies
+			// would not prove it.
+			slog.ErrorContext(ctx, fmt.Sprintf("request %d failed to process", rand.Int63n(100000)),
+				"route", e.Path)
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
 
 		span.SetStatus(codes.Ok, "")
+		slog.InfoContext(ctx, "request served", "route", e.Path, "version", s.tracing.Version())
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"service": s.cfg.Role.Name,

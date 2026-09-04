@@ -10,7 +10,6 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
 	"go.opentelemetry.io/otel/propagation"
-	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/trace"
 )
@@ -112,22 +111,11 @@ func buildProvider(ctx context.Context, cfg serviceConfig, version string) (*sdk
 		return nil, fmt.Errorf("otlp exporter: %w", err)
 	}
 
-	// NewSchemaless, not NewWithAttributes with a pinned semconv SchemaURL:
-	// resource.Default() carries whatever schema the installed SDK ships, and
-	// Merge refuses to combine two different ones. Pinning a version here means
-	// every SDK upgrade breaks startup with a schema conflict.
-	//
-	// Both the legacy and current environment keys are set, which is also what
-	// a real mixed fleet looks like.
-	res, err := resource.Merge(resource.Default(), resource.NewSchemaless(
-		attribute.String("service.name", cfg.Role.Name),
-		attribute.String("service.version", version),
-		attribute.String("service.instance.id", cfg.InstanceID),
-		attribute.String("deployment.environment", cfg.Environment),
-		attribute.String("deployment.environment.name", cfg.Environment),
-	))
+	// The resource is built once for all three signals; see demoResource for
+	// why it is schemaless and why both environment keys are set.
+	res, err := demoResource(cfg, version)
 	if err != nil {
-		return nil, fmt.Errorf("resource: %w", err)
+		return nil, err
 	}
 
 	return sdktrace.NewTracerProvider(

@@ -54,6 +54,30 @@ func run(logger *slog.Logger) error {
 		}
 	}()
 
+	// The other two pillars. The resource is the same one the tracer builds
+	// from, so a log, a metric and a span from this process agree on which
+	// service emitted them.
+	res, err := demoResource(cfg, cfg.Version)
+	if err != nil {
+		return err
+	}
+	sig, err := newSignals(startupCtx, cfg, res)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := sig.Shutdown(shutdownCtx); err != nil {
+			logger.Warn("signals shutdown", "error", err)
+		}
+	}()
+
+	// From here on every line is exported as well as printed, and a line
+	// written inside a request carries that request's trace context.
+	logger = sig.Logger(logger.Handler(), cfg.Role.Name).With("service", cfg.Role.Name)
+	slog.SetDefault(logger)
+
 	// Dependencies come up in any order in Compose, so retry rather than
 	// crash-looping the whole demo when Postgres is a few seconds behind.
 	st, err := openStoreWithRetry(startupCtx, cfg, logger)
