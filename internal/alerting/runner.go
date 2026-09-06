@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/helios-io/helios/internal/incident"
 	"github.com/helios-io/helios/internal/intelligence/baseline"
 	"github.com/helios-io/helios/internal/model"
 	"github.com/helios-io/helios/internal/notify"
@@ -59,6 +60,17 @@ type Runbooks interface {
 	RegistryEntry(ctx context.Context, service, environment string) (model.ServiceRegistryEntry, error)
 }
 
+// Incidents records the outage an alert is part of. Optional: an instance with
+// no control-plane incident tracking still alerts, it just keeps no story.
+//
+// It takes the tracker's own types rather than an alert, because deciding
+// whether this alert joins an incident or starts one is a rule about incidents,
+// not about evaluation.
+type Incidents interface {
+	Detected(ctx context.Context, d incident.Detection) (incident.Incident, error)
+	Recovered(ctx context.Context, fingerprint string, at time.Time) (incident.Incident, error)
+}
+
 // Lock is the guarantee that exactly one process evaluates.
 type Lock interface {
 	// Acquire reports whether this process now holds the lock. It is called
@@ -89,6 +101,7 @@ type RunnerOptions struct {
 	// pretending nothing is burning.
 	Objectives Objectives
 	SLI        SLIWindows
+	Incidents  Incidents
 	Lock       Lock
 	Logger     *slog.Logger
 	// ConsoleURL resolves the address the Open button points at. It is a
@@ -260,6 +273,11 @@ func (r *Runner) Tick(ctx context.Context) error {
 			continue
 		}
 
+		// Before the silence check, deliberately: a silence says do not tell
+		// anybody, not do not record it. An outage that happened during a
+		// maintenance window is still an outage with a postmortem to write.
+		r.track(ctx, rule, alert, decision.Notify, snapshot, now)
+
 		if silence, ok := FirstSilencing(silences, decision.State, rule, now); ok {
 			r.logger.Info("notification suppressed by a silence",
 				"rule", rule.Name, "service", sample.Service, "reason", silence.Reason)
@@ -281,6 +299,41 @@ func (r *Runner) Tick(ctx context.Context) error {
 	r.deliver(ctx, resolved, NotifyResolved, now)
 	r.deliver(ctx, escalating, NotifyEscalation, now)
 	return nil
+}
+
+// track opens or closes the incident behind an alert.
+//
+// A failure here is logged and not returned: the incident is the story of the
+// outage, and losing the story must not stop the notification that says the
+// outage is happening.
+func (r *Runner) track(ctx context.Context, rule Rule, alert Alert, notification Notification, snapshot []byte, now time.Time) {
+	if r.opts.Incidents == nil {
+		return
+	}
+	state := alert.State
+	switch notification {
+	case NotifyFiring:
+		_, err := r.opts.Incidents.Detected(ctx, incident.Detection{
+			Fingerprint: state.Fingerprint,
+			RuleID:      rule.ID,
+			// The rule's name is the title an operator recognises; the state's
+			// summary is the numbers, and it changes every evaluation.
+			Title:       rule.Name,
+			Summary:     state.Summary,
+			Service:     state.Service,
+			Environment: state.Environment,
+			Severity:    incident.Severity(rule.Severity),
+			Snapshot:    snapshot,
+			At:          now,
+		})
+		if err != nil {
+			r.logger.Error("incident could not be opened", "rule", rule.Name, "error", err)
+		}
+	case NotifyResolved:
+		if _, err := r.opts.Incidents.Recovered(ctx, state.Fingerprint, now); err != nil {
+			r.logger.Error("incident could not be resolved", "rule", rule.Name, "error", err)
+		}
+	}
 }
 
 // burnStates evaluates every objective a slo_burn rule in this tick watches.
