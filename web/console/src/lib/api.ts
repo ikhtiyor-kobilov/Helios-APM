@@ -1315,3 +1315,161 @@ export function queryMetric(
     ...(signal ? { signal } : {}),
   })
 }
+
+/* --- incidents, timelines and annotations ---------------------------------- */
+
+export const INCIDENT_STATUSES = ['open', 'acknowledged', 'mitigated', 'resolved'] as const
+
+export type IncidentStatus = (typeof INCIDENT_STATUSES)[number]
+
+export type IncidentSeverity = 'info' | 'warning' | 'critical'
+
+export interface Incident {
+  id: number
+  title: string
+  status: IncidentStatus
+  severity: IncidentSeverity
+  service?: string
+  environment?: string
+  summary?: string
+  alert_rule_id?: number
+  fingerprint?: string
+  assignee_id?: number
+  assignee?: string
+  impact?: string
+  root_cause?: string
+  lessons?: string
+  started_at: string
+  acknowledged_at?: string
+  mitigated_at?: string
+  resolved_at?: string
+  /** How long it lasted, or has lasted. Computed by the API so an ongoing
+   *  incident's duration does not depend on the reader's clock. */
+  duration_seconds: number
+  /** Whether the analysis frozen at detection exists. The snapshot itself is
+   *  only sent for a single incident, never in a list. */
+  has_snapshot: boolean
+  rca_snapshot?: RCAResult
+}
+
+export type IncidentEventKind = 'detected' | 'status' | 'assigned' | 'comment' | 'alert' | 'note'
+
+export interface IncidentEvent {
+  id: number
+  kind: IncidentEventKind
+  actor: string
+  text: string
+  metadata?: Record<string, string>
+  occurred_at: string
+}
+
+export interface Annotation {
+  id: number
+  service?: string
+  environment?: string
+  kind?: string
+  text: string
+  tags?: string[] | null
+  author?: string
+  incident_id?: number
+  occurred_at: string
+  /** Present when the marker covers a window — a maintenance, a load test —
+   *  which the chart draws as a band rather than a line. */
+  ends_at?: string
+}
+
+/** "unresolved" is the three statuses a triage list wants, in one word. */
+export function getIncidents(
+  params: { status?: string; service?: string; limit?: number } = {},
+  signal?: AbortSignal,
+): Promise<{ incidents: Incident[] | null }> {
+  const query: Record<string, string> = {}
+  if (params.status) query.status = params.status
+  if (params.service) query.service = params.service
+  if (params.limit) query.limit = String(params.limit)
+  return apiGet<{ incidents: Incident[] | null }>('/incidents', {
+    params: query,
+    ...(signal ? { signal } : {}),
+  })
+}
+
+export function getIncident(id: number, signal?: AbortSignal): Promise<Incident> {
+  return apiGet<Incident>(`/incidents/${id}`, signal ? { signal } : {})
+}
+
+export function getIncidentTimeline(
+  id: number,
+  signal?: AbortSignal,
+): Promise<{ events: IncidentEvent[] | null }> {
+  return apiGet<{ events: IncidentEvent[] | null }>(
+    `/incidents/${id}/timeline`,
+    signal ? { signal } : {},
+  )
+}
+
+export function declareIncident(input: {
+  title: string
+  severity: IncidentSeverity
+  service?: string
+  environment?: string
+  summary?: string
+}): Promise<Incident> {
+  return apiPost<Incident>('/incidents', input)
+}
+
+/** A patch: only the fields sent are changed, so two people editing different
+ *  halves of an incident page do not overwrite each other. */
+export function updateIncident(
+  id: number,
+  patch: Partial<
+    Pick<
+      Incident,
+      'title' | 'status' | 'severity' | 'assignee' | 'impact' | 'root_cause' | 'lessons'
+    >
+  >,
+): Promise<Incident> {
+  return apiPatch<Incident>(`/incidents/${id}`, patch)
+}
+
+export function commentOnIncident(id: number, text: string): Promise<IncidentEvent> {
+  return apiPost<IncidentEvent>(`/incidents/${id}/comments`, { text })
+}
+
+/** The rendered postmortem. JSON rather than the download, because the console
+ *  shows it before anybody decides to copy it. */
+export function getPostmortem(id: number, signal?: AbortSignal): Promise<{ markdown: string }> {
+  return apiGet<{ markdown: string }>(`/incidents/${id}/postmortem`, {
+    params: { format: 'json' },
+    ...(signal ? { signal } : {}),
+  })
+}
+
+export function getAnnotations(
+  params: WindowParams & { service?: string; incident_id?: number },
+  signal?: AbortSignal,
+): Promise<{ annotations: Annotation[] | null }> {
+  const query: Record<string, string> = { from: params.from, to: params.to }
+  if (params.env) query.env = params.env
+  if (params.service) query.service = params.service
+  if (params.incident_id) query.incident_id = String(params.incident_id)
+  return apiGet<{ annotations: Annotation[] | null }>('/annotations', {
+    params: query,
+    ...(signal ? { signal } : {}),
+  })
+}
+
+export function createAnnotation(input: {
+  text: string
+  service?: string
+  environment?: string
+  kind?: string
+  incident_id?: number
+  occurred_at?: string
+  ends_at?: string
+}): Promise<Annotation> {
+  return apiPost<Annotation>('/annotations', input)
+}
+
+export function deleteAnnotation(id: number): Promise<void> {
+  return apiDelete<void>(`/annotations/${id}`)
+}

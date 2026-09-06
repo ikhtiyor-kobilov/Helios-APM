@@ -141,3 +141,21 @@
   border-radius: 2px;
   flex: none;
 }
+
+/* Annotations. A hairline and a faint band: the marker is context for the line
+   being read, and a marker that competes with the data is a marker that gets
+   turned off. */
+.chart-marker-line {
+  stroke: var(--fg-faint);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.chart-marker-band {
+  fill: var(--fg-faint);
+  opacity: 0.09;
+}
+
+.chart-marker:hover .chart-marker-line {
+  stroke: var(--solar-500);
+}

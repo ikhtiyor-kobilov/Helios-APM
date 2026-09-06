@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { areaPath, bandPath, indexAtFraction, linePath, niceCeiling, ticksTo } from './scale'
+import { areaPath, bandPath, indexAtFraction, linePath, niceCeiling, ticksTo, xAtTime } from './scale'
 
 /*
  * The chart geometry is pure so the awkward inputs — a flat series, a bucket
@@ -84,5 +84,28 @@ describe('indexAtFraction', () => {
 
   it('has no bucket to pick in an empty series', () => {
     expect(indexAtFraction(0.5, 0)).toBe(-1)
+  })
+})
+
+describe('xAtTime', () => {
+  const plot = { width: 720, height: 168, top: 10, right: 14, bottom: 20, left: 52 }
+  const from = Date.parse('2026-09-06T14:00:00Z')
+  const to = Date.parse('2026-09-06T15:00:00Z')
+
+  it('places a marker by its own clock, not by the nearest bucket', () => {
+    const middle = xAtTime(Date.parse('2026-09-06T14:30:00Z'), from, to, plot)
+    const left = xAtTime(from, from, to, plot)
+    const right = xAtTime(to, from, to, plot)
+    expect(left).toBe(52)
+    expect(right).toBe(706)
+    expect(middle).toBe(379)
+  })
+
+  it('draws nothing for a moment outside the window', () => {
+    // Clamping it to the edge would say the deploy happened at the edge, which
+    // is exactly the claim the reader is trying to check.
+    expect(xAtTime(from - 1000, from, to, plot)).toBeNull()
+    expect(xAtTime(to + 1000, from, to, plot)).toBeNull()
+    expect(xAtTime(Number.NaN, from, to, plot)).toBeNull()
   })
 })
