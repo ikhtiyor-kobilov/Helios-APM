@@ -148,6 +148,29 @@ type MetricStore interface {
 	Metric(ctx context.Context, q model.MetricQuery) (model.MetricResult, error)
 }
 
+// ProfileStore reads the profiling pillar, and ProfileIngest writes it.
+//
+// They are two interfaces because they are two objects: reads are Queries and
+// the write is a straight-through batch insert. Splitting them also means an
+// API can be configured to serve profiles it cannot be made to accept — the
+// shape a read-only replica wants.
+type ProfileStore interface {
+	Flamegraph(ctx context.Context, f model.ProfileFilter) (model.Flamegraph, error)
+	ProfileTypes(ctx context.Context, f model.ProfileFilter) ([]model.ProfileTypeSummary, error)
+}
+
+// ProfileIngest accepts a decoded profile.
+type ProfileIngest interface {
+	WriteProfiles(ctx context.Context, samples []model.ProfileSample) error
+}
+
+// Analysis answers the two questions asked of a distribution: what does it
+// look like, and what is different about the slow part of it.
+type Analysis interface {
+	Heatmap(ctx context.Context, f model.HeatmapFilter) (model.Heatmap, error)
+	AttributeDiff(ctx context.Context, f model.AttributeDiffFilter) (model.AttributeDiffResult, error)
+}
+
 // Incidents is the incident control plane: the incidents, their timelines and
 // the annotations drawn on every chart.
 //
@@ -207,6 +230,14 @@ type Options struct {
 	SLI          SLI
 	Logs         LogStore
 	Metrics      MetricStore
+	// Profiles, ProfileWriter and Analysis are phase 16. Each absent one
+	// removes its routes rather than answering an empty result: "this
+	// instance does not store profiles" and "your service sent none" are
+	// different facts, and a 404 is the only one of the two an operator can
+	// act on.
+	Profiles      ProfileStore
+	ProfileWriter ProfileIngest
+	Analysis      Analysis
 	// Now is injectable so a test can assert the default time window instead
 	// of guessing at it.
 	Now func() time.Time
@@ -232,21 +263,24 @@ type Server struct {
 	// address.
 	anyOrigin bool
 
-	auth         *auth.Authenticator
-	directory    auth.Directory
-	registry     Registry
-	settings     Settings
-	ingestEvents IngestEvents
-	retention    Retention
-	alerts       Alerts
-	notifier     Notifier
-	incidents    Incidents
-	slos         SLOs
-	sli          SLI
-	logs         LogStore
-	metrics      MetricStore
-	audit        auth.AuditSink
-	authEnabled  bool
+	auth          *auth.Authenticator
+	directory     auth.Directory
+	registry      Registry
+	settings      Settings
+	ingestEvents  IngestEvents
+	retention     Retention
+	alerts        Alerts
+	notifier      Notifier
+	incidents     Incidents
+	slos          SLOs
+	sli           SLI
+	logs          LogStore
+	metrics       MetricStore
+	profiles      ProfileStore
+	profileWriter ProfileIngest
+	analysis      Analysis
+	audit         auth.AuditSink
+	authEnabled   bool
 	// loginLimiter throttles by client address, on top of the per-account
 	// lockout: one stops an attacker grinding a single account, the other
 	// stops them spraying one guess across many.
@@ -274,30 +308,33 @@ func NewServer(opts Options) (*Server, error) {
 	}
 
 	s := &Server{
-		auth:         opts.Auth,
-		directory:    opts.Directory,
-		registry:     opts.Registry,
-		settings:     opts.Settings,
-		ingestEvents: opts.IngestEvents,
-		retention:    opts.Retention,
-		alerts:       opts.Alerts,
-		notifier:     opts.Notifier,
-		incidents:    opts.Incidents,
-		slos:         opts.SLOs,
-		sli:          opts.SLI,
-		logs:         opts.Logs,
-		metrics:      opts.Metrics,
-		loginLimiter: newRateLimiter(loginRateLimit, loginRateWindow),
-		audit:        opts.Audit,
-		authEnabled:  opts.Auth != nil && opts.Auth.Config().Enabled,
-		store:        opts.Store,
-		rca:          opts.RCA,
-		changes:      opts.Changes,
-		streamEvery:  opts.StreamInterval,
-		logger:       opts.Logger,
-		version:      opts.Version,
-		now:          func() time.Time { return opts.Now().UTC() },
-		origins:      make(map[string]struct{}, len(opts.CORSOrigins)),
+		auth:          opts.Auth,
+		directory:     opts.Directory,
+		registry:      opts.Registry,
+		settings:      opts.Settings,
+		ingestEvents:  opts.IngestEvents,
+		retention:     opts.Retention,
+		alerts:        opts.Alerts,
+		notifier:      opts.Notifier,
+		incidents:     opts.Incidents,
+		slos:          opts.SLOs,
+		sli:           opts.SLI,
+		logs:          opts.Logs,
+		metrics:       opts.Metrics,
+		profiles:      opts.Profiles,
+		profileWriter: opts.ProfileWriter,
+		analysis:      opts.Analysis,
+		loginLimiter:  newRateLimiter(loginRateLimit, loginRateWindow),
+		audit:         opts.Audit,
+		authEnabled:   opts.Auth != nil && opts.Auth.Config().Enabled,
+		store:         opts.Store,
+		rca:           opts.RCA,
+		changes:       opts.Changes,
+		streamEvery:   opts.StreamInterval,
+		logger:        opts.Logger,
+		version:       opts.Version,
+		now:           func() time.Time { return opts.Now().UTC() },
+		origins:       make(map[string]struct{}, len(opts.CORSOrigins)),
 	}
 	for _, origin := range opts.CORSOrigins {
 		if origin == originWildcard {
@@ -344,6 +381,7 @@ func (s *Server) routes() http.Handler {
 	s.sloRoutes(mux)
 	s.incidentRoutes(mux)
 	s.signalRoutes(mux)
+	s.analysisRoutes(mux)
 
 	s.registerMethodFallbacks(mux)
 
