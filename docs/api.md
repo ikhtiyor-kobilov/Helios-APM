@@ -803,6 +803,167 @@ Summary and exponential histogram points are never stored. The receiver counts
 them and reports the count as OTLP partial success, so a sender learns the real
 size of the loss instead of believing an export succeeded.
 
+## Incident engineering
+
+The deterministic RCA layer: what is broken, why it is broken, how far it
+reached, and what to do about it. Nothing here is a model, an embedding or a
+learned weight — every score is arithmetic with a closed form, and every result
+carries the terms that produced it so an operator can disagree with it on
+specifics rather than on faith.
+
+Reads over telemetry are `telemetry:read`; anything about an incident is
+`incidents:read`, and asking for a fresh analysis is `incidents:write`. Every
+route is scoped by service like the rest of the API.
+
+### `GET /api/v1/issues` — `telemetry:read`
+
+Errors grouped by fingerprint, most frequent first. Takes `from`, `to`, `env`,
+`service`, `endpoint` and `limit`.
+
+A fingerprint is derived from the exception, the normalised message, the code
+location and the endpoint, so the same failure in two versions of a service is
+one issue and two different failures in one endpoint are two. Grouping happens
+twice: coarsely in SQL to bound the aggregate, then exactly in Go, where
+colliding groups are merged.
+
+### `GET /api/v1/issues/{fingerprint}` — `telemetry:read`
+
+One issue in the window, with its affected traces and endpoints. A fingerprint
+with no occurrences in the window is a 404, not an empty issue.
+
+### `GET /api/v1/anomalies` — `telemetry:read`
+
+Every series in the window judged against its own baseline, by six detectors.
+
+The severity is not the size of the deviation. A single detector on a single
+series stays at low or medium however far it moves; an independent *family* of
+signal — latency, errors, saturation, throughput — agreeing about the same
+subject is what promotes it to high or critical, and the confirmations are
+listed in the response. Two latency detectors cannot vouch for each other.
+
+### `GET /api/v1/predictions` — `telemetry:read`
+
+Series climbing towards a ceiling, with the fit that justifies saying so: the
+slope, the r², and when the line reaches the limit. A poor fit is why a
+prediction is absent, which is the honest answer for a series that is merely
+noisy.
+
+### `GET /api/v1/services/{name}/dna` — `telemetry:read`
+
+What normal looks like for one service, and whether it still looks like that.
+Each measure carries its baseline, its band and the current value, so "changed"
+is a statement the reader can check rather than a flag they must trust.
+
+### `GET /api/v1/services/{name}/health` — `telemetry:read`
+
+A 0..100 score with the factors that earned it. A factor nothing could measure
+leaves the denominator rather than scoring zero: a service with no change log
+must not carry a permanent hole in its score.
+
+### `GET /api/v1/services/{name}/explain` — `telemetry:read`
+
+The same judgement in sentences: what is wrong with this service right now, why
+the engine says so, and the evidence behind each clause.
+
+### `GET /api/v1/services/{name}/playbook` — `telemetry:read`
+
+The rules whose conditions match what this service is doing, with generated
+diagnostic and remediation steps and the commands to run them.
+
+Commands are generated to be *read*. Destructive ones are dropped at the
+package boundary unless they are explicitly asked for, and even then they are
+labelled and explained. There is no endpoint that runs one, deliberately.
+`HELIOS_DIAGNOSTICS_PLATFORM` and its siblings decide which shell they are
+written for.
+
+### `POST /api/v1/simulations` — `telemetry:read`
+
+What if this service went away. The body takes `target`, `mode`, `env` and a
+window; the answer lists what depends on the target directly and transitively,
+how many endpoints that touches, and a risk grade.
+
+It is a dry run over the observed topology and always says so: `dry_run` is
+true in every response, because there is no adapter in this build that could
+make it otherwise. It is a POST because it carries a scenario, not because it
+changes anything.
+
+### `GET /api/v1/incidents/{id}/investigation` — `incidents:read`
+
+Everything the worker computed about one incident: the ranked candidates and
+their score terms, the first bad event, the causal graph, the blast radius, the
+computed severity, the normalised timeline, the issues, the anomalies, the
+deployments in the window, the matched playbooks, similar past incidents and
+the trace samples that show the chain.
+
+An incident nothing has analysed yet is a **404**, and that is not the same as
+an empty investigation: "nobody has looked at this" is a state with a button,
+"the analysis found nothing" is a conclusion. The other sub-resources below are
+views onto this same document, for callers that want one part of it.
+
+### `GET /api/v1/incidents/{id}/root-cause` — `incidents:read`
+
+The candidate, the ranking behind it, the weights that produced the ranking and
+the first bad event.
+
+A score is 0..100 of *evidence*, never a probability, and the label beside it is
+the API's own word for what that number means. Each term says whether it could
+be evaluated at all: a term that could not be judged leaves the denominator
+instead of scoring zero.
+
+### `GET /api/v1/incidents/{id}/evidence` — `incidents:read`
+
+What was observed: the evidence behind the candidate, the grouped issues and
+the anomalies of the window.
+
+### `GET /api/v1/incidents/{id}/causal-graph` — `incidents:read`
+
+Events and the directed edges between them, plus the chain from cause to
+symptom when there is a single path through the graph.
+
+An edge earns `caused` only when four facts hold together: the order is right,
+a dependency path exists, a failing trace contains both ends, and the gap sits
+inside the propagation window. Anything else that merely moves together is
+`correlated_with`, and correlation earns nothing in the ranking.
+
+### `GET /api/v1/incidents/{id}/blast-radius` — `incidents:read`
+
+How far it reached — services, endpoints, dependencies, traces, errors,
+timeouts and the p95 latency it added — together with the computed severity and
+the factors behind it.
+
+### `GET /api/v1/incidents/{id}/playbook` — `incidents:read`
+
+The playbooks matched for this incident rather than for a service in general.
+
+### `GET /api/v1/incidents/{id}/similar` — `incidents:read`
+
+Past incidents that share features with this one, with the features that
+matched and, where they exist, the root cause and resolution that were recorded.
+Similarity is a count of shared features, not a distance in a learned space.
+
+### `GET /api/v1/incidents/{id}/autopsy` — `incidents:read`
+
+The write-up, generated from the analysis: what happened, the root cause, the
+first bad event, the timeline, the blast radius, time to detect and recover,
+what would have caught it — services with no alert rule, services with no
+objective, missing resilience — and the whole thing again as markdown, which is
+the artefact that leaves the console.
+
+The coverage half is filled in only when the alert and objective stores are
+both present. Without them the report says it did not check, rather than
+asserting that nothing exists.
+
+### `POST /api/v1/incidents/{id}/investigate` — `incidents:write`
+
+Asks for a fresh analysis. Answers **202** with the *previous* investigation as
+`current`, if there is one.
+
+It is 202 and not 200 for a reason worth stating: computing an investigation is
+a window of spans, six detectors per series and a graph, and doing that on a
+request thread is the one thing this phase is not allowed to do. A caller that
+rendered `current` as the result of its own request would show a stale analysis
+as a fresh one.
+
 ## Profiling
 
 Profiles are read with `telemetry:read` and written with `ingest:write`, and

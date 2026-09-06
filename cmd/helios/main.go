@@ -52,6 +52,12 @@ environment:
   HELIOS_AUTH_ENABLED          default true; false serves every route openly
   HELIOS_BOOTSTRAP_EMAIL       the first owner's address
   HELIOS_BOOTSTRAP_PASSWORD    the first owner's password
+  HELIOS_DIAGNOSTICS_PLATFORM  docker|kubernetes, for the commands the
+                               playbooks generate (default docker)
+  HELIOS_DIAGNOSTICS_NAMESPACE the Kubernetes namespace those commands name
+  HELIOS_DIAGNOSTICS_PROJECT   the Compose project those commands name
+  HELIOS_DIAGNOSTICS_BROKER    the broker a queue-lag playbook points at
+  HELIOS_DIAGNOSTICS_CONSUMER_GROUP  the consumer group it names
   HELIOS_LOG_LEVEL             debug|info|warn|error   (default info)
   HELIOS_LOG_FORMAT            text|json               (default text)
 `

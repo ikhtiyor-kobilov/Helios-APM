@@ -1622,3 +1622,579 @@ export function diffAttributes(
     ...(signal ? { signal } : {}),
   })
 }
+
+/* --- the causal engine: issues, anomalies, predictions --------------------- */
+
+export type AnomalySeverity = 'none' | 'low' | 'medium' | 'high' | 'critical'
+
+/** The order the API grades in, so a console sort cannot invent its own. */
+export const SEVERITY_RANK: Record<AnomalySeverity, number> = {
+  none: 0,
+  low: 1,
+  medium: 2,
+  high: 3,
+  critical: 4,
+}
+
+export type EventType =
+  | 'request'
+  | 'span'
+  | 'log'
+  | 'error'
+  | 'deployment'
+  | 'metric_anomaly'
+  | 'dependency_failure'
+  | 'timeout'
+  | 'db_slow_query'
+  | 'connection_pool_exhaustion'
+  | 'queue_lag'
+  | 'cache_failure'
+  | 'infrastructure_anomaly'
+
+/** One thing that happened, in the one shape everything happens in. Every
+ *  field but the timestamp and the type is optional: a log line has no
+ *  duration, a deploy has neither a trace nor a metric. */
+export interface SignalEvent {
+  id: string
+  timestamp: string
+  type: EventType
+  severity?: AnomalySeverity
+  trace_id?: string
+  span_id?: string
+  parent_span_id?: string
+  service?: string
+  service_version?: string
+  environment?: string
+  host?: string
+  endpoint?: string
+  dependency?: string
+  duration_ns?: number
+  http_status?: number
+  status?: string
+  fingerprint?: string
+  deployment_id?: number
+  value?: number
+  baseline?: number
+  deviation?: number
+  detector?: string
+  message?: string
+  /** Set on the one event the engine judged to be where it started. */
+  first_bad?: boolean
+  attributes?: Record<string, string> | null
+}
+
+export interface Issue {
+  fingerprint: string
+  service: string
+  environment?: string
+  exception?: string
+  message?: string
+  location?: string
+  endpoint?: string
+  dependency?: string
+  http_status?: number
+  occurrence_count: number
+  first_seen: string
+  last_seen: string
+  affected_traces?: string[] | null
+  affected_endpoints?: string[] | null
+  trace_count?: number
+  endpoint_count?: number
+}
+
+export interface Anomaly {
+  subject: string
+  service?: string
+  metric: string
+  kind: EventType
+  timestamp: string
+  duration_seconds?: number
+  baseline: number
+  current: number
+  deviation: number
+  unit: string
+  detector: string
+  severity: AnomalySeverity
+  /** The other detectors, from other families of signal, that agree. One
+   *  detector on one series never promotes itself past medium. */
+  confirmations?: string[] | null
+  summary: string
+}
+
+export interface Prediction {
+  subject: string
+  service?: string
+  metric: string
+  current: number
+  ceiling: number
+  slope_per_second: number
+  /** How well the line fits. A low r² is why a prediction is not shown. */
+  r_squared: number
+  seconds_to_ceiling?: number
+  reaches_at?: string
+  severity: AnomalySeverity
+  summary: string
+}
+
+export interface IssueQuery extends Partial<WindowParams> {
+  service?: string
+  env?: string
+  endpoint?: string
+  limit?: number
+}
+
+export function getIssues(
+  query: IssueQuery = {},
+  signal?: AbortSignal,
+): Promise<{ range: TimeRangeJSON; issues: Issue[] | null }> {
+  return apiGet<{ range: TimeRangeJSON; issues: Issue[] | null }>('/issues', {
+    params: { ...query },
+    ...(signal ? { signal } : {}),
+  })
+}
+
+export function getIssue(fingerprint: string, query: IssueQuery = {}, signal?: AbortSignal): Promise<Issue> {
+  return apiGet<Issue>(`/issues/${encodeURIComponent(fingerprint)}`, {
+    params: { ...query },
+    ...(signal ? { signal } : {}),
+  })
+}
+
+export function getAnomalies(
+  query: { service?: string; env?: string } & Partial<WindowParams> = {},
+  signal?: AbortSignal,
+): Promise<{ range: TimeRangeJSON; anomalies: Anomaly[] | null }> {
+  return apiGet<{ range: TimeRangeJSON; anomalies: Anomaly[] | null }>('/anomalies', {
+    params: { ...query },
+    ...(signal ? { signal } : {}),
+  })
+}
+
+export function getPredictions(
+  query: { env?: string } & Partial<WindowParams> = {},
+  signal?: AbortSignal,
+): Promise<{ range: TimeRangeJSON; predictions: Prediction[] | null }> {
+  return apiGet<{ range: TimeRangeJSON; predictions: Prediction[] | null }>('/predictions', {
+    params: { ...query },
+    ...(signal ? { signal } : {}),
+  })
+}
+
+/* --- per service: DNA, health, explanation, playbook ----------------------- */
+
+export interface DNAMeasure {
+  name: string
+  unit: string
+  baseline: number
+  current: number
+  low_band: number
+  high_band: number
+  changed: boolean
+  change_ratio?: number
+}
+
+export interface ServiceDNA {
+  service: string
+  environment?: string
+  reference_range: TimeRangeJSON
+  current_range: TimeRangeJSON
+  measures: DNAMeasure[]
+  changed: boolean
+  summary: string
+}
+
+export interface HealthFactor {
+  name: string
+  weight: number
+  value: number
+  earned: number
+  detail?: string
+}
+
+export interface ServiceHealthScore {
+  service: string
+  score: number
+  level: AnomalySeverity
+  factors: HealthFactor[]
+  summary: string
+}
+
+export interface Evidence {
+  kind: string
+  source: string
+  timestamp?: string
+  metric?: string
+  expected_value?: number
+  actual_value?: number
+  unit?: string
+  severity?: AnomalySeverity
+  relation: string
+  summary: string
+  event_id?: string
+}
+
+/** Each weighted term of a root-cause score. A term that could not be judged
+ *  is `evaluable: false` and leaves the denominator rather than scoring zero. */
+export interface ScoreTerm {
+  name: string
+  weight: number
+  earned: number
+  evaluable: boolean
+  why?: string
+}
+
+export interface RootCauseCandidate {
+  component: string
+  kind: string
+  service?: string
+  environment?: string
+  /** 0..100, and an evidence score rather than a probability — which is why
+   *  the label beside it is the API's word and not a percent sign. */
+  score: number
+  score_label: string
+  terms: ScoreTerm[]
+  evidence: Evidence[]
+  first_event_id?: string
+  first_seen?: string
+  change?: ChangeEvent
+  summary: string
+}
+
+export interface Explanation {
+  subject: string
+  reasons: string[]
+  candidate?: RootCauseCandidate
+  evidence?: Evidence[]
+  summary: string
+}
+
+export interface PlaybookStep {
+  order: number
+  action: string
+  why?: string
+}
+
+export interface PlaybookCommand {
+  label: string
+  platform: string
+  command: string
+  /** "safe" or "destructive". A destructive command is written down and graded
+   *  so the list is reviewable; there is deliberately no run button. */
+  safety: string
+  explanation?: string
+}
+
+export interface Playbook {
+  id: string
+  title: string
+  condition: string
+  confidence: number
+  matched: string[]
+  diagnostics: PlaybookStep[]
+  remediation: PlaybookStep[]
+  commands?: PlaybookCommand[] | null
+  related_metrics?: string[] | null
+  related_logs?: string[] | null
+  related_traces?: string[] | null
+}
+
+export function getServiceDNA(
+  name: string,
+  query: Partial<WindowParams> & { env?: string } = {},
+  signal?: AbortSignal,
+): Promise<ServiceDNA> {
+  return apiGet<ServiceDNA>(`/services/${encodeURIComponent(name)}/dna`, {
+    params: { ...query },
+    ...(signal ? { signal } : {}),
+  })
+}
+
+export function getServiceHealthScore(
+  name: string,
+  query: Partial<WindowParams> & { env?: string } = {},
+  signal?: AbortSignal,
+): Promise<ServiceHealthScore> {
+  return apiGet<ServiceHealthScore>(`/services/${encodeURIComponent(name)}/health`, {
+    params: { ...query },
+    ...(signal ? { signal } : {}),
+  })
+}
+
+export function explainService(
+  name: string,
+  query: Partial<WindowParams> & { env?: string } = {},
+  signal?: AbortSignal,
+): Promise<Explanation> {
+  return apiGet<Explanation>(`/services/${encodeURIComponent(name)}/explain`, {
+    params: { ...query },
+    ...(signal ? { signal } : {}),
+  })
+}
+
+export function getServicePlaybook(
+  name: string,
+  query: Partial<WindowParams> & { env?: string } = {},
+  signal?: AbortSignal,
+): Promise<{ service: string; playbooks: Playbook[] | null }> {
+  return apiGet<{ service: string; playbooks: Playbook[] | null }>(
+    `/services/${encodeURIComponent(name)}/playbook`,
+    { params: { ...query }, ...(signal ? { signal } : {}) },
+  )
+}
+
+/* --- what-if simulation ---------------------------------------------------- */
+
+export interface ImpactNode {
+  service: string
+  hops: number
+  endpoints?: string[] | null
+  calls_per_sec?: number
+}
+
+export interface Simulation {
+  target: string
+  mode: string
+  /** Always true in this build: there is no adapter that could make a
+   *  simulation touch anything. */
+  dry_run: boolean
+  directly_affected: ImpactNode[]
+  indirectly_affected: ImpactNode[]
+  affected_endpoints: number
+  risk: AnomalySeverity
+  summary: string
+  notes?: string[] | null
+}
+
+export function simulate(
+  input: { target: string; mode?: string; env?: string; from?: string; to?: string },
+  signal?: AbortSignal,
+): Promise<Simulation> {
+  return apiPost<Simulation>('/simulations', input, { ...(signal ? { signal } : {}) })
+}
+
+/* --- an incident's investigation ------------------------------------------- */
+
+export type Relationship =
+  | 'caused'
+  | 'propagated_to'
+  | 'depends_on'
+  | 'preceded'
+  | 'correlated_with'
+  | 'amplified_by'
+  | 'blocked_by'
+
+export interface CausalEdge {
+  /** Event IDs, not service names: one pair of services can be linked twice in
+   *  one incident for different reasons. */
+  source_event: string
+  target_event: string
+  relationship_type: Relationship
+  time_delta_seconds: number
+  evidence_count: number
+  confidence_score: number
+  explanation: string
+  source_component?: string
+  target_component?: string
+}
+
+export interface CausalGraph {
+  events: SignalEvent[] | null
+  edges: CausalEdge[] | null
+  /** The path from the root cause to the symptom, as event IDs, with the
+   *  readable labels beside it. */
+  chain?: string[] | null
+  chain_labels?: string[] | null
+}
+
+export interface BlastRadius {
+  services: string[] | null
+  endpoints: string[] | null
+  dependencies: string[] | null
+  service_count: number
+  endpoint_count: number
+  trace_count: number
+  request_count: number
+  error_count: number
+  timeout_count: number
+  affected_users?: number
+  infrastructure_count?: number
+  latency_impact_ns?: number
+  summary: string
+}
+
+export interface SeverityBreakdown {
+  factor: string
+  weight: number
+  value: number
+  earned: number
+  why?: string
+}
+
+/** The engine's own grade for an incident, which is not the declared
+ *  `IncidentSeverity` beside it: one is what somebody typed when they opened
+ *  the incident, this one is computed from the blast radius and the signal. */
+export interface ComputedSeverity {
+  level: AnomalySeverity
+  score: number
+  factors: SeverityBreakdown[]
+  summary: string
+}
+
+export interface FirstBadEvent {
+  event: SignalEvent
+  reason: string
+  /** Why the obvious candidates were not it. "Why is the gateway not the
+   *  cause" is asked at every incident review. */
+  rejected?: string[] | null
+}
+
+export interface ScoreWeights {
+  first_anomaly: number
+  direct_dependency: number
+  temporal_relation: number
+  trace_evidence: number
+  error_propagation: number
+  deployment_correlation: number
+  resource_saturation: number
+  blast_radius_consistency: number
+  competing_evidence: number
+}
+
+export interface SimilarIncident {
+  incident_id: number
+  title: string
+  similarity: number
+  matched_features: string[]
+  root_cause?: string
+  resolution?: string
+  started_at: string
+  resolved_at?: string
+}
+
+export interface Investigation {
+  id?: number
+  incident_id?: number
+  range: TimeRangeJSON
+  environment?: string
+  engine: string
+  source: string
+  computed_at: string
+  root_cause?: RootCauseCandidate
+  candidates: RootCauseCandidate[] | null
+  weights: ScoreWeights
+  explanation: Explanation
+  first_bad_event?: FirstBadEvent
+  causal_graph: CausalGraph
+  blast_radius: BlastRadius
+  severity: ComputedSeverity
+  timeline: SignalEvent[] | null
+  issues: Issue[] | null
+  anomalies: Anomaly[] | null
+  deployments: ChangeEvent[] | null
+  service_dna?: ServiceDNA[] | null
+  predictions?: Prediction[] | null
+  playbooks: Playbook[] | null
+  similar_incidents?: SimilarIncident[] | null
+  trace_samples?: string[] | null
+  notes?: string[] | null
+}
+
+export interface AutopsyEntry {
+  at: string
+  what: string
+  source?: string
+  event_id?: string
+  kind?: string
+}
+
+export interface Autopsy {
+  incident_id: number
+  title: string
+  generated_at: string
+  what_happened: string
+  root_cause: string
+  first_bad_event: string
+  timeline: AutopsyEntry[] | null
+  affected_services: string[] | null
+  affected_endpoints: string[] | null
+  blast_radius: BlastRadius
+  causal_chain: string[] | null
+  deployment_relation?: string
+  evidence: Evidence[] | null
+  similar_incidents?: SimilarIncident[] | null
+  detection_seconds?: number
+  recovery_seconds?: number
+  recommended_prevention: string[] | null
+  missing_alerts: string[] | null
+  missing_slos: string[] | null
+  missing_resilience: string[] | null
+  markdown: string
+}
+
+/** An incident nothing has analysed yet is a 404, never an empty
+ *  investigation: "nothing has looked at this" and "the analysis found
+ *  nothing" are different facts, and only the first is fixed by asking. */
+export function getInvestigation(id: number, signal?: AbortSignal): Promise<Investigation> {
+  return apiGet<Investigation>(`/incidents/${id}/investigation`, signal ? { signal } : {})
+}
+
+export function getIncidentRootCause(
+  id: number,
+  signal?: AbortSignal,
+): Promise<{
+  root_cause?: RootCauseCandidate
+  candidates: RootCauseCandidate[] | null
+  weights: ScoreWeights
+  explanation: Explanation
+  first_bad_event?: FirstBadEvent
+  computed_at: string
+  engine: string
+}> {
+  return apiGet(`/incidents/${id}/root-cause`, signal ? { signal } : {})
+}
+
+export function getIncidentEvidence(
+  id: number,
+  signal?: AbortSignal,
+): Promise<{ evidence: Evidence[] | null; issues: Issue[] | null; anomalies: Anomaly[] | null }> {
+  return apiGet(`/incidents/${id}/evidence`, signal ? { signal } : {})
+}
+
+export function getIncidentGraph(id: number, signal?: AbortSignal): Promise<CausalGraph> {
+  return apiGet<CausalGraph>(`/incidents/${id}/causal-graph`, signal ? { signal } : {})
+}
+
+export function getIncidentBlastRadius(
+  id: number,
+  signal?: AbortSignal,
+): Promise<{ blast_radius: BlastRadius; severity: ComputedSeverity }> {
+  return apiGet(`/incidents/${id}/blast-radius`, signal ? { signal } : {})
+}
+
+export function getIncidentPlaybook(
+  id: number,
+  signal?: AbortSignal,
+): Promise<{ playbooks: Playbook[] | null }> {
+  return apiGet(`/incidents/${id}/playbook`, signal ? { signal } : {})
+}
+
+export function getSimilarIncidents(
+  id: number,
+  signal?: AbortSignal,
+): Promise<{ similar_incidents: SimilarIncident[] | null }> {
+  return apiGet(`/incidents/${id}/similar`, signal ? { signal } : {})
+}
+
+export function getAutopsy(id: number, signal?: AbortSignal): Promise<Autopsy> {
+  return apiGet<Autopsy>(`/incidents/${id}/autopsy`, signal ? { signal } : {})
+}
+
+/** Asks for a fresh analysis. The 202 carries the *previous* investigation as
+ *  `current`, so a caller that renders it as its own result would show a stale
+ *  analysis as a fresh one. */
+export function requestInvestigation(
+  id: number,
+  signal?: AbortSignal,
+): Promise<{ incident_id: number; queued: boolean; queued_at: string; current?: Investigation }> {
+  return apiPost(`/incidents/${id}/investigate`, {}, signal ? { signal } : {})
+}

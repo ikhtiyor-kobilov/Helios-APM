@@ -1,0 +1,794 @@
+/*
+ * The investigation view.
+ *
+ * One column, in reading order. Two columns would ask the reader to choose
+ * where to look next, and the whole point of this page is that the order is
+ * decided: cause, why, when, what backs it, how far it went.
+ */
+
+.investigation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.investigation-section {
+  scroll-margin-top: calc(var(--shell-topbar) + var(--sp-4));
+}
+
+.investigation-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.investigation-toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.investigation-toc-item {
+  padding: 3px var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+  text-decoration: none;
+}
+
+.investigation-toc-item:hover {
+  border-color: var(--line-strong);
+  color: var(--fg);
+}
+
+.investigation-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-top: var(--sp-3);
+}
+
+.investigation-queued {
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.investigation-failed {
+  color: var(--error);
+  font-size: var(--text-sm);
+}
+
+.investigation-note {
+  margin: var(--sp-2) 0 0;
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+}
+
+.investigation-notes {
+  margin: var(--sp-3) 0 0;
+  padding-left: var(--sp-4);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+/* --- candidates ----------------------------------------------------------- */
+
+.candidate {
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+}
+
+.candidate + .candidate {
+  margin-top: var(--sp-3);
+}
+
+/* The candidate the evidence points at is the answer to the page's question,
+   so it is the only thing on it drawn in the accent colour. */
+.candidate-primary {
+  border-color: var(--solar-700);
+  background: linear-gradient(var(--solar-glow), transparent 70%), var(--bg-raised);
+}
+
+.candidate-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+
+.candidate-name {
+  color: var(--fg);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.candidate-kind,
+.candidate-label {
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.candidate-score {
+  margin-left: auto;
+  color: var(--solar-300);
+  font-size: var(--text-lg);
+  font-variant-numeric: tabular-nums;
+}
+
+.candidate-summary {
+  margin: var(--sp-2) 0 0;
+  color: var(--fg-muted);
+  font-size: var(--text-base);
+}
+
+.candidate-change {
+  margin: var(--sp-2) 0 0;
+  color: var(--plasma-300);
+  font-size: var(--text-sm);
+}
+
+.candidate-others {
+  margin-top: var(--sp-4);
+}
+
+.candidate-others h4 {
+  margin: 0 0 var(--sp-2);
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+}
+
+.score-terms {
+  width: 100%;
+  margin-top: var(--sp-3);
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.score-terms th {
+  padding: 2px var(--sp-2) 2px 0;
+  color: var(--fg-muted);
+  font-weight: 400;
+  text-align: left;
+}
+
+.score-terms td {
+  padding: 2px 0;
+  color: var(--fg);
+}
+
+.score-terms .num {
+  padding-right: var(--sp-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* A term nothing could judge is dimmed rather than scored zero: an instance
+   with no change log must not read as one whose deploys were found innocent. */
+.score-term-unjudged th,
+.score-term-unjudged td {
+  color: var(--fg-faint);
+  font-style: italic;
+}
+
+.score-term-why {
+  color: var(--fg-faint);
+}
+
+/* --- why, first bad event, evidence --------------------------------------- */
+
+.why-summary {
+  margin: 0 0 var(--sp-3);
+  color: var(--fg);
+  font-size: var(--text-md);
+}
+
+.why-reasons {
+  margin: 0;
+  padding-left: var(--sp-5);
+  color: var(--fg-muted);
+  line-height: 1.7;
+}
+
+.first-bad-reason {
+  margin: var(--sp-3) 0 0;
+  color: var(--fg-muted);
+}
+
+.first-bad-rejected {
+  margin-top: var(--sp-3);
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+}
+
+.first-bad-rejected summary {
+  cursor: pointer;
+}
+
+.evidence-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.evidence-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+  border-left: 2px solid var(--line-strong);
+  background: var(--bg-raised);
+  font-size: var(--text-sm);
+}
+
+.evidence-kind {
+  color: var(--solar-300);
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Evidence against the candidate is drawn in the error colour: it is the part
+   a reader skims for, and burying it in the same grey as the rest is how a
+   competing explanation gets missed. */
+.evidence-against {
+  color: var(--error);
+}
+
+.evidence-source {
+  color: var(--fg);
+  font-family: var(--font-mono);
+}
+
+.evidence-summary {
+  color: var(--fg-muted);
+}
+
+.evidence-measure,
+.evidence-time {
+  margin-left: auto;
+  color: var(--fg-faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* --- the chain ------------------------------------------------------------- */
+
+.chain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chain-step {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--sp-2) var(--sp-3);
+  border-left: 2px solid var(--solar-700);
+  background: var(--bg-raised);
+}
+
+.chain-edge {
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Only these two assert causation. The others are context and are drawn as
+   context, so a correlation cannot be read as a cause at a glance. */
+.rel-caused,
+.rel-propagated_to {
+  color: var(--solar-300);
+}
+
+.rel-correlated_with,
+.rel-preceded,
+.rel-depends_on,
+.rel-amplified_by,
+.rel-blocked_by {
+  color: var(--fg-faint);
+}
+
+.chain-label {
+  color: var(--fg);
+}
+
+.chain-why,
+.chain-delta {
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+}
+
+.chain-edges {
+  margin-top: var(--sp-3);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.chain-edges summary {
+  cursor: pointer;
+}
+
+/* --- blast radius ---------------------------------------------------------- */
+
+.blast-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+}
+
+.blast-count {
+  display: flex;
+  flex-direction: column;
+}
+
+.blast-count-value {
+  color: var(--fg);
+  font-size: var(--text-xl);
+  font-variant-numeric: tabular-nums;
+}
+
+.blast-count-label {
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.blast-lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--sp-4);
+  margin-top: var(--sp-4);
+}
+
+.name-list h4 {
+  margin: 0 0 var(--sp-2);
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.name-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.severity-breakdown {
+  margin-top: var(--sp-4);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--line-soft);
+}
+
+.severity-breakdown h4 {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0 0 var(--sp-2);
+  font-size: var(--text-sm);
+}
+
+.severity-factors {
+  margin: var(--sp-2) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.severity-factors li {
+  display: flex;
+  gap: var(--sp-3);
+  padding: 2px 0;
+  color: var(--fg-muted);
+}
+
+.severity-factors .num {
+  font-variant-numeric: tabular-nums;
+}
+
+.severity-why {
+  color: var(--fg-faint);
+}
+
+.severity-badge {
+  padding: 1px var(--sp-2);
+  border-radius: var(--radius-xs);
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.sev-critical {
+  background: var(--crit-glow);
+  color: var(--crit);
+}
+
+.sev-high {
+  background: var(--error-glow);
+  color: var(--error);
+}
+
+.sev-medium {
+  background: var(--warn-glow);
+  color: var(--warn);
+}
+
+.sev-low,
+.sev-none {
+  background: var(--idle-glow);
+  color: var(--idle);
+}
+
+/* --- focus mode ------------------------------------------------------------ */
+
+.focus-map {
+  margin-top: var(--sp-4);
+}
+
+.focus-map-stage {
+  min-height: 360px;
+}
+
+.focus-map-note {
+  margin: var(--sp-2) 0 0;
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+}
+
+/* --- the timeline and the time machine -------------------------------------- */
+
+.time-machine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.time-machine-label {
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+}
+
+.time-machine-buttons {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.time-chip {
+  padding: 3px var(--sp-2);
+  border: 0;
+  background: var(--bg-raised);
+  color: var(--fg-muted);
+  cursor: pointer;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.time-chip + .time-chip {
+  border-left: 1px solid var(--line);
+}
+
+.time-chip-active {
+  background: var(--bg-active);
+  color: var(--solar-300);
+}
+
+.time-machine-cursor {
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.signal-timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.signal-row {
+  padding: 2px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+/* Everything after the cursor is dimmed rather than hidden: at that moment
+   nobody could see it, but it is still what the incident became. */
+.signal-row-future {
+  opacity: 0.42;
+}
+
+.signal-cursor {
+  margin: var(--sp-2) 0;
+  padding: var(--sp-1) 0;
+  border-top: 1px dashed var(--solar-700);
+  color: var(--solar-300);
+  font-size: var(--text-xs);
+}
+
+.signal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-2);
+  font-size: var(--text-sm);
+}
+
+.signal-first-bad {
+  color: var(--solar-300);
+}
+
+.signal-time {
+  color: var(--fg-faint);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.signal-type {
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.signal-service {
+  color: var(--fg);
+  font-family: var(--font-mono);
+}
+
+.signal-message {
+  color: var(--fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.signal-trace,
+.signal-badge {
+  margin-left: auto;
+  font-size: var(--text-xs);
+}
+
+.signal-badge {
+  padding: 0 var(--sp-1);
+  border-radius: var(--radius-xs);
+  background: var(--solar-glow);
+  color: var(--solar-300);
+}
+
+.sev-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* --- deployments and traces -------------------------------------------------- */
+
+.deploy-list,
+.trace-samples {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.deploy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-2);
+  padding: var(--sp-1) 0;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: var(--text-sm);
+}
+
+.deploy-related {
+  color: var(--solar-300);
+}
+
+.deploy-kind {
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+}
+
+.deploy-service {
+  font-family: var(--font-mono);
+}
+
+.deploy-time,
+.deploy-badge {
+  margin-left: auto;
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+}
+
+.trace-samples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+/* --- playbooks ---------------------------------------------------------------- */
+
+.playbook {
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+}
+
+.playbook + .playbook {
+  margin-top: var(--sp-3);
+}
+
+.playbook-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-3);
+}
+
+.playbook-head h4 {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.playbook-confidence {
+  margin-left: auto;
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.playbook-condition {
+  margin: var(--sp-1) 0 var(--sp-2);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.playbook-matched {
+  margin: 0 0 var(--sp-3);
+  padding-left: var(--sp-4);
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+}
+
+.playbook-steps h5,
+.playbook-commands h5 {
+  margin: var(--sp-3) 0 var(--sp-1);
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.playbook-steps ol {
+  margin: 0;
+  padding-left: var(--sp-5);
+  color: var(--fg);
+  font-size: var(--text-sm);
+  line-height: 1.7;
+}
+
+.playbook-why {
+  display: block;
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+}
+
+.command {
+  margin-top: var(--sp-2);
+  padding: var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-base);
+}
+
+/* A destructive command is shown so it can be reviewed, and marked so it
+   cannot be skimmed past. There is no run button anywhere on this page. */
+.command-destructive {
+  border-color: var(--error);
+}
+
+.command-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-2);
+  font-size: var(--text-xs);
+}
+
+.command-label {
+  color: var(--fg);
+}
+
+.command-platform {
+  color: var(--fg-faint);
+}
+
+.command-safety {
+  margin-left: auto;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.safety-safe {
+  color: var(--ok);
+}
+
+.safety-destructive {
+  color: var(--error);
+}
+
+.command-line {
+  margin: var(--sp-1) 0 0;
+  overflow-x: auto;
+  color: var(--plasma-300);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.command-why {
+  margin: var(--sp-1) 0 0;
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+}
+
+/* --- the autopsy ---------------------------------------------------------------- */
+
+.autopsy-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--sp-2) var(--sp-4);
+  margin: 0 0 var(--sp-4);
+  font-size: var(--text-sm);
+}
+
+.autopsy-facts dt {
+  color: var(--fg-faint);
+}
+
+.autopsy-facts dd {
+  margin: 0;
+  color: var(--fg);
+}
+
+.autopsy-markdown {
+  margin-top: var(--sp-4);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.autopsy-markdown summary {
+  cursor: pointer;
+}
+
+.autopsy-markdown pre {
+  max-height: 420px;
+  overflow: auto;
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-base);
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  white-space: pre-wrap;
+}

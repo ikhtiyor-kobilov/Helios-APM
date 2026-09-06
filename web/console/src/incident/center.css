@@ -1,0 +1,71 @@
+/* The Incident Center's five panels.
+
+   A responsive grid rather than a fixed two columns: these panels are read in
+   any order — whichever one is not empty is the one that matters — so the
+   layout only has to keep them all above the fold on a wide screen. */
+
+.center-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-4);
+}
+
+.center-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.center-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  padding: var(--sp-1) 0;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: var(--text-sm);
+  min-width: 0;
+}
+
+.center-row:last-child {
+  border-bottom: 0;
+}
+
+.center-name {
+  color: var(--fg);
+  font-family: var(--font-mono);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.center-name:hover {
+  color: var(--solar-300);
+}
+
+/* The detail is the sentence the API wrote. It is the part that truncates,
+   because the name and the grade beside it must stay readable at any width. */
+.center-detail {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.center-kind,
+.center-confirm,
+.center-time {
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.center-count {
+  min-width: 42px;
+  color: var(--solar-300);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}

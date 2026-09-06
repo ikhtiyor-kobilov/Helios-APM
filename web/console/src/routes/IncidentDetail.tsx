@@ -16,6 +16,7 @@ import { useResource } from '../hooks/useResource'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { formatClock, formatRelative } from '../lib/format'
 import { formatDuration } from './Incidents'
+import { InvestigationView } from '../incident/InvestigationView'
 import './incidents.css'
 
 /*
@@ -180,6 +181,16 @@ export function IncidentDetail() {
               />
             )}
           </Panel>
+
+          {/* The deterministic investigation sits above the frozen snapshot:
+              the snapshot is what was known when the alert fired, and this is
+              what the window actually holds. Reading them the other way round
+              is how a stale narrative outlives the analysis that replaced it. */}
+          <InvestigationView
+            incidentID={incidentID}
+            startedAt={one.started_at}
+            environment={one.environment}
+          />
 
           {one.rca_snapshot && (
             <Panel
