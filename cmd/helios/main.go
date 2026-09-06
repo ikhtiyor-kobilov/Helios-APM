@@ -20,6 +20,7 @@ import (
 	"github.com/helios-io/helios/internal/auth"
 	"github.com/helios-io/helios/internal/config"
 	"github.com/helios-io/helios/internal/console"
+	"github.com/helios-io/helios/internal/incident"
 	"github.com/helios-io/helios/internal/intelligence/rca"
 	"github.com/helios-io/helios/internal/notify"
 	"github.com/helios-io/helios/internal/storage/clickhouse"
@@ -163,6 +164,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		// nil pointer in an interface is not nil.
 		sloObjectives api.SLOs
 		dispatcher    *notify.Dispatcher
+		incidentStore *postgres.IncidentStore
 	)
 	if pgClient, err := postgres.Connect(connectCtx, cfg.Postgres); err != nil {
 		if cfg.Auth.Enabled {
@@ -181,6 +183,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		settings = postgres.NewSettingsStore(pgClient)
 		ingestEvents = postgres.NewIngestStore(pgClient)
 		alertStore = postgres.NewAlertStore(pgClient)
+		incidentStore = postgres.NewIncidentStore(pgClient)
 		sloStore = postgres.NewSLOStore(pgClient)
 		sloObjectives = sloStore
 
@@ -253,6 +256,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		Retention:    queries,
 		IngestEvents: ingestEvents,
 		Alerts:       alerts,
+		Incidents:    apiIncidents(incidentStore),
 		SLOs:         sloObjectives,
 		SLI:          queries,
 		Notifier:     notifier,
@@ -289,6 +293,10 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 			// plane, and the counts that judge it from the span store.
 			Objectives: sloStore,
 			SLI:        queries,
+			// The evaluator opens an incident when an alert starts firing, so
+			// the story of the outage outlives the alert row, which is
+			// overwritten the next time the same series breaks.
+			Incidents: alertingIncidents(incidentStore),
 			ConsoleURL: func(ctx context.Context) string {
 				if settingsStore == nil {
 					return ""
@@ -531,4 +539,25 @@ func runBootstrap(ctx context.Context, cfg config.Config, logger *slog.Logger, a
 	}
 	fmt.Printf("owner %s created\n", user.Email)
 	return nil
+}
+
+// apiIncidents and alertingIncidents keep a nil *postgres.IncidentStore from
+// becoming a non-nil interface holding a nil pointer.
+//
+// Both consumers decide whether the feature exists by comparing the interface
+// against nil — the API to unregister its routes, the evaluator to skip
+// tracking — and a typed nil would pass that check and then panic on the first
+// call.
+func apiIncidents(store *postgres.IncidentStore) api.Incidents {
+	if store == nil {
+		return nil
+	}
+	return store
+}
+
+func alertingIncidents(store *postgres.IncidentStore) alerting.Incidents {
+	if store == nil {
+		return nil
+	}
+	return incident.NewTracker(store, slog.Default())
 }

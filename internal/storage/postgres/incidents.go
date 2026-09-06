@@ -43,21 +43,8 @@ func NewIncidentStore(c *Client) *IncidentStore { return &IncidentStore{client: 
 // wiring time.
 var _ incident.Store = (*IncidentStore)(nil)
 
-// IncidentFilter is what a list asks for.
-type IncidentFilter struct {
-	// Statuses empty means every status. The console's default is the three
-	// unresolved ones: a list led by last quarter's resolved incidents is a
-	// list nobody triages from.
-	Statuses []incident.Status
-	Service  string
-	// Services is the caller's visibility scope. Nil is unscoped; an empty
-	// non-nil slice means nothing is visible and the query is skipped.
-	Services []string
-	Limit    int
-}
-
 // Incidents lists newest first, which is the order an operator reads them in.
-func (s *IncidentStore) Incidents(ctx context.Context, f IncidentFilter) ([]incident.Incident, error) {
+func (s *IncidentStore) Incidents(ctx context.Context, f incident.Filter) ([]incident.Incident, error) {
 	if f.Services != nil && len(f.Services) == 0 {
 		return nil, nil
 	}
