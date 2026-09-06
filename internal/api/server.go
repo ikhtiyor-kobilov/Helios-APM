@@ -17,8 +17,10 @@ import (
 	"github.com/helios-io/helios/internal/auth"
 	"github.com/helios-io/helios/internal/incident"
 	"github.com/helios-io/helios/internal/ingest"
+	"github.com/helios-io/helios/internal/investigate"
 	"github.com/helios-io/helios/internal/model"
 	"github.com/helios-io/helios/internal/notify"
+	"github.com/helios-io/helios/internal/playbook"
 	"github.com/helios-io/helios/internal/slo"
 )
 
@@ -189,6 +191,41 @@ type Incidents interface {
 	DeleteAnnotation(ctx context.Context, id int64) error
 }
 
+// Investigator is the phase 19 engine: the on-demand answers that are cheap
+// enough to serve from a request thread, and the error fingerprints behind
+// them.
+//
+// Optional, like every other analysis dependency. Without it the issue,
+// anomaly, prediction, DNA, health, explain, playbook and simulation routes are
+// not registered — which is a 404 rather than an endpoint that answers "no
+// data" on an instance that never had the feature.
+type Investigator interface {
+	Issues(ctx context.Context, f model.IssueFilter) ([]model.Issue, error)
+	Anomalies(ctx context.Context, service, environment string, window model.TimeRange, allowed []string) ([]model.Anomaly, error)
+	Predictions(ctx context.Context, environment string, window model.TimeRange, allowed []string) ([]model.Prediction, error)
+	DNA(ctx context.Context, service, environment string, window model.TimeRange, allowed []string) (model.ServiceDNA, error)
+	Health(ctx context.Context, service, environment string, window model.TimeRange, allowed []string) (model.HealthScore, error)
+	ExplainService(ctx context.Context, service, environment string, window model.TimeRange, allowed []string) (model.Explanation, error)
+	Playbooks(ctx context.Context, service, environment string, window model.TimeRange, allowed []string) ([]playbook.Playbook, error)
+	Simulate(ctx context.Context, target, mode, environment string, window model.TimeRange, allowed []string) (model.Simulation, error)
+}
+
+// Investigations reads what the worker computed about an incident.
+//
+// It is separate from Investigator because they are two different objects with
+// two different costs: this one is a single indexed row, and the engine behind
+// Investigator runs queries.
+type Investigations interface {
+	LatestInvestigation(ctx context.Context, incidentID int64) (investigate.Investigation, error)
+}
+
+// InvestigationQueue asks the worker for a fresh analysis. It is the whole of
+// what the API is allowed to do with the pipeline: enqueue, and answer with
+// what is already stored.
+type InvestigationQueue interface {
+	Request(incidentID int64) bool
+}
+
 // Notifier sends a message now, for the channel test endpoint. It is the
 // dispatcher the evaluator uses, so a test proves the same path an alert takes.
 type Notifier interface {
@@ -238,6 +275,12 @@ type Options struct {
 	Profiles      ProfileStore
 	ProfileWriter ProfileIngest
 	Analysis      Analysis
+	// Investigator, Investigations and InvestigationQueue are phase 19. Each
+	// absent one removes its routes, for the same reason every other analysis
+	// dependency does.
+	Investigator       Investigator
+	Investigations     Investigations
+	InvestigationQueue InvestigationQueue
 	// Now is injectable so a test can assert the default time window instead
 	// of guessing at it.
 	Now func() time.Time
@@ -279,8 +322,13 @@ type Server struct {
 	profiles      ProfileStore
 	profileWriter ProfileIngest
 	analysis      Analysis
-	audit         auth.AuditSink
-	authEnabled   bool
+
+	investigator       Investigator
+	investigations     Investigations
+	investigationQueue InvestigationQueue
+
+	audit       auth.AuditSink
+	authEnabled bool
 	// loginLimiter throttles by client address, on top of the per-account
 	// lockout: one stops an attacker grinding a single account, the other
 	// stops them spraying one guess across many.
@@ -324,17 +372,22 @@ func NewServer(opts Options) (*Server, error) {
 		profiles:      opts.Profiles,
 		profileWriter: opts.ProfileWriter,
 		analysis:      opts.Analysis,
-		loginLimiter:  newRateLimiter(loginRateLimit, loginRateWindow),
-		audit:         opts.Audit,
-		authEnabled:   opts.Auth != nil && opts.Auth.Config().Enabled,
-		store:         opts.Store,
-		rca:           opts.RCA,
-		changes:       opts.Changes,
-		streamEvery:   opts.StreamInterval,
-		logger:        opts.Logger,
-		version:       opts.Version,
-		now:           func() time.Time { return opts.Now().UTC() },
-		origins:       make(map[string]struct{}, len(opts.CORSOrigins)),
+
+		investigator:       opts.Investigator,
+		investigations:     opts.Investigations,
+		investigationQueue: opts.InvestigationQueue,
+
+		loginLimiter: newRateLimiter(loginRateLimit, loginRateWindow),
+		audit:        opts.Audit,
+		authEnabled:  opts.Auth != nil && opts.Auth.Config().Enabled,
+		store:        opts.Store,
+		rca:          opts.RCA,
+		changes:      opts.Changes,
+		streamEvery:  opts.StreamInterval,
+		logger:       opts.Logger,
+		version:      opts.Version,
+		now:          func() time.Time { return opts.Now().UTC() },
+		origins:      make(map[string]struct{}, len(opts.CORSOrigins)),
 	}
 	for _, origin := range opts.CORSOrigins {
 		if origin == originWildcard {
@@ -382,6 +435,7 @@ func (s *Server) routes() http.Handler {
 	s.incidentRoutes(mux)
 	s.signalRoutes(mux)
 	s.analysisRoutes(mux)
+	s.investigationRoutes(mux)
 
 	s.registerMethodFallbacks(mux)
 
