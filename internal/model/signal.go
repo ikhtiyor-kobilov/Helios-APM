@@ -310,3 +310,79 @@ func (a Anomaly) Event() SignalEvent {
 		Message:   a.Summary,
 	}.DeriveID()
 }
+
+// SignalFilter selects the telemetry an investigation reads.
+//
+// It is one filter for every signal query rather than one per query, because
+// an investigation asks the same question — this window, these services, this
+// environment — of spans, logs and metrics in turn, and three filters that can
+// drift apart would eventually be pointed at three different windows.
+type SignalFilter struct {
+	Range       TimeRange
+	Environment string
+	// Service narrows to one; Services narrows to the set an incident covers.
+	// Both empty means the whole estate, which is what the first pass of an
+	// investigation wants.
+	Service  string
+	Services []string
+	// Operation narrows to one endpoint.
+	Operation string
+	// SlowThresholdNS is the duration above which a dependency call counts as
+	// slow. It is passed in rather than fixed here because it is a property of
+	// the caller's timeout budget, not of the storage layer.
+	SlowThresholdNS uint64
+	Limit           int
+
+	AllowedServices []string
+}
+
+// TraceCoverage is how much of the failing traffic each component touched.
+//
+// It is the trace-evidence term's only honest input: a share that was counted
+// rather than inferred from which services happen to appear in a sample of
+// events.
+type TraceCoverage struct {
+	// FailingTraces is the denominator: how many failing traces were sampled.
+	FailingTraces uint64 `json:"failing_traces"`
+	// Counts is per component; Shares is Counts over FailingTraces.
+	Counts map[string]uint64  `json:"counts"`
+	Shares map[string]float64 `json:"shares"`
+}
+
+// SignalCounts are the aggregates behind a blast radius, counted in the store
+// over the whole window rather than derived from a sample.
+type SignalCounts struct {
+	Traces    uint64 `json:"traces"`
+	Requests  uint64 `json:"requests"`
+	Errors    uint64 `json:"errors"`
+	Timeouts  uint64 `json:"timeouts"`
+	Services  uint64 `json:"services"`
+	Endpoints uint64 `json:"endpoints"`
+	// LatencyImpactNS is how much p95 rose across the affected services, in
+	// nanoseconds, summed.
+	LatencyImpactNS int64 `json:"latency_impact_ns"`
+}
+
+// ResourceSnapshot is the worst utilisation each resource of one service
+// reached in the window.
+//
+// Every field is a fraction of a limit, 0..1, whatever unit the exporter used:
+// an instance emitting percentages and one emitting ratios must produce the
+// same saturation judgement, and normalising at read time is the only place
+// that can be guaranteed.
+type ResourceSnapshot struct {
+	Service            string  `json:"service"`
+	CPU                float64 `json:"cpu,omitempty"`
+	Memory             float64 `json:"memory,omitempty"`
+	Disk               float64 `json:"disk,omitempty"`
+	PoolUtilisation    float64 `json:"pool_utilisation,omitempty"`
+	WaitingConnections float64 `json:"waiting_connections,omitempty"`
+	QueueLagSeconds    float64 `json:"queue_lag_seconds,omitempty"`
+}
+
+// Saturated reports whether any resource is close enough to its limit to be
+// worth calling out. 0.85 is where queueing theory stops being kind: latency
+// rises faster than utilisation from there on.
+func (r ResourceSnapshot) Saturated() bool {
+	return r.CPU >= 0.85 || r.Memory >= 0.85 || r.Disk >= 0.85 || r.PoolUtilisation >= 0.85
+}

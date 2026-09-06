@@ -169,6 +169,55 @@ type Playbook struct {
 	RelatedTraces  []string `json:"related_traces,omitempty"`
 }
 
+// conditions accumulates a rule's checks.
+//
+// The distinction it makes is the same one the root-cause scoring makes: a
+// condition nobody measured is not a condition that failed. A rule whose
+// latency check could not be evaluated is judged on the conditions that could,
+// rather than scoring zero on one and being dropped for it.
+type conditions struct {
+	matched []string
+	checked int
+	// blocked is set when a defining condition did not hold, which means the
+	// rule does not apply at all rather than applying weakly.
+	blocked bool
+}
+
+// require is a defining condition. A pool playbook without a saturated pool is
+// not a weak match, it is the wrong playbook.
+func (c *conditions) require(holds bool, why string) {
+	if !holds {
+		c.blocked = true
+		return
+	}
+	c.checked++
+	c.matched = append(c.matched, why)
+}
+
+// check is a condition that can always be judged.
+func (c *conditions) check(holds bool, why string) {
+	c.checked++
+	if holds {
+		c.matched = append(c.matched, why)
+	}
+}
+
+// measure is a condition over a measurement that may be absent. An absent one
+// leaves the denominator, exactly as an unevaluable scoring term does.
+func (c *conditions) measure(measured, holds bool, why string) {
+	if !measured {
+		return
+	}
+	c.check(holds, why)
+}
+
+func (c *conditions) result() ([]string, int) {
+	if c.blocked {
+		return nil, 0
+	}
+	return c.matched, c.checked
+}
+
 // rule is one entry in the registry.
 type rule struct {
 	id        string

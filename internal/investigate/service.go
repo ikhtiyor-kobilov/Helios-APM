@@ -1,0 +1,301 @@
+package investigate
+
+import (
+	"context"
+	"fmt"
+	"sort"
+
+	"github.com/helios-io/helios/internal/causal"
+	"github.com/helios-io/helios/internal/model"
+	"github.com/helios-io/helios/internal/playbook"
+)
+
+// The per-service answers: what normal looks like, how healthy it is now, why
+// it is red, and what would break if it stopped.
+//
+// They are on the Engine rather than in causal because each one needs several
+// reads in a particular order; the judgements they are made of are all in
+// causal, where they can be tested without a store.
+
+// DNA profiles a service against its own recent history.
+//
+// The reference window is the stretch immediately before the one being asked
+// about, four times as wide. Not "the same hour yesterday": a service deployed
+// this morning has no yesterday, and a comparison that silently has no data is
+// worse than one against a shorter but real baseline.
+func (e *Engine) DNA(ctx context.Context, service, environment string, window model.TimeRange, allowed []string) (model.ServiceDNA, error) {
+	reference := model.TimeRange{From: baselineWindow(window).From, To: window.From}
+
+	referenceRED, err := e.telemetry.RED(ctx, model.REDFilter{
+		Range: reference, Service: service, Environment: environment,
+		Kind: model.KindServer.String(), Step: step,
+	})
+	if err != nil {
+		return model.ServiceDNA{}, fmt.Errorf("investigate: reference series for %s: %w", service, err)
+	}
+	currentRED, err := e.telemetry.RED(ctx, model.REDFilter{
+		Range: window, Service: service, Environment: environment,
+		Kind: model.KindServer.String(), Step: step,
+	})
+	if err != nil {
+		return model.ServiceDNA{}, fmt.Errorf("investigate: current series for %s: %w", service, err)
+	}
+
+	measures := []causal.DNAMeasureInput{
+		dnaMeasure("throughput", "per_second", referenceRED, currentRED, model.MetricRate, causal.DirectionBoth),
+		dnaMeasure("p50 latency", "ns", referenceRED, currentRED, model.MetricLatencyP50, causal.DirectionUp),
+		dnaMeasure("p99 latency", "ns", referenceRED, currentRED, model.MetricLatencyP99, causal.DirectionUp),
+		dnaMeasure("error rate", "ratio", referenceRED, currentRED, model.MetricErrorRate, causal.DirectionUp),
+	}
+
+	profile := causal.DNA(causal.DNAInput{
+		Service:     service,
+		Environment: environment,
+		Reference:   reference,
+		Current:     window,
+		Measures:    measures,
+	})
+	return profile, nil
+}
+
+// dnaMeasure projects one metric out of both windows.
+//
+// The current value is the mean over the window rather than its last bucket: a
+// single bucket is one minute of a distribution, and "the p99 changed" should
+// not be decided by whichever minute the page happened to load in.
+func dnaMeasure(name, unit string, reference, current model.REDSeries, metric model.MetricKind, direction int) causal.DNAMeasureInput {
+	return causal.DNAMeasureInput{
+		Name:      name,
+		Unit:      unit,
+		Reference: reference.Metric(metric).Values(),
+		Current:   meanOf(current.Metric(metric).Values()),
+		Direction: direction,
+	}
+}
+
+func meanOf(values []float64) float64 {
+	if len(values) == 0 {
+		return 0
+	}
+	var sum float64
+	for _, v := range values {
+		sum += v
+	}
+	return sum / float64(len(values))
+}
+
+// Health scores one service out of 100.
+func (e *Engine) Health(ctx context.Context, service, environment string, window model.TimeRange, allowed []string) (model.HealthScore, error) {
+	detail, err := e.telemetry.Service(ctx, service, model.ServiceFilter{
+		Range: window, Environment: environment, AllowedServices: allowed,
+	})
+	if err != nil {
+		return model.HealthScore{}, err
+	}
+
+	current, err := e.telemetry.RED(ctx, model.REDFilter{
+		Range: window, Service: service, Environment: environment,
+		Kind: model.KindServer.String(), Step: step,
+	})
+	if err != nil {
+		return model.HealthScore{}, err
+	}
+	reference, err := e.telemetry.RED(ctx, model.REDFilter{
+		Range:   model.TimeRange{From: baselineWindow(window).From, To: window.From},
+		Service: service, Environment: environment,
+		Kind: model.KindServer.String(), Step: step,
+	})
+	if err != nil {
+		return model.HealthScore{}, err
+	}
+
+	in := causal.HealthInput{
+		Service: service,
+		// Availability here is the share of buckets in which the service
+		// answered at all. It is a proxy and is documented as one: nothing in
+		// OTLP reports "requests that got no response", and a service that has
+		// gone silent is invisible to every other measure on this list.
+		SuccessRate:       answeredShare(current, window),
+		LatencyP95NS:      detail.Latency.P95,
+		BaselineP95NS:     uint64(meanOf(reference.Metric(model.MetricLatencyP99).Values())),
+		ErrorRate:         detail.ErrorRate,
+		BaselineErrorRate: meanOf(reference.Metric(model.MetricErrorRate).Values()),
+		DependencyHealth:  dependencyHealth(detail),
+	}
+
+	// Confirmed anomalies cap the score, because averages hide episodes.
+	anomalies := e.detect(ctx, Request{Range: window, Environment: environment}, []string{service}, nil)
+	for _, anomaly := range anomalies {
+		if anomaly.Severity.AtLeast(model.SeverityMedium) {
+			in.RecentAnomalies++
+		}
+	}
+	if resources, err := e.signals.Resources(ctx, model.SignalFilter{
+		Range: window, Environment: environment, Service: service, AllowedServices: allowed,
+	}); err == nil {
+		snapshot := resources[service]
+		in.Saturation = maxOf(snapshot.CPU, snapshot.Memory, snapshot.Disk, snapshot.PoolUtilisation)
+	}
+
+	return causal.Health(in), nil
+}
+
+// answeredShare is the fraction of the window's buckets that carried traffic.
+func answeredShare(series model.REDSeries, window model.TimeRange) float64 {
+	expected := int(window.Duration() / step)
+	if expected <= 0 {
+		return 1
+	}
+	var answered int
+	for _, point := range series.Points {
+		if point.Calls > 0 {
+			answered++
+		}
+	}
+	if answered > expected {
+		return 1
+	}
+	return float64(answered) / float64(expected)
+}
+
+// dependencyHealth is the mean success rate of what the service calls.
+// Negative means it has no dependencies, which is not a deduction.
+func dependencyHealth(detail model.ServiceDetail) float64 {
+	if len(detail.Downstreams) == 0 {
+		return -1
+	}
+	var sum float64
+	for _, dependency := range detail.Downstreams {
+		sum += 1 - dependency.ErrorRate
+	}
+	return sum / float64(len(detail.Downstreams))
+}
+
+func maxOf(values ...float64) float64 {
+	var best float64
+	for _, v := range values {
+		if v > best {
+			best = v
+		}
+	}
+	return best
+}
+
+// ExplainService answers "why is this red" for one service, without needing an
+// incident to exist.
+func (e *Engine) ExplainService(ctx context.Context, service, environment string, window model.TimeRange, allowed []string) (model.Explanation, error) {
+	in := causal.ExplainInput{Subject: service}
+
+	if dna, err := e.DNA(ctx, service, environment, window, allowed); err == nil {
+		in.DNA = &dna
+	}
+
+	anomalies := e.detect(ctx, Request{Range: window, Environment: environment}, []string{service}, nil)
+	in.Anomalies = anomalies
+
+	issues, err := e.signals.Issues(ctx, model.IssueFilter{
+		Range: window, Service: service, Environment: environment,
+		Limit: 1, AllowedServices: allowed,
+	})
+	if err == nil && len(issues) > 0 {
+		top := issues[0]
+		in.TopIssue = &top
+
+		if coverage, err := e.signals.FailingTraceCoverage(ctx, model.SignalFilter{
+			Range: window, Environment: environment, Service: service, AllowedServices: allowed,
+		}); err == nil && coverage.FailingTraces > 0 {
+			in.Share = coverage.Shares[service]
+		}
+	}
+
+	return causal.Explain(in), nil
+}
+
+// Simulate answers "what if this fails", as a dry run over the observed
+// topology.
+func (e *Engine) Simulate(ctx context.Context, target, mode, environment string, window model.TimeRange, allowed []string) (model.Simulation, error) {
+	topology, err := e.telemetry.Topology(ctx, model.TopologyFilter{
+		Range: window, Environment: environment, AllowedServices: allowed,
+	})
+	if err != nil {
+		return model.Simulation{}, err
+	}
+
+	opts := causal.SimulateOptions{
+		Topology:  topology,
+		Target:    target,
+		Mode:      mode,
+		Endpoints: map[string][]string{},
+		Tiers:     e.tiers(ctx, environment),
+	}
+
+	// The endpoints of the services that would notice, so the answer can count
+	// them. Only the callers, and only one level of detail: reading every
+	// service's operations to answer a hypothetical is not worth the query.
+	preview := causal.Simulate(causal.SimulateOptions{Topology: topology, Target: target, Mode: mode})
+	for _, node := range append(preview.DirectlyAffected, preview.IndirectlyAffected...) {
+		detail, err := e.telemetry.Service(ctx, node.Service, model.ServiceFilter{
+			Range: window, Environment: environment, AllowedServices: allowed,
+		})
+		if err != nil {
+			continue
+		}
+		names := make([]string, 0, len(detail.Operations))
+		for _, operation := range detail.Operations {
+			if operation.Kind == model.KindServer.String() {
+				names = append(names, operation.Name)
+			}
+		}
+		sort.Strings(names)
+		opts.Endpoints[node.Service] = names
+	}
+
+	return causal.Simulate(opts), nil
+}
+
+func (e *Engine) tiers(ctx context.Context, environment string) map[string]int {
+	if e.registry == nil {
+		return nil
+	}
+	entries, err := e.registry.Registry(ctx, environment)
+	if err != nil {
+		e.logger.Warn("investigate: registry unavailable", "error", err)
+		return nil
+	}
+	out := make(map[string]int, len(entries))
+	for _, entry := range entries {
+		out[entry.Service] = entry.Tier
+	}
+	return out
+}
+
+// Playbooks matches the rules against one service's current state, which is
+// what the "what should I check" button on a service page asks.
+func (e *Engine) Playbooks(ctx context.Context, service, environment string, window model.TimeRange, allowed []string) ([]playbook.Playbook, error) {
+	filter := model.SignalFilter{
+		Range: window, Environment: environment, Service: service,
+		SlowThresholdNS: slowDependencyNS, AllowedServices: allowed,
+	}
+	events, err := e.signals.FailureEvents(ctx, filter)
+	if err != nil {
+		return nil, err
+	}
+	counts, err := e.signals.SignalCounts(ctx, filter)
+	if err != nil {
+		return nil, err
+	}
+	resources, err := e.signals.Resources(ctx, filter)
+	if err != nil {
+		// Resource metrics are optional everywhere else and are here too: the
+		// rules that need them simply do not match.
+		e.logger.Warn("investigate: resource metrics unavailable", "service", service, "error", err)
+	}
+
+	result := Investigation{
+		Environment: environment,
+		Timeline:    events,
+		RootCause:   &model.RootCauseCandidate{Component: service, Service: service},
+		Anomalies:   e.detect(ctx, Request{Range: window, Environment: environment}, []string{service}, resources),
+	}
+	return playbook.Match(e.playbookSignals(result, resources, counts), e.target), nil
+}

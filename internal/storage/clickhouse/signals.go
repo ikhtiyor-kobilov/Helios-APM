@@ -1,0 +1,671 @@
+package clickhouse
+
+import (
+	"context"
+	"fmt"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/helios-io/helios/internal/causal"
+	"github.com/helios-io/helios/internal/model"
+)
+
+// The queries behind incident engineering.
+//
+// No new table and no change to any existing one: everything here reads the
+// sort keys phase 1, 4, 6 and 7 already built. That is the whole reason this
+// layer could be added without touching ingest — the facts were already
+// stored, and nothing had asked them these questions.
+//
+// Every query aggregates in ClickHouse and returns tens of rows. The one
+// operation that would be tempting to do in Go — pulling a window of error
+// spans out and grouping them here — is exactly the one that does not survive
+// a real incident, when the window holds nine million of them.
+
+const (
+	// defaultIssueLimit is how many distinct issues a list returns. Thirty is
+	// more than anybody reads during an incident and enough that the long tail
+	// is visibly a tail.
+	defaultIssueLimit = 30
+	maxIssueLimit     = 200
+
+	// defaultEventLimit bounds the event projection. An investigation reasons
+	// over a sample: the counts come from aggregates, and a thousand events is
+	// already more than the causal graph can usefully link.
+	defaultEventLimit = 1000
+	maxEventLimit     = 5000
+
+	// failingTraceSample is how many failing traces the coverage query
+	// inspects. Ten thousand is enough for a share to be stable to a
+	// percentage point and small enough to stay a bounded read.
+	failingTraceSample = 10000
+
+	// issueTraceSamples is how many trace ids each issue carries. Nobody opens
+	// more than a handful, and the real cardinality is reported separately.
+	issueTraceSamples = 5
+)
+
+// dependencyExpr resolves what an outbound span called, in the same preference
+// order as causal.FromSpan. The two are written out separately because one runs
+// in ClickHouse and one in Go; a shared test asserts they agree.
+const dependencyExpr = `if(span_kind IN ('client', 'producer'),
+	if(peer_service != '', peer_service,
+	if(db_name != '', db_name,
+	if(db_system != '', db_system,
+	if(messaging_system != '', messaging_system, net_peer_name)))), '')`
+
+// endpointExpr is the route template where there is one and the span name
+// otherwise. A filled-in path would make every request its own endpoint.
+const endpointExpr = `if(http_route != '', http_route, span_name)`
+
+// messageExpr is the failure's own words: the exception message where the
+// instrumentation reported one, and the framework's status message otherwise.
+const messageExpr = `if(span_attrs['exception.message'] != '', span_attrs['exception.message'], status_message)`
+
+// coarseMessageExpr collapses the variable parts of a message enough to keep
+// the GROUP BY cardinality bounded.
+//
+// It is deliberately *coarser* than logs.Pattern rather than an attempt to
+// reproduce it. Two messages this merges are always merged by logs.Pattern as
+// well — every substitution here erases characters that one also erases — so
+// grouping on it and then computing the real fingerprint in Go from one
+// representative message per group gives exactly the same answer as
+// fingerprinting every row would. Trying to mirror logs.Pattern in SQL would
+// mean two implementations of the same ten ordered regexps, and the day they
+// diverge is the day issues stop joining to their log lines.
+const coarseMessageExpr = `replaceRegexpAll(
+	replaceRegexpAll(
+		replaceRegexpAll(substring(` + messageExpr + `, 1, 512),
+			'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}', '<uuid>'),
+		'\\b[0-9a-fA-F]{16,}\\b', '<hex>'),
+	'[0-9]+', '<num>')`
+
+// timeoutExpr is the SQL twin of causal.Classify's timeout case, reduced to
+// what an aggregate can check: a 504, or a message that says so.
+const timeoutExpr = `(http_status_code = 504
+	OR positionCaseInsensitive(` + messageExpr + `, 'timeout') > 0
+	OR positionCaseInsensitive(` + messageExpr + `, 'timed out') > 0
+	OR positionCaseInsensitive(` + messageExpr + `, 'deadline exceeded') > 0)`
+
+func boundedIssueLimit(n int) int {
+	switch {
+	case n <= 0:
+		return defaultIssueLimit
+	case n > maxIssueLimit:
+		return maxIssueLimit
+	default:
+		return n
+	}
+}
+
+func boundedEventLimit(n int) int {
+	switch {
+	case n <= 0:
+		return defaultEventLimit
+	case n > maxEventLimit:
+		return maxEventLimit
+	default:
+		return n
+	}
+}
+
+// signalPredicates is the narrowing every signal query shares, so the three of
+// them cannot be pointed at three different windows.
+func signalPredicates(f model.SignalFilter) *predicates {
+	p := &predicates{}
+	p.add("timestamp >= ? AND timestamp < ?", f.Range.From, f.Range.To)
+	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
+	p.addIf(f.Service != "", "service_name = ?", f.Service)
+	p.addIf(f.Operation != "", "span_name = ?", f.Operation)
+	if len(f.Services) > 0 {
+		p.addScope("service_name", f.Services)
+	}
+	p.addScope("service_name", f.AllowedServices)
+	return p
+}
+
+func buildIssuesQuery(db string, f model.IssueFilter) (string, []any) {
+	p := &predicates{}
+	p.add("timestamp >= ? AND timestamp < ?", f.Range.From, f.Range.To)
+	p.add("status_code = 'error'")
+	p.addIf(f.Service != "", "service_name = ?", f.Service)
+	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
+	p.addIf(f.Endpoint != "", endpointExpr+" = ?", f.Endpoint)
+	p.addScope("service_name", f.AllowedServices)
+
+	// The limit is a parametric argument rather than a bound one: it is an int
+	// this package computed, never caller text.
+	sql := fmt.Sprintf(`SELECT
+	service_name,
+	deployment_env,
+	span_attrs['exception.type']                    AS exception,
+	%s                                              AS dependency,
+	http_route,
+	intDiv(http_status_code, 100)                   AS status_class,
+	span_attrs['code.filepath']                     AS code_file,
+	span_attrs['code.function']                     AS code_function,
+	span_attrs['code.namespace']                    AS code_namespace,
+	%s                                              AS shape,
+	any(%s)                                         AS sample_message,
+	any(span_attrs['exception.stacktrace'])         AS sample_stack,
+	count()                                         AS occurrences,
+	min(timestamp)                                  AS first_seen,
+	max(timestamp)                                  AS last_seen,
+	uniqExact(trace_id)                             AS trace_count,
+	uniqExact(%s)                                   AS endpoint_count,
+	groupArraySample(%d)(lower(hex(trace_id)))      AS sample_traces,
+	groupUniqArray(%d)(%s)                          AS sample_endpoints
+FROM %s.spans%s
+GROUP BY service_name, deployment_env, exception, dependency, http_route,
+         status_class, code_file, code_function, code_namespace, shape
+ORDER BY occurrences DESC
+LIMIT %d`,
+		dependencyExpr, coarseMessageExpr, messageExpr, endpointExpr,
+		issueTraceSamples, issueTraceSamples, endpointExpr,
+		db, p.where(), boundedIssueLimit(f.Limit))
+
+	return sql, p.args
+}
+
+// Issues groups failing spans into the problems behind them.
+//
+// The grouping happens twice on purpose: coarsely in SQL, to keep the GROUP BY
+// bounded, and exactly in Go, where the real fingerprint is computed from one
+// representative message per group and groups that collapse onto the same
+// fingerprint are merged. The second pass is over tens of rows.
+func (q *Queries) Issues(ctx context.Context, f model.IssueFilter) ([]model.Issue, error) {
+	sql, args := buildIssuesQuery(q.db(), f)
+
+	rows, err := q.client.Conn.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, fmt.Errorf("query issues: %w", err)
+	}
+	defer rows.Close()
+
+	merged := map[string]*model.Issue{}
+	order := make([]string, 0, defaultIssueLimit)
+
+	for rows.Next() {
+		var (
+			service, environment, exception, dependency, route string
+			statusClass                                        uint16
+			codeFile, codeFunction, codeNamespace              string
+			shape, sampleMessage, sampleStack                  string
+			occurrences, traceCount, endpointCount             uint64
+			firstSeen, lastSeen                                time.Time
+			sampleTraces, sampleEndpoints                      []string
+		)
+		if err := rows.Scan(&service, &environment, &exception, &dependency, &route,
+			&statusClass, &codeFile, &codeFunction, &codeNamespace,
+			&shape, &sampleMessage, &sampleStack,
+			&occurrences, &firstSeen, &lastSeen, &traceCount, &endpointCount,
+			&sampleTraces, &sampleEndpoints); err != nil {
+			return nil, fmt.Errorf("scan issue: %w", err)
+		}
+
+		input := causal.FingerprintInput{
+			Service:   service,
+			Exception: exception,
+			Message:   sampleMessage,
+			Endpoint:  route,
+			// The class is multiplied back out so the Go side sees the same
+			// kind of number it would see on a span; Fingerprint reduces it to
+			// the class again.
+			HTTPStatus: statusClass * 100,
+			Dependency: dependency,
+			Stack:      sampleStack,
+			File:       codeFile,
+			Function:   codeFunction,
+			Class:      codeNamespace,
+		}
+		fingerprint := causal.Fingerprint(input)
+		if fingerprint == "" {
+			// Nothing identifying at all. Folding these together under one
+			// empty fingerprint would produce a single "everything else" issue
+			// that grows without bound, so they are skipped instead.
+			continue
+		}
+		if f.Fingerprint != "" && f.Fingerprint != fingerprint {
+			continue
+		}
+
+		existing, seen := merged[fingerprint]
+		if !seen {
+			issue := &model.Issue{
+				Fingerprint: fingerprint,
+				Service:     service,
+				Environment: environment,
+				Exception:   exception,
+				Message:     causal.NormalizeMessage(sampleMessage),
+				Location:    input.Location(),
+				Endpoint:    route,
+				Dependency:  dependency,
+				HTTPStatus:  statusClass * 100,
+				FirstSeen:   firstSeen.UTC(),
+				LastSeen:    lastSeen.UTC(),
+			}
+			merged[fingerprint] = issue
+			order = append(order, fingerprint)
+			existing = issue
+		}
+
+		existing.OccurrenceCount += occurrences
+		existing.TraceCount += traceCount
+		existing.EndpointCount += endpointCount
+		if firstSeen.Before(existing.FirstSeen) {
+			existing.FirstSeen = firstSeen.UTC()
+		}
+		if lastSeen.After(existing.LastSeen) {
+			existing.LastSeen = lastSeen.UTC()
+		}
+		existing.AffectedTraces = appendCapped(existing.AffectedTraces, sampleTraces, issueTraceSamples)
+		existing.AffectedEndpoints = appendCapped(existing.AffectedEndpoints, sampleEndpoints, issueTraceSamples)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate issues: %w", err)
+	}
+
+	out := make([]model.Issue, 0, len(order))
+	for _, fingerprint := range order {
+		out = append(out, *merged[fingerprint])
+	}
+	// The merge can reorder what SQL sorted, so the count decides again.
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].OccurrenceCount != out[j].OccurrenceCount {
+			return out[i].OccurrenceCount > out[j].OccurrenceCount
+		}
+		return out[i].Fingerprint < out[j].Fingerprint
+	})
+	return out, nil
+}
+
+// appendCapped adds values that are not already present, up to a limit.
+func appendCapped(existing, incoming []string, limit int) []string {
+	seen := make(map[string]struct{}, len(existing))
+	for _, v := range existing {
+		seen[v] = struct{}{}
+	}
+	for _, v := range incoming {
+		if len(existing) >= limit {
+			break
+		}
+		if v == "" {
+			continue
+		}
+		if _, dup := seen[v]; dup {
+			continue
+		}
+		seen[v] = struct{}{}
+		existing = append(existing, v)
+	}
+	return existing
+}
+
+func buildFailureEventsQuery(db string, f model.SignalFilter) (string, []any) {
+	p := signalPredicates(f)
+	// A failure, or a dependency call slow enough to be why its caller failed.
+	// The second half is what puts the *cause* on the timeline: a database
+	// that got slow without erroring emits no error span at all.
+	if f.SlowThresholdNS > 0 {
+		p.add("(status_code = 'error' OR (duration_ns >= ? AND "+dependencyExpr+" != ''))", f.SlowThresholdNS)
+	} else {
+		p.add("status_code = 'error'")
+	}
+
+	sql := fmt.Sprintf(`SELECT
+	timestamp,
+	lower(hex(trace_id))       AS trace_id,
+	lower(hex(span_id))        AS span_id,
+	lower(hex(parent_span_id)) AS parent_span_id,
+	service_name,
+	service_version,
+	deployment_env,
+	span_name,
+	http_route,
+	toString(span_kind)        AS kind,
+	status_code = 'error'      AS is_error,
+	%s                         AS message,
+	span_attrs['exception.type'] AS exception,
+	http_status_code,
+	duration_ns,
+	db_system,
+	messaging_system,
+	%s                         AS dependency,
+	resource_attrs['host.name'] AS host
+FROM %s.spans%s
+ORDER BY timestamp
+LIMIT %d`, messageExpr, dependencyExpr, db, p.where(), boundedEventLimit(f.Limit))
+
+	return sql, p.args
+}
+
+// FailureEvents projects the failing and slow spans of a window into the
+// common event vocabulary.
+//
+// It is a sample, bounded by the limit: the causal graph links events pairwise
+// and the counts that matter come from aggregates, so reading every error span
+// of a bad afternoon would buy nothing and cost everything.
+func (q *Queries) FailureEvents(ctx context.Context, f model.SignalFilter) ([]model.SignalEvent, error) {
+	sql, args := buildFailureEventsQuery(q.db(), f)
+
+	rows, err := q.client.Conn.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, fmt.Errorf("query failure events: %w", err)
+	}
+	defer rows.Close()
+
+	out := make([]model.SignalEvent, 0, 128)
+	for rows.Next() {
+		var (
+			ts                                    time.Time
+			traceID, spanID, parentSpanID         string
+			service, version, environment         string
+			operation, route, kind                string
+			isError                               bool
+			message, exception                    string
+			httpStatus                            uint16
+			duration                              uint64
+			dbSystem, messagingSystem, dependency string
+			host                                  string
+		)
+		if err := rows.Scan(&ts, &traceID, &spanID, &parentSpanID,
+			&service, &version, &environment, &operation, &route, &kind,
+			&isError, &message, &exception, &httpStatus, &duration,
+			&dbSystem, &messagingSystem, &dependency, &host); err != nil {
+			return nil, fmt.Errorf("scan failure event: %w", err)
+		}
+
+		facts := causal.SpanFacts{
+			Service:         service,
+			Environment:     environment,
+			Operation:       operation,
+			Route:           route,
+			Kind:            spanKindOf(kind),
+			IsError:         isError,
+			StatusMessage:   message,
+			Exception:       exception,
+			Dependency:      dependency,
+			DBSystem:        dbSystem,
+			MessagingSystem: messagingSystem,
+			HTTPStatus:      httpStatus,
+			DurationNS:      duration,
+			SlowThresholdNS: f.SlowThresholdNS,
+		}
+		event := causal.EventOf(ts, facts, traceID, spanID, parentSpanID, message, nil)
+		event.ServiceVersion = version
+		event.Host = host
+		if isError {
+			event.Fingerprint = causal.Fingerprint(causal.FingerprintInput{
+				Service:    service,
+				Exception:  exception,
+				Message:    message,
+				Endpoint:   facts.Route,
+				Dependency: dependency,
+				HTTPStatus: httpStatus,
+			})
+		}
+		// The identifier has to be derived after the fingerprint, or two
+		// distinct issues at the same instant on the same endpoint collide.
+		out = append(out, event.DeriveID())
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate failure events: %w", err)
+	}
+	return out, nil
+}
+
+// spanKindOf maps the stored enum name back to the model's kind.
+func spanKindOf(name string) model.Kind {
+	for k := model.KindUnspecified; k <= model.KindConsumer; k++ {
+		if k.String() == name {
+			return k
+		}
+	}
+	return model.KindUnspecified
+}
+
+func buildTraceCoverageQuery(db string, f model.SignalFilter) (string, []any) {
+	failing := signalPredicates(f)
+	failing.add("status_code = 'error'")
+
+	// The second pass is over the same window but *not* the same narrowing:
+	// once a trace is known to have failed, every service it touched is
+	// relevant, including the ones outside the caller's service filter. The
+	// visibility scope is the exception — it still applies, because it is
+	// about permission rather than about relevance.
+	touched := &predicates{}
+	touched.add("timestamp >= ? AND timestamp < ?", f.Range.From, f.Range.To)
+	touched.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
+	touched.addScope("service_name", f.AllowedServices)
+	touched.add("trace_id IN (SELECT trace_id FROM failing)")
+
+	sql := fmt.Sprintf(`WITH failing AS (
+	SELECT DISTINCT trace_id FROM %s.spans%s LIMIT %d
+)
+SELECT component, uniqExact(trace_id) AS traces
+FROM (
+	SELECT trace_id, service_name AS component FROM %s.spans%s
+	UNION ALL
+	SELECT trace_id, %s AS component FROM %s.spans%s
+)
+WHERE component != ''
+GROUP BY component
+ORDER BY traces DESC`,
+		db, failing.where(), failingTraceSample,
+		db, touched.where(),
+		dependencyExpr, db, touched.where())
+
+	args := append([]any{}, failing.args...)
+	args = append(args, touched.args...)
+	args = append(args, touched.args...)
+	return sql, args
+}
+
+func buildFailingTraceCountQuery(db string, f model.SignalFilter) (string, []any) {
+	p := signalPredicates(f)
+	p.add("status_code = 'error'")
+	return fmt.Sprintf("SELECT uniqExact(trace_id) FROM %s.spans%s", db, p.where()), p.args
+}
+
+// FailingTraceCoverage counts how many of the failing traces touched each
+// component.
+//
+// It is the trace-evidence term's only honest input. Inferring it from which
+// services happen to appear in a sample of events would reward whichever
+// service emits the most spans, which is the gateway, every time.
+func (q *Queries) FailingTraceCoverage(ctx context.Context, f model.SignalFilter) (model.TraceCoverage, error) {
+	countSQL, countArgs := buildFailingTraceCountQuery(q.db(), f)
+	var total uint64
+	if err := q.client.Conn.QueryRow(ctx, countSQL, countArgs...).Scan(&total); err != nil {
+		return model.TraceCoverage{}, fmt.Errorf("count failing traces: %w", err)
+	}
+
+	coverage := model.TraceCoverage{
+		FailingTraces: total,
+		Counts:        map[string]uint64{},
+		Shares:        map[string]float64{},
+	}
+	if total == 0 {
+		return coverage, nil
+	}
+	// The share's denominator is what the coverage query actually inspected,
+	// not the window's total: sampling ten thousand traces out of a million
+	// and then dividing by the million would report every component at 1%.
+	denominator := total
+	if denominator > failingTraceSample {
+		denominator = failingTraceSample
+	}
+
+	sql, args := buildTraceCoverageQuery(q.db(), f)
+	rows, err := q.client.Conn.Query(ctx, sql, args...)
+	if err != nil {
+		return model.TraceCoverage{}, fmt.Errorf("query trace coverage: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var (
+			component string
+			traces    uint64
+		)
+		if err := rows.Scan(&component, &traces); err != nil {
+			return model.TraceCoverage{}, fmt.Errorf("scan trace coverage: %w", err)
+		}
+		coverage.Counts[component] = traces
+		share := float64(traces) / float64(denominator)
+		if share > 1 {
+			share = 1
+		}
+		coverage.Shares[component] = share
+	}
+	if err := rows.Err(); err != nil {
+		return model.TraceCoverage{}, fmt.Errorf("iterate trace coverage: %w", err)
+	}
+	return coverage, nil
+}
+
+func buildSignalCountsQuery(db string, f model.SignalFilter) (string, []any) {
+	p := signalPredicates(f)
+	sql := fmt.Sprintf(`SELECT
+	uniqCombined(trace_id)                                 AS traces,
+	countIf(span_kind = 'server')                          AS requests,
+	countIf(status_code = 'error')                         AS errors,
+	countIf(status_code = 'error' AND %s)                  AS timeouts,
+	uniqExact(service_name)                                AS services,
+	uniqExact(%s)                                          AS endpoints
+FROM %s.spans%s`, timeoutExpr, endpointExpr, db, p.where())
+	return sql, p.args
+}
+
+// SignalCounts are the aggregates a blast radius reports.
+//
+// uniqCombined rather than uniqExact for traces and requests: an exact
+// distinct count over a hundred million trace ids costs more memory than the
+// difference is worth, and nobody triages on the last three digits of "81,932
+// traces". The service and endpoint counts stay exact, because those are small
+// and are read as facts.
+func (q *Queries) SignalCounts(ctx context.Context, f model.SignalFilter) (model.SignalCounts, error) {
+	sql, args := buildSignalCountsQuery(q.db(), f)
+
+	var counts model.SignalCounts
+	if err := q.client.Conn.QueryRow(ctx, sql, args...).Scan(
+		&counts.Traces, &counts.Requests, &counts.Errors,
+		&counts.Timeouts, &counts.Services, &counts.Endpoints); err != nil {
+		return model.SignalCounts{}, fmt.Errorf("query signal counts: %w", err)
+	}
+	return counts, nil
+}
+
+// resourceFamilies are the substrings that make a metric name interesting to
+// saturation analysis.
+//
+// Matching on the name is a heuristic and is documented as one: OTLP's
+// semantic conventions name `system.cpu.utilization` and a hand-rolled
+// exporter names `app_cpu_pct`, and there is no registry that maps either onto
+// "this is CPU". A metric that does not match is simply not considered, which
+// costs a term in a score rather than producing a wrong one.
+var resourceFamilies = []string{"cpu", "memory", "disk", "filesystem", "pool", "lag", "queue", "connection"}
+
+func buildResourceQuery(db string, f model.SignalFilter) (string, []any) {
+	p := &predicates{}
+	p.add("timestamp >= ? AND timestamp < ?", f.Range.From, f.Range.To)
+	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
+	p.addIf(f.Service != "", "service_name = ?", f.Service)
+	if len(f.Services) > 0 {
+		p.addScope("service_name", f.Services)
+	}
+	p.addScope("service_name", f.AllowedServices)
+
+	needles := make([]string, len(resourceFamilies))
+	for i, family := range resourceFamilies {
+		needles[i] = "'" + family + "'"
+	}
+	p.add("multiSearchAnyCaseInsensitive(metric_name, [" + strings.Join(needles, ", ") + "])")
+
+	sql := fmt.Sprintf(`SELECT service_name, metric_name, max(value) AS peak
+FROM %s.metrics%s
+GROUP BY service_name, metric_name`, db, p.where())
+	return sql, p.args
+}
+
+// Resources reports the worst utilisation each service reached in the window.
+func (q *Queries) Resources(ctx context.Context, f model.SignalFilter) (map[string]model.ResourceSnapshot, error) {
+	sql, args := buildResourceQuery(q.db(), f)
+
+	rows, err := q.client.Conn.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, fmt.Errorf("query resources: %w", err)
+	}
+	defer rows.Close()
+
+	out := map[string]model.ResourceSnapshot{}
+	for rows.Next() {
+		var (
+			service, metric string
+			peak            float64
+		)
+		if err := rows.Scan(&service, &metric, &peak); err != nil {
+			return nil, fmt.Errorf("scan resource: %w", err)
+		}
+		snapshot := out[service]
+		snapshot.Service = service
+		applyResourceMetric(&snapshot, metric, peak)
+		out[service] = snapshot
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate resources: %w", err)
+	}
+	return out, nil
+}
+
+// applyResourceMetric folds one metric into a snapshot, normalising whatever
+// unit the exporter chose onto a fraction of a limit.
+//
+// An instance emitting percentages and one emitting ratios have to produce the
+// same saturation judgement, and read time is the only place that can be
+// guaranteed — an exporter cannot be asked to change.
+func applyResourceMetric(snapshot *model.ResourceSnapshot, metric string, peak float64) {
+	name := strings.ToLower(metric)
+	switch {
+	case strings.Contains(name, "lag"), strings.Contains(name, "queue"):
+		// Lag is a duration or a message count, not a fraction: it is carried
+		// as measured and graded by a rule that knows which.
+		snapshot.QueueLagSeconds = maxFloat(snapshot.QueueLagSeconds, peak)
+	case strings.Contains(name, "wait"):
+		snapshot.WaitingConnections = maxFloat(snapshot.WaitingConnections, peak)
+	case strings.Contains(name, "pool"), strings.Contains(name, "connection"):
+		snapshot.PoolUtilisation = maxFloat(snapshot.PoolUtilisation, asFraction(peak))
+	case strings.Contains(name, "cpu"):
+		snapshot.CPU = maxFloat(snapshot.CPU, asFraction(peak))
+	case strings.Contains(name, "memory"):
+		snapshot.Memory = maxFloat(snapshot.Memory, asFraction(peak))
+	case strings.Contains(name, "disk"), strings.Contains(name, "filesystem"):
+		snapshot.Disk = maxFloat(snapshot.Disk, asFraction(peak))
+	}
+}
+
+// asFraction normalises a utilisation onto 0..1.
+//
+// Anything above 1.5 is assumed to be a percentage: a genuine ratio above 1.5
+// would mean a resource 150% used, which is a broken exporter either way, and
+// reading 94 as 9400% is the more damaging of the two mistakes.
+func asFraction(v float64) float64 {
+	if v > 1.5 {
+		v /= 100
+	}
+	if v > 1 {
+		return 1
+	}
+	if v < 0 {
+		return 0
+	}
+	return v
+}
+
+func maxFloat(a, b float64) float64 {
+	if b > a {
+		return b
+	}
+	return a
+}

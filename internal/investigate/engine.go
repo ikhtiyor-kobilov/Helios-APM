@@ -1,0 +1,768 @@
+package investigate
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"sort"
+	"time"
+
+	"github.com/helios-io/helios/internal/causal"
+	"github.com/helios-io/helios/internal/model"
+	"github.com/helios-io/helios/internal/playbook"
+)
+
+// Telemetry is the span store's read side.
+type Telemetry interface {
+	Topology(ctx context.Context, f model.TopologyFilter) (model.Topology, error)
+	RED(ctx context.Context, f model.REDFilter) (model.REDSeries, error)
+	EdgeRED(ctx context.Context, f model.EdgeREDFilter) (model.REDSeries, error)
+	Services(ctx context.Context, f model.ServiceFilter) ([]model.ServiceSummary, error)
+	Service(ctx context.Context, name string, f model.ServiceFilter) (model.ServiceDetail, error)
+}
+
+// SignalStore is the phase 19 query set.
+type SignalStore interface {
+	FailureEvents(ctx context.Context, f model.SignalFilter) ([]model.SignalEvent, error)
+	Issues(ctx context.Context, f model.IssueFilter) ([]model.Issue, error)
+	FailingTraceCoverage(ctx context.Context, f model.SignalFilter) (model.TraceCoverage, error)
+	SignalCounts(ctx context.Context, f model.SignalFilter) (model.SignalCounts, error)
+	Resources(ctx context.Context, f model.SignalFilter) (map[string]model.ResourceSnapshot, error)
+}
+
+// ChangeLog is the deploy half of the control plane. Optional: an instance
+// without one still investigates, and says that deploy proximity counted for
+// nothing rather than silently scoring every candidate lower.
+type ChangeLog interface {
+	Changes(ctx context.Context, f model.ChangeFilter) ([]model.ChangeEvent, error)
+}
+
+// Registry supplies service criticality. Optional.
+type Registry interface {
+	Registry(ctx context.Context, environment string) ([]model.ServiceRegistryEntry, error)
+}
+
+// History supplies past incidents to compare against. Optional.
+type History interface {
+	IncidentFeatures(ctx context.Context, limit int) ([]causal.IncidentFeatures, error)
+}
+
+// Options configures an Engine.
+type Options struct {
+	Telemetry Telemetry
+	Signals   SignalStore
+	Changes   ChangeLog
+	Registry  Registry
+	History   History
+	Logger    *slog.Logger
+	// Weights overrides the scoring weights. The zero value uses the design's,
+	// and whichever is in force is served with every result.
+	Weights causal.Weights
+	// Target is where the generated diagnostic commands should run. It is
+	// configuration rather than discovery because an instance cannot tell from
+	// telemetry whether the operator has a kubectl.
+	Target playbook.Target
+	Now    func() time.Time
+}
+
+// Engine runs the pipeline.
+type Engine struct {
+	telemetry Telemetry
+	signals   SignalStore
+	changes   ChangeLog
+	registry  Registry
+	history   History
+	logger    *slog.Logger
+	weights   causal.Weights
+	target    playbook.Target
+	now       func() time.Time
+}
+
+const (
+	// defaultWindow is how much of the past an investigation reads when the
+	// caller does not say. Thirty minutes covers the incident and the quiet
+	// stretch before it that the baselines are measured against.
+	defaultWindow = 30 * time.Minute
+	// baselineMultiple is how much history the detectors get on top of the
+	// window. Four times means twenty minutes of an incident is judged against
+	// the two hours before it rather than against itself.
+	baselineMultiple = 4
+	// minimumBaseline keeps a short window from being judged against almost
+	// nothing.
+	minimumBaseline = 2 * time.Hour
+
+	// step is the resolution every series is read at. One minute is what every
+	// rollup in this codebase stores.
+	step = time.Minute
+
+	// slowDependencyNS is the duration above which a dependency call is
+	// treated as slow enough to be why its caller failed. It is a constant
+	// rather than a learned threshold on purpose: the sampler learns per
+	// operation p95s for a different job, and a threshold that moves would
+	// make two investigations of the same window disagree.
+	slowDependencyNS = 1_000_000_000
+
+	// maxAnalysedServices bounds how many services get their own detector
+	// pass. Twelve is more than any single incident spans, and it is what
+	// keeps a hundred-service estate from turning one investigation into a
+	// hundred series reads.
+	maxAnalysedServices = 12
+
+	// changeHorizon matches the RCA package's, deliberately: two answers to
+	// "was this the deploy" that disagree is worse than either.
+	changeHorizon = 30 * time.Minute
+)
+
+// New builds an Engine. Telemetry and Signals are required; everything else
+// removes a term or a section rather than failing.
+func New(opts Options) (*Engine, error) {
+	if opts.Telemetry == nil {
+		return nil, errors.New("investigate: an Engine requires a telemetry store")
+	}
+	if opts.Signals == nil {
+		return nil, errors.New("investigate: an Engine requires a signal store")
+	}
+	if opts.Logger == nil {
+		opts.Logger = slog.Default()
+	}
+	if opts.Now == nil {
+		opts.Now = time.Now
+	}
+	weights := opts.Weights
+	if weights == (causal.Weights{}) {
+		weights = causal.DefaultWeights()
+	}
+	return &Engine{
+		telemetry: opts.Telemetry,
+		signals:   opts.Signals,
+		changes:   opts.Changes,
+		registry:  opts.Registry,
+		history:   opts.History,
+		logger:    opts.Logger,
+		weights:   weights,
+		target:    opts.Target,
+		now:       func() time.Time { return opts.Now().UTC() },
+	}, nil
+}
+
+// Request is one investigation.
+type Request struct {
+	IncidentID  int64
+	Range       model.TimeRange
+	Environment string
+	// Service and Services narrow the window. Both empty investigates the
+	// whole estate, which is what the incident centre's overview wants.
+	Service  string
+	Services []string
+	Source   string
+	// Title, RootCause and Resolution come from the incident row and are used
+	// for the similarity features. They are passed in rather than read here so
+	// the engine does not need the incident store.
+	Title      string
+	RootCause  string
+	Resolution string
+	StartedAt  time.Time
+	ResolvedAt *time.Time
+
+	AllowedServices []string
+}
+
+func (e *Engine) normalize(req Request) Request {
+	if !req.Range.To.After(req.Range.From) {
+		to := e.now()
+		if !req.Range.To.IsZero() {
+			to = req.Range.To.UTC()
+		}
+		req.Range = model.TimeRange{From: to.Add(-defaultWindow), To: to}
+	}
+	if req.Source == "" {
+		req.Source = SourceWorker
+	}
+	return req
+}
+
+// Investigate runs the whole pipeline.
+//
+// It is deliberately sequential. Every step depends on the one before it — the
+// scoring needs the graph, the graph needs the first bad event, the first bad
+// event needs the anomalies — and the two steps that could run in parallel are
+// the two cheapest. It also never runs on a request thread: the API enqueues
+// and the worker calls this.
+func (e *Engine) Investigate(ctx context.Context, req Request) (Investigation, error) {
+	req = e.normalize(req)
+
+	result := Investigation{
+		IncidentID:  req.IncidentID,
+		Range:       req.Range,
+		Environment: req.Environment,
+		Engine:      EngineVersion,
+		Source:      req.Source,
+		ComputedAt:  e.now(),
+		Weights:     e.weights,
+		Candidates:  []model.RootCauseCandidate{},
+		Timeline:    []model.SignalEvent{},
+		Issues:      []model.Issue{},
+		Anomalies:   []model.Anomaly{},
+		Deployments: []model.ChangeEvent{},
+		Playbooks:   []playbook.Playbook{},
+	}
+
+	filter := model.SignalFilter{
+		Range:           req.Range,
+		Environment:     req.Environment,
+		Service:         req.Service,
+		Services:        req.Services,
+		SlowThresholdNS: slowDependencyNS,
+		AllowedServices: req.AllowedServices,
+	}
+
+	// 1. What the window holds.
+	events, err := e.signals.FailureEvents(ctx, filter)
+	if err != nil {
+		return Investigation{}, fmt.Errorf("investigate: failure events: %w", err)
+	}
+	counts, err := e.signals.SignalCounts(ctx, filter)
+	if err != nil {
+		return Investigation{}, fmt.Errorf("investigate: counts: %w", err)
+	}
+	result.Issues = e.issues(ctx, req, &result)
+	coverage := e.coverage(ctx, filter, &result)
+	resources := e.resources(ctx, filter, &result)
+
+	// 2. Who calls whom, always from telemetry and never from configuration.
+	topology, err := e.telemetry.Topology(ctx, model.TopologyFilter{
+		Range:           req.Range,
+		Environment:     req.Environment,
+		AllowedServices: req.AllowedServices,
+	})
+	if err != nil {
+		return Investigation{}, fmt.Errorf("investigate: topology: %w", err)
+	}
+	if len(topology.Edges) == 0 {
+		result.Notes = append(result.Notes,
+			"no call between services was observed in this window, so causation could not be established structurally")
+	}
+
+	// 3. The services worth analysing: the ones that actually failed, not the
+	// ones that exist.
+	affected := affectedServices(events, req)
+
+	// 4. Anomalies, per service, over a window wide enough to have a baseline.
+	result.Anomalies = e.detect(ctx, req, affected, resources)
+	for _, anomaly := range result.Anomalies {
+		events = append(events, anomaly.Event())
+	}
+
+	// 5. Deploys, which are events too: a timeline that cannot show the deploy
+	// beside the spike is a timeline that hides the answer.
+	result.Deployments = e.deployments(ctx, req, affected, &result)
+	for _, change := range result.Deployments {
+		events = append(events, changeEvent(change))
+	}
+
+	sortEvents(events)
+
+	// 6. Where it started.
+	firstBad, found := causal.FirstBad(events, causal.FirstBadOptions{Topology: topology})
+	if found {
+		result.FirstBad = &firstBad
+		events = causal.MarkFirstBad(events, causal.FirstBadOptions{Topology: topology})
+	} else {
+		result.Notes = append(result.Notes,
+			"no confirmed failure was found in this window, so there is no first bad event to start from")
+	}
+	result.Timeline = events
+
+	// 7. How it spread, and 8. what it reached.
+	result.Graph = causal.BuildGraph(events, causal.GraphOptions{Topology: topology})
+	result.Blast = causal.BlastRadius(events, causal.BlastCounts{
+		Traces:   counts.Traces,
+		Requests: counts.Requests,
+		Errors:   counts.Errors,
+		Timeouts: counts.Timeouts,
+	})
+
+	// 9. Which component, and why.
+	firstBadID := ""
+	if result.FirstBad != nil {
+		firstBadID = result.FirstBad.Event.ID
+	}
+	result.Candidates = causal.Score(causal.ScoreInput{
+		Events:             events,
+		Graph:              result.Graph,
+		Topology:           topology,
+		Changes:            result.Deployments,
+		FirstBadID:         firstBadID,
+		AffectedServices:   result.Blast.Services,
+		TraceCoverage:      coverage.Shares,
+		Saturation:         saturationSet(resources),
+		ChangeLogAvailable: e.changes != nil,
+		Environment:        req.Environment,
+		Weights:            e.weights,
+	})
+	if len(result.Candidates) > 0 {
+		top := result.Candidates[0]
+		result.RootCause = &top
+	}
+
+	// 10. How bad, 11. what to do, 12. how to say it.
+	result.Severity = e.grade(ctx, req, result, counts)
+	result.Playbooks = playbook.Match(e.playbookSignals(result, resources, counts), e.target)
+	result.Explanation = e.explain(ctx, req, result)
+	result.TraceSamples = traceSamples(result.Issues, events)
+	result.Similar = e.similar(ctx, req, result)
+	result.Predictions = e.predictions(ctx, req, affected)
+
+	return result, nil
+}
+
+// issues reads the error fingerprints, and records why it could not rather
+// than reporting an incident with no errors in it.
+func (e *Engine) issues(ctx context.Context, req Request, result *Investigation) []model.Issue {
+	issues, err := e.signals.Issues(ctx, model.IssueFilter{
+		Range:           req.Range,
+		Service:         req.Service,
+		Environment:     req.Environment,
+		AllowedServices: req.AllowedServices,
+	})
+	if err != nil {
+		e.logger.Warn("investigate: issues unavailable", "error", err)
+		result.Notes = append(result.Notes, "the error fingerprints could not be read for this window")
+		return []model.Issue{}
+	}
+	return issues
+}
+
+func (e *Engine) coverage(ctx context.Context, filter model.SignalFilter, result *Investigation) model.TraceCoverage {
+	coverage, err := e.signals.FailingTraceCoverage(ctx, filter)
+	if err != nil {
+		e.logger.Warn("investigate: trace coverage unavailable", "error", err)
+		result.Notes = append(result.Notes,
+			"no failing traces were sampled, so trace evidence counted for nothing in the ranking")
+		return model.TraceCoverage{}
+	}
+	return coverage
+}
+
+func (e *Engine) resources(ctx context.Context, filter model.SignalFilter, result *Investigation) map[string]model.ResourceSnapshot {
+	resources, err := e.signals.Resources(ctx, filter)
+	if err != nil {
+		e.logger.Warn("investigate: resource metrics unavailable", "error", err)
+		result.Notes = append(result.Notes,
+			"no resource metrics were readable, so saturation counted for nothing in the ranking")
+		return nil
+	}
+	return resources
+}
+
+// saturationSet is the components whose resources reached their limits. Nil
+// when no resource metrics were available at all, which is what removes the
+// term from the denominator rather than scoring every candidate zero on it.
+func saturationSet(resources map[string]model.ResourceSnapshot) map[string]bool {
+	if resources == nil {
+		return nil
+	}
+	out := make(map[string]bool, len(resources))
+	for service, snapshot := range resources {
+		out[service] = snapshot.Saturated()
+	}
+	return out
+}
+
+// affectedServices is the set worth analysing: what actually failed, plus
+// whatever the caller named.
+func affectedServices(events []model.SignalEvent, req Request) []string {
+	set := map[string]struct{}{}
+	for _, e := range events {
+		if e.Service != "" {
+			set[e.Service] = struct{}{}
+		}
+	}
+	if req.Service != "" {
+		set[req.Service] = struct{}{}
+	}
+	for _, service := range req.Services {
+		set[service] = struct{}{}
+	}
+
+	out := make([]string, 0, len(set))
+	for name := range set {
+		out = append(out, name)
+	}
+	sort.Strings(out)
+	if len(out) > maxAnalysedServices {
+		out = out[:maxAnalysedServices]
+	}
+	return out
+}
+
+// detect runs the detectors over each affected service's latency and error
+// rate, and confirms each anomaly against the other families.
+func (e *Engine) detect(ctx context.Context, req Request, services []string, resources map[string]model.ResourceSnapshot) []model.Anomaly {
+	window := baselineWindow(req.Range)
+	out := make([]model.Anomaly, 0, len(services)*2)
+
+	for _, service := range services {
+		red, err := e.telemetry.RED(ctx, model.REDFilter{
+			Range:       window,
+			Service:     service,
+			Environment: req.Environment,
+			Kind:        model.KindServer.String(),
+			Step:        step,
+		})
+		if err != nil {
+			// One unreadable series must not lose the others: a partial
+			// answer during an incident beats no answer.
+			e.logger.Warn("investigate: series unavailable", "service", service, "error", err)
+			continue
+		}
+
+		latency := causal.Detect(red.Metric(model.MetricLatencyP99), causal.DetectOptions{
+			Direction: causal.DirectionUp, Service: service,
+			Subject: service, Metric: string(model.MetricLatencyP99),
+		})
+		errorRate := causal.Detect(red.Metric(model.MetricErrorRate), causal.DetectOptions{
+			Direction: causal.DirectionUp, Service: service,
+			Subject: service, Metric: string(model.MetricErrorRate),
+			// An error rate moving from 0.01% to 0.04% is a fourfold rise and
+			// is not an incident.
+			Floor: 0.005,
+		})
+
+		signals := confirmationSignals(service, latency, errorRate, resources)
+		out = append(out, causal.Confirm(latency, signals, 0)...)
+		out = append(out, causal.Confirm(errorRate, signals, 0)...)
+	}
+
+	// Only the anomalies inside the window the caller asked about: the extra
+	// history exists to give the detectors a baseline, not to report last
+	// night's incident as part of this one.
+	kept := out[:0]
+	for _, anomaly := range out {
+		if anomaly.Timestamp.Before(req.Range.From) || anomaly.Timestamp.After(req.Range.To) {
+			continue
+		}
+		kept = append(kept, anomaly)
+	}
+	sort.SliceStable(kept, func(i, j int) bool { return kept[i].Timestamp.Before(kept[j].Timestamp) })
+	return kept
+}
+
+// confirmationSignals turns everything that is not the series under test into
+// the independent evidence that can corroborate it.
+func confirmationSignals(service string, latency, errorRate []model.Anomaly, resources map[string]model.ResourceSnapshot) []causal.ConfirmationSignal {
+	signals := make([]causal.ConfirmationSignal, 0, len(latency)+len(errorRate)+1)
+	for _, a := range errorRate {
+		signals = append(signals, causal.ConfirmationSignal{
+			At: a.Timestamp, Family: causal.FamilyErrors, Subject: service, Description: a.Summary,
+		})
+	}
+	for _, a := range latency {
+		signals = append(signals, causal.ConfirmationSignal{
+			At: a.Timestamp, Family: causal.FamilyLatency, Subject: service, Description: a.Summary,
+		})
+	}
+	if snapshot, ok := resources[service]; ok && snapshot.Saturated() {
+		// A saturated resource has no timestamp of its own here — the query
+		// returns the window's peak — so it corroborates anything in the
+		// window. That is honest: the resource was at its limit for some of
+		// it, and which minute is a question for the metric chart.
+		for _, a := range append(append([]model.Anomaly{}, latency...), errorRate...) {
+			signals = append(signals, causal.ConfirmationSignal{
+				At: a.Timestamp, Family: causal.FamilySaturation, Subject: service,
+				Description: fmt.Sprintf("a resource on %s reached its limit in this window", service),
+			})
+			break
+		}
+	}
+	return signals
+}
+
+// baselineWindow widens the read so the detectors have history to judge
+// against. The anomalies outside the caller's window are dropped afterwards.
+func baselineWindow(window model.TimeRange) model.TimeRange {
+	lookback := time.Duration(baselineMultiple) * window.Duration()
+	if lookback < minimumBaseline {
+		lookback = minimumBaseline
+	}
+	return model.TimeRange{From: window.From.Add(-lookback), To: window.To}
+}
+
+func (e *Engine) deployments(ctx context.Context, req Request, services []string, result *Investigation) []model.ChangeEvent {
+	if e.changes == nil {
+		result.Notes = append(result.Notes,
+			"no change log is configured, so deploy proximity did not contribute to any score")
+		return nil
+	}
+	changes, err := e.changes.Changes(ctx, model.ChangeFilter{
+		Range: model.TimeRange{
+			From: req.Range.From.Add(-changeHorizon),
+			To:   req.Range.To.Add(changeHorizon),
+		},
+		Services:    services,
+		Environment: req.Environment,
+	})
+	if err != nil {
+		e.logger.Warn("investigate: change log unavailable", "error", err)
+		result.Notes = append(result.Notes,
+			"the change log could not be read, so deploy proximity did not contribute to any score")
+		return nil
+	}
+	return changes
+}
+
+func changeEvent(change model.ChangeEvent) model.SignalEvent {
+	event := model.SignalEvent{
+		Timestamp:      change.OccurredAt.UTC(),
+		Type:           model.EventDeployment,
+		Service:        change.Service,
+		ServiceVersion: change.Version,
+		Environment:    change.Environment,
+		DeploymentID:   change.ID,
+		Message:        change.Label(),
+	}
+	causal.RedactEvent(&event)
+	return event.DeriveID()
+}
+
+func sortEvents(events []model.SignalEvent) {
+	sort.SliceStable(events, func(i, j int) bool {
+		if !events[i].Timestamp.Equal(events[j].Timestamp) {
+			return events[i].Timestamp.Before(events[j].Timestamp)
+		}
+		return events[i].ID < events[j].ID
+	})
+}
+
+// grade computes the incident severity from what the window actually held.
+func (e *Engine) grade(ctx context.Context, req Request, result Investigation, counts model.SignalCounts) model.IncidentSeverity {
+	in := causal.SeverityInput{
+		Blast:        result.Blast,
+		LatencyRatio: worstLatencyRatio(result.Anomalies),
+		Tier:         -1,
+		Recovered:    req.ResolvedAt != nil,
+	}
+	if counts.Requests > 0 {
+		in.ErrorRate = float64(counts.Errors) / float64(counts.Requests)
+	}
+	if services, err := e.telemetry.Services(ctx, model.ServiceFilter{
+		Range: req.Range, Environment: req.Environment, AllowedServices: req.AllowedServices,
+	}); err == nil {
+		in.TotalServices = len(services)
+	}
+	if tier, ok := e.tierOf(ctx, req.Environment, result.RootComponent()); ok {
+		in.Tier = tier
+	}
+	return causal.GradeSeverity(in)
+}
+
+func worstLatencyRatio(anomalies []model.Anomaly) float64 {
+	worst := 1.0
+	for _, a := range anomalies {
+		if causal.FamilyOf(a.Metric) != causal.FamilyLatency || a.Baseline == 0 {
+			continue
+		}
+		if ratio := a.Current / a.Baseline; ratio > worst {
+			worst = ratio
+		}
+	}
+	return worst
+}
+
+// tierOf reads the registry's criticality for a component. The second return
+// is false when the registry does not know, which is different from tier 5 and
+// scores differently.
+func (e *Engine) tierOf(ctx context.Context, environment, component string) (int, bool) {
+	if e.registry == nil || component == "" {
+		return 0, false
+	}
+	entries, err := e.registry.Registry(ctx, environment)
+	if err != nil {
+		e.logger.Warn("investigate: registry unavailable", "error", err)
+		return 0, false
+	}
+	for _, entry := range entries {
+		if entry.Service == component {
+			return entry.Tier, true
+		}
+	}
+	return 0, false
+}
+
+// playbookSignals flattens the investigation into the measurements the rules
+// read.
+func (e *Engine) playbookSignals(result Investigation, resources map[string]model.ResourceSnapshot, counts model.SignalCounts) playbook.Signals {
+	signals := playbook.Signals{
+		Component:    result.RootComponent(),
+		Environment:  result.Environment,
+		EventCounts:  map[model.EventType]int{},
+		LatencyRatio: worstLatencyRatio(result.Anomalies),
+	}
+	if result.RootCause != nil {
+		signals.Service = result.RootCause.Service
+		if result.RootCause.Kind == model.NodeInfrastructure {
+			signals.Dependency = result.RootCause.Component
+		}
+	}
+	for _, event := range result.Timeline {
+		signals.EventCounts[event.Type]++
+		if signals.Dependency == "" && event.Dependency != "" && event.Component() == result.RootComponent() {
+			signals.Dependency = event.Dependency
+		}
+		if event.Type == model.EventDBSlowQuery {
+			signals.SlowQueries++
+		}
+		if event.HTTPStatus >= 500 {
+			signals.ConnectionType = "http"
+		}
+		if event.DurationNS > signals.P99NS {
+			signals.P99NS = event.DurationNS
+		}
+	}
+	if counts.Requests > 0 {
+		signals.ErrorRate = float64(counts.Errors) / float64(counts.Requests)
+		signals.HTTP5xxShare = signals.ErrorRate
+	}
+	for _, issue := range result.Issues {
+		if issue.Dependency != "" && signals.Dependency == "" {
+			signals.Dependency = issue.Dependency
+		}
+	}
+	if snapshot, ok := resources[signals.Service]; ok {
+		signals.CPU = snapshot.CPU
+		signals.Memory = snapshot.Memory
+		signals.Disk = snapshot.Disk
+		signals.PoolUtilisation = snapshot.PoolUtilisation
+		signals.WaitingConnections = int(snapshot.WaitingConnections)
+		signals.QueueLagSeconds = snapshot.QueueLagSeconds
+	}
+	signals.DeploymentRelated = len(result.Deployments) > 0
+	if signals.ConnectionType == "" {
+		signals.ConnectionType = connectionTypeOfComponent(result)
+	}
+	return signals
+}
+
+// connectionTypeOfComponent finds what kind of thing the root component is,
+// from the events that named it.
+func connectionTypeOfComponent(result Investigation) string {
+	root := result.RootComponent()
+	for _, event := range result.Timeline {
+		if event.Dependency != root {
+			continue
+		}
+		switch event.Type {
+		case model.EventCacheFailure:
+			return "cache"
+		case model.EventQueueLag:
+			return "messaging"
+		case model.EventDBSlowQuery:
+			return "db"
+		}
+	}
+	return ""
+}
+
+// explain assembles the deterministic answer to "why is this red".
+func (e *Engine) explain(ctx context.Context, req Request, result Investigation) model.Explanation {
+	in := causal.ExplainInput{
+		Subject:   result.RootComponent(),
+		Candidate: result.RootCause,
+		Chain:     result.Graph.ChainLabels,
+		Anomalies: result.Anomalies,
+		Blast:     &result.Blast,
+	}
+	if result.FirstBad != nil {
+		in.FirstBad = result.FirstBad.Reason
+	}
+	if len(result.Issues) > 0 {
+		top := result.Issues[0]
+		in.TopIssue = &top
+	}
+	if service := explainSubject(result); service != "" {
+		in.Subject = service
+		if dna, err := e.DNA(ctx, service, req.Environment, req.Range, req.AllowedServices); err == nil {
+			in.DNA = &dna
+		}
+	}
+	return causal.Explain(in)
+}
+
+// explainSubject is the service to profile: the root candidate's own service,
+// which for an infrastructure root cause is the service that called it.
+func explainSubject(result Investigation) string {
+	if result.RootCause == nil {
+		return ""
+	}
+	if result.RootCause.Service != "" {
+		return result.RootCause.Service
+	}
+	return result.RootCause.Component
+}
+
+func traceSamples(issues []model.Issue, events []model.SignalEvent) []string {
+	const wanted = 5
+	out := make([]string, 0, wanted)
+	seen := map[string]bool{}
+	add := func(id string) {
+		if id == "" || seen[id] || len(out) >= wanted {
+			return
+		}
+		seen[id] = true
+		out = append(out, id)
+	}
+	// The dominant issue's traces first: they are the ones most likely to show
+	// the failure rather than a bystander.
+	for _, issue := range issues {
+		for _, id := range issue.AffectedTraces {
+			add(id)
+		}
+	}
+	for _, event := range events {
+		if event.Type.IsFailure() {
+			add(event.TraceID)
+		}
+	}
+	return out
+}
+
+func (e *Engine) similar(ctx context.Context, req Request, result Investigation) []model.SimilarIncident {
+	if e.history == nil {
+		return nil
+	}
+	past, err := e.history.IncidentFeatures(ctx, 200)
+	if err != nil {
+		e.logger.Warn("investigate: incident history unavailable", "error", err)
+		return nil
+	}
+	current := result.Features(req.Title, req.RootCause, req.Resolution, req.StartedAt, req.ResolvedAt)
+	return causal.MostSimilar(current, past, causal.DefaultSimilarityWeights(), 3)
+}
+
+// predictions extrapolates the error rate of each affected service towards
+// total failure.
+//
+// Only the error rate: it is the one series with a ceiling that means the same
+// thing everywhere. A latency prediction would need a per-service timeout
+// budget nobody has configured, and inventing one would produce a confident
+// number about the wrong threshold.
+func (e *Engine) predictions(ctx context.Context, req Request, services []string) []model.Prediction {
+	out := make([]model.Prediction, 0, len(services))
+	for _, service := range services {
+		red, err := e.telemetry.RED(ctx, model.REDFilter{
+			Range: req.Range, Service: service, Environment: req.Environment,
+			Kind: model.KindServer.String(), Step: step,
+		})
+		if err != nil {
+			continue
+		}
+		prediction, ok := causal.Predict(red.Metric(model.MetricErrorRate), 1.0, causal.PredictOptions{
+			Metric: string(model.MetricErrorRate), Service: service,
+		})
+		if ok {
+			out = append(out, prediction)
+		}
+	}
+	return out
+}
