@@ -285,3 +285,25 @@ func actorOr(actor string) string {
 	}
 	return strings.TrimSpace(actor)
 }
+
+// Filter is what a list asks for.
+//
+// It lives here rather than in the store because the API, the console's default
+// view and PostgreSQL all have to agree on what "the incidents worth looking
+// at" means.
+type Filter struct {
+	// Statuses empty means every status. The console's default is the three
+	// unresolved ones: a list led by last quarter's resolved incidents is not
+	// a list anybody triages from.
+	Statuses []Status
+	Service  string
+	// Services is the caller's visibility scope. Nil is unscoped; an empty
+	// non-nil slice means nothing is visible.
+	Services []string
+	Limit    int
+}
+
+// UnresolvedStatuses is the console's default filter.
+func UnresolvedStatuses() []Status {
+	return []Status{StatusOpen, StatusAcknowledged, StatusMitigated}
+}

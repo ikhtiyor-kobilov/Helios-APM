@@ -15,6 +15,7 @@ import (
 
 	"github.com/helios-io/helios/internal/alerting"
 	"github.com/helios-io/helios/internal/auth"
+	"github.com/helios-io/helios/internal/incident"
 	"github.com/helios-io/helios/internal/ingest"
 	"github.com/helios-io/helios/internal/model"
 	"github.com/helios-io/helios/internal/notify"
@@ -147,6 +148,24 @@ type MetricStore interface {
 	Metric(ctx context.Context, q model.MetricQuery) (model.MetricResult, error)
 }
 
+// Incidents is the incident control plane: the incidents, their timelines and
+// the annotations drawn on every chart.
+//
+// Optional, like every other control-plane store: an instance with no
+// PostgreSQL still serves telemetry, and the incident routes are simply not
+// registered.
+type Incidents interface {
+	Incidents(ctx context.Context, f incident.Filter) ([]incident.Incident, error)
+	Incident(ctx context.Context, id int64) (incident.Incident, error)
+	CreateIncident(ctx context.Context, one incident.Incident, first incident.Event) (incident.Incident, error)
+	UpdateIncident(ctx context.Context, one incident.Incident) (incident.Incident, error)
+	AppendEvent(ctx context.Context, incidentID int64, event incident.Event) (incident.Event, error)
+	Timeline(ctx context.Context, incidentID int64) ([]incident.Event, error)
+	Annotations(ctx context.Context, f model.AnnotationFilter) ([]model.Annotation, error)
+	CreateAnnotation(ctx context.Context, a model.Annotation) (model.Annotation, error)
+	DeleteAnnotation(ctx context.Context, id int64) error
+}
+
 // Notifier sends a message now, for the channel test endpoint. It is the
 // dispatcher the evaluator uses, so a test proves the same path an alert takes.
 type Notifier interface {
@@ -183,6 +202,7 @@ type Options struct {
 	Retention    Retention
 	Alerts       Alerts
 	Notifier     Notifier
+	Incidents    Incidents
 	SLOs         SLOs
 	SLI          SLI
 	Logs         LogStore
@@ -220,6 +240,7 @@ type Server struct {
 	retention    Retention
 	alerts       Alerts
 	notifier     Notifier
+	incidents    Incidents
 	slos         SLOs
 	sli          SLI
 	logs         LogStore
@@ -261,6 +282,7 @@ func NewServer(opts Options) (*Server, error) {
 		retention:    opts.Retention,
 		alerts:       opts.Alerts,
 		notifier:     opts.Notifier,
+		incidents:    opts.Incidents,
 		slos:         opts.SLOs,
 		sli:          opts.SLI,
 		logs:         opts.Logs,
@@ -320,6 +342,7 @@ func (s *Server) routes() http.Handler {
 	s.setupRoutes(mux)
 	s.alertRoutes(mux)
 	s.sloRoutes(mux)
+	s.incidentRoutes(mux)
 	s.signalRoutes(mux)
 
 	s.registerMethodFallbacks(mux)
