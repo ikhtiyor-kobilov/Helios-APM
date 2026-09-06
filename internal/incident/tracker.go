@@ -1,0 +1,163 @@
+package incident
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"time"
+
+	"github.com/helios-io/helios/internal/model"
+)
+
+// The bridge from alerting to incidents.
+//
+// It is here rather than in the evaluator because the rule it enforces is a
+// rule about incidents: one open incident per alert, and a re-fire joins the
+// one that is open instead of starting a second. The evaluator only knows that
+// something started or stopped.
+
+// Store is the persistence a Tracker needs. Declared here, like every other
+// store interface in this codebase, so the tracker is tested against a fake and
+// PostgreSQL satisfies it without knowing it exists.
+type Store interface {
+	OpenIncidentByFingerprint(ctx context.Context, fingerprint string) (Incident, error)
+	CreateIncident(ctx context.Context, one Incident, first Event) (Incident, error)
+	UpdateIncident(ctx context.Context, one Incident) (Incident, error)
+	AppendEvent(ctx context.Context, incidentID int64, event Event) (Event, error)
+}
+
+// Detection is an alert that has just started firing.
+type Detection struct {
+	Fingerprint string
+	RuleID      int64
+	Title       string
+	Summary     string
+	Service     string
+	Environment string
+	Severity    Severity
+	// Snapshot is the RCA output frozen at this moment. It is stored on the
+	// incident, not only on the alert row, because the alert row is overwritten
+	// the next time the same series breaks.
+	Snapshot json.RawMessage
+	At       time.Time
+}
+
+// Tracker opens and closes incidents on behalf of the evaluator.
+type Tracker struct {
+	store  Store
+	logger *slog.Logger
+}
+
+func NewTracker(store Store, logger *slog.Logger) *Tracker {
+	if logger == nil {
+		logger = slog.Default()
+	}
+	return &Tracker{store: store, logger: logger}
+}
+
+// Detected opens an incident for an alert, or joins the one already open.
+//
+// The re-fire case is not an edge case: an alert that flaps between firing and
+// resolved every few minutes would otherwise produce an incident per flap, and
+// the story of the outage would be spread across a dozen of them.
+func (t *Tracker) Detected(ctx context.Context, d Detection) (Incident, error) {
+	if d.Fingerprint == "" {
+		return Incident{}, fmt.Errorf("%w: a detected incident needs the alert's fingerprint", model.ErrInvalid)
+	}
+	if existing, err := t.store.OpenIncidentByFingerprint(ctx, d.Fingerprint); err == nil {
+		return t.rejoin(ctx, existing, d)
+	} else if !errors.Is(err, model.ErrNotFound) {
+		return Incident{}, err
+	}
+
+	one := Incident{
+		Title:       d.title(),
+		Status:      StatusOpen,
+		Severity:    d.severity(),
+		Service:     d.Service,
+		Environment: d.Environment,
+		AlertRuleID: d.RuleID,
+		Fingerprint: d.Fingerprint,
+		Summary:     d.Summary,
+		RCASnapshot: d.Snapshot,
+		StartedAt:   d.At.UTC(),
+	}
+	created, err := t.store.CreateIncident(ctx, one, DetectedEvent(one, d.Summary, d.At))
+	if errors.Is(err, model.ErrConflict) {
+		// Another evaluator won the race the partial unique index arbitrates.
+		// Both ticks saw the same alert start, so joining the winner's incident
+		// is the correct outcome, not a retry of the insert.
+		existing, lookupErr := t.store.OpenIncidentByFingerprint(ctx, d.Fingerprint)
+		if lookupErr != nil {
+			return Incident{}, lookupErr
+		}
+		return t.rejoin(ctx, existing, d)
+	}
+	return created, err
+}
+
+// rejoin appends the re-fire to an incident that is already open.
+func (t *Tracker) rejoin(ctx context.Context, existing Incident, d Detection) (Incident, error) {
+	summary := d.Summary
+	if summary == "" {
+		summary = d.title()
+	}
+	if _, err := t.store.AppendEvent(ctx, existing.ID, AlertEvent("the alert fired again: "+summary, d.At)); err != nil {
+		return Incident{}, err
+	}
+	return existing, nil
+}
+
+// Recovered resolves the incident an alert opened.
+//
+// An incident a human has been writing in is resolved too: the alert stopping
+// is the fact, and somebody who disagrees reopens it. Leaving it open on the
+// grounds that a person touched it would fill the list with incidents whose
+// problem ended hours ago.
+func (t *Tracker) Recovered(ctx context.Context, fingerprint string, at time.Time) (Incident, error) {
+	existing, err := t.store.OpenIncidentByFingerprint(ctx, fingerprint)
+	switch {
+	case errors.Is(err, model.ErrNotFound):
+		// Nothing to close: the incident was resolved by hand, or this build
+		// started tracking incidents after the alert had already fired.
+		return Incident{}, nil
+	case err != nil:
+		return Incident{}, err
+	}
+
+	resolved, err := existing.Transition(StatusResolved, at)
+	if err != nil {
+		return Incident{}, err
+	}
+	saved, err := t.store.UpdateIncident(ctx, resolved)
+	if err != nil {
+		return Incident{}, err
+	}
+	event := StatusEvent(existing.Status, StatusResolved, ActorSystem, at)
+	event.Text = "the alert recovered, so the incident was resolved"
+	if _, err := t.store.AppendEvent(ctx, saved.ID, event); err != nil {
+		return Incident{}, err
+	}
+	return saved, nil
+}
+
+func (d Detection) title() string {
+	if d.Title != "" {
+		return d.Title
+	}
+	if d.Service != "" {
+		return d.Service + ": " + d.Summary
+	}
+	return d.Summary
+}
+
+func (d Detection) severity() Severity {
+	if _, err := ParseSeverity(string(d.Severity)); err != nil {
+		// A rule with a severity this build does not know still deserves an
+		// incident; warning is the value the schema defaults to.
+		return SeverityWarning
+	}
+	return d.Severity
+}

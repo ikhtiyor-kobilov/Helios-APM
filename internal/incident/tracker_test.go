@@ -1,0 +1,210 @@
+package incident_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/helios-io/helios/internal/incident"
+	"github.com/helios-io/helios/internal/model"
+)
+
+// memoryStore is the tracker's store, in a map. The partial unique index is
+// modelled explicitly: that constraint is the whole point of the fingerprint.
+type memoryStore struct {
+	next      int64
+	incidents map[int64]incident.Incident
+	events    map[int64][]incident.Event
+	// conflictOnce makes the first insert lose the race, so the branch that
+	// joins the winner's incident is exercised.
+	conflictOnce bool
+	createCalls  int
+}
+
+func newMemoryStore() *memoryStore {
+	return &memoryStore{incidents: map[int64]incident.Incident{}, events: map[int64][]incident.Event{}}
+}
+
+func (m *memoryStore) OpenIncidentByFingerprint(_ context.Context, fingerprint string) (incident.Incident, error) {
+	for _, one := range m.incidents {
+		if one.Fingerprint == fingerprint && one.Status != incident.StatusResolved {
+			return one, nil
+		}
+	}
+	return incident.Incident{}, model.ErrNotFound
+}
+
+func (m *memoryStore) CreateIncident(_ context.Context, one incident.Incident, first incident.Event) (incident.Incident, error) {
+	m.createCalls++
+	if m.conflictOnce {
+		m.conflictOnce = false
+		// The winner of the race, stored by "the other evaluator".
+		m.next++
+		one.ID = m.next
+		m.incidents[one.ID] = one
+		return incident.Incident{}, model.ErrConflict
+	}
+	if err := one.Validate(); err != nil {
+		return incident.Incident{}, err
+	}
+	m.next++
+	one.ID = m.next
+	m.incidents[one.ID] = one
+	if first.Kind != "" {
+		m.events[one.ID] = append(m.events[one.ID], first)
+	}
+	return one, nil
+}
+
+func (m *memoryStore) UpdateIncident(_ context.Context, one incident.Incident) (incident.Incident, error) {
+	if _, ok := m.incidents[one.ID]; !ok {
+		return incident.Incident{}, model.ErrNotFound
+	}
+	m.incidents[one.ID] = one
+	return one, nil
+}
+
+func (m *memoryStore) AppendEvent(_ context.Context, id int64, event incident.Event) (incident.Event, error) {
+	if _, ok := m.incidents[id]; !ok {
+		return incident.Event{}, model.ErrNotFound
+	}
+	event.IncidentID = id
+	m.events[id] = append(m.events[id], event)
+	return event, nil
+}
+
+func detection() incident.Detection {
+	return incident.Detection{
+		Fingerprint: "abc123", RuleID: 3, Title: "checkout p99 above 800ms",
+		Summary: "p99 is 1.4s", Service: "checkout", Environment: "production",
+		Severity: incident.SeverityCritical, At: start,
+	}
+}
+
+func TestDetectedOpensAnIncidentWithItsFirstTimelineRow(t *testing.T) {
+	store := newMemoryStore()
+	tracker := incident.NewTracker(store, nil)
+
+	one, err := tracker.Detected(context.Background(), detection())
+	if err != nil {
+		t.Fatalf("Detected: %v", err)
+	}
+	if one.Status != incident.StatusOpen || one.Fingerprint != "abc123" || one.AlertRuleID != 3 {
+		t.Fatalf("incident = %+v", one)
+	}
+	events := store.events[one.ID]
+	if len(events) != 1 || events[0].Kind != incident.EventDetected {
+		t.Fatalf("timeline = %+v, want one detected row", events)
+	}
+}
+
+func TestASecondFiringJoinsTheOpenIncident(t *testing.T) {
+	store := newMemoryStore()
+	tracker := incident.NewTracker(store, nil)
+	ctx := context.Background()
+
+	first, err := tracker.Detected(ctx, detection())
+	if err != nil {
+		t.Fatalf("first: %v", err)
+	}
+	again := detection()
+	again.At = start.Add(10 * time.Minute)
+	second, err := tracker.Detected(ctx, again)
+	if err != nil {
+		t.Fatalf("second: %v", err)
+	}
+
+	if second.ID != first.ID {
+		t.Fatalf("a flapping alert opened a second incident (%d then %d)", first.ID, second.ID)
+	}
+	if len(store.incidents) != 1 {
+		t.Fatalf("stored %d incidents, want 1", len(store.incidents))
+	}
+	events := store.events[first.ID]
+	if len(events) != 2 || events[1].Kind != incident.EventAlert {
+		t.Fatalf("timeline = %+v, want the re-fire appended", events)
+	}
+}
+
+func TestARaceLostToAnotherEvaluatorJoinsTheWinner(t *testing.T) {
+	store := newMemoryStore()
+	store.conflictOnce = true
+	tracker := incident.NewTracker(store, nil)
+
+	one, err := tracker.Detected(context.Background(), detection())
+	if err != nil {
+		t.Fatalf("Detected: %v", err)
+	}
+	if one.ID == 0 {
+		t.Fatal("the losing tick returned no incident")
+	}
+	if store.createCalls != 1 {
+		t.Fatalf("create was called %d times; the loser must not retry the insert", store.createCalls)
+	}
+	if len(store.incidents) != 1 {
+		t.Fatalf("stored %d incidents, want the winner's only one", len(store.incidents))
+	}
+}
+
+func TestDetectedRefusesAnAlertWithNoFingerprint(t *testing.T) {
+	tracker := incident.NewTracker(newMemoryStore(), nil)
+	d := detection()
+	d.Fingerprint = ""
+	if _, err := tracker.Detected(context.Background(), d); !errors.Is(err, model.ErrInvalid) {
+		t.Fatalf("err = %v, want ErrInvalid", err)
+	}
+}
+
+func TestDetectedFallsBackToASeverityTheSchemaAllows(t *testing.T) {
+	store := newMemoryStore()
+	tracker := incident.NewTracker(store, nil)
+	d := detection()
+	d.Severity = "page-everyone"
+
+	one, err := tracker.Detected(context.Background(), d)
+	if err != nil {
+		t.Fatalf("Detected: %v", err)
+	}
+	if one.Severity != incident.SeverityWarning {
+		t.Fatalf("severity = %q, want the schema's default", one.Severity)
+	}
+}
+
+func TestRecoveredResolvesAndSaysWhy(t *testing.T) {
+	store := newMemoryStore()
+	tracker := incident.NewTracker(store, nil)
+	ctx := context.Background()
+
+	opened, err := tracker.Detected(ctx, detection())
+	if err != nil {
+		t.Fatalf("Detected: %v", err)
+	}
+	resolved, err := tracker.Recovered(ctx, "abc123", start.Add(30*time.Minute))
+	if err != nil {
+		t.Fatalf("Recovered: %v", err)
+	}
+	if resolved.Status != incident.StatusResolved || resolved.ResolvedAt == nil {
+		t.Fatalf("incident = %+v", resolved)
+	}
+	events := store.events[opened.ID]
+	if len(events) != 2 || events[1].Kind != incident.EventStatus {
+		t.Fatalf("timeline = %+v, want a status row", events)
+	}
+	if events[1].Actor != incident.ActorSystem {
+		t.Fatalf("actor = %q, want the system", events[1].Actor)
+	}
+}
+
+func TestRecoveredWithNothingOpenIsNotAnError(t *testing.T) {
+	// The incident was resolved by hand, or this build began tracking after
+	// the alert had already fired. Neither is a failure worth logging as one.
+	tracker := incident.NewTracker(newMemoryStore(), nil)
+	one, err := tracker.Recovered(context.Background(), "abc123", start)
+	if err != nil {
+		t.Fatalf("Recovered: %v", err)
+	}
+	if one.ID != 0 {
+		t.Fatalf("incident = %+v, want the zero value", one)
+	}
+}
