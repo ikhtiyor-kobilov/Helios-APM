@@ -46,6 +46,7 @@ multi-tenancy each have a seam in the code, and none of them is half-finished.
 | 12 | Alerting, notifications, Telegram with inline Ack and Silence | done |
 | 13 | SLOs, error budgets, burn-rate alerting | done |
 | 14 | Logs and metrics: the other two pillars, trace↔log correlation, patterns | done |
+| 15 | Incidents, timelines, postmortems, chart annotations | done |
 
 ## Quick start
 
@@ -104,7 +105,7 @@ app then calls its own origin, and works at whatever address it is published on
 bundle or a CORS entry added per address. Port `8080` stays the API-only surface
 for scrape jobs and `curl`.
 
-Ten views, reading the API below:
+Twelve views, reading the API below:
 
 | View | What it shows |
 |------|---------------|
@@ -118,6 +119,8 @@ Ten views, reading the API below:
 | SLOs | every objective ranked by budget remaining, and the burndown behind one |
 | Logs | the stream with its volume histogram, and the patterns a million lines collapse into |
 | Metrics | a metric picker and one chart, broken down by any attribute the series carry |
+| Incidents | what is broken now, least handled first, and what nobody has taken |
+| Incident | one outage: the timeline, the frozen analysis, the write-up and the postmortem |
 
 The window, the environment, the refresh interval, the selected node and the
 selected span all live in the query string, so the useful artefact of any view
@@ -330,6 +333,37 @@ console, not in `.env` — a bot token in an environment file ends up in every
 serve` on a 30-second ticker, holding a PostgreSQL advisory lock so two API
 replicas cannot both evaluate and both notify.
 
+## Incidents and postmortems
+
+An alert is a moment. An incident is the story of that moment, and it is the
+artefact that outlives the telemetry: the evaluator opens one when an alert
+starts firing, freezes the RCA answer onto it, and resolves it when the alert
+recovers.
+
+- **One incident per alert**, enforced by a partial unique index on the
+  fingerprint rather than by a check in the evaluator. An alert that flaps
+  every few minutes appends to the story it already has instead of starting a
+  new one, and two evaluators racing cannot both win.
+- **A silenced alert still opens an incident.** A silence says do not tell
+  anybody, not do not record it: an outage during a maintenance window still
+  has a postmortem to write.
+- **One timeline.** Comments, status changes and assignments are rows in one
+  table with a kind, because a postmortem reads one chronology. The actor is a
+  display name copied at write time, so the timeline still says who did what
+  after somebody leaves.
+- **Reopening is allowed.** A problem that returns twenty minutes later is the
+  same problem, and splitting it into a second incident splits its evidence.
+  Reopening clears the resolution stamp so the duration stays honest.
+- **The postmortem is Markdown**, generated from what HELIOS already knows and
+  marked where only a human can fill it in. It is pasted into whatever the team
+  already uses; a document that needs HELIOS running to be read is one nobody
+  keeps.
+
+**Annotations** put the rest of the context on the axis — a deploy nobody
+logged, a maintenance window, a load test. They are drawn under the latency and
+error charts as a hairline, or as a band when they have an end. Change events
+stay their own store and are drawn beside them: neither owns the other.
+
 ## SLOs and error budgets
 
 An SLO is a sentence — *99.9% of checkout requests succeed in under 300ms over
@@ -496,6 +530,7 @@ make bench   # the per-span and per-question paths, for comparison
 | `internal/intelligence/` | baseline, change-point, correlation, RCA |
 | `internal/alerting/` | rule kinds, the state machine, silences, grouping, the evaluator |
 | `internal/slo/` | error budgets, burn rates, the multi-window pairs |
+| `internal/incident/` | the incident lifecycle, its timeline, the postmortem |
 | `internal/logs/` | log pattern templating, computed at ingest |
 | `internal/notify/` | delivery channels: Telegram, webhook, Slack, email |
 | `web/console/` | React 19 + Vite console; `make console` embeds it into `cmd/helios` |
