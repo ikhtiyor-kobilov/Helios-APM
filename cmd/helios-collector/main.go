@@ -27,6 +27,7 @@ import (
 	"github.com/helios-io/helios/internal/model"
 	"github.com/helios-io/helios/internal/otlp"
 	"github.com/helios-io/helios/internal/pipeline"
+	"github.com/helios-io/helios/internal/sampler"
 	"github.com/helios-io/helios/internal/servicegraph"
 	"github.com/helios-io/helios/internal/storage/clickhouse"
 	"github.com/helios-io/helios/internal/storage/postgres"
@@ -194,6 +195,39 @@ func run(logger *slog.Logger) error {
 	go func() { defer workers.Done(); runGraphExpiryLoop(pipelineCtx, graph) }()
 	go func() { defer workers.Done(); runStatsLoop(pipelineCtx, streams, graph, logger) }()
 
+	// --- tail sampling ------------------------------------------------------
+	//
+	// The sampler is a decorator around the span ingress rather than a stage
+	// inside the pipeline: it implements the same Consumer the receivers
+	// already talk to, so turning it on changes one variable and nothing else.
+	// Off by default — see HELIOS_SAMPLING_ENABLED.
+	spanConsumer := otlp.Consumer(spans.ingress)
+	if cfg.Collector.SamplingEnabled {
+		tail, err := sampler.New(sampler.Options{
+			Next:                spans.ingress,
+			Window:              cfg.Collector.TraceAssemblyWindow,
+			Probability:         cfg.Collector.SamplingProbability,
+			PerServiceRateLimit: cfg.Collector.PerServiceRateLimit,
+			MaxTraces:           cfg.Collector.SamplingMaxTraces,
+			Logger:              logger,
+		})
+		if err != nil {
+			return fmt.Errorf("tail sampler: %w", err)
+		}
+		spanConsumer = tail
+
+		// It runs on the pipeline context, which outlives the receivers: the
+		// last window of buffered traces must still be decided and forwarded
+		// after the servers stop accepting.
+		workers.Add(1)
+		go func() { defer workers.Done(); tail.Run(pipelineCtx) }()
+
+		logger.Info("tail sampling is on",
+			"window", cfg.Collector.TraceAssemblyWindow,
+			"probability", cfg.Collector.SamplingProbability,
+			"per_service_span_budget", cfg.Collector.PerServiceRateLimit)
+	}
+
 	// --- ingest identity ----------------------------------------------------
 
 	// The control plane is optional here, exactly as it is for the API, and for
@@ -236,7 +270,7 @@ func run(logger *slog.Logger) error {
 
 	// --- receivers ----------------------------------------------------------
 
-	receiverOpts := otlp.ReceiverOptions{Consumer: spans.ingress, Logger: logger, Observer: recorder}
+	receiverOpts := otlp.ReceiverOptions{Consumer: spanConsumer, Logger: logger, Observer: recorder}
 	// A nil consumer is what keeps the endpoint unregistered, so a disabled
 	// pillar answers 404 instead of accepting an export it will not store.
 	if logs != nil {

@@ -173,6 +173,13 @@ type CollectorConfig struct {
 	TraceAssemblyWindow time.Duration
 	SamplingProbability float64
 	PerServiceRateLimit int
+	// SamplingEnabled turns tail sampling on. It defaults to off: switching it
+	// on is a decision about which telemetry stops being stored, and no
+	// instance should discover that an upgrade made it for them.
+	SamplingEnabled bool
+	// SamplingMaxTraces bounds how many traces are held open at once. Past it
+	// the oldest is decided early — with less information, but never dropped.
+	SamplingMaxTraces int
 
 	// ServiceGraphWindow is how long an unmatched span waits for the other
 	// side of its call before the edge is inferred or given up on.
@@ -235,6 +242,8 @@ func Load(lookup LookupFunc) (Config, error) {
 			TraceAssemblyWindow: l.dur("HELIOS_TRACE_ASSEMBLY_WINDOW", 10*time.Second),
 			SamplingProbability: l.float("HELIOS_SAMPLING_PROBABILITY", 0.10),
 			PerServiceRateLimit: l.int("HELIOS_PER_SERVICE_RATE_LIMIT", 500),
+			SamplingEnabled:     l.boolean("HELIOS_SAMPLING_ENABLED", false),
+			SamplingMaxTraces:   l.int("HELIOS_SAMPLING_MAX_TRACES", 10000),
 
 			ServiceGraphWindow:     l.dur("HELIOS_SERVICE_GRAPH_WINDOW", 10*time.Second),
 			ServiceGraphMaxPending: l.int("HELIOS_SERVICE_GRAPH_MAX_PENDING", 50000),
@@ -312,6 +321,9 @@ func (c Config) validate() error {
 	}
 	if c.Collector.PerServiceRateLimit < 0 {
 		problems = append(problems, "HELIOS_PER_SERVICE_RATE_LIMIT must not be negative")
+	}
+	if c.Collector.SamplingEnabled && c.Collector.SamplingMaxTraces <= 0 {
+		problems = append(problems, "HELIOS_SAMPLING_MAX_TRACES must be positive when sampling is on")
 	}
 	if c.Collector.TraceAssemblyWindow <= 0 {
 		problems = append(problems, "HELIOS_TRACE_ASSEMBLY_WINDOW must be positive")
