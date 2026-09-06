@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 
 import { AuthProvider } from '../auth/AuthProvider'
+import { QueryProvider } from '../state/query'
 import { Incidents, formatDuration } from './Incidents'
 import { IncidentDetail } from './IncidentDetail'
 
@@ -73,7 +74,9 @@ describe('the incident list', () => {
     render(
       <MemoryRouter>
         <AuthProvider>
-          <Incidents />
+          <QueryProvider>
+            <Incidents />
+          </QueryProvider>
         </AuthProvider>
       </MemoryRouter>,
     )
@@ -99,13 +102,19 @@ describe('the incident list', () => {
     render(
       <MemoryRouter>
         <AuthProvider>
-          <Incidents />
+          <QueryProvider>
+            <Incidents />
+          </QueryProvider>
         </AuthProvider>
       </MemoryRouter>,
     )
 
     // One of the two is owned, so exactly one is the state worth surfacing.
-    expect(await screen.findByTitle('Open and nobody is named')).toHaveTextContent('1 unowned')
+    // The count is in the header, which renders before the list arrives, so
+    // this waits for the number rather than for the element.
+    await waitFor(() =>
+      expect(screen.getByTitle('Open and nobody is named')).toHaveTextContent('1 unowned'),
+    )
   })
 
   it('hides declaring from a viewer who could not do it', async () => {
@@ -113,7 +122,9 @@ describe('the incident list', () => {
     render(
       <MemoryRouter>
         <AuthProvider>
-          <Incidents />
+          <QueryProvider>
+            <Incidents />
+          </QueryProvider>
         </AuthProvider>
       </MemoryRouter>,
     )
@@ -130,7 +141,9 @@ describe('the incident list', () => {
     render(
       <MemoryRouter>
         <AuthProvider>
-          <Incidents />
+          <QueryProvider>
+            <Incidents />
+          </QueryProvider>
         </AuthProvider>
       </MemoryRouter>,
     )

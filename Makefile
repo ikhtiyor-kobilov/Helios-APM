@@ -201,7 +201,8 @@ api-smoke: ## Hit every read endpoint against the running API
 		alerts alert-rules silences channels notifications slos \
 		"logs?limit=1" "logs/patterns?limit=1" metrics/names \
 		"incidents?status=unresolved" annotations \
-		profiles/types "analysis/heatmap?service=checkout"; do \
+		profiles/types "analysis/heatmap?service=checkout" \
+		issues anomalies predictions; do \
 		printf '%-34s %s\n' "$$path" "$$(curl -s -b "$$jar" -o /dev/null -w '%{http_code}' "$$base/$$path")"; \
 	done
 	@echo "401 on everything but health means the smoke test could not log in: check HELIOS_BOOTSTRAP_*"

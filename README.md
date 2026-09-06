@@ -16,14 +16,17 @@ around the why:
 
 The original build sequence is complete, and the platform roadmap is under way:
 phases 0–16 are done — all three pillars are stored, correlated and queryable,
-and profiles are the fourth.
+and profiles are the fourth. Phase 19 is done too, out of order and on
+purpose: the deterministic RCA layer — root cause, causal graph, blast radius,
+playbooks and autopsies, with no model anywhere in it — depends on neither of
+the two phases still ahead of it.
 See [`docs/design/2026-08-30-helios-design.md`](docs/design/2026-08-30-helios-design.md)
 for the design behind it, [`docs/api.md`](docs/api.md) for the endpoint
 reference, and [`docs/operations.md`](docs/operations.md) for running, tuning
 and profiling it.
 
-Phases 15–18 — incidents and postmortems, profiling, new-user experience and
-production hardening — are specified in
+Phases 17 and 18 — the new-user experience and production hardening — are
+specified in
 [`docs/design/2026-09-02-helios-platform-roadmap.md`](docs/design/2026-09-02-helios-platform-roadmap.md).
 
 What is deliberately not built is listed at the bottom of the design document —
@@ -49,6 +52,7 @@ multi-tenancy each have a seam in the code, and none of them is half-finished.
 | 14 | Logs and metrics: the other two pillars, trace↔log correlation, patterns | done |
 | 15 | Incidents, timelines, postmortems, chart annotations | done |
 | 16 | Continuous profiling, latency heatmap, attribute diffing, tail sampling | done |
+| 19 | Deterministic RCA, incident engineering, playbooks, autopsies | done |
 
 ## Quick start
 
@@ -122,8 +126,8 @@ Twelve views, reading the API below:
 | Logs | the stream with its volume histogram, and the patterns a million lines collapse into |
 | Metrics | a metric picker and one chart, broken down by any attribute the series carry |
 | Profiles | the flamegraph and the top functions of one measurement, off a single fetch |
-| Incidents | what is broken now, least handled first, and what nobody has taken |
-| Incident | one outage: the timeline, the frozen analysis, the write-up and the postmortem |
+| Incidents | the Incident Center — critical services, anomalies, potential failures, top root causes, recent deployments — over what is broken now, least handled first |
+| Incident | one outage: the investigation — root cause, why, first bad event, evidence, causal chain, blast radius, timeline, deployments, traces, actions, autopsy — beside the frozen analysis and the postmortem |
 
 The window, the environment, the refresh interval, the selected node and the
 selected span all live in the query string, so the useful artefact of any view

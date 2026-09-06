@@ -8,6 +8,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { useResource } from '../hooks/useResource'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { formatClock, formatRelative } from '../lib/format'
+import { IncidentCenter } from '../incident/IncidentCenter'
 import './incidents.css'
 
 /*
@@ -104,6 +105,12 @@ export function Incidents() {
           {error}
         </p>
       )}
+
+      {/* The declared incidents are the record; the Center above them is the
+          window nobody has declared anything about yet. It sits first because
+          during triage the question is "what is wrong", and the list can only
+          answer "what did somebody already say was wrong". */}
+      <IncidentCenter />
 
       {declaring && (
         <DeclareForm
