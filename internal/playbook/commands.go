@@ -1,0 +1,324 @@
+package playbook
+
+import (
+	"fmt"
+	"strings"
+)
+
+// Command generation.
+//
+// Everything here returns text. Nothing here runs anything, and there is no
+// function in this package that could — the console renders each command as
+// copyable text and the API refuses to serve a destructive one.
+//
+// The destructive commands are written down anyway, marked as such and dropped
+// by safeOnly before they leave the package. That is deliberate: the list of
+// what must never be offered is easier to review when it is visible, and a
+// future contributor adding a diagnostic beside them sees the grade they have
+// to choose.
+
+// serviceRef is how a service is named to the platform. Container and pod
+// naming rarely matches the OTLP service name exactly, so the generated
+// command uses a label selector rather than an exact name wherever the
+// platform supports one.
+func serviceRef(target Target, service string) string {
+	if service == "" {
+		return "<service>"
+	}
+	return service
+}
+
+func logsCommand(target Target, service string) Command {
+	switch target.Platform {
+	case PlatformKubernetes:
+		return Command{
+			Label:    "Recent logs",
+			Platform: PlatformKubernetes,
+			Command: fmt.Sprintf("kubectl logs -n %s -l app.kubernetes.io/name=%s --since=10m --tail=200",
+				namespaceOr(target), serviceRef(target, service)),
+			Safety:      SafetySafe,
+			Explanation: "the last ten minutes from every pod of the service",
+		}
+	default:
+		compose := "docker compose"
+		if target.Project != "" {
+			compose += " -p " + target.Project
+		}
+		return Command{
+			Label:       "Recent logs",
+			Platform:    PlatformDocker,
+			Command:     fmt.Sprintf("%s logs %s --since 10m --tail 200", compose, serviceRef(target, service)),
+			Safety:      SafetySafe,
+			Explanation: "the last ten minutes from the service's container",
+		}
+	}
+}
+
+func namespaceOr(target Target) string {
+	if target.Namespace == "" {
+		return "default"
+	}
+	return target.Namespace
+}
+
+func logCommands(s Signals, target Target) []Command {
+	return []Command{logsCommand(target, s.Service)}
+}
+
+// dbPoolCommands are the four questions a saturated pool raises, in the order
+// they narrow it down.
+func dbPoolCommands(s Signals, target Target) []Command {
+	commands := []Command{
+		{
+			Label:       "Connections by state",
+			Platform:    PlatformPostgres,
+			Command:     "SELECT state, count(*) FROM pg_stat_activity GROUP BY state ORDER BY 2 DESC;",
+			Safety:      SafetySafe,
+			Explanation: "a pool full of idle-in-transaction connections is a leak rather than a capacity problem",
+		},
+		{
+			Label:    "Longest running statements",
+			Platform: PlatformPostgres,
+			Command: "SELECT pid, now() - query_start AS duration, state, left(query, 120) AS query\n" +
+				"FROM pg_stat_activity\nWHERE state <> 'idle'\nORDER BY duration DESC\nLIMIT 20;",
+			Safety:      SafetySafe,
+			Explanation: "one statement holding a connection for minutes empties a pool on its own",
+		},
+		{
+			Label:    "Transactions open longest",
+			Platform: PlatformPostgres,
+			Command: "SELECT pid, now() - xact_start AS transaction_age, state, left(query, 120) AS query\n" +
+				"FROM pg_stat_activity\nWHERE xact_start IS NOT NULL\nORDER BY transaction_age DESC\nLIMIT 20;",
+			Safety:      SafetySafe,
+			Explanation: "a transaction left open by an error path holds its connection until the timeout",
+		},
+		{
+			Label:    "Blocking and blocked queries",
+			Platform: PlatformPostgres,
+			Command: "SELECT blocked.pid AS blocked_pid, blocking.pid AS blocking_pid,\n" +
+				"       left(blocked.query, 80) AS blocked_query, left(blocking.query, 80) AS blocking_query\n" +
+				"FROM pg_stat_activity blocked\n" +
+				"JOIN pg_stat_activity blocking ON blocking.pid = ANY(pg_blocking_pids(blocked.pid));",
+			Safety:      SafetySafe,
+			Explanation: "a blocked query is slow without being expensive, which no plan will show",
+		},
+		{
+			// Written down, graded, and never emitted. It ends transactions
+			// that may be mid-write, which is a remediation somebody decides
+			// on rather than a diagnostic a dashboard offers.
+			Label:       "Terminate the blocking backend",
+			Platform:    PlatformPostgres,
+			Command:     "SELECT pg_terminate_backend(<pid>);",
+			Safety:      SafetyDestructive,
+			Explanation: "ends a transaction that may be mid-write",
+		},
+		logsCommand(target, s.Service),
+	}
+	return commands
+}
+
+func slowQueryCommands(s Signals, target Target) []Command {
+	return []Command{
+		{
+			Label:    "Slowest statements by total time",
+			Platform: PlatformPostgres,
+			Command: "SELECT calls, round(mean_exec_time::numeric, 2) AS mean_ms,\n" +
+				"       round(total_exec_time::numeric, 2) AS total_ms, left(query, 120) AS query\n" +
+				"FROM pg_stat_statements\nORDER BY total_exec_time DESC\nLIMIT 20;",
+			Safety:      SafetySafe,
+			Explanation: "requires pg_stat_statements; the top row is usually the whole regression",
+		},
+		{
+			Label:       "Plan for the slow statement",
+			Platform:    PlatformPostgres,
+			Command:     "EXPLAIN (ANALYZE, BUFFERS) <the statement>;",
+			Safety:      SafetyCaution,
+			Explanation: "ANALYZE executes the statement, so run it against a read replica or a statement you know is read-only",
+		},
+		{
+			Label:    "Table statistics and last analyze",
+			Platform: PlatformPostgres,
+			Command: "SELECT relname, n_live_tup, n_dead_tup, last_analyze, last_autoanalyze\n" +
+				"FROM pg_stat_user_tables\nORDER BY n_dead_tup DESC\nLIMIT 20;",
+			Safety:      SafetySafe,
+			Explanation: "a plan that stopped using an index usually follows statistics that stopped being collected",
+		},
+	}
+}
+
+func cacheCommands(s Signals, target Target) []Command {
+	return []Command{
+		{
+			Label:       "Cache statistics",
+			Platform:    PlatformRedis,
+			Command:     "redis-cli --no-auth-warning INFO stats",
+			Safety:      SafetySafe,
+			Explanation: "keyspace hits and misses, evictions and rejected connections",
+		},
+		{
+			Label:       "Memory and eviction policy",
+			Platform:    PlatformRedis,
+			Command:     "redis-cli --no-auth-warning INFO memory",
+			Safety:      SafetySafe,
+			Explanation: "an evicting cache is a cache that has become a slow proxy to the origin",
+		},
+		{
+			Label:       "Slow command log",
+			Platform:    PlatformRedis,
+			Command:     "redis-cli --no-auth-warning SLOWLOG GET 20",
+			Safety:      SafetySafe,
+			Explanation: "one O(n) command against a large key blocks a single-threaded cache entirely",
+		},
+		{
+			Label:       "Latency sample",
+			Platform:    PlatformRedis,
+			Command:     "redis-cli --no-auth-warning --latency-history -i 5",
+			Safety:      SafetySafe,
+			Explanation: "runs until interrupted; five-second latency samples",
+		},
+		{
+			Label:       "Flush the cache",
+			Platform:    PlatformRedis,
+			Command:     "redis-cli FLUSHALL",
+			Safety:      SafetyDestructive,
+			Explanation: "moves the entire load to the origin at once",
+		},
+	}
+}
+
+func kafkaCommands(s Signals, target Target) []Command {
+	broker := target.Broker
+	if broker == "" {
+		broker = "<broker>:9092"
+	}
+	group := target.Group
+	if group == "" {
+		group = "<consumer-group>"
+	}
+	return []Command{
+		{
+			Label:       "Consumer group lag per partition",
+			Platform:    PlatformKafka,
+			Command:     fmt.Sprintf("kafka-consumer-groups.sh --bootstrap-server %s --describe --group %s", broker, group),
+			Safety:      SafetySafe,
+			Explanation: "lag on one partition is a hot key; lag on all of them is a slow consumer",
+		},
+		{
+			Label:       "Group state and members",
+			Platform:    PlatformKafka,
+			Command:     fmt.Sprintf("kafka-consumer-groups.sh --bootstrap-server %s --describe --group %s --state --members", broker, group),
+			Safety:      SafetySafe,
+			Explanation: "a group that is rebalancing repeatedly consumes nothing between rebalances",
+		},
+		{
+			Label:       "Reset the consumer offsets",
+			Platform:    PlatformKafka,
+			Command:     fmt.Sprintf("kafka-consumer-groups.sh --bootstrap-server %s --group %s --reset-offsets --to-latest --execute --all-topics", broker, group),
+			Safety:      SafetyDestructive,
+			Explanation: "skips every unprocessed message",
+		},
+		logsCommand(target, s.Service),
+	}
+}
+
+func dependencyCommands(s Signals, target Target) []Command {
+	return []Command{
+		logsCommand(target, s.Service),
+		logsCommand(target, s.Dependency),
+	}
+}
+
+func connectivityCommands(s Signals, target Target) []Command {
+	dependency := s.Dependency
+	if dependency == "" {
+		dependency = "<dependency>"
+	}
+	// The host without a port, for the DNS lookup.
+	host := dependency
+	if idx := strings.IndexByte(host, ':'); idx > 0 {
+		host = host[:idx]
+	}
+
+	commands := []Command{
+		{
+			Label:       "Resolve the dependency's address",
+			Platform:    PlatformShell,
+			Command:     fmt.Sprintf("getent hosts %s", host),
+			Safety:      SafetySafe,
+			Explanation: "a stale record sends every connection to an address nothing is listening on",
+		},
+		{
+			Label:       "Open a connection to it",
+			Platform:    PlatformShell,
+			Command:     fmt.Sprintf("timeout 5 bash -c '</dev/tcp/%s/<port>' && echo open || echo refused", host),
+			Safety:      SafetySafe,
+			Explanation: "separates a refused connection from a slow one without sending a request",
+		},
+	}
+	switch target.Platform {
+	case PlatformKubernetes:
+		commands = append(commands, Command{
+			Label:       "Endpoints behind the service",
+			Platform:    PlatformKubernetes,
+			Command:     fmt.Sprintf("kubectl get endpoints -n %s %s -o wide", namespaceOr(target), host),
+			Safety:      SafetySafe,
+			Explanation: "an empty endpoint list is a service with no healthy pods behind it",
+		}, Command{
+			Label:       "Restart counts and last states",
+			Platform:    PlatformKubernetes,
+			Command:     fmt.Sprintf("kubectl get pods -n %s -l app.kubernetes.io/name=%s -o wide", namespaceOr(target), host),
+			Safety:      SafetySafe,
+			Explanation: "a pod restarting in a loop refuses connections between restarts",
+		})
+	default:
+		commands = append(commands, Command{
+			Label:       "Container state",
+			Platform:    PlatformDocker,
+			Command:     "docker compose ps",
+			Safety:      SafetySafe,
+			Explanation: "a container restarting in a loop refuses connections between restarts",
+		})
+	}
+	return commands
+}
+
+func resourceCommands(s Signals, target Target) []Command {
+	switch target.Platform {
+	case PlatformKubernetes:
+		return []Command{
+			{
+				Label:       "Resource usage by pod",
+				Platform:    PlatformKubernetes,
+				Command:     fmt.Sprintf("kubectl top pods -n %s --sort-by=memory", namespaceOr(target)),
+				Safety:      SafetySafe,
+				Explanation: "requires metrics-server",
+			},
+			{
+				Label:       "Limits, requests and last termination reason",
+				Platform:    PlatformKubernetes,
+				Command:     fmt.Sprintf("kubectl describe pod -n %s -l app.kubernetes.io/name=%s", namespaceOr(target), serviceRef(target, s.Service)),
+				Safety:      SafetySafe,
+				Explanation: "the last state says whether the out-of-memory killer has been involved",
+			},
+			logsCommand(target, s.Service),
+		}
+	default:
+		return []Command{
+			{
+				Label:       "Container resource usage",
+				Platform:    PlatformDocker,
+				Command:     "docker stats --no-stream",
+				Safety:      SafetySafe,
+				Explanation: "one snapshot of CPU, memory and I/O per container",
+			},
+			{
+				Label:       "Filesystem usage",
+				Platform:    PlatformShell,
+				Command:     "df -h && du -xh --max-depth=1 / 2>/dev/null | sort -rh | head -20",
+				Safety:      SafetySafe,
+				Explanation: "what is full, and what is filling it",
+			},
+			logsCommand(target, s.Service),
+		}
+	}
+}
