@@ -1,0 +1,300 @@
+/* The incident pages. The list borrows the alert page's severity edge on
+   purpose: an alert and the incident it opened are the same event seen twice,
+   and giving them two visual languages would make that harder to see. */
+
+.incidents,
+.incident-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: var(--sp-5);
+  min-width: 0;
+}
+
+.incidents-meta,
+.incidents-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.incidents-updated {
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+}
+
+.incidents-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--fg-muted);
+  font-size: var(--text-base);
+}
+
+.incidents-error {
+  margin: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--error);
+  border-radius: var(--radius-sm);
+  background: var(--error-glow);
+  color: var(--fg);
+  font-size: var(--text-base);
+}
+
+.incident-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.incident-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-4);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--tone, var(--idle));
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+}
+
+.incident-card.sev-critical {
+  --tone: var(--crit);
+}
+
+.incident-card.sev-warning {
+  --tone: var(--warn);
+}
+
+.incident-card.sev-info {
+  --tone: var(--plasma-500);
+}
+
+/* Resolved rows stay readable and stop competing: they are here as history. */
+.incident-card.incident-resolved {
+  opacity: 0.62;
+}
+
+.incident-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.incident-identity {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.incident-sev,
+.incident-status {
+  font-size: var(--text-sm);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+.incident-sev.sev-critical {
+  color: var(--crit);
+}
+
+.incident-title {
+  color: var(--fg);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.incident-title:hover {
+  text-decoration: underline;
+}
+
+.incident-age,
+.incident-started {
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.incident-summary {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-base);
+}
+
+.incident-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+}
+
+/* Unowned is the state that most needs to be visible: it is how an outage sits
+   for an hour with everybody assuming somebody else took it. */
+.incident-unowned {
+  color: var(--warn);
+}
+
+.incident-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--sp-3);
+  align-items: end;
+}
+
+.incident-form label,
+.incident-writeup label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.incident-form-wide {
+  grid-column: 1 / -1;
+}
+
+.incident-form-actions {
+  grid-column: 1 / -1;
+}
+
+.incident-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+  gap: var(--sp-4);
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .incident-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.incident-main,
+.incident-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+.incident-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline-event {
+  display: grid;
+  grid-template-columns: 6rem 5.5rem 8rem minmax(0, 1fr);
+  gap: var(--sp-2);
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-base);
+}
+
+@media (max-width: 700px) {
+  .timeline-event {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.timeline-time,
+.timeline-kind,
+.timeline-actor {
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+}
+
+/* A comment is what a person wrote; everything else is bookkeeping. */
+.timeline-comment .timeline-text {
+  color: var(--fg);
+}
+
+.timeline-text {
+  color: var(--fg-muted);
+  overflow-wrap: anywhere;
+}
+
+.incident-comment {
+  display: flex;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+}
+
+.incident-comment input {
+  flex: 1;
+  min-width: 0;
+}
+
+.incident-narrative {
+  margin: 0 0 var(--sp-2);
+  color: var(--fg);
+}
+
+.incident-causes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: 0;
+  padding-left: var(--sp-4);
+  color: var(--fg-muted);
+}
+
+.incident-score {
+  margin-right: var(--sp-2);
+  color: var(--fg-faint);
+}
+
+.incident-writeup,
+.incident-writeup-read {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+}
+
+.incident-writeup-read dt {
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+}
+
+.incident-writeup-read dd {
+  margin: 0 0 var(--sp-2);
+  color: var(--fg-muted);
+}
+
+.incident-export {
+  margin-top: var(--sp-3);
+}
+
+.incident-markdown {
+  max-height: 22rem;
+  margin: var(--sp-3) 0 0;
+  padding: var(--sp-3);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-void);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+}
+
+.incident-note {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-base);
+}

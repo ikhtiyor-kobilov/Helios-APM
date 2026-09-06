@@ -61,6 +61,28 @@ export function xAt(index: number, count: number, g: Geometry): number {
   return round(g.left + (index / (count - 1)) * plot)
 }
 
+/*
+ * xAtTime maps a wall-clock moment onto the plot.
+ *
+ * Annotations are the reason this exists: a deploy did not happen on a bucket
+ * boundary, and snapping it to the nearest one would move the marker by up to
+ * half a bucket — which is exactly the distance the reader is trying to judge.
+ * Returns null when the moment is outside the window, so the caller draws
+ * nothing rather than clamping a marker onto the edge and implying it happened
+ * there.
+ */
+export function xAtTime(
+  at: number,
+  from: number,
+  to: number,
+  g: Geometry,
+): number | null {
+  if (!Number.isFinite(at) || to <= from) return null
+  if (at < from || at > to) return null
+  const plot = g.width - g.left - g.right
+  return round(g.left + ((at - from) / (to - from)) * plot)
+}
+
 export function yAt(value: number, max: number, g: Geometry): number {
   const plot = g.height - g.top - g.bottom
   const fraction = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0

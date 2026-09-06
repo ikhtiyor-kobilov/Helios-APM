@@ -1,12 +1,13 @@
 import { useMemo } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 
-import { getRED, getService } from '../lib/api'
+import { getAnnotations, getRED, getService } from '../lib/api'
 import type { Dependency, OperationSummary, REDSeries, ServiceDetail as ServiceDetailData } from '../lib/api'
 import { ApiError } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { TimeSeriesChart } from '../charts/TimeSeriesChart'
+import type { ChartMarker } from '../charts/TimeSeriesChart'
 import { RootCausePanel } from '../rca/RootCausePanel'
 import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
@@ -53,6 +54,31 @@ export function ServiceDetail() {
     (signal) => getRED({ ...resolveWindow(), service: name, step: range.step }, signal),
     [name, range.id, env],
     refresh.ms,
+  )
+
+  // The markers under the charts. Annotations are fetched separately from the
+  // series because they are control-plane rows on a different clock: a chart
+  // that reloaded its data every time somebody wrote a note would flicker for
+  // everybody watching it.
+  const annotations = useResource(
+    (signal) => getAnnotations({ ...resolveWindow(), service: name }, signal),
+    [name, range.id, env],
+    refresh.ms,
+  )
+
+  const markers = useMemo<ChartMarker[]>(
+    () =>
+      (annotations.data?.annotations ?? []).map((annotation) => ({
+        id: String(annotation.id),
+        at: annotation.occurred_at,
+        ...(annotation.ends_at ? { until: annotation.ends_at } : {}),
+        // The author is part of the label: "rolled back" without a name is a
+        // note nobody can follow up on.
+        label: [annotation.kind, annotation.text, annotation.author && `— ${annotation.author}`]
+          .filter(Boolean)
+          .join(' '),
+      })),
+    [annotations.data],
   )
 
   // A bucket with no calls has no error rate and no latency to report. Zero
@@ -162,6 +188,7 @@ export function ServiceDetail() {
                 <TimeSeriesChart
                   label={`Calls per second for ${name}`}
                   timestamps={chart.timestamps}
+                  markers={markers}
                   format={formatRate}
                   series={[
                     { id: 'rate', label: 'Calls/s', values: chart.rate, color: THROUGHPUT, kind: 'area' },
@@ -175,6 +202,7 @@ export function ServiceDetail() {
                 <TimeSeriesChart
                   label={`Error rate for ${name}`}
                   timestamps={chart.timestamps}
+                  markers={markers}
                   format={formatPercent}
                   reference={{ value: HEALTH_THRESHOLDS.warn, label: 'degraded' }}
                   series={[
@@ -191,6 +219,7 @@ export function ServiceDetail() {
                 label={`Latency percentiles for ${name}`}
                 height={200}
                 timestamps={chart.timestamps}
+                markers={markers}
                 format={formatDurationNs}
                 band={{ label: 'p50–p99', lower: chart.p50, upper: chart.p99, color: LATENCY }}
                 series={[

@@ -106,6 +106,17 @@ const items: Item[] = [
     ),
   },
   {
+    to: '/incidents',
+    label: 'Incidents',
+    permission: 'incidents:read',
+    icon: (
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M8 2.2 14.4 13.4H1.6L8 2.2Z" />
+        <path d="M8 6.4v3.2M8 11.4v.2" />
+      </svg>
+    ),
+  },
+  {
     to: '/slos',
     label: 'SLOs',
     permission: 'slo:read',

@@ -2,7 +2,18 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 
 import { formatClock } from '../lib/format'
 import type { Geometry, Series } from './scale'
-import { areaPath, bandPath, indexAtFraction, linePath, maxOf, niceCeiling, ticksTo, xAt, yAt } from './scale'
+import {
+  areaPath,
+  bandPath,
+  indexAtFraction,
+  linePath,
+  maxOf,
+  niceCeiling,
+  ticksTo,
+  xAt,
+  xAtTime,
+  yAt,
+} from './scale'
 import './chart.css'
 
 /*
@@ -37,6 +48,24 @@ export interface ChartBand {
   color: string
 }
 
+/*
+ * A marker on the time axis: a deploy, a maintenance, the moment an incident
+ * started.
+ *
+ * The chart draws them and knows nothing else about them. Which markers to
+ * show — annotations, change events, or both — is the page's decision, and
+ * putting that decision here would make the chart a second place that has to
+ * agree with the console about what a deploy is.
+ */
+export interface ChartMarker {
+  id: string
+  at: string
+  /** Set for a window — a maintenance, a load test — which is drawn as a band
+   *  rather than a line, because how long it covered is the point. */
+  until?: string
+  label: string
+}
+
 export interface ChartReference {
   value: number
   label: string
@@ -49,6 +78,7 @@ export interface TimeSeriesChartProps {
   /** Renders a value for the axis, the tooltip and the accessible table. */
   format: (value: number) => string
   reference?: ChartReference
+  markers?: ChartMarker[]
   height?: number
   /** What the chart shows, for a reader who cannot see it. */
   label: string
@@ -63,6 +93,7 @@ export function TimeSeriesChart({
   band,
   format,
   reference,
+  markers,
   height = 168,
   label,
 }: TimeSeriesChartProps) {
@@ -115,6 +146,22 @@ export function TimeSeriesChart({
     [count],
   )
 
+  // Markers are placed by their own clock, not by bucket index: a deploy did
+  // not happen on a bucket boundary.
+  const placedMarkers = useMemo(() => {
+    if (!markers?.length || count === 0) return []
+    const from = Date.parse(timestamps[0] ?? '')
+    const to = Date.parse(timestamps[count - 1] ?? '')
+    return markers
+      .map((marker) => {
+        const x = xAtTime(Date.parse(marker.at), from, to, geometry)
+        if (x === null) return null
+        const endX = marker.until ? xAtTime(Date.parse(marker.until), from, to, geometry) : null
+        return { marker, x, endX }
+      })
+      .filter((placed): placed is { marker: ChartMarker; x: number; endX: number | null } => placed !== null)
+  }, [markers, timestamps, count, geometry])
+
   const hoverX = hover === null ? 0 : xAt(hover, count, geometry)
   const legendItems = band ? [{ id: band.label, label: band.label, color: band.color }, ...series] : series
 
@@ -150,6 +197,30 @@ export function TimeSeriesChart({
               </g>
             )
           })}
+
+          {placedMarkers.map(({ marker, x, endX }) => (
+            <g key={marker.id} className="chart-marker">
+              {endX !== null && endX > x && (
+                <rect
+                  className="chart-marker-band"
+                  x={x}
+                  y={PADDING.top}
+                  width={endX - x}
+                  height={height - PADDING.top - PADDING.bottom}
+                />
+              )}
+              <line
+                className="chart-marker-line"
+                x1={x}
+                x2={x}
+                y1={PADDING.top}
+                y2={height - PADDING.bottom}
+              />
+              {/* A native title: the marker is a hairline, and a hover layer of
+                  its own would fight the one that reads values off the chart. */}
+              <title>{marker.label}</title>
+            </g>
+          ))}
 
           {band && (
             <path
@@ -244,7 +315,31 @@ export function TimeSeriesChart({
             }}
           >
             <div className="chart-tooltip-time">{formatClock(timestamps[hover]!)}</div>
-            {band && (
+            {placedMarkers.map(({ marker, x, endX }) => (
+            <g key={marker.id} className="chart-marker">
+              {endX !== null && endX > x && (
+                <rect
+                  className="chart-marker-band"
+                  x={x}
+                  y={PADDING.top}
+                  width={endX - x}
+                  height={height - PADDING.top - PADDING.bottom}
+                />
+              )}
+              <line
+                className="chart-marker-line"
+                x1={x}
+                x2={x}
+                y1={PADDING.top}
+                y2={height - PADDING.bottom}
+              />
+              {/* A native title: the marker is a hairline, and a hover layer of
+                  its own would fight the one that reads values off the chart. */}
+              <title>{marker.label}</title>
+            </g>
+          ))}
+
+          {band && (
               <div className="chart-tooltip-row">
                 <i className="chart-swatch" style={{ background: band.color }} />
                 <span>{band.label}</span>
