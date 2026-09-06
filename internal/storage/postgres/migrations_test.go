@@ -132,3 +132,34 @@ func TestMigrations_VersionsAreContiguous(t *testing.T) {
 		}
 	}
 }
+
+func TestMigrations_InvestigationSchemaIsPresent(t *testing.T) {
+	var found string
+	for _, m := range parsedMigrations(t) {
+		if m.Version == 6 {
+			found = strings.Join(m.Statements, ";\n")
+			break
+		}
+	}
+	if found == "" {
+		t.Fatal("migration 006 is missing: the incident-engineering layer has nowhere to store what it computed")
+	}
+
+	for _, table := range []string{"investigations", "investigation_links"} {
+		if !strings.Contains(found, "CREATE TABLE IF NOT EXISTS "+table) {
+			t.Errorf("migration 006 does not create %s", table)
+		}
+	}
+	// The denormalised headline columns are what a list of incidents reads
+	// without parsing every document.
+	for _, column := range []string{"root_component", "root_score", "first_bad_at", "playbook_id", "engine"} {
+		if !strings.Contains(found, column) {
+			t.Errorf("migration 006 does not add investigations.%s", column)
+		}
+	}
+	// The cross-incident index. Without it, "which incidents did this deploy
+	// cause" is a scan through JSONB.
+	if !strings.Contains(found, "idx_investigation_links_reference") {
+		t.Error("migration 006 does not index investigation_links by reference")
+	}
+}
