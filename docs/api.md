@@ -584,6 +584,108 @@ that delay. The pairs are fixed — 14.4x over 1h/5m, 6x over 6h/30m, 3x over
 1d/2h and 1x over 3d/6h — and both windows of a pair must exceed the factor
 before anything is said.
 
+## Incidents
+
+An alert is a moment; an incident is the story of that moment. The evaluator
+opens one when an alert starts firing and resolves it when the alert recovers,
+so most incidents arrive without anybody typing. Declaring one by hand is for
+the outage nobody has written a rule for yet.
+
+Scoping is the rule alerts use, with one deliberate exception: an incident that
+names no service is visible under every scope. An outage nobody attributed is
+not an outage nobody may see. An incident whose service is out of scope is a
+404 rather than a 403, because saying "this exists but is not yours" says which
+services exist.
+
+### `GET /api/v1/incidents` — `incidents:read`
+
+| Parameter | Meaning |
+|---|---|
+| `status` | repeated, or comma-separated. `unresolved` is the three statuses a triage list wants — open, acknowledged, mitigated |
+| `service` | one service |
+| `limit` | default 200, ceiling 200 |
+
+Each row carries `duration_seconds`, computed by the API so an ongoing
+incident's length does not depend on the reader's clock, and `has_snapshot`,
+which says whether the frozen analysis exists. The snapshot itself is only sent
+for a single incident: fifty of them is megabytes nobody reads.
+
+### `POST /api/v1/incidents` — `incidents:write`
+
+```json
+{"title":"checkout is timing out","severity":"critical","service":"checkout",
+ "environment":"production","summary":"p99 is 1.4s","started_at":"2026-09-06T14:00:00Z"}
+```
+
+`started_at` is optional: an incident declared twenty minutes in should be able
+to say when it actually started. The first timeline row records the person who
+declared it, not the system.
+
+### `GET /api/v1/incidents/{id}` — `incidents:read`
+
+The incident, plus `rca_snapshot` — the analysis exactly as it stood when the
+incident opened. It is frozen because the spans it was computed from age out in
+days and a postmortem is read for years.
+
+### `PATCH /api/v1/incidents/{id}` — `incidents:write`
+
+A patch: only the fields sent are changed, so two people editing different
+halves of the page do not overwrite each other.
+
+```json
+{"status":"mitigated","assignee":"ikhtiyor","root_cause":"the connection pool was sized for one replica"}
+```
+
+The lifecycle is `open → acknowledged → mitigated → resolved`. A forward move
+may skip a status — nobody acknowledges a five-minute blip before it is over —
+and each stamps its own timestamp. A **resolved incident may be reopened**, and
+reopening clears `resolved_at`, so the duration of the first half is never
+reported as the duration of the whole. Every other backwards move is a 400.
+
+### `GET /api/v1/incidents/{id}/timeline` — `incidents:read`
+
+The chronology, oldest first: `detected`, `status`, `assigned`, `comment`,
+`alert` (the same alert firing again inside an open incident) and `note`. The
+actor is a display name copied at write time, not a user reference: the
+timeline must still say who did what after somebody leaves.
+
+### `POST /api/v1/incidents/{id}/comments` — `incidents:write`
+
+```json
+{"text":"rolled back to v41"}
+```
+
+### `GET /api/v1/incidents/{id}/postmortem` — `incidents:read`
+
+Markdown, as a download. It carries the header facts, the impact, the root
+cause, the frozen analysis with its ranked candidates, the timeline and the
+lessons — and marks the sections nobody has written yet, because a blank
+heading reads as "there was no root cause". `?format=json` returns
+`{"markdown": "…"}` for the console, which renders it in place.
+
+## Annotations
+
+A marker on the time axis: a deploy nobody logged, a config change made by
+hand, a load test, the moment an incident started. Read with `telemetry:read`
+because every chart draws them; written with `changes:write`, because writing
+one is the same act as posting a change event.
+
+### `GET /api/v1/annotations` — `telemetry:read`
+
+Takes `from`, `to`, `env`, `service` and `incident_id`. A marker whose window
+started before `from` and is still running is returned: that is exactly the
+context the chart is missing.
+
+### `POST /api/v1/annotations` — `changes:write`
+
+```json
+{"service":"checkout","kind":"deploy","text":"rolled back to v41",
+ "occurred_at":"2026-09-06T14:07:00Z","ends_at":null,"incident_id":7}
+```
+
+`ends_at` makes the marker a window, which the console draws as a band rather
+than a line. `DELETE /api/v1/annotations/{id}` removes one.
+
 ## Logs
 
 Logs are read with `telemetry:read` rather than with a permission of their own:
