@@ -266,6 +266,13 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		// where the honest answer is "logs are turned off".
 		Logs:    logStore,
 		Metrics: metricStore,
+		// Profiling and the analysis endpoints need no switch of their own:
+		// their tables ship with the schema and cost nothing until something
+		// writes to them, unlike the log and metric pillars, which a collector
+		// can be configured to refuse at the door.
+		Profiles:      queries,
+		ProfileWriter: clickhouse.NewProfileWriter(chClient),
+		Analysis:      queries,
 	})
 	if err != nil {
 		return err
