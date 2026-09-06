@@ -22,7 +22,9 @@ import (
 	"github.com/helios-io/helios/internal/console"
 	"github.com/helios-io/helios/internal/incident"
 	"github.com/helios-io/helios/internal/intelligence/rca"
+	"github.com/helios-io/helios/internal/investigate"
 	"github.com/helios-io/helios/internal/notify"
+	"github.com/helios-io/helios/internal/playbook"
 	"github.com/helios-io/helios/internal/storage/clickhouse"
 	"github.com/helios-io/helios/internal/storage/migrate"
 	"github.com/helios-io/helios/internal/storage/postgres"
@@ -165,6 +167,10 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		sloObjectives api.SLOs
 		dispatcher    *notify.Dispatcher
 		incidentStore *postgres.IncidentStore
+		// The phase 19 store. Typed nil here for the same reason every other
+		// control-plane dependency is: a typed nil in an interface is not nil,
+		// and the API's absent-dependency checks are what remove routes.
+		investigationStore *postgres.InvestigationStore
 	)
 	if pgClient, err := postgres.Connect(connectCtx, cfg.Postgres); err != nil {
 		if cfg.Auth.Enabled {
@@ -184,6 +190,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		ingestEvents = postgres.NewIngestStore(pgClient)
 		alertStore = postgres.NewAlertStore(pgClient)
 		incidentStore = postgres.NewIncidentStore(pgClient)
+		investigationStore = postgres.NewInvestigationStore(pgClient)
 		sloStore = postgres.NewSLOStore(pgClient)
 		sloObjectives = sloStore
 
@@ -224,6 +231,52 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 	analyzer, err := rca.New(rca.Options{Store: queries, Changes: rcaChanges, Logger: logger})
 	if err != nil {
 		return err
+	}
+
+	// The incident-engineering engine. It is built whichever stores exist: the
+	// span store is required and everything else it reads — the change log, the
+	// registry, past incidents — removes a term or a section when absent and
+	// says so in the result's notes.
+	engine, err := investigate.New(investigate.Options{
+		Telemetry: queries,
+		Signals:   queries,
+		Changes:   investigateChanges(rcaChanges),
+		Registry:  investigateRegistry(registry),
+		History:   investigateHistory(investigationStore),
+		Logger:    logger,
+		// Where the generated diagnostic commands should run. It is
+		// configuration rather than discovery: an instance cannot tell from
+		// telemetry whether the operator has a kubectl.
+		Target: playbook.Target{
+			Platform:  cfg.Diagnostics.Platform,
+			Namespace: cfg.Diagnostics.Namespace,
+			Project:   cfg.Diagnostics.Project,
+			Broker:    cfg.Diagnostics.Broker,
+			Group:     cfg.Diagnostics.Group,
+		},
+	})
+	if err != nil {
+		return err
+	}
+
+	// The investigation worker, on the same pattern as the evaluator: one
+	// goroutine here rather than a second binary, and an advisory lock of its
+	// own so either replica may run either loop.
+	//
+	// It needs both control-plane stores. Without them the engine still serves
+	// every per-service answer; only the incident-level ones are unavailable,
+	// which is exactly the set of routes the API does not register.
+	var investigationWorker *investigate.Worker
+	if investigationStore != nil && incidentStore != nil {
+		if investigationWorker, err = investigate.NewWorker(investigate.WorkerOptions{
+			Engine:    engine,
+			Store:     investigationStore,
+			Incidents: incidentStore,
+			Lock:      investigationStore.InvestigatorLock(),
+			Logger:    logger,
+		}); err != nil {
+			return err
+		}
 	}
 
 	// Nil when the pillar is off, which is what removes its routes.
@@ -273,6 +326,13 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		Profiles:      queries,
 		ProfileWriter: clickhouse.NewProfileWriter(chClient),
 		Analysis:      queries,
+		// Phase 19. The engine answers the per-service questions from a
+		// request thread because each is two or three bounded queries; the
+		// incident-level answers are read from what the worker computed, and
+		// the queue is the only way the API can ask for more.
+		Investigator:       engine,
+		Investigations:     investigateStore(investigationStore),
+		InvestigationQueue: investigationQueue(investigationWorker),
 	})
 	if err != nil {
 		return err
@@ -321,6 +381,10 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		// bot configured from the console starts answering without a restart.
 		go notify.NewTelegramSupervisor(alertStore,
 			notify.NewTelegramSender(notify.TelegramOptions{}), runner, logger).Run(ctx)
+	}
+
+	if investigationWorker != nil {
+		go investigationWorker.Run(ctx)
 	}
 
 	listeners := []listener{{name: "api", server: newHTTPServer(cfg, cfg.API.Addr, apiHandler)}}
@@ -560,6 +624,50 @@ func apiIncidents(store *postgres.IncidentStore) api.Incidents {
 		return nil
 	}
 	return store
+}
+
+// The phase 19 typed-nil guards. A nil *postgres.InvestigationStore inside a
+// non-nil interface is not nil, and the API's absent-dependency checks are what
+// remove routes — so a control plane that failed to connect has to arrive as a
+// genuine nil interface rather than as a pointer that panics on first use.
+
+func investigateStore(store *postgres.InvestigationStore) api.Investigations {
+	if store == nil {
+		return nil
+	}
+	return store
+}
+
+func investigateHistory(store *postgres.InvestigationStore) investigate.History {
+	if store == nil {
+		return nil
+	}
+	return store
+}
+
+func investigateChanges(store investigateChangeLog) investigate.ChangeLog {
+	if store == nil {
+		return nil
+	}
+	return store
+}
+
+// investigateChangeLog is the shape rcaChanges already has, named here so the
+// nil guard above can take it without the caller asserting a type.
+type investigateChangeLog = rca.ChangeLog
+
+func investigateRegistry(store api.Registry) investigate.Registry {
+	if store == nil {
+		return nil
+	}
+	return store
+}
+
+func investigationQueue(worker *investigate.Worker) api.InvestigationQueue {
+	if worker == nil {
+		return nil
+	}
+	return worker
 }
 
 func alertingIncidents(store *postgres.IncidentStore) alerting.Incidents {

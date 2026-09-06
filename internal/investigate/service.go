@@ -299,3 +299,72 @@ func (e *Engine) Playbooks(ctx context.Context, service, environment string, win
 	}
 	return playbook.Match(e.playbookSignals(result, resources, counts), e.target), nil
 }
+
+// Anomalies runs the detectors over one service, or over the busiest few when
+// no service is named.
+//
+// The unnamed case is what the anomalies page opens with, and it is bounded
+// for the same reason the investigation's detection pass is: an estate of a
+// hundred services must not turn one page load into a hundred series reads.
+func (e *Engine) Anomalies(ctx context.Context, service, environment string, window model.TimeRange, allowed []string) ([]model.Anomaly, error) {
+	services := []string{service}
+	if service == "" {
+		summaries, err := e.telemetry.Services(ctx, model.ServiceFilter{
+			Range: window, Environment: environment, AllowedServices: allowed,
+		})
+		if err != nil {
+			return nil, err
+		}
+		// The busiest first: an anomaly on a service nobody calls is a fact
+		// nobody is looking for.
+		sort.SliceStable(summaries, func(i, j int) bool { return summaries[i].Calls > summaries[j].Calls })
+		services = services[:0]
+		for _, summary := range summaries {
+			if len(services) == maxAnalysedServices {
+				break
+			}
+			services = append(services, summary.Name)
+		}
+	}
+
+	resources, err := e.signals.Resources(ctx, model.SignalFilter{
+		Range: window, Environment: environment, Service: service, AllowedServices: allowed,
+	})
+	if err != nil {
+		// Saturation only ever promotes a severity; without it the anomalies
+		// are still real, they are simply less corroborated.
+		e.logger.Warn("investigate: resource metrics unavailable", "error", err)
+	}
+	return e.detect(ctx, Request{Range: window, Environment: environment, AllowedServices: allowed}, services, resources), nil
+}
+
+// Predictions extrapolates the error rate of the busiest services towards
+// total failure, and returns only the ones that reach it.
+func (e *Engine) Predictions(ctx context.Context, environment string, window model.TimeRange, allowed []string) ([]model.Prediction, error) {
+	summaries, err := e.telemetry.Services(ctx, model.ServiceFilter{
+		Range: window, Environment: environment, AllowedServices: allowed,
+	})
+	if err != nil {
+		return nil, err
+	}
+	sort.SliceStable(summaries, func(i, j int) bool { return summaries[i].Calls > summaries[j].Calls })
+
+	services := make([]string, 0, maxAnalysedServices)
+	for _, summary := range summaries {
+		if len(services) == maxAnalysedServices {
+			break
+		}
+		services = append(services, summary.Name)
+	}
+	return e.predictions(ctx, Request{Range: window, Environment: environment, AllowedServices: allowed}, services), nil
+}
+
+// Issues lists the error fingerprints of a window.
+//
+// It is a pass-through to the signal store rather than a method with logic,
+// and it exists so the API depends on one investigation interface instead of
+// on the storage layer directly — which is what lets the handlers be tested
+// against a fake.
+func (e *Engine) Issues(ctx context.Context, f model.IssueFilter) ([]model.Issue, error) {
+	return e.signals.Issues(ctx, f)
+}

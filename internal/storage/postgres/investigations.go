@@ -232,3 +232,18 @@ func sourceOrDefault(source string) string {
 		return investigate.SourceWorker
 	}
 }
+
+// InvestigatorLockKey is the advisory-lock key the investigation worker holds.
+//
+// A different constant from the evaluator's, and deliberately so: the two loops
+// are independent and either replica may hold either lock. Sharing one key
+// would mean the replica running alerting also had to be the one computing
+// investigations, and a slow investigation would then delay every alert.
+const InvestigatorLockKey int64 = 0x48454C494F5302 // "HELIOS" and the next purpose byte
+
+// InvestigatorLock is the lock this store's investigation worker should hold.
+// It hangs off the store for the same reason the evaluator's does: so a caller
+// cannot pick a key that collides with another lock.
+func (s *InvestigationStore) InvestigatorLock() *AdvisoryLock {
+	return NewAdvisoryLock(s.client, InvestigatorLockKey)
+}
