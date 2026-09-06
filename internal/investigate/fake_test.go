@@ -2,6 +2,7 @@ package investigate
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	"github.com/helios-io/helios/internal/causal"
@@ -120,7 +121,13 @@ func (r *fakeRegistry) Registry(context.Context, string) ([]model.ServiceRegistr
 }
 
 // fakeInvestigationStore is the worker's persistence.
+//
+// It is mutex-guarded because the Run test writes to it from the worker's own
+// goroutine while polling it from the test's: a real store is a database
+// handle and safe for concurrent use, and a fake that is not would fail the
+// race detector for a reason that says nothing about the code under test.
 type fakeInvestigationStore struct {
+	mu      sync.Mutex
 	saved   []Investigation
 	links   [][]Link
 	latest  map[int64]Investigation
@@ -133,6 +140,9 @@ func newFakeInvestigationStore() *fakeInvestigationStore {
 }
 
 func (s *fakeInvestigationStore) SaveInvestigation(_ context.Context, inv Investigation, links []Link) (Investigation, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
 	if s.saveErr != nil {
 		return Investigation{}, s.saveErr
 	}
@@ -145,10 +155,20 @@ func (s *fakeInvestigationStore) SaveInvestigation(_ context.Context, inv Invest
 }
 
 func (s *fakeInvestigationStore) LatestInvestigation(_ context.Context, incidentID int64) (Investigation, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
 	if inv, ok := s.latest[incidentID]; ok {
 		return inv, nil
 	}
 	return Investigation{}, model.ErrNotFound
+}
+
+// savedCount is the read a test may make while the worker is still running.
+func (s *fakeInvestigationStore) savedCount() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.saved)
 }
 
 // fakeIncidents is the worker's list of what to investigate.

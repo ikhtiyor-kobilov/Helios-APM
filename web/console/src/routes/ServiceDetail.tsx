@@ -9,6 +9,7 @@ import { useQueryState, useWindowResolver } from '../state/query'
 import { TimeSeriesChart } from '../charts/TimeSeriesChart'
 import type { ChartMarker } from '../charts/TimeSeriesChart'
 import { RootCausePanel } from '../rca/RootCausePanel'
+import { LatencyPanel } from '../analysis/LatencyPanel'
 import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
 import {
@@ -230,6 +231,11 @@ export function ServiceDetail() {
               />
             </ChartBody>
           </Panel>
+
+          {/* The distribution sits under the percentiles on purpose: p99 says
+              that something is slow, and the heatmap under it is where the
+              reader finds out which spans and what they have in common. */}
+          <LatencyPanel service={name} />
 
           <Panel title="Operations" subtitle="What this service was asked to do" flush>
             {operations.length === 0 ? (

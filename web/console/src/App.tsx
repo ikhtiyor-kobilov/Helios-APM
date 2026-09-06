@@ -10,6 +10,7 @@ import { ServiceMap } from './routes/ServiceMap'
 import { Traces } from './routes/Traces'
 import { Logs } from './routes/Logs'
 import { Metrics } from './routes/Metrics'
+import { Profiles } from './routes/Profiles'
 import { Changes } from './routes/Changes'
 import { Alerts } from './routes/Alerts'
 import { SLOs } from './routes/SLOs'
@@ -57,6 +58,7 @@ export function App() {
           <Route path="traces" element={<Traces />} />
           <Route path="logs" element={<Logs />} />
           <Route path="metrics" element={<Metrics />} />
+          <Route path="profiles" element={<Profiles />} />
           <Route path="changes" element={<Changes />} />
           <Route path="alerts" element={<Alerts />} />
           <Route path="slos" element={<SLOs />} />

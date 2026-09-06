@@ -1,0 +1,107 @@
+/* The latency heatmap.
+
+   A CSS grid rather than an SVG: every cell is a button, and the browser's own
+   focus, hover and keyboard handling are worth more here than the pixel
+   control an SVG would buy. The grid is what makes a cell reachable by tab,
+   which is how the exemplars behind it are reached without a mouse. */
+
+.heatmap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.heatmap-grid {
+  display: grid;
+  --heat-axis: 108px;
+  gap: 1px;
+  align-items: stretch;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.heatmap-axis {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: var(--sp-2);
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.heatmap-axis-corner {
+  border: 0;
+}
+
+.heatmap-cell {
+  min-height: 18px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  cursor: pointer;
+}
+
+.heatmap-cell:hover {
+  border-color: var(--line-strong);
+}
+
+.heatmap-cell:focus-visible {
+  outline: 2px solid var(--plasma-500);
+  outline-offset: 1px;
+}
+
+.heatmap-cell.is-selected {
+  border-color: var(--fg);
+}
+
+/* An empty band inside the distribution is a fact — a timeout, a cache — so it
+   is drawn as a slot rather than collapsed away. */
+.heatmap-cell-empty {
+  min-height: 18px;
+  background: var(--bg-base);
+  border-radius: var(--radius-xs);
+}
+
+.heatmap-tick {
+  padding-top: var(--sp-1);
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.heatmap-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+}
+
+.heatmap-legend-label {
+  color: var(--fg-faint);
+}
+
+.heatmap-legend-stop {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.heatmap-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+}
+
+.heatmap-swatch-error {
+  background: hsl(350 80% 55% / 0.7);
+}

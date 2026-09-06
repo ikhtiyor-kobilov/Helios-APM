@@ -1,0 +1,76 @@
+/*
+ * The profile page: pickers on one line, then the flamegraph, then the table.
+ *
+ * The three pickers sit together because they are one selection — a service
+ * alone names no profile, and a measurement without its profile type is
+ * meaningless — and stacking them would suggest three separate decisions.
+ */
+
+.profile-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp-4);
+}
+
+.profile-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+}
+
+.profile-field select {
+  min-width: 160px;
+  padding: 5px var(--sp-2);
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--fg);
+  font-size: var(--text-base);
+}
+
+.profile-samples {
+  padding-bottom: 6px;
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.profile-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.profile-note {
+  margin: 0 0 var(--sp-3);
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+}
+
+/* A frame is a function and a file:line. The location is dimmed and wraps to
+   its own line so the eye ranks by name and only reads the path when it has
+   decided which function it cares about. */
+.profile-frame {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.profile-frame-name {
+  overflow: hidden;
+  font-family: var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-frame-location {
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
