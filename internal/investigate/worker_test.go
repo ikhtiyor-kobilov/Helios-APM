@@ -196,7 +196,7 @@ func TestWorkerRunStops(t *testing.T) {
 
 	// Give it a tick or two, then stop.
 	deadline := time.After(2 * time.Second)
-	for len(store.saved) == 0 {
+	for store.savedCount() == 0 {
 		select {
 		case <-deadline:
 			cancel()

@@ -15,7 +15,8 @@ around the why:
 ## Status
 
 The original build sequence is complete, and the platform roadmap is under way:
-phases 0–14 are done — all three pillars are stored, correlated and queryable.
+phases 0–16 are done — all three pillars are stored, correlated and queryable,
+and profiles are the fourth.
 See [`docs/design/2026-08-30-helios-design.md`](docs/design/2026-08-30-helios-design.md)
 for the design behind it, [`docs/api.md`](docs/api.md) for the endpoint
 reference, and [`docs/operations.md`](docs/operations.md) for running, tuning
@@ -47,6 +48,7 @@ multi-tenancy each have a seam in the code, and none of them is half-finished.
 | 13 | SLOs, error budgets, burn-rate alerting | done |
 | 14 | Logs and metrics: the other two pillars, trace↔log correlation, patterns | done |
 | 15 | Incidents, timelines, postmortems, chart annotations | done |
+| 16 | Continuous profiling, latency heatmap, attribute diffing, tail sampling | done |
 
 ## Quick start
 
@@ -111,7 +113,7 @@ Twelve views, reading the API below:
 |------|---------------|
 | Services | the RED rollup per service, worst health first |
 | Service map | the discovered graph, drawn in WebGL2 |
-| Service detail | one service: throughput, errors and latency over time, its operations and its neighbours |
+| Service detail | one service: throughput, errors and latency over time, the latency heatmap with the traces and attributes behind a slow band, its operations and its neighbours |
 | Traces | the trace list, filterable by service and status |
 | Trace waterfall | one trace: every span in time and depth, with the attributes behind a slow or failed call |
 | Changes | the deploy and config timeline, grouped by day, filterable by kind |
@@ -119,6 +121,7 @@ Twelve views, reading the API below:
 | SLOs | every objective ranked by budget remaining, and the burndown behind one |
 | Logs | the stream with its volume histogram, and the patterns a million lines collapse into |
 | Metrics | a metric picker and one chart, broken down by any attribute the series carry |
+| Profiles | the flamegraph and the top functions of one measurement, off a single fetch |
 | Incidents | what is broken now, least handled first, and what nobody has taken |
 | Incident | one outage: the timeline, the frozen analysis, the write-up and the postmortem |
 

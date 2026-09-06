@@ -1,0 +1,92 @@
+/* The flamegraph.
+
+   Frames are absolutely positioned buttons inside one relative canvas: the
+   tree already carries each frame's extents as fractions of the root, so a
+   zoom is a change of two numbers per frame and never a re-layout. Percent
+   widths mean the picture reflows with the panel without a resize observer. */
+
+.flame {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.flame-trail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1);
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+}
+
+/* The separator is drawn by CSS rather than sat in the markup, so the trail
+   reads as one path to a screen reader instead of a list of slashes. */
+.flame-crumb + .flame-crumb::before {
+  content: '›';
+  margin-right: var(--sp-1);
+  color: var(--fg-faint);
+}
+
+.flame-crumb {
+  padding: 2px var(--sp-1);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: var(--plasma-300);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.flame-crumb:hover {
+  background: var(--bg-hover);
+}
+
+/* The last crumb is where the reader already is; it stays legible rather than
+   dimming to the usual disabled grey, because it is a label, not a dead
+   control. */
+.flame-crumb:disabled {
+  color: var(--fg);
+  cursor: default;
+}
+
+.flame-canvas {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.flame-frame {
+  position: absolute;
+  height: 19px;
+  padding: 0 4px;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-xs);
+  color: var(--fg);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 19px;
+  text-align: left;
+  white-space: nowrap;
+  /* The background is set inline: the hue carries depth, which only the
+     component knows. Everything else about a frame is the same everywhere. */
+}
+
+.flame-frame:hover {
+  filter: brightness(1.35);
+}
+
+.flame-frame:focus-visible {
+  outline: 2px solid var(--plasma-500);
+  outline-offset: -2px;
+}
+
+.flame-label {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

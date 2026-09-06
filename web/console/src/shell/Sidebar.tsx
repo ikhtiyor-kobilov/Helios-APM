@@ -22,7 +22,7 @@ interface Item {
   permission?: string
   /** Hidden when the instance does not store this pillar. Its routes are not
    *  registered at all, so the link would only ever reach a 404. */
-  pillar?: 'logs' | 'metrics'
+  pillar?: 'logs' | 'metrics' | 'profiles'
 }
 
 const items: Item[] = [
@@ -80,6 +80,18 @@ const items: Item[] = [
       <svg viewBox="0 0 16 16" aria-hidden="true">
         <path d="M1.8 12.4 5.4 7.6l3 2.6 5.8-6.6" />
         <path d="M1.8 14.2h12.4" />
+      </svg>
+    ),
+  },
+  {
+    to: '/profiles',
+    label: 'Profiles',
+    pillar: 'profiles',
+    icon: (
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <rect x="1.8" y="2.6" width="12.4" height="2.6" rx="1" />
+        <rect x="1.8" y="6.7" width="8.4" height="2.6" rx="1" />
+        <rect x="1.8" y="10.8" width="4.6" height="2.6" rx="1" />
       </svg>
     ),
   },

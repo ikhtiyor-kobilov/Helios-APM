@@ -1,0 +1,72 @@
+/* The latency panel: a heatmap, the traces behind one cell, and the diff that
+   explains them. The three stack rather than sit side by side — the reader
+   moves through them in order, and a three-column layout would ask them to
+   choose. */
+
+.latency-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+.latency-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--line-soft);
+}
+
+.latency-selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-3);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.latency-selection strong {
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.latency-failed {
+  color: var(--error);
+}
+
+.latency-exemplars h4,
+.latency-diff h4 {
+  margin: 0 0 var(--sp-2);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.latency-exemplars ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.latency-exemplars li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.latency-note {
+  margin: 0 0 var(--sp-2);
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+}

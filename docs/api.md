@@ -803,6 +803,89 @@ Summary and exponential histogram points are never stored. The receiver counts
 them and reports the count as OTLP partial success, so a sender learns the real
 size of the loss instead of believing an export succeeded.
 
+## Profiling
+
+Profiles are read with `telemetry:read` and written with `ingest:write`, and
+they are scoped by service on both sides: a key that may write two services'
+telemetry may not upload a third one's profile, because a forged profile is
+indistinguishable from a real one once it is stored.
+
+Every profile route is absent — 404 — when the instance has no profile store.
+
+### `POST /api/v1/ingest/profiles` — `ingest:write`
+
+Uploads one pprof file, gzipped or not, as the raw request body. Answers 202.
+
+| Parameter | Meaning |
+|---|---|
+| `service` | Required. Out of scope is a 403, not a silent accept. |
+| `env` | The environment, as everywhere else. |
+| `type` | `cpu`, `heap`, `goroutine`, `block`, `mutex`, … Defaults to `cpu`. |
+| `version` | The build the profile came from, for comparing two releases. |
+
+The type is a parameter and not read out of the payload: pprof records what was
+measured — a period type — and never the profiler's intent, so a heap file whose
+type was guessed as `cpu` would be summed with real CPU samples. The body is
+capped at 16 MiB, and the decoder caps the decompressed size again so a small
+upload cannot expand into a large one.
+
+### `GET /api/v1/profiles/types` — `telemetry:read`
+
+The catalogue: every (service, environment, profile type, sample type) that has
+samples in the window, with its unit, its sample count and when it was last
+seen. The console builds its pickers from this, so a picker can only ever ask a
+question the store can answer.
+
+### `GET /api/v1/profiles/flamegraph` — `telemetry:read`
+
+The merged stacks, heaviest first.
+
+| Parameter | Meaning |
+|---|---|
+| `from`, `to`, `env` | The window. |
+| `service` | Required — a flamegraph of every service at once is a picture of nothing. |
+| `type` | The profile type. |
+| `sample_type` | Which measurement inside it: a heap profile carries four, and summing `alloc_objects` with `alloc_space` is meaningless. |
+| `limit` | Stacks returned, heaviest first. |
+
+`total` is the sum over every matching stack, including the ones `limit` cut;
+`shown` and `truncated` describe what was actually sent. Percentages must be
+computed against `total`, or every frame in the picture inflates as soon as the
+tail is dropped.
+
+## Analysis
+
+The distribution of a window and what separates one part of it from another.
+Both routes are `telemetry:read`, scoped like traces, and absent when no
+analysis store is configured.
+
+### `GET /api/v1/analysis/heatmap` — `telemetry:read`
+
+Spans bucketed by time and by duration. Takes `from`, `to`, `env`, `service`,
+`operation`, `status` (`error` or `ok`), `step` and `exemplars`.
+
+Duration buckets are `floor(log10(duration_ns) * 2)` — two per decade — which is
+the resolution at which a bimodal latency distribution is visible without the
+grid becoming noise. Each cell carries its count, how many of them failed, and a
+sample of the trace IDs behind it, so a hump in the picture is one click from
+the traces that made it. `max_count` is computed server-side and the colour
+scale is built from it, so the legend and the grid cannot disagree.
+
+### `POST /api/v1/analysis/attributes` — `telemetry:read`
+
+Compares two populations of spans and ranks the attributes that separate them.
+
+It is a POST because the request carries two windows and two duration bands,
+which no query string stays readable through. `selection` and `baseline` each
+take `from`, `to`, `min_duration_ns`, `max_duration_ns` and `only_errors`; the
+usual `service`, `operation`, `env` and window apply to both.
+
+Rows are ranked by `|p_sel − p_base| × p_sel` — how different an attribute is,
+weighted by how much of the selection it actually covers, so a value present in
+two of a thousand slow spans cannot outrank one present in half of them. A value
+never seen in the baseline is smoothed to one hypothetical occurrence rather
+than reported with an infinite lift, which is unencodable in JSON anyway.
+
 ### `GET /api/v1/stream` — `telemetry:read`
 
 Live updates as server-sent events. One way, so SSE rather than a socket: the
