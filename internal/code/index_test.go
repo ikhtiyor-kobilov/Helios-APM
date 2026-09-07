@@ -2,6 +2,9 @@ package code
 
 import (
 	"context"
+	"reflect"
+	"sort"
+	"sync"
 	"testing"
 	"time"
 )
@@ -12,7 +15,17 @@ type fakeGit struct {
 	head    string
 	files   map[string]string
 	changed map[string][]FileChange
-	reads   int
+
+	// The indexer reads files from several goroutines, so the counter every
+	// caching test asserts on is guarded.
+	mu    sync.Mutex
+	reads int
+}
+
+func (g *fakeGit) readCount() int {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.reads
 }
 
 func (g *fakeGit) Resolve(context.Context, string) (string, error) { return g.head, nil }
@@ -34,10 +47,15 @@ func (g *fakeGit) ListFiles(context.Context, string) ([]string, error) {
 	for name := range g.files {
 		files = append(files, name)
 	}
+	// Sorted, because `git ls-tree` is: a fake that returned map order would
+	// make every assertion about the order of an index a coin toss.
+	sort.Strings(files)
 	return files, nil
 }
 func (g *fakeGit) ReadFile(_ context.Context, _, file string) ([]byte, error) {
+	g.mu.Lock()
 	g.reads++
+	g.mu.Unlock()
 	body, ok := g.files[file]
 	if !ok {
 		return nil, context.Canceled
@@ -130,8 +148,8 @@ func TestIndexerIncrementalRunTouchesOnlyChangedFiles(t *testing.T) {
 	if len(index.Files) != 2 {
 		t.Fatalf("files = %v, want only the changed ones", index.Files)
 	}
-	if git.reads != 2 {
-		t.Fatalf("read %d files, want 2", git.reads)
+	if git.readCount() != 2 {
+		t.Fatalf("read %d files, want 2", git.readCount())
 	}
 	// A deletion and a rename both have to remove the old path's facts, or the
 	// call graph keeps edges into a file that no longer exists.
@@ -179,5 +197,40 @@ func TestLookupResolvesRoutesSymbolsAndCallPaths(t *testing.T) {
 	}
 	if len(lookup.Callers("Charge")) == 0 {
 		t.Fatal("callers of Charge not indexed")
+	}
+}
+
+// The parallel path must produce exactly the index the sequential one does.
+// A run whose output depends on how many cores the box had is a run whose
+// findings cannot be compared across two commits.
+func TestIndexIsIdenticalWhateverTheWorkerCount(t *testing.T) {
+	sequential := NewIndexer(testTree())
+	sequential.Workers = 1
+	first, err := sequential.Index(context.Background(), validRepo(), "")
+	if err != nil {
+		t.Fatalf("index: %v", err)
+	}
+
+	parallel := NewIndexer(testTree())
+	parallel.Workers = 8
+	second, err := parallel.Index(context.Background(), validRepo(), "")
+	if err != nil {
+		t.Fatalf("index: %v", err)
+	}
+
+	if !reflect.DeepEqual(first.Files, second.Files) {
+		t.Fatalf("files differ:\n%v\n%v", first.Files, second.Files)
+	}
+	if !reflect.DeepEqual(first.Symbols, second.Symbols) {
+		t.Fatalf("symbols differ: %d vs %d", len(first.Symbols), len(second.Symbols))
+	}
+	if !reflect.DeepEqual(first.Relations, second.Relations) {
+		t.Fatalf("relations differ: %d vs %d", len(first.Relations), len(second.Relations))
+	}
+	if !reflect.DeepEqual(first.Findings, second.Findings) {
+		t.Fatalf("findings differ: %d vs %d", len(first.Findings), len(second.Findings))
+	}
+	if !reflect.DeepEqual(first.Routes, second.Routes) || !reflect.DeepEqual(first.Languages, second.Languages) {
+		t.Fatal("routes or languages differ")
 	}
 }

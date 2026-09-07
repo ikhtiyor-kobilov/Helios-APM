@@ -209,7 +209,25 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		// than merely indexed: without it there are symbols and no numbers
 		// beneath them, and the measured endpoints say so instead of
 		// answering zero.
-		codeIntel = code.NewService(postgres.NewCodeStore(pgClient)).WithRuntime(queries)
+		codeService := code.NewService(postgres.NewCodeStore(pgClient)).WithRuntime(queries)
+		// Indexing runs off the request thread. A full run of a monorepo is
+		// minutes of parsing, which is longer than any proxy between the
+		// console and this process will hold a connection open, and one
+		// repository at a time is what keeps a re-index from starving the API
+		// it shares a process with.
+		indexPool, err := code.NewPool(code.PoolOptions{
+			Run: func(ctx context.Context, job code.IndexJob) error {
+				_, err := codeService.Index(ctx, job.RepositoryID, job.Full)
+				return err
+			},
+			Logger: logger,
+		})
+		if err != nil {
+			return err
+		}
+		indexPool.Start(ctx)
+		defer indexPool.Close()
+		codeIntel = codeService.WithQueue(indexPool)
 		views = postgres.NewViewStore(pgClient)
 		sloStore = postgres.NewSLOStore(pgClient)
 		sloObjectives = sloStore

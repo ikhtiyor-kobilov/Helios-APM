@@ -49,6 +49,11 @@ type Service struct {
 	// with no telemetry attached, and the measured endpoints say so rather
 	// than answering zero.
 	runtime Runtime
+	// queue is where an indexing run is handed off to, so a parse that takes
+	// minutes does not happen on an HTTP request's goroutine. Optional: a
+	// deployment without one indexes synchronously, which is what the tests
+	// and the CLI do.
+	queue Queue
 
 	mu     sync.RWMutex
 	cached map[int64]*cachedLookup
@@ -414,4 +419,30 @@ func (s *Service) TimeoutBudgetMS(ctx context.Context, service, connectionType s
 	}
 	ms, ok := lookup.MaxBudgetMS(callKindOf(connectionType))
 	return ms, ok, nil
+}
+
+// WithQueue attaches the indexing queue. Without one, SubmitIndex refuses
+// rather than running a parse of a monorepo on the caller's goroutine.
+func (s *Service) WithQueue(queue Queue) *Service {
+	s.queue = queue
+	return s
+}
+
+// SubmitIndex hands a repository to the indexing queue.
+//
+// The repository is checked and marked before the queue is touched, so the
+// caller learns immediately that the identifier is wrong, and the console
+// polling the repository sees "indexing" from the moment the request returns
+// rather than whenever a worker happens to pick the job up.
+func (s *Service) SubmitIndex(ctx context.Context, id int64, full bool) error {
+	if s.queue == nil {
+		return ErrNoQueue
+	}
+	if _, err := s.store.Repository(ctx, id); err != nil {
+		return err
+	}
+	if err := s.store.SetIndexingStatus(ctx, id, StatusIndexing, ""); err != nil {
+		return err
+	}
+	return s.queue.Submit(IndexJob{RepositoryID: id, Full: full})
 }

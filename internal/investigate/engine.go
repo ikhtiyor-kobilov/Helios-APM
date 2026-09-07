@@ -312,6 +312,8 @@ func (e *Engine) Investigate(ctx context.Context, req Request) (Investigation, e
 		result.RootCause = &top
 	}
 
+	noteUniformLatency(&result, resources, counts)
+
 	// 10. How bad, 11. what to do, 12. how to say it.
 	result.Severity = e.grade(ctx, req, result, counts)
 	signals := e.playbookSignals(result, resources, counts, e.baselineErrorRate(ctx, req, result))

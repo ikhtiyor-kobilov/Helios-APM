@@ -159,6 +159,36 @@ func (s *Server) handleIndexRepository(w http.ResponseWriter, r *http.Request) e
 		return err
 	}
 	full := r.URL.Query().Get("mode") == "full"
+
+	// Queued rather than run here, when the caller asks for it and the
+	// deployment has a queue. A full run of a monorepo is minutes of parsing,
+	// and minutes is longer than every proxy between this handler and the
+	// browser is willing to hold a connection open. The repository's own
+	// indexing_status is what the console then polls.
+	if r.URL.Query().Get("async") == "true" {
+		err := s.codeIntel.SubmitIndex(r.Context(), id, full)
+		switch {
+		case errors.Is(err, code.ErrNoQueue):
+			// Falls through to the synchronous path: an instance without a
+			// queue still indexes, and refusing would be a worse answer than
+			// the one this endpoint has always given.
+		case errors.Is(err, code.ErrAlreadyQueued):
+			writeJSON(w, http.StatusAccepted, map[string]any{"status": "already_queued", "repository_id": id})
+			return nil
+		case errors.Is(err, code.ErrQueueFull):
+			return &httpError{
+				status:  http.StatusServiceUnavailable,
+				code:    codeUnavailable,
+				message: "the indexing queue is full; try again once a run finishes",
+			}
+		case err != nil:
+			return repositoryError(id, err)
+		default:
+			writeJSON(w, http.StatusAccepted, map[string]any{"status": "queued", "repository_id": id})
+			return nil
+		}
+	}
+
 	index, err := s.codeIntel.Index(r.Context(), id, full)
 	if err != nil {
 		return repositoryError(id, err)
@@ -530,6 +560,10 @@ type CodeIntelligence interface {
 	CreateRepository(ctx context.Context, repo code.Repository) (code.Repository, error)
 	DeleteRepository(ctx context.Context, id int64) error
 	Index(ctx context.Context, id int64, full bool) (code.Index, error)
+	// SubmitIndex hands a run to the indexing queue instead of running it on
+	// this request's goroutine. It returns code.ErrNoQueue when the
+	// deployment has none, and the handler falls back to the synchronous run.
+	SubmitIndex(ctx context.Context, id int64, full bool) error
 	Symbols(ctx context.Context, id int64, file string) ([]code.Symbol, error)
 	Routes(ctx context.Context, id int64) ([]code.Route, error)
 	Findings(ctx context.Context, filter code.FindingFilter) ([]code.Finding, error)

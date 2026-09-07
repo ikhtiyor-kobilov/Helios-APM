@@ -475,3 +475,44 @@ func TestIncidentCode_UnmappedServiceIsNotFound(t *testing.T) {
 		t.Fatalf("status = %d, want 404", rec.Code)
 	}
 }
+
+// A run that takes minutes cannot be held open by an HTTP request. Asked for
+// asynchronously it is queued, answered 202, and polled through the
+// repository's own indexing status.
+func TestRepositories_AsyncIndexIsQueued(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "editor@example.com", auth.RoleEditor)
+
+	rec := request(t, h.handler, http.MethodPost,
+		"/api/v1/repositories/1/index?async=true&mode=full", "", withSession(token, csrf))
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+	if len(h.codeIntel.queued) != 1 || h.codeIntel.queued[0].RepositoryID != 1 || !h.codeIntel.queued[0].Full {
+		t.Fatalf("queued = %+v", h.codeIntel.queued)
+	}
+	// Queued means not indexed here: the whole point is that the request
+	// returned before any parsing happened.
+	if len(h.codeIntel.indexed) != 0 {
+		t.Fatalf("the request indexed anyway: %v", h.codeIntel.indexed)
+	}
+
+	// An instance with no queue still indexes, synchronously, rather than
+	// refusing an endpoint that has always worked.
+	h.codeIntel.noQueue = true
+	rec = request(t, h.handler, http.MethodPost,
+		"/api/v1/repositories/1/index?async=true", "", withSession(token, csrf))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+	if len(h.codeIntel.indexed) != 1 {
+		t.Fatalf("the fallback did not index: %v", h.codeIntel.indexed)
+	}
+
+	// An unknown repository is a 404 whichever path it takes.
+	rec = request(t, h.handler, http.MethodPost,
+		"/api/v1/repositories/404/index?async=true", "", withSession(token, csrf))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("status = %d", rec.Code)
+	}
+}

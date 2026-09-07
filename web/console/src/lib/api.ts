@@ -2384,20 +2384,39 @@ export function deleteRepository(id: number): Promise<void> {
   return apiDelete<void>(`/repositories/${id}`)
 }
 
-/** Indexing is synchronous on the server: a full run of a large repository is
- *  minutes, so the caller has to keep its spinner up rather than poll. */
-export function indexRepository(
-  id: number,
-  mode: 'full' | 'incremental' = 'incremental',
-): Promise<{
+/** The finished run, when the server indexed it here and now. */
+export interface IndexRunSummary {
   commit: string
   mode: string
   files_indexed: number
   files_skipped: number
   symbols: number
   findings: number
-}> {
-  return apiPost(`/repositories/${id}/index`, {}, { params: { mode } })
+}
+
+/** The accepted run, when the server put it on its indexing queue. A full run
+ *  of a large repository is minutes, which is longer than any proxy in front
+ *  of the API will hold a connection open, so the repository's own status is
+ *  what says when it finished. */
+export interface IndexRunQueued {
+  status: 'queued' | 'already_queued'
+  repository_id: number
+}
+
+export type IndexRunResult = IndexRunSummary | IndexRunQueued
+
+export function isQueuedRun(result: IndexRunResult): result is IndexRunQueued {
+  return 'status' in result
+}
+
+/** Asks for an indexing run. An instance with a queue answers immediately and
+ *  indexes in the background; one without still runs it inline and answers
+ *  with the summary, so both shapes have to be handled. */
+export function indexRepository(
+  id: number,
+  mode: 'full' | 'incremental' = 'incremental',
+): Promise<IndexRunResult> {
+  return apiPost(`/repositories/${id}/index`, {}, { params: { mode, async: 'true' } })
 }
 
 export function getCodeHotspots(

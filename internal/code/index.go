@@ -3,8 +3,10 @@ package code
 import (
 	"context"
 	"fmt"
+	"runtime"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -71,6 +73,120 @@ type Indexer struct {
 	MaxFileBytes int
 	// MaxFiles bounds a full run. Zero means unbounded.
 	MaxFiles int
+	// Workers is how many files are read and parsed at once.
+	//
+	// Parsing is the whole cost of a run — reading a blob out of Git, building
+	// a syntax tree, walking it, running every rule over the result — and all
+	// of it is per-file and independent. One goroutine per core is the
+	// difference between indexing a monorepo in a minute and in eight.
+	//
+	// Zero means the default below. The output does not depend on this number:
+	// results are merged in the order the files were listed, so two runs of
+	// the same commit with different worker counts produce identical indexes.
+	Workers int
+}
+
+// defaultWorkers is how many files are parsed at once when nothing says.
+//
+// Capped rather than simply NumCPU: the indexer shares its process with the
+// API and the investigation worker, and a full run of a monorepo that pins
+// every core is a full run that makes the console it was launched from
+// unresponsive.
+func defaultWorkers() int {
+	workers := runtime.NumCPU()
+	if workers > 8 {
+		workers = 8
+	}
+	if workers < 1 {
+		workers = 1
+	}
+	return workers
+}
+
+// parsedFile is one file's outcome, kept with its position so the merge is in
+// the order the repository was listed rather than the order the workers
+// happened to finish.
+type parsedFile struct {
+	file     string
+	facts    FileFacts
+	findings []Finding
+	err      error
+	// skipped marks a file that was read but not indexed: unreadable, or
+	// larger than the size bound.
+	skipped bool
+}
+
+// parseFiles reads and parses every candidate, Workers at a time.
+//
+// This is the seam the single-node ceiling has to move through. Today the pool
+// is goroutines in this process; a distributed indexer replaces this one
+// function with a dispatch to workers elsewhere, and everything above it —
+// the merge, the ordering, the incremental contract — is unchanged.
+func (ix *Indexer) parseFiles(ctx context.Context, commit string, files []string, rules RuleConfig) ([]parsedFile, error) {
+	results := make([]parsedFile, len(files))
+	workers := ix.Workers
+	if workers <= 0 {
+		workers = defaultWorkers()
+	}
+	if workers > len(files) {
+		workers = len(files)
+	}
+	if workers <= 1 {
+		for i, file := range files {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			results[i] = ix.parseOne(ctx, commit, file, rules)
+		}
+		return results, nil
+	}
+
+	positions := make(chan int)
+	var wg sync.WaitGroup
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for position := range positions {
+				if ctx.Err() != nil {
+					return
+				}
+				results[position] = ix.parseOne(ctx, commit, files[position], rules)
+			}
+		}()
+	}
+	for i := range files {
+		if ctx.Err() != nil {
+			break
+		}
+		positions <- i
+	}
+	close(positions)
+	wg.Wait()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return results, nil
+}
+
+// parseOne reads a file at a commit and parses it. It never returns an error
+// that ends the run: a file that cannot be read or parsed is one file's worth
+// of missing facts.
+func (ix *Indexer) parseOne(ctx context.Context, commit, file string, rules RuleConfig) parsedFile {
+	src, err := ix.Git.ReadFile(ctx, commit, file)
+	if err != nil {
+		// A file listed in the tree that cannot be read is a symlink, a
+		// submodule or a deleted path in a race. None is fatal to the run.
+		return parsedFile{file: file, skipped: true}
+	}
+	if ix.MaxFileBytes > 0 && len(src) > ix.MaxFileBytes {
+		return parsedFile{file: file, skipped: true}
+	}
+	facts, err := Parse(file, src)
+	if err != nil {
+		return parsedFile{file: file, err: err}
+	}
+	return parsedFile{file: file, facts: facts, findings: Analyze(facts, rules)}
 }
 
 // NewIndexer returns an indexer with the shipped defaults.
@@ -141,48 +257,51 @@ func (ix *Indexer) Index(ctx context.Context, repo Repository, previousCommit st
 	if rules.Rules == nil {
 		rules = DefaultRuleConfig()
 	}
-	languages := map[Language]int{}
-	parsed := 0
+
+	// Which files this run will parse, decided before any of them is read.
+	//
+	// The bound is applied here rather than inside the loop because the loop
+	// no longer runs in one goroutine: "the first MaxFiles indexable files" is
+	// an answer that must not depend on which worker finished first.
+	candidates := make([]string, 0, len(files))
 	for _, file := range files {
-		if err := ctx.Err(); err != nil {
-			return index, err
-		}
 		if !Indexable(file) {
 			index.FilesSkipped++
 			continue
 		}
-		if ix.MaxFiles > 0 && parsed >= ix.MaxFiles {
+		if ix.MaxFiles > 0 && len(candidates) >= ix.MaxFiles {
 			index.FilesSkipped++
 			continue
 		}
-		src, err := ix.Git.ReadFile(ctx, head, file)
-		if err != nil {
-			// A file listed in the tree that cannot be read is a symlink, a
-			// submodule or a deleted path in a race. None is fatal to the run.
-			index.FilesSkipped++
-			continue
-		}
-		if ix.MaxFileBytes > 0 && len(src) > ix.MaxFileBytes {
-			index.FilesSkipped++
-			continue
-		}
-		facts, err := Parse(file, src)
-		if err != nil {
+		candidates = append(candidates, file)
+	}
+
+	parsedFiles, err := ix.parseFiles(ctx, head, candidates, rules)
+	if err != nil {
+		return index, err
+	}
+
+	languages := map[Language]int{}
+	for _, parsed := range parsedFiles {
+		if parsed.err != nil {
 			// A parse failure is one file's worth of missing facts, not a
 			// failed index. It is recorded so a repository that stops being
 			// understood is visible.
-			index.Errors = append(index.Errors, fmt.Sprintf("%s: %v", file, err))
+			index.Errors = append(index.Errors, fmt.Sprintf("%s: %v", parsed.file, parsed.err))
 			index.FilesSkipped++
 			continue
 		}
-		parsed++
-		languages[facts.Language]++
-		index.Files = append(index.Files, file)
-		index.Symbols = append(index.Symbols, facts.Symbols...)
-		index.Relations = append(index.Relations, facts.Relations()...)
-		index.Routes = append(index.Routes, facts.Routes...)
-		index.Findings = append(index.Findings, Analyze(facts, rules)...)
-		index.Budgets = append(index.Budgets, facts.Budgets()...)
+		if parsed.skipped {
+			index.FilesSkipped++
+			continue
+		}
+		languages[parsed.facts.Language]++
+		index.Files = append(index.Files, parsed.file)
+		index.Symbols = append(index.Symbols, parsed.facts.Symbols...)
+		index.Relations = append(index.Relations, parsed.facts.Relations()...)
+		index.Routes = append(index.Routes, parsed.facts.Routes...)
+		index.Findings = append(index.Findings, parsed.findings...)
+		index.Budgets = append(index.Budgets, parsed.facts.Budgets()...)
 	}
 
 	index.Languages = rankLanguages(languages)

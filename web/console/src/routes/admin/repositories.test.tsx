@@ -123,6 +123,29 @@ describe('repositories', () => {
     expect(screen.getByText(/ffee0099/)).toBeInTheDocument()
   })
 
+  it('follows a queued run instead of holding the button open', async () => {
+    // The run is queued, and the list that comes back shows it running: the
+    // screen has to report the queue rather than an empty summary.
+    stub([
+      { match: '/repositories/1/index', method: 'POST', status: 202, body: {
+        status: 'queued', repository_id: 1,
+      } },
+      { match: '/repositories', method: 'GET', body: {
+        repositories: [{ ...REPO, status: 'indexing' }],
+      } },
+    ])
+    renderPage()
+
+    await screen.findByText('orders')
+    await userEvent.click(screen.getByRole('button', { name: 'Index' }))
+
+    expect(await screen.findByText(/indexing queued/)).toBeInTheDocument()
+    // Queued asynchronously: the request must carry the flag, or the server
+    // would parse the repository on the request thread as before.
+    const post = calls.find((call) => call.method === 'POST')
+    expect(post?.url).toContain('async=true')
+  })
+
   it('says a repository has never been indexed rather than showing nothing', async () => {
     stub([
       { match: '/repositories', method: 'GET', body: {

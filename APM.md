@@ -14,49 +14,24 @@ selected, competing candidates, blast radius, next actions.
 
 ## 1. Still open
 
-### 1.1 The caller's timeout budget is never read from telemetry
+### 1.1 Repository indexing is bounded by one node's disk
 
-`playbook.Signals.TimeoutNS` is the client's configured timeout, and nothing
-populates it. The `DEPENDENCY_TIMEOUT` rule's strongest condition — "the
-dependency's p99 exceeds the caller's own timeout" — is therefore always
-unevaluable, and the rule matches on its weaker conditions alone.
+`internal/code` indexes a working tree on the instance's own disk, and that has
+not changed: a repository per service across a hundred-service estate is
+bounded by how much of them one filesystem holds.
 
-The number exists in two places and neither reaches the rule:
+The throughput half of this is closed. A run parses its files in parallel
+(`Indexer.Workers`, capped so a re-index cannot starve the API beside it), the
+incremental path keeps steady-state cost proportional to what changed, and
+indexing no longer happens on the request's goroutine: `code.Queue` is the
+seam, `code.Pool` the in-process implementation, and `POST
+/api/v1/repositories/{id}/index?async=true` queues rather than blocks.
 
-- the source, via `code.Prove` (`internal/code/correlate.go`), which already
-  reports `LocalTimeoutMS` for a proven location;
-- the span, when an instrumentation happens to export the budget as an
-  attribute, which most do not.
-
-Closing it means the investigate engine reading the code layer, which it does
-not depend on today. That dependency is the actual decision to make: either
-`investigate` gains an optional code-intelligence port, or the playbook is
-matched a second time at the API boundary where both are already in hand.
-
-Do not fabricate a default. A rule that assumes a three-second budget will
-accuse a batch job that legitimately waits a minute.
-
-### 1.2 A uniform latency rise has no nameable root cause
-
-Scenario 13 of the failure suite (`network latency increase`) asserts only the
-negative: with every edge slower, no errors anywhere and nothing saturated, the
-engine must not diagnose a connection pool or a slow query. It cannot name the
-network, because nothing in the telemetry measures it — there is no host,
-link or DNS signal in the pipeline.
-
-The honest options are to leave it as it is (an explained latency incident with
-no root-cause candidate) or to ingest a network-level signal and make it a
-component like any other. The second is a new telemetry source, not an
-algorithm change.
-
-### 1.3 Repository indexing is single-node
-
-`internal/code` indexes a working tree on the instance's own disk. A repository
-per service across a hundred-service estate is bounded by that disk and by one
-process's parse throughput. The incremental path (`ModeIncremental`, diff since
-the indexed commit) keeps steady-state cost proportional to what changed, so
-this is a scale ceiling rather than a defect — but it is a real one, and the
-seam to move indexing to a worker pool has not been cut.
+What is left is genuinely distribution — the working trees themselves. Moving
+indexing to another machine means replacing `Pool` with a dispatcher and giving
+those machines the repositories, which is shared storage or a clone per worker.
+The interface above it does not change; the operational story does, so it waits
+for an estate that needs it.
 
 ---
 
@@ -81,6 +56,17 @@ instructs. `traces`, `deployments` and `git` are not separate endpoints:
 the correlated deploys, and `/api/v1/incidents/{id}/code` carries the Git join.
 Splitting them would mean four round trips for one page.
 
+**A uniform latency rise is explained, not blamed** (was an open gap). When
+every measured path slows by the same factor, with no errors and nothing
+saturated, the investigation adds a note saying so: no component stands out,
+the candidates are separated by which anomaly was confirmed first rather than
+by evidence, and nothing in this telemetry measures the network, the hosts or
+DNS. The note is deliberately not a candidate — "the network" with nothing
+behind it is a shrug wearing a diagnosis's clothes, and rule 1 below forbids
+it. Naming it for real needs a network-level signal ingested as a component
+like any other, which is a new telemetry source rather than an algorithm
+change. `uniformLatencyRise` in `internal/investigate/timeout.go`.
+
 **No generic health score as the primary indicator** (spec §45, honoured).
 SLOs and error budgets lead; `/services/{name}/health` exists and is
 supplementary, with its factors exposed.
@@ -97,6 +83,7 @@ For anyone extending it, the map rather than the specification:
 | Classification, fingerprinting, first bad event, causal graph, scoring, blast radius, grouping, DNA, prediction, what-if, similarity, redaction | `internal/causal` |
 | Pipeline: projection → detection → graph → score → playbook → explanation | `internal/investigate` |
 | Deterministic playbooks and safe command generation | `internal/playbook` |
+| The caller's timeout budget: span attributes, then the indexed source | `internal/investigate/timeout.go`, `internal/code/timeout.go` |
 | Repository connector, indexer, AST/IR, call graph, endpoint and runtime mapping, hotspots, Git correlation, static rules, proofs | `internal/code` |
 | Incident-engineering queries (issues, events, coverage, counts, resources) | `internal/storage/clickhouse/signals.go` |
 | Incident centre, investigation view, root cause panel, time machine, trace replay, code panel | `web/console/src/{incident,rca,trace,code}` |
