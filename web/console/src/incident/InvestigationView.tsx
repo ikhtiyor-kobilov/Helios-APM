@@ -14,6 +14,7 @@ import type {
 import { useAuth } from '../auth/AuthProvider'
 import { useResource } from '../hooks/useResource'
 import { EmptyState, ErrorState, Panel, Pill, Spinner } from '../ui/primitives'
+import { Explain } from '../ui/Explain'
 import { formatClock, formatCount, formatDurationNs, formatRelative, shortId } from '../lib/format'
 import { chainSteps, cursorAt, focusServices, sectionsFor, splitAtCursor } from './investigation'
 import { CodePanel } from '../code/CodePanel'
@@ -236,6 +237,7 @@ function CandidateCard({
           {candidate.score.toFixed(1)}
         </span>
         <span className="candidate-label">{candidate.score_label}</span>
+        <Explain term="rootCauseScore" />
       </header>
       <p className="candidate-summary">{candidate.summary}</p>
       {candidate.change && (

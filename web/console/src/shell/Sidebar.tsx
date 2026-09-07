@@ -3,6 +3,7 @@ import { NavLink, useLocation } from 'react-router'
 
 import { useAuth } from '../auth/AuthProvider'
 import { useQueryState } from '../state/query'
+import { useT } from '../i18n/I18nProvider'
 
 /*
  * Navigation keeps the query string.
@@ -14,7 +15,10 @@ import { useQueryState } from '../state/query'
 
 interface Item {
   to: string
-  label: string
+  /** A catalogue key, not a label: the navigation is the first thing a
+   *  non-English operator reads, and a hard-coded string here would leave the
+   *  rest of a translated console reachable only through English menus. */
+  labelKey: string
   icon: ReactNode
   end?: boolean
   /** Hidden from a principal that does not hold this. The API refuses too;
@@ -28,7 +32,7 @@ interface Item {
 const items: Item[] = [
   {
     to: '/',
-    label: 'Services',
+    labelKey: 'nav.services',
     end: true,
     icon: (
       <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -40,7 +44,7 @@ const items: Item[] = [
   },
   {
     to: '/map',
-    label: 'Service map',
+    labelKey: 'nav.map',
     icon: (
       <svg viewBox="0 0 16 16" aria-hidden="true">
         <path d="M4.6 5.6L11 3.4M4.9 8.6l6.1 3.2M12 5.4v5" />
@@ -53,7 +57,7 @@ const items: Item[] = [
   },
   {
     to: '/traces',
-    label: 'Traces',
+    labelKey: 'nav.traces',
     icon: (
       <svg viewBox="0 0 16 16" aria-hidden="true">
         <rect x="1.8" y="3" width="10" height="2.4" rx="1.2" />
@@ -64,7 +68,7 @@ const items: Item[] = [
   },
   {
     to: '/logs',
-    label: 'Logs',
+    labelKey: 'nav.logs',
     pillar: 'logs',
     icon: (
       <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -74,7 +78,7 @@ const items: Item[] = [
   },
   {
     to: '/metrics',
-    label: 'Metrics',
+    labelKey: 'nav.metrics',
     pillar: 'metrics',
     icon: (
       <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -85,7 +89,7 @@ const items: Item[] = [
   },
   {
     to: '/profiles',
-    label: 'Profiles',
+    labelKey: 'nav.profiles',
     pillar: 'profiles',
     icon: (
       <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -97,7 +101,7 @@ const items: Item[] = [
   },
   {
     to: '/changes',
-    label: 'Changes',
+    labelKey: 'nav.changes',
     icon: (
       <svg viewBox="0 0 16 16" aria-hidden="true">
         <path d="M8 1.8v12.4" />
@@ -108,7 +112,7 @@ const items: Item[] = [
   },
   {
     to: '/alerts',
-    label: 'Alerts',
+    labelKey: 'nav.alerts',
     permission: 'alerts:read',
     icon: (
       <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -119,7 +123,7 @@ const items: Item[] = [
   },
   {
     to: '/incidents',
-    label: 'Incidents',
+    labelKey: 'nav.incidents',
     permission: 'incidents:read',
     icon: (
       <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -130,7 +134,7 @@ const items: Item[] = [
   },
   {
     to: '/slos',
-    label: 'SLOs',
+    labelKey: 'nav.slos',
     permission: 'slo:read',
     icon: (
       <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -141,7 +145,7 @@ const items: Item[] = [
   },
   {
     to: '/setup',
-    label: 'Quick setup',
+    labelKey: 'nav.setup',
     icon: (
       <svg viewBox="0 0 16 16" aria-hidden="true">
         <path d="M8 1.6v3.2M8 11.2v3.2M1.6 8h3.2M11.2 8h3.2" />
@@ -151,7 +155,7 @@ const items: Item[] = [
   },
   {
     to: '/admin',
-    label: 'Administration',
+    labelKey: 'nav.admin',
     permission: 'users:read',
     icon: (
       <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -164,6 +168,7 @@ const items: Item[] = [
 ]
 
 export function Sidebar() {
+  const t = useT()
   const { search } = useLocation()
   const { can } = useAuth()
   const { health } = useQueryState()
@@ -189,17 +194,14 @@ export function Sidebar() {
               className={({ isActive }) => (isActive ? 'nav-item nav-item-active' : 'nav-item')}
             >
               <span className="nav-icon">{item.icon}</span>
-              {item.label}
+              {t(item.labelKey)}
             </NavLink>
           </li>
         ))}
       </ul>
 
       <div className="nav-footer">
-        <p className="nav-note">
-          Root cause analysis sits on each service page. Quick setup issues an
-          ingest key and says whether the first span arrived.
-        </p>
+        <p className="nav-note">{t('nav.note')}</p>
       </div>
     </nav>
   )

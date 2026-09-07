@@ -9,6 +9,7 @@ import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { formatClock, formatCount, formatDurationNs, shortId } from '../lib/format'
+import { useT } from '../i18n/I18nProvider'
 import './routes.css'
 
 /*
@@ -22,6 +23,7 @@ import './routes.css'
 const LIMITS = [50, 100, 200, 500]
 
 export function Traces() {
+  const t = useT()
   const resolveWindow = useWindowResolver()
   const { range, env, refresh, services } = useQueryState()
   const [params, setParams] = useSearchParams()
@@ -214,10 +216,7 @@ export function Traces() {
         ) : traces.error ? (
           <ErrorState error={traces.error} onRetry={traces.reload} />
         ) : rows.length === 0 ? (
-          <EmptyState
-            title="No traces matched"
-            hint="Only sampled traces are stored. Widen the window or relax the filters."
-          />
+          <EmptyState title={t('empty.traces.title')} hint={t('empty.traces.hint')} />
         ) : (
           <DataTable
             caption="Traces matching the current filters"

@@ -4,6 +4,7 @@ import { ApiError, getIncidentCode } from '../lib/api'
 import type { CodeDiagnosis, CodeHotspot, CodeProof } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { EmptyState, ErrorState, Panel, Pill, Spinner } from '../ui/primitives'
+import { Explain } from '../ui/Explain'
 import { formatCount, formatDurationNs, formatRelative } from '../lib/format'
 import {
   failureRate,
@@ -120,6 +121,7 @@ function ReadyPanel({ analysis }: { analysis: CodeAnalysis }) {
           <section key={group.id} className="code-group">
             <h4 className="code-group__title">
               {group.label}
+              {group.id === 'measured' || group.id === 'confirmed' ? <Explain term="hotspot" /> : null}
               <span className="code-group__note">{group.note}</span>
             </h4>
             <ul className="code-group__list">

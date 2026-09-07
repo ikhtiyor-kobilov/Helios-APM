@@ -8,6 +8,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { useResource } from '../hooks/useResource'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { formatClock, formatRelative } from '../lib/format'
+import { useT } from '../i18n/I18nProvider'
 import { IncidentCenter } from '../incident/IncidentCenter'
 import './incidents.css'
 
@@ -40,6 +41,7 @@ export function formatDuration(seconds: number): string {
 }
 
 export function Incidents() {
+  const t = useT()
   const { can } = useAuth()
   const [showResolved, setShowResolved] = useState(false)
   const [declaring, setDeclaring] = useState(false)
@@ -132,8 +134,8 @@ export function Incidents() {
           <ErrorState error={incidents.error} onRetry={incidents.reload} />
         ) : rows.length === 0 ? (
           <EmptyState
-            title={showResolved ? 'No incidents yet' : 'Nothing is broken'}
-            hint="An alert that starts firing opens one automatically."
+            title={showResolved ? t('empty.incidents.none') : t('empty.incidents.title')}
+            hint={t('empty.incidents.hint')}
           />
         ) : (
           <ul className="incident-list">

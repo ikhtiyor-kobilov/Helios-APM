@@ -129,7 +129,7 @@ describe('the incident list', () => {
       </MemoryRouter>,
     )
 
-    await screen.findByText('Nothing is broken')
+    await screen.findByText('No incident is open')
     expect(screen.queryByRole('button', { name: 'Declare incident' })).toBeNull()
   })
 
