@@ -202,7 +202,11 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		alertStore = postgres.NewAlertStore(pgClient)
 		incidentStore = postgres.NewIncidentStore(pgClient)
 		investigationStore = postgres.NewInvestigationStore(pgClient)
-		codeIntel = code.NewService(postgres.NewCodeStore(pgClient))
+		// The telemetry store is what makes the code endpoints measured rather
+		// than merely indexed: without it there are symbols and no numbers
+		// beneath them, and the measured endpoints say so instead of
+		// answering zero.
+		codeIntel = code.NewService(postgres.NewCodeStore(pgClient)).WithRuntime(queries)
 		sloStore = postgres.NewSLOStore(pgClient)
 		sloObjectives = sloStore
 

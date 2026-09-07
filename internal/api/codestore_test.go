@@ -29,6 +29,10 @@ type memoryCodeIntel struct {
 	commits     []code.Commit
 	hunks       []code.Hunk
 	locateError error
+
+	lastAnalyze  code.AnalyzeRequest
+	lastProve    code.ProveRequest
+	analyzeError error
 }
 
 func newMemoryCodeIntel() *memoryCodeIntel {
@@ -174,4 +178,51 @@ func (m *memoryCodeIntel) failLocate() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.locateError = fmt.Errorf("%w: checkout", code.ErrNotConfigured)
+}
+
+func (m *memoryCodeIntel) Analyze(_ context.Context, request code.AnalyzeRequest) (code.Analysis, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.lastAnalyze = request
+	if m.analyzeError != nil {
+		return code.Analysis{}, m.analyzeError
+	}
+	return code.Analysis{
+		Repository: m.repositories[1], Service: request.Service,
+		From: request.From, To: request.To,
+		Hotspots:  m.hotspots,
+		Diagnoses: code.Combine(m.hotspots, m.findings, nil),
+	}, nil
+}
+
+func (m *memoryCodeIntel) ProveLocation(_ context.Context, request code.ProveRequest) (code.Proof, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.lastProve = request
+	if m.analyzeError != nil {
+		return code.Proof{}, m.analyzeError
+	}
+	return code.Prove(code.ProofInput{
+		File: request.File, Line: request.Line, Function: "Charge",
+		Executions: 81292, Failures: 18392, Timeouts: 18392,
+		LocalTimeoutMS: request.LocalTimeoutMS, DependencyP99MS: 4100, FailedTraceShare: 0.92,
+	}), nil
+}
+
+func (m *memoryCodeIntel) ProvenHotspots(ctx context.Context, request code.AnalyzeRequest, hotspots []code.Hotspot, top int) []code.Proof {
+	proofs := []code.Proof{}
+	for i, hotspot := range hotspots {
+		if i >= top {
+			break
+		}
+		proof, err := m.ProveLocation(ctx, code.ProveRequest{
+			Service: request.Service, File: hotspot.File, Line: hotspot.Line,
+			From: request.From, To: request.To,
+		})
+		if err != nil {
+			continue
+		}
+		proofs = append(proofs, proof)
+	}
+	return proofs
 }

@@ -43,9 +43,64 @@ func (s *Server) codeRoutes(mux *http.ServeMux) {
 	s.route(mux, http.MethodGet, "/api/v1/code/blame", auth.PermTelemetryRead, s.handleCodeBlame)
 	s.route(mux, http.MethodGet, "/api/v1/code/commits", auth.PermTelemetryRead, s.handleCodeCommits)
 	s.route(mux, http.MethodGet, "/api/v1/code/diff", auth.PermTelemetryRead, s.handleCodeDiff)
+	s.route(mux, http.MethodGet, "/api/v1/code/analysis", auth.PermTelemetryRead, s.handleCodeAnalysis)
 	// A locate is a POST because it carries a stack trace, which does not fit
-	// in a query string, not because it changes anything.
+	// in a query string, not because it changes anything. A proof is a POST
+	// for the same shape of reason: a file path, a line and a timeout the
+	// caller knows are a body, not a query string.
 	s.route(mux, http.MethodPost, "/api/v1/code/locate", auth.PermTelemetryRead, s.handleCodeLocate)
+	s.route(mux, http.MethodPost, "/api/v1/code/prove", auth.PermTelemetryRead, s.handleCodeProve)
+
+	// The incident's code panel needs both halves: without an investigation
+	// there is no window and no service to measure, so the route only exists
+	// when phase 19 is wired in too.
+	if s.investigations != nil {
+		s.route(mux, http.MethodGet, "/api/v1/incidents/{id}/code", auth.PermIncidentsRead, s.handleIncidentCode)
+	}
+}
+
+// handleIncidentCode is the join the phase exists for: the investigation says
+// which service and which window, and this says which line.
+//
+// The window is the investigation's rather than a fresh one. Measuring "now"
+// would rank the locations a recovered service is executing at the moment
+// somebody opened the page, which is exactly the wrong set.
+func (s *Server) handleIncidentCode(w http.ResponseWriter, r *http.Request) error {
+	one, stored, err := s.visibleInvestigation(r)
+	if err != nil {
+		return err
+	}
+
+	service := stored.Explanation.Subject
+	if stored.RootCause != nil && stored.RootCause.Service != "" {
+		service = stored.RootCause.Service
+	}
+	if service == "" {
+		service = one.Service
+	}
+	if service == "" {
+		return notFound("incident %d names no service to map to code", one.ID)
+	}
+	if err := requireServiceInScope(r, service); err != nil {
+		return err
+	}
+
+	request := code.AnalyzeRequest{
+		Service: service, Environment: stored.Environment,
+		From: stored.Range.From, To: stored.Range.To,
+		AllowedServices: principal(r).AllowedServices(),
+	}
+	analysis, err := s.codeIntel.Analyze(r.Context(), request)
+	if err != nil {
+		return measurementError(err)
+	}
+	writeJSON(w, http.StatusOK, analysisResponse{
+		Analysis: analysis,
+		// Three, not all of them: a proof is two aggregates, and nobody acts
+		// on the fourth-ranked location before the first three.
+		Proofs: s.codeIntel.ProvenHotspots(r.Context(), request, analysis.Hotspots, 3),
+	})
+	return nil
 }
 
 func (s *Server) handleRepositories(w http.ResponseWriter, r *http.Request) error {
@@ -285,6 +340,147 @@ func (s *Server) handleCodeLocate(w http.ResponseWriter, r *http.Request) error 
 	return nil
 }
 
+// handleCodeAnalysis measures a window of one service's code and fuses it with
+// the index.
+//
+// It is a GET because it is a read: the window is stored on the way through so
+// the hotspot list and the incident view agree, but nothing a caller can see
+// changes, and a console that re-renders on a time-range change must be able
+// to make this request as often as it likes.
+func (s *Server) handleCodeAnalysis(w http.ResponseWriter, r *http.Request) error {
+	query := r.URL.Query()
+	service := query.Get("service")
+	if service == "" {
+		return badRequest("service is required")
+	}
+	if err := requireServiceInScope(r, service); err != nil {
+		return err
+	}
+	window, err := parseTimeRange(query, s.now())
+	if err != nil {
+		return err
+	}
+	limit, err := parseLimit(query)
+	if err != nil {
+		return err
+	}
+
+	request := code.AnalyzeRequest{
+		Service: service, Environment: query.Get("env"),
+		From: window.From, To: window.To,
+		SinceCommit: query.Get("since_commit"), Limit: limit,
+		AllowedServices: principal(r).AllowedServices(),
+	}
+	if raw := query.Get("repository_id"); raw != "" {
+		id, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || id <= 0 {
+			return badRequest("repository_id must be a positive integer")
+		}
+		request.RepositoryID = id
+	}
+
+	analysis, err := s.codeIntel.Analyze(r.Context(), request)
+	if err != nil {
+		return measurementError(err)
+	}
+
+	// The proofs are opt-in: each one is two more aggregates over the window,
+	// and the hotspot list itself is useful without them.
+	if prove := provenCount(query.Get("prove")); prove > 0 {
+		if proofs := s.codeIntel.ProvenHotspots(r.Context(), request, analysis.Hotspots, prove); len(proofs) > 0 {
+			writeJSON(w, http.StatusOK, analysisResponse{Analysis: analysis, Proofs: proofs})
+			return nil
+		}
+	}
+	writeJSON(w, http.StatusOK, analysis)
+	return nil
+}
+
+// analysisResponse embeds the analysis so the proofs are an addition to the
+// document rather than a wrapper the console has to unwrap when they are absent.
+type analysisResponse struct {
+	code.Analysis
+	Proofs []code.Proof `json:"proofs,omitempty"`
+}
+
+// maxProofsPerAnalysis bounds the opt-in proofs. Ten is already more locations
+// than an operator reads before acting, and every one of them is two queries.
+const maxProofsPerAnalysis = 10
+
+func provenCount(raw string) int {
+	switch raw {
+	case "":
+		return 0
+	case "true":
+		return 3
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n <= 0 {
+		return 0
+	}
+	if n > maxProofsPerAnalysis {
+		return maxProofsPerAnalysis
+	}
+	return n
+}
+
+func (s *Server) handleCodeProve(w http.ResponseWriter, r *http.Request) error {
+	body, err := io.ReadAll(io.LimitReader(r.Body, 64<<10))
+	if err != nil {
+		return badRequest("read body: %v", err)
+	}
+	var request code.ProveRequest
+	if err := json.Unmarshal(body, &request); err != nil {
+		return badRequest("decode body: %v", err)
+	}
+	if request.File == "" {
+		return badRequest("file is required")
+	}
+	if request.Service == "" && request.RepositoryID == 0 {
+		return badRequest("service or repository_id is required")
+	}
+	if request.Service != "" {
+		if err := requireServiceInScope(r, request.Service); err != nil {
+			return err
+		}
+	}
+	// A proof with no window would measure the whole retention period, which
+	// is not what "prove this incident" means. The default matches every other
+	// read on this API.
+	if request.To.IsZero() {
+		request.To = s.now()
+	}
+	if request.From.IsZero() {
+		request.From = request.To.Add(-defaultWindow)
+	}
+	request.AllowedServices = principal(r).AllowedServices()
+
+	proof, err := s.codeIntel.ProveLocation(r.Context(), request)
+	if err != nil {
+		return measurementError(err)
+	}
+	writeJSON(w, http.StatusOK, proof)
+	return nil
+}
+
+// measurementError separates the three ways a measured request can fail to
+// produce an answer, because they need three different fixes: connect a
+// repository, attach a telemetry store, or look at the logs.
+func measurementError(err error) error {
+	switch {
+	case errors.Is(err, code.ErrNotConfigured):
+		return notFound("%v", err)
+	case errors.Is(err, code.ErrNoRuntime):
+		return &httpError{
+			status:  http.StatusServiceUnavailable,
+			code:    codeUnavailable,
+			message: "this instance has no telemetry store, so code cannot be measured",
+		}
+	default:
+		return err
+	}
+}
+
 func repositoryID(r *http.Request) (int64, error) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
@@ -342,4 +538,7 @@ type CodeIntelligence interface {
 	Blame(ctx context.Context, id int64, file string, start, end int) ([]code.BlameLine, error)
 	Commits(ctx context.Context, id int64, file string, limit int) ([]code.Commit, error)
 	Diff(ctx context.Context, id int64, from, to, file string) ([]code.Hunk, error)
+	Analyze(ctx context.Context, request code.AnalyzeRequest) (code.Analysis, error)
+	ProveLocation(ctx context.Context, request code.ProveRequest) (code.Proof, error)
+	ProvenHotspots(ctx context.Context, request code.AnalyzeRequest, hotspots []code.Hotspot, top int) []code.Proof
 }

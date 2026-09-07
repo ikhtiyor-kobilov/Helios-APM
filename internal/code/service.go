@@ -44,6 +44,11 @@ type Service struct {
 	// working trees on disk.
 	git   func(repo Repository) Git
 	rules RuleConfig
+	// runtime is the telemetry store behind the measured half of the phase.
+	// Optional: an installation can connect a repository and read its index
+	// with no telemetry attached, and the measured endpoints say so rather
+	// than answering zero.
+	runtime Runtime
 
 	mu     sync.RWMutex
 	cached map[int64]*cachedLookup
@@ -69,6 +74,12 @@ func NewService(store Store) *Service {
 // reaches repositories through something other than a local clone.
 func (s *Service) WithGit(factory func(repo Repository) Git) *Service {
 	s.git = factory
+	return s
+}
+
+// WithRuntime attaches the telemetry store the measured endpoints read.
+func (s *Service) WithRuntime(runtime Runtime) *Service {
+	s.runtime = runtime
 	return s
 }
 
