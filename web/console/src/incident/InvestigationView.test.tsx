@@ -193,6 +193,7 @@ describe('InvestigationView', () => {
         'Blast radius',
         'Timeline',
         'Deployment correlation',
+        'Code',
         'Trace samples',
         'Recommended actions',
         'Autopsy',

@@ -16,6 +16,7 @@ import { useResource } from '../hooks/useResource'
 import { EmptyState, ErrorState, Panel, Pill, Spinner } from '../ui/primitives'
 import { formatClock, formatCount, formatDurationNs, formatRelative, shortId } from '../lib/format'
 import { chainSteps, cursorAt, focusServices, sectionsFor, splitAtCursor } from './investigation'
+import { CodePanel } from '../code/CodePanel'
 import { FocusMap } from './FocusMap'
 import { TimeMachine } from './TimeMachine'
 import './incident.css'
@@ -175,6 +176,7 @@ export function InvestigationView({ incidentID, startedAt, environment }: Invest
             />
           )}
           {section.id === 'deployments' && <DeploymentSection investigation={data} />}
+          {section.id === 'code' && <CodePanel incidentID={incidentID} />}
           {section.id === 'traces' && <TraceSection investigation={data} />}
           {section.id === 'actions' && <ActionSection playbooks={data.playbooks ?? []} />}
           {section.id === 'autopsy' && <AutopsySection incidentID={incidentID} />}

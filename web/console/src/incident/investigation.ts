@@ -23,6 +23,7 @@ export type SectionID =
   | 'blast-radius'
   | 'timeline'
   | 'deployments'
+  | 'code'
   | 'traces'
   | 'actions'
   | 'autopsy'
@@ -49,6 +50,7 @@ const ORDER: Section[] = [
   { id: 'blast-radius', label: 'Blast radius' },
   { id: 'timeline', label: 'Timeline' },
   { id: 'deployments', label: 'Deployment correlation' },
+  { id: 'code', label: 'Code' },
   { id: 'traces', label: 'Trace samples' },
   { id: 'actions', label: 'Recommended actions' },
   { id: 'autopsy', label: 'Autopsy' },
@@ -73,6 +75,14 @@ export function sectionsFor(investigation: Investigation | null): Section[] {
     deployments: (investigation.deployments ?? []).length > 0,
     traces: (investigation.trace_samples ?? []).length > 0,
     actions: (investigation.playbooks ?? []).length > 0,
+    // The code panel loads separately — it is measured against the source
+    // index rather than read out of the stored investigation — so this cannot
+    // know whether it will have anything. It is offered whenever there is an
+    // investigation, and the panel itself tells apart its three empty states:
+    // no repository connected, no telemetry store, and nothing in the window
+    // carrying code attributes. Each has a different fix, and hiding the
+    // section would hide all three.
+    code: true,
     // The autopsy is generated on demand from what is already here, so it is
     // offered whenever there is an investigation at all.
     autopsy: true,
