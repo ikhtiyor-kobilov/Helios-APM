@@ -52,6 +52,7 @@ type authHarness struct {
 	investigator   *memoryInvestigator
 	investigations *memoryInvestigations
 	queue          *memoryQueue
+	codeIntel      *memoryCodeIntel
 }
 
 // newAuthServer builds a server with identity switched on.
@@ -75,6 +76,7 @@ func newAuthServer(t *testing.T, cfg config.AuthConfig) *authHarness {
 	slos, sli := newMemorySLOs(), newMemorySLI()
 	incidents := newMemoryIncidents()
 	investigator, investigations, queue := newMemoryInvestigator(), newMemoryInvestigations(), &memoryQueue{}
+	codeIntel := newMemoryCodeIntel()
 
 	srv, err := api.NewServer(api.Options{
 		Store:        store,
@@ -99,6 +101,7 @@ func newAuthServer(t *testing.T, cfg config.AuthConfig) *authHarness {
 		Investigator:       investigator,
 		Investigations:     investigations,
 		InvestigationQueue: queue,
+		CodeIntel:          codeIntel,
 	})
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
@@ -108,6 +111,7 @@ func newAuthServer(t *testing.T, cfg config.AuthConfig) *authHarness {
 		registry: registry, settings: settings, ingest: events, retention: retention,
 		alerts: alerts, notifier: notifier, slos: slos, sli: sli, incidents: incidents,
 		investigator: investigator, investigations: investigations, queue: queue,
+		codeIntel: codeIntel,
 	}
 }
 

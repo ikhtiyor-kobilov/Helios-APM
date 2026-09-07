@@ -281,6 +281,11 @@ type Options struct {
 	Investigator       Investigator
 	Investigations     Investigations
 	InvestigationQueue InvestigationQueue
+	// CodeIntel is phase 20. Absent, the repository and code endpoints are not
+	// registered at all: an installation with no repository connected should
+	// say so with a 404 on the route, not with an empty list that reads like
+	// "your code has no symbols in it".
+	CodeIntel CodeIntelligence
 	// Now is injectable so a test can assert the default time window instead
 	// of guessing at it.
 	Now func() time.Time
@@ -326,6 +331,7 @@ type Server struct {
 	investigator       Investigator
 	investigations     Investigations
 	investigationQueue InvestigationQueue
+	codeIntel          CodeIntelligence
 
 	audit       auth.AuditSink
 	authEnabled bool
@@ -376,6 +382,7 @@ func NewServer(opts Options) (*Server, error) {
 		investigator:       opts.Investigator,
 		investigations:     opts.Investigations,
 		investigationQueue: opts.InvestigationQueue,
+		codeIntel:          opts.CodeIntel,
 
 		loginLimiter: newRateLimiter(loginRateLimit, loginRateWindow),
 		audit:        opts.Audit,
@@ -436,6 +443,7 @@ func (s *Server) routes() http.Handler {
 	s.signalRoutes(mux)
 	s.analysisRoutes(mux)
 	s.investigationRoutes(mux)
+	s.codeRoutes(mux)
 
 	s.registerMethodFallbacks(mux)
 
