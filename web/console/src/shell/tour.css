@@ -1,0 +1,45 @@
+/* The first-run tour. One card, centred, over a dimmed console — the console
+   stays visible behind it because the words are about what is on it. */
+
+.tour-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(7, 9, 13, 0.72);
+}
+
+.tour {
+  width: min(440px, 90vw);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-pop);
+  padding: var(--sp-5);
+}
+
+.tour__progress {
+  margin: 0 0 var(--sp-2);
+  color: var(--fg-faint);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.tour__title {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--text-lg);
+}
+
+.tour__body {
+  margin: 0 0 var(--sp-4);
+  color: var(--fg-muted);
+  font-size: var(--text-base);
+}
+
+.tour__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+}

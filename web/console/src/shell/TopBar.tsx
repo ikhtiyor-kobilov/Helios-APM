@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { RANGE_PRESETS, REFRESH_OPTIONS } from '../lib/timeRange'
 import { formatClock } from '../lib/format'
 import { useI18n } from '../i18n/I18nProvider'
+import { SavedViews } from './SavedViews'
 import { LOCALE_NAMES } from '../i18n/i18n'
 import type { Locale } from '../i18n/i18n'
 
@@ -111,6 +112,8 @@ export function TopBar() {
           {services.refreshing ? t('shell.refreshing') : t('shell.refreshNow')}
         </button>
       </div>
+
+      <SavedViews />
 
       <div className="topbar-status">
         {/* A wall display is only trustworthy if it can say it has stopped

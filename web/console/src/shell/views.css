@@ -1,0 +1,102 @@
+/* The saved-view control. It lives in the top bar beside the window and the
+   environment, because it saves exactly those and whatever the page adds. */
+
+.views {
+  position: relative;
+}
+
+.views__panel {
+  position: absolute;
+  top: calc(100% + var(--sp-1));
+  right: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  width: 300px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-pop);
+  padding: var(--sp-3);
+}
+
+.views__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.views__list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.views__apply {
+  flex: 1;
+  padding: 0;
+  color: var(--fg);
+  font-size: var(--text-base);
+  text-align: left;
+}
+
+.views__apply:hover {
+  color: var(--plasma-300);
+}
+
+.views__delete {
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+}
+
+.views__delete:hover {
+  color: var(--error);
+}
+
+.views__empty {
+  margin: 0;
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+}
+
+.views__save {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--sp-2);
+  border-top: 1px solid var(--line-soft);
+  padding-top: var(--sp-3);
+}
+
+.views__save label {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.views__save input {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-base);
+  padding: var(--sp-1) var(--sp-2);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-sm);
+  min-width: 0;
+}
+
+.views__label {
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+}
+
+.views__error {
+  margin: 0;
+  color: var(--error);
+  font-size: var(--text-sm);
+}

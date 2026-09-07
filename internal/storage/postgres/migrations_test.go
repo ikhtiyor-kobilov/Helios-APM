@@ -163,3 +163,28 @@ func TestMigrations_InvestigationSchemaIsPresent(t *testing.T) {
 		t.Error("migration 006 does not index investigation_links by reference")
 	}
 }
+
+// Phase 17's saved views. The unique constraint is the part worth asserting:
+// the console's one "save this view" button is pressed twice on the same name,
+// and two rows nobody can tell apart is the outcome it exists to prevent.
+func TestMigrations_SavedViewsAreUniquePerPersonAndRoute(t *testing.T) {
+	var found string
+	for _, m := range parsedMigrations(t) {
+		if m.Version == 8 {
+			found = strings.Join(m.Statements, ";\n")
+			break
+		}
+	}
+	if found == "" {
+		t.Fatal("migration 008 is missing: saved views have nowhere to live")
+	}
+	if !strings.Contains(found, "CREATE TABLE IF NOT EXISTS saved_views") {
+		t.Error("migration 008 does not create saved_views")
+	}
+	if !strings.Contains(found, "UNIQUE (user_id, route, name)") {
+		t.Error("a person can save the same view name twice on one route")
+	}
+	if !strings.Contains(found, "REFERENCES users (id) ON DELETE CASCADE") {
+		t.Error("a deleted user leaves their saved views behind")
+	}
+}
