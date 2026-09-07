@@ -2,10 +2,12 @@ package investigate
 
 import (
 	"context"
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/helios-io/helios/internal/causal"
 	"github.com/helios-io/helios/internal/model"
 	"github.com/helios-io/helios/internal/playbook"
 )
@@ -169,4 +171,104 @@ func millisToNS(ms float64) uint64 {
 		return 0
 	}
 	return uint64(ms * float64(time.Millisecond))
+}
+
+// A uniform latency rise.
+//
+// When every measured path slows by the same factor, with no errors anywhere
+// and nothing saturated, there is no component to name: the thing that changed
+// is underneath all of them. HELIOS ingests traces, logs and metrics, and none
+// of those measures a network link, a host's scheduler or DNS, so the honest
+// answer is the shape of the incident plus a statement of what would have to
+// be measured to name it.
+//
+// This is a note rather than a candidate on purpose. A candidate is something
+// to go and look at; "the network" with nothing behind it is a shrug wearing a
+// diagnosis's clothes, and rule 1 of the RCA design forbids a conclusion with
+// no evidence.
+
+const (
+	// uniformRiseFloor is how much slower a path has to be before it counts as
+	// risen at all. Below this it is noise, and a note about a five-percent
+	// wobble across four services would fire on every quiet afternoon.
+	uniformRiseFloor = 1.5
+	// uniformSpread is how much the ratios may differ and still be called
+	// uniform. Half again as much on the worst path as on the best is well
+	// inside what a shared cause looks like; more than that and one of them is
+	// the story.
+	uniformSpread = 1.5
+	// uniformSubjects is how many independent paths must have risen. Two
+	// services slowing together is a caller and its callee; three or more is a
+	// pattern that no single edge explains.
+	uniformSubjects = 3
+	// quietErrorRate is what "nothing failed" means. Not zero: a handful of
+	// 500s in twenty thousand requests is the background of any real estate.
+	quietErrorRate = 0.01
+)
+
+// uniformLatencyRise reports the shared factor when every measured path rose
+// by roughly the same amount, and false when the incident has a shape that
+// points somewhere.
+func uniformLatencyRise(anomalies []model.Anomaly, resources map[string]model.ResourceSnapshot, counts model.SignalCounts) (float64, bool) {
+	ratios := map[string]float64{}
+	for _, anomaly := range anomalies {
+		if causal.FamilyOf(anomaly.Metric) != causal.FamilyLatency || anomaly.Baseline <= 0 {
+			continue
+		}
+		subject := anomaly.Subject
+		if subject == "" {
+			subject = anomaly.Service
+		}
+		if ratio := anomaly.Current / anomaly.Baseline; ratio > ratios[subject] {
+			ratios[subject] = ratio
+		}
+	}
+	if len(ratios) < uniformSubjects {
+		return 0, false
+	}
+
+	lowest, highest, total := 0.0, 0.0, 0.0
+	for _, ratio := range ratios {
+		if lowest == 0 || ratio < lowest {
+			lowest = ratio
+		}
+		if ratio > highest {
+			highest = ratio
+		}
+		total += ratio
+	}
+	if lowest < uniformRiseFloor || highest > lowest*uniformSpread {
+		return 0, false
+	}
+
+	// Nothing failed, and nothing ran out of anything. Either would name a
+	// component, and this note is only for the incident where neither does.
+	if counts.Requests > 0 && float64(counts.Errors)/float64(counts.Requests) >= quietErrorRate {
+		return 0, false
+	}
+	for _, snapshot := range resources {
+		if snapshot.Saturated() {
+			return 0, false
+		}
+	}
+	return total / float64(len(ratios)), true
+}
+
+// noteUniformLatency adds the note when the incident has that shape.
+//
+// It is added even when the scoring named a candidate, and especially then:
+// with every path equally slow the ranking is decided by which anomaly the
+// detectors happened to confirm first, and a component at the top of that list
+// with no evidence beneath it is exactly what somebody would go and restart.
+func noteUniformLatency(result *Investigation, resources map[string]model.ResourceSnapshot, counts model.SignalCounts) {
+	factor, ok := uniformLatencyRise(result.Anomalies, resources, counts)
+	if !ok {
+		return
+	}
+	result.Notes = append(result.Notes, fmt.Sprintf(
+		"every measured path slowed by about %.1f× together, with no errors and nothing saturated: "+
+			"no component stands out, and the candidates below are separated by which anomaly was "+
+			"confirmed first rather than by evidence. Nothing in this telemetry measures the network, "+
+			"the hosts or DNS, so none of those can be named without a signal HELIOS does not ingest",
+		factor))
 }

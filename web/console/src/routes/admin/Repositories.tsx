@@ -6,6 +6,7 @@ import {
   deleteRepository,
   getRepositories,
   indexRepository,
+  isQueuedRun,
 } from '../../lib/api'
 import type { Repository, RepositoryProvider } from '../../lib/api'
 import { useAuth } from '../../auth/AuthProvider'
@@ -22,11 +23,16 @@ import '../../code/code.css'
  * token would put one in a browser, in a request log and in a database dump,
  * and the platform has no need to hold one to do its job.
  *
- * Indexing is a button rather than a schedule. A full run of a large
- * repository is minutes of work, an incremental run is seconds, and a
- * background indexer would need its own lock, its own queue and its own answer
- * to "why is it stuck" — none of which this feature needs to be useful.
+ * Indexing is a button rather than a schedule, but not a button that holds the
+ * browser open: the server queues the run and this screen follows it through
+ * the repository's own status, because a full run of a large repository is
+ * minutes and no proxy in between will wait that long.
  */
+
+/** How often the list is re-read while a run is in flight. Five seconds is
+ *  slower than a spinner and fast enough that a run of a small repository does
+ *  not look stuck. */
+const POLL_MS = 5000
 
 const PROVIDERS: RepositoryProvider[] = ['github', 'gitlab', 'bitbucket', 'local']
 
@@ -65,6 +71,17 @@ export function Repositories() {
     void load()
   }, [load])
 
+  // While anything is indexing, the list re-reads itself. The status comes
+  // from the server rather than from what this screen last asked for, so a run
+  // somebody else started is followed too.
+  useEffect(() => {
+    if (!repositories.some((repo) => repo.status === 'indexing')) return
+    const timer = window.setTimeout(() => {
+      void load()
+    }, POLL_MS)
+    return () => window.clearTimeout(timer)
+  }, [repositories, load])
+
   async function connect(event: React.FormEvent) {
     event.preventDefault()
     setBusy('new')
@@ -91,10 +108,18 @@ export function Repositories() {
     setNote(null)
     try {
       const result = await indexRepository(repo.id, mode)
-      setNote(
-        `${repo.name}: ${formatCount(result.files_indexed)} files, ` +
-          `${formatCount(result.symbols)} symbols, ${formatCount(result.findings)} findings at ${result.commit.slice(0, 8)}.`,
-      )
+      if (isQueuedRun(result)) {
+        setNote(
+          result.status === 'already_queued'
+            ? `${repo.name} is already being indexed.`
+            : `${repo.name}: indexing queued. This list follows it.`,
+        )
+      } else {
+        setNote(
+          `${repo.name}: ${formatCount(result.files_indexed)} files, ` +
+            `${formatCount(result.symbols)} symbols, ${formatCount(result.findings)} findings at ${result.commit.slice(0, 8)}.`,
+        )
+      }
       await load()
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : 'The index run failed.')

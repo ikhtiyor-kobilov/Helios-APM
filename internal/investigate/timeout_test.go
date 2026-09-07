@@ -2,7 +2,9 @@ package investigate
 
 import (
 	"context"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/helios-io/helios/internal/model"
 	"github.com/helios-io/helios/internal/playbook"
@@ -173,4 +175,103 @@ func (f *fakeCodeIntel) TimeoutBudgetMS(_ context.Context, service, connectionTy
 		return 0, false, nil
 	}
 	return f.ms, true, nil
+}
+
+// latencySeries is a service that ran flat for hours and then, inside the
+// window, got slower by a factor — with no errors at all.
+func latencySeries(service string, factor float64) model.REDSeries {
+	const baseline = 200_000_000.0
+	points := make([]model.REDPoint, 0, 260)
+	for i := 0; i < 260; i++ {
+		ts := window().From.Add(-3 * time.Hour).Add(time.Duration(i) * time.Minute)
+		latency := baseline
+		if !ts.Before(window().From) {
+			latency = baseline * factor
+		}
+		points = append(points, model.REDPoint{
+			Timestamp: ts,
+			RED: model.RED{
+				Calls: 100, CallsPerSec: 1.6,
+				Latency: model.Quantiles{
+					P50: uint64(latency / 2), P95: uint64(latency * 0.9), P99: uint64(latency),
+				},
+			},
+		})
+	}
+	return model.REDSeries{Service: service, StepSeconds: 60, Points: points}
+}
+
+// 13, continued. Every path slowed by the same factor, nothing failed and
+// nothing is saturated. The engine must not name a component — and it must say
+// why it is not naming one, rather than returning a latency incident with a
+// silent gap where the cause goes.
+func TestUniformLatencyRiseIsExplainedRatherThanBlamed(t *testing.T) {
+	store := &fakeStore{
+		topology: checkoutTopology(),
+		events: []model.SignalEvent{
+			event(at(4), model.EventSpan, "order", "payment", "t1"),
+			event(at(6), model.EventSpan, "payment", "postgres", "t1"),
+			event(at(8), model.EventSpan, "gateway", "order", "t1"),
+		},
+		counts: model.SignalCounts{Traces: 9000, Requests: 22000, Errors: 12},
+		resources: map[string]model.ResourceSnapshot{
+			"order":   {Service: "order", CPU: 0.31, PoolUtilisation: 0.4},
+			"payment": {Service: "payment", CPU: 0.28, PoolUtilisation: 0.35},
+			"gateway": {Service: "gateway", CPU: 0.22, PoolUtilisation: 0.2},
+		},
+		coverage: model.TraceCoverage{FailingTraces: 12, Shares: map[string]float64{}},
+		series: map[string]model.REDSeries{
+			"order":   latencySeries("order", 1.9),
+			"payment": latencySeries("payment", 2.0),
+			"gateway": latencySeries("gateway", 1.8),
+		},
+	}
+
+	engine := newEngine(t, store)
+	result, err := engine.Investigate(context.Background(), Request{Range: window(), Environment: "production"})
+	if err != nil {
+		t.Fatalf("Investigate: %v", err)
+	}
+
+	var note string
+	for _, candidate := range result.Notes {
+		if strings.Contains(candidate, "every measured path slowed") {
+			note = candidate
+		}
+	}
+	if note == "" {
+		t.Fatalf("a uniform slowdown was not explained: notes = %v, anomalies = %d",
+			result.Notes, len(result.Anomalies))
+	}
+	// The note has to say what is missing, or it is a shrug.
+	if !strings.Contains(note, "network") {
+		t.Fatalf("the note does not say what would have to be measured: %q", note)
+	}
+	// The ranking is not suppressed — it is deterministic and other answers
+	// depend on it — but the note has to say what separates its top entry from
+	// the rest, which here is nothing but ordering.
+	if !strings.Contains(note, "confirmed first") {
+		t.Fatalf("the note does not say why the ranking is not evidence: %q", note)
+	}
+}
+
+// One path slowing far more than the others is the ordinary case, and it must
+// not get the note: something does stand out there.
+func TestOneSlowPathIsNotAUniformRise(t *testing.T) {
+	if _, ok := uniformLatencyRise([]model.Anomaly{
+		{Subject: "order", Metric: "latency.p99", Baseline: 200, Current: 380},
+		{Subject: "payment", Metric: "latency.p99", Baseline: 200, Current: 4000},
+		{Subject: "gateway", Metric: "latency.p99", Baseline: 200, Current: 360},
+	}, nil, model.SignalCounts{Requests: 1000}); ok {
+		t.Fatal("one dominant path was called a uniform rise")
+	}
+
+	// Nor does a quiet wobble count.
+	if _, ok := uniformLatencyRise([]model.Anomaly{
+		{Subject: "order", Metric: "latency.p99", Baseline: 200, Current: 210},
+		{Subject: "payment", Metric: "latency.p99", Baseline: 200, Current: 214},
+		{Subject: "gateway", Metric: "latency.p99", Baseline: 200, Current: 206},
+	}, nil, model.SignalCounts{Requests: 1000}); ok {
+		t.Fatal("a five-percent wobble was called an incident-wide slowdown")
+	}
 }

@@ -14,6 +14,11 @@ import (
 // it was asked, because half of what these endpoints can get wrong is passing
 // the wrong thing down.
 type memoryCodeIntel struct {
+	// queued records the jobs handed to the indexing queue, and noQueue makes
+	// the fake behave like a deployment without one.
+	queued  []code.IndexJob
+	noQueue bool
+
 	mu           sync.Mutex
 	repositories map[int64]code.Repository
 	nextID       int64
@@ -225,4 +230,17 @@ func (m *memoryCodeIntel) ProvenHotspots(ctx context.Context, request code.Analy
 		proofs = append(proofs, proof)
 	}
 	return proofs
+}
+
+func (m *memoryCodeIntel) SubmitIndex(_ context.Context, id int64, full bool) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.repositories[id]; !ok {
+		return postgres.ErrRepositoryNotFound
+	}
+	if m.noQueue {
+		return code.ErrNoQueue
+	}
+	m.queued = append(m.queued, code.IndexJob{RepositoryID: id, Full: full})
+	return nil
 }
