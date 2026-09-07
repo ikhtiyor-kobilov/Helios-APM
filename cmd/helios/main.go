@@ -18,6 +18,7 @@ import (
 	"github.com/helios-io/helios/internal/alerting"
 	"github.com/helios-io/helios/internal/api"
 	"github.com/helios-io/helios/internal/auth"
+	"github.com/helios-io/helios/internal/code"
 	"github.com/helios-io/helios/internal/config"
 	"github.com/helios-io/helios/internal/console"
 	"github.com/helios-io/helios/internal/incident"
@@ -177,6 +178,10 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		// control-plane dependency is: a typed nil in an interface is not nil,
 		// and the API's absent-dependency checks are what remove routes.
 		investigationStore *postgres.InvestigationStore
+		// The phase 20 service, for the same reason: with no control plane
+		// there is no repository to index, and the code endpoints are not
+		// registered rather than registered and broken.
+		codeIntel api.CodeIntelligence
 	)
 	if pgClient, err := postgres.Connect(connectCtx, cfg.Postgres); err != nil {
 		if cfg.Auth.Enabled {
@@ -197,6 +202,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		alertStore = postgres.NewAlertStore(pgClient)
 		incidentStore = postgres.NewIncidentStore(pgClient)
 		investigationStore = postgres.NewInvestigationStore(pgClient)
+		codeIntel = code.NewService(postgres.NewCodeStore(pgClient))
 		sloStore = postgres.NewSLOStore(pgClient)
 		sloObjectives = sloStore
 
@@ -339,6 +345,11 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		Investigator:       engine,
 		Investigations:     investigateStore(investigationStore),
 		InvestigationQueue: investigationQueue(investigationWorker),
+		// Phase 20. Indexing runs on the request that asks for it: it is
+		// minutes of work only on the first full run of a large repository,
+		// and a background indexer would need a second lock, a second queue
+		// and a second thing to explain when it stalls.
+		CodeIntel: codeIntel,
 	})
 	if err != nil {
 		return err
