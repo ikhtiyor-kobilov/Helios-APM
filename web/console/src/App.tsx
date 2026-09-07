@@ -26,6 +26,7 @@ import { Invitations } from './routes/admin/Invitations'
 import { Teams } from './routes/admin/Teams'
 import { ApiKeys } from './routes/admin/ApiKeys'
 import { Registry } from './routes/admin/Registry'
+import { Repositories } from './routes/admin/Repositories'
 import { Settings } from './routes/admin/Settings'
 import { Audit } from './routes/admin/Audit'
 import { AlertRules } from './routes/admin/AlertRules'
@@ -76,6 +77,7 @@ export function App() {
             <Route path="teams" element={<Teams />} />
             <Route path="keys" element={<ApiKeys />} />
             <Route path="registry" element={<Registry />} />
+            <Route path="repositories" element={<Repositories />} />
             <Route path="settings" element={<Settings />} />
             <Route path="rules" element={<AlertRules />} />
             <Route path="channels" element={<Channels />} />
