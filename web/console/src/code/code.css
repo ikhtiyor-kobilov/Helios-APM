@@ -352,3 +352,59 @@
   background: var(--warn-glow);
   color: var(--warn);
 }
+
+/* --- a span's source ------------------------------------------------------- */
+
+.span-code {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.span-code__title {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.span-code__list,
+.span-code__findings {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.span-code__list li {
+  display: flex;
+  flex-direction: column;
+}
+
+.span-code__location {
+  font-family: var(--font-mono);
+}
+
+.span-code__method {
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+}
+
+.span-code__path {
+  margin: var(--sp-1) 0 0;
+  padding-left: var(--sp-4);
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+}
+
+.span-code__step {
+  font-family: var(--font-mono);
+}
+
+.span-code__step-score {
+  margin-left: var(--sp-2);
+  color: var(--fg-faint);
+  font-family: var(--font-mono);
+}

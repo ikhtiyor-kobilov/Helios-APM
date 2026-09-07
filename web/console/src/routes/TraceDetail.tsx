@@ -9,6 +9,9 @@ import type { WaterfallRow } from '../trace/waterfall'
 import { serviceColors } from '../trace/colors'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner, Stat } from '../ui/primitives'
 import { TraceLogs } from '../trace/TraceLogs'
+import { TraceReplay } from '../trace/TraceReplay'
+import { SpanCode } from '../code/SpanCode'
+import { phaseAt } from '../trace/replay'
 import { formatClock, formatCount, formatDurationNs, formatPercent } from '../lib/format'
 import './trace.css'
 
@@ -31,6 +34,9 @@ export function TraceDetail() {
   const { search } = useLocation()
   const [params, setParams] = useSearchParams()
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
+  // Null means "the whole trace", which is where the page starts: replay is an
+  // opt-in walk through the trace, not a mode it opens in.
+  const [cursorNs, setCursorNs] = useState<number | null>(null)
 
   // A trace never changes once it is stored, so this one is fetched and not
   // polled: re-asking every ten seconds would be a query for an answer that
@@ -180,6 +186,13 @@ export function TraceDetail() {
             />
           ) : (
             <div className="wf">
+              <TraceReplay
+                waterfall={waterfall}
+                {...(params.get('first_bad') ? { firstBadSpanID: params.get('first_bad')! } : {})}
+                {...(params.get('root_cause') ? { rootCauseService: params.get('root_cause')! } : {})}
+                onCursor={setCursorNs}
+                onSelect={select}
+              />
               <Ruler durationNs={waterfall.durationNs} />
               <ul className="wf-rows" aria-label="Spans, deepest call last">
                 {rows.map((row) => (
@@ -188,6 +201,7 @@ export function TraceDetail() {
                     row={row}
                     color={colors.get(row.span.service) ?? 'var(--idle)'}
                     selected={row.span.span_id === selectedId}
+                    cursorNs={cursorNs}
                     collapsed={collapsed.has(row.span.span_id)}
                     onSelect={select}
                     onToggle={toggle}
@@ -244,6 +258,7 @@ function Row({
   color,
   selected,
   collapsed,
+  cursorNs,
   onSelect,
   onToggle,
 }: {
@@ -251,6 +266,8 @@ function Row({
   color: string
   selected: boolean
   collapsed: boolean
+  /** Null while replay is not running, which is every row at full strength. */
+  cursorNs: number | null
   onSelect: (id: string | null) => void
   onToggle: (id: string) => void
 }) {
@@ -263,7 +280,7 @@ function Row({
   return (
     <li
       id={`span-${span.span_id}`}
-      className={rowClass(row, selected)}
+      className={rowClass(row, selected, cursorNs)}
       style={{ '--depth': row.depth } as React.CSSProperties}
     >
       <div className="wf-label">
@@ -313,10 +330,13 @@ function Row({
   )
 }
 
-function rowClass(row: WaterfallRow, selected: boolean): string {
+function rowClass(row: WaterfallRow, selected: boolean, cursorNs: number | null): string {
   const classes = ['wf-row']
   if (selected) classes.push('wf-row-selected')
   if (row.hasError) classes.push('wf-row-error')
+  // Dimmed, never removed: the shape of the trace is what an operator orients
+  // by, and rows appearing under them as it plays would move everything else.
+  if (cursorNs !== null && phaseAt(row, cursorNs) === 'pending') classes.push('wf-row--pending')
   return classes.join(' ')
 }
 
@@ -390,6 +410,11 @@ function SpanDetail({
           <Field label="Service" value={span.peer_service} />
         </Section>
       )}
+
+      {/* The source panel renders nothing when the span carries no code
+          attributes, no stack and no route, so it costs an uninstrumented
+          trace neither a heading nor a request. */}
+      <SpanCode span={span} />
 
       {attributes.length > 0 && (
         <Section title="Attributes">
