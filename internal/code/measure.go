@@ -202,10 +202,10 @@ type ProveRequest struct {
 	Function string `json:"function,omitempty"`
 
 	// LocalTimeoutMS is the timeout configured at this call, when the caller
-	// knows it. The index cannot supply the number — the parsers record that a
-	// timeout is present, not how long it is — and guessing one would put a
-	// fabricated figure at the centre of an argument that is supposed to be
-	// entirely measured.
+	// knows it. Left unset, it is read from the indexed source, which records
+	// a budget only where the source states its unit; a number that was
+	// guessed rather than read would put a fabrication at the centre of an
+	// argument that is supposed to be entirely measured.
 	LocalTimeoutMS float64 `json:"local_timeout_ms,omitempty"`
 
 	From time.Time `json:"from"`
@@ -240,10 +240,22 @@ func (s *Service) ProveLocation(ctx context.Context, request ProveRequest) (Proo
 	if input.Function == "" {
 		input.Function = request.Function
 	}
-	if input.Function == "" {
+	if input.Function == "" || input.LocalTimeoutMS == 0 {
 		if lookup, err := s.Lookup(ctx, repo); err == nil {
-			if symbol, ok := lookup.SymbolAt(request.File, request.Line); ok {
-				input.Function = symbol.Name
+			if input.Function == "" {
+				if symbol, ok := lookup.SymbolAt(request.File, request.Line); ok {
+					input.Function = symbol.Name
+				}
+			}
+			// The caller usually does not know the budget — a console user
+			// clicking a hotspot certainly does not — and the index does, when
+			// the source states it. Read rather than asked for: a proof whose
+			// strongest measurement depends on the client remembering to send
+			// it is a proof that is usually weaker than the evidence allows.
+			if input.LocalTimeoutMS == 0 {
+				if ms, ok := lookup.BudgetAt(request.File, request.Line); ok {
+					input.LocalTimeoutMS = ms
+				}
 			}
 		}
 	}

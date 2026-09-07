@@ -263,7 +263,12 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		Changes:   investigateChanges(rcaChanges),
 		Registry:  investigateRegistry(registry),
 		History:   investigateHistory(investigationStore),
-		Logger:    logger,
+		// The caller's configured timeout budget, when a repository is
+		// connected. Without it the dependency-timeout playbook's strongest
+		// condition stays unevaluable, which is the honest answer for a
+		// service whose source nobody has pointed the platform at.
+		Code:   investigateCode(codeIntel),
+		Logger: logger,
 		// Where the generated diagnostic commands should run. It is
 		// configuration rather than discovery: an instance cannot tell from
 		// telemetry whether the operator has a kubectl.
@@ -681,6 +686,18 @@ func investigateChanges(store investigateChangeLog) investigate.ChangeLog {
 // investigateChangeLog is the shape rcaChanges already has, named here so the
 // nil guard above can take it without the caller asserting a type.
 type investigateChangeLog = rca.ChangeLog
+
+// investigateCode passes the code service in as the timeout-budget port, and
+// nothing at all when no control plane is configured. A typed nil behind an
+// interface is not nil, and an engine that thought it had a code layer would
+// query one on every investigation.
+func investigateCode(service api.CodeIntelligence) investigate.CodeIntel {
+	port, ok := service.(investigate.CodeIntel)
+	if !ok || port == nil {
+		return nil
+	}
+	return port
+}
 
 func investigateRegistry(store api.Registry) investigate.Registry {
 	if store == nil {

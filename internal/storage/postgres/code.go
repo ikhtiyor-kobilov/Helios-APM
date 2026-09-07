@@ -148,14 +148,14 @@ func (s *CodeStore) ApplyIndex(ctx context.Context, index code.Index) error {
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	if index.Mode == code.ModeFull {
-		for _, table := range []string{"code_symbols", "code_relations", "code_routes"} {
+		for _, table := range []string{"code_symbols", "code_relations", "code_routes", "code_call_budgets"} {
 			if _, err := tx.Exec(ctx, `DELETE FROM `+table+` WHERE repository_id = $1`, index.RepositoryID); err != nil {
 				return fmt.Errorf("clear %s: %w", table, err)
 			}
 		}
 	} else {
 		touched := append(append([]string{}, index.Files...), index.RemovedFiles...)
-		for _, table := range []string{"code_symbols", "code_relations", "code_routes"} {
+		for _, table := range []string{"code_symbols", "code_relations", "code_routes", "code_call_budgets"} {
 			if _, err := tx.Exec(ctx,
 				`DELETE FROM `+table+` WHERE repository_id = $1 AND file = ANY ($2)`,
 				index.RepositoryID, touched); err != nil {
@@ -191,6 +191,20 @@ func (s *CodeStore) ApplyIndex(ctx context.Context, index code.Index) error {
 			index.RepositoryID, route.Method, route.Path, code.RouteShape(route.Path),
 			route.Handler, route.Controller, route.File, route.Line); err != nil {
 			return fmt.Errorf("insert route: %w", err)
+		}
+	}
+
+	for _, budget := range index.Budgets {
+		if _, err := tx.Exec(ctx,
+			`INSERT INTO code_call_budgets
+				(repository_id, file, line, symbol, callee, call_kind, timeout_ms, commit_sha)
+			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+			 ON CONFLICT (repository_id, file, line, callee) DO UPDATE
+			 SET timeout_ms = EXCLUDED.timeout_ms, symbol = EXCLUDED.symbol,
+			     call_kind = EXCLUDED.call_kind, commit_sha = EXCLUDED.commit_sha`,
+			index.RepositoryID, budget.File, budget.Line, budget.Symbol, budget.Callee,
+			budget.Kind, budget.TimeoutMS, index.Commit); err != nil {
+			return fmt.Errorf("insert call budget %s:%d: %w", budget.File, budget.Line, err)
 		}
 	}
 
@@ -339,6 +353,26 @@ func (s *CodeStore) LoadIndex(ctx context.Context, repositoryID int64) (code.Ind
 	}
 	routes.Close()
 	if err := routes.Err(); err != nil {
+		return index, err
+	}
+
+	budgets, err := s.client.Pool.Query(ctx,
+		`SELECT file, line, symbol, callee, call_kind, timeout_ms
+		 FROM code_call_budgets WHERE repository_id = $1 ORDER BY file, line`, repositoryID)
+	if err != nil {
+		return index, fmt.Errorf("load call budgets: %w", err)
+	}
+	for budgets.Next() {
+		var budget code.TimeoutBudget
+		if err := budgets.Scan(&budget.File, &budget.Line, &budget.Symbol, &budget.Callee,
+			&budget.Kind, &budget.TimeoutMS); err != nil {
+			budgets.Close()
+			return index, fmt.Errorf("scan call budget: %w", err)
+		}
+		index.Budgets = append(index.Budgets, budget)
+	}
+	budgets.Close()
+	if err := budgets.Err(); err != nil {
 		return index, err
 	}
 

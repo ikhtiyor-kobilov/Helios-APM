@@ -42,7 +42,12 @@ type Index struct {
 	Relations []Relation `json:"relations"`
 	Routes    []Route    `json:"routes"`
 	Findings  []Finding  `json:"findings"`
-	Languages []string   `json:"languages"`
+	// Budgets are the timeout budgets the source states at its outbound calls.
+	// They are kept out of Findings because they are not defects: a configured
+	// timeout is correct code, and the number is only evidence once a
+	// dependency's measured p99 is put beside it.
+	Budgets   []TimeoutBudget `json:"budgets,omitempty"`
+	Languages []string        `json:"languages"`
 
 	// Files is what this run parsed, and RemovedFiles what the range deleted.
 	// A store applying an incremental run replaces the first set and deletes
@@ -99,7 +104,8 @@ func (ix *Indexer) Index(ctx context.Context, repo Repository, previousCommit st
 	index := Index{
 		RepositoryID: repo.ID, Commit: head, Mode: ModeFull,
 		StartedAt: started, Symbols: []Symbol{}, Relations: []Relation{},
-		Routes: []Route{}, Findings: []Finding{}, Files: []string{},
+		Routes: []Route{}, Findings: []Finding{}, Budgets: []TimeoutBudget{},
+		Files: []string{},
 	}
 
 	var files []string
@@ -176,6 +182,7 @@ func (ix *Indexer) Index(ctx context.Context, repo Repository, previousCommit st
 		index.Relations = append(index.Relations, facts.Relations()...)
 		index.Routes = append(index.Routes, facts.Routes...)
 		index.Findings = append(index.Findings, Analyze(facts, rules)...)
+		index.Budgets = append(index.Budgets, facts.Budgets()...)
 	}
 
 	index.Languages = rankLanguages(languages)
@@ -228,6 +235,7 @@ type Lookup struct {
 	callers  map[string][]Relation
 	callees  map[string][]Relation
 	findings map[string][]Finding
+	budgets  []TimeoutBudget
 }
 
 // NewLookup indexes one run's output for querying.
@@ -240,6 +248,7 @@ func NewLookup(index Index) *Lookup {
 		callers:  map[string][]Relation{},
 		callees:  map[string][]Relation{},
 		findings: map[string][]Finding{},
+		budgets:  index.Budgets,
 	}
 	for _, symbol := range index.Symbols {
 		lookup.byFile[symbol.File] = append(lookup.byFile[symbol.File], symbol)

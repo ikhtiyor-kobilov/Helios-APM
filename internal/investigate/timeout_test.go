@@ -1,0 +1,176 @@
+package investigate
+
+import (
+	"context"
+	"testing"
+
+	"github.com/helios-io/helios/internal/model"
+	"github.com/helios-io/helios/internal/playbook"
+)
+
+func TestTimeoutAttributeMS(t *testing.T) {
+	cases := []struct {
+		key, value string
+		want       float64
+		ok         bool
+	}{
+		{"rpc.timeout_ms", "2000", 2000, true},
+		{"http.client.timeout_seconds", "3", 3000, true},
+		{"client.timeout", "250ms", 250, true},
+		{"deadline", "1.5s", 1500, true},
+		// A number with no unit anywhere is not read: three is three seconds
+		// in one library and three milliseconds in the next.
+		{"timeout", "3", 0, false},
+		// Nothing about a timeout at all.
+		{"http.status_code", "500", 0, false},
+		// A key that names a timeout with a value that is not a number.
+		{"timeout_ms", "unset", 0, false},
+	}
+	for _, tc := range cases {
+		got, ok := timeoutAttributeMS(tc.key, tc.value)
+		if ok != tc.ok || got != tc.want {
+			t.Errorf("%s=%s → %v, %v; want %v, %v", tc.key, tc.value, got, ok, tc.want, tc.ok)
+		}
+	}
+}
+
+// timeoutStore is scenario 1 — the payment dependency timeout — with a client
+// span that exported its own budget.
+func timeoutStore(attributes map[string]string) *fakeStore {
+	failure := event(at(3), model.EventDependencyFailure, "order", "payment", "t1")
+	failure.Attributes = attributes
+	failure.DurationNS = 2_900_000_000
+	return &fakeStore{
+		topology: checkoutTopology(),
+		events: []model.SignalEvent{
+			failure,
+			event(at(7), model.EventTimeout, "order", "", "t1"),
+			event(at(8), model.EventError, "gateway", "", "t1"),
+		},
+		counts:    model.SignalCounts{Traces: 8100, Requests: 12000, Errors: 900, Timeouts: 700},
+		coverage:  model.TraceCoverage{FailingTraces: 900, Shares: map[string]float64{"payment": 0.92, "order": 0.7}},
+		resources: map[string]model.ResourceSnapshot{},
+	}
+}
+
+func timeoutPlaybook(t *testing.T, result Investigation) playbook.Playbook {
+	t.Helper()
+	for _, book := range result.Playbooks {
+		if book.ID == playbook.DependencyTimeout {
+			return book
+		}
+	}
+	t.Fatalf("the dependency timeout playbook did not match: %+v", result.Playbooks)
+	return playbook.Playbook{}
+}
+
+func matched(book playbook.Playbook, condition string) bool {
+	for _, why := range book.Matched {
+		if why == condition {
+			return true
+		}
+	}
+	return false
+}
+
+const p99ReachedTimeout = "the p99 has reached the configured timeout"
+
+// The strongest condition of the timeout rule, from the span itself.
+func TestBudgetFromSpanAttributes(t *testing.T) {
+	engine := newEngine(t, timeoutStore(map[string]string{"rpc.timeout_ms": "2000"}))
+
+	result, err := engine.Investigate(context.Background(), Request{Range: window(), Environment: "production"})
+	if err != nil {
+		t.Fatalf("Investigate: %v", err)
+	}
+	if !matched(timeoutPlaybook(t, result), p99ReachedTimeout) {
+		t.Fatalf("the budget on the span was not read: %+v", timeoutPlaybook(t, result).Matched)
+	}
+}
+
+// Without a budget anywhere the condition is unevaluable — it must not be
+// counted as failed, and no default may be invented.
+func TestBudgetAbsentLeavesTheConditionUnevaluable(t *testing.T) {
+	engine := newEngine(t, timeoutStore(nil))
+
+	result, err := engine.Investigate(context.Background(), Request{Range: window(), Environment: "production"})
+	if err != nil {
+		t.Fatalf("Investigate: %v", err)
+	}
+	book := timeoutPlaybook(t, result)
+	if matched(book, p99ReachedTimeout) {
+		t.Fatalf("a budget nobody measured was claimed: %+v", book.Matched)
+	}
+	// Unevaluable, not failed: the rule still matches on what was observed.
+	if book.Confidence <= 0 {
+		t.Fatalf("the rule was dropped rather than judged on what was measured: %+v", book)
+	}
+}
+
+// The second source: the caller's own source, through the code-intelligence
+// port. It is only consulted when the telemetry did not carry the budget.
+func TestBudgetFromCodeIntelligence(t *testing.T) {
+	code := &fakeCodeIntel{ms: 2000}
+	engine := newEngine(t, timeoutStore(nil), withCode(code))
+
+	result, err := engine.Investigate(context.Background(), Request{Range: window(), Environment: "production"})
+	if err != nil {
+		t.Fatalf("Investigate: %v", err)
+	}
+	if !matched(timeoutPlaybook(t, result), p99ReachedTimeout) {
+		t.Fatalf("the budget in the source was not read: %+v", timeoutPlaybook(t, result).Matched)
+	}
+	// The caller, not the component being blamed: when payment is slow, the
+	// budget that decides whether order fails is configured in order.
+	if len(code.asked) != 1 || code.asked[0].service != "order" {
+		t.Fatalf("the code layer was asked %+v", code.asked)
+	}
+
+	// The wire wins: a budget exported by the running process is what the
+	// process is actually using, whatever the source at head says.
+	code.ms = 9_000_000
+	engine = newEngine(t, timeoutStore(map[string]string{"rpc.timeout_ms": "2000"}), withCode(code))
+	result, err = engine.Investigate(context.Background(), Request{Range: window(), Environment: "production"})
+	if err != nil {
+		t.Fatalf("Investigate: %v", err)
+	}
+	if !matched(timeoutPlaybook(t, result), p99ReachedTimeout) {
+		t.Fatal("the span's budget lost to the indexed one")
+	}
+}
+
+// A code layer that fails is a missing measurement, not a failed
+// investigation.
+func TestCodeIntelligenceFailureIsNotFatal(t *testing.T) {
+	engine := newEngine(t, timeoutStore(nil), withCode(&fakeCodeIntel{err: errUnavailable}))
+
+	if _, err := engine.Investigate(context.Background(), Request{Range: window(), Environment: "production"}); err != nil {
+		t.Fatalf("Investigate: %v", err)
+	}
+}
+
+func withCode(code CodeIntel) func(*Options) {
+	return func(o *Options) { o.Code = code }
+}
+
+type codeQuery struct {
+	service        string
+	connectionType string
+}
+
+type fakeCodeIntel struct {
+	ms    float64
+	err   error
+	asked []codeQuery
+}
+
+func (f *fakeCodeIntel) TimeoutBudgetMS(_ context.Context, service, connectionType string) (float64, bool, error) {
+	f.asked = append(f.asked, codeQuery{service, connectionType})
+	if f.err != nil {
+		return 0, false, f.err
+	}
+	if f.ms <= 0 {
+		return 0, false, nil
+	}
+	return f.ms, true, nil
+}

@@ -55,7 +55,11 @@ type Options struct {
 	Changes   ChangeLog
 	Registry  Registry
 	History   History
-	Logger    *slog.Logger
+	// Code is the code-intelligence port. Optional: it supplies the caller's
+	// configured timeout budget, and without it that one playbook condition
+	// stays unevaluable rather than guessed.
+	Code   CodeIntel
+	Logger *slog.Logger
 	// Weights overrides the scoring weights. The zero value uses the design's,
 	// and whichever is in force is served with every result.
 	Weights causal.Weights
@@ -73,6 +77,7 @@ type Engine struct {
 	changes   ChangeLog
 	registry  Registry
 	history   History
+	code      CodeIntel
 	logger    *slog.Logger
 	weights   causal.Weights
 	target    playbook.Target
@@ -139,6 +144,7 @@ func New(opts Options) (*Engine, error) {
 		changes:   opts.Changes,
 		registry:  opts.Registry,
 		history:   opts.History,
+		code:      opts.Code,
 		logger:    opts.Logger,
 		weights:   weights,
 		target:    opts.Target,
@@ -308,8 +314,9 @@ func (e *Engine) Investigate(ctx context.Context, req Request) (Investigation, e
 
 	// 10. How bad, 11. what to do, 12. how to say it.
 	result.Severity = e.grade(ctx, req, result, counts)
-	result.Playbooks = playbook.Match(
-		e.playbookSignals(result, resources, counts, e.baselineErrorRate(ctx, req, result)), e.target)
+	signals := e.playbookSignals(result, resources, counts, e.baselineErrorRate(ctx, req, result))
+	e.applyTimeoutBudget(ctx, &signals, result)
+	result.Playbooks = playbook.Match(signals, e.target)
 	result.Explanation = e.explain(ctx, req, result)
 	result.TraceSamples = traceSamples(result.Issues, events)
 	result.Similar = e.similar(ctx, req, result)

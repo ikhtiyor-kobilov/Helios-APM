@@ -417,7 +417,12 @@ type Proof struct {
 
 	Measurements []Measurement `json:"measurements"`
 	FailureRate  float64       `json:"failure_rate"`
-	Conclusion   string        `json:"conclusion"`
+	// LocalTimeoutMS is the budget the conclusion was argued against, repeated
+	// here because the caller may not have supplied it: an unset one is filled
+	// from the indexed source, and a reader of the proof has to be able to see
+	// which number the argument used.
+	LocalTimeoutMS float64 `json:"local_timeout_ms,omitempty"`
+	Conclusion     string  `json:"conclusion"`
 	// Proven is false when the numbers do not support a conclusion. An
 	// investigation tool that always concludes something is a tool nobody
 	// checks.
@@ -426,7 +431,10 @@ type Proof struct {
 
 // Prove turns measured evidence at a location into a stated conclusion.
 func Prove(input ProofInput) Proof {
-	proof := Proof{File: input.File, Line: input.Line, Function: input.Function}
+	proof := Proof{
+		File: input.File, Line: input.Line, Function: input.Function,
+		LocalTimeoutMS: input.LocalTimeoutMS,
+	}
 	if input.Executions > 0 {
 		proof.FailureRate = round1(float64(input.Failures) / float64(input.Executions) * 100)
 	}
