@@ -51,8 +51,12 @@ type goWalk struct {
 	// counts as having a timeout, which is how Go actually expresses one:
 	// the deadline is on the context, not on the call.
 	deadline bool
-	attempts int
-	backoff  bool
+	// deadlineMS is how long that deadline is, when the source stated it. The
+	// bool above answers "is this call bounded"; this answers "by how much",
+	// which is the number a diagnosis can put against a dependency's p99.
+	deadlineMS float64
+	attempts   int
+	backoff    bool
 }
 
 type goCtx struct {
@@ -129,6 +133,7 @@ func (w *goWalk) funcDecl(decl *ast.FuncDecl) {
 	w.facts.Symbols = append(w.facts.Symbols, symbol)
 
 	w.symbol, w.deadline, w.attempts, w.backoff = symbol.Qualified(), false, 0, false
+	w.deadlineMS = 0
 	if decl.Body == nil {
 		return
 	}
@@ -149,6 +154,13 @@ func (w *goWalk) funcDecl(decl *ast.FuncDecl) {
 		if strings.Contains(lowered, "withtimeout") || strings.Contains(lowered, "withdeadline") ||
 			strings.Contains(lowered, "setdeadline") {
 			w.deadline = true
+			// The longest deadline the function sets. A function that narrows
+			// its context twice is bounded by the tighter one, but the claim
+			// "the dependency exceeded the budget" has to hold against the
+			// most generous budget in force to be worth making.
+			if ms, ok := TimeoutHintMS(w.text(call.Pos())); ok && ms > w.deadlineMS {
+				w.deadlineMS = ms
+			}
 		}
 		return true
 	})
@@ -303,6 +315,7 @@ func (w *goWalk) call(call *ast.CallExpr, ctx goCtx) {
 		File: w.facts.File, Line: line, Symbol: w.symbol, Callee: callee, Kind: kind, Text: text,
 		LoopDepth: ctx.loops, InTransaction: ctx.tx || w.txScope(), InCatch: ctx.catch, InAsync: ctx.async,
 		HasTimeout: w.deadline || HasTimeoutHint(text) || takesContext(call),
+		TimeoutMS:  callTimeoutMS(text, w.deadlineMS),
 	})
 	w.route(call, callee, line)
 }

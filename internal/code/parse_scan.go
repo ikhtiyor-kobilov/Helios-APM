@@ -464,6 +464,7 @@ func (st *scanState) recordCalls(number int, raw, code string) {
 	loops, tx, catch, async, attempts, backoff := st.context()
 	symbol := st.currentSymbol()
 	timeout := HasTimeoutHint(raw)
+	timeoutMS, _ := TimeoutHintMS(raw)
 	seen := map[string]struct{}{}
 	for _, match := range callPattern.FindAllStringSubmatch(code, -1) {
 		callee := match[1]
@@ -486,7 +487,8 @@ func (st *scanState) recordCalls(number int, raw, code string) {
 			Kind: ClassifyCall(callee, raw), Text: strings.TrimSpace(raw),
 			LoopDepth: loops, InTransaction: tx, InCatch: catch,
 			InAsync:    async || strings.Contains(code, "await "),
-			HasTimeout: timeout, HasBackoff: backoff, Attempts: attempts,
+			HasTimeout: timeout, TimeoutMS: timeoutMS,
+			HasBackoff: backoff, Attempts: attempts,
 		})
 	}
 	if catch {

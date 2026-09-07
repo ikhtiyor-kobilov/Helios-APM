@@ -188,3 +188,24 @@ func TestMigrations_SavedViewsAreUniquePerPersonAndRoute(t *testing.T) {
 		t.Error("a deleted user leaves their saved views behind")
 	}
 }
+
+func TestMigrations_CallBudgetsSchemaIsPresent(t *testing.T) {
+	var found string
+	for _, m := range parsedMigrations(t) {
+		if m.Version == 9 {
+			found = strings.Join(m.Statements, ";\n")
+			break
+		}
+	}
+	if found == "" {
+		t.Fatal("migration 009 is missing: the timeout budgets have nowhere to be stored")
+	}
+	if !strings.Contains(found, "CREATE TABLE IF NOT EXISTS code_call_budgets") {
+		t.Error("migration 009 does not create code_call_budgets")
+	}
+	// A budget of zero is an unknown, and an unknown stored as a number would
+	// read as an instant timeout to every query that joins this table.
+	if !strings.Contains(found, "CHECK (timeout_ms > 0)") {
+		t.Error("migration 009 lets a zero budget be stored")
+	}
+}

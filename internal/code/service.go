@@ -386,3 +386,32 @@ func (s *Service) CorrelateDeployment(ctx context.Context, id int64, input Regre
 	}
 	return CorrelateDeployment(input), nil
 }
+
+// TimeoutBudgetMS is the timeout a service's own source configures for calls
+// of a kind, in milliseconds.
+//
+// This is the port the investigation engine reads: the DEPENDENCY_TIMEOUT
+// playbook's strongest condition compares a dependency's p99 against the
+// caller's budget, and until this existed nothing in the pipeline knew what
+// that budget was.
+//
+// A service with no repository connected — the normal case for most of an
+// estate — answers false with no error. An unknown budget leaves the rule's
+// denominator, which is what rule 3 of the RCA design requires; it never
+// becomes a default that would accuse a batch job of exceeding a timeout
+// nobody set.
+func (s *Service) TimeoutBudgetMS(ctx context.Context, service, connectionType string) (float64, bool, error) {
+	repo, err := s.store.RepositoryForService(ctx, service)
+	if err != nil {
+		if errors.Is(err, ErrNotConfigured) {
+			return 0, false, nil
+		}
+		return 0, false, err
+	}
+	lookup, err := s.Lookup(ctx, repo)
+	if err != nil {
+		return 0, false, err
+	}
+	ms, ok := lookup.MaxBudgetMS(callKindOf(connectionType))
+	return ms, ok, nil
+}

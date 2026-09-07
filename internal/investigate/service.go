@@ -455,7 +455,9 @@ func (e *Engine) Playbooks(ctx context.Context, service, environment string, win
 	}); err == nil {
 		baselineErrorRate = meanOf(series.Metric(model.MetricErrorRate).Values())
 	}
-	return playbook.Match(e.playbookSignals(result, resources, counts, baselineErrorRate), e.target), nil
+	signals := e.playbookSignals(result, resources, counts, baselineErrorRate)
+	e.applyTimeoutBudget(ctx, &signals, result)
+	return playbook.Match(signals, e.target), nil
 }
 
 // Anomalies runs the detectors over one service, or over the busiest few when

@@ -143,6 +143,11 @@ type CallSite struct {
 	// visible at the call: an argument named like a timeout, a duration
 	// literal, or a context derived from WithTimeout in the same symbol.
 	HasTimeout bool `json:"has_timeout,omitempty"`
+	// TimeoutMS is how long that timeout is, when the source states its unit.
+	// Zero means unknown — either nothing bounds the call, or the budget is a
+	// variable this parser cannot follow. It is never a guess: see
+	// TimeoutHintMS for why a unitless number is left unread.
+	TimeoutMS float64 `json:"timeout_ms,omitempty"`
 	// HasBackoff and Attempts describe a retry configuration at or above the
 	// call, for RULE-005 and RULE-006.
 	HasBackoff bool `json:"has_backoff,omitempty"`
