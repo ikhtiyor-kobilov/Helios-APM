@@ -109,7 +109,11 @@ export function IncidentCenter() {
 
       <Panel
         title="Potential failures"
-        subtitle="Straight lines running into a ceiling, with the fit that says so."
+        // Named a projection on the panel itself, not only in the tooltip. A
+        // trend line extrapolated forward is not a forecast, and a reader who
+        // takes it for one will page somebody for a limit that is never
+        // reached.
+        subtitle="Statistical projection: straight lines running into a ceiling, with the fit that says so."
       >
         <PanelState
           loading={predictions.loading}

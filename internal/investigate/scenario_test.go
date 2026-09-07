@@ -188,6 +188,7 @@ func scenarios() []scenario {
 				},
 				changes: []model.ChangeEvent{{
 					ID: 41, Kind: model.ChangeDeploy, Service: "order", Version: "v2.8.1",
+					PreviousVersion: "v2.8.0", CommitSHA: "abc123def4567890",
 					Environment: "production", OccurredAt: at(0),
 				}},
 				counts:   model.SignalCounts{Traces: 9000, Requests: 20000, Errors: 1800},
@@ -195,7 +196,7 @@ func scenarios() []scenario {
 			},
 			wantFirstBad:  "order",
 			wantRootCause: "order",
-			wantPlaybook:  playbook.HTTP5xxSpike,
+			wantPlaybook:  playbook.DeployRegression,
 			wantServices:  2,
 			notRootCause:  "gateway",
 		},
@@ -254,15 +255,225 @@ func scenarios() []scenario {
 					event(at(4), model.EventTimeout, "order", "payment", "t3"),
 					event(at(6), model.EventError, "gateway", "", "t1"),
 				},
-				counts:   model.SignalCounts{Traces: 15000, Requests: 60000, Errors: 30000, Timeouts: 28000},
+				// Three attempts per logical call is what makes this a storm
+				// rather than a busy service: the callers asked for 60,000
+				// requests and the system generated 180,000 outbound calls.
+				counts: model.SignalCounts{
+					Traces: 15000, Requests: 60000, Errors: 30000, Timeouts: 28000,
+					ClientCalls: 180000, DistinctClientCalls: 60000,
+				},
 				coverage: model.TraceCoverage{FailingTraces: 30000, Shares: map[string]float64{"payment": 0.99}},
 			},
 			wantFirstBad:  "payment",
 			wantRootCause: "payment",
+			wantPlaybook:  playbook.RetryStorm,
+			wantServices:  2,
+			notRootCause:  "gateway",
+		},
+		{
+			// 12. A restart. The callers see refused connections, so every
+			// error in the window belongs to somebody other than the thing
+			// that went away, and the answer is still the thing that went
+			// away.
+			name: "service restart",
+			store: &fakeStore{
+				topology: checkoutTopology(),
+				events: []model.SignalEvent{
+					event(at(2), model.EventDependencyFailure, "order", "payment", "t1"),
+					event(at(3), model.EventDependencyFailure, "gateway", "payment", "t2"),
+					event(at(4), model.EventError, "order", "", "t1"),
+					event(at(5), model.EventError, "gateway", "", "t2"),
+				},
+				counts:   model.SignalCounts{Traces: 2200, Requests: 6000, Errors: 2100},
+				coverage: model.TraceCoverage{FailingTraces: 2100, Shares: map[string]float64{"payment": 1, "order": 0.6}},
+			},
+			wantFirstBad:  "payment",
+			wantRootCause: "payment",
+			wantPlaybook:  playbook.ConnectionRefused,
+			wantServices:  2,
+			notRootCause:  "gateway",
+		},
+		{
+			// 14. A third party. It emits no span of its own and exists on the
+			// map only because something called it, and it is still the
+			// answer rather than the service that called it.
+			name: "external api degradation",
+			store: &fakeStore{
+				topology: model.Topology{
+					Nodes: []model.TopologyNode{
+						node("gateway", model.NodeService),
+						node("payment", model.NodeService),
+						node("stripe.com", model.NodeInfrastructure),
+					},
+					Edges: []model.TopologyEdge{
+						edge("gateway", "payment", "http"),
+						edge("payment", "stripe.com", "http"),
+					},
+				},
+				events: []model.SignalEvent{
+					event(at(2), model.EventDependencyFailure, "payment", "stripe.com", "t1"),
+					event(at(4), model.EventTimeout, "payment", "stripe.com", "t2"),
+					event(at(9), model.EventError, "payment", "", "t1"),
+					event(at(11), model.EventError, "gateway", "", "t1"),
+				},
+				counts:   model.SignalCounts{Traces: 7000, Requests: 18000, Errors: 1600, Timeouts: 1400},
+				coverage: model.TraceCoverage{FailingTraces: 1600, Shares: map[string]float64{"stripe.com": 0.94, "payment": 0.9}},
+			},
+			wantFirstBad:  "stripe.com",
+			wantRootCause: "stripe.com",
+			wantChain:     []string{"stripe.com", "payment"},
 			wantPlaybook:  playbook.DependencyTimeout,
 			wantServices:  2,
 			notRootCause:  "gateway",
 		},
+	}
+}
+
+// 11. A cache failure propagates. The distinction being tested is that it
+// spreads: a cache that stops serving moves its whole load onto the origin,
+// and the incident is the propagation rather than the cache alone.
+func TestScenarioRedisFailurePropagation(t *testing.T) {
+	store := &fakeStore{
+		topology: checkoutTopology(),
+		// Spread wider than the tie window on purpose. Inside it the search
+		// falls back to dependency depth, and the database is deeper than the
+		// cache — which is the right answer when two things break at the same
+		// instant and the wrong one here, where the cache broke first.
+		events: []model.SignalEvent{
+			event(at(0), model.EventCacheFailure, "order", "redis", "t1"),
+			event(at(70), model.EventDBSlowQuery, "payment", "postgres", "t1"),
+			event(at(90), model.EventTimeout, "order", "", "t1"),
+			event(at(100), model.EventError, "gateway", "", "t1"),
+		},
+		counts: model.SignalCounts{Traces: 12000, Requests: 30000, Errors: 3400},
+		coverage: model.TraceCoverage{FailingTraces: 3400, Shares: map[string]float64{
+			"redis": 0.93, "order": 0.9, "postgres": 0.4,
+		}},
+		resources: map[string]model.ResourceSnapshot{
+			"order": {Service: "order", CacheHitRatio: 0.11},
+		},
+	}
+
+	result := runScenario(t, scenario{store: store})
+
+	if result.RootCause == nil || result.RootCause.Component != "redis" {
+		t.Fatalf("root cause is not the cache: %s", describeCandidates(result))
+	}
+	// The database is slower because the cache stopped absorbing the reads. It
+	// is a symptom, and ranking it first sends somebody to tune a query that
+	// was never the problem.
+	for _, candidate := range result.Candidates {
+		if candidate.Component == "postgres" && candidate.Score >= result.RootCause.Score {
+			t.Errorf("postgres scored %.1f, at or above the cache's %.1f",
+				candidate.Score, result.RootCause.Score)
+		}
+	}
+	if !hasPlaybook(result, playbook.CacheLatency) {
+		t.Errorf("no cache playbook was offered: %v", playbookIDs(result))
+	}
+	// Propagation is the claim, so the chain has to show it.
+	if len(result.Graph.ChainLabels) < 2 || result.Graph.ChainLabels[0] != "redis" {
+		t.Errorf("the chain does not start at the cache: %v", result.Graph.ChainLabels)
+	}
+	if result.Blast.ServiceCount < 2 {
+		t.Errorf("a propagating failure reached %d service(s): %v",
+			result.Blast.ServiceCount, result.Blast.Services)
+	}
+}
+
+// 13. Everything got slower and nothing failed. A network that added latency
+// to every hop must not be diagnosed as a saturated pool or a slow query,
+// because neither is measurable and both would send somebody to the wrong
+// machine.
+func TestScenarioNetworkLatencyIncrease(t *testing.T) {
+	store := &fakeStore{
+		topology: checkoutTopology(),
+		events: []model.SignalEvent{
+			event(at(4), model.EventSpan, "order", "payment", "t1"),
+			event(at(6), model.EventSpan, "payment", "postgres", "t1"),
+			event(at(8), model.EventSpan, "gateway", "order", "t1"),
+		},
+		counts: model.SignalCounts{Traces: 9000, Requests: 22000, Errors: 12},
+		resources: map[string]model.ResourceSnapshot{
+			// Nothing is saturated. That is the discriminator.
+			"order":   {Service: "order", CPU: 0.31, PoolUtilisation: 0.4},
+			"payment": {Service: "payment", CPU: 0.28, PoolUtilisation: 0.35},
+		},
+		coverage: model.TraceCoverage{FailingTraces: 12, Shares: map[string]float64{}},
+	}
+
+	result := runScenario(t, scenario{store: store})
+
+	for _, unwanted := range []string{playbook.DBPoolExhaustion, playbook.SlowQuery} {
+		if hasPlaybook(result, unwanted) {
+			t.Errorf("%s was offered with nothing saturated and no slow query: %v",
+				unwanted, playbookIDs(result))
+		}
+	}
+	// Latency with no errors is still an incident, and it is still explicable.
+	if len(result.Explanation.Reasons) == 0 {
+		t.Error("a latency-only incident produced no explanation")
+	}
+}
+
+// 15. The regression whose evidence is in the source. The deploy is not just
+// correlated in time: it has to be attached, with the revision that produced
+// the running code, or the next step — read the diff — has nowhere to start.
+func TestScenarioCodeRegressionAfterDeployment(t *testing.T) {
+	store := &fakeStore{
+		topology: checkoutTopology(),
+		events: []model.SignalEvent{
+			event(at(90), model.EventTimeout, "payment", "postgres", "t1"),
+			event(at(95), model.EventError, "payment", "", "t1"),
+			event(at(97), model.EventError, "order", "", "t1"),
+		},
+		changes: []model.ChangeEvent{{
+			ID: 77, Kind: model.ChangeDeploy, Service: "payment", Version: "v4.2.0",
+			PreviousVersion: "v4.1.9", CommitSHA: "9f8e7d6c5b4a3210",
+			Environment: "production", OccurredAt: at(30),
+		}},
+		counts:   model.SignalCounts{Traces: 11000, Requests: 26000, Errors: 2400, Timeouts: 2100},
+		coverage: model.TraceCoverage{FailingTraces: 2400, Shares: map[string]float64{"payment": 0.96, "postgres": 0.5}},
+	}
+
+	result := runScenario(t, scenario{store: store})
+
+	if len(result.Deployments) == 0 {
+		t.Fatal("the deploy was not attached to the investigation")
+	}
+	if !hasPlaybook(result, playbook.DeployRegression) {
+		t.Fatalf("no regression playbook was offered: %v", playbookIDs(result))
+	}
+
+	// The revision has to reach the commands, or "compare it with the previous
+	// version" is an instruction with no arguments.
+	var commands string
+	for _, book := range result.Playbooks {
+		if book.ID != playbook.DeployRegression {
+			continue
+		}
+		for _, c := range book.Commands {
+			commands += c.Command + "\n"
+		}
+	}
+	for _, want := range []string{"9f8e7d6c5b4a3210", "v4.1.9"} {
+		if !strings.Contains(commands, want) {
+			t.Errorf("the generated commands do not mention %q:\n%s", want, commands)
+		}
+	}
+
+	// And the deploy has to have counted for something in the scoring, or the
+	// correlation is decoration.
+	var counted bool
+	for _, candidate := range result.Candidates {
+		for _, term := range candidate.Terms {
+			if term.Name == "deployment_correlation" && term.Earned > 0 {
+				counted = true
+			}
+		}
+	}
+	if !counted {
+		t.Error("the deploy correlation earned nothing in any candidate's score")
 	}
 }
 

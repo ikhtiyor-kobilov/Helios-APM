@@ -3,7 +3,9 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"github.com/helios-io/helios/internal/auth"
+	"github.com/helios-io/helios/internal/code"
 	"github.com/helios-io/helios/internal/incident"
 	"github.com/helios-io/helios/internal/investigate"
 	"github.com/helios-io/helios/internal/model"
@@ -318,12 +320,83 @@ func (s *Server) handleIncidentEvidence(w http.ResponseWriter, r *http.Request) 
 	if stored.RootCause != nil {
 		evidence = stored.RootCause.Evidence
 	}
+	evidence = append(evidence, s.codeEvidence(r, stored)...)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"evidence":  evidence,
 		"issues":    stored.Issues,
 		"anomalies": stored.Anomalies,
 	})
 	return nil
+}
+
+// codeEvidenceLimit is how many source locations join the evidence list. Two:
+// the list is read top to bottom during an incident, and a third line nobody
+// reaches costs the measurement that produced it.
+const codeEvidenceLimit = 2
+
+// codeEvidence is the runtime-to-code join, expressed as evidence rather than
+// as a separate document.
+//
+// The code tab still exists and still carries the diff, the blame and the
+// static findings. What belongs here is the one fact the evidence list is
+// missing without it: which source line the failing traffic actually ran. It
+// is best-effort — an instance with no repository configured has an evidence
+// list that is shorter, not one that fails.
+func (s *Server) codeEvidence(r *http.Request, stored investigate.Investigation) []model.Evidence {
+	if s.codeIntel == nil || stored.RootCause == nil {
+		return nil
+	}
+	service := stored.RootCause.Service
+	if service == "" {
+		return nil
+	}
+	if err := requireServiceInScope(r, service); err != nil {
+		return nil
+	}
+
+	analysis, err := s.codeIntel.Analyze(r.Context(), code.AnalyzeRequest{
+		Service: service, Environment: stored.Environment,
+		From: stored.Range.From, To: stored.Range.To,
+		AllowedServices: principal(r).AllowedServices(),
+	})
+	if err != nil {
+		// Not configured, not indexed, or the repository moved. None of those
+		// makes the runtime evidence beside it any less true.
+		return nil
+	}
+
+	out := make([]model.Evidence, 0, codeEvidenceLimit)
+	for _, hotspot := range analysis.Hotspots {
+		if len(out) == codeEvidenceLimit {
+			break
+		}
+		out = append(out, model.Evidence{
+			Kind:     model.EvidenceCodeHotspot,
+			Source:   fmt.Sprintf("%s:%d", hotspot.File, hotspot.Line),
+			Actual:   hotspot.Score,
+			Relation: model.RelationSupports,
+			Summary:  hotspotSummary(hotspot),
+		})
+	}
+	return out
+}
+
+// hotspotSummary is the sentence on the card. The scorer's own explanation
+// where it has one, and the counts behind the score otherwise: a card that
+// says only "88" is a number nobody can check.
+func hotspotSummary(hotspot code.Hotspot) string {
+	if hotspot.Explanation != "" {
+		return hotspot.Explanation
+	}
+	where := hotspot.Function
+	if where == "" {
+		where = hotspot.File
+	}
+	if hotspot.Executions > 0 {
+		return fmt.Sprintf("%s ran %d times in the window and failed %d of them",
+			where, hotspot.Executions, hotspot.Errors)
+	}
+	return fmt.Sprintf("%s carries %d of the window's errors", where, hotspot.Errors)
 }
 
 func (s *Server) handleIncidentGraph(w http.ResponseWriter, r *http.Request) error {

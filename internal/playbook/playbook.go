@@ -38,6 +38,10 @@ const (
 	DiskPressure      = "DISK_PRESSURE"
 	RetryStorm        = "RETRY_STORM"
 	SlowQuery         = "SLOW_QUERY"
+	// DeployRegression is the one pattern whose evidence is not a measurement
+	// of the system but of a change to it: the numbers moved, and a deploy
+	// landed immediately before they did.
+	DeployRegression = "DEPLOYMENT_REGRESSION"
 )
 
 // Safety grades. A command that changes the state of production is not a
@@ -55,6 +59,8 @@ const (
 	PlatformPostgres   = "postgres"
 	PlatformRedis      = "redis"
 	PlatformKafka      = "kafka"
+	PlatformRabbitMQ   = "rabbitmq"
+	PlatformGit        = "git"
 	PlatformShell      = "shell"
 )
 
@@ -74,6 +80,9 @@ type Signals struct {
 	ConnectionType string
 	// DBSystem, when known, picks the dialect of the generated SQL.
 	DBSystem string
+	// MessagingSystem, when known, picks the broker's CLI. Kafka and RabbitMQ
+	// are both "a broker is lagging" and share not one diagnostic command.
+	MessagingSystem string
 	// Counts of the event types seen in the incident window.
 	EventCounts map[model.EventType]int
 
@@ -106,6 +115,18 @@ type Signals struct {
 	HTTP5xxShare float64
 
 	DeploymentRelated bool
+	// DeploymentLeadSeconds is how long before the first bad event the nearest
+	// deploy landed. Positive means the deploy came first, which is the only
+	// ordering that can support a regression; zero means unknown, and negative
+	// means the deploy followed the failure and cannot have caused it.
+	DeploymentLeadSeconds float64
+	// DeploymentVersion and DeploymentPrevious are what to compare, and are
+	// substituted into the generated rollback and diff commands.
+	DeploymentVersion  string
+	DeploymentPrevious string
+	// DeploymentCommit is the revision the version was built from, when the
+	// change carried one.
+	DeploymentCommit string
 	// SlowQueries is how many statements exceeded the slow threshold.
 	SlowQueries int
 }

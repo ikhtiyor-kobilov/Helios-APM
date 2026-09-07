@@ -363,8 +363,9 @@ func buildTopologyEdgesQuery(db string, f model.TopologyFilter) (string, []any) 
 	client_service,
 	server_service,
 	connection_type,
-	sum(calls)  AS calls,
-	sum(errors) AS errors,
+	sum(calls)    AS calls,
+	sum(errors)   AS errors,
+	sum(timeouts) AS timeouts,
 	%s AS latency
 FROM %s.service_edges_1m%s
 GROUP BY client_service, server_service, connection_type
@@ -415,15 +416,18 @@ func (q *Queries) Topology(ctx context.Context, f model.TopologyFilter) (model.T
 	infra := make(map[string]*model.TopologyNode)
 	for rows.Next() {
 		var (
-			e       model.TopologyEdge
-			calls   uint64
-			errs    uint64
-			latency []float64
+			e        model.TopologyEdge
+			calls    uint64
+			errs     uint64
+			timeouts uint64
+			latency  []float64
 		)
-		if err := rows.Scan(&e.Client, &e.Server, &e.ConnectionType, &calls, &errs, &latency); err != nil {
+		if err := rows.Scan(&e.Client, &e.Server, &e.ConnectionType,
+			&calls, &errs, &timeouts, &latency); err != nil {
 			return model.Topology{}, fmt.Errorf("scan topology edge: %w", err)
 		}
 		e.RED = model.NewRED(calls, errs, quantilesFrom(latency), f.Range.Duration())
+		e.TimeoutRate = model.ErrorRatio(timeouts, calls)
 		topo.Edges = append(topo.Edges, e)
 
 		if _, ok := known[e.Server]; ok {

@@ -176,3 +176,49 @@ describe('visibleRows', () => {
     expect(visibleRows(rows, new Set())).toHaveLength(2)
   })
 })
+
+describe('retries and timeouts', () => {
+  it('numbers repeated calls to the same operation as attempts', () => {
+    const parent = span({ span_id: 'root', operation: 'POST /checkout' })
+    const first = span({
+      span_id: 'a', parent_span_id: 'root', kind: 'client',
+      operation: 'POST /charge', start: '2026-09-02T10:00:00.100000000Z',
+    })
+    const second = span({
+      span_id: 'b', parent_span_id: 'root', kind: 'client',
+      operation: 'POST /charge', start: '2026-09-02T10:00:00.200000000Z',
+    })
+    const other = span({
+      span_id: 'c', parent_span_id: 'root', kind: 'client',
+      operation: 'GET /inventory', start: '2026-09-02T10:00:00.300000000Z',
+    })
+
+    const rows = buildWaterfall([parent, first, second, other]).rows
+    const byId = new Map(rows.map((row) => [row.span.span_id, row]))
+
+    // The first call is not a retry. Numbering it 1 would report a retry on
+    // every request the system makes.
+    expect(byId.get('a')?.attempt).toBe(0)
+    expect(byId.get('b')?.attempt).toBe(1)
+    // A different operation is a different call, not the second attempt at
+    // this one.
+    expect(byId.get('c')?.attempt).toBe(0)
+  })
+
+  it('separates a call that timed out from one that failed outright', () => {
+    const timedOut = span({
+      span_id: 'a', status: 'error', status_message: 'context deadline exceeded',
+    })
+    const gateway = span({ span_id: 'b', status: 'error', http_status_code: 504 })
+    const refused = span({
+      span_id: 'c', status: 'error', status_message: 'connection refused',
+    })
+
+    const rows = buildWaterfall([timedOut, gateway, refused]).rows
+    const byId = new Map(rows.map((row) => [row.span.span_id, row]))
+
+    expect(byId.get('a')?.isTimeout).toBe(true)
+    expect(byId.get('b')?.isTimeout).toBe(true)
+    expect(byId.get('c')?.isTimeout).toBe(false)
+  })
+})

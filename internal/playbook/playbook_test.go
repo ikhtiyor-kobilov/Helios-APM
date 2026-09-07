@@ -20,7 +20,7 @@ func TestRegistryCoversTheSpecsList(t *testing.T) {
 	want := []string{
 		DBPoolExhaustion, DependencyTimeout, CacheLatency, QueueLag, HTTP5xxSpike,
 		ConnectionRefused, HighP99Latency, MemoryPressure, CPUSaturation,
-		DiskPressure, RetryStorm, SlowQuery,
+		DiskPressure, RetryStorm, SlowQuery, DeployRegression,
 	}
 	have := map[string]bool{}
 	for _, id := range IDs() {
@@ -249,5 +249,94 @@ func TestDescribe(t *testing.T) {
 	}, Target{})
 	if got := Describe(books[0]); !strings.Contains(got, "%") {
 		t.Fatalf("Describe() = %q, want the matched fraction in it", got)
+	}
+}
+
+// The regression pattern. What makes it one is the ordering: a deploy landed,
+// and then the numbers moved. The same numbers with the deploy afterwards are
+// an outage that a deploy happened to follow.
+func TestDeploymentRegressionMatches(t *testing.T) {
+	signals := Signals{
+		Service: "order", Environment: "production",
+		DeploymentRelated: true, DeploymentLeadSeconds: 120,
+		DeploymentVersion: "v2.8.1", DeploymentPrevious: "v2.8.0",
+		DeploymentCommit: "abc123def456",
+		ErrorRate:        0.09, BaselineErrorRate: 0.003, LatencyRatio: 4.2,
+		EventCounts: map[model.EventType]int{model.EventError: 1800},
+	}
+	book, ok := matched(Match(signals, Target{Platform: PlatformKubernetes, Namespace: "shop"}), DeployRegression)
+	if !ok {
+		t.Fatalf("deployment regression did not match: %#v", Match(signals, Target{}))
+	}
+	if book.Confidence != 1 {
+		t.Fatalf("confidence = %.2f with every condition met: %v", book.Confidence, book.Matched)
+	}
+
+	// The generated commands have to name the two versions being compared, or
+	// the operator has to go and find them again under pressure.
+	var joined string
+	for _, c := range book.Commands {
+		joined += c.Command + "\n"
+		if c.Safety == SafetyDestructive {
+			t.Fatalf("a destructive command escaped the filter: %q", c.Command)
+		}
+	}
+	for _, want := range []string{"v2.8.0", "abc123def456"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("the commands do not mention %q:\n%s", want, joined)
+		}
+	}
+}
+
+// A deploy that landed after the failure started cannot have caused it. This
+// is the negative case the spec asks for by name.
+func TestDeploymentAfterTheFailureIsNotARegression(t *testing.T) {
+	signals := Signals{
+		Service: "order", DeploymentRelated: true, DeploymentLeadSeconds: -90,
+		ErrorRate: 0.09, BaselineErrorRate: 0.003, LatencyRatio: 4.2,
+		EventCounts: map[model.EventType]int{model.EventError: 1800},
+	}
+	if _, ok := matched(Match(signals, Target{}), DeployRegression); ok {
+		t.Fatal("a deploy that followed the failure was called a regression")
+	}
+}
+
+// A broker is a broker until you have to type a command at it. Kafka and
+// RabbitMQ share the diagnosis and not one instruction.
+func TestQueueLagPicksTheBrokersCLI(t *testing.T) {
+	base := Signals{
+		Service: "order", Dependency: "rabbit", ConnectionType: "messaging",
+		QueueLagSeconds: 320,
+		EventCounts:     map[model.EventType]int{model.EventQueueLag: 4},
+	}
+
+	rabbit, ok := matched(Match(base, Target{Platform: PlatformDocker}), QueueLag)
+	if !ok {
+		t.Fatal("queue lag did not match for a RabbitMQ dependency")
+	}
+	base.MessagingSystem = "rabbitmq"
+	rabbit, ok = matched(Match(base, Target{Platform: PlatformDocker}), QueueLag)
+	if !ok {
+		t.Fatal("queue lag did not match once the broker was named")
+	}
+	var rabbitCommands string
+	for _, c := range rabbit.Commands {
+		rabbitCommands += c.Command + "\n"
+	}
+	if !strings.Contains(rabbitCommands, "rabbitmqctl") {
+		t.Errorf("a RabbitMQ dependency produced no rabbitmqctl command:\n%s", rabbitCommands)
+	}
+	if strings.Contains(rabbitCommands, "kafka-consumer-groups") {
+		t.Errorf("a RabbitMQ dependency produced Kafka commands:\n%s", rabbitCommands)
+	}
+
+	base.MessagingSystem = "kafka"
+	kafka, _ := matched(Match(base, Target{Platform: PlatformDocker}), QueueLag)
+	var kafkaCommandText string
+	for _, c := range kafka.Commands {
+		kafkaCommandText += c.Command + "\n"
+	}
+	if !strings.Contains(kafkaCommandText, "kafka-consumer-groups") {
+		t.Errorf("a Kafka dependency produced no Kafka commands:\n%s", kafkaCommandText)
 	}
 }

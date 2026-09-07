@@ -84,13 +84,22 @@ const (
 	EvidenceLatencySpike      EvidenceKind = "latency_spike"
 	EvidenceErrorSpike        EvidenceKind = "error_spike"
 	EvidenceDependencyFailure EvidenceKind = "dependency_failure"
-	EvidenceTracePattern      EvidenceKind = "trace_pattern"
-	EvidenceDeployment        EvidenceKind = "deployment_correlation"
-	EvidenceSaturation        EvidenceKind = "resource_saturation"
-	EvidenceStackTrace        EvidenceKind = "stack_trace_location"
-	EvidenceDatabase          EvidenceKind = "database_anomaly"
-	EvidenceQueueLag          EvidenceKind = "queue_lag"
-	EvidenceCache             EvidenceKind = "cache_anomaly"
+	// EvidenceTimeout is separate from a dependency failure on purpose: a
+	// dependency that refused a connection and one that answered too slowly
+	// have different causes and different fixes, and collapsing them loses
+	// the distinction at exactly the moment somebody needs it.
+	EvidenceTimeout      EvidenceKind = "timeout"
+	EvidenceTracePattern EvidenceKind = "trace_pattern"
+	EvidenceDeployment   EvidenceKind = "deployment_correlation"
+	EvidenceSaturation   EvidenceKind = "resource_saturation"
+	EvidenceStackTrace   EvidenceKind = "stack_trace_location"
+	EvidenceDatabase     EvidenceKind = "database_anomaly"
+	EvidenceQueueLag     EvidenceKind = "queue_lag"
+	EvidenceCache        EvidenceKind = "cache_anomaly"
+	// EvidenceCodeHotspot is the runtime-to-code join: a source location the
+	// failing traffic actually executed, scored from measurements rather than
+	// from reading the file.
+	EvidenceCodeHotspot EvidenceKind = "code_hotspot"
 	// EvidenceCompeting is evidence *against*: another component with an
 	// equally good story. It is carried rather than suppressed, because an
 	// incident with two plausible causes is a fact an operator needs.

@@ -79,3 +79,27 @@ func TestRelationshipCausal(t *testing.T) {
 		t.Fatal("correlated_with must never count as causation")
 	}
 }
+
+// A retry ratio is retries over first attempts. Both halves are counted, so
+// the ratio is arithmetic rather than a guess, and a window with no client
+// calls in it reports nothing rather than dividing by zero.
+func TestSignalCountsRetryRatio(t *testing.T) {
+	// 900 attempts for 300 logical calls is two retries per call.
+	counts := SignalCounts{ClientCalls: 900, DistinctClientCalls: 300}
+	if got := counts.RetryRatio(); got != 2 {
+		t.Fatalf("retry ratio = %v, want 2", got)
+	}
+	// No repetition is no retries, not a missing measurement.
+	clean := SignalCounts{ClientCalls: 300, DistinctClientCalls: 300}
+	if got := clean.RetryRatio(); got != 0 {
+		t.Fatalf("retry ratio = %v, want 0", got)
+	}
+	if got := (SignalCounts{}).RetryRatio(); got != 0 {
+		t.Fatalf("retry ratio = %v with nothing measured, want 0", got)
+	}
+	// A sampled window can drop the repeats and keep the originals; a negative
+	// ratio is not a meaningful answer.
+	if got := (SignalCounts{ClientCalls: 100, DistinctClientCalls: 300}).RetryRatio(); got != 0 {
+		t.Fatalf("retry ratio = %v, want it floored at 0", got)
+	}
+}

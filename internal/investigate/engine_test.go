@@ -287,17 +287,49 @@ func TestEngineDNAAndHealth(t *testing.T) {
 				Name: "payment",
 				RED:  model.RED{Calls: 1000, ErrorRate: 0.004, Latency: model.Quantiles{P95: 190}},
 			},
-			Downstreams: []model.Dependency{{Service: "postgres", RED: model.RED{ErrorRate: 0.01}}},
+			Downstreams: []model.Dependency{
+				{Service: "postgres", ConnectionType: "db",
+					RED: model.RED{Calls: 900, ErrorRate: 0.01, Latency: model.Quantiles{P99: 180}}},
+				{Service: "redis", ConnectionType: "cache",
+					RED: model.RED{Calls: 4000, Latency: model.Quantiles{P99: 900}}},
+				{Service: "ledger", ConnectionType: "http",
+					RED: model.RED{Calls: 500, Latency: model.Quantiles{P99: 40000}}},
+			},
 		},
 	}
+	store.resources = map[string]model.ResourceSnapshot{
+		"payment": {Service: "payment", CPU: 0.44, Memory: 0.61, QueueLagSeconds: 12},
+	}
+	store.counts = model.SignalCounts{Requests: 12000, Timeouts: 240}
 
 	engine := newEngine(t, store)
 	profile, err := engine.DNA(context.Background(), "payment", "production", window(), nil)
 	if err != nil {
 		t.Fatalf("DNA: %v", err)
 	}
-	if len(profile.Measures) != 4 {
-		t.Fatalf("%d measures, want throughput, p50, p99 and error rate", len(profile.Measures))
+	// The spec's list, in full. A profile that covers latency and nothing else
+	// cannot answer "is the service slow or is the machine it runs on full".
+	want := []string{
+		"throughput", "p50 latency", "p95 latency", "p99 latency", "error rate",
+		"timeout rate", "cpu", "memory", "queue lag",
+		"dependency latency", "database latency", "cache latency",
+	}
+	have := map[string]bool{}
+	for _, measure := range profile.Measures {
+		have[measure.Name] = true
+	}
+	for _, name := range want {
+		if !have[name] {
+			t.Errorf("no %q measure in the profile: %v", name, measureNames(profile))
+		}
+	}
+
+	// A measurement nobody reported must be absent rather than reported as
+	// zero: "the CPU is at 0%" is a different claim from "nothing exports it".
+	for _, measure := range profile.Measures {
+		if measure.Unit == "" {
+			t.Errorf("measure %q carries no unit", measure.Name)
+		}
 	}
 
 	health, err := engine.Health(context.Background(), "payment", "production", window(), nil)
@@ -353,4 +385,12 @@ func TestEngineExplainService(t *testing.T) {
 	if !strings.Contains(strings.Join(explanation.Reasons, " "), "TimeoutError") {
 		t.Fatalf("the dominant error is not mentioned: %#v", explanation.Reasons)
 	}
+}
+
+func measureNames(profile model.ServiceDNA) []string {
+	out := make([]string, 0, len(profile.Measures))
+	for _, m := range profile.Measures {
+		out = append(out, m.Name)
+	}
+	return out
 }

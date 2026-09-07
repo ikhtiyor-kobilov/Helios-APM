@@ -703,7 +703,9 @@ func evidenceKindOfEvent(e model.SignalEvent) model.EvidenceKind {
 		return model.EvidenceCache
 	case model.EventPoolExhaustion:
 		return model.EvidenceSaturation
-	case model.EventDependencyFailure, model.EventTimeout:
+	case model.EventTimeout:
+		return model.EvidenceTimeout
+	case model.EventDependencyFailure:
 		return model.EvidenceDependencyFailure
 	case model.EventError:
 		return model.EvidenceErrorSpike

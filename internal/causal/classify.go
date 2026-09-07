@@ -50,10 +50,10 @@ type SpanFacts struct {
 // Keyword tables. Order within each does not matter; the order the tables are
 // consulted in does, and it is the order of Classify's cases.
 var (
-	timeoutWords = []string{
-		"timeout", "timed out", "deadline exceeded", "context deadline",
-		"read timed out", "etimedout", "operation timed out",
-	}
+	// The one vocabulary, shared with the service graph and the SQL that
+	// counts timeouts. Two definitions is how a dashboard and an incident page
+	// come to disagree about the same window.
+	timeoutWords = model.TimeoutWords
 	refusedWords = []string{
 		"connection refused", "econnrefused", "connection reset", "econnreset",
 		"no route to host", "broken pipe", "network is unreachable",
@@ -189,6 +189,12 @@ func EventOf(at time.Time, f SpanFacts, traceID, spanID, parentSpanID, message s
 		Message:      message,
 		Attributes:   attrs,
 	}
+	// The system that was called travels with the event under its OTLP name.
+	// A dependency called "orders" is a Postgres to one team and a MySQL to
+	// another, and the playbook that generates a diagnostic command has no
+	// other way to learn which.
+	event.Attributes = withSystem(event.Attributes, "db.system", f.DBSystem)
+	event.Attributes = withSystem(event.Attributes, "messaging.system", f.MessagingSystem)
 	if f.IsError {
 		event.Status = model.StatusError.String()
 		// A failure is severe on its own; an anomaly has to earn it. This is
@@ -198,6 +204,19 @@ func EventOf(at time.Time, f SpanFacts, traceID, spanID, parentSpanID, message s
 	}
 	RedactEvent(&event)
 	return event.DeriveID()
+}
+
+// withSystem records a semantic-convention attribute without disturbing the
+// caller's map when there is nothing to record.
+func withSystem(attrs map[string]string, key, value string) map[string]string {
+	if value == "" {
+		return attrs
+	}
+	if attrs == nil {
+		attrs = map[string]string{}
+	}
+	attrs[key] = value
+	return attrs
 }
 
 // endpointOf is the route template, never a filled-in path: a path with an id

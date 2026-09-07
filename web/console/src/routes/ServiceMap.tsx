@@ -210,6 +210,7 @@ interface EdgeRow {
   calls: number
   errors: number
   error_rate: number
+  timeout_rate?: number
   latency: { p99_ns: number }
 }
 
@@ -245,6 +246,15 @@ function EdgeList({
                       {' '}
                       {formatPercent(edge.error_rate)}
                     </span>
+                    {edge.timeout_rate ? (
+                      // Shown only when there are any. A "0% timeouts" column
+                      // on every edge is noise on the one screen that has to
+                      // stay readable during an incident.
+                      <span className="cell-bad" title="timeouts">
+                        {' '}
+                        ⏱ {formatPercent(edge.timeout_rate)}
+                      </span>
+                    ) : null}
                     <span className="cell-sub"> {formatDurationNs(edge.latency.p99_ns)}</span>
                   </span>
                 </button>
