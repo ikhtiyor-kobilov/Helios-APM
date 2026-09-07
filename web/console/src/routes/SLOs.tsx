@@ -14,6 +14,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { useResource } from '../hooks/useResource'
 import { TimeSeriesChart } from '../charts/TimeSeriesChart'
 import { EmptyState, ErrorState, PageHeader, Panel, Spinner } from '../ui/primitives'
+import { Explain } from '../ui/Explain'
 import { formatClock } from '../lib/format'
 import './admin/admin.css'
 import './slos.css'
@@ -202,6 +203,10 @@ function SLORow({
           <span className="num slo-burn" title="Burn rate over the last hour">
             {budget ? `${budget.current_burn_rate.toFixed(1)}x` : '—'}
           </span>
+          {/* The explainer sits on the burn rate rather than in a legend: it
+              is the number on this page a newcomer misreads, and 14x means
+              nothing until somebody says what it burns through. */}
+          <Explain term="burnRate" />
         </div>
       </div>
 

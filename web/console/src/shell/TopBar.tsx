@@ -4,8 +4,12 @@ import { useQueryState } from '../state/query'
 import { useAuth } from '../auth/AuthProvider'
 import { RANGE_PRESETS, REFRESH_OPTIONS } from '../lib/timeRange'
 import { formatClock } from '../lib/format'
+import { useI18n } from '../i18n/I18nProvider'
+import { LOCALE_NAMES } from '../i18n/i18n'
+import type { Locale } from '../i18n/i18n'
 
 export function TopBar() {
+  const { t, locale, setLocale, locales } = useI18n()
   const { search } = useLocation()
   const navigate = useNavigate()
   const { principal, logout } = useAuth()
@@ -34,14 +38,14 @@ export function TopBar() {
 
       <div className="topbar-controls">
         <label className="control">
-          <span className="control-label">Environment</span>
+          <span className="control-label">{t('shell.environment')}</span>
           <select
             className="select"
             value={env}
             onChange={(event) => setEnv(event.target.value)}
             disabled={environments.length === 0}
           >
-            <option value="">All</option>
+            <option value="">{t('shell.environment.all')}</option>
             {environments.map((name) => (
               <option key={name} value={name}>
                 {name}
@@ -51,7 +55,7 @@ export function TopBar() {
         </label>
 
         <label className="control">
-          <span className="control-label">Window</span>
+          <span className="control-label">{t('shell.window')}</span>
           <select
             className="select"
             value={range.id}
@@ -66,7 +70,7 @@ export function TopBar() {
         </label>
 
         <label className="control">
-          <span className="control-label">Refresh</span>
+          <span className="control-label">{t('shell.refresh')}</span>
           <select
             className="select"
             value={refresh.id}
@@ -80,13 +84,31 @@ export function TopBar() {
           </select>
         </label>
 
+        {/* The language sits with the window and the environment because it is
+            the same kind of control: it changes how everything on every page
+            reads, not what this page is showing. */}
+        <label className="control">
+          <span className="control-label">{t('shell.language')}</span>
+          <select
+            className="select"
+            value={locale}
+            onChange={(event) => setLocale(event.target.value as Locale)}
+          >
+            {locales.map((code) => (
+              <option key={code} value={code}>
+                {LOCALE_NAMES[code]}
+              </option>
+            ))}
+          </select>
+        </label>
+
         <button
           type="button"
           className="button"
           onClick={services.reload}
           disabled={services.refreshing}
         >
-          {services.refreshing ? 'Refreshing…' : 'Refresh now'}
+          {services.refreshing ? t('shell.refreshing') : t('shell.refreshNow')}
         </button>
       </div>
 
@@ -102,18 +124,22 @@ export function TopBar() {
               : 'Not live: falling back to the refresh interval'
           }
           role="img"
-          aria-label={live.connected ? 'Live updates connected' : 'Live updates disconnected'}
+          aria-label={live.connected ? t('shell.live.connected') : t('shell.live.disconnected')}
         />
         {services.updatedAt && (
-          <span className="topbar-updated num" title="Time of the last successful load">
+          <span className="topbar-updated num" title={t('shell.updated')}>
             {formatClock(services.updatedAt)}
           </span>
         )}
         <span
           className={reachable ? 'api-dot api-ok' : 'api-dot api-down'}
-          title={reachable ? `API reachable${version ? ` — ${version}` : ''}` : 'API unreachable'}
+          title={
+            reachable
+              ? `${t('shell.api.reachable')}${version ? ` — ${version}` : ''}`
+              : t('shell.api.unreachable')
+          }
           role="img"
-          aria-label={reachable ? 'API reachable' : 'API unreachable'}
+          aria-label={reachable ? t('shell.api.reachable') : t('shell.api.unreachable')}
         />
         {version && <span className="topbar-version">{version}</span>}
 
@@ -130,7 +156,7 @@ export function TopBar() {
                 void logout().then(() => navigate('/login', { replace: true }))
               }}
             >
-              Sign out
+              {t('shell.signOut')}
             </button>
           </div>
         )}

@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router'
 import { AppShell } from './shell/AppShell'
 import { QueryProvider } from './state/query'
 import { AuthProvider } from './auth/AuthProvider'
+import { I18nProvider } from './i18n/I18nProvider'
 import { RequireAuth } from './auth/guards'
 import { Login } from './routes/Login'
 import { Overview } from './routes/Overview'
@@ -19,6 +20,7 @@ import { IncidentDetail } from './routes/IncidentDetail'
 import { TraceDetail } from './routes/TraceDetail'
 import { ServiceDetail } from './routes/ServiceDetail'
 import { Setup } from './routes/Setup'
+import { Glossary } from './routes/Glossary'
 import { AcceptInvitation } from './routes/AcceptInvitation'
 import { AdminLayout } from './routes/admin/AdminLayout'
 import { Users } from './routes/admin/Users'
@@ -35,8 +37,9 @@ import { NotFound } from './routes/NotFound'
 
 export function App() {
   return (
-    <AuthProvider>
-      <Routes>
+    <I18nProvider>
+      <AuthProvider>
+        <Routes>
         {/* Outside the shell, and outside QueryProvider: the shell polls the
             API on a timer, and doing that behind a login screen would be a
             wall of 401s nobody asked for. */}
@@ -70,6 +73,7 @@ export function App() {
           <Route path="services" element={<Navigate to="/" replace />} />
           <Route path="services/:name" element={<ServiceDetail />} />
           <Route path="setup" element={<Setup />} />
+          <Route path="glossary" element={<Glossary />} />
           <Route path="admin" element={<AdminLayout />}>
             <Route index element={<Navigate to="/admin/users" replace />} />
             <Route path="users" element={<Users />} />
@@ -85,7 +89,8 @@ export function App() {
           </Route>
           <Route path="*" element={<NotFound />} />
         </Route>
-      </Routes>
-    </AuthProvider>
+        </Routes>
+      </AuthProvider>
+    </I18nProvider>
   )
 }

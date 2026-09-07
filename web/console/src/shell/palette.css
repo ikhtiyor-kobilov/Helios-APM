@@ -1,0 +1,79 @@
+/* The command palette. It floats above everything and takes the focus, so it
+   is deliberately narrow: a list this long is read top to bottom, not scanned. */
+
+.palette-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  justify-content: center;
+  padding-top: 12vh;
+  background: rgba(7, 9, 13, 0.6);
+}
+
+.palette {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 92vw);
+  max-height: 64vh;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-pop);
+  overflow: hidden;
+}
+
+.palette__input {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-raised);
+  padding: var(--sp-3) var(--sp-4);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-md);
+}
+
+.palette__input:focus {
+  outline: none;
+}
+
+.palette__list,
+.palette__group {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.palette__list {
+  overflow-y: auto;
+  padding: var(--sp-2) 0;
+}
+
+.palette__section-title {
+  margin: var(--sp-2) var(--sp-4) var(--sp-1);
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.palette__item {
+  display: block;
+  width: 100%;
+  padding: var(--sp-2) var(--sp-4);
+  color: var(--fg);
+  font-size: var(--text-base);
+  text-align: left;
+}
+
+.palette__item--on {
+  background: var(--bg-hover);
+  color: var(--plasma-300);
+}
+
+.palette__empty {
+  margin: 0;
+  padding: var(--sp-4);
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+}
