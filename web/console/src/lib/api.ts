@@ -2461,6 +2461,25 @@ export function getIncidentCode(id: number, signal?: AbortSignal): Promise<CodeA
 /** The line range is `from`/`to` because that is what the endpoint calls it —
  *  line numbers, not a time window, which is the one place in this client
  *  where those two names mean something else. */
+/** Maps a runtime signal — a span's code attributes, a stack trace, an
+ *  endpoint — to ranked source locations. A POST because a stack trace does
+ *  not fit in a query string, not because anything changes. */
+export function locateCode(
+  request: {
+    service: string
+    code_file?: string
+    code_line?: number
+    code_function?: string
+    stack?: string
+    http_method?: string
+    http_route?: string
+    operation?: string
+  },
+  signal?: AbortSignal,
+): Promise<CodeLocateResult> {
+  return apiPost<CodeLocateResult>('/code/locate', request, signal ? { signal } : {})
+}
+
 export function getBlame(
   params: { repository_id: number; file: string; from?: number; to?: number },
   signal?: AbortSignal,
