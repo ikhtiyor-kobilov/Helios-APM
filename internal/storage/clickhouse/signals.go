@@ -533,8 +533,11 @@ func buildSignalCountsQuery(db string, f model.SignalFilter) (string, []any) {
 	countIf(status_code = 'error')                         AS errors,
 	countIf(status_code = 'error' AND %s)                  AS timeouts,
 	uniqExact(service_name)                                AS services,
-	uniqExact(%s)                                          AS endpoints
-FROM %s.spans%s`, timeoutExpr, endpointExpr, db, p.where())
+	uniqExact(%s)                                          AS endpoints,
+	countIf(span_kind IN ('client', 'producer'))           AS client_calls,
+	uniqExactIf((trace_id, service_name, %s),
+		span_kind IN ('client', 'producer'))               AS distinct_client_calls
+FROM %s.spans%s`, timeoutExpr, endpointExpr, endpointExpr, db, p.where())
 	return sql, p.args
 }
 
@@ -551,7 +554,8 @@ func (q *Queries) SignalCounts(ctx context.Context, f model.SignalFilter) (model
 	var counts model.SignalCounts
 	if err := q.client.Conn.QueryRow(ctx, sql, args...).Scan(
 		&counts.Traces, &counts.Requests, &counts.Errors,
-		&counts.Timeouts, &counts.Services, &counts.Endpoints); err != nil {
+		&counts.Timeouts, &counts.Services, &counts.Endpoints,
+		&counts.ClientCalls, &counts.DistinctClientCalls); err != nil {
 		return model.SignalCounts{}, fmt.Errorf("query signal counts: %w", err)
 	}
 	return counts, nil
@@ -565,7 +569,7 @@ func (q *Queries) SignalCounts(ctx context.Context, f model.SignalFilter) (model
 // exporter names `app_cpu_pct`, and there is no registry that maps either onto
 // "this is CPU". A metric that does not match is simply not considered, which
 // costs a term in a score rather than producing a wrong one.
-var resourceFamilies = []string{"cpu", "memory", "disk", "filesystem", "pool", "lag", "queue", "connection"}
+var resourceFamilies = []string{"cpu", "memory", "disk", "filesystem", "pool", "lag", "queue", "connection", "hit"}
 
 func buildResourceQuery(db string, f model.SignalFilter) (string, []any) {
 	p := &predicates{}
@@ -583,7 +587,11 @@ func buildResourceQuery(db string, f model.SignalFilter) (string, []any) {
 	}
 	p.add("multiSearchAnyCaseInsensitive(metric_name, [" + strings.Join(needles, ", ") + "])")
 
-	sql := fmt.Sprintf(`SELECT service_name, metric_name, max(value) AS peak
+	// Both ends of the window. Saturation is read from the peak; a hit ratio,
+	// whose bad direction is down, is read from the trough. Taking one and
+	// deriving the other is not possible, and taking only the peak would
+	// report a cache that failed for two minutes as healthy.
+	sql := fmt.Sprintf(`SELECT service_name, metric_name, max(value) AS peak, min(value) AS trough
 FROM %s.metrics%s
 GROUP BY service_name, metric_name`, db, p.where())
 	return sql, p.args
@@ -603,14 +611,14 @@ func (q *Queries) Resources(ctx context.Context, f model.SignalFilter) (map[stri
 	for rows.Next() {
 		var (
 			service, metric string
-			peak            float64
+			peak, trough    float64
 		)
-		if err := rows.Scan(&service, &metric, &peak); err != nil {
+		if err := rows.Scan(&service, &metric, &peak, &trough); err != nil {
 			return nil, fmt.Errorf("scan resource: %w", err)
 		}
 		snapshot := out[service]
 		snapshot.Service = service
-		applyResourceMetric(&snapshot, metric, peak)
+		applyResourceMetric(&snapshot, metric, peak, trough)
 		out[service] = snapshot
 	}
 	if err := rows.Err(); err != nil {
@@ -625,9 +633,17 @@ func (q *Queries) Resources(ctx context.Context, f model.SignalFilter) (map[stri
 // An instance emitting percentages and one emitting ratios have to produce the
 // same saturation judgement, and read time is the only place that can be
 // guaranteed — an exporter cannot be asked to change.
-func applyResourceMetric(snapshot *model.ResourceSnapshot, metric string, peak float64) {
+func applyResourceMetric(snapshot *model.ResourceSnapshot, metric string, peak, trough float64) {
 	name := strings.ToLower(metric)
 	switch {
+	// The hit ratio is checked first and taken from the trough: it is the one
+	// measurement here that is bad when it is low, and "cache.hit_ratio"
+	// contains none of the saturation needles below by accident only.
+	case strings.Contains(name, "hit"):
+		ratio := asFraction(trough)
+		if snapshot.CacheHitRatio == 0 || ratio < snapshot.CacheHitRatio {
+			snapshot.CacheHitRatio = ratio
+		}
 	case strings.Contains(name, "lag"), strings.Contains(name, "queue"):
 		// Lag is a duration or a message count, not a fraction: it is carried
 		// as measured and graded by a rule that knows which.

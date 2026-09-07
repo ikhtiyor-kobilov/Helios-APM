@@ -75,6 +75,10 @@ export interface TopologyEdge extends RED {
   client: string
   server: string
   connection_type: string
+  /** Share of calls the caller gave up on. Separate from the error rate: a
+   *  refused connection is the callee's problem and a timeout is a
+   *  disagreement between its latency and the caller's budget. */
+  timeout_rate: number
 }
 
 export interface Topology {

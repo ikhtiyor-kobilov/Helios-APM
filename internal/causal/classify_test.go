@@ -140,3 +140,30 @@ func TestEventOfRedactsAndIdentifies(t *testing.T) {
 		t.Fatalf("trace id was mangled: %q", event.TraceID)
 	}
 }
+
+// The dialect of a generated diagnostic command is decided by which database
+// or broker was actually called. Nothing downstream can recover that from a
+// dependency name — "orders" is a Postgres to one team and a MySQL to another
+// — so the classifier carries it forward under its OTLP attribute name.
+func TestEventOfCarriesTheSystemAttributes(t *testing.T) {
+	db := EventOf(time.Now(), SpanFacts{
+		Service: "order", Kind: model.KindClient, IsError: true,
+		Dependency: "postgres", DBSystem: "postgresql",
+	}, "", "", "", "too many connections", nil)
+	if db.Attributes["db.system"] != "postgresql" {
+		t.Fatalf("db.system = %q, want postgresql: %#v", db.Attributes["db.system"], db.Attributes)
+	}
+
+	broker := EventOf(time.Now(), SpanFacts{
+		Service: "order", Kind: model.KindClient,
+		Dependency: "rabbit", MessagingSystem: "rabbitmq",
+	}, "", "", "", "", map[string]string{"http.route": "/charge"})
+	if broker.Attributes["messaging.system"] != "rabbitmq" {
+		t.Fatalf("messaging.system = %q, want rabbitmq: %#v",
+			broker.Attributes["messaging.system"], broker.Attributes)
+	}
+	// The caller's own attributes are not dropped to make room.
+	if broker.Attributes["http.route"] != "/charge" {
+		t.Fatalf("the caller's attributes were lost: %#v", broker.Attributes)
+	}
+}

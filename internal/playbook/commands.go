@@ -221,6 +221,140 @@ func kafkaCommands(s Signals, target Target) []Command {
 	}
 }
 
+// queueCommands picks the broker's CLI. "A broker is lagging" is one
+// diagnosis and two entirely different sets of instructions, and an operator
+// handed the wrong one loses the minutes it takes to work out why nothing is
+// installed.
+func queueCommands(s Signals, target Target) []Command {
+	if strings.Contains(strings.ToLower(s.MessagingSystem), "rabbit") {
+		return rabbitCommands(s, target)
+	}
+	return kafkaCommands(s, target)
+}
+
+func rabbitCommands(s Signals, target Target) []Command {
+	queue := s.Dependency
+	if queue == "" {
+		queue = "<queue>"
+	}
+	return []Command{
+		{
+			Label:       "Queue depth and consumer count",
+			Platform:    PlatformRabbitMQ,
+			Command:     "rabbitmqctl list_queues name messages messages_ready messages_unacknowledged consumers",
+			Safety:      SafetySafe,
+			Explanation: "a queue with messages and no consumers is a consumer that died rather than a slow one",
+		},
+		{
+			Label:       "Consumers on the lagging queue",
+			Platform:    PlatformRabbitMQ,
+			Command:     fmt.Sprintf("rabbitmqctl list_consumers | grep %s", queue),
+			Safety:      SafetySafe,
+			Explanation: "prefetch of one on a slow handler caps throughput regardless of how many consumers there are",
+		},
+		{
+			Label:       "Unacknowledged messages per channel",
+			Platform:    PlatformRabbitMQ,
+			Command:     "rabbitmqctl list_channels name messages_unacknowledged prefetch_count",
+			Safety:      SafetySafe,
+			Explanation: "messages held unacknowledged are being processed slowly, not lost",
+		},
+		{
+			Label:       "Memory and disk alarms",
+			Platform:    PlatformRabbitMQ,
+			Command:     "rabbitmqctl status | grep -A5 alarms",
+			Safety:      SafetySafe,
+			Explanation: "a broker in an alarm state blocks its publishers, which looks like a slow producer",
+		},
+		{
+			Label:       "Purge the queue",
+			Platform:    PlatformRabbitMQ,
+			Command:     fmt.Sprintf("rabbitmqctl purge_queue %s", queue),
+			Safety:      SafetyDestructive,
+			Explanation: "discards every unprocessed message",
+		},
+		logsCommand(target, s.Service),
+	}
+}
+
+// deployCommands are the two questions a suspected regression asks: what
+// exactly changed, and how is it undone.
+func deployCommands(s Signals, target Target) []Command {
+	previous := s.DeploymentPrevious
+	if previous == "" {
+		previous = "<previous-version>"
+	}
+	commands := []Command{}
+
+	if s.DeploymentCommit != "" {
+		commands = append(commands,
+			Command{
+				Label:       "What the deployed commit changed",
+				Platform:    PlatformGit,
+				Command:     fmt.Sprintf("git show --stat %s", s.DeploymentCommit),
+				Safety:      SafetySafe,
+				Explanation: "the file list is usually enough to tell whether the failing path was touched",
+			},
+			Command{
+				Label:       "Diff against the version that was working",
+				Platform:    PlatformGit,
+				Command:     fmt.Sprintf("git diff %s..%s", previous, s.DeploymentCommit),
+				Safety:      SafetySafe,
+				Explanation: "a changed timeout, pool size or retry budget is visible here and nowhere in the telemetry",
+			})
+	} else {
+		commands = append(commands, Command{
+			Label:       "Diff the two versions",
+			Platform:    PlatformGit,
+			Command:     fmt.Sprintf("git diff %s..%s", previous, versionOr(s)),
+			Safety:      SafetySafe,
+			Explanation: "the change is the hypothesis; this is what it actually was",
+		})
+	}
+
+	switch target.Platform {
+	case PlatformKubernetes:
+		commands = append(commands,
+			Command{
+				Label:    "Rollout history",
+				Platform: PlatformKubernetes,
+				Command: fmt.Sprintf("kubectl rollout history deployment/%s -n %s",
+					serviceRef(target, s.Service), namespaceOr(target)),
+				Safety:      SafetySafe,
+				Explanation: "confirms the deploy landed when the telemetry says it did",
+			},
+			Command{
+				Label:    "Roll back to the previous revision",
+				Platform: PlatformKubernetes,
+				Command: fmt.Sprintf("kubectl rollout undo deployment/%s -n %s",
+					serviceRef(target, s.Service), namespaceOr(target)),
+				Safety:      SafetyDestructive,
+				Explanation: "replaces the running version without confirming the diagnosis first",
+			})
+	default:
+		compose := "docker compose"
+		if target.Project != "" {
+			compose += " -p " + target.Project
+		}
+		commands = append(commands, Command{
+			Label:       "Running image and its version",
+			Platform:    PlatformDocker,
+			Command:     fmt.Sprintf("%s images %s", compose, serviceRef(target, s.Service)),
+			Safety:      SafetySafe,
+			Explanation: "confirms which build is actually running, which is not always the one that was deployed",
+		})
+	}
+
+	return append(commands, logsCommand(target, s.Service))
+}
+
+func versionOr(s Signals) string {
+	if s.DeploymentVersion == "" {
+		return "<deployed-version>"
+	}
+	return s.DeploymentVersion
+}
+
 func dependencyCommands(s Signals, target Target) []Command {
 	return []Command{
 		logsCommand(target, s.Service),

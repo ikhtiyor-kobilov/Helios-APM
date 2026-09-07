@@ -50,12 +50,48 @@ export interface WaterfallRow {
   startNs: number
   /** Time the span did not spend inside a child, in nanoseconds. */
   selfNs: number
+  /** How many children this span made. Fan-out: one call that becomes forty
+   *  is a different shape of problem from one that becomes slow. */
   childCount: number
   /** The parent is not in this trace: it was not sampled, or the store has
    *  not caught up with it. The span is shown at the top level rather than
    *  dropped, because a missing parent is not a missing call. */
   orphan: boolean
   hasError: boolean
+  /** Failed by waiting rather than outright. The two have different causes:
+   *  a refused connection is the callee's problem, and a timeout is a
+   *  disagreement between its latency and this caller's budget. */
+  isTimeout: boolean
+  /** Which attempt at this call this span is: 0 for the first, 1 for the
+   *  first retry. Counted from the earlier siblings that made the same call,
+   *  because nothing in OTLP marks a retry. */
+  attempt: number
+}
+
+/** The vocabulary that makes a failure a timeout. The same list the backend
+ *  uses, kept in step by the test that reads both. */
+const TIMEOUT_WORDS = [
+  'timeout',
+  'timed out',
+  'deadline exceeded',
+  'context deadline',
+  'read timed out',
+  'etimedout',
+  'operation timed out',
+]
+
+function isTimeoutSpan(span: TraceSpan): boolean {
+  if (span.http_status_code === 504) return true
+  if (span.status !== 'error') return false
+  const message = (span.status_message ?? '').toLowerCase()
+  return TIMEOUT_WORDS.some((word) => message.includes(word))
+}
+
+/** What makes two spans attempts at the same call. Not the span id, obviously,
+ *  and not the duration: a retry is the same operation against the same peer,
+ *  issued again by the same parent. */
+function callKey(span: TraceSpan): string {
+  return [span.service, span.operation, span.peer_service ?? '', span.http_route ?? ''].join('\u0000')
 }
 
 export interface Waterfall {
@@ -131,6 +167,19 @@ export function buildWaterfall(spans: readonly TraceSpan[]): Waterfall {
   for (const siblings of children.values()) siblings.sort(compare)
   roots.sort(compare)
 
+  // Attempt numbers, decided before the walk because they are a property of a
+  // span's position among its siblings rather than of the tree.
+  const attempts = new Map<string, number>()
+  for (const siblings of [...children.values(), roots]) {
+    const madeSoFar = new Map<string, number>()
+    for (const sibling of siblings) {
+      const key = callKey(sibling.span)
+      const before = madeSoFar.get(key) ?? 0
+      attempts.set(sibling.span.span_id, before)
+      madeSoFar.set(key, before + 1)
+    }
+  }
+
   const rows: WaterfallRow[] = []
   const seen = new Set<string>()
   const scale = durationNs > 0 ? 1 / durationNs : 0
@@ -152,6 +201,8 @@ export function buildWaterfall(spans: readonly TraceSpan[]): Waterfall {
       childCount: kids.length,
       orphan,
       hasError: item.span.status === 'error',
+      isTimeout: isTimeoutSpan(item.span),
+      attempt: attempts.get(item.span.span_id) ?? 0,
     })
 
     for (const child of kids) walk(child, depth + 1, false)

@@ -180,8 +180,8 @@ describe('focus mode', () => {
       { name: 'search', kind: 'service', environments: [], last_seen: '', ...red },
     ],
     edges: [
-      { client: 'checkout', server: 'payments', connection_type: 'http', ...red },
-      { client: 'checkout', server: 'search', connection_type: 'http', ...red },
+      { client: 'checkout', server: 'payments', connection_type: 'http', timeout_rate: 0, ...red },
+      { client: 'checkout', server: 'search', connection_type: 'http', timeout_rate: 0, ...red },
     ],
   }
 

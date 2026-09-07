@@ -22,8 +22,8 @@ const topology: Topology = {
     { name: 'postgres', kind: 'infrastructure', environments: null, last_seen: '', ...red(4000) },
   ],
   edges: [
-    { client: 'edge-gateway', server: 'checkout', connection_type: 'http', ...red(4000, 800) },
-    { client: 'checkout', server: 'postgres', connection_type: 'db', ...red(4000) },
+    { client: 'edge-gateway', server: 'checkout', connection_type: 'http', timeout_rate: 0, ...red(4000, 800) },
+    { client: 'checkout', server: 'postgres', connection_type: 'db', timeout_rate: 0, ...red(4000) },
   ],
 }
 

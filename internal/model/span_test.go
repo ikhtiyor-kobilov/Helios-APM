@@ -1,6 +1,9 @@
 package model
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -91,5 +94,46 @@ func TestTraceID_String(t *testing.T) {
 	}
 	if (TraceID{}).IsZero() != true {
 		t.Error("zero TraceID not reported as zero")
+	}
+}
+
+func TestSpanIsTimeout(t *testing.T) {
+	cases := []struct {
+		name string
+		span Span
+		want bool
+	}{
+		{"gateway timeout by status alone", Span{HTTPStatusCode: 504}, true},
+		{"a deadline", Span{StatusCode: StatusError, StatusMessage: "context deadline exceeded"}, true},
+		{"upper case", Span{StatusCode: StatusError, StatusMessage: "Read Timed Out"}, true},
+		// Refused is not timed out. They are the two halves of nearly every
+		// cascade and the fix is in a different place for each.
+		{"refused", Span{StatusCode: StatusError, StatusMessage: "connection refused"}, false},
+		// A successful span that happens to mention the word is not a timeout:
+		// an operation named "GET /config/timeout" answers fine every day.
+		{"the word in a healthy span", Span{StatusMessage: "timeout configured"}, false},
+		{"nothing at all", Span{}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.span.IsTimeout(); got != tc.want {
+				t.Fatalf("IsTimeout() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// The console decides the same thing for a waterfall row, in TypeScript, from
+// the same list. Two definitions of "timeout" is how a trace view and an
+// incident page come to disagree about the same span.
+func TestTimeoutWordsMatchTheConsole(t *testing.T) {
+	source, err := os.ReadFile(filepath.Join("..", "..", "web", "console", "src", "trace", "waterfall.ts"))
+	if err != nil {
+		t.Skipf("console source unavailable: %v", err)
+	}
+	for _, word := range TimeoutWords {
+		if !strings.Contains(string(source), "'"+word+"'") {
+			t.Errorf("the console's timeout vocabulary is missing %q", word)
+		}
 	}
 }

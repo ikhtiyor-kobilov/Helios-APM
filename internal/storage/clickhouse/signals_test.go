@@ -155,9 +155,42 @@ func TestApplyResourceMetricNormalisesUnits(t *testing.T) {
 	}
 	for _, tc := range cases {
 		var snapshot model.ResourceSnapshot
-		applyResourceMetric(&snapshot, tc.metric, tc.peak)
+		applyResourceMetric(&snapshot, tc.metric, tc.peak, tc.peak)
 		if got := tc.check(snapshot); got != tc.want {
 			t.Errorf("%s at %v became %v, want %v", tc.metric, tc.peak, got, tc.want)
+		}
+	}
+}
+
+// A hit ratio is the one measurement on this list whose bad direction is
+// down, so it is taken from the window's trough rather than its peak: a cache
+// that served nothing for two minutes and recovered has a peak of 0.99.
+func TestApplyResourceMetricTakesTheHitRatioTrough(t *testing.T) {
+	var snapshot model.ResourceSnapshot
+	applyResourceMetric(&snapshot, "cache.hit_ratio", 0.99, 0.4)
+	if snapshot.CacheHitRatio != 0.4 {
+		t.Fatalf("hit ratio = %v, want the trough 0.4", snapshot.CacheHitRatio)
+	}
+	// A percentage exporter has to reach the same judgement as a ratio one.
+	var percent model.ResourceSnapshot
+	applyResourceMetric(&percent, "redis_keyspace_hit_pct", 99, 40)
+	if percent.CacheHitRatio != 0.4 {
+		t.Fatalf("hit ratio = %v, want 0.4 from a percentage exporter", percent.CacheHitRatio)
+	}
+	// And it must not be mistaken for a saturation reading.
+	if percent.PoolUtilisation != 0 || percent.CPU != 0 {
+		t.Fatalf("a hit ratio leaked into a saturation field: %#v", percent)
+	}
+}
+
+// Retries are counted rather than reported: an attempt that repeats a call
+// already made in the same trace, to the same operation, is a retry. The query
+// carries both halves so the ratio is arithmetic on measured numbers.
+func TestSignalCountsCarriesTheRetryHalves(t *testing.T) {
+	sql, _ := buildSignalCountsQuery("helios", model.SignalFilter{Range: window})
+	for _, want := range []string{"client_calls", "distinct_client_calls"} {
+		if !strings.Contains(sql, want) {
+			t.Fatalf("%s is missing from the counts query:\n%s", want, sql)
 		}
 	}
 }

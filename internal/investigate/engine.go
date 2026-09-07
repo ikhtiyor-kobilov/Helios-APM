@@ -308,7 +308,8 @@ func (e *Engine) Investigate(ctx context.Context, req Request) (Investigation, e
 
 	// 10. How bad, 11. what to do, 12. how to say it.
 	result.Severity = e.grade(ctx, req, result, counts)
-	result.Playbooks = playbook.Match(e.playbookSignals(result, resources, counts), e.target)
+	result.Playbooks = playbook.Match(
+		e.playbookSignals(result, resources, counts, e.baselineErrorRate(ctx, req, result)), e.target)
 	result.Explanation = e.explain(ctx, req, result)
 	result.TraceSamples = traceSamples(result.Issues, events)
 	result.Similar = e.similar(ctx, req, result)
@@ -592,12 +593,18 @@ func (e *Engine) tierOf(ctx context.Context, environment, component string) (int
 
 // playbookSignals flattens the investigation into the measurements the rules
 // read.
-func (e *Engine) playbookSignals(result Investigation, resources map[string]model.ResourceSnapshot, counts model.SignalCounts) playbook.Signals {
+func (e *Engine) playbookSignals(result Investigation, resources map[string]model.ResourceSnapshot, counts model.SignalCounts, baselineErrorRate float64) playbook.Signals {
 	signals := playbook.Signals{
 		Component:    result.RootComponent(),
 		Environment:  result.Environment,
 		EventCounts:  map[model.EventType]int{},
 		LatencyRatio: worstLatencyRatio(result.Anomalies),
+		// Counted, not reported: a retry is an attempt that repeats a call
+		// already made in the same trace. Nothing in OTLP marks one, and a
+		// rule about retry storms that reads a field nobody populates is a
+		// rule that can never fire.
+		RetryRatio:        counts.RetryRatio(),
+		BaselineErrorRate: baselineErrorRate,
 	}
 	if result.RootCause != nil {
 		signals.Service = result.RootCause.Service
@@ -619,6 +626,17 @@ func (e *Engine) playbookSignals(result Investigation, resources map[string]mode
 		if event.DurationNS > signals.P99NS {
 			signals.P99NS = event.DurationNS
 		}
+		// Which database or broker was called decides which CLI the generated
+		// commands are written in. The classifier carried it here under its
+		// OTLP name; nothing else in the pipeline knows it.
+		if event.Component() == result.RootComponent() {
+			if system := event.Attributes["db.system"]; system != "" && signals.DBSystem == "" {
+				signals.DBSystem = system
+			}
+			if system := event.Attributes["messaging.system"]; system != "" && signals.MessagingSystem == "" {
+				signals.MessagingSystem = system
+			}
+		}
 	}
 	if counts.Requests > 0 {
 		signals.ErrorRate = float64(counts.Errors) / float64(counts.Requests)
@@ -636,12 +654,84 @@ func (e *Engine) playbookSignals(result Investigation, resources map[string]mode
 		signals.PoolUtilisation = snapshot.PoolUtilisation
 		signals.WaitingConnections = int(snapshot.WaitingConnections)
 		signals.QueueLagSeconds = snapshot.QueueLagSeconds
+		signals.CacheHitRatio = snapshot.CacheHitRatio
 	}
-	signals.DeploymentRelated = len(result.Deployments) > 0
+	applyDeployment(&signals, result)
 	if signals.ConnectionType == "" {
 		signals.ConnectionType = connectionTypeOfComponent(result)
 	}
 	return signals
+}
+
+// applyDeployment records the nearest deploy and which side of the failure it
+// landed on.
+//
+// The sign is the point. A deploy before the first bad event is a suspect; the
+// same deploy afterwards is a coincidence, and a regression rule that ignored
+// the ordering would send somebody to roll back a version that was fine.
+func applyDeployment(signals *playbook.Signals, result Investigation) {
+	signals.DeploymentRelated = len(result.Deployments) > 0
+	if len(result.Deployments) == 0 || result.FirstBad == nil {
+		return
+	}
+
+	onset := result.FirstBad.Event.Timestamp
+	var nearest *model.ChangeEvent
+	for i := range result.Deployments {
+		deploy := &result.Deployments[i]
+		if deploy.Kind != model.ChangeDeploy {
+			continue
+		}
+		// A deploy of an unrelated service is not this incident's suspect,
+		// unless nothing narrower is known.
+		if signals.Service != "" && deploy.Service != "" && deploy.Service != signals.Service {
+			continue
+		}
+		if nearest == nil ||
+			absDuration(onset.Sub(deploy.OccurredAt)) < absDuration(onset.Sub(nearest.OccurredAt)) {
+			nearest = deploy
+		}
+	}
+	if nearest == nil {
+		return
+	}
+	signals.DeploymentLeadSeconds = onset.Sub(nearest.OccurredAt).Seconds()
+	signals.DeploymentVersion = nearest.Version
+	signals.DeploymentPrevious = nearest.PreviousVersion
+	signals.DeploymentCommit = nearest.CommitSHA
+}
+
+func absDuration(d time.Duration) time.Duration {
+	if d < 0 {
+		return -d
+	}
+	return d
+}
+
+// baselineErrorRate is the error rate over the stretch immediately before the
+// window, which is what "far above baseline" is measured against.
+//
+// It is a read rather than a field on the investigation because no other step
+// needs it, and an unavailable one costs a rule a condition rather than
+// failing the investigation.
+func (e *Engine) baselineErrorRate(ctx context.Context, req Request, result Investigation) float64 {
+	service := result.RootComponent()
+	if result.RootCause != nil && result.RootCause.Service != "" {
+		service = result.RootCause.Service
+	}
+	if service == "" {
+		return 0
+	}
+	reference := model.TimeRange{From: baselineWindow(req.Range).From, To: req.Range.From}
+	series, err := e.telemetry.RED(ctx, model.REDFilter{
+		Range: reference, Service: service, Environment: req.Environment,
+		Kind: model.KindServer.String(), Step: step,
+	})
+	if err != nil {
+		e.logger.Warn("investigate: baseline error rate unavailable", "service", service, "error", err)
+		return 0
+	}
+	return meanOf(series.Metric(model.MetricErrorRate).Values())
 }
 
 // connectionTypeOfComponent finds what kind of thing the root component is,

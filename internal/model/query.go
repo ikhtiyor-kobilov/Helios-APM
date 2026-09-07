@@ -112,6 +112,36 @@ type TopologyEdge struct {
 	Server         string `json:"server"`
 	ConnectionType string `json:"connection_type"`
 	RED
+	// TimeoutRate is the share of calls on this edge that the caller gave up
+	// on. It is separate from the error rate because the two have different
+	// fixes: a refused connection is the callee's problem and a timeout is a
+	// disagreement between the callee's latency and the caller's budget.
+	TimeoutRate float64 `json:"timeout_rate"`
+}
+
+// timeoutWeight is how much more a timeout costs an edge's health than a plain
+// error. Two: a call that failed immediately released its connection, and one
+// that timed out held it for the caller's whole budget first and is what
+// exhausts a pool.
+const timeoutWeight = 2.0
+
+// Health grades one edge, 0..1.
+//
+// Every term is measured and the arithmetic is here rather than behind a
+// constant somebody has to go and find: an operator who cannot check a score
+// will not act on it.
+func (e TopologyEdge) Health() float64 {
+	if e.Calls == 0 {
+		return 1
+	}
+	penalty := e.ErrorRate + timeoutWeight*e.TimeoutRate
+	if penalty >= 1 {
+		return 0
+	}
+	if penalty < 0 {
+		return 1
+	}
+	return 1 - penalty
 }
 
 // Topology is the service map over a window.

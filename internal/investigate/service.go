@@ -44,9 +44,29 @@ func (e *Engine) DNA(ctx context.Context, service, environment string, window mo
 	measures := []causal.DNAMeasureInput{
 		dnaMeasure("throughput", "per_second", referenceRED, currentRED, model.MetricRate, causal.DirectionBoth),
 		dnaMeasure("p50 latency", "ns", referenceRED, currentRED, model.MetricLatencyP50, causal.DirectionUp),
+		dnaMeasure("p95 latency", "ns", referenceRED, currentRED, model.MetricLatencyP95, causal.DirectionUp),
 		dnaMeasure("p99 latency", "ns", referenceRED, currentRED, model.MetricLatencyP99, causal.DirectionUp),
 		dnaMeasure("error rate", "ratio", referenceRED, currentRED, model.MetricErrorRate, causal.DirectionUp),
 	}
+
+	// The rest of the profile is not derivable from the request series. A
+	// service that is slow because its CPU is full and one that is slow
+	// because its database is look identical in RED, and the whole point of a
+	// profile is to separate them.
+	//
+	// Each of these is two bounded aggregates over one named service, which is
+	// what the page beside it already costs. Nothing that fails here fails the
+	// profile: an estate with no resource exporter gets a shorter profile, not
+	// an error.
+	filter := model.SignalFilter{
+		Range: window, Environment: environment, Service: service, AllowedServices: allowed,
+	}
+	referenceFilter := filter
+	referenceFilter.Range = reference
+
+	measures = append(measures, e.dnaTimeoutRate(ctx, filter, referenceFilter)...)
+	measures = append(measures, e.dnaResources(ctx, service, filter, referenceFilter)...)
+	measures = append(measures, e.dnaDependencies(ctx, service, environment, window, reference, allowed)...)
 
 	profile := causal.DNA(causal.DNAInput{
 		Service:     service,
@@ -56,6 +76,136 @@ func (e *Engine) DNA(ctx context.Context, service, environment string, window mo
 		Measures:    measures,
 	})
 	return profile, nil
+}
+
+// dnaTimeoutRate is the share of requests that timed out, then and now.
+//
+// It is its own measure rather than part of the error rate because a timeout
+// is the one failure whose cause is always somewhere else: an error rate that
+// rose entirely through timeouts is a dependency problem wearing the caller's
+// name.
+func (e *Engine) dnaTimeoutRate(ctx context.Context, current, reference model.SignalFilter) []causal.DNAMeasureInput {
+	now, err := e.signals.SignalCounts(ctx, current)
+	if err != nil {
+		e.logger.Warn("investigate: timeout rate unavailable", "service", current.Service, "error", err)
+		return nil
+	}
+	measure := causal.DNAMeasureInput{
+		Name: "timeout rate", Unit: "ratio", Direction: causal.DirectionUp,
+		Current: rateOf(now.Timeouts, now.Requests),
+	}
+	if before, err := e.signals.SignalCounts(ctx, reference); err == nil && before.Requests > 0 {
+		measure.Reference = []float64{rateOf(before.Timeouts, before.Requests)}
+	}
+	if measure.Current == 0 && len(measure.Reference) == 0 {
+		return nil
+	}
+	return []causal.DNAMeasureInput{measure}
+}
+
+// dnaResources adds the saturation measures, and only the ones something
+// actually exported. A CPU line reading 0% where no exporter exists is a
+// statement about the machine that nobody measured.
+func (e *Engine) dnaResources(ctx context.Context, service string, current, reference model.SignalFilter) []causal.DNAMeasureInput {
+	now, err := e.signals.Resources(ctx, current)
+	if err != nil {
+		e.logger.Warn("investigate: resource metrics unavailable", "service", service, "error", err)
+		return nil
+	}
+	before, _ := e.signals.Resources(ctx, reference)
+
+	snapshot, ok := now[service]
+	if !ok {
+		return nil
+	}
+	was := before[service]
+
+	out := make([]causal.DNAMeasureInput, 0, 4)
+	add := func(name, unit string, currentValue, referenceValue float64, direction int) {
+		if currentValue == 0 && referenceValue == 0 {
+			return
+		}
+		measure := causal.DNAMeasureInput{
+			Name: name, Unit: unit, Current: currentValue, Direction: direction,
+		}
+		if referenceValue != 0 {
+			measure.Reference = []float64{referenceValue}
+		}
+		out = append(out, measure)
+	}
+	add("cpu", "ratio", snapshot.CPU, was.CPU, causal.DirectionUp)
+	add("memory", "ratio", snapshot.Memory, was.Memory, causal.DirectionUp)
+	add("queue lag", "seconds", snapshot.QueueLagSeconds, was.QueueLagSeconds, causal.DirectionUp)
+	add("cache hit ratio", "ratio", snapshot.CacheHitRatio, was.CacheHitRatio, causal.DirectionDown)
+	return out
+}
+
+// dnaDependencies profiles what the service calls, split by what kind of thing
+// it is calling.
+//
+// One "dependency latency" number averages a 200µs cache read with a 40ms API
+// call and describes neither, so the databases and the caches are separated
+// out and the rest is the general figure.
+func (e *Engine) dnaDependencies(ctx context.Context, service, environment string, window, reference model.TimeRange, allowed []string) []causal.DNAMeasureInput {
+	now, err := e.telemetry.Service(ctx, service, model.ServiceFilter{
+		Range: window, Environment: environment, AllowedServices: allowed,
+	})
+	if err != nil {
+		return nil
+	}
+	before, _ := e.telemetry.Service(ctx, service, model.ServiceFilter{
+		Range: reference, Environment: environment, AllowedServices: allowed,
+	})
+
+	kinds := []struct {
+		name  string
+		match func(string) bool
+	}{
+		{"dependency latency", func(string) bool { return true }},
+		{"database latency", func(c string) bool { return c == "db" }},
+		{"cache latency", func(c string) bool { return c == "cache" }},
+	}
+
+	out := make([]causal.DNAMeasureInput, 0, len(kinds))
+	for _, kind := range kinds {
+		current, ok := weightedP99(now.Downstreams, kind.match)
+		if !ok {
+			continue
+		}
+		measure := causal.DNAMeasureInput{
+			Name: kind.name, Unit: "ns", Current: current, Direction: causal.DirectionUp,
+		}
+		if was, ok := weightedP99(before.Downstreams, kind.match); ok {
+			measure.Reference = []float64{was}
+		}
+		out = append(out, measure)
+	}
+	return out
+}
+
+// weightedP99 is the call-weighted p99 across the matching dependencies. A
+// plain mean would let one rarely-called dependency dominate the number that
+// describes all of them.
+func weightedP99(dependencies []model.Dependency, match func(string) bool) (float64, bool) {
+	var weighted, calls float64
+	for _, dependency := range dependencies {
+		if !match(dependency.ConnectionType) || dependency.Calls == 0 {
+			continue
+		}
+		weighted += float64(dependency.Latency.P99) * float64(dependency.Calls)
+		calls += float64(dependency.Calls)
+	}
+	if calls == 0 {
+		return 0, false
+	}
+	return weighted / calls, true
+}
+
+func rateOf(part, whole uint64) float64 {
+	if whole == 0 {
+		return 0
+	}
+	return float64(part) / float64(whole)
 }
 
 // dnaMeasure projects one metric out of both windows.
@@ -297,7 +447,15 @@ func (e *Engine) Playbooks(ctx context.Context, service, environment string, win
 		RootCause:   &model.RootCauseCandidate{Component: service, Service: service},
 		Anomalies:   e.detect(ctx, Request{Range: window, Environment: environment}, []string{service}, resources),
 	}
-	return playbook.Match(e.playbookSignals(result, resources, counts), e.target), nil
+	reference := model.TimeRange{From: baselineWindow(window).From, To: window.From}
+	var baselineErrorRate float64
+	if series, err := e.telemetry.RED(ctx, model.REDFilter{
+		Range: reference, Service: service, Environment: environment,
+		Kind: model.KindServer.String(), Step: step,
+	}); err == nil {
+		baselineErrorRate = meanOf(series.Metric(model.MetricErrorRate).Values())
+	}
+	return playbook.Match(e.playbookSignals(result, resources, counts, baselineErrorRate), e.target), nil
 }
 
 // Anomalies runs the detectors over one service, or over the busiest few when

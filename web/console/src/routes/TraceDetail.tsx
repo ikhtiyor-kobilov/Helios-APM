@@ -365,7 +365,15 @@ function SpanDetail({
           </Link>
           <Pill>{span.kind}</Pill>
           {span.service_version && <Pill>{span.service_version}</Pill>}
-          {row.hasError && <span className="trace-detail-error">failed</span>}
+          {row.hasError && (
+            // Named for what it was. "Failed" covers a refused connection and
+            // a call the caller gave up on, and the fix is in a different
+            // service depending on which.
+            <span className="trace-detail-error">{row.isTimeout ? 'timed out' : 'failed'}</span>
+          )}
+          {row.attempt > 0 && (
+            <Pill>{row.attempt === 1 ? 'retry' : `retry ${row.attempt}`}</Pill>
+          )}
         </div>
         {span.status_message && <p className="trace-detail-message">{span.status_message}</p>}
       </header>
@@ -378,7 +386,8 @@ function SpanDetail({
           label="Share of trace"
           value={durationNs > 0 ? formatPercent(span.duration_ns / durationNs) : '—'}
         />
-        <Field label="Children" value={String(row.childCount)} />
+        <Field label="Fan-out" value={String(row.childCount)} />
+        <Field label="Attempt" value={String(row.attempt + 1)} />
         <Field label="Span" value={span.span_id} mono />
       </dl>
 

@@ -361,6 +361,23 @@ type SignalCounts struct {
 	// LatencyImpactNS is how much p95 rose across the affected services, in
 	// nanoseconds, summed.
 	LatencyImpactNS int64 `json:"latency_impact_ns"`
+
+	// ClientCalls and DistinctClientCalls are the two halves of the retry
+	// ratio. A logical call is one (trace, service, operation): a client that
+	// attempts it four times contributes four to the first and one to the
+	// second, which is the only way to tell a retry storm from ordinary load.
+	ClientCalls         uint64 `json:"client_calls,omitempty"`
+	DistinctClientCalls uint64 `json:"distinct_client_calls,omitempty"`
+}
+
+// RetryRatio is retries over first attempts. Zero means either no retries or
+// nothing measured, and the rules that read it treat both the same way: a
+// storm is a positive number, not the absence of one.
+func (c SignalCounts) RetryRatio() float64 {
+	if c.DistinctClientCalls == 0 || c.ClientCalls <= c.DistinctClientCalls {
+		return 0
+	}
+	return float64(c.ClientCalls-c.DistinctClientCalls) / float64(c.DistinctClientCalls)
 }
 
 // ResourceSnapshot is the worst utilisation each resource of one service
@@ -378,6 +395,10 @@ type ResourceSnapshot struct {
 	PoolUtilisation    float64 `json:"pool_utilisation,omitempty"`
 	WaitingConnections float64 `json:"waiting_connections,omitempty"`
 	QueueLagSeconds    float64 `json:"queue_lag_seconds,omitempty"`
+	// CacheHitRatio is the window's *lowest* hit ratio, not its highest: this
+	// is the one measurement here whose bad direction is down. Zero means
+	// nothing reported one.
+	CacheHitRatio float64 `json:"cache_hit_ratio,omitempty"`
 }
 
 // Saturated reports whether any resource is close enough to its limit to be

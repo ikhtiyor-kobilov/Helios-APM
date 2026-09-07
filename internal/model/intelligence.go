@@ -22,6 +22,7 @@ type MetricKind string
 
 const (
 	MetricLatencyP99 MetricKind = "latency_p99"
+	MetricLatencyP95 MetricKind = "latency_p95"
 	MetricLatencyP50 MetricKind = "latency_p50"
 	MetricErrorRate  MetricKind = "error_rate"
 	MetricRate       MetricKind = "rate"
@@ -31,7 +32,7 @@ const (
 // have to infer it from the name.
 func (m MetricKind) Unit() string {
 	switch m {
-	case MetricLatencyP99, MetricLatencyP50:
+	case MetricLatencyP99, MetricLatencyP95, MetricLatencyP50:
 		return "ns"
 	case MetricErrorRate:
 		return "ratio"
@@ -112,6 +113,8 @@ func (s REDSeries) Metric(m MetricKind) Series {
 		switch m {
 		case MetricLatencyP99:
 			v = float64(p.Latency.P99)
+		case MetricLatencyP95:
+			v = float64(p.Latency.P95)
 		case MetricLatencyP50:
 			v = float64(p.Latency.P50)
 		case MetricErrorRate:

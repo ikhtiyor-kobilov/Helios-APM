@@ -219,7 +219,11 @@ func matchedEdge(client, server *model.Span) model.Edge {
 		DeploymentEnv:   env,
 		DurationNS:      client.DurationNS,
 		IsError:         client.IsError() || server.IsError(),
-		TraceID:         client.TraceID,
+		// The client's view, not the server's. A server that answered in two
+		// seconds did not time out; the caller that gave up at one second did,
+		// and the edge is the caller's experience of the call.
+		IsTimeout: client.IsTimeout(),
+		TraceID:   client.TraceID,
 	}
 }
 
@@ -242,6 +246,7 @@ func inferredEdge(s *model.Span, isClient bool) (model.Edge, bool) {
 		DeploymentEnv:   s.DeploymentEnv,
 		DurationNS:      s.DurationNS,
 		IsError:         s.IsError(),
+		IsTimeout:       s.IsTimeout(),
 		TraceID:         s.TraceID,
 	}, true
 }

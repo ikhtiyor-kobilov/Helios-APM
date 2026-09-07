@@ -20,5 +20,10 @@ type Edge struct {
 	DeploymentEnv  string
 	DurationNS     uint64
 	IsError        bool
-	TraceID        TraceID
+	// IsTimeout separates the calls that failed by waiting from the ones that
+	// failed outright. It is a property of the edge rather than of the
+	// services either side: the same dependency can refuse one caller and time
+	// another out, and the two have different fixes.
+	IsTimeout bool
+	TraceID   TraceID
 }

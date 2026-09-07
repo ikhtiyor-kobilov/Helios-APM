@@ -7,6 +7,7 @@ package model
 
 import (
 	"encoding/hex"
+	"strings"
 	"time"
 )
 
@@ -138,6 +139,44 @@ func (s *Span) IsRoot() bool { return s.ParentSpanID.IsZero() }
 
 // IsError reports whether this span failed.
 func (s *Span) IsError() bool { return s.StatusCode == StatusError }
+
+// TimeoutWords is the vocabulary that makes a failure a timeout.
+//
+// It lives in model because three layers need the same answer — the service
+// graph labelling an edge, the classifier labelling an event, and the SQL that
+// counts them — and "what counts as a timeout" having two definitions is how a
+// dashboard and an incident page come to disagree.
+var TimeoutWords = []string{
+	"timeout", "timed out", "deadline exceeded", "context deadline",
+	"read timed out", "etimedout", "operation timed out",
+}
+
+// IsTimeout reports whether this span failed by waiting.
+//
+// A gateway timeout is one by its status alone; everything else is read from
+// the status message, which is the only place a client library records it.
+func (s *Span) IsTimeout() bool {
+	if s.HTTPStatusCode == 504 {
+		return true
+	}
+	if !s.IsError() {
+		return false
+	}
+	return containsAnyFold(s.StatusMessage, TimeoutWords)
+}
+
+func containsAnyFold(haystack string, words []string) bool {
+	if haystack == "" {
+		return false
+	}
+	lower := strings.ToLower(haystack)
+	for _, word := range words {
+		if strings.Contains(lower, word) {
+			return true
+		}
+	}
+	return false
+}
 
 // Duration returns the span duration.
 func (s *Span) Duration() time.Duration { return time.Duration(s.DurationNS) }

@@ -177,7 +177,7 @@ var registry = []rule{
 			{Action: "Increase the partition count if consumers are already at the limit"},
 		},
 		metrics:  []string{"messaging.consumer.lag"},
-		commands: kafkaCommands,
+		commands: queueCommands,
 	},
 	{
 		id:        HTTP5xxSpike,
@@ -361,5 +361,51 @@ var registry = []rule{
 		},
 		metrics: []string{"http.client.request.duration"},
 		traces:  []string{"status=error"},
+	},
+	{
+		id:        DeployRegression,
+		title:     "Deployment regression",
+		condition: "a deploy landed and the numbers moved immediately afterwards",
+		match: func(s Signals) ([]string, int) {
+			var c conditions
+			// The ordering is the whole rule. A deploy that followed the
+			// failure is not a suspect, and calling it one sends somebody to
+			// roll back a version that was fine.
+			c.require(s.DeploymentRelated && s.DeploymentLeadSeconds > 0,
+				"a deploy landed before the failure started")
+			// Close enough to be the same event. An hour is generous for a
+			// rollout and short enough that yesterday's release is not a
+			// suspect in today's outage.
+			c.check(s.DeploymentLeadSeconds <= 3600,
+				"the deploy is within an hour of the first bad event")
+			c.measure(s.BaselineErrorRate > 0, s.ErrorRate >= 3*s.BaselineErrorRate,
+				"the error rate is at least three times what it was before the deploy")
+			c.measure(s.LatencyRatio > 0, s.LatencyRatio >= 2,
+				"latency is at least twice its pre-deploy baseline")
+			return c.result()
+		},
+		diagnostics: []Step{
+			{Action: "Compare the deployed version against the one it replaced",
+				Why: "the change is the hypothesis, and the diff is the only place it is written down"},
+			{Action: "Check whether the changed files are on the failing code path",
+				Why: "a deploy that touched nothing the incident runs through is a coincidence"},
+			{Action: "Compare error rate, p99 and throughput either side of the deploy timestamp",
+				Why: "a regression moves them at the deploy, not gradually before it"},
+			{Action: "Check whether the change altered a timeout, pool size or retry budget",
+				Why: "these are the changes whose effect appears only under production concurrency"},
+			{Action: "Check whether every instance is on the new version",
+				Why: "a half-finished rollout fails for a fraction of requests, which reads as an intermittent fault"},
+		},
+		remediation: []Step{
+			{Action: "Roll back to the previous version and confirm the numbers return",
+				Why: "a rollback that changes nothing has disproved the hypothesis, which is also progress"},
+			{Action: "Hold the rollback until the diff is read if the change included a migration",
+				Why: "rolling code back past a schema change makes a second incident"},
+			{Action: "Re-release behind a flag once the failing path is understood"},
+		},
+		metrics:  []string{"http.server.request.duration", "http.server.error.rate"},
+		logs:     []string{"severity>=error"},
+		traces:   []string{"status=error"},
+		commands: deployCommands,
 	},
 }

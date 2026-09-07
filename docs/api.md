@@ -255,6 +255,12 @@ Nodes and edges of the service map, each carrying its own RED numbers. Nodes
 are `service` or `infrastructure`; the second kind is inferred from client
 spans, because PostgreSQL and Redis emit none of their own.
 
+Every edge also carries `timeout_rate`, kept separate from the error rate: a
+refused connection is the callee's problem, and a timeout is a disagreement
+between its latency and the caller's budget. Edges written before the column
+existed read as zero, so a window spanning the upgrade understates rather than
+invents.
+
 ### `GET /api/v1/traces` — `telemetry:read`
 
 The trace list.
@@ -853,6 +859,13 @@ noisy.
 What normal looks like for one service, and whether it still looks like that.
 Each measure carries its baseline, its band and the current value, so "changed"
 is a statement the reader can check rather than a flag they must trust.
+
+The profile spans throughput, p50/p95/p99, error rate and timeout rate, the
+saturation an exporter reported (CPU, memory, queue lag, cache hit ratio), and
+the latency of what the service calls — split into databases, caches and the
+rest, because one average over all three describes none of them. A measure
+nothing reported is absent rather than zero: "the CPU is at 0%" and "nothing
+exports it" are different facts.
 
 ### `GET /api/v1/services/{name}/health` — `telemetry:read`
 

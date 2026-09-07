@@ -125,7 +125,7 @@ func NewEdgeWriter(c *Client) *EdgeWriter { return &EdgeWriter{client: c} }
 
 const insertEdges = `INSERT INTO %s.service_edges_raw (
 	timestamp, client_service, server_service, client_operation, server_operation,
-	connection_type, deployment_env, duration_ns, is_error, trace_id
+	connection_type, deployment_env, duration_ns, is_error, is_timeout, trace_id
 )`
 
 func (w *EdgeWriter) WriteEdges(ctx context.Context, edges []model.Edge) error {
@@ -143,12 +143,16 @@ func (w *EdgeWriter) WriteEdges(ctx context.Context, edges []model.Edge) error {
 		if e.IsError {
 			isError = 1
 		}
+		isTimeout := uint8(0)
+		if e.IsTimeout {
+			isTimeout = 1
+		}
 		if err := batch.Append(
 			e.Timestamp,
 			e.ClientService, e.ServerService,
 			e.ClientOperation, e.ServerOperation,
 			e.ConnectionType, e.DeploymentEnv,
-			e.DurationNS, isError,
+			e.DurationNS, isError, isTimeout,
 			e.TraceID.Bytes(),
 		); err != nil {
 			return fmt.Errorf("append edge %s->%s: %w", e.ClientService, e.ServerService, err)
