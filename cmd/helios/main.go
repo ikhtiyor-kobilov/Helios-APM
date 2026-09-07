@@ -182,6 +182,9 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		// there is no repository to index, and the code endpoints are not
 		// registered rather than registered and broken.
 		codeIntel api.CodeIntelligence
+		// The same reasoning for phase 17's saved views: no control plane, no
+		// place to put them, so the endpoints do not exist.
+		views *postgres.ViewStore
 	)
 	if pgClient, err := postgres.Connect(connectCtx, cfg.Postgres); err != nil {
 		if cfg.Auth.Enabled {
@@ -207,6 +210,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		// beneath them, and the measured endpoints say so instead of
 		// answering zero.
 		codeIntel = code.NewService(postgres.NewCodeStore(pgClient)).WithRuntime(queries)
+		views = postgres.NewViewStore(pgClient)
 		sloStore = postgres.NewSLOStore(pgClient)
 		sloObjectives = sloStore
 
@@ -354,6 +358,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		// and a background indexer would need a second lock, a second queue
 		// and a second thing to explain when it stalls.
 		CodeIntel: codeIntel,
+		Views:     viewStore(views),
 	})
 	if err != nil {
 		return err
@@ -696,4 +701,14 @@ func alertingIncidents(store *postgres.IncidentStore) alerting.Incidents {
 		return nil
 	}
 	return incident.NewTracker(store, slog.Default())
+}
+
+// viewStore turns a possibly-nil concrete store into an interface value that
+// is nil when the store is. A typed nil inside an interface is not nil, and
+// the API removes routes by checking for nil.
+func viewStore(store *postgres.ViewStore) api.Views {
+	if store == nil {
+		return nil
+	}
+	return store
 }

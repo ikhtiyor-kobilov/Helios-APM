@@ -2508,3 +2508,34 @@ export function getCodeCommits(
     ...(signal ? { signal } : {}),
   })
 }
+
+/* --- saved views ----------------------------------------------------------- */
+
+/** A named filter set on one page, private to the person who saved it. The
+ *  filters are the page's own query string: every page filters by something
+ *  different, and a typed shape would need a migration each time one grew a
+ *  control. */
+export interface SavedView {
+  id: number
+  name: string
+  route: string
+  /** The query string, without its leading '?'. */
+  query: string
+  created_at: string
+  updated_at: string
+}
+
+export function getSavedViews(route?: string, signal?: AbortSignal): Promise<{ views: SavedView[] | null }> {
+  return apiGet('/views', {
+    ...(route ? { params: { route } } : {}),
+    ...(signal ? { signal } : {}),
+  })
+}
+
+export function saveView(view: { name: string; route: string; query: string }): Promise<SavedView> {
+  return apiPost<SavedView>('/views', view)
+}
+
+export function deleteSavedView(id: number): Promise<void> {
+  return apiDelete<void>(`/views/${id}`)
+}

@@ -286,6 +286,10 @@ type Options struct {
 	// say so with a 404 on the route, not with an empty list that reads like
 	// "your code has no symbols in it".
 	CodeIntel CodeIntelligence
+	// Views is phase 17's saved filter sets. Absent — an instance with no
+	// control plane — the endpoints are not registered, because a view that
+	// cannot be stored is worse than one that was never offered.
+	Views Views
 	// Now is injectable so a test can assert the default time window instead
 	// of guessing at it.
 	Now func() time.Time
@@ -332,6 +336,7 @@ type Server struct {
 	investigations     Investigations
 	investigationQueue InvestigationQueue
 	codeIntel          CodeIntelligence
+	views              Views
 
 	audit       auth.AuditSink
 	authEnabled bool
@@ -383,6 +388,7 @@ func NewServer(opts Options) (*Server, error) {
 		investigations:     opts.Investigations,
 		investigationQueue: opts.InvestigationQueue,
 		codeIntel:          opts.CodeIntel,
+		views:              opts.Views,
 
 		loginLimiter: newRateLimiter(loginRateLimit, loginRateWindow),
 		audit:        opts.Audit,
@@ -444,6 +450,7 @@ func (s *Server) routes() http.Handler {
 	s.analysisRoutes(mux)
 	s.investigationRoutes(mux)
 	s.codeRoutes(mux)
+	s.viewRoutes(mux)
 
 	s.registerMethodFallbacks(mux)
 
