@@ -185,6 +185,9 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		// The same reasoning for phase 17's saved views: no control plane, no
 		// place to put them, so the endpoints do not exist.
 		views *postgres.ViewStore
+		// And phase 17's dashboards, for the same reason: a dashboard that
+		// cannot be stored is worse than one that was never offered.
+		dashboards *postgres.DashboardStore
 	)
 	if pgClient, err := postgres.Connect(connectCtx, cfg.Postgres); err != nil {
 		if cfg.Auth.Enabled {
@@ -229,6 +232,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		defer indexPool.Close()
 		codeIntel = codeService.WithQueue(indexPool)
 		views = postgres.NewViewStore(pgClient)
+		dashboards = postgres.NewDashboardStore(pgClient)
 		sloStore = postgres.NewSLOStore(pgClient)
 		sloObjectives = sloStore
 
@@ -380,8 +384,9 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		// minutes of work only on the first full run of a large repository,
 		// and a background indexer would need a second lock, a second queue
 		// and a second thing to explain when it stalls.
-		CodeIntel: codeIntel,
-		Views:     viewStore(views),
+		CodeIntel:  codeIntel,
+		Views:      viewStore(views),
+		Dashboards: dashboardStore(dashboards),
 	})
 	if err != nil {
 		return err
@@ -742,6 +747,14 @@ func alertingIncidents(store *postgres.IncidentStore) alerting.Incidents {
 // is nil when the store is. A typed nil inside an interface is not nil, and
 // the API removes routes by checking for nil.
 func viewStore(store *postgres.ViewStore) api.Views {
+	if store == nil {
+		return nil
+	}
+	return store
+}
+
+// dashboardStore does the same for dashboards.
+func dashboardStore(store *postgres.DashboardStore) api.Dashboards {
 	if store == nil {
 		return nil
 	}

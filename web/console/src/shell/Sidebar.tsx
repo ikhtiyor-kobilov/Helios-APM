@@ -144,6 +144,18 @@ const items: Item[] = [
     ),
   },
   {
+    to: '/dashboards',
+    labelKey: 'nav.dashboards',
+    icon: (
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <rect x="1.8" y="2.2" width="5.6" height="5.2" rx="1" />
+        <rect x="8.8" y="2.2" width="5.4" height="3" rx="1" />
+        <rect x="1.8" y="8.8" width="5.6" height="5" rx="1" />
+        <rect x="8.8" y="6.6" width="5.4" height="7.2" rx="1" />
+      </svg>
+    ),
+  },
+  {
     to: '/setup',
     labelKey: 'nav.setup',
     icon: (

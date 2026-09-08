@@ -209,3 +209,43 @@ func TestMigrations_CallBudgetsSchemaIsPresent(t *testing.T) {
 		t.Error("migration 009 lets a zero budget be stored")
 	}
 }
+
+// Phase 17's dashboards. What is asserted here is the ownership shape: the
+// owner cascades so a deleted account leaves nothing behind, and the team is
+// nulled rather than cascaded so disbanding a team does not delete the work
+// done inside it.
+func TestMigrations_DashboardSchemaIsPresent(t *testing.T) {
+	var found string
+	for _, m := range parsedMigrations(t) {
+		if m.Version == 10 {
+			found = strings.Join(m.Statements, ";\n")
+			break
+		}
+	}
+	if found == "" {
+		t.Fatal("migration 010 is missing: dashboards have nowhere to live")
+	}
+	for _, table := range []string{"dashboards", "dashboard_panels"} {
+		if !strings.Contains(found, "CREATE TABLE IF NOT EXISTS "+table) {
+			t.Errorf("migration 010 does not create %s", table)
+		}
+	}
+	if !strings.Contains(found, "REFERENCES users (id) ON DELETE CASCADE") {
+		t.Error("a deleted user leaves their dashboards behind")
+	}
+	if !strings.Contains(found, "REFERENCES teams (id) ON DELETE SET NULL") {
+		t.Error("deleting a team deletes the dashboards shared with it")
+	}
+	if !strings.Contains(found, "REFERENCES dashboards (id) ON DELETE CASCADE") {
+		t.Error("a deleted dashboard leaves its panels behind")
+	}
+	if !strings.Contains(found, "UNIQUE (user_id, name)") {
+		t.Error("a person can own two dashboards with the same name")
+	}
+	// `window` is a reserved word in PostgreSQL; a column named it would need
+	// quoting in every statement, and the first unquoted one would be a
+	// syntax error found in production.
+	if strings.Contains(found, "\n    window ") {
+		t.Error("migration 010 names a column `window`, which PostgreSQL reserves")
+	}
+}

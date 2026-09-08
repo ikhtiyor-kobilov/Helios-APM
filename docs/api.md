@@ -1086,6 +1086,68 @@ The `services` frame deliberately carries no rollup for the caller's own window
 — its window is a fixed five minutes, and rendering that under a "last 6 hours"
 heading would be a lie. It is a notification to re-ask, not an answer.
 
+## Dashboards
+
+Several of the console's questions on one screen. A dashboard is an ordered
+list of panels plus a default window, and nothing else: there is no query
+language and no external data source, and a panel that cannot be expressed as
+an endpoint that already exists does not go in.
+
+Every route is `telemetry:read`, like saved views and for the same reason: a
+dashboard exposes no telemetry of its own, and the panels it opens are scoped
+exactly as their own endpoints are. A dashboard naming a service the caller may
+not see renders an empty panel, not a leak.
+
+The owner comes from the session on every route. Reading is wider than writing —
+a dashboard that names a `team_id` is readable by that team's members, and
+writable only by its owner — and somebody else's id answers `404`, because a
+`403` would confirm it exists.
+
+### `GET /api/v1/panel-sources` — `telemetry:read`
+
+The closed set of panel sources: for each `kind`, the parameters it requires,
+the ones it accepts, and the chart types it can be drawn as. The console builds
+its panel form from this rather than from its own copy of the list, so the two
+cannot disagree about what a valid panel is.
+
+The sources are `red`, `slo_burndown`, `log_patterns`, `metric`, `heatmap` and
+`incident_counts`, each mapping to one endpoint above.
+
+### `GET /api/v1/dashboards` — `telemetry:read`
+
+The caller's own dashboards, then the ones their teams share, each with its
+panels. Own first: a list that opened with somebody else's dashboard reads as
+though the wrong account is logged in.
+
+### `POST /api/v1/dashboards` — `telemetry:read`
+
+Creates one. Takes `name`, and optionally `description`, `window`, `team_id`
+and `panels`. `user_id` is not a field — a body carrying one is rejected rather
+than silently reassigned.
+
+A panel is `{title, kind, params, chart, span}`. `params` is a flat string map
+whose keys must be ones the kind accepts; `chart` must be one the kind can be
+drawn as; `span` is 1–12 columns. `position` is ignored: panels are numbered
+from the order they arrive in, because a reorder briefly has two panels
+claiming one slot.
+
+`window` is a relative range such as `15m`, `6h` or `7d`, at most 30 days.
+
+### `GET /api/v1/dashboards/{id}` — `telemetry:read`
+
+One dashboard with its panels — enough to redraw the screen with no other
+state, which is the property the builder rests on.
+
+### `PATCH /api/v1/dashboards/{id}` — `telemetry:read`
+
+Edits one. Absent fields are left alone; a present `panels` replaces the whole
+list, because a dashboard is edited as a document. `team_id: 0` unshares it.
+Owner only.
+
+### `DELETE /api/v1/dashboards/{id}` — `telemetry:read`
+
+Removes one, and its panels with it. Owner only.
+
 ## Headers
 
 Every response carries `X-Content-Type-Options: nosniff`, `Referrer-Policy:

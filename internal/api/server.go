@@ -290,6 +290,10 @@ type Options struct {
 	// control plane — the endpoints are not registered, because a view that
 	// cannot be stored is worse than one that was never offered.
 	Views Views
+	// Dashboards is phase 17's dashboard builder. Optional for the same reason
+	// Views is: a dashboard that cannot be stored is worse than one that was
+	// never offered.
+	Dashboards Dashboards
 	// Now is injectable so a test can assert the default time window instead
 	// of guessing at it.
 	Now func() time.Time
@@ -337,6 +341,7 @@ type Server struct {
 	investigationQueue InvestigationQueue
 	codeIntel          CodeIntelligence
 	views              Views
+	dashboards         Dashboards
 
 	audit       auth.AuditSink
 	authEnabled bool
@@ -389,6 +394,7 @@ func NewServer(opts Options) (*Server, error) {
 		investigationQueue: opts.InvestigationQueue,
 		codeIntel:          opts.CodeIntel,
 		views:              opts.Views,
+		dashboards:         opts.Dashboards,
 
 		loginLimiter: newRateLimiter(loginRateLimit, loginRateWindow),
 		audit:        opts.Audit,
@@ -451,6 +457,7 @@ func (s *Server) routes() http.Handler {
 	s.investigationRoutes(mux)
 	s.codeRoutes(mux)
 	s.viewRoutes(mux)
+	s.dashboardRoutes(mux)
 
 	s.registerMethodFallbacks(mux)
 

@@ -1,0 +1,215 @@
+/* Dashboards: a twelve-column grid, a panel per cell.
+
+   Twelve columns rather than free pixel coordinates. A pixel layout has to be
+   re-laid-out for every viewport and is unreadable on a laptop half the width
+   of the screen it was built on; twelve columns collapse to one below the
+   breakpoint without anybody having to think about it. */
+
+.dashboard-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: var(--sp-4);
+}
+
+.dashboard-cell {
+  grid-column: span 12;
+  min-width: 0;
+}
+
+.dashboard-cell[data-span='6'] {
+  grid-column: span 6;
+}
+
+.dashboard-cell[data-span='4'] {
+  grid-column: span 4;
+}
+
+.dashboard-cell[data-span='3'] {
+  grid-column: span 3;
+}
+
+/* One column on a narrow screen. A half-width chart at 380px is a chart with
+   no x axis worth reading. */
+@media (max-width: 900px) {
+  .dashboard-cell,
+  .dashboard-cell[data-span='6'],
+  .dashboard-cell[data-span='4'],
+  .dashboard-cell[data-span='3'] {
+    grid-column: span 12;
+  }
+}
+
+.dashboard-panel {
+  height: 100%;
+}
+
+/* --- a stat panel --------------------------------------------------------- */
+
+.dashboard-stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.dashboard-stat__value {
+  font-size: var(--text-xl);
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}
+
+.dashboard-stat__label {
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+/* --- table and bar panels ------------------------------------------------- */
+
+.dashboard-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dashboard-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: var(--sp-2);
+  align-items: center;
+  padding: var(--sp-1) var(--sp-2);
+  overflow: hidden;
+}
+
+/* The bar sits behind the row rather than beside it: the number stays
+   readable, and the two cannot disagree about the value. */
+.dashboard-row__bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--plasma-500);
+  opacity: 0.16;
+  border-radius: var(--radius-sm);
+}
+
+.dashboard-row__label {
+  position: relative;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.dashboard-row__value,
+.dashboard-row__detail {
+  position: relative;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-row__detail {
+  color: var(--error);
+}
+
+/* --- the list ------------------------------------------------------------- */
+
+.dashboard-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dashboard-list__row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: var(--sp-3);
+  align-items: center;
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.dashboard-list__meta {
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.dashboard-list__delete,
+.dashboard-editor__actions button {
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--fg-muted);
+  cursor: pointer;
+  padding: var(--sp-1) var(--sp-2);
+}
+
+/* --- the editor ----------------------------------------------------------- */
+
+.dashboard-create,
+.dashboard-actions {
+  display: flex;
+  align-items: end;
+  gap: var(--sp-2);
+}
+
+.dashboard-create__label {
+  display: block;
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.dashboard-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--sp-3);
+}
+
+.dashboard-form label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+}
+
+.dashboard-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dashboard-editor__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--sp-3);
+}
+
+.dashboard-editor__actions {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.dashboard-error {
+  color: var(--error);
+}
+
+.dashboard-saved,
+.dashboard-hint {
+  color: var(--fg-muted);
+}
