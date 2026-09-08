@@ -26,6 +26,12 @@ const (
 	// OutcomePayloadRejected means the request authenticated and the body was
 	// unusable: wrong content type, truncated protobuf, oversized batch.
 	OutcomePayloadRejected Outcome = "payload_rejected"
+	// OutcomeQuotaRejected means the key is real, the payload was never read,
+	// and the key is over the limit somebody set for it. It is its own outcome
+	// rather than a flavour of auth_rejected because the answer is different:
+	// nothing is wrong with the credential, and the exporter should slow down
+	// rather than be reconfigured.
+	OutcomeQuotaRejected Outcome = "quota_rejected"
 )
 
 // Event is one observation, already aggregated by the recorder.

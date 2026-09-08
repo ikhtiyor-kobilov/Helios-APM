@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 
-import { ApiError, getSettings, saveSettings } from '../../lib/api'
-import type { InstanceSettings } from '../../lib/api'
+import { ApiError, RETENTION_PILLARS, getSettings, saveSettings } from '../../lib/api'
+import type { InstanceSettings, PillarRetention, PillarRetentions } from '../../lib/api'
 import './admin.css'
 
 /*
@@ -15,6 +15,17 @@ import './admin.css'
  * and because a number that never reaches the storage engine is a number an
  * operator believes while the disk fills anyway.
  */
+
+/** The shape the API expects when a pillar override is written for the first
+ *  time. An older settings row carries no `pillars` at all, and sending a
+ *  partial object would leave the other three pillars undefined rather than at
+ *  their defaults. */
+const emptyPillars: PillarRetentions = {
+  traces: { hot_days: 0, aggregated_days: 0 },
+  logs: { hot_days: 0, aggregated_days: 0 },
+  metrics: { hot_days: 0, aggregated_days: 0 },
+  profiles: { hot_days: 0, aggregated_days: 0 },
+}
 
 export function Settings() {
   const [settings, setSettings] = useState<InstanceSettings | null>(null)
@@ -161,6 +172,55 @@ export function Settings() {
           The per-minute rollups draw every chart and are small enough to keep
           for months.
         </p>
+      </div>
+
+      <div className="admin-fields">
+        <h2 className="admin-fields-title">Per-pillar retention</h2>
+        <p className="admin-fields-hint">
+          A day of spans and a day of metric points differ by an order of
+          magnitude in cost. Leave a box at 0 to keep the defaults above; the
+          two halves fall back separately, so shortening the hot window for one
+          pillar does not restate its rollup.
+        </p>
+
+        {RETENTION_PILLARS.map((pillar) => {
+          const tier = settings.retention.pillars?.[pillar] ?? { hot_days: 0, aggregated_days: 0 }
+          const setTier = (next: Partial<PillarRetention>) =>
+            edit({
+              retention: {
+                ...settings.retention,
+                pillars: {
+                  ...emptyPillars,
+                  ...settings.retention.pillars,
+                  [pillar]: { ...tier, ...next },
+                },
+              },
+            })
+
+          return (
+            <div className="admin-tier" key={pillar}>
+              <span className="admin-tier-name">{pillar}</span>
+              <label htmlFor={`${pillar}-hot`}>Hot (days)</label>
+              <input
+                id={`${pillar}-hot`}
+                type="number"
+                min={0}
+                max={3650}
+                value={tier.hot_days}
+                onChange={(event) => setTier({ hot_days: Number(event.target.value) })}
+              />
+              <label htmlFor={`${pillar}-aggregated`}>Aggregated (days)</label>
+              <input
+                id={`${pillar}-aggregated`}
+                type="number"
+                min={0}
+                max={3650}
+                value={tier.aggregated_days}
+                onChange={(event) => setTier({ aggregated_days: Number(event.target.value) })}
+              />
+            </div>
+          )
+        })}
       </div>
 
       <div className="admin-actions">

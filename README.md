@@ -53,6 +53,7 @@ multi-tenancy each have a seam in the code, and none of them is half-finished.
 | 15 | Incidents, timelines, postmortems, chart annotations | done |
 | 16 | Continuous profiling, latency heatmap, attribute diffing, tail sampling | done |
 | 17 | New-user experience: translation, glossary, command palette, saved views, dashboards | done |
+| 18 | Hardening: tiered retention, backup and restore, per-key quotas, self-monitoring, Helm chart | done |
 | 19 | Deterministic RCA, incident engineering, playbooks, autopsies | done |
 
 ## Quick start

@@ -33,6 +33,8 @@ const TONE: Record<SetupState, string> = {
   waiting: 'var(--idle)',
   key_rejected: 'var(--error)',
   payload_rejected: 'var(--warn)',
+  // Warning rather than error: the key works, it is being asked to slow down.
+  throttled: 'var(--warn)',
   wrong_service: 'var(--warn)',
 }
 

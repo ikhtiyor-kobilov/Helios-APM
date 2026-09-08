@@ -23,6 +23,10 @@ export function ApiKeys() {
 
   const [name, setName] = useState('')
   const [scope, setScope] = useState<string>('ingest')
+  // Both quotas are blank by default, which the API reads as unlimited. A
+  // number prefilled here would be a limit nobody chose.
+  const [quotaRPS, setQuotaRPS] = useState('')
+  const [quotaBytes, setQuotaBytes] = useState('')
 
   const load = useCallback(async () => {
     try {
@@ -42,15 +46,32 @@ export function ApiKeys() {
     event.preventDefault()
     setBusy(true)
     try {
-      const created = await createApiKey({ name, scopes: [scope] })
+      const created = await createApiKey({
+        name,
+        scopes: [scope],
+        ...(Number(quotaRPS) > 0 ? { quota_rps: Number(quotaRPS) } : {}),
+        ...(Number(quotaBytes) > 0 ? { quota_bytes_per_minute: Number(quotaBytes) } : {}),
+      })
       setSecret(created.key_shown_once)
       setName('')
+      setQuotaRPS('')
+      setQuotaBytes('')
       await load()
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : 'The key could not be created.')
     } finally {
       setBusy(false)
     }
+  }
+
+  /** What a key is allowed to send, in one cell. An exporter that suddenly
+   *  stops is read here first, so "unlimited" has to be visible rather than
+   *  implied by an empty column. */
+  function describeQuota(key: ApiKey): string {
+    const parts: string[] = []
+    if (key.quota_rps) parts.push(`${key.quota_rps}/s`)
+    if (key.quota_bytes_per_minute) parts.push(`${Math.round(key.quota_bytes_per_minute / 1024)} KiB/min`)
+    return parts.length ? parts.join(', ') : 'unlimited'
   }
 
   async function revoke(key: ApiKey) {
@@ -109,6 +130,22 @@ export function ApiKeys() {
             </option>
           ))}
         </select>
+        <input
+          type="number"
+          min={0}
+          placeholder="requests/s"
+          aria-label="Request quota"
+          value={quotaRPS}
+          onChange={(event) => setQuotaRPS(event.target.value)}
+        />
+        <input
+          type="number"
+          min={0}
+          placeholder="bytes/min"
+          aria-label="Volume quota"
+          value={quotaBytes}
+          onChange={(event) => setQuotaBytes(event.target.value)}
+        />
         <button className="button button-primary" type="submit" disabled={busy}>
           {busy ? 'Creating…' : 'Create key'}
         </button>
@@ -124,6 +161,7 @@ export function ApiKeys() {
               <th scope="col">Prefix</th>
               <th scope="col">Scopes</th>
               <th scope="col">Service</th>
+              <th scope="col">Quota</th>
               <th scope="col">Last used</th>
               <th scope="col">
                 <span className="visually-hidden">Actions</span>
@@ -139,6 +177,7 @@ export function ApiKeys() {
                 </td>
                 <td>{key.scopes.join(', ')}</td>
                 <td>{key.service || '—'}</td>
+                <td>{describeQuota(key)}</td>
                 <td>{key.last_used_at ? key.last_used_at.slice(0, 16).replace('T', ' ') : 'never'}</td>
                 <td className="admin-actions">
                   <button type="button" className="button" onClick={() => void revoke(key)}>

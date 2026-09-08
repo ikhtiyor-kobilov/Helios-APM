@@ -9,6 +9,7 @@ import (
 
 	"github.com/helios-io/helios/internal/config"
 	"github.com/helios-io/helios/internal/pipeline"
+	"github.com/helios-io/helios/internal/telemetry"
 )
 
 // stream is one signal's pipeline: its own ring buffer, its own write-ahead log
@@ -132,9 +133,31 @@ func (s *stream[T]) report(logger *slog.Logger) {
 		"wal_bytes", s.wal.Size())
 }
 
+// stats is this stream's counters, flattened for the self-monitoring reporter.
+//
+// It exists beside report rather than inside it because the two have different
+// jobs: the log line is for a person tailing the collector, and these numbers
+// are stored, charted and alerted on.
+func (s *stream[T]) stats() telemetry.PipelineStats {
+	in := s.ingress.Stats()
+	out := s.batcher.Stats()
+	return telemetry.PipelineStats{
+		Kind:          s.kind,
+		Accepted:      in.Accepted,
+		Spilled:       in.Spilled,
+		Dropped:       in.Dropped,
+		Drained:       in.Drained,
+		Flushed:       out.Flushed,
+		FlushFailures: out.FlushFailures,
+		Lost:          out.Lost,
+		WALBytes:      s.wal.Size(),
+	}
+}
+
 // streamReporter is the part of a stream that does not depend on its record
 // type, so the supervisor loops can hold all three in one slice.
 type streamReporter interface {
 	report(logger *slog.Logger)
+	stats() telemetry.PipelineStats
 	close()
 }

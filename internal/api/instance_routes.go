@@ -87,6 +87,21 @@ func (s *Server) handlePutSettings(w http.ResponseWriter, r *http.Request) error
 			return badRequest("%s must be between %d and %d days", label, minRetentionDays, maxRetentionDays)
 		}
 	}
+	// A pillar override of zero is "use the instance default", so zero is
+	// allowed here where it is refused above. Anything else is held to the same
+	// bounds: an override is still a TTL.
+	for _, pillar := range model.Pillars() {
+		tier := req.Retention.Override(pillar)
+		for label, days := range map[string]int{
+			"hot_days":        tier.HotDays,
+			"aggregated_days": tier.AggregatedDays,
+		} {
+			if days != 0 && (days < minRetentionDays || days > maxRetentionDays) {
+				return badRequest("retention.pillars.%s.%s must be 0 or between %d and %d days",
+					pillar, label, minRetentionDays, maxRetentionDays)
+			}
+		}
+	}
 
 	saved, err := s.settings.SaveSettings(r.Context(), req, principal(r).UserID)
 	if err != nil {

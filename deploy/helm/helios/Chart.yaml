@@ -1,0 +1,15 @@
+apiVersion: v2
+name: helios
+description: HELIOS — the observability platform's API, console and collector
+type: application
+# The chart version moves when the templates change; appVersion tracks the
+# image tag the chart defaults to. They are separate because a chart fix is not
+# a HELIOS release, and pretending otherwise makes `helm upgrade` look like a
+# product upgrade.
+version: 0.1.0
+appVersion: "0.1.0"
+home: https://github.com/helios-io/helios
+keywords:
+  - observability
+  - opentelemetry
+  - tracing

@@ -172,3 +172,72 @@ func TestGuardFailsClosedWithoutAResolver(t *testing.T) {
 		t.Error("the receiver was reached with nothing able to check the key")
 	}
 }
+
+// The quota is enforced after the credential and before the payload: the point
+// is to stop the work, not to measure it.
+func TestGuardThrottlesAKeyOverItsQuota(t *testing.T) {
+	principal := &auth.Principal{
+		Kind: auth.KindAPIKey, Role: auth.RoleEditor, Scopes: []auth.Scope{auth.ScopeIngest},
+		Quota: auth.Quota{RPS: 1},
+	}
+	observer := &recordingObserver{}
+	h, reached, _ := guarded(t, ingest.GuardOptions{
+		Resolver: resolverFunc(func(context.Context, string, bool) (*auth.Principal, error) {
+			return principal, nil
+		}),
+		Recorder: observer,
+		Quotas:   ingest.NewLimiter(),
+		Required: true,
+	})
+
+	if rec := post(t, h, "Authorization", "Bearer "+testKey); rec.Code != http.StatusOK {
+		t.Fatalf("the first request inside the quota returned %d", rec.Code)
+	}
+	*reached = false
+
+	rec := post(t, h, "Authorization", "Bearer "+testKey)
+	if rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("status = %d, want 429", rec.Code)
+	}
+	if *reached {
+		t.Error("a throttled request still reached the pipeline")
+	}
+	// Every OTLP SDK backs off on a 429 with this header and needs no
+	// reconfiguration to do it.
+	if rec.Header().Get("Retry-After") == "" {
+		t.Error("no Retry-After: the exporter has nothing to back off by")
+	}
+
+	var throttled *ingest.Event
+	for i := range observer.events {
+		if observer.events[i].Outcome == ingest.OutcomeQuotaRejected {
+			throttled = &observer.events[i]
+		}
+	}
+	if throttled == nil {
+		t.Fatal("no quota_rejected event: a throttled exporter would look like one that stopped sending")
+	}
+	if throttled.KeyPrefix != "0011aabb" {
+		t.Errorf("the event names key %q, so the admin panel cannot say which key was cut off", throttled.KeyPrefix)
+	}
+}
+
+// A key with no quota is every key issued before phase 18.
+func TestGuardDoesNotThrottleAKeyWithNoQuota(t *testing.T) {
+	principal := &auth.Principal{
+		Kind: auth.KindAPIKey, Role: auth.RoleEditor, Scopes: []auth.Scope{auth.ScopeIngest},
+	}
+	h, _, _ := guarded(t, ingest.GuardOptions{
+		Resolver: resolverFunc(func(context.Context, string, bool) (*auth.Principal, error) {
+			return principal, nil
+		}),
+		Quotas:   ingest.NewLimiter(),
+		Required: true,
+	})
+
+	for i := 0; i < 50; i++ {
+		if rec := post(t, h, "Authorization", "Bearer "+testKey); rec.Code != http.StatusOK {
+			t.Fatalf("request %d returned %d; an upgrade must not start refusing traffic", i, rec.Code)
+		}
+	}
+}

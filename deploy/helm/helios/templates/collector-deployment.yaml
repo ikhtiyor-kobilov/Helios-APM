@@ -1,0 +1,118 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "helios.fullname" . }}-collector
+  labels:
+    {{- include "helios.labels" . | nindent 4 }}
+    app.kubernetes.io/component: collector
+spec:
+  replicas: {{ .Values.collector.replicaCount }}
+  # Recreate, not RollingUpdate: the WAL is a directory one process owns, and
+  # two collectors sharing a PVC would replay each other's records.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "helios.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: collector
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ include "helios.name" . }}
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/component: collector
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "helios.serviceAccountName" . }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: collector
+          image: {{ include "helios.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["helios-collector"]
+          env:
+            {{- include "helios.env" . | nindent 12 }}
+            - name: HELIOS_OTLP_GRPC_ADDR
+              value: ":{{ .Values.collector.service.otlpGRPCPort }}"
+            - name: HELIOS_OTLP_HTTP_ADDR
+              value: ":{{ .Values.collector.service.otlpHTTPPort }}"
+            - name: HELIOS_WAL_DIR
+              value: /var/lib/helios/wal
+          ports:
+            - name: otlp-grpc
+              containerPort: {{ .Values.collector.service.otlpGRPCPort }}
+            - name: otlp-http
+              containerPort: {{ .Values.collector.service.otlpHTTPPort }}
+          volumeMounts:
+            - name: wal
+              mountPath: /var/lib/helios
+          resources:
+            {{- toYaml .Values.collector.resources | nindent 12 }}
+      volumes:
+        - name: wal
+        {{- if .Values.collector.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "helios.fullname" . }}-wal
+        {{- else }}
+          # Survives a container restart and not a pod one. That is the honest
+          # default: a PVC is a storage decision, and a chart should not make
+          # one on an operator's behalf.
+          emptyDir: {}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "helios.fullname" . }}-collector
+  labels:
+    {{- include "helios.labels" . | nindent 4 }}
+    app.kubernetes.io/component: collector
+spec:
+  type: {{ .Values.collector.service.type }}
+  ports:
+    - name: otlp-grpc
+      port: {{ .Values.collector.service.otlpGRPCPort }}
+      targetPort: otlp-grpc
+    - name: otlp-http
+      port: {{ .Values.collector.service.otlpHTTPPort }}
+      targetPort: otlp-http
+  selector:
+    app.kubernetes.io/name: {{ include "helios.name" . }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: collector
+{{- if .Values.collector.persistence.enabled }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "helios.fullname" . }}-wal
+  labels:
+    {{- include "helios.labels" . | nindent 4 }}
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: {{ .Values.collector.persistence.size }}
+  {{- with .Values.collector.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+{{- end }}

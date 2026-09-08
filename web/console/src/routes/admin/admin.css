@@ -256,3 +256,27 @@
 
 .admin-status-sent { color: var(--ok); }
 .admin-status-failed { color: var(--error); }
+
+/* The per-pillar retention tier. Four rows of two numbers, laid out as one
+   line each rather than as eight fields in the two-column form above: the pair
+   only means anything read together — a hot window and the aggregate that
+   outlives it. */
+.admin-fields-title {
+  grid-column: 1 / -1;
+  margin: var(--sp-3) 0 0;
+  font-size: var(--text-md);
+}
+
+.admin-tier {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 7rem auto 5.5rem auto 5.5rem;
+  gap: var(--sp-2);
+  align-items: center;
+}
+
+.admin-tier-name {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--fg);
+}

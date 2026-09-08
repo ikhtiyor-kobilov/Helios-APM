@@ -631,6 +631,10 @@ export interface ApiKey {
   last_used_at?: string
   expires_at?: string
   created_at: string
+  /** The per-key ingest limits, 0 meaning unlimited. Absent from an older API,
+   *  which reads as unlimited rather than as a limit of zero. */
+  quota_rps?: number
+  quota_bytes_per_minute?: number
 }
 
 export interface AuditEntry {
@@ -647,9 +651,32 @@ export interface AuditEntry {
   occurred_at: string
 }
 
+/** One signal's tier: how long its raw rows live, and how long the aggregate
+ *  that outlives them does. Zero on either half means "use the instance-wide
+ *  default", which is what lets a settings row written before the tier existed
+ *  keep behaving exactly as it did. */
+export interface PillarRetention {
+  hot_days: number
+  aggregated_days: number
+}
+
+export interface PillarRetentions {
+  traces: PillarRetention
+  logs: PillarRetention
+  metrics: PillarRetention
+  profiles: PillarRetention
+}
+
+export const RETENTION_PILLARS = ['traces', 'logs', 'metrics', 'profiles'] as const
+
+export type RetentionPillar = (typeof RETENTION_PILLARS)[number]
+
 export interface RetentionPolicy {
   raw_days: number
   rollup_days: number
+  /** Per-pillar overrides. Absent from an older API, which reads as "no
+   *  override" rather than as zeroes nobody chose. */
+  pillars?: PillarRetentions
 }
 
 export interface InstanceSettings {
@@ -755,6 +782,9 @@ export function createApiKey(input: {
   name: string
   scopes: string[]
   service?: string
+  /** 0, or absent, is unlimited. */
+  quota_rps?: number
+  quota_bytes_per_minute?: number
 }): Promise<CreatedApiKey> {
   return apiPost<CreatedApiKey>('/admin/api-keys', input)
 }
@@ -831,6 +861,7 @@ export type SetupState =
   | 'connected'
   | 'key_rejected'
   | 'payload_rejected'
+  | 'throttled'
   | 'wrong_service'
 
 export interface SetupStatus {
