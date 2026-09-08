@@ -57,6 +57,13 @@ export function CommandPalette() {
         ? [{ id: 'page:/incidents', group: 'pages' as const, label: t('nav.incidents'), to: '/incidents' }]
         : []),
       ...(can('slo:read') ? [{ id: 'page:/slos', group: 'pages' as const, label: t('nav.slos'), to: '/slos' }] : []),
+      {
+        id: 'page:/dashboards',
+        group: 'pages',
+        label: t('nav.dashboards'),
+        to: '/dashboards',
+        keywords: ['/dashboards'],
+      },
       { id: 'page:/setup', group: 'pages', label: t('nav.setup'), to: '/setup' },
       { id: 'page:/glossary', group: 'pages', label: t('glossary.title'), to: '/glossary' },
       ...(can('users:read')

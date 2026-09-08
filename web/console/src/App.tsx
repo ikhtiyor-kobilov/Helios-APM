@@ -20,6 +20,9 @@ import { IncidentDetail } from './routes/IncidentDetail'
 import { TraceDetail } from './routes/TraceDetail'
 import { ServiceDetail } from './routes/ServiceDetail'
 import { Setup } from './routes/Setup'
+import { Dashboards } from './dashboard/Dashboards'
+import { DashboardView } from './dashboard/DashboardView'
+import { DashboardEditor } from './dashboard/DashboardEditor'
 import { Glossary } from './routes/Glossary'
 import { AcceptInvitation } from './routes/AcceptInvitation'
 import { AdminLayout } from './routes/admin/AdminLayout'
@@ -72,6 +75,11 @@ export function App() {
           {/* The list of services is the index; a named one is its own page. */}
           <Route path="services" element={<Navigate to="/" replace />} />
           <Route path="services/:name" element={<ServiceDetail />} />
+          <Route path="dashboards" element={<Dashboards />} />
+          {/* The editor is its own route rather than a mode flag: a half-built
+              dashboard is a URL somebody comes back to. */}
+          <Route path="dashboards/:id" element={<DashboardView />} />
+          <Route path="dashboards/:id/edit" element={<DashboardEditor />} />
           <Route path="setup" element={<Setup />} />
           <Route path="glossary" element={<Glossary />} />
           <Route path="admin" element={<AdminLayout />}>
