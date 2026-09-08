@@ -1,0 +1,105 @@
+# HELIOS on Kubernetes.
+#
+# The keys below are the same knobs as .env, under the same names, so the
+# Compose story and the Kubernetes story cannot drift: anything HELIOS reads
+# from the environment goes in `env` and reaches the pod unchanged. What is not
+# here is storage — see `clickhouse` and `postgres` below.
+
+image:
+  repository: helios
+  tag: ""            # defaults to .Chart.AppVersion
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+nameOverride: ""
+fullnameOverride: ""
+
+# --- storage -----------------------------------------------------------------
+#
+# Deliberately not shipped as subcharts. A chart that brought its own
+# StatefulSet ClickHouse would be a database with no backup story, no sizing
+# decision and no upgrade path, installed by somebody who was installing an
+# observability tool. Point these at storage that somebody owns.
+clickhouse:
+  host: clickhouse
+  port: 9000
+  database: helios
+  user: helios
+  # Read from an existing Secret rather than templated into the release:
+  # `helm get values` prints values, and it is printed in CI logs.
+  existingSecret: helios-clickhouse
+  passwordKey: password
+
+postgres:
+  host: postgres
+  port: 5432
+  database: helios
+  user: helios
+  existingSecret: helios-postgres
+  passwordKey: password
+
+# --- the two processes -------------------------------------------------------
+
+api:
+  replicaCount: 1
+  # The alert evaluator elects itself with an advisory lock in PostgreSQL, so
+  # more than one replica is safe — exactly one of them evaluates.
+  service:
+    type: ClusterIP
+    port: 8080
+  resources:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {memory: 512Mi}
+
+collector:
+  replicaCount: 1
+  service:
+    type: ClusterIP
+    otlpGRPCPort: 4317
+    otlpHTTPPort: 4318
+  # The WAL is the collector's durability: without a volume, a restart during a
+  # ClickHouse outage loses what was buffered. emptyDir is the honest default —
+  # it survives a container restart and not a pod one — and a PVC is the answer
+  # for an installation that cares.
+  persistence:
+    enabled: false
+    size: 10Gi
+    storageClass: ""
+  resources:
+    requests: {cpu: 200m, memory: 256Mi}
+    limits: {memory: 1Gi}
+
+# The migration Job runs before the two Deployments on every install and
+# upgrade. Migrations here are additive and idempotent, so a re-run is a no-op
+# rather than a risk.
+migrate:
+  enabled: true
+  backoffLimit: 3
+
+# --- configuration -----------------------------------------------------------
+#
+# Anything HELIOS reads from the environment. The names are identical to
+# .env.example's, so a value tuned on Compose can be moved here verbatim.
+env:
+  HELIOS_AUTH_ENABLED: "true"
+  HELIOS_INGEST_REQUIRE_KEY: "true"
+  HELIOS_LOGS_ENABLED: "true"
+  HELIOS_METRICS_ENABLED: "true"
+  HELIOS_SELF_METRICS_ENABLED: "true"
+  HELIOS_LOG_LEVEL: "info"
+
+# The first owner. Left empty, no bootstrap happens and the instance is created
+# through the setup flow instead.
+bootstrap:
+  existingSecret: ""
+  emailKey: email
+  passwordKey: password
+
+serviceAccount:
+  create: true
+  name: ""
+
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

@@ -31,6 +31,11 @@ const (
 	StateKeyRejected State = "key_rejected"
 	// StatePayloadRejected means the credential was fine and the body was not.
 	StatePayloadRejected State = "payload_rejected"
+	// StateThrottled means the key is real, the payload was never read, and
+	// the key is over the limit somebody set for it. It is its own state
+	// because the fix is different: nothing is wrong with the credential, and
+	// the exporter should slow down rather than be reconfigured.
+	StateThrottled State = "throttled"
 	// StateWrongService means telemetry is arriving on this key under a name
 	// nobody was watching — almost always OTEL_SERVICE_NAME left at its
 	// default, or set in one place and not the other.
@@ -86,6 +91,7 @@ func Diagnose(e Evidence) Status {
 		otherServices   []string
 		authRejected    *ingest.Summary
 		payloadRejected *ingest.Summary
+		throttled       *ingest.Summary
 	)
 	for i, s := range e.Summaries {
 		switch s.Outcome {
@@ -102,6 +108,10 @@ func Diagnose(e Evidence) Status {
 		case ingest.OutcomePayloadRejected:
 			if payloadRejected == nil || s.LastAt.After(payloadRejected.LastAt) {
 				payloadRejected = &e.Summaries[i]
+			}
+		case ingest.OutcomeQuotaRejected:
+			if throttled == nil || s.LastAt.After(throttled.LastAt) {
+				throttled = &e.Summaries[i]
 			}
 		}
 	}
@@ -121,6 +131,15 @@ func Diagnose(e Evidence) Status {
 		status.State = StateConnected
 		status.Headline = "Spans accepted; they are being written."
 		status.Hint = "Give it a few seconds — telemetry is batched before it is stored."
+
+	// Ahead of the two rejections: a throttled key is a working key, and
+	// telling somebody to check their credential when the answer is "you are
+	// sending too fast" sends them to the wrong screen.
+	case throttled != nil:
+		status.State = StateThrottled
+		status.Headline = "The key is over its quota and requests are being refused."
+		status.Hint = "Raise the key's quota in Administration → API keys, or slow the exporter down."
+		status.Detail = throttled.Detail
 
 	case authRejected != nil:
 		status.State = StateKeyRejected

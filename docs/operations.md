@@ -564,6 +564,242 @@ the picker does not accumulate the names of things that no longer exist.
 4. For metrics specifically: is the point type one HELIOS stores? A summary is
    refused, and the export response says how many points were dropped.
 
+## Backup and restore
+
+There was none until phase 18. The `/opt` deletion of 2026-09-08 was survived by
+luck — Docker volumes live outside `/opt` — and by carving git objects off the
+raw device. Luck is not a recovery plan.
+
+Two knobs, both in `.env`:
+
+- `HELIOS_BACKUP_DIR` — where backups are written. **Keep it outside the project
+  tree.** The one deletion that has actually happened here was `rm -rf /opt`,
+  and a backup living beside the thing it backs up is a copy, not a backup.
+- `CLICKHOUSE_BACKUP_STAGING` — a bind mount the ClickHouse container writes its
+  archive into before `make backup` copies it out. Temporary; it may live inside
+  the tree.
+
+### Taking one
+
+```bash
+make backup
+```
+
+It writes `$HELIOS_BACKUP_DIR/<UTC timestamp>/` containing:
+
+| File | What it is |
+| ---- | ---------- |
+| `postgres.dump` | `pg_dump -Fc`: the control plane — users, teams, keys, rules, incidents, dashboards |
+| `clickhouse.zip` | `BACKUP DATABASE`: the telemetry — spans, logs, metrics, profiles, rollups |
+| `manifest.txt` | When it was taken, and the highest applied migration on each side |
+
+Both halves are logical dumps rather than volume snapshots, on purpose. A
+snapshot of a running ClickHouse is a set of parts caught mid-merge; it restores
+into a database that starts and then disagrees with itself.
+
+The manifest's migration numbers are what make a restore checkable rather than
+hopeful: restoring a dump into a binary that expects a later schema is precisely
+the failure a backup is supposed to prevent. Compare them against
+`internal/storage/*/migrations/` before restoring into a newer build, and run
+`make migrate` afterwards if the build is ahead.
+
+### Restoring
+
+```bash
+make restore FROM=/var/backups/helios/20260908T101500Z
+```
+
+It refuses an instance that already has data — any user in PostgreSQL, any table
+in the ClickHouse database — unless `FORCE=--force` is added. That refusal is
+the whole safety story: a restore is the one operation that destroys data on
+purpose, and the difference between the disaster and the recovery is whether the
+operator meant it.
+
+Afterwards, `make down && make up`: the API and collector hold pooled
+connections to databases that have just been replaced underneath them.
+
+### The drill
+
+A backup nobody has restored is a hypothesis. Run this on a host you can afford
+to empty, at least once, and again whenever the schema moves:
+
+1. `make backup` on the live stack. Note the directory it printed.
+2. `make reset` — this deletes every volume. That is the point: the drill is
+   worthless against a database that still has its data.
+3. `make up`, and wait for `make ps` to show everything healthy. The migrations
+   run and create empty tables.
+4. `make restore FROM=<the directory from step 1>`.
+5. `make down && make up`.
+6. Log in as the owner. The drill passes when the incident list, the service
+   list and one trace from before step 2 are all there — three checks because
+   they come from three places: PostgreSQL, ClickHouse's rollups, and its raw
+   spans.
+
+If step 6 fails, the backup is not a backup, and finding that out during a drill
+is the entire reason to run one.
+
+## ClickHouse's budget
+
+The `CH_*` knobs in `.env` — background pool sizes, merge concurrency, cache
+sizes, the query-log TTL — were tuned by hand and every one of them carries its
+reasoning in a comment beside it. None of those numbers was ever *measured* on
+this host, which means nobody can say whether the next change makes things
+better.
+
+```bash
+make ch-budget                      # 60 seconds
+make ch-budget SECONDS_TO_SAMPLE=300
+```
+
+It samples rather than snapshots: a single read of `system.events` is a lifetime
+total and says nothing about now, so it reads twice a window apart and reports
+the difference. Run it, change **one** knob, run it again. The diff is the
+argument.
+
+What the rows mean:
+
+| Row | Reading it |
+| --- | ---------- |
+| `cpu / memory` | From the cgroup, which is what `CLICKHOUSE_CPU_LIMIT` is enforced against. Sitting at the limit means merges are competing with queries. |
+| `OSCPUVirtualTimeMicroseconds` | CPU actually burnt. Divide by the window and by a million for cores used. |
+| `Merge`, `MergedRows` | Merge work done. Rising with parts also rising means the pool cannot keep up. |
+| `Query`, `SelectQuery`, `InsertQuery` | What the load was. An insert count far above the batch rate means `async_insert` is not batching. |
+| `FailedQuery` | Should be zero. Anything else is a memory cap or a timeout, and both are `CH_*` knobs. |
+| parts per table | The number that matters most on a small host. A count that climbs while `system.merges` is empty means the merge pool is starved: raise `CH_BACKGROUND_POOL_SIZE`, or accept slower queries. |
+| background pools | Pending near the pool size means work is queueing. |
+
+The knobs worth reaching for first, in order: `CH_BACKGROUND_POOL_SIZE` when
+parts climb, `CH_MAX_BYTES_TO_MERGE_AT_MAX_SPACE_IN_POOL` when one merge starves
+the rest, `CH_MAX_CONCURRENT_QUERIES` when the console is slow while ingest is
+fine, and `CH_QUERY_LOG_TTL` when the disk is the constraint.
+
+## Retention tiers
+
+Retention is a TTL, and a TTL lives in the table definition — so changing it from
+the console issues an `ALTER`, not a row somebody later reads. A retention
+setting that does not reach the storage engine is a number an operator believes
+while the disk fills anyway. The settings response names every table it
+rewrote.
+
+Two instance-wide numbers, and a per-pillar override:
+
+- `raw_days` and `rollup_days` are the defaults, unchanged since phase 11.
+- **Administration → Settings → Per-pillar retention** overrides them per signal.
+  Each pillar has a *hot* window (its raw rows) and an *aggregated* window (the
+  per-minute rollup that outlives them). Zero on either half means "use the
+  default", which is why an instance upgrading into phase 18 behaves exactly as
+  it did.
+
+Which tables each pillar owns:
+
+| Pillar | Hot | Aggregated |
+| ------ | --- | ---------- |
+| traces | `spans`, `trace_index`, `service_edges_raw` | `service_ops_1m`, `service_edges_1m` |
+| logs | `logs` | `log_patterns_1m` |
+| metrics | — | `metrics` |
+| profiles | `profiles` | — |
+
+Metrics have no hot tier because a metric point is already an aggregate: a month
+of them costs a fraction of a week of spans, and "was it always like this" is the
+question they exist to answer. Profiles have no aggregate because a flamegraph
+is built from its samples — there is nothing to roll a profile up into that still
+answers "which function".
+
+An `ALTER … MODIFY TTL` is cheap: it rewrites metadata and lets the background
+merges apply the new expression. It is not instant in its *effect*, which is why
+the API reports what was applied rather than claiming the data is already gone.
+
+## Ingest quotas
+
+The guard has always refused a bad key. Since phase 18 it also refuses a valid
+one that is sending more than it was allowed — the failure being removed is one
+misconfigured exporter in a debug loop filling the ring buffer, spilling to the
+WAL, and pushing every other service's spans out with nothing on any screen
+saying which key did it.
+
+Two limits per key, set when the key is minted in **Administration → API keys**:
+
+- **requests/s** catches the loop: thousands of tiny batches a second.
+- **bytes/min** catches the single enormous payload a request count would wave
+  through.
+
+Both default to `0`, which means unlimited — the state of every key issued
+before phase 18, because an upgrade must not start refusing traffic that was
+flowing yesterday.
+
+A key over its limit gets `429` with a `Retry-After`, which every OTLP SDK
+already backs off on without being reconfigured. The refusal is counted as a
+fourth ingest outcome, `quota_rejected`, so the quick setup panel says **"The
+key is over its quota"** rather than showing a service that mysteriously
+stopped. The API keys table shows each key's limit, or `unlimited`.
+
+The counters are per process and in memory. A distributed quota needs shared
+state and a decision about what happens when that state is unreachable, and
+failing open there would mean the quota silently stops existing during exactly
+the incident it was meant to contain.
+
+## HELIOS watching itself
+
+A monitoring system that cannot be monitored is not one you can run. The
+collector's pipeline counters used to exist only in a log line that had already
+scrolled; since phase 18 it ingests them **as a service like any other**, under
+the service name `helios`, through the same metrics ingress every exporter uses.
+
+No `/metrics` scrape to configure, no second storage path: the metric explorer
+draws them, a dashboard panel charts them, and an alert rule fires on them.
+
+| Series | Kind | What it says |
+| ------ | ---- | ------------ |
+| `helios.pipeline.accepted` | counter | Records taken from the receiver. |
+| `helios.pipeline.spilled` | counter | Records the ring buffer could not hold, written to the WAL. Steady spilling means the buffer is too small or the sink too slow. |
+| `helios.pipeline.dropped` | counter | Records lost because the WAL was full too. Should be flat at zero. |
+| `helios.pipeline.drained` | counter | Records replayed out of the WAL after a sink recovered. |
+| `helios.pipeline.flushed` | counter | Records written to ClickHouse. |
+| `helios.pipeline.flush_failures` | counter | Failed sink writes. A few during a restart is normal; a rising line is an outage. |
+| `helios.pipeline.lost` | counter | Records the sink refused *and* the WAL could not take. The only number here that is unrecoverable data. |
+| `helios.pipeline.wal_bytes` | gauge | Bytes on disk. Rising means an outage is being survived; still rising means it is being postponed. |
+
+Each carries a `stream` attribute — `spans`, `logs` or `metrics` — reported
+separately rather than summed: one number across three signals would hide the
+case this exists to make visible, which is logs flowing while spans are refused.
+
+Turn it off with `HELIOS_SELF_METRICS_ENABLED=false`; label it with
+`HELIOS_SELF_METRICS_ENVIRONMENT`. Note the one thing it cannot do: a collector
+whose pipeline is completely broken cannot report that it is broken. The gap in
+the series is the signal.
+
+## Kubernetes
+
+`deploy/helm/helios` is the chart. Its `values.yaml` keys are the same knobs as
+`.env`, under the same names, so a value tuned on Compose moves over verbatim —
+that is the point of the chart existing at all, rather than the Compose story
+being the only story and a Kubernetes deployment being whatever the first person
+to write one decided.
+
+```bash
+kubectl create secret generic helios-clickhouse --from-literal=password=...
+kubectl create secret generic helios-postgres  --from-literal=password=...
+helm install helios deploy/helm/helios --set image.repository=your-registry/helios
+```
+
+What it ships: a Deployment and Service for the API, the same for the collector,
+and a migration Job that runs before both on install and upgrade. The migrations
+are additive and idempotent, so re-running them is a no-op rather than a risk.
+
+What it deliberately does not ship is **storage**. A chart that brought its own
+StatefulSet ClickHouse would be a database with no backup story, no sizing
+decision and no upgrade path, installed by somebody who thought they were
+installing an observability tool. Point `clickhouse.host` and `postgres.host` at
+storage that somebody owns — and back it up, as above.
+
+The collector's WAL defaults to an `emptyDir`, which survives a container
+restart and not a pod one. If a ClickHouse outage should not cost buffered
+telemetry, set `collector.persistence.enabled=true`. The Deployment uses the
+`Recreate` strategy because the WAL is a directory one process owns; two
+collectors sharing a claim would replay each other's records.
+
+`make helm-lint` runs `helm lint` and renders the default manifests.
+
 ## Security posture
 
 - Every endpoint but `/api/v1/health` requires a session or an API key, and

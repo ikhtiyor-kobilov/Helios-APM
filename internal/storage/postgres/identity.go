@@ -24,7 +24,8 @@ const userColumns = `id, email, display_name, role, password_hash, scope_mode, i
 const sessionColumns = `id, user_id, token_hash, user_agent, ip, created_at, last_seen_at, expires_at, revoked_at`
 
 const apiKeyColumns = `id, name, key_hash, key_prefix, scopes, created_by,
-	last_used_at, expires_at, revoked_at, created_at, service_name`
+	last_used_at, expires_at, revoked_at, created_at, service_name,
+	quota_rps, quota_bytes_per_minute`
 
 // IdentityStore implements auth.Directory against PostgreSQL.
 type IdentityStore struct {
@@ -320,10 +321,12 @@ func (s *IdentityStore) CreateAPIKey(ctx context.Context, k auth.APIKey) (auth.A
 	}
 
 	row := s.client.Pool.QueryRow(ctx, `
-INSERT INTO api_keys (name, key_hash, key_prefix, scopes, created_by, expires_at, service_name)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO api_keys (name, key_hash, key_prefix, scopes, created_by, expires_at, service_name,
+	quota_rps, quota_bytes_per_minute)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 RETURNING `+apiKeyColumns,
-		k.Name, k.KeyHash, k.KeyPrefix, auth.Strings(k.Scopes), createdBy, k.ExpiresAt, k.Service)
+		k.Name, k.KeyHash, k.KeyPrefix, auth.Strings(k.Scopes), createdBy, k.ExpiresAt, k.Service,
+		k.QuotaRPS, k.QuotaBytesPerMinute)
 
 	key, err := scanAPIKey(row)
 	if err != nil {
@@ -341,6 +344,7 @@ func (s *IdentityStore) APIKeyByHash(ctx context.Context, hash string) (auth.API
 	row := s.client.Pool.QueryRow(ctx, `
 SELECT k.id, k.name, k.key_hash, k.key_prefix, k.scopes, coalesce(k.created_by, 0),
        k.last_used_at, k.expires_at, k.revoked_at, k.created_at,
+       k.quota_rps, k.quota_bytes_per_minute,
        coalesce(u.id, 0), coalesce(u.email, ''), coalesce(u.display_name, ''),
        coalesce(u.role, ''), coalesce(u.scope_mode, 'all'), coalesce(u.is_active, false)
 FROM api_keys k
@@ -358,6 +362,7 @@ WHERE k.key_hash = $1
 	)
 	err := row.Scan(&k.ID, &k.Name, &k.KeyHash, &k.KeyPrefix, &scopes, &k.CreatedBy,
 		&k.LastUsedAt, &k.ExpiresAt, &k.RevokedAt, &k.CreatedAt,
+		&k.QuotaRPS, &k.QuotaBytesPerMinute,
 		&u.ID, &u.Email, &u.DisplayName, &role, &scope, &u.IsActive)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -579,7 +584,8 @@ func scanAPIKey(row scanner) (auth.APIKey, error) {
 		owner  *int64
 	)
 	err := row.Scan(&k.ID, &k.Name, &k.KeyHash, &k.KeyPrefix, &scopes, &owner,
-		&k.LastUsedAt, &k.ExpiresAt, &k.RevokedAt, &k.CreatedAt, &k.Service)
+		&k.LastUsedAt, &k.ExpiresAt, &k.RevokedAt, &k.CreatedAt, &k.Service,
+		&k.QuotaRPS, &k.QuotaBytesPerMinute)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return auth.APIKey{}, model.ErrNotFound

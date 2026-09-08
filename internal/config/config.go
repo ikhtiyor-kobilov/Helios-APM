@@ -208,6 +208,18 @@ type CollectorConfig struct {
 	// ServiceGraphMaxPending bounds the matcher's memory. It is a cap on
 	// spans held in flight, not a tuning knob for accuracy.
 	ServiceGraphMaxPending int
+
+	// SelfMetricsEnabled makes the collector ingest its own pipeline health as
+	// a service. On by default: a monitoring system that cannot be monitored
+	// is not one you can run, and the numbers are a handful of points every
+	// thirty seconds.
+	SelfMetricsEnabled bool
+	// SelfMetricsEnvironment labels those points. It is separate from the
+	// instance's default environment because the collector is infrastructure:
+	// an operator watching production usually wants HELIOS itself in the same
+	// view, and an operator who does not can move it here without moving
+	// everything else.
+	SelfMetricsEnvironment string
 }
 
 func Load(lookup LookupFunc) (Config, error) {
@@ -265,6 +277,9 @@ func Load(lookup LookupFunc) (Config, error) {
 			PerServiceRateLimit: l.int("HELIOS_PER_SERVICE_RATE_LIMIT", 500),
 			SamplingEnabled:     l.boolean("HELIOS_SAMPLING_ENABLED", false),
 			SamplingMaxTraces:   l.int("HELIOS_SAMPLING_MAX_TRACES", 10000),
+
+			SelfMetricsEnabled:     l.boolean("HELIOS_SELF_METRICS_ENABLED", true),
+			SelfMetricsEnvironment: l.str("HELIOS_SELF_METRICS_ENVIRONMENT", "production"),
 
 			ServiceGraphWindow:     l.dur("HELIOS_SERVICE_GRAPH_WINDOW", 10*time.Second),
 			ServiceGraphMaxPending: l.int("HELIOS_SERVICE_GRAPH_MAX_PENDING", 50000),

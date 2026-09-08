@@ -152,6 +152,45 @@ bootstrap: check-env ## Create the first owner from HELIOS_BOOTSTRAP_EMAIL and _
 reset-password: check-env ## Reset HELIOS_BOOTSTRAP_EMAIL's password; the recovery from a lost owner login
 	$(COMPOSE) exec api helios bootstrap --reset-password
 
+## ------------------------------------------------------------- operations ---
+
+.PHONY: backup
+backup: check-env ## Dump PostgreSQL and ClickHouse to HELIOS_BACKUP_DIR
+	@# The credentials are exported for this recipe only. They are container-side
+	@# values and exporting them globally would break every test that talks to the
+	@# stack over the published host ports.
+	@COMPOSE="$(COMPOSE)" \
+		POSTGRES_DB=$(POSTGRES_DB) POSTGRES_USER=$(POSTGRES_USER) \
+		CLICKHOUSE_DB=$(CLICKHOUSE_DB) CLICKHOUSE_USER=$(CLICKHOUSE_USER) \
+		CLICKHOUSE_PASSWORD=$(CLICKHOUSE_PASSWORD) \
+		scripts/backup.sh "$(HELIOS_BACKUP_DIR)"
+
+.PHONY: restore
+restore: check-env ## Restore a backup: make restore FROM=/var/backups/helios/<stamp> [FORCE=--force]
+	@test -n "$(FROM)" || { echo "FROM=<backup directory> is required; see make backup"; exit 1; }
+	@COMPOSE="$(COMPOSE)" \
+		POSTGRES_DB=$(POSTGRES_DB) POSTGRES_USER=$(POSTGRES_USER) \
+		CLICKHOUSE_DB=$(CLICKHOUSE_DB) CLICKHOUSE_USER=$(CLICKHOUSE_USER) \
+		CLICKHOUSE_PASSWORD=$(CLICKHOUSE_PASSWORD) \
+		scripts/restore.sh "$(FROM)" "$(FORCE)"
+
+.PHONY: ch-budget
+ch-budget: check-env ## Sample ClickHouse CPU, merges and query cost over a window
+	@COMPOSE="$(COMPOSE)" \
+		CLICKHOUSE_CONTAINER_NAME=$(CLICKHOUSE_CONTAINER_NAME) \
+		CLICKHOUSE_DB=$(CLICKHOUSE_DB) CLICKHOUSE_USER=$(CLICKHOUSE_USER) \
+		CLICKHOUSE_PASSWORD=$(CLICKHOUSE_PASSWORD) \
+		scripts/ch-budget.sh "$(SECONDS_TO_SAMPLE)"
+
+.PHONY: helm-lint
+helm-lint: ## Lint and render the Kubernetes chart (needs helm on PATH)
+	@command -v helm >/dev/null || { echo "helm is not installed; see https://helm.sh/docs/intro/install/"; exit 1; }
+	helm lint deploy/helm/helios
+	@# Rendering with the defaults is the other half: lint checks the chart,
+	@# template checks that the manifests it produces are actually valid.
+	helm template helios deploy/helm/helios >/dev/null
+	@echo "chart ok"
+
 ## ------------------------------------------------------------------ demo ---
 
 .PHONY: demo

@@ -249,3 +249,32 @@ func TestMigrations_DashboardSchemaIsPresent(t *testing.T) {
 		t.Error("migration 010 names a column `window`, which PostgreSQL reserves")
 	}
 }
+
+// Phase 18's per-key quotas. Two things are worth asserting: that an existing
+// key defaults to unlimited, and that the fourth ingest outcome is allowed —
+// without it a throttled exporter is indistinguishable from one that stopped.
+func TestMigrations_IngestQuotasArePresent(t *testing.T) {
+	var found string
+	for _, m := range parsedMigrations(t) {
+		if m.Version == 11 {
+			found = strings.Join(m.Statements, ";\n")
+			break
+		}
+	}
+	if found == "" {
+		t.Fatal("migration 011 is missing: ingest quotas have nowhere to be stored")
+	}
+	for _, column := range []string{"quota_rps", "quota_bytes_per_minute"} {
+		if !strings.Contains(found, column) {
+			t.Errorf("migration 011 does not add api_keys.%s", column)
+		}
+	}
+	// Zero is unlimited, and it has to be the default: an upgrade must not
+	// start refusing traffic that was flowing yesterday.
+	if strings.Count(found, "NOT NULL DEFAULT 0") < 2 {
+		t.Error("migration 011 does not default the quotas to unlimited")
+	}
+	if !strings.Contains(found, "'quota_rejected'") {
+		t.Error("migration 011 does not allow the quota_rejected outcome")
+	}
+}

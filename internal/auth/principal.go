@@ -24,6 +24,18 @@ const (
 	ScopeModeTeams ScopeMode = "teams"
 )
 
+// Quota bounds one key's ingest. Both halves are per process, per key.
+type Quota struct {
+	// RPS is requests per second, smoothed over a second's worth of tokens.
+	RPS int
+	// BytesPerMinute is the payload volume allowed in a rolling minute.
+	BytesPerMinute int64
+}
+
+// Unlimited reports whether this quota constrains nothing, which is the state
+// of every key issued before phase 18.
+func (q Quota) Unlimited() bool { return q.RPS <= 0 && q.BytesPerMinute <= 0 }
+
 // Principal is the resolved caller. Sessions and API keys both become one, so
 // from a handler's side there is one question and one answer.
 type Principal struct {
@@ -31,6 +43,10 @@ type Principal struct {
 
 	UserID   int64
 	APIKeyID int64
+	// Quota is what this key may send. Zero on either half is unlimited, and a
+	// user principal never carries one: a quota is a property of a machine
+	// credential, not of a person at a screen.
+	Quota Quota
 
 	Email string
 	// DisplayName is the person's name, or the key's name for a machine.

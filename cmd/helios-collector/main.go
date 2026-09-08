@@ -193,7 +193,22 @@ func run(logger *slog.Logger) error {
 
 	workers.Add(2)
 	go func() { defer workers.Done(); runGraphExpiryLoop(pipelineCtx, graph) }()
-	go func() { defer workers.Done(); runStatsLoop(pipelineCtx, streams, graph, logger) }()
+	// Self-monitoring goes through the metrics ingress, so it exists only when
+	// the metrics pillar does. Without it the stats loop still logs, which is
+	// exactly the behaviour every earlier phase had.
+	var selfReporter *telemetry.SelfReporter
+	if metrics != nil && cfg.Collector.SelfMetricsEnabled {
+		selfReporter = &telemetry.SelfReporter{
+			Sink:        metrics.ingress,
+			Environment: cfg.Collector.SelfMetricsEnvironment,
+			InstanceID:  collectorInstanceID(),
+			StartedAt:   time.Now(),
+		}
+	}
+	go func() {
+		defer workers.Done()
+		runStatsLoop(pipelineCtx, streams, graph, selfReporter, logger)
+	}()
 
 	// --- tail sampling ------------------------------------------------------
 	//
@@ -305,6 +320,10 @@ func run(logger *slog.Logger) error {
 		Handler: ingest.Guard(otlp.NewHTTPHandler(receiverOpts), ingest.GuardOptions{
 			Resolver: resolver,
 			Recorder: recorder,
+			// One limiter for the process, shared by every key: the counters
+			// are per key inside it, and a limiter per request would be a
+			// quota that resets on every request.
+			Quotas:   ingest.NewLimiter(),
 			Required: cfg.Auth.IngestRequireKey,
 			Logger:   logger,
 		}),
@@ -402,13 +421,27 @@ func runGraphExpiryLoop(ctx context.Context, graph *servicegraph.Recorder) {
 	}
 }
 
+// collectorInstanceID labels this process's self-metrics.
+//
+// The hostname, because in every deployment this runs in — a container, a pod,
+// a host — that is the name an operator already uses for "which collector".
+// A random id would be unique and unrecognisable.
+func collectorInstanceID() string {
+	name, err := os.Hostname()
+	if err != nil || name == "" {
+		return "unknown"
+	}
+	return name
+}
+
 // runStatsLoop reports the collector's own health. A monitoring system that
 // cannot be monitored is not one you can run.
 //
 // Each stream reports separately rather than being summed: one number across
 // three signals would hide the case the streams exist to make visible, which is
 // logs flowing while spans are being refused.
-func runStatsLoop(ctx context.Context, streams []streamReporter, graph *servicegraph.Recorder, logger *slog.Logger) {
+func runStatsLoop(ctx context.Context, streams []streamReporter, graph *servicegraph.Recorder,
+	self *telemetry.SelfReporter, logger *slog.Logger) {
 	ticker := time.NewTicker(statsInterval)
 	defer ticker.Stop()
 
@@ -416,9 +449,18 @@ func runStatsLoop(ctx context.Context, streams []streamReporter, graph *serviceg
 		select {
 		case <-ctx.Done():
 			return
-		case <-ticker.C:
+		case now := <-ticker.C:
+			collected := make([]telemetry.PipelineStats, 0, len(streams))
 			for _, stream := range streams {
 				stream.report(logger)
+				collected = append(collected, stream.stats())
+			}
+			// Reported through the same ingress every exporter uses, so the
+			// collector's own health is queryable, chartable and alertable
+			// with no second storage path. A refusal is logged and not
+			// retried: the next tick carries the same cumulative totals.
+			if err := self.Report(now, collected...); err != nil {
+				logger.Warn("self-monitoring metrics were not accepted", "error", err)
 			}
 
 			g := graph.Stats()

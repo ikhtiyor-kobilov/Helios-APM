@@ -89,12 +89,17 @@ type APIKey struct {
 	// created by hand. It is what lets a second visit to the wizard show the
 	// key that is already live instead of issuing another one nobody can tell
 	// apart from the first.
-	Service    string
-	CreatedBy  int64
-	LastUsedAt *time.Time
-	ExpiresAt  *time.Time
-	RevokedAt  *time.Time
-	CreatedAt  time.Time
+	Service   string
+	CreatedBy int64
+	// QuotaRPS and QuotaBytesPerMinute bound what this key may send. Zero is
+	// unlimited on both, which is what every key issued before phase 18 has:
+	// an upgrade must not start refusing traffic that was flowing yesterday.
+	QuotaRPS            int
+	QuotaBytesPerMinute int64
+	LastUsedAt          *time.Time
+	ExpiresAt           *time.Time
+	RevokedAt           *time.Time
+	CreatedAt           time.Time
 }
 
 // Store is the control-plane state the Authenticator needs.
@@ -398,6 +403,7 @@ func (a *Authenticator) resolveAPIKey(ctx context.Context, plain string) (*Princ
 	return &Principal{
 		Kind:        KindAPIKey,
 		APIKeyID:    key.ID,
+		Quota:       Quota{RPS: key.QuotaRPS, BytesPerMinute: key.QuotaBytesPerMinute},
 		UserID:      owner.ID,
 		Email:       owner.Email,
 		DisplayName: key.Name,
@@ -490,6 +496,9 @@ type NewAPIKeyRequest struct {
 	ExpiresAt *time.Time
 	// Service ties the key to what it was minted for. Optional.
 	Service string
+	// The per-key ingest limits. Zero on either is unlimited.
+	QuotaRPS            int
+	QuotaBytesPerMinute int64
 }
 
 // IssueAPIKey mints a key and returns the plaintext exactly once.
@@ -517,10 +526,15 @@ func (a *Authenticator) IssueAPIKey(ctx context.Context, actor *Principal, req N
 	if err != nil {
 		return APIKey{}, "", err
 	}
+	if req.QuotaRPS < 0 || req.QuotaBytesPerMinute < 0 {
+		return APIKey{}, "", errors.New("auth: a quota is zero (unlimited) or a positive number")
+	}
 	key, err := a.store.CreateAPIKey(ctx, APIKey{
 		Name: req.Name, KeyHash: hash, KeyPrefix: prefix, Scopes: req.Scopes,
-		Service:   strings.TrimSpace(req.Service),
-		CreatedBy: actor.UserID, ExpiresAt: req.ExpiresAt, CreatedAt: a.now(),
+		Service:             strings.TrimSpace(req.Service),
+		QuotaRPS:            req.QuotaRPS,
+		QuotaBytesPerMinute: req.QuotaBytesPerMinute,
+		CreatedBy:           actor.UserID, ExpiresAt: req.ExpiresAt, CreatedAt: a.now(),
 	})
 	if err != nil {
 		return APIKey{}, "", fmt.Errorf("auth: create api key: %w", err)

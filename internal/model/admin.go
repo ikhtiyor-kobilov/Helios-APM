@@ -72,9 +72,88 @@ type InstanceSettings struct {
 // Raw and rollup are separate knobs because they cost differently: raw spans
 // are the bulk of the disk, and the per-minute rollups that draw every chart
 // are small enough to keep for months.
+//
+// Phase 18 added the tier. The two numbers above stay the instance-wide
+// default; Pillars overrides them per signal, because a day of spans and a day
+// of metric points differ by an order of magnitude in cost and by rather more
+// than that in how long they stay useful. One number for all four means the
+// cheapest pillar is thrown away as early as the most expensive.
 type RetentionPolicy struct {
-	RawDays    int `json:"raw_days"`
-	RollupDays int `json:"rollup_days"`
+	RawDays    int              `json:"raw_days"`
+	RollupDays int              `json:"rollup_days"`
+	Pillars    PillarRetentions `json:"pillars"`
+}
+
+// PillarRetention is one signal's tier: how long the raw rows live, and how
+// long the aggregate that outlives them does.
+//
+// Zero means "use the instance-wide default". That is what keeps an existing
+// settings row behaving exactly as it did before this field existed — a
+// migration that had to backfill four pairs of numbers would be a migration
+// that could get one of them wrong.
+type PillarRetention struct {
+	// HotDays is how long the raw rows are kept — spans, log lines, profiles.
+	HotDays int `json:"hot_days"`
+	// AggregatedDays is how long the per-minute rollup is kept after that.
+	// HELIOS already writes those rollups through materialized views, so the
+	// tier is two TTLs rather than a `TTL … GROUP BY` re-aggregating rows that
+	// are already aggregated.
+	AggregatedDays int `json:"aggregated_days"`
+}
+
+// PillarRetentions is the per-signal overrides. A struct rather than a map so
+// the whole policy stays comparable: the settings handler applies an ALTER only
+// when the policy actually changed, and that check is an equality test.
+type PillarRetentions struct {
+	Traces   PillarRetention `json:"traces"`
+	Logs     PillarRetention `json:"logs"`
+	Metrics  PillarRetention `json:"metrics"`
+	Profiles PillarRetention `json:"profiles"`
+}
+
+// Pillar names one signal, for the retention tier and for the messages that
+// report it.
+type Pillar string
+
+const (
+	PillarTraces   Pillar = "traces"
+	PillarLogs     Pillar = "logs"
+	PillarMetrics  Pillar = "metrics"
+	PillarProfiles Pillar = "profiles"
+)
+
+// Pillars lists them in a stable order, so a report and a test agree.
+func Pillars() []Pillar { return []Pillar{PillarTraces, PillarLogs, PillarMetrics, PillarProfiles} }
+
+// Override returns the raw override stored for one pillar, zeros and all.
+func (p RetentionPolicy) Override(pillar Pillar) PillarRetention {
+	switch pillar {
+	case PillarTraces:
+		return p.Pillars.Traces
+	case PillarLogs:
+		return p.Pillars.Logs
+	case PillarMetrics:
+		return p.Pillars.Metrics
+	case PillarProfiles:
+		return p.Pillars.Profiles
+	}
+	return PillarRetention{}
+}
+
+// For resolves one pillar's tier, filling each unset half from the
+// instance-wide default.
+//
+// The two halves fall back separately: an operator who only wants spans kept
+// for two days should not have to restate the rollup window to say so.
+func (p RetentionPolicy) For(pillar Pillar) PillarRetention {
+	tier := p.Override(pillar)
+	if tier.HotDays <= 0 {
+		tier.HotDays = p.RawDays
+	}
+	if tier.AggregatedDays <= 0 {
+		tier.AggregatedDays = p.RollupDays
+	}
+	return tier
 }
 
 // DefaultSettings is what an instance that has never been configured reports.

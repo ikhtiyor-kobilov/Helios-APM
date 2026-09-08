@@ -124,6 +124,14 @@ that ever carries it. Scopes are `ingest`, `read`, `write`, `admin`; a key
 never grants more than the role of whoever issued it, and none grants
 ownership transfer.
 
+`POST` also takes `quota_rps` and `quota_bytes_per_minute`, the per-key ingest
+limits. Both default to `0`, which is unlimited — the state of every key issued
+before phase 18, because an upgrade must not start refusing traffic that was
+flowing yesterday. A key over its limit is answered `429` with a `Retry-After`
+by the collector, and the refusal is counted as the `quota_rejected` ingest
+outcome so the setup panel can name the key rather than showing a service that
+mysteriously stopped.
+
 ### `GET|POST /api/v1/admin/invitations`, `DELETE /api/v1/admin/invitations/{id}`
 
 `users:read` and `users:write`. `POST` takes `{"email": "…", "role": "editor",

@@ -1,0 +1,26 @@
+HELIOS {{ .Chart.AppVersion }} is installed as {{ .Release.Name }}.
+
+The API and console:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "helios.fullname" . }}-api {{ .Values.api.service.port }}
+  open http://127.0.0.1:{{ .Values.api.service.port }}/
+
+Point your exporters at the collector:
+  OTEL_EXPORTER_OTLP_ENDPOINT=http://{{ include "helios.fullname" . }}-collector.{{ .Release.Namespace }}:{{ .Values.collector.service.otlpHTTPPort }}
+{{- if .Values.env.HELIOS_INGEST_REQUIRE_KEY }}
+  OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer <key>
+
+An ingest key is required. Mint one in Administration → API keys, or through
+the quick setup screen, which also says whether the first span arrived.
+{{- end }}
+
+{{- if not .Values.collector.persistence.enabled }}
+
+The collector's write-ahead log is on an emptyDir: it survives a container
+restart and not a pod one. If a ClickHouse outage should not cost buffered
+telemetry, set collector.persistence.enabled=true.
+{{- end }}
+
+Storage is not part of this release. ClickHouse at {{ .Values.clickhouse.host }}
+and PostgreSQL at {{ .Values.postgres.host }} are expected to exist, with
+credentials in the Secrets {{ .Values.clickhouse.existingSecret }} and
+{{ .Values.postgres.existingSecret }}. Back them up: see docs/operations.md.

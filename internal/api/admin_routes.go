@@ -83,6 +83,11 @@ type apiKeyResponse struct {
 	LastUsedAt *time.Time `json:"last_used_at,omitempty"`
 	ExpiresAt  *time.Time `json:"expires_at,omitempty"`
 	CreatedAt  time.Time  `json:"created_at"`
+	// The per-key ingest limits, zero meaning unlimited. Always sent, never
+	// omitted: "no quota" is a fact about a key worth showing, and an absent
+	// field would read as "this build does not have quotas".
+	QuotaRPS            int   `json:"quota_rps"`
+	QuotaBytesPerMinute int64 `json:"quota_bytes_per_minute"`
 }
 
 func toAPIKeyResponse(k auth.APIKey) apiKeyResponse {
@@ -90,6 +95,7 @@ func toAPIKeyResponse(k auth.APIKey) apiKeyResponse {
 		ID: k.ID, Name: k.Name, Prefix: k.KeyPrefix, Scopes: auth.Strings(k.Scopes),
 		Service:   k.Service,
 		CreatedBy: k.CreatedBy, LastUsedAt: k.LastUsedAt, ExpiresAt: k.ExpiresAt, CreatedAt: k.CreatedAt,
+		QuotaRPS: k.QuotaRPS, QuotaBytesPerMinute: k.QuotaBytesPerMinute,
 	}
 }
 
@@ -100,6 +106,11 @@ type createAPIKeyRequest struct {
 	// Service is set by quick setup, so the key can be found again on a second
 	// visit rather than reissued.
 	Service string `json:"service"`
+	// The ingest limits for this key. Both optional and both zero by default:
+	// a quota nobody chose is a quota nobody can explain at three in the
+	// morning.
+	QuotaRPS            int   `json:"quota_rps"`
+	QuotaBytesPerMinute int64 `json:"quota_bytes_per_minute"`
 }
 
 // --- users -------------------------------------------------------------------
@@ -257,8 +268,13 @@ func (s *Server) handleCreateAPIKey(w http.ResponseWriter, r *http.Request) erro
 		return badRequest("%s", err.Error())
 	}
 
+	if req.QuotaRPS < 0 || req.QuotaBytesPerMinute < 0 {
+		return badRequest("a quota is 0 (unlimited) or a positive number")
+	}
+
 	key, plain, err := s.auth.IssueAPIKey(r.Context(), principal(r), auth.NewAPIKeyRequest{
 		Name: req.Name, Scopes: scopes, ExpiresAt: req.ExpiresAt, Service: req.Service,
+		QuotaRPS: req.QuotaRPS, QuotaBytesPerMinute: req.QuotaBytesPerMinute,
 	})
 	if err != nil {
 		return adminError(err)
