@@ -672,6 +672,40 @@ parts climb, `CH_MAX_BYTES_TO_MERGE_AT_MAX_SPACE_IN_POOL` when one merge starves
 the rest, `CH_MAX_CONCURRENT_QUERIES` when the console is slow while ingest is
 fine, and `CH_QUERY_LOG_TTL` when the disk is the constraint.
 
+### The recorded baseline
+
+Taken on **2026-09-10** on this host, over a 60-second window, with no
+application sending: the only traffic was HELIOS's own `helios.pipeline.*`
+self-monitoring, which is roughly one flush per pillar per five seconds. It is
+the floor, not a load test — the "before" that a `CH_*` change is argued
+against on an idle box, and the number to re-take once real services are
+sending.
+
+```
+cpu / memory at start              88.25% 145.2MiB / 1.367GiB
+cpu / memory at end                22.34% 145.9MiB / 1.367GiB
+
+event                                  per window     per second
+Query                                           3              0
+SelectQuery                                     1              0
+InsertQuery                                     2              0
+Merge                                           2              0
+MergedRows                                    841             14
+MergedUncompressedBytes                    365577           6092
+OSCPUWaitMicroseconds                        33799            563
+OSCPUVirtualTimeMicroseconds                312953           5215
+
+parts per table: metric_series 4, schema_migrations 3, metrics 2,
+                 logs / spans / log_patterns_1m / slo_events_1m /
+                 trace_index / service_ops_1m 1 each
+background pools: every pending count 0
+```
+
+The start CPU reading is the sample's own first query landing on an otherwise
+idle server, not load — read the *end* figure, and both `Merge` and every
+pending pool count at rest. `FailedQuery` did not appear at all, which is what
+zero looks like here.
+
 ## Retention tiers
 
 Retention is a TTL, and a TTL lives in the table definition — so changing it from
