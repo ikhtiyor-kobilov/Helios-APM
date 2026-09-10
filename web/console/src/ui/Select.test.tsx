@@ -125,6 +125,24 @@ describe('Select', () => {
     expect(listbox()).toBeNull()
   })
 
+  // The topbar's control row scrolls sideways on a narrow screen, which makes
+  // it a clipping box in both axes: an absolutely positioned popup inside it
+  // was cut down to the height of the row and its options could not be
+  // reached. The list has to leave the box it is triggered from.
+  it('escapes an ancestor that clips its overflow', async () => {
+    const user = userEvent.setup()
+    render(
+      <div data-testid="scroller" style={{ overflowX: 'auto', height: 28 }}>
+        <Harness />
+      </div>,
+    )
+    await user.click(screen.getByRole('combobox'))
+    const list = listbox()
+    expect(list).not.toBeNull()
+    expect(screen.getByTestId('scroller').contains(list)).toBe(false)
+    expect(list!.parentElement).toBe(document.body)
+  })
+
   it('jumps to an option by typing its first letters', async () => {
     const user = userEvent.setup()
     const onChange = vi.fn()
