@@ -20,20 +20,10 @@ graph, blast radius, playbooks and autopsies, with no model anywhere in it —
 sits on top of them. Phase 19 was built out of order and on purpose: it
 depended on neither of the two roadmap phases that were still ahead of it at
 the time.
-See [`docs/design/2026-08-30-helios-design.md`](docs/design/2026-08-30-helios-design.md)
-for the design behind it, [`docs/api.md`](docs/api.md) for the endpoint
-reference, and [`docs/operations.md`](docs/operations.md) for running, tuning
-and profiling it.
+See [`docs/api.md`](docs/api.md) for the endpoint reference and
+[`docs/operations.md`](docs/operations.md) for running, tuning and profiling it.
 
-Phases 17 and 18 — the new-user experience and production hardening — are
-specified in
-[`docs/design/2026-09-02-helios-platform-roadmap.md`](docs/design/2026-09-02-helios-platform-roadmap.md),
-with their own design notes in
-[`2026-09-08-phase-17-dashboards.md`](docs/design/2026-09-08-phase-17-dashboards.md)
-and
-[`2026-09-08-phase-18-hardening.md`](docs/design/2026-09-08-phase-18-hardening.md).
-
-What is deliberately not built is listed at the bottom of the design document —
+What is deliberately not built is listed in `APM.md` —
 Kafka-backed ingest durability, ML anomaly detection and storage-level
 multi-tenancy each have a seam in the code, and none of them is half-finished.
 One more sits with them: repository indexing is single-node. The throughput
@@ -49,7 +39,7 @@ store, no RAG. Every diagnosis is deterministic and explainable.
 |-------|-------|-------|
 | 0 | Scaffold, infra stack, schema migrations, CI | done |
 | 1 | OTLP receiver, WAL, ClickHouse writer | done |
-| 2 | Demo services, load generator, chaos injector | removed |
+| 2 | Demo services, load generator, chaos injector | dropped |
 | 3 | Service graph, query layer, REST API | done |
 | 4 | Console shell, design system, WebGL service map | done |
 | 5 | Trace waterfall, RED charts, service detail | done |
@@ -65,20 +55,18 @@ store, no RAG. Every diagnosis is deterministic and explainable.
 | 15 | Incidents, timelines, postmortems, chart annotations | done |
 | 16 | Continuous profiling, latency heatmap, attribute diffing, tail sampling | done |
 | 17 | New-user experience: translation, glossary, command palette, saved views, dashboards | done |
-| 18 | Hardening: tiered retention, backup and restore, per-key quotas, self-monitoring, Helm chart | done |
+| 18 | Hardening: tiered retention, per-key quotas, self-monitoring, Helm chart | done |
 | 19 | Deterministic RCA, incident engineering, playbooks, autopsies | done |
 | 20 | Code intelligence: repository indexing, runtime-to-source mapping, blame | done |
 | 21 | Measured hotspots, proofs, the incident code panel, the repositories screen | done |
 | 22 | Trace replay and span → source | done |
 
-Every phase is built. Phase 2's demo topology has since been deleted: it existed
-to give the analysis engine something to look at before there was anything real,
-and once HELIOS is pointed at real services it is only a second stack competing
-for the same host. Phases 20, 21 and 22 have no spec file of their own, and
-that is a decision rather than a gap: they were built directly to `APM.md`'s
-sections — 20 and 21 to sections 28–30, 22 to sections 22 and 36 — which are
-themselves written as specifications and remain the record of what was asked
-for. Their decisions live in the code's comments, as everywhere else here.
+Every phase is built. Phase 2's demo topology was dropped: it existed to give
+the analysis engine something to look at before there was anything real, and
+once HELIOS is pointed at real services it is only a second stack competing for
+the same host. The per-phase spec files have been dropped with it — `APM.md` is
+what was asked for, and the decisions live in the code's comments, as everywhere
+else here.
 
 ## Quick start
 
@@ -89,8 +77,6 @@ make up                # build the image, start storage, migrate, collector, API
 make bootstrap         # create the first owner, if the variables were not set before `make up`
 make traffic           # what has arrived in ClickHouse in the last five minutes
 make graph             # the service graph inferred from those traces
-make api-smoke         # every read endpoint, with its status code
-make console-smoke     # the console port, and the API served beside it
 ```
 
 Then open the console on **`http://<host>:8081`**, sign in as the owner, and use
@@ -361,7 +347,7 @@ share the same queue, retry policy and receipts.
 
 Channels, rules and silences are stored in PostgreSQL and edited in the
 console, not in `.env` — a bot token in an environment file ends up in every
-`docker compose config` and every backup. The evaluator runs inside `helios
+`docker compose config` and every screen share. The evaluator runs inside `helios
 serve` on a 30-second ticker, holding a PostgreSQL advisory lock so two API
 replicas cannot both evaluate and both notify.
 
