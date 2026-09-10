@@ -106,6 +106,8 @@ The Makefile is a set of conveniences on top, not a requirement:
 make up                # docker compose up -d, then wait until every service answers
 make traffic           # what has arrived in ClickHouse in the last five minutes
 make graph             # the service graph inferred from those traces
+make backup            # dump both stores to HELIOS_BACKUP_DIR, outside the tree
+make backup-verify FROM=<dir>   # restore that backup into throwaway databases and diff it
 ```
 
 Once you are signed in, use **Quick setup** to connect the first service: pick a language or platform, get a
@@ -517,7 +519,17 @@ permitted to change the schema.
 
 [`docs/operations.md`](docs/operations.md) covers the deployment shape, the
 knobs that matter on a small host and what one wrong number does to ClickHouse,
-sizing, a troubleshooting table, upgrades, and the security posture.
+sizing, a troubleshooting table, upgrades, backup and restore, and the security
+posture.
+
+Backups are logical dumps of each half — `pg_dump -Fc` and ClickHouse's
+`BACKUP DATABASE` — beside a manifest naming the highest applied migration on
+each side, a digest per archive, and the row counts taken on either side of the
+dump. `make restore` refuses a backup whose digests do not match, one whose
+schema is newer than the checkout, and an instance that still holds data.
+`make backup-verify` restores a backup into throwaway databases beside the live
+ones and compares every table against those recorded counts, so a backup can be
+proven without emptying anything.
 
 Both binaries can serve `net/http/pprof` on a separate listener, off unless
 `HELIOS_PPROF_ADDR` is set and refused at boot if it collides with a public
