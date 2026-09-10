@@ -62,7 +62,7 @@ func TestHandler_SendsAPIRequestsOfEveryMethod(t *testing.T) {
 	h := newHandler(t, builtAssets())
 
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/demo/chaos", nil))
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/silences", nil))
 
 	// The method check belongs to the API, not to the static file server in
 	// front of it; a POST must reach it rather than collect a 405 here.

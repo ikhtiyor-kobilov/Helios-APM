@@ -14,7 +14,7 @@ import (
  * they are very different, so they are measured apart.
  *
  * These compare a change against its parent on one machine. They are not a
- * throughput claim: run them with the demo stack stopped, or the numbers are
+ * throughput claim: run them on an otherwise idle host, or the numbers are
  * mostly the scheduler.
  */
 

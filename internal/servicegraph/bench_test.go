@@ -13,7 +13,7 @@ import (
  * It sees every span the collector receives and holds the unmatched ones, so
  * both its per-span cost and the size of what it keeps are ingest limits. The
  * numbers here are only meaningful against each other on the same machine —
- * run them with the demo stack stopped.
+ * run them on an otherwise idle host.
  */
 
 func benchBuilder(b *testing.B, pending int) *servicegraph.Builder {

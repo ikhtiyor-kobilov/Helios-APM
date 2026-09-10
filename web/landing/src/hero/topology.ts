@@ -1,11 +1,10 @@
 /*
  * The graph the hero draws.
  *
- * It is the demo storefront, not an invented one: the same six services and
- * two stores `make demo` starts, wired the way `demo/services/topology.go`
- * wires them. A marketing page that draws a fictional architecture teaches the
- * reader a shape they will never see again, and the first thing anyone does
- * after installing this is run the demo.
+ * An ordinary storefront: six services and two stores, wired the way a
+ * storefront actually is. It is illustrative rather than anyone's real
+ * architecture, and it is drawn from the same edge model the console uses, so
+ * what the page shows is the shape HELIOS infers rather than a picture.
  *
  * Positions are hand-placed in a unit square rather than force-directed. The
  * console settles its map because the graph there is whatever arrived; here it
