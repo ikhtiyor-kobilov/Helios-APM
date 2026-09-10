@@ -79,7 +79,7 @@ migrate:
 # --- configuration -----------------------------------------------------------
 #
 # Anything HELIOS reads from the environment. The names are identical to
-# .env.example's, so a value tuned on Compose can be moved here verbatim.
+# .env's, so a value tuned on Compose can be moved here verbatim.
 env:
   HELIOS_AUTH_ENABLED: "true"
   HELIOS_INGEST_REQUIRE_KEY: "true"
