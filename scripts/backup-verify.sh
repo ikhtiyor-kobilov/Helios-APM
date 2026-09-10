@@ -43,6 +43,9 @@ ch() {
 }
 psql_() { $COMPOSE exec -T postgres psql -U "$POSTGRES_USER" "$@"; }
 
+# shellcheck source=lib/ch-rows.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib/ch-rows.sh"
+
 # The probes are dropped whether the comparison passes, fails or the script is
 # interrupted. A verification run that leaves a second copy of the whole
 # database behind would, on this host's disk, be its own outage.
@@ -69,6 +72,17 @@ psql_ -d postgres -tAc "CREATE DATABASE ${PG_PROBE}" >/dev/null
 # suppressed: pg_restore's exit code is the point of the exercise.
 $COMPOSE exec -T postgres pg_restore -U "$POSTGRES_USER" -d "$PG_PROBE" \
   --no-owner --no-privileges < "$SRC/postgres.dump"
+
+# Backups taken before 2026-09-10 recorded their ClickHouse brackets as raw
+# total_rows, which counts unmerged duplicates. This script counts the probe
+# after FINAL, so against one of those the collapsing tables read low and the
+# run fails on a backup that is complete. Saying so beats letting the operator
+# rediscover it: the answer is a fresh backup, not a restore attempt.
+if ! grep -q '^row_count_rule:' "$SRC/manifest.txt" 2>/dev/null; then
+  echo "note: $SRC predates the FINAL row-count rule; its ClickHouse brackets"
+  echo "      count unmerged duplicates, so collapsing engines will read low."
+  echo "      Take a fresh backup to verify against comparable numbers."
+fi
 
 echo
 printf '%-34s %10s %10s %10s   %s\n' TABLE FLOOR RESTORED CEILING ''
@@ -109,7 +123,18 @@ compare() {
 # input in loses the rest of the list to the first query it makes: the first
 # version of this script silently checked two tables out of twenty-eight and
 # reported a pass.
-mapfile -t CH_TABLES < <(ch --query "SELECT name FROM system.tables WHERE database = '${CH_PROBE}' AND engine NOT LIKE '%View%' ORDER BY name FORMAT TSV" | tr -d '\r')
+# The probe is counted by the same rule scripts/backup.sh used to record the
+# brackets — one pass, every table, collapsing engines through FINAL. Counting
+# the probe with total_rows against brackets built some other way is what made
+# the 2026-09-10 drill report a complete backup as data loss.
+declare -A CH_ROWS=()
+CH_TABLES=()
+while IFS=$'\t' read -r key n; do
+  [ -n "$key" ] || continue
+  CH_ROWS["${key#ch/}"]="$n"
+  CH_TABLES+=("${key#ch/}")
+done < <(ch_row_counts "$CH_PROBE" "ch/")
+
 mapfile -t PG_TABLES < <(psql_ -d "$PG_PROBE" -tAc "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename" | tr -d '\r')
 
 [ "${#CH_TABLES[@]}" -gt 0 ] || { echo "the restored ClickHouse probe has no tables" >&2; exit 1; }
@@ -117,9 +142,7 @@ mapfile -t PG_TABLES < <(psql_ -d "$PG_PROBE" -tAc "SELECT tablename FROM pg_tab
 
 for table in "${CH_TABLES[@]}"; do
   [ -n "$table" ] || continue
-  got=$(ch --query "SELECT coalesce(toString(total_rows), 'MISSING') FROM system.tables WHERE database = '${CH_PROBE}' AND name = '${table}'" | tr -d '\r')
-  [ -n "$got" ] || got=MISSING
-  compare "ch/$table" "$got"
+  compare "ch/$table" "${CH_ROWS[$table]:-MISSING}"
 done
 
 for table in "${PG_TABLES[@]}"; do
