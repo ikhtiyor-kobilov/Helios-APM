@@ -3,6 +3,7 @@ package setup
 import (
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/helios-io/helios/internal/ingest"
@@ -50,8 +51,15 @@ type Evidence struct {
 	Spans       int64
 	FirstSeenAt *time.Time
 	LastSeenAt  *time.Time
-	// Summaries are this key's counters, in any order.
+	// Summaries are the ingest counters, in any order.
 	Summaries []ingest.Summary
+	// AllKeys says the Summaries were read across every key rather than for
+	// one. The quick-setup wizard knows the key it just minted and asks for
+	// that one; the paste-an-existing-key path has no prefix to ask with, and
+	// then a rejection in the counters belongs to whichever key produced it.
+	// Attributing one of those to the service being onboarded is how a service
+	// that had never sent a byte was told its own key was over quota.
+	AllKeys bool
 }
 
 // Status is the panel's answer.
@@ -71,6 +79,12 @@ type Status struct {
 	// OtherServices is what else this key has been sending, which is the
 	// evidence behind StateWrongService.
 	OtherServices []string `json:"other_services,omitempty"`
+	// OtherKeys names the keys whose rejections were set aside because they
+	// could not be attributed to this service. It is reported rather than
+	// swallowed: "nothing has arrived, and by the way something on this
+	// instance is being refused" is a different sentence from "nothing has
+	// arrived", and the second one sends people to look in the wrong place.
+	OtherKeys []string `json:"other_keys,omitempty"`
 	// Detail is the collector's own last words about a rejection.
 	Detail string `json:"detail,omitempty"`
 }
@@ -89,11 +103,34 @@ func Diagnose(e Evidence) Status {
 	var (
 		accepted        int64
 		otherServices   []string
+		otherKeys       []string
 		authRejected    *ingest.Summary
 		payloadRejected *ingest.Summary
 		throttled       *ingest.Summary
 	)
+
+	// Whether a rejection is this service's problem.
+	//
+	// With the counters scoped to one key every row is that key's, so every
+	// rejection is attributable. Unscoped, only a row that names this service
+	// is: an auth rejection carries no service name at all, because the request
+	// was refused before anything was decoded, and a quota rejection names the
+	// service that hit the quota. A row that names somebody else's service, or
+	// nobody's, is somebody else's outage.
+	attributable := func(s ingest.Summary) bool {
+		return !e.AllKeys || s.Service == e.Service
+	}
+	setAside := func(s ingest.Summary) {
+		if s.KeyPrefix != "" {
+			otherKeys = append(otherKeys, s.KeyPrefix)
+		}
+	}
+
 	for i, s := range e.Summaries {
+		if s.Outcome != ingest.OutcomeAccepted && !attributable(s) {
+			setAside(s)
+			continue
+		}
 		switch s.Outcome {
 		case ingest.OutcomeAccepted:
 			if s.Service == e.Service || s.Service == "" {
@@ -117,6 +154,7 @@ func Diagnose(e Evidence) Status {
 	}
 	sort.Strings(otherServices)
 	status.OtherServices = otherServices
+	otherKeys = dedupe(otherKeys)
 
 	switch {
 	case e.Spans > 0:
@@ -161,8 +199,32 @@ func Diagnose(e Evidence) Status {
 	default:
 		status.Headline = "Nothing has arrived yet."
 		status.Hint = "Nothing has reached HELIOS on this key. Check that the endpoint is reachable from where the service runs."
+		// Only on the waiting path. Once this service is connected or has a
+		// rejection of its own, another key's trouble is noise on a screen
+		// somebody is reading to fix one thing.
+		if len(otherKeys) > 0 {
+			status.OtherKeys = otherKeys
+			status.Hint += " Requests on another key (" + strings.Join(otherKeys, ", ") +
+				") are being refused, which is a different key from this one."
+		}
 	}
 	return status
+}
+
+// dedupe sorts and removes repeats. A key with three kinds of rejection would
+// otherwise be named three times in one sentence.
+func dedupe(in []string) []string {
+	if len(in) == 0 {
+		return nil
+	}
+	sort.Strings(in)
+	out := in[:1]
+	for _, s := range in[1:] {
+		if s != out[len(out)-1] {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 func plural(n int64, noun string) string {
