@@ -150,26 +150,6 @@ reset-password: check-env ## Reset HELIOS_BOOTSTRAP_EMAIL's password; the recove
 
 ## ------------------------------------------------------------- operations ---
 
-.PHONY: backup
-backup: check-env ## Dump PostgreSQL and ClickHouse to HELIOS_BACKUP_DIR
-	@# The credentials are exported for this recipe only. They are container-side
-	@# values and exporting them globally would break every test that talks to the
-	@# stack over the published host ports.
-	@COMPOSE="$(COMPOSE)" \
-		POSTGRES_DB=$(POSTGRES_DB) POSTGRES_USER=$(POSTGRES_USER) \
-		CLICKHOUSE_DB=$(CLICKHOUSE_DB) CLICKHOUSE_USER=$(CLICKHOUSE_USER) \
-		CLICKHOUSE_PASSWORD=$(CLICKHOUSE_PASSWORD) \
-		scripts/backup.sh "$(HELIOS_BACKUP_DIR)"
-
-.PHONY: restore
-restore: check-env ## Restore a backup: make restore FROM=/var/backups/helios/<stamp> [FORCE=--force]
-	@test -n "$(FROM)" || { echo "FROM=<backup directory> is required; see make backup"; exit 1; }
-	@COMPOSE="$(COMPOSE)" \
-		POSTGRES_DB=$(POSTGRES_DB) POSTGRES_USER=$(POSTGRES_USER) \
-		CLICKHOUSE_DB=$(CLICKHOUSE_DB) CLICKHOUSE_USER=$(CLICKHOUSE_USER) \
-		CLICKHOUSE_PASSWORD=$(CLICKHOUSE_PASSWORD) \
-		scripts/restore.sh "$(FROM)" "$(FORCE)"
-
 .PHONY: ch-budget
 ch-budget: check-env ## Sample ClickHouse CPU, merges and query cost over a window
 	@COMPOSE="$(COMPOSE)" \
@@ -202,44 +182,6 @@ graph: ## Show the service graph the collector has inferred
 		SELECT client_service, server_service, connection_type, sum(calls) AS calls, sum(errors) AS errors \
 		FROM service_edges_1m WHERE ts > now() - INTERVAL 15 MINUTE \
 		GROUP BY 1, 2, 3 ORDER BY calls DESC FORMAT PrettyCompact"
-
-.PHONY: api-smoke
-api-smoke: ## Hit every read endpoint against the running API
-	@set -e; base=http://$(HELIOS_LOCALHOST):$(HELIOS_API_HOST_PORT)/api/v1; \
-	jar=$$(mktemp); trap 'rm -f "$$jar"' EXIT; \
-	if [ -n "$(HELIOS_BOOTSTRAP_EMAIL)" ]; then \
-		curl -s -c "$$jar" -o /dev/null -H 'Content-Type: application/json' \
-			-d "{\"email\":\"$(HELIOS_BOOTSTRAP_EMAIL)\",\"password\":\"$(HELIOS_BOOTSTRAP_PASSWORD)\"}" \
-			"$$base/auth/login" || true; \
-	fi; \
-	for path in health services topology "traces?limit=1" "metrics/red?service=checkout" \
-		alerts alert-rules silences channels notifications slos \
-		"logs?limit=1" "logs/patterns?limit=1" metrics/names \
-		"incidents?status=unresolved" annotations \
-		profiles/types "analysis/heatmap?service=checkout" \
-		issues anomalies predictions; do \
-		printf '%-34s %s\n' "$$path" "$$(curl -s -b "$$jar" -o /dev/null -w '%{http_code}' "$$base/$$path")"; \
-	done
-	@echo "401 on everything but health means the smoke test could not log in: check HELIOS_BOOTSTRAP_*"
-
-.PHONY: signals-smoke
-signals-smoke: ## Send one OTLP log and one metric, then read both back
-	@jar=$$(mktemp); trap 'rm -f "$$jar"' EXIT; \
-	if [ -n "$(HELIOS_BOOTSTRAP_EMAIL)" ]; then \
-		curl -s -c "$$jar" -o /dev/null -H 'Content-Type: application/json' \
-			-d "{\"email\":\"$(HELIOS_BOOTSTRAP_EMAIL)\",\"password\":\"$(HELIOS_BOOTSTRAP_PASSWORD)\"}" \
-			"http://$(HELIOS_LOCALHOST):$(HELIOS_API_HOST_PORT)/api/v1/auth/login" || true; \
-	fi; \
-	SMOKE_JAR="$$jar" scripts/signals-smoke.sh \
-		"http://$(HELIOS_LOCALHOST):$(HELIOS_OTLP_HTTP_HOST_PORT)" \
-		"http://$(HELIOS_LOCALHOST):$(HELIOS_API_HOST_PORT)/api/v1"
-
-.PHONY: console-smoke
-console-smoke: ## Check the console port serves the app and the API beside it
-	@printf '%-34s %s\n' "/" \
-		"$$(curl -s -o /dev/null -w '%{http_code}' http://$(HELIOS_LOCALHOST):$(HELIOS_CONSOLE_HOST_PORT)/)"
-	@printf '%-34s %s\n' "/api/v1/health" \
-		"$$(curl -s -o /dev/null -w '%{http_code}' http://$(HELIOS_LOCALHOST):$(HELIOS_CONSOLE_HOST_PORT)/api/v1/health)"
 
 ## -------------------------------------------------------------- console ----
 

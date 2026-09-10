@@ -7,8 +7,7 @@
 # so a deployment differs from the one next to it by that file alone.
 #
 # Memory budget is deliberate: the reference host has ~2.2 GiB free, so every
-# service is capped. See docs/design/2026-08-30-helios-design.md
-# section 12.
+# service is capped.
 
 name: ${COMPOSE_PROJECT_NAME}
 
@@ -125,11 +124,6 @@ services:
       - ./deploy/clickhouse/config.d:/etc/clickhouse-server/config.d:ro
       # NOT :ro — the official entrypoint writes default-user.xml here at boot.
       - ./deploy/clickhouse/users.d:/etc/clickhouse-server/users.d
-      # Staging for BACKUP/RESTORE. `make backup` writes an archive here and
-      # copies it straight out to HELIOS_BACKUP_DIR, which lives outside the
-      # project tree: the one deletion that has actually happened on this host
-      # was `rm -rf /opt`.
-      - ${CLICKHOUSE_BACKUP_STAGING}:/backups
     ports:
       - "${HELIOS_BIND_IP}:${CLICKHOUSE_HTTP_HOST_PORT}:${CLICKHOUSE_HTTP_PORT}"
       - "${HELIOS_BIND_IP}:${CLICKHOUSE_NATIVE_HOST_PORT}:${CLICKHOUSE_NATIVE_PORT}"

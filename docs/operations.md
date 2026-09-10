@@ -131,7 +131,6 @@ buckets, which is why nothing re-fits on a poll.
 Useful one-liners:
 
 ```bash
-make api-smoke        # every read endpoint with its status code
 make traffic          # what arrived in the last five minutes
 make graph            # the service graph as the collector inferred it
 docker compose logs -f helios-api helios-collector
@@ -274,8 +273,8 @@ a log line rather than an error.
 
 Nothing about alerting is configured in `.env`. Rules, channels and silences
 live in PostgreSQL and are edited in the console, because a bot token in an
-environment file ends up in every `docker compose config`, every backup and
-every screen share.
+environment file ends up in every `docker compose config` and every screen
+share.
 
 ### Setting up Telegram
 
@@ -563,80 +562,6 @@ the picker does not accumulate the names of things that no longer exist.
 4. For metrics specifically: is the point type one HELIOS stores? A summary is
    refused, and the export response says how many points were dropped.
 
-## Backup and restore
-
-There was none until phase 18. The `/opt` deletion of 2026-09-08 was survived by
-luck — Docker volumes live outside `/opt` — and by carving git objects off the
-raw device. Luck is not a recovery plan.
-
-Two knobs, both in `.env`:
-
-- `HELIOS_BACKUP_DIR` — where backups are written. **Keep it outside the project
-  tree.** The one deletion that has actually happened here was `rm -rf /opt`,
-  and a backup living beside the thing it backs up is a copy, not a backup.
-- `CLICKHOUSE_BACKUP_STAGING` — a bind mount the ClickHouse container writes its
-  archive into before `make backup` copies it out. Temporary; it may live inside
-  the tree.
-
-### Taking one
-
-```bash
-make backup
-```
-
-It writes `$HELIOS_BACKUP_DIR/<UTC timestamp>/` containing:
-
-| File | What it is |
-| ---- | ---------- |
-| `postgres.dump` | `pg_dump -Fc`: the control plane — users, teams, keys, rules, incidents, dashboards |
-| `clickhouse.zip` | `BACKUP DATABASE`: the telemetry — spans, logs, metrics, profiles, rollups |
-| `manifest.txt` | When it was taken, and the highest applied migration on each side |
-
-Both halves are logical dumps rather than volume snapshots, on purpose. A
-snapshot of a running ClickHouse is a set of parts caught mid-merge; it restores
-into a database that starts and then disagrees with itself.
-
-The manifest's migration numbers are what make a restore checkable rather than
-hopeful: restoring a dump into a binary that expects a later schema is precisely
-the failure a backup is supposed to prevent. Compare them against
-`internal/storage/*/migrations/` before restoring into a newer build, and run
-`make migrate` afterwards if the build is ahead.
-
-### Restoring
-
-```bash
-make restore FROM=/var/backups/helios/20260908T101500Z
-```
-
-It refuses an instance that already has data — any user in PostgreSQL, any table
-in the ClickHouse database — unless `FORCE=--force` is added. That refusal is
-the whole safety story: a restore is the one operation that destroys data on
-purpose, and the difference between the disaster and the recovery is whether the
-operator meant it.
-
-Afterwards, `make down && make up`: the API and collector hold pooled
-connections to databases that have just been replaced underneath them.
-
-### The drill
-
-A backup nobody has restored is a hypothesis. Run this on a host you can afford
-to empty, at least once, and again whenever the schema moves:
-
-1. `make backup` on the live stack. Note the directory it printed.
-2. `make reset` — this deletes every volume. That is the point: the drill is
-   worthless against a database that still has its data.
-3. `make up`, and wait for `make ps` to show everything healthy. The migrations
-   run and create empty tables.
-4. `make restore FROM=<the directory from step 1>`.
-5. `make down && make up`.
-6. Log in as the owner. The drill passes when the incident list, the service
-   list and one trace from before step 2 are all there — three checks because
-   they come from three places: PostgreSQL, ClickHouse's rollups, and its raw
-   spans.
-
-If step 6 fails, the backup is not a backup, and finding that out during a drill
-is the entire reason to run one.
-
 ## ClickHouse's budget
 
 The `CH_*` knobs in `.env` — background pool sizes, merge concurrency, cache
@@ -823,7 +748,7 @@ What it deliberately does not ship is **storage**. A chart that brought its own
 StatefulSet ClickHouse would be a database with no backup story, no sizing
 decision and no upgrade path, installed by somebody who thought they were
 installing an observability tool. Point `clickhouse.host` and `postgres.host` at
-storage that somebody owns — and back it up, as above.
+storage that somebody owns, and that somebody backs up.
 
 The collector's WAL defaults to an `emptyDir`, which survives a container
 restart and not a pod one. If a ClickHouse outage should not cost buffered
