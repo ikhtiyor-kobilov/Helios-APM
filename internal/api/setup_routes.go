@@ -179,8 +179,9 @@ func (s *Server) handleSetupStatus(w http.ResponseWriter, r *http.Request) error
 	}
 
 	if s.ingestEvents != nil {
+		keyPrefix := q.Get("key_prefix")
 		filter := ingest.SummaryFilter{
-			KeyPrefix: q.Get("key_prefix"),
+			KeyPrefix: keyPrefix,
 			Since:     now.Add(-statusWindow),
 		}
 		counters, err := s.ingestEvents.IngestSummary(r.Context(), filter)
@@ -188,6 +189,12 @@ func (s *Server) handleSetupStatus(w http.ResponseWriter, r *http.Request) error
 			s.logger.Warn("setup status could not read ingest counters", "error", err)
 		}
 		evidence.Summaries = counters
+		// Without a prefix the filter matches every key, and Diagnose has to
+		// know that: a rejection in an unscoped set belongs to whichever key
+		// produced it, not to the one being onboarded. The console sends a
+		// prefix only when its own wizard minted the key, so the ordinary
+		// paste-an-existing-key path arrives here with none.
+		evidence.AllKeys = keyPrefix == ""
 	}
 
 	writeJSON(w, http.StatusOK, setup.Diagnose(evidence))

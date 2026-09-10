@@ -1,6 +1,7 @@
 package setup_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -109,5 +110,73 @@ func TestDiagnoseCarriesTheCollectorsOwnReason(t *testing.T) {
 
 	if got.Detail != "the key does not carry the ingest scope" {
 		t.Errorf("detail = %q, want the collector's own words: the category alone is not an answer", got.Detail)
+	}
+}
+
+// The paste-an-existing-key path sends no key_prefix, so the counters the API
+// reads are every key's. A rejection in them belongs to whichever key produced
+// it, and before this was handled a service that had never sent a byte was
+// told its own key was over quota.
+func TestDiagnoseDoesNotBlameThisServiceForAnotherKeysRejection(t *testing.T) {
+	evidence := setup.Evidence{Service: "checkout", AllKeys: true, Summaries: []ingest.Summary{
+		{KeyPrefix: "hel_abc", Outcome: ingest.OutcomeQuotaRejected, Events: 40, Detail: "the key is over its volume quota", LastAt: at(2)},
+		{KeyPrefix: "hel_abc", Outcome: ingest.OutcomeAuthRejected, Events: 3, LastAt: at(1)},
+	}}
+
+	got := setup.Diagnose(evidence)
+
+	if got.State != setup.StateWaiting {
+		t.Errorf("state = %q, want %q: nothing arrived for this service", got.State, setup.StateWaiting)
+	}
+	if len(got.OtherKeys) != 1 || got.OtherKeys[0] != "hel_abc" {
+		t.Errorf("other keys = %v, want the prefix the rejection belongs to", got.OtherKeys)
+	}
+	if got.Hint == "" || !strings.Contains(got.Hint, "hel_abc") {
+		t.Errorf("hint = %q, want it to name the key the rejection belongs to", got.Hint)
+	}
+}
+
+// Unscoped counters can still be attributed when the row carries this service's
+// name: a payload rejection names the service it was decoding for.
+func TestDiagnoseStillBlamesARejectionThatNamesThisService(t *testing.T) {
+	got := setup.Diagnose(setup.Evidence{Service: "checkout", AllKeys: true, Summaries: []ingest.Summary{
+		{KeyPrefix: "hel_zzz", Service: "checkout", Outcome: ingest.OutcomePayloadRejected, Events: 2, Detail: "malformed OTLP payload", LastAt: at(1)},
+	}})
+
+	if got.State != setup.StatePayloadRejected {
+		t.Errorf("state = %q, want %q", got.State, setup.StatePayloadRejected)
+	}
+	if got.Detail != "malformed OTLP payload" {
+		t.Errorf("detail = %q, want the collector's words", got.Detail)
+	}
+}
+
+// A rejection on another key must not hide the fact that this service is
+// working: the ordering of the checks stays what it was.
+func TestDiagnoseIgnoresOtherKeysWhenSpansAreStored(t *testing.T) {
+	got := setup.Diagnose(setup.Evidence{Service: "checkout", Spans: 5, AllKeys: true, Summaries: []ingest.Summary{
+		{KeyPrefix: "hel_abc", Outcome: ingest.OutcomeQuotaRejected, Events: 40, LastAt: at(2)},
+	}})
+
+	if got.State != setup.StateConnected {
+		t.Errorf("state = %q, want %q", got.State, setup.StateConnected)
+	}
+	if len(got.OtherKeys) != 0 {
+		t.Errorf("other keys = %v, want none reported once the service is connected", got.OtherKeys)
+	}
+}
+
+// With a key named, the counters are that key's and every rejection in them is
+// this key's: the behaviour that was there before must not change.
+func TestDiagnoseKeepsBlamingTheKeyWhenTheCountersAreScopedToIt(t *testing.T) {
+	got := setup.Diagnose(setup.Evidence{Service: "checkout", Summaries: []ingest.Summary{
+		{KeyPrefix: "hel_abc", Outcome: ingest.OutcomeQuotaRejected, Events: 40, Detail: "the key is over its volume quota", LastAt: at(2)},
+	}})
+
+	if got.State != setup.StateThrottled {
+		t.Errorf("state = %q, want %q", got.State, setup.StateThrottled)
+	}
+	if len(got.OtherKeys) != 0 {
+		t.Errorf("other keys = %v, want none: the rejection is this key's", got.OtherKeys)
 	}
 }
