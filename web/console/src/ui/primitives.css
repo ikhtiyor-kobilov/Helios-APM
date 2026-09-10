@@ -216,38 +216,15 @@
   background: var(--solar-glow);
 }
 
-.select {
-  height: 28px;
-  padding: 0 26px 0 9px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--line);
-  background: var(--bg-raised)
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'><path d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%2398a1b6' stroke-width='1.4' stroke-linecap='round'/></svg>")
-    no-repeat right 7px center;
-  color: var(--fg);
-  font: inherit;
-  font-size: var(--text-sm);
-  appearance: none;
-  cursor: pointer;
-}
-
-.select:hover {
-  border-color: var(--line-strong);
-}
-
+/* `.select` and `.field` used to carry the whole appearance of a control, and
+   most call sites forgot them. styles/global.css now styles select, input and
+   textarea by element, so these two are left as names — a control can still be
+   addressed by class from a page's stylesheet, and every existing call site
+   keeps working — plus the one thing the element rules cannot assume: a fixed
+   height, which is what keeps a row of filters on one baseline. */
+.select,
 .field {
   height: 28px;
-  padding: 0 9px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--line);
-  background: var(--bg-void);
-  color: var(--fg);
-  font: inherit;
-  font-size: var(--text-sm);
-}
-
-.field::placeholder {
-  color: var(--fg-faint);
 }
 
 /* --- page header ---------------------------------------------------------- */

@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { RANGE_PRESETS, REFRESH_OPTIONS } from '../lib/timeRange'
 import { formatClock } from '../lib/format'
 import { useI18n } from '../i18n/I18nProvider'
+import { Select } from '../ui/Select'
 import { SavedViews } from './SavedViews'
 import { LOCALE_NAMES } from '../i18n/i18n'
 import type { Locale } from '../i18n/i18n'
@@ -38,70 +39,66 @@ export function TopBar() {
       </Link>
 
       <div className="topbar-controls">
-        <label className="control">
-          <span className="control-label">{t('shell.environment')}</span>
-          <select
-            className="select"
+        {/* Each of these is a Select rather than a <select>: the popup a native
+            one opens is drawn by the desktop, so on Linux and Windows the four
+            controls an operator uses most opened a white sheet over a dark
+            console. See ui/Select.tsx. */}
+        <div className="control">
+          <span className="control-label" id="ctl-env">
+            {t('shell.environment')}
+          </span>
+          <Select
+            label={t('shell.environment')}
             value={env}
-            onChange={(event) => setEnv(event.target.value)}
+            onChange={setEnv}
             disabled={environments.length === 0}
-          >
-            <option value="">{t('shell.environment.all')}</option>
-            {environments.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
+            empty={t('shell.environment.all')}
+            options={[
+              { value: '', label: t('shell.environment.all') },
+              ...environments.map((name) => ({ value: name, label: name })),
+            ]}
+          />
+        </div>
 
-        <label className="control">
+        <div className="control">
           <span className="control-label">{t('shell.window')}</span>
-          <select
-            className="select"
+          <Select
+            label={t('shell.window')}
             value={range.id}
-            onChange={(event) => setRangeId(event.target.value)}
-          >
-            {RANGE_PRESETS.map((preset) => (
-              <option key={preset.id} value={preset.id}>
-                {preset.label}
-              </option>
-            ))}
-          </select>
-        </label>
+            onChange={setRangeId}
+            options={RANGE_PRESETS.map((preset) => ({
+              value: preset.id,
+              label: preset.label,
+              // The bucket width is what decides whether a two-minute spike is
+              // a spike or an average, and it is not otherwise anywhere on the
+              // screen.
+              hint: `${preset.step} buckets`,
+            }))}
+          />
+        </div>
 
-        <label className="control">
+        <div className="control">
           <span className="control-label">{t('shell.refresh')}</span>
-          <select
-            className="select"
+          <Select
+            label={t('shell.refresh')}
             value={refresh.id}
-            onChange={(event) => setRefreshId(event.target.value)}
-          >
-            {REFRESH_OPTIONS.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
+            onChange={setRefreshId}
+            options={REFRESH_OPTIONS.map((option) => ({ value: option.id, label: option.label }))}
+          />
+        </div>
 
         {/* The language sits with the window and the environment because it is
             the same kind of control: it changes how everything on every page
             reads, not what this page is showing. */}
-        <label className="control">
+        <div className="control">
           <span className="control-label">{t('shell.language')}</span>
-          <select
-            className="select"
+          <Select
+            label={t('shell.language')}
             value={locale}
-            onChange={(event) => setLocale(event.target.value as Locale)}
-          >
-            {locales.map((code) => (
-              <option key={code} value={code}>
-                {LOCALE_NAMES[code]}
-              </option>
-            ))}
-          </select>
-        </label>
+            onChange={(next) => setLocale(next as Locale)}
+            options={locales.map((code) => ({ value: code, label: LOCALE_NAMES[code] }))}
+          />
+        </div>
 
         <button
           type="button"

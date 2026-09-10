@@ -5,72 +5,66 @@
   min-height: 100vh;
   display: grid;
   place-items: center;
-  padding: 2rem 1rem;
-  background: var(--surface-base, #0d1117);
+  padding: var(--sp-6) var(--sp-4);
+  background: var(--bg-base);
 }
 
 .login-card {
   width: min(24rem, 100%);
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
-  padding: 1.75rem;
-  border: 1px solid var(--border, #232a33);
-  border-radius: 0.75rem;
-  background: var(--surface-raised, #141a21);
+  gap: var(--sp-4);
+  padding: var(--sp-6);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel);
 }
 
 .login-brand {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.25rem;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-1);
 }
 
 .login-title {
-  margin: 0 0 0.35rem;
-  font-size: 1.1rem;
+  margin: 0 0 var(--sp-1);
+  font-size: var(--text-lg);
   font-weight: 600;
 }
 
 .login-field {
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
-  font-size: 0.82rem;
-  color: var(--text-muted, #9aa7b4);
+  gap: var(--sp-1);
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
 }
 
+/* Taller and larger than a filter-bar control: this is the one form on the
+   page and it is typed into once, not adjusted repeatedly. Everything else
+   about it — the border, the ground, the focus ring — comes from the element
+   rules in styles/global.css. */
 .login-field input {
-  padding: 0.55rem 0.65rem;
-  border: 1px solid var(--border, #232a33);
-  border-radius: 0.4rem;
-  background: var(--surface-base, #0d1117);
-  color: var(--text, #e6edf3);
-  font: inherit;
-  font-size: 0.9rem;
-}
-
-.login-field input:focus-visible {
-  outline: 2px solid var(--accent, #4c8dff);
-  outline-offset: 1px;
+  min-height: 34px;
+  font-size: var(--text-base);
 }
 
 /* role="alert" already announces this; the colour is for everyone else. */
 .login-error {
   margin: 0;
-  padding: 0.5rem 0.6rem;
-  border-radius: 0.4rem;
-  background: var(--danger-soft, #3a1d20);
-  color: var(--danger, #ff8080);
-  font-size: 0.82rem;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-sm);
+  background: var(--error-glow);
+  color: var(--error);
+  font-size: var(--text-sm);
 }
 
 .login-note {
-  margin: 0.25rem 0 0;
-  font-size: 0.75rem;
+  margin: var(--sp-1) 0 0;
+  font-size: var(--text-xs);
   line-height: 1.45;
-  color: var(--text-muted, #9aa7b4);
+  color: var(--fg-muted);
 }
 
 .auth-pending {

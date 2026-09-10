@@ -57,6 +57,107 @@ button {
   cursor: pointer;
 }
 
+/* --- form controls --------------------------------------------------------
+ *
+ * Styled by element rather than by class, and that is the point. The console
+ * grew twenty-eight <select> elements and thirty-odd <input>s across nineteen
+ * routes; two files remembered to put `className="select"` on them. Everywhere
+ * else the browser's own control rendered — a light grey box in a dark console,
+ * in the platform's UI font, at the platform's size. A class cannot fix that
+ * class of bug, because the fix has to be remembered at every new call site and
+ * the failure is silent when it is not.
+ *
+ * `.select` and `.field` stay as aliases below so nothing that already carries
+ * them changes, and so a control can still be named in a page's own stylesheet.
+ */
+
+select,
+input:not([type='checkbox']):not([type='radio']):not([type='range']),
+textarea {
+  min-height: 28px;
+  padding: 4px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--bg-void);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-sm);
+  transition: border-color 120ms var(--ease), background 120ms var(--ease);
+}
+
+textarea {
+  /* Vertical only: a textarea dragged wider escapes the panel it sits in and
+     the layout has no way to reflow around it. */
+  resize: vertical;
+  line-height: 1.5;
+  padding: 6px 9px;
+}
+
+select {
+  /* The arrow is drawn here because `appearance: none` removes the platform's
+     own. It is inlined as a data URI rather than fetched: a control that loses
+     its affordance while a stylesheet is still in flight looks like a disabled
+     text field. */
+  padding-right: 26px;
+  background: var(--bg-raised)
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'><path d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%2398a1b6' stroke-width='1.4' stroke-linecap='round'/></svg>")
+    no-repeat right 7px center;
+  appearance: none;
+  cursor: pointer;
+}
+
+/* The option list itself is painted by the platform, not by this stylesheet.
+   These two properties are the only purchase CSS has on it, and they are what
+   keeps an opened menu from being a white sheet over a dark console. Where the
+   list needs to be more than a list — a description, an icon, a filter — the
+   Select primitive in ui/primitives.tsx renders its own. */
+select option,
+select optgroup {
+  background: var(--bg-raised);
+  color: var(--fg);
+}
+
+select:hover,
+input:not([type='checkbox']):not([type='radio']):not([type='range']):hover,
+textarea:hover {
+  border-color: var(--line-strong);
+}
+
+select:disabled,
+input:disabled,
+textarea:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--fg-faint);
+}
+
+/* Without this the tick and the thumb are the platform's blue, which reads as
+   a link colour rather than as this console's accent. */
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--solar-500);
+  cursor: pointer;
+}
+
+input[type='range'] {
+  accent-color: var(--solar-500);
+}
+
+/* Chrome paints autofilled fields with a fixed near-white background that no
+   background property overrides. An inset shadow the height of the field is
+   the one way to cover it, and the text colour has its own property. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 40px var(--bg-raised) inset;
+  -webkit-text-fill-color: var(--fg);
+  caret-color: var(--fg);
+}
+
 :focus-visible {
   outline: 2px solid var(--plasma-500);
   outline-offset: 2px;
@@ -83,7 +184,7 @@ button {
   border-radius: 6px;
 }
 *::-webkit-scrollbar-thumb:hover {
-  background: #48587a;
+  background: var(--line-bright);
   background-clip: padding-box;
 }
 

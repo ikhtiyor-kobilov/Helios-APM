@@ -104,10 +104,15 @@ describe('the console shell', () => {
     renderApp()
 
     await waitFor(() => expect(screen.getByText('checkout')).toBeInTheDocument())
-    await user.selectOptions(screen.getByRole('combobox', { name: /window/i }), '1h')
+
+    // The window control is the console's own Select, not a <select>: it is a
+    // button that opens a listbox, so it is driven by clicking rather than by
+    // selectOptions, and it shows the preset's label rather than its id.
+    await user.click(screen.getByRole('combobox', { name: /window/i }))
+    await user.click(screen.getByRole('option', { name: /Last hour/ }))
 
     await waitFor(() =>
-      expect(screen.getByRole('combobox', { name: /window/i })).toHaveValue('1h'),
+      expect(screen.getByRole('combobox', { name: /window/i })).toHaveTextContent('Last hour'),
     )
   })
 

@@ -15,7 +15,7 @@ export const SERVICE_HUES = [
   'var(--plasma-500)',
   'var(--solar-500)',
   'var(--ok)',
-  '#f472b6',
+  'var(--hue-4)',
 ] as const
 
 export const SERVICE_OVERFLOW = 'var(--idle)'

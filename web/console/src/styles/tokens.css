@@ -25,6 +25,9 @@
   --line: #232a38;
   --line-soft: #191f2a;
   --line-strong: #33405a;
+  /* Only the scrollbar thumb's hover uses this, and only because a thumb that
+     does not lift on hover reads as a decoration rather than a handle. */
+  --line-bright: #48587a;
 
   /* --- text ------------------------------------------------------------- */
   --fg: #e8ebf2;
@@ -42,6 +45,13 @@
   --plasma-300: #7dd3fc;
   --plasma-500: #38bdf8;
   --plasma-glow: rgba(56, 189, 248, 0.16);
+
+  /* --- the fourth service hue -------------------------------------------
+     A trace colours its services plasma, solar, ok, then this. It is a hue of
+     its own rather than a status colour reused: a service tinted --warn in a
+     waterfall reads as a service in trouble. Defined here because it lived as
+     a bare hex in trace/colors.ts, where a palette change could not reach it. */
+  --hue-4: #f472b6;
 
   /* --- status ----------------------------------------------------------- */
   --ok: #34d399;
