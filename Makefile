@@ -130,6 +130,49 @@ reset-password: ## Reset HELIOS_BOOTSTRAP_EMAIL's password; the recovery from a 
 
 ## ------------------------------------------------------------- operations ---
 
+# The highest migration this checkout ships. `make restore` compares these
+# against the manifest so a backup taken on a newer schema is refused rather
+# than restored under a binary that cannot serve it.
+CODE_CLICKHOUSE_MIGRATIONS := $(shell ls internal/storage/clickhouse/migrations/*.sql 2>/dev/null | \
+	sed 's#.*/##; s/_.*//' | sed 's/^0*//' | sort -n | tail -1)
+CODE_POSTGRES_MIGRATIONS   := $(shell ls internal/storage/postgres/migrations/*.sql 2>/dev/null | \
+	sed 's#.*/##; s/_.*//' | sed 's/^0*//' | sort -n | tail -1)
+
+.PHONY: backup
+backup: ## Dump PostgreSQL and ClickHouse to HELIOS_BACKUP_DIR
+	@# The credentials are exported for this recipe only. They are container-side
+	@# values and exporting them globally would break every test that talks to the
+	@# stack over the published host ports.
+	@COMPOSE="$(COMPOSE)" \
+		POSTGRES_DB=$(POSTGRES_DB) POSTGRES_USER=$(POSTGRES_USER) \
+		CLICKHOUSE_DB=$(CLICKHOUSE_DB) CLICKHOUSE_USER=$(CLICKHOUSE_USER) \
+		CLICKHOUSE_PASSWORD=$(CLICKHOUSE_PASSWORD) \
+		scripts/backup.sh "$(HELIOS_BACKUP_DIR)"
+
+.PHONY: restore
+restore: ## Restore a backup: make restore FROM=/var/backups/helios/<stamp> [FORCE=--force]
+	@test -n "$(FROM)" || { echo "FROM=<backup directory> is required; see make backup"; exit 1; }
+	@COMPOSE="$(COMPOSE)" \
+		POSTGRES_DB=$(POSTGRES_DB) POSTGRES_USER=$(POSTGRES_USER) \
+		CLICKHOUSE_DB=$(CLICKHOUSE_DB) CLICKHOUSE_USER=$(CLICKHOUSE_USER) \
+		CLICKHOUSE_PASSWORD=$(CLICKHOUSE_PASSWORD) \
+		CODE_CLICKHOUSE_MIGRATIONS=$(CODE_CLICKHOUSE_MIGRATIONS) \
+		CODE_POSTGRES_MIGRATIONS=$(CODE_POSTGRES_MIGRATIONS) \
+		scripts/restore.sh "$(FROM)" "$(FORCE)"
+
+.PHONY: backup-verify
+backup-verify: ## Restore a backup into throwaway databases and diff the row counts
+	@test -n "$(FROM)" || { echo "FROM=<backup directory> is required; see make backups"; exit 1; }
+	@COMPOSE="$(COMPOSE)" \
+		POSTGRES_DB=$(POSTGRES_DB) POSTGRES_USER=$(POSTGRES_USER) \
+		CLICKHOUSE_DB=$(CLICKHOUSE_DB) CLICKHOUSE_USER=$(CLICKHOUSE_USER) \
+		CLICKHOUSE_PASSWORD=$(CLICKHOUSE_PASSWORD) \
+		scripts/backup-verify.sh "$(FROM)"
+
+.PHONY: backups
+backups: ## List the backups in HELIOS_BACKUP_DIR, newest last
+	@ls -1 "$(HELIOS_BACKUP_DIR)" 2>/dev/null || echo "no backups yet in $(HELIOS_BACKUP_DIR)"
+
 .PHONY: ch-budget
 ch-budget: ## Sample ClickHouse CPU, merges and query cost over a window
 	@COMPOSE="$(COMPOSE)" \
