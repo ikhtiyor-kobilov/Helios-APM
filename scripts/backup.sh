@@ -42,6 +42,9 @@ pg() {
   $COMPOSE exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"
 }
 
+# shellcheck source=lib/ch-rows.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib/ch-rows.sh"
+
 # The schema versions are read BEFORE the dumps rather than after. If a
 # migration lands mid-backup the manifest then names the older schema, which is
 # the safe direction to be wrong in: restore refuses a backup that claims to be
@@ -61,7 +64,10 @@ CH_VERSION=$(ch --query "SELECT coalesce(toString(max(version)), 'none') FROM ${
 count_tables() {
   local side="$1"
   if [ "$side" = ch ]; then
-    ch --query "SELECT concat('ch/', name, '\t', toString(coalesce(total_rows, 0))) FROM system.tables WHERE database = '${CLICKHOUSE_DB}' AND engine NOT LIKE '%View%' ORDER BY name FORMAT TSVRaw"
+    # scripts/lib/ch-rows.sh, not total_rows: the collapsing engines have to be
+    # counted the same way here and in the verifier, or the brackets recorded
+    # below describe a different quantity than the one checked against them.
+    ch_row_counts "$CLICKHOUSE_DB" "ch/"
   else
     pg -tAc "SELECT format('pg/%s%s%s', tablename, chr(9), (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM %I.%I', schemaname, tablename), false, true, '')))[1]::text) FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename"
   fi
@@ -102,6 +108,7 @@ postgres_database:     $POSTGRES_DB
 clickhouse_database:   $CLICKHOUSE_DB
 postgres_migrations:   $PG_VERSION
 clickhouse_migrations: $CH_VERSION
+row_count_rule:        final-on-collapsing
 postgres_sha256:       $(sha256sum "$DEST/postgres.dump" | cut -d' ' -f1)
 clickhouse_sha256:     $(sha256sum "$DEST/clickhouse.zip" | cut -d' ' -f1)
 postgres_bytes:        $(stat -c %s "$DEST/postgres.dump")
