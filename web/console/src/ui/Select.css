@@ -1,0 +1,132 @@
+/* The dropdown the console draws itself. See Select.tsx for why it exists. */
+
+.sel {
+  position: relative;
+  display: inline-flex;
+}
+
+.sel-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: 28px;
+  min-width: 0;
+  padding: 0 7px 0 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--bg-raised);
+  color: var(--fg);
+  font-size: var(--text-sm);
+  transition: border-color 120ms var(--ease), background 120ms var(--ease);
+}
+
+.sel-trigger:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  background: var(--bg-hover);
+}
+
+.sel-trigger:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.sel-trigger[aria-expanded='true'] {
+  border-color: color-mix(in srgb, var(--solar-500) 45%, transparent);
+  background: var(--bg-active);
+}
+
+.sel-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sel-caret {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-left: auto;
+  color: var(--fg-faint);
+  transition: transform 120ms var(--ease);
+}
+
+.sel-trigger[aria-expanded='true'] .sel-caret {
+  transform: rotate(180deg);
+  color: var(--solar-300);
+}
+
+/* --- the list ------------------------------------------------------------- */
+
+.sel-list {
+  position: absolute;
+  z-index: 60;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 100%;
+  /* Tall enough to show a real list, short enough that it cannot run off a
+     laptop screen; past that it scrolls and the active option is kept in view
+     by the component. */
+  max-height: min(320px, 50vh);
+  overflow-y: auto;
+  padding: var(--sp-1);
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-pop);
+}
+
+.sel-wide .sel-list {
+  min-width: max(100%, 260px);
+}
+
+.sel-option {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 0 var(--sp-3);
+  padding: 5px 8px;
+  border-radius: var(--radius-xs);
+  color: var(--fg-muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* Hover and keyboard share one highlight. Two would leave an operator arrowing
+   down a list while a second, brighter row follows the mouse they are not
+   touching. */
+.sel-option[data-active='true'] {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+
+.sel-option[aria-selected='true'] {
+  color: var(--solar-300);
+}
+
+.sel-option[aria-disabled='true'] {
+  color: var(--fg-faint);
+  cursor: not-allowed;
+}
+
+.sel-option[aria-disabled='true'][data-active='true'] {
+  background: none;
+}
+
+.sel-option-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sel-option-hint {
+  grid-column: 1 / -1;
+  font-size: var(--text-xs);
+  color: var(--fg-faint);
+}
+
+.sel-tick {
+  grid-row: 1;
+  grid-column: 2;
+  width: 12px;
+  height: 12px;
+  color: var(--solar-500);
+}

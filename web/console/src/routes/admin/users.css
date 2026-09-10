@@ -1,62 +1,66 @@
+/* The user administration page. Written before styles/tokens.css existed and
+   carried its own rem sizes and its own control styling, which is why the page
+   sat a shade off every other admin screen. It is on the scale now, and the
+   inputs are left to the element rules in styles/global.css. */
+
 .users {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  padding: 1.25rem;
+  gap: var(--sp-4);
+  padding: var(--sp-5);
 }
 
 .users-header h1 {
-  margin: 0 0 0.25rem;
-  font-size: 1.05rem;
+  margin: 0 0 var(--sp-1);
+  font-size: var(--text-md);
+  font-weight: 600;
+  letter-spacing: -0.015em;
 }
 
 .users-note,
 .users-error {
   margin: 0;
-  font-size: 0.8rem;
-  color: var(--text-muted, #9aa7b4);
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
 }
 
 .users-error {
-  padding: 0.5rem 0.6rem;
-  border-radius: 0.4rem;
-  background: var(--danger-soft, #3a1d20);
-  color: var(--danger, #ff8080);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-sm);
+  background: var(--error-glow);
+  color: var(--error);
 }
 
 .users-create {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--sp-2);
   align-items: center;
-}
-
-.users-create input,
-.users-create select,
-.users-table select {
-  padding: 0.4rem 0.5rem;
-  border: 1px solid var(--border, #232a33);
-  border-radius: 0.35rem;
-  background: var(--surface-base, #0d1117);
-  color: var(--text, #e6edf3);
-  font: inherit;
-  font-size: 0.85rem;
 }
 
 .users-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
 }
 
 .users-table th,
 .users-table td {
-  padding: 0.45rem 0.5rem;
+  padding: var(--sp-2);
   text-align: left;
-  border-bottom: 1px solid var(--border, #232a33);
+  border-bottom: 1px solid var(--line);
+}
+
+.users-table th {
+  font-weight: 500;
+  color: var(--fg-faint);
+}
+
+.users-table tbody tr:hover {
+  background: var(--bg-hover);
 }
 
 .users-actions {
   display: flex;
-  gap: 0.35rem;
+  gap: var(--sp-1);
 }

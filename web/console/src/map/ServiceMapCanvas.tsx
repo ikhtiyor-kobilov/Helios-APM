@@ -300,6 +300,42 @@ function localPoint(event: { clientX: number; clientY: number; currentTarget: El
   return { x: event.clientX - box.left, y: event.clientY - box.top }
 }
 
+/*
+ * A 2D canvas takes colour strings, not custom properties, so the label ink is
+ * read out of the stylesheet once and cached. Hard-coding it here is what this
+ * replaces: the map's labels were the one part of the console a palette change
+ * could not reach, and they had drifted a shade off the surrounding text.
+ *
+ * Cached rather than read per frame: getComputedStyle forces style resolution,
+ * and this runs inside the draw loop. The tokens are static — the console is
+ * dark only, by design — so one read is the whole story.
+ */
+let inkCache: Ink | null = null
+
+interface Ink {
+  bright: string
+  normal: string
+  dimmed: string
+  shadow: string
+  font: string
+}
+
+function palette(): Ink {
+  if (inkCache) return inkCache
+  const style = getComputedStyle(document.documentElement)
+  const token = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback
+  inkCache = {
+    bright: token('--fg', '#e8ebf2'),
+    normal: token('--fg-muted', '#98a1b6'),
+    // The dimmed state is the muted ink at low alpha rather than a token of
+    // its own: it has to sit over whatever the node behind it is painted.
+    dimmed: `color-mix(in srgb, ${token('--fg-muted', '#98a1b6')} 30%, transparent)`,
+    shadow: token('--bg-void', '#07090d'),
+    font: token('--font-sans', 'ui-sans-serif, system-ui, sans-serif'),
+  }
+  return inkCache
+}
+
 /** Labels are 2D canvas over the GL canvas: a glyph atlas would buy nothing at
  *  a few dozen names, and this way the text is the browser's own hinting. */
 function drawLabels(
@@ -331,11 +367,12 @@ function drawLabels(
     const x = placed.x * camera.scale + camera.x
     const y = placed.y * camera.scale + camera.y + screenRadius + 7
 
-    ctx.font = `${emphasised ? '600 ' : ''}12px ui-sans-serif, system-ui, sans-serif`
-    ctx.fillStyle = dimmed ? 'rgba(152,161,182,0.28)' : emphasised ? '#e8ebf2' : 'rgba(198,206,222,0.9)'
+    const ink = palette()
+    ctx.font = `${emphasised ? '600 ' : ''}12px ${ink.font}`
+    ctx.fillStyle = dimmed ? ink.dimmed : emphasised ? ink.bright : ink.normal
     // A shadow rather than a plate: a filled box behind every label turns a
     // dense graph into a wall of rectangles.
-    ctx.shadowColor = 'rgba(7,9,13,0.95)'
+    ctx.shadowColor = ink.shadow
     ctx.shadowBlur = 6
     ctx.fillText(name, x, y)
     ctx.shadowBlur = 0
