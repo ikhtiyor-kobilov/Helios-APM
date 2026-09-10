@@ -45,11 +45,7 @@ ARG HELIOS_VERSION=dev
 RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${HELIOS_VERSION}" \
         -o /out/helios              ./cmd/helios && \
     CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${HELIOS_VERSION}" \
-        -o /out/helios-collector    ./cmd/helios-collector && \
-    CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${HELIOS_VERSION}" \
-        -o /out/helios-demo-service ./demo/services && \
-    CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${HELIOS_VERSION}" \
-        -o /out/helios-loadgen      ./demo/loadgen
+        -o /out/helios-collector    ./cmd/helios-collector
 
 FROM ${HELIOS_RUNTIME_IMAGE}
 

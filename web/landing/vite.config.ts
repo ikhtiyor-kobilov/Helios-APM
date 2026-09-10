@@ -2,7 +2,7 @@ import { defineConfig } from 'vitest/config'
 
 // The landing page is a static bundle: no API, no runtime configuration, and
 // no server of its own. It is built here and copied to whatever fronts the
-// marketing domain — an object store, a CDN, an nginx in front of the demo —
+// marketing domain — an object store, a CDN, an nginx in front of it —
 // which is why every asset path is relative rather than root-absolute.
 export default defineConfig({
   base: './',

@@ -33,9 +33,9 @@ type discardConsumer struct{}
 
 func (discardConsumer) Push([]model.Span) error { return nil }
 
-// benchPayload builds one export request holding spans spans, shaped like the
-// demo's: a resource with the usual identity attributes, and spans carrying
-// HTTP semantics.
+// benchPayload builds one export request holding spans spans, shaped like a
+// real service's: a resource with the usual identity attributes, and spans
+// carrying HTTP semantics.
 func benchPayload(spans int) []*tracev1.ResourceSpans {
 	batch := make([]*tracev1.Span, spans)
 	for i := range batch {

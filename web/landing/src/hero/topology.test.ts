@@ -19,7 +19,7 @@ describe('the hero graph', () => {
     }
   })
 
-  it('names the demo topology rather than an invented one', () => {
+  it('names an ordinary storefront topology', () => {
     const ids = HERO_GRAPH.nodes.map((node) => node.id)
     expect(ids).toContain('edge-gateway')
     expect(ids).toContain('checkout')

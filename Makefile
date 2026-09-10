@@ -17,10 +17,6 @@ ENV_TEMPLATE := .env.example
 -include $(ENV_FILE)
 
 COMPOSE      := docker compose --env-file $(ENV_FILE) -f docker-compose.yml
-COMPOSE_DEMO := $(COMPOSE) -f docker-compose.demo.yml
-
-# Roles started by the demo overlay, in the order they are useful in logs.
-DEMO_SERVICES := collector loadgen edge-gateway checkout payment inventory auth notification
 
 # The console: built by npm in web/console, then copied into the directory
 # cmd/helios embeds. Two paths rather than one because the embed directory is
@@ -99,7 +95,7 @@ check-env: ## Fail if .env is missing any key that .env.example defines
 
 .PHONY: config
 config: check-env ## Print the fully interpolated compose configuration
-	$(COMPOSE_DEMO) config
+	$(COMPOSE) config
 
 ## ---------------------------------------------------------------- stack ----
 
@@ -126,11 +122,11 @@ wait: ## Block until every stack service answers
 
 .PHONY: down
 down: ## Stop the stack, keep data
-	$(COMPOSE_DEMO) down
+	$(COMPOSE) down
 
 .PHONY: reset
 reset: ## Stop everything and DELETE all telemetry and control-plane data
-	$(COMPOSE_DEMO) down -v
+	$(COMPOSE) down -v
 
 .PHONY: logs
 logs: ## Tail stack logs
@@ -191,28 +187,8 @@ helm-lint: ## Lint and render the Kubernetes chart (needs helm on PATH)
 	helm template helios deploy/helm/helios >/dev/null
 	@echo "chart ok"
 
-## ------------------------------------------------------------------ demo ---
-
-.PHONY: demo
-demo: image ## Start the demo topology and load generator on top of the stack
-	$(COMPOSE_DEMO) up -d
-	@echo "demo topology started; the load generator drives it on the compose network"
-	@echo "watch it arrive on http://$(HELIOS_LOCALHOST):$(HELIOS_CONSOLE_HOST_PORT)"
-
-.PHONY: demo-down
-demo-down: ## Stop the demo, keep the stack
-	$(COMPOSE_DEMO) rm -sf loadgen edge-gateway checkout payment inventory auth notification demo-db-init
-
-.PHONY: demo-logs
-demo-logs: ## Tail demo logs
-	$(COMPOSE_DEMO) logs -f --tail 100 $(DEMO_SERVICES)
-
-.PHONY: demo-ps
-demo-ps: ## Show demo status
-	$(COMPOSE_DEMO) ps
-
-.PHONY: demo-traffic
-demo-traffic: ## Show what has arrived in ClickHouse over the last 5 minutes
+.PHONY: traffic
+traffic: ## Show what has arrived in ClickHouse over the last 5 minutes
 	@$(CH_EXEC) --query "\
 		SELECT service_name, span_name, count() AS calls, \
 		       countIf(status_code = 'error') AS errors, \
@@ -220,8 +196,8 @@ demo-traffic: ## Show what has arrived in ClickHouse over the last 5 minutes
 		FROM spans WHERE timestamp > now() - INTERVAL 5 MINUTE \
 		GROUP BY service_name, span_name ORDER BY calls DESC FORMAT PrettyCompact"
 
-.PHONY: demo-graph
-demo-graph: ## Show the discovered service graph
+.PHONY: graph
+graph: ## Show the service graph the collector has inferred
 	@$(CH_EXEC) --query "\
 		SELECT client_service, server_service, connection_type, sum(calls) AS calls, sum(errors) AS errors \
 		FROM service_edges_1m WHERE ts > now() - INTERVAL 15 MINUTE \
@@ -343,7 +319,7 @@ cover: ## Run tests with a coverage summary
 
 .PHONY: bench
 bench: ## Run the benchmarks (a comparison against a baseline, not a claim)
-	@echo "stop the demo stack first: a loaded host measures the scheduler"
+	@echo "run this on an idle host: a loaded box measures the scheduler"
 	go test -run '^$$' -bench . -benchmem $(GO_PACKAGES)
 
 .PHONY: vet

@@ -101,7 +101,7 @@ export function ServiceMap() {
         ) : !model || model.order.length === 0 ? (
           <EmptyState
             title="No service graph in this window"
-            hint="Edges are inferred from matched client and server spans. Widen the window, or start the demo with `make demo`."
+            hint="Edges are inferred from matched client and server spans. Widen the window, or check that your services are sending spans."
           />
         ) : (
           <ServiceMapCanvas

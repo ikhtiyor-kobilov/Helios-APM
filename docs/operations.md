@@ -41,13 +41,13 @@ The values that matter most on a small host:
 | `HELIOS_BATCH_MAX_SPANS`, `HELIOS_BATCH_MAX_DELAY` | Together they decide how large a ClickHouse part is. At low span rates the delay is what fires, so it — not the span count — sets the part size. |
 | `HELIOS_SERVICE_GRAPH_WINDOW`, and the collector's sweep interval | How long an unmatched span waits for the other half of its call, and how often the matcher writes what it gave up on. |
 | `CLICKHOUSE_CPU_LIMIT` and the other `*_CPU_LIMIT`s | ClickHouse sizes its background pools from the cgroup when one exists and from the host's core count when it does not. |
-| `*_HEALTHCHECK_INTERVAL` | Each check is a `docker exec`: a new process and a new namespace. Fourteen containers on a five-second rhythm is a permanent background load. |
+| `*_HEALTHCHECK_INTERVAL` | Each check is a `docker exec`: a new process and a new namespace. Six containers on a five-second rhythm is a permanent background load. |
 | `HELIOS_API_CORS_ORIGINS` | `*` echoes every `Origin`. Convenient on a host whose address changes; set real origins when there is a stable name. |
 | `HELIOS_PPROF_ADDR` | Empty turns profiling off, which is the default. See below. |
 
 ### What one wrong number does
 
-The default of `HELIOS_BATCH_MAX_DELAY=1s` was, on a demo-sized workload,
+The default of `HELIOS_BATCH_MAX_DELAY=1s` was, on a small workload,
 roughly 53 spans per batch. ClickHouse received over 200 tiny parts a minute
 and re-merged the same rows thousands of times to compact them — most of a core
 spent on write amplification, on a host with four. Ten seconds took that down by
@@ -65,11 +65,10 @@ that produce many small writes, not the ones that produce large ones.
 | Redis | 48 MB |
 | `helios` | 120 MB |
 | `helios-collector` | 220 MB |
-| Demo services and load generator | 280 MB |
 
-About 2 GB for everything including the demo. Without the demo, half that. If
-the box is under pressure, the demo service count is the first thing to reduce —
-it exists to have something to look at, not to be load-bearing.
+About 1.8 GB for the whole stack, and ClickHouse is two thirds of it. If the box
+is under pressure, `CH_MAX_SERVER_MEMORY_USAGE` and the span TTL are the two
+knobs that move the number; the other five containers are already tight.
 
 Disk is dominated by ClickHouse. Spans carry a seven-day TTL, and the rollups
 are materialised views over them, so the steady-state size is a function of the
@@ -106,7 +105,7 @@ go test ./internal/otlp -run '^$' -bench Decode -benchmem
 ```
 
 They are a comparison against the same code on the same machine, not a
-throughput claim. Stop the demo stack first: on a loaded host the profile is
+throughput claim. Run them on an otherwise idle host: under load the profile is
 dominated by scheduler and GC time, and the numbers say more about the
 neighbours than about the change under test.
 
@@ -121,7 +120,7 @@ buckets, which is why nothing re-fits on a poll.
 
 | Symptom | First thing to check |
 |---|---|
-| Console shows no services | `make demo-traffic`. If spans are arriving, the window is the problem, not the data. |
+| Console shows no services | `make traffic`. If spans are arriving, the window is the problem, not the data. |
 | Spans arrive but the graph is empty | The graph needs client *and* server spans, matched within `HELIOS_SERVICE_GRAPH_WINDOW`. One uninstrumented side gives an inferred edge at best. |
 | `/api/v1/rca` answers 503 | No analyzer: ClickHouse is unreachable. Check the API log at boot. |
 | `/api/v1/changes` answers 503 | No control plane. PostgreSQL is down, and RCA is scoring without the deploy term — its `notes` will say so. |
@@ -133,8 +132,8 @@ Useful one-liners:
 
 ```bash
 make api-smoke        # every read endpoint with its status code
-make demo-traffic     # what arrived in the last five minutes
-make demo-graph       # the service graph as the collector inferred it
+make traffic          # what arrived in the last five minutes
+make graph            # the service graph as the collector inferred it
 docker compose logs -f helios-api helios-collector
 ```
 

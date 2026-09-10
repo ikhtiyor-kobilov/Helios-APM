@@ -49,7 +49,7 @@ store, no RAG. Every diagnosis is deterministic and explainable.
 |-------|-------|-------|
 | 0 | Scaffold, infra stack, schema migrations, CI | done |
 | 1 | OTLP receiver, WAL, ClickHouse writer | done |
-| 2 | Demo services, load generator, chaos injector | done |
+| 2 | Demo services, load generator, chaos injector | removed |
 | 3 | Service graph, query layer, REST API | done |
 | 4 | Console shell, design system, WebGL service map | done |
 | 5 | Trace waterfall, RED charts, service detail | done |
@@ -71,7 +71,10 @@ store, no RAG. Every diagnosis is deterministic and explainable.
 | 21 | Measured hotspots, proofs, the incident code panel, the repositories screen | done |
 | 22 | Trace replay and span → source | done |
 
-Every phase is built. Phases 20, 21 and 22 have no spec file of their own, and
+Every phase is built. Phase 2's demo topology has since been deleted: it existed
+to give the analysis engine something to look at before there was anything real,
+and once HELIOS is pointed at real services it is only a second stack competing
+for the same host. Phases 20, 21 and 22 have no spec file of their own, and
 that is a decision rather than a gap: they were built directly to `APM.md`'s
 sections — 20 and 21 to sections 28–30, 22 to sections 22 and 36 — which are
 themselves written as specifications and remain the record of what was asked
@@ -84,9 +87,8 @@ cp .env.example .env   # the single source of configuration; edit if you like
                        # set HELIOS_BOOTSTRAP_EMAIL and HELIOS_BOOTSTRAP_PASSWORD
 make up                # build the image, start storage, migrate, collector, API, console
 make bootstrap         # create the first owner, if the variables were not set before `make up`
-make demo              # six instrumented services and a load generator
-make demo-traffic      # what has arrived in the last five minutes
-make demo-graph        # the service graph discovered from those traces
+make traffic           # what has arrived in ClickHouse in the last five minutes
+make graph             # the service graph inferred from those traces
 make api-smoke         # every read endpoint, with its status code
 make console-smoke     # the console port, and the API served beside it
 ```
@@ -221,9 +223,9 @@ page advertising a tool that talks about resource cost should not ship a
 heavier runtime than the product it advertises. The whole thing is about 5 kB
 of JavaScript over the wire.
 
-The hero draws the demo topology — the same six services and two stores
-`make demo` starts — with one particle per request travelling the edge it was
-made on. Successful calls arrive and vanish; failed ones hold at the callee,
+The hero draws a small storefront topology — six services and two stores —
+with one particle per request travelling the edge it was made on. Successful
+calls arrive and vanish; failed ones hold at the callee,
 redden and decay, which is the page's argument stated as a picture. The
 simulation is seeded, so everyone sees the same field and a screenshot can be
 reproduced. Without WebGL2 the canvas falls back to a still gradient, and the
@@ -478,48 +480,12 @@ worse than one missing edge.
 That is why PostgreSQL, Redis and Kafka appear on the map without being
 instrumented, tagged `infrastructure` rather than `service`.
 
-## Demo topology
-
-`make demo` starts an instrumented storefront and drives traffic through it.
-
-```
-loadgen -> edge-gateway -> auth (redis)
-                        -> checkout -> inventory    -> postgres
-                                    -> payment      -> postgres, auth
-                                    -> notification -> publish
-```
-
-Six services, one binary; `HELIOS_DEMO_ROLE` selects the role and the topology
-lives in `demo/services/topology.go`. The queries are real, so the database
-spans carry genuine statements and durations.
-
-Each service exposes `/chaos`, which sets a failure profile. The demo publishes
-no host ports — the load generator reaches it on the compose network, and `8081`
-belongs to the console — so drive it from inside:
-
-```bash
-docker exec helios-demo-loadgen \
-  wget -qO- --method=POST --body-data='{"error_rate":0.3}' http://checkout:8080/chaos
-docker exec helios-demo-loadgen \
-  wget -qO- --method=DELETE http://checkout:8080/chaos
-```
-
-`demo/chaos` defines five scripted incidents — `deploy-regression`,
-`db-slowdown`, `error-burst`, `cascade-failure` and `memory-leak` — each aimed
-at a specific capability of the analysis engine. A profile that names a version
-rebuilds the tracer, so a simulated deploy produces spans that genuinely carry
-the new `service.version` rather than only claiming to.
-
-The load generator uses exponential inter-arrival times on a compressed daily
-cycle. A flat load produces a flat baseline, and a flat baseline cannot
-demonstrate seasonal anomaly detection.
-
 ## Architecture
 
 Two Go binaries and three infrastructure containers.
 
 ```
-demo services --OTLP--> helios-collector --> ClickHouse --> helios --> console
+your services --OTLP--> helios-collector --> ClickHouse --> helios --> console
                         ring buffer + WAL   spans          REST/SSE   React SPA
                         tail sampler        trace_index    RCA
                         service graph       RED rollups    SLO
@@ -565,7 +531,6 @@ make bench   # the per-span and per-question paths, for comparison
 | `internal/notify/` | delivery channels: Telegram, webhook, Slack, email |
 | `web/console/` | React 19 + Vite console; `make console` embeds it into `cmd/helios` |
 | `web/landing/` | marketing site |
-| `demo/` | instrumented microservices, load generator, chaos injector |
 | `deploy/` | ClickHouse server and profile configuration |
 
 ## Configuration

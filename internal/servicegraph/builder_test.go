@@ -20,7 +20,7 @@ func clientSpan(trace, id byte) model.Span {
 		TraceID:       traceID(trace),
 		SpanID:        spanID(id),
 		ServiceName:   "checkout",
-		DeploymentEnv: "demo",
+		DeploymentEnv: "production",
 		Name:          "POST /charge",
 		Kind:          model.KindClient,
 		DurationNS:    50_000_000,
@@ -36,7 +36,7 @@ func serverSpan(trace, id, parent byte) model.Span {
 		SpanID:        spanID(id),
 		ParentSpanID:  spanID(parent),
 		ServiceName:   "payment",
-		DeploymentEnv: "demo",
+		DeploymentEnv: "production",
 		Name:          "POST /charge",
 		Kind:          model.KindServer,
 		DurationNS:    40_000_000,
@@ -82,7 +82,7 @@ func TestBuilder_MatchesClientSpanToServerSpan(t *testing.T) {
 	if e.ServerOperation != server.Name || e.ClientOperation != client.Name {
 		t.Errorf("operations = %q -> %q", e.ClientOperation, e.ServerOperation)
 	}
-	if e.DeploymentEnv != "demo" || e.TraceID != client.TraceID {
+	if e.DeploymentEnv != "production" || e.TraceID != client.TraceID {
 		t.Errorf("edge lost trace identity: env=%q trace=%s", e.DeploymentEnv, e.TraceID)
 	}
 	if e.IsError {
@@ -179,12 +179,12 @@ func TestBuilder_ExpireInfersEdgeToUninstrumentedDatabase(t *testing.T) {
 		TraceID:       traceID(1),
 		SpanID:        spanID(0xA),
 		ServiceName:   "payment",
-		DeploymentEnv: "demo",
+		DeploymentEnv: "production",
 		Name:          "SELECT orders",
 		Kind:          model.KindClient,
 		DurationNS:    4_000_000,
 		DBSystem:      "postgresql",
-		DBName:        "helios_demo",
+		DBName:        "storefront",
 		DBOperation:   "SELECT",
 	}
 	if edges := b.Add(&query); len(edges) != 0 {

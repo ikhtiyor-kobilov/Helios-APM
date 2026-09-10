@@ -62,7 +62,7 @@
 
           <ul class="hero-facts">
             <li><strong>2</strong><span>binaries: ingest and read</span></li>
-            <li><strong>~2 GB</strong><span>RAM for the whole demo stack</span></li>
+            <li><strong>~1 GB</strong><span>RAM for the whole stack</span></li>
             <li><strong>0</strong><span>agents, SDKs or per-host fees</span></li>
           </ul>
         </div>
@@ -219,13 +219,13 @@
       <section class="section section-start" id="start" data-reveal>
         <div class="section-head">
           <h2>Five minutes, one host</h2>
-          <p>Docker and a couple of gigabytes of RAM. No account, no agent, no licence key.</p>
+          <p>Docker and a gigabyte of RAM. No account, no agent, no licence key.</p>
         </div>
 
         <pre class="code"><code>git clone https://github.com/helios-io/helios &amp;&amp; cd helios
 cp .env.example .env    <span class="c"># the single source of configuration</span>
 make up                 <span class="c"># storage, migrations, collector, API, console</span>
-make demo               <span class="c"># six instrumented services and a load generator</span></code></pre>
+make bootstrap          <span class="c"># the first owner account</span></code></pre>
 
         <p class="start-note">
           Then open the console on <code>http://&lt;host&gt;:8081</code> and point any

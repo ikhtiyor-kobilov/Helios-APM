@@ -4,7 +4,7 @@
  *
  * Ranking is deliberate and small: a prefix beats a word start, a word start
  * beats a substring, and nothing else is scored. Fuzzy subsequence matching —
- * "chkt" finding "checkout" — looks clever in a demo and puts the wrong
+ * "chkt" finding "checkout" — looks clever in a screenshot and puts the wrong
  * service first at three in the morning, which is the only hour this control
  * matters.
  */
