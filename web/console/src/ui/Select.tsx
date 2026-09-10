@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { KeyboardEvent, ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
 
 import './Select.css'
 
@@ -19,6 +20,14 @@ import './Select.css'
  * rather than focused, arrow and type-ahead navigation, and Escape restoring
  * what was there before. Screen readers announce it as the control it looks
  * like, which a `<div onClick>` never does.
+ *
+ * The popup is rendered into the body rather than next to the trigger, and
+ * positioned from the trigger's rect. A popup that is a child of its control
+ * is clipped by any ancestor that scrolls, and the console has several: the
+ * topbar's control row scrolls sideways on a narrow screen, which — because
+ * overflow that is not `visible` on one axis makes the other axis clip too —
+ * cut the list down to the height of that row and left its options
+ * unclickable.
  *
  * Where a control is a plain list of short strings, a native `<select>` is
  * still the right answer and is still used — it is one element, it is
@@ -51,6 +60,47 @@ export interface SelectProps {
 /** How long consecutive keystrokes are treated as one type-ahead word. */
 const TYPEAHEAD_MS = 700
 
+/** The gap between the trigger and its popup, and the margin kept off the
+ *  window's edges so a list never sits flush against them. */
+const GAP = 4
+const EDGE = 8
+
+/** Tall enough to show a real list, short enough not to fill a laptop screen. */
+const MAX_HEIGHT = 320
+
+/** Below this there is not enough room to be worth opening downwards. */
+const MIN_HEIGHT = 140
+
+/** Where the popup is drawn. Fixed coordinates, because it is rendered into
+ *  the body rather than next to the trigger. */
+interface Anchor {
+  left: number
+  minWidth: number
+  top?: number
+  bottom?: number
+  maxHeight: number
+}
+
+function anchorTo(trigger: DOMRect, wide: boolean): Anchor {
+  const below = window.innerHeight - trigger.bottom - GAP - EDGE
+  const above = trigger.top - GAP - EDGE
+  // Flip only when below is genuinely too short and above is better: a list
+  // that jumps sides on a few pixels of scroll is worse than a short one.
+  const flip = below < MIN_HEIGHT && above > below
+
+  // The popup is at least as wide as the trigger, and wider than it for the
+  // callers whose labels do not fit in one.
+  const minWidth = wide ? Math.max(trigger.width, 260) : trigger.width
+  const left = Math.max(EDGE, Math.min(trigger.left, window.innerWidth - minWidth - EDGE))
+
+  return {
+    left,
+    minWidth,
+    ...(flip ? { bottom: window.innerHeight - trigger.top + GAP } : { top: trigger.bottom + GAP }),
+    maxHeight: Math.min(MAX_HEIGHT, Math.max(flip ? above : below, MIN_HEIGHT)),
+  }
+}
+
 export function Select({
   label,
   value,
@@ -63,7 +113,9 @@ export function Select({
 }: SelectProps) {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
+  const [anchor, setAnchor] = useState<Anchor | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const typed = useRef({ text: '', at: 0 })
   const baseID = useId()
@@ -112,13 +164,38 @@ export function Select({
   useEffect(() => {
     if (!open) return
     const onPointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+      const target = event.target as Node
+      // The list is a child of the body, not of the root, so "inside" is the
+      // two of them together.
+      if (rootRef.current?.contains(target) || listRef.current?.contains(target)) return
+      setOpen(false)
     }
     // `true` so it fires before a click handler inside the page can navigate
     // away with the popup still mounted.
     document.addEventListener('pointerdown', onPointerDown, true)
     return () => document.removeEventListener('pointerdown', onPointerDown, true)
   }, [open])
+
+  // The popup is measured from the trigger, so it has to be re-measured
+  // whenever the trigger moves: any ancestor scrolling, or the window
+  // resizing. `true` catches scrolls in containers that do not bubble.
+  useLayoutEffect(() => {
+    if (!open) {
+      setAnchor(null)
+      return
+    }
+    const place = () => {
+      const rect = triggerRef.current?.getBoundingClientRect()
+      if (rect) setAnchor(anchorTo(rect, wide))
+    }
+    place()
+    window.addEventListener('scroll', place, true)
+    window.addEventListener('resize', place)
+    return () => {
+      window.removeEventListener('scroll', place, true)
+      window.removeEventListener('resize', place)
+    }
+  }, [open, wide])
 
   // Keep the active option in view. useLayoutEffect rather than useEffect: an
   // option scrolled into place after the paint is a visible jump.
@@ -192,7 +269,7 @@ export function Select({
   }
 
   return (
-    <div ref={rootRef} className={`sel ${wide ? 'sel-wide' : ''} ${className}`}>
+    <div ref={rootRef} className={`sel ${className}`}>
       <button
         type="button"
         role="combobox"
@@ -202,6 +279,7 @@ export function Select({
         aria-haspopup="listbox"
         aria-controls={open ? listID : undefined}
         aria-activedescendant={open && options[active] ? `${baseID}-o${active}` : undefined}
+        ref={triggerRef}
         disabled={disabled}
         onClick={() => (open ? setOpen(false) : openAt())}
         onKeyDown={onKeyDown}
@@ -212,8 +290,25 @@ export function Select({
         </svg>
       </button>
 
-      {open && (
-        <div ref={listRef} id={listID} role="listbox" aria-label={label} className="sel-list">
+      {open &&
+        anchor !== null &&
+        createPortal(
+          <div
+            ref={listRef}
+            id={listID}
+            role="listbox"
+            aria-label={label}
+            className="sel-list"
+            style={
+              {
+                left: anchor.left,
+                top: anchor.top,
+                bottom: anchor.bottom,
+                minWidth: anchor.minWidth,
+                maxHeight: anchor.maxHeight,
+              } as CSSProperties
+            }
+          >
           {options.map((option, index) => (
             <div
               key={option.value}
@@ -240,8 +335,9 @@ export function Select({
               )}
             </div>
           ))}
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }

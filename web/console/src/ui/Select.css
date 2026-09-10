@@ -57,26 +57,22 @@
 
 /* --- the list ------------------------------------------------------------- */
 
+/* Fixed, and rendered into the body rather than beside the trigger.
+   `position: absolute` kept the popup inside whatever box the control sits in,
+   and the topbar's control row scrolls sideways on a narrow screen — which,
+   per the overflow spec, makes it clip in both axes. The list was cut to the
+   28px height of that row and its options could not be clicked. Coordinates
+   come from the trigger's rect; see Select.tsx. */
 .sel-list {
-  position: absolute;
+  position: fixed;
   z-index: 60;
-  top: calc(100% + 4px);
-  left: 0;
-  min-width: 100%;
-  /* Tall enough to show a real list, short enough that it cannot run off a
-     laptop screen; past that it scrolls and the active option is kept in view
-     by the component. */
-  max-height: min(320px, 50vh);
+  /* left, top/bottom, min-width and max-height are set from the trigger. */
   overflow-y: auto;
   padding: var(--sp-1);
   border-radius: var(--radius);
   border: 1px solid var(--line);
   background: var(--bg-panel);
   box-shadow: var(--shadow-pop);
-}
-
-.sel-wide .sel-list {
-  min-width: max(100%, 260px);
 }
 
 .sel-option {
