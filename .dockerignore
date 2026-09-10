@@ -17,4 +17,3 @@ coverage.out
 docker-compose*.yml
 deploy/
 Makefile
-.env.example

@@ -2,13 +2,15 @@
 # Run `make help` for the list.
 #
 # Every value this file needs — image names, ports, credentials, limits — comes
-# from .env. Nothing is duplicated here; if a target needs a new knob, it goes
-# into .env.example first.
+# from .env, the tracked file compose reads on its own. Nothing is duplicated
+# here; if a target needs a new knob, it goes into .env first.
+#
+# None of this is required to run HELIOS: `docker compose up -d` brings up the
+# whole stack by itself. These targets are the development conveniences on top.
 
 SHELL := /bin/bash
 
 ENV_FILE     ?= .env
-ENV_TEMPLATE := .env.example
 
 # Read .env into make variables so recipes can use $(CLICKHOUSE_USER) and
 # friends. Deliberately not `export`ed: the container-side values (a host of
@@ -71,36 +73,14 @@ help: ## Show this help
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
 		awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
 
-## ------------------------------------------------------------------ env ----
-
-.PHONY: env
-env: ## Create .env from .env.example if it does not exist yet
-	@if [ -f $(ENV_FILE) ]; then \
-		echo "$(ENV_FILE) already exists, leaving it alone"; \
-	else \
-		cp $(ENV_TEMPLATE) $(ENV_FILE) && echo "created $(ENV_FILE) from $(ENV_TEMPLATE)"; \
-	fi
-
-.PHONY: check-env
-check-env: ## Fail if .env is missing any key that .env.example defines
-	@test -f $(ENV_FILE) || { echo "$(ENV_FILE) is missing; run 'make env'"; exit 1; }
-	@missing=$$(comm -23 \
-		<(grep -oE '^[A-Za-z_][A-Za-z0-9_]*=' $(ENV_TEMPLATE) | sort -u) \
-		<(grep -oE '^[A-Za-z_][A-Za-z0-9_]*=' $(ENV_FILE) | sort -u)); \
-	if [ -n "$$missing" ]; then \
-		echo "$(ENV_FILE) is missing keys defined in $(ENV_TEMPLATE):"; \
-		echo "$$missing" | sed 's/=$$//; s/^/  /'; exit 1; \
-	fi
-	@echo "$(ENV_FILE) defines every key in $(ENV_TEMPLATE)"
-
-.PHONY: config
-config: check-env ## Print the fully interpolated compose configuration
-	$(COMPOSE) config
-
 ## ---------------------------------------------------------------- stack ----
 
+.PHONY: config
+config: ## Print the fully interpolated compose configuration
+	$(COMPOSE) config
+
 .PHONY: image
-image: check-env ## Build the HELIOS image every service runs
+image: ## Build the HELIOS image every service runs
 	$(COMPOSE) build
 
 .PHONY: up
@@ -137,21 +117,21 @@ ps: ## Show stack status
 	$(COMPOSE) ps
 
 .PHONY: migrate
-migrate: check-env ## Re-run the ClickHouse and PostgreSQL migrations
+migrate: ## Re-run the ClickHouse and PostgreSQL migrations
 	$(COMPOSE) run --rm migrate
 
 .PHONY: bootstrap
-bootstrap: check-env ## Create the first owner from HELIOS_BOOTSTRAP_EMAIL and _PASSWORD
+bootstrap: ## Create the first owner from HELIOS_BOOTSTRAP_EMAIL and _PASSWORD
 	$(COMPOSE) exec api helios bootstrap
 
 .PHONY: reset-password
-reset-password: check-env ## Reset HELIOS_BOOTSTRAP_EMAIL's password; the recovery from a lost owner login
+reset-password: ## Reset HELIOS_BOOTSTRAP_EMAIL's password; the recovery from a lost owner login
 	$(COMPOSE) exec api helios bootstrap --reset-password
 
 ## ------------------------------------------------------------- operations ---
 
 .PHONY: ch-budget
-ch-budget: check-env ## Sample ClickHouse CPU, merges and query cost over a window
+ch-budget: ## Sample ClickHouse CPU, merges and query cost over a window
 	@COMPOSE="$(COMPOSE)" \
 		CLICKHOUSE_CONTAINER_NAME=$(CLICKHOUSE_CONTAINER_NAME) \
 		CLICKHOUSE_DB=$(CLICKHOUSE_DB) CLICKHOUSE_USER=$(CLICKHOUSE_USER) \

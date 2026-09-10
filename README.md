@@ -71,28 +71,59 @@ else here.
 ## Quick start
 
 ```bash
-cp .env.example .env   # the single source of configuration; edit if you like
-                       # set HELIOS_BOOTSTRAP_EMAIL and HELIOS_BOOTSTRAP_PASSWORD
-make up                # build the image, start storage, migrate, collector, API, console
-make bootstrap         # create the first owner, if the variables were not set before `make up`
+git clone https://github.com/Helios-APM/helios.git && cd helios
+docker compose up -d
+```
+
+That is the whole installation. `.env` is tracked in git and compose reads it
+on its own, so there is nothing to copy, template or generate first: the command
+builds the image, starts ClickHouse, PostgreSQL and Redis, applies both schemas,
+creates the first owner and starts the collector, the API and the console.
+
+Sign in at **`http://<host>:8081`** with the credentials `.env` ships:
+
+| | |
+|---|---|
+| e-mail | `admin@helios.local` |
+| password | `helios-change-me` |
+
+**Change that password before anyone else can reach the port.** It is in a
+public file, so every HELIOS checkout starts with the same one:
+
+```bash
+docker compose exec api helios bootstrap --reset-password
+```
+
+The same applies to `CLICKHOUSE_PASSWORD`, `POSTGRES_PASSWORD` and
+`REDIS_PASSWORD`: they are public defaults, and `HELIOS_BIND_IP=0.0.0.0`
+publishes those three ports on every interface. On a host that is not behind a
+firewall, set the passwords and `HELIOS_BIND_IP=127.0.0.1` in `.env` before the
+first `docker compose up`.
+
+The Makefile is a set of conveniences on top, not a requirement:
+
+```bash
+make up                # docker compose up -d, then wait until every service answers
 make traffic           # what has arrived in ClickHouse in the last five minutes
 make graph             # the service graph inferred from those traces
 ```
 
-Then open the console on **`http://<host>:8081`**, sign in as the owner, and use
-**Quick setup** to connect the first service: pick a language or platform, get a
+Once you are signed in, use **Quick setup** to connect the first service: pick a language or platform, get a
 snippet that already carries this instance's endpoint and a freshly minted
 ingest key, and watch the panel that says whether the first span arrived — and,
 when it did not, which of the three usual causes applies.
 
 Every endpoint but `/api/v1/health` needs a credential: a session cookie for
-the console, or an API key for a machine. There is no default account and no
-default password — an instance nobody bootstrapped refuses every credential and
-says so at start-up. `docs/operations.md` covers roles, service scoping, API
-keys and recovering a lost owner password.
+the console, or an API key for a machine. The owner comes from
+`HELIOS_BOOTSTRAP_EMAIL` and `HELIOS_BOOTSTRAP_PASSWORD` and is created only
+while the `users` table is empty, so editing those values later changes nothing
+— use `--reset-password`. Blank them both and no account is created at all: the
+instance then refuses every credential and says so at start-up.
+`docs/operations.md` covers roles, service scoping, API keys and recovering a
+lost owner password.
 
-Everything runs in Docker. `make up` brings up ClickHouse, PostgreSQL and Redis,
-applies both schemas with a one-shot `migrate` container, then starts the OTLP
+Everything runs in Docker. `docker compose up -d` brings up ClickHouse,
+PostgreSQL and Redis, applies both schemas with a one-shot `migrate` container, then starts the OTLP
 collector and the read API — the API waits for the migration to succeed, so it
 never serves against a stale schema.
 
@@ -101,7 +132,7 @@ ClickHouse. Both OTLP/protobuf and OTLP/JSON are accepted, gzip included; the
 JSON form's hex-encoded identifiers are handled, which the plain protobuf JSON
 mapping does not cover.
 
-`make up` can take several minutes the first time: ClickHouse is memory-capped
+The first start can take several minutes: ClickHouse is memory-capped
 to 1 GiB and starts slowly on a small host, and the image build compiles the
 console as well as the binaries.
 
@@ -111,7 +142,7 @@ with the published ports wired in from the same `.env`.
 
 ## Console
 
-`make up` publishes the console on `:8081` (`HELIOS_CONSOLE_HOST_PORT`). It is a
+The stack publishes the console on `:8081` (`HELIOS_CONSOLE_HOST_PORT`). It is a
 React 19 + Vite single-page app compiled into the `helios` binary with
 `//go:embed`, so a deployment is still one image and one process.
 
@@ -525,19 +556,22 @@ make bench   # the per-span and per-question paths, for comparison
 Makefile includes it, the Go binaries receive it as environment variables, and
 the ClickHouse XML in `deploy/clickhouse/` reads it through `from_env` — so
 there is no port, credential, image tag, memory cap or timeout written into any
-tracked file.
+other file.
+
+It is tracked in git, which is what makes `docker compose up -d` sufficient on
+its own. The cost is that its passwords are public defaults. Once you have set
+your own, keep them out of a commit:
 
 ```bash
-cp .env.example .env   # or: make env
-make check-env         # fails if .env is missing a key .env.example defines
-make config            # the fully interpolated compose configuration
+git update-index --skip-worktree .env   # local edits stop showing up in git status
+make config                             # the fully interpolated compose configuration
 ```
 
-`.env.example` documents every variable in place: what it does and what changes
-if you alter it. Two rules are worth repeating here:
+`.env` documents every variable in place: what it does and what changes if you
+alter it. Two rules are worth repeating here:
 
 - Compose reads `.env` when a container is **created**, so apply changes with
-  `make down && make up`, not `docker restart`.
+  `docker compose up -d --force-recreate`, not `docker restart`.
 - Container-side and host-side addresses are separate on purpose. Services reach
   each other by compose service name (`clickhouse:9000`); the host reaches them
   only on the published ports (`CLICKHOUSE_NATIVE_HOST_PORT`).

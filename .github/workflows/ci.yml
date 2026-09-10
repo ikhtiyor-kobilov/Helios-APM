@@ -61,7 +61,7 @@ jobs:
     name: integration
     runs-on: ubuntu-latest
     # These literals have to stay: GitHub evaluates `services:` before any step
-    # runs, so it cannot read .env. Keep them in step with .env.example.
+    # runs, so it cannot read .env. Keep them in step with .env.
     services:
       clickhouse:
         image: clickhouse/clickhouse-server:24.8-alpine
@@ -90,9 +90,6 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-
-      - name: configuration
-        run: make env
 
       - name: wait for clickhouse
         run: |

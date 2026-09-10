@@ -3,8 +3,9 @@
 #   docker compose up -d
 #
 # Nothing in this file is a literal. Every image, port, credential, limit and
-# timeout is interpolated from .env (see .env.example for what each one does),
-# so a deployment differs from the one next to it by that file alone.
+# timeout is interpolated from .env, which is tracked in git and documents what
+# each value does, so a deployment differs from the one next to it by that file
+# alone and `docker compose up -d` needs no preparation.
 #
 # Memory budget is deliberate: the reference host has ~2.2 GiB free, so every
 # service is capped.

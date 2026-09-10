@@ -223,14 +223,14 @@
         </div>
 
         <pre class="code"><code>git clone https://github.com/helios-io/helios &amp;&amp; cd helios
-cp .env.example .env    <span class="c"># the single source of configuration</span>
-make up                 <span class="c"># storage, migrations, collector, API, console</span>
-make bootstrap          <span class="c"># the first owner account</span></code></pre>
+docker compose up -d    <span class="c"># storage, migrations, collector, API, console</span></code></pre>
 
         <p class="start-note">
-          Then open the console on <code>http://&lt;host&gt;:8081</code> and point any
-          OpenTelemetry SDK at <code>http://&lt;host&gt;:4318</code>. Both OTLP/protobuf and
-          OTLP/JSON are accepted, gzip included.
+          That is all of it: <code>.env</code> ships in the repository, so there is nothing to
+          copy or generate first. Open the console on <code>http://&lt;host&gt;:8081</code>, sign
+          in as <code>admin@helios.local</code> / <code>helios-change-me</code>, change that
+          password, and point any OpenTelemetry SDK at <code>http://&lt;host&gt;:4318</code>.
+          Both OTLP/protobuf and OTLP/JSON are accepted, gzip included.
         </p>
       </section>
 

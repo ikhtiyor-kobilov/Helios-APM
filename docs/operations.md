@@ -32,7 +32,7 @@ the API never serves against a stale schema.
 
 `.env` is the only source. The Makefile, both compose files and every container
 read from it, and nothing is duplicated in a second place — if a knob is needed,
-it goes into `.env.example` first, with the reasoning beside it.
+it goes into `.env` first, with the reasoning beside it.
 
 The values that matter most on a small host:
 
@@ -155,21 +155,30 @@ key sent as `Authorization: Bearer hlsk_…`.
 
 ### First login
 
-There is no default account and no default password. An instance nobody
-bootstrapped serves the login screen and refuses every credential, and says so
-in its startup log.
+The owner is created at start-up from `HELIOS_BOOTSTRAP_EMAIL` and
+`HELIOS_BOOTSTRAP_PASSWORD`, and only while the `users` table is empty, so a
+fresh `docker compose up -d` needs no second step. It never overwrites an
+account that already exists — an environment file that leaked would otherwise be
+a takeover, and it is also why editing those two values later has no effect.
+
+`.env` ships with `admin@helios.local` / `helios-change-me`. That file is
+tracked in git, so those credentials are public knowledge and the first thing to
+do on any instance that is reachable by anyone else is to replace them:
 
 ```bash
-# set both in .env first
-# HELIOS_BOOTSTRAP_EMAIL=you@example.com
-# HELIOS_BOOTSTRAP_PASSWORD=<at least twelve characters>
-make bootstrap
+docker compose exec api helios bootstrap --reset-password
 ```
 
-The same variables are read at start-up: if the `users` table is empty when the
-API boots, the owner is created then, so a fresh `make up` needs no second step.
-It never overwrites an account that already exists — an environment file that
-leaked would otherwise be a takeover.
+Blank both variables instead, and no account is created: the instance serves the
+login screen, refuses every credential, and says so in its startup log. Set them
+to your own values before the first start and that account is the one you get.
+
+```bash
+# in .env, before the first `docker compose up -d`
+# HELIOS_BOOTSTRAP_EMAIL=you@example.com
+# HELIOS_BOOTSTRAP_PASSWORD=<at least twelve characters>
+make bootstrap        # only needed if the API started before you set them
+```
 
 ### A lost owner password
 

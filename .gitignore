@@ -22,7 +22,6 @@ web/*/.vite/
 /data/
 *.wal
 *.log
-.env
 .env.local
 
 # editors
