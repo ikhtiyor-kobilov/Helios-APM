@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
 
 import { App } from './App'
+import { ErrorBoundary } from './ui/ErrorBoundary'
 import './styles/global.css'
 
 const container = document.getElementById('root')
@@ -11,7 +12,13 @@ if (!container) throw new Error('console: index.html is missing #root')
 createRoot(container).render(
   <StrictMode>
     <BrowserRouter>
-      <App />
+      {/* The outermost catch. Everything below has its own, closer boundary;
+          this one exists so that a throw in the shell itself — the top bar, the
+          auth provider, the router — still leaves a message on the screen
+          instead of an empty document. */}
+      <ErrorBoundary what="the console">
+        <App />
+      </ErrorBoundary>
     </BrowserRouter>
   </StrictMode>,
 )

@@ -1,13 +1,16 @@
-import { Outlet } from 'react-router'
+import { Outlet, useLocation } from 'react-router'
 
 import { CommandPalette } from './CommandPalette'
 import { Sidebar } from './Sidebar'
 import { Tour } from './Tour'
 import { SkipLink } from './SkipLink'
 import { TopBar } from './TopBar'
+import { ErrorBoundary } from '../ui/ErrorBoundary'
 import './shell.css'
 
 export function AppShell() {
+  const { pathname } = useLocation()
+
   return (
     <div className="shell">
       {/* First in the document, because that is the only place a skip link is
@@ -24,7 +27,14 @@ export function AppShell() {
       {/* tabIndex -1 so the skip link has something to move the focus to: a
           <main> is not focusable on its own. */}
       <main className="shell-main" id="content" tabIndex={-1}>
-        <Outlet />
+        {/* Around the routed page rather than around the shell: a page that
+            throws must leave the rail and the top bar standing, so the way out
+            of a broken view is a click rather than a reload. The pathname
+            resets it, because a boundary that stays caught across a navigation
+            would blank every page after the first one. */}
+        <ErrorBoundary resetKey={pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
     </div>
   )
