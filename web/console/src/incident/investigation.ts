@@ -30,7 +30,10 @@ export type SectionID =
 
 export interface Section {
   id: SectionID
-  label: string
+  /** A catalogue key. The table of contents is the first thing read on this
+   *  page, and a label baked in here is built at import time, before a locale
+   *  has been resolved. */
+  labelKey: string
 }
 
 /*
@@ -42,18 +45,18 @@ export interface Section {
  * way, and an operator learns a fixed page in one incident.
  */
 const ORDER: Section[] = [
-  { id: 'root-cause', label: 'Root cause' },
-  { id: 'why', label: 'Why' },
-  { id: 'first-bad-event', label: 'First bad event' },
-  { id: 'evidence', label: 'Evidence' },
-  { id: 'causal-chain', label: 'Causal chain' },
-  { id: 'blast-radius', label: 'Blast radius' },
-  { id: 'timeline', label: 'Timeline' },
-  { id: 'deployments', label: 'Deployment correlation' },
-  { id: 'code', label: 'Code' },
-  { id: 'traces', label: 'Trace samples' },
-  { id: 'actions', label: 'Recommended actions' },
-  { id: 'autopsy', label: 'Autopsy' },
+  { id: 'root-cause', labelKey: 'inv.section.rootCause' },
+  { id: 'why', labelKey: 'inv.section.why' },
+  { id: 'first-bad-event', labelKey: 'inv.section.firstBad' },
+  { id: 'evidence', labelKey: 'inv.section.evidence' },
+  { id: 'causal-chain', labelKey: 'inv.section.chain' },
+  { id: 'blast-radius', labelKey: 'inv.section.blast' },
+  { id: 'timeline', labelKey: 'inv.section.timeline' },
+  { id: 'deployments', labelKey: 'inv.section.deployments' },
+  { id: 'code', labelKey: 'inv.section.code' },
+  { id: 'traces', labelKey: 'inv.section.traces' },
+  { id: 'actions', labelKey: 'inv.section.actions' },
+  { id: 'autopsy', labelKey: 'inv.section.autopsy' },
 ]
 
 /** The sections this investigation can actually fill, in the fixed order.

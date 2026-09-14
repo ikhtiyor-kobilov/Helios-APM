@@ -13,6 +13,7 @@ import {
 import type { Incident, IncidentEvent, IncidentStatus } from '../lib/api'
 import { useAuth } from '../auth/AuthProvider'
 import { useResource } from '../hooks/useResource'
+import { useT } from '../i18n/I18nProvider'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { formatClock, formatRelative } from '../lib/format'
 import { formatDuration } from './Incidents'
@@ -31,23 +32,24 @@ import './incidents.css'
 
 /** The move offered next, given where the incident is. One button, not four
  *  radio buttons: at 03:00 the question is "what now", not "which of these". */
-const NEXT_STATUS: Record<IncidentStatus, { to: IncidentStatus; label: string } | null> = {
-  open: { to: 'acknowledged', label: 'Acknowledge' },
-  acknowledged: { to: 'mitigated', label: 'Mark mitigated' },
-  mitigated: { to: 'resolved', label: 'Resolve' },
-  resolved: { to: 'open', label: 'Reopen' },
+const NEXT_STATUS: Record<IncidentStatus, { to: IncidentStatus; labelKey: string } | null> = {
+  open: { to: 'acknowledged', labelKey: 'incident.next.acknowledge' },
+  acknowledged: { to: 'mitigated', labelKey: 'incident.next.mitigated' },
+  mitigated: { to: 'resolved', labelKey: 'incident.next.resolve' },
+  resolved: { to: 'open', labelKey: 'incident.next.reopen' },
 }
 
-const EVENT_LABEL: Record<IncidentEvent['kind'], string> = {
-  detected: 'detected',
-  status: 'status',
-  assigned: 'assignment',
-  comment: 'comment',
-  alert: 'alert',
-  note: 'note',
+const EVENT_KEY: Record<IncidentEvent['kind'], string> = {
+  detected: 'incident.event.detected',
+  status: 'incident.event.status',
+  assigned: 'incident.event.assigned',
+  comment: 'incident.event.comment',
+  alert: 'incident.event.alert',
+  note: 'incident.event.note',
 }
 
 export function IncidentDetail() {
+  const t = useT()
   const { id } = useParams()
   const incidentID = Number(id)
   const { can, principal } = useAuth()
@@ -79,16 +81,16 @@ export function IncidentDetail() {
       setError(null)
       reload()
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'The incident could not be updated.')
+      setError(failure instanceof ApiError ? failure.message : t('incident.updateFailed'))
     } finally {
       setBusy(false)
     }
   }
 
-  if (incident.loading && !incident.data) return <Spinner label="Reading the incident" />
+  if (incident.loading && !incident.data) return <Spinner label={t('incident.loading')} />
   if (incident.error) return <ErrorState error={incident.error} onRetry={incident.reload} />
   const one = incident.data
-  if (!one) return <EmptyState title="No such incident" />
+  if (!one) return <EmptyState title={t('incident.missing')} />
 
   const next = NEXT_STATUS[one.status]
   const target = [one.service, one.environment].filter(Boolean).join(' · ')
@@ -99,12 +101,12 @@ export function IncidentDetail() {
         title={one.title}
         meta={
           <div className="incidents-meta">
-            <Pill title="Where it is in its life">{one.status}</Pill>
-            <Pill title="How loudly it was announced">{one.severity}</Pill>
+            <Pill title={t('incident.status.hint')}>{one.status}</Pill>
+            <Pill title={t('incident.severity.hint')}>{one.severity}</Pill>
             <Pill title={formatClock(one.started_at)}>
               {one.resolved_at
-                ? `lasted ${formatDuration(one.duration_seconds)}`
-                : `${formatDuration(one.duration_seconds)} so far`}
+                ? t('incidents.lasted', { duration: formatDuration(one.duration_seconds) })
+                : t('incidents.soFar', { duration: formatDuration(one.duration_seconds) })}
             </Pill>
             {target && <span className="incident-target">{target}</span>}
           </div>
@@ -118,7 +120,7 @@ export function IncidentDetail() {
                 disabled={busy}
                 onClick={() => void patch({ status: next.to })}
               >
-                {next.label}
+                {t(next.labelKey)}
               </button>
               {!one.assignee && principal && (
                 <button
@@ -131,7 +133,7 @@ export function IncidentDetail() {
                     })
                   }
                 >
-                  Take it
+                  {t('incident.takeIt')}
                 </button>
               )}
             </div>
@@ -148,11 +150,11 @@ export function IncidentDetail() {
       <div className="incident-columns">
         <div className="incident-main">
           <Panel
-            title="Timeline"
-            subtitle="Everything that happened, in the order it happened. This is what the postmortem prints."
+            title={t('incident.timeline')}
+            subtitle={t('incident.timeline.subtitle')}
           >
             {timeline.loading && !timeline.data ? (
-              <Spinner label="Reading the timeline" />
+              <Spinner label={t('incident.timeline.loading')} />
             ) : timeline.error ? (
               <ErrorState error={timeline.error} onRetry={timeline.reload} />
             ) : (
@@ -162,7 +164,7 @@ export function IncidentDetail() {
                     <span className="timeline-time" title={formatClock(event.occurred_at)}>
                       {formatRelative(event.occurred_at)}
                     </span>
-                    <span className="timeline-kind">{EVENT_LABEL[event.kind]}</span>
+                    <span className="timeline-kind">{t(EVENT_KEY[event.kind])}</span>
                     <span className="timeline-actor">{event.actor}</span>
                     <span className="timeline-text">{event.text}</span>
                   </li>
@@ -194,8 +196,8 @@ export function IncidentDetail() {
 
           {one.rca_snapshot && (
             <Panel
-              title="What the analysis said at detection"
-              subtitle="Frozen when the incident opened. The telemetry it was computed from has aged out."
+              title={t('incident.snapshot')}
+              subtitle={t('incident.snapshot.subtitle')}
             >
               {one.rca_snapshot.narrative && (
                 <p className="incident-narrative">{one.rca_snapshot.narrative}</p>
@@ -213,16 +215,16 @@ export function IncidentDetail() {
         </div>
 
         <div className="incident-side">
-          <Panel title="Postmortem" subtitle="Written by whoever was there. Empty is not an answer.">
+          <Panel title={t('incident.postmortem')} subtitle={t('incident.postmortem.subtitle')}>
             <WriteUp incident={one} writable={writable} busy={busy} onSave={patch} />
             <PostmortemExport incidentID={incidentID} />
           </Panel>
 
           {one.fingerprint && (
-            <Panel title="The alert behind it">
+            <Panel title={t('incident.alertBehind')}>
               <p className="incident-note">
-                Opened by rule #{one.alert_rule_id ?? 0}.{' '}
-                <Link to="/alerts">See what is firing</Link>.
+                {t('incident.openedByRule', { id: one.alert_rule_id ?? 0 })}{' '}
+                <Link to="/alerts">{t('incident.seeFiring')}</Link>.
               </p>
             </Panel>
           )}
@@ -243,6 +245,7 @@ function CommentBox({
   onPosted: () => void
   onError: (message: string | null) => void
 }) {
+  const t = useT()
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -255,7 +258,7 @@ function CommentBox({
       setText('')
       onPosted()
     } catch (failure) {
-      onError(failure instanceof ApiError ? failure.message : 'The comment could not be posted.')
+      onError(failure instanceof ApiError ? failure.message : t('incident.commentFailed'))
     } finally {
       setBusy(false)
     }
@@ -264,13 +267,13 @@ function CommentBox({
   return (
     <form className="incident-comment" onSubmit={(event) => void submit(event)}>
       <input
-        aria-label="Comment"
+        aria-label={t('incident.comment')}
         value={text}
         onChange={(event) => setText(event.target.value)}
-        placeholder="what you tried, and what happened"
+        placeholder={t('incident.comment.placeholder')}
       />
       <button type="submit" className="button button-primary" disabled={busy || !text.trim()}>
-        {busy ? 'Posting…' : 'Comment'}
+        {busy ? t('incident.posting') : t('incident.comment')}
       </button>
     </form>
   )
@@ -289,6 +292,7 @@ function WriteUp({
   busy: boolean
   onSave: (body: { impact?: string; root_cause?: string; lessons?: string }) => Promise<void>
 }) {
+  const t = useT()
   const [impact, setImpact] = useState(incident.impact ?? '')
   const [rootCause, setRootCause] = useState(incident.root_cause ?? '')
   const [lessons, setLessons] = useState(incident.lessons ?? '')
@@ -296,12 +300,12 @@ function WriteUp({
   if (!writable) {
     return (
       <dl className="incident-writeup-read">
-        <dt>Impact</dt>
-        <dd>{incident.impact || 'Not written yet.'}</dd>
-        <dt>Root cause</dt>
-        <dd>{incident.root_cause || 'Not written yet.'}</dd>
-        <dt>Lessons</dt>
-        <dd>{incident.lessons || 'Not written yet.'}</dd>
+        <dt>{t('incident.impact')}</dt>
+        <dd>{incident.impact || t('incident.notWritten')}</dd>
+        <dt>{t('incident.rootCause')}</dt>
+        <dd>{incident.root_cause || t('incident.notWritten')}</dd>
+        <dt>{t('incident.lessons')}</dt>
+        <dd>{incident.lessons || t('incident.notWritten')}</dd>
       </dl>
     )
   }
@@ -315,11 +319,11 @@ function WriteUp({
       }}
     >
       <label>
-        Impact
+        {t('incident.impact')}
         <textarea value={impact} onChange={(event) => setImpact(event.target.value)} rows={2} />
       </label>
       <label>
-        Root cause
+        {t('incident.rootCause')}
         <textarea
           value={rootCause}
           onChange={(event) => setRootCause(event.target.value)}
@@ -327,11 +331,11 @@ function WriteUp({
         />
       </label>
       <label>
-        Lessons and follow-ups
+        {t('incident.lessonsField')}
         <textarea value={lessons} onChange={(event) => setLessons(event.target.value)} rows={3} />
       </label>
       <button type="submit" className="button" disabled={busy}>
-        Save
+        {t('incident.save')}
       </button>
     </form>
   )
@@ -340,6 +344,7 @@ function WriteUp({
 /** The rendered document, fetched only when asked for: it is the whole
  *  timeline again, and nobody reads it during the outage. */
 function PostmortemExport({ incidentID }: { incidentID: number }) {
+  const t = useT()
   const [markdown, setMarkdown] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -359,13 +364,13 @@ function PostmortemExport({ incidentID }: { incidentID: number }) {
     <div className="incident-export">
       <div className="incidents-actions">
         <button type="button" className="button" disabled={busy} onClick={() => void load()}>
-          {busy ? 'Rendering…' : 'Preview postmortem'}
+          {busy ? t('incident.rendering') : t('incident.preview')}
         </button>
         {/* A plain link, not a fetch: the download is the same endpoint without
             ?format=json, and the browser saves it without the console holding a
             megabyte of Markdown in memory. */}
         <a className="button" href={`/api/v1/incidents/${incidentID}/postmortem`}>
-          Download
+          {t('incident.download')}
         </a>
       </div>
       {markdown && <pre className="incident-markdown">{markdown}</pre>}

@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { getAnomalies, getChanges, getIssues, getPredictions } from '../lib/api'
 import type { Anomaly, Issue, Prediction, ServiceSummary } from '../lib/api'
 import { useResource } from '../hooks/useResource'
+import { useT } from '../i18n/I18nProvider'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { EmptyState, ErrorState, Panel, Spinner } from '../ui/primitives'
 import { healthOf } from '../lib/health'
@@ -28,6 +29,7 @@ import './center.css'
  */
 
 export function IncidentCenter() {
+  const t = useT()
   const resolveWindow = useWindowResolver()
   const { range, env, refresh, services } = useQueryState()
 
@@ -69,13 +71,13 @@ export function IncidentCenter() {
 
   return (
     <div className="center-grid">
-      <Panel title="Critical services" subtitle="Failing right now, worst error rate first.">
+      <Panel title={t('center.critical')} subtitle={t('center.critical.subtitle')}>
         <PanelState
           loading={services.loading}
           error={services.error}
           reload={services.reload}
           count={critical.length}
-          empty="No service is above its error threshold in this window."
+          empty={t('center.critical.empty')}
         >
           <ul className="center-list">
             {critical.map((service) => (
@@ -86,15 +88,15 @@ export function IncidentCenter() {
       </Panel>
 
       <Panel
-        title="Recent anomalies"
-        subtitle="Detected, not declared. One detector on one series never promotes itself past medium."
+        title={t('center.anomalies')}
+        subtitle={t('center.anomalies.subtitle')}
       >
         <PanelState
           loading={anomalies.loading}
           error={anomalies.error}
           reload={anomalies.reload}
           count={(anomalies.data?.anomalies ?? []).length}
-          empty="Nothing outside its baseline in this window."
+          empty={t('center.anomalies.empty')}
         >
           <ul className="center-list">
             {(anomalies.data?.anomalies ?? []).slice(0, 8).map((anomaly) => (
@@ -108,19 +110,19 @@ export function IncidentCenter() {
       </Panel>
 
       <Panel
-        title="Potential failures"
+        title={t('center.projections')}
         // Named a projection on the panel itself, not only in the tooltip. A
         // trend line extrapolated forward is not a forecast, and a reader who
         // takes it for one will page somebody for a limit that is never
         // reached.
-        subtitle="Statistical projection: straight lines running into a ceiling, with the fit that says so."
+        subtitle={t('center.projections.subtitle')}
       >
         <PanelState
           loading={predictions.loading}
           error={predictions.error}
           reload={predictions.reload}
           count={(predictions.data?.predictions ?? []).length}
-          empty="Nothing is trending into a limit."
+          empty={t('center.projections.empty')}
         >
           <ul className="center-list">
             {(predictions.data?.predictions ?? []).slice(0, 8).map((prediction) => (
@@ -131,15 +133,15 @@ export function IncidentCenter() {
       </Panel>
 
       <Panel
-        title="Top root causes"
-        subtitle="The errors this window keeps producing, grouped by fingerprint."
+        title={t('center.causes')}
+        subtitle={t('center.causes.subtitle')}
       >
         <PanelState
           loading={issues.loading}
           error={issues.error}
           reload={issues.reload}
           count={(issues.data?.issues ?? []).length}
-          empty="No grouped errors in this window."
+          empty={t('center.causes.empty')}
         >
           <ul className="center-list">
             {(issues.data?.issues ?? []).map((issue) => (
@@ -150,15 +152,15 @@ export function IncidentCenter() {
       </Panel>
 
       <Panel
-        title="Recent deployments"
-        subtitle="What changed, so the next question is one click away."
+        title={t('center.deployments')}
+        subtitle={t('center.deployments.subtitle')}
       >
         <PanelState
           loading={deployments.loading}
           error={deployments.error}
           reload={deployments.reload}
           count={(deployments.data?.changes ?? []).length}
-          empty="Nothing was deployed in this window."
+          empty={t('center.deployments.empty')}
         >
           <ul className="center-list">
             {(deployments.data?.changes ?? []).slice(0, 8).map((change) => (
@@ -194,7 +196,8 @@ function PanelState({
   empty: string
   children: ReactNode
 }) {
-  if (loading) return <Spinner label="Reading the window" />
+  const t = useT()
+  if (loading) return <Spinner label={t('center.loading')} />
   if (error) return <ErrorState error={error} onRetry={reload} />
   if (count === 0) return <EmptyState title={empty} />
   return <>{children}</>
@@ -244,12 +247,13 @@ function AnomalyRow({ anomaly }: { anomaly: Anomaly }) {
 }
 
 function PredictionRow({ prediction }: { prediction: Prediction }) {
+  const t = useT()
   return (
     <li className="center-row">
       <span className={`severity-badge sev-${prediction.severity}`}>{prediction.severity}</span>
       <span className="center-name">{prediction.subject}</span>
       <span className="center-detail">{prediction.summary}</span>
-      <span className="center-time" title="How well a straight line fits the series">
+      <span className="center-time" title={t('center.fit.hint')}>
         r² {prediction.r_squared.toFixed(2)}
       </span>
     </li>
