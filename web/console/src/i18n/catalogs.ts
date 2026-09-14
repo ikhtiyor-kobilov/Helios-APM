@@ -76,6 +76,42 @@ const en: Catalog = {
   'empty.slos.hint':
     'An objective turns a service into a promise: how often it must succeed, over how long.',
 
+  'nav.guide': 'Guide',
+  'guide.title': 'How HELIOS works',
+  'guide.subtitle': 'What this is and how its parts fit, in the order you meet them',
+  'guide.what.title': 'What this is',
+  'guide.what.body':
+    'HELIOS is a self-hosted observability instance your services send telemetry to over OpenTelemetry. Most tools show you what changed and leave why to you; this one is built around the why, and every diagnosis it offers is arithmetic you can check — there is no model anywhere in it.',
+  'guide.signals.title': 'Four signals, four questions',
+  'guide.signals.body':
+    'A trace says where a request spent its time and which call failed. A log says what the code was saying while it did. A metric says whether this is normal for this hour. A profile says which function burned the CPU. They are stored together and joined on the service and the moment, so an answer found in one carries you to the other three.',
+  'guide.signals.link': 'Open traces',
+  'guide.window.title': 'One window, one scope',
+  'guide.window.body':
+    'The time range and the service filter at the top belong to the whole console, not to the page you are on. Narrow to the ten minutes an incident happened in, and every page you open next is already narrowed to it — which is what makes moving between them an investigation rather than eleven separate searches.',
+  'guide.map.title': 'What calls what',
+  'guide.map.body':
+    'The service map is drawn from the traces themselves rather than from a file somebody maintains, so it is what your system is actually doing right now. Edges carry their own rate, error rate and latency: a slow service and a service that is slow because of what it calls look different on it.',
+  'guide.map.link': 'Open the service map',
+  'guide.rca.title': 'Why, not just what',
+  'guide.rca.body':
+    'When something regresses, HELIOS ranks the causes and shows the numbers behind each score — the first bad event, the blast radius, the deploy it lines up with. You can disagree with a ranking and check it, because every input is on the page. An incident collects that work, and an autopsy is what it leaves behind.',
+  'guide.rca.link': 'Open incidents',
+  'guide.slo.title': 'Budgets, not thresholds',
+  'guide.slo.body':
+    'An SLO says how much failure is acceptable over a window, and the error budget is what is left of it. Burn rate answers the question a threshold cannot: at this speed, does the budget last the month? Multi-window rates are what keep a two-minute blip from paging somebody at four in the morning.',
+  'guide.slo.link': 'Open SLOs',
+  'guide.changes.title': 'What changed',
+  'guide.changes.body':
+    'Deploys, rollbacks, config edits and feature flags land on the same timeline as the telemetry, and a regression is joined to the change that preceded it automatically. Most incidents end here: something changed, and the graph bent a minute later.',
+  'guide.changes.link': 'Open changes',
+  'guide.connect.title': 'Adding and removing services',
+  'guide.connect.body':
+    'Quick setup names a service, mints a key and hands you a snippet with this instance’s endpoint already in it — twelve ways in, from a Go import to a Kubernetes DaemonSet — then watches for the first span and says what went wrong if none arrives. Removing is the same idea in reverse: the registry retires a service, which hides it and deletes nothing, and an admin can then purge one, which deletes everything it ever sent.',
+  'guide.connect.link': 'Connect a service',
+  'guide.next.title': 'When a word is unfamiliar',
+  'guide.next.body':
+    'Every number this console shows precisely has a definition, and they are all in one list — p99, burn rate, blast radius, evidence score. It is worth the five minutes before your first incident rather than during it.',
   'glossary.title': 'Glossary',
   'glossary.subtitle': 'The words this console uses precisely, in the order you meet them',
   'glossary.burnRate.term': 'Burn rate',
@@ -115,6 +151,7 @@ const en: Catalog = {
   'tour.skip': 'Skip',
   'tour.next': 'Next',
   'tour.done': 'Done',
+  'tour.guide': 'Or read how HELIOS works',
   'tour.step.services.title': 'Start with the services',
   'tour.step.services.body':
     'Every service that has sent telemetry, with its rate, its errors and its latency over the window in the top bar.',
@@ -1320,6 +1357,42 @@ const uz: Catalog = {
   'empty.slos.hint':
     'Maqsad xizmatni va’daga aylantiradi: qanchalik tez-tez va qancha muddat davomida muvaffaqiyatli ishlashi kerak.',
 
+  'nav.guide': 'Qo‘llanma',
+  'guide.title': 'HELIOS qanday ishlaydi',
+  'guide.subtitle': 'Bu nima va qismlari qanday birikadi — siz ularni uchratish tartibida',
+  'guide.what.title': 'Bu nima',
+  'guide.what.body':
+    'HELIOS — o‘z serveringizda turadigan kuzatuv nusxasi; xizmatlaringiz unga OpenTelemetry orqali telemetriya yuboradi. Ko‘pchilik vositalar nima o‘zgarganini ko‘rsatadi va nima uchunini sizga qoldiradi; bu esa aynan “nima uchun” atrofida qurilgan va u beradigan har bir tashxis siz tekshira oladigan arifmetika — ichida hech qanday model yo‘q.',
+  'guide.signals.title': 'To‘rt signal, to‘rt savol',
+  'guide.signals.body':
+    'Trace so‘rov vaqtini qayerda sarflaganini va qaysi chaqiruv yiqilganini aytadi. Log shu payt kod nima deyayotganini aytadi. Metrika bu shu soat uchun odatiymi yoki yo‘qligini aytadi. Profil qaysi funksiya protsessorni yoqqanini aytadi. Ular birga saqlanadi va xizmat hamda vaqt bo‘yicha bog‘lanadi, shuning uchun bittasidan topilgan javob sizni qolgan uchtasiga olib boradi.',
+  'guide.signals.link': 'Trace’larni ochish',
+  'guide.window.title': 'Bitta oyna, bitta qamrov',
+  'guide.window.body':
+    'Yuqoridagi vaqt oralig‘i va xizmat filtri butun konsolga tegishli, siz turgan sahifaga emas. Hodisa sodir bo‘lgan o‘n daqiqaga torayting — keyin ochgan har bir sahifangiz allaqachon o‘sha oraliqda bo‘ladi. Aynan shu narsa sahifalar orasida yurishni o‘n bitta alohida qidiruv emas, bitta tergovga aylantiradi.',
+  'guide.map.title': 'Kim kimni chaqiradi',
+  'guide.map.body':
+    'Xizmatlar xaritasi kimdir qo‘lda yuritadigan fayldan emas, trace’larning o‘zidan chiziladi — ya’ni u tizimingiz hozir aslida nima qilayotganini ko‘rsatadi. Har bir bog‘lanish o‘z tezligi, xato ulushi va kechikishini olib yuradi: sekin xizmat bilan o‘zi chaqirgan narsa tufayli sekin bo‘lgan xizmat xaritada boshqacha ko‘rinadi.',
+  'guide.map.link': 'Xizmatlar xaritasini ochish',
+  'guide.rca.title': 'Nima emas, nima uchun',
+  'guide.rca.body':
+    'Biror narsa yomonlashganda HELIOS sabablarni saralaydi va har bir bahoning ortidagi raqamlarni ko‘rsatadi — birinchi yomon hodisa, ta’sir doirasi, mos keluvchi deploy. Siz saralash bilan rozi bo‘lmasangiz, uni tekshira olasiz, chunki har bir kirish ma’lumoti sahifada turibdi. Hodisa bu ishni to‘playdi, autopsy esa undan qoladigan narsa.',
+  'guide.rca.link': 'Hodisalarni ochish',
+  'guide.slo.title': 'Chegara emas, byudjet',
+  'guide.slo.body':
+    'SLO ma’lum oraliqda qancha xatolik maqbul ekanini aytadi, xatolik byudjeti esa undan nima qolganini. Yonish tezligi chegara javob bera olmaydigan savolga javob beradi: shu sur’atda byudjet oy oxirigacha yetadimi? Ko‘p oynali tezliklar ikki daqiqalik sakrash tunda soat to‘rtda kimnidir uyg‘otmasligini ta’minlaydi.',
+  'guide.slo.link': 'SLO’larni ochish',
+  'guide.changes.title': 'Nima o‘zgardi',
+  'guide.changes.body':
+    'Deploy’lar, qaytarishlar, konfiguratsiya tahrirlari va feature flag’lar telemetriya bilan bitta vaqt chizig‘iga tushadi, yomonlashuv esa undan oldin kelgan o‘zgarishga avtomatik bog‘lanadi. Ko‘p hodisalar shu yerda tugaydi: biror narsa o‘zgardi va bir daqiqadan so‘ng grafik egildi.',
+  'guide.changes.link': 'O‘zgarishlarni ochish',
+  'guide.connect.title': 'Xizmat qo‘shish va olib tashlash',
+  'guide.connect.body':
+    'Tezkor sozlash xizmatga nom beradi, kalit yaratadi va shu nusxaning manzili allaqachon ichida bo‘lgan kod parchasini beradi — Go import’idan Kubernetes DaemonSet’gacha o‘n ikki yo‘l — so‘ng birinchi span’ni kutadi va agar u kelmasa, nima noto‘g‘ri ketganini aytadi. Olib tashlash ham xuddi shu narsaning teskarisi: reyestr xizmatni nafaqaga chiqaradi — bu uni yashiradi va hech narsani o‘chirmaydi — keyin admin uni tozalashi mumkin, bu esa u yuborgan hamma narsani o‘chiradi.',
+  'guide.connect.link': 'Xizmat ulash',
+  'guide.next.title': 'So‘z notanish bo‘lsa',
+  'guide.next.body':
+    'Bu konsol aniq ko‘rsatadigan har bir raqamning ta’rifi bor va ularning hammasi bitta ro‘yxatda — p99, yonish tezligi, ta’sir doirasi, dalil bahosi. Birinchi hodisangiz paytida emas, undan oldin besh daqiqa sarflashga arziydi.',
   'glossary.title': 'Lug‘at',
   'glossary.subtitle': 'Bu konsol aniq ma’noda ishlatadigan so‘zlar — siz ularni uchratish tartibida',
   'glossary.burnRate.term': 'Sarflash tezligi',
@@ -1359,6 +1432,7 @@ const uz: Catalog = {
   'tour.skip': 'O‘tkazib yuborish',
   'tour.next': 'Keyingisi',
   'tour.done': 'Tayyor',
+  'tour.guide': 'Yoki HELIOS qanday ishlashini o‘qing',
   'tour.step.services.title': 'Xizmatlardan boshlang',
   'tour.step.services.body':
     'Telemetriya yuborgan har bir xizmat: yuqoridagi oynada tezligi, xatolari va kechikishi bilan.',
@@ -2574,6 +2648,42 @@ const ru: Catalog = {
   'empty.slos.hint':
     'Цель превращает сервис в обещание: как часто он должен отвечать успешно и на каком горизонте.',
 
+  'nav.guide': 'Руководство',
+  'guide.title': 'Как работает HELIOS',
+  'guide.subtitle': 'Что это такое и как складываются его части, в том порядке, в каком вы их встречаете',
+  'guide.what.title': 'Что это',
+  'guide.what.body':
+    'HELIOS — это инстанс наблюдаемости на вашем сервере, куда ваши сервисы шлют телеметрию по OpenTelemetry. Большинство инструментов показывают, что изменилось, и оставляют «почему» вам; этот построен вокруг «почему», и каждый его вывод — арифметика, которую можно проверить: никакой модели внутри нет.',
+  'guide.signals.title': 'Четыре сигнала, четыре вопроса',
+  'guide.signals.body':
+    'Трейс говорит, где запрос провёл время и какой вызов упал. Лог говорит, что при этом сообщал код. Метрика говорит, нормально ли это для данного часа. Профиль говорит, какая функция сожгла процессор. Они хранятся вместе и связаны по сервису и моменту, поэтому ответ, найденный в одном, ведёт к остальным трём.',
+  'guide.signals.link': 'Открыть трейсы',
+  'guide.window.title': 'Одно окно, один охват',
+  'guide.window.body':
+    'Временной диапазон и фильтр сервисов наверху принадлежат всей консоли, а не той странице, где вы находитесь. Сузьте до десяти минут, в которые произошёл инцидент, — и каждая следующая открытая страница уже сужена до них. Именно это превращает переходы между страницами в расследование, а не в одиннадцать отдельных поисков.',
+  'guide.map.title': 'Кто кого вызывает',
+  'guide.map.body':
+    'Карта сервисов рисуется из самих трейсов, а не из файла, который кто-то ведёт вручную, — то есть это то, что ваша система делает прямо сейчас. У каждого ребра свои частота, доля ошибок и задержка: медленный сервис и сервис, медленный из-за того, что он вызывает, выглядят на ней по-разному.',
+  'guide.map.link': 'Открыть карту сервисов',
+  'guide.rca.title': 'Почему, а не только что',
+  'guide.rca.body':
+    'Когда что-то деградирует, HELIOS ранжирует причины и показывает числа за каждой оценкой — первое плохое событие, радиус поражения, деплой, с которым это совпадает. С ранжированием можно не согласиться и проверить его, потому что все исходные данные на странице. Инцидент собирает эту работу, а autopsy — то, что от неё остаётся.',
+  'guide.rca.link': 'Открыть инциденты',
+  'guide.slo.title': 'Бюджеты, а не пороги',
+  'guide.slo.body':
+    'SLO говорит, сколько отказов допустимо на окне, а бюджет ошибок — сколько от него осталось. Скорость сжигания отвечает на вопрос, на который порог ответить не может: при такой скорости хватит ли бюджета до конца месяца? Многооконные скорости — это то, что не даёт двухминутному всплеску поднять кого-то в четыре утра.',
+  'guide.slo.link': 'Открыть SLO',
+  'guide.changes.title': 'Что изменилось',
+  'guide.changes.body':
+    'Деплои, откаты, правки конфигурации и фиче-флаги ложатся на ту же временную шкалу, что и телеметрия, а деградация автоматически связывается с предшествовавшим изменением. Большинство инцидентов заканчивается здесь: что-то изменили, и через минуту график согнулся.',
+  'guide.changes.link': 'Открыть изменения',
+  'guide.connect.title': 'Как добавить и убрать сервис',
+  'guide.connect.body':
+    'Быстрая настройка даёт сервису имя, выпускает ключ и выдаёт сниппет, в котором адрес этого инстанса уже подставлен, — двенадцать способов, от импорта в Go до Kubernetes DaemonSet, — затем ждёт первый спан и говорит, что пошло не так, если он не пришёл. Удаление устроено так же, но наоборот: реестр выводит сервис — это его скрывает и ничего не удаляет, — после чего администратор может удалить данные, и тогда исчезает всё, что сервис когда-либо прислал.',
+  'guide.connect.link': 'Подключить сервис',
+  'guide.next.title': 'Если слово незнакомо',
+  'guide.next.body':
+    'У каждого числа, которое эта консоль показывает точно, есть определение, и все они в одном списке — p99, скорость сжигания, радиус поражения, оценка доказательности. Эти пять минут лучше потратить до первого инцидента, а не во время него.',
   'glossary.title': 'Глоссарий',
   'glossary.subtitle': 'Слова, которые эта консоль употребляет точно, в том порядке, в каком вы их встречаете',
   'glossary.burnRate.term': 'Скорость расхода',
@@ -2613,6 +2723,7 @@ const ru: Catalog = {
   'tour.skip': 'Пропустить',
   'tour.next': 'Дальше',
   'tour.done': 'Готово',
+  'tour.guide': 'Или прочитайте, как работает HELIOS',
   'tour.step.services.title': 'Начните с сервисов',
   'tour.step.services.body':
     'Каждый сервис, приславший телеметрию, со своей нагрузкой, ошибками и задержкой за окно из верхней панели.',

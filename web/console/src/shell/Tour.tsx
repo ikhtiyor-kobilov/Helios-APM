@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router'
 
 import { useI18n } from '../i18n/I18nProvider'
 import { useDialog } from '../ui/useDialog'
@@ -80,6 +81,17 @@ export function Tour() {
         </p>
         <h2 className="tour__title">{t(`tour.step.${id}.title`)}</h2>
         <p className="tour__body">{t(`tour.step.${id}.body`)}</p>
+        {/* The tour is shown once and then gone. The last card is therefore
+            the only place it can hand the reader something that stays, which
+            is the guide: the same four subjects at length, on a URL they can
+            send to whoever joins the rota next. */}
+        {last && (
+          <p className="tour__more">
+            <Link to="/guide" onClick={finish}>
+              {t('tour.guide')}
+            </Link>
+          </p>
+        )}
         <div className="tour__actions">
           <button type="button" className="button" onClick={finish}>
             {t('tour.skip')}

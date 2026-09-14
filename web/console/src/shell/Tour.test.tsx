@@ -1,19 +1,29 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 
 import { I18nProvider } from '../i18n/I18nProvider'
 import { Tour } from './Tour'
 
 afterEach(() => window.localStorage.clear())
 
+// A router, because the last card offers the guide. The tour is mounted inside
+// the shell's router in the app, so rendering it without one here was testing
+// a tree the console never builds.
+function renderTour(locale: 'en' | 'uz' | 'ru' = 'en') {
+  return render(
+    <MemoryRouter>
+      <I18nProvider initial={locale}>
+        <Tour />
+      </I18nProvider>
+    </MemoryRouter>,
+  )
+}
+
 describe('Tour', () => {
   it('walks four steps and never comes back once finished', async () => {
-    const { unmount } = render(
-      <I18nProvider initial="en">
-        <Tour />
-      </I18nProvider>,
-    )
+    const { unmount } = renderTour()
 
     expect(await screen.findByText('1 / 4')).toBeInTheDocument()
     for (const _ of [1, 2, 3]) {
@@ -23,37 +33,21 @@ describe('Tour', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
     unmount()
-    render(
-      <I18nProvider initial="en">
-        <Tour />
-      </I18nProvider>,
-    )
+    renderTour()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('takes skip as an answer, not as "ask again next time"', async () => {
-    const { unmount } = render(
-      <I18nProvider initial="en">
-        <Tour />
-      </I18nProvider>,
-    )
+    const { unmount } = renderTour()
     await userEvent.click(await screen.findByRole('button', { name: 'Skip' }))
     unmount()
 
-    render(
-      <I18nProvider initial="en">
-        <Tour />
-      </I18nProvider>,
-    )
+    renderTour()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('speaks the reader’s language', async () => {
-    render(
-      <I18nProvider initial="uz">
-        <Tour />
-      </I18nProvider>,
-    )
+    renderTour('uz')
     expect(await screen.findByText('Xizmatlardan boshlang')).toBeInTheDocument()
   })
 
@@ -65,11 +59,7 @@ describe('Tour', () => {
    * could Tab straight behind.
    */
   it('takes Escape as an answer', async () => {
-    const { unmount } = render(
-      <I18nProvider initial="en">
-        <Tour />
-      </I18nProvider>,
-    )
+    const { unmount } = renderTour()
     await screen.findByRole('dialog')
 
     await userEvent.keyboard('{Escape}')
@@ -78,20 +68,12 @@ describe('Tour', () => {
     // And it is an answer, not a postponement: a tour dismissed on purpose
     // that comes back next time is the same tour nobody wanted.
     unmount()
-    render(
-      <I18nProvider initial="en">
-        <Tour />
-      </I18nProvider>,
-    )
+    renderTour()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('moves the focus into itself and keeps it there', async () => {
-    render(
-      <I18nProvider initial="en">
-        <Tour />
-      </I18nProvider>,
-    )
+    renderTour()
     const dialog = await screen.findByRole('dialog')
     expect(dialog.contains(document.activeElement)).toBe(true)
 

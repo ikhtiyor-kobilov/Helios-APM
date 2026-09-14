@@ -43,3 +43,11 @@
   justify-content: flex-end;
   gap: var(--sp-2);
 }
+
+/* The one thing the last card leaves behind. Above the buttons rather than
+   beside them: it is not a third answer to "next or skip", it is where to go
+   after either. */
+.tour__more {
+  margin: 0 0 var(--sp-3);
+  font-size: var(--text-base);
+}
