@@ -66,6 +66,22 @@ type Registry interface {
 	Registry(ctx context.Context, environment string) ([]model.ServiceRegistryEntry, error)
 	RegistryEntry(ctx context.Context, service, environment string) (model.ServiceRegistryEntry, error)
 	UpdateRegistryEntry(ctx context.Context, service, environment string, p model.RegistryPatch) (model.ServiceRegistryEntry, error)
+	// SetRegistryRetired takes a service out of the console, or puts it back.
+	SetRegistryRetired(ctx context.Context, service, environment string, retired bool) (model.ServiceRegistryEntry, error)
+	// DeleteRegistryEntry removes the row outright. The last step of a purge.
+	DeleteRegistryEntry(ctx context.Context, service, environment string) error
+	// RetiredServices names what a telemetry-side list must leave out.
+	RetiredServices(ctx context.Context, environment string) ([]string, error)
+}
+
+// Purger deletes one service's telemetry. Optional, and separate from Retention
+// even though both write to ClickHouse: retention rewrites a TTL and takes
+// effect at the next merge, while this is the one call in the API that deletes
+// rows somebody asked for by name. Without it the purge route is not
+// registered, so an instance with no span store cannot offer half of it.
+type Purger interface {
+	PurgeService(ctx context.Context, service, environment string) ([]string, error)
+	PurgeTables() []string
 }
 
 // Settings reads and writes the instance settings row. Optional.
@@ -82,8 +98,9 @@ type IngestEvents interface {
 }
 
 // Retention pushes a retention policy into the span store's TTLs. Optional,
-// and separate from Store because it is the only write the API makes to
-// ClickHouse.
+// and separate from Store because Store reads and this writes. Purger is the
+// other write, and the two are kept apart: this one changes a policy, that one
+// deletes rows.
 type Retention interface {
 	ApplyRetention(ctx context.Context, policy model.RetentionPolicy) error
 	RetentionTables() []string
@@ -260,6 +277,7 @@ type Options struct {
 	Settings     Settings
 	IngestEvents IngestEvents
 	Retention    Retention
+	Purge        Purger
 	Alerts       Alerts
 	Notifier     Notifier
 	Incidents    Incidents
@@ -322,6 +340,7 @@ type Server struct {
 	auth          *auth.Authenticator
 	directory     auth.Directory
 	registry      Registry
+	purge         Purger
 	settings      Settings
 	ingestEvents  IngestEvents
 	retention     Retention
@@ -375,6 +394,7 @@ func NewServer(opts Options) (*Server, error) {
 		auth:          opts.Auth,
 		directory:     opts.Directory,
 		registry:      opts.Registry,
+		purge:         opts.Purge,
 		settings:      opts.Settings,
 		ingestEvents:  opts.IngestEvents,
 		retention:     opts.Retention,

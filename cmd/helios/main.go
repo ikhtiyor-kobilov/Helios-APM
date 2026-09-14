@@ -350,10 +350,11 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		Audit:       auditSink,
 		Registry:    registry,
 		Settings:    settings,
-		// Retention is the only write the API makes to the span store, so it
-		// is handed the same Queries the reads go through rather than a second
-		// connection nobody would think to configure.
+		// Retention and Purge are the two writes the API makes to the span
+		// store, so both are handed the same Queries the reads go through
+		// rather than a second connection nobody would think to configure.
 		Retention:    queries,
+		Purge:        queries,
 		IngestEvents: ingestEvents,
 		Alerts:       alerts,
 		Incidents:    apiIncidents(incidentStore),

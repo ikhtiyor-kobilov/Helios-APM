@@ -30,6 +30,11 @@ const (
 
 	PermServicesRead  Permission = "services:read"
 	PermServicesWrite Permission = "services:write"
+	// PermServicesPurge is separate from services:write because the two are
+	// different kinds of act. Retiring a service hides a row and can be undone
+	// by the person who did it; purging deletes every span, log, metric and
+	// profile it ever sent, and no role below admin gets to make that call.
+	PermServicesPurge Permission = "services:purge"
 
 	PermSLORead  Permission = "slo:read"
 	PermSLOWrite Permission = "slo:write"
@@ -87,6 +92,7 @@ var (
 		PermIngestWrite,
 	)
 	adminPerms = extend(editorPerms,
+		PermServicesPurge,
 		PermUsersRead, PermUsersWrite,
 		PermAPIKeysRead, PermAPIKeysWrite,
 		PermTeamsWrite, PermChannelsWrite,

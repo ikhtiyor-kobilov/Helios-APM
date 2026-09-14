@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/helios-io/helios/internal/model"
@@ -39,6 +40,10 @@ func (s *Server) handleServices(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	services, err = s.withoutRetired(r.Context(), services, filter.Environment)
+	if err != nil {
+		return err
+	}
 	if services == nil {
 		services = []model.ServiceSummary{}
 	}
@@ -48,6 +53,42 @@ func (s *Server) handleServices(w http.ResponseWriter, r *http.Request) error {
 		Services []model.ServiceSummary `json:"services"`
 	}{filter.Range, services})
 	return nil
+}
+
+// withoutRetired drops the services somebody has taken out of the console.
+//
+// The list comes from the span store, which holds telemetry and knows nothing
+// about a decision recorded in the registry; without this, retiring a service
+// would leave it on the one screen everybody opens. It is a filter here rather
+// than a predicate in the query because the two live in different databases.
+//
+// With no registry there is nothing to retire, and the list is what the span
+// store said.
+func (s *Server) withoutRetired(ctx context.Context, services []model.ServiceSummary, environment string) ([]model.ServiceSummary, error) {
+	if s.registry == nil || len(services) == 0 {
+		return services, nil
+	}
+
+	retired, err := s.registry.RetiredServices(ctx, environment)
+	if err != nil {
+		return nil, err
+	}
+	if len(retired) == 0 {
+		return services, nil
+	}
+
+	hidden := make(map[string]struct{}, len(retired))
+	for _, name := range retired {
+		hidden[name] = struct{}{}
+	}
+
+	live := make([]model.ServiceSummary, 0, len(services))
+	for _, service := range services {
+		if _, ok := hidden[service.Name]; !ok {
+			live = append(live, service)
+		}
+	}
+	return live, nil
 }
 
 // handleService returns one service with its operations and neighbours.

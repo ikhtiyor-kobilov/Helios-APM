@@ -61,6 +61,10 @@ var (
 		PermAlertsWrite, PermAlertsAck, PermIncidentsWrite,
 		PermIngestWrite,
 	)
+	// PermServicesPurge is missing from every scope on purpose, next to
+	// PermOwnerTransfer and for the same reason: deleting every signal a
+	// service ever sent is not a decision a key left in a CI job should be able
+	// to make on its own.
 	adminScopePerms = extend(writeScopePerms,
 		PermUsersRead, PermUsersWrite,
 		PermAPIKeysRead, PermAPIKeysWrite,
