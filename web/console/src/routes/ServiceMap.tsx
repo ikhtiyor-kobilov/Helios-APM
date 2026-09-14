@@ -6,10 +6,14 @@ import type { Topology } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { buildModel } from '../map/scene'
+import type { ColorMode } from '../map/scene'
+import { applyFilters } from '../map/filters'
 import { ServiceMapCanvas } from '../map/ServiceMapCanvas'
 import type { NodeMark } from '../map/ServiceMapCanvas'
 import { MapDetail } from '../map/MapDetail'
 import { useOverlays } from '../map/useOverlays'
+import { MapRoster } from '../map/MapRoster'
+import { Select } from '../ui/Select'
 import { EmptyState, ErrorState, Spinner } from '../ui/primitives'
 import { HEALTH_KEY, HEALTH_VAR } from '../lib/health'
 import { useT } from '../i18n/I18nProvider'
@@ -34,32 +38,67 @@ export function ServiceMap() {
   const { search } = useLocation()
   const [fitToken, setFitToken] = useState(0)
 
+  /* The filters live in the URL next to the window and the selection, for the
+     same reason the selection does: "payment's neighbourhood, last hour,
+     coloured by what changed" should be one link rather than a set of
+     instructions. */
+  const query = params.get('q') ?? ''
+  const unhealthyOnly = params.get('unhealthy') === '1'
+  const colorMode: ColorMode = params.get('colour') === 'change' ? 'change' : 'health'
+
+  const setParam = useCallback(
+    (key: string, value: string) => {
+      setParams(
+        (previous) => {
+          const next = new URLSearchParams(previous)
+          if (value) next.set(key, value)
+          else next.delete(key)
+          return next
+        },
+        { replace: true },
+      )
+    },
+    [setParams],
+  )
+
   const topology = useResource<Topology>(
     (signal) => getTopology(resolveWindow(), signal),
     [range.id, env],
     refresh.ms,
   )
 
+  const selectedName = params.get('service')
+
+  const visible = useMemo(
+    () =>
+      topology.data
+        ? applyFilters(topology.data, { query, unhealthyOnly, keep: selectedName })
+        : null,
+    [topology.data, query, unhealthyOnly, selectedName],
+  )
+
   // Rebuilt only when the set of nodes and edges actually changes: a poll that
   // returns the same graph with new numbers must not restart the simulation
-  // and throw the layout away.
+  // and throw the layout away. A filter does change the set, and relaying out
+  // what is left is the point of applying one.
   const shape = useMemo(() => {
-    if (!topology.data) return ''
-    const nodes = topology.data.nodes.map((n) => n.name).sort()
-    const edges = topology.data.edges.map((e) => `${e.client}>${e.server}`).sort()
+    if (!visible) return ''
+    const nodes = visible.nodes.map((n) => n.name).sort()
+    const edges = visible.edges.map((e) => `${e.client}>${e.server}`).sort()
     return `${nodes.join(',')}|${edges.join(',')}`
-  }, [topology.data])
+  }, [visible])
 
   const model = useMemo(
-    () => (topology.data ? buildModel(topology.data) : null),
+    () => (visible ? buildModel(visible, colorMode) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [shape],
   )
 
-  // The numbers do change on every poll, so refresh the view models in place.
+  // The numbers do change on every poll, and so does the colour when the mode
+  // is switched, so refresh the view models in place rather than relaying out.
   useEffect(() => {
-    if (!model || !topology.data) return
-    const fresh = buildModel(topology.data)
+    if (!model || !visible) return
+    const fresh = buildModel(visible, colorMode)
     for (const [name, view] of fresh.nodes) {
       const existing = model.nodes.get(name)
       if (existing) {
@@ -69,8 +108,8 @@ export function ServiceMap() {
         existing.radius = view.radius
       }
     }
-    model.edges = topology.data.edges
-  }, [model, topology.data])
+    model.edges = visible.edges
+  }, [model, visible, colorMode])
 
   const overlays = useOverlays(refresh.ms)
 
@@ -86,7 +125,7 @@ export function ServiceMap() {
     return out
   }, [overlays])
 
-  const selected = params.get('service')
+  const selected = selectedName
 
   const select = useCallback(
     (name: string | null) => {
@@ -118,8 +157,8 @@ export function ServiceMap() {
           <ErrorState error={topology.error} onRetry={topology.reload} />
         ) : !model || model.order.length === 0 ? (
           <EmptyState
-            title={t('map.empty.title')}
-            hint={t('map.empty.hint')}
+            title={query || unhealthyOnly ? t('map.filter.none') : t('map.empty.title')}
+            hint={query || unhealthyOnly ? t('map.roster.hint') : t('map.empty.hint')}
           />
         ) : (
           <ServiceMapCanvas
@@ -143,6 +182,38 @@ export function ServiceMap() {
           <span className="legend-note">{t('map.legend.marks')}</span>
         </div>
 
+        <div className="map-overlay map-filters">
+          <input
+            type="search"
+            value={query}
+            placeholder={t('map.filter.search')}
+            aria-label={t('map.filter.search')}
+            onChange={(event) => setParam('q', event.target.value)}
+          />
+          <label className="map-filter-check">
+            <input
+              type="checkbox"
+              checked={unhealthyOnly}
+              onChange={(event) => setParam('unhealthy', event.target.checked ? '1' : '')}
+            />
+            {t('map.filter.unhealthy')}
+          </label>
+          <Select
+            label={t('map.filter.colour')}
+            value={colorMode}
+            onChange={(value) => setParam('colour', value === 'change' ? 'change' : '')}
+            options={[
+              { value: 'health', label: t('map.filter.colour.health') },
+              { value: 'change', label: t('map.filter.colour.change') },
+            ]}
+          />
+          {topology.data && model && model.order.length !== topology.data.nodes.length && (
+            <span className="map-hint">
+              {t('map.filter.hidden', { shown: model.order.length, total: topology.data.nodes.length })}
+            </span>
+          )}
+        </div>
+
         <div className="map-overlay map-controls">
           {/* `token`, not `t`: `t` is the translate function in this scope now. */}
           <button type="button" className="button" onClick={() => setFitToken((token) => token + 1)}>
@@ -164,6 +235,9 @@ export function ServiceMap() {
           nodes={model?.order.length ?? 0}
           edges={model?.edges.length ?? 0}
         />
+        {/* Only when nothing is selected: "which of these should I be looking
+            at" is the question the panel is otherwise not answering. */}
+        {!detail && model && <MapRoster model={model} overlays={overlays} onSelect={select} />}
       </aside>
     </div>
   )

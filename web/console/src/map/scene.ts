@@ -10,14 +10,22 @@
 import type { Topology, TopologyEdge, TopologyNode } from '../lib/api'
 import { HEALTH_RGB, healthOf } from '../lib/health'
 import type { Health } from '../lib/health'
+import { changeHealthOf } from './filters'
 import { ForceLayout } from './layout'
 import type { ForceEdge, ForceNode } from './layout'
 
 export const MIN_NODE_RADIUS = 16
 export const MAX_NODE_RADIUS = 42
 
+/** What the node's colour is saying. `health` is how it is; `change` is how
+ *  much worse it is than the window before, which is what finds the service
+ *  that has just started failing rather than the one that always does. */
+export type ColorMode = 'health' | 'change'
+
 export interface MapNode {
   node: TopologyNode
+  /** Always the real health, whatever the colour is showing: the badge in the
+   *  detail panel must not change meaning with a dropdown on the map. */
   health: Health
   radius: number
   color: [number, number, number]
@@ -33,7 +41,7 @@ export interface MapModel {
   maxEdgeCalls: number
 }
 
-export function buildModel(topology: Topology): MapModel {
+export function buildModel(topology: Topology, mode: ColorMode = 'health'): MapModel {
   const maxCalls = Math.max(1, ...topology.nodes.map((node) => node.calls))
   const maxEdgeCalls = Math.max(1, ...topology.edges.map((edge) => edge.calls))
 
@@ -43,7 +51,8 @@ export function buildModel(topology: Topology): MapModel {
   for (const node of topology.nodes) {
     const health = healthOf(node)
     const radius = radiusFor(node.calls, maxCalls, node.kind)
-    nodes.set(node.name, { node, health, radius, color: HEALTH_RGB[health] })
+    const shown = mode === 'change' ? changeHealthOf(node) : health
+    nodes.set(node.name, { node, health, radius, color: HEALTH_RGB[shown] })
     forceNodes.push({ id: node.name, radius })
   }
 
