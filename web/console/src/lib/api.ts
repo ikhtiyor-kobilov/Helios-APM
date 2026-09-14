@@ -705,6 +705,20 @@ export interface RegistryEntry {
   runbook_url: string
   first_seen_at: string
   last_seen_at: string
+  /** When somebody took this service out of the console. Absent is the normal
+   *  case. A retired entry keeps everything else it had, `last_seen_at`
+   *  included — which is what lets the registry show "retired, and still
+   *  sending" rather than pretending the service stopped. */
+  retired_at?: string
+}
+
+export interface PurgeResult {
+  service: string
+  environment: string
+  /** The tables a delete was issued against. The deletes are background
+   *  mutations, so this is what was asked, not what is already gone. */
+  purged: string[] | null
+  pending: boolean
 }
 
 export function getTeams(signal?: AbortSignal): Promise<{ teams: Team[] | null }> {
@@ -812,13 +826,48 @@ export function saveSettings(settings: InstanceSettings): Promise<SettingsRespon
 }
 
 export function getRegistry(
-  env?: string,
-  signal?: AbortSignal,
+  options: { env?: string; includeRetired?: boolean; signal?: AbortSignal } = {},
 ): Promise<{ services: RegistryEntry[] | null }> {
   return apiGet<{ services: RegistryEntry[] | null }>('/registry', {
-    params: { env },
-    ...(signal ? { signal } : {}),
+    // The flag is sent only when it is on: the API reads its presence, and an
+    // `include_retired=0` would switch retired services back on.
+    params: { env: options.env, ...(options.includeRetired ? { include_retired: '1' } : {}) },
+    ...(options.signal ? { signal: options.signal } : {}),
   })
+}
+
+/** Hides a service. Nothing is deleted and `restoreService` undoes it. */
+export function retireService(service: string, environment?: string): Promise<RegistryEntry> {
+  return apiDelete<RegistryEntry>(`/registry/${encodeURIComponent(service)}${envQuery(environment)}`)
+}
+
+export function restoreService(service: string, environment?: string): Promise<RegistryEntry> {
+  return apiPost<RegistryEntry>(
+    `/registry/${encodeURIComponent(service)}/restore${envQuery(environment)}`,
+    null,
+  )
+}
+
+/** Deletes a retired service's telemetry and then its registry row.
+ *
+ *  `confirm` has to repeat the service name — the API refuses the call
+ *  otherwise, so the typed name is a requirement rather than a nicety the
+ *  console could decide to skip. */
+export function purgeService(
+  service: string,
+  input: { environment?: string; confirm: string },
+): Promise<PurgeResult> {
+  return apiPost<PurgeResult>(`/registry/${encodeURIComponent(service)}/purge`, {
+    environment: input.environment ?? '',
+    confirm: input.confirm,
+  })
+}
+
+/** `?env=` for the two lifecycle calls, which take it in the URL rather than in
+ *  a body — DELETE has none, and restore's body would then be the only place
+ *  the pair disagreed. */
+function envQuery(environment?: string): string {
+  return environment ? `?env=${encodeURIComponent(environment)}` : ''
 }
 
 export function updateRegistryEntry(
