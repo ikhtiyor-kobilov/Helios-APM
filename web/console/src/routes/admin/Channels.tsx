@@ -13,6 +13,7 @@ import {
 import type { DeliveryReceipt, NotificationChannel } from '../../lib/api'
 import { formatRelative } from '../../lib/format'
 import './admin.css'
+import { useT } from '../../i18n/I18nProvider'
 
 /*
  * Notification channels, and the receipts that prove they work.
@@ -32,7 +33,7 @@ const SECRET_MARK = '•••••'
 
 interface Field {
   key: string
-  label: string
+  labelKey: string
   placeholder?: string
   secret?: boolean
 }
@@ -40,31 +41,39 @@ interface Field {
 /** The config each kind needs, in the order somebody fills it in. The keys are
  *  the ones `internal/notify` reads; a name containing token/secret/password/key
  *  is redacted by the server, which is why Slack's is `webhook_secret_url`. */
+/* The labels are catalogue keys; the placeholders are examples of the value
+   itself — a hostname, a chat id — and stay as they are in every language. */
 const FIELDS: Record<NotificationChannel['kind'], Field[]> = {
   telegram: [
-    { key: 'bot_token', label: 'Bot token', placeholder: '123456:ABC…', secret: true },
-    { key: 'chat_id', label: 'Chat ID', placeholder: '-1001234567890' },
+    { key: 'bot_token', labelKey: 'channels.field.botToken', placeholder: '123456:ABC…', secret: true },
+    { key: 'chat_id', labelKey: 'channels.field.chatId', placeholder: '-1001234567890' },
   ],
   webhook: [
-    { key: 'url', label: 'URL', placeholder: 'https://example.com/hooks/helios' },
-    { key: 'secret', label: 'Shared secret', secret: true },
+    { key: 'url', labelKey: 'channels.field.url', placeholder: 'https://example.com/hooks/helios' },
+    { key: 'secret', labelKey: 'channels.field.secret', secret: true },
   ],
   slack: [
-    { key: 'webhook_secret_url', label: 'Incoming webhook URL', placeholder: 'https://hooks.slack.com/…', secret: true },
+    {
+      key: 'webhook_secret_url',
+      labelKey: 'channels.field.webhook',
+      placeholder: 'https://hooks.slack.com/…',
+      secret: true,
+    },
   ],
   email: [
-    { key: 'host', label: 'SMTP host', placeholder: 'smtp.example.com' },
-    { key: 'port', label: 'Port', placeholder: '587' },
-    { key: 'from', label: 'From', placeholder: 'helios@example.com' },
-    { key: 'to', label: 'To', placeholder: 'oncall@example.com' },
-    { key: 'username', label: 'Username' },
-    { key: 'password', label: 'Password', secret: true },
+    { key: 'host', labelKey: 'channels.field.host', placeholder: 'smtp.example.com' },
+    { key: 'port', labelKey: 'channels.field.port', placeholder: '587' },
+    { key: 'from', labelKey: 'channels.field.from', placeholder: 'helios@example.com' },
+    { key: 'to', labelKey: 'channels.field.to', placeholder: 'oncall@example.com' },
+    { key: 'username', labelKey: 'channels.field.username' },
+    { key: 'password', labelKey: 'channels.field.password', secret: true },
   ],
 }
 
 const KINDS = Object.keys(FIELDS) as NotificationChannel['kind'][]
 
 export function Channels() {
+  const t = useT()
   const [channels, setChannels] = useState<NotificationChannel[]>([])
   const [deliveries, setDeliveries] = useState<DeliveryReceipt[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -83,7 +92,7 @@ export function Channels() {
       setDeliveries(deliveryResponse.deliveries ?? [])
       setError(null)
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'The channels could not be read.')
+      setError(failure instanceof ApiError ? failure.message : t('channels.error.read'))
     }
   }, [])
 
@@ -109,7 +118,7 @@ export function Channels() {
       setError(null)
       await load()
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'The channel could not be saved.')
+      setError(failure instanceof ApiError ? failure.message : t('channels.error.save'))
     } finally {
       setBusy(false)
     }
@@ -130,7 +139,7 @@ export function Channels() {
       if (editing === channel.id) reset()
       await load()
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'The channel could not be deleted.')
+      setError(failure instanceof ApiError ? failure.message : t('channels.error.delete'))
     }
   }
 
@@ -144,7 +153,7 @@ export function Channels() {
     } catch (failure) {
       // The failure is the point of the button: it says what is wrong now,
       // rather than during the incident.
-      setError(failure instanceof ApiError ? failure.message : 'The test message could not be sent.')
+      setError(failure instanceof ApiError ? failure.message : t('channels.error.test'))
     }
   }
 
@@ -170,13 +179,13 @@ export function Channels() {
       <form className="admin-form admin-form-wide" onSubmit={(event) => void submit(event)}>
         <input
           required
-          placeholder="name"
-          aria-label="Channel name"
+          placeholder={t('channels.name.placeholder')}
+          aria-label={t('channels.name')}
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
         <select
-          aria-label="Channel kind"
+          aria-label={t('channels.kind')}
           value={kind}
           onChange={(event) => {
             setKind(event.target.value as NotificationChannel['kind'])
@@ -194,35 +203,35 @@ export function Channels() {
           <input
             key={field.key}
             type={field.secret && config[field.key] !== SECRET_MARK ? 'password' : 'text'}
-            aria-label={field.label}
-            placeholder={field.placeholder ?? field.label}
+            aria-label={t(field.labelKey)}
+            placeholder={field.placeholder ?? t(field.labelKey)}
             value={config[field.key] ?? ''}
             onChange={(event) => setConfig({ ...config, [field.key]: event.target.value })}
           />
         ))}
 
         <button className="button button-primary" type="submit" disabled={busy}>
-          {busy ? 'Saving…' : editing === null ? 'Add channel' : 'Save channel'}
+          {busy ? t('settings.saving') : editing === null ? t('channels.add') : t('channels.save')}
         </button>
         {editing !== null && (
           <button type="button" className="button" onClick={reset}>
-            Cancel
+            {t('incidents.cancel')}
           </button>
         )}
       </form>
 
       {channels.length === 0 ? (
-        <p className="admin-empty">No channels yet, so a firing rule has nowhere to go.</p>
+        <p className="admin-empty">{t('channels.empty')}</p>
       ) : (
         <table className="admin-table">
           <thead>
             <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Kind</th>
-              <th scope="col">Destination</th>
-              <th scope="col">Last delivery</th>
+              <th scope="col">{t('admin.column.name')}</th>
+              <th scope="col">{t('rules.column.kind')}</th>
+              <th scope="col">{t('channels.column.destination')}</th>
+              <th scope="col">{t('channels.column.lastDelivery')}</th>
               <th scope="col">
-                <span className="visually-hidden">Actions</span>
+                <span className="visually-hidden">{t('admin.actions')}</span>
               </th>
             </tr>
           </thead>
@@ -232,16 +241,16 @@ export function Channels() {
                 <td>{channel.name}</td>
                 <td>{channel.kind}</td>
                 <td className="admin-faint">{describeDestination(channel)}</td>
-                <td>{describeLastDelivery(channel.id, deliveries)}</td>
+                <td>{describeLastDelivery(t, channel.id, deliveries)}</td>
                 <td className="admin-actions">
                   <button type="button" className="button" onClick={() => void sendTest(channel)}>
-                    Send test
+                    {t('channels.sendTest')}
                   </button>
                   <button type="button" className="button" onClick={() => edit(channel)}>
-                    Edit
+                    {t('rules.edit')}
                   </button>
                   <button type="button" className="button" onClick={() => void remove(channel)}>
-                    Delete
+                    {t('admin.delete')}
                   </button>
                 </td>
               </tr>
@@ -250,23 +259,20 @@ export function Channels() {
         </table>
       )}
 
-      <h2 className="admin-subhead">Recent deliveries</h2>
-      <p className="admin-note">
-        One row per attempt, with the error if there was one. A notification that
-        failed silently is indistinguishable from one nobody read.
-      </p>
+      <h2 className="admin-subhead">{t('channels.deliveries')}</h2>
+      <p className="admin-note">{t('channels.deliveries.note')}</p>
       {deliveries.length === 0 ? (
-        <p className="admin-empty">Nothing has been delivered yet.</p>
+        <p className="admin-empty">{t('channels.deliveries.empty')}</p>
       ) : (
         <table className="admin-table">
           <thead>
             <tr>
-              <th scope="col">When</th>
-              <th scope="col">Channel</th>
-              <th scope="col">Notification</th>
-              <th scope="col">Status</th>
-              <th scope="col">Attempts</th>
-              <th scope="col">Error</th>
+              <th scope="col">{t('admin.column.when')}</th>
+              <th scope="col">{t('channels.kind')}</th>
+              <th scope="col">{t('channels.column.notification')}</th>
+              <th scope="col">{t('admin.column.status')}</th>
+              <th scope="col">{t('channels.column.attempts')}</th>
+              <th scope="col">{t('channels.column.error')}</th>
             </tr>
           </thead>
           <tbody>
@@ -308,8 +314,12 @@ export function describeDestination(channel: NotificationChannel): string {
   }
 }
 
-function describeLastDelivery(channelId: number, deliveries: DeliveryReceipt[]): string {
+function describeLastDelivery(
+  t: (key: string) => string,
+  channelId: number,
+  deliveries: DeliveryReceipt[],
+): string {
   const last = deliveries.find((delivery) => delivery.channel_id === channelId)
-  if (!last) return 'never tested'
+  if (!last) return t('channels.neverTested')
   return `${last.status} · ${formatRelative(last.created_at)}`
 }

@@ -4,6 +4,7 @@ import type { FormEvent } from 'react'
 import { ApiError, RETENTION_PILLARS, getSettings, saveSettings } from '../../lib/api'
 import type { InstanceSettings, PillarRetention, PillarRetentions } from '../../lib/api'
 import './admin.css'
+import { useT } from '../../i18n/I18nProvider'
 
 /*
  * Instance settings.
@@ -28,6 +29,7 @@ const emptyPillars: PillarRetentions = {
 }
 
 export function Settings() {
+  const t = useT()
   const [settings, setSettings] = useState<InstanceSettings | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [applied, setApplied] = useState<string[] | null>(null)
@@ -42,7 +44,7 @@ export function Settings() {
       })
       .catch((failure: unknown) => {
         if (controller.signal.aborted) return
-        setError(failure instanceof ApiError ? failure.message : 'The settings could not be read.')
+        setError(failure instanceof ApiError ? failure.message : t('settings.error.read'))
       })
     return () => controller.abort()
   }, [])
@@ -57,7 +59,7 @@ export function Settings() {
       setApplied(response.applied_to ?? [])
       setError(null)
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'The settings could not be saved.')
+      setError(failure instanceof ApiError ? failure.message : t('settings.error.save'))
     } finally {
       setBusy(false)
     }
@@ -75,7 +77,7 @@ export function Settings() {
             {error}
           </p>
         ) : (
-          <p className="admin-empty">Reading the settings…</p>
+          <p className="admin-empty">{t('settings.loading')}</p>
         )}
       </div>
     )
@@ -101,7 +103,7 @@ export function Settings() {
       )}
 
       <div className="admin-fields">
-        <label htmlFor="instance-name">Instance name</label>
+        <label htmlFor="instance-name">{t('settings.instanceName')}</label>
         <input
           id="instance-name"
           type="text"
@@ -110,7 +112,7 @@ export function Settings() {
           onChange={(event) => edit({ instance_name: event.target.value })}
         />
 
-        <label htmlFor="otlp-http">OTLP HTTP endpoint</label>
+        <label htmlFor="otlp-http">{t('settings.otlpHttp')}</label>
         <input
           id="otlp-http"
           type="text"
@@ -118,12 +120,9 @@ export function Settings() {
           value={settings.otlp_http_endpoint}
           onChange={(event) => edit({ otlp_http_endpoint: event.target.value })}
         />
-        <p className="admin-fields-hint">
-          What quick setup writes into every snippet. It must be reachable from
-          where the services run, not from this browser.
-        </p>
+        <p className="admin-fields-hint">{t('settings.hint.otlpHttp')}</p>
 
-        <label htmlFor="otlp-grpc">OTLP gRPC endpoint</label>
+        <label htmlFor="otlp-grpc">{t('settings.otlpGrpc')}</label>
         <input
           id="otlp-grpc"
           type="text"
@@ -131,9 +130,9 @@ export function Settings() {
           value={settings.otlp_grpc_endpoint}
           onChange={(event) => edit({ otlp_grpc_endpoint: event.target.value })}
         />
-        <p className="admin-fields-hint">A host and port, with no scheme.</p>
+        <p className="admin-fields-hint">{t('settings.hint.otlpGrpc')}</p>
 
-        <label htmlFor="default-env">Default environment</label>
+        <label htmlFor="default-env">{t('settings.defaultEnv')}</label>
         <input
           id="default-env"
           type="text"
@@ -141,7 +140,7 @@ export function Settings() {
           onChange={(event) => edit({ default_environment: event.target.value })}
         />
 
-        <label htmlFor="raw-days">Raw span retention (days)</label>
+        <label htmlFor="raw-days">{t('settings.rawDays')}</label>
         <input
           id="raw-days"
           type="number"
@@ -152,12 +151,9 @@ export function Settings() {
             edit({ retention: { ...settings.retention, raw_days: Number(event.target.value) } })
           }
         />
-        <p className="admin-fields-hint">
-          Raw spans are the bulk of the disk. Saving this rewrites the storage
-          TTL, so the change is real rather than recorded.
-        </p>
+        <p className="admin-fields-hint">{t('settings.hint.rawDays')}</p>
 
-        <label htmlFor="rollup-days">Rollup retention (days)</label>
+        <label htmlFor="rollup-days">{t('settings.rollupDays')}</label>
         <input
           id="rollup-days"
           type="number"
@@ -168,20 +164,12 @@ export function Settings() {
             edit({ retention: { ...settings.retention, rollup_days: Number(event.target.value) } })
           }
         />
-        <p className="admin-fields-hint">
-          The per-minute rollups draw every chart and are small enough to keep
-          for months.
-        </p>
+        <p className="admin-fields-hint">{t('settings.hint.rollupDays')}</p>
       </div>
 
       <div className="admin-fields">
-        <h2 className="admin-fields-title">Per-pillar retention</h2>
-        <p className="admin-fields-hint">
-          A day of spans and a day of metric points differ by an order of
-          magnitude in cost. Leave a box at 0 to keep the defaults above; the
-          two halves fall back separately, so shortening the hot window for one
-          pillar does not restate its rollup.
-        </p>
+        <h2 className="admin-fields-title">{t('settings.perPillar')}</h2>
+        <p className="admin-fields-hint">{t('settings.hint.perPillar')}</p>
 
         {RETENTION_PILLARS.map((pillar) => {
           const tier = settings.retention.pillars?.[pillar] ?? { hot_days: 0, aggregated_days: 0 }
@@ -200,7 +188,7 @@ export function Settings() {
           return (
             <div className="admin-tier" key={pillar}>
               <span className="admin-tier-name">{pillar}</span>
-              <label htmlFor={`${pillar}-hot`}>Hot (days)</label>
+              <label htmlFor={`${pillar}-hot`}>{t('settings.hot')}</label>
               <input
                 id={`${pillar}-hot`}
                 type="number"
@@ -209,7 +197,7 @@ export function Settings() {
                 value={tier.hot_days}
                 onChange={(event) => setTier({ hot_days: Number(event.target.value) })}
               />
-              <label htmlFor={`${pillar}-aggregated`}>Aggregated (days)</label>
+              <label htmlFor={`${pillar}-aggregated`}>{t('settings.aggregated')}</label>
               <input
                 id={`${pillar}-aggregated`}
                 type="number"
@@ -225,7 +213,7 @@ export function Settings() {
 
       <div className="admin-actions">
         <button className="button button-primary" type="submit" disabled={busy}>
-          {busy ? 'Saving…' : 'Save settings'}
+          {busy ? t('settings.saving') : t('settings.save')}
         </button>
       </div>
     </form>

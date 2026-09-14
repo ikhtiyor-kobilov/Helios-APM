@@ -4,6 +4,7 @@ import type { FormEvent } from 'react'
 import { ApiError, createApiKey, getApiKeys, revokeApiKey } from '../../lib/api'
 import type { ApiKey } from '../../lib/api'
 import './admin.css'
+import { useT } from '../../i18n/I18nProvider'
 
 /*
  * API keys.
@@ -16,6 +17,7 @@ import './admin.css'
 const SCOPES = ['ingest', 'read', 'write', 'admin'] as const
 
 export function ApiKeys() {
+  const t = useT()
   const [keys, setKeys] = useState<ApiKey[]>([])
   const [error, setError] = useState<string | null>(null)
   const [secret, setSecret] = useState<string | null>(null)
@@ -34,7 +36,7 @@ export function ApiKeys() {
       setKeys(response.api_keys ?? [])
       setError(null)
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'The keys could not be read.')
+      setError(failure instanceof ApiError ? failure.message : t('keys.error.read'))
     }
   }, [])
 
@@ -58,7 +60,7 @@ export function ApiKeys() {
       setQuotaBytes('')
       await load()
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'The key could not be created.')
+      setError(failure instanceof ApiError ? failure.message : t('keys.error.create'))
     } finally {
       setBusy(false)
     }
@@ -80,7 +82,7 @@ export function ApiKeys() {
       await revokeApiKey(key.id)
       await load()
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'The key could not be revoked.')
+      setError(failure instanceof ApiError ? failure.message : t('keys.error.revoke'))
     }
   }
 
@@ -99,17 +101,17 @@ export function ApiKeys() {
 
       {secret && (
         <div className="admin-secret">
-          <strong>Copy this now — it is not shown again:</strong>
+          <strong>{t('keys.copyNow')}</strong>
           <code>{secret}</code>
           <button
             type="button"
             className="button"
             onClick={() => void navigator.clipboard?.writeText(secret)}
           >
-            Copy
+            {t('invitations.copy')}
           </button>
           <button type="button" className="button" onClick={() => setSecret(null)}>
-            Dismiss
+            {t('invitations.dismiss')}
           </button>
         </div>
       )}
@@ -118,12 +120,16 @@ export function ApiKeys() {
         <input
           type="text"
           required
-          placeholder="what is it for"
-          aria-label="Key name"
+          placeholder={t('keys.name.placeholder')}
+          aria-label={t('keys.name')}
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
-        <select aria-label="Scope" value={scope} onChange={(event) => setScope(event.target.value)}>
+        <select
+          aria-label={t('keys.scope')}
+          value={scope}
+          onChange={(event) => setScope(event.target.value)}
+        >
           {SCOPES.map((value) => (
             <option key={value} value={value}>
               {value}
@@ -133,38 +139,38 @@ export function ApiKeys() {
         <input
           type="number"
           min={0}
-          placeholder="requests/s"
-          aria-label="Request quota"
+          placeholder={t('keys.quotaRps.placeholder')}
+          aria-label={t('keys.quotaRps')}
           value={quotaRPS}
           onChange={(event) => setQuotaRPS(event.target.value)}
         />
         <input
           type="number"
           min={0}
-          placeholder="bytes/min"
-          aria-label="Volume quota"
+          placeholder={t('keys.quotaBytes.placeholder')}
+          aria-label={t('keys.quotaBytes')}
           value={quotaBytes}
           onChange={(event) => setQuotaBytes(event.target.value)}
         />
         <button className="button button-primary" type="submit" disabled={busy}>
-          {busy ? 'Creating…' : 'Create key'}
+          {busy ? t('keys.creating') : t('keys.create')}
         </button>
       </form>
 
       {keys.length === 0 ? (
-        <p className="admin-empty">No keys yet.</p>
+        <p className="admin-empty">{t('keys.empty')}</p>
       ) : (
         <table className="admin-table">
           <thead>
             <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Prefix</th>
-              <th scope="col">Scopes</th>
-              <th scope="col">Service</th>
-              <th scope="col">Quota</th>
-              <th scope="col">Last used</th>
+              <th scope="col">{t('admin.column.name')}</th>
+              <th scope="col">{t('keys.column.prefix')}</th>
+              <th scope="col">{t('keys.column.scopes')}</th>
+              <th scope="col">{t('admin.column.service')}</th>
+              <th scope="col">{t('keys.column.quota')}</th>
+              <th scope="col">{t('keys.column.lastUsed')}</th>
               <th scope="col">
-                <span className="visually-hidden">Actions</span>
+                <span className="visually-hidden">{t('admin.actions')}</span>
               </th>
             </tr>
           </thead>

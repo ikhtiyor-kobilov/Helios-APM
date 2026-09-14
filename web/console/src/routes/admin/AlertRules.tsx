@@ -23,6 +23,7 @@ import type {
 import { describePreview, previewRule } from './rulePreview'
 import type { RulePreview } from './rulePreview'
 import './admin.css'
+import { useT } from '../../i18n/I18nProvider'
 
 /*
  * Alert rules.
@@ -38,12 +39,9 @@ import './admin.css'
  * for another five minutes.
  */
 
-const KINDS: { value: RuleKind; label: string; hint: string }[] = [
-  { value: 'threshold', label: 'Threshold', hint: 'a metric crosses a bound' },
-  { value: 'baseline_deviation', label: 'Baseline deviation', hint: 'the metric leaves its learned band' },
-  { value: 'heartbeat', label: 'Heartbeat', hint: 'a service that was reporting stops' },
-  { value: 'slo_burn', label: 'SLO burn', hint: 'an error budget is going too fast' },
-]
+/* Values only. The label and its hint are looked up at render, because a
+   module constant is built before a locale has been resolved. */
+const KINDS: RuleKind[] = ['threshold', 'baseline_deviation', 'heartbeat', 'slo_burn']
 
 const METRICS: AlertMetric[] = ['latency_p99', 'latency_p50', 'error_rate', 'rate']
 
@@ -81,6 +79,7 @@ function blankRule(): AlertRuleInput {
 }
 
 export function AlertRules() {
+  const t = useT()
   const [rules, setRules] = useState<AlertRule[]>([])
   const [channels, setChannels] = useState<NotificationChannel[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -104,7 +103,7 @@ export function AlertRules() {
       setSLOs(sloResponse.slos ?? [])
       setError(null)
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'The rules could not be read.')
+      setError(failure instanceof ApiError ? failure.message : t('rules.error.read'))
     }
   }, [])
 
@@ -123,7 +122,7 @@ export function AlertRules() {
       setError(null)
       await load()
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'The rule could not be saved.')
+      setError(failure instanceof ApiError ? failure.message : t('rules.error.save'))
     } finally {
       setBusy(false)
     }
@@ -138,7 +137,7 @@ export function AlertRules() {
       }
       await load()
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'The rule could not be deleted.')
+      setError(failure instanceof ApiError ? failure.message : t('rules.error.delete'))
     }
   }
 
@@ -156,7 +155,7 @@ export function AlertRules() {
       await updateAlertRule(rule.id, { ...rest, enabled: !rule.enabled })
       await load()
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'The rule could not be changed.')
+      setError(failure instanceof ApiError ? failure.message : t('rules.error.change'))
     }
   }
 
@@ -189,7 +188,7 @@ export function AlertRules() {
         delete next[rule.id]
         return next
       })
-      setError(failure instanceof ApiError ? failure.message : 'The rule could not be previewed.')
+      setError(failure instanceof ApiError ? failure.message : t('rules.error.preview'))
     }
   }
 
@@ -200,10 +199,7 @@ export function AlertRules() {
 
   return (
     <div className="admin-panel">
-      <p className="admin-note">
-        A rule fires when its condition holds for the whole `for` window. One
-        scrape over the bound is a spike; five minutes over it is a problem.
-      </p>
+      <p className="admin-note">{t('rules.note')}</p>
 
       {error && (
         <p className="admin-error" role="alert">
@@ -214,29 +210,29 @@ export function AlertRules() {
       <form className="admin-form admin-form-wide" onSubmit={(event) => void submit(event)}>
         <input
           required
-          placeholder="name"
-          aria-label="Rule name"
+          placeholder={t('rules.name.placeholder')}
+          aria-label={t('rules.name')}
           value={draft.name}
           onChange={(event) => setDraft({ ...draft, name: event.target.value })}
         />
         <select
-          aria-label="Rule kind"
+          aria-label={t('rules.kind')}
           value={draft.kind}
           onChange={(event) => setDraft({ ...draft, kind: event.target.value as RuleKind })}
         >
           {KINDS.map((kind) => (
-            <option key={kind.value} value={kind.value}>
-              {kind.label} — {kind.hint}
+            <option key={kind} value={kind}>
+              {t(`rules.kind.${kind}`)} — {t(`rules.kind.${kind}.hint`)}
             </option>
           ))}
         </select>
         {draft.kind === 'slo_burn' ? (
           <select
-            aria-label="Objective"
+            aria-label={t('rules.objective')}
             value={draft.slo_id ?? 0}
             onChange={(event) => setDraft({ ...draft, slo_id: Number(event.target.value) })}
           >
-            <option value={0}>choose an objective…</option>
+            <option value={0}>{t('rules.chooseObjective')}</option>
             {slos.map((slo) => (
               <option key={slo.id} value={slo.id}>
                 {slo.name} ({slo.service})
@@ -247,14 +243,14 @@ export function AlertRules() {
           <>
             <input
               required
-              placeholder="service"
-              aria-label="Service"
+              placeholder={t('slo.field.service.placeholder')}
+              aria-label={t('common.service')}
               value={draft.service}
               onChange={(event) => setDraft({ ...draft, service: event.target.value })}
             />
             <input
-              placeholder="environment"
-              aria-label="Environment"
+              placeholder={t('slo.field.environment.placeholder')}
+              aria-label={t('slo.field.environment')}
               value={draft.environment}
               onChange={(event) => setDraft({ ...draft, environment: event.target.value })}
             />
@@ -264,7 +260,7 @@ export function AlertRules() {
         {draft.kind !== 'heartbeat' && draft.kind !== 'slo_burn' && (
           <>
             <select
-              aria-label="Metric"
+              aria-label={t('rules.metric')}
               value={draft.definition.metric ?? 'latency_p99'}
               onChange={(event) => setDefinition({ metric: event.target.value as AlertMetric })}
             >
@@ -277,7 +273,7 @@ export function AlertRules() {
             {draft.kind === 'threshold' ? (
               <>
                 <select
-                  aria-label="Comparator"
+                  aria-label={t('rules.comparator')}
                   value={draft.definition.comparator ?? '>'}
                   onChange={(event) => setDefinition({ comparator: event.target.value as '>' | '<' })}
                 >
@@ -287,7 +283,7 @@ export function AlertRules() {
                 <input
                   type="number"
                   step="any"
-                  aria-label="Threshold"
+                  aria-label={t('rules.threshold')}
                   placeholder={`threshold (${unit.label})`}
                   value={unit.toShown(draft.definition.threshold ?? 0)}
                   onChange={(event) => setDefinition({ threshold: unit.toStored(Number(event.target.value)) })}
@@ -297,8 +293,8 @@ export function AlertRules() {
               <input
                 type="number"
                 step="0.1"
-                aria-label="Sigma"
-                placeholder="sigma"
+                aria-label={t('rules.sigma')}
+                placeholder={t('rules.sigma.placeholder')}
                 value={draft.definition.sigma ?? 3}
                 onChange={(event) => setDefinition({ sigma: Number(event.target.value) })}
               />
@@ -309,15 +305,15 @@ export function AlertRules() {
         {draft.kind === 'heartbeat' && (
           <input
             type="number"
-            aria-label="Stale after seconds"
-            placeholder="stale after (s)"
+            aria-label={t('rules.staleAfter')}
+            placeholder={t('rules.staleAfter.placeholder')}
             value={draft.definition.stale_after_seconds ?? 300}
             onChange={(event) => setDefinition({ stale_after_seconds: Number(event.target.value) })}
           />
         )}
 
         <select
-          aria-label="Severity"
+          aria-label={t('rules.severity')}
           value={draft.severity}
           onChange={(event) => setDraft({ ...draft, severity: event.target.value as Severity })}
         >
@@ -330,24 +326,24 @@ export function AlertRules() {
         {draft.kind !== 'slo_burn' && (
           <input
             type="number"
-            aria-label="For seconds"
-            placeholder="for (s)"
+            aria-label={t('rules.forSeconds')}
+            placeholder={t('rules.forSeconds.placeholder')}
             value={draft.for_seconds}
             onChange={(event) => setDraft({ ...draft, for_seconds: Number(event.target.value) })}
           />
         )}
         <input
           type="number"
-          aria-label="Escalate after seconds"
-          placeholder="escalate after (s)"
+          aria-label={t('rules.escalate')}
+          placeholder={t('rules.escalate.placeholder')}
           value={draft.escalate_after_seconds}
           onChange={(event) => setDraft({ ...draft, escalate_after_seconds: Number(event.target.value) })}
         />
 
         <fieldset className="admin-fieldset">
-          <legend>Notify</legend>
+          <legend>{t('rules.notify')}</legend>
           {channels.length === 0 ? (
-            <p className="admin-empty">No channels yet. A rule with no channel fires into nothing.</p>
+            <p className="admin-empty">{t('rules.noChannels')}</p>
           ) : (
             channels.map((channel) => (
               <label key={channel.id} className="admin-check">
@@ -370,7 +366,7 @@ export function AlertRules() {
         </fieldset>
 
         <button className="button button-primary" type="submit" disabled={busy}>
-          {busy ? 'Saving…' : editing === null ? 'Add rule' : 'Save rule'}
+          {busy ? t('settings.saving') : editing === null ? t('rules.add') : t('rules.save')}
         </button>
         {editing !== null && (
           <button
@@ -381,26 +377,26 @@ export function AlertRules() {
               setDraft(blankRule())
             }}
           >
-            Cancel
+            {t('incidents.cancel')}
           </button>
         )}
       </form>
 
       {rules.length === 0 ? (
-        <p className="admin-empty">No rules yet, so nothing can fire.</p>
+        <p className="admin-empty">{t('rules.empty')}</p>
       ) : (
         <table className="admin-table">
           <thead>
             <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Kind</th>
-              <th scope="col">Target</th>
-              <th scope="col">Condition</th>
+              <th scope="col">{t('admin.column.name')}</th>
+              <th scope="col">{t('rules.column.kind')}</th>
+              <th scope="col">{t('rules.column.target')}</th>
+              <th scope="col">{t('rules.column.condition')}</th>
               <th scope="col">For</th>
-              <th scope="col">Channels</th>
-              <th scope="col">Last day</th>
+              <th scope="col">{t('rules.column.channels')}</th>
+              <th scope="col">{t('rules.column.lastDay')}</th>
               <th scope="col">
-                <span className="visually-hidden">Actions</span>
+                <span className="visually-hidden">{t('admin.actions')}</span>
               </th>
             </tr>
           </thead>
@@ -416,13 +412,13 @@ export function AlertRules() {
                         rule.operation ? ` · ${rule.operation}` : ''
                       }`}
                 </td>
-                <td className="num">{describeCondition(rule)}</td>
+                <td className="num">{describeCondition(t, rule)}</td>
                 <td className="num">{rule.kind === 'slo_burn' ? '—' : `${rule.for_seconds}s`}</td>
                 <td>{channelNames(rule.channel_ids, channels)}</td>
                 <td className="admin-faint">
                   {previews[rule.id] === undefined ? (
                     <button type="button" className="button" onClick={() => void preview(rule)}>
-                      Preview
+                      {t('rules.preview')}
                     </button>
                   ) : previews[rule.id] === 'loading' ? (
                     'replaying…'
@@ -432,13 +428,13 @@ export function AlertRules() {
                 </td>
                 <td className="admin-actions">
                   <button type="button" className="button" onClick={() => void toggle(rule)}>
-                    {rule.enabled ? 'Disable' : 'Enable'}
+                    {rule.enabled ? t('users.disable') : t('users.enable')}
                   </button>
                   <button type="button" className="button" onClick={() => edit(rule)}>
-                    Edit
+                    {t('rules.edit')}
                   </button>
                   <button type="button" className="button" onClick={() => void remove(rule)}>
-                    Delete
+                    {t('admin.delete')}
                   </button>
                 </td>
               </tr>
@@ -452,19 +448,26 @@ export function AlertRules() {
 
 /** The condition in the words the rule was written in, so the table can be read
  *  without opening each rule. */
-export function describeCondition(rule: AlertRule): string {
+export function describeCondition(
+  t: (key: string, params?: Record<string, string | number>) => string,
+  rule: AlertRule,
+): string {
   const { metric, comparator, threshold, sigma, stale_after_seconds } = rule.definition
   switch (rule.kind) {
     case 'threshold':
-      return `${metric ?? 'value'} ${comparator ?? '>'} ${threshold ?? 0}`
+      return t('rules.condition.threshold', {
+        metric: metric ?? 'value',
+        comparator: comparator ?? '>',
+        threshold: threshold ?? 0,
+      })
     case 'baseline_deviation':
-      return `${metric ?? 'value'} outside ${sigma ?? 3}σ`
+      return t('rules.condition.baseline', { metric: metric ?? 'value', sigma: sigma ?? 3 })
     case 'heartbeat':
-      return `no data for ${stale_after_seconds ?? 300}s`
+      return t('rules.condition.heartbeat', { seconds: stale_after_seconds ?? 300 })
     case 'slo_burn':
       // The pairs are fixed and not per rule, so there is nothing to show but
       // the fact that they are being applied.
-      return 'multi-window burn'
+      return t('rules.condition.sloBurn')
     default:
       return ''
   }

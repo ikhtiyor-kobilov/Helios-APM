@@ -13,6 +13,7 @@ import { useAuth } from '../../auth/AuthProvider'
 import { formatCount, formatRelative } from '../../lib/format'
 import './admin.css'
 import '../../code/code.css'
+import { useT } from '../../i18n/I18nProvider'
 
 /*
  * The repositories a service is built from.
@@ -48,6 +49,7 @@ const EMPTY = {
 }
 
 export function Repositories() {
+  const t = useT()
   const { can } = useAuth()
   const mayWrite = can('services:write')
 
@@ -63,7 +65,7 @@ export function Repositories() {
       setRepositories(response.repositories ?? [])
       setError(null)
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'The repositories could not be read.')
+      setError(failure instanceof ApiError ? failure.message : t('repos.error.read'))
     }
   }, [])
 
@@ -94,10 +96,10 @@ export function Repositories() {
           .filter(Boolean),
       })
       setDraft(EMPTY)
-      setNote('Connected. Nothing is indexed until you run one.')
+      setNote(t('repos.connected'))
       await load()
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'The repository could not be connected.')
+      setError(failure instanceof ApiError ? failure.message : t('repos.error.connect'))
     } finally {
       setBusy(null)
     }
@@ -122,7 +124,7 @@ export function Repositories() {
       }
       await load()
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'The index run failed.')
+      setError(failure instanceof ApiError ? failure.message : t('repos.error.index'))
     } finally {
       setBusy(null)
     }
@@ -134,7 +136,7 @@ export function Repositories() {
       await deleteRepository(repo.id)
       await load()
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'The repository could not be removed.')
+      setError(failure instanceof ApiError ? failure.message : t('repos.error.remove'))
     } finally {
       setBusy(null)
     }
@@ -156,7 +158,7 @@ export function Repositories() {
       {note && <p className="admin-note">{note}</p>}
 
       {repositories.length === 0 ? (
-        <p className="admin-empty">No repository is connected yet.</p>
+        <p className="admin-empty">{t('repos.empty')}</p>
       ) : (
         <div className="repos">
           {repositories.map((repo) => (
@@ -167,14 +169,15 @@ export function Repositories() {
                   <span className={`repos__status repos__status--${repo.status}`}>{repo.status}</span>
                 </div>
                 <div className="repos__detail">
-                  {repo.url} · {repo.default_branch} · {(repo.services ?? []).join(', ') || 'no service'}
+                  {repo.url} · {repo.default_branch} ·{' '}
+                  {(repo.services ?? []).join(', ') || t('repos.noService')}
                 </div>
                 <div className="repos__detail">
                   {repo.indexed_commit
-                    ? `indexed ${repo.indexed_commit.slice(0, 8)}${
+                    ? `${t('repos.indexed', { commit: repo.indexed_commit.slice(0, 8) })}${
                         repo.indexed_at ? ` ${formatRelative(repo.indexed_at)}` : ''
                       }`
-                    : 'never indexed'}
+                    : t('repos.neverIndexed')}
                   {repo.last_error ? ` · ${repo.last_error}` : ''}
                 </div>
               </div>
@@ -186,7 +189,7 @@ export function Repositories() {
                     disabled={busy === repo.id}
                     onClick={() => void runIndex(repo, 'incremental')}
                   >
-                    {busy === repo.id ? 'Indexing…' : 'Index'}
+                    {busy === repo.id ? t('repos.indexing') : t('repos.index')}
                   </button>
                   <button
                     type="button"
@@ -194,7 +197,7 @@ export function Repositories() {
                     disabled={busy === repo.id}
                     onClick={() => void runIndex(repo, 'full')}
                   >
-                    Full re-index
+                    {t('repos.fullReindex')}
                   </button>
                   <button
                     type="button"
@@ -202,7 +205,7 @@ export function Repositories() {
                     disabled={busy === repo.id}
                     onClick={() => void disconnect(repo)}
                   >
-                    Disconnect
+                    {t('repos.disconnect')}
                   </button>
                 </div>
               )}
@@ -213,9 +216,9 @@ export function Repositories() {
 
       {mayWrite && (
         <form className="admin-form" onSubmit={connect}>
-          <h3>Connect a repository</h3>
+          <h3>{t('repos.connect.title')}</h3>
           <label>
-            <span>Name</span>
+            <span>{t('repos.field.name')}</span>
             <input
               value={draft.name}
               onChange={(e) => setDraft({ ...draft, name: e.target.value })}
@@ -223,7 +226,7 @@ export function Repositories() {
             />
           </label>
           <label>
-            <span>Provider</span>
+            <span>{t('repos.field.provider')}</span>
             <select
               value={draft.provider}
               onChange={(e) => setDraft({ ...draft, provider: e.target.value as RepositoryProvider })}
@@ -236,7 +239,7 @@ export function Repositories() {
             </select>
           </label>
           <label>
-            <span>URL</span>
+            <span>{t('repos.field.url')}</span>
             <input
               value={draft.url}
               onChange={(e) => setDraft({ ...draft, url: e.target.value })}
@@ -245,7 +248,7 @@ export function Repositories() {
             />
           </label>
           <label>
-            <span>Project</span>
+            <span>{t('repos.field.project')}</span>
             <input
               value={draft.project_identifier}
               onChange={(e) => setDraft({ ...draft, project_identifier: e.target.value })}
@@ -253,14 +256,14 @@ export function Repositories() {
             />
           </label>
           <label>
-            <span>Default branch</span>
+            <span>{t('repos.field.branch')}</span>
             <input
               value={draft.default_branch}
               onChange={(e) => setDraft({ ...draft, default_branch: e.target.value })}
             />
           </label>
           <label>
-            <span>Local clone path</span>
+            <span>{t('repos.field.clonePath')}</span>
             <input
               value={draft.local_path}
               onChange={(e) => setDraft({ ...draft, local_path: e.target.value })}
@@ -269,7 +272,7 @@ export function Repositories() {
             />
           </label>
           <label>
-            <span>Services</span>
+            <span>{t('repos.field.services')}</span>
             <input
               value={draft.services}
               onChange={(e) => setDraft({ ...draft, services: e.target.value })}
@@ -277,7 +280,7 @@ export function Repositories() {
             />
           </label>
           <label>
-            <span>Auth secret name</span>
+            <span>{t('repos.field.secret')}</span>
             <input
               value={draft.auth_secret_ref}
               onChange={(e) => setDraft({ ...draft, auth_secret_ref: e.target.value })}
@@ -285,7 +288,7 @@ export function Repositories() {
             />
           </label>
           <button type="submit" className="button button-primary" disabled={busy === 'new'}>
-            {busy === 'new' ? 'Connecting…' : 'Connect'}
+            {busy === 'new' ? t('repos.connecting') : t('repos.connect')}
           </button>
         </form>
       )}

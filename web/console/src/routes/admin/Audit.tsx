@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { ApiError, getAudit } from '../../lib/api'
 import type { AuditEntry } from '../../lib/api'
 import './admin.css'
+import { useT } from '../../i18n/I18nProvider'
 
 /*
  * The audit trail, newest first.
@@ -13,6 +14,7 @@ import './admin.css'
  */
 
 export function Audit() {
+  const t = useT()
   const [entries, setEntries] = useState<AuditEntry[]>([])
   const [error, setError] = useState<string | null>(null)
 
@@ -25,17 +27,14 @@ export function Audit() {
       })
       .catch((failure: unknown) => {
         if (controller.signal.aborted) return
-        setError(failure instanceof ApiError ? failure.message : 'The audit log could not be read.')
+        setError(failure instanceof ApiError ? failure.message : t('admin.error.audit'))
       })
     return () => controller.abort()
   }, [])
 
   return (
     <div className="admin-panel">
-      <p className="admin-note">
-        Every mutating request, with the status it ended in. A 403 here is
-        somebody discovering the edge of what they may do.
-      </p>
+      <p className="admin-note">{t('audit.note')}</p>
 
       {error && (
         <p className="admin-error" role="alert">
@@ -44,23 +43,23 @@ export function Audit() {
       )}
 
       {entries.length === 0 ? (
-        <p className="admin-empty">Nothing has been changed yet.</p>
+        <p className="admin-empty">{t('audit.empty')}</p>
       ) : (
         <table className="admin-table">
           <thead>
             <tr>
-              <th scope="col">When</th>
-              <th scope="col">Who</th>
-              <th scope="col">Action</th>
-              <th scope="col">Target</th>
-              <th scope="col">Status</th>
+              <th scope="col">{t('admin.column.when')}</th>
+              <th scope="col">{t('admin.column.who')}</th>
+              <th scope="col">{t('admin.column.action')}</th>
+              <th scope="col">{t('admin.column.target')}</th>
+              <th scope="col">{t('admin.column.status')}</th>
             </tr>
           </thead>
           <tbody>
             {entries.map((entry, index) => (
               <tr key={`${entry.occurred_at}-${index}`}>
                 <td>{entry.occurred_at.slice(0, 19).replace('T', ' ')}</td>
-                <td>{entry.actor || 'anonymous'}</td>
+                <td>{entry.actor || t('audit.anonymous')}</td>
                 <td>
                   <code>{entry.action}</code>
                 </td>

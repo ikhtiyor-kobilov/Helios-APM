@@ -13,6 +13,7 @@ import {
 } from '../../lib/api'
 import type { AdminUser, ServiceSummary, Team } from '../../lib/api'
 import './admin.css'
+import { useT } from '../../i18n/I18nProvider'
 
 /*
  * Teams decide what a scoped account can see.
@@ -32,6 +33,7 @@ function lastDay() {
 }
 
 export function Teams() {
+  const t = useT()
   const [teams, setTeams] = useState<Team[]>([])
   const [users, setUsers] = useState<AdminUser[]>([])
   const [services, setServices] = useState<ServiceSummary[]>([])
@@ -46,7 +48,7 @@ export function Teams() {
       setUsers(userList.users)
       setError(null)
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'The teams could not be read.')
+      setError(failure instanceof ApiError ? failure.message : t('admin.error.teams'))
     }
     try {
       const response = await getServices(lastDay())
@@ -70,7 +72,7 @@ export function Teams() {
       setName('')
       await load()
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'The team could not be created.')
+      setError(failure instanceof ApiError ? failure.message : t('admin.error.createTeam'))
     } finally {
       setBusy(false)
     }
@@ -85,7 +87,7 @@ export function Teams() {
       await setTeamMembers(team.id, next)
       await load()
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'The membership could not be changed.')
+      setError(failure instanceof ApiError ? failure.message : t('admin.error.membership'))
     }
   }
 
@@ -98,7 +100,7 @@ export function Teams() {
       await setTeamServices(team.id, next)
       await load()
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'The services could not be changed.')
+      setError(failure instanceof ApiError ? failure.message : t('admin.error.teamServices'))
     }
   }
 
@@ -108,16 +110,13 @@ export function Teams() {
       await deleteTeam(team.id)
       await load()
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'The team could not be deleted.')
+      setError(failure instanceof ApiError ? failure.message : t('admin.error.deleteTeam'))
     }
   }
 
   return (
     <div className="admin-panel">
-      <p className="admin-note">
-        A team grants visibility, never permissions. An account whose scope is
-        set to teams sees the services its teams are given here and nothing else.
-      </p>
+      <p className="admin-note">{t('teams.note')}</p>
 
       {error && (
         <p className="admin-error" role="alert">
@@ -129,18 +128,18 @@ export function Teams() {
         <input
           type="text"
           required
-          placeholder="team name"
-          aria-label="Team name"
+          placeholder={t('teams.name.placeholder')}
+          aria-label={t('teams.name')}
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
         <button className="button button-primary" type="submit" disabled={busy}>
-          {busy ? 'Creating…' : 'Create team'}
+          {busy ? t('teams.creating') : t('teams.create')}
         </button>
       </form>
 
       {teams.length === 0 ? (
-        <p className="admin-empty">No teams yet. Everyone sees everything until one exists.</p>
+        <p className="admin-empty">{t('teams.empty')}</p>
       ) : (
         teams.map((team) => (
           <section key={team.id} className="panel">
@@ -148,19 +147,22 @@ export function Teams() {
               <div className="panel-titles">
                 <h2 className="panel-title">{team.name}</h2>
                 <p className="panel-subtitle">
-                  {(team.members ?? []).length} members · {(team.services ?? []).length} services ·{' '}
+                  {t('teams.summary', {
+                    members: (team.members ?? []).length,
+                    services: (team.services ?? []).length,
+                  })}
                   <code>{team.slug}</code>
                 </p>
               </div>
               <div className="panel-actions">
                 <button type="button" className="button" onClick={() => void remove(team)}>
-                  Delete
+                  {t('admin.delete')}
                 </button>
               </div>
             </header>
             <div className="panel-body">
               <fieldset>
-                <legend className="admin-note">Members</legend>
+                <legend className="admin-note">{t('teams.members')}</legend>
                 {users.map((user) => {
                   const member = (team.members ?? []).some((entry) => entry.user_id === user.id)
                   return (
@@ -168,7 +170,7 @@ export function Teams() {
                       <input
                         type="checkbox"
                         checked={member}
-                        aria-label={`${user.email} in ${team.name}`}
+                        aria-label={t('teams.memberOf', { email: user.email, team: team.name })}
                         onChange={() => void toggleMember(team, user.id)}
                       />{' '}
                       {user.email}
@@ -178,9 +180,9 @@ export function Teams() {
               </fieldset>
 
               <fieldset>
-                <legend className="admin-note">Services this team may see</legend>
+                <legend className="admin-note">{t('teams.services')}</legend>
                 {services.length === 0 ? (
-                  <p className="admin-note">No services have reported in the last day.</p>
+                  <p className="admin-note">{t('teams.noServices')}</p>
                 ) : (
                   services.map((service) => {
                     const granted = (team.services ?? []).some((ref) => ref.name === service.name)
@@ -189,7 +191,10 @@ export function Teams() {
                         <input
                           type="checkbox"
                           checked={granted}
-                          aria-label={`${service.name} visible to ${team.name}`}
+                          aria-label={t('teams.serviceVisible', {
+                            service: service.name,
+                            team: team.name,
+                          })}
                           onChange={() => void toggleService(team, service.name)}
                         />{' '}
                         {service.name}
