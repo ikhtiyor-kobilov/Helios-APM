@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { ApiError, getRegistry, updateRegistryEntry } from '../../lib/api'
 import type { RegistryEntry } from '../../lib/api'
 import './admin.css'
+import { useT } from '../../i18n/I18nProvider'
 
 /*
  * The service registry: what telemetry discovered, paired with what a person
@@ -17,6 +18,7 @@ import './admin.css'
 const TIERS = [0, 1, 2, 3, 4, 5]
 
 export function Registry() {
+  const t = useT()
   const [entries, setEntries] = useState<RegistryEntry[]>([])
   const [error, setError] = useState<string | null>(null)
 
@@ -26,7 +28,7 @@ export function Registry() {
       setEntries(response.services ?? [])
       setError(null)
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'The registry could not be read.')
+      setError(failure instanceof ApiError ? failure.message : t('admin.error.registry'))
     }
   }, [])
 
@@ -42,17 +44,14 @@ export function Registry() {
       await updateRegistryEntry(entry.service, { environment: entry.environment, ...patch })
       setError(null)
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'The change could not be saved.')
+      setError(failure instanceof ApiError ? failure.message : t('admin.error.save'))
       await load()
     }
   }
 
   return (
     <div className="admin-panel">
-      <p className="admin-note">
-        Tier 0 is "the instance stops without it" and tier 5 is "nobody is
-        paged". The runbook is what an alert will link to.
-      </p>
+      <p className="admin-note">{t('registry.note')}</p>
 
       {error && (
         <p className="admin-error" role="alert">
@@ -61,20 +60,18 @@ export function Registry() {
       )}
 
       {entries.length === 0 ? (
-        <p className="admin-empty">
-          No services yet. Connect one from Quick setup and it appears here.
-        </p>
+        <p className="admin-empty">{t('registry.empty')}</p>
       ) : (
         <table className="admin-table">
           <thead>
             <tr>
-              <th scope="col">Service</th>
-              <th scope="col">Environment</th>
-              <th scope="col">Owner</th>
-              <th scope="col">Tier</th>
-              <th scope="col">Repository</th>
-              <th scope="col">Runbook</th>
-              <th scope="col">Last seen</th>
+              <th scope="col">{t('admin.column.service')}</th>
+              <th scope="col">{t('admin.column.environment')}</th>
+              <th scope="col">{t('admin.column.owner')}</th>
+              <th scope="col">{t('admin.column.tier')}</th>
+              <th scope="col">{t('admin.column.repository')}</th>
+              <th scope="col">{t('admin.column.runbook')}</th>
+              <th scope="col">{t('admin.column.lastSeen')}</th>
             </tr>
           </thead>
           <tbody>
@@ -85,14 +82,14 @@ export function Registry() {
                 <td>
                   <input
                     type="text"
-                    aria-label={`Owner of ${entry.service}`}
+                    aria-label={t('registry.ownerOf', { service: entry.service })}
                     defaultValue={entry.team}
                     onBlur={(event) => void save(entry, { team: event.target.value })}
                   />
                 </td>
                 <td>
                   <select
-                    aria-label={`Tier of ${entry.service}`}
+                    aria-label={t('registry.tierOf', { service: entry.service })}
                     value={entry.tier}
                     onChange={(event) => void save(entry, { tier: Number(event.target.value) })}
                   >
@@ -106,7 +103,7 @@ export function Registry() {
                 <td>
                   <input
                     type="url"
-                    aria-label={`Repository of ${entry.service}`}
+                    aria-label={t('registry.repositoryOf', { service: entry.service })}
                     defaultValue={entry.repository_url}
                     onBlur={(event) => void save(entry, { repository_url: event.target.value })}
                   />
@@ -114,7 +111,7 @@ export function Registry() {
                 <td>
                   <input
                     type="url"
-                    aria-label={`Runbook of ${entry.service}`}
+                    aria-label={t('registry.runbookOf', { service: entry.service })}
                     defaultValue={entry.runbook_url}
                     onBlur={(event) => void save(entry, { runbook_url: event.target.value })}
                   />

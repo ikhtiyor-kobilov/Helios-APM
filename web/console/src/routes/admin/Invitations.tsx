@@ -9,6 +9,7 @@ import {
 } from '../../lib/api'
 import type { Invitation, Role } from '../../lib/api'
 import './admin.css'
+import { useT } from '../../i18n/I18nProvider'
 
 /*
  * Invitations.
@@ -21,6 +22,7 @@ import './admin.css'
 const ROLES: Role[] = ['viewer', 'editor', 'admin', 'owner']
 
 export function Invitations() {
+  const t = useT()
   const [invitations, setInvitations] = useState<Invitation[]>([])
   const [error, setError] = useState<string | null>(null)
   const [link, setLink] = useState<{ email: string; url: string } | null>(null)
@@ -35,7 +37,7 @@ export function Invitations() {
       setInvitations(response.invitations ?? [])
       setError(null)
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'The invitations could not be read.')
+      setError(failure instanceof ApiError ? failure.message : t('admin.error.invitations'))
     }
   }, [])
 
@@ -55,7 +57,7 @@ export function Invitations() {
       setError(null)
       await load()
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'The invitation could not be created.')
+      setError(failure instanceof ApiError ? failure.message : t('admin.error.createInvitation'))
     } finally {
       setBusy(false)
     }
@@ -66,16 +68,13 @@ export function Invitations() {
       await deleteInvitation(invitation.id)
       await load()
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'The invitation could not be withdrawn.')
+      setError(failure instanceof ApiError ? failure.message : t('admin.error.withdrawInvitation'))
     }
   }
 
   return (
     <div className="admin-panel">
-      <p className="admin-note">
-        An invitation is a single-use link that expires in a week. It is the way
-        to add somebody without handing them a password over chat.
-      </p>
+      <p className="admin-note">{t('invitations.note')}</p>
 
       {error && (
         <p className="admin-error" role="alert">
@@ -85,17 +84,17 @@ export function Invitations() {
 
       {link && (
         <div className="admin-secret">
-          <strong>Send this to {link.email}:</strong>
+          <strong>{t('invitations.sendTo', { email: link.email })}</strong>
           <code>{link.url}</code>
           <button
             type="button"
             className="button"
             onClick={() => void navigator.clipboard?.writeText(link.url)}
           >
-            Copy
+            {t('invitations.copy')}
           </button>
           <button type="button" className="button" onClick={() => setLink(null)}>
-            Dismiss
+            {t('invitations.dismiss')}
           </button>
         </div>
       )}
@@ -104,13 +103,13 @@ export function Invitations() {
         <input
           type="email"
           required
-          placeholder="email"
-          aria-label="Email to invite"
+          placeholder={t('invitations.email.placeholder')}
+          aria-label={t('invitations.emailToInvite')}
           value={email}
           onChange={(event) => setEmail(event.target.value)}
         />
         <select
-          aria-label="Role"
+          aria-label={t('admin.column.role')}
           value={role}
           onChange={(event) => setRole(event.target.value as Role)}
         >
@@ -121,22 +120,22 @@ export function Invitations() {
           ))}
         </select>
         <button className="button button-primary" type="submit" disabled={busy}>
-          {busy ? 'Inviting…' : 'Invite'}
+          {busy ? t('invitations.inviting') : t('invitations.invite')}
         </button>
       </form>
 
       {invitations.length === 0 ? (
-        <p className="admin-empty">Nobody has been invited yet.</p>
+        <p className="admin-empty">{t('invitations.empty')}</p>
       ) : (
         <table className="admin-table">
           <thead>
             <tr>
-              <th scope="col">Email</th>
-              <th scope="col">Role</th>
-              <th scope="col">Status</th>
-              <th scope="col">Expires</th>
+              <th scope="col">{t('admin.column.email')}</th>
+              <th scope="col">{t('admin.column.role')}</th>
+              <th scope="col">{t('admin.column.status')}</th>
+              <th scope="col">{t('admin.column.expires')}</th>
               <th scope="col">
-                <span className="visually-hidden">Actions</span>
+                <span className="visually-hidden">{t('admin.actions')}</span>
               </th>
             </tr>
           </thead>
@@ -149,7 +148,9 @@ export function Invitations() {
                 <td>{invitation.expires_at.slice(0, 10)}</td>
                 <td className="admin-actions">
                   <button type="button" className="button" onClick={() => void withdraw(invitation)}>
-                    {invitation.status === 'pending' ? 'Withdraw' : 'Remove'}
+                    {invitation.status === 'pending'
+                      ? t('invitations.withdraw')
+                      : t('invitations.remove')}
                   </button>
                 </td>
               </tr>

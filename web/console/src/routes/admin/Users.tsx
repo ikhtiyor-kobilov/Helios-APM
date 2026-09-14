@@ -5,6 +5,7 @@ import { ApiError, createUser, deleteUser, getUsers, updateUser } from '../../li
 import type { AdminUser, Role } from '../../lib/api'
 import { useAuth } from '../../auth/AuthProvider'
 import './users.css'
+import { useT } from '../../i18n/I18nProvider'
 
 /*
  * Enough user administration to add the second person. The full screens —
@@ -15,6 +16,7 @@ import './users.css'
 const ROLES: Role[] = ['viewer', 'editor', 'admin', 'owner']
 
 export function Users() {
+  const t = useT()
   const { principal } = useAuth()
   const [users, setUsers] = useState<AdminUser[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -31,7 +33,7 @@ export function Users() {
       setUsers(response.users)
       setError(null)
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'The user list could not be read.')
+      setError(failure instanceof ApiError ? failure.message : t('admin.error.users'))
     }
   }, [])
 
@@ -51,7 +53,7 @@ export function Users() {
       await load()
       setError(null)
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'The account could not be created.')
+      setError(failure instanceof ApiError ? failure.message : t('admin.error.createUser'))
     } finally {
       setBusy(false)
     }
@@ -63,7 +65,7 @@ export function Users() {
       await load()
       setError(null)
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'The change could not be applied.')
+      setError(failure instanceof ApiError ? failure.message : t('admin.error.change'))
     }
   }
 
@@ -74,18 +76,15 @@ export function Users() {
       await load()
       setError(null)
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'The account could not be deleted.')
+      setError(failure instanceof ApiError ? failure.message : t('admin.error.deleteUser'))
     }
   }
 
   return (
     <section className="users">
       <header className="users-header">
-        <h1>Users</h1>
-        <p className="users-note">
-          Roles are fixed: a viewer reads, an editor writes, an admin runs the
-          instance, an owner decides who else may.
-        </p>
+        <h1>{t('users.title')}</h1>
+        <p className="users-note">{t('users.note')}</p>
       </header>
 
       {error && (
@@ -102,7 +101,7 @@ export function Users() {
           password's minimum length, the shape of the value. */}
       <form className="users-create" onSubmit={onCreate}>
         <label className="users-field">
-          <span>Email</span>
+          <span>{t('users.field.email')}</span>
           <input
             type="email"
             placeholder="sre@example.com"
@@ -113,7 +112,7 @@ export function Users() {
           />
         </label>
         <label className="users-field">
-          <span>Display name</span>
+          <span>{t('users.field.displayName')}</span>
           <input
             type="text"
             autoComplete="off"
@@ -122,7 +121,7 @@ export function Users() {
           />
         </label>
         <label className="users-field">
-          <span>Role</span>
+          <span>{t('users.field.role')}</span>
           <select value={role} onChange={(event) => setRole(event.target.value as Role)}>
             {ROLES.map((name) => (
               <option key={name} value={name}>
@@ -132,10 +131,10 @@ export function Users() {
           </select>
         </label>
         <label className="users-field">
-          <span>Password</span>
+          <span>{t('users.field.password')}</span>
           <input
             type="password"
-            placeholder="12+ characters"
+            placeholder={t('users.password.placeholder')}
             autoComplete="new-password"
             required
             minLength={12}
@@ -144,19 +143,21 @@ export function Users() {
           />
         </label>
         <button className="button button-primary" type="submit" disabled={busy}>
-          {busy ? 'Adding…' : 'Add user'}
+          {busy ? t('users.adding') : t('users.add')}
         </button>
       </form>
 
       <table className="users-table">
         <thead>
           <tr>
-            <th scope="col">Email</th>
-            <th scope="col">Name</th>
-            <th scope="col">Role</th>
-            <th scope="col">State</th>
-            <th scope="col">Last login</th>
-            <th scope="col"><span className="visually-hidden">Actions</span></th>
+            <th scope="col">{t('admin.column.email')}</th>
+            <th scope="col">{t('admin.column.name')}</th>
+            <th scope="col">{t('admin.column.role')}</th>
+            <th scope="col">{t('admin.column.state')}</th>
+            <th scope="col">{t('admin.column.lastLogin')}</th>
+            <th scope="col">
+              <span className="visually-hidden">{t('admin.actions')}</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -170,7 +171,7 @@ export function Users() {
                 <td>{user.display_name}</td>
                 <td>
                   <select
-                    aria-label={`Role of ${user.email}`}
+                    aria-label={t('users.roleOf', { email: user.email })}
                     value={user.role}
                     disabled={isSelf}
                     onChange={(event) => void change(user, { role: event.target.value as Role })}
@@ -182,7 +183,7 @@ export function Users() {
                     ))}
                   </select>
                 </td>
-                <td>{user.is_active ? 'active' : 'disabled'}</td>
+                <td>{user.is_active ? t('users.active') : t('users.inactive')}</td>
                 <td className="num">{user.last_login_at ? user.last_login_at.slice(0, 16).replace('T', ' ') : '—'}</td>
                 <td className="users-actions">
                   <button
@@ -191,10 +192,10 @@ export function Users() {
                     disabled={isSelf}
                     onClick={() => void change(user, { is_active: !user.is_active })}
                   >
-                    {user.is_active ? 'Disable' : 'Enable'}
+                    {user.is_active ? t('users.disable') : t('users.enable')}
                   </button>
                   <button type="button" className="button" disabled={isSelf} onClick={() => void remove(user)}>
-                    Delete
+                    {t('admin.delete')}
                   </button>
                 </td>
               </tr>
