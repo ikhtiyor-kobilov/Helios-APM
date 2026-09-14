@@ -260,6 +260,30 @@ describe('the root cause panel', () => {
     // A header row, four terms and the total.
     expect(rows).toHaveLength(6)
   })
+
+  /*
+   * A 200 whose body is not an analysis.
+   *
+   * The panel used to read `result.symptom.metric` straight off the parsed
+   * body, so a proxy that answered the POST with something else — an SSO
+   * interstitial, a cached index.html, an older API — threw inside render and
+   * took the whole service page with it, blank. The claim here is narrow: a
+   * body that is not an analysis is a state, and the page around it survives.
+   */
+  it('treats a body that is not an analysis as nothing to analyse', async () => {
+    stubRCA({ body: { range: { from: '', to: '' }, services: [] } })
+    renderPanel()
+
+    expect(await screen.findByText('Nothing to analyse yet')).toBeInTheDocument()
+  })
+
+  it('survives an analysis whose cause list is null', async () => {
+    stubRCA({ body: { ...result, causes: null, symptom_series: null, notes: null } })
+    renderPanel()
+
+    await waitFor(() => expect(screen.getByText(/Most likely cause: payment/)).toBeInTheDocument())
+    expect(screen.getByText('No downstream candidate accounts for it')).toBeInTheDocument()
+  })
 })
 
 describe('aligning two series', () => {

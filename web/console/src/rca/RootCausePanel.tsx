@@ -118,7 +118,13 @@ function PanelBody({
   }
 
   const result = analysis.data
-  if (!result) return <EmptyState title="Nothing to analyse yet" />
+  // Not just "did a body arrive": a 200 is not a promise that the body is an
+  // analysis. A proxy answering the POST with an SSO page, a cached
+  // index.html, or an older API that never had this endpoint all parse into
+  // something without a symptom, and reading through it threw inside render —
+  // which, with no boundary above, blanked the whole service page rather than
+  // this panel. A body that cannot be read is the same state as no body.
+  if (!result?.symptom) return <EmptyState title="Nothing to analyse yet" />
 
   return <Result result={result} />
 }
@@ -126,6 +132,10 @@ function PanelBody({
 function Result({ result }: { result: RCAResult }) {
   const shift = result.change_point
   const metric = result.symptom.metric
+  // Go marshals a nil slice as null, so an absent list arrives as null rather
+  // than as []. Every other list here is already read through ?? for that
+  // reason; this one carried the assumption that the server always sends [].
+  const causes = result.causes ?? []
 
   return (
     <div className="rca">
@@ -152,7 +162,7 @@ function Result({ result }: { result: RCAResult }) {
         </dl>
       )}
 
-      {result.causes.length === 0 ? (
+      {causes.length === 0 ? (
         <EmptyState
           title={shift ? 'No downstream candidate accounts for it' : 'Nothing changed regime in this window'}
           hint={
@@ -163,7 +173,7 @@ function Result({ result }: { result: RCAResult }) {
         />
       ) : (
         <ol className="rca-list">
-          {result.causes.map((cause, index) => (
+          {causes.map((cause, index) => (
             <Cause
               key={`${cause.kind}:${causeSubject(cause)}`}
               cause={cause}
