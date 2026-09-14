@@ -8,6 +8,7 @@ import { useQueryState, useWindowResolver } from '../state/query'
 import { TimeSeriesChart } from '../charts/TimeSeriesChart'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { formatClock, formatCount } from '../lib/format'
+import { useT } from '../i18n/I18nProvider'
 import './logs.css'
 
 /*
@@ -31,6 +32,7 @@ type Tab = 'stream' | 'patterns'
 const TAIL_CAP = 1000
 
 export function Logs() {
+  const t = useT()
   const resolveWindow = useWindowResolver()
   const { range, env, refresh, services } = useQueryState()
   const [params, setParams] = useSearchParams()
@@ -137,16 +139,16 @@ export function Logs() {
   return (
     <div className="page">
       <PageHeader
-        title="Logs"
-        meta="What the processes said, and the shapes they said it in."
+        title={t('logs.title')}
+        meta={t('logs.meta')}
       />
 
       <Panel>
         <div className="log-filters">
           <label className="log-field">
-            <span>Service</span>
+            <span>{t('common.service')}</span>
             <select value={service} onChange={(e) => setParam('service', e.target.value)}>
-              <option value="">All services</option>
+              <option value="">{t('logs.services.all')}</option>
               {serviceNames.map((name) => (
                 <option key={name} value={name}>
                   {name}
@@ -156,12 +158,12 @@ export function Logs() {
           </label>
 
           <label className="log-field">
-            <span>Level</span>
+            <span>{t('logs.level')}</span>
             <select value={level} onChange={(e) => setParam('level', e.target.value)}>
-              <option value="">Any level</option>
+              <option value="">{t('logs.level.any')}</option>
               {LOG_LEVELS.map((name) => (
                 <option key={name} value={name}>
-                  {name} and above
+                  {t('logs.level.andAbove', { level: name })}
                 </option>
               ))}
             </select>
@@ -179,19 +181,19 @@ export function Logs() {
                 <label> itself, and this one cannot — it is wrapped in a
                 <form> so that Enter submits. It looked identical in the row
                 and was the only filter with no accessible name. */}
-            <label htmlFor={searchID}>Contains</label>
+            <label htmlFor={searchID}>{t('logs.contains')}</label>
             <input
               id={searchID}
               type="search"
               value={draft}
-              placeholder="substring of the message"
+              placeholder={t('logs.contains.placeholder')}
               onChange={(e) => setDraft(e.target.value)}
             />
           </form>
 
           <label className="log-field log-live">
             <input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} />
-            <span>Live tail</span>
+            <span>{t('logs.liveTail')}</span>
           </label>
         </div>
 
@@ -199,12 +201,12 @@ export function Logs() {
           <div className="log-chips">
             {pattern && (
               <button type="button" className="log-chip" onClick={() => setParam('pattern', '')}>
-                pattern #{pattern.slice(0, 8)} ✕
+                {t('logs.chip.pattern', { hash: pattern.slice(0, 8) })} ✕
               </button>
             )}
             {traceId && (
               <button type="button" className="log-chip" onClick={() => setParam('trace_id', '')}>
-                trace {traceId.slice(0, 12)} ✕
+                {t('logs.chip.trace', { id: traceId.slice(0, 12) })} ✕
               </button>
             )}
           </div>
@@ -221,59 +223,68 @@ export function Logs() {
             className={tab === name ? 'log-tab log-tab-active' : 'log-tab'}
             onClick={() => setParam('tab', name === 'stream' ? '' : name)}
           >
-            {name === 'stream' ? 'Stream' : 'Patterns'}
+            {name === 'stream' ? t('logs.tab.stream') : t('logs.tab.patterns')}
           </button>
         ))}
       </div>
 
       {tab === 'stream' ? (
         <>
-          <Panel title="Volume">
+          <Panel title={t('logs.volume')}>
             {volume.error ? (
               <ErrorState error={volume.error} onRetry={volume.reload} />
             ) : volume.loading ? (
-              <Spinner label="Counting lines" />
+              <Spinner label={t('logs.volume.loading')} />
             ) : chart.timestamps.length === 0 ? (
-              <EmptyState title="No lines in this window" />
+              <EmptyState title={t('logs.volume.empty')} />
             ) : (
               <TimeSeriesChart
-                label="Log lines per bucket"
+                label={t('logs.volume.chart')}
                 timestamps={chart.timestamps}
                 format={(v) => formatCount(v)}
                 series={[
                   {
                     id: 'total',
-                    label: 'All',
+                    label: t('logs.series.all'),
                     values: chart.total,
                     color: 'var(--plasma-500)',
                     kind: 'area',
                   },
                   {
                     id: 'warnings',
-                    label: 'Warnings',
+                    label: t('logs.series.warnings'),
                     values: chart.warnings,
                     color: 'var(--warn)',
                   },
-                  { id: 'errors', label: 'Errors', values: chart.errors, color: 'var(--error)' },
+                  {
+                    id: 'errors',
+                    label: t('logs.series.errors'),
+                    values: chart.errors,
+                    color: 'var(--error)',
+                  },
                 ]}
               />
             )}
           </Panel>
 
           <Panel
-            title="Stream"
+            title={t('logs.tab.stream')}
             actions={
-              live ? <Pill title="Tailing">live</Pill> : <span className="log-count">{lines.length} lines</span>
+              live ? (
+                <Pill title={t('logs.live.title')}>{t('logs.live')}</Pill>
+              ) : (
+                <span className="log-count">{t('logs.count', { count: lines.length })}</span>
+              )
             }
           >
             {logs.error ? (
               <ErrorState error={logs.error} onRetry={logs.reload} />
             ) : logs.loading ? (
-              <Spinner label="Reading logs" />
+              <Spinner label={t('logs.loading')} />
             ) : lines.length === 0 ? (
               <EmptyState
-                title="Nothing matched"
-                hint="Widen the window, drop the level filter, or clear the search."
+                title={t('logs.empty.title')}
+                hint={t('logs.empty.hint')}
               />
             ) : (
               <ol className="log-list">
@@ -289,29 +300,29 @@ export function Logs() {
           </Panel>
         </>
       ) : (
-        <Panel title="Patterns" subtitle="One row per shape, busiest first.">
+        <Panel title={t('logs.tab.patterns')} subtitle={t('logs.patterns.hint')}>
           {patterns.error ? (
             <ErrorState error={patterns.error} onRetry={patterns.reload} />
           ) : patterns.loading ? (
-            <Spinner label="Reading patterns" />
+            <Spinner label={t('logs.patterns.loading')} />
           ) : (patterns.data?.patterns ?? []).length === 0 ? (
             <EmptyState
-              title="No patterns yet"
-              hint="Patterns are computed as lines arrive; a window with no logs has none."
+              title={t('logs.patterns.empty.title')}
+              hint={t('logs.patterns.empty.hint')}
             />
           ) : (
             <table className="log-patterns">
               <thead>
                 <tr>
-                  <th scope="col">Pattern</th>
-                  <th scope="col">Service</th>
+                  <th scope="col">{t('logs.column.pattern')}</th>
+                  <th scope="col">{t('common.service')}</th>
                   <th scope="col" className="numeric">
-                    Lines
+                    {t('logs.column.lines')}
                   </th>
                   <th scope="col" className="numeric">
-                    Errors
+                    {t('logs.series.errors')}
                   </th>
-                  <th scope="col">Last seen</th>
+                  <th scope="col">{t('logs.column.lastSeen')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -343,6 +354,7 @@ export function Logs() {
 }
 
 function LogRow({ line, onPattern }: { line: LogLine; onPattern: () => void }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const attributes = Object.entries(line.attributes ?? {})
   // Only worth showing when the two disagree: a clock minutes out of step is
@@ -363,7 +375,7 @@ function LogRow({ line, onPattern }: { line: LogLine; onPattern: () => void }) {
           <dl>
             {line.trace_id && (
               <>
-                <dt>Trace</dt>
+                <dt>{t('logs.detail.trace')}</dt>
                 <dd>
                   <a href={`/traces/${line.trace_id}`}>{line.trace_id}</a>
                 </dd>
@@ -371,7 +383,7 @@ function LogRow({ line, onPattern }: { line: LogLine; onPattern: () => void }) {
             )}
             {line.span_id && (
               <>
-                <dt>Span</dt>
+                <dt>{t('logs.detail.span')}</dt>
                 <dd>
                   <code>{line.span_id}</code>
                 </dd>
@@ -379,13 +391,13 @@ function LogRow({ line, onPattern }: { line: LogLine; onPattern: () => void }) {
             )}
             {skewed && (
               <>
-                <dt>Observed</dt>
-                <dd title="The collector saw this line at a very different time from the one the emitter stamped on it.">
+                <dt>{t('logs.detail.observed')}</dt>
+                <dd title={t('logs.detail.observed.hint')}>
                   {formatClock(line.observed)}
                 </dd>
               </>
             )}
-            <dt>Scope</dt>
+            <dt>{t('logs.detail.scope')}</dt>
             <dd>{line.scope || '—'}</dd>
             {attributes.map(([key, value]) => (
               <div key={key} className="log-attr">
@@ -395,7 +407,7 @@ function LogRow({ line, onPattern }: { line: LogLine; onPattern: () => void }) {
             ))}
           </dl>
           <button type="button" className="log-pattern-link" onClick={onPattern}>
-            Show every line of this shape
+            {t('logs.showShape')}
           </button>
         </div>
       )}

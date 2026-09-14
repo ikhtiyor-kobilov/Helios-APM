@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router'
 import { getMetricNames, getMetricSeries, queryMetric } from '../lib/api'
 import type { MetricResult, MetricSeriesInfo } from '../lib/api'
 import { useResource } from '../hooks/useResource'
+import { useT } from '../i18n/I18nProvider'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { TimeSeriesChart } from '../charts/TimeSeriesChart'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
@@ -33,15 +34,13 @@ const LINE_COLORS = [
   'var(--plasma-300)',
 ]
 
-const AGGREGATIONS = [
-  { value: 'avg', label: 'Average' },
-  { value: 'max', label: 'Maximum' },
-  { value: 'min', label: 'Minimum' },
-  { value: 'sum', label: 'Sum' },
-  { value: 'quantile', label: 'Quantile (histograms)' },
-]
+/* Keys, not labels: this is a module constant, built at import time before a
+   locale has been resolved, so a label baked in here would be whichever
+   language happened to load first. */
+const AGGREGATIONS = ['avg', 'max', 'min', 'sum', 'quantile']
 
 export function Metrics() {
+  const t = useT()
   const resolveWindow = useWindowResolver()
   const { range, env, refresh } = useQueryState()
   const [params, setParams] = useSearchParams()
@@ -131,10 +130,10 @@ export function Metrics() {
 
   return (
     <div className="page">
-      <PageHeader title="Metrics" meta="Infrastructure and runtime numbers, beside the traces." />
+      <PageHeader title={t('metrics.title')} meta={t('metrics.meta')} />
 
       <div className="metric-layout">
-        <Panel title="Metrics">
+        <Panel title={t('metrics.title')}>
           {/* The name is an aria-label rather than a visible one: the box is
               directly under the panel's own heading in a narrow rail, and a
               second line of label there explains less than it costs. A
@@ -143,19 +142,19 @@ export function Metrics() {
           <input
             type="search"
             className="metric-search"
-            aria-label="Filter metrics by name"
+            aria-label={t('metrics.filter')}
             value={search}
-            placeholder="Filter by name"
+            placeholder={t('metrics.filter.placeholder')}
             onChange={(e) => setSearch(e.target.value)}
           />
           {names.error ? (
             <ErrorState error={names.error} onRetry={names.reload} />
           ) : names.loading ? (
-            <Spinner label="Reading the catalogue" />
+            <Spinner label={t('metrics.loading')} />
           ) : metricNames.length === 0 ? (
             <EmptyState
-              title="No metrics yet"
-              hint="Point an OTLP exporter or a Collector at /v1/metrics and they appear here."
+              title={t('metrics.empty.title')}
+              hint={t('metrics.empty.hint')}
             />
           ) : (
             <ul className="metric-names">
@@ -180,7 +179,7 @@ export function Metrics() {
         <div className="metric-main">
           {!name ? (
             <Panel>
-              <EmptyState title="Pick a metric" hint="The chart is drawn for one metric at a time." />
+              <EmptyState title={t('metrics.pick.title')} hint={t('metrics.pick.hint')} />
             </Panel>
           ) : (
             <>
@@ -189,8 +188,8 @@ export function Metrics() {
                 actions={
                   chart.data ? (
                     <span className="metric-meta">
-                      <Pill>{chart.data.kind || 'unknown'}</Pill>
-                      <Pill title="What the API actually computed">{chart.data.aggregation}</Pill>
+                      <Pill>{chart.data.kind || t('metrics.unknown')}</Pill>
+                      <Pill title={t('metrics.computed')}>{chart.data.aggregation}</Pill>
                       {unit && <Pill>{unit}</Pill>}
                     </span>
                   ) : null
@@ -198,11 +197,11 @@ export function Metrics() {
               >
                 <div className="metric-controls">
                   <label className="metric-field">
-                    <span>Aggregation</span>
+                    <span>{t('metrics.agg')}</span>
                     <select value={agg} onChange={(e) => setParam('agg', e.target.value)}>
                       {AGGREGATIONS.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
+                        <option key={option} value={option}>
+                          {t(`metrics.agg.${option}`)}
                         </option>
                       ))}
                     </select>
@@ -210,7 +209,7 @@ export function Metrics() {
 
                   {agg === 'quantile' && (
                     <label className="metric-field">
-                      <span>Quantile</span>
+                      <span>{t('metrics.quantile')}</span>
                       <select
                         value={String(quantile)}
                         onChange={(e) => setParam('quantile', e.target.value)}
@@ -225,9 +224,9 @@ export function Metrics() {
                   )}
 
                   <label className="metric-field">
-                    <span>Break down by</span>
+                    <span>{t('metrics.groupBy')}</span>
                     <select value={groupBy} onChange={(e) => setParam('group_by', e.target.value)}>
-                      <option value="">Nothing — one line</option>
+                      <option value="">{t('metrics.groupBy.none')}</option>
                       {groupKeys.map((key) => (
                         <option key={key} value={key}>
                           {key}
@@ -238,28 +237,22 @@ export function Metrics() {
                 </div>
 
                 {chart.data?.aggregation === 'rate' && (
-                  <p className="metric-note">
-                    This is a cumulative counter, so it is charted as a per-second rate. The stored
-                    value is the running total, and averaging that would chart the process uptime.
-                  </p>
+                  <p className="metric-note">{t('metrics.note.rate')}</p>
                 )}
                 {chart.data?.truncated && (
-                  <p className="metric-note metric-note-warn">
-                    Showing the first series only — this metric has more than the chart draws. Narrow
-                    it with a service or a break-down.
-                  </p>
+                  <p className="metric-note metric-note-warn">{t('metrics.note.truncated')}</p>
                 )}
               </Panel>
 
-              <Panel title="Chart">
+              <Panel title={t('metrics.chart')}>
                 {chart.error ? (
                   <ErrorState error={chart.error} onRetry={chart.reload} />
                 ) : chart.loading ? (
-                  <Spinner label="Reading points" />
+                  <Spinner label={t('metrics.chart.loading')} />
                 ) : lines.length === 0 || timestamps.length === 0 ? (
                   <EmptyState
-                    title="Nothing reported in this window"
-                    hint="Widen the range, or check that the exporter is still running."
+                    title={t('metrics.chart.empty.title')}
+                    hint={t('metrics.chart.empty.hint')}
                   />
                 ) : (
                   <TimeSeriesChart
