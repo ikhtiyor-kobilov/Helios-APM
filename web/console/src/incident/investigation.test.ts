@@ -175,9 +175,9 @@ describe('focus mode', () => {
   const topology: Topology = {
     range: { from: '', to: '' },
     nodes: [
-      { name: 'checkout', kind: 'service', environments: [], last_seen: '', ...red },
-      { name: 'payments', kind: 'service', environments: [], last_seen: '', ...red },
-      { name: 'search', kind: 'service', environments: [], last_seen: '', ...red },
+      { name: 'checkout', kind: 'service', environments: [], versions: null, last_seen: '', ...red },
+      { name: 'payments', kind: 'service', environments: [], versions: null, last_seen: '', ...red },
+      { name: 'search', kind: 'service', environments: [], versions: null, last_seen: '', ...red },
     ],
     edges: [
       { client: 'checkout', server: 'payments', connection_type: 'http', timeout_rate: 0, ...red },

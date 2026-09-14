@@ -17,9 +17,9 @@ function red(calls: number, errors = 0) {
 const topology: Topology = {
   range: { from: '2026-08-31T11:45:00Z', to: '2026-08-31T12:00:00Z' },
   nodes: [
-    { name: 'edge-gateway', kind: 'service', environments: ['production'], last_seen: '', ...red(9000) },
-    { name: 'checkout', kind: 'service', environments: ['production'], last_seen: '', ...red(4000, 800) },
-    { name: 'postgres', kind: 'infrastructure', environments: null, last_seen: '', ...red(4000) },
+    { name: 'edge-gateway', kind: 'service', environments: ['production'], versions: null, last_seen: '', ...red(9000) },
+    { name: 'checkout', kind: 'service', environments: ['production'], versions: null, last_seen: '', ...red(4000, 800) },
+    { name: 'postgres', kind: 'infrastructure', environments: null, versions: null, last_seen: '', ...red(4000) },
   ],
   edges: [
     { client: 'edge-gateway', server: 'checkout', connection_type: 'http', timeout_rate: 0, ...red(4000, 800) },

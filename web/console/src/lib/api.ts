@@ -68,7 +68,12 @@ export interface TopologyNode extends RED {
   name: string
   kind: NodeKind
   environments: string[] | null
+  versions: string[] | null
   last_seen: string
+  /** The same rollup over the window of equal width immediately before.
+   *  Absent, never zeroed, when nothing was reported then: a service that did
+   *  not exist an hour ago has no error rate to be compared against. */
+  previous?: RED
 }
 
 export interface TopologyEdge extends RED {
@@ -79,6 +84,8 @@ export interface TopologyEdge extends RED {
    *  refused connection is the callee's problem and a timeout is a
    *  disagreement between its latency and the caller's budget. */
   timeout_rate: number
+  /** See TopologyNode.previous: absent is "not seen before", not "was fine". */
+  previous?: RED
 }
 
 export interface Topology {
