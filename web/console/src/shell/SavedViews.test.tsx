@@ -96,4 +96,84 @@ describe('SavedViews', () => {
     await waitFor(() => expect(container.querySelector('.views')).toBeNull())
     expect(calls).toHaveLength(0)
   })
+  /*
+   * The panel is a popup over the page, and the three things that makes it owe
+   * the operator: a way out that is not "find the button again", a close when
+   * they go somewhere else, and a name on every control inside it.
+   */
+
+  it('closes when something outside it is clicked', async () => {
+    stub([])
+    renderAt('/logs')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Saved views' }))
+    expect(screen.getByLabelText('Name')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByTestId('here'))
+    expect(screen.queryByLabelText('Name')).toBeNull()
+  })
+
+  it('closes on Escape and hands focus back to the button that opened it', async () => {
+    stub([])
+    renderAt('/logs')
+
+    const trigger = await screen.findByRole('button', { name: 'Saved views' })
+    await userEvent.click(trigger)
+    await userEvent.type(screen.getByLabelText('Name'), 'x')
+    await userEvent.keyboard('{Escape}')
+
+    expect(screen.queryByLabelText('Name')).toBeNull()
+    expect(trigger).toHaveFocus()
+  })
+
+  it('says which view each delete button deletes', async () => {
+    stub([
+      { id: 1, name: 'payment errors', route: '/logs', query: 'level=error', created_at: '', updated_at: '' },
+      { id: 2, name: 'checkout latency', route: '/logs', query: 'level=warn', created_at: '', updated_at: '' },
+    ])
+    renderAt('/logs')
+
+    await userEvent.click(await screen.findByRole('button', { name: /Saved views/ }))
+    // Two buttons both named "Delete" are two identical rows to anybody who
+    // cannot see which one they sit next to.
+    expect(await screen.findByRole('button', { name: 'Delete payment errors' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Delete checkout latency' })).toBeInTheDocument()
+  })
+
+  it('names the panel it opens, so the button is not a toggle onto nothing', async () => {
+    stub([])
+    renderAt('/logs')
+
+    const trigger = await screen.findByRole('button', { name: 'Saved views' })
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(trigger)
+
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    const panel = screen.getByRole('group', { name: 'Saved views' })
+    expect(trigger).toHaveAttribute('aria-controls', panel.id)
+  })
+
+  it('does not send a second delete while the first is still in flight', async () => {
+    stub([
+      { id: 1, name: 'payment errors', route: '/logs', query: 'level=error', created_at: '', updated_at: '' },
+    ])
+    // A DELETE that never settles: the point is what the button does meanwhile.
+    const slow = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const method = init?.method ?? 'GET'
+      calls.push({ url: String(input), method, body: undefined })
+      if (method === 'DELETE') return new Promise<Response>(() => {})
+      return jsonResponse(200, {
+        views: [{ id: 1, name: 'payment errors', route: '/logs', query: 'level=error', created_at: '', updated_at: '' }],
+      })
+    })
+    vi.stubGlobal('fetch', slow)
+    renderAt('/logs')
+
+    await userEvent.click(await screen.findByRole('button', { name: /Saved views/ }))
+    const remove = await screen.findByRole('button', { name: 'Delete payment errors' })
+    await userEvent.click(remove)
+
+    expect(remove).toBeDisabled()
+    expect(calls.filter((call) => call.method === 'DELETE')).toHaveLength(1)
+  })
 })

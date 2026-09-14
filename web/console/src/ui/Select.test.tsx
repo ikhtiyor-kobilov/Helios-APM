@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -177,5 +177,88 @@ describe('Select', () => {
   it('falls back to the empty label when the value matches no option', () => {
     render(<Select label="Environment" value="gone" options={options} onChange={() => {}} empty="Nothing selected" />)
     expect(screen.getByRole('combobox')).toHaveTextContent('Nothing selected')
+  })
+  // The environment list is refreshed on a timer, so options can be replaced
+  // while the popup is open. An active index left pointing past the end names
+  // an option that is not there: the trigger's aria-activedescendant becomes a
+  // dangling reference and Enter commits nothing.
+  it('keeps its active row inside a list that shrinks under it', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+
+    function Shrinking() {
+      const [list, setList] = useState(options)
+      return (
+        <>
+          <Select label="Environment" value="production" options={list} onChange={onChange} />
+          <button type="button" onClick={() => setList(list.slice(0, 1))}>
+            shrink
+          </button>
+        </>
+      )
+    }
+
+    render(<Shrinking />)
+    const trigger = screen.getByRole('combobox')
+    trigger.focus()
+    // Active lands on the last option, which the shrink is about to remove.
+    await user.keyboard('{ArrowDown}{End}')
+    fireEvent.click(screen.getByRole('button', { name: 'shrink' }))
+
+    const remaining = screen.getAllByRole('option')
+    expect(remaining).toHaveLength(1)
+    expect(trigger.getAttribute('aria-activedescendant')).toBe(remaining[0].id)
+
+    trigger.focus()
+    await user.keyboard('{Enter}')
+    expect(onChange).toHaveBeenCalledWith('')
+  })
+
+  // Picked on pointerdown rather than mousedown: a tap on a phone or a pen on
+  // a tablet is a pointer event, and the mouse events a browser synthesises
+  // after one are both late and not guaranteed.
+  it('commits a pick made with a non-mouse pointer', () => {
+    const onChange = vi.fn()
+    render(<Select label="Environment" value="production" options={options} onChange={onChange} />)
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.pointerDown(screen.getByRole('option', { name: /staging/ }), { pointerType: 'touch' })
+    expect(onChange).toHaveBeenCalledWith('staging')
+    expect(listbox()).toBeNull()
+  })
+
+  // A popup left hanging over a console whose window went away is stale by the
+  // time anyone comes back to it, and on a wall display nobody ever does.
+  it('closes when the window loses focus', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(screen.getByRole('combobox'))
+    expect(listbox()).not.toBeNull()
+    act(() => {
+      window.dispatchEvent(new Event('blur'))
+    })
+    expect(listbox()).toBeNull()
+  })
+
+  // Where the caller already prints the name next to the control, the control
+  // points at it instead of repeating it: a screen reader that reads the
+  // visible label and then a button carrying the same words as aria-label says
+  // "Environment" twice for one control.
+  it('takes its name from a visible label when it is given one', () => {
+    render(
+      <>
+        <span id="ctl-env-label">Environment</span>
+        <Select
+          label="Environment"
+          labelledBy="ctl-env-label"
+          value="production"
+          options={options}
+          onChange={() => {}}
+        />
+      </>,
+    )
+    const trigger = screen.getByRole('combobox')
+    expect(trigger).toHaveAccessibleName('Environment')
+    expect(trigger).toHaveAttribute('aria-labelledby', 'ctl-env-label')
+    expect(trigger).not.toHaveAttribute('aria-label')
   })
 })

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
 import { ApiError, deleteSavedView, getSavedViews, saveView } from '../lib/api'
@@ -32,6 +32,13 @@ export function SavedViews() {
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)
+  /** The view a DELETE is in flight for. A second click on the same row would
+   *  be a second request against an id the first one is already removing. */
+  const [removing, setRemoving] = useState<number | null>(null)
+
+  const rootRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const panelID = useId()
 
   const offered = ROUTES_WITH_FILTERS.includes(pathname)
 
@@ -53,6 +60,41 @@ export function SavedViews() {
     void load()
   }, [load])
 
+  /*
+   * A panel over the page has to close the way every other one does.
+   *
+   * It sits above the content, so the ways out an operator reaches for are a
+   * click somewhere else and Escape — Escape is handled on the panel itself,
+   * where the focus already is. Leaving by Tab counts too: a popup behind a
+   * focus that has walked out of it is a menu nobody can see they left open.
+   *
+   * Listeners are registered only while it is open, so the closed control
+   * costs the page nothing.
+   */
+  useEffect(() => {
+    if (!open) return
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (rootRef.current?.contains(event.target as Node)) return
+      setOpen(false)
+    }
+    const onFocusIn = (event: FocusEvent) => {
+      // A delete takes its own row away and the focus with it, which lands on
+      // the body: that is the panel losing its focus, not the operator leaving
+      // it, and closing there would shut the panel under their hands.
+      const next = event.target as Node | null
+      if (!next || rootRef.current?.contains(next)) return
+      setOpen(false)
+    }
+
+    document.addEventListener('pointerdown', onPointerDown, true)
+    document.addEventListener('focusin', onFocusIn)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true)
+      document.removeEventListener('focusin', onFocusIn)
+    }
+  }, [open])
+
   if (!offered) return null
 
   async function save() {
@@ -69,28 +111,51 @@ export function SavedViews() {
   }
 
   async function remove(view: SavedView) {
+    setRemoving(view.id)
     try {
       await deleteSavedView(view.id)
       await load()
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : 'The view could not be removed.')
+    } finally {
+      setRemoving(null)
     }
   }
 
+  function close(restoreFocus: boolean) {
+    setOpen(false)
+    // Escape and a pick both leave the focus where the panel used to be, which
+    // is nowhere. It goes back to the control that opened it.
+    if (restoreFocus) triggerRef.current?.focus()
+  }
+
   return (
-    <div className="views">
+    <div
+      className="views"
+      ref={rootRef}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || !open) return
+        event.stopPropagation()
+        close(true)
+      }}
+    >
       <button
         type="button"
         className="button"
+        ref={triggerRef}
         aria-expanded={open}
+        aria-controls={open ? panelID : undefined}
         onClick={() => setOpen((was) => !was)}
       >
         {t('views.title')}
         {views.length > 0 ? ` (${views.length})` : ''}
       </button>
 
+      {/* A group rather than a dialog: it is a panel attached to its button, it
+          does not take the page over, and a dialog role promises a focus trap
+          and a modal backdrop that this neither has nor wants. */}
       {open && (
-        <div className="views__panel" role="dialog" aria-label={t('views.title')}>
+        <div className="views__panel" id={panelID} role="group" aria-label={t('views.title')}>
           {views.length === 0 ? (
             <p className="views__empty">{t('views.empty')}</p>
           ) : (
@@ -110,7 +175,16 @@ export function SavedViews() {
                   >
                     {view.name}
                   </button>
-                  <button type="button" className="views__delete" onClick={() => void remove(view)}>
+                  {/* Named after the view it removes: a column of buttons all
+                      called "Delete" is a column of identical controls to
+                      anybody who cannot see the row each one sits in. */}
+                  <button
+                    type="button"
+                    className="views__delete"
+                    aria-label={t('views.delete.named', { name: view.name })}
+                    disabled={removing !== null}
+                    onClick={() => void remove(view)}
+                  >
                     {t('views.delete')}
                   </button>
                 </li>
