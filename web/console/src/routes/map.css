@@ -35,6 +35,14 @@
   cursor: grabbing;
 }
 
+/* The surface is a focus stop now, and it is the only one in the stage. Inset,
+   because an outline outside it is clipped by .map-stage's overflow: hidden —
+   which is what made the ring invisible the first time it was tried. */
+.map-surface:focus-visible {
+  outline: 2px solid var(--plasma-500);
+  outline-offset: -2px;
+}
+
 .map-surface-pointing {
   cursor: pointer;
 }
