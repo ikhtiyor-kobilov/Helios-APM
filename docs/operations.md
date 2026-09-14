@@ -747,6 +747,54 @@ idle server, not load — read the *end* figure, and both `Merge` and every
 pending pool count at rest. `FailedQuery` did not appear at all, which is what
 zero looks like here.
 
+### Under real load
+
+Re-taken on **2026-09-14** over the same 60-second window, with two application
+services sending — a web tier and its API, together about 3.5 spans a second
+plus their logs and metrics, against a database holding ~144k spans. A modest
+rate, and already enough to move every row below: this is the number the idle
+floor above could not stand in for.
+
+```
+cpu / memory at start              85.43% 474.7MiB / 1.367GiB
+cpu / memory at end                99.39% 476.6MiB / 1.367GiB
+
+event                                  per window     per second
+Query                                          31              0
+SelectQuery                                     4              0
+InsertQuery                                    25              0
+FailedQuery                                     2              0
+Merge                                          21              0
+MergedRows                                 129593           2159
+MergedUncompressedBytes                  30387152         506452
+OSCPUWaitMicroseconds                     5569243          92820
+OSCPUVirtualTimeMicroseconds             14246801         237446
+
+parts per table: spans 10, logs / log_patterns_1m / service_ops_1m 5 each,
+                 slo_events_1m / trace_index 4, service_edges_raw 3,
+                 metrics / service_edges_1m / metric_series 2
+background pools: every pending count 0
+```
+
+What changed against the floor, and what it means:
+
+- **CPU is at the cap.** 14.2 CPU-seconds burnt in a 60-second window is 0.24 of
+  a core, but the cgroup reading ends at 99.39% because `CLICKHOUSE_CPU_LIMIT`
+  is a fraction of one core on this host. At the limit, merges and queries are
+  competing; the first knob is the limit itself, not `CH_BACKGROUND_POOL_SIZE`.
+- **Memory went from 145 MiB to 475 MiB** and stayed flat across the window —
+  the working set of real ingest, not a leak.
+- **Merges keep up.** 21 merges moved 129k rows while every pending pool count
+  stayed 0, and `spans` at 10 parts is a table being written to, not a starved
+  one. Nothing here argues for a bigger pool yet.
+- **`FailedQuery` is 2, and both were ours** — ad-hoc `clickhouse-client`
+  queries typed against the wrong column name while the sample ran. Neither
+  came from HELIOS. The row is worth checking in `system.query_log` before it
+  is read as a symptom: the count does not say who asked.
+
+Re-take it again when the estate grows; the shape to watch is parts climbing
+while `Merge` stays flat, which is the one thing this host has not yet shown.
+
 ## Retention tiers
 
 Retention is a TTL, and a TTL lives in the table definition — so changing it from
