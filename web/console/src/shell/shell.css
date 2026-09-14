@@ -251,12 +251,6 @@
   min-width: 0;
 }
 
-/* The map wants the whole pane and manages its own scrolling. */
-.shell-main.is-full {
-  padding: 0;
-  gap: 0;
-}
-
 @media (max-width: 900px) {
   .shell {
     grid-template-columns: minmax(0, 1fr);
@@ -264,7 +258,33 @@
       'topbar'
       'sidebar'
       'main';
-    grid-template-rows: var(--shell-topbar) auto minmax(0, 1fr);
+    /* auto, not --shell-topbar: the bar wraps below, and a fixed row would
+       clip the second line off. */
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+
+  /* One row of flex: none items — the brand, the saved views and the status
+     block with its email, badge and sign-out button — comes to something like
+     600px whatever the viewport says. Only .topbar-controls could shrink, so
+     below that width the whole page scrolled sideways and the window and
+     environment controls went off the edge, which is the opposite of what
+     this breakpoint is for. The bar wraps instead: identity and state on the
+     first line, the controls on their own second one. */
+  .topbar {
+    flex-wrap: wrap;
+    gap: var(--sp-2) var(--sp-3);
+    padding-block: var(--sp-2);
+  }
+
+  .topbar-controls {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .topbar-status {
+    flex-wrap: wrap;
+    /* Pushed to the far end of the first line, where it was before the wrap. */
+    margin-left: auto;
   }
 
   .sidebar {
