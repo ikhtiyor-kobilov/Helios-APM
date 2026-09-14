@@ -73,7 +73,13 @@ func TestBuilders_BindEveryPlaceholder(t *testing.T) {
 	})
 
 	t.Run("topology", func(t *testing.T) {
-		for _, f := range []model.TopologyFilter{{Range: window}, {Range: window, Environment: "production"}} {
+		scoped := model.TopologyFilter{Range: window, AllowedServices: []string{"checkout", "payment"}}
+		noneAllowed := model.TopologyFilter{Range: window, AllowedServices: []string{}}
+		for _, f := range []model.TopologyFilter{
+			{Range: window}, {Range: window, Environment: "production"}, scoped, noneAllowed,
+		} {
+			namesSQL, namesArgs := buildServiceNamesQuery("helios", f)
+			assertBindable(t, namesSQL, namesArgs)
 			nodeSQL, nodeArgs := buildTopologyNodesQuery("helios", f)
 			assertBindable(t, nodeSQL, nodeArgs)
 			edgeSQL, edgeArgs := buildTopologyEdgesQuery("helios", f)
@@ -279,4 +285,54 @@ func TestScopePredicates(t *testing.T) {
 			t.Fatalf("an edge with one end outside the scope names a service the caller may not know exists:\n%s", sql)
 		}
 	})
+}
+
+func TestVisibleEdges(t *testing.T) {
+	edge := func(client, server string) model.TopologyEdge {
+		return model.TopologyEdge{Client: client, Server: server}
+	}
+	services := set("checkout", "payment", "billing")
+
+	t.Run("an unrestricted caller keeps every edge", func(t *testing.T) {
+		edges := []model.TopologyEdge{edge("checkout", "billing"), edge("checkout", "postgres")}
+		if got := visibleEdges(edges, nil, services); len(got) != 2 {
+			t.Fatalf("kept %d of 2 edges", len(got))
+		}
+	})
+
+	t.Run("infrastructure stays", func(t *testing.T) {
+		// A scoped viewer who cannot see the database their own service calls
+		// is reading a map that lies about what that service depends on.
+		edges := []model.TopologyEdge{edge("checkout", "postgres")}
+		if got := visibleEdges(edges, set("checkout"), services); len(got) != 1 {
+			t.Fatalf("the database a permitted service calls was dropped")
+		}
+	})
+
+	t.Run("a service outside the scope is dropped from both ends", func(t *testing.T) {
+		edges := []model.TopologyEdge{
+			edge("checkout", "billing"),
+			edge("billing", "checkout"),
+			edge("checkout", "payment"),
+		}
+		got := visibleEdges(edges, set("checkout", "payment"), services)
+		if len(got) != 1 || got[0].Server != "payment" {
+			t.Fatalf("kept %+v; only the edge with both ends in scope may survive", got)
+		}
+	})
+
+	t.Run("a caller scoped to nothing sees nothing", func(t *testing.T) {
+		edges := []model.TopologyEdge{edge("checkout", "postgres")}
+		if got := visibleEdges(edges, set(), services); len(got) != 0 {
+			t.Fatalf("kept %+v for a caller scoped to no services", got)
+		}
+	})
+}
+
+func set(names ...string) map[string]struct{} {
+	out := make(map[string]struct{}, len(names))
+	for _, n := range names {
+		out[n] = struct{}{}
+	}
+	return out
 }

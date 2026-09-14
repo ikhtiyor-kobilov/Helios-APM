@@ -97,6 +97,29 @@ func (p *predicates) addScope(column string, services []string) {
 	p.add(column+" IN ("+strings.TrimSuffix(strings.Repeat("?, ", len(services)), ", ")+")", args...)
 }
 
+// addScopeEither restricts a row with two service columns to those with at
+// least one end inside the caller's scope. The other end may still be a name
+// the caller must not learn, so a caller using this owes a second pass over
+// the rows it returns.
+func (p *predicates) addScopeEither(first, second string, services []string) {
+	if services == nil {
+		return
+	}
+	if len(services) == 0 {
+		p.add("1 = 0")
+		return
+	}
+
+	list := strings.TrimSuffix(strings.Repeat("?, ", len(services)), ", ")
+	args := make([]any, 0, len(services)*2)
+	for range 2 {
+		for _, name := range services {
+			args = append(args, name)
+		}
+	}
+	p.add("("+first+" IN ("+list+") OR "+second+" IN ("+list+"))", args...)
+}
+
 // addScopeAny restricts a row whose subject is an array of services — a trace
 // touches several — to those overlapping the caller's scope.
 func (p *predicates) addScopeAny(column string, services []string) {
@@ -344,20 +367,29 @@ func (q *Queries) Service(ctx context.Context, name string, f model.ServiceFilte
 
 // --- topology ---------------------------------------------------------------
 
-func buildTopologyNodesQuery(db string, f model.TopologyFilter) (string, []any) {
-	return buildServicesQuery(db, model.ServiceFilter{
+// topologyServiceFilter is how a map filter asks the service rollup its
+// question. Both the node query and Topology itself go through it so the scope
+// cannot be carried by one and dropped by the other — which is exactly what
+// happened while Topology built its own filter inline.
+func topologyServiceFilter(f model.TopologyFilter) model.ServiceFilter {
+	return model.ServiceFilter{
 		Range: f.Range, Environment: f.Environment, AllowedServices: f.AllowedServices,
-	})
+	}
+}
+
+func buildTopologyNodesQuery(db string, f model.TopologyFilter) (string, []any) {
+	return buildServicesQuery(db, topologyServiceFilter(f))
 }
 
 func buildTopologyEdgesQuery(db string, f model.TopologyFilter) (string, []any) {
 	p := &predicates{}
 	p.add("ts >= ? AND ts < ?", f.Range.From, f.Range.To)
 	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
-	// Both ends: an edge with one end outside the scope would name a service
-	// the caller is not allowed to know exists.
-	p.addScope("client_service", f.AllowedServices)
-	p.addScope("server_service", f.AllowedServices)
+	// Either end, not both. An edge with one end outside the scope is usually
+	// a call into infrastructure, which belongs on a scoped map — the far end
+	// that is a *service* the caller may not see is dropped by visibleEdges,
+	// which knows which names are services and which are databases.
+	p.addScopeEither("client_service", "server_service", f.AllowedServices)
 
 	sql := fmt.Sprintf(`SELECT
 	client_service,
@@ -374,6 +406,55 @@ ORDER BY calls DESC`, latencyLevels, db, p.where())
 	return sql, p.args
 }
 
+// buildServiceNamesQuery lists the services that reported in the window,
+// deliberately unscoped: it is used to tell a service the caller may not see
+// from a database, and a scoped copy of it could not make that distinction.
+// The names never leave the process.
+func buildServiceNamesQuery(db string, f model.TopologyFilter) (string, []any) {
+	p := &predicates{}
+	p.add("span_kind = 'server'")
+	p.add("ts >= ? AND ts < ?", f.Range.From, f.Range.To)
+	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
+
+	return fmt.Sprintf(`SELECT DISTINCT service_name FROM %s.service_ops_1m%s`, db, p.where()), p.args
+}
+
+// visibleEdges drops the edges whose far end is a service the caller may not
+// see, and keeps the ones whose far end is infrastructure.
+//
+// A nil allowed set is an unrestricted caller. An empty one is a caller scoped
+// to no services at all, which must see no edges rather than every edge —
+// collapsing the two would promote them to an operator.
+func visibleEdges(edges []model.TopologyEdge, allowed, services map[string]struct{}) []model.TopologyEdge {
+	if allowed == nil {
+		return edges
+	}
+	permitted := func(name string) bool {
+		if _, ok := allowed[name]; ok {
+			return true
+		}
+		// Not in scope. Infrastructure is not a service and has no owner, so
+		// it is only ever seen through a call somebody permitted made to it.
+		_, isService := services[name]
+		return !isService
+	}
+
+	kept := edges[:0]
+	for _, e := range edges {
+		// One end must be permitted *and* in scope: an edge between two
+		// databases is nobody's to see.
+		if _, client := allowed[e.Client]; !client {
+			if _, server := allowed[e.Server]; !server {
+				continue
+			}
+		}
+		if permitted(e.Client) && permitted(e.Server) {
+			kept = append(kept, e)
+		}
+	}
+	return kept
+}
+
 // Topology returns the service map for a window.
 //
 // Nodes come from the operation rollup and edges from the graph rollup, then
@@ -381,7 +462,7 @@ ORDER BY calls DESC`, latencyLevels, db, p.where())
 // last step is what puts PostgreSQL and Redis on the map: they never emit a
 // span, so the only evidence they exist is that something called them.
 func (q *Queries) Topology(ctx context.Context, f model.TopologyFilter) (model.Topology, error) {
-	services, err := q.Services(ctx, model.ServiceFilter{Range: f.Range, Environment: f.Environment})
+	services, err := q.Services(ctx, topologyServiceFilter(f))
 	if err != nil {
 		return model.Topology{}, err
 	}
@@ -411,9 +492,6 @@ func (q *Queries) Topology(ctx context.Context, f model.TopologyFilter) (model.T
 	}
 	defer rows.Close()
 
-	// An infrastructure node's RED is the sum of the calls made to it, which is
-	// the only measurement anyone has of it.
-	infra := make(map[string]*model.TopologyNode)
 	for rows.Next() {
 		var (
 			e        model.TopologyEdge
@@ -429,7 +507,28 @@ func (q *Queries) Topology(ctx context.Context, f model.TopologyFilter) (model.T
 		e.RED = model.NewRED(calls, errs, quantilesFrom(latency), f.Range.Duration())
 		e.TimeoutRate = model.ErrorRatio(timeouts, calls)
 		topo.Edges = append(topo.Edges, e)
+	}
+	if err := rows.Err(); err != nil {
+		return model.Topology{}, err
+	}
 
+	// A scoped caller's edge query asked for either end, so the far end may be
+	// a service they must not learn exists. Telling that apart from a database
+	// needs the unscoped roster of service names, which is why this query runs
+	// only for a scoped caller and its answer never leaves this function.
+	if f.AllowedServices != nil {
+		all, err := q.serviceNames(ctx, f)
+		if err != nil {
+			return model.Topology{}, err
+		}
+		topo.Edges = visibleEdges(topo.Edges, setOf(f.AllowedServices), all)
+	}
+
+	// An infrastructure node's RED is the sum of the calls made to it, which is
+	// the only measurement anyone has of it. Derived after the scope pass, so a
+	// dropped edge cannot put a node on the map on its own.
+	infra := make(map[string]*model.TopologyNode)
+	for _, e := range topo.Edges {
 		if _, ok := known[e.Server]; ok {
 			continue
 		}
@@ -438,14 +537,11 @@ func (q *Queries) Topology(ctx context.Context, f model.TopologyFilter) (model.T
 			node = &model.TopologyNode{Name: e.Server, Kind: model.NodeInfrastructure}
 			infra[e.Server] = node
 		}
-		node.Calls += calls
-		node.Errors += errs
+		node.Calls += e.Calls
+		node.Errors += e.Errors
 		if e.Latency.P99 > node.Latency.P99 {
 			node.Latency = e.Latency
 		}
-	}
-	if err := rows.Err(); err != nil {
-		return model.Topology{}, err
 	}
 
 	for _, node := range infra {
@@ -453,6 +549,34 @@ func (q *Queries) Topology(ctx context.Context, f model.TopologyFilter) (model.T
 		topo.Nodes = append(topo.Nodes, *node)
 	}
 	return topo, nil
+}
+
+// serviceNames is the unscoped roster of services that reported in the window.
+func (q *Queries) serviceNames(ctx context.Context, f model.TopologyFilter) (map[string]struct{}, error) {
+	sql, args := buildServiceNamesQuery(q.db(), f)
+	rows, err := q.client.Conn.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, fmt.Errorf("query service names: %w", err)
+	}
+	defer rows.Close()
+
+	names := make(map[string]struct{}, 32)
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, fmt.Errorf("scan service name: %w", err)
+		}
+		names[name] = struct{}{}
+	}
+	return names, rows.Err()
+}
+
+func setOf(names []string) map[string]struct{} {
+	out := make(map[string]struct{}, len(names))
+	for _, name := range names {
+		out[name] = struct{}{}
+	}
+	return out
 }
 
 // --- traces -----------------------------------------------------------------
