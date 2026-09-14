@@ -1,8 +1,16 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { catalogs } from './catalogs'
-import { LOCALES, isLocale, resolveLocale, translate, translatePlural } from './i18n'
+import {
+  BASE_LOCALE,
+  LOCALES,
+  isLocale,
+  resolveLocale,
+  splitTemplate,
+  translate,
+  translatePlural,
+} from './i18n'
 import type { Locale, Params } from './i18n'
 
 /*
@@ -27,6 +35,10 @@ export interface I18nValue {
   t: (key: string, params?: Params) => string
   /** Translate a counted key, choosing the plural form the locale needs. */
   tn: (key: string, count: number, params?: Params) => string
+  /** Translate a key whose sentence has something other than text in it — a
+   *  link, a command, a service name. The placeholder stays inside the one
+   *  translated string, so each language keeps its own word order. */
+  tx: (key: string, nodes: Record<string, ReactNode>) => ReactNode
   locales: readonly Locale[]
 }
 
@@ -67,6 +79,7 @@ export function I18nProvider({ children, initial }: { children: ReactNode; initi
       setLocale,
       t: (key, params) => translate(catalogs, locale, key, params),
       tn: (key, count, params) => translatePlural(catalogs, locale, key, count, params),
+      tx: (key, nodes) => assemble(locale, key, nodes),
       locales: LOCALES,
     }),
     [locale, setLocale],
@@ -90,8 +103,19 @@ export function useI18n(): I18nValue {
     setLocale: () => {},
     t: (key, params) => translate(catalogs, 'en', key, params),
     tn: (key, count, params) => translatePlural(catalogs, 'en', key, count, params),
+    tx: (key, nodes) => assemble('en', key, nodes),
     locales: LOCALES,
   }
+}
+
+/** Builds the translated sentence with nodes in the placeholders. The key
+ *  itself is returned when nothing has it, matching `translate`: a string that
+ *  can be found with grep beats a blank space nobody notices. */
+function assemble(locale: Locale, key: string, nodes: Record<string, ReactNode>): ReactNode {
+  const template = catalogs[locale]?.[key] ?? catalogs[BASE_LOCALE]?.[key] ?? key
+  return splitTemplate(template).map((part, index) => (
+    <Fragment key={index}>{'text' in part ? part.text : (nodes[part.param] ?? `{${part.param}}`)}</Fragment>
+  ))
 }
 
 /** The common case: just the translate function. */
