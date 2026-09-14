@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useLocation, useSearchParams } from 'react-router'
+import { useLocation, useSearchParams } from 'react-router'
 
 import { getTopology } from '../lib/api'
 import type { Topology } from '../lib/api'
@@ -7,8 +7,8 @@ import { useResource } from '../hooks/useResource'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { buildModel } from '../map/scene'
 import { ServiceMapCanvas } from '../map/ServiceMapCanvas'
-import { EmptyState, ErrorState, HealthBadge, Pill, Spinner } from '../ui/primitives'
-import { formatCount, formatDurationNs, formatPercent, formatRate, formatRelative } from '../lib/format'
+import { MapDetail } from '../map/MapDetail'
+import { EmptyState, ErrorState, Spinner } from '../ui/primitives'
 import { HEALTH_KEY, HEALTH_VAR } from '../lib/health'
 import { useT } from '../i18n/I18nProvider'
 import type { Health } from '../lib/health'
@@ -135,150 +135,17 @@ export function ServiceMap() {
       </div>
 
       <aside className="map-detail">
-        {!detail ? (
-          <div className="map-detail-empty">
-            <p className="map-detail-title">{t('map.detail.empty')}</p>
-            <p>
-              {t('map.detail.hint')}
-              {model && (
-                <>
-                  {' '}
-                  {t('map.detail.size', {
-                    nodes: model.order.length,
-                    edges: model.edges.length,
-                  })}
-                </>
-              )}
-            </p>
-          </div>
-        ) : (
-          <>
-            <header className="map-detail-head">
-              <h2 className="map-detail-name">
-                {/* Infrastructure is only known through the calls made to it:
-                    there is no service page behind a Postgres node. */}
-                {detail.node.kind === 'service' ? (
-                  <Link to={{ pathname: `/services/${encodeURIComponent(detail.node.name)}`, search }}>
-                    {detail.node.name}
-                  </Link>
-                ) : (
-                  detail.node.name
-                )}
-              </h2>
-              <div className="map-detail-tags">
-                <HealthBadge health={detail.health} />
-                <Pill>{detail.node.kind}</Pill>
-                {(detail.node.environments ?? []).map((name) => (
-                  <Pill key={name}>{name}</Pill>
-                ))}
-              </div>
-            </header>
-
-            <dl className="map-detail-grid">
-              <Metric label={t('metric.calls')} value={formatCount(detail.node.calls)} />
-              <Metric label={t('metric.rate')} value={formatRate(detail.node.calls_per_sec)} />
-              <Metric
-                label={t('metric.errors')}
-                value={formatPercent(detail.node.error_rate)}
-                bad={detail.node.errors > 0}
-              />
-              <Metric label="p50" value={formatDurationNs(detail.node.latency.p50_ns)} />
-              <Metric label="p95" value={formatDurationNs(detail.node.latency.p95_ns)} />
-              <Metric label="p99" value={formatDurationNs(detail.node.latency.p99_ns)} />
-            </dl>
-
-            <p className="map-detail-seen">
-              {t('map.detail.lastSpan', { when: formatRelative(detail.node.last_seen) })}
-            </p>
-
-            <EdgeList
-              title={t('service.callers')}
-              edges={inbound}
-              peer={(edge) => edge.client}
-              onSelect={select}
-            />
-            <EdgeList
-              title={t('service.dependencies')}
-              edges={outbound}
-              peer={(edge) => edge.server}
-              onSelect={select}
-            />
-          </>
-        )}
+        <MapDetail
+          detail={detail}
+          inbound={inbound}
+          outbound={outbound}
+          onSelect={select}
+          search={search}
+          refreshMs={refresh.ms}
+          nodes={model?.order.length ?? 0}
+          edges={model?.edges.length ?? 0}
+        />
       </aside>
     </div>
-  )
-}
-
-function Metric({ label, value, bad }: { label: string; value: string; bad?: boolean }) {
-  return (
-    <div className="map-metric">
-      <dt>{label}</dt>
-      <dd className={bad ? 'num cell-bad' : 'num'}>{value}</dd>
-    </div>
-  )
-}
-
-interface EdgeRow {
-  client: string
-  server: string
-  connection_type: string
-  calls: number
-  errors: number
-  error_rate: number
-  timeout_rate?: number
-  latency: { p99_ns: number }
-}
-
-function EdgeList({
-  title,
-  edges,
-  peer,
-  onSelect,
-}: {
-  title: string
-  edges: EdgeRow[]
-  peer: (edge: EdgeRow) => string
-  onSelect: (name: string) => void
-}) {
-  const t = useT()
-  return (
-    <section className="map-edges">
-      <h3 className="map-edges-title">
-        {title} <span className="map-edges-count">{edges.length}</span>
-      </h3>
-      {edges.length === 0 ? (
-        <p className="map-edges-empty">{t('map.edges.none')}</p>
-      ) : (
-        <ul className="map-edges-list">
-          {[...edges]
-            .sort((a, b) => b.calls - a.calls)
-            .map((edge) => (
-              <li key={`${edge.client}->${edge.server}:${edge.connection_type}`}>
-                <button type="button" className="map-edge" onClick={() => onSelect(peer(edge))}>
-                  <span className="map-edge-name">{peer(edge)}</span>
-                  <span className="map-edge-meta num">
-                    {formatCount(edge.calls)}
-                    <span className={edge.errors > 0 ? 'cell-bad' : 'cell-sub'}>
-                      {' '}
-                      {formatPercent(edge.error_rate)}
-                    </span>
-                    {edge.timeout_rate ? (
-                      // Shown only when there are any. A "0% timeouts" column
-                      // on every edge is noise on the one screen that has to
-                      // stay readable during an incident.
-                      <span className="cell-bad" title={t('map.timeouts')}>
-                        {' '}
-                        ⏱ {formatPercent(edge.timeout_rate)}
-                      </span>
-                    ) : null}
-                    <span className="cell-sub"> {formatDurationNs(edge.latency.p99_ns)}</span>
-                  </span>
-                </button>
-              </li>
-            ))}
-        </ul>
-      )}
-    </section>
   )
 }
