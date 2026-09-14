@@ -23,6 +23,7 @@ import { Setup } from './routes/Setup'
 import { Dashboards } from './dashboard/Dashboards'
 import { DashboardView } from './dashboard/DashboardView'
 import { DashboardEditor } from './dashboard/DashboardEditor'
+import { Guide } from './routes/Guide'
 import { Glossary } from './routes/Glossary'
 import { AcceptInvitation } from './routes/AcceptInvitation'
 import { AdminLayout } from './routes/admin/AdminLayout'
@@ -81,6 +82,7 @@ export function App() {
           <Route path="dashboards/:id" element={<DashboardView />} />
           <Route path="dashboards/:id/edit" element={<DashboardEditor />} />
           <Route path="setup" element={<Setup />} />
+          <Route path="guide" element={<Guide />} />
           <Route path="glossary" element={<Glossary />} />
           <Route path="admin" element={<AdminLayout />}>
             <Route index element={<Navigate to="/admin/users" replace />} />

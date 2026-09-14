@@ -68,6 +68,7 @@ export function CommandPalette() {
         keywords: ['/dashboards'],
       },
       { id: 'page:/setup', group: 'pages', label: t('nav.setup'), to: '/setup' },
+      { id: 'page:/guide', group: 'pages', label: t('guide.title'), to: '/guide' },
       { id: 'page:/glossary', group: 'pages', label: t('glossary.title'), to: '/glossary' },
       ...(can('users:read')
         ? [{ id: 'page:/admin', group: 'pages' as const, label: t('nav.admin'), to: '/admin' }]

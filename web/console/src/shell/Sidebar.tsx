@@ -166,6 +166,16 @@ const items: Item[] = [
     ),
   },
   {
+    to: '/guide',
+    labelKey: 'nav.guide',
+    icon: (
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M2.2 3.2h4.2c.9 0 1.6.7 1.6 1.6v8.4c0-.7-.7-1.3-1.6-1.3H2.2z" />
+        <path d="M13.8 3.2H9.6c-.9 0-1.6.7-1.6 1.6v8.4c0-.7.7-1.3 1.6-1.3h4.2z" />
+      </svg>
+    ),
+  },
+  {
     to: '/admin',
     labelKey: 'nav.admin',
     permission: 'users:read',
