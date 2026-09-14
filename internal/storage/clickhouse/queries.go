@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -455,6 +456,100 @@ func visibleEdges(edges []model.TopologyEdge, allowed, services map[string]struc
 	return kept
 }
 
+// infrastructureNodes invents a node for every edge endpoint that has no
+// rollup of its own. That last step is what puts PostgreSQL and Redis on the
+// map: they never emit a span, so the only evidence they exist is that
+// something called them, and the only measurement anyone has of them is the
+// sum of those calls.
+//
+// The result is ordered by name so two polls of an unchanged graph produce the
+// same answer, and the map's layout does not shuffle underneath a cursor.
+func infrastructureNodes(edges []model.TopologyEdge, known map[string]struct{}, window time.Duration) []model.TopologyNode {
+	type accumulator struct {
+		node     model.TopologyNode
+		was      model.RED
+		hadEdges bool
+	}
+	infra := make(map[string]*accumulator)
+
+	for _, e := range edges {
+		if _, ok := known[e.Server]; ok {
+			continue
+		}
+		acc, ok := infra[e.Server]
+		if !ok {
+			acc = &accumulator{node: model.TopologyNode{Name: e.Server, Kind: model.NodeInfrastructure}}
+			infra[e.Server] = acc
+		}
+		acc.node.Calls += e.Calls
+		acc.node.Errors += e.Errors
+		// The worst caller's tail rather than a mean of them: the point of the
+		// number is that somebody is waiting that long.
+		if e.Latency.P99 > acc.node.Latency.P99 {
+			acc.node.Latency = e.Latency
+		}
+		if e.Previous != nil {
+			acc.hadEdges = true
+			acc.was.Calls += e.Previous.Calls
+			acc.was.Errors += e.Previous.Errors
+			if e.Previous.Latency.P99 > acc.was.Latency.P99 {
+				acc.was.Latency = e.Previous.Latency
+			}
+		}
+	}
+
+	names := make([]string, 0, len(infra))
+	for name := range infra {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+
+	nodes := make([]model.TopologyNode, 0, len(infra))
+	for _, name := range names {
+		acc := infra[name]
+		acc.node.RED = model.NewRED(acc.node.Calls, acc.node.Errors, acc.node.Latency, window)
+		if acc.hadEdges {
+			was := model.NewRED(acc.was.Calls, acc.was.Errors, acc.was.Latency, window)
+			acc.node.Previous = &was
+		}
+		nodes = append(nodes, acc.node)
+	}
+	return nodes
+}
+
+// edgeKey identifies an edge across two windows. The connection type is part
+// of it: the same pair of services talking over HTTP and over gRPC are two
+// edges on the map and must not inherit each other's history.
+func edgeKey(e model.TopologyEdge) [3]string {
+	return [3]string{e.Client, e.Server, e.ConnectionType}
+}
+
+// attachPreviousNodes hangs the earlier window's rollup on each node it can
+// match by name. A node with no match keeps a nil Previous.
+func attachPreviousNodes(nodes []model.TopologyNode, previous []model.ServiceSummary) {
+	was := make(map[string]model.RED, len(previous))
+	for _, s := range previous {
+		was[s.Name] = s.RED
+	}
+	for i := range nodes {
+		if red, ok := was[nodes[i].Name]; ok {
+			nodes[i].Previous = &red
+		}
+	}
+}
+
+func attachPreviousEdges(edges []model.TopologyEdge, previous []model.TopologyEdge) {
+	was := make(map[[3]string]model.RED, len(previous))
+	for _, e := range previous {
+		was[edgeKey(e)] = e.RED
+	}
+	for i := range edges {
+		if red, ok := was[edgeKey(edges[i])]; ok {
+			edges[i].Previous = &red
+		}
+	}
+}
+
 // Topology returns the service map for a window.
 //
 // Nodes come from the operation rollup and edges from the graph rollup, then
@@ -480,35 +575,13 @@ func (q *Queries) Topology(ctx context.Context, f model.TopologyFilter) (model.T
 			Name:         s.Name,
 			Kind:         model.NodeService,
 			Environments: s.Environments,
+			Versions:     s.Versions,
 			LastSeen:     s.LastSeen,
 			RED:          s.RED,
 		})
 	}
 
-	sql, args := buildTopologyEdgesQuery(q.db(), f)
-	rows, err := q.client.Conn.Query(ctx, sql, args...)
-	if err != nil {
-		return model.Topology{}, fmt.Errorf("query topology edges: %w", err)
-	}
-	defer rows.Close()
-
-	for rows.Next() {
-		var (
-			e        model.TopologyEdge
-			calls    uint64
-			errs     uint64
-			timeouts uint64
-			latency  []float64
-		)
-		if err := rows.Scan(&e.Client, &e.Server, &e.ConnectionType,
-			&calls, &errs, &timeouts, &latency); err != nil {
-			return model.Topology{}, fmt.Errorf("scan topology edge: %w", err)
-		}
-		e.RED = model.NewRED(calls, errs, quantilesFrom(latency), f.Range.Duration())
-		e.TimeoutRate = model.ErrorRatio(timeouts, calls)
-		topo.Edges = append(topo.Edges, e)
-	}
-	if err := rows.Err(); err != nil {
+	if topo.Edges, err = q.topologyEdges(ctx, f, f.Range); err != nil {
 		return model.Topology{}, err
 	}
 
@@ -524,31 +597,66 @@ func (q *Queries) Topology(ctx context.Context, f model.TopologyFilter) (model.T
 		topo.Edges = visibleEdges(topo.Edges, setOf(f.AllowedServices), all)
 	}
 
-	// An infrastructure node's RED is the sum of the calls made to it, which is
-	// the only measurement anyone has of it. Derived after the scope pass, so a
-	// dropped edge cannot put a node on the map on its own.
-	infra := make(map[string]*model.TopologyNode)
-	for _, e := range topo.Edges {
-		if _, ok := known[e.Server]; ok {
-			continue
+	// The window before, read the same way. Two queries rather than one scan
+	// with conditional aggregates: the rollups are small, and the alternative
+	// is a second copy of the service query that could drift out of step with
+	// the one the service list uses.
+	before := f
+	before.Range = f.Range.Previous()
+	if before.Range.Duration() > 0 {
+		wasServices, err := q.Services(ctx, topologyServiceFilter(before))
+		if err != nil {
+			return model.Topology{}, err
 		}
-		node, ok := infra[e.Server]
-		if !ok {
-			node = &model.TopologyNode{Name: e.Server, Kind: model.NodeInfrastructure}
-			infra[e.Server] = node
+		attachPreviousNodes(topo.Nodes, wasServices)
+
+		wasEdges, err := q.topologyEdges(ctx, before, before.Range)
+		if err != nil {
+			return model.Topology{}, err
 		}
-		node.Calls += e.Calls
-		node.Errors += e.Errors
-		if e.Latency.P99 > node.Latency.P99 {
-			node.Latency = e.Latency
-		}
+		attachPreviousEdges(topo.Edges, wasEdges)
 	}
 
-	for _, node := range infra {
-		node.RED = model.NewRED(node.Calls, node.Errors, node.Latency, f.Range.Duration())
-		topo.Nodes = append(topo.Nodes, *node)
+	// An infrastructure node's RED is the sum of the calls made to it, which is
+	// the only measurement anyone has of it. Derived after the scope pass, so a
+	// dropped edge cannot put a node on the map on its own, and after the
+	// comparison, so its own history is the sum of its edges' histories.
+	for _, node := range infrastructureNodes(topo.Edges, known, f.Range.Duration()) {
+		topo.Nodes = append(topo.Nodes, node)
 	}
 	return topo, nil
+}
+
+// topologyEdges reads one window of the edge rollup. The range is passed
+// separately so the caller cannot forget to move it when asking about the
+// window before.
+func (q *Queries) topologyEdges(ctx context.Context, f model.TopologyFilter, window model.TimeRange) ([]model.TopologyEdge, error) {
+	f.Range = window
+	sql, args := buildTopologyEdgesQuery(q.db(), f)
+	rows, err := q.client.Conn.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, fmt.Errorf("query topology edges: %w", err)
+	}
+	defer rows.Close()
+
+	edges := make([]model.TopologyEdge, 0, 16)
+	for rows.Next() {
+		var (
+			e        model.TopologyEdge
+			calls    uint64
+			errs     uint64
+			timeouts uint64
+			latency  []float64
+		)
+		if err := rows.Scan(&e.Client, &e.Server, &e.ConnectionType,
+			&calls, &errs, &timeouts, &latency); err != nil {
+			return nil, fmt.Errorf("scan topology edge: %w", err)
+		}
+		e.RED = model.NewRED(calls, errs, quantilesFrom(latency), window.Duration())
+		e.TimeoutRate = model.ErrorRatio(timeouts, calls)
+		edges = append(edges, e)
+	}
+	return edges, rows.Err()
 }
 
 // serviceNames is the unscoped roster of services that reported in the window.

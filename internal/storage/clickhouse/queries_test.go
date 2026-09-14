@@ -336,3 +336,89 @@ func set(names ...string) map[string]struct{} {
 	}
 	return out
 }
+
+func TestAttachPrevious(t *testing.T) {
+	red := func(calls, errs uint64) model.RED {
+		return model.NewRED(calls, errs, model.Quantiles{P99: 100}, time.Minute)
+	}
+
+	t.Run("nodes are matched by name", func(t *testing.T) {
+		nodes := []model.TopologyNode{
+			{Name: "checkout", RED: red(100, 5)},
+			{Name: "payment", RED: red(50, 0)},
+		}
+		attachPreviousNodes(nodes, []model.ServiceSummary{{Name: "checkout", RED: red(80, 0)}})
+
+		if nodes[0].Previous == nil || nodes[0].Previous.Calls != 80 {
+			t.Fatalf("checkout.Previous = %+v", nodes[0].Previous)
+		}
+		// A service that reported nothing before is not a service that was
+		// healthy before; saying so would invent a baseline nobody measured.
+		if nodes[1].Previous != nil {
+			t.Errorf("payment.Previous = %+v, want nil", nodes[1].Previous)
+		}
+	})
+
+	t.Run("edges are matched by both ends and the connection type", func(t *testing.T) {
+		edges := []model.TopologyEdge{
+			{Client: "checkout", Server: "postgres", ConnectionType: "db", RED: red(10, 1)},
+			{Client: "checkout", Server: "postgres", ConnectionType: "http", RED: red(10, 0)},
+		}
+		attachPreviousEdges(edges, []model.TopologyEdge{
+			{Client: "checkout", Server: "postgres", ConnectionType: "db", RED: red(7, 0), TimeoutRate: 0.5},
+		})
+
+		if edges[0].Previous == nil || edges[0].Previous.Calls != 7 {
+			t.Fatalf("the db edge kept %+v", edges[0].Previous)
+		}
+		if edges[1].Previous != nil {
+			t.Errorf("the http edge took the db edge's history: %+v", edges[1].Previous)
+		}
+	})
+}
+
+func TestInfrastructureNodes(t *testing.T) {
+	was := func(calls uint64) *model.RED {
+		red := model.NewRED(calls, 0, model.Quantiles{P99: 50}, time.Minute)
+		return &red
+	}
+	edges := []model.TopologyEdge{
+		{Client: "checkout", Server: "postgres", ConnectionType: "db",
+			RED: model.NewRED(100, 2, model.Quantiles{P99: 300}, time.Minute), Previous: was(60)},
+		{Client: "payment", Server: "postgres", ConnectionType: "db",
+			RED: model.NewRED(40, 1, model.Quantiles{P99: 900}, time.Minute), Previous: was(30)},
+		{Client: "checkout", Server: "payment", ConnectionType: "http",
+			RED: model.NewRED(10, 0, model.Quantiles{P99: 20}, time.Minute)},
+	}
+	nodes := infrastructureNodes(edges, set("checkout", "payment"), time.Minute)
+
+	if len(nodes) != 1 || nodes[0].Name != "postgres" {
+		t.Fatalf("nodes = %+v; only the endpoint with no rollup of its own is infrastructure", nodes)
+	}
+	node := nodes[0]
+	if node.Calls != 140 || node.Errors != 3 {
+		t.Errorf("postgres = %d calls / %d errors, want the sum of the calls made to it", node.Calls, node.Errors)
+	}
+	// The worst caller's tail, not an average of the two: the point of the
+	// number is that somebody is waiting that long.
+	if node.Latency.P99 != 900 {
+		t.Errorf("p99 = %d, want the slowest edge's", node.Latency.P99)
+	}
+	if node.Previous == nil || node.Previous.Calls != 90 {
+		t.Fatalf("postgres.Previous = %+v, want the sum of its edges' histories", node.Previous)
+	}
+}
+
+func TestInfrastructureNodes_NoHistoryIsNotZeroHistory(t *testing.T) {
+	edges := []model.TopologyEdge{
+		{Client: "checkout", Server: "redis", ConnectionType: "cache",
+			RED: model.NewRED(5, 0, model.Quantiles{}, time.Minute)},
+	}
+	nodes := infrastructureNodes(edges, set("checkout"), time.Minute)
+	if len(nodes) != 1 {
+		t.Fatalf("nodes = %+v", nodes)
+	}
+	if nodes[0].Previous != nil {
+		t.Errorf("Previous = %+v; no edge to it reported before, so it has no baseline", nodes[0].Previous)
+	}
+}
