@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Link, useNavigate, useLocation } from 'react-router'
+import { Link, useLocation } from 'react-router'
 
 import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
@@ -34,7 +34,6 @@ interface Row extends ServiceSummary {
 
 export function Overview() {
   const { services, range, env } = useQueryState()
-  const navigate = useNavigate()
   const { search } = useLocation()
 
   const rows = useMemo<Row[]>(
@@ -205,12 +204,11 @@ export function Overview() {
             rows={rows}
             rowKey={(row) => row.name}
             initialSort={{ key: 'health', direction: 'desc' }}
-            onRowClick={(row) => {
-              navigate({
-                pathname: `/services/${encodeURIComponent(row.name)}`,
-                search,
-              })
-            }}
+            // A link, not a click handler: the service list is how an
+            // operator reaches everything else, and opening three services
+            // side by side needs ctrl-click to mean what it means everywhere.
+            rowHref={(row) => `/services/${encodeURIComponent(row.name)}${search}`}
+            linkLabel={(row) => row.name}
           />
         )}
       </Panel>

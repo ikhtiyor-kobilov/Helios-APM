@@ -216,6 +216,43 @@ describe('the editor', () => {
     })
   })
 
+  /*
+   * The panels were keyed by their array index, and the list is reordered and
+   * deleted from. React then keeps the DOM nodes where they are and only
+   * changes their props, so a button the focus is on stops belonging to the
+   * panel it was moving: press Move up twice on the same panel and the second
+   * press moves a different one. A new panel has no server id yet either — they
+   * all arrive as 0 — so the key has to be the editor's own.
+   */
+  it('keeps the focus on the panel that moved, not on the position', async () => {
+    stub([
+      {
+        match: '/dashboards/3',
+        method: 'GET',
+        body: dashboard({
+          panels: [
+            { id: 1, position: 0, title: 'first', kind: 'red', params: {}, chart: 'line', span: 6 },
+            { id: 2, position: 1, title: 'second', kind: 'red', params: {}, chart: 'line', span: 6 },
+            { id: 3, position: 2, title: 'third', kind: 'red', params: {}, chart: 'line', span: 6 },
+          ],
+        }),
+      },
+      { match: '/panel-sources', body: sources },
+    ])
+    renderAt('/dashboards/3/edit', <DashboardEditor />, '/dashboards/:id/edit')
+
+    await screen.findByDisplayValue('third')
+    const panelOf = (button: Element) => button.closest('.dashboard-editor__panel')!
+
+    // Walk "third" up twice, the way somebody reordering actually does it.
+    await userEvent.click(screen.getAllByLabelText('Move up')[2]!)
+    expect(panelOf(document.activeElement!)).toContainElement(screen.getByDisplayValue('third'))
+
+    await userEvent.click(document.activeElement as HTMLElement)
+    expect(screen.getAllByDisplayValue(/first|second|third/).map((i) => (i as HTMLInputElement).value))
+      .toEqual(['third', 'first', 'second'])
+  })
+
   it('starts a panel again when its source changes', async () => {
     stub([
       { match: '/dashboards/3', method: 'GET', body: dashboard() },

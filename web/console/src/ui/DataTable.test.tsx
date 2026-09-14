@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
 import { DataTable } from './DataTable'
@@ -95,7 +96,75 @@ describe('DataTable', () => {
     expect(screen.getByText('No services yet')).toBeInTheDocument()
   })
 
-  it('reports a row click, including from the keyboard', async () => {
+  /*
+   * A row that navigates is a link, not a `<tr onClick>`.
+   *
+   * The service list and the trace list are the two ways into everything else
+   * here, and they were both click handlers on a focusable `<tr>`: no
+   * ctrl-click, no middle-click, no "open in new tab", nothing to copy the
+   * address of, and a focus stop that announced itself as a plain table row.
+   * Opening four traces side by side is what comparing them means.
+   */
+  it('makes a navigating row a real link', async () => {
+    render(
+      <MemoryRouter>
+        <DataTable
+          columns={columns}
+          rows={rows}
+          rowKey={(row) => row.name}
+          rowHref={(row) => `/services/${row.name}`}
+          linkLabel={(row) => row.name}
+        />
+      </MemoryRouter>,
+    )
+
+    const link = screen.getByRole('link', { name: 'checkout' })
+    expect(link).toHaveAttribute('href', '/services/checkout')
+  })
+
+  it('lets a modified click belong to the browser, not to the row', async () => {
+    const user = userEvent.setup()
+    function linked() {
+      return (
+        <MemoryRouter initialEntries={['/']}>
+          <Routes>
+            <Route
+              path="/"
+              element={
+                <DataTable
+                  columns={columns}
+                  rows={rows}
+                  rowKey={(row) => row.name}
+                  rowHref={(row) => `/services/${row.name}`}
+                  linkLabel={(row) => row.name}
+                />
+              }
+            />
+            <Route path="/services/:name" element={<p>the service page</p>} />
+          </Routes>
+        </MemoryRouter>
+      )
+    }
+
+    // A plain click anywhere in the row navigates: the whole row is the
+    // target, which is what makes a dense table usable with a mouse.
+    const { unmount } = render(linked())
+    await user.click(screen.getByText('4000'))
+    expect(screen.getByText('the service page')).toBeInTheDocument()
+    unmount()
+
+    // A ctrl-click belongs to the anchor and to the browser. Acting on it here
+    // as well would open the row in a new tab and move this one at the same
+    // time, which is the whole reason a row click had to stop being the only
+    // way in.
+    render(linked())
+    await user.keyboard('{Control>}')
+    await user.click(screen.getByText('4000'))
+    await user.keyboard('{/Control}')
+    expect(screen.queryByText('the service page')).not.toBeInTheDocument()
+  })
+
+  it('still reports a row click when the row is not a link', async () => {
     const user = userEvent.setup()
     const onRowClick = vi.fn()
     render(
@@ -104,9 +173,5 @@ describe('DataTable', () => {
 
     await user.click(screen.getByText('checkout'))
     expect(onRowClick).toHaveBeenCalledWith(rows[1])
-
-    await user.tab()
-    await user.keyboard('{Enter}')
-    expect(onRowClick).toHaveBeenCalledTimes(2)
   })
 })

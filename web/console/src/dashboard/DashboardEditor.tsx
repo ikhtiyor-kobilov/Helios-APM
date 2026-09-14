@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 
 import { ApiError, getDashboard, getPanelSources, updateDashboard } from '../lib/api'
-import type { Dashboard, PanelInput, PanelKind, PanelSource } from '../lib/api'
+import type { Dashboard, DashboardPanel, PanelInput, PanelKind, PanelSource } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useI18n } from '../i18n/I18nProvider'
 import { RANGE_PRESETS } from '../lib/timeRange'
@@ -23,6 +23,25 @@ import './dashboard.css'
  * are three or four panels deep.
  */
 
+/*
+ * A panel carries a key of the editor's own.
+ *
+ * The list is reordered and deleted from, so keying by the array index made
+ * React keep the DOM where it was and swap the props underneath it: the Move
+ * up button the focus was on stopped belonging to the panel it had just moved,
+ * and a second press moved a different panel. The server's id cannot do the
+ * job either — a panel that has not been saved yet has an id of 0, and several
+ * unsaved panels all have the same one.
+ */
+type DraftPanel = DashboardPanel & {
+  /** Client-side only; `save` sends a whitelist and never includes it. */
+  key: string
+}
+
+interface Draft extends Omit<Dashboard, 'panels'> {
+  panels: DraftPanel[]
+}
+
 /** The column widths offered. A free pixel grid does not survive a narrow
  *  screen; these are the three shapes a row is ever made of. */
 const SPANS = [
@@ -40,14 +59,20 @@ export function DashboardEditor() {
   const loaded = useResource<Dashboard>((signal) => getDashboard(dashboardID, signal), [dashboardID])
   const sources = useResource<{ sources: PanelSource[] }>((signal) => getPanelSources(signal), [])
 
-  const [draft, setDraft] = useState<Dashboard | null>(null)
+  const [draft, setDraft] = useState<Draft | null>(null)
+  const nextKey = useRef(0)
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
 
   // The draft is seeded once from the server's answer. Re-seeding on every
   // reload would throw away edits in progress the moment a poll landed.
   useEffect(() => {
-    if (loaded.data && !draft) setDraft(loaded.data)
+    if (loaded.data && !draft) {
+      setDraft({
+        ...loaded.data,
+        panels: loaded.data.panels.map((panel) => ({ ...panel, key: `p${nextKey.current++}` })),
+      })
+    }
   }, [loaded.data, draft])
 
   if (loaded.loading || !draft) return <Spinner label={t('common.loading')} />
@@ -67,7 +92,7 @@ export function DashboardEditor() {
     return { required: source.required, optional: source.optional }
   }
 
-  function edit(next: Partial<Dashboard>) {
+  function edit(next: Partial<Draft>) {
     setDraft((current) => (current ? { ...current, ...next } : current))
     setSaved(false)
   }
@@ -97,6 +122,7 @@ export function DashboardEditor() {
             params: {},
             chart: chartsFor(kind)[0] ?? 'line',
             span: 12,
+            key: `p${nextKey.current++}`,
           },
         ],
       }
@@ -212,7 +238,7 @@ export function DashboardEditor() {
           {draft.panels.map((panel, index) => {
             const { required, optional } = paramsFor(panel.kind)
             return (
-              <li key={index} className="dashboard-editor__panel">
+              <li key={panel.key} className="dashboard-editor__panel">
                 <div className="dashboard-form">
                   <label>
                     <span>{t('dashboard.panel.title')}</span>
