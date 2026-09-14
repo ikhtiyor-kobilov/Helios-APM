@@ -85,7 +85,11 @@ describe('repositories', () => {
     renderPage()
 
     await screen.findByText(/No repository is connected yet/)
-    await userEvent.type(screen.getByLabelText('Name'), 'orders')
+    // findBy, not getBy: the form is behind `can('services:write')`, so it
+    // appears when /auth/me resolves — which is a different request from the
+    // one that produced the empty-state text above. Under a loaded suite the
+    // two settle in the other order and the form is not there yet.
+    await userEvent.type(await screen.findByLabelText('Name'), 'orders')
     await userEvent.type(screen.getByLabelText('URL'), 'https://github.com/acme/orders')
     await userEvent.type(screen.getByLabelText('Local clone path'), '/srv/repos/orders')
     await userEvent.type(screen.getByLabelText('Services'), 'orders-api, orders-worker')

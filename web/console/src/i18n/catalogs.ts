@@ -50,6 +50,7 @@ const en: Catalog = {
   'common.retry': 'Try again',
   'common.loading': 'Loading',
   'common.close': 'Close',
+  'common.cancel': 'Cancel',
   'common.search': 'Search',
   'common.learnMore': 'What does this mean?',
 
@@ -874,6 +875,7 @@ const en: Catalog = {
   'admin.error.deleteTeam': 'The team could not be deleted.',
   'admin.error.audit': 'The audit log could not be read.',
   'admin.error.registry': 'The registry could not be read.',
+  'admin.error.purge': 'The service could not be purged.',
   'admin.error.save': 'The change could not be saved.',
   'admin.delete': 'Delete',
   'admin.actions': 'Actions',
@@ -946,6 +948,23 @@ const en: Catalog = {
   'registry.tierOf': 'Tier of {service}',
   'registry.repositoryOf': 'Repository of {service}',
   'registry.runbookOf': 'Runbook of {service}',
+  'registry.connect': 'Connect a service',
+  'registry.emptyAction': 'Connect the first one.',
+  'registry.showRetired': 'Show retired',
+  'registry.retire': 'Retire',
+  'registry.restore': 'Restore',
+  'registry.purge': 'Purge',
+  'registry.retiredChip': 'retired',
+  'registry.stillSending': 'still sending',
+  'registry.retired': '{service} is retired. It is hidden, and nothing was deleted.',
+  'registry.restored': '{service} is back.',
+  'registry.purged': '{service} was purged from {tables} tables. The deletes run in the background.',
+  'registry.purgeTitle': 'Purge {service}',
+  'registry.purgeBody':
+    'Every span, log line, metric point and profile this service sent is deleted, along with its registry entry. This cannot be undone.',
+  'registry.purgePending':
+    'Alert rules, SLOs and past incidents that name it are kept — they are records of what happened, and each has its own screen.',
+  'registry.purgeConfirm': 'Type {service} to confirm',
 
   /* --- API keys, repositories and instance settings --- */
   'keys.error.read': 'The keys could not be read.',
@@ -1210,6 +1229,10 @@ const en: Catalog = {
   'setup.noCodeChange': 'No code change — a collector receives from everything and forwards once',
   'setup.docsFor': 'OpenTelemetry documentation for {target}',
   'setup.arrivingAs': 'Arriving as: {names}',
+  'setup.noCodeBadge': 'no code change',
+  'setup.describe': 'Give it an owner, a tier and a runbook',
+  'setup.another': 'Connect another service',
+  'setup.keysLive': 'This key lives in Admin → API keys, where it can be revoked.',
   'setup.open': 'Open {service}',
 
   /* --- quick setup’s own failures --- */
@@ -1271,6 +1294,7 @@ const uz: Catalog = {
   'common.retry': 'Qayta urinish',
   'common.loading': 'Yuklanmoqda',
   'common.close': 'Yopish',
+  'common.cancel': 'Bekor qilish',
   'common.search': 'Qidirish',
   'common.learnMore': 'Bu nimani anglatadi?',
 
@@ -2100,6 +2124,7 @@ const uz: Catalog = {
   'admin.error.deleteTeam': 'Jamoani o‘chirib bo‘lmadi.',
   'admin.error.audit': 'Audit jurnalini o‘qib bo‘lmadi.',
   'admin.error.registry': 'Reyestrni o‘qib bo‘lmadi.',
+  'admin.error.purge': 'Xizmatni tozalab bo‘lmadi.',
   'admin.error.save': 'O‘zgarishni saqlab bo‘lmadi.',
   'admin.delete': 'O‘chirish',
   'admin.actions': 'Amallar',
@@ -2173,6 +2198,24 @@ const uz: Catalog = {
   'registry.tierOf': '{service} darajasi',
   'registry.repositoryOf': '{service} repozitoriysi',
   'registry.runbookOf': '{service} runbook’i',
+  'registry.connect': 'Xizmat ulash',
+  'registry.emptyAction': 'Birinchisini ulang.',
+  'registry.showRetired': 'Nafaqadagilarni ko‘rsatish',
+  'registry.retire': 'Nafaqaga chiqarish',
+  'registry.restore': 'Qaytarish',
+  'registry.purge': 'Tozalash',
+  'registry.retiredChip': 'nafaqada',
+  'registry.stillSending': 'hali yuboryapti',
+  'registry.retired': '{service} nafaqaga chiqdi. U yashirildi, hech narsa o‘chirilmadi.',
+  'registry.restored': '{service} qaytdi.',
+  'registry.purged':
+    '{service} {tables} ta jadvaldan tozalandi. O‘chirish fonda bajariladi.',
+  'registry.purgeTitle': '{service} ni tozalash',
+  'registry.purgeBody':
+    'Bu xizmat yuborgan har bir span, log qatori, metrika nuqtasi va profil reyestr yozuvi bilan birga o‘chiriladi. Buni qaytarib bo‘lmaydi.',
+  'registry.purgePending':
+    'Uni nomlagan ogohlantirish qoidalari, SLO’lar va o‘tgan hodisalar saqlanadi — ular sodir bo‘lgan narsaning yozuvi va har birining o‘z ekrani bor.',
+  'registry.purgeConfirm': 'Tasdiqlash uchun {service} deb yozing',
 
   /* --- API keys, repositories and instance settings --- */
   'keys.error.read': 'Kalitlarni o‘qib bo‘lmadi.',
@@ -2440,6 +2483,10 @@ const uz: Catalog = {
     'Kodga o‘zgartirish yo‘q — kollektor hammadan qabul qiladi va bir marta uzatadi',
   'setup.docsFor': '{target} uchun OpenTelemetry hujjatlari',
   'setup.arrivingAs': 'Quyidagi nom bilan kelmoqda: {names}',
+  'setup.noCodeBadge': 'kod o‘zgarmaydi',
+  'setup.describe': 'Unga egasi, darajasi va runbook’ini bering',
+  'setup.another': 'Yana bir xizmat ulash',
+  'setup.keysLive': 'Bu kalit Admin → API kalitlari bo‘limida yashaydi, u yerda bekor qilinadi.',
   'setup.open': '{service} ni ochish',
 
   /* --- quick setup’s own failures --- */
@@ -2501,6 +2548,7 @@ const ru: Catalog = {
   'common.retry': 'Повторить',
   'common.loading': 'Загрузка',
   'common.close': 'Закрыть',
+  'common.cancel': 'Отмена',
   'common.search': 'Поиск',
   'common.learnMore': 'Что это значит?',
 
@@ -3329,6 +3377,7 @@ const ru: Catalog = {
   'admin.error.deleteTeam': 'Не удалось удалить команду.',
   'admin.error.audit': 'Не удалось прочитать журнал аудита.',
   'admin.error.registry': 'Не удалось прочитать реестр.',
+  'admin.error.purge': 'Не удалось удалить данные сервиса.',
   'admin.error.save': 'Не удалось сохранить изменение.',
   'admin.delete': 'Удалить',
   'admin.actions': 'Действия',
@@ -3401,6 +3450,24 @@ const ru: Catalog = {
   'registry.tierOf': 'Уровень {service}',
   'registry.repositoryOf': 'Репозиторий {service}',
   'registry.runbookOf': 'Инструкция {service}',
+  'registry.connect': 'Подключить сервис',
+  'registry.emptyAction': 'Подключите первый.',
+  'registry.showRetired': 'Показать выведенные',
+  'registry.retire': 'Вывести',
+  'registry.restore': 'Вернуть',
+  'registry.purge': 'Удалить данные',
+  'registry.retiredChip': 'выведен',
+  'registry.stillSending': 'всё ещё шлёт',
+  'registry.retired': '{service} выведен. Он скрыт, ничего не удалено.',
+  'registry.restored': '{service} вернулся.',
+  'registry.purged':
+    '{service} удалён из {tables} таблиц. Удаление идёт в фоне.',
+  'registry.purgeTitle': 'Удалить данные {service}',
+  'registry.purgeBody':
+    'Каждый спан, строка лога, точка метрики и профиль, отправленные этим сервисом, будут удалены вместе с его записью в реестре. Это необратимо.',
+  'registry.purgePending':
+    'Правила оповещений, SLO и прошлые инциденты с его именем сохраняются — это записи о произошедшем, и у каждой свой экран.',
+  'registry.purgeConfirm': 'Введите {service} для подтверждения',
 
   /* --- API keys, repositories and instance settings --- */
   'keys.error.read': 'Не удалось прочитать ключи.',
@@ -3666,6 +3733,10 @@ const ru: Catalog = {
   'setup.noCodeChange': 'Без изменений в коде — коллектор принимает от всего и пересылает один раз',
   'setup.docsFor': 'Документация OpenTelemetry для {target}',
   'setup.arrivingAs': 'Приходит как: {names}',
+  'setup.noCodeBadge': 'без изменений в коде',
+  'setup.describe': 'Задайте владельца, уровень и инструкцию',
+  'setup.another': 'Подключить ещё один сервис',
+  'setup.keysLive': 'Этот ключ живёт в Админ → API-ключи, там его можно отозвать.',
   'setup.open': 'Открыть {service}',
 
   /* --- quick setup’s own failures --- */

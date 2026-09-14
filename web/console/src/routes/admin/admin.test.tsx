@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 
@@ -21,7 +21,22 @@ function jsonResponse(status: number, body: unknown): Response {
 
 let calls: { url: string; method: string; body: unknown }[]
 
-function stub(handlers: { match: string; method?: string; body: unknown; status?: number }[]) {
+const BASE_PERMISSIONS = [
+  'users:read',
+  'users:write',
+  'settings:read',
+  'settings:write',
+  'services:read',
+  'services:write',
+]
+
+function stub(
+  handlers: { match: string; method?: string; body: unknown; status?: number }[],
+  // Overridable because half of what the registry offers depends on it: the
+  // purge button exists for an admin and must not exist for an editor, and a
+  // fixed permission list could only ever test one of those.
+  permissions: string[] = BASE_PERMISSIONS,
+) {
   calls = []
   vi.stubGlobal(
     'fetch',
@@ -32,7 +47,7 @@ function stub(handlers: { match: string; method?: string; body: unknown; status?
       if (url.includes('/auth/me')) {
         return jsonResponse(200, {
           user: { id: 1, email: 'admin@example.com', display_name: 'admin', role: 'admin', kind: 'user' },
-          permissions: ['users:read', 'users:write', 'settings:read', 'settings:write', 'services:read', 'services:write'],
+          permissions,
           scope: { mode: 'all', services: [] },
           auth_enabled: true,
         })
@@ -189,6 +204,105 @@ describe('registry', () => {
       const write = calls.find((call) => call.method === 'PUT')
       expect(write?.body).toMatchObject({ team: 'Payments', environment: 'production' })
     })
+  })
+
+  const retired = { ...entry, retired_at: '2026-09-14T09:00:00Z' }
+
+  it('retires a service with one click, because retiring can be undone', async () => {
+    stub([
+      { match: '/registry', method: 'GET', body: { services: [entry] } },
+      { match: '/registry/checkout', method: 'DELETE', body: retired },
+    ])
+
+    const user = userEvent.setup()
+    renderPage(<Registry />)
+
+    await user.click(await screen.findByRole('button', { name: 'Retire' }))
+
+    await waitFor(() => {
+      expect(calls.some((call) => call.method === 'DELETE' && call.url.includes('/registry/checkout'))).toBe(true)
+    })
+  })
+
+  it('hides retired services until they are asked for', async () => {
+    stub([{ match: '/registry', method: 'GET', body: { services: [] } }])
+
+    const user = userEvent.setup()
+    renderPage(<Registry />)
+
+    // The default list is what this instance watches, so the flag is absent
+    // rather than sent as a zero — the API reads its presence.
+    await waitFor(() => expect(calls.some((call) => call.url.includes('/registry'))).toBe(true))
+    expect(calls.find((call) => call.url.includes('/registry'))?.url).not.toContain('include_retired')
+
+    await user.click(screen.getByRole('button', { name: 'Show retired' }))
+
+    await waitFor(() => {
+      expect(calls.some((call) => call.url.includes('include_retired=1'))).toBe(true)
+    })
+  })
+
+  it('offers no purge without the permission for it', async () => {
+    stub([{ match: '/registry', method: 'GET', body: { services: [retired] } }], BASE_PERMISSIONS)
+    renderPage(<Registry />)
+
+    // An editor may retire and may not purge. A button that is always there
+    // and always answers 403 teaches an operator that the console is guessing.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Restore' })).toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: 'Purge' })).not.toBeInTheDocument()
+  })
+
+  it('will not purge until the service name has been typed back', async () => {
+    stub(
+      [
+        { match: '/registry', method: 'GET', body: { services: [retired] } },
+        {
+          match: '/registry/checkout/purge',
+          method: 'POST',
+          body: { service: 'checkout', environment: 'production', purged: ['spans', 'logs'], pending: true },
+        },
+      ],
+      [...BASE_PERMISSIONS, 'services:purge'],
+    )
+
+    const user = userEvent.setup()
+    renderPage(<Registry />)
+
+    await user.click(await screen.findByRole('button', { name: 'Purge' }))
+
+    const dialog = screen.getByRole('dialog')
+    const confirm = within(dialog).getByRole('button', { name: 'Purge' })
+    expect(confirm).toBeDisabled()
+
+    // A near miss stays refused: this is the whole point of the control.
+    await user.type(screen.getByLabelText('Type checkout to confirm'), 'chekout')
+    expect(confirm).toBeDisabled()
+
+    await user.clear(screen.getByLabelText('Type checkout to confirm'))
+    await user.type(screen.getByLabelText('Type checkout to confirm'), 'checkout')
+    expect(confirm).toBeEnabled()
+
+    await user.click(confirm)
+    await waitFor(() => {
+      const purge = calls.find((call) => call.url.includes('/purge'))
+      expect(purge?.body).toMatchObject({ confirm: 'checkout', environment: 'production' })
+    })
+  })
+
+  it('says when a retired service is still sending', async () => {
+    // Retiring hides a service; it does not stop its collector. A row that
+    // reads "retired" beside traffic still arriving is the thing an operator
+    // has to be told, not the thing the console should smooth over.
+    stub([
+      {
+        match: '/registry',
+        method: 'GET',
+        body: { services: [{ ...retired, last_seen_at: new Date().toISOString() }] },
+      },
+    ])
+    renderPage(<Registry />)
+
+    expect(await screen.findByText('still sending')).toBeInTheDocument()
   })
 })
 

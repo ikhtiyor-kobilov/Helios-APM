@@ -125,6 +125,20 @@ export function Setup() {
     [service, environment, secret],
   )
 
+  // Clears everything the last service left behind, including the key: a
+  // second service reusing the first one's key would report under the first
+  // one's name, which is the single most common way quick setup goes wrong.
+  function connectAnother() {
+    setService('')
+    setEnvironment('')
+    setSelected(null)
+    setInstructions(null)
+    setSecret(null)
+    setKeyPrefix(null)
+    setStatus(null)
+    setError(null)
+  }
+
   async function onStart(event: FormEvent) {
     event.preventDefault()
     if (!service) return
@@ -284,15 +298,37 @@ export function Setup() {
                 {t('setup.arrivingAs', { names: status.other_services.join(', ') })}
               </p>
             )}
-            {status.state === 'connected' && (
-              <p className="setup-status-hint">
+          </div>
+
+          {/* Connecting used to end here, with a green panel and nothing to do
+              next. The three things somebody actually does after their first
+              service are: look at it, describe it so an alert can name an
+              owner, and connect the second one — which is the same form,
+              emptied, rather than a page reload. */}
+          {status.state === 'connected' && (
+            <ul className="setup-next">
+              <li>
                 <Link to={`/services/${encodeURIComponent(status.service)}`}>
                   {t('setup.open', { service: status.service })}
                 </Link>
-              </p>
-            )}
-          </div>
+              </li>
+              <li>
+                <Link to="/admin/registry">{t('setup.describe')}</Link>
+              </li>
+              <li>
+                <button type="button" className="button" onClick={connectAnother}>
+                  {t('setup.another')}
+                </button>
+              </li>
+            </ul>
+          )}
         </div>
+      )}
+
+      {secret && mayMint && (
+        <p className="setup-lede">
+          <Link to="/admin/keys">{t('setup.keysLive')}</Link>
+        </p>
       )}
     </section>
   )
@@ -307,6 +343,7 @@ function TargetCard({
   active: boolean
   onSelect: () => void
 }) {
+  const t = useT()
   return (
     <button
       type="button"
@@ -316,7 +353,7 @@ function TargetCard({
     >
       <span className="setup-target-label">{target.label}</span>
       <p className="setup-target-summary">{target.summary}</p>
-      {target.auto_instrumented && <span className="setup-target-badge">no code change</span>}
+      {target.auto_instrumented && <span className="setup-target-badge">{t('setup.noCodeBadge')}</span>}
     </button>
   )
 }

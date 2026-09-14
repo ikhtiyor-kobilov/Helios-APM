@@ -179,3 +179,17 @@
   color: var(--error);
   font-size: var(--text-base);
 }
+
+/* What to do after a service connects. It used to be a green panel and a dead
+   end; these are the three things somebody actually does next, laid out as a
+   list rather than a row of buttons because two of them are links. */
+.setup-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-4);
+  margin: var(--sp-3) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-base);
+}
