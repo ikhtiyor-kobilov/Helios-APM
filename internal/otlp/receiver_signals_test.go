@@ -159,13 +159,25 @@ func TestHTTPHandler_AcceptsMetricsAndReportsRefusedPoints(t *testing.T) {
 	}
 }
 
-func TestServicesOf_ListsDistinctNamesInOrder(t *testing.T) {
+func TestServicesOf_ListsDistinctServicesInOrder(t *testing.T) {
 	records := []model.LogRecord{
-		{ServiceName: "checkout"}, {ServiceName: ""}, {ServiceName: "cart"}, {ServiceName: "checkout"},
+		{ServiceName: "checkout", DeploymentEnv: "production"},
+		{ServiceName: ""},
+		{ServiceName: "cart", DeploymentEnv: "production"},
+		{ServiceName: "checkout", DeploymentEnv: "production"},
+		// The same name in another environment is not the same service.
+		{ServiceName: "checkout", DeploymentEnv: "staging"},
 	}
-	got := servicesOf(records, func(r model.LogRecord) string { return r.ServiceName })
+	got := servicesOf(records, func(r model.LogRecord) ServiceRef {
+		return ServiceRef{Name: r.ServiceName, Environment: r.DeploymentEnv}
+	})
 
-	if len(got) != 2 || got[0] != "checkout" || got[1] != "cart" {
-		t.Errorf("services = %v, want [checkout cart]", got)
+	want := []ServiceRef{
+		{Name: "checkout", Environment: "production"},
+		{Name: "cart", Environment: "production"},
+		{Name: "checkout", Environment: "staging"},
+	}
+	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] || got[2] != want[2] {
+		t.Errorf("services = %v, want %v", got, want)
 	}
 }

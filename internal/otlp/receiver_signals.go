@@ -206,7 +206,9 @@ func consumeLogs(c LogConsumer, cnt *counters, req *collogsv1.ExportLogsServiceR
 
 	cnt.accepted.Add(uint64(len(records)))
 	result.accepted = len(records)
-	result.services = servicesOf(records, func(r model.LogRecord) string { return r.ServiceName })
+	result.services = servicesOf(records, func(r model.LogRecord) ServiceRef {
+		return ServiceRef{Name: r.ServiceName, Environment: r.DeploymentEnv}
+	})
 	return result, nil
 }
 
@@ -230,7 +232,9 @@ func consumeMetrics(c MetricConsumer, cnt *counters, req *colmetricsv1.ExportMet
 
 	cnt.accepted.Add(uint64(len(points)))
 	result.accepted = len(points)
-	result.services = servicesOf(points, func(p model.MetricPoint) string { return p.ServiceName })
+	result.services = servicesOf(points, func(p model.MetricPoint) ServiceRef {
+		return ServiceRef{Name: p.ServiceName, Environment: p.DeploymentEnv}
+	})
 	return result, nil
 }
 
@@ -238,12 +242,12 @@ func consumeMetrics(c MetricConsumer, cnt *counters, req *colmetricsv1.ExportMet
 // appear. The order is stable so a test can assert on it, and the count is
 // small: a batch carries one service in the common case and a handful when it
 // comes from a shared collector.
-func servicesOf[T any](batch []T, name func(T) string) []string {
-	seen := make(map[string]struct{}, 4)
-	services := make([]string, 0, 4)
+func servicesOf[T any](batch []T, ref func(T) ServiceRef) []ServiceRef {
+	seen := make(map[ServiceRef]struct{}, 4)
+	services := make([]ServiceRef, 0, 4)
 	for i := range batch {
-		service := name(batch[i])
-		if service == "" {
+		service := ref(batch[i])
+		if service.Name == "" {
 			continue
 		}
 		if _, ok := seen[service]; ok {

@@ -271,8 +271,13 @@ func run(logger *slog.Logger) error {
 			return err
 		}
 		resolver = authenticator
+		// The registry's discovered half is written here and nowhere else: the
+		// collector is the only process that sees a service's first span, and
+		// a registry fed by hand is a registry that disagrees with reality.
 		recorder = ingest.NewRecorder(ingest.RecorderOptions{
-			Sink: postgres.NewIngestStore(pgClient), Logger: logger,
+			Sink:     postgres.NewIngestStore(pgClient),
+			Registry: postgres.NewRegistryStore(pgClient),
+			Logger:   logger,
 		})
 	}
 	// Closed after the receivers stop, so the last counters of a shutdown are
