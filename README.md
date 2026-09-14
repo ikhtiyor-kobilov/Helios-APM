@@ -206,7 +206,24 @@ service names. That seeding is what keeps the graph in the same shape across a
 thirty-second poll: a map that reshuffles itself on every refresh cannot be
 learned. Node size is call volume, edge width is calls between the pair, and
 colour is the error rate. Drag to pan, scroll to zoom, drag a node to pin it,
-click one to focus its neighbourhood.
+click one to focus its neighbourhood. The surface takes focus as well: arrow
+keys step between nodes in the order the API returned them, Escape lets go, F
+fits the graph, and the selection is read out in a live region — a canvas is
+otherwise the one view a keyboard cannot reach anything in.
+
+The console speaks English, Uzbek and Russian, and the picker in the top bar
+changes every string on every page rather than only the chrome. A missing
+translation falls back to English, so a partial catalogue degrades to a usable
+screen instead of a page of dotted key names; `web/console/src/i18n` holds the
+whole of it, and its tests insist the two translations carry every key English
+defines. Sentences with a link, a command or a path inside them keep the
+placeholder in the one translated string, because the element does not sit in
+the same place in all three languages.
+
+Nothing renders without a boundary above it: a panel that throws leaves the
+rail and the top bar standing so the way out of a broken view is a click rather
+than a reload, and a throw in the chrome itself still leaves a message rather
+than an empty document.
 
 To work on it:
 
