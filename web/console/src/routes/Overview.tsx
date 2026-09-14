@@ -15,6 +15,7 @@ import {
   StatusDot,
 } from '../ui/primitives'
 import { useQueryState } from '../state/query'
+import { useI18n } from '../i18n/I18nProvider'
 import { formatCount, formatDurationNs, formatPercent, formatRate, formatRelative } from '../lib/format'
 import { HEALTH_RANK, healthOf } from '../lib/health'
 import type { Health } from '../lib/health'
@@ -33,6 +34,7 @@ interface Row extends ServiceSummary {
 }
 
 export function Overview() {
+  const { t, tx } = useI18n()
   const { services, range, env } = useQueryState()
   const { search } = useLocation()
 
@@ -64,7 +66,7 @@ export function Overview() {
   const columns: Column<Row>[] = [
     {
       key: 'name',
-      header: 'Service',
+      header: t('overview.column.service'),
       compare: (a, b) => a.name.localeCompare(b.name),
       render: (row) => (
         <span className="cell-service">
@@ -75,13 +77,13 @@ export function Overview() {
     },
     {
       key: 'health',
-      header: 'Health',
+      header: t('overview.column.health'),
       compare: (a, b) => HEALTH_RANK[a.health] - HEALTH_RANK[b.health],
       render: (row) => <HealthBadge health={row.health} />,
     },
     {
       key: 'calls',
-      header: 'Calls',
+      header: t('overview.column.calls'),
       numeric: true,
       align: 'right',
       compare: (a, b) => a.calls - b.calls,
@@ -89,7 +91,7 @@ export function Overview() {
     },
     {
       key: 'rate',
-      header: 'Rate',
+      header: t('overview.column.rate'),
       numeric: true,
       align: 'right',
       compare: (a, b) => a.calls_per_sec - b.calls_per_sec,
@@ -97,7 +99,7 @@ export function Overview() {
     },
     {
       key: 'errors',
-      header: 'Errors',
+      header: t('overview.column.errors'),
       numeric: true,
       align: 'right',
       compare: (a, b) => a.error_rate - b.error_rate,
@@ -134,7 +136,7 @@ export function Overview() {
     },
     {
       key: 'env',
-      header: 'Environment',
+      header: t('overview.column.env'),
       render: (row) => (
         <span className="cell-tags">
           {(row.environments ?? []).map((name) => (
@@ -145,7 +147,7 @@ export function Overview() {
     },
     {
       key: 'seen',
-      header: 'Last seen',
+      header: t('overview.column.seen'),
       align: 'right',
       compare: (a, b) => Date.parse(a.last_seen) - Date.parse(b.last_seen),
       render: (row) => <span className="cell-sub">{formatRelative(row.last_seen)}</span>,
@@ -155,51 +157,57 @@ export function Overview() {
   return (
     <>
       <PageHeader
-        title="Services"
+        title={t('overview.title')}
         meta={
           <>
             <span>{range.label.toLowerCase()}</span>
             {env && <Pill>{env}</Pill>}
-            {services.refreshing && <span>refreshing…</span>}
+            {services.refreshing && <span>{t('common.refreshing')}</span>}
           </>
         }
       />
 
       <div className="stat-row">
-        <Stat label="Services" value={formatCount(rows.length)} hint={`${totals.unhealthy} unhealthy`} />
-        <Stat label="Calls" value={formatCount(totals.calls)} hint="in this window" />
         <Stat
-          label="Error rate"
+          label={t('overview.stat.services')}
+          value={formatCount(rows.length)}
+          hint={t('overview.stat.unhealthy', { count: totals.unhealthy })}
+        />
+        <Stat
+          label={t('overview.stat.calls')}
+          value={formatCount(totals.calls)}
+          hint={t('overview.stat.inWindow')}
+        />
+        <Stat
+          label={t('overview.stat.errorRate')}
           value={formatPercent(totals.errorRate)}
-          hint={`${formatCount(totals.errors)} failed calls`}
+          hint={t('overview.stat.failed', { count: formatCount(totals.errors) })}
           tone={healthOf({ calls: totals.calls, error_rate: totals.errorRate })}
         />
-        <Stat label="Worst p99" value={formatDurationNs(totals.worstP99)} hint="across all services" />
+        <Stat
+          label={t('overview.stat.worstP99')}
+          value={formatDurationNs(totals.worstP99)}
+          hint={t('overview.stat.acrossAll')}
+        />
       </div>
 
-      <Panel
-        title="Service registry"
-        subtitle="Click a service for its charts, operations and neighbours."
-        flush
-      >
+      <Panel title={t('overview.registry')} subtitle={t('overview.registry.hint')} flush>
         {services.loading ? (
-          <Spinner label="Loading services" />
+          <Spinner label={t('overview.loading')} />
         ) : services.error ? (
           <ErrorState error={services.error} onRetry={services.reload} />
         ) : rows.length === 0 ? (
           <EmptyState
-            title="No spans arrived in this window"
-            hint={
-              <>
-                Widen the window or clear the environment filter. If nothing has
-                ever arrived, <Link to="/setup">connect a service</Link> — it
-                issues a key and says whether the first span landed.
-              </>
-            }
+            title={t('overview.empty.title')}
+            // The link is inside the sentence rather than bolted to the end of
+            // it: the three languages do not put it in the same place.
+            hint={tx('overview.empty.hint', {
+              link: <Link to="/setup">{t('overview.empty.connect')}</Link>,
+            })}
           />
         ) : (
           <DataTable
-            caption="Services with their rate, error and duration rollup"
+            caption={t('overview.caption')}
             columns={columns}
             rows={rows}
             rowKey={(row) => row.name}

@@ -69,14 +69,14 @@ export function Traces() {
   const columns: Column<TraceSummary>[] = [
     {
       key: 'start',
-      header: 'Started',
+      header: t('traces.column.started'),
       numeric: true,
       compare: (a, b) => Date.parse(a.start) - Date.parse(b.start),
       render: (row) => formatClock(row.start),
     },
     {
       key: 'root',
-      header: 'Root',
+      header: t('traces.column.root'),
       compare: (a, b) => a.root_service.localeCompare(b.root_service),
       render: (row) => (
         <span className="cell-service">
@@ -87,7 +87,7 @@ export function Traces() {
     },
     {
       key: 'duration',
-      header: 'Duration',
+      header: t('traces.column.duration'),
       numeric: true,
       align: 'right',
       compare: (a, b) => a.duration_ns - b.duration_ns,
@@ -95,7 +95,7 @@ export function Traces() {
     },
     {
       key: 'spans',
-      header: 'Spans',
+      header: t('traces.column.spans'),
       numeric: true,
       align: 'right',
       compare: (a, b) => a.span_count - b.span_count,
@@ -103,7 +103,7 @@ export function Traces() {
     },
     {
       key: 'errors',
-      header: 'Errors',
+      header: t('traces.column.errors'),
       numeric: true,
       align: 'right',
       compare: (a, b) => a.error_count - b.error_count,
@@ -116,7 +116,7 @@ export function Traces() {
     },
     {
       key: 'services',
-      header: 'Services',
+      header: t('traces.column.services'),
       render: (row) => (
         <span className="cell-tags">
           {(row.services ?? []).slice(0, 4).map((name) => (
@@ -130,7 +130,7 @@ export function Traces() {
     },
     {
       key: 'id',
-      header: 'Trace',
+      header: t('traces.column.trace'),
       numeric: true,
       align: 'right',
       render: (row) => (
@@ -144,33 +144,33 @@ export function Traces() {
   return (
     <>
       <PageHeader
-        title="Traces"
+        title={t('traces.title')}
         meta={
           <>
             <span>{range.label.toLowerCase()}</span>
             {env && <Pill>{env}</Pill>}
-            <span>{rows.length} shown</span>
+            <span>{t('common.shown', { count: rows.length })}</span>
           </>
         }
       />
 
       <Panel
-        title="Filters"
+        title={t('common.filters')}
         actions={
           <button type="button" className="button" onClick={traces.reload} disabled={traces.refreshing}>
-            {traces.refreshing ? 'Refreshing…' : 'Refresh'}
+            {traces.refreshing ? t('common.refreshing') : t('common.refresh')}
           </button>
         }
       >
         <div className="filter-row">
           <label className="control">
-            <span className="control-label">Service</span>
+            <span className="control-label">{t('common.service')}</span>
             <select
               className="select"
               value={service}
               onChange={(event) => setParam('service', event.target.value)}
             >
-              <option value="">Any</option>
+              <option value="">{t('common.any')}</option>
               {serviceNames.map((name) => (
                 <option key={name} value={name}>
                   {name}
@@ -180,20 +180,20 @@ export function Traces() {
           </label>
 
           <label className="control">
-            <span className="control-label">Status</span>
+            <span className="control-label">{t('common.status')}</span>
             <select
               className="select"
               value={status}
               onChange={(event) => setParam('status', event.target.value)}
             >
-              <option value="">Any</option>
-              <option value="error">Errors only</option>
-              <option value="ok">Successful only</option>
+              <option value="">{t('common.any')}</option>
+              <option value="error">{t('traces.status.errors')}</option>
+              <option value="ok">{t('traces.status.ok')}</option>
             </select>
           </label>
 
           <label className="control">
-            <span className="control-label">Limit</span>
+            <span className="control-label">{t('common.limit')}</span>
             <select
               className="select"
               value={String(limit)}
@@ -209,16 +209,16 @@ export function Traces() {
         </div>
       </Panel>
 
-      <Panel title="Matching traces" flush>
+      <Panel title={t('traces.matching')} flush>
         {traces.loading ? (
-          <Spinner label="Loading traces" />
+          <Spinner label={t('traces.loading')} />
         ) : traces.error ? (
           <ErrorState error={traces.error} onRetry={traces.reload} />
         ) : rows.length === 0 ? (
           <EmptyState title={t('empty.traces.title')} hint={t('empty.traces.hint')} />
         ) : (
           <DataTable
-            caption="Traces matching the current filters"
+            caption={t('traces.caption')}
             columns={columns}
             rows={rows}
             rowKey={(row) => row.trace_id}
@@ -226,7 +226,7 @@ export function Traces() {
             // Comparing traces means having several open at once, which a
             // click handler on a `<tr>` cannot do.
             rowHref={(row) => `/traces/${row.trace_id}${search}`}
-            linkLabel={(row) => `Trace ${row.trace_id}`}
+            linkLabel={(row) => t('traces.link', { id: row.trace_id })}
           />
         )}
       </Panel>

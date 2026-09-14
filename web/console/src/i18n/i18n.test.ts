@@ -10,6 +10,7 @@ import {
   PLURAL_FORMS,
   pluralForm,
   resolveLocale,
+  splitTemplate,
   translate,
   translatePlural,
 } from './i18n'
@@ -76,6 +77,35 @@ describe('translatePlural', () => {
   it('falls back to the catalogue’s one form when a language has only one', () => {
     expect(translatePlural(catalogs, 'uz', 'views.count', 5)).toBe('5 ta saqlangan ko‘rinish')
     expect(translatePlural(catalogs, 'uz', 'views.count', 1)).toBe('1 ta saqlangan ko‘rinish')
+  })
+})
+
+describe('splitTemplate', () => {
+  /*
+   * The reason this exists rather than two keys around an element: the element
+   * does not sit in the same place in every language. "Widen the window, or
+   * connect a service" puts the link last in English and Russian and in the
+   * middle in Uzbek, and a before/after pair would force English word order on
+   * both of them.
+   */
+  it('splits a sentence into its text and its placeholders', () => {
+    expect(splitTemplate('Nothing yet — {link} to start.')).toEqual([
+      { text: 'Nothing yet — ' },
+      { param: 'link' },
+      { text: ' to start.' },
+    ])
+  })
+
+  it('handles a placeholder at either end, and a sentence with none', () => {
+    expect(splitTemplate('{path} is not part of the console.')).toEqual([
+      { param: 'path' },
+      { text: ' is not part of the console.' },
+    ])
+    expect(splitTemplate('ends with {command}')).toEqual([
+      { text: 'ends with ' },
+      { param: 'command' },
+    ])
+    expect(splitTemplate('plain text')).toEqual([{ text: 'plain text' }])
   })
 })
 

@@ -84,6 +84,34 @@ export function interpolate(template: string, params: Params = {}): string {
   )
 }
 
+/*
+ * The same template, split rather than filled.
+ *
+ * Half the sentences in this console have something in the middle of them that
+ * is not text — a link to quick setup, a command in `<code>`, a service name
+ * that is itself a link. Splitting those into two keys and rendering the
+ * element between them puts the word order of English into every other
+ * language, which is where machine-translated products come from: Russian and
+ * Uzbek both want that element somewhere else in the sentence.
+ *
+ * So the placeholder stays in the one translated string and the caller
+ * substitutes a node for it. This returns the pieces; assembling them is
+ * React's job and lives in I18nProvider.
+ */
+export type TemplatePart = { text: string } | { param: string }
+
+export function splitTemplate(template: string): TemplatePart[] {
+  const parts: TemplatePart[] = []
+  let at = 0
+  for (const match of template.matchAll(/\{(\w+)\}/g)) {
+    if (match.index > at) parts.push({ text: template.slice(at, match.index) })
+    parts.push({ param: match[1]! })
+    at = match.index + match[0].length
+  }
+  if (at < template.length) parts.push({ text: template.slice(at) })
+  return parts
+}
+
 export interface Catalogs {
   en: Catalog
   uz: Catalog
