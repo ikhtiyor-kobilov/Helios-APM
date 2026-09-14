@@ -7,7 +7,9 @@ import { useResource } from '../hooks/useResource'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { buildModel } from '../map/scene'
 import { ServiceMapCanvas } from '../map/ServiceMapCanvas'
+import type { NodeMark } from '../map/ServiceMapCanvas'
 import { MapDetail } from '../map/MapDetail'
+import { useOverlays } from '../map/useOverlays'
 import { EmptyState, ErrorState, Spinner } from '../ui/primitives'
 import { HEALTH_KEY, HEALTH_VAR } from '../lib/health'
 import { useT } from '../i18n/I18nProvider'
@@ -70,6 +72,20 @@ export function ServiceMap() {
     model.edges = topology.data.edges
   }, [model, topology.data])
 
+  const overlays = useOverlays(refresh.ms)
+
+  // The canvas is handed marks, not overlays: it draws a ring and a triangle,
+  // and giving it the alert list would make it a second place that has to
+  // agree with the console about what an alert is.
+  const marks = useMemo(() => {
+    const out = new Map<string, NodeMark>()
+    for (const [service, overlay] of overlays) {
+      if (!overlay.severity && overlay.deploys === 0) continue
+      out.set(service, { severity: overlay.severity, deployed: overlay.deploys > 0 })
+    }
+    return out
+  }, [overlays])
+
   const selected = params.get('service')
 
   const select = useCallback(
@@ -111,6 +127,7 @@ export function ServiceMap() {
             selected={selected}
             onSelect={select}
             fitToken={fitToken}
+            marks={marks}
           />
         )}
 
@@ -123,6 +140,7 @@ export function ServiceMap() {
             </span>
           ))}
           <span className="legend-note">{t('map.legend.note')}</span>
+          <span className="legend-note">{t('map.legend.marks')}</span>
         </div>
 
         <div className="map-overlay map-controls">
@@ -142,6 +160,7 @@ export function ServiceMap() {
           onSelect={select}
           search={search}
           refreshMs={refresh.ms}
+          overlay={selected ? overlays.get(selected) : undefined}
           nodes={model?.order.length ?? 0}
           edges={model?.edges.length ?? 0}
         />

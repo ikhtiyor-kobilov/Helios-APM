@@ -2,9 +2,11 @@ import { Link } from 'react-router'
 
 import type { TopologyEdge } from '../lib/api'
 import type { MapNode } from './scene'
+import type { ServiceOverlay } from './overlays'
 import { Delta } from '../ui/Delta'
 import { HealthBadge, Pill } from '../ui/primitives'
 import { MapOperations } from './MapOperations'
+import { MapOverlayPanel } from './MapOverlayPanel'
 import { MapTrend } from './MapTrend'
 import { formatCount, formatDurationNs, formatPercent, formatRate, formatRelative } from '../lib/format'
 import { useT } from '../i18n/I18nProvider'
@@ -29,9 +31,13 @@ interface Props {
   refreshMs: number
   nodes: number
   edges: number
+  /** What is firing, nearly spent or freshly deployed on this node. Undefined
+   *  when none of the three applies, or when the requests behind them failed —
+   *  the map is drawn either way. */
+  overlay: ServiceOverlay | undefined
 }
 
-export function MapDetail({ detail, inbound, outbound, onSelect, search, refreshMs, nodes, edges }: Props) {
+export function MapDetail({ detail, inbound, outbound, onSelect, search, refreshMs, nodes, edges, overlay }: Props) {
   const t = useT()
 
   if (!detail) {
@@ -118,6 +124,10 @@ export function MapDetail({ detail, inbound, outbound, onSelect, search, refresh
           </Metric>
         ))}
       </dl>
+
+      {/* Above the trend: what somebody already knows about this node beats
+          what the window shows about it. */}
+      <MapOverlayPanel overlay={overlay} search={search} />
 
       {isService ? (
         <MapTrend service={node.name} refreshMs={refreshMs} />
