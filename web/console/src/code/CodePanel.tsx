@@ -18,6 +18,7 @@ import {
 } from './code'
 import type { CodeAnalysis } from '../lib/api'
 import './code.css'
+import { useT } from '../i18n/I18nProvider'
 
 /*
  * The code beneath an incident.
@@ -38,6 +39,7 @@ export interface CodePanelProps {
 }
 
 export function CodePanel({ incidentID }: CodePanelProps) {
+  const t = useT()
   const resource = useResource<CodeAnalysis>((signal) => getIncidentCode(incidentID, signal), [
     incidentID,
   ])
@@ -56,40 +58,40 @@ export function CodePanel({ incidentID }: CodePanelProps) {
   switch (state.kind) {
     case 'loading':
       return (
-        <Panel title="Code">
-          <Spinner label="Measuring the code behind this incident" />
+        <Panel title={t('code.title')}>
+          <Spinner label={t('code.loading')} />
         </Panel>
       )
     case 'unmapped':
       return (
-        <Panel title="Code">
+        <Panel title={t('code.title')}>
           <EmptyState
-            title="No repository is connected for this service"
-            hint="Connect one under Admin → Repositories, and this incident will map to files, lines and commits."
+            title={t('code.noRepo.title')}
+            hint={t('code.noRepo.hint')}
           />
         </Panel>
       )
     case 'unmeasurable':
       return (
-        <Panel title="Code">
+        <Panel title={t('code.title')}>
           <EmptyState
-            title="This instance cannot measure code"
-            hint="The API has no telemetry store attached, so there are symbols but no numbers beneath them."
+            title={t('code.noStore.title')}
+            hint={t('code.noStore.hint')}
           />
         </Panel>
       )
     case 'error':
       return (
-        <Panel title="Code">
+        <Panel title={t('code.title')}>
           <ErrorState error={new Error(state.message)} onRetry={resource.reload} />
         </Panel>
       )
     case 'empty':
       return (
-        <Panel title="Code" actions={state.repository ? <Pill>{state.repository.name}</Pill> : null}>
+        <Panel title={t('code.title')} actions={state.repository ? <Pill>{state.repository.name}</Pill> : null}>
           <EmptyState
-            title="Nothing in this window mapped to a line"
-            hint="The repository is indexed, but no span carried code.filepath or code.lineno. That is an instrumentation setting, not a defect in this incident."
+            title={t('code.noLines.title')}
+            hint={t('code.noLines.hint')}
           />
         </Panel>
       )
@@ -99,19 +101,27 @@ export function CodePanel({ incidentID }: CodePanelProps) {
 }
 
 function ReadyPanel({ analysis }: { analysis: CodeAnalysis }) {
+  const t = useT()
   const groups = useMemo(() => groupDiagnoses(analysis.diagnoses), [analysis.diagnoses])
   const proofs = analysis.proofs ?? []
 
   return (
     <Panel
-      title="Code"
+      title={t('code.title')}
       actions={
         <span className="code-panel__meta">
-          <Pill title={`indexed at ${analysis.repository.indexed_commit ?? 'no commit'}`}>
+          <Pill
+            title={t('code.indexedAt', {
+              commit: analysis.repository.indexed_commit ?? t('code.noCommit'),
+            })}
+          >
             {analysis.repository.name}
           </Pill>
           <span className="code-panel__window">
-            measured {formatRelative(analysis.from)} → {formatRelative(analysis.to)}
+            {t('code.measured', {
+              from: formatRelative(analysis.from),
+              to: formatRelative(analysis.to),
+            })}
           </span>
         </span>
       }
@@ -120,9 +130,9 @@ function ReadyPanel({ analysis }: { analysis: CodeAnalysis }) {
         {groups.map((group) => (
           <section key={group.id} className="code-group">
             <h4 className="code-group__title">
-              {group.label}
+              {t(group.labelKey)}
               {group.id === 'measured' || group.id === 'confirmed' ? <Explain term="hotspot" /> : null}
-              <span className="code-group__note">{group.note}</span>
+              <span className="code-group__note">{t(group.noteKey)}</span>
             </h4>
             <ul className="code-group__list">
               {group.diagnoses.slice(0, 8).map((diagnosis) => (
@@ -150,6 +160,7 @@ function DiagnosisRow({
   proof?: CodeProof
   link: string | null
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const label = locationLabel(diagnosis)
 
@@ -167,11 +178,11 @@ function DiagnosisRow({
         <span className="code-row__location">{label}</span>
         {diagnosis.function ? <span className="code-row__function">{diagnosis.function}</span> : null}
         {diagnosis.changed_in_deployment ? (
-          <span className="code-row__changed" title="this line is inside the deployment's diff">
-            changed
+          <span className="code-row__changed" title={t('code.changed.hint')}>
+            {t('code.changed')}
           </span>
         ) : null}
-        <span className="code-row__score" title="an evidence score out of 100, never a probability">
+        <span className="code-row__score" title={t('code.score.hint')}>
           {Math.round(diagnosis.score)}
         </span>
       </button>
@@ -207,7 +218,7 @@ function DiagnosisRow({
 
           {link ? (
             <a className="code-row__link" href={link} target="_blank" rel="noreferrer">
-              Open at the indexed commit
+              {t('code.openAtCommit')}
             </a>
           ) : null}
         </div>

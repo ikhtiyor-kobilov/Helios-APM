@@ -187,7 +187,7 @@ export function ApiKeys() {
                 <td>{key.last_used_at ? key.last_used_at.slice(0, 16).replace('T', ' ') : 'never'}</td>
                 <td className="admin-actions">
                   <button type="button" className="button" onClick={() => void revoke(key)}>
-                    Revoke
+                    {t('keys.revoke')}
                   </button>
                 </td>
               </tr>

@@ -196,7 +196,7 @@ export function Sidebar() {
   )
 
   return (
-    <nav className="sidebar" aria-label="Primary">
+    <nav className="sidebar" aria-label={t('shell.primaryNav')}>
       <ul className="nav-list">
         {visible.map((item) => (
           <li key={item.to}>

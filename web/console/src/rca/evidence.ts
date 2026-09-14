@@ -26,21 +26,27 @@ export function formatMetricValue(metric: MetricKind, value: number): string {
   }
 }
 
-/** How a metric is named in a sentence, as opposed to on the wire. */
-export function metricLabel(metric: MetricKind): string {
+/** How a metric is named in a sentence, as opposed to on the wire.
+ *
+ *  Everything in this file composes a sentence out of parts, which is why the
+ *  translate function is threaded through it rather than the callers doing the
+ *  composing: word order is the thing that differs between languages, and a
+ *  phrase assembled in English here cannot be reordered afterwards. */
+export function metricLabel(t: Translate, metric: MetricKind): string {
   switch (metric) {
     case 'latency_p99':
-      return 'p99 latency'
     case 'latency_p50':
-      return 'p50 latency'
     case 'error_rate':
-      return 'error rate'
     case 'rate':
-      return 'throughput'
+      return t(`rca.metric.${metric}`)
     default:
       return metric
   }
 }
+
+/** What this file needs of `t`. Typed here so the pure module does not import
+ *  React to describe it. */
+export type Translate = (key: string, params?: Record<string, string | number>) => string
 
 /** How a candidate is named. A call is named by both its ends: that is the
  *  only way an uninstrumented dependency can be named at all. */
@@ -60,10 +66,10 @@ export function confidenceOf(score: number): Confidence {
   return 'weak'
 }
 
-export const CONFIDENCE_LABEL: Record<Confidence, string> = {
-  strong: 'strong evidence',
-  likely: 'likely',
-  weak: 'weak evidence',
+export const CONFIDENCE_KEY: Record<Confidence, string> = {
+  strong: 'rca.confidence.strong',
+  likely: 'rca.confidence.likely',
+  weak: 'rca.confidence.weak',
 }
 
 export interface EvidenceTerm {
@@ -80,7 +86,7 @@ export interface EvidenceTerm {
 }
 
 /** Explains one candidate's score as the four terms that produced it. */
-export function evidenceTerms(cause: RCACause, weights: RCAWeights): EvidenceTerm[] {
+export function evidenceTerms(t: Translate, cause: RCACause, weights: RCAWeights): EvidenceTerm[] {
   const { evidence } = cause
   const term = (
     id: keyof RCAWeights,
@@ -100,31 +106,40 @@ export function evidenceTerms(cause: RCACause, weights: RCAWeights): EvidenceTer
   return [
     term(
       'correlation',
-      'Moved together',
-      `r = ${evidence.correlation.toFixed(2)} over ${evidence.sample_count} buckets`,
+      t('rca.term.correlation'),
+      t('rca.term.correlation.detail', {
+        r: evidence.correlation.toFixed(2),
+        buckets: evidence.sample_count,
+      }),
       weights.correlation,
       evidence.components.correlation,
     ),
     term(
       'contribution',
-      'Explains the change',
-      formatContribution(evidence.contribution),
+      t('rca.term.contribution'),
+      formatContribution(t, evidence.contribution),
       weights.contribution,
       evidence.components.contribution,
     ),
     term(
       'lead_time',
-      'Moved first',
-      evidence.change_point ? formatLead(evidence.lead_seconds) : 'no regime shift of its own',
+      t('rca.term.leadTime'),
+      evidence.change_point
+        ? formatLead(t, evidence.lead_seconds)
+        : t('rca.term.leadTime.none'),
       weights.lead_time,
       evidence.components.lead_time,
     ),
     term(
       'change_proximity',
-      'Something changed',
+      t('rca.term.changeProximity'),
       cause.change && evidence.change_proximity_seconds !== undefined
-        ? `${cause.change.kind} ${changeLabel(cause.change)} ${formatGap(evidence.change_proximity_seconds)} away`
-        : 'no change logged nearby',
+        ? t('rca.term.changeProximity.detail', {
+            kind: cause.change.kind,
+            change: changeLabel(cause.change),
+            gap: formatGap(evidence.change_proximity_seconds),
+          })
+        : t('rca.term.changeProximity.none'),
       weights.change_proximity,
       evidence.components.change_proximity,
     ),
@@ -141,18 +156,19 @@ export function changeLabel(change: { service: string; version?: string; title?:
 /** A contribution above one means the candidate moved more than the symptom,
  *  which is possible — a downstream call can be slower than the request that
  *  waited on part of it — and is reported rather than hidden. */
-export function formatContribution(fraction: number): string {
+export function formatContribution(t: Translate, fraction: number): string {
   if (!Number.isFinite(fraction)) return '—'
-  if (fraction <= 0) return 'none of the change'
-  if (fraction > 1) return `${Math.round(fraction * 100)}% of the change`
-  return `${Math.round(fraction * 100)}% of the change`
+  if (fraction <= 0) return t('rca.contribution.none')
+  return t('rca.contribution.some', { percent: Math.round(fraction * 100) })
 }
 
 /** Turns a lead in seconds into the direction an operator reads it in. */
-export function formatLead(seconds: number): string {
+export function formatLead(t: Translate, seconds: number): string {
   if (!Number.isFinite(seconds)) return '—'
-  if (Math.abs(seconds) < 1) return 'in the same bucket'
-  return seconds > 0 ? `${formatGap(seconds)} earlier` : `${formatGap(-seconds)} later`
+  if (Math.abs(seconds) < 1) return t('rca.lead.same')
+  return seconds > 0
+    ? t('rca.lead.earlier', { gap: formatGap(seconds) })
+    : t('rca.lead.later', { gap: formatGap(-seconds) })
 }
 
 /** Renders a number of seconds the way it is said out loud. */

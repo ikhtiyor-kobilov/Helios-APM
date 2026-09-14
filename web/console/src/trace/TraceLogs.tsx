@@ -57,7 +57,7 @@ export function TraceLogs({
       subtitle={t('traceLogs.subtitle')}
       actions={
         <Link className="log-pattern-link" to={`/logs?trace_id=${encodeURIComponent(traceId)}`}>
-          Open in the log stream
+          {t('traceLogs.openStream')}
         </Link>
       }
     >

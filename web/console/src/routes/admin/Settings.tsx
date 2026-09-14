@@ -98,7 +98,7 @@ export function Settings() {
       )}
       {applied && applied.length === 0 && (
         <p className="admin-notice" role="status">
-          Saved.
+          {t('settings.saved')}
         </p>
       )}
 

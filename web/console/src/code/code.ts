@@ -23,10 +23,12 @@ export type DiagnosisGroupID = 'confirmed' | 'measured' | 'static'
 
 export interface DiagnosisGroup {
   id: DiagnosisGroupID
-  label: string
+  /** Catalogue keys, not words: this is a pure module and the grouping runs
+   *  before anything has been rendered, so it cannot know the locale. */
+  labelKey: string
   /** Why this group is worth reading, in the operator's terms rather than the
    *  engine's. */
-  note: string
+  noteKey: string
   diagnoses: CodeDiagnosis[]
 }
 
@@ -45,20 +47,20 @@ export function groupDiagnoses(diagnoses: CodeDiagnosis[] | null | undefined): D
   const groups: DiagnosisGroup[] = [
     {
       id: 'confirmed',
-      label: 'Confirmed',
-      note: 'measured failures at a line a rule already flagged',
+      labelKey: 'code.group.confirmed',
+      noteKey: 'code.group.confirmed.note',
       diagnoses: [],
     },
     {
       id: 'measured',
-      label: 'Measured',
-      note: 'the runtime is paying here, with no rule to explain it',
+      labelKey: 'code.group.measured',
+      noteKey: 'code.group.measured.note',
       diagnoses: [],
     },
     {
       id: 'static',
-      label: 'Static only',
-      note: 'a rule fired where nothing has failed in this window',
+      labelKey: 'code.group.static',
+      noteKey: 'code.group.static.note',
       diagnoses: [],
     },
   ]
