@@ -18,7 +18,20 @@ WORKDIR /console
 
 # The lock file first, for the same reason go.mod comes first below.
 COPY web/console/package.json web/console/package-lock.json ./
-RUN npm ci --no-audit --no-fund
+# The registry is reached over the same intercepted TLS that resets the Go
+# downloads, so tarballs time out mid-install. npm's own retries cover a single
+# request; the cache mount plus the loop cover the whole install, because every
+# tarball that did arrive is still in the cache on the next attempt.
+ENV npm_config_fetch_retries=5 \
+    npm_config_fetch_retry_maxtimeout=120000 \
+    npm_config_fetch_timeout=600000
+RUN --mount=type=cache,target=/root/.npm \
+        for attempt in 1 2 3 4 5; do \
+            npm ci --no-audit --no-fund && break; \
+            echo "npm ci failed (attempt $attempt), retrying"; \
+            sleep 5; \
+        done; \
+        npm ci --no-audit --no-fund
 
 COPY web/console/ ./
 RUN npm run build
@@ -32,7 +45,17 @@ WORKDIR /src
 # Dependencies first: they change far less often than the code, so this layer
 # survives most rebuilds.
 COPY go.mod go.sum ./
-RUN go mod download
+# This host's outbound TLS is intercepted and long reads are reset mid-stream,
+# so a single download of the whole graph usually dies halfway. The cache mount
+# keeps what already arrived — including across a failed build — and each retry
+# fetches only the rest.
+RUN --mount=type=cache,target=/go/pkg/mod \
+        for attempt in 1 2 3 4 5; do \
+            go mod download && break; \
+            echo "go mod download failed (attempt $attempt), retrying"; \
+            sleep 5; \
+        done; \
+        go mod download
 
 COPY . .
 
@@ -42,7 +65,11 @@ COPY . .
 COPY --from=console /console/dist/ ./cmd/helios/webdist/
 
 ARG HELIOS_VERSION=dev
-RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${HELIOS_VERSION}" \
+# The same module cache the download stage filled, plus Go's compile cache so a
+# rebuild only recompiles what changed.
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${HELIOS_VERSION}" \
         -o /out/helios              ./cmd/helios && \
     CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${HELIOS_VERSION}" \
         -o /out/helios-collector    ./cmd/helios-collector
