@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 
-import { formatMetricValue } from './Metrics'
+import { QueryProvider } from '../state/query'
+import { formatMetricValue, Metrics } from './Metrics'
 
 /*
  * Only the value formatter is unit-tested here. It is the part with a decision
@@ -28,5 +32,56 @@ describe('formatMetricValue', () => {
 
   it('renders a value that is not a number as an em dash', () => {
     expect(formatMetricValue(Number.NaN, '')).toBe('—')
+  })
+})
+
+/*
+ * The explorer's own filter had a placeholder and no name. The placeholder is
+ * the affordance here — the box sits under a panel heading in a narrow rail,
+ * and a second line of visible label would cost more than it explains — so the
+ * name is an aria-label. What matters is that there is one.
+ */
+
+let urls: string[]
+
+function stubMetrics() {
+  urls = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      urls.push(url)
+      const body = url.includes('/metrics/names')
+        ? { names: ['process.cpu.seconds'] }
+        : url.includes('/metrics/series')
+          ? { series: [] }
+          : url.includes('/services')
+            ? { range: {}, services: [] }
+            : { status: 'ok' }
+      return new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }),
+  )
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('the metric explorer', () => {
+  it('names its filter box', async () => {
+    stubMetrics()
+    render(
+      <MemoryRouter initialEntries={['/metrics']}>
+        <QueryProvider>
+          <Metrics />
+        </QueryProvider>
+      </MemoryRouter>,
+    )
+
+    const filter = await screen.findByLabelText('Filter metrics by name')
+    await userEvent.type(filter, 'cpu')
+
+    await waitFor(() => expect(urls.some((url) => url.includes('q=cpu'))).toBe(true))
   })
 })

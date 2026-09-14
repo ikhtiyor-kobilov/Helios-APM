@@ -34,8 +34,18 @@
 .users-create {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--sp-2);
-  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  /* End, not center: each field is a label stacked over its control, and
+     centring them puts the controls on four different baselines. */
+  align-items: end;
+}
+
+.users-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
 }
 
 .users-table {

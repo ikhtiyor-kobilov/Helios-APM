@@ -94,38 +94,55 @@ export function Users() {
         </p>
       )}
 
+      {/* Every control carries a visible label. Before this the four of them
+          had a placeholder and the role had nothing at all, which meant the
+          form could not be read out, could not be filled in by name, and lost
+          the only hint it had the moment somebody started typing. The
+          placeholders stay where they say something the label does not — the
+          password's minimum length, the shape of the value. */}
       <form className="users-create" onSubmit={onCreate}>
-        <input
-          type="email"
-          placeholder="email"
-          autoComplete="off"
-          required
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-        />
-        <input
-          type="text"
-          placeholder="display name"
-          autoComplete="off"
-          value={displayName}
-          onChange={(event) => setDisplayName(event.target.value)}
-        />
-        <select value={role} onChange={(event) => setRole(event.target.value as Role)}>
-          {ROLES.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
-        <input
-          type="password"
-          placeholder="password (12+ characters)"
-          autoComplete="new-password"
-          required
-          minLength={12}
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-        />
+        <label className="users-field">
+          <span>Email</span>
+          <input
+            type="email"
+            placeholder="sre@example.com"
+            autoComplete="off"
+            required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </label>
+        <label className="users-field">
+          <span>Display name</span>
+          <input
+            type="text"
+            autoComplete="off"
+            value={displayName}
+            onChange={(event) => setDisplayName(event.target.value)}
+          />
+        </label>
+        <label className="users-field">
+          <span>Role</span>
+          <select value={role} onChange={(event) => setRole(event.target.value as Role)}>
+            {ROLES.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="users-field">
+          <span>Password</span>
+          <input
+            type="password"
+            placeholder="12+ characters"
+            autoComplete="new-password"
+            required
+            minLength={12}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        </label>
         <button className="button button-primary" type="submit" disabled={busy}>
           {busy ? 'Adding…' : 'Add user'}
         </button>

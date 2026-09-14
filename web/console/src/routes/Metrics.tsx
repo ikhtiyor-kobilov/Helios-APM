@@ -135,9 +135,15 @@ export function Metrics() {
 
       <div className="metric-layout">
         <Panel title="Metrics">
+          {/* The name is an aria-label rather than a visible one: the box is
+              directly under the panel's own heading in a narrow rail, and a
+              second line of label there explains less than it costs. A
+              placeholder is not a name — it is gone as soon as somebody types,
+              and it is not announced at all by half the readers in use. */}
           <input
             type="search"
             className="metric-search"
+            aria-label="Filter metrics by name"
             value={search}
             placeholder="Filter by name"
             onChange={(e) => setSearch(e.target.value)}

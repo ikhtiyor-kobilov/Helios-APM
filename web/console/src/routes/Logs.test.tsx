@@ -118,4 +118,21 @@ describe('Logs', () => {
     expect(await screen.findByRole('tab', { name: 'Stream' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Patterns' })).toBeInTheDocument()
   })
+
+  /*
+   * "Service" and "Level" beside it are wrapped in a `<label>` and are named.
+   * The substring box is not — it is wrapped in a `<form>`, so Enter submits —
+   * and its "Contains" was a bare `<span>` pointing at nothing. It sat in the
+   * same filter row looking identical and was the only one of the three a
+   * screen reader could not announce.
+   */
+  it('names the substring filter, like the two beside it', async () => {
+    renderLogs()
+    await screen.findByText('payment 42 declined')
+
+    const search = screen.getByLabelText('Contains')
+    await userEvent.type(search, 'declined{Enter}')
+
+    await waitFor(() => expect(urls.some((url) => url.includes('q=declined'))).toBe(true))
+  })
 })
