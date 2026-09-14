@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { HEALTH_RGB } from '../lib/health'
+import { HEALTH_RGB, edgeHealthOf } from '../lib/health'
 import { MapRenderer } from './renderer'
 import type { Camera, MapEdgeView, MapNodeView } from './renderer'
 import { SETTLED_ENERGY } from './layout'
@@ -181,7 +181,11 @@ export function ServiceMapCanvas({ model, selected, onSelect, fitToken = 0, mark
         if (!from || !to) continue
 
         const related = !focus || edge.client === focus || edge.server === focus
-        const color = edge.errors > 0 ? HEALTH_RGB.error : EDGE_COLOR
+        // Graded, not "any errors at all". An edge losing one call in ten
+        // thousand and one losing a third of them were the same shade of red,
+        // which made the colour worth nothing on a map with any noise on it.
+        const health = edgeHealthOf(edge)
+        const color = health === 'ok' || health === 'idle' ? EDGE_COLOR : HEALTH_RGB[health]
         edges.push({
           ax: from.x,
           ay: from.y,
