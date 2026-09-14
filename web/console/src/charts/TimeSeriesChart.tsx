@@ -15,6 +15,7 @@ import {
   yAt,
 } from './scale'
 import './chart.css'
+import { useT } from '../i18n/I18nProvider'
 
 /*
  * One measure over time.
@@ -97,6 +98,7 @@ export function TimeSeriesChart({
   height = 168,
   label,
 }: TimeSeriesChartProps) {
+  const t = useT()
   const [hover, setHover] = useState<number | null>(null)
   const plotRef = useRef<SVGSVGElement | null>(null)
 
@@ -380,7 +382,7 @@ export function TimeSeriesChart({
         <caption>{label}</caption>
         <thead>
           <tr>
-            <th scope="col">Time</th>
+            <th scope="col">{t('chart.time')}</th>
             {series.map((line) => (
               <th scope="col" key={line.id}>
                 {line.label}
@@ -395,7 +397,7 @@ export function TimeSeriesChart({
               {series.map((line) => (
                 <td key={line.id}>
                   {line.values[index] === null || line.values[index] === undefined
-                    ? 'no data'
+                    ? t('chart.noData')
                     : format(line.values[index]!)}
                 </td>
               ))}

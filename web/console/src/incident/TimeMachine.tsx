@@ -1,5 +1,6 @@
 import { TIME_OFFSETS, cursorAt } from './investigation'
 import { formatClock } from '../lib/format'
+import { useT } from '../i18n/I18nProvider'
 
 /*
  * The time machine.
@@ -18,10 +19,11 @@ export interface TimeMachineProps {
 }
 
 export function TimeMachine({ start, offset, onOffset }: TimeMachineProps) {
+  const t = useT()
   return (
     <div className="time-machine">
-      <span className="time-machine-label">Time machine</span>
-      <div className="time-machine-buttons" role="group" aria-label="Time machine">
+      <span className="time-machine-label">{t('timeMachine.label')}</span>
+      <div className="time-machine-buttons" role="group" aria-label={t('timeMachine.label')}>
         {TIME_OFFSETS.map((minutes) => (
           <button
             key={minutes}
@@ -31,18 +33,20 @@ export function TimeMachine({ start, offset, onOffset }: TimeMachineProps) {
             title={formatClock(cursorAt(start, minutes))}
             onClick={() => onOffset(minutes)}
           >
-            {labelFor(minutes)}
+            {labelFor(t, minutes)}
           </button>
         ))}
       </div>
-      <span className="time-machine-cursor">at {formatClock(cursorAt(start, offset))}</span>
+      <span className="time-machine-cursor">
+        {t('timeMachine.at', { time: formatClock(cursorAt(start, offset)) })}
+      </span>
     </div>
   )
 }
 
 /** Zero is the incident itself and is named, not written as "+0": the moment
  *  everything is measured against deserves a word. */
-function labelFor(minutes: number): string {
-  if (minutes === 0) return 'incident'
+function labelFor(t: (key: string) => string, minutes: number): string {
+  if (minutes === 0) return t('timeMachine.incident')
   return minutes < 0 ? `${minutes}m` : `+${minutes}m`
 }

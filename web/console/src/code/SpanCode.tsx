@@ -5,6 +5,7 @@ import type { CodeLocateResult, TraceSpan } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { locationLabel, sourceLink } from './code'
 import './code.css'
+import { useT } from '../i18n/I18nProvider'
 
 /*
  * Where a span came from in source.
@@ -26,6 +27,7 @@ export interface SpanCodeProps {
 }
 
 export function SpanCode({ span }: SpanCodeProps) {
+  const t = useT()
   const request = useMemo(() => {
     const attributes = span.attributes ?? {}
     const file = attributes['code.filepath'] ?? attributes['code.file.path'] ?? ''
@@ -67,7 +69,7 @@ export function SpanCode({ span }: SpanCodeProps) {
 
   return (
     <div className="span-code">
-      <h4 className="span-code__title">Source</h4>
+      <h4 className="span-code__title">{t('spanCode.title')}</h4>
       <ul className="span-code__list">
         {locations.slice(0, 4).map((location) => {
           const link = sourceLink(resource.data?.repository, location)

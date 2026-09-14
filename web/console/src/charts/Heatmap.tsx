@@ -4,6 +4,7 @@ import type { HeatmapCell, Heatmap as HeatmapData } from '../lib/api'
 import { formatClock, formatCount } from '../lib/format'
 import { formatBand, heatColor, legendStops } from './heat'
 import './heat.css'
+import { useT } from '../i18n/I18nProvider'
 
 /*
  * The latency distribution over time.
@@ -31,6 +32,7 @@ interface Column {
 }
 
 export function Heatmap({ data, selected, onSelect }: HeatmapProps) {
+  const t = useT()
   const grid = useMemo(() => buildGrid(data.cells ?? []), [data.cells])
 
   if (grid.columns.length === 0) {
@@ -42,7 +44,7 @@ export function Heatmap({ data, selected, onSelect }: HeatmapProps) {
       <div
         className="heatmap-grid"
         role="grid"
-        aria-label="Latency distribution over time"
+        aria-label={t('heatmap.label')}
         style={{
           gridTemplateColumns: `var(--heat-axis) repeat(${grid.columns.length}, minmax(4px, 1fr))`,
         }}

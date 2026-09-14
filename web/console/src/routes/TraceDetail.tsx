@@ -4,6 +4,7 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { ApiError, getTrace } from '../lib/api'
 import type { Trace } from '../lib/api'
 import { useResource } from '../hooks/useResource'
+import { useT } from '../i18n/I18nProvider'
 import { buildWaterfall, visibleRows } from '../trace/waterfall'
 import type { WaterfallRow } from '../trace/waterfall'
 import { serviceColors } from '../trace/colors'
@@ -30,6 +31,7 @@ import './trace.css'
 const RULER_TICKS = 4
 
 export function TraceDetail() {
+  const t = useT()
   const { traceId = '' } = useParams()
   const { search } = useLocation()
   const [params, setParams] = useSearchParams()
@@ -91,9 +93,9 @@ export function TraceDetail() {
   if (trace.loading) {
     return (
       <>
-        <PageHeader title="Trace" />
+        <PageHeader title={t('trace.title')} />
         <Panel>
-          <Spinner label="Loading the trace" />
+          <Spinner label={t('trace.loading')} />
         </Panel>
       </>
     )
@@ -103,12 +105,12 @@ export function TraceDetail() {
     const missing = trace.error instanceof ApiError && trace.error.status === 404
     return (
       <>
-        <PageHeader title="Trace" meta={<span className="mono">{traceId}</span>} />
+        <PageHeader title={t('trace.title')} meta={<span className="mono">{traceId}</span>} />
         <Panel>
           {missing ? (
             <EmptyState
-              title="No trace with that id"
-              hint="Only sampled traces are stored, and they are kept for seven days. The link may be older than the retention window."
+              title={t('trace.missing.title')}
+              hint={t('trace.missing.hint')}
             />
           ) : (
             <ErrorState error={trace.error} onRetry={trace.reload} />
@@ -140,49 +142,59 @@ export function TraceDetail() {
           <>
             {firstError && (
               <button type="button" className="button" onClick={() => select(firstError.span.span_id)}>
-                First error
+                {t('trace.firstError')}
               </button>
             )}
             <Link
               className="button"
               to={{ pathname: '/traces', search: search || undefined }}
             >
-              Back to traces
+              {t('trace.back')}
             </Link>
           </>
         }
       />
 
       <div className="stat-row">
-        <Stat label="Duration" value={formatDurationNs(summary?.duration_ns ?? 0)} hint="root to last span" />
         <Stat
-          label="Spans"
-          value={formatCount(waterfall.rows.length)}
-          hint={`${waterfall.services.length} services`}
+          label={t('trace.stat.duration')}
+          value={formatDurationNs(summary?.duration_ns ?? 0)}
+          hint={t('trace.stat.duration.hint')}
         />
         <Stat
-          label="Errors"
+          label={t('trace.stat.spans')}
+          value={formatCount(waterfall.rows.length)}
+          hint={t('trace.stat.services', { count: waterfall.services.length })}
+        />
+        <Stat
+          label={t('trace.stat.errors')}
           value={formatCount(waterfall.errorCount)}
           hint={
             waterfall.rows.length > 0
-              ? `${formatPercent(waterfall.errorCount / waterfall.rows.length)} of spans`
+              ? t('trace.stat.ofSpans', {
+                  share: formatPercent(waterfall.errorCount / waterfall.rows.length),
+                })
               : undefined
           }
           tone={waterfall.errorCount > 0 ? 'error' : 'ok'}
         />
-        <Stat label="Depth" value={String(waterfall.maxDepth + 1)} hint="levels of nesting" />
+        <Stat
+          label={t('trace.stat.depth')}
+          value={String(waterfall.maxDepth + 1)}
+          hint={t('trace.stat.depth.hint')}
+        />
       </div>
 
       <div className="trace-layout">
         <Panel
-          title="Waterfall"
-          subtitle="Position is time, indentation is the call it was made from"
+          title={t('trace.waterfall')}
+          subtitle={t('trace.waterfall.hint')}
           flush
         >
           {rows.length === 0 ? (
             <EmptyState
-              title="This trace has no spans"
-              hint="The trace index knows it, but its spans have aged out of the span table."
+              title={t('trace.empty.title')}
+              hint={t('trace.empty.hint')}
             />
           ) : (
             <div className="wf">
@@ -194,7 +206,7 @@ export function TraceDetail() {
                 onSelect={select}
               />
               <Ruler durationNs={waterfall.durationNs} />
-              <ul className="wf-rows" aria-label="Spans, deepest call last">
+              <ul className="wf-rows" aria-label={t('trace.rows.label')}>
                 {rows.map((row) => (
                   <Row
                     key={row.span.span_id}
@@ -217,10 +229,10 @@ export function TraceDetail() {
             <SpanDetail row={selected} search={search} durationNs={waterfall.durationNs} />
           ) : (
             <div className="trace-detail-empty">
-              <p className="trace-detail-title">No span selected</p>
+              <p className="trace-detail-title">{t('trace.noSpan.title')}</p>
               <p>
-                Pick a bar to see its attributes, its own time and the call it was made from.
-                {waterfall.errorCount > 0 && ' Failed spans are marked in red.'}
+                {t('trace.noSpan.hint')}
+                {waterfall.errorCount > 0 && ` ${t('trace.noSpan.errors')}`}
               </p>
             </div>
           )}
@@ -271,6 +283,7 @@ function Row({
   onSelect: (id: string | null) => void
   onToggle: (id: string) => void
 }) {
+  const t = useT()
   const { span } = row
   // A span far shorter than the trace still has to be clickable, so the bar
   // has a floor. It is drawn in the same place either way, so the floor
@@ -289,7 +302,9 @@ function Row({
             type="button"
             className="wf-toggle"
             aria-expanded={!collapsed}
-            aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${span.operation}`}
+            aria-label={t(collapsed ? 'trace.expand' : 'trace.collapse', {
+              operation: span.operation,
+            })}
             onClick={() => onToggle(span.span_id)}
           >
             <span aria-hidden="true">{collapsed ? '▸' : '▾'}</span>
@@ -303,8 +318,8 @@ function Row({
           <span className="wf-service">{span.service}</span>
           <span className="wf-operation">{span.operation}</span>
           {row.orphan && (
-            <span className="wf-flag" title="This span's parent is not in the trace">
-              detached
+            <span className="wf-flag" title={t('trace.detached.hint')}>
+              {t('trace.detached')}
             </span>
           )}
         </button>
@@ -314,9 +329,10 @@ function Row({
         type="button"
         className="wf-track"
         onClick={() => onSelect(span.span_id)}
-        aria-label={`${span.operation}, ${formatDurationNs(span.duration_ns)}${
-          row.hasError ? ', failed' : ''
-        }`}
+        aria-label={t(row.hasError ? 'trace.bar.failed' : 'trace.bar.label', {
+          operation: span.operation,
+          duration: formatDurationNs(span.duration_ns),
+        })}
       >
         <span
           className="wf-bar"
@@ -349,6 +365,7 @@ function SpanDetail({
   search: string
   durationNs: number
 }) {
+  const t = useT()
   const { span } = row
   const attributes = Object.entries(span.attributes ?? {}).sort(([a], [b]) => a.localeCompare(b))
 
@@ -369,43 +386,50 @@ function SpanDetail({
             // Named for what it was. "Failed" covers a refused connection and
             // a call the caller gave up on, and the fix is in a different
             // service depending on which.
-            <span className="trace-detail-error">{row.isTimeout ? 'timed out' : 'failed'}</span>
+            <span className="trace-detail-error">
+              {row.isTimeout ? t('trace.timedOut') : t('trace.failed')}
+            </span>
           )}
           {row.attempt > 0 && (
-            <Pill>{row.attempt === 1 ? 'retry' : `retry ${row.attempt}`}</Pill>
+            <Pill>
+              {row.attempt === 1 ? t('trace.retry') : t('trace.retryN', { n: row.attempt })}
+            </Pill>
           )}
         </div>
         {span.status_message && <p className="trace-detail-message">{span.status_message}</p>}
       </header>
 
       <dl className="trace-detail-grid">
-        <Field label="Duration" value={formatDurationNs(span.duration_ns)} />
-        <Field label="Self time" value={formatDurationNs(row.selfNs)} />
-        <Field label="Starts at" value={`+${formatDurationNs(row.startNs)}`} />
+        <Field label={t('trace.stat.duration')} value={formatDurationNs(span.duration_ns)} />
+        <Field label={t('trace.field.selfTime')} value={formatDurationNs(row.selfNs)} />
+        <Field label={t('trace.field.startsAt')} value={`+${formatDurationNs(row.startNs)}`} />
         <Field
-          label="Share of trace"
+          label={t('trace.field.share')}
           value={durationNs > 0 ? formatPercent(span.duration_ns / durationNs) : '—'}
         />
-        <Field label="Fan-out" value={String(row.childCount)} />
-        <Field label="Attempt" value={String(row.attempt + 1)} />
-        <Field label="Span" value={span.span_id} mono />
+        <Field label={t('trace.field.fanOut')} value={String(row.childCount)} />
+        <Field label={t('trace.field.attempt')} value={String(row.attempt + 1)} />
+        <Field label={t('trace.field.span')} value={span.span_id} mono />
       </dl>
 
       {(span.http_method || span.http_route || span.http_status_code) && (
-        <Section title="HTTP">
-          <Field label="Method" value={span.http_method ?? '—'} />
-          <Field label="Route" value={span.http_route ?? '—'} />
-          <Field label="Status" value={span.http_status_code ? String(span.http_status_code) : '—'} />
+        <Section title={t('trace.section.http')}>
+          <Field label={t('trace.field.method')} value={span.http_method ?? '—'} />
+          <Field label={t('trace.field.route')} value={span.http_route ?? '—'} />
+          <Field
+            label={t('trace.field.status')}
+            value={span.http_status_code ? String(span.http_status_code) : '—'}
+          />
         </Section>
       )}
 
       {(span.db_system || span.db_operation || span.db_statement) && (
-        <Section title="Database">
-          <Field label="System" value={span.db_system ?? '—'} />
-          <Field label="Operation" value={span.db_operation ?? '—'} />
+        <Section title={t('trace.section.database')}>
+          <Field label={t('trace.field.system')} value={span.db_system ?? '—'} />
+          <Field label={t('column.operation')} value={span.db_operation ?? '—'} />
           {span.db_statement && (
             <div className="trace-statement">
-              <dt>Statement</dt>
+              <dt>{t('trace.field.statement')}</dt>
               <dd>
                 <code>{span.db_statement}</code>
               </dd>
@@ -415,8 +439,8 @@ function SpanDetail({
       )}
 
       {span.peer_service && (
-        <Section title="Peer">
-          <Field label="Service" value={span.peer_service} />
+        <Section title={t('trace.section.peer')}>
+          <Field label={t('common.service')} value={span.peer_service} />
         </Section>
       )}
 
@@ -426,7 +450,7 @@ function SpanDetail({
       <SpanCode span={span} />
 
       {attributes.length > 0 && (
-        <Section title="Attributes">
+        <Section title={t('trace.section.attributes')}>
           {attributes.map(([key, value]) => (
             <Field key={key} label={key} value={value} mono />
           ))}

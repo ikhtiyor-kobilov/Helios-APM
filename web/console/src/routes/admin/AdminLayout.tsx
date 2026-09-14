@@ -2,6 +2,7 @@ import { NavLink, Outlet } from 'react-router'
 
 import { useAuth } from '../../auth/AuthProvider'
 import './admin.css'
+import { useT } from '../../i18n/I18nProvider'
 
 /*
  * The administration section.
@@ -13,47 +14,47 @@ import './admin.css'
 
 interface Tab {
   to: string
-  label: string
+  /** A catalogue key, like the sidebar's: a label here would be the one
+   *  piece of navigation that stayed English. */
+  labelKey: string
   permission: string
 }
 
 const tabs: Tab[] = [
-  { to: '/admin/users', label: 'Users', permission: 'users:read' },
-  { to: '/admin/invitations', label: 'Invitations', permission: 'users:read' },
-  { to: '/admin/teams', label: 'Teams', permission: 'teams:read' },
-  { to: '/admin/keys', label: 'API keys', permission: 'apikeys:read' },
-  { to: '/admin/registry', label: 'Services', permission: 'services:read' },
+  { to: '/admin/users', labelKey: 'admin.tab.users', permission: 'users:read' },
+  { to: '/admin/invitations', labelKey: 'admin.tab.invitations', permission: 'users:read' },
+  { to: '/admin/teams', labelKey: 'admin.tab.teams', permission: 'teams:read' },
+  { to: '/admin/keys', labelKey: 'admin.tab.keys', permission: 'apikeys:read' },
+  { to: '/admin/registry', labelKey: 'admin.tab.registry', permission: 'services:read' },
   // Behind the same permission as the service registry: a repository is part
   // of a service's registration, not a separate kind of thing to govern.
-  { to: '/admin/repositories', label: 'Repositories', permission: 'services:read' },
-  { to: '/admin/rules', label: 'Alert rules', permission: 'alerts:read' },
-  { to: '/admin/channels', label: 'Channels', permission: 'channels:read' },
-  { to: '/admin/settings', label: 'Settings', permission: 'settings:read' },
-  { to: '/admin/audit', label: 'Audit', permission: 'audit:read' },
+  { to: '/admin/repositories', labelKey: 'admin.tab.repositories', permission: 'services:read' },
+  { to: '/admin/rules', labelKey: 'admin.tab.rules', permission: 'alerts:read' },
+  { to: '/admin/channels', labelKey: 'admin.tab.channels', permission: 'channels:read' },
+  { to: '/admin/settings', labelKey: 'admin.tab.settings', permission: 'settings:read' },
+  { to: '/admin/audit', labelKey: 'admin.tab.audit', permission: 'audit:read' },
 ]
 
 export function AdminLayout() {
+  const t = useT()
   const { can } = useAuth()
   const visible = tabs.filter((tab) => can(tab.permission))
 
   return (
     <section className="admin">
       <header className="admin-head">
-        <h1>Administration</h1>
-        <p className="admin-lede">
-          Who may sign in, what they may see, how services are described, and how
-          long telemetry is kept.
-        </p>
+        <h1>{t('admin.title')}</h1>
+        <p className="admin-lede">{t('admin.lede')}</p>
       </header>
 
-      <nav className="admin-tabs" aria-label="Administration">
+      <nav className="admin-tabs" aria-label={t('admin.title')}>
         {visible.map((tab) => (
           <NavLink
             key={tab.to}
             to={tab.to}
             className={({ isActive }) => (isActive ? 'admin-tab admin-tab-active' : 'admin-tab')}
           >
-            {tab.label}
+            {t(tab.labelKey)}
           </NavLink>
         ))}
       </nav>

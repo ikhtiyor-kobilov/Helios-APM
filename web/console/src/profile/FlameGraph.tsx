@@ -4,6 +4,7 @@ import { formatPercent } from '../lib/format'
 import type { FlameNode } from './flame'
 import { ROOT_FRAME, flatten, formatProfileValue, shareOf, splitFrame } from './flame'
 import './flame.css'
+import { useT } from '../i18n/I18nProvider'
 
 /*
  * The flamegraph.
@@ -29,6 +30,7 @@ export interface FlameGraphProps {
 }
 
 export function FlameGraph({ root, total, unit }: FlameGraphProps) {
+  const t = useT()
   const [focus, setFocus] = useState<FlameNode>(root)
 
   // A refetch replaces the tree, and a focus pointing into the old one would
@@ -42,7 +44,7 @@ export function FlameGraph({ root, total, unit }: FlameGraphProps) {
 
   return (
     <div className="flame">
-      <nav className="flame-trail" aria-label="Zoom">
+      <nav className="flame-trail" aria-label={t('flame.zoom')}>
         {trail.map((node, index) => (
           <button
             type="button"
@@ -51,7 +53,7 @@ export function FlameGraph({ root, total, unit }: FlameGraphProps) {
             disabled={index === trail.length - 1}
             onClick={() => setFocus(node)}
           >
-            {node.name === ROOT_FRAME ? 'whole profile' : splitFrame(node.name).name}
+            {node.name === ROOT_FRAME ? t('flame.wholeProfile') : splitFrame(node.name).name}
           </button>
         ))}
       </nav>
@@ -60,7 +62,7 @@ export function FlameGraph({ root, total, unit }: FlameGraphProps) {
         className="flame-canvas"
         style={{ height: `${depthOf(current) * ROW_HEIGHT}px` }}
         role="tree"
-        aria-label="Flamegraph"
+        aria-label={t('flame.label')}
       >
         {nodes.map((node) => {
           const { name, location } = splitFrame(node.name)

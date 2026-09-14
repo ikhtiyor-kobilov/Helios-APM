@@ -5,6 +5,7 @@ import { frameAt, marksFor, replayStops } from './replay'
 import type { ReplayMark } from './replay'
 import type { Waterfall } from './waterfall'
 import './replay.css'
+import { useT } from '../i18n/I18nProvider'
 
 /*
  * Trace replay.
@@ -44,6 +45,7 @@ export function TraceReplay({
   onCursor,
   onSelect,
 }: TraceReplayProps) {
+  const t = useT()
   const stops = useMemo(() => replayStops(waterfall), [waterfall])
   const marks = useMemo(
     () =>
@@ -96,7 +98,7 @@ export function TraceReplay({
             setPlaying((was) => !was)
           }}
         >
-          {playing ? 'Pause' : 'Replay'}
+          {playing ? t('replay.pause') : t('replay.play')}
         </button>
         <input
           className="replay__scrub"
@@ -104,7 +106,7 @@ export function TraceReplay({
           min={0}
           max={Math.max(0, stops.length - 1)}
           value={index}
-          aria-label="Trace replay position"
+          aria-label={t('replay.position')}
           onChange={(event) => {
             setPlaying(false)
             setIndex(Number(event.target.value))

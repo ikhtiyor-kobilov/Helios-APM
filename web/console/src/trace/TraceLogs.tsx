@@ -6,6 +6,7 @@ import { useResource } from '../hooks/useResource'
 import { EmptyState, ErrorState, Panel, Spinner } from '../ui/primitives'
 import { formatClock } from '../lib/format'
 import '../routes/logs.css'
+import { useT } from '../i18n/I18nProvider'
 
 /*
  * What the processes said inside this trace.
@@ -36,6 +37,7 @@ export function TraceLogs({
   start?: string
   end?: string
 }) {
+  const t = useT()
   const from = new Date((start ? Date.parse(start) : Date.now()) - SLACK_MS).toISOString()
   const to = new Date((end ? Date.parse(end) : Date.now()) + SLACK_MS).toISOString()
 
@@ -51,8 +53,8 @@ export function TraceLogs({
 
   return (
     <Panel
-      title="Logs"
-      subtitle="Lines emitted inside this trace"
+      title={t('traceLogs.title')}
+      subtitle={t('traceLogs.subtitle')}
       actions={
         <Link className="log-pattern-link" to={`/logs?trace_id=${encodeURIComponent(traceId)}`}>
           Open in the log stream
@@ -62,11 +64,11 @@ export function TraceLogs({
       {logs.error ? (
         <ErrorState error={logs.error} onRetry={logs.reload} />
       ) : logs.loading ? (
-        <Spinner label="Reading logs" />
+        <Spinner label={t('logs.loading')} />
       ) : ordered.length === 0 ? (
         <EmptyState
-          title="No logs for this trace"
-          hint="Either the service does not export logs, or its logger is not attaching the trace context."
+          title={t('traceLogs.empty.title')}
+          hint={t('traceLogs.empty.hint')}
         />
       ) : (
         <ol className="log-list">
