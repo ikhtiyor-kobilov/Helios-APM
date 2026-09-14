@@ -12,6 +12,7 @@ import {
 import type { SetupInstructions, SetupState, SetupStatus, SetupTarget } from '../lib/api'
 import { useAuth } from '../auth/AuthProvider'
 import './setup.css'
+import { useT } from '../i18n/I18nProvider'
 
 /*
  * Quick setup: name a service, pick a runtime, get a snippet that already has
@@ -39,6 +40,7 @@ const TONE: Record<SetupState, string> = {
 }
 
 export function Setup() {
+  const t = useT()
   const { can } = useAuth()
   const mayMint = can('apikeys:write')
 
@@ -59,7 +61,7 @@ export function Setup() {
       .then((response) => setTargets(response.targets))
       .catch((failure: unknown) => {
         if (controller.signal.aborted) return
-        setError(failure instanceof ApiError ? failure.message : 'The setup targets could not be read.')
+        setError(failure instanceof ApiError ? failure.message : t('setup.error.targets'))
       })
     return () => controller.abort()
   }, [])
@@ -115,7 +117,7 @@ export function Setup() {
         setInstructions(rendered)
         setError(null)
       } catch (failure) {
-        setError(failure instanceof ApiError ? failure.message : 'The instructions could not be rendered.')
+        setError(failure instanceof ApiError ? failure.message : t('setup.error.render'))
       } finally {
         setBusy(false)
       }
@@ -140,7 +142,7 @@ export function Setup() {
       }
       setError(null)
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : 'A key could not be created.')
+      setError(failure instanceof ApiError ? failure.message : t('setup.error.key'))
     } finally {
       setBusy(false)
     }
@@ -149,11 +151,8 @@ export function Setup() {
   return (
     <section className="setup">
       <header className="setup-head">
-        <h1>Quick setup</h1>
-        <p className="setup-lede">
-          Name the service, choose how it runs, and copy the snippet. It already
-          carries this instance's endpoint and a key that exists.
-        </p>
+        <h1>{t('setup.title')}</h1>
+        <p className="setup-lede">{t('setup.lede')}</p>
       </header>
 
       {error && (
@@ -163,54 +162,53 @@ export function Setup() {
       )}
 
       <div className="setup-step">
-        <h2>1 · What are you connecting?</h2>
+        <h2>{t('setup.step1')}</h2>
         <form className="setup-form" onSubmit={onStart}>
           <input
             type="text"
             required
-            placeholder="service name, e.g. checkout"
-            aria-label="Service name"
+            placeholder={t('setup.serviceName.placeholder')}
+            aria-label={t('setup.serviceName')}
             value={service}
             onChange={(event) => setService(event.target.value)}
           />
           <input
             type="text"
-            placeholder="environment (production)"
-            aria-label="Environment"
+            placeholder={t('setup.environment.placeholder')}
+            aria-label={t('setup.environment')}
             value={environment}
             onChange={(event) => setEnvironment(event.target.value)}
           />
           <button className="button button-primary" type="submit" disabled={busy || !service}>
-            {mayMint ? (busy ? 'Working…' : 'Create ingest key') : 'Use this service'}
+            {mayMint
+              ? busy
+                ? t('setup.working')
+                : t('setup.createKey')
+              : t('setup.useService')}
           </button>
         </form>
         {!mayMint && (
-          <p className="setup-lede">
-            Your account cannot create keys. Pick a target below to see the
-            instructions, and ask an admin for a key to paste into them.
-          </p>
+          <p className="setup-lede">{t('setup.noMint')}</p>
         )}
       </div>
 
       {secret && (
         <div className="admin-secret">
-          <strong>Copy this key now — it is not shown again:</strong>
+          <strong>{t('setup.copyKey')}</strong>
           <code>{secret}</code>
           <button
             type="button"
             className="button"
             onClick={() => void navigator.clipboard?.writeText(secret)}
           >
-            Copy
+            {t('invitations.copy')}
           </button>
         </div>
       )}
 
       <div className="setup-step">
-        <h2>2 · How does it run?</h2>
-        <p className="setup-group-title">
-          No code change — a collector receives from everything and forwards once
-        </p>
+        <h2>{t('setup.step2')}</h2>
+        <p className="setup-group-title">{t('setup.noCodeChange')}</p>
         <div className="setup-targets">
           {groups.platform.map((target) => (
             <TargetCard
@@ -221,7 +219,7 @@ export function Setup() {
             />
           ))}
         </div>
-        <p className="setup-group-title">In the application</p>
+        <p className="setup-group-title">{t('setup.inTheApp')}</p>
         <div className="setup-targets">
           {groups.language.map((target) => (
             <TargetCard
@@ -236,7 +234,7 @@ export function Setup() {
 
       {instructions && (
         <div className="setup-step">
-          <h2>3 · Copy this</h2>
+          <h2>{t('setup.step3')}</h2>
           {instructions.snippets.map((snippet) => (
             <div className="setup-snippet" key={snippet.title}>
               <div className="setup-snippet-head">
@@ -249,7 +247,7 @@ export function Setup() {
                   className="button"
                   onClick={() => void navigator.clipboard?.writeText(snippet.body)}
                 >
-                  Copy
+                  {t('invitations.copy')}
                 </button>
               </div>
               <pre>
@@ -267,7 +265,7 @@ export function Setup() {
           {instructions.target.docs_url && (
             <p className="setup-lede">
               <a href={instructions.target.docs_url} target="_blank" rel="noreferrer">
-                OpenTelemetry documentation for {instructions.target.label}
+                {t('setup.docsFor', { target: instructions.target.label })}
               </a>
             </p>
           )}
@@ -276,20 +274,20 @@ export function Setup() {
 
       {instructions && status && (
         <div className="setup-step">
-          <h2>4 · Is it working?</h2>
+          <h2>{t('setup.step4')}</h2>
           <div className="setup-status" style={{ '--tone': TONE[status.state] } as CSSProperties} role="status">
             <p className="setup-status-headline">{status.headline}</p>
             {status.hint && <p className="setup-status-hint">{status.hint}</p>}
             {status.detail && <p className="setup-status-detail">{status.detail}</p>}
             {status.other_services && status.other_services.length > 0 && (
               <p className="setup-status-hint">
-                Arriving as: {status.other_services.join(', ')}
+                {t('setup.arrivingAs', { names: status.other_services.join(', ') })}
               </p>
             )}
             {status.state === 'connected' && (
               <p className="setup-status-hint">
                 <Link to={`/services/${encodeURIComponent(status.service)}`}>
-                  Open {status.service}
+                  {t('setup.open', { service: status.service })}
                 </Link>
               </p>
             )}

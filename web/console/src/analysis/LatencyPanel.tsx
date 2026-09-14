@@ -12,6 +12,7 @@ import type { Column } from '../ui/DataTable'
 import { EmptyState, ErrorState, Panel, Spinner } from '../ui/primitives'
 import { formatClock, formatCount, formatDurationNs, formatPercent, shortId } from '../lib/format'
 import './analysis.css'
+import { useT } from '../i18n/I18nProvider'
 
 /*
  * The distribution, the traces inside it, and what makes them different.
@@ -29,6 +30,7 @@ export interface LatencyPanelProps {
 }
 
 export function LatencyPanel({ service, operation }: LatencyPanelProps) {
+  const t = useT()
   const resolveWindow = useWindowResolver()
   const { range, env, refresh } = useQueryState()
   const [selected, setSelected] = useState<HeatmapCell | null>(null)
@@ -98,17 +100,17 @@ export function LatencyPanel({ service, operation }: LatencyPanelProps) {
 
   return (
     <Panel
-      title="Latency distribution"
-      subtitle="Every span, by how long it took. Pick a cell to see its traces."
+      title={t('latency.title')}
+      subtitle={t('latency.subtitle')}
     >
       {heatmap.loading ? (
-        <Spinner label="Loading the distribution" />
+        <Spinner label={t('latency.loading')} />
       ) : heatmap.error ? (
         <ErrorState error={heatmap.error} onRetry={heatmap.reload} />
       ) : (heatmap.data?.cells ?? []).length === 0 ? (
         <EmptyState
-          title="No spans in this window"
-          hint="Widen the window, or clear the environment filter."
+          title={t('latency.empty.title')}
+          hint={t('latency.empty.hint')}
         />
       ) : (
         <div className="latency-panel">
@@ -130,11 +132,9 @@ export function LatencyPanel({ service, operation }: LatencyPanelProps) {
               </div>
 
               <div className="latency-exemplars">
-                <h4>Traces in this cell</h4>
+                <h4>{t('latency.tracesIn')}</h4>
                 {exemplars.length === 0 ? (
-                  <p className="latency-note">
-                    The cell holds spans whose traces have already aged out of the retention window.
-                  </p>
+                  <p className="latency-note">{t('latency.aged')}</p>
                 ) : (
                   <ul>
                     {exemplars.map((exemplar) => (
@@ -149,16 +149,13 @@ export function LatencyPanel({ service, operation }: LatencyPanelProps) {
               </div>
 
               <div className="latency-diff">
-                <h4>What is different about them</h4>
+                <h4>{t('latency.different')}</h4>
                 {diff.loading ? (
-                  <Spinner label="Comparing" />
+                  <Spinner label={t('latency.comparing')} />
                 ) : diff.error ? (
                   <ErrorState error={diff.error} onRetry={diff.reload} />
                 ) : (diff.data?.attributes ?? []).length === 0 ? (
-                  <p className="latency-note">
-                    Nothing separates these spans from the faster ones: no attribute is more common
-                    here than it is below this band.
-                  </p>
+                  <p className="latency-note">{t('latency.nothingSeparates')}</p>
                 ) : (
                   <>
                     <p className="latency-note">
@@ -169,7 +166,7 @@ export function LatencyPanel({ service, operation }: LatencyPanelProps) {
                       columns={columns}
                       rows={diff.data?.attributes ?? []}
                       rowKey={(row) => `${row.key}=${row.value}`}
-                      caption="Attributes ranked by how much of the slow band they explain"
+                      caption={t('latency.caption')}
                     />
                   </>
                 )}

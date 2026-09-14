@@ -4,12 +4,13 @@ import { Link } from 'react-router'
 import { analyzeRootCause, ApiError } from '../lib/api'
 import type { MetricKind, RCACause, RCAResult, RCAWeights, SeriesPoint } from '../lib/api'
 import { useResource } from '../hooks/useResource'
+import { useT } from '../i18n/I18nProvider'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { TimeSeriesChart } from '../charts/TimeSeriesChart'
 import { EmptyState, ErrorState, Panel, Pill, Spinner } from '../ui/primitives'
 import { formatClock } from '../lib/format'
 import {
-  CONFIDENCE_LABEL,
+  CONFIDENCE_KEY,
   causeSubject,
   changeLabel,
   confidenceOf,
@@ -36,13 +37,16 @@ import './rca.css'
 const SYMPTOM = 'var(--solar-500)'
 const CANDIDATE = 'var(--plasma-500)'
 
-const METRICS: { id: MetricKind; label: string }[] = [
-  { id: 'latency_p99', label: 'p99' },
-  { id: 'error_rate', label: 'Errors' },
-  { id: 'rate', label: 'Throughput' },
+/* Values only; the label is looked up at render, because this is built at
+   import time before a locale has been resolved. */
+const METRICS: { id: MetricKind; labelKey: string }[] = [
+  { id: 'latency_p99', labelKey: 'rca.metric.p99' },
+  { id: 'error_rate', labelKey: 'rca.metric.errors' },
+  { id: 'rate', labelKey: 'rca.metric.throughput' },
 ]
 
 export function RootCausePanel({ service, operation }: { service: string; operation?: string }) {
+  const t = useT()
   const { range, env } = useQueryState()
   const resolveWindow = useWindowResolver()
   const [metric, setMetric] = useState<MetricKind>('latency_p99')
@@ -55,11 +59,11 @@ export function RootCausePanel({ service, operation }: { service: string; operat
 
   return (
     <Panel
-      title="Why"
-      subtitle={`What changed downstream of ${service}, ranked by the evidence for it`}
+      title={t('rca.title')}
+      subtitle={t('rca.subtitle', { service })}
       actions={
         <div className="rca-controls">
-          <div className="rca-metrics" role="group" aria-label="Metric to explain">
+          <div className="rca-metrics" role="group" aria-label={t('rca.metricGroup')}>
             {METRICS.map((choice) => (
               <button
                 key={choice.id}
@@ -68,12 +72,12 @@ export function RootCausePanel({ service, operation }: { service: string; operat
                 aria-pressed={choice.id === metric}
                 onClick={() => setMetric(choice.id)}
               >
-                {choice.label}
+                {t(choice.labelKey)}
               </button>
             ))}
           </div>
           <button type="button" className="button" onClick={analysis.reload} disabled={analysis.loading}>
-            {analysis.refreshing ? 'Analysing…' : 'Re-run'}
+            {analysis.refreshing ? t('rca.analysing') : t('rca.rerun')}
           </button>
         </div>
       }
@@ -92,7 +96,10 @@ function PanelBody({
   metric: MetricKind
   service: string
 }) {
-  if (analysis.loading) return <Spinner label={`Analysing ${metricLabel(metric)} for ${service}`} />
+  const t = useT()
+  if (analysis.loading) {
+    return <Spinner label={t('rca.loading', { metric: metricLabel(t, metric), service })} />
+  }
 
   if (analysis.error) {
     // A server without a control plane answers 503 here. That is a deployment
@@ -101,7 +108,7 @@ function PanelBody({
     if (analysis.error instanceof ApiError && analysis.error.status === 503) {
       return (
         <EmptyState
-          title="Root cause analysis is not available on this server"
+          title={t('rca.unavailable')}
           hint={analysis.error.message}
         />
       )
@@ -109,8 +116,8 @@ function PanelBody({
     if (analysis.error instanceof ApiError && analysis.error.status === 404) {
       return (
         <EmptyState
-          title={`Not enough of ${service} in this window to analyse`}
-          hint="The analysis needs a dozen buckets of history. Widen the window."
+          title={t('rca.tooShort', { service })}
+          hint={t('rca.tooShort.hint')}
         />
       )
     }
@@ -124,12 +131,13 @@ function PanelBody({
   // something without a symptom, and reading through it threw inside render —
   // which, with no boundary above, blanked the whole service page rather than
   // this panel. A body that cannot be read is the same state as no body.
-  if (!result?.symptom) return <EmptyState title="Nothing to analyse yet" />
+  if (!result?.symptom) return <EmptyState title={t('rca.nothing')} />
 
   return <Result result={result} />
 }
 
 function Result({ result }: { result: RCAResult }) {
+  const t = useT()
   const shift = result.change_point
   const metric = result.symptom.metric
   // Go marshals a nil slice as null, so an absent list arrives as null rather
@@ -142,21 +150,21 @@ function Result({ result }: { result: RCAResult }) {
       <p className="rca-narrative">{result.narrative}</p>
 
       {shift && (
-        <dl className="rca-shift" role="group" aria-label="The shift being explained">
+        <dl className="rca-shift" role="group" aria-label={t('rca.shift.group')}>
           <div>
-            <dt>Changed at</dt>
+            <dt>{t('rca.shift.changedAt')}</dt>
             <dd className="num">{formatClock(shift.timestamp)}</dd>
           </div>
           <div>
-            <dt>Before</dt>
+            <dt>{t('rca.shift.before')}</dt>
             <dd className="num">{formatMetricValue(metric, shift.before)}</dd>
           </div>
           <div>
-            <dt>After</dt>
+            <dt>{t('rca.shift.after')}</dt>
             <dd className="num">{formatMetricValue(metric, shift.after)}</dd>
           </div>
           <div>
-            <dt>Shift</dt>
+            <dt>{t('rca.shift.amount')}</dt>
             <dd className="num">{shift.magnitude.toFixed(1)}σ</dd>
           </div>
         </dl>
@@ -164,11 +172,9 @@ function Result({ result }: { result: RCAResult }) {
 
       {causes.length === 0 ? (
         <EmptyState
-          title={shift ? 'No downstream candidate accounts for it' : 'Nothing changed regime in this window'}
+          title={shift ? t('rca.noCandidate') : t('rca.noShift')}
           hint={
-            shift
-              ? 'Every candidate either moved after this service did, or did not move at all.'
-              : 'The metric stayed within its normal range for the whole window.'
+            shift ? t('rca.noCandidate.hint') : t('rca.noShift.hint')
           }
         />
       ) : (
@@ -213,10 +219,11 @@ function Cause({
   symptomLabel: string
   expanded: boolean
 }) {
+  const t = useT()
   const [open, setOpen] = useState(initiallyExpanded)
   const subject = causeSubject(cause)
   const confidence = confidenceOf(cause.score)
-  const terms = useMemo(() => evidenceTerms(cause, weights), [cause, weights])
+  const terms = useMemo(() => evidenceTerms(t, cause, weights), [t, cause, weights])
   const chart = useMemo(
     () => alignSeries(symptomSeries, cause.series ?? []),
     [symptomSeries, cause.series],
@@ -242,7 +249,7 @@ function Cause({
             <span className="rca-bar-fill" style={{ width: `${Math.round(cause.score * 100)}%` }} />
           </span>
           <span className="rca-score-value num">{cause.score.toFixed(2)}</span>
-          <span className="rca-confidence">{CONFIDENCE_LABEL[confidence]}</span>
+          <span className="rca-confidence">{t(CONFIDENCE_KEY[confidence])}</span>
         </span>
       </button>
 
@@ -251,19 +258,16 @@ function Cause({
           <p className="rca-summary">{cause.summary}</p>
 
           <table className="rca-terms">
-            <caption className="sr-only">
-              How the score for {subject} was made up: each term, what it measured, and the points it
-              contributed
-            </caption>
+            <caption className="sr-only">{t('rca.table.caption', { subject })}</caption>
             <thead>
               <tr>
-                <th scope="col">Term</th>
-                <th scope="col">Evidence</th>
+                <th scope="col">{t('rca.table.term')}</th>
+                <th scope="col">{t('rca.table.evidence')}</th>
                 <th scope="col" className="num">
-                  Weight
+                  {t('rca.table.weight')}
                 </th>
                 <th scope="col" className="num">
-                  Points
+                  {t('rca.table.points')}
                 </th>
               </tr>
             </thead>
@@ -282,8 +286,8 @@ function Cause({
                 </tr>
               ))}
               <tr className="rca-total">
-                <th scope="row">Score</th>
-                <td>the four terms, added</td>
+                <th scope="row">{t('rca.table.score')}</th>
+                <td>{t('rca.table.sum')}</td>
                 <td className="num">1.00</td>
                 <td className="num">{cause.score.toFixed(3)}</td>
               </tr>
@@ -293,7 +297,7 @@ function Cause({
           {chart.timestamps.length > 0 && (
             <div className="rca-chart">
               <TimeSeriesChart
-                label={`${metricLabel(cause.metric)} of ${subject} against ${symptomLabel}`}
+                label={`${metricLabel(t, cause.metric)} of ${subject} against ${symptomLabel}`}
                 height={150}
                 timestamps={chart.timestamps}
                 format={(value) => formatMetricValue(cause.metric, value)}

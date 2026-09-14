@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
+import { catalogs } from '../i18n/catalogs'
+import { translate } from '../i18n/i18n'
+
 import type { RCACause, RCAWeights } from '../lib/api'
 import {
   causeSubject,
@@ -62,6 +65,11 @@ function cause(overrides: Partial<RCACause> = {}): RCACause {
   }
 }
 
+/* These compose sentences out of parts and so take a translate function.
+ * Bound to the English catalogue here, which is what the assertions read. */
+const t = (key: string, params: Record<string, string | number> = {}) =>
+  translate(catalogs, 'en', key, params)
+
 describe('metric values', () => {
   it('renders each metric in its own unit', () => {
     // Latency is nanoseconds, an error rate is a fraction and a rate is per
@@ -96,10 +104,10 @@ describe('confidence', () => {
 
 describe('lead time', () => {
   it('says which side of the symptom the candidate moved on', () => {
-    expect(formatLead(45)).toBe('45s earlier')
-    expect(formatLead(60)).toBe('1m earlier')
-    expect(formatLead(-240)).toBe('4m later')
-    expect(formatLead(0)).toBe('in the same bucket')
+    expect(formatLead(t, 45)).toBe('45s earlier')
+    expect(formatLead(t, 60)).toBe('1m earlier')
+    expect(formatLead(t, -240)).toBe('4m later')
+    expect(formatLead(t, 0)).toBe('in the same bucket')
   })
 })
 
@@ -117,16 +125,16 @@ describe('contribution', () => {
   it('reports a share above the whole rather than hiding it', () => {
     // A downstream call can be slower than the request that only waited on
     // part of it. Clamping that to 100% would make the number a lie.
-    expect(formatContribution(1.4)).toBe('140% of the change')
-    expect(formatContribution(0.87)).toBe('87% of the change')
-    expect(formatContribution(0)).toBe('none of the change')
+    expect(formatContribution(t, 1.4)).toBe('140% of the change')
+    expect(formatContribution(t, 0.87)).toBe('87% of the change')
+    expect(formatContribution(t, 0)).toBe('none of the change')
   })
 })
 
 describe('the evidence breakdown', () => {
   it('adds up to the score', () => {
     const subject = cause()
-    const total = evidenceTerms(subject, weights).reduce((sum, term) => sum + term.points, 0)
+    const total = evidenceTerms(t, subject, weights).reduce((sum, term) => sum + term.points, 0)
     expect(total).toBeCloseTo(0.929, 6)
     expect(total).toBeCloseTo(
       subject.evidence.components.correlation +
@@ -138,7 +146,7 @@ describe('the evidence breakdown', () => {
   })
 
   it('carries the number behind every term', () => {
-    const terms = evidenceTerms(cause(), weights)
+    const terms = evidenceTerms(t, cause(), weights)
     expect(terms.map((term) => term.detail)).toEqual([
       'r = 0.94 over 120 buckets',
       '87% of the change',
@@ -148,7 +156,7 @@ describe('the evidence breakdown', () => {
   })
 
   it('reports a share of each term budget for its bar', () => {
-    const terms = evidenceTerms(cause(), weights)
+    const terms = evidenceTerms(t, cause(), weights)
     expect(terms[0]!.share).toBeCloseTo(0.94, 6)
     expect(terms[2]!.share).toBe(1)
   })
@@ -156,7 +164,7 @@ describe('the evidence breakdown', () => {
   it('says plainly when a term had nothing to work with', () => {
     // Without a change log the term scores zero. "Nothing was deployed" and
     // "nobody told us what was deployed" are different claims.
-    const terms = evidenceTerms(
+    const terms = evidenceTerms(t, 
       cause({
         change: undefined,
         evidence: {

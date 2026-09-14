@@ -309,8 +309,8 @@ export function ServiceMapCanvas({ model, selected, onSelect, fitToken = 0 }: Pr
   if (unsupported) {
     return (
       <div className="map-unsupported">
-        <p>This browser has no WebGL2 context, so the service map cannot be drawn.</p>
-        <p>The service list and the trace list do not need it.</p>
+        <p>{t('map.noWebgl')}</p>
+        <p>{t('map.noWebgl.hint')}</p>
       </div>
     )
   }

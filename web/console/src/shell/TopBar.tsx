@@ -38,7 +38,7 @@ export function TopBar() {
 
   return (
     <header className="topbar">
-      <Link className="brand" to={{ pathname: '/', search }} aria-label="HELIOS home">
+      <Link className="brand" to={{ pathname: '/', search }} aria-label={t('shell.home')}>
         <span className="brand-mark" aria-hidden="true" />
         <span className="brand-name">HELIOS</span>
       </Link>
@@ -133,11 +133,7 @@ export function TopBar() {
             numbers that stopped arriving an hour ago. */}
         <span
           className={live.connected ? 'live-dot live-on' : 'live-dot live-off'}
-          title={
-            live.connected
-              ? 'Live: updates are pushed as they happen'
-              : 'Not live: falling back to the refresh interval'
-          }
+          title={live.connected ? t('shell.live.title') : t('shell.live.off.title')}
           role="img"
           aria-label={live.connected ? t('shell.live.connected') : t('shell.live.disconnected')}
         />

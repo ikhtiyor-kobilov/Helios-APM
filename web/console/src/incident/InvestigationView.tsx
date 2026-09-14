@@ -94,7 +94,7 @@ export function InvestigationView({ incidentID, startedAt, environment }: Invest
         {can('incidents:write') && (
           <div className="investigation-actions">
             <button type="button" className="button button-primary" onClick={() => void investigate()}>
-              Investigate now
+              {t('inv.investigateNow')}
             </button>
             {queued && <span className="investigation-queued">queued at {formatClock(queued)}</span>}
             {failure && (
