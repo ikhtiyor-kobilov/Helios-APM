@@ -7,6 +7,7 @@ import { AuthProvider } from '../../auth/AuthProvider'
 import { Invitations } from './Invitations'
 import { Settings } from './Settings'
 import { Registry } from './Registry'
+import { Users } from './Users'
 
 /*
  * The admin screens, through what each is actually for: an invitation link that
@@ -188,5 +189,26 @@ describe('registry', () => {
       const write = calls.find((call) => call.method === 'PUT')
       expect(write?.body).toMatchObject({ team: 'Payments', environment: 'production' })
     })
+  })
+})
+
+describe('users', () => {
+  /*
+   * The add-user form was four controls carrying a placeholder and nothing
+   * else — and a role `<select>` carrying not even that. A placeholder is not
+   * a name: it is gone the moment somebody types, and half the screen readers
+   * in use never announce it at all. So this asks for each control by the name
+   * a person would use, which is the only way to find out whether it has one.
+   */
+  it('gives every control in the add-user form a name of its own', async () => {
+    stub([{ match: '/admin/users', body: { users: [] } }])
+    renderPage(<Users />)
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add user' })).toBeInTheDocument())
+
+    expect(screen.getByLabelText('Email')).toHaveAttribute('type', 'email')
+    expect(screen.getByLabelText('Display name')).toBeInTheDocument()
+    expect(screen.getByLabelText('Role')).toBeInTheDocument()
+    expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'password')
   })
 })

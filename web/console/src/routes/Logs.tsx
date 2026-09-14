@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { API_BASE, LOG_LEVELS, buildQuery, getLogPatterns, getLogVolume, getLogs } from '../lib/api'
@@ -43,6 +43,7 @@ export function Logs() {
   const tab = (params.get('tab') as Tab) || 'stream'
   const [live, setLive] = useState(false)
   const [draft, setDraft] = useState(search)
+  const searchID = useId()
 
   useEffect(() => setDraft(search), [search])
 
@@ -173,8 +174,14 @@ export function Logs() {
               setParam('q', draft.trim())
             }}
           >
-            <span>Contains</span>
+            {/* A real label with an htmlFor, not the bare <span> the other
+                two fields can get away with: those wrap their control in the
+                <label> itself, and this one cannot — it is wrapped in a
+                <form> so that Enter submits. It looked identical in the row
+                and was the only filter with no accessible name. */}
+            <label htmlFor={searchID}>Contains</label>
             <input
+              id={searchID}
               type="search"
               value={draft}
               placeholder="substring of the message"
