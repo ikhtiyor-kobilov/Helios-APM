@@ -13,6 +13,7 @@ import type {
 } from '../lib/api'
 import { useAuth } from '../auth/AuthProvider'
 import { useResource } from '../hooks/useResource'
+import { useT } from '../i18n/I18nProvider'
 import { EmptyState, ErrorState, Panel, Pill, Spinner } from '../ui/primitives'
 import { Explain } from '../ui/Explain'
 import { formatClock, formatCount, formatDurationNs, formatRelative, shortId } from '../lib/format'
@@ -47,6 +48,7 @@ export interface InvestigationViewProps {
 }
 
 export function InvestigationView({ incidentID, startedAt, environment }: InvestigationViewProps) {
+  const t = useT()
   const { can } = useAuth()
   const [offset, setOffset] = useState(0)
   const [queued, setQueued] = useState<string | null>(null)
@@ -73,21 +75,21 @@ export function InvestigationView({ incidentID, startedAt, environment }: Invest
       window.setTimeout(() => investigation.reload(), 1500)
     } catch (error) {
       setFailure(
-        error instanceof ApiError ? error.message : 'The investigation could not be requested.',
+        error instanceof ApiError ? error.message : t('inv.requestFailed'),
       )
     }
   }
 
   const missing = investigation.error instanceof ApiError && investigation.error.status === 404
 
-  if (investigation.loading) return <Spinner label="Reading the investigation" />
+  if (investigation.loading) return <Spinner label={t('inv.loading')} />
 
   if (missing || !data) {
     return (
-      <Panel title="Investigation">
+      <Panel title={t('inv.title')}>
         <EmptyState
-          title="Nothing has analysed this incident yet"
-          hint="The worker picks incidents up on its own interval. Asking now moves it to the front of that queue."
+          title={t('inv.empty.title')}
+          hint={t('inv.empty.hint')}
         />
         {can('incidents:write') && (
           <div className="investigation-actions">
@@ -113,20 +115,20 @@ export function InvestigationView({ incidentID, startedAt, environment }: Invest
   return (
     <div className="investigation">
       <Panel
-        title="Investigation"
-        subtitle={data.explanation?.summary || 'Deterministic analysis of the incident window.'}
+        title={t('inv.title')}
+        subtitle={data.explanation?.summary || t('inv.defaultSummary')}
         actions={
           <div className="investigation-head">
-            <Pill title="Which engine computed this, and from where">{data.engine}</Pill>
+            <Pill title={t('inv.engine.hint')}>{data.engine}</Pill>
             <Pill title={formatClock(data.computed_at)}>
-              computed {formatRelative(data.computed_at)}
+              {t('inv.computed', { when: formatRelative(data.computed_at) })}
             </Pill>
             <span className={`severity-badge sev-${data.severity.level}`}>
               {data.severity.level}
             </span>
             {can('incidents:write') && (
               <button type="button" className="button" onClick={() => void investigate()}>
-                Re-analyse
+                {t('inv.reanalyse')}
               </button>
             )}
           </div>
@@ -135,14 +137,18 @@ export function InvestigationView({ incidentID, startedAt, environment }: Invest
         {/* The section list is a table of contents and a promise: the page is
             the same shape at every incident, so it can be read the second time
             without being re-learned. */}
-        <nav className="investigation-toc" aria-label="Investigation sections">
+        <nav className="investigation-toc" aria-label={t('inv.toc')}>
           {sections.map((section) => (
             <a key={section.id} href={`#section-${section.id}`} className="investigation-toc-item">
-              {section.label}
+              {t(section.labelKey)}
             </a>
           ))}
         </nav>
-        {queued && <p className="investigation-queued">A fresh analysis was queued at {formatClock(queued)}.</p>}
+        {queued && (
+          <p className="investigation-queued">
+            {t('inv.queued', { time: formatClock(queued) })}
+          </p>
+        )}
         {failure && (
           <p className="investigation-failed" role="alert">
             {failure}
@@ -190,6 +196,7 @@ export function InvestigationView({ incidentID, startedAt, environment }: Invest
 /* --- root cause ------------------------------------------------------------ */
 
 function RootCauseSection({ investigation }: { investigation: Investigation }) {
+  const t = useT()
   const root = investigation.root_cause
   const others = (investigation.candidates ?? []).filter(
     (candidate) => candidate.component !== root?.component,
@@ -197,19 +204,19 @@ function RootCauseSection({ investigation }: { investigation: Investigation }) {
 
   return (
     <Panel
-      title="Root cause"
-      subtitle="The component the evidence points at, with the arithmetic that put it there."
+      title={t('inv.section.rootCause')}
+      subtitle={t('inv.rootCause.subtitle')}
     >
       {root ? <CandidateCard candidate={root} primary /> : (
         <EmptyState
-          title="No candidate cleared the bar"
-          hint="Every candidate is below the score the engine will call a cause. The ranking is still below."
+          title={t('inv.rootCause.empty.title')}
+          hint={t('inv.rootCause.empty.hint')}
         />
       )}
 
       {others.length > 0 && (
         <div className="candidate-others">
-          <h4>Also considered</h4>
+          <h4>{t('inv.alsoConsidered')}</h4>
           {others.map((candidate) => (
             <CandidateCard key={candidate.component} candidate={candidate} />
           ))}
@@ -226,6 +233,7 @@ function CandidateCard({
   candidate: RootCauseCandidate
   primary?: boolean
 }) {
+  const t = useT()
   return (
     <article className={primary ? 'candidate candidate-primary' : 'candidate'}>
       <header className="candidate-head">
@@ -242,8 +250,11 @@ function CandidateCard({
       <p className="candidate-summary">{candidate.summary}</p>
       {candidate.change && (
         <p className="candidate-change">
-          Nearest change: {candidate.change.title || candidate.change.kind} on{' '}
-          {candidate.change.service} — {formatRelative(candidate.change.occurred_at)}
+          {t('inv.nearestChange', {
+            title: candidate.change.title || candidate.change.kind,
+            service: candidate.change.service,
+            when: formatRelative(candidate.change.occurred_at),
+          })}
         </p>
       )}
       <ScoreTerms terms={candidate.terms} />
@@ -257,17 +268,20 @@ function CandidateCard({
  *  An instance with no change log must not read as an instance whose deploys
  *  were checked and found innocent. */
 function ScoreTerms({ terms }: { terms: ScoreTerm[] }) {
+  const t = useT()
   if (terms.length === 0) return null
 
   return (
     <table className="score-terms">
-      <caption className="sr-only">How the score was earned</caption>
+      <caption className="sr-only">{t('inv.scoreTerms.caption')}</caption>
       <tbody>
         {terms.map((term) => (
           <tr key={term.name} className={term.evaluable ? undefined : 'score-term-unjudged'}>
             <th scope="row">{term.name.replace(/_/g, ' ')}</th>
             <td className="num">
-              {term.evaluable ? `${term.earned.toFixed(1)} / ${term.weight.toFixed(0)}` : 'not judged'}
+              {term.evaluable
+                ? `${term.earned.toFixed(1)} / ${term.weight.toFixed(0)}`
+                : t('inv.notJudged')}
             </td>
             <td className="score-term-why">{term.why}</td>
           </tr>
@@ -280,10 +294,11 @@ function ScoreTerms({ terms }: { terms: ScoreTerm[] }) {
 /* --- why, first bad event, evidence ---------------------------------------- */
 
 function WhySection({ investigation }: { investigation: Investigation }) {
+  const t = useT()
   const explanation = investigation.explanation
 
   return (
-    <Panel title="Why" subtitle="The reasoning, in the order the engine applied it.">
+    <Panel title={t('inv.section.why')} subtitle={t('inv.why.subtitle')}>
       <p className="why-summary">{explanation.summary}</p>
       <ol className="why-reasons">
         {(explanation.reasons ?? []).map((reason, index) => (
@@ -295,13 +310,14 @@ function WhySection({ investigation }: { investigation: Investigation }) {
 }
 
 function FirstBadSection({ investigation }: { investigation: Investigation }) {
+  const t = useT()
   const first = investigation.first_bad_event
   if (!first) return null
 
   return (
     <Panel
-      title="First bad event"
-      subtitle="The earliest event with nothing upstream of it that could have caused it."
+      title={t('inv.section.firstBad')}
+      subtitle={t('inv.firstBad.subtitle')}
     >
       <EventLine event={first.event} />
       <p className="first-bad-reason">{first.reason}</p>
@@ -309,7 +325,7 @@ function FirstBadSection({ investigation }: { investigation: Investigation }) {
         <details className="first-bad-rejected">
           {/* "Why is the gateway not the cause" is asked at every review, so
               the rejections are carried rather than silently dropped. */}
-          <summary>Why the others were rejected</summary>
+          <summary>{t('inv.firstBad.rejected')}</summary>
           <ul>
             {(first.rejected ?? []).map((reason) => (
               <li key={reason}>{reason}</li>
@@ -322,8 +338,9 @@ function FirstBadSection({ investigation }: { investigation: Investigation }) {
 }
 
 function EvidenceSection({ evidence }: { evidence: Evidence[] }) {
+  const t = useT()
   return (
-    <Panel title="Evidence" subtitle="What was observed, and what each observation is evidence of.">
+    <Panel title={t('inv.section.evidence')} subtitle={t('inv.evidence.subtitle')}>
       <ul className="evidence-list">
         {evidence.map((item, index) => (
           <li key={`${item.kind}-${item.source}-${index}`} className="evidence-item">
@@ -362,13 +379,14 @@ function formatMeasure(value: number | undefined, unit: string | undefined): str
 /* --- causal chain and blast radius ------------------------------------------ */
 
 function ChainSection({ investigation }: { investigation: Investigation }) {
+  const t = useT()
   const steps = chainSteps(investigation.causal_graph)
   const edges = investigation.causal_graph?.edges ?? []
 
   return (
     <Panel
-      title="Causal chain"
-      subtitle="How it travelled. Only a caused or propagated edge asserts causation; the rest is context."
+      title={t('inv.section.chain')}
+      subtitle={t('inv.chain.subtitle')}
     >
       {steps.length > 0 ? (
         <ol className="chain">
@@ -379,7 +397,7 @@ function ChainSection({ investigation }: { investigation: Investigation }) {
                   {step.edge.relationship_type.replace(/_/g, ' ')}
                   <span className="chain-delta num">
                     {' '}
-                    after {step.edge.time_delta_seconds.toFixed(0)}s
+                    {t('inv.chain.after', { seconds: step.edge.time_delta_seconds.toFixed(0) })}
                   </span>
                 </span>
               )}
@@ -389,14 +407,11 @@ function ChainSection({ investigation }: { investigation: Investigation }) {
           ))}
         </ol>
       ) : (
-        <p className="investigation-note">
-          The graph has edges but no single path through it: the symptom has more than one
-          contributing cause, and they are listed as candidates rather than joined into a line.
-        </p>
+        <p className="investigation-note">{t('inv.chain.noPath')}</p>
       )}
 
       <details className="chain-edges">
-        <summary>Every edge ({edges.length})</summary>
+        <summary>{t('inv.chain.everyEdge', { count: edges.length })}</summary>
         <ul>
           {edges.map((edge, index) => (
             <li key={`${edge.source_event}-${edge.target_event}-${index}`}>
@@ -422,45 +437,48 @@ function BlastSection({
   focus: string[]
   environment?: string
 }) {
+  const t = useT()
   const [showMap, setShowMap] = useState(false)
   const blast = investigation.blast_radius
   const severity = investigation.severity
 
   return (
     <Panel
-      title="Blast radius"
+      title={t('inv.section.blast')}
       subtitle={blast.summary}
       actions={
         <button type="button" className="button" onClick={() => setShowMap((open) => !open)}>
-          {showMap ? 'Hide focus mode' : 'Focus mode'}
+          {showMap ? t('inv.blast.focusOff') : t('inv.blast.focusOn')}
         </button>
       }
     >
       <div className="blast-counts">
-        <BlastCount label="Services" value={blast.service_count} />
-        <BlastCount label="Endpoints" value={blast.endpoint_count} />
-        <BlastCount label="Traces" value={blast.trace_count} />
-        <BlastCount label="Errors" value={blast.error_count} />
-        <BlastCount label="Timeouts" value={blast.timeout_count} />
-        {blast.affected_users ? <BlastCount label="Users" value={blast.affected_users} /> : null}
+        <BlastCount label={t('inv.blast.services')} value={blast.service_count} />
+        <BlastCount label={t('inv.blast.endpoints')} value={blast.endpoint_count} />
+        <BlastCount label={t('inv.blast.traces')} value={blast.trace_count} />
+        <BlastCount label={t('inv.blast.errors')} value={blast.error_count} />
+        <BlastCount label={t('inv.blast.timeouts')} value={blast.timeout_count} />
+        {blast.affected_users ? (
+          <BlastCount label={t('inv.blast.users')} value={blast.affected_users} />
+        ) : null}
       </div>
 
       {blast.latency_impact_ns ? (
         <p className="investigation-note">
-          The affected endpoints became {formatDurationNs(blast.latency_impact_ns)} slower at p95,
-          summed over the services above.
+          {t('inv.blast.latency', { amount: formatDurationNs(blast.latency_impact_ns) })}
         </p>
       ) : null}
 
       <div className="blast-lists">
-        <NameList title="Services" names={blast.services ?? []} link />
-        <NameList title="Endpoints" names={blast.endpoints ?? []} />
-        <NameList title="Dependencies" names={blast.dependencies ?? []} />
+        <NameList title={t('inv.blast.services')} names={blast.services ?? []} link />
+        <NameList title={t('inv.blast.endpoints')} names={blast.endpoints ?? []} />
+        <NameList title={t('inv.blast.dependencies')} names={blast.dependencies ?? []} />
       </div>
 
       <div className="severity-breakdown">
         <h4>
-          Severity <span className={`severity-badge sev-${severity.level}`}>{severity.level}</span>{' '}
+          {t('inv.severity')}{' '}
+          <span className={`severity-badge sev-${severity.level}`}>{severity.level}</span>{' '}
           <span className="num">{severity.score.toFixed(0)}</span>
         </h4>
         <p className="investigation-note">{severity.summary}</p>
@@ -529,6 +547,7 @@ function TimelineSection({
   onOffset: (minutes: number) => void
   cursor: string
 }) {
+  const t = useT()
   const { before, after } = useMemo(
     () => splitAtCursor(investigation.timeline, cursor),
     [investigation.timeline, cursor],
@@ -536,8 +555,8 @@ function TimelineSection({
 
   return (
     <Panel
-      title="Timeline"
-      subtitle="Every signal in the window, in one vocabulary, oldest first."
+      title={t('inv.section.timeline')}
+      subtitle={t('inv.timeline.subtitle')}
       actions={<TimeMachine start={startedAt} offset={offset} onOffset={onOffset} />}
     >
       <ol className="signal-timeline">
@@ -547,8 +566,8 @@ function TimelineSection({
           </li>
         ))}
         {after.length > 0 && (
-          <li className="signal-cursor" aria-label="The time machine cursor">
-            <span>{formatClock(cursor)} — everything below had not happened yet</span>
+          <li className="signal-cursor" aria-label={t('inv.timeline.cursor')}>
+            <span>{t('inv.timeline.notYet', { time: formatClock(cursor) })}</span>
           </li>
         )}
         {after.map((event) => (
@@ -562,6 +581,7 @@ function TimelineSection({
 }
 
 function EventLine({ event }: { event: SignalEvent }) {
+  const t = useT()
   return (
     <span className={event.first_bad ? 'signal signal-first-bad' : 'signal'}>
       <span className="signal-time" title={formatClock(event.timestamp)}>
@@ -578,19 +598,20 @@ function EventLine({ event }: { event: SignalEvent }) {
           {shortId(event.trace_id)}
         </Link>
       )}
-      {event.first_bad && <span className="signal-badge">first bad</span>}
+      {event.first_bad && <span className="signal-badge">{t('inv.firstBadBadge')}</span>}
     </span>
   )
 }
 
 function DeploymentSection({ investigation }: { investigation: Investigation }) {
+  const t = useT()
   const deployments = investigation.deployments ?? []
   const root = investigation.root_cause
 
   return (
     <Panel
-      title="Deployment correlation"
-      subtitle="What changed in the window, and how close it sits to the first bad event."
+      title={t('inv.section.deployments')}
+      subtitle={t('inv.deployments.subtitle')}
     >
       <ul className="deploy-list">
         {deployments.map((change) => {
@@ -606,7 +627,7 @@ function DeploymentSection({ investigation }: { investigation: Investigation }) 
               <span className="deploy-time" title={formatClock(change.occurred_at)}>
                 {formatRelative(change.occurred_at)}
               </span>
-              {related && <span className="deploy-badge">nearest the candidate</span>}
+              {related && <span className="deploy-badge">{t('inv.deployments.nearest')}</span>}
             </li>
           )
         })}
@@ -616,12 +637,13 @@ function DeploymentSection({ investigation }: { investigation: Investigation }) 
 }
 
 function TraceSection({ investigation }: { investigation: Investigation }) {
+  const t = useT()
   const traces = investigation.trace_samples ?? []
 
   return (
     <Panel
-      title="Trace samples"
-      subtitle="Failing traces that contain the chain above, so the claim can be checked span by span."
+      title={t('inv.section.traces')}
+      subtitle={t('inv.traces.subtitle')}
     >
       <ul className="trace-samples">
         {traces.map((id) => (
@@ -637,17 +659,18 @@ function TraceSection({ investigation }: { investigation: Investigation }) {
 /* --- recommended actions and the autopsy ------------------------------------- */
 
 function ActionSection({ playbooks }: { playbooks: Playbook[] }) {
+  const t = useT()
   return (
     <Panel
-      title="Recommended actions"
-      subtitle="Rules that matched what was observed. Commands are generated to be read, not run."
+      title={t('inv.section.actions')}
+      subtitle={t('inv.actions.subtitle')}
     >
       {playbooks.map((book) => (
         <article key={book.id} className="playbook">
           <header className="playbook-head">
             <h4>{book.title}</h4>
-            <span className="playbook-confidence num" title="How much of the rule's condition matched">
-              {(book.confidence * 100).toFixed(0)}% matched
+            <span className="playbook-confidence num" title={t('inv.playbook.confidence.hint')}>
+              {t('inv.playbook.matched', { percent: (book.confidence * 100).toFixed(0) })}
             </span>
           </header>
           <p className="playbook-condition">{book.condition}</p>
@@ -659,12 +682,12 @@ function ActionSection({ playbooks }: { playbooks: Playbook[] }) {
             </ul>
           )}
 
-          <StepList title="Diagnose" steps={book.diagnostics} />
-          <StepList title="Remediate" steps={book.remediation} />
+          <StepList title={t('inv.playbook.diagnose')} steps={book.diagnostics} />
+          <StepList title={t('inv.playbook.remediate')} steps={book.remediation} />
 
           {(book.commands ?? []).length > 0 && (
             <div className="playbook-commands">
-              <h5>Commands</h5>
+              <h5>{t('inv.playbook.commands')}</h5>
               {(book.commands ?? []).map((command) => (
                 <div
                   key={`${command.platform}-${command.command}`}
@@ -714,6 +737,7 @@ function StepList({ title, steps }: { title: string; steps: Playbook['diagnostic
 }
 
 function AutopsySection({ incidentID }: { incidentID: number }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
 
   // Generated on demand: it is a document read after the outage, and fetching
@@ -725,56 +749,59 @@ function AutopsySection({ incidentID }: { incidentID: number }) {
 
   return (
     <Panel
-      title="Autopsy"
-      subtitle="The write-up, generated from the analysis above: what happened, what was missing, what to change."
+      title={t('inv.section.autopsy')}
+      subtitle={t('inv.autopsy.subtitle')}
       actions={
         <button type="button" className="button" onClick={() => setOpen((shown) => !shown)}>
-          {open ? 'Hide' : 'Generate autopsy'}
+          {open ? t('inv.autopsy.hide') : t('inv.autopsy.generate')}
         </button>
       }
     >
       {!open ? (
-        <p className="investigation-note">
-          Nothing is generated until it is asked for — during an outage this document is not the
-          thing anybody needs.
-        </p>
+        <p className="investigation-note">{t('inv.autopsy.note')}</p>
       ) : autopsy.loading ? (
-        <Spinner label="Writing it up" />
+        <Spinner label={t('inv.autopsy.loading')} />
       ) : autopsy.error ? (
         <ErrorState error={autopsy.error} onRetry={autopsy.reload} />
       ) : autopsy.data ? (
         <div className="autopsy">
           <dl className="autopsy-facts">
-            <dt>What happened</dt>
+            <dt>{t('inv.autopsy.whatHappened')}</dt>
             <dd>{autopsy.data.what_happened}</dd>
-            <dt>Root cause</dt>
+            <dt>{t('inv.section.rootCause')}</dt>
             <dd>{autopsy.data.root_cause}</dd>
-            <dt>First bad event</dt>
+            <dt>{t('inv.section.firstBad')}</dt>
             <dd>{autopsy.data.first_bad_event}</dd>
             {autopsy.data.detection_seconds ? (
               <>
-                <dt>Time to detect</dt>
+                <dt>{t('inv.autopsy.detect')}</dt>
                 <dd className="num">{Math.round(autopsy.data.detection_seconds)}s</dd>
               </>
             ) : null}
             {autopsy.data.recovery_seconds ? (
               <>
-                <dt>Time to recover</dt>
+                <dt>{t('inv.autopsy.recover')}</dt>
                 <dd className="num">{Math.round(autopsy.data.recovery_seconds)}s</dd>
               </>
             ) : null}
           </dl>
 
-          <NameList title="Recommended prevention" names={autopsy.data.recommended_prevention ?? []} />
-          <NameList title="Services with no alert" names={autopsy.data.missing_alerts ?? []} />
-          <NameList title="Services with no objective" names={autopsy.data.missing_slos ?? []} />
-          <NameList title="Missing resilience" names={autopsy.data.missing_resilience ?? []} />
+          <NameList
+            title={t('inv.autopsy.prevention')}
+            names={autopsy.data.recommended_prevention ?? []}
+          />
+          <NameList title={t('inv.autopsy.noAlert')} names={autopsy.data.missing_alerts ?? []} />
+          <NameList title={t('inv.autopsy.noSlo')} names={autopsy.data.missing_slos ?? []} />
+          <NameList
+            title={t('inv.autopsy.noResilience')}
+            names={autopsy.data.missing_resilience ?? []}
+          />
 
           {/* The markdown is the artefact that leaves the console — it is what
               gets pasted into the review — so it is offered raw rather than
               rendered into something that cannot be copied back out. */}
           <details className="autopsy-markdown">
-            <summary>Markdown</summary>
+            <summary>{t('inv.autopsy.markdown')}</summary>
             <pre>{autopsy.data.markdown}</pre>
           </details>
         </div>
