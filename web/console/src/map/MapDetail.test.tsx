@@ -60,7 +60,17 @@ function show(ui: React.ReactNode) {
   )
 }
 
-const empty = { detail: undefined, inbound: [], outbound: [], onSelect: () => {}, search: '?range=1h', refreshMs: 0, nodes: 3, edges: 2 }
+const empty = {
+  detail: undefined,
+  inbound: [],
+  outbound: [],
+  onSelect: () => {},
+  search: '?range=1h',
+  refreshMs: 0,
+  nodes: 3,
+  edges: 2,
+  overlay: undefined,
+}
 
 afterEach(() => vi.unstubAllGlobals())
 

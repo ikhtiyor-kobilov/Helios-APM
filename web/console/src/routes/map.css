@@ -336,6 +336,60 @@
   color: var(--fg);
 }
 
+.map-overlay-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+}
+
+.map-overlay-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.map-overlay-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+  color: var(--fg);
+}
+
+.map-overlay-note {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--fg-muted);
+  overflow-wrap: anywhere;
+}
+
+/* The same ring the canvas draws around the node, small enough to sit in a
+   line of text: the panel and the map must not use two different marks for the
+   same fact. */
+.map-overlay-mark {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2px solid var(--idle);
+  flex: none;
+}
+
+.map-overlay-mark.sev-critical {
+  border-color: var(--crit);
+}
+
+.map-overlay-mark.sev-warning {
+  border-color: var(--warn);
+}
+
+.map-overlay-mark.sev-info {
+  border-color: var(--plasma-500);
+}
+
 @media (max-width: 1100px) {
   .map-page {
     grid-template-columns: minmax(0, 1fr);

@@ -20,18 +20,31 @@ import { formatCount, formatPercent } from '../lib/format'
  * Only the selection — which the detail panel reads — is state.
  */
 
+/*
+ * What is known about a node from somewhere other than the telemetry.
+ *
+ * Deliberately not the overlay type itself: the canvas draws a ring and a
+ * triangle, and giving it the alert list would make it a second place that has
+ * to agree with the console about what an alert is.
+ */
+export interface NodeMark {
+  severity: 'info' | 'warning' | 'critical' | null
+  deployed: boolean
+}
+
 interface Props {
   model: MapModel
   selected: string | null
   onSelect: (name: string | null) => void
   /** Bumped by the caller to re-fit the view. */
   fitToken?: number
+  marks?: Map<string, NodeMark>
 }
 
 const MIN_SCALE = 0.18
 const MAX_SCALE = 3.2
 
-export function ServiceMapCanvas({ model, selected, onSelect, fitToken = 0 }: Props) {
+export function ServiceMapCanvas({ model, selected, onSelect, fitToken = 0, marks }: Props) {
   const t = useT()
   const containerRef = useRef<HTMLDivElement | null>(null)
   const glCanvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -47,6 +60,10 @@ export function ServiceMapCanvas({ model, selected, onSelect, fitToken = 0 }: Pr
     | null
   >(null)
   const movedRef = useRef(false)
+  // Read inside the draw loop, which is started once per model: a new badge
+  // arriving must repaint, not tear down the renderer and refit the camera.
+  const marksRef = useRef(marks)
+  marksRef.current = marks
 
   const [hovered, setHovered] = useState<string | null>(null)
   const [unsupported, setUnsupported] = useState(false)
@@ -203,7 +220,7 @@ export function ServiceMapCanvas({ model, selected, onSelect, fitToken = 0 }: Pr
         time: (performance.now() - started) / 1000,
       })
 
-      if (labels) drawLabels(labels, labelCanvas, model, camera, focus, near)
+      if (labels) drawLabels(labels, labelCanvas, model, camera, focus, near, marksRef.current)
     }
 
     frame = requestAnimationFrame(render)
@@ -388,6 +405,7 @@ interface Ink {
   dimmed: string
   shadow: string
   font: string
+  severity: Record<'info' | 'warning' | 'critical', string>
 }
 
 function palette(): Ink {
@@ -402,6 +420,11 @@ function palette(): Ink {
     dimmed: `color-mix(in srgb, ${token('--fg-muted', '#98a1b6')} 30%, transparent)`,
     shadow: token('--bg-void', '#07090d'),
     font: token('--font-sans', 'ui-sans-serif, system-ui, sans-serif'),
+    severity: {
+      critical: token('--crit', '#f43f5e'),
+      warning: token('--warn', '#fbbf24'),
+      info: token('--plasma-500', '#38bdf8'),
+    },
   }
   return inkCache
 }
@@ -415,6 +438,7 @@ function drawLabels(
   camera: Camera,
   focus: string | null | undefined,
   near: Set<string> | undefined,
+  marks: Map<string, NodeMark> | undefined,
 ): void {
   const ratio = Math.min(window.devicePixelRatio || 1, 2)
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
@@ -429,15 +453,24 @@ function drawLabels(
 
     const screenRadius = view.radius * camera.scale
     const emphasised = focus === name
+    const centreX = placed.x * camera.scale + camera.x
+    const centreY = placed.y * camera.scale + camera.y
+    const dimmed = focus && !emphasised && !(near?.has(name) ?? false)
+    const ink = palette()
+
+    // The marks are drawn before the label's early exit: a service being paged
+    // about must stay visible at the zoom where the graph no longer fits its
+    // names, which is the zoom an incident starts at.
+    const mark = marks?.get(name)
+    if (mark) drawMark(ctx, ink, mark, centreX, centreY, screenRadius, dimmed ? 0.3 : 1)
+
     // Below this the label would overlap its neighbours into noise; the
     // focused node keeps its name at any zoom.
     if (screenRadius < 11 && !emphasised) continue
 
-    const dimmed = focus && !emphasised && !(near?.has(name) ?? false)
-    const x = placed.x * camera.scale + camera.x
-    const y = placed.y * camera.scale + camera.y + screenRadius + 7
+    const x = centreX
+    const y = centreY + screenRadius + 7
 
-    const ink = palette()
     ctx.font = `${emphasised ? '600 ' : ''}12px ${ink.font}`
     ctx.fillStyle = dimmed ? ink.dimmed : emphasised ? ink.bright : ink.normal
     // A shadow rather than a plate: a filled box behind every label turns a
@@ -447,4 +480,53 @@ function drawLabels(
     ctx.fillText(name, x, y)
     ctx.shadowBlur = 0
   }
+}
+
+/*
+ * A ring for "somebody is being paged about this", a triangle for "this was
+ * deployed during the window you are looking at".
+ *
+ * Both are outside the node rather than inside it: the fill is the health
+ * colour, and a badge painted over it would be a second thing competing to say
+ * what the node's state is.
+ */
+function drawMark(
+  ctx: CanvasRenderingContext2D,
+  ink: Ink,
+  mark: NodeMark,
+  x: number,
+  y: number,
+  radius: number,
+  alpha: number,
+): void {
+  ctx.save()
+  ctx.globalAlpha = alpha
+
+  if (mark.severity) {
+    ctx.beginPath()
+    ctx.arc(x, y, radius + 4, 0, Math.PI * 2)
+    ctx.strokeStyle = ink.severity[mark.severity]
+    ctx.lineWidth = 2
+    ctx.stroke()
+  }
+
+  if (mark.deployed) {
+    // Top-right, where a badge is looked for, and at a fixed size: a deploy is
+    // not more important on a busier service.
+    const size = 5
+    const cx = x + radius * 0.78
+    const cy = y - radius * 0.78
+    ctx.beginPath()
+    ctx.moveTo(cx, cy - size)
+    ctx.lineTo(cx + size, cy + size * 0.8)
+    ctx.lineTo(cx - size, cy + size * 0.8)
+    ctx.closePath()
+    ctx.fillStyle = ink.bright
+    ctx.strokeStyle = ink.shadow
+    ctx.lineWidth = 1.5
+    ctx.stroke()
+    ctx.fill()
+  }
+
+  ctx.restore()
 }
