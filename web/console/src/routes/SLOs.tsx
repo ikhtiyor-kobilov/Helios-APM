@@ -12,6 +12,7 @@ import {
 import type { Burndown, SLO, SLOInput, SLOKind } from '../lib/api'
 import { useAuth } from '../auth/AuthProvider'
 import { useResource } from '../hooks/useResource'
+import { useT } from '../i18n/I18nProvider'
 import { TimeSeriesChart } from '../charts/TimeSeriesChart'
 import { EmptyState, ErrorState, PageHeader, Panel, Spinner } from '../ui/primitives'
 import { Explain } from '../ui/Explain'
@@ -31,10 +32,9 @@ import './slos.css'
  * opens.
  */
 
-const KINDS: { value: SLOKind; label: string; hint: string }[] = [
-  { value: 'availability', label: 'Availability', hint: 'a request that did not fail' },
-  { value: 'latency', label: 'Latency', hint: 'and finished inside the threshold' },
-]
+/* Values only. The label and its hint are looked up at render: a module
+   constant is built at import time, before a locale has been resolved. */
+const KINDS: SLOKind[] = ['availability', 'latency']
 
 /** The objectives worth offering. Anything finer is typed into the field, but
  *  these four are what people actually promise. */
@@ -54,6 +54,7 @@ function blankSLO(): SLOInput {
 }
 
 export function SLOs() {
+  const t = useT()
   const { can } = useAuth()
   const [error, setError] = useState<string | null>(null)
   const [open, setOpen] = useState<number | null>(null)
@@ -80,18 +81,24 @@ export function SLOs() {
   return (
     <div className="slos">
       <PageHeader
-        title="Service level objectives"
+        title={t('slo.title')}
         meta={
           <div className="slo-meta">
-            <span>{rows.length} objectives</span>
-            <span className={breached > 0 ? 'slo-meta-bad' : undefined}>{breached} over budget</span>
-            {slos.updatedAt && <span className="slo-faint">as of {formatClock(slos.updatedAt)}</span>}
+            <span>{t('slo.count', { count: rows.length })}</span>
+            <span className={breached > 0 ? 'slo-meta-bad' : undefined}>
+              {t('slo.overBudget', { count: breached })}
+            </span>
+            {slos.updatedAt && (
+              <span className="slo-faint">
+                {t('slo.asOf', { time: formatClock(slos.updatedAt) })}
+              </span>
+            )}
           </div>
         }
         actions={
           can('slo:write') && (
             <button type="button" className="button button-primary" onClick={() => setAdding((on) => !on)}>
-              {adding ? 'Cancel' : 'New objective'}
+              {adding ? t('incidents.cancel') : t('slo.new')}
             </button>
           )
         }
@@ -104,7 +111,7 @@ export function SLOs() {
       )}
 
       {adding && (
-        <Panel title="New objective" subtitle="A promise about one service, measured over a rolling window.">
+        <Panel title={t('slo.new')} subtitle={t('slo.new.subtitle')}>
           <SLOForm
             onSaved={() => {
               setAdding(false)
@@ -116,17 +123,17 @@ export function SLOs() {
       )}
 
       <Panel
-        title="Objectives"
-        subtitle="Ranked by what is left of the budget, because that is the question an incident asks."
+        title={t('slo.list')}
+        subtitle={t('slo.list.subtitle')}
       >
         {slos.loading ? (
-          <Spinner label="Reading objectives" />
+          <Spinner label={t('slo.loading')} />
         ) : slos.error ? (
           <ErrorState error={slos.error} onRetry={slos.reload} />
         ) : rows.length === 0 ? (
           <EmptyState
-            title="No objectives yet"
-            hint="An SLO turns 'checkout feels slow' into a number somebody can decide on."
+            title={t('slo.empty.title')}
+            hint={t('slo.empty.hint')}
           />
         ) : (
           <ul className="slo-list">
@@ -165,6 +172,7 @@ function SLORow({
   onChanged: () => void
   onError: (message: string | null) => void
 }) {
+  const t = useT()
   const budget = slo.budget
   const remaining = budget?.remaining_fraction ?? 1
   const tone = remaining <= 0 ? 'bad' : remaining < 0.25 ? 'warn' : 'ok'
@@ -175,7 +183,7 @@ function SLORow({
       onError(null)
       onChanged()
     } catch (failure) {
-      onError(failure instanceof ApiError ? failure.message : 'The objective could not be deleted.')
+      onError(failure instanceof ApiError ? failure.message : t('slo.deleteFailed'))
     }
   }
 
@@ -187,20 +195,20 @@ function SLORow({
             {slo.name}
           </button>
           <span className="slo-target">
-            {formatObjective(slo)} over {slo.window_days}d
+            {t('slo.over', { objective: formatObjective(t, slo), days: slo.window_days })}
           </span>
           <span className="slo-faint">
             {slo.service}
             {slo.environment ? ` · ${slo.environment}` : ''}
             {slo.operation ? ` · ${slo.operation}` : ''}
           </span>
-          {!slo.enabled && <span className="slo-faint">disabled</span>}
+          {!slo.enabled && <span className="slo-faint">{t('slo.disabled')}</span>}
         </div>
         <div className="slo-numbers">
-          <span className="num slo-sli" title="Service level indicator over the window">
+          <span className="num slo-sli" title={t('slo.sli.hint')}>
             {budget ? formatPercent(budget.sli, 3) : '—'}
           </span>
-          <span className="num slo-burn" title="Burn rate over the last hour">
+          <span className="num slo-burn" title={t('slo.burn.hint')}>
             {budget ? `${budget.current_burn_rate.toFixed(1)}x` : '—'}
           </span>
           {/* The explainer sits on the burn rate rather than in a legend: it
@@ -213,14 +221,16 @@ function SLORow({
       <BudgetBar remaining={remaining} />
 
       <div className="slo-sub">
-        <span>{budget?.summary ?? 'no data yet'}</span>
+        <span>{budget?.summary ?? t('slo.noData')}</span>
         {budget?.exhausted_in && (
           // The projection, not a forecast: it holds only while the rate does.
-          <span className="slo-projection">budget gone in {budget.exhausted_in} at this rate</span>
+          <span className="slo-projection">
+            {t('slo.exhaustedIn', { when: budget.exhausted_in })}
+          </span>
         )}
         {canWrite && (
           <button type="button" className="button slo-delete" onClick={() => void remove()}>
-            Delete
+            {t('slo.delete')}
           </button>
         )}
       </div>
@@ -234,6 +244,7 @@ function SLORow({
  *  healthy as a percentage and is 20% of the way through the month's allowance,
  *  which is the number that decides anything. */
 function BudgetBar({ remaining }: { remaining: number }) {
+  const t = useT()
   const width = Math.max(0, Math.min(1, remaining)) * 100
   return (
     <div
@@ -242,7 +253,7 @@ function BudgetBar({ remaining }: { remaining: number }) {
       aria-valuenow={Math.round(remaining * 100)}
       aria-valuemin={0}
       aria-valuemax={100}
-      aria-label="Error budget remaining"
+      aria-label={t('slo.bar.label')}
     >
       <span className="slo-bar-fill" style={{ width: `${width}%` }} />
     </div>
@@ -250,13 +261,14 @@ function BudgetBar({ remaining }: { remaining: number }) {
 }
 
 function BurndownPanel({ id }: { id: number }) {
+  const t = useT()
   const burndown = useResource<Burndown>((signal) => getBurndown(id, signal), [id])
 
-  if (burndown.loading) return <Spinner label="Reading the burndown" />
+  if (burndown.loading) return <Spinner label={t('slo.burndown.loading')} />
   if (burndown.error) return <ErrorState error={burndown.error} onRetry={burndown.reload} />
   const data = burndown.data
   if (!data || data.points.length === 0) {
-    return <p className="slo-faint">No traffic in this window, so nothing has been spent.</p>
+    return <p className="slo-faint">{t('slo.burndown.empty')}</p>
   }
 
   // Plotted as the budget consumed rather than as what is left, because a
@@ -271,18 +283,18 @@ function BurndownPanel({ id }: { id: number }) {
         series={[
           {
             id: 'consumed',
-            label: 'Budget consumed',
+            label: t('slo.burndown.consumed'),
             values: consumed,
             color: 'var(--solar-500)',
             kind: 'area',
           },
         ]}
-        reference={{ value: 1, label: 'budget exhausted' }}
+        reference={{ value: 1, label: t('slo.burndown.exhausted') }}
         format={(value) => formatPercent(value, 1)}
-        label={`Error budget consumed over ${data.slo.window_days} days`}
+        label={t('slo.burndown.label', { days: data.slo.window_days })}
       />
       <p className="slo-faint">
-        {Math.round(data.allowed).toLocaleString()} bad requests are allowed over this window.
+        {t('slo.burndown.allowed', { count: Math.round(data.allowed).toLocaleString() })}
       </p>
     </div>
   )
@@ -297,6 +309,7 @@ function SLOForm({
   onSaved: () => void
   onError: (message: string | null) => void
 }) {
+  const t = useT()
   const [draft, setDraft] = useState<SLOInput>(blankSLO)
   const [busy, setBusy] = useState(false)
 
@@ -313,7 +326,7 @@ function SLOForm({
       onError(null)
       onSaved()
     } catch (failure) {
-      onError(failure instanceof ApiError ? failure.message : 'The objective could not be saved.')
+      onError(failure instanceof ApiError ? failure.message : t('slo.saveFailed'))
     } finally {
       setBusy(false)
     }
@@ -323,32 +336,32 @@ function SLOForm({
     <form className="admin-form admin-form-wide" onSubmit={(event) => void submit(event)}>
       <input
         required
-        placeholder="name"
-        aria-label="Objective name"
+        placeholder={t('slo.field.name.placeholder')}
+        aria-label={t('slo.field.name')}
         value={draft.name}
         onChange={(event) => setDraft({ ...draft, name: event.target.value })}
       />
       <input
         required
-        placeholder="service"
-        aria-label="Service"
+        placeholder={t('slo.field.service.placeholder')}
+        aria-label={t('common.service')}
         value={draft.service}
         onChange={(event) => setDraft({ ...draft, service: event.target.value })}
       />
       <input
-        placeholder="environment"
-        aria-label="Environment"
+        placeholder={t('slo.field.environment.placeholder')}
+        aria-label={t('slo.field.environment')}
         value={draft.environment}
         onChange={(event) => setDraft({ ...draft, environment: event.target.value })}
       />
       <select
-        aria-label="SLI kind"
+        aria-label={t('slo.field.kind')}
         value={draft.kind}
         onChange={(event) => setDraft({ ...draft, kind: event.target.value as SLOKind })}
       >
         {KINDS.map((kind) => (
-          <option key={kind.value} value={kind.value}>
-            {kind.label} — {kind.hint}
+          <option key={kind} value={kind}>
+            {t(`slo.kind.${kind}`)} — {t(`slo.kind.${kind}.hint`)}
           </option>
         ))}
       </select>
@@ -357,7 +370,7 @@ function SLOForm({
         // A dropdown, not a number field: the counts behind these are
         // pre-aggregated, so a threshold off the ladder cannot be answered.
         <select
-          aria-label="Latency threshold"
+          aria-label={t('slo.field.threshold')}
           value={draft.latency_threshold_ms ?? 300}
           onChange={(event) => setDraft({ ...draft, latency_threshold_ms: Number(event.target.value) })}
         >
@@ -370,7 +383,7 @@ function SLOForm({
       )}
 
       <select
-        aria-label="Objective"
+        aria-label={t('slo.field.objective')}
         value={draft.objective}
         onChange={(event) => setDraft({ ...draft, objective: Number(event.target.value) })}
       >
@@ -382,14 +395,14 @@ function SLOForm({
       </select>
       <input
         type="number"
-        aria-label="Window days"
-        placeholder="window (days)"
+        aria-label={t('slo.field.windowDays')}
+        placeholder={t('slo.field.windowDays.placeholder')}
         value={draft.window_days}
         onChange={(event) => setDraft({ ...draft, window_days: Number(event.target.value) })}
       />
 
       <button className="button button-primary" type="submit" disabled={busy}>
-        {busy ? 'Saving…' : 'Add objective'}
+        {busy ? t('slo.submitting') : t('slo.submit')}
       </button>
     </form>
   )
@@ -397,14 +410,17 @@ function SLOForm({
 
 /* --- formatting ----------------------------------------------------------- */
 
-export function formatObjective(slo: SLO): string {
+export function formatObjective(
+  t: (key: string, params?: Record<string, string>) => string,
+  slo: SLO,
+): string {
   const target = formatPercent(slo.objective, 3)
   if (slo.kind === 'latency' && slo.latency_threshold_ms) {
     const threshold =
       slo.latency_threshold_ms >= 1000
         ? `${slo.latency_threshold_ms / 1000}s`
         : `${slo.latency_threshold_ms}ms`
-    return `${target} under ${threshold}`
+    return t('slo.objective.under', { target, threshold })
   }
   return target
 }

@@ -5,6 +5,8 @@ import { MemoryRouter } from 'react-router'
 
 import { AuthProvider } from '../auth/AuthProvider'
 import { SLOs, formatObjective, formatPercent } from './SLOs'
+import { catalogs } from '../i18n/catalogs'
+import { translate } from '../i18n/i18n'
 
 /*
  * The SLO page, through what it is for: ranking promises by what is left of
@@ -225,7 +227,12 @@ describe('formatting', () => {
       kind: 'latency' as const, latency_threshold_ms: 300, objective: 0.99,
       window_days: 30, enabled: true,
     }
-    expect(formatObjective(latency)).toBe('99% under 300ms')
-    expect(formatObjective({ ...latency, latency_threshold_ms: 2000 })).toBe('99% under 2s')
+    // Translated through the catalogue like everything else, so it takes a
+    // `t`; the English catalogue is what the assertions below read.
+    const t = (key: string, params: Record<string, string> = {}) =>
+      translate(catalogs, 'en', key, params)
+
+    expect(formatObjective(t, latency)).toBe('99% under 300ms')
+    expect(formatObjective(t, { ...latency, latency_threshold_ms: 2000 })).toBe('99% under 2s')
   })
 })
