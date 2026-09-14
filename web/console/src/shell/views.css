@@ -14,6 +14,11 @@
   flex-direction: column;
   gap: var(--sp-3);
   width: 300px;
+  /* The panel hangs leftwards from a control that sits near the right of the
+     bar, so on a narrow window a fixed 300px ran off the left edge and took
+     the name field with it. No ancestor clips it, so the viewport is the only
+     bound it needs. */
+  max-width: calc(100vw - 2 * var(--sp-3));
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--bg-panel);
@@ -54,8 +59,16 @@
   font-size: var(--text-xs);
 }
 
-.views__delete:hover {
+.views__delete:hover:not(:disabled) {
   color: var(--error);
+}
+
+/* A delete that is already in flight. Every row goes quiet, not just the one
+   clicked: the list is about to be re-read, and a second delete aimed at a row
+   that is on its way out is a 404 the operator did nothing to deserve. */
+.views__delete:disabled {
+  opacity: 0.5;
+  cursor: progress;
 }
 
 .views__empty {

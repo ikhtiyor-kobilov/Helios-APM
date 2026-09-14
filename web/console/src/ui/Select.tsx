@@ -46,6 +46,13 @@ export interface SelectOption {
 export interface SelectProps {
   /** The accessible name. Rendered by the caller if it wants a visible one. */
   label: string
+  /** The id of a visible label to point at instead of repeating `label` in an
+   *  aria-label. A caller that already prints the name beside the control
+   *  should pass this: a screen reader reading the visible text and then a
+   *  button whose name is the same words says it twice for one control.
+   *  `label` is still required — it names the popup, which has no visible
+   *  label of its own. */
+  labelledBy?: string
   value: string
   options: SelectOption[]
   onChange: (value: string) => void
@@ -103,6 +110,7 @@ function anchorTo(trigger: DOMRect, wide: boolean): Anchor {
 
 export function Select({
   label,
+  labelledBy,
   value,
   options,
   onChange,
@@ -125,6 +133,12 @@ export function Select({
   const selected = selectedIndex >= 0 ? options[selectedIndex] : undefined
 
   const firstEnabled = useMemo(() => options.findIndex((o) => !o.disabled), [options])
+
+  // The active row is derived rather than trusted, because `options` can be
+  // replaced while the popup is open: the environment list is refreshed on a
+  // timer, and an index left pointing past the end of a shorter list makes
+  // aria-activedescendant a dangling reference and Enter commit nothing.
+  const activeIndex = active < options.length ? active : Math.max(firstEnabled, 0)
 
   const openAt = useCallback(() => {
     if (disabled) return
@@ -170,10 +184,18 @@ export function Select({
       if (rootRef.current?.contains(target) || listRef.current?.contains(target)) return
       setOpen(false)
     }
+    // A window that lost focus comes back to a popup nobody opened this hour,
+    // sitting over the page it was covering. On a wall display nobody ever
+    // comes back to close it.
+    const close = () => setOpen(false)
     // `true` so it fires before a click handler inside the page can navigate
     // away with the popup still mounted.
     document.addEventListener('pointerdown', onPointerDown, true)
-    return () => document.removeEventListener('pointerdown', onPointerDown, true)
+    window.addEventListener('blur', close)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true)
+      window.removeEventListener('blur', close)
+    }
   }, [open])
 
   // The popup is measured from the trigger, so it has to be re-measured
@@ -206,7 +228,7 @@ export function Select({
     // scrollIntoView, and a popup that throws in the test environment is a
     // popup nobody can write a test for.
     row?.scrollIntoView?.({ block: 'nearest' })
-  }, [open, active])
+  }, [open, activeIndex])
 
   function onKeyDown(event: KeyboardEvent) {
     if (disabled) return
@@ -231,11 +253,11 @@ export function Select({
         return
       case 'ArrowDown':
         event.preventDefault()
-        setActive((i) => step(i, 1))
+        setActive(step(activeIndex, 1))
         return
       case 'ArrowUp':
         event.preventDefault()
-        setActive((i) => step(i, -1))
+        setActive(step(activeIndex, -1))
         return
       case 'Home':
         event.preventDefault()
@@ -249,7 +271,7 @@ export function Select({
       case 'Enter':
       case ' ':
         event.preventDefault()
-        commit(active)
+        commit(activeIndex)
         return
       default:
         break
@@ -274,11 +296,12 @@ export function Select({
         type="button"
         role="combobox"
         className="sel-trigger"
-        aria-label={label}
+        aria-label={labelledBy ? undefined : label}
+        aria-labelledby={labelledBy}
         aria-expanded={open}
         aria-haspopup="listbox"
         aria-controls={open ? listID : undefined}
-        aria-activedescendant={open && options[active] ? `${baseID}-o${active}` : undefined}
+        aria-activedescendant={open && options[activeIndex] ? `${baseID}-o${activeIndex}` : undefined}
         ref={triggerRef}
         disabled={disabled}
         onClick={() => (open ? setOpen(false) : openAt())}
@@ -316,11 +339,14 @@ export function Select({
               role="option"
               aria-selected={option.value === value}
               aria-disabled={option.disabled || undefined}
-              data-active={index === active}
+              data-active={index === activeIndex}
               className="sel-option"
-              // onMouseDown rather than onClick: the trigger keeps focus, so
-              // the popup is never closed by a blur before the pick lands.
-              onMouseDown={(event) => {
+              // onPointerDown rather than onClick: the trigger keeps focus, so
+              // the popup is never closed by a blur before the pick lands. And
+              // a pointer rather than a mouse, because a tap or a pen is a
+              // pointer event — the mouse events a browser synthesises after
+              // one are late, and on some of them never arrive.
+              onPointerDown={(event) => {
                 event.preventDefault()
                 commit(index)
               }}

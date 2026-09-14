@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 
 import { useQueryState } from '../state/query'
@@ -12,6 +13,10 @@ import type { Locale } from '../i18n/i18n'
 
 export function TopBar() {
   const { t, locale, setLocale, locales } = useI18n()
+  /* Each control prints its name beside itself, so the control points at that
+     text instead of carrying a second copy in an aria-label: a screen reader
+     given both reads "Environment" and then "Environment combobox". */
+  const labelID = useId()
   const { search } = useLocation()
   const navigate = useNavigate()
   const { principal, logout } = useAuth()
@@ -44,11 +49,12 @@ export function TopBar() {
             controls an operator uses most opened a white sheet over a dark
             console. See ui/Select.tsx. */}
         <div className="control">
-          <span className="control-label" id="ctl-env">
+          <span className="control-label" id={`${labelID}-env`}>
             {t('shell.environment')}
           </span>
           <Select
             label={t('shell.environment')}
+            labelledBy={`${labelID}-env`}
             value={env}
             onChange={setEnv}
             disabled={environments.length === 0}
@@ -61,9 +67,12 @@ export function TopBar() {
         </div>
 
         <div className="control">
-          <span className="control-label">{t('shell.window')}</span>
+          <span className="control-label" id={`${labelID}-window`}>
+            {t('shell.window')}
+          </span>
           <Select
             label={t('shell.window')}
+            labelledBy={`${labelID}-window`}
             value={range.id}
             onChange={setRangeId}
             options={RANGE_PRESETS.map((preset) => ({
@@ -78,9 +87,12 @@ export function TopBar() {
         </div>
 
         <div className="control">
-          <span className="control-label">{t('shell.refresh')}</span>
+          <span className="control-label" id={`${labelID}-refresh`}>
+            {t('shell.refresh')}
+          </span>
           <Select
             label={t('shell.refresh')}
+            labelledBy={`${labelID}-refresh`}
             value={refresh.id}
             onChange={setRefreshId}
             options={REFRESH_OPTIONS.map((option) => ({ value: option.id, label: option.label }))}
@@ -91,9 +103,12 @@ export function TopBar() {
             the same kind of control: it changes how everything on every page
             reads, not what this page is showing. */}
         <div className="control">
-          <span className="control-label">{t('shell.language')}</span>
+          <span className="control-label" id={`${labelID}-locale`}>
+            {t('shell.language')}
+          </span>
           <Select
             label={t('shell.language')}
+            labelledBy={`${labelID}-locale`}
             value={locale}
             onChange={(next) => setLocale(next as Locale)}
             options={locales.map((code) => ({ value: code, label: LOCALE_NAMES[code] }))}

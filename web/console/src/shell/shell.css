@@ -64,6 +64,16 @@
   flex: 1 1 auto;
   min-width: 0;
   overflow-x: auto;
+  /* The row scrolls sideways, and a box that scrolls on one axis clips on the
+     other: without this the 2px focus ring and its 2px offset were sheared off
+     the top and bottom of every control in it, so tabbing across the top bar
+     showed nothing at all. The negative margin keeps the bar the same height
+     it was. */
+  padding-block: 5px;
+  margin-block: -5px;
+  /* And a control scrolled into view arrives with room around it rather than
+     flush against the edge it came from. */
+  scroll-padding-inline: var(--sp-3);
 }
 
 .control {
@@ -113,6 +123,36 @@
 .api-down {
   background: var(--crit);
   box-shadow: 0 0 0 3px var(--crit-glow);
+}
+
+/* The way past the navigation. Off-screen until it has the focus — see
+   SkipLink.tsx — and then a real control at the top left, over the bar. */
+.skip-link {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 100;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line-strong);
+  border-radius: 0 0 var(--radius) 0;
+  background: var(--bg-raised);
+  color: var(--fg);
+  font-size: var(--text-sm);
+  text-decoration: none;
+  /* Moved out of the way rather than display:none, which would take it out of
+     the focus order and leave nothing to skip with. */
+  transform: translateY(-150%);
+  transition: transform 120ms var(--ease);
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+
+/* The target of that link. It is focusable only as its destination, so it is
+   never outlined for somebody who simply clicked into the page. */
+.shell-main:focus {
+  outline: none;
 }
 
 /* --- sidebar -------------------------------------------------------------- */

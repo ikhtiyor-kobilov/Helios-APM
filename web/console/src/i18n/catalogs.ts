@@ -43,6 +43,7 @@ const en: Catalog = {
   'shell.api.unreachable': 'API unreachable',
   'shell.updated': 'Time of the last successful load',
   'shell.signOut': 'Sign out',
+  'shell.skip': 'Skip to content',
   'shell.refreshing': 'Refreshing…',
   'shell.refreshNow': 'Refresh now',
 
@@ -131,6 +132,7 @@ const en: Catalog = {
   'views.name': 'Name',
   'views.empty': 'No saved view yet. Save the filters you keep retyping.',
   'views.delete': 'Delete',
+  'views.delete.named': 'Delete {name}',
   'views.count.one': '{count} saved view',
   'views.count.other': '{count} saved views',
 
@@ -222,6 +224,7 @@ const uz: Catalog = {
   'shell.api.unreachable': 'API javob bermayapti',
   'shell.updated': 'Oxirgi muvaffaqiyatli yuklanish vaqti',
   'shell.signOut': 'Chiqish',
+  'shell.skip': 'Asosiy qismga o‘tish',
   'shell.refreshing': 'Yangilanmoqda…',
   'shell.refreshNow': 'Hozir yangilash',
 
@@ -310,6 +313,7 @@ const uz: Catalog = {
   'views.name': 'Nomi',
   'views.empty': 'Hali saqlangan ko‘rinish yo‘q. Qayta-qayta teradigan filtrlaringizni saqlang.',
   'views.delete': 'O‘chirish',
+  'views.delete.named': '{name} ko‘rinishini o‘chirish',
   'views.count.other': '{count} ta saqlangan ko‘rinish',
 
   'nav.dashboards': 'Boshqaruv panellari',
@@ -399,6 +403,7 @@ const ru: Catalog = {
   'shell.api.unreachable': 'API недоступен',
   'shell.updated': 'Время последней успешной загрузки',
   'shell.signOut': 'Выйти',
+  'shell.skip': 'Перейти к содержимому',
   'shell.refreshing': 'Обновление…',
   'shell.refreshNow': 'Обновить сейчас',
 
@@ -487,6 +492,7 @@ const ru: Catalog = {
   'views.name': 'Название',
   'views.empty': 'Сохранённых видов пока нет. Сохраните фильтры, которые набираете снова и снова.',
   'views.delete': 'Удалить',
+  'views.delete.named': 'Удалить вид «{name}»',
   'views.count.one': '{count} сохранённый вид',
   'views.count.few': '{count} сохранённых вида',
   'views.count.many': '{count} сохранённых видов',
