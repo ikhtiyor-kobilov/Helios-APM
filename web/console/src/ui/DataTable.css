@@ -79,6 +79,28 @@
   background: var(--bg-hover);
 }
 
+/* The first cell of a navigating row is a link, but it is not meant to look
+   like one: the row is the affordance, and a blue underline on one column of
+   a dense table reads as a second, different target. It fills the cell so the
+   pointer is over the link across the whole column, which is what makes
+   middle-click and "copy link address" land where a reader expects. */
+.data-table tbody tr .row-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.data-table tbody tr .row-link:hover {
+  text-decoration: none;
+}
+
+/* The row has no focus ring of its own any more — the link is the stop. */
+.data-table tbody tr .row-link:focus-visible {
+  outline: 2px solid var(--plasma-500);
+  outline-offset: -2px;
+  border-radius: var(--radius-xs);
+}
+
 .data-table tbody tr.active {
   background: var(--bg-active);
   box-shadow: inset 2px 0 0 var(--solar-500);

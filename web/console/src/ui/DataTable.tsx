@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
+import { Link } from 'react-router'
 
 import './DataTable.css'
 
@@ -33,6 +34,22 @@ export interface DataTableProps<T> {
   rowKey: (row: T) => string
   initialSort?: { key: string; direction: SortDirection }
   onRowClick?: (row: T) => void
+  /*
+   * A row that navigates.
+   *
+   * The service list and the trace list are the two ways into everything else
+   * in this console, and both were a click handler on a focusable `<tr>`: no
+   * ctrl-click, no middle-click, no "open in new tab", no address to copy, and
+   * a focus stop that announced itself as a plain table row. Comparing four
+   * traces means having four of them open.
+   *
+   * Given this, the first column's content becomes a real link and the rest of
+   * the row stays clickable for the mouse.
+   */
+  rowHref?: (row: T) => string
+  /** The link's accessible name, when the first cell is not plain text — a
+   *  status dot and two spans read as one run-on string otherwise. */
+  linkLabel?: (row: T) => string
   isRowActive?: (row: T) => boolean
   empty?: ReactNode
   caption?: string
@@ -44,6 +61,8 @@ export function DataTable<T>({
   rowKey,
   initialSort,
   onRowClick,
+  rowHref,
+  linkLabel,
   isRowActive,
   empty = 'Nothing in this window.',
   caption,
@@ -117,47 +136,91 @@ export function DataTable<T>({
               </td>
             </tr>
           ) : (
-            sorted.map((row) => (
-              <tr
-                key={rowKey(row)}
-                className={[
-                  onRowClick ? 'clickable' : '',
-                  isRowActive?.(row) ? 'active' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-                onClick={onRowClick ? () => onRowClick(row) : undefined}
-                tabIndex={onRowClick ? 0 : undefined}
-                onKeyDown={
-                  onRowClick
-                    ? (event) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault()
-                          onRowClick(row)
+            sorted.map((row) => {
+              const href = rowHref?.(row)
+              return (
+                <tr
+                  key={rowKey(row)}
+                  className={[
+                    onRowClick || href ? 'clickable' : '',
+                    isRowActive?.(row) ? 'active' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  onClick={
+                    href
+                      ? (event) => {
+                          if (!isPlainClick(event)) return
+                          // Forwarded to the row's own link rather than routed
+                          // from here. A `useNavigate` at the top of this file
+                          // would put every table in the console inside a
+                          // Router, including the ones that do not navigate,
+                          // and the hook throws where there is none.
+                          event.currentTarget
+                            .querySelector<HTMLAnchorElement>('a.row-link')
+                            ?.click()
                         }
-                      }
-                    : undefined
-                }
-              >
-                {columns.map((column) => (
-                  <td
-                    key={column.key}
-                    title={column.title}
-                    className={[
-                      column.align === 'right' ? 'align-right' : '',
-                      column.numeric ? 'num' : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' ')}
-                  >
-                    {column.render(row)}
-                  </td>
-                ))}
-              </tr>
-            ))
+                      : onRowClick
+                        ? () => onRowClick(row)
+                        : undefined
+                  }
+                  // Only a row that is not a link is a focus stop of its own.
+                  // Where there is a link, that is the stop — and a `<tr>` with
+                  // a tabindex and no role announces nothing at all.
+                  tabIndex={!href && onRowClick ? 0 : undefined}
+                  onKeyDown={
+                    !href && onRowClick
+                      ? (event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault()
+                            onRowClick(row)
+                          }
+                        }
+                      : undefined
+                  }
+                >
+                  {columns.map((column, index) => (
+                    <td
+                      key={column.key}
+                      title={column.title}
+                      className={[
+                        column.align === 'right' ? 'align-right' : '',
+                        column.numeric ? 'num' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                    >
+                      {href && index === 0 ? (
+                        <Link className="row-link" to={href} aria-label={linkLabel?.(row)}>
+                          {column.render(row)}
+                        </Link>
+                      ) : (
+                        column.render(row)
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              )
+            })
           )}
         </tbody>
       </table>
     </div>
   )
+}
+
+/*
+ * Whether this console should act on a click, or leave it to the browser.
+ *
+ * The link in the first cell handles its own clicks — including the ones that
+ * mean "somewhere else": ctrl and meta open a tab, shift opens a window, the
+ * middle button opens a tab. Navigating here as well would open the row in a
+ * new tab and move the current one at the same time.
+ */
+function isPlainClick(event: MouseEvent): boolean {
+  if (event.defaultPrevented) return false
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return false
+  if (event.button !== 0) return false
+  // The anchor is already navigating; this would be the second one.
+  return !(event.target instanceof Element) || event.target.closest('a') === null
 }

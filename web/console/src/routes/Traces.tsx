@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router'
+import { useLocation, useSearchParams } from 'react-router'
 
 import { getTraces } from '../lib/api'
 import type { TracesResponse, TraceSummary } from '../lib/api'
@@ -27,7 +27,6 @@ export function Traces() {
   const resolveWindow = useWindowResolver()
   const { range, env, refresh, services } = useQueryState()
   const [params, setParams] = useSearchParams()
-  const navigate = useNavigate()
   const { search } = useLocation()
 
   const service = params.get('service') ?? ''
@@ -224,9 +223,10 @@ export function Traces() {
             rows={rows}
             rowKey={(row) => row.trace_id}
             initialSort={{ key: 'duration', direction: 'desc' }}
-            onRowClick={(row) =>
-              navigate({ pathname: `/traces/${row.trace_id}`, search })
-            }
+            // Comparing traces means having several open at once, which a
+            // click handler on a `<tr>` cannot do.
+            rowHref={(row) => `/traces/${row.trace_id}${search}`}
+            linkLabel={(row) => `Trace ${row.trace_id}`}
           />
         )}
       </Panel>
