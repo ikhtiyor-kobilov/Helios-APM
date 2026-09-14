@@ -120,6 +120,47 @@
   pointer-events: auto;
 }
 
+/* Top right, opposite the legend: the legend explains the picture and this
+   changes it, and putting them in one bar makes a reader test every control
+   before finding out which is which. */
+.map-filters {
+  right: var(--sp-3);
+  top: var(--sp-3);
+  pointer-events: auto;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  max-width: min(520px, calc(100% - var(--sp-6)));
+}
+
+/* Sized only. The element itself is painted by global.css, which is the one
+   place a control's appearance is allowed to be decided. */
+.map-filters input[type='search'] {
+  width: 150px;
+  min-width: 0;
+}
+
+.map-filter-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Below this the two overlays would overlap in the corner they share. */
+@media (max-width: 700px) {
+  .map-filters {
+    position: static;
+    max-width: none;
+    border-radius: 0;
+    border-width: 0 0 1px;
+  }
+
+  .map-stage {
+    flex-direction: column;
+  }
+}
+
 .map-hint {
   color: var(--fg-faint);
 }
