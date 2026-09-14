@@ -16,7 +16,7 @@ createRoot(container).render(
           this one exists so that a throw in the shell itself — the top bar, the
           auth provider, the router — still leaves a message on the screen
           instead of an empty document. */}
-      <ErrorBoundary what="the console">
+      <ErrorBoundary whatKey="boundary.what.console">
         <App />
       </ErrorBoundary>
     </BrowserRouter>

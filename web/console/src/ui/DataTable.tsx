@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import type { MouseEvent, ReactNode } from 'react'
 import { Link } from 'react-router'
 
+import { useT } from '../i18n/I18nProvider'
+
 import './DataTable.css'
 
 /*
@@ -64,9 +66,10 @@ export function DataTable<T>({
   rowHref,
   linkLabel,
   isRowActive,
-  empty = 'Nothing in this window.',
+  empty,
   caption,
 }: DataTableProps<T>) {
+  const t = useT()
   const [sort, setSort] = useState<{ key: string; direction: SortDirection } | null>(
     initialSort ?? null,
   )
@@ -132,7 +135,7 @@ export function DataTable<T>({
           {sorted.length === 0 ? (
             <tr>
               <td className="table-empty" colSpan={columns.length}>
-                {empty}
+                {empty ?? t('state.empty.default')}
               </td>
             </tr>
           ) : (

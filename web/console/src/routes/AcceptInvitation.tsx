@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 
+import { useI18n } from '../i18n/I18nProvider'
 import { ApiError, acceptInvitation, getInvitation } from '../lib/api'
 import type { PendingInvitation } from '../lib/api'
 import './login.css'
@@ -16,6 +17,7 @@ import './login.css'
  */
 
 export function AcceptInvitation() {
+  const { t, tx } = useI18n()
   const { token = '' } = useParams()
   const [invitation, setInvitation] = useState<PendingInvitation | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -31,7 +33,7 @@ export function AcceptInvitation() {
         setInvitation(pending)
         setError(null)
       })
-      .catch(() => setError('This invitation link is not valid. Ask for a new one.'))
+      .catch(() => setError(t('invite.invalid')))
   }, [token])
 
   async function onAccept(event: FormEvent) {
@@ -43,7 +45,7 @@ export function AcceptInvitation() {
       setError(null)
     } catch (failure) {
       setError(
-        failure instanceof ApiError ? failure.message : 'The account could not be created.',
+        failure instanceof ApiError ? failure.message : t('invite.failed'),
       )
     } finally {
       setBusy(false)
@@ -54,12 +56,12 @@ export function AcceptInvitation() {
     return (
       <main className="login">
         <div className="login-card">
-          <h1>Account ready</h1>
+          <h1>{t('invite.ready')}</h1>
           <p className="login-note">
-            Sign in with {invitation?.email} and the password you just chose.
+            {t('invite.ready.note', { email: invitation?.email ?? '' })}
           </p>
           <Link className="button button-primary" to="/login">
-            Go to sign in
+            {t('invite.goToSignIn')}
           </Link>
         </div>
       </main>
@@ -69,14 +71,16 @@ export function AcceptInvitation() {
   return (
     <main className="login">
       <form className="login-card" onSubmit={onAccept}>
-        <h1>Join HELIOS</h1>
+        <h1>{t('invite.join')}</h1>
         {invitation ? (
           <p className="login-note">
-            You were invited as <strong>{invitation.email}</strong> with the{' '}
-            {invitation.role} role.
+            {tx('invite.invitedAs', {
+              email: <strong>{invitation.email}</strong>,
+              role: invitation.role,
+            })}
           </p>
         ) : (
-          <p className="login-note">Checking the link…</p>
+          <p className="login-note">{t('invite.checking')}</p>
         )}
 
         {error && (
@@ -85,7 +89,7 @@ export function AcceptInvitation() {
           </p>
         )}
 
-        <label htmlFor="display-name">Your name</label>
+        <label htmlFor="display-name">{t('invite.yourName')}</label>
         <input
           id="display-name"
           type="text"
@@ -94,7 +98,7 @@ export function AcceptInvitation() {
           onChange={(event) => setDisplayName(event.target.value)}
         />
 
-        <label htmlFor="password">Password</label>
+        <label htmlFor="password">{t('invite.password')}</label>
         <input
           id="password"
           type="password"
@@ -104,10 +108,10 @@ export function AcceptInvitation() {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
-        <p className="login-note">At least twelve characters. A passphrase is easiest.</p>
+        <p className="login-note">{t('invite.passwordNote')}</p>
 
         <button className="button button-primary" type="submit" disabled={busy || !invitation}>
-          {busy ? 'Creating…' : 'Create my account'}
+          {busy ? t('invite.submitting') : t('invite.submit')}
         </button>
       </form>
     </main>
