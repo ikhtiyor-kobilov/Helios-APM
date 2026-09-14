@@ -14,6 +14,7 @@ import {
 import type { Alert, RCAResult, Severity, Silence } from '../lib/api'
 import { useAuth } from '../auth/AuthProvider'
 import { useResource } from '../hooks/useResource'
+import { useT } from '../i18n/I18nProvider'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { formatClock, formatRelative } from '../lib/format'
 // The silence list is the same shape as every administration table, so it
@@ -49,6 +50,7 @@ const SEVERITY_RANK: Record<Severity, number> = { critical: 0, warning: 1, info:
 const QUICK_MINUTES = [60, 240, 1440]
 
 export function Alerts() {
+  const t = useT()
   const { can } = useAuth()
   const [includeResolved, setIncludeResolved] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -82,15 +84,23 @@ export function Alerts() {
   return (
     <div className="alerts">
       <PageHeader
-        title="Alerts"
+        title={t('alerts.title')}
         meta={
           <div className="alerts-meta">
-            <Pill title="Alerts in the firing phase">{firing.length} firing</Pill>
-            <Pill title="Firing and nobody has said they are looking">
-              {unacknowledged} unacknowledged
+            <Pill title={t('alerts.firing.hint')}>
+              {t('alerts.firing', { count: firing.length })}
             </Pill>
-            <Pill title="Silences in force">{(silences.data?.silences ?? []).length} silences</Pill>
-            {alerts.updatedAt && <span className="alerts-updated">as of {formatClock(alerts.updatedAt)}</span>}
+            <Pill title={t('alerts.unack.hint')}>
+              {t('alerts.unack', { count: unacknowledged })}
+            </Pill>
+            <Pill title={t('alerts.silences.hint')}>
+              {t('alerts.silences.count', { count: (silences.data?.silences ?? []).length })}
+            </Pill>
+            {alerts.updatedAt && (
+              <span className="alerts-updated">
+                {t('alerts.asOf', { time: formatClock(alerts.updatedAt) })}
+              </span>
+            )}
           </div>
         }
         actions={
@@ -100,7 +110,7 @@ export function Alerts() {
               checked={includeResolved}
               onChange={(event) => setIncludeResolved(event.target.checked)}
             />
-            Include resolved
+            {t('incidents.includeResolved')}
           </label>
         }
       />
@@ -112,17 +122,17 @@ export function Alerts() {
       )}
 
       <Panel
-        title="Alerts"
-        subtitle="Firing first, then pending. An acknowledged alert stops escalating but keeps firing."
+        title={t('alerts.title')}
+        subtitle={t('alerts.list.subtitle')}
       >
         {alerts.loading ? (
-          <Spinner label="Reading alerts" />
+          <Spinner label={t('alerts.loading')} />
         ) : alerts.error ? (
           <ErrorState error={alerts.error} onRetry={alerts.reload} />
         ) : rows.length === 0 ? (
           <EmptyState
-            title="Nothing is firing"
-            hint="Rules are evaluated every 30 seconds. Add one under Administration → Alert rules."
+            title={t('alerts.empty.title')}
+            hint={t('alerts.empty.hint')}
           />
         ) : (
           <ul className="alert-list">
@@ -141,15 +151,15 @@ export function Alerts() {
       </Panel>
 
       <Panel
-        title="Silences"
-        subtitle="Who silenced what, and why. A silence with no reason is how an outage goes unnoticed."
+        title={t('alerts.silences')}
+        subtitle={t('alerts.silences.subtitle')}
       >
         {silences.loading ? (
-          <Spinner label="Reading silences" />
+          <Spinner label={t('alerts.silences.loading')} />
         ) : silences.error ? (
           <ErrorState error={silences.error} onRetry={silences.reload} />
         ) : (silences.data?.silences ?? []).length === 0 ? (
-          <EmptyState title="Nothing is silenced" />
+          <EmptyState title={t('alerts.silences.empty')} />
         ) : (
           <SilenceTable
             silences={silences.data?.silences ?? []}
@@ -178,6 +188,7 @@ function AlertCard({
   onChanged: () => void
   onError: (message: string | null) => void
 }) {
+  const t = useT()
   const [showCause, setShowCause] = useState(false)
   const [silencing, setSilencing] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -189,7 +200,7 @@ function AlertCard({
       onError(null)
       onChanged()
     } catch (failure) {
-      onError(failure instanceof ApiError ? failure.message : 'The alert could not be acknowledged.')
+      onError(failure instanceof ApiError ? failure.message : t('alerts.ackFailed'))
     } finally {
       setBusy(false)
     }
@@ -209,7 +220,7 @@ function AlertCard({
         </div>
         <div className="alert-age" title={formatClock(alert.since)}>
           {alert.phase === 'firing' && alert.firing_since
-            ? `firing for ${formatRelative(alert.firing_since)}`
+            ? t('alerts.firingFor', { duration: formatRelative(alert.firing_since) })
             : formatRelative(alert.since)}
         </div>
       </div>
@@ -222,14 +233,14 @@ function AlertCard({
         <span className="alert-rule">{alert.rule}</span>
         {alert.acknowledged_by && (
           <span className="alert-ack" title={alert.acknowledged_at}>
-            acknowledged by {alert.acknowledged_by}
+            {t('alerts.acknowledgedBy', { who: alert.acknowledged_by })}
           </span>
         )}
         {alert.silenced && (
           // Firing and nobody told: the one state where the page has to explain
           // itself, or the next question is "why did nobody get a message".
           <span className="alert-silenced">
-            silenced by {alert.silenced}
+            {t('alerts.silencedBy', { who: alert.silenced })}
             {alert.silenced_reason ? ` — ${alert.silenced_reason}` : ''}
           </span>
         )}
@@ -238,15 +249,15 @@ function AlertCard({
       <div className="alert-actions">
         {canAck && !alert.acknowledged_at && alert.phase === 'firing' && (
           <button type="button" className="button button-primary" disabled={busy} onClick={() => void acknowledge()}>
-            {busy ? 'Acknowledging…' : 'Acknowledge'}
+            {busy ? t('alerts.acknowledging') : t('alerts.acknowledge')}
           </button>
         )}
         <button type="button" className="button" onClick={() => setShowCause((open) => !open)}>
-          {showCause ? 'Hide why' : 'Why'}
+          {showCause ? t('alerts.hideWhy') : t('alerts.why')}
         </button>
         {canSilence && (
           <button type="button" className="button" onClick={() => setSilencing((open) => !open)}>
-            {silencing ? 'Cancel' : 'Silence'}
+            {silencing ? t('incidents.cancel') : t('alerts.silence')}
           </button>
         )}
       </div>
@@ -270,13 +281,14 @@ function AlertCard({
 /** The RCA snapshot. It is fetched only when asked for: an alerts page that
  *  loaded a cause per row would run a dozen analyses nobody reads. */
 function CausePanel({ fingerprint }: { fingerprint: string }) {
+  const t = useT()
   const cause = useResource<RCAResult>((signal) => getAlertCause(fingerprint, signal), [fingerprint])
 
-  if (cause.loading) return <Spinner label="Reading the cause" />
+  if (cause.loading) return <Spinner label={t('alerts.cause.loading')} />
   if (cause.error) {
     return (
       <p className="alert-cause-empty">
-        No cause was recorded for this alert: {cause.error.message}
+        {t('alerts.cause.failed', { message: cause.error.message })}
       </p>
     )
   }
@@ -285,7 +297,7 @@ function CausePanel({ fingerprint }: { fingerprint: string }) {
   // An alert that fired with nothing to analyse is stored as an empty snapshot,
   // and the endpoint answers `{}`. Saying so beats an empty box.
   if (!result.narrative && (result.causes ?? []).length === 0) {
-    return <p className="alert-cause-empty">No cause was recorded when this alert fired.</p>
+    return <p className="alert-cause-empty">{t('alerts.cause.empty')}</p>
   }
 
   return (
@@ -319,6 +331,7 @@ function SilenceForm({
   onDone: () => void
   onError: (message: string | null) => void
 }) {
+  const t = useT()
   const [reason, setReason] = useState('')
   const [minutes, setMinutes] = useState(QUICK_MINUTES[0])
   const [scope, setScope] = useState<'rule' | 'service'>('rule')
@@ -338,7 +351,7 @@ function SilenceForm({
       onError(null)
       onDone()
     } catch (failure) {
-      onError(failure instanceof ApiError ? failure.message : 'The silence could not be created.')
+      onError(failure instanceof ApiError ? failure.message : t('alerts.silence.failed'))
     } finally {
       setBusy(false)
     }
@@ -348,21 +361,21 @@ function SilenceForm({
     <form className="alert-silence-form" onSubmit={(event) => void submit(event)}>
       <input
         required
-        placeholder="reason"
-        aria-label="Silence reason"
+        placeholder={t('alerts.silence.reason.placeholder')}
+        aria-label={t('alerts.silence.reason')}
         value={reason}
         onChange={(event) => setReason(event.target.value)}
       />
       <select
-        aria-label="Silence scope"
+        aria-label={t('alerts.silence.scope')}
         value={scope}
         onChange={(event) => setScope(event.target.value as 'rule' | 'service')}
       >
-        <option value="rule">this rule</option>
-        <option value="service">all of {alert.service}</option>
+        <option value="rule">{t('alerts.silence.thisRule')}</option>
+        <option value="service">{t('alerts.silence.allOf', { service: alert.service })}</option>
       </select>
       <select
-        aria-label="Silence duration"
+        aria-label={t('alerts.silence.duration')}
         value={minutes}
         onChange={(event) => setMinutes(Number(event.target.value))}
       >
@@ -373,7 +386,7 @@ function SilenceForm({
         ))}
       </select>
       <button className="button button-primary" type="submit" disabled={busy}>
-        {busy ? 'Silencing…' : 'Silence'}
+        {busy ? t('alerts.silencing') : t('alerts.silence')}
       </button>
     </form>
   )
@@ -392,13 +405,15 @@ function SilenceTable({
   onChanged: () => void
   onError: (message: string | null) => void
 }) {
+  const t = useT()
+
   async function lift(silence: Silence) {
     try {
       await deleteSilence(silence.id)
       onError(null)
       onChanged()
     } catch (failure) {
-      onError(failure instanceof ApiError ? failure.message : 'The silence could not be lifted.')
+      onError(failure instanceof ApiError ? failure.message : t('alerts.silence.liftFailed'))
     }
   }
 
@@ -406,12 +421,12 @@ function SilenceTable({
     <table className="admin-table">
       <thead>
         <tr>
-          <th scope="col">Reason</th>
-          <th scope="col">Matches</th>
-          <th scope="col">Author</th>
-          <th scope="col">Until</th>
+          <th scope="col">{t('alerts.column.reason')}</th>
+          <th scope="col">{t('alerts.column.matches')}</th>
+          <th scope="col">{t('alerts.column.author')}</th>
+          <th scope="col">{t('alerts.column.until')}</th>
           <th scope="col">
-            <span className="visually-hidden">Actions</span>
+            <span className="visually-hidden">{t('alerts.column.actions')}</span>
           </th>
         </tr>
       </thead>
@@ -419,16 +434,18 @@ function SilenceTable({
         {silences.map((silence) => (
           <tr key={silence.id}>
             <td>{silence.reason}</td>
-            <td>{describeMatcher(silence)}</td>
+            <td>{describeMatcher(t, silence)}</td>
             <td>{silence.author}</td>
             <td title={formatClock(silence.ends_at)}>
               {formatRelative(silence.ends_at)}
-              {silence.recurrence === 'weekly' && <span className="alert-weekly"> · weekly</span>}
+              {silence.recurrence === 'weekly' && (
+                <span className="alert-weekly"> · {t('alerts.weekly')}</span>
+              )}
             </td>
             <td className="admin-actions">
               {canLift && (
                 <button type="button" className="button" onClick={() => void lift(silence)}>
-                  Lift
+                  {t('alerts.lift')}
                 </button>
               )}
             </td>
@@ -441,13 +458,16 @@ function SilenceTable({
 
 /** A silence with no matcher silences everything, which is worth saying in
  *  words rather than showing as an empty cell. */
-function describeMatcher(silence: Silence): string {
+function describeMatcher(
+  t: (key: string, params?: Record<string, string | number>) => string,
+  silence: Silence,
+): string {
   const parts = [
-    silence.service && `service ${silence.service}`,
-    silence.environment && `env ${silence.environment}`,
-    silence.operation && `operation ${silence.operation}`,
-    silence.rule_id && `rule #${silence.rule_id}`,
-    silence.severity && `severity ${silence.severity}`,
+    silence.service && t('alerts.matcher.service', { value: silence.service }),
+    silence.environment && t('alerts.matcher.environment', { value: silence.environment }),
+    silence.operation && t('alerts.matcher.operation', { value: silence.operation }),
+    silence.rule_id && t('alerts.matcher.rule', { value: silence.rule_id }),
+    silence.severity && t('alerts.matcher.severity', { value: silence.severity }),
   ].filter(Boolean) as string[]
-  return parts.length > 0 ? parts.join(', ') : 'everything'
+  return parts.length > 0 ? parts.join(', ') : t('alerts.matcher.everything')
 }
