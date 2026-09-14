@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router'
 import { getFlamegraph, getProfileTypes } from '../lib/api'
 import type { Flamegraph, ProfileTypeSummary, TimeRangeJSON } from '../lib/api'
 import { useResource } from '../hooks/useResource'
+import { useT } from '../i18n/I18nProvider'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { FlameGraph } from '../profile/FlameGraph'
 import { buildFlameTree, formatProfileValue, shareOf, splitFrame, topFunctions } from '../profile/flame'
@@ -30,6 +31,7 @@ import './profiles.css'
  */
 
 export function Profiles() {
+  const t = useT()
   const resolveWindow = useWindowResolver()
   const { range, env, refresh } = useQueryState()
   const [params, setParams] = useSearchParams()
@@ -156,7 +158,7 @@ export function Profiles() {
     () => [
       {
         key: 'name',
-        header: 'Function',
+        header: t('profiles.column.function'),
         render: (row) => {
           const { name, location } = splitFrame(row.name)
           return (
@@ -169,7 +171,7 @@ export function Profiles() {
       },
       {
         key: 'self',
-        header: 'Self',
+        header: t('profiles.column.self'),
         align: 'right',
         numeric: true,
         render: (row) => formatProfileValue(row.self, unit),
@@ -177,7 +179,7 @@ export function Profiles() {
       },
       {
         key: 'self_share',
-        header: 'Self %',
+        header: t('profiles.column.selfShare'),
         align: 'right',
         numeric: true,
         render: (row) => formatPercent(shareOf(row.self, total)),
@@ -185,31 +187,33 @@ export function Profiles() {
       },
       {
         key: 'total',
-        header: 'Total',
+        header: t('profiles.column.total'),
         align: 'right',
         numeric: true,
         render: (row) => formatProfileValue(row.total, unit),
         compare: (a, b) => a.total - b.total,
       },
     ],
-    [unit, total],
+    [unit, total, t],
   )
 
   return (
     <div className="page">
       <PageHeader
-        title="Profiles"
-        meta="Where the CPU, the allocations and the blocked time actually went."
+        title={t('profiles.title')}
+        meta={t('profiles.meta')}
       />
 
       <Panel
-        title="Profile"
+        title={t('profiles.panel')}
         actions={
           selected ? (
             <span className="profile-meta">
-              <Pill>{selected.environment || 'all environments'}</Pill>
-              <Pill title="What one sample counts">{selected.unit || 'count'}</Pill>
-              <Pill title="The most recent profile in this window">
+              <Pill>{selected.environment || t('profiles.allEnvironments')}</Pill>
+              <Pill title={t('profiles.unit.hint')}>
+                {selected.unit || t('profiles.unit.default')}
+              </Pill>
+              <Pill title={t('profiles.latest.hint')}>
                 {formatRelative(selected.last_seen)}
               </Pill>
             </span>
@@ -219,16 +223,16 @@ export function Profiles() {
         {catalogue.error ? (
           <ErrorState error={catalogue.error} onRetry={catalogue.reload} />
         ) : catalogue.loading ? (
-          <Spinner label="Reading the catalogue" />
+          <Spinner label={t('profiles.loading')} />
         ) : summaries.length === 0 ? (
           <EmptyState
-            title="No profiles in this window"
-            hint="Post a pprof file to /api/v1/ingest/profiles?service=…&type=cpu, or widen the range."
+            title={t('profiles.empty.title')}
+            hint={t('profiles.empty.hint')}
           />
         ) : (
           <div className="profile-controls">
             <label className="profile-field">
-              <span>Service</span>
+              <span>{t('common.service')}</span>
               <select value={service} onChange={(e) => setParam({ service: e.target.value })}>
                 {services.map((name) => (
                   <option key={name} value={name}>
@@ -239,7 +243,7 @@ export function Profiles() {
             </label>
 
             <label className="profile-field">
-              <span>Profile</span>
+              <span>{t('profiles.type')}</span>
               <select value={profileType} onChange={(e) => setParam({ type: e.target.value })}>
                 {profileTypes.map((name) => (
                   <option key={name} value={name}>
@@ -252,7 +256,7 @@ export function Profiles() {
             {/* A heap profile carries four of these and summing two of them is
                 meaningless, so the sample type is a choice and never a default. */}
             <label className="profile-field">
-              <span>Measurement</span>
+              <span>{t('profiles.measurement')}</span>
               <select
                 value={sampleType}
                 onChange={(e) => setParam({ sample_type: e.target.value })}
@@ -266,7 +270,9 @@ export function Profiles() {
             </label>
 
             {selected && (
-              <span className="profile-samples">{formatCount(selected.samples)} samples</span>
+              <span className="profile-samples">
+                {t('profiles.samples', { count: formatCount(selected.samples) })}
+              </span>
             )}
           </div>
         )}
@@ -275,25 +281,26 @@ export function Profiles() {
       {summaries.length > 0 && (
         <>
           <Panel
-            title="Flamegraph"
-            subtitle="Width is the share of the profile. Click a frame to zoom into it."
+            title={t('profiles.flame')}
+            subtitle={t('profiles.flame.hint')}
           >
             {graph.error ? (
               <ErrorState error={graph.error} onRetry={graph.reload} />
             ) : graph.loading ? (
-              <Spinner label="Building the tree" />
+              <Spinner label={t('profiles.flame.loading')} />
             ) : total <= 0 ? (
               <EmptyState
-                title="Nothing sampled"
-                hint="This profile type has no samples in the window. Try another measurement."
+                title={t('profiles.flame.empty.title')}
+                hint={t('profiles.flame.empty.hint')}
               />
             ) : (
               <>
                 {graph.data?.truncated && (
                   <p className="profile-note">
-                    Showing the {formatCount(graph.data.shown)} heaviest stacks of{' '}
-                    {formatProfileValue(total, unit)}. Percentages are against the whole profile, so
-                    the frames below do not add up to it.
+                    {t('profiles.truncated', {
+                      shown: formatCount(graph.data.shown),
+                      total: formatProfileValue(total, unit),
+                    })}
                   </p>
                 )}
                 <FlameGraph root={tree} total={total} unit={unit} />
@@ -302,19 +309,22 @@ export function Profiles() {
           </Panel>
 
           <Panel
-            title="Top functions"
-            subtitle="Ranked by what each frame did itself, not by what it called."
+            title={t('profiles.top')}
+            subtitle={t('profiles.top.hint')}
           >
             {graph.loading ? (
-              <Spinner label="Ranking" />
+              <Spinner label={t('profiles.top.loading')} />
             ) : functions.length === 0 ? (
-              <EmptyState title="Nothing to rank" hint="The profile has no samples in this window." />
+              <EmptyState
+                title={t('profiles.top.empty.title')}
+                hint={t('profiles.top.empty.hint')}
+              />
             ) : (
               <DataTable
                 columns={columns}
                 rows={functions}
                 rowKey={(row) => row.name}
-                caption="Functions ranked by self time"
+                caption={t('profiles.caption')}
               />
             )}
           </Panel>
