@@ -88,7 +88,7 @@ describe('CommandPalette', () => {
     // The service list has to have arrived before it can be searched.
     await screen.findByRole('option', { name: 'checkout' })
 
-    await userEvent.type(screen.getByRole('textbox'), 'check')
+    await userEvent.type(screen.getByRole('combobox'), 'check')
     await userEvent.keyboard('{Enter}')
 
     expect(await screen.findByText('service page')).toBeInTheDocument()
@@ -97,8 +97,63 @@ describe('CommandPalette', () => {
   it('says so rather than listing everything when nothing matches', async () => {
     renderPalette()
     await userEvent.keyboard('{Control>}k{/Control}')
-    await userEvent.type(await screen.findByRole('textbox'), 'zzzzz')
+    await userEvent.type(await screen.findByRole('combobox'), 'zzzzz')
     expect(screen.getByText('Nothing matches that')).toBeInTheDocument()
+  })
+
+  /*
+   * Escape was handled on the input's own onKeyDown, which is fine right up
+   * until the focus is anywhere else in the dialog — on an option reached by
+   * Tab, say — and then the only way out of a modal covering the page was the
+   * mouse.
+   */
+  it('closes on Escape from anywhere inside it, not only from the box', async () => {
+    renderPalette()
+    await userEvent.keyboard('{Control>}k{/Control}')
+    await screen.findByRole('dialog')
+
+    const option = await screen.findByRole('option', { name: 'checkout' })
+    option.focus()
+
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('gives the focus back to whatever had it', async () => {
+    renderPalette()
+    const before = await screen.findByText('services page')
+    before.setAttribute('tabindex', '-1')
+    before.focus()
+
+    await userEvent.keyboard('{Control>}k{/Control}')
+    await screen.findByRole('dialog')
+    expect(document.activeElement).toBe(screen.getByRole('combobox'))
+
+    await userEvent.keyboard('{Escape}')
+    expect(document.activeElement).toBe(before)
+  })
+
+  /*
+   * The focus never leaves the box while the arrows move down the list, so
+   * without aria-activedescendant a reader is told nothing at all about what
+   * Enter is about to do. The rows also hung off the listbox through two
+   * unroled elements, which is not a listbox as far as ARIA is concerned.
+   */
+  it('names the highlighted row, and owns its rows properly', async () => {
+    renderPalette()
+    await userEvent.keyboard('{Control>}k{/Control}')
+    const box = await screen.findByRole('combobox')
+    await screen.findByRole('option', { name: 'checkout' })
+
+    const first = screen.getAllByRole('option')[0]!
+    expect(box).toHaveAttribute('aria-activedescendant', first.id)
+
+    await userEvent.keyboard('{ArrowDown}')
+    const second = screen.getAllByRole('option')[1]!
+    expect(box).toHaveAttribute('aria-activedescendant', second.id)
+
+    // Sections are groups inside the listbox rather than anonymous list items.
+    expect(screen.getByRole('group', { name: 'Pages' })).toBeInTheDocument()
   })
 
   it('offers language switching and nothing with consequences', async () => {

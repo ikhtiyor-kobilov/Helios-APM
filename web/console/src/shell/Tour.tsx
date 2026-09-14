@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { useI18n } from '../i18n/I18nProvider'
+import { useDialog } from '../ui/useDialog'
 import './tour.css'
 
 /*
@@ -42,14 +43,20 @@ export function Tour() {
     setOpen(!alreadySeen())
   }, [])
 
-  function finish() {
+  // Escape closes it through the same path as Skip, so it counts as an answer
+  // rather than as a postponement: a tour somebody deliberately got rid of and
+  // that comes back tomorrow is the same tour nobody wanted.
+  const finish = useCallback(() => {
     setOpen(false)
     try {
       window.localStorage.setItem(STORAGE_KEY, 'yes')
     } catch {
       // It will be offered again next time, which is the harmless direction.
     }
-  }
+  }, [])
+
+  // Declared before the early return, because hooks are.
+  const dialogRef = useDialog<HTMLDivElement>({ open, onClose: finish })
 
   if (!open) return null
   const id = STEPS[step]!
@@ -57,7 +64,17 @@ export function Tour() {
 
   return (
     <div className="tour-backdrop">
-      <div className="tour" role="dialog" aria-modal="true" aria-label={t('tour.title')}>
+      {/* tabIndex -1 so the dialog itself can take the focus: it is where
+          useDialog puts it when the card has no control of its own to land
+          on, and a plain div cannot be focused. */}
+      <div
+        ref={dialogRef}
+        className="tour"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('tour.title')}
+        tabIndex={-1}
+      >
         <p className="tour__progress">
           {step + 1} / {STEPS.length}
         </p>
