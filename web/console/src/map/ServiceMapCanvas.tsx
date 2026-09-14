@@ -7,7 +7,8 @@ import { SETTLED_ENERGY } from './layout'
 import { edgeWidthFor } from './scene'
 import type { MapModel } from './scene'
 import { mapKeyAction } from './keys'
-import { HEALTH_LABEL } from '../lib/health'
+import { HEALTH_KEY } from '../lib/health'
+import { useT } from '../i18n/I18nProvider'
 import { formatCount, formatPercent } from '../lib/format'
 
 /*
@@ -31,6 +32,7 @@ const MIN_SCALE = 0.18
 const MAX_SCALE = 3.2
 
 export function ServiceMapCanvas({ model, selected, onSelect, fitToken = 0 }: Props) {
+  const t = useT()
   const containerRef = useRef<HTMLDivElement | null>(null)
   const glCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const labelCanvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -329,7 +331,7 @@ export function ServiceMapCanvas({ model, selected, onSelect, fitToken = 0 }: Pr
       ref={containerRef}
       className={hovered || selected ? 'map-surface map-surface-pointing' : 'map-surface'}
       role="application"
-      aria-label={`Service map, ${model.order.length} services. Arrow keys move between them, Escape clears the selection, F fits the whole graph.`}
+      aria-label={t('map.keyboardHint', { count: model.order.length })}
       tabIndex={0}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -345,8 +347,13 @@ export function ServiceMapCanvas({ model, selected, onSelect, fitToken = 0 }: Pr
           never what. */}
       <p className="sr-only" role="status" aria-live="polite">
         {chosen
-          ? `${chosen.node.name}, ${HEALTH_LABEL[chosen.health]}, ${formatCount(chosen.node.calls)} calls, ${formatPercent(chosen.node.error_rate)} failing`
-          : 'No service selected'}
+          ? t('map.selection', {
+              name: chosen.node.name,
+              health: t(HEALTH_KEY[chosen.health]),
+              calls: formatCount(chosen.node.calls),
+              errors: formatPercent(chosen.node.error_rate),
+            })
+          : t('map.noSelection')}
       </p>
     </div>
   )

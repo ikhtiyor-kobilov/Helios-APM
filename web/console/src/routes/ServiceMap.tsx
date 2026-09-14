@@ -9,7 +9,8 @@ import { buildModel } from '../map/scene'
 import { ServiceMapCanvas } from '../map/ServiceMapCanvas'
 import { EmptyState, ErrorState, HealthBadge, Pill, Spinner } from '../ui/primitives'
 import { formatCount, formatDurationNs, formatPercent, formatRate, formatRelative } from '../lib/format'
-import { HEALTH_LABEL, HEALTH_VAR } from '../lib/health'
+import { HEALTH_KEY, HEALTH_VAR } from '../lib/health'
+import { useT } from '../i18n/I18nProvider'
 import type { Health } from '../lib/health'
 import './map.css'
 
@@ -24,6 +25,7 @@ import './map.css'
 const LEGEND: Health[] = ['ok', 'warn', 'error', 'critical', 'idle']
 
 export function ServiceMap() {
+  const t = useT()
   const resolveWindow = useWindowResolver()
   const { range, env, refresh } = useQueryState()
   const [params, setParams] = useSearchParams()
@@ -95,13 +97,13 @@ export function ServiceMap() {
     <div className="map-page">
       <div className="map-stage">
         {topology.loading ? (
-          <Spinner label="Building the service graph" />
+          <Spinner label={t('map.loading')} />
         ) : topology.error ? (
           <ErrorState error={topology.error} onRetry={topology.reload} />
         ) : !model || model.order.length === 0 ? (
           <EmptyState
-            title="No service graph in this window"
-            hint="Edges are inferred from matched client and server spans. Widen the window, or check that your services are sending spans."
+            title={t('map.empty.title')}
+            hint={t('map.empty.hint')}
           />
         ) : (
           <ServiceMapCanvas
@@ -113,36 +115,38 @@ export function ServiceMap() {
         )}
 
         <div className="map-overlay map-legend">
-          <span className="map-overlay-title">Health</span>
+          <span className="map-overlay-title">{t('map.legend.health')}</span>
           {LEGEND.map((health) => (
             <span key={health} className="legend-item">
               <i className="legend-swatch" style={{ background: HEALTH_VAR[health] }} />
-              {HEALTH_LABEL[health]}
+              {t(HEALTH_KEY[health])}
             </span>
           ))}
-          <span className="legend-note">
-            Node size is call volume; edge width is calls between the pair.
-          </span>
+          <span className="legend-note">{t('map.legend.note')}</span>
         </div>
 
         <div className="map-overlay map-controls">
-          <button type="button" className="button" onClick={() => setFitToken((t) => t + 1)}>
-            Fit
+          {/* `token`, not `t`: `t` is the translate function in this scope now. */}
+          <button type="button" className="button" onClick={() => setFitToken((token) => token + 1)}>
+            {t('map.fit')}
           </button>
-          <span className="map-hint">Drag to pan · scroll to zoom · drag a node to pin it</span>
+          <span className="map-hint">{t('map.hint')}</span>
         </div>
       </div>
 
       <aside className="map-detail">
         {!detail ? (
           <div className="map-detail-empty">
-            <p className="map-detail-title">Nothing selected</p>
+            <p className="map-detail-title">{t('map.detail.empty')}</p>
             <p>
-              Pick a node to see its rollup and the calls on either side of it.
+              {t('map.detail.hint')}
               {model && (
                 <>
                   {' '}
-                  This window has {model.order.length} nodes and {model.edges.length} edges.
+                  {t('map.detail.size', {
+                    nodes: model.order.length,
+                    edges: model.edges.length,
+                  })}
                 </>
               )}
             </p>
@@ -171,10 +175,10 @@ export function ServiceMap() {
             </header>
 
             <dl className="map-detail-grid">
-              <Metric label="Calls" value={formatCount(detail.node.calls)} />
-              <Metric label="Rate" value={formatRate(detail.node.calls_per_sec)} />
+              <Metric label={t('metric.calls')} value={formatCount(detail.node.calls)} />
+              <Metric label={t('metric.rate')} value={formatRate(detail.node.calls_per_sec)} />
               <Metric
-                label="Errors"
+                label={t('metric.errors')}
                 value={formatPercent(detail.node.error_rate)}
                 bad={detail.node.errors > 0}
               />
@@ -183,10 +187,22 @@ export function ServiceMap() {
               <Metric label="p99" value={formatDurationNs(detail.node.latency.p99_ns)} />
             </dl>
 
-            <p className="map-detail-seen">Last span {formatRelative(detail.node.last_seen)}</p>
+            <p className="map-detail-seen">
+              {t('map.detail.lastSpan', { when: formatRelative(detail.node.last_seen) })}
+            </p>
 
-            <EdgeList title="Callers" edges={inbound} peer={(edge) => edge.client} onSelect={select} />
-            <EdgeList title="Dependencies" edges={outbound} peer={(edge) => edge.server} onSelect={select} />
+            <EdgeList
+              title={t('service.callers')}
+              edges={inbound}
+              peer={(edge) => edge.client}
+              onSelect={select}
+            />
+            <EdgeList
+              title={t('service.dependencies')}
+              edges={outbound}
+              peer={(edge) => edge.server}
+              onSelect={select}
+            />
           </>
         )}
       </aside>
@@ -225,13 +241,14 @@ function EdgeList({
   peer: (edge: EdgeRow) => string
   onSelect: (name: string) => void
 }) {
+  const t = useT()
   return (
     <section className="map-edges">
       <h3 className="map-edges-title">
         {title} <span className="map-edges-count">{edges.length}</span>
       </h3>
       {edges.length === 0 ? (
-        <p className="map-edges-empty">None in this window.</p>
+        <p className="map-edges-empty">{t('map.edges.none')}</p>
       ) : (
         <ul className="map-edges-list">
           {[...edges]
@@ -250,7 +267,7 @@ function EdgeList({
                       // Shown only when there are any. A "0% timeouts" column
                       // on every edge is noise on the one screen that has to
                       // stay readable during an incident.
-                      <span className="cell-bad" title="timeouts">
+                      <span className="cell-bad" title={t('map.timeouts')}>
                         {' '}
                         ⏱ {formatPercent(edge.timeout_rate)}
                       </span>
