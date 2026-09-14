@@ -59,14 +59,20 @@ export function Heatmap({ data, selected, onSelect }: HeatmapProps) {
           />
         ))}
 
-        <div className="heatmap-axis heatmap-axis-corner" />
-        {grid.columns.map((column, index) => (
-          <div className="heatmap-tick" key={column.ts}>
-            {/* Every column labelled is unreadable at a hundred columns, and
-                one label per column width is not something CSS can decide. */}
-            {index % Math.ceil(grid.columns.length / 6) === 0 ? formatClock(column.ts) : ''}
-          </div>
-        ))}
+        {/* The time axis is a row of the grid like any other. It used to be a
+            corner and N ticks loose among the cells, which put unroled
+            children directly inside a role="grid" — and a grid with children
+            that are not rows is not a grid at all. */}
+        <div className="heatmap-row" role="row">
+          <div className="heatmap-axis heatmap-axis-corner" role="columnheader" />
+          {grid.columns.map((column, index) => (
+            <div className="heatmap-tick" role="columnheader" key={column.ts}>
+              {/* Every column labelled is unreadable at a hundred columns, and
+                  one label per column width is not something CSS can decide. */}
+              {index % Math.ceil(grid.columns.length / 6) === 0 ? formatClock(column.ts) : ''}
+            </div>
+          ))}
+        </div>
       </div>
 
       <div className="heatmap-legend">
@@ -78,7 +84,14 @@ export function Heatmap({ data, selected, onSelect }: HeatmapProps) {
           </span>
         ))}
         <span className="heatmap-legend-stop">
-          <span className="heatmap-swatch heatmap-swatch-error" />
+          {/* Asked of the same function that fills the cells. It used to be a
+              literal hsl() in the stylesheet holding a second copy of the
+              scale's error hue, which is how a legend ends up disagreeing with
+              the grid it explains. */}
+          <span
+            className="heatmap-swatch"
+            style={{ background: heatColor(data.max_count, data.max_count, 1) }}
+          />
           failures
         </span>
       </div>
@@ -102,7 +115,16 @@ function Row({
   onSelect?: (cell: HeatmapCell) => void
 }) {
   return (
-    <>
+    /*
+     * A real element, not a fragment. The cells were direct children of the
+     * grid because that is what CSS grid needs to lay them out in one
+     * coordinate system — so the row a reader sees was a visual coincidence
+     * and there was nothing in the markup a screen reader could call a row.
+     * `subgrid` gets both: this is a grid box that borrows its parent's
+     * columns, so the cells still line up across every row while the row
+     * itself exists and can carry the role.
+     */
+    <div className="heatmap-row" role="row">
       <div className="heatmap-axis" role="rowheader">
         {label}
       </div>
@@ -136,7 +158,7 @@ function Row({
           </button>
         )
       })}
-    </>
+    </div>
   )
 }
 
