@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"sync"
 	"time"
+
+	"github.com/helios-io/helios/internal/otlp"
 )
 
 // Recorder aggregates ingest outcomes in memory and flushes them on a timer.
@@ -18,6 +20,7 @@ import (
 // absence.
 type Recorder struct {
 	sink     Sink
+	registry ServiceRegistry
 	logger   *slog.Logger
 	now      func() time.Time
 	maxKeys  int
@@ -25,6 +28,11 @@ type Recorder struct {
 
 	mu      sync.Mutex
 	pending map[aggKey]*Event
+	// seen is the discovery half: which services sent something, and when they
+	// were last heard from. It rides this buffer rather than opening a second
+	// one because it is the same fact the counters already carry — telemetry
+	// arrived under this name — and the ingest path should pay for it once.
+	seen map[otlp.ServiceRef]time.Time
 
 	stop     chan struct{}
 	wg       sync.WaitGroup
@@ -40,10 +48,22 @@ type aggKey struct {
 	outcome   Outcome
 }
 
+// ServiceRegistry is the control plane's record of which services exist.
+//
+// The registry pairs what telemetry discovered with what a person later fills
+// in — display name, tier, owning team — so the discovery half has to be
+// written by whatever sees the telemetry first, which is the collector.
+type ServiceRegistry interface {
+	ObserveService(ctx context.Context, service, environment string, at time.Time) error
+}
+
 // RecorderOptions configures a Recorder.
 type RecorderOptions struct {
-	Sink   Sink
-	Logger *slog.Logger
+	Sink Sink
+	// Registry is optional: a collector running without a control plane has
+	// nowhere to record a sighting, and still counts outcomes in memory.
+	Registry ServiceRegistry
+	Logger   *slog.Logger
 	// FlushInterval is how long an event may sit in memory. Ten seconds is
 	// short enough that the quick setup panel feels live and long enough that
 	// a busy collector writes a handful of rows a minute.
@@ -76,14 +96,16 @@ func NewRecorder(opts RecorderOptions) *Recorder {
 
 	r := &Recorder{
 		sink:     opts.Sink,
+		registry: opts.Registry,
 		logger:   opts.Logger,
 		now:      func() time.Time { return opts.Now().UTC() },
 		maxKeys:  opts.MaxKeys,
 		interval: opts.FlushInterval,
 		pending:  make(map[aggKey]*Event, opts.MaxKeys),
+		seen:     make(map[otlp.ServiceRef]time.Time, opts.MaxKeys),
 		stop:     make(chan struct{}),
 	}
-	if r.sink != nil {
+	if r.sink != nil || r.registry != nil {
 		r.wg.Add(1)
 		go r.loop()
 	}
@@ -147,14 +169,36 @@ func (r *Recorder) Record(ev Event) {
 // One event per service named in the payload: a single OTLP request may carry
 // resource spans from several services, and attributing them all to the first
 // one would make the wizard's "arrived under a different name" answer wrong.
-func (r *Recorder) IngestAccepted(keyPrefix string, services []string, records int) {
+func (r *Recorder) IngestAccepted(keyPrefix string, services []otlp.ServiceRef, records int) {
 	if len(services) == 0 {
 		r.Record(Event{KeyPrefix: keyPrefix, Outcome: OutcomeAccepted, Count: int64(records)})
 		return
 	}
 	for _, service := range services {
-		r.Record(Event{KeyPrefix: keyPrefix, Service: service, Outcome: OutcomeAccepted, Count: 1})
+		// The counters are keyed by name alone: what onboarding asks is
+		// whether anything arrived under this name, and a key that sends from
+		// two environments is still one key sending.
+		r.Record(Event{KeyPrefix: keyPrefix, Service: service.Name, Outcome: OutcomeAccepted, Count: 1})
+		r.observe(service)
 	}
+}
+
+// observe notes a sighting for the registry, at the grain the registry is
+// keyed at: one row per service per environment.
+func (r *Recorder) observe(service otlp.ServiceRef) {
+	if r.registry == nil || service.Name == "" {
+		return
+	}
+	at := r.now()
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, ok := r.seen[service]; !ok && len(r.seen) >= r.maxKeys {
+		r.logger.Warn("service sightings are full; one was not recorded",
+			"service", service.Name, "environment", service.Environment, "services", len(r.seen))
+		return
+	}
+	r.seen[service] = at
 }
 
 // IngestRejected is the receiver's callback for a payload it could not use.
@@ -168,7 +212,7 @@ func (r *Recorder) Flush(ctx context.Context) error { return r.flush(ctx) }
 
 func (r *Recorder) flush(ctx context.Context) error {
 	r.mu.Lock()
-	if len(r.pending) == 0 {
+	if len(r.pending) == 0 && len(r.seen) == 0 {
 		r.mu.Unlock()
 		return nil
 	}
@@ -176,19 +220,41 @@ func (r *Recorder) flush(ctx context.Context) error {
 	for _, ev := range r.pending {
 		events = append(events, *ev)
 	}
+	seen := r.seen
 	// Cleared before the write: a store that is down must not make the buffer
 	// grow without bound, and these are counters, not evidence.
 	r.pending = make(map[aggKey]*Event, r.maxKeys)
+	r.seen = make(map[otlp.ServiceRef]time.Time, r.maxKeys)
 	r.mu.Unlock()
 
-	if r.sink == nil {
-		return nil
-	}
-	if err := r.sink.RecordIngest(ctx, events); err != nil {
-		r.logger.Warn("ingest counters could not be stored", "events", len(events), "error", err)
+	err := r.flushSightings(ctx, seen)
+	if r.sink == nil || len(events) == 0 {
 		return err
 	}
-	return nil
+	if sinkErr := r.sink.RecordIngest(ctx, events); sinkErr != nil {
+		r.logger.Warn("ingest counters could not be stored", "events", len(events), "error", sinkErr)
+		return sinkErr
+	}
+	return err
+}
+
+// flushSightings writes the discovery half. A failure is logged and returned
+// but does not hold back the counters: the two halves answer different
+// questions, and a registry that is down should not also hide why spans are
+// being refused.
+func (r *Recorder) flushSightings(ctx context.Context, seen map[otlp.ServiceRef]time.Time) error {
+	if r.registry == nil || len(seen) == 0 {
+		return nil
+	}
+	var err error
+	for service, at := range seen {
+		if observeErr := r.registry.ObserveService(ctx, service.Name, service.Environment, at); observeErr != nil {
+			r.logger.Warn("a service sighting could not be stored",
+				"service", service.Name, "environment", service.Environment, "error", observeErr)
+			err = observeErr
+		}
+	}
+	return err
 }
 
 // Close stops the loop and flushes the remainder.

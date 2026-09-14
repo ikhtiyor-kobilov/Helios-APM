@@ -41,13 +41,26 @@ type Consumer interface {
 // plane.
 type Observer interface {
 	// IngestAccepted reports a request whose payload decoded. services is
-	// every distinct service named in it.
+	// every distinct service named in it, each with the environment its
+	// resource declared.
 	// records counts records of whichever signal arrived — spans, log records
 	// or metric points — because what onboarding asks is "did anything arrive
 	// under this key", not which pillar it belonged to.
-	IngestAccepted(keyPrefix string, services []string, records int)
+	IngestAccepted(keyPrefix string, services []ServiceRef, records int)
 	// IngestRejected reports a payload that could not be used, and why.
 	IngestRejected(keyPrefix, detail string)
+}
+
+// ServiceRef is one service in one environment — the grain everything
+// downstream is keyed at, because the same name in staging and in production
+// is two services with two error budgets.
+//
+// It is declared here rather than taken from another package so the Observer
+// stays self-contained: the receiver is the only thing that knows what a
+// resource declared, and its seam should not drag a dependency along with it.
+type ServiceRef struct {
+	Name        string
+	Environment string
 }
 
 // keyPrefixContextKey carries the public half of the API key that a request
@@ -165,25 +178,26 @@ func consume(c Consumer, cnt *counters, req *coltracev1.ExportTraceServiceReques
 type consumeResult struct {
 	rejected int64
 	accepted int
-	services []string
+	services []ServiceRef
 }
 
 // servicesIn lists the distinct services a batch named, in the order they
 // first appear. The order is stable so a test can assert on it, and the count
 // is small: a batch carries one service in the common case and a handful when
 // it comes from a shared collector.
-func servicesIn(spans []model.Span) []string {
-	seen := make(map[string]struct{}, 4)
-	services := make([]string, 0, 4)
+func servicesIn(spans []model.Span) []ServiceRef {
+	seen := make(map[ServiceRef]struct{}, 4)
+	services := make([]ServiceRef, 0, 4)
 	for _, span := range spans {
 		if span.ServiceName == "" {
 			continue
 		}
-		if _, ok := seen[span.ServiceName]; ok {
+		ref := ServiceRef{Name: span.ServiceName, Environment: span.DeploymentEnv}
+		if _, ok := seen[ref]; ok {
 			continue
 		}
-		seen[span.ServiceName] = struct{}{}
-		services = append(services, span.ServiceName)
+		seen[ref] = struct{}{}
+		services = append(services, ref)
 	}
 	return services
 }

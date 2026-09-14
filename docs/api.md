@@ -196,6 +196,14 @@ knows — display name, owning team, tier 0–5, repository and runbook. `?env`
 filters the list, and both are scoped like every other read, so a service
 outside the caller's scope is a 404 rather than a 403.
 
+The discovered half is written by the collector, from the same buffer that
+counts ingest outcomes: a service appears within a flush of its first span, log
+record or metric point, keyed by the name and the environment its resource
+declared — a resource that declares no `deployment.environment` lands in
+`production`, which is what a reference without one has always meant here. Only
+`first_seen_at` and `last_seen_at` are written by discovery, so an operator's
+description of a service survives every later sighting.
+
 ### `GET /api/v1/setup/targets` — `services:read`
 
 Every way to connect a service: Go, Node.js, Python, Java, .NET, PHP, Ruby,

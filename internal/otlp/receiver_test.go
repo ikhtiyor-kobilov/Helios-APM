@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	coltracev1 "go.opentelemetry.io/proto/otlp/collector/trace/v1"
+	commonv1 "go.opentelemetry.io/proto/otlp/common/v1"
 	tracev1 "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -360,5 +361,50 @@ func TestGRPCReceiver_EmptyRequestIsAccepted(t *testing.T) {
 	}
 	if consumer.count() != 0 {
 		t.Errorf("consumer received %d spans from an empty request", consumer.count())
+	}
+}
+
+// fakeObserver records what the receiver reported about each request.
+type fakeObserver struct {
+	mu       sync.Mutex
+	accepted [][]ServiceRef
+}
+
+func (o *fakeObserver) IngestAccepted(_ string, services []ServiceRef, _ int) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.accepted = append(o.accepted, services)
+}
+
+func (o *fakeObserver) IngestRejected(string, string) {}
+
+func (o *fakeObserver) last() []ServiceRef {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if len(o.accepted) == 0 {
+		return nil
+	}
+	return o.accepted[len(o.accepted)-1]
+}
+
+func TestHTTPHandler_ReportsTheEnvironmentBesideTheServiceName(t *testing.T) {
+	consumer := &captureConsumer{}
+	observer := &fakeObserver{}
+	handler := NewHTTPHandler(ReceiverOptions{Consumer: consumer, Observer: observer})
+
+	req := &coltracev1.ExportTraceServiceRequest{ResourceSpans: resourceSpans(
+		[]*commonv1.KeyValue{
+			strAttr("service.name", "checkout"),
+			strAttr("deployment.environment", "staging"),
+		}, basicSpan())}
+
+	if w := postProtobuf(t, handler, req); w.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", w.Code, w.Body.String())
+	}
+
+	got := observer.last()
+	want := []ServiceRef{{Name: "checkout", Environment: "staging"}}
+	if len(got) != len(want) || got[0] != want[0] {
+		t.Errorf("observer was told %+v, want %+v: a service is one name in one environment", got, want)
 	}
 }
