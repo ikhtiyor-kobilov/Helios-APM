@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 
-import { HEALTH_LABEL, HEALTH_VAR } from '../lib/health'
+import { HEALTH_KEY, HEALTH_VAR } from '../lib/health'
+import { useT } from '../i18n/I18nProvider'
 import type { Health } from '../lib/health'
 import './primitives.css'
 
@@ -41,25 +42,28 @@ export function Panel({
 /* --- health --------------------------------------------------------------- */
 
 export function StatusDot({ health, title }: { health: Health; title?: string }) {
+  const t = useT()
+  const label = t(HEALTH_KEY[health])
   return (
     <span
       className={`status-dot status-${health}`}
       style={{ '--dot': HEALTH_VAR[health] } as CSSProperties}
-      title={title ?? HEALTH_LABEL[health]}
+      title={title ?? label}
       role="img"
-      aria-label={HEALTH_LABEL[health]}
+      aria-label={label}
     />
   )
 }
 
 export function HealthBadge({ health }: { health: Health }) {
+  const t = useT()
   return (
     <span
       className={`badge badge-${health}`}
       style={{ '--tone': HEALTH_VAR[health] } as CSSProperties}
     >
       <StatusDot health={health} />
-      {HEALTH_LABEL[health]}
+      {t(HEALTH_KEY[health])}
     </span>
   )
 }

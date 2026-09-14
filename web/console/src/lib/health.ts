@@ -42,12 +42,16 @@ export const HEALTH_RANK: Record<Health, number> = {
   idle: 0,
 }
 
-export const HEALTH_LABEL: Record<Health, string> = {
-  critical: 'Critical',
-  error: 'Failing',
-  warn: 'Degraded',
-  ok: 'Healthy',
-  idle: 'No traffic',
+/* Catalogue keys, not English. These five words are on every rollup in the
+   console — the badge, the dot, the map legend, the map's live region — and
+   an English constant here was five untranslatable strings sitting under
+   everything else that had been translated. */
+export const HEALTH_KEY: Record<Health, string> = {
+  critical: 'health.critical',
+  error: 'health.error',
+  warn: 'health.warn',
+  ok: 'health.ok',
+  idle: 'health.idle',
 }
 
 /** The CSS custom property that carries each level's hue, so a component can

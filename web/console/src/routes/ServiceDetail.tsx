@@ -6,6 +6,7 @@ import type { Dependency, OperationSummary, REDSeries, ServiceDetail as ServiceD
 import { ApiError } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useQueryState, useWindowResolver } from '../state/query'
+import { useT } from '../i18n/I18nProvider'
 import { TimeSeriesChart } from '../charts/TimeSeriesChart'
 import type { ChartMarker } from '../charts/TimeSeriesChart'
 import { RootCausePanel } from '../rca/RootCausePanel'
@@ -40,6 +41,7 @@ const LATENCY = 'var(--plasma-500)'
 const ERRORS = 'var(--error)'
 
 export function ServiceDetail() {
+  const t = useT()
   const { name = '' } = useParams()
   const { search } = useLocation()
   const resolveWindow = useWindowResolver()
@@ -112,8 +114,8 @@ export function ServiceDetail() {
         {missing ? (
           <Panel>
             <EmptyState
-              title={`No spans from ${name} in this window`}
-              hint="The service may have been idle, or the window may predate it. Widen the window or clear the environment filter."
+              title={t('service.empty.title', { name })}
+              hint={t('service.empty.hint')}
             />
           </Panel>
         ) : (
@@ -139,19 +141,21 @@ export function ServiceDetail() {
             {(detail.data?.versions ?? []).map((version) => (
               <Pill key={version}>{version}</Pill>
             ))}
-            {detail.data && <span>last span {formatRelative(detail.data.last_seen)}</span>}
+            {detail.data && (
+              <span>{t('service.lastSpan', { when: formatRelative(detail.data.last_seen) })}</span>
+            )}
           </>
         }
         actions={
           <>
             <Link className="button" to={{ pathname: '/map', search: withParam(search, 'service', name) }}>
-              On the map
+              {t('service.onMap')}
             </Link>
             <Link className="button" to={{ pathname: '/traces', search: withParam(search, 'service', name) }}>
-              Its traces
+              {t('service.itsTraces')}
             </Link>
             <Link className="button" to={{ pathname: '/changes', search: withParam(search, 'service', name) }}>
-              What changed
+              {t('service.whatChanged')}
             </Link>
           </>
         }
@@ -159,17 +163,25 @@ export function ServiceDetail() {
 
       {detail.loading ? (
         <Panel>
-          <Spinner label={`Loading ${name}`} />
+          <Spinner label={t('service.loading', { name })} />
         </Panel>
       ) : (
         <>
           <div className="stat-row">
-            <Stat label="Calls" value={formatCount(detail.data?.calls ?? 0)} hint="in this window" />
-            <Stat label="Rate" value={formatRate(detail.data?.calls_per_sec ?? 0)} hint="server spans" />
             <Stat
-              label="Error rate"
+              label={t('service.stat.calls')}
+              value={formatCount(detail.data?.calls ?? 0)}
+              hint={t('service.stat.inWindow')}
+            />
+            <Stat
+              label={t('service.stat.rate')}
+              value={formatRate(detail.data?.calls_per_sec ?? 0)}
+              hint={t('service.stat.serverSpans')}
+            />
+            <Stat
+              label={t('service.stat.errorRate')}
               value={formatPercent(detail.data?.error_rate ?? 0)}
-              hint={`${formatCount(detail.data?.errors ?? 0)} failed calls`}
+              hint={t('service.stat.failed', { count: formatCount(detail.data?.errors ?? 0) })}
               tone={health}
             />
             <Stat
@@ -184,40 +196,52 @@ export function ServiceDetail() {
           <RootCausePanel service={name} />
 
           <div className="chart-grid-2">
-            <Panel title="Throughput" subtitle="Calls per second, server spans">
+            <Panel title={t('service.throughput')} subtitle={t('service.throughput.hint')}>
               <ChartBody resource={series}>
                 <TimeSeriesChart
-                  label={`Calls per second for ${name}`}
+                  label={t('service.chart.rateLabel', { name })}
                   timestamps={chart.timestamps}
                   markers={markers}
                   format={formatRate}
                   series={[
-                    { id: 'rate', label: 'Calls/s', values: chart.rate, color: THROUGHPUT, kind: 'area' },
+                    {
+                      id: 'rate',
+                      label: t('service.chart.rate'),
+                      values: chart.rate,
+                      color: THROUGHPUT,
+                      kind: 'area',
+                    },
                   ]}
                 />
               </ChartBody>
             </Panel>
 
-            <Panel title="Errors" subtitle="Share of calls that failed">
+            <Panel title={t('service.errors')} subtitle={t('service.errors.hint')}>
               <ChartBody resource={series}>
                 <TimeSeriesChart
-                  label={`Error rate for ${name}`}
+                  label={t('service.chart.errorLabel', { name })}
                   timestamps={chart.timestamps}
                   markers={markers}
                   format={formatPercent}
-                  reference={{ value: HEALTH_THRESHOLDS.warn, label: 'degraded' }}
+                  reference={{ value: HEALTH_THRESHOLDS.warn, label: t('service.degraded') }}
                   series={[
-                    { id: 'errors', label: 'Error rate', values: chart.errorRate, color: ERRORS, kind: 'area' },
+                    {
+                      id: 'errors',
+                      label: t('service.stat.errorRate'),
+                      values: chart.errorRate,
+                      color: ERRORS,
+                      kind: 'area',
+                    },
                   ]}
                 />
               </ChartBody>
             </Panel>
           </div>
 
-          <Panel title="Latency" subtitle="p50 to p99, with the median read against the band">
+          <Panel title={t('service.latency')} subtitle={t('service.latency.hint')}>
             <ChartBody resource={series}>
               <TimeSeriesChart
-                label={`Latency percentiles for ${name}`}
+                label={t('service.chart.latencyLabel', { name })}
                 height={200}
                 timestamps={chart.timestamps}
                 markers={markers}
@@ -237,13 +261,13 @@ export function ServiceDetail() {
               reader finds out which spans and what they have in common. */}
           <LatencyPanel service={name} />
 
-          <Panel title="Operations" subtitle="What this service was asked to do" flush>
+          <Panel title={t('service.operations')} subtitle={t('service.operations.hint')} flush>
             {operations.length === 0 ? (
-              <EmptyState title="No operations in this window" />
+              <EmptyState title={t('service.operations.empty')} />
             ) : (
               <DataTable
-                caption={`Operations of ${name} with their rollup`}
-                columns={operationColumns}
+                caption={t('service.operations.caption', { name })}
+                columns={operationColumns(t)}
                 rows={operations}
                 rowKey={(row) => `${row.kind}:${row.name}`}
                 initialSort={{ key: 'calls', direction: 'desc' }}
@@ -252,11 +276,23 @@ export function ServiceDetail() {
           </Panel>
 
           <div className="chart-grid-2">
-            <Panel title="Callers" subtitle="Services that called this one" flush>
-              <DependencyTable rows={upstreams} search={search} empty="Nothing called this service." />
+            <Panel title={t('service.callers')} subtitle={t('service.callers.hint')} flush>
+              <DependencyTable
+                rows={upstreams}
+                search={search}
+                empty={t('service.callers.empty')}
+              />
             </Panel>
-            <Panel title="Dependencies" subtitle="What this service called" flush>
-              <DependencyTable rows={downstreams} search={search} empty="This service called nothing." />
+            <Panel
+              title={t('service.dependencies')}
+              subtitle={t('service.dependencies.hint')}
+              flush
+            >
+              <DependencyTable
+                rows={downstreams}
+                search={search}
+                empty={t('service.dependencies.empty')}
+              />
             </Panel>
           </div>
         </>
@@ -273,18 +309,22 @@ function ChartBody({
   resource: { loading: boolean; error: Error | null; reload: () => void; data: REDSeries | null }
   children: React.ReactNode
 }) {
-  if (resource.loading) return <Spinner label="Loading series" />
+  const t = useT()
+  if (resource.loading) return <Spinner label={t('series.loading')} />
   if (resource.error) return <ErrorState error={resource.error} onRetry={resource.reload} />
   if ((resource.data?.points.length ?? 0) === 0) {
-    return <EmptyState title="No buckets in this window" hint="Widen the window to get a series." />
+    return <EmptyState title={t('series.empty.title')} hint={t('series.empty.hint')} />
   }
   return <>{children}</>
 }
 
-const operationColumns: Column<OperationSummary>[] = [
+/* A function of `t` rather than a module constant: the headers are strings
+   the reader has chosen a language for, and a constant is built once at import
+   time when no locale has been resolved yet. */
+const operationColumns = (t: (key: string) => string): Column<OperationSummary>[] => [
   {
     key: 'name',
-    header: 'Operation',
+    header: t('column.operation'),
     compare: (a, b) => a.name.localeCompare(b.name),
     render: (row) => (
       <span className="cell-service">
@@ -295,7 +335,7 @@ const operationColumns: Column<OperationSummary>[] = [
   },
   {
     key: 'calls',
-    header: 'Calls',
+    header: t('service.stat.calls'),
     numeric: true,
     align: 'right',
     compare: (a, b) => a.calls - b.calls,
@@ -303,7 +343,7 @@ const operationColumns: Column<OperationSummary>[] = [
   },
   {
     key: 'errors',
-    header: 'Errors',
+    header: t('service.errors'),
     numeric: true,
     align: 'right',
     compare: (a, b) => a.error_rate - b.error_rate,
@@ -338,12 +378,13 @@ function DependencyTable({
   search: string
   empty: string
 }) {
+  const t = useT()
   if (rows.length === 0) return <EmptyState title={empty} />
 
   const columns: Column<Dependency>[] = [
     {
       key: 'service',
-      header: 'Service',
+      header: t('common.service'),
       compare: (a, b) => a.service.localeCompare(b.service),
       render: (row) => (
         <span className="cell-service">
@@ -356,7 +397,7 @@ function DependencyTable({
     },
     {
       key: 'calls',
-      header: 'Calls',
+      header: t('service.stat.calls'),
       numeric: true,
       align: 'right',
       compare: (a, b) => a.calls - b.calls,
@@ -364,7 +405,7 @@ function DependencyTable({
     },
     {
       key: 'errors',
-      header: 'Errors',
+      header: t('service.errors'),
       numeric: true,
       align: 'right',
       compare: (a, b) => a.error_rate - b.error_rate,
@@ -384,7 +425,7 @@ function DependencyTable({
 
   return (
     <DataTable
-      caption="Neighbouring services with their rollup"
+      caption={t('service.neighbours.caption')}
       columns={columns}
       rows={rows}
       rowKey={(row) => `${row.service}:${row.connection_type}`}
