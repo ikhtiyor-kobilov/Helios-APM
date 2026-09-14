@@ -9,6 +9,7 @@ import { ServiceMapCanvas } from '../map/ServiceMapCanvas'
 import { EmptyState, ErrorState, Spinner } from '../ui/primitives'
 import { focusTopology } from './investigation'
 import '../routes/map.css'
+import { useT } from '../i18n/I18nProvider'
 
 /*
  * Focus mode: the service map with everything the incident is not touching
@@ -31,6 +32,7 @@ export interface FocusMapProps {
 }
 
 export function FocusMap({ range, env, focus, cause }: FocusMapProps) {
+  const t = useT()
   const [selected, setSelected] = useState<string | null>(cause ?? null)
 
   const topology = useResource<Topology>(
@@ -61,13 +63,13 @@ export function FocusMap({ range, env, focus, cause }: FocusMapProps) {
     [shape],
   )
 
-  if (topology.loading) return <Spinner label="Reading the graph" />
+  if (topology.loading) return <Spinner label={t('focusMap.loading')} />
   if (topology.error) return <ErrorState error={topology.error} onRetry={topology.reload} />
   if (!model || model.order.length === 0) {
     return (
       <EmptyState
-        title="Nothing to focus on"
-        hint="The incident's services were not seen calling anything in this window."
+        title={t('focusMap.empty.title')}
+        hint={t('focusMap.empty.hint')}
       />
     )
   }
