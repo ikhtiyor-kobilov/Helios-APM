@@ -21,6 +21,14 @@ func (s *Server) instanceRoutes(mux *http.ServeMux) {
 	if s.registry != nil {
 		s.route(mux, http.MethodGet, "/api/v1/registry", auth.PermServicesRead, s.handleRegistry)
 		s.route(mux, http.MethodPut, "/api/v1/registry/{name}", auth.PermServicesWrite, s.handlePutRegistryEntry)
+		// DELETE retires; it does not delete. The name is the HTTP one for
+		// "take this out of the collection", which is exactly what it does —
+		// the collection being the list of services this instance watches.
+		s.route(mux, http.MethodDelete, "/api/v1/registry/{name}", auth.PermServicesWrite, s.handleRetireRegistryEntry)
+		s.route(mux, http.MethodPost, "/api/v1/registry/{name}/restore", auth.PermServicesWrite, s.handleRestoreRegistryEntry)
+		if s.purge != nil {
+			s.route(mux, http.MethodPost, "/api/v1/registry/{name}/purge", auth.PermServicesPurge, s.handlePurgeService)
+		}
 	}
 }
 
@@ -153,6 +161,20 @@ func (s *Server) handleRegistry(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
+	// Retired services are left out unless they are asked for. The default is
+	// what every other screen wants — the services this instance watches — and
+	// the flag is for the one screen that manages retirement and therefore has
+	// to see what it has retired.
+	if r.URL.Query().Get("include_retired") == "" {
+		live := make([]model.ServiceRegistryEntry, 0, len(entries))
+		for _, entry := range entries {
+			if entry.RetiredAt == nil {
+				live = append(live, entry)
+			}
+		}
+		entries = live
+	}
+
 	// Scoped like every other read: a user in teams mode sees registry rows
 	// for the services they may see and learns nothing about the others.
 	allowed := principal(r).AllowedServices()
@@ -205,5 +227,111 @@ func (s *Server) handlePutRegistryEntry(w http.ResponseWriter, r *http.Request) 
 		return err
 	}
 	writeJSON(w, http.StatusOK, entry)
+	return nil
+}
+
+// --- the service lifecycle ----------------------------------------------------
+//
+// Three endpoints for two decisions. Retire and restore are the same decision
+// in both directions and share a permission; purge is a different one and does
+// not.
+
+func (s *Server) handleRetireRegistryEntry(w http.ResponseWriter, r *http.Request) error {
+	return s.setRetired(w, r, true)
+}
+
+func (s *Server) handleRestoreRegistryEntry(w http.ResponseWriter, r *http.Request) error {
+	return s.setRetired(w, r, false)
+}
+
+func (s *Server) setRetired(w http.ResponseWriter, r *http.Request, retired bool) error {
+	name := r.PathValue("name")
+	if err := requireServiceInScope(r, name); err != nil {
+		return err
+	}
+
+	entry, err := s.registry.SetRegistryRetired(r.Context(), name, r.URL.Query().Get("env"), retired)
+	switch {
+	case errors.Is(err, model.ErrNotFound):
+		// Deliberately not an upsert: retiring a name nobody has seen would
+		// create the row it claims to be removing.
+		return notFound("no service named %q is in the registry", name)
+	case errors.Is(err, model.ErrInvalid):
+		return badRequest("%s", err.Error())
+	case err != nil:
+		return err
+	}
+
+	writeJSON(w, http.StatusOK, entry)
+	return nil
+}
+
+type purgeRequest struct {
+	Environment string `json:"environment"`
+	// Confirm must repeat the service name. A purge is reached from a table of
+	// services that all look alike, and the row under the pointer is not always
+	// the row in the operator's head.
+	Confirm string `json:"confirm"`
+}
+
+type purgeResponse struct {
+	Service     string `json:"service"`
+	Environment string `json:"environment"`
+	// Purged names the tables a delete was issued against. The deletes are
+	// ClickHouse mutations, which run in the background, so this is what was
+	// asked rather than what is already gone — the same distinction the
+	// retention response draws.
+	Purged  []string `json:"purged"`
+	Pending bool     `json:"pending"`
+}
+
+// handlePurgeService deletes a retired service's telemetry and then its row.
+//
+// The order matters. Telemetry first, because a failed mutation leaves a row
+// that still says what is being deleted and can be retried; the row last,
+// because deleting it first would leave data nothing in the console names.
+func (s *Server) handlePurgeService(w http.ResponseWriter, r *http.Request) error {
+	name := r.PathValue("name")
+	if err := requireServiceInScope(r, name); err != nil {
+		return err
+	}
+
+	var req purgeRequest
+	if err := decodeJSON(w, r, &req); err != nil {
+		return err
+	}
+	if req.Confirm != name {
+		return badRequest("to purge %q, confirm has to repeat it exactly", name)
+	}
+
+	entry, err := s.registry.RegistryEntry(r.Context(), name, req.Environment)
+	switch {
+	case errors.Is(err, model.ErrNotFound):
+		return notFound("no service named %q is in the registry", name)
+	case err != nil:
+		return err
+	}
+	if entry.RetiredAt == nil {
+		// The interlock. Nothing is deleted by the same click that decided to
+		// delete it: a service has to have been retired, and seen to be retired,
+		// first.
+		return conflict("%q has to be retired before it can be purged", name)
+	}
+
+	purged, err := s.purge.PurgeService(r.Context(), entry.Service, entry.Environment)
+	if err != nil {
+		return err
+	}
+	if err := s.registry.DeleteRegistryEntry(r.Context(), entry.Service, entry.Environment); err != nil &&
+		!errors.Is(err, model.ErrNotFound) {
+		return err
+	}
+
+	writeJSON(w, http.StatusOK, purgeResponse{
+		Service:     entry.Service,
+		Environment: entry.Environment,
+		Purged:      purged,
+		Pending:     true,
+	})
 	return nil
 }

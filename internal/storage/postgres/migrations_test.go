@@ -278,3 +278,24 @@ func TestMigrations_IngestQuotasArePresent(t *testing.T) {
 		t.Error("migration 011 does not allow the quota_rejected outcome")
 	}
 }
+
+func TestMigrations_ServiceLifecycleIsPresent(t *testing.T) {
+	var found string
+	for _, m := range parsedMigrations(t) {
+		if m.Version == 12 {
+			found = strings.Join(m.Statements, ";\n")
+			break
+		}
+	}
+	if found == "" {
+		t.Fatal("migration 012 is missing: without retired_at a service can be discovered but never removed")
+	}
+	if !strings.Contains(found, "retired_at") {
+		t.Error("migration 012 does not add service_registry.retired_at")
+	}
+	// A partial index, because listing the live services is the common read and
+	// "what has been retired" is the rare one.
+	if !strings.Contains(found, "WHERE retired_at IS NULL") {
+		t.Error("migration 012 indexes every row rather than the live ones")
+	}
+}

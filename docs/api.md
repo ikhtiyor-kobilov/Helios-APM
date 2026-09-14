@@ -204,6 +204,54 @@ declared — a resource that declares no `deployment.environment` lands in
 `first_seen_at` and `last_seen_at` are written by discovery, so an operator's
 description of a service survives every later sighting.
 
+`?include_retired=1` adds the services somebody has taken out of the console.
+Without it they are left out, which is what every screen but the registry
+itself wants.
+
+### `DELETE /api/v1/registry/{name}` — `services:write`
+
+Retires a service: hides it from the registry, from `GET /api/v1/services` and
+so from the overview, and deletes nothing. `?env` picks the environment, and a
+name the registry has never seen is a 404 rather than a row created in order to
+be removed. The response is the entry, now carrying `retired_at`.
+
+Discovery does not undo it. A retired service that is still sending stays
+retired and its `last_seen_at` keeps moving, so the console can say "retired,
+and still sending" instead of quietly disagreeing with itself.
+
+### `POST /api/v1/registry/{name}/restore` — `services:write`
+
+Clears `retired_at`. The row comes back exactly as it was; retirement holds no
+state of its own beyond the timestamp.
+
+### `POST /api/v1/registry/{name}/purge` — `services:purge`
+
+`{"environment": "production", "confirm": "checkout"}`
+
+Deletes every span, trace index row, log line, log pattern, metric point,
+metric series, profile, service operation rollup, edge and SLO event the
+service produced, and then the registry row itself along with the team scoping
+that pointed at it.
+
+Three interlocks, and each is a different status:
+
+- `services:purge` is held by admin and owner alone. It is on no API key scope
+  at all — deleting a service's history is not a decision a key left in a CI
+  job should make.
+- The service must already be retired: a purge before one is a **409**. Nothing
+  is deleted by the same click that decided to delete it.
+- `confirm` must repeat the service name exactly, or **400**.
+
+The deletes are ClickHouse mutations and run in the background, so the response
+names the tables a delete was *issued* against, under `purged`, with
+`"pending": true`. Rows go when the merges say they do.
+
+Two things survive on purpose: a trace the service shared with another service
+keeps its index row, since deleting by "this trace touched checkout" would take
+the other service's trace with it; and alert rules, SLOs and past incidents
+naming the service are records of things that happened, and are removed from
+their own screens.
+
 ### `GET /api/v1/setup/targets` — `services:read`
 
 Every way to connect a service: Go, Node.js, Python, Java, .NET, PHP, Ruby,

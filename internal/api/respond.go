@@ -25,6 +25,7 @@ type errorDetail struct {
 const (
 	codeBadRequest       = "bad_request"
 	codeNotFound         = "not_found"
+	codeConflict         = "conflict"
 	codeMethodNotAllowed = "method_not_allowed"
 	codeUnavailable      = "unavailable"
 	codeInternal         = "internal"
@@ -46,6 +47,13 @@ func badRequest(format string, args ...any) *httpError {
 
 func notFound(format string, args ...any) *httpError {
 	return &httpError{status: http.StatusNotFound, code: codeNotFound, message: fmt.Sprintf(format, args...)}
+}
+
+// conflict is for a request that is well formed and refused by the state it
+// arrived at — a purge before the service was retired, not a purge spelled
+// wrong. The two are different answers and a caller acts on them differently.
+func conflict(format string, args ...any) *httpError {
+	return &httpError{status: http.StatusConflict, code: codeConflict, message: fmt.Sprintf(format, args...)}
 }
 
 // writeJSON sends a value as the whole response body.

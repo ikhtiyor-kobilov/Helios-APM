@@ -17,7 +17,7 @@ import (
 // API owns the rest, and neither writes the other's.
 
 const registryColumns = `id, service_name, deployment_env, display_name, team, tier,
-	repository_url, runbook_url, first_seen_at, last_seen_at`
+	repository_url, runbook_url, first_seen_at, last_seen_at, retired_at`
 
 // RegistryStore reads and writes service_registry.
 type RegistryStore struct {
@@ -28,6 +28,11 @@ func NewRegistryStore(c *Client) *RegistryStore { return &RegistryStore{client: 
 
 // Registry lists every known service, most recently seen first. An empty
 // environment means every environment.
+//
+// Retired rows are included, carrying the timestamp that says so. Hiding them
+// here would put the decision in the wrong place: the console filters them out
+// of a list a person reads, while the investigation engine wants a service's
+// owner and runbook whether or not somebody has since retired it.
 func (s *RegistryStore) Registry(ctx context.Context, environment string) ([]model.ServiceRegistryEntry, error) {
 	b := &binder{}
 	if environment != "" {
@@ -75,6 +80,11 @@ func (s *RegistryStore) ObserveService(ctx context.Context, service, environment
 		at = time.Now().UTC()
 	}
 
+	// retired_at is deliberately not cleared here. A service that was retired
+	// and is still sending stays retired — otherwise a decommissioned pod that
+	// takes a week to drain would undo the decision every minute — but its
+	// last_seen_at keeps moving, which is what lets the console say "retired,
+	// and still sending" instead of quietly disagreeing with itself.
 	if _, err := s.client.Pool.Exec(ctx, `
 INSERT INTO service_registry (service_name, deployment_env, first_seen_at, last_seen_at)
 VALUES ($1, $2, $3, $3)
@@ -117,10 +127,115 @@ RETURNING `+registryColumns,
 	return scanRegistryEntry(row)
 }
 
+// SetRegistryRetired takes a service out of the console, or puts it back.
+//
+// Retiring is a flag and nothing more: no telemetry is touched, no rule is
+// disabled, and clearing it restores exactly the row that was there. That is
+// what makes it the safe half of the pair — the destructive half is
+// DeleteRegistryEntry, and it is reached through a different permission.
+func (s *RegistryStore) SetRegistryRetired(ctx context.Context, service, environment string, retired bool) (model.ServiceRegistryEntry, error) {
+	ref := auth.ServiceRef{Name: service, Environment: environment}.Normalized()
+	if ref.Name == "" {
+		return model.ServiceRegistryEntry{}, fmt.Errorf("%w: a registry entry needs a service name", model.ErrInvalid)
+	}
+
+	var at *time.Time
+	if retired {
+		now := time.Now().UTC()
+		at = &now
+	}
+
+	// Not an upsert. Retiring a service nobody has ever seen would create the
+	// row it claims to be removing.
+	row := s.client.Pool.QueryRow(ctx, `
+UPDATE service_registry SET retired_at = $3
+WHERE service_name = $1 AND deployment_env = $2
+RETURNING `+registryColumns, ref.Name, ref.Environment, at)
+
+	return scanRegistryEntry(row)
+}
+
+// DeleteRegistryEntry removes the row itself, and the team scoping that pointed
+// at it.
+//
+// This is the last step of a purge, after the telemetry is gone. The scoping
+// rows go with it because a team_services row naming a service that no longer
+// exists is a grant nobody can see and nobody can revoke; everything else that
+// mentions the service — an alert rule, an SLO, a past incident — is a record
+// of something that happened and is left for its own screen to remove.
+func (s *RegistryStore) DeleteRegistryEntry(ctx context.Context, service, environment string) error {
+	ref := auth.ServiceRef{Name: service, Environment: environment}.Normalized()
+	if ref.Name == "" {
+		return fmt.Errorf("%w: a registry entry needs a service name", model.ErrInvalid)
+	}
+
+	tx, err := s.client.Pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("delete registry entry: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	if _, err := tx.Exec(ctx,
+		"DELETE FROM team_services WHERE service_name = $1 AND deployment_env = $2",
+		ref.Name, ref.Environment); err != nil {
+		return fmt.Errorf("delete team scoping for %s: %w", ref.Name, err)
+	}
+
+	tag, err := tx.Exec(ctx,
+		"DELETE FROM service_registry WHERE service_name = $1 AND deployment_env = $2",
+		ref.Name, ref.Environment)
+	if err != nil {
+		return fmt.Errorf("delete registry entry %s: %w", ref.Name, err)
+	}
+	if tag.RowsAffected() == 0 {
+		return model.ErrNotFound
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("delete registry entry %s: %w", ref.Name, err)
+	}
+	return nil
+}
+
+// RetiredServices names the services that should not appear in a list of what
+// this instance is watching.
+//
+// It is a separate, narrow read because the caller is the telemetry side: the
+// services list is built from ClickHouse, which knows nothing about a decision
+// recorded in Postgres, and pulling whole registry rows to learn eleven names
+// would put the control plane in the path of every overview.
+func (s *RegistryStore) RetiredServices(ctx context.Context, environment string) ([]string, error) {
+	// Written out rather than built with a binder: `retired_at IS NOT NULL`
+	// takes no argument, and a binder clause always consumes one — it would
+	// leave a nil in the argument list that nothing binds.
+	sql := "SELECT service_name FROM service_registry WHERE retired_at IS NOT NULL"
+	args := []any{}
+	if environment != "" {
+		sql += " AND deployment_env = $1"
+		args = append(args, environment)
+	}
+
+	rows, err := s.client.Pool.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, fmt.Errorf("list retired services: %w", err)
+	}
+	defer rows.Close()
+
+	names := make([]string, 0, 8)
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, fmt.Errorf("scan retired service: %w", err)
+		}
+		names = append(names, name)
+	}
+	return names, rows.Err()
+}
+
 func scanRegistryEntry(row scanner) (model.ServiceRegistryEntry, error) {
 	var e model.ServiceRegistryEntry
 	err := row.Scan(&e.ID, &e.Service, &e.Environment, &e.DisplayName, &e.Team, &e.Tier,
-		&e.RepositoryURL, &e.RunbookURL, &e.FirstSeenAt, &e.LastSeenAt)
+		&e.RepositoryURL, &e.RunbookURL, &e.FirstSeenAt, &e.LastSeenAt, &e.RetiredAt)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return model.ServiceRegistryEntry{}, model.ErrNotFound

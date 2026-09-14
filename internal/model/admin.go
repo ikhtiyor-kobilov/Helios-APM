@@ -24,6 +24,15 @@ type ServiceRegistryEntry struct {
 	RunbookURL    string    `json:"runbook_url"`
 	FirstSeenAt   time.Time `json:"first_seen_at"`
 	LastSeenAt    time.Time `json:"last_seen_at"`
+	// RetiredAt is when somebody took this service out of the console. Nil is
+	// the normal case, and a pointer rather than a zero time because "never
+	// retired" and "retired at the zero hour" are different answers and JSON
+	// renders the second as a real date.
+	//
+	// A retired row keeps everything else it had, including a last_seen_at that
+	// carries on moving if the service is still sending. That pairing — retired
+	// but still talking — is the one the console has to show rather than hide.
+	RetiredAt *time.Time `json:"retired_at,omitempty"`
 }
 
 // RegistryPatch edits the human half. Nil fields are left alone, so a form that

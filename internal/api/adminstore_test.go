@@ -90,6 +90,67 @@ func (m *memoryRegistry) UpdateRegistryEntry(_ context.Context, service, environ
 	return e, nil
 }
 
+func (m *memoryRegistry) SetRegistryRetired(_ context.Context, service, environment string, retired bool) (model.ServiceRegistryEntry, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	key := registryKey(service, environment)
+	e, ok := m.entries[key]
+	if !ok {
+		return model.ServiceRegistryEntry{}, model.ErrNotFound
+	}
+	if retired {
+		at := time.Now().UTC()
+		e.RetiredAt = &at
+	} else {
+		e.RetiredAt = nil
+	}
+	m.entries[key] = e
+	return e, nil
+}
+
+func (m *memoryRegistry) DeleteRegistryEntry(_ context.Context, service, environment string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	key := registryKey(service, environment)
+	if _, ok := m.entries[key]; !ok {
+		return model.ErrNotFound
+	}
+	delete(m.entries, key)
+	return nil
+}
+
+func (m *memoryRegistry) RetiredServices(_ context.Context, environment string) ([]string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	names := make([]string, 0, len(m.entries))
+	for _, e := range m.entries {
+		if e.RetiredAt == nil || (environment != "" && e.Environment != environment) {
+			continue
+		}
+		names = append(names, e.Service)
+	}
+	return names, nil
+}
+
+// fakePurger records what a purge asked for. The statements themselves are
+// asserted in the ClickHouse package; what matters here is that the API reaches
+// the purger at all, and only after the interlocks.
+type fakePurger struct {
+	mu    sync.Mutex
+	calls []string
+}
+
+func (f *fakePurger) PurgeService(_ context.Context, service, environment string) ([]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, service+"|"+environment)
+	return f.PurgeTables(), nil
+}
+
+func (f *fakePurger) PurgeTables() []string {
+	return []string{"spans", "trace_index", "logs", "metrics", "profiles"}
+}
+
 type memorySettings struct {
 	mu        sync.Mutex
 	settings  model.InstanceSettings

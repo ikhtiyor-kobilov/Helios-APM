@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/helios-io/helios/internal/auth"
@@ -201,4 +202,199 @@ func TestRegistry_IsScopedToWhatTheCallerMaySee(t *testing.T) {
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want 404", rec.Code)
 	}
+}
+
+/*
+ * The service lifecycle: retire, restore, purge.
+ *
+ * Retiring is reversible and an editor may do it. Purging is not and an editor
+ * may not — these tests are as much about the second half of each sentence as
+ * the first.
+ */
+
+func retire(t *testing.T, h *authHarness, token, csrf, name string) *httptest.ResponseRecorder {
+	t.Helper()
+	return request(t, h.handler, http.MethodDelete, "/api/v1/registry/"+name, "", withSession(token, csrf))
+}
+
+// seedRegistry puts a service in the registry the way telemetry would.
+func seedRegistry(t *testing.T, h *authHarness, token, csrf, name string) {
+	t.Helper()
+	rec := request(t, h.handler, http.MethodPut, "/api/v1/registry/"+name,
+		`{"team":"Payments"}`, withSession(token, csrf))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("seed %s = %d, body = %s", name, rec.Code, rec.Body)
+	}
+}
+
+func listRegistry(t *testing.T, h *authHarness, token, csrf, query string) []model.ServiceRegistryEntry {
+	t.Helper()
+	rec := request(t, h.handler, http.MethodGet, "/api/v1/registry"+query, "", withSession(token, csrf))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("list = %d, body = %s", rec.Code, rec.Body)
+	}
+	var list struct {
+		Services []model.ServiceRegistryEntry `json:"services"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	return list.Services
+}
+
+func TestRegistry_RetireHidesTheServiceAndRestoreBringsItBack(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "editor@example.com", auth.RoleEditor)
+	seedRegistry(t, h, token, csrf, "checkout")
+
+	rec := retire(t, h, token, csrf, "checkout")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("retire = %d, body = %s", rec.Code, rec.Body)
+	}
+	var entry model.ServiceRegistryEntry
+	if err := json.Unmarshal(rec.Body.Bytes(), &entry); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if entry.RetiredAt == nil {
+		t.Fatal("the response does not say when the service was retired")
+	}
+
+	if services := listRegistry(t, h, token, csrf, ""); len(services) != 0 {
+		t.Fatalf("a retired service is still listed: %+v", services)
+	}
+	// It is hidden, not gone: the screen that manages retirement has to be able
+	// to see what it has retired.
+	retired := listRegistry(t, h, token, csrf, "?include_retired=1")
+	if len(retired) != 1 || retired[0].RetiredAt == nil {
+		t.Fatalf("include_retired = %+v", retired)
+	}
+
+	rec = request(t, h.handler, http.MethodPost, "/api/v1/registry/checkout/restore", "", withSession(token, csrf))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("restore = %d, body = %s", rec.Code, rec.Body)
+	}
+	back := listRegistry(t, h, token, csrf, "")
+	if len(back) != 1 || back[0].RetiredAt != nil {
+		t.Fatalf("restore left %+v", back)
+	}
+}
+
+func TestRegistry_RetiringSomethingUnknownIsNotFound(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "editor@example.com", auth.RoleEditor)
+
+	// Not an upsert: retiring a name nobody has seen must not create the row it
+	// claims to be removing.
+	if rec := retire(t, h, token, csrf, "ghost"); rec.Code != http.StatusNotFound {
+		t.Fatalf("retire = %d, want 404, body = %s", rec.Code, rec.Body)
+	}
+}
+
+func TestRegistry_ViewerMayNotRetire(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	editor, editorCSRF := h.seed(t, "editor@example.com", auth.RoleEditor)
+	seedRegistry(t, h, editor, editorCSRF, "checkout")
+
+	token, csrf := h.seed(t, "viewer@example.com", auth.RoleViewer)
+	if rec := retire(t, h, token, csrf, "checkout"); rec.Code != http.StatusForbidden {
+		t.Fatalf("retire = %d, want 403", rec.Code)
+	}
+}
+
+func TestRegistry_PurgeNeedsAnAdminARetirementAndTheName(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	editor, editorCSRF := h.seed(t, "editor@example.com", auth.RoleEditor)
+	seedRegistry(t, h, editor, editorCSRF, "checkout")
+
+	purge := func(token, csrf, body string) *httptest.ResponseRecorder {
+		return request(t, h.handler, http.MethodPost, "/api/v1/registry/checkout/purge", body,
+			withSession(token, csrf))
+	}
+
+	// An editor may retire but not purge: one is reversible and one deletes
+	// every span the service ever sent.
+	if rec := purge(editor, editorCSRF, `{"confirm":"checkout"}`); rec.Code != http.StatusForbidden {
+		t.Fatalf("editor purge = %d, want 403, body = %s", rec.Code, rec.Body)
+	}
+
+	admin, adminCSRF := h.seed(t, "admin@example.com", auth.RoleAdmin)
+
+	// Retirement first. The two-step is the interlock: nothing is deleted by
+	// the same click that decided to delete it.
+	if rec := purge(admin, adminCSRF, `{"confirm":"checkout"}`); rec.Code != http.StatusConflict {
+		t.Fatalf("purge before retire = %d, want 409, body = %s", rec.Code, rec.Body)
+	}
+	if rec := retire(t, h, admin, adminCSRF, "checkout"); rec.Code != http.StatusOK {
+		t.Fatalf("retire = %d, body = %s", rec.Code, rec.Body)
+	}
+
+	// And the name typed back, so a purge cannot be a misclick on the wrong row.
+	if rec := purge(admin, adminCSRF, `{"confirm":"chekout"}`); rec.Code != http.StatusBadRequest {
+		t.Fatalf("purge with the wrong name = %d, want 400, body = %s", rec.Code, rec.Body)
+	}
+
+	rec := purge(admin, adminCSRF, `{"confirm":"checkout"}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("purge = %d, body = %s", rec.Code, rec.Body)
+	}
+	var result struct {
+		Service string   `json:"service"`
+		Purged  []string `json:"purged"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if result.Service != "checkout" || len(result.Purged) == 0 {
+		t.Fatalf("purge reported %+v, want the tables it cleared", result)
+	}
+
+	// The row itself is gone, not flagged: a purged service is a service this
+	// instance has never heard of until it sends again.
+	if services := listRegistry(t, h, admin, adminCSRF, "?include_retired=1"); len(services) != 0 {
+		t.Fatalf("purge left %+v", services)
+	}
+}
+
+func TestServices_RetiredOnesAreNotListed(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "admin@example.com", auth.RoleAdmin)
+	seedRegistry(t, h, token, csrf, "checkout")
+
+	// The services list is built from the span store, which knows nothing about
+	// a decision recorded in the registry. Retiring has to reach it, or the one
+	// screen everybody opens keeps showing what was retired.
+	h.testStore.services = []model.ServiceSummary{{Name: "checkout"}, {Name: "cart"}}
+
+	before := len(serviceNames(t, h, token, csrf))
+	if rec := retire(t, h, token, csrf, "checkout"); rec.Code != http.StatusOK {
+		t.Fatalf("retire = %d, body = %s", rec.Code, rec.Body)
+	}
+	after := serviceNames(t, h, token, csrf)
+	if len(after) != before-1 {
+		t.Fatalf("services = %v, want checkout gone", after)
+	}
+	for _, name := range after {
+		if name == "checkout" {
+			t.Fatalf("services = %v, still carries the retired one", after)
+		}
+	}
+}
+
+func serviceNames(t *testing.T, h *authHarness, token, csrf string) []string {
+	t.Helper()
+	rec := request(t, h.handler, http.MethodGet, "/api/v1/services", "", withSession(token, csrf))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("services = %d, body = %s", rec.Code, rec.Body)
+	}
+	var list struct {
+		Services []model.ServiceSummary `json:"services"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	names := make([]string, 0, len(list.Services))
+	for _, s := range list.Services {
+		names = append(names, s.Name)
+	}
+	return names
 }
