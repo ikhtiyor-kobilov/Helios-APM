@@ -30,6 +30,16 @@ func (r TimeRange) Duration() time.Duration {
 	return r.To.Sub(r.From)
 }
 
+// Previous is the window of the same width immediately before this one.
+//
+// Every comparison the console draws is against this and not against a fixed
+// hour: "worse than before" has to mean worse than a stretch of the same
+// length, or a widened window would invent a regression out of arithmetic.
+func (r TimeRange) Previous() TimeRange {
+	d := r.Duration()
+	return TimeRange{From: r.From.Add(-d), To: r.From}
+}
+
 // Quantiles are latency percentiles in nanoseconds.
 type Quantiles struct {
 	P50 uint64 `json:"p50_ns"`
@@ -102,8 +112,14 @@ type TopologyNode struct {
 	Name         string    `json:"name"`
 	Kind         string    `json:"kind"`
 	Environments []string  `json:"environments"`
+	Versions     []string  `json:"versions"`
 	LastSeen     time.Time `json:"last_seen"`
 	RED
+	// Previous is the same rollup over the window immediately before, or nil
+	// when nothing was reported then. Nil rather than a zeroed RED: a service
+	// that did not exist an hour ago has no error rate to be compared against,
+	// and a zero there would read as a service that was perfectly healthy.
+	Previous *RED `json:"previous,omitempty"`
 }
 
 // TopologyEdge is one directed call relationship.
@@ -117,6 +133,9 @@ type TopologyEdge struct {
 	// fixes: a refused connection is the callee's problem and a timeout is a
 	// disagreement between the callee's latency and the caller's budget.
 	TimeoutRate float64 `json:"timeout_rate"`
+	// Previous carries the same meaning it does on a node: nil is "not seen
+	// before", not "was fine before".
+	Previous *RED `json:"previous,omitempty"`
 }
 
 // timeoutWeight is how much more a timeout costs an edge's health than a plain

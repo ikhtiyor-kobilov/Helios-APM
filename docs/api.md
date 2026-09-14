@@ -325,6 +325,19 @@ between its latency and the caller's budget. Edges written before the column
 existed read as zero, so a window spanning the upgrade understates rather than
 invents.
 
+Every node and edge also carries `previous`: the same RED rollup over the
+window of equal width immediately before this one, which is what the console
+compares against to say a service got worse. It is **absent**, not zero, when
+nothing was reported then — a service that did not exist an hour ago has no
+error rate to be compared against, and a zero there would read as one that was
+perfectly healthy. Nodes carry `versions` alongside `environments`, so a
+partial rollout is visible on the map rather than only on the service page.
+
+The answer is scoped: a caller restricted to a set of services gets those
+services, the edges between them, and the infrastructure they call. An edge
+whose far end is a service outside the scope is dropped, because naming it
+would say it exists.
+
 ### `GET /api/v1/traces` — `telemetry:read`
 
 The trace list.
