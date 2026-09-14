@@ -5,6 +5,7 @@ import { getChanges } from '../lib/api'
 import type { ChangeEvent, ChangesResponse } from '../lib/api'
 import { ApiError } from '../lib/api'
 import { useResource } from '../hooks/useResource'
+import { useI18n, useT } from '../i18n/I18nProvider'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { formatClock, formatRelative } from '../lib/format'
@@ -26,6 +27,7 @@ import './changes.css'
 const KINDS = ['deploy', 'rollback', 'config', 'feature_flag', 'scale', 'infrastructure', 'manual']
 
 export function Changes() {
+  const { t, tn } = useI18n()
   const { search } = useLocation()
   const [params, setParams] = useSearchParams()
   const resolveWindow = useWindowResolver()
@@ -77,27 +79,25 @@ export function Changes() {
   return (
     <>
       <PageHeader
-        title="Changes"
+        title={t('changes.title')}
         meta={
           <>
             <span>{range.label.toLowerCase()}</span>
-            <span>
-              {changes.length} {changes.length === 1 ? 'change' : 'changes'}
-            </span>
+            <span>{tn('changes.count', changes.length, { count: changes.length })}</span>
             {service && <Pill>{service}</Pill>}
-            {live.connected && <span className="changes-live">live</span>}
+            {live.connected && <span className="changes-live">{t('changes.live')}</span>}
           </>
         }
         actions={
           service ? (
             <Link className="button" to={{ pathname: '/changes', search: withoutParam(search, 'service') }}>
-              All services
+              {t('changes.allServices')}
             </Link>
           ) : undefined
         }
       />
 
-      <Panel title="Filter" subtitle="What kind of change to show">
+      <Panel title={t('changes.filter')} subtitle={t('changes.filter.hint')}>
         <div className="changes-filters">
           <button
             type="button"
@@ -105,7 +105,7 @@ export function Changes() {
             aria-pressed={kind === ''}
             onClick={() => setFilter('kind', '')}
           >
-            Everything
+            {t('changes.everything')}
           </button>
           {KINDS.map((choice) => (
             <button
@@ -121,26 +121,26 @@ export function Changes() {
         </div>
       </Panel>
 
-      <Panel title="Timeline" subtitle="Newest first, in your local time">
+      <Panel title={t('changes.timeline')} subtitle={t('changes.timeline.hint')}>
         {timeline.loading ? (
-          <Spinner label="Loading the change log" />
+          <Spinner label={t('changes.loading')} />
         ) : unavailable ? (
           <EmptyState
-            title="No change log on this server"
-            hint="Change Intelligence needs the control-plane database. Start PostgreSQL and restart the API, and every deploy posted to /api/v1/ingest/changes will appear here."
+            title={t('changes.unavailable.title')}
+            hint={t('changes.unavailable.hint')}
           />
         ) : timeline.error ? (
           <ErrorState error={timeline.error} onRetry={timeline.reload} />
         ) : changes.length === 0 ? (
           <EmptyState
-            title="Nothing changed in this window"
-            hint="A pipeline records a deploy with POST /api/v1/ingest/changes. Until something does, RCA scores every candidate without the deploy term."
+            title={t('changes.empty.title')}
+            hint={t('changes.empty.hint')}
           />
         ) : (
           <ol className="timeline">
             {days.map((day) => (
               <li key={day.label} className="timeline-day">
-                <h3 className="timeline-date">{day.label}</h3>
+                <h3 className="timeline-date">{dayHeading(t, day.label)}</h3>
                 <ol className="timeline-events">
                   {day.changes.map((change) => (
                     <ChangeRow key={change.id} change={change} search={search} />
@@ -157,7 +157,12 @@ export function Changes() {
 
 function ChangeRow({ change, search }: { change: ChangeEvent; search: string }) {
   const [open, setOpen] = useState(false)
-  const detail = [change.author && `by ${change.author}`, change.source, change.environment]
+  const t = useT()
+  const detail = [
+    change.author && t('changes.by', { author: change.author }),
+    change.source,
+    change.environment,
+  ]
     .filter(Boolean)
     .join(' · ')
 
@@ -171,7 +176,9 @@ function ChangeRow({ change, search }: { change: ChangeEvent; search: string }) 
 
       <div className="timeline-body">
         <div className="timeline-head">
-          <Pill title={`kind: ${change.kind}`}>{change.kind.replace('_', ' ')}</Pill>
+          <Pill title={t('changes.kind', { kind: change.kind })}>
+            {change.kind.replace('_', ' ')}
+          </Pill>
           <Link
             className="timeline-service"
             to={{ pathname: `/services/${encodeURIComponent(change.service)}`, search }}
@@ -197,13 +204,15 @@ function ChangeRow({ change, search }: { change: ChangeEvent; search: string }) 
               aria-expanded={open}
               onClick={() => setOpen((was) => !was)}
             >
-              {open ? 'Less' : 'More'}
+              {open ? t('changes.less') : t('changes.more')}
             </button>
             {open && (
               <div className="timeline-extra">
                 {change.description && <p className="timeline-description">{change.description}</p>}
                 {change.commit_sha && (
-                  <p className="timeline-detail num">commit {change.commit_sha.slice(0, 12)}</p>
+                  <p className="timeline-detail num">
+                    {t('changes.commit', { sha: change.commit_sha.slice(0, 12) })}
+                  </p>
                 )}
                 {hasLinks(change) && (
                   <ul className="timeline-links">
@@ -248,19 +257,35 @@ export function groupByDay(changes: ChangeEvent[]): Day[] {
   return days
 }
 
+/*
+ * Grouping is by identity, rendering is by language.
+ *
+ * `dayLabel` used to return the words "Today" and "Yesterday" and `groupByDay`
+ * grouped on them, which tied the grouping of the timeline to the language the
+ * reader had picked. It returns a marker now — the two relative days, or the
+ * formatted date, which is the same string for every event on that day — and
+ * `dayHeading` turns it into words at the last moment.
+ */
 function dayLabel(instant: string): string {
   const date = new Date(instant)
-  if (!Number.isFinite(date.getTime())) return 'Unknown'
+  if (!Number.isFinite(date.getTime())) return 'unknown'
 
   const today = new Date()
   const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString()
-  if (sameDay(date, today)) return 'Today'
+  if (sameDay(date, today)) return 'today'
 
   const yesterday = new Date(today)
   yesterday.setDate(today.getDate() - 1)
-  if (sameDay(date, yesterday)) return 'Yesterday'
+  if (sameDay(date, yesterday)) return 'yesterday'
 
   return date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
+}
+
+function dayHeading(t: (key: string) => string, label: string): string {
+  if (label === 'today' || label === 'yesterday' || label === 'unknown') {
+    return t(`changes.day.${label}`)
+  }
+  return label
 }
 
 function hasLinks(change: ChangeEvent): boolean {

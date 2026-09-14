@@ -49,6 +49,7 @@ describe('the error boundary', () => {
 
     expect(screen.getByRole('alert')).toBeInTheDocument()
     expect(screen.getByText('the panel could not read its own props')).toBeInTheDocument()
+    expect(screen.getByText('Something in this page stopped working')).toBeInTheDocument()
     // The whole point: the chrome around the crash is still there to navigate
     // with, rather than a blank document.
     expect(screen.getByText('the navigation')).toBeInTheDocument()

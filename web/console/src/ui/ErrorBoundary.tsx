@@ -1,6 +1,8 @@
 import { Component } from 'react'
 import type { ErrorInfo, ReactNode } from 'react'
 
+import { useT } from '../i18n/I18nProvider'
+
 import './primitives.css'
 
 /*
@@ -31,8 +33,9 @@ interface Props {
    *  pathname: a boundary that stays caught across a navigation makes every
    *  later page blank too, which is worse than what it was catching. */
   resetKey?: string
-  /** What broke, for the message. "this page" when nothing is passed. */
-  what?: string
+  /** A catalogue key naming what broke. The routed boundary says "this page";
+   *  the outer one says "the console". */
+  whatKey?: string
 }
 
 interface State {
@@ -64,18 +67,43 @@ export class ErrorBoundary extends Component<Props, State> {
     if (!error) return this.props.children
 
     return (
-      <div className="state-block state-error" role="alert">
-        <p className="state-title">Something in {this.props.what ?? 'this page'} stopped working</p>
-        {/* The message, not the stack. An operator reads this; the stack is in
-            the console for whoever is asked about it afterwards. */}
-        <p className="state-hint">{error.message}</p>
-        <p className="state-hint">
-          Nothing was lost — this is the console failing to draw, not the data behind it.
-        </p>
-        <button type="button" className="button" onClick={() => this.setState({ error: null })}>
-          Try again
-        </button>
-      </div>
+      <Fallback
+        message={error.message}
+        whatKey={this.props.whatKey ?? 'boundary.what.page'}
+        onRetry={() => this.setState({ error: null })}
+      />
     )
   }
+}
+
+/*
+ * The fallback is a function component because the class cannot use a hook and
+ * the words here have to be translatable like the rest.
+ *
+ * It is safe even when the thing that threw was the provider itself: `useT`
+ * falls back to English outside one rather than throwing, which is exactly the
+ * case a boundary has to survive.
+ */
+function Fallback({
+  message,
+  whatKey,
+  onRetry,
+}: {
+  message: string
+  whatKey: string
+  onRetry: () => void
+}) {
+  const t = useT()
+  return (
+    <div className="state-block state-error" role="alert">
+      <p className="state-title">{t('boundary.title', { what: t(whatKey) })}</p>
+      {/* The message, not the stack. An operator reads this; the stack is in
+          the browser console for whoever is asked about it afterwards. */}
+      <p className="state-hint">{message}</p>
+      <p className="state-hint">{t('boundary.reassure')}</p>
+      <button type="button" className="button" onClick={onRetry}>
+        {t('common.retry')}
+      </button>
+    </div>
+  )
 }

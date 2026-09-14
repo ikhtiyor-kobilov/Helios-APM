@@ -69,17 +69,23 @@ export function Incidents() {
   return (
     <div className="incidents">
       <PageHeader
-        title="Incidents"
+        title={t('incidents.title')}
         meta={
           <div className="incidents-meta">
-            <Pill title="Incidents that are not resolved">
-              {rows.filter((one) => one.status !== 'resolved').length} open
+            <Pill title={t('incidents.open.hint')}>
+              {t('incidents.open', {
+                count: rows.filter((one) => one.status !== 'resolved').length,
+              })}
             </Pill>
             {/* An incident nobody owns is the state that most needs to be
                 visible: it is how an outage sits for an hour. */}
-            <Pill title="Open and nobody is named">{unowned} unowned</Pill>
+            <Pill title={t('incidents.unowned.hint')}>
+              {t('incidents.unowned', { count: unowned })}
+            </Pill>
             {incidents.updatedAt && (
-              <span className="incidents-updated">as of {formatClock(incidents.updatedAt)}</span>
+              <span className="incidents-updated">
+                {t('incidents.asOf', { time: formatClock(incidents.updatedAt) })}
+              </span>
             )}
           </div>
         }
@@ -91,11 +97,11 @@ export function Incidents() {
                 checked={showResolved}
                 onChange={(event) => setShowResolved(event.target.checked)}
               />
-              Include resolved
+              {t('incidents.includeResolved')}
             </label>
             {can('incidents:write') && (
               <button type="button" className="button" onClick={() => setDeclaring((open) => !open)}>
-                {declaring ? 'Cancel' : 'Declare incident'}
+                {declaring ? t('incidents.cancel') : t('incidents.declare')}
               </button>
             )}
           </div>
@@ -125,11 +131,11 @@ export function Incidents() {
       )}
 
       <Panel
-        title="Incidents"
-        subtitle="Opened by the evaluator when an alert fires, or declared by hand. Newest and least handled first."
+        title={t('incidents.title')}
+        subtitle={t('incidents.subtitle')}
       >
         {incidents.loading ? (
-          <Spinner label="Reading incidents" />
+          <Spinner label={t('incidents.loading')} />
         ) : incidents.error ? (
           <ErrorState error={incidents.error} onRetry={incidents.reload} />
         ) : rows.length === 0 ? (
@@ -150,6 +156,7 @@ export function Incidents() {
 }
 
 function IncidentRow({ incident }: { incident: Incident }) {
+  const t = useT()
   const target = [incident.service, incident.environment].filter(Boolean).join(' · ')
   return (
     <li className={`incident-card incident-${incident.status} sev-${incident.severity}`}>
@@ -163,15 +170,17 @@ function IncidentRow({ incident }: { incident: Incident }) {
         </div>
         <div className="incident-age" title={formatClock(incident.started_at)}>
           {incident.resolved_at
-            ? `lasted ${formatDuration(incident.duration_seconds)}`
-            : `${formatDuration(incident.duration_seconds)} so far`}
+            ? t('incidents.lasted', { duration: formatDuration(incident.duration_seconds) })
+            : t('incidents.soFar', { duration: formatDuration(incident.duration_seconds) })}
         </div>
       </div>
       {incident.summary && <p className="incident-summary">{incident.summary}</p>}
       <div className="incident-sub">
         {target && <span className="incident-target">{target}</span>}
         <span className={incident.assignee ? 'incident-owner' : 'incident-unowned'}>
-          {incident.assignee ? `owned by ${incident.assignee}` : 'unowned'}
+          {incident.assignee
+            ? t('incidents.ownedBy', { who: incident.assignee })
+            : t('incidents.noOwner')}
         </span>
         <span className="incident-started">started {formatRelative(incident.started_at)}</span>
       </div>
@@ -188,6 +197,7 @@ function DeclareForm({
   onDone: () => void
   onError: (message: string | null) => void
 }) {
+  const t = useT()
   const [title, setTitle] = useState('')
   const [severity, setSeverity] = useState<IncidentSeverity>('critical')
   const [service, setService] = useState('')
@@ -208,7 +218,7 @@ function DeclareForm({
       onDone()
     } catch (failure) {
       onError(
-        failure instanceof ApiError ? failure.message : 'The incident could not be declared.',
+        failure instanceof ApiError ? failure.message : t('incidents.form.failed'),
       )
     } finally {
       setBusy(false)
@@ -216,19 +226,19 @@ function DeclareForm({
   }
 
   return (
-    <Panel title="Declare an incident" subtitle="For the outage nobody has written a rule for yet.">
+    <Panel title={t('incidents.form.title')} subtitle={t('incidents.form.subtitle')}>
       <form className="incident-form" onSubmit={(event) => void submit(event)}>
         <label>
-          Title
+          {t('incidents.form.titleField')}
           <input
             value={title}
             onChange={(event) => setTitle(event.target.value)}
-            placeholder="checkout is timing out"
+            placeholder={t('incidents.form.titlePlaceholder')}
             required
           />
         </label>
         <label>
-          Severity
+          {t('incidents.form.severity')}
           <select
             value={severity}
             onChange={(event) => setSeverity(event.target.value as IncidentSeverity)}
@@ -239,7 +249,7 @@ function DeclareForm({
           </select>
         </label>
         <label>
-          Service
+          {t('common.service')}
           <input
             value={service}
             onChange={(event) => setService(event.target.value)}
@@ -247,16 +257,16 @@ function DeclareForm({
           />
         </label>
         <label className="incident-form-wide">
-          Summary
+          {t('incidents.form.summary')}
           <input
             value={summary}
             onChange={(event) => setSummary(event.target.value)}
-            placeholder="payments is refusing every card"
+            placeholder={t('incidents.form.summaryPlaceholder')}
           />
         </label>
         <div className="incident-form-actions">
           <button type="submit" className="button button-primary" disabled={busy || !title}>
-            {busy ? 'Declaring…' : 'Declare'}
+            {busy ? t('incidents.form.submitting') : t('incidents.form.submit')}
           </button>
         </div>
       </form>

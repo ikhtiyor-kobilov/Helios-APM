@@ -98,11 +98,13 @@ export function Stat({
   )
 }
 
-export function Spinner({ label = 'Loading' }: { label?: string }) {
+export function Spinner({ label }: { label?: string }) {
+  const t = useT()
+  const text = label ?? t('common.loading')
   return (
     <div className="spinner" role="status" aria-live="polite">
       <span className="spinner-ring" aria-hidden="true" />
-      <span className="spinner-label">{label}</span>
+      <span className="spinner-label">{text}</span>
     </div>
   )
 }
@@ -117,13 +119,15 @@ export function EmptyState({ title, hint }: { title: string; hint?: ReactNode })
 }
 
 export function ErrorState({ error, onRetry }: { error: Error; onRetry?: () => void }) {
+  const t = useT()
   return (
     <div className="state-block state-error" role="alert">
-      <p className="state-title">Could not load this view</p>
+      <p className="state-title">{t('state.error.title')}</p>
+      {/* The server's own words, left as it wrote them. */}
       <p className="state-hint">{error.message}</p>
       {onRetry && (
         <button type="button" className="button" onClick={onRetry}>
-          Try again
+          {t('common.retry')}
         </button>
       )}
     </div>
