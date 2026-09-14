@@ -126,6 +126,9 @@ func (s *Server) handleTopology(w http.ResponseWriter, r *http.Request) error {
 	topo, err := s.store.Topology(r.Context(), model.TopologyFilter{
 		Range:       window,
 		Environment: q.Get("env"),
+		// The map names every service at once, so it is the one answer where a
+		// dropped scope hands a scoped viewer the whole estate's inventory.
+		AllowedServices: principal(r).AllowedServices(),
 	})
 	if err != nil {
 		return err

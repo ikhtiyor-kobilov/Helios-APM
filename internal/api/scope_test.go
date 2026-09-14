@@ -178,3 +178,28 @@ func TestScope_TraceWhollyOutsideTheScopeIsNotFound(t *testing.T) {
 		t.Fatalf("status = %d, want 404", rec.Code)
 	}
 }
+
+func TestScope_TopologyIsScoped(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.scopedSession(t, "guest@example.com", "checkout", "payment")
+
+	if rec := request(t, h.handler, http.MethodGet, "/api/v1/topology", "",
+		withSession(token, csrf)); rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+	// The map is the one screen that names every service at once, so an
+	// unscoped topology hands a scoped viewer the whole estate's inventory.
+	if got := h.testStore.topologyFilter.AllowedServices; len(got) != 2 {
+		t.Fatalf("AllowedServices reached the store as %v", got)
+	}
+}
+
+func TestScope_TopologyIsUnscopedForAnUnscopedCaller(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "viewer@example.com", auth.RoleViewer)
+
+	request(t, h.handler, http.MethodGet, "/api/v1/topology", "", withSession(token, csrf))
+	if h.testStore.topologyFilter.AllowedServices != nil {
+		t.Fatalf("an unscoped caller must add no predicate, got %v", h.testStore.topologyFilter.AllowedServices)
+	}
+}
