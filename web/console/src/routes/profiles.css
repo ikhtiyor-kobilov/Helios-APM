@@ -23,11 +23,7 @@
 
 .profile-field select {
   min-width: 160px;
-  padding: 5px var(--sp-2);
-  background: var(--bg-raised);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  color: var(--fg);
+  max-width: 240px;
   font-size: var(--text-base);
 }
 

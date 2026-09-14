@@ -99,6 +99,17 @@ select {
      its affordance while a stylesheet is still in flight looks like a disabled
      text field. */
   padding-right: 26px;
+  /* And the selected label is cut before it reaches the arrow rather than
+     printed underneath it. A <select> is not a flex container and has no
+     overflow of its own to set, so the browser clips the label at the padding
+     box — which is the far edge of the control, arrow included. These two are
+     the only way to move that cut back to where the text ends. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* A control is at most as wide as what holds it. Without this a service
+     named after its whole repository path sizes the control from that name and
+     pushes the rest of the filter row off the screen. */
+  max-width: 100%;
   background: var(--bg-raised)
     url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'><path d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%2398a1b6' stroke-width='1.4' stroke-linecap='round'/></svg>")
     no-repeat right 7px center;

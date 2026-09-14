@@ -22,14 +22,12 @@
   color: var(--fg-muted);
 }
 
+/* Width only. See the note in routes/admin/admin.css. The upper bound is what
+   keeps one long service name from sizing the control to itself. */
 .log-field select,
 .log-field input[type='search'] {
   min-width: 180px;
-  padding: 6px 8px;
-  background: var(--bg-raised);
-  color: var(--fg);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  max-width: 240px;
 }
 
 .log-search input {
