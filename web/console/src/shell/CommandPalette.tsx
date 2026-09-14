@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
 import { useAuth } from '../auth/AuthProvider'
 import { useQueryState } from '../state/query'
 import { useI18n } from '../i18n/I18nProvider'
 import { LOCALE_NAMES } from '../i18n/i18n'
+import { useDialog } from '../ui/useDialog'
 import { groupPalette, moveHighlight, rankPalette } from './palette'
 import type { PaletteItem } from './palette'
 import './palette.css'
@@ -33,6 +34,8 @@ export function CommandPalette() {
   const [query, setQuery] = useState('')
   const [highlight, setHighlight] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
+  const baseID = useId()
+  const listID = `${baseID}-list`
 
   const items = useMemo<PaletteItem[]>(() => {
     const pillars = health.data?.pillars
@@ -128,9 +131,10 @@ export function CommandPalette() {
     return () => document.removeEventListener('keydown', onKey)
   }, [])
 
-  useEffect(() => {
-    if (open) inputRef.current?.focus()
-  }, [open])
+  // Escape, the focus trap and giving the focus back are all here rather than
+  // on the input's own onKeyDown, which handled only Escape and only while the
+  // focus had not moved off the box.
+  const dialogRef = useDialog<HTMLDivElement>({ open, onClose: close, initialFocus: inputRef })
 
   useEffect(() => setHighlight(0), [query])
 
@@ -139,22 +143,31 @@ export function CommandPalette() {
   return (
     <div className="palette-backdrop" onMouseDown={close}>
       <div
+        ref={dialogRef}
         className="palette"
         role="dialog"
         aria-modal="true"
         aria-label={t('palette.title')}
         onMouseDown={(event) => event.stopPropagation()}
       >
+        {/* A combobox, like ui/Select.tsx and for the same reason: the focus
+            never leaves this box while the arrows walk the list, so the only
+            way a reader is told what Enter will do is aria-activedescendant
+            naming the row. Without it the arrows were silent. */}
         <input
           ref={inputRef}
           className="palette__input"
+          role="combobox"
           value={query}
           placeholder={t('palette.placeholder')}
           aria-label={t('palette.title')}
+          aria-expanded={flat.length > 0}
+          aria-controls={flat.length > 0 ? listID : undefined}
+          aria-activedescendant={flat[highlight] ? `${baseID}-o${highlight}` : undefined}
+          aria-autocomplete="list"
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === 'Escape') close()
-            else if (event.key === 'ArrowDown') {
+            if (event.key === 'ArrowDown') {
               event.preventDefault()
               setHighlight((current) => moveHighlight(current, 1, flat.length))
             } else if (event.key === 'ArrowUp') {
@@ -170,33 +183,46 @@ export function CommandPalette() {
         {flat.length === 0 ? (
           <p className="palette__empty">{t('palette.empty')}</p>
         ) : (
-          <ul className="palette__list" role="listbox" aria-label={t('palette.title')}>
-            {sections.map((section) => (
-              <li key={section.group} className="palette__section">
-                <p className="palette__section-title">{t(`palette.section.${section.group}`)}</p>
-                <ul className="palette__group">
-                  {section.items.map((item) => {
-                    const index = flat.indexOf(item)
-                    return (
-                      <li key={item.id}>
-                        <button
-                          type="button"
-                          role="option"
-                          aria-selected={index === highlight}
-                          className={
-                            index === highlight ? 'palette__item palette__item--on' : 'palette__item'
-                          }
-                          onMouseEnter={() => setHighlight(index)}
-                          onClick={() => run(index)}
-                        >
-                          {item.label}
-                        </button>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </li>
-            ))}
+          /* The rows hung off the listbox through two unroled elements — a
+             section <li> and a group <ul> — and a listbox whose children are
+             not options or groups is not a listbox as far as ARIA is
+             concerned. The layout needs both elements, so they are made
+             transparent instead: presentation on the wrappers, a real group
+             carrying the section's name, and the visible heading hidden from
+             the reader because the group already says it. */
+          <ul className="palette__list" id={listID} role="listbox" aria-label={t('palette.title')}>
+            {sections.map((section) => {
+              const title = t(`palette.section.${section.group}`)
+              return (
+                <li key={section.group} className="palette__section" role="presentation">
+                  <p className="palette__section-title" aria-hidden="true">
+                    {title}
+                  </p>
+                  <ul className="palette__group" role="group" aria-label={title}>
+                    {section.items.map((item) => {
+                      const index = flat.indexOf(item)
+                      return (
+                        <li key={item.id} role="presentation">
+                          <button
+                            type="button"
+                            id={`${baseID}-o${index}`}
+                            role="option"
+                            aria-selected={index === highlight}
+                            className={
+                              index === highlight ? 'palette__item palette__item--on' : 'palette__item'
+                            }
+                            onMouseEnter={() => setHighlight(index)}
+                            onClick={() => run(index)}
+                          >
+                            {item.label}
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </li>
+              )
+            })}
           </ul>
         )}
       </div>
