@@ -46,13 +46,8 @@
 
 .setup-form input,
 .setup-form select {
-  padding: var(--sp-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--bg-base);
-  color: var(--fg);
-  font: inherit;
   font-size: var(--text-base);
+  min-height: 32px;
 }
 
 .setup-targets {

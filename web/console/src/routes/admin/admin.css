@@ -87,19 +87,20 @@
   align-items: center;
 }
 
+/* Size, not appearance. What a control looks like is settled once, by element,
+   in styles/global.css; a `background` or `padding` shorthand here outranks it
+   and takes the caret or the room reserved for it with it. src/styles/
+   controls.test.ts fails the build if one comes back. Admin forms are read at
+   a desk rather than during an incident, so they are a size larger than a
+   filter bar — that much is theirs to say. */
 .admin-form input,
 .admin-form select,
 .admin-table input,
 .admin-table select,
 .admin-fields input,
 .admin-fields select {
-  padding: var(--sp-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--bg-base);
-  color: var(--fg);
-  font: inherit;
   font-size: var(--text-base);
+  min-height: 32px;
   min-width: 0;
 }
 

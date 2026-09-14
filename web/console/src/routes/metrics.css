@@ -82,11 +82,7 @@
 
 .metric-field select {
   min-width: 180px;
-  padding: 6px 8px;
-  background: var(--bg-raised);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  color: var(--fg);
+  max-width: 240px;
 }
 
 .metric-meta {
