@@ -6,6 +6,9 @@ import type { Camera, MapEdgeView, MapNodeView } from './renderer'
 import { SETTLED_ENERGY } from './layout'
 import { edgeWidthFor } from './scene'
 import type { MapModel } from './scene'
+import { mapKeyAction } from './keys'
+import { HEALTH_LABEL } from '../lib/health'
+import { formatCount, formatPercent } from '../lib/format'
 
 /*
  * The interactive half of the map: camera, hit testing and the animation loop.
@@ -70,6 +73,43 @@ export function ServiceMapCanvas({ model, selected, onSelect, fitToken = 0 }: Pr
       y: height / 2 - ((bounds.minY + bounds.maxY) / 2) * scale,
     }
   }, [model])
+
+  /** Puts one node in the middle of the view, at the scale already in use.
+   *
+   *  A keyboard selection that does not move the camera is a selection nobody
+   *  can see: the graph is usually wider than the pane, and the node that was
+   *  just chosen is as likely to be off screen as on it. */
+  const centreOn = useCallback(
+    (name: string) => {
+      const { width, height } = sizeRef.current
+      const node = model.layout.get(name)
+      if (!node || !width || !height) return
+      const { scale } = cameraRef.current
+      cameraRef.current = {
+        scale,
+        x: width / 2 - node.x * scale,
+        y: height / 2 - node.y * scale,
+      }
+    },
+    [model],
+  )
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const action = mapKeyAction(event.key, model.order, selected)
+    if (!action) return
+    // Only once a key has actually meant something: swallowing every arrow
+    // would stop the page scrolling even when the map had nothing to do.
+    event.preventDefault()
+
+    if (action.kind === 'select') {
+      onSelect(action.name)
+      centreOn(action.name)
+    } else if (action.kind === 'clear') {
+      onSelect(null)
+    } else {
+      fit()
+    }
+  }
 
   // --- the loop ------------------------------------------------------------
   useEffect(() => {
@@ -273,18 +313,41 @@ export function ServiceMapCanvas({ model, selected, onSelect, fitToken = 0 }: Pr
     )
   }
 
+  const chosen = selected ? model.nodes.get(selected) : undefined
+
   return (
+    /*
+     * A focusable application region, not a bare div of canvases.
+     *
+     * Two canvases with pointer handlers are, to anything that is not a mouse,
+     * nothing at all: no name, no focus, no keys. `role="application"` is what
+     * tells a screen reader to hand the arrow keys to the page instead of
+     * moving its own cursor with them, which is the only way the arrow keys
+     * below can ever arrive.
+     */
     <div
       ref={containerRef}
       className={hovered || selected ? 'map-surface map-surface-pointing' : 'map-surface'}
+      role="application"
+      aria-label={`Service map, ${model.order.length} services. Arrow keys move between them, Escape clears the selection, F fits the whole graph.`}
+      tabIndex={0}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
       onWheel={onWheel}
+      onKeyDown={onKeyDown}
     >
-      <canvas ref={glCanvasRef} className="map-canvas" />
-      <canvas ref={labelCanvasRef} className="map-canvas map-labels" />
+      <canvas ref={glCanvasRef} className="map-canvas" aria-hidden="true" />
+      <canvas ref={labelCanvasRef} className="map-canvas map-labels" aria-hidden="true" />
+      {/* The selection read out loud. The node itself is pixels in a canvas,
+          so without this a reader is told the arrow key did something but
+          never what. */}
+      <p className="sr-only" role="status" aria-live="polite">
+        {chosen
+          ? `${chosen.node.name}, ${HEALTH_LABEL[chosen.health]}, ${formatCount(chosen.node.calls)} calls, ${formatPercent(chosen.node.error_rate)} failing`
+          : 'No service selected'}
+      </p>
     </div>
   )
 }
