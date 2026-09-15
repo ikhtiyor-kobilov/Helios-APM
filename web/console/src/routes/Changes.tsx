@@ -23,7 +23,10 @@ import './changes.css'
  * looking at this page is exactly the deploy they need to see.
  */
 
-/** The kinds worth filtering by, in the order they matter during an incident. */
+/** The kinds worth filtering by, in the order they matter during an incident.
+ *  Each one has a `changes.kind.<kind>` label in the catalogue; an event
+ *  arriving with a kind outside this list is shown, and falls back to the key,
+ *  which is at least greppable. */
 const KINDS = ['deploy', 'rollback', 'config', 'feature_flag', 'scale', 'infrastructure', 'manual']
 
 export function Changes() {
@@ -97,29 +100,31 @@ export function Changes() {
         }
       />
 
-      <Panel title={t('changes.filter')} subtitle={t('changes.filter.hint')}>
-        <div className="changes-filters">
+      {/* A row of eight buttons, not a panel containing a row of eight
+          buttons: this page is a filter and a list, and wrapping one control
+          in its own titled card made a screen with nothing on it look like two
+          empty things instead of one. */}
+      <div className="changes-filters" role="group" aria-label={t('changes.filter.hint')}>
+        <button
+          type="button"
+          className="button"
+          aria-pressed={kind === ''}
+          onClick={() => setFilter('kind', '')}
+        >
+          {t('changes.everything')}
+        </button>
+        {KINDS.map((choice) => (
           <button
+            key={choice}
             type="button"
             className="button"
-            aria-pressed={kind === ''}
-            onClick={() => setFilter('kind', '')}
+            aria-pressed={kind === choice}
+            onClick={() => setFilter('kind', kind === choice ? '' : choice)}
           >
-            {t('changes.everything')}
+            {t(`changes.kind.${choice}`)}
           </button>
-          {KINDS.map((choice) => (
-            <button
-              key={choice}
-              type="button"
-              className="button"
-              aria-pressed={kind === choice}
-              onClick={() => setFilter('kind', kind === choice ? '' : choice)}
-            >
-              {choice.replace('_', ' ')}
-            </button>
-          ))}
-        </div>
-      </Panel>
+        ))}
+      </div>
 
       <Panel title={t('changes.timeline')} subtitle={t('changes.timeline.hint')}>
         {timeline.loading ? (
@@ -176,8 +181,10 @@ function ChangeRow({ change, search }: { change: ChangeEvent; search: string }) 
 
       <div className="timeline-body">
         <div className="timeline-head">
+          {/* The API's own word for it, in the reader's language. It used
+              to be printed raw, so a Russian console said `feature_flag`. */}
           <Pill title={t('changes.kind', { kind: change.kind })}>
-            {change.kind.replace('_', ' ')}
+            {t(`changes.kind.${change.kind}`)}
           </Pill>
           <Link
             className="timeline-service"

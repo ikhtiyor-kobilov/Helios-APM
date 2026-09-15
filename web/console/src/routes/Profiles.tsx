@@ -31,6 +31,47 @@ import './profiles.css'
  * two questions, and switching between them must not cost a round trip.
  */
 
+/*
+ * What the pickers are actually offering.
+ *
+ * These are pprof's own names, and the page showed them raw: a profile type of
+ * `mutex` and a measurement of `alloc_objects` mean something exact to
+ * somebody who has read the runtime's profiling docs and nothing at all to
+ * anybody else — and choosing the wrong one of `alloc_space` and `inuse_space`
+ * is the difference between "what has this process ever allocated" and "what
+ * is it holding now".
+ *
+ * The names are an allow-list rather than a `t()` call on whatever arrived,
+ * because a missing key renders as the key: an exporter sending its own
+ * profile type would put `profiles.type.sampled_cpu.hint` on the screen. An
+ * unknown name gets no second line, which is what it had before.
+ */
+const EXPLAINED_TYPES = ['cpu', 'heap', 'allocs', 'goroutine', 'mutex', 'block', 'threadcreate']
+
+const EXPLAINED_MEASUREMENTS = [
+  'cpu',
+  'samples',
+  'alloc_objects',
+  'alloc_space',
+  'inuse_objects',
+  'inuse_space',
+  'contentions',
+  'delay',
+  'goroutine',
+]
+
+/** The one-line explanation for a name, or nothing when it is not one of
+ *  pprof's own. Exported for the test, which is the only place the allow-list
+ *  and the catalogue can be checked against each other. */
+export function explain(
+  t: (key: string) => string,
+  known: string[],
+  stem: string,
+  name: string,
+): string | undefined {
+  return known.includes(name) ? t(`profiles.${stem}.${name}.hint`) : undefined
+}
+
 export function Profiles() {
   const t = useT()
   const resolveWindow = useWindowResolver()
@@ -247,7 +288,11 @@ export function Profiles() {
               label={t('profiles.type')}
               value={profileType}
               onChange={(value) => setParam({ type: value })}
-              options={profileTypes.map((name) => ({ value: name, label: name }))}
+              options={profileTypes.map((name) => ({
+                value: name,
+                label: name,
+                hint: explain(t, EXPLAINED_TYPES, 'type', name),
+              }))}
             />
 
             {/* A heap profile carries four of these and summing two of them is
@@ -258,7 +303,11 @@ export function Profiles() {
               label={t('profiles.measurement')}
               value={sampleType}
               onChange={(value) => setParam({ sample_type: value })}
-              options={sampleTypes.map((name) => ({ value: name, label: name }))}
+              options={sampleTypes.map((name) => ({
+                value: name,
+                label: name,
+                hint: explain(t, EXPLAINED_MEASUREMENTS, 'measurement', name),
+              }))}
             />
 
             {selected && (
