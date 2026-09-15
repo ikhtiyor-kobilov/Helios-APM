@@ -39,16 +39,17 @@ type authHarness struct {
 	sink      *auth.BufferedAudit
 	testStore *fakeStore
 
-	registry  *memoryRegistry
-	purger    *fakePurger
-	settings  *memorySettings
-	ingest    *memoryIngestEvents
-	retention *fakeRetention
-	alerts    *memoryAlerts
-	notifier  *recordingNotifier
-	slos      *memorySLOs
-	sli       *memorySLI
-	incidents *memoryIncidents
+	registry    *memoryRegistry
+	purger      *fakePurger
+	provisioned *fakeProvisioned
+	settings    *memorySettings
+	ingest      *memoryIngestEvents
+	retention   *fakeRetention
+	alerts      *memoryAlerts
+	notifier    *recordingNotifier
+	slos        *memorySLOs
+	sli         *memorySLI
+	incidents   *memoryIncidents
 
 	investigator   *memoryInvestigator
 	investigations *memoryInvestigations
@@ -75,6 +76,7 @@ func newAuthServer(t *testing.T, cfg config.AuthConfig) *authHarness {
 	store := &fakeStore{}
 	registry, settings := newMemoryRegistry(), newMemorySettings()
 	purger := &fakePurger{}
+	provisioned := &fakeProvisioned{}
 	events, retention := &memoryIngestEvents{}, &fakeRetention{}
 	alerts, notifier := newMemoryAlerts(), &recordingNotifier{}
 	slos, sli := newMemorySLOs(), newMemorySLI()
@@ -99,6 +101,7 @@ func newAuthServer(t *testing.T, cfg config.AuthConfig) *authHarness {
 		IngestEvents: events,
 		Retention:    retention,
 		Purge:        purger,
+		Provisioned:  provisioned,
 		Alerts:       alerts,
 		Notifier:     notifier,
 		SLOs:         slos,
@@ -117,7 +120,8 @@ func newAuthServer(t *testing.T, cfg config.AuthConfig) *authHarness {
 	}
 	return &authHarness{
 		handler: srv, dir: dir, auth: authenticator, sink: sink, testStore: store,
-		registry: registry, purger: purger, settings: settings, ingest: events, retention: retention,
+		registry: registry, purger: purger, provisioned: provisioned,
+		settings: settings, ingest: events, retention: retention,
 		alerts: alerts, notifier: notifier, slos: slos, sli: sli, incidents: incidents,
 		investigator: investigator, investigations: investigations, queue: queue,
 		codeIntel:  codeIntel,

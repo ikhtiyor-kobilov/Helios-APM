@@ -248,9 +248,15 @@ names the tables a delete was *issued* against, under `purged`, with
 
 Two things survive on purpose: a trace the service shared with another service
 keeps its index row, since deleting by "this trace touched checkout" would take
-the other service's trace with it; and alert rules, SLOs and past incidents
-naming the service are records of things that happened, and are removed from
-their own screens.
+the other service's trace with it; and the rules, SLOs and past incidents a
+*person* wrote about the service are records of decisions and of things that
+happened, and are removed from their own screens.
+
+What HELIOS wrote for the service itself goes with it. The objective and rules
+discovery provisioned on first sight (`origin: "automatic"`) are deleted, and
+the response counts them as `removed_rules` and `removed_objectives` — a rule
+watching a name that can never report again is the registry disagreeing with
+itself, and nobody asked for that rule in the first place.
 
 ### `GET /api/v1/setup/targets` — `services:read`
 

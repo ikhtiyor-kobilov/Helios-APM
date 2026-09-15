@@ -84,6 +84,15 @@ type Purger interface {
 	PurgeTables() []string
 }
 
+// Provisioned is what HELIOS wrote for a service itself — the objective and
+// rules discovery creates when it first sees one. Optional, and used by exactly
+// one route: a purge erases the service, and leaving behind rules that watch a
+// name nothing will ever report under again is the registry disagreeing with
+// itself. Rules a person wrote are never touched; they are somebody's work.
+type Provisioned interface {
+	DeleteAutomatic(ctx context.Context, service, environment string) (rules, objectives int, err error)
+}
+
 // Settings reads and writes the instance settings row. Optional.
 type Settings interface {
 	Settings(ctx context.Context) (model.InstanceSettings, error)
@@ -278,6 +287,7 @@ type Options struct {
 	IngestEvents IngestEvents
 	Retention    Retention
 	Purge        Purger
+	Provisioned  Provisioned
 	Alerts       Alerts
 	Notifier     Notifier
 	Incidents    Incidents
@@ -341,6 +351,7 @@ type Server struct {
 	directory     auth.Directory
 	registry      Registry
 	purge         Purger
+	provisioned   Provisioned
 	settings      Settings
 	ingestEvents  IngestEvents
 	retention     Retention
@@ -395,6 +406,7 @@ func NewServer(opts Options) (*Server, error) {
 		directory:     opts.Directory,
 		registry:      opts.Registry,
 		purge:         opts.Purge,
+		provisioned:   opts.Provisioned,
 		settings:      opts.Settings,
 		ingestEvents:  opts.IngestEvents,
 		retention:     opts.Retention,

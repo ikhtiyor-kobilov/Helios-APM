@@ -147,6 +147,25 @@ func (f *fakePurger) PurgeService(_ context.Context, service, environment string
 	return f.PurgeTables(), nil
 }
 
+// fakeProvisioned stands in for the automatic rules a purged service leaves
+// behind. Whether the right rows are chosen is the store's test; this one only
+// proves the route reaches it, and only after the telemetry is gone.
+type fakeProvisioned struct {
+	mu    sync.Mutex
+	calls []string
+	err   error
+}
+
+func (f *fakeProvisioned) DeleteAutomatic(_ context.Context, service, environment string) (int, int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.err != nil {
+		return 0, 0, f.err
+	}
+	f.calls = append(f.calls, service+"|"+environment)
+	return 3, 1, nil
+}
+
 func (f *fakePurger) PurgeTables() []string {
 	return []string{"spans", "trace_index", "logs", "metrics", "profiles"}
 }

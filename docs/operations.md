@@ -286,6 +286,11 @@ a list on every sighting. The console marks what it wrote itself as
 *automatic*; the column is `origin` on both tables and it changes nothing about
 how a rule is evaluated.
 
+Purging a service takes its automatic rules and objective with it — what
+HELIOS wrote, HELIOS removes — and leaves anything a person wrote about that
+service alone. The purge response counts both as `removed_rules` and
+`removed_objectives`.
+
 Set `HELIOS_AUTO_PROVISION=false` to turn the whole thing off. Nothing new is
 written; what was already written stays. An instance that upgrades into this
 gets the defaults for the services it already has, on their next sighting,
