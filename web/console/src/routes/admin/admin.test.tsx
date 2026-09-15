@@ -8,6 +8,7 @@ import { Invitations } from './Invitations'
 import { Settings } from './Settings'
 import { Registry } from './Registry'
 import { Users } from './Users'
+import { ConfirmProvider } from '../../ui/Confirm'
 
 /*
  * The admin screens, through what each is actually for: an invitation link that
@@ -62,10 +63,16 @@ function stub(
   )
 }
 
+/* With the ConfirmProvider, because the delete buttons on these pages ask
+   before they act and the console draws that question itself now. Without it
+   `useConfirm` falls back to the browser's `window.confirm`, which jsdom
+   answers with `undefined` — every delete would silently do nothing. */
 function renderPage(page: React.ReactNode) {
   return render(
     <MemoryRouter>
-      <AuthProvider>{page}</AuthProvider>
+      <ConfirmProvider>
+        <AuthProvider>{page}</AuthProvider>
+      </ConfirmProvider>
     </MemoryRouter>,
   )
 }
@@ -324,5 +331,59 @@ describe('users', () => {
     expect(screen.getByLabelText('Display name')).toBeInTheDocument()
     expect(screen.getByLabelText('Role')).toBeInTheDocument()
     expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'password')
+  })
+
+  /*
+   * Deleting a user used to be `window.confirm`, which is drawn by the browser
+   * and therefore untranslatable, unstyleable, and — in a headless test —
+   * unanswerable. These two say the question is the console's own now: it can
+   * be read, and saying no has to actually stop the delete.
+   */
+  it('asks before it deletes, in the console rather than in the browser', async () => {
+    const user = userEvent.setup()
+    stub([
+      {
+        match: '/admin/users',
+        body: {
+          users: [
+            {
+              id: 2, email: 'oncall@example.com', display_name: 'oncall', role: 'editor',
+              is_active: true, scope_mode: 'all',
+            },
+          ],
+        },
+      },
+    ])
+    renderPage(<Users />)
+
+    await user.click(await screen.findByRole('button', { name: 'Delete' }))
+
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveTextContent('Delete oncall@example.com?')
+    expect(within(dialog).getByRole('button', { name: 'Delete user' })).toBeInTheDocument()
+  })
+
+  it('does not delete the user whose question was answered no', async () => {
+    const user = userEvent.setup()
+    stub([
+      {
+        match: '/admin/users',
+        body: {
+          users: [
+            {
+              id: 2, email: 'oncall@example.com', display_name: 'oncall', role: 'editor',
+              is_active: true, scope_mode: 'all',
+            },
+          ],
+        },
+      },
+    ])
+    renderPage(<Users />)
+
+    await user.click(await screen.findByRole('button', { name: 'Delete' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(calls.some((call) => call.method === 'DELETE')).toBe(false)
   })
 })

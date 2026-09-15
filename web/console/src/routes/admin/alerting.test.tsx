@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router'
 import { AuthProvider } from '../../auth/AuthProvider'
 import { AlertRules } from './AlertRules'
 import { Channels } from './Channels'
+import { ToastProvider } from '../../ui/Toast'
 import { optionLabels, pickOption } from '../../test/select'
 
 /*
@@ -46,10 +47,15 @@ function stub(handlers: { match: string; method?: string; body: unknown; status?
   )
 }
 
+/* With the ToastProvider, because what these pages say after an action is a
+   toast now: without it `useToast` is the silent fallback and a test would be
+   asserting against a message the console never rendered. */
 function renderPage(page: React.ReactNode) {
   return render(
     <MemoryRouter>
-      <AuthProvider>{page}</AuthProvider>
+      <ToastProvider>
+        <AuthProvider>{page}</AuthProvider>
+      </ToastProvider>
     </MemoryRouter>,
   )
 }

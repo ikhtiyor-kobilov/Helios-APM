@@ -6,6 +6,8 @@ import type { AdminUser, Role } from '../../lib/api'
 import { useAuth } from '../../auth/AuthProvider'
 import './users.css'
 import { useT } from '../../i18n/I18nProvider'
+import { useConfirm } from '../../ui/Confirm'
+import { useToast } from '../../ui/Toast'
 import { Select } from '../../ui/Select'
 import { SelectField } from '../../ui/Field'
 
@@ -19,6 +21,8 @@ const ROLES: Role[] = ['viewer', 'editor', 'admin', 'owner']
 
 export function Users() {
   const t = useT()
+  const confirm = useConfirm()
+  const toast = useToast()
   const { principal } = useAuth()
   const [users, setUsers] = useState<AdminUser[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -65,20 +69,25 @@ export function Users() {
     try {
       await updateUser(user.id, patch)
       await load()
-      setError(null)
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : t('admin.error.change'))
+      toast.error(failure instanceof ApiError ? failure.message : t('admin.error.change'))
     }
   }
 
   async function remove(user: AdminUser) {
-    if (!window.confirm(`Delete ${user.email}? Their sessions end immediately.`)) return
+    const yes = await confirm({
+      title: t('users.delete.title', { email: user.email }),
+      body: t('users.delete.body'),
+      confirmLabel: t('users.delete.confirm'),
+      tone: 'danger',
+    })
+    if (!yes) return
     try {
       await deleteUser(user.id)
       await load()
-      setError(null)
+      toast.ok(t('users.deleted', { email: user.email }))
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : t('admin.error.deleteUser'))
+      toast.error(failure instanceof ApiError ? failure.message : t('admin.error.deleteUser'))
     }
   }
 

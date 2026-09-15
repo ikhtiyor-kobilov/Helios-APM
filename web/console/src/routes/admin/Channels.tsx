@@ -14,6 +14,7 @@ import type { DeliveryReceipt, NotificationChannel } from '../../lib/api'
 import { formatRelative } from '../../lib/format'
 import './admin.css'
 import { useT } from '../../i18n/I18nProvider'
+import { useToast } from '../../ui/Toast'
 import { Select } from '../../ui/Select'
 
 /*
@@ -77,8 +78,10 @@ export function Channels() {
   const t = useT()
   const [channels, setChannels] = useState<NotificationChannel[]>([])
   const [deliveries, setDeliveries] = useState<DeliveryReceipt[]>([])
+  const toast = useToast()
+  /* Inline for a list that could not be read, in the corner for anything an
+     action did: see ui/Toast.tsx. */
   const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [editing, setEditing] = useState<number | null>(null)
 
@@ -116,10 +119,10 @@ export function Channels() {
       if (editing === null) await createChannel(payload)
       else await updateChannel(editing, payload)
       reset()
-      setError(null)
       await load()
+      toast.ok(t('channels.saved', { channel: name }))
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : t('channels.error.save'))
+      toast.error(failure instanceof ApiError ? failure.message : t('channels.error.save'))
     } finally {
       setBusy(false)
     }
@@ -139,41 +142,34 @@ export function Channels() {
       await deleteChannel(channel.id)
       if (editing === channel.id) reset()
       await load()
+      toast.ok(t('channels.deleted', { channel: channel.name }))
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : t('channels.error.delete'))
+      toast.error(failure instanceof ApiError ? failure.message : t('channels.error.delete'))
     }
   }
 
   async function sendTest(channel: NotificationChannel) {
-    setNotice(null)
     try {
       await testChannel(channel.id)
-      setNotice(`A test message was sent to ${channel.name}.`)
-      setError(null)
+      toast.ok(t('channels.tested', { channel: channel.name }))
       await load()
     } catch (failure) {
       // The failure is the point of the button: it says what is wrong now,
-      // rather than during the incident.
-      setError(failure instanceof ApiError ? failure.message : t('channels.error.test'))
+      // rather than during the incident. It is a toast like the rest, and a
+      // toast carrying a failure stays until it is dismissed.
+      toast.error(failure instanceof ApiError ? failure.message : t('channels.error.test'))
     }
   }
 
   return (
     <div className="admin-panel">
-      <p className="admin-note">
-        Telegram uses long polling, so it needs no inbound port and no public
-        DNS name — a bot token and a chat ID are enough. Secrets are never read
-        back; a field showing {SECRET_MARK} keeps what is stored.
-      </p>
+      {/* This was three sentences of English in the middle of a console
+          whose every other string is a catalogue key. */}
+      <p className="admin-note">{t('channels.note', { marker: SECRET_MARK })}</p>
 
       {error && (
         <p className="admin-error" role="alert">
           {error}
-        </p>
-      )}
-      {notice && (
-        <p className="admin-notice" role="status">
-          {notice}
         </p>
       )}
 

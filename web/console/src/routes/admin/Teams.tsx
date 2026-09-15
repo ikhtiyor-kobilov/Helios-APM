@@ -14,6 +14,8 @@ import {
 import type { AdminUser, ServiceSummary, Team } from '../../lib/api'
 import './admin.css'
 import { useT } from '../../i18n/I18nProvider'
+import { useConfirm } from '../../ui/Confirm'
+import { useToast } from '../../ui/Toast'
 
 /*
  * Teams decide what a scoped account can see.
@@ -34,6 +36,8 @@ function lastDay() {
 
 export function Teams() {
   const t = useT()
+  const confirm = useConfirm()
+  const toast = useToast()
   const [teams, setTeams] = useState<Team[]>([])
   const [users, setUsers] = useState<AdminUser[]>([])
   const [services, setServices] = useState<ServiceSummary[]>([])
@@ -87,7 +91,7 @@ export function Teams() {
       await setTeamMembers(team.id, next)
       await load()
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : t('admin.error.membership'))
+      toast.error(failure instanceof ApiError ? failure.message : t('admin.error.membership'))
     }
   }
 
@@ -100,17 +104,24 @@ export function Teams() {
       await setTeamServices(team.id, next)
       await load()
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : t('admin.error.teamServices'))
+      toast.error(failure instanceof ApiError ? failure.message : t('admin.error.teamServices'))
     }
   }
 
   async function remove(team: Team) {
-    if (!window.confirm(`Delete ${team.name}? Members lose the visibility it granted.`)) return
+    const yes = await confirm({
+      title: t('teams.delete.title', { team: team.name }),
+      body: t('teams.delete.body'),
+      confirmLabel: t('teams.delete.confirm'),
+      tone: 'danger',
+    })
+    if (!yes) return
     try {
       await deleteTeam(team.id)
       await load()
+      toast.ok(t('teams.deleted', { team: team.name }))
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : t('admin.error.deleteTeam'))
+      toast.error(failure instanceof ApiError ? failure.message : t('admin.error.deleteTeam'))
     }
   }
 

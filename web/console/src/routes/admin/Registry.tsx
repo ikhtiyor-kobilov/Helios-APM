@@ -12,6 +12,7 @@ import {
 import type { RegistryEntry } from '../../lib/api'
 import { useAuth } from '../../auth/AuthProvider'
 import { useDialog } from '../../ui/useDialog'
+import { useToast } from '../../ui/Toast'
 import { Select } from '../../ui/Select'
 import './admin.css'
 import { useT } from '../../i18n/I18nProvider'
@@ -56,8 +57,12 @@ export function Registry() {
 
   const [entries, setEntries] = useState<RegistryEntry[]>([])
   const [showRetired, setShowRetired] = useState(false)
+  const toast = useToast()
+  /* `error` is the table's own: a registry that could not be read has nothing
+     to show, so it says so where the rows would have been. What an action did
+     — retired, restored, purged, or refused — is a message about a row in a
+     table twenty rows long, and goes to the corner instead. */
   const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
   const [purging, setPurging] = useState<RegistryEntry | null>(null)
 
   const load = useCallback(
@@ -83,9 +88,8 @@ export function Registry() {
     )
     try {
       await updateRegistryEntry(entry.service, { environment: entry.environment, ...patch })
-      setError(null)
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : t('admin.error.save'))
+      toast.error(failure instanceof ApiError ? failure.message : t('admin.error.save'))
       await load(showRetired)
     }
   }
@@ -94,13 +98,10 @@ export function Registry() {
     try {
       const call = retired ? retireService : restoreService
       await call(entry.service, entry.environment)
-      setError(null)
-      setNotice(
-        t(retired ? 'registry.retired' : 'registry.restored', { service: entry.service }),
-      )
+      toast.ok(t(retired ? 'registry.retired' : 'registry.restored', { service: entry.service }))
       await load(showRetired)
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : t('admin.error.save'))
+      toast.error(failure instanceof ApiError ? failure.message : t('admin.error.save'))
     }
   }
 
@@ -111,11 +112,10 @@ export function Registry() {
         confirm: entry.service,
       })
       setPurging(null)
-      setError(null)
       // The count, not a bare "done": the deletes are background mutations and
       // the operator is owed the difference between what was asked and what has
       // already happened.
-      setNotice(
+      toast.ok(
         t('registry.purged', {
           service: entry.service,
           tables: String(result.purged?.length ?? 0),
@@ -123,7 +123,7 @@ export function Registry() {
       )
       await load(showRetired)
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : t('admin.error.purge'))
+      toast.error(failure instanceof ApiError ? failure.message : t('admin.error.purge'))
     }
   }
 
@@ -148,11 +148,6 @@ export function Registry() {
       {error && (
         <p className="admin-error" role="alert">
           {error}
-        </p>
-      )}
-      {notice && (
-        <p className="admin-notice" role="status">
-          {notice}
         </p>
       )}
 

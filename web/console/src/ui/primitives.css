@@ -216,6 +216,42 @@
   background: var(--solar-glow);
 }
 
+/* The two variants live here rather than in the pages that first needed them.
+   `.button-primary` was in routes/alerts.css and `.button-danger` in
+   routes/admin/admin.css, which held for as long as every use of them was on a
+   page that imported that stylesheet. The confirmation dialog is asked for
+   from anywhere, so a danger button that is red only on the admin screens is a
+   destructive action that looks ordinary everywhere else. */
+.button-primary {
+  border-color: var(--solar-700);
+  background: var(--solar-glow);
+  color: var(--solar-100);
+}
+
+.button-primary:hover {
+  background: var(--solar-500);
+  color: var(--bg-void);
+}
+
+/* Outlined rather than filled: a solid red button in a row of six is the most
+   prominent thing on the screen, which is the opposite of what a delete should
+   be. */
+.button-danger {
+  border-color: color-mix(in srgb, var(--error) 40%, transparent);
+  color: var(--error);
+}
+
+.button-danger:hover:not(:disabled) {
+  border-color: var(--error);
+  background: color-mix(in srgb, var(--error) 12%, transparent);
+  color: var(--error);
+}
+
+.button-danger:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 /* --- page header ---------------------------------------------------------- */
 
 .page-head {

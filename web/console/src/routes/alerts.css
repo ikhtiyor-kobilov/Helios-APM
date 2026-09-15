@@ -210,26 +210,3 @@
   color: var(--fg-faint);
 }
 
-/* Used by the admin screens since phase 11 but never defined there, so the
-   primary action looked like every other button. It is defined once here. */
-.button-primary {
-  border-color: var(--solar-700);
-  background: var(--solar-glow);
-  color: var(--solar-100);
-}
-
-.button-primary:hover {
-  background: var(--solar-500);
-  color: var(--bg-void);
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
