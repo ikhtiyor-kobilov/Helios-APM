@@ -344,6 +344,59 @@ services, the edges between them, and the infrastructure they call. An edge
 whose far end is a service outside the scope is dropped, because naming it
 would say it exists.
 
+### `GET /api/v1/transactions` — `telemetry:read`
+
+What the system was asked to do, measured end to end. One row per entry point:
+the root operation of a trace, not an endpoint of a service.
+
+| Parameter | Meaning |
+|---|---|
+| `from`, `to`, `range` | The window, as everywhere else. |
+| `env` | One deployment environment. |
+| `service` | Only the transactions this service is the entry point for. |
+| `limit` | Rows, at most 200. |
+
+```json
+{
+  "transactions": [
+    {
+      "service": "checkout",
+      "name": "POST /checkout/{id}",
+      "calls": 10000, "errors": 30, "error_rate": 0.003,
+      "calls_per_sec": 2.8,
+      "latency": { "p50_ns": 120000000, "p95_ns": 900000000, "p99_ns": 2100000000 },
+      "services": ["cart", "checkout", "payment"],
+      "spans_per_call": 12.4,
+      "previous": { "calls": 9800, "errors": 12, "error_rate": 0.0012 },
+      "health": {
+        "normal": 9400, "slow": 400, "very_slow": 120, "stalled": 50, "failed": 30,
+        "baseline_ns": 120000000,
+        "slow_ns": 400000000, "very_slow_ns": 750000000, "stalled_ns": 1500000000
+      }
+    }
+  ]
+}
+```
+
+`name` is normalized: `GET /orders/8412` and `GET /orders/8413` are one
+transaction called `GET /orders/{id}`. Only whole path segments are replaced, so
+`/v2/orders` keeps its `v2`. Traces keep the raw name — the aggregate is about
+the endpoint, the trace is about the request.
+
+`services` and `spans_per_call` come from the trace index, which keeps seven
+days; the measurements come from a rollup that keeps forty-five. Past the trace
+retention both are **absent** and the numbers are not, which is deliberate: a
+transaction with no path left is not a transaction that touched nothing.
+
+`health` grades the window's calls against what this transaction itself
+normally costs — the median over the week before the window. Three times that
+is slow, five very slow, ten stalled; a failed call is counted as failed and
+nowhere else, however fast it was. The five counts add up to `calls`. The
+thresholds are reported because "slow" means nothing without them, and they are
+snapped up to the rungs the counts are kept against. `estimated: true` means
+the transaction had no history and was graded against the window being looked
+at, which can say how many calls were slow but not that it has got slower.
+
 ### `GET /api/v1/traces` — `telemetry:read`
 
 The trace list.

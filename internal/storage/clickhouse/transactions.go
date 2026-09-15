@@ -4,18 +4,51 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"time"
 
 	"github.com/helios-io/helios/internal/model"
+	"github.com/helios-io/helios/internal/slo"
 )
 
 const (
 	defaultTransactionLimit = 25
 	maxTransactionLimit     = 200
+
+	// transactionBaselineWindow is how much of a transaction's own history
+	// decides what "normal" costs for it.
+	//
+	// A week, because the shape of a working week is the thing a shorter
+	// baseline gets wrong: an hour of Sunday night is not what Monday morning
+	// should be graded against, and a month would take a fortnight to notice
+	// that a transaction has become permanently slower. It ends where the
+	// graded window begins, so the window being looked at never decides its
+	// own baseline.
+	transactionBaselineWindow = 7 * 24 * time.Hour
 )
 
 // transactionQuantiles merges the t-digest states transactions_1m keeps, the
 // same way every other rollup here reports percentiles.
 const transactionQuantiles = "quantilesTDigestMerge(0.5, 0.95, 0.99)(duration_quantiles)"
+
+// transactionNameExpr collapses the identifiers out of a transaction name:
+// `GET /orders/8412` and `GET /orders/8413` are the same transaction, and an
+// instrumentation that cannot see a route template reports them as two.
+//
+// It is applied segment by segment because a path is a list of segments and
+// only a whole segment is an identifier — `/v2/orders` keeps its `v2`, and
+// `/orders/2` does not. Splitting on `/` also leaves the method alone:
+// "GET /orders/12" splits to ["GET ", "orders", "12"].
+//
+// The same expression is written into migration 012, where it names the rows
+// of transactions_1m at insert time. This copy names the rows of trace_index
+// at read time, and the two have to agree or a transaction's path joins to
+// nothing. A test compares them; they must stay in step.
+const transactionNameExpr = `arrayStringConcat(arrayMap(part -> multiIf(
+		match(part, '^[0-9]+$'),                                                                      '{id}',
+		match(part, '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'), '{uuid}',
+		match(part, '^[0-9a-fA-F]{16,}$'),                                                            '{hash}',
+		match(part, '^[^@/ ]+@[^@/ ]+[.][^@/ ]+$'),                                                   '{email}',
+		part), splitByChar('/', %s)), '/')`
 
 // Transactions returns what the system was asked to do over a window, measured
 // end to end.
@@ -27,19 +60,25 @@ const transactionQuantiles = "quantilesTDigestMerge(0.5, 0.95, 0.99)(duration_qu
 // either worked or did not. A checkout that takes 4s because it makes forty
 // 100ms calls has no slow service in it anywhere.
 //
-// It takes two reads, because the answer comes from two places:
+// It takes four reads, because the answer comes from four places:
 //
 //   - the numbers, from the transactions_1m rollup, which is kept for
 //     forty-five days and so can answer for any window an objective is made
 //     over;
+//   - the same numbers over the window before, so "20% slower than it was" is
+//     a comparison against a stretch of equal length rather than against a
+//     remembered figure;
+//   - what this transaction normally costs, from the week before the window,
+//     which is what makes "slow" a statement about this transaction rather
+//     than about a millisecond threshold somebody guessed;
 //   - the path — the services each transaction crossed, and how many spans it
 //     took — from trace_index, which knows it per trace and keeps it for
 //     seven days.
 //
-// That split is why a window running past the trace TTL loses the paths and
-// keeps the measurements, instead of going blank at the seven-day mark.
+// That last split is why a window running past the trace TTL loses the paths
+// and keeps the measurements, instead of going blank at the seven-day mark.
 func (q *Queries) Transactions(ctx context.Context, f model.TransactionFilter) ([]model.BusinessTransaction, error) {
-	transactions, err := q.transactions(ctx, f, f.Range)
+	transactions, ladders, err := q.transactions(ctx, f, f.Range)
 	if err != nil {
 		return nil, err
 	}
@@ -50,7 +89,7 @@ func (q *Queries) Transactions(ctx context.Context, f model.TransactionFilter) (
 	before := f
 	before.Range = f.Range.Previous()
 	if before.Range.Duration() > 0 {
-		was, err := q.transactions(ctx, before, before.Range)
+		was, _, err := q.transactions(ctx, before, before.Range)
 		if err != nil {
 			return nil, err
 		}
@@ -58,6 +97,12 @@ func (q *Queries) Transactions(ctx context.Context, f model.TransactionFilter) (
 	}
 
 	if len(transactions) > 0 {
+		baselines, err := q.transactionBaselines(ctx, f)
+		if err != nil {
+			return nil, err
+		}
+		attachTransactionHealth(transactions, ladders, baselines)
+
 		paths, err := q.transactionPaths(ctx, f, transactions)
 		if err != nil {
 			return nil, err
@@ -67,31 +112,55 @@ func (q *Queries) Transactions(ctx context.Context, f model.TransactionFilter) (
 	return transactions, nil
 }
 
-func (q *Queries) transactions(ctx context.Context, f model.TransactionFilter, window model.TimeRange) ([]model.BusinessTransaction, error) {
+// transactions reads one window of the rollup.
+//
+// It returns the ladder counts beside the rows rather than on them: they are
+// how the scorecard is computed and not something the API answers with, and a
+// caller that only wants the window before does not need them at all.
+func (q *Queries) transactions(ctx context.Context, f model.TransactionFilter, window model.TimeRange) ([]model.BusinessTransaction, map[[2]string][]uint64, error) {
 	f.Range = window
 	sql, args := buildTransactionsQuery(q.db(), f)
 
 	rows, err := q.client.Conn.Query(ctx, sql, args...)
 	if err != nil {
-		return nil, fmt.Errorf("query transactions: %w", err)
+		return nil, nil, fmt.Errorf("query transactions: %w", err)
 	}
 	defer rows.Close()
 
 	out := make([]model.BusinessTransaction, 0, 32)
+	ladders := make(map[[2]string][]uint64, 32)
 	for rows.Next() {
 		var (
 			tx      model.BusinessTransaction
 			calls   uint64
 			errs    uint64
 			latency []float64
+			// The merged ladder comes back as floats, the same way the SLI
+			// reads do: a merged sumForEach is a Float64 array however the
+			// state was built.
+			under []float64
 		)
-		if err := rows.Scan(&tx.Service, &tx.Name, &calls, &errs, &latency); err != nil {
-			return nil, fmt.Errorf("scan transaction: %w", err)
+		if err := rows.Scan(&tx.Service, &tx.Name, &calls, &errs, &latency, &under); err != nil {
+			return nil, nil, fmt.Errorf("scan transaction: %w", err)
 		}
 		tx.RED = model.NewRED(calls, errs, quantilesFrom(latency), window.Duration())
 		out = append(out, tx)
+		ladders[[2]string{tx.Service, tx.Name}] = countsFrom(under)
 	}
-	return out, rows.Err()
+	return out, ladders, rows.Err()
+}
+
+// countsFrom turns a merged ladder into counts. A negative element cannot come
+// from a sum of non-negative terms, but a merge read at two granularities can
+// produce one, and converting it to a uint64 would make it enormous.
+func countsFrom(values []float64) []uint64 {
+	counts := make([]uint64, len(values))
+	for i, value := range values {
+		if value > 0 {
+			counts[i] = uint64(value)
+		}
+	}
+	return counts
 }
 
 func buildTransactionsQuery(db string, f model.TransactionFilter) (string, []any) {
@@ -110,7 +179,8 @@ func buildTransactionsQuery(db string, f model.TransactionFilter) (string, []any
 	name,
 	sum(calls)  AS calls,
 	sum(errors) AS errors,
-	%s AS latency
+	%s AS latency,
+	sumForEachMerge(fast) AS under
 FROM %s.transactions_1m%s
 GROUP BY service, name
 ORDER BY calls DESC
@@ -127,6 +197,85 @@ func boundedTransactionLimit(n int) int {
 		return maxTransactionLimit
 	default:
 		return n
+	}
+}
+
+// transactionBaselines reads what each transaction normally costs.
+//
+// The median rather than the mean, and rather than a percentile further out:
+// the mean of a latency distribution is dragged around by the same slow calls
+// this is meant to detect, and a p95 baseline would define "normal" as the
+// slowest twentieth of normal.
+//
+// The window is the week before the one being graded, so a transaction that
+// has been slow all afternoon is still graded against what it cost this time
+// last week. It is deliberately not scoped by the caller's services: the
+// result never leaves the process except as thresholds attached to
+// transactions they were already allowed to see.
+func (q *Queries) transactionBaselines(ctx context.Context, f model.TransactionFilter) (map[[2]string]uint64, error) {
+	sql, args := buildTransactionBaselinesQuery(q.db(), f)
+
+	rows, err := q.client.Conn.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, fmt.Errorf("query transaction baselines: %w", err)
+	}
+	defer rows.Close()
+
+	baselines := make(map[[2]string]uint64, 32)
+	for rows.Next() {
+		var (
+			service string
+			name    string
+			median  float64
+		)
+		if err := rows.Scan(&service, &name, &median); err != nil {
+			return nil, fmt.Errorf("scan transaction baseline: %w", err)
+		}
+		if median > 0 {
+			baselines[[2]string{service, name}] = uint64(median)
+		}
+	}
+	return baselines, rows.Err()
+}
+
+func buildTransactionBaselinesQuery(db string, f model.TransactionFilter) (string, []any) {
+	p := &predicates{}
+	p.add("ts >= ? AND ts < ?", f.Range.From.Add(-transactionBaselineWindow), f.Range.From)
+	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
+	p.addIf(f.Service != "", "service = ?", f.Service)
+	p.addScope("service", f.AllowedServices)
+
+	sql := fmt.Sprintf(`SELECT
+	service,
+	name,
+	quantileTDigestMerge(0.5)(duration_quantiles) AS median
+FROM %s.transactions_1m%s
+GROUP BY service, name`, db, p.where())
+
+	return sql, p.args
+}
+
+// attachTransactionHealth grades each window against what the transaction
+// normally costs.
+//
+// A transaction with no history is graded against its own window instead, and
+// says so: that can still answer "a fifth of these were slow", which is worth
+// having on the day something is connected, and it cannot answer "slower than
+// it used to be", which is why the answer is marked as an estimate rather than
+// quietly presented as one.
+func attachTransactionHealth(transactions []model.BusinessTransaction, ladders map[[2]string][]uint64, baselines map[[2]string]uint64) {
+	for i := range transactions {
+		key := [2]string{transactions[i].Service, transactions[i].Name}
+
+		baseline, known := baselines[key]
+		if !known {
+			baseline = transactions[i].Latency.P50
+		}
+		health := model.ClassifyTransaction(
+			transactions[i].Calls, transactions[i].Errors, ladders[key],
+			slo.LatencyLadder, baseline, !known,
+		)
+		transactions[i].Health = &health
 	}
 }
 
@@ -202,6 +351,9 @@ func buildTransactionPathsQuery(db string, f model.TransactionFilter, of []model
 	outer.addIn("service", services)
 	outer.addIn("name", names)
 
+	// The name is normalized after the trace has been collapsed, not before:
+	// the inner query picks one root operation per trace, and normalizing is
+	// then one call per trace rather than one per span row.
 	sql := fmt.Sprintf(`SELECT
 	service,
 	name,
@@ -209,15 +361,22 @@ func buildTransactionPathsQuery(db string, f model.TransactionFilter, of []model
 	avg(spans)                    AS spans_per_call
 FROM (
 	SELECT
-		trace_id,
-		max(root_service)              AS service,
-		max(root_operation)            AS name,
-		sum(span_count)                AS spans,
-		groupUniqArrayArray(services)  AS services
-	FROM %s.trace_index%s
-	GROUP BY trace_id
+		service,
+		%s AS name,
+		spans,
+		services
+	FROM (
+		SELECT
+			trace_id,
+			max(root_service)              AS service,
+			max(root_operation)            AS operation,
+			sum(span_count)                AS spans,
+			groupUniqArrayArray(services)  AS services
+		FROM %s.trace_index%s
+		GROUP BY trace_id
+	)
 )%s
-GROUP BY service, name`, db, inner.where(), outer.where())
+GROUP BY service, name`, fmt.Sprintf(transactionNameExpr, "operation"), db, inner.where(), outer.where())
 
 	return sql, append(inner.args, outer.args...)
 }

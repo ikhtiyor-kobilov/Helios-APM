@@ -1,10 +1,14 @@
 package clickhouse
 
 import (
+	"io/fs"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/helios-io/helios/internal/model"
+	"github.com/helios-io/helios/internal/slo"
 )
 
 func TestBuildTransactionsQuery_ReadsTheRollup(t *testing.T) {
@@ -157,5 +161,153 @@ func TestAttachPreviousTransactions_NotSeenIsNotZero(t *testing.T) {
 	}
 	if now[1].Previous != nil {
 		t.Errorf("previous = %+v; a transaction first seen now has nothing to be worse than", now[1].Previous)
+	}
+}
+
+func TestTransactionNameExpr_MatchesTheMigrationItIsCopiedFrom(t *testing.T) {
+	// The expression names the rows of transactions_1m at insert time and the
+	// rows of trace_index at read time. A drift between the two copies would
+	// not fail anything: the numbers would be right, the path column would
+	// quietly join to nothing, and the panel would say every transaction older
+	// than seven days had lost its path.
+	fsys, err := Migrations()
+	if err != nil {
+		t.Fatalf("Migrations: %v", err)
+	}
+	body, err := fs.ReadFile(fsys, "012_transaction_names.sql")
+	if err != nil {
+		t.Fatalf("read migration 012: %v", err)
+	}
+
+	// Whitespace differs — the migration indents for SQL, the Go const for Go —
+	// so compare the parts that carry meaning.
+	for _, fragment := range []string{
+		"'^[0-9]+$'), '{id}'",
+		"'^[0-9a-fA-F]{16,}$'), '{hash}'",
+		"splitByChar('/'",
+		"arrayStringConcat(arrayMap(part -> multiIf(",
+	} {
+		normalize := func(s string) string { return strings.Join(strings.Fields(s), " ") }
+		if !strings.Contains(normalize(string(body)), normalize(fragment)) {
+			t.Errorf("migration 012 does not carry %q", fragment)
+		}
+		if !strings.Contains(normalize(transactionNameExpr), normalize(fragment)) {
+			t.Errorf("transactionNameExpr does not carry %q", fragment)
+		}
+	}
+}
+
+func TestBuildTransactionPathsQuery_NamesATraceTheWayTheRollupDoes(t *testing.T) {
+	sql, args := buildTransactionPathsQuery("helios", model.TransactionFilter{Range: window}, measured)
+	assertBindable(t, sql, args)
+
+	if !strings.Contains(sql, "splitByChar('/'") {
+		t.Errorf("the trace index is read under raw names, which the rollup no longer uses:\n%s", sql)
+	}
+	// It is applied to the collapsed trace's operation, not to the raw column:
+	// trace_index merges lazily, so `root_operation` is per row and
+	// `operation` is per trace, and normalizing the first would run the
+	// expression once for every unmerged fragment of every trace.
+	if !strings.Contains(sql, "splitByChar('/', operation)") {
+		t.Errorf("the name is normalized before the trace is collapsed:\n%s", sql)
+	}
+}
+
+func TestMigration012LadderMatchesTheGoLadder(t *testing.T) {
+	// Same argument as migration 005: the transaction rollup keeps the same
+	// rungs, and a transaction latency objective indexes them by position.
+	fsys, err := Migrations()
+	if err != nil {
+		t.Fatalf("Migrations: %v", err)
+	}
+	for _, name := range []string{"011_transactions_1m.sql", "012_transaction_names.sql"} {
+		body, err := fs.ReadFile(fsys, name)
+		if err != nil {
+			t.Fatalf("read migration %s: %v", name, err)
+		}
+		for _, rung := range slo.LatencyLadder {
+			ns := strconv.Itoa(rung * 1_000_000)
+			if !strings.Contains(string(body), ns) {
+				t.Errorf("%s: %dms (%s ns) is on the Go ladder but not in the migration", name, rung, ns)
+			}
+		}
+	}
+}
+
+func TestBuildTransactionBaselinesQuery_ReadsTheWeekBeforeTheWindow(t *testing.T) {
+	f := model.TransactionFilter{Range: window, Environment: "production"}
+	sql, args := buildTransactionBaselinesQuery("helios", f)
+	assertBindable(t, sql, args)
+
+	// The window being graded must not decide its own baseline: a transaction
+	// that has been slow all afternoon would then be normal all afternoon.
+	from, ok := args[0].(time.Time)
+	if !ok {
+		t.Fatalf("first argument is %T, not a time", args[0])
+	}
+	if !from.Equal(window.From.Add(-7 * 24 * time.Hour)) {
+		t.Errorf("baseline starts at %v, want a week before the window", from)
+	}
+	if to, ok := args[1].(time.Time); !ok || !to.Equal(window.From) {
+		t.Errorf("baseline ends at %v, want the start of the window", args[1])
+	}
+	// The median, not the mean and not a percentile further out: the mean is
+	// dragged by the very calls this exists to detect, and a p95 baseline
+	// defines normal as the slowest twentieth of normal.
+	if !strings.Contains(sql, "quantileTDigestMerge(0.5)") {
+		t.Errorf("the baseline is not the median:\n%s", sql)
+	}
+}
+
+func TestAttachTransactionHealth_GradesAgainstHistoryWhenThereIsSome(t *testing.T) {
+	transactions := []model.BusinessTransaction{
+		{Service: "checkout", Name: "POST /checkout", RED: model.RED{
+			Calls: 100, Errors: 0, Latency: model.Quantiles{P50: 20e6},
+		}},
+	}
+	key := [2]string{"checkout", "POST /checkout"}
+	// Every call finished inside 300ms. Against a 100ms baseline that is
+	// normal; against the 20ms median of this window it would not be.
+	ladder := make([]uint64, len(slo.LatencyLadder))
+	for i, rung := range slo.LatencyLadder {
+		if rung >= 300 {
+			ladder[i] = 100
+		}
+	}
+
+	attachTransactionHealth(transactions,
+		map[[2]string][]uint64{key: ladder},
+		map[[2]string]uint64{key: 100e6})
+
+	health := transactions[0].Health
+	if health == nil {
+		t.Fatal("a measured transaction was left ungraded")
+	}
+	if health.BaselineNs != 100e6 || health.Estimated {
+		t.Errorf("graded against %dns (estimated %v), want the week before", health.BaselineNs, health.Estimated)
+	}
+	if health.Normal != 100 {
+		t.Errorf("normal = %d, want 100: 300ms is exactly three times a 100ms baseline", health.Normal)
+	}
+}
+
+func TestAttachTransactionHealth_SaysWhenItIsGradingSomethingAgainstItself(t *testing.T) {
+	transactions := []model.BusinessTransaction{
+		{Service: "checkout", Name: "POST /new", RED: model.RED{
+			Calls: 10, Latency: model.Quantiles{P50: 50e6},
+		}},
+	}
+
+	// No baseline: the transaction was first seen in this window.
+	attachTransactionHealth(transactions, map[[2]string][]uint64{}, map[[2]string]uint64{})
+
+	health := transactions[0].Health
+	if health == nil || !health.Estimated {
+		t.Fatalf("a transaction with no history was graded as if it had some: %+v", health)
+	}
+	// Its own median is still a usable answer to "how many of these were slow
+	// for this transaction", which is worth having on the day it is connected.
+	if health.BaselineNs != 50e6 {
+		t.Errorf("baseline = %dns, want this window's own median", health.BaselineNs)
 	}
 }
