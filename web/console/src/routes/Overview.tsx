@@ -20,6 +20,7 @@ import { formatCount, formatDurationNs, formatPercent, formatRate, formatRelativ
 import { HEALTH_RANK, healthOf } from '../lib/health'
 import type { Health } from '../lib/health'
 import type { ServiceSummary } from '../lib/api'
+import { NowBand } from './Now'
 import './routes.css'
 
 /*
@@ -27,6 +28,11 @@ import './routes.css'
  * unhealthy. Rows are ordered worst-first by default rather than
  * alphabetically — an operator opening this page has a question, not a
  * directory lookup.
+ *
+ * The question itself is answered above the table by NowBand, which joins
+ * incidents, firing alerts and burning error budgets into one ranked list. The
+ * table stays: "what is broken" and "what exists" are different questions, and
+ * this page is where both are asked.
  */
 
 interface Row extends ServiceSummary {
@@ -166,6 +172,11 @@ export function Overview() {
           </>
         }
       />
+
+      {/* Above the numbers, because the numbers are context for this and not
+          the other way round: an operator opening this page is asking whether
+          anything is broken, not how many calls there were. */}
+      <NowBand />
 
       <div className="stat-row">
         <Stat

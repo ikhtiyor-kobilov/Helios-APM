@@ -278,6 +278,18 @@ const en: Catalog = {
   'overview.empty.hint':
     'Widen the window or clear the environment filter. If nothing has ever arrived, {link} — it issues a key and says whether the first span landed.',
   'overview.empty.connect': 'connect a service',
+  // The band at the top of the overview. It answers "is anything wrong" before
+  // the page says anything about what exists.
+  'now.title': 'What is wrong now',
+  'now.clear': 'Nothing is firing, no incident is open, and no error budget is running out.',
+  'now.unavailable':
+    'Alerts, incidents and error budgets could not be read, so this cannot say whether anything is wrong.',
+  'now.kind.incident': 'Incident',
+  'now.kind.alert': 'Alert',
+  'now.kind.budget': 'Budget',
+  'now.more.one': '{count} more',
+  'now.more.other': '{count} more',
+
   'overview.column.service': 'Service',
   'overview.column.health': 'Health',
   'overview.column.calls': 'Calls',
@@ -1600,6 +1612,15 @@ const uz: Catalog = {
   'overview.empty.hint':
     'Oynani kengaytiring yoki muhit filtrini tozalang. Agar hech qachon hech narsa kelmagan bo‘lsa, {link} — u kalit beradi va birinchi span yetib kelganini aytadi.',
   'overview.empty.connect': 'xizmatni ulang',
+  'now.title': 'Hozir nima yomon',
+  'now.clear': 'Hech qanday alert ishlamayapti, ochiq insident yo‘q, xato budjeti tugayotgani ham yo‘q.',
+  'now.unavailable':
+    'Alertlar, insidentlar va xato budjetlari o‘qilmadi — shuning uchun nima yomonligini ayta olmaydi.',
+  'now.kind.incident': 'Insident',
+  'now.kind.alert': 'Alert',
+  'now.kind.budget': 'Budjet',
+  'now.more.other': 'yana {count} ta',
+
   'overview.column.service': 'Xizmat',
   'overview.column.health': 'Sog‘lik',
   'overview.column.calls': 'Chaqiruvlar',
@@ -2930,6 +2951,17 @@ const ru: Catalog = {
   'overview.empty.hint':
     'Расширьте окно или снимите фильтр по среде. Если ничего никогда не приходило, {link} — она выдаёт ключ и сообщает, дошёл ли первый спан.',
   'overview.empty.connect': 'подключите сервис',
+  'now.title': 'Что сейчас не так',
+  'now.clear': 'Ничего не срабатывает, открытых инцидентов нет, бюджет ошибок не на исходе.',
+  'now.unavailable':
+    'Не удалось прочитать алерты, инциденты и бюджеты ошибок — поэтому сказать, что не так, нельзя.',
+  'now.kind.incident': 'Инцидент',
+  'now.kind.alert': 'Алерт',
+  'now.kind.budget': 'Бюджет',
+  'now.more.one': 'ещё {count}',
+  'now.more.few': 'ещё {count}',
+  'now.more.many': 'ещё {count}',
+
   'overview.column.service': 'Сервис',
   'overview.column.health': 'Здоровье',
   'overview.column.calls': 'Вызовы',

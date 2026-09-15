@@ -1,0 +1,107 @@
+/*
+ * The band at the top of the overview. It is a list of links and nothing else:
+ * no panel chrome, no icons, no colour beyond the severity stripe — anything
+ * more competes with the thing it is pointing at.
+ */
+
+.now {
+  margin-bottom: var(--sp-4);
+}
+
+.now-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.now-row {
+  /* The stripe carries the severity. A whole row tinted red reads as an error
+     state for the page rather than for the one service it is about. */
+  border-left: 3px solid var(--warn);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+}
+
+.now-critical {
+  border-left-color: var(--crit);
+}
+
+.now-link {
+  display: flex;
+  gap: var(--sp-3);
+  align-items: baseline;
+  padding: var(--sp-3);
+  color: inherit;
+  text-decoration: none;
+}
+
+.now-link:hover,
+.now-link:focus-visible {
+  background: var(--bg-hover);
+}
+
+.now-kind {
+  flex: 0 0 auto;
+  min-width: 5.5rem;
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.now-what {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-3);
+  align-items: baseline;
+  min-width: 0;
+}
+
+.now-service {
+  font-weight: 600;
+}
+
+.now-name {
+  color: var(--fg);
+}
+
+.now-detail {
+  color: var(--fg-muted);
+}
+
+.now-since {
+  flex: 0 0 auto;
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+}
+
+.now-more {
+  margin: var(--sp-2) 0 0;
+  font-size: var(--text-sm);
+}
+
+.now-line {
+  margin: 0 0 var(--sp-4);
+  color: var(--fg-muted);
+}
+
+.now-unknown {
+  color: var(--fg-faint);
+}
+
+/* Below this the kind label and the timestamp stop fitting on the same line as
+   the sentence, so the row becomes two lines rather than an ellipsis. */
+@media (max-width: 700px) {
+  .now-link {
+    flex-wrap: wrap;
+    gap: var(--sp-1) var(--sp-2);
+  }
+
+  .now-kind {
+    min-width: 0;
+  }
+}
