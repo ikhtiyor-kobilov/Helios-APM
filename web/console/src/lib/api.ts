@@ -537,6 +537,28 @@ export function getRED(query: REDQuery, signal?: AbortSignal): Promise<REDSeries
  * the twelve separately, and none of them is the thing that either worked or
  * did not.
  */
+/** How a window of one transaction's calls was spent, graded against what that
+ *  transaction normally costs rather than against a fixed threshold: three
+ *  times its own baseline is slow, five very slow, ten stalled. The five counts
+ *  add up to `calls`. */
+export interface TransactionHealth {
+  normal: number
+  slow: number
+  very_slow: number
+  stalled: number
+  failed: number
+  /** What the thresholds were derived from: this transaction's median over the
+   *  week before the window. Shown, because "slow" means nothing without it. */
+  baseline_ns: number
+  slow_ns: number
+  very_slow_ns: number
+  stalled_ns: number
+  /** True when the baseline came from the window being graded — a transaction
+   *  first seen an hour ago is graded against itself, which can say how many
+   *  calls were slow but not that it has got slower. */
+  estimated?: boolean
+}
+
 export interface BusinessTransaction extends RED {
   service: string
   name: string
@@ -546,6 +568,7 @@ export interface BusinessTransaction extends RED {
   /** Average spans in one of these. A checkout that became 40 spans overnight
    *  is a fan-out regression no per-service number shows. */
   spans_per_call?: number
+  health?: TransactionHealth
   /** See TopologyNode.previous: absent is "not seen before", not "was fine". */
   previous?: RED
 }

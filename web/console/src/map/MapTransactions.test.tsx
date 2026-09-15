@@ -150,6 +150,44 @@ describe('the transactions table', () => {
     expect(screen.queryByText('0 services · 0 spans')).not.toBeInTheDocument()
   })
 
+  it('shows how the calls went, not only where the tail was', async () => {
+    stubFetch({
+      transactions: [
+        tx({
+          calls: 1000,
+          health: {
+            normal: 900,
+            slow: 50,
+            very_slow: 20,
+            stalled: 10,
+            failed: 20,
+            baseline_ns: 100e6,
+            slow_ns: 300e6,
+            very_slow_ns: 500e6,
+            stalled_ns: 1000e6,
+          },
+        }),
+      ],
+    })
+    show(<MapTransactions {...props} />)
+
+    await waitFor(() => expect(screen.getByText('POST /checkout')).toBeInTheDocument())
+    // The label carries the counts, because a bar nobody can read the numbers
+    // off is decoration, and it carries the baseline, because "slow" is three
+    // times what this transaction usually costs and means nothing without it.
+    const bar = screen.getByLabelText(/slow: 50/)
+    expect(bar).toHaveAccessibleName(/failed: 20/)
+    expect(bar).toHaveAccessibleName(/normally 100 ms/)
+  })
+
+  it('says a transaction is ungraded rather than drawing an empty bar', async () => {
+    stubFetch({ transactions: [tx({ health: undefined })] })
+    show(<MapTransactions {...props} />)
+
+    await waitFor(() => expect(screen.getByText('POST /checkout')).toBeInTheDocument())
+    expect(screen.getByText('not graded yet')).toBeInTheDocument()
+  })
+
   it('explains an empty window rather than showing an empty table', async () => {
     stubFetch({ transactions: [] })
     show(<MapTransactions {...props} />)

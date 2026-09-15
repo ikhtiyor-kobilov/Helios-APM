@@ -238,6 +238,11 @@ type BusinessTransaction struct {
 	// the transaction was not seen then. Same meaning as everywhere else: nil
 	// is "not seen", not "was fine".
 	Previous *RED `json:"previous,omitempty"`
+
+	// Health is the same window graded call by call against what this
+	// transaction normally costs, rather than summarised as a percentile. A
+	// p95 says where the tail was; the scorecard says how many people waited.
+	Health *TransactionHealth `json:"health,omitempty"`
 }
 
 // TransactionFilter selects the transactions a window contains.

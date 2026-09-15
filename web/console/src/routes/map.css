@@ -926,3 +926,26 @@
   line-height: 1.55;
   color: var(--fg-muted);
 }
+
+/* The transaction scorecard: one bar per row, the window's calls sorted into
+   what happened to them. Widths are flex-grow rather than percentages so the
+   segments always fill the cell exactly, whatever rounding does to the shares. */
+.map-tx-health {
+  display: flex;
+  width: 100%;
+  min-width: 64px;
+  height: 8px;
+  gap: 1px;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.map-tx-health-part {
+  flex-basis: 0;
+  min-width: 1px;
+}
+
+.map-tx-ungraded {
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+}
