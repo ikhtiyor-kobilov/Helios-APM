@@ -21,19 +21,21 @@ var now = time.Date(2026, 8, 30, 12, 0, 0, 0, time.UTC)
 // fakeStore records what the handlers asked for and returns what a test told
 // it to. Handlers are HTTP logic; they are tested without a database.
 type fakeStore struct {
-	serviceFilter  model.ServiceFilter
-	topologyFilter model.TopologyFilter
-	traceFilter    model.TraceFilter
-	redFilter      model.REDFilter
-	requestedTrace model.TraceID
-	requestedName  string
+	serviceFilter     model.ServiceFilter
+	topologyFilter    model.TopologyFilter
+	traceFilter       model.TraceFilter
+	redFilter         model.REDFilter
+	transactionFilter model.TransactionFilter
+	requestedTrace    model.TraceID
+	requestedName     string
 
-	services []model.ServiceSummary
-	detail   model.ServiceDetail
-	topology model.Topology
-	traces   []model.TraceSummary
-	trace    model.Trace
-	series   model.REDSeries
+	services     []model.ServiceSummary
+	detail       model.ServiceDetail
+	topology     model.Topology
+	traces       []model.TraceSummary
+	trace        model.Trace
+	series       model.REDSeries
+	transactions []model.BusinessTransaction
 
 	err error
 }
@@ -66,6 +68,11 @@ func (f *fakeStore) Trace(_ context.Context, id model.TraceID) (model.Trace, err
 func (f *fakeStore) RED(_ context.Context, filter model.REDFilter) (model.REDSeries, error) {
 	f.redFilter = filter
 	return f.series, f.err
+}
+
+func (f *fakeStore) Transactions(_ context.Context, filter model.TransactionFilter) ([]model.BusinessTransaction, error) {
+	f.transactionFilter = filter
+	return f.transactions, f.err
 }
 
 func newServer(t *testing.T, store *fakeStore) http.Handler {
@@ -306,8 +313,13 @@ func TestTrace_UnknownIDIs404(t *testing.T) {
 	assertStatus(t, get(t, newServer(t, store), "/api/v1/traces/4bf92f3577b34da6a3ce929d0e0e4736"), http.StatusNotFound)
 }
 
-func TestRED_RequiresAService(t *testing.T) {
-	assertStatus(t, get(t, newServer(t, &fakeStore{}), "/api/v1/metrics/red"), http.StatusBadRequest)
+func TestRED_WithoutAServiceIsEveryServiceAtOnce(t *testing.T) {
+	store := &fakeStore{}
+	assertStatus(t, get(t, newServer(t, store), "/api/v1/metrics/red"), http.StatusOK)
+
+	if store.redFilter.Service != "" {
+		t.Errorf("Service = %q, want empty — no service named is all of them", store.redFilter.Service)
+	}
 }
 
 func TestRED_ParsesStepAndOperation(t *testing.T) {
@@ -741,4 +753,23 @@ func TestIngestChange_RejectsWhatCannotBeStored(t *testing.T) {
 func TestIngestChange_WithoutAControlPlaneSaysSo(t *testing.T) {
 	rec := post(t, newServer(t, &fakeStore{}), "/api/v1/ingest/changes", `{"service":"payment"}`)
 	assertStatus(t, rec, http.StatusServiceUnavailable)
+}
+
+func TestTransactions_PassesTheWindowAndScope(t *testing.T) {
+	store := &fakeStore{transactions: []model.BusinessTransaction{
+		{Service: "checkout", Name: "POST /checkout", RED: model.RED{Calls: 12}},
+	}}
+
+	rec := get(t, newServer(t, store), "/api/v1/transactions?range=1h&env=production&service=checkout&limit=5")
+	assertStatus(t, rec, http.StatusOK)
+
+	if store.transactionFilter.Environment != "production" || store.transactionFilter.Service != "checkout" {
+		t.Errorf("filter = %+v", store.transactionFilter)
+	}
+	if store.transactionFilter.Limit != 5 {
+		t.Errorf("Limit = %d, want 5", store.transactionFilter.Limit)
+	}
+	if !strings.Contains(rec.Body.String(), `"transactions"`) {
+		t.Errorf("body = %s", rec.Body.String())
+	}
 }

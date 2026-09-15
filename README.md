@@ -20,8 +20,10 @@ graph, blast radius, playbooks and autopsies, with no model anywhere in it —
 sits on top of them. Phase 19 was built out of order and on purpose: it
 depended on neither of the two roadmap phases that were still ahead of it at
 the time.
-See [`docs/api.md`](docs/api.md) for the endpoint reference and
-[`docs/operations.md`](docs/operations.md) for running, tuning and profiling it.
+See [`docs/api.md`](docs/api.md) for the endpoint reference,
+[`docs/operations.md`](docs/operations.md) for running, tuning and profiling it,
+and [`docs/ulanish/`](docs/ulanish/README.md) for the per-language guide to
+pointing an application at it.
 
 What is deliberately not built is listed in `APM.md` —
 Kafka-backed ingest durability, ML anomaly detection and storage-level

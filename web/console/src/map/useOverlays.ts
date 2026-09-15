@@ -4,7 +4,7 @@ import { getAlerts, getChanges, getSLOs } from '../lib/api'
 import type { Alert, ChangeEvent, SLO } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useQueryState, useWindowResolver } from '../state/query'
-import { indexOverlays } from './overlays'
+import { DEPLOY_KINDS, indexOverlays } from './overlays'
 import type { ServiceOverlay } from './overlays'
 
 /*
@@ -17,7 +17,15 @@ import type { ServiceOverlay } from './overlays'
  * 403'd is worse than a map with no burn rates on it.
  */
 
-export function useOverlays(refreshMs: number): Map<string, ServiceOverlay> {
+export interface Overlays {
+  byService: Map<string, ServiceOverlay>
+  /** Every deploy and rollback in the window, in the order the API returned
+   *  them. The map marks nodes from `byService`; the chart under it draws one
+   *  line per event, and that needs the events rather than a count. */
+  deploys: ChangeEvent[]
+}
+
+export function useOverlays(refreshMs: number): Overlays {
   const resolveWindow = useWindowResolver()
   const { env } = useQueryState()
 
@@ -39,14 +47,21 @@ export function useOverlays(refreshMs: number): Map<string, ServiceOverlay> {
     refreshMs,
   )
 
-  return useMemo(
-    () =>
-      indexOverlays({
+  return useMemo(() => {
+    const changes = loaded.data?.changes ?? []
+    return {
+      byService: indexOverlays({
         alerts: loaded.data?.alerts ?? [],
         slos: loaded.data?.slos ?? [],
-        changes: loaded.data?.changes ?? [],
+        changes,
         env,
       }),
-    [loaded.data, env],
-  )
+      // The same environment rule the index applies: a change with no
+      // environment on it belongs to every environment, not to none.
+      deploys: changes.filter(
+        (change) =>
+          DEPLOY_KINDS.has(change.kind) && (!env || !change.environment || change.environment === env),
+      ),
+    }
+  }, [loaded.data, env])
 }

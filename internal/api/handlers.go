@@ -145,6 +145,52 @@ func (s *Server) handleTopology(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+// handleTransactions lists what the system was asked to do over a window.
+//
+// It is the entry-point view of the same telemetry the topology draws: one row
+// per root operation, measured end to end, with the services each one crosses.
+// The map joins the two — selecting a transaction lights the path it takes.
+func (s *Server) handleTransactions(w http.ResponseWriter, r *http.Request) error {
+	q := r.URL.Query()
+	window, err := parseTimeRange(q, s.now())
+	if err != nil {
+		return err
+	}
+	limit, err := parseLimit(q)
+	if err != nil {
+		return err
+	}
+
+	service := q.Get("service")
+	if service != "" {
+		if err := requireServiceInScope(r, service); err != nil {
+			return err
+		}
+	}
+
+	transactions, err := s.store.Transactions(r.Context(), model.TransactionFilter{
+		Range:       window,
+		Environment: q.Get("env"),
+		Service:     service,
+		Limit:       limit,
+		// A transaction names its entry point and lists the services it
+		// crossed, so an unscoped answer is an inventory of the whole estate.
+		AllowedServices: principal(r).AllowedServices(),
+	})
+	if err != nil {
+		return err
+	}
+	if transactions == nil {
+		transactions = []model.BusinessTransaction{}
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"range":        window,
+		"transactions": transactions,
+	})
+	return nil
+}
+
 // handleTraces lists traces matching the filter, newest first.
 func (s *Server) handleTraces(w http.ResponseWriter, r *http.Request) error {
 	q := r.URL.Query()
@@ -230,12 +276,16 @@ func (s *Server) handleTrace(w http.ResponseWriter, r *http.Request) error {
 func (s *Server) handleRED(w http.ResponseWriter, r *http.Request) error {
 	q := r.URL.Query()
 
+	// A named service is one node's series; no service is every service the
+	// caller may see, summed. The service map's own chart asks the second
+	// question — "is the whole system busier than it was" is not a question
+	// about any one node, and picking an arbitrary service to stand for it
+	// would answer a different one.
 	service := q.Get("service")
-	if service == "" {
-		return badRequest("service is required")
-	}
-	if err := requireServiceInScope(r, service); err != nil {
-		return err
+	if service != "" {
+		if err := requireServiceInScope(r, service); err != nil {
+			return err
+		}
 	}
 
 	window, err := parseTimeRange(q, s.now())
@@ -254,14 +304,22 @@ func (s *Server) handleRED(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	series, err := s.store.RED(r.Context(), model.REDFilter{
+	filter := model.REDFilter{
 		Range:       window,
 		Service:     service,
 		Operation:   q.Get("operation"),
 		Environment: q.Get("env"),
 		Kind:        kind,
 		Step:        step,
-	})
+	}
+	// Only when no service was named: with one named the scope was already
+	// checked above, and adding the list again would turn a 403 into a silently
+	// empty chart.
+	if service == "" {
+		filter.AllowedServices = principal(r).AllowedServices()
+	}
+
+	series, err := s.store.RED(r.Context(), filter)
 	if err != nil {
 		return err
 	}

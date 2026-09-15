@@ -47,13 +47,24 @@ export interface LayoutOptions {
   warmupSteps?: number
 }
 
+/*
+ * Tuned for cards rather than for circles.
+ *
+ * A node used to be at most 42 world units across and is now around 160. The
+ * old numbers laid those out on top of each other: the ideal edge length was
+ * shorter than one card was wide, so every pair of connected services
+ * overlapped and the repulsion — quadratic in a gap measured from the centres —
+ * could not push them apart again.
+ */
 const DEFAULTS: Required<LayoutOptions> = {
-  repulsion: 34_000,
-  springStrength: 0.06,
-  idealEdgeLength: 210,
-  gravity: 0.015,
+  repulsion: 160_000,
+  springStrength: 0.055,
+  idealEdgeLength: 330,
+  // Weaker than before in proportion to the distances: the same pull that kept
+  // a 42-unit graph together folds a 330-unit one into a pile.
+  gravity: 0.009,
   damping: 0.84,
-  warmupSteps: 320,
+  warmupSteps: 420,
 }
 
 /** Below this total kinetic energy the layout is treated as settled and the
@@ -77,7 +88,7 @@ export class ForceLayout {
     this.nodes = nodes.map((node, index) => {
       const jitter = hash01(node.id)
       const angle = index * golden + jitter * 0.7
-      const radius = 90 + Math.sqrt(index + 1) * 78 + jitter * 30
+      const radius = 180 + Math.sqrt(index + 1) * 165 + jitter * 60
       const placed: PositionedNode = {
         id: node.id,
         x: Math.cos(angle) * radius,
@@ -243,7 +254,10 @@ export class ForceLayout {
 
 const ALPHA_DECAY = 0.994
 const ALPHA_MIN = 0.06
-const MAX_STEP = 26
+// In proportion to the new distances. A step cap tuned for a 42-unit node is a
+// speed limit of a sixth of a card per frame, which turns settling into a
+// visible crawl on any graph big enough to need it.
+const MAX_STEP = 60
 
 function clamp01(value: number): number {
   return value < 0 ? 0 : value > 1 ? 1 : value

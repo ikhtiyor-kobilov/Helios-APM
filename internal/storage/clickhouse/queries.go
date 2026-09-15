@@ -78,10 +78,6 @@ func (p *predicates) addIf(cond bool, clause string, args ...any) {
 // Nil is unrestricted and adds nothing. An empty non-nil slice is a caller
 // scoped to no services at all, which must match no rows rather than be
 // skipped — skipping it would turn "sees nothing" into "sees everything".
-//
-// The list is expanded into one placeholder per value rather than bound as a
-// slice, so the generated SQL is the same shape whatever the driver does with
-// array arguments.
 func (p *predicates) addScope(column string, services []string) {
 	if services == nil {
 		return
@@ -91,11 +87,22 @@ func (p *predicates) addScope(column string, services []string) {
 		return
 	}
 
-	args := make([]any, len(services))
-	for i, name := range services {
-		args[i] = name
+	p.addIn(column, services)
+}
+
+// addIn restricts a column to a list of values, expanded into one placeholder
+// per value rather than bound as a slice, so the generated SQL is the same
+// shape whatever the driver does with array arguments. An empty list is left
+// to the caller: what it means depends on the column.
+func (p *predicates) addIn(column string, values []string) {
+	if len(values) == 0 {
+		return
 	}
-	p.add(column+" IN ("+strings.TrimSuffix(strings.Repeat("?, ", len(services)), ", ")+")", args...)
+	args := make([]any, len(values))
+	for i, value := range values {
+		args[i] = value
+	}
+	p.add(column+" IN ("+strings.TrimSuffix(strings.Repeat("?, ", len(values)), ", ")+")", args...)
 }
 
 // addScopeEither restricts a row with two service columns to those with at
@@ -508,6 +515,9 @@ func infrastructureNodes(edges []model.TopologyEdge, known map[string]struct{}, 
 	for _, name := range names {
 		acc := infra[name]
 		acc.node.RED = model.NewRED(acc.node.Calls, acc.node.Errors, acc.node.Latency, window)
+		// How it was reached is most of what it is: a name at the end of a db
+		// edge is a database whatever else the telemetry did or did not say.
+		acc.node.ConnectionType = dominantConnectionType(edges, name)
 		if acc.hadEdges {
 			was := model.NewRED(acc.was.Calls, acc.was.Errors, acc.was.Latency, window)
 			acc.node.Previous = &was
@@ -623,6 +633,14 @@ func (q *Queries) Topology(ctx context.Context, f model.TopologyFilter) (model.T
 	// comparison, so its own history is the sum of its edges' histories.
 	for _, node := range infrastructureNodes(topo.Edges, known, f.Range.Duration()) {
 		topo.Nodes = append(topo.Nodes, node)
+	}
+
+	// What each node is, as opposed to how it is doing. One small read for the
+	// whole graph, and a failure here would cost the map its icons rather than
+	// its numbers — so it is the last thing done and the only error deliberately
+	// swallowed in this function.
+	if facets, err := q.Facets(ctx, f); err == nil {
+		attachFacets(topo.Nodes, facets)
 	}
 	return topo, nil
 }
@@ -873,7 +891,10 @@ func buildREDQuery(db string, f model.REDFilter) (string, []any) {
 	stepSeconds := int64(boundedStep(f.Step).Seconds())
 
 	p := &predicates{}
-	p.add("service_name = ?", f.Service)
+	// Optional. No service named is "all of them together", which is the
+	// throughput of the whole map rather than of one node on it.
+	p.addIf(f.Service != "", "service_name = ?", f.Service)
+	p.addScope("service_name", f.AllowedServices)
 	p.add("span_kind = ?", kind)
 	p.add("ts >= ? AND ts < ?", f.Range.From, f.Range.To)
 	p.addIf(f.Operation != "", "span_name = ?", f.Operation)

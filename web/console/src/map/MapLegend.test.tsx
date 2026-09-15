@@ -23,17 +23,20 @@ describe('the map legend', () => {
   })
 
   /*
-   * The things a first-time reader cannot work out from the picture: that a
-   * node's size is its call volume rather than its importance, what the two
-   * marks on a node mean, and that the canvas can be dragged at all.
+   * The things a first-time reader cannot work out from the picture: which
+   * silhouette is a database and which is a queue, what the bar along the
+   * bottom of a card counts, what the two marks on one mean, and that the
+   * canvas can be dragged at all.
    */
-  it('says what size, width and the marks mean, and how to move around', async () => {
+  it('says what the shapes and the marks mean, and how to move around', async () => {
     const user = userEvent.setup()
     render(<MapLegend />)
     await user.click(screen.getByRole('button', { name: 'Legend' }))
 
     const panel = screen.getByRole('note')
-    expect(panel).toHaveTextContent(/call volume/i)
+    expect(panel).toHaveTextContent(/database/i)
+    expect(panel).toHaveTextContent(/queue or broker/i)
+    expect(panel).toHaveTextContent(/share of the busiest node/i)
     expect(panel).toHaveTextContent(/ring/i)
     expect(panel).toHaveTextContent(/drag to pan/i)
   })

@@ -2,14 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { HEALTH_RGB, edgeHealthOf } from '../lib/health'
 import { MapRenderer } from './renderer'
-import type { Camera, MapEdgeView, MapNodeView } from './renderer'
+import type { Camera, MapEdgeView } from './renderer'
 import { SETTLED_ENERGY } from './layout'
-import { edgeWidthFor } from './scene'
+import { edgeEndpoints, edgeWidthFor, hitCard } from './scene'
 import type { MapModel } from './scene'
+import { cardPalette, drawBadges, drawNodeCard, nodeDetail } from './nodeArt'
+import type { CardInk } from './nodeArt'
 import { mapKeyAction } from './keys'
 import { HEALTH_KEY } from '../lib/health'
+import type { Health } from '../lib/health'
 import { useT } from '../i18n/I18nProvider'
-import { formatCount, formatPercent } from '../lib/format'
+import { formatCount, formatDurationNs, formatPercent, formatRate } from '../lib/format'
 
 /*
  * The interactive half of the map: camera, hit testing and the animation loop.
@@ -39,12 +42,30 @@ interface Props {
   /** Bumped by the caller to re-fit the view. */
   fitToken?: number
   marks?: Map<string, NodeMark>
+  /*
+   * A set of services to hold up, everything else dimmed.
+   *
+   * This is how a business transaction becomes a picture: the row below the
+   * map knows which services its traces crossed, and handing that set here
+   * lights exactly that path. It is separate from the selection because it is
+   * a different question — the selection is "tell me about this node", and
+   * this is "show me where this request goes" — and because it changes on a
+   * hover, which must not disturb what the panel beside the map is describing.
+   */
+  emphasis?: readonly string[] | null
 }
 
 const MIN_SCALE = 0.18
 const MAX_SCALE = 3.2
 
-export function ServiceMapCanvas({ model, selected, onSelect, fitToken = 0, marks }: Props) {
+export function ServiceMapCanvas({
+  model,
+  selected,
+  onSelect,
+  fitToken = 0,
+  marks,
+  emphasis = null,
+}: Props) {
   const t = useT()
   const containerRef = useRef<HTMLDivElement | null>(null)
   const glCanvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -64,6 +85,11 @@ export function ServiceMapCanvas({ model, selected, onSelect, fitToken = 0, mark
   // arriving must repaint, not tear down the renderer and refit the camera.
   const marksRef = useRef(marks)
   marksRef.current = marks
+  // Same reason as the marks: a path arriving from a hover two hundred pixels
+  // below must repaint the canvas, not tear down the renderer and refit the
+  // camera underneath the cursor.
+  const emphasisRef = useRef<Set<string> | null>(null)
+  emphasisRef.current = emphasis && emphasis.length > 0 ? new Set(emphasis) : null
 
   const [hovered, setHovered] = useState<string | null>(null)
   const [unsupported, setUnsupported] = useState(false)
@@ -173,58 +199,57 @@ export function ServiceMapCanvas({ model, selected, onSelect, fitToken = 0, mark
       const camera = cameraRef.current
       const focus = selectedRef.current ?? hoverRef.current
       const near = focus ? model.neighbours.get(focus) : undefined
+      const path = emphasisRef.current
 
       const edges: MapEdgeView[] = []
+      const arrows: Arrow[] = []
       for (const edge of model.edges) {
         const from = model.layout.get(edge.client)
         const to = model.layout.get(edge.server)
-        if (!from || !to) continue
+        const fromView = model.nodes.get(edge.client)
+        const toView = model.nodes.get(edge.server)
+        if (!from || !to || !fromView || !toView) continue
 
-        const related = !focus || edge.client === focus || edge.server === focus
+        // A path beats a focus: somebody pointing at a transaction is asking
+        // about the whole of it, not about whichever node happens to be
+        // selected from before.
+        const related = path
+          ? path.has(edge.client) && path.has(edge.server)
+          : !focus || edge.client === focus || edge.server === focus
         // Graded, not "any errors at all". An edge losing one call in ten
         // thousand and one losing a third of them were the same shade of red,
         // which made the colour worth nothing on a map with any noise on it.
         const health = edgeHealthOf(edge)
         const color = health === 'ok' || health === 'idle' ? EDGE_COLOR : HEALTH_RGB[health]
+        // Trimmed to the cards at both ends: a card is opaque, so a line drawn
+        // centre to centre would spend most of itself underneath the two nodes
+        // it connects.
+        const ends = edgeEndpoints(
+          { x: from.x, y: from.y, width: fromView.width, height: fromView.height },
+          { x: to.x, y: to.y, width: toView.width, height: toView.height },
+        )
         edges.push({
-          ax: from.x,
-          ay: from.y,
-          bx: to.x,
-          by: to.y,
+          ...ends,
           width: edgeWidthFor(edge.calls, model.maxEdgeCalls),
           color,
           alpha: related ? 0.85 : 0.16,
         })
-      }
-
-      const nodes: MapNodeView[] = []
-      for (const name of model.order) {
-        const view = model.nodes.get(name)
-        const placed = model.layout.get(name)
-        if (!view || !placed) continue
-
-        const state: 0 | 1 | 2 =
-          selectedRef.current === name ? 2 : hoverRef.current === name ? 1 : 0
-        const dimmed = focus && name !== focus && !(near?.has(name) ?? false)
-        nodes.push({
-          id: name,
-          x: placed.x,
-          y: placed.y,
-          radius: view.radius,
-          color: view.color,
-          state,
-          dim: dimmed ? 1 : 0,
-        })
+        arrows.push({ ...ends, health, related })
       }
 
       renderer.draw({
-        nodes,
         edges,
         camera,
         time: (performance.now() - started) / 1000,
       })
 
-      if (labels) drawLabels(labels, labelCanvas, model, camera, focus, near, marksRef.current)
+      if (labels) {
+        drawNodes(labels, labelCanvas, model, camera, focus, near, marksRef.current, arrows, {
+          selected: selectedRef.current,
+          hovered: hoverRef.current,
+          path,
+        })
+      }
     }
 
     frame = requestAnimationFrame(render)
@@ -246,7 +271,8 @@ export function ServiceMapCanvas({ model, selected, onSelect, fitToken = 0, mark
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     const point = localPoint(event)
     const world = toWorld(point.x, point.y)
-    const hit = model.layout.hit(world.x, world.y)
+    const name = hitCard(model, world.x, world.y)
+    const hit = name ? model.layout.get(name) : null
     movedRef.current = false
 
     event.currentTarget.setPointerCapture(event.pointerId)
@@ -287,8 +313,7 @@ export function ServiceMapCanvas({ model, selected, onSelect, fitToken = 0, mark
     }
 
     const world = toWorld(point.x, point.y)
-    const hit = model.layout.hit(world.x, world.y)
-    const id = hit?.id ?? null
+    const id = hitCard(model, world.x, world.y)
     if (id !== hoverRef.current) {
       hoverRef.current = id
       setHovered(id)
@@ -382,6 +407,17 @@ export function ServiceMapCanvas({ model, selected, onSelect, fitToken = 0, mark
 
 const EDGE_COLOR: [number, number, number] = [0.29, 0.42, 0.62]
 
+/** One edge's arrowhead, in world space, with what the canvas needs to decide
+ *  how loudly to draw it. */
+interface Arrow {
+  ax: number
+  ay: number
+  bx: number
+  by: number
+  health: Health
+  related: boolean
+}
+
 function clamp(value: number, low: number, high: number): number {
   return value < low ? low : value > high ? high : value
 }
@@ -392,50 +428,17 @@ function localPoint(event: { clientX: number; clientY: number; currentTarget: El
 }
 
 /*
- * A 2D canvas takes colour strings, not custom properties, so the label ink is
- * read out of the stylesheet once and cached. Hard-coding it here is what this
- * replaces: the map's labels were the one part of the console a palette change
- * could not reach, and they had drifted a shade off the surrounding text.
+ * The 2D layer: arrowheads, then the nodes themselves.
  *
- * Cached rather than read per frame: getComputedStyle forces style resolution,
- * and this runs inside the draw loop. The tokens are static — the console is
- * dark only, by design — so one read is the whole story.
+ * Arrows first so a card is drawn over the head that points at it rather than
+ * under it, which is the difference between an arrow that lands on a service
+ * and one that appears to pass through it.
+ *
+ * Nodes are drawn in reverse order of importance — dimmed, then normal, then
+ * the focused one last — so the card somebody is actually reading is never
+ * underneath a neighbour that the layout happened to place on top of it.
  */
-let inkCache: Ink | null = null
-
-interface Ink {
-  bright: string
-  normal: string
-  dimmed: string
-  shadow: string
-  font: string
-  severity: Record<'info' | 'warning' | 'critical', string>
-}
-
-function palette(): Ink {
-  if (inkCache) return inkCache
-  const style = getComputedStyle(document.documentElement)
-  const token = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback
-  inkCache = {
-    bright: token('--fg', '#e8ebf2'),
-    normal: token('--fg-muted', '#98a1b6'),
-    // The dimmed state is the muted ink at low alpha rather than a token of
-    // its own: it has to sit over whatever the node behind it is painted.
-    dimmed: `color-mix(in srgb, ${token('--fg-muted', '#98a1b6')} 30%, transparent)`,
-    shadow: token('--bg-void', '#07090d'),
-    font: token('--font-sans', 'ui-sans-serif, system-ui, sans-serif'),
-    severity: {
-      critical: token('--crit', '#f43f5e'),
-      warning: token('--warn', '#fbbf24'),
-      info: token('--plasma-500', '#38bdf8'),
-    },
-  }
-  return inkCache
-}
-
-/** Labels are 2D canvas over the GL canvas: a glyph atlas would buy nothing at
- *  a few dozen names, and this way the text is the browser's own hinting. */
-function drawLabels(
+function drawNodes(
   ctx: CanvasRenderingContext2D,
   canvas: HTMLCanvasElement,
   model: MapModel,
@@ -443,94 +446,166 @@ function drawLabels(
   focus: string | null | undefined,
   near: Set<string> | undefined,
   marks: Map<string, NodeMark> | undefined,
+  arrows: Arrow[],
+  states: { selected: string | null; hovered: string | null; path: Set<string> | null },
 ): void {
   const ratio = Math.min(window.devicePixelRatio || 1, 2)
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
   ctx.clearRect(0, 0, canvas.width, canvas.height)
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'top'
+
+  const ink = cardPalette()
+  const toScreenX = (x: number) => x * camera.scale + camera.x
+  const toScreenY = (y: number) => y * camera.scale + camera.y
+
+  /*
+   * What is actually on screen.
+   *
+   * A card costs a rounded rect, a silhouette and four runs of text, every
+   * frame — the flow animation on the edges means there is no frame that can
+   * be skipped. Drawing the three hundred of them that are off the side of a
+   * zoomed-in viewport is the whole of that cost for none of the picture. The
+   * canvas is measured in CSS pixels, which is what the transform above is
+   * set in, so the box is the canvas box with a card's worth of margin.
+   */
+  const view = {
+    width: canvas.width / ratio,
+    height: canvas.height / ratio,
+  }
+  const onScreen = (x: number, y: number, halfWidth: number, halfHeight: number) =>
+    x + halfWidth >= 0 && x - halfWidth <= view.width && y + halfHeight >= 0 && y - halfHeight <= view.height
+
+  for (const arrow of arrows) {
+    drawArrowhead(ctx, ink, arrow, toScreenX, toScreenY, camera.scale, onScreen)
+  }
+
+  // Two passes rather than a sort: the order within each pass is model.order,
+  // which is the API's order and is stable across polls, so a card does not
+  // change what it overlaps while somebody is reading it.
+  const deferred: string[] = []
 
   for (const name of model.order) {
-    const view = model.nodes.get(name)
-    const placed = model.layout.get(name)
-    if (!view || !placed) continue
-
-    const screenRadius = view.radius * camera.scale
-    const emphasised = focus === name
-    const centreX = placed.x * camera.scale + camera.x
-    const centreY = placed.y * camera.scale + camera.y
-    const dimmed = focus && !emphasised && !(near?.has(name) ?? false)
-    const ink = palette()
-
-    // The marks are drawn before the label's early exit: a service being paged
-    // about must stay visible at the zoom where the graph no longer fits its
-    // names, which is the zoom an incident starts at.
-    const mark = marks?.get(name)
-    if (mark) drawMark(ctx, ink, mark, centreX, centreY, screenRadius, dimmed ? 0.3 : 1)
-
-    // Below this the label would overlap its neighbours into noise; the
-    // focused node keeps its name at any zoom.
-    if (screenRadius < 11 && !emphasised) continue
-
-    const x = centreX
-    const y = centreY + screenRadius + 7
-
-    ctx.font = `${emphasised ? '600 ' : ''}12px ${ink.font}`
-    ctx.fillStyle = dimmed ? ink.dimmed : emphasised ? ink.bright : ink.normal
-    // A shadow rather than a plate: a filled box behind every label turns a
-    // dense graph into a wall of rectangles.
-    ctx.shadowColor = ink.shadow
-    ctx.shadowBlur = 6
-    ctx.fillText(name, x, y)
-    ctx.shadowBlur = 0
+    if (focus === name) {
+      deferred.push(name)
+      continue
+    }
+    drawOne(ctx, ink, model, name, camera, focus, near, marks, states, toScreenX, toScreenY, onScreen)
+  }
+  for (const name of deferred) {
+    drawOne(ctx, ink, model, name, camera, focus, near, marks, states, toScreenX, toScreenY, onScreen)
   }
 }
 
-/*
- * A ring for "somebody is being paged about this", a triangle for "this was
- * deployed during the window you are looking at".
- *
- * Both are outside the node rather than inside it: the fill is the health
- * colour, and a badge painted over it would be a second thing competing to say
- * what the node's state is.
- */
-function drawMark(
+function drawOne(
   ctx: CanvasRenderingContext2D,
-  ink: Ink,
-  mark: NodeMark,
-  x: number,
-  y: number,
-  radius: number,
-  alpha: number,
+  ink: CardInk,
+  model: MapModel,
+  name: string,
+  camera: Camera,
+  focus: string | null | undefined,
+  near: Set<string> | undefined,
+  marks: Map<string, NodeMark> | undefined,
+  states: { selected: string | null; hovered: string | null; path: Set<string> | null },
+  toScreenX: (x: number) => number,
+  toScreenY: (y: number) => number,
+  onScreen: (x: number, y: number, halfWidth: number, halfHeight: number) => boolean,
 ): void {
+  const view = model.nodes.get(name)
+  const placed = model.layout.get(name)
+  if (!view || !placed) return
+
+  const centreX = toScreenX(placed.x)
+  const centreY = toScreenY(placed.y)
+  const drawnWidth = view.width * camera.scale
+  const drawnHeight = view.height * camera.scale
+  // The badges sit on the top-right corner and the glow spreads past the
+  // border, so the margin is generous rather than exact.
+  if (!onScreen(centreX, centreY, drawnWidth / 2 + 24, drawnHeight / 2 + 24)) return
+
+  const node = view.node
+  const state: 0 | 1 | 2 = states.selected === name ? 2 : states.hovered === name ? 1 : 0
+  const dim = states.path
+    ? !states.path.has(name)
+    : Boolean(focus) && focus !== name && !(near?.has(name) ?? false)
+
+  const card = {
+    name,
+    tech: view.tech,
+    // The colour the map is currently showing, which is the real health unless
+    // the reader asked for change instead. The badge in the panel still shows
+    // the real one; a card and a badge disagreeing is the point of the mode.
+    health: view.shown,
+    metrics: {
+      rate: formatRate(node.calls_per_sec),
+      errors: formatPercent(node.error_rate),
+      failing: node.errors > 0,
+      latency: formatDurationNs(node.latency.p99_ns),
+    },
+    x: centreX,
+    y: centreY,
+    width: drawnWidth,
+    height: drawnHeight,
+    state,
+    dim,
+    load: model.maxNodeCalls > 0 ? node.calls / model.maxNodeCalls : 0,
+  }
+
+  drawNodeCard(ctx, ink, card)
+
+  // After the card, so a badge is never under the body it belongs to, and for
+  // every zoom: a service being paged about has to stay visible at the scale
+  // where the graph no longer fits its names, which is the scale an incident
+  // starts at.
+  const mark = marks?.get(name)
+  if (mark) drawBadges(ctx, ink, mark, card, nodeDetail(card.width, state > 0))
+}
+
+/*
+ * The arrowhead at the callee's end.
+ *
+ * The flow animation in the GL layer already says which way the calls go, but
+ * only while it is moving — a screenshot of the map, or a reader who has
+ * turned motion off, has nothing. The head is the static half of the same
+ * statement, and it sits at the border of the target card because that is
+ * where the reader's eye is already going.
+ */
+function drawArrowhead(
+  ctx: CanvasRenderingContext2D,
+  ink: CardInk,
+  arrow: Arrow,
+  toScreenX: (x: number) => number,
+  toScreenY: (y: number) => number,
+  scale: number,
+  onScreen: (x: number, y: number, halfWidth: number, halfHeight: number) => boolean,
+): void {
+  const ax = toScreenX(arrow.ax)
+  const ay = toScreenY(arrow.ay)
+  const bx = toScreenX(arrow.bx)
+  const by = toScreenY(arrow.by)
+
+  // The head is the only part of an edge this layer draws, so only the head's
+  // own position decides whether it is worth drawing.
+  if (!onScreen(bx, by, 12, 12)) return
+
+  const dx = bx - ax
+  const dy = by - ay
+  const length = Math.hypot(dx, dy)
+  // Nothing to point along, and nothing worth pointing at: two cards this
+  // close are overlapping and the head would land inside one of them.
+  if (length < 12) return
+
+  const size = clamp(7 * scale, 4, 9)
+  const ux = dx / length
+  const uy = dy / length
+
   ctx.save()
-  ctx.globalAlpha = alpha
-
-  if (mark.severity) {
-    ctx.beginPath()
-    ctx.arc(x, y, radius + 4, 0, Math.PI * 2)
-    ctx.strokeStyle = ink.severity[mark.severity]
-    ctx.lineWidth = 2
-    ctx.stroke()
-  }
-
-  if (mark.deployed) {
-    // Top-right, where a badge is looked for, and at a fixed size: a deploy is
-    // not more important on a busier service.
-    const size = 5
-    const cx = x + radius * 0.78
-    const cy = y - radius * 0.78
-    ctx.beginPath()
-    ctx.moveTo(cx, cy - size)
-    ctx.lineTo(cx + size, cy + size * 0.8)
-    ctx.lineTo(cx - size, cy + size * 0.8)
-    ctx.closePath()
-    ctx.fillStyle = ink.bright
-    ctx.strokeStyle = ink.shadow
-    ctx.lineWidth = 1.5
-    ctx.stroke()
-    ctx.fill()
-  }
-
+  ctx.globalAlpha = arrow.related ? 0.9 : 0.18
+  ctx.fillStyle =
+    arrow.health === 'ok' || arrow.health === 'idle' ? ink.fgFaint : ink.health[arrow.health]
+  ctx.beginPath()
+  ctx.moveTo(bx, by)
+  ctx.lineTo(bx - ux * size - uy * size * 0.5, by - uy * size + ux * size * 0.5)
+  ctx.lineTo(bx - ux * size + uy * size * 0.5, by - uy * size - ux * size * 0.5)
+  ctx.closePath()
+  ctx.fill()
   ctx.restore()
 }

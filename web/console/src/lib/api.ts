@@ -64,12 +64,31 @@ export interface ServiceDetail extends ServiceSummary {
 
 export type NodeKind = 'service' | 'infrastructure'
 
+/** What a node is made of, as opposed to how it is doing. Every field is
+ *  optional because every field is an attribute the instrumentation may simply
+ *  not have set, and an absent one is absent rather than guessed. */
+export interface EntityFacet {
+  /** `db.system`, `messaging.system` or `rpc.system` of the calls made to a
+   *  node that never reports for itself: postgresql, redis, kafka. */
+  technology?: string
+  /** `telemetry.sdk.language` and the process resource behind it, which
+   *  describe an instrumented service rather than one of its calls. */
+  language?: string
+  runtime?: string
+  runtime_version?: string
+  sdk?: string
+}
+
 export interface TopologyNode extends RED {
   name: string
   kind: NodeKind
   environments: string[] | null
   versions: string[] | null
   last_seen: string
+  /** How a node that never reports for itself was reached — db, messaging,
+   *  grpc, http — from the busiest edge into it. Empty on a service. */
+  connection_type?: string
+  facet?: EntityFacet
   /** The same rollup over the window of equal width immediately before.
    *  Absent, never zeroed, when nothing was reported then: a service that did
    *  not exist an hour ago has no error rate to be compared against. */
@@ -493,7 +512,10 @@ export function getTrace(id: string, signal?: AbortSignal): Promise<Trace> {
 }
 
 export interface REDQuery extends WindowParams {
-  service: string
+  /** Omitted is every service the caller may see, summed — which is the line
+   *  the service map draws under itself. "Is the whole system busier than it
+   *  was" is not a question about any one node. */
+  service?: string
   operation?: string
   /** Span kind the series covers. The API defaults to `server`: a service's own
    *  throughput is what was asked of it, not what it asked of others. */
@@ -504,6 +526,49 @@ export interface REDQuery extends WindowParams {
 
 export function getRED(query: REDQuery, signal?: AbortSignal): Promise<REDSeries> {
   return apiGet<REDSeries>('/metrics/red', { params: { ...query }, ...(signal ? { signal } : {}) })
+}
+
+/*
+ * One thing the system was asked to do, measured end to end.
+ *
+ * A transaction is the root operation of a trace, not an endpoint of a service:
+ * "POST /checkout" is what a customer did, and the twelve service calls under
+ * it are how it was done. No service rollup can say this — it measures each of
+ * the twelve separately, and none of them is the thing that either worked or
+ * did not.
+ */
+export interface BusinessTransaction extends RED {
+  service: string
+  name: string
+  /** The services the traces under it touched, scoped to what the caller may
+   *  see. This is what makes it a path across the map rather than a table row. */
+  services?: string[]
+  /** Average spans in one of these. A checkout that became 40 spans overnight
+   *  is a fan-out regression no per-service number shows. */
+  spans_per_call?: number
+  /** See TopologyNode.previous: absent is "not seen before", not "was fine". */
+  previous?: RED
+}
+
+export interface TransactionsResponse {
+  range: TimeRangeJSON
+  transactions: BusinessTransaction[]
+}
+
+export interface TransactionQuery extends WindowParams {
+  /** Narrows to the transactions one service is the entry point for. */
+  service?: string
+  limit?: number
+}
+
+export function getTransactions(
+  query: TransactionQuery,
+  signal?: AbortSignal,
+): Promise<TransactionsResponse> {
+  return apiGet<TransactionsResponse>('/transactions', {
+    params: { ...query },
+    ...(signal ? { signal } : {}),
+  })
 }
 
 export interface ChangesResponse {

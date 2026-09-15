@@ -88,6 +88,29 @@ var purgeTargets = []purgeTarget{
 	byService("metric_series"),
 	byService("profiles"),
 	byService("slo_events_1m"),
+	entityFacetsTarget(),
+}
+
+// entityFacetsTarget removes what the map knew about the service: its icon,
+// its language, its runtime.
+//
+// Its key column is `name` rather than `service_name`, because the same table
+// holds a row for every database and broker on the map and those have no
+// service name. Purging `checkout` therefore takes checkout's row and leaves
+// `postgresql`'s, which is right: nobody asked for the database to be
+// forgotten.
+//
+// It carries no TTL, so nothing else would ever remove this row. A purge is
+// the only way a name leaves this table, which is exactly the promise a purge
+// makes.
+func entityFacetsTarget() purgeTarget {
+	return purgeTarget{
+		table: "entity_facets",
+		where: "deployment_env = ? AND name = ?",
+		args: func(service, environment string) []any {
+			return []any{environment, service}
+		},
+	}
 }
 
 // traceIndexTarget deletes only the traces that belong to this service alone.

@@ -5,19 +5,27 @@ import type { MapNode } from './scene'
 import type { ServiceOverlay } from './overlays'
 import { Delta } from '../ui/Delta'
 import { HealthBadge, Pill } from '../ui/primitives'
-import { MapOperations } from './MapOperations'
 import { MapOverlayPanel } from './MapOverlayPanel'
-import { MapTrend } from './MapTrend'
+import { MapDiagnosis } from './MapDiagnosis'
+import { MapHotspots } from './MapHotspots'
+import { TechChip } from './TechBadge'
+import { describe } from './technology'
+import { diagnose } from './diagnose'
 import { formatCount, formatDurationNs, formatPercent, formatRate, formatRelative } from '../lib/format'
 import { useT } from '../i18n/I18nProvider'
 
 /*
  * Everything known about one node, in the order it gets asked about.
  *
- * How is it → what changed → what it looks like over the window → which of its
- * endpoints is the problem → who it talks to. The panel used to stop at the
- * first of those, which meant the rest was a trip to the service page and
- * back, taken during an incident, one node at a time.
+ * What is it → how is it → what changed → what is wrong and what to do about
+ * it → where the requests actually go wrong → who it talks to.
+ *
+ * The first and fourth of those are new, and they are the two a person on
+ * their first incident needs most. "What is it" is answered by the icon and
+ * the technology line, because "orders" being a PostgreSQL database rather
+ * than a service changes every subsequent question. "What is wrong and what to
+ * do" is answered in two columns by MapDiagnosis, because a console that shows
+ * somebody a red number and stops has handed them a problem, not a tool.
  */
 
 interface Props {
@@ -47,6 +55,19 @@ export function MapDetail({ detail, inbound, outbound, onSelect, search, refresh
         <p>
           {t('map.detail.hint')} {t('map.detail.size', { nodes, edges })}
         </p>
+
+        {/* How to read the screen, for somebody who has not seen it before.
+            Three lines, above the roster rather than behind a help link: the
+            first time anybody opens a service map is during an incident, and
+            nobody goes looking for documentation then. */}
+        <div className="map-guide">
+          <p className="map-section-title">{t('map.guide.title')}</p>
+          <ul className="map-guide-list">
+            <li>{t('map.guide.shape')}</li>
+            <li>{t('map.guide.numbers')}</li>
+            <li>{t('map.guide.band')}</li>
+          </ul>
+        </div>
       </div>
     )
   }
@@ -54,6 +75,15 @@ export function MapDetail({ detail, inbound, outbound, onSelect, search, refresh
   const node = detail.node
   const was = node.previous
   const isService = node.kind === 'service'
+  const identity = describe(node)
+  // Arithmetic over what is already on this screen, so the two columns are
+  // filled before any of the panel's own requests have come back.
+  const findings = diagnose({
+    node,
+    inbound,
+    outbound,
+    deploys: overlay?.deploys ?? 0,
+  })
 
   return (
     <>
@@ -67,9 +97,21 @@ export function MapDetail({ detail, inbound, outbound, onSelect, search, refresh
             node.name
           )}
         </h2>
+
+        {/* What it is, before how it is doing. A reader who does not know that
+            `orders` is a database is reading every number below it wrong. */}
+        <div className="map-detail-identity">
+          <TechChip node={node} />
+          <span className="map-detail-what">
+            {identity.length > 0
+              ? identity.join(' · ')
+              : t(isService ? 'map.identity.unknown' : 'map.identity.unknown.infra')}
+          </span>
+        </div>
+
         <div className="map-detail-tags">
           <HealthBadge health={detail.health} />
-          <Pill>{node.kind}</Pill>
+          <Pill>{t(isService ? 'map.kind.service' : 'map.kind.infra')}</Pill>
           {(node.environments ?? []).map((name) => (
             <Pill key={name}>{name}</Pill>
           ))}
@@ -125,12 +167,27 @@ export function MapDetail({ detail, inbound, outbound, onSelect, search, refresh
         ))}
       </dl>
 
-      {/* Above the trend: what somebody already knows about this node beats
-          what the window shows about it. */}
+      {/* Above the diagnosis: what somebody already knows about this node
+          beats what the window shows about it. */}
       <MapOverlayPanel overlay={overlay} search={search} />
 
+      {/* The two columns. Nothing wrong and nothing to say means no panel —
+          an empty "problems" heading reads as a claim that the console looked
+          and is confident, which is not the same as having found nothing. */}
+      <MapDiagnosis
+        service={node.name}
+        findings={findings}
+        /* Only when the map already thinks something is wrong. The
+           investigator's two endpoints scan an anomaly history and a rule
+           catalogue, and asking them about a service that is fine costs two
+           requests per click to be told so. */
+        ask={isService && findings.length > 0}
+        refreshMs={refreshMs}
+        search={search}
+      />
+
       {isService ? (
-        <MapTrend service={node.name} refreshMs={refreshMs} />
+        <MapHotspots service={node.name} search={search} refreshMs={refreshMs} />
       ) : (
         <p className="map-detail-seen">{t('map.detail.infra')}</p>
       )}
@@ -138,14 +195,11 @@ export function MapDetail({ detail, inbound, outbound, onSelect, search, refresh
       <p className="map-detail-seen">{t('map.detail.lastSpan', { when: formatRelative(node.last_seen) })}</p>
 
       {isService && (
-        <>
-          <nav className="map-detail-links">
-            <Link to={{ pathname: '/traces', search: withService(search, node.name) }}>{t('nav.traces')}</Link>
-            <Link to={{ pathname: '/logs', search: withService(search, node.name) }}>{t('nav.logs')}</Link>
-            <Link to={{ pathname: '/changes', search: withService(search, node.name) }}>{t('nav.changes')}</Link>
-          </nav>
-          <MapOperations service={node.name} search={search} refreshMs={refreshMs} />
-        </>
+        <nav className="map-detail-links">
+          <Link to={{ pathname: '/traces', search: withService(search, node.name) }}>{t('nav.traces')}</Link>
+          <Link to={{ pathname: '/logs', search: withService(search, node.name) }}>{t('nav.logs')}</Link>
+          <Link to={{ pathname: '/changes', search: withService(search, node.name) }}>{t('nav.changes')}</Link>
+        </nav>
       )}
 
       <EdgeList title={t('service.callers')} edges={inbound} peer={(edge) => edge.client} onSelect={onSelect} />
