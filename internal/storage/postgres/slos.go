@@ -17,7 +17,7 @@ import (
 // and the counts that judge it live in ClickHouse.
 
 const sloColumns = `id, name, service_name, deployment_env, operation, sli_kind,
-	latency_threshold_ms, objective, window_days, is_enabled, created_at, updated_at`
+	latency_threshold_ms, objective, window_days, is_enabled, origin, created_at, updated_at`
 
 // SLOStore reads and writes slo_definitions.
 type SLOStore struct {
@@ -92,12 +92,12 @@ RETURNING `+sloColumns,
 	} else {
 		row = s.client.Pool.QueryRow(ctx, `
 INSERT INTO slo_definitions (name, service_name, deployment_env, operation, sli_kind,
-	latency_threshold_ms, objective, window_days, is_enabled)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+	latency_threshold_ms, objective, window_days, is_enabled, origin)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 RETURNING `+sloColumns,
 			objective.Name, objective.Service, objective.Environment, objective.Operation,
 			string(objective.Kind), objective.LatencyThresholdMs, objective.Target,
-			objective.WindowDays, objective.Enabled)
+			objective.WindowDays, objective.Enabled, originOrManual(string(objective.Origin)))
 	}
 	return scanSLO(row)
 }
@@ -119,12 +119,12 @@ func (s *SLOStore) DeleteSLO(ctx context.Context, id int64) error {
 func scanSLO(row scanner) (slo.Objective, error) {
 	var (
 		objective            slo.Objective
-		kind                 string
+		kind, origin         string
 		createdAt, updatedAt time.Time
 	)
 	err := row.Scan(&objective.ID, &objective.Name, &objective.Service, &objective.Environment,
 		&objective.Operation, &kind, &objective.LatencyThresholdMs, &objective.Target,
-		&objective.WindowDays, &objective.Enabled, &createdAt, &updatedAt)
+		&objective.WindowDays, &objective.Enabled, &origin, &createdAt, &updatedAt)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return slo.Objective{}, model.ErrNotFound
@@ -132,5 +132,6 @@ func scanSLO(row scanner) (slo.Objective, error) {
 		return slo.Objective{}, fmt.Errorf("scan slo: %w", err)
 	}
 	objective.Kind = slo.Kind(kind)
+	objective.Origin = slo.Origin(origin)
 	return objective, nil
 }

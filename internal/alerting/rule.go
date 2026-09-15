@@ -90,6 +90,9 @@ type Rule struct {
 	Severity    Severity
 	Enabled     bool
 	Definition  Definition
+	// Origin is manual unless discovery provisioned this rule for a service it
+	// had just seen for the first time.
+	Origin Origin
 
 	// SLOID is the objective a slo_burn rule watches. It is the one rule kind
 	// whose subject is not a metric on a service but a promise about one, so
@@ -349,3 +352,13 @@ func ParseSeverity(raw string) (Severity, error) {
 		return "", fmt.Errorf("alerting: unknown severity %q", raw)
 	}
 }
+
+// Origin says who wrote the rule down: a person, or discovery provisioning a
+// newly seen service. See slo.Origin — the two are the same idea, kept in each
+// domain package rather than shared, because neither package imports the other.
+type Origin string
+
+const (
+	OriginManual    Origin = "manual"
+	OriginAutomatic Origin = "automatic"
+)

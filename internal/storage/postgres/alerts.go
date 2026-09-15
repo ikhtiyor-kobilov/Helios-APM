@@ -24,7 +24,7 @@ import (
 
 const alertRuleColumns = `id, name, kind, service_name, deployment_env, operation,
 	coalesce(slo_id, 0), definition, severity, is_enabled, for_seconds,
-	escalate_after_seconds, created_at, updated_at`
+	escalate_after_seconds, origin, created_at, updated_at`
 
 const alertStateColumns = `fingerprint, alert_rule_id, service_name, deployment_env, operation,
 	phase, value, summary, since, firing_since, last_evaluated_at, last_notified_at,
@@ -152,12 +152,13 @@ RETURNING `+alertRuleColumns,
 	} else {
 		row = tx.QueryRow(ctx, `
 INSERT INTO alert_rules (name, kind, service_name, deployment_env, operation,
-	definition, severity, is_enabled, for_seconds, escalate_after_seconds, slo_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+	definition, severity, is_enabled, for_seconds, escalate_after_seconds, slo_id, origin)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 RETURNING `+alertRuleColumns,
 			rule.Name, string(rule.Kind), rule.Service, rule.Environment, rule.Operation,
 			definition, string(rule.Severity), rule.Enabled,
-			int(rule.For.Seconds()), int(rule.EscalateAfter.Seconds()), nullableID(rule.SLOID))
+			int(rule.For.Seconds()), int(rule.EscalateAfter.Seconds()), nullableID(rule.SLOID),
+			originOrManual(string(rule.Origin)))
 	}
 
 	saved, err := scanAlertRule(row)
@@ -475,7 +476,7 @@ ORDER BY u.display_name`, at)
 func scanAlertRule(row scanner) (alerting.Rule, error) {
 	var (
 		rule                          alerting.Rule
-		kind, severity                string
+		kind, severity, origin        string
 		definition                    []byte
 		sloID                         int64
 		forSeconds, escalationSeconds int
@@ -483,7 +484,7 @@ func scanAlertRule(row scanner) (alerting.Rule, error) {
 	)
 	err := row.Scan(&rule.ID, &rule.Name, &kind, &rule.Service, &rule.Environment, &rule.Operation,
 		&sloID, &definition, &severity, &rule.Enabled, &forSeconds, &escalationSeconds,
-		&createdAt, &updatedAt)
+		&origin, &createdAt, &updatedAt)
 	rule.SLOID = sloID
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
@@ -494,6 +495,7 @@ func scanAlertRule(row scanner) (alerting.Rule, error) {
 
 	rule.Kind = alerting.Kind(kind)
 	rule.Severity = alerting.Severity(severity)
+	rule.Origin = alerting.Origin(origin)
 	rule.For = time.Duration(forSeconds) * time.Second
 	rule.EscalateAfter = time.Duration(escalationSeconds) * time.Second
 	if len(definition) > 0 {

@@ -85,9 +85,11 @@ type ruleResponse struct {
 	Operation   string `json:"operation,omitempty"`
 	// SLOID is the objective a slo_burn rule watches, and zero for every other
 	// kind: the subject of a burn rule is a promise, not a metric.
-	SLOID                int64               `json:"slo_id,omitempty"`
-	Severity             string              `json:"severity"`
-	Enabled              bool                `json:"enabled"`
+	SLOID    int64  `json:"slo_id,omitempty"`
+	Severity string `json:"severity"`
+	Enabled  bool   `json:"enabled"`
+	// Origin is "automatic" for a rule discovery provisioned. See sloResponse.
+	Origin               string              `json:"origin"`
 	ForSeconds           int                 `json:"for_seconds"`
 	EscalateAfterSeconds int                 `json:"escalate_after_seconds"`
 	Definition           alerting.Definition `json:"definition"`
@@ -140,7 +142,7 @@ func toRuleResponse(rule alerting.Rule) ruleResponse {
 		ID: rule.ID, Name: rule.Name, Kind: string(rule.Kind), Service: rule.Service,
 		Environment: rule.Environment, Operation: rule.Operation, Severity: string(rule.Severity),
 		SLOID:   rule.SLOID,
-		Enabled: rule.Enabled, ForSeconds: int(rule.For.Seconds()),
+		Enabled: rule.Enabled, ForSeconds: int(rule.For.Seconds()), Origin: string(rule.Origin),
 		EscalateAfterSeconds: int(rule.EscalateAfter.Seconds()), Definition: rule.Definition,
 		ChannelIDs: orEmpty(rule.ChannelIDs), EscalationChannelIDs: orEmpty(rule.EscalationChannelIDs),
 	}

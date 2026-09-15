@@ -352,3 +352,11 @@
 .admin-dialog .admin-actions {
   margin-top: var(--sp-4);
 }
+
+/* Where a rule came from, said beside its name rather than in a column: it is
+   true of a handful of rows, and a column would cost every row the width. */
+.admin-origin {
+  margin-left: var(--sp-2);
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+}

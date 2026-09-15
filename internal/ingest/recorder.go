@@ -19,12 +19,13 @@ import (
 // record one would trade the telemetry itself for the explanation of its
 // absence.
 type Recorder struct {
-	sink     Sink
-	registry ServiceRegistry
-	logger   *slog.Logger
-	now      func() time.Time
-	maxKeys  int
-	interval time.Duration
+	sink        Sink
+	registry    ServiceRegistry
+	provisioner Provisioner
+	logger      *slog.Logger
+	now         func() time.Time
+	maxKeys     int
+	interval    time.Duration
 
 	mu      sync.Mutex
 	pending map[aggKey]*Event
@@ -54,7 +55,18 @@ type aggKey struct {
 // in — display name, tier, owning team — so the discovery half has to be
 // written by whatever sees the telemetry first, which is the collector.
 type ServiceRegistry interface {
-	ObserveService(ctx context.Context, service, environment string, at time.Time) error
+	// ObserveService records the sighting and reports whether this service is
+	// still waiting for its default protection. The flag rides the write that
+	// was happening anyway: asking separately would be a second query per
+	// service per flush, for an answer that is false for every service but the
+	// newest one.
+	ObserveService(ctx context.Context, service, environment string, at time.Time) (needsDefaults bool, err error)
+}
+
+// Provisioner gives a newly discovered service the objective and rules a
+// careful operator would have written. See internal/provision.
+type Provisioner interface {
+	ProvisionDefaults(ctx context.Context, service, environment string, at time.Time) error
 }
 
 // RecorderOptions configures a Recorder.
@@ -63,7 +75,10 @@ type RecorderOptions struct {
 	// Registry is optional: a collector running without a control plane has
 	// nowhere to record a sighting, and still counts outcomes in memory.
 	Registry ServiceRegistry
-	Logger   *slog.Logger
+	// Provisioner is optional in the same way, and off entirely when the
+	// operator has said they want no automatic rules.
+	Provisioner Provisioner
+	Logger      *slog.Logger
 	// FlushInterval is how long an event may sit in memory. Ten seconds is
 	// short enough that the quick setup panel feels live and long enough that
 	// a busy collector writes a handful of rows a minute.
@@ -95,15 +110,16 @@ func NewRecorder(opts RecorderOptions) *Recorder {
 	}
 
 	r := &Recorder{
-		sink:     opts.Sink,
-		registry: opts.Registry,
-		logger:   opts.Logger,
-		now:      func() time.Time { return opts.Now().UTC() },
-		maxKeys:  opts.MaxKeys,
-		interval: opts.FlushInterval,
-		pending:  make(map[aggKey]*Event, opts.MaxKeys),
-		seen:     make(map[otlp.ServiceRef]time.Time, opts.MaxKeys),
-		stop:     make(chan struct{}),
+		sink:        opts.Sink,
+		registry:    opts.Registry,
+		provisioner: opts.Provisioner,
+		logger:      opts.Logger,
+		now:         func() time.Time { return opts.Now().UTC() },
+		maxKeys:     opts.MaxKeys,
+		interval:    opts.FlushInterval,
+		pending:     make(map[aggKey]*Event, opts.MaxKeys),
+		seen:        make(map[otlp.ServiceRef]time.Time, opts.MaxKeys),
+		stop:        make(chan struct{}),
 	}
 	if r.sink != nil || r.registry != nil {
 		r.wg.Add(1)
@@ -248,10 +264,23 @@ func (r *Recorder) flushSightings(ctx context.Context, seen map[otlp.ServiceRef]
 	}
 	var err error
 	for service, at := range seen {
-		if observeErr := r.registry.ObserveService(ctx, service.Name, service.Environment, at); observeErr != nil {
+		needsDefaults, observeErr := r.registry.ObserveService(ctx, service.Name, service.Environment, at)
+		if observeErr != nil {
 			r.logger.Warn("a service sighting could not be stored",
 				"service", service.Name, "environment", service.Environment, "error", observeErr)
 			err = observeErr
+			continue
+		}
+		if !needsDefaults || r.provisioner == nil {
+			continue
+		}
+		// Not returned as the flush's error. Provisioning is the least
+		// important thing happening here, it is retried on the next sighting
+		// ten seconds later, and a control plane that refuses this write must
+		// not also cost the instance its ingest counters.
+		if provisionErr := r.provisioner.ProvisionDefaults(ctx, service.Name, service.Environment, at); provisionErr != nil {
+			r.logger.Warn("a newly discovered service could not be given its default protection",
+				"service", service.Name, "environment", service.Environment, "error", provisionErr)
 		}
 	}
 	return err

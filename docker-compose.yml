@@ -48,6 +48,7 @@ x-helios-env: &helios-env
   HELIOS_PPROF_ADDR: "${HELIOS_PPROF_ADDR}"
   HELIOS_LOGS_ENABLED: "${HELIOS_LOGS_ENABLED}"
   HELIOS_METRICS_ENABLED: "${HELIOS_METRICS_ENABLED}"
+  HELIOS_AUTO_PROVISION: "${HELIOS_AUTO_PROVISION}"
 
 # Build definition for the one image every HELIOS binary ships in. It is
 # declared on a single service on purpose: repeating it would make compose run

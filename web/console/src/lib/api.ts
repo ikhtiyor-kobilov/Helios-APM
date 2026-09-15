@@ -1023,7 +1023,13 @@ export interface AlertRule {
   definition: AlertRuleDefinition
   channel_ids: number[]
   escalation_channel_ids: number[]
+  /** `automatic` when HELIOS provisioned this rule on discovering the service.
+   *  It changes nothing about how the rule behaves; the console says which so
+   *  a team can tell what they chose from what they were given. */
+  origin?: RuleOrigin
 }
+
+export type RuleOrigin = 'manual' | 'automatic'
 
 export interface Silence {
   id: number
@@ -1193,6 +1199,8 @@ export interface SLO {
   objective: number
   window_days: number
   enabled: boolean
+  /** See AlertRule.origin. */
+  origin?: RuleOrigin
   budget?: SLOBudget
 }
 
