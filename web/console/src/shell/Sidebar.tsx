@@ -11,6 +11,16 @@ import { useT } from '../i18n/I18nProvider'
  * Moving from the service list to the map is a change of view, not a change of
  * question: dropping ?range and ?env on the way would re-ask about the last
  * fifteen minutes of every environment and quietly lose the incident.
+ *
+ * And it is grouped, which it was not.
+ *
+ * Fourteen links in one flat column is a rail somebody who already knows this
+ * console can use and nobody else can: nothing on the screen said that traces,
+ * logs, metrics and profiles are four ways of asking one question, or that
+ * alerts and incidents are what happens when the answer is bad. The groups are
+ * those questions — what is running, why is it doing that, what is wrong — so
+ * a link can be found by what it is for rather than by having been seen
+ * before.
  */
 
 interface Item {
@@ -29,7 +39,18 @@ interface Item {
   pillar?: 'logs' | 'metrics' | 'profiles'
 }
 
-const items: Item[] = [
+interface Group {
+  /** A catalogue key. The last group has none: setup, the guide and the admin
+   *  screens are not a question about the system but the console's own
+   *  furniture, and a heading over them would say less than the gap does. */
+  labelKey?: string
+  items: Item[]
+}
+
+/* What is running. The service list is the front door, the map is the same
+   fleet drawn as it actually talks to itself, and a dashboard is either of
+   those with the questions already chosen. */
+const WATCH: Item[] = [
   {
     to: '/',
     labelKey: 'nav.services',
@@ -55,6 +76,24 @@ const items: Item[] = [
       </svg>
     ),
   },
+  {
+    to: '/dashboards',
+    labelKey: 'nav.dashboards',
+    icon: (
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <rect x="1.8" y="2.2" width="5.6" height="5.2" rx="1" />
+        <rect x="8.8" y="2.2" width="5.4" height="3" rx="1" />
+        <rect x="1.8" y="8.8" width="5.6" height="5" rx="1" />
+        <rect x="8.8" y="6.6" width="5.4" height="7.2" rx="1" />
+      </svg>
+    ),
+  },
+]
+
+/* Why it is doing that. Four readings of one system, and the log of what was
+   changed to it — which is the first thing to check during a regression and
+   used to sit eight links away from the traces it explains. */
+const INVESTIGATE: Item[] = [
   {
     to: '/traces',
     labelKey: 'nav.traces',
@@ -110,6 +149,10 @@ const items: Item[] = [
       </svg>
     ),
   },
+]
+
+/* What is wrong now, and what was promised. */
+const RESPOND: Item[] = [
   {
     to: '/alerts',
     labelKey: 'nav.alerts',
@@ -143,18 +186,10 @@ const items: Item[] = [
       </svg>
     ),
   },
-  {
-    to: '/dashboards',
-    labelKey: 'nav.dashboards',
-    icon: (
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <rect x="1.8" y="2.2" width="5.6" height="5.2" rx="1" />
-        <rect x="8.8" y="2.2" width="5.4" height="3" rx="1" />
-        <rect x="1.8" y="8.8" width="5.6" height="5" rx="1" />
-        <rect x="8.8" y="6.6" width="5.4" height="7.2" rx="1" />
-      </svg>
-    ),
-  },
+]
+
+/* The console's own furniture. */
+const MANAGE: Item[] = [
   {
     to: '/setup',
     labelKey: 'nav.setup',
@@ -189,38 +224,81 @@ const items: Item[] = [
   },
 ]
 
+const GROUPS: Group[] = [
+  { labelKey: 'nav.group.watch', items: WATCH },
+  { labelKey: 'nav.group.investigate', items: INVESTIGATE },
+  { labelKey: 'nav.group.respond', items: RESPOND },
+  { items: MANAGE },
+]
+
+/**
+ * The groups this principal can actually reach: the links they cannot are
+ * dropped, and a group emptied by that goes with them.
+ *
+ * Pure and exported, because the two rules in it are what is worth a test — an
+ * editor has no admin screens, and an instance that stores no profiles must
+ * not offer a link whose route is not even registered.
+ */
+export function visibleGroups(
+  groups: Group[],
+  can: (permission: string) => boolean,
+  // An API that does not report its pillars is an older one, and every pillar
+  // is assumed on: hiding a working view is worse than offering one that turns
+  // out to be empty.
+  pillars: Partial<Record<'logs' | 'metrics' | 'profiles', boolean>> | undefined,
+): Group[] {
+  return groups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter(
+        (item) =>
+          (!item.permission || can(item.permission)) &&
+          (!item.pillar || !pillars || pillars[item.pillar]),
+      ),
+    }))
+    .filter((group) => group.items.length > 0)
+}
+
+/** Exported for the test, which asserts against the real rail rather than a
+ *  fixture that can drift away from it. */
+export const NAV_GROUPS = GROUPS
+
 export function Sidebar() {
   const t = useT()
   const { search } = useLocation()
   const { can } = useAuth()
   const { health } = useQueryState()
 
-  // An API that does not report its pillars is an older one, and every pillar
-  // is assumed on: hiding a working view is worse than offering one that turns
-  // out to be empty.
-  const pillars = health.data?.pillars
-  const visible = items.filter(
-    (item) =>
-      (!item.permission || can(item.permission)) &&
-      (!item.pillar || !pillars || pillars[item.pillar]),
-  )
+  const groups = visibleGroups(GROUPS, can, health.data?.pillars)
 
   return (
     <nav className="sidebar" aria-label={t('shell.primaryNav')}>
-      <ul className="nav-list">
-        {visible.map((item) => (
-          <li key={item.to}>
-            <NavLink
-              to={{ pathname: item.to, search }}
-              end={item.end}
-              className={({ isActive }) => (isActive ? 'nav-item nav-item-active' : 'nav-item')}
-            >
-              <span className="nav-icon">{item.icon}</span>
-              {t(item.labelKey)}
-            </NavLink>
-          </li>
+      <div className="nav-groups">
+        {groups.map((group, index) => (
+          <section className="nav-group" key={group.labelKey ?? `group-${index}`}>
+            {group.labelKey && <h2 className="nav-group-title">{t(group.labelKey)}</h2>}
+            {/* The list carries the heading's words as its own name too: a
+                reader asked for what is in this rail should hear named lists
+                rather than one list and three decorative words above it. */}
+            <ul className="nav-list" aria-label={group.labelKey ? t(group.labelKey) : undefined}>
+              {group.items.map((item) => (
+                <li key={item.to}>
+                  <NavLink
+                    to={{ pathname: item.to, search }}
+                    end={item.end}
+                    className={({ isActive }) =>
+                      isActive ? 'nav-item nav-item-active' : 'nav-item'
+                    }
+                  >
+                    <span className="nav-icon">{item.icon}</span>
+                    {t(item.labelKey)}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </section>
         ))}
-      </ul>
+      </div>
 
       <div className="nav-footer">
         <p className="nav-note">{t('nav.note')}</p>

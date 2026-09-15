@@ -1,0 +1,154 @@
+import { useEffect, useId, useRef, useState } from 'react'
+
+import { useI18n } from '../i18n/I18nProvider'
+import { LOCALE_NAMES } from '../i18n/i18n'
+import type { Locale } from '../i18n/i18n'
+import { Select } from '../ui/Select'
+import type { Principal } from '../lib/api'
+import './account.css'
+
+/*
+ * Who you are, how the console reads, and what it is running.
+ *
+ * The top bar had thirteen things in it, and at 1440 the refresh button was
+ * already wrapping onto a second line. Five of the thirteen were not about
+ * what is on the screen: the language, the version, the email, the role and
+ * the way out. None of those change during an incident, and four of them are
+ * read once a day at most.
+ *
+ * So they sit behind one control at the end of the bar, which leaves the row
+ * holding only the things that answer "what am I looking at" — the window, the
+ * environment, the refresh, and whether the numbers are still arriving.
+ *
+ * The language stays with them rather than moving to a settings page, because
+ * it belongs to the person at the screen and not to their account: somebody
+ * who reads Russian at their desk and English on the response laptop should
+ * not have to save a profile to do it.
+ */
+
+export function AccountMenu({
+  principal,
+  version,
+  onSignOut,
+}: {
+  principal: Principal | null
+  version?: string
+  onSignOut: () => void
+}) {
+  const { t, locale, setLocale, locales } = useI18n()
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const menuID = useId()
+  const localeLabelID = `${menuID}-locale`
+
+  const signedIn = principal !== null && principal.auth_enabled
+  const user = principal?.user
+  const name = signedIn ? user?.display_name || user?.email || '' : ''
+
+  /*
+   * The ways out of a panel over the page: a click somewhere else, and
+   * Escape. Both are registered only while it is open, so the closed control
+   * costs the page nothing — and the trigger gets the focus back, because a
+   * keyboard left at the top of the document is several Tabs from where it was
+   * working.
+   */
+  useEffect(() => {
+    if (!open) return
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (rootRef.current?.contains(event.target as Node)) return
+      setOpen(false)
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      setOpen(false)
+      triggerRef.current?.focus()
+    }
+
+    document.addEventListener('pointerdown', onPointerDown, true)
+    document.addEventListener('keydown', onKey, true)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true)
+      document.removeEventListener('keydown', onKey, true)
+    }
+  }, [open])
+
+  return (
+    <div className="account" ref={rootRef}>
+      <button
+        ref={triggerRef}
+        type="button"
+        className="account-trigger"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuID : undefined}
+        aria-label={signedIn ? undefined : t('account.menu')}
+        onClick={() => setOpen((was) => !was)}
+      >
+        {/* A monogram rather than an icon: at a glance it is the difference
+            between the two accounts an operator switches between, which a
+            generic person-shape never is. */}
+        <span className="account-mark" aria-hidden="true">
+          {monogram(name)}
+        </span>
+        {name && <span className="account-name">{name}</span>}
+        <svg className="account-caret" viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M2.5 4.5L6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+        </svg>
+      </button>
+
+      {open && (
+        <div className="account-panel" id={menuID} role="menu">
+          {signedIn && user && (
+            <div className="account-identity">
+              <p className="account-email" title={user.email}>
+                {user.email}
+              </p>
+              {user.role && <span className="role-badge">{user.role}</span>}
+            </div>
+          )}
+
+          <div className="account-row">
+            <span className="account-row-label" id={localeLabelID}>
+              {t('shell.language')}
+            </span>
+            <Select
+              label={t('shell.language')}
+              labelledBy={localeLabelID}
+              value={locale}
+              onChange={(next) => setLocale(next as Locale)}
+              options={locales.map((code) => ({ value: code, label: LOCALE_NAMES[code] }))}
+            />
+          </div>
+
+          {version && (
+            /* The same two-column row as the language above it: a label and
+               its value, rather than two words run together into "Build dev". */
+            <p className="account-row account-version">
+              <span className="account-row-label">{t('account.build')}</span>
+              <span className="num">{version}</span>
+            </p>
+          )}
+
+          {signedIn && (
+            <button type="button" role="menuitem" className="button account-signout" onClick={onSignOut}>
+              {t('shell.signOut')}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** One or two letters from whatever the account is called. `?` when it is
+ *  called nothing, which is what an instance with authentication off looks
+ *  like. */
+function monogram(name: string): string {
+  const words = name.split(/[\s@._-]+/).filter(Boolean)
+  if (words.length === 0) return '?'
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase()
+  return (words[0][0] + words[1][0]).toUpperCase()
+}
