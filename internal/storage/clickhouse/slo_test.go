@@ -158,3 +158,58 @@ func TestSLIQueries_DoNotAliasTheTotalColumn(t *testing.T) {
 }
 
 func mustSQL(sql string, _ []any) string { return sql }
+
+func TestBuildSLIQueries_ATransactionObjectiveReadsTheTransactionRollup(t *testing.T) {
+	f := SLIFilter{
+		Range:     window,
+		Service:   "checkout",
+		Operation: "POST /checkout",
+		Subject:   slo.SubjectTransaction,
+		Kind:      slo.KindAvailability,
+	}
+
+	for name, sql := range map[string]string{
+		"counts": mustSQL(buildSLICountsQuery("helios", f)),
+		"series": mustSQL(buildSLISeriesQuery("helios", f)),
+	} {
+		if !strings.Contains(sql, "transactions_1m") {
+			t.Errorf("%s: a transaction objective is counted from a service rollup:\n%s", name, sql)
+		}
+		// Counting the entry point's own server spans would measure the
+		// service's part of the checkout, which is the number that is green
+		// while the checkout fails.
+		if strings.Contains(sql, "slo_events_1m") || strings.Contains(sql, "span_kind") {
+			t.Errorf("%s: the transaction is filtered as if it were a service's spans:\n%s", name, sql)
+		}
+		if !strings.Contains(sql, "sum(calls)") {
+			t.Errorf("%s: the event count does not come from the rollup's own column:\n%s", name, sql)
+		}
+	}
+}
+
+func TestBuildSLIQueries_AServiceObjectiveIsUnchangedByTheChoice(t *testing.T) {
+	// The subject nobody set is the subject every stored objective has.
+	for _, subject := range []slo.Subject{"", slo.SubjectService} {
+		sql, args := buildSLICountsQuery("helios", SLIFilter{
+			Range: window, Service: "checkout", Subject: subject, Kind: slo.KindAvailability,
+		})
+		assertBindable(t, sql, args)
+		if !strings.Contains(sql, "slo_events_1m") || !strings.Contains(sql, "span_kind = ?") {
+			t.Errorf("subject %q stopped reading the service rollup:\n%s", subject, sql)
+		}
+	}
+}
+
+func TestBuildSLIQueries_ATransactionLatencyObjectiveUsesTheSameLadder(t *testing.T) {
+	// The ladder is what makes a latency budget answerable over thirty days,
+	// and both rollups keep the same rungs. Reading a percentile instead would
+	// make the budget an estimate.
+	sql, args := buildSLICountsQuery("helios", SLIFilter{
+		Range: window, Service: "checkout", Operation: "POST /checkout",
+		Subject: slo.SubjectTransaction, Kind: slo.KindLatency, LadderIndex: 9,
+	})
+	assertBindable(t, sql, args)
+	if !strings.Contains(sql, "sumForEachMerge(fast)[10]") {
+		t.Errorf("the rung is not read from the transaction ladder:\n%s", sql)
+	}
+}

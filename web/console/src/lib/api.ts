@@ -1226,6 +1226,12 @@ export function getDeliveries(signal?: AbortSignal): Promise<{ deliveries: Deliv
 
 export type SLOKind = 'availability' | 'latency'
 
+/** What the promise is about. A service objective measures one service's own
+ *  spans; a transaction objective measures one entry point end to end, across
+ *  every service it crosses — which is the only one of the two that can be a
+ *  promise about what a customer experienced. */
+export type SLOSubject = 'service' | 'transaction'
+
 /** The thresholds a latency objective may use. The counts behind them are
  *  pre-aggregated per minute, so a value off this ladder cannot be answered —
  *  which is why this is a dropdown and not a number field. */
@@ -1257,7 +1263,11 @@ export interface SLO {
   name: string
   service: string
   environment: string
+  /** On a transaction objective this is the transaction's name and is
+   *  required; on a service objective it narrows to one span name, and empty
+   *  means the whole service. */
   operation?: string
+  subject?: SLOSubject
   kind: SLOKind
   latency_threshold_ms?: number
   /** A fraction, not a percentage: 0.999. */

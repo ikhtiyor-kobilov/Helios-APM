@@ -166,3 +166,53 @@ func TestWindowBurnRateIsTheMirrorOfWhatIsLeft(t *testing.T) {
 		}
 	}
 }
+
+// validObjective is the shortest objective that passes, so a test about one
+// field changes that field and nothing else.
+func validObjective() Objective {
+	return Objective{
+		Name: "checkout availability", Service: "checkout",
+		Kind: KindAvailability, Target: 0.999, WindowDays: 30,
+	}
+}
+
+func TestObjectiveSubjectDefaultsToService(t *testing.T) {
+	// Every objective written before there was a choice has no subject stored,
+	// and every one of them is a promise about a service. Reading one back as
+	// an unknown subject would take a working SLO off the board.
+	var none Subject
+	if none.OrDefault() != SubjectService {
+		t.Errorf("empty subject resolves to %q", none.OrDefault())
+	}
+
+	objective := validObjective()
+	objective.Subject = ""
+	if err := objective.Validate(); err != nil {
+		t.Errorf("an objective with no subject was rejected: %v", err)
+	}
+}
+
+func TestObjectiveTransactionMustNameTheTransaction(t *testing.T) {
+	objective := validObjective()
+	objective.Subject = SubjectTransaction
+
+	// "Every transaction entering through checkout" is the service objective
+	// sitting next to this one. A transaction objective with no name would
+	// measure that and report it under the other one's meaning.
+	if err := objective.Validate(); err == nil {
+		t.Error("a transaction objective with no transaction name was accepted")
+	}
+
+	objective.Operation = "POST /checkout"
+	if err := objective.Validate(); err != nil {
+		t.Errorf("a named transaction objective was rejected: %v", err)
+	}
+}
+
+func TestObjectiveRejectsASubjectItCannotMeasure(t *testing.T) {
+	objective := validObjective()
+	objective.Subject = "database"
+	if err := objective.Validate(); err == nil {
+		t.Error("an objective was accepted for a subject nothing measures")
+	}
+}

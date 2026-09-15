@@ -23,6 +23,10 @@ type SLIFilter struct {
 	Service     string
 	Operation   string
 	Environment string
+	// Subject decides which rollup answers. A service objective is counted
+	// from the service's own spans; a transaction objective is counted from
+	// the entry points, end to end. Empty means service.
+	Subject slo.Subject
 	// Kind decides what "good" means: availability counts anything that did
 	// not fail, latency additionally requires the rung.
 	Kind slo.Kind
@@ -45,6 +49,49 @@ func (f SLIFilter) spanKind() string {
 	return f.SpanKind
 }
 
+// sliSource is where an objective's counts come from.
+//
+// Two rollups answer the same question about different things, and they were
+// built for different reasons rather than to be interchangeable: slo_events_1m
+// counts a service's own spans, transactions_1m counts root spans. What they
+// have in common is the shape — a total, an error count, and the same fixed
+// latency ladder — so the two queries differ in their FROM and their column
+// names and in nothing else.
+type sliSource struct {
+	table string
+	// service and name are the columns the subject is identified by.
+	service string
+	name    string
+	// total is the column holding the event count.
+	total string
+	// byKind is true where the table stores a span kind to filter on. A
+	// transaction has no span kind to choose: it is the root span, and there
+	// is one per trace whatever kind it is.
+	byKind bool
+}
+
+func sourceFor(f SLIFilter) sliSource {
+	if f.Subject.OrDefault() == slo.SubjectTransaction {
+		return sliSource{table: "transactions_1m", service: "service", name: "name", total: "calls"}
+	}
+	return sliSource{table: "slo_events_1m", service: "service_name", name: "span_name", total: "total", byKind: true}
+}
+
+// predicatesFor is everything both reads filter on, which is everything except
+// the bucketing.
+func predicatesFor(f SLIFilter) *predicates {
+	source := sourceFor(f)
+
+	p := &predicates{}
+	p.add(source.service+" = ?", f.Service)
+	p.add("ts >= ? AND ts < ?", f.Range.From, f.Range.To)
+	p.addIf(source.byKind, "span_kind = ?", f.spanKind())
+	p.addIf(f.Operation != "", source.name+" = ?", f.Operation)
+	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
+	p.addScope(source.service, f.Services)
+	return p
+}
+
 // goodExpression is the SELECT term that counts good events.
 //
 // For latency it indexes the merged ladder array. ClickHouse arrays are
@@ -54,25 +101,20 @@ func goodExpression(f SLIFilter) string {
 	if f.Kind == slo.KindLatency {
 		return fmt.Sprintf("sumForEachMerge(fast)[%d]", f.LadderIndex+1)
 	}
-	return "sum(total) - sum(errors)"
+	return fmt.Sprintf("sum(%s) - sum(errors)", sourceFor(f).total)
 }
 
 func buildSLICountsQuery(db string, f SLIFilter) (string, []any) {
-	p := &predicates{}
-	p.add("service_name = ?", f.Service)
-	p.add("ts >= ? AND ts < ?", f.Range.From, f.Range.To)
-	p.add("span_kind = ?", f.spanKind())
-	p.addIf(f.Operation != "", "span_name = ?", f.Operation)
-	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
-	p.addScope("service_name", f.Services)
+	source := sourceFor(f)
+	p := predicatesFor(f)
 
-	// The alias may not be `total`: ClickHouse would then read the `total` in
-	// the good expression as the alias rather than the column, and refuse the
+	// The alias may not be the count column's own name: ClickHouse would then
+	// read the column inside the good expression as the alias, and refuse the
 	// query as an aggregate inside an aggregate.
 	sql := fmt.Sprintf(`SELECT
-	sum(total) AS events,
+	sum(%s) AS events,
 	%s AS good
-FROM %s.slo_events_1m%s`, goodExpression(f), db, p.where())
+FROM %s.%s%s`, source.total, goodExpression(f), db, source.table, p.where())
 
 	return sql, p.args
 }
@@ -101,21 +143,16 @@ func (q *Queries) SLICounts(ctx context.Context, f SLIFilter) (slo.Counts, error
 func buildSLISeriesQuery(db string, f SLIFilter) (string, []any) {
 	stepSeconds := int64(boundedStep(f.Step).Seconds())
 
-	p := &predicates{}
-	p.add("service_name = ?", f.Service)
-	p.add("ts >= ? AND ts < ?", f.Range.From, f.Range.To)
-	p.add("span_kind = ?", f.spanKind())
-	p.addIf(f.Operation != "", "span_name = ?", f.Operation)
-	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
-	p.addScope("service_name", f.Services)
+	source := sourceFor(f)
+	p := predicatesFor(f)
 
 	sql := fmt.Sprintf(`SELECT
 	toDateTime(intDiv(toUnixTimestamp(ts), ?) * ?) AS bucket,
-	sum(total) AS events,
+	sum(%s) AS events,
 	%s AS good
-FROM %s.slo_events_1m%s
+FROM %s.%s%s
 GROUP BY bucket
-ORDER BY bucket`, goodExpression(f), db, p.where())
+ORDER BY bucket`, source.total, goodExpression(f), db, source.table, p.where())
 
 	return sql, append([]any{stepSeconds, stepSeconds}, p.args...)
 }
@@ -166,6 +203,7 @@ func (q *Queries) SLIWindow(ctx context.Context, objective slo.Objective, from, 
 		Service:     objective.Service,
 		Operation:   objective.Operation,
 		Environment: objective.Environment,
+		Subject:     objective.Subject,
 		Kind:        objective.Kind,
 		LadderIndex: index,
 	})
@@ -179,6 +217,7 @@ func (q *Queries) SLIBuckets(ctx context.Context, objective slo.Objective, from,
 		Service:     objective.Service,
 		Operation:   objective.Operation,
 		Environment: objective.Environment,
+		Subject:     objective.Subject,
 		Kind:        objective.Kind,
 		LadderIndex: index,
 		Step:        step,
