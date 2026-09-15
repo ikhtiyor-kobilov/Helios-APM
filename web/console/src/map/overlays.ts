@@ -17,7 +17,7 @@ import type { Alert, ChangeEvent, SLO, Severity } from '../lib/api'
 
 /** Deploys and rollbacks. A config change is a change, but a marker that reads
  *  as "somebody deployed" must not fire for one. */
-const DEPLOY_KINDS = new Set(['deploy', 'rollback'])
+export const DEPLOY_KINDS = new Set(['deploy', 'rollback'])
 
 const SEVERITY_ORDER: Record<Severity, number> = { critical: 3, warning: 2, info: 1 }
 

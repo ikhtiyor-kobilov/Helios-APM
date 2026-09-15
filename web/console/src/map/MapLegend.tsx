@@ -3,6 +3,8 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { HEALTH_KEY, HEALTH_VAR } from '../lib/health'
 import { useT } from '../i18n/I18nProvider'
 import type { Health } from '../lib/health'
+import { TechBadge } from './TechBadge'
+import type { EntityShape } from './technology'
 
 /*
  * What the picture means, one click away.
@@ -22,6 +24,18 @@ import type { Health } from '../lib/health'
  */
 
 const LEGEND: Health[] = ['ok', 'warn', 'error', 'critical', 'idle']
+
+/* The five silhouettes, in the order somebody meets them: the thing that runs
+   code, then the three kinds of thing it talks to, then the edge of the
+   estate. Each one is drawn by the same component the canvas draws, so the
+   legend cannot end up explaining a shape the map no longer uses. */
+const SHAPES: { shape: EntityShape; key: string }[] = [
+  { shape: 'service', key: 'map.legend.shape.service' },
+  { shape: 'database', key: 'map.legend.shape.database' },
+  { shape: 'cache', key: 'map.legend.shape.cache' },
+  { shape: 'queue', key: 'map.legend.shape.queue' },
+  { shape: 'external', key: 'map.legend.shape.external' },
+]
 
 export function MapLegend() {
   const t = useT()
@@ -77,6 +91,19 @@ export function MapLegend() {
               </li>
             ))}
           </ul>
+          <p className="map-legend-title">{t('map.legend.shapes')}</p>
+          <ul className="map-legend-list map-legend-shapes">
+            {SHAPES.map(({ shape, key }) => (
+              <li key={shape}>
+                <TechBadge
+                  tech={{ id: shape, label: t(key), mono: '', shape, accent: 'var(--fg-muted)' }}
+                  size={15}
+                />
+                {t(key)}
+              </li>
+            ))}
+          </ul>
+
           <p className="map-legend-note">{t('map.legend.note')}</p>
           <p className="map-legend-note">{t('map.legend.marks')}</p>
           <p className="map-legend-note">{t('map.hint')}</p>

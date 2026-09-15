@@ -5,6 +5,7 @@ import { Delta } from '../ui/Delta'
 import { HEALTH_RANK } from '../lib/health'
 import { formatCount, formatPercent } from '../lib/format'
 import { useT } from '../i18n/I18nProvider'
+import { TechBadge } from './TechBadge'
 
 /*
  * The map, as a list, worst first.
@@ -48,14 +49,17 @@ export function MapRoster({ model, overlays, onSelect }: Props) {
         {t('map.roster.title')} <span className="map-edges-count">{model.order.length}</span>
       </h3>
       <ul className="map-edges-list">
-        {rows.map(({ node, health }) => {
+        {rows.map(({ node, health, tech }) => {
           const overlay = overlays.get(node.name)
           return (
             <li key={node.name}>
               <button type="button" className="map-edge" onClick={() => onSelect(node.name)}>
                 <span className="map-edge-name">
                   <StatusDot health={health} />
-                  {' '}
+                  {/* The same silhouette the card on the map carries. A list
+                      and a drawing of the same thing must not describe it two
+                      different ways. */}
+                  <TechBadge tech={tech} size={13} />
                   {node.name}
                   {overlay?.severity && (
                     <span className={`map-overlay-mark sev-${overlay.severity}`} aria-hidden="true" />

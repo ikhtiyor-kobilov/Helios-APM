@@ -397,7 +397,8 @@ const en: Catalog = {
     'Edges are inferred from matched client and server spans. Widen the window, or check that your services are sending spans.',
   'map.legend': 'Legend',
   'map.legend.health': 'Health',
-  'map.legend.note': 'Node size is call volume; edge width is calls between the pair.',
+  'map.legend.note':
+    'A card is a service or a dependency: the icon says what it is, the left edge and the glow say how it is doing, and the bar along the bottom is its share of the busiest node’s traffic. Edge width is calls between the pair.',
   'map.fit': 'Fit',
   'map.hint': 'Drag to pan · scroll to zoom · drag a node to pin it',
   'map.keyboardHint':
@@ -411,8 +412,6 @@ const en: Catalog = {
   'map.edges.none': 'None in this window.',
   'map.timeouts': 'timeouts',
   'map.detail.versions': 'Versions',
-  'map.detail.operations': 'Busiest endpoints',
-  'map.detail.operations.none': 'No endpoints reported in this window.',
   'map.detail.infra': 'Only the calls made to it are measured; it reports nothing of its own.',
   'map.overlay.alerts': 'Open alerts',
   'map.overlay.alerts.none': 'Nothing firing on this service.',
@@ -438,6 +437,113 @@ const en: Catalog = {
   'map.trend.errors': 'Error rate',
   'map.trend.latency': 'p99',
   'map.trend.unavailable': 'No series for this window.',
+
+  /* What the map worked out by itself, as pairs: one sentence of measurement,
+     one of instruction. Kept adjacent so a translator sees what a line is
+     answering, and worded so that nothing on the left tells anybody what to do
+     and nothing on the right claims a number it has not shown. */
+  'map.finding.failing': '{rate} of the calls to {name} are failing — {errors} of {calls}.',
+  'map.finding.failing.fix':
+    'Open one of the failing traces and read the error on the span that first went red. If that span belongs to another service, follow it there rather than changing {name}.',
+  'map.finding.failing.infra': '{rate} of the calls to {name} come back as errors — {errors} of {calls}.',
+  'map.finding.failing.infra.fix':
+    '{name} reports nothing of its own, so the evidence is on the callers’ side: their connection pools, their credentials, and the statements they send.',
+  'map.finding.errorsRose':
+    '{name} was failing {before} of the time and is now failing {now} — {points} points worse than the window before.',
+  'map.finding.errorsRose.fix':
+    'Look at what changed in this window first. A rise this sharp is a deploy, a configuration change or a dependency that started refusing — not code that slowly rotted.',
+  'map.finding.slower': '{name}’s p99 is {now}, {factor}× the {before} it was in the window before.',
+  'map.finding.slower.fix':
+    'Compare a slow trace from this window against one from before it. The span that grew is the answer, and if it is a call to something else then the problem is not inside {name}.',
+  'map.finding.waiting': '{name} spends {share} of its p99 waiting on {peer} — {peerLatency} of its own {own}.',
+  'map.finding.waiting.fix':
+    'Work on {peer}, not on {name}. Anything done to {name}’s own code can only touch the time that is left over.',
+  'map.finding.waiting.db': '{name} spends {share} of its p99 inside {peer} — {peerLatency} of its own {own}.',
+  'map.finding.waiting.fix.db':
+    'This is a query, not a service: look at the slowest statements against {peer}, the indexes behind them, and how many round trips one request makes.',
+  'map.finding.waiting.queue': '{name} spends {share} of its p99 on {peer} — {peerLatency} of its own {own}.',
+  'map.finding.waiting.fix.queue':
+    'Check {peer}’s consumer lag and batch size. A broker that is slow to accept is usually a consumer that has fallen behind.',
+  'map.finding.timeouts':
+    '{caller} gives up on {rate} of its calls to {name}, which answers in {latency} at the tail.',
+  'map.finding.timeouts.fix':
+    'Two numbers disagree: {caller}’s timeout and {name}’s {latency}. Either {name} gets faster or {caller}’s budget moves — and retries into a slow service make it slower, so decide before adding any.',
+  'map.finding.endpoint':
+    '{endpoint} is failing {endpointRate} of the time while {name} as a whole is at {serviceRate}.',
+  'map.finding.endpoint.fix':
+    '{name} is not broken; one of its endpoints is. Start at {endpoint} rather than rolling the whole service back.',
+  'map.finding.deployed': '{name} was deployed inside this window, and it is not healthy.',
+  'map.finding.deployed.fix':
+    'Check whether the failures start after the deploy. If they do, roll it back first and diagnose afterwards.',
+  'map.finding.link.traces': 'Failing traces',
+  'map.finding.link.slowTraces': 'Slowest traces',
+  'map.finding.link.changes': 'What changed',
+
+  'map.diagnosis.title': 'What is wrong, and what to do',
+  'map.diagnosis.hint':
+    'Each line on the left is arithmetic over numbers already on this screen. Each line on the right is what that measurement means you should do next.',
+  'map.diagnosis.problem': 'What was measured',
+  'map.diagnosis.solution': 'What to do about it',
+  'map.diagnosis.investigator': 'What the investigator found',
+  'map.diagnosis.candidate': 'Leading candidate: {component} — {score} {label}.',
+  'map.diagnosis.playbook': 'Playbook: {title}',
+  'map.diagnosis.diagnostics': 'How to confirm it',
+
+  'map.hotspots.endpoints': 'Where this service’s own time goes',
+  'map.hotspots.endpoints.hint':
+    'Its own endpoints. Anything failing comes first, then whatever costs the most time across the window — calls × median, not the worst single request.',
+  'map.hotspots.endpoints.none': 'No endpoints reported in this window.',
+  'map.hotspots.dependencies': 'What it is waiting on',
+  'map.hotspots.dependencies.hint':
+    'The databases, brokers and services it calls. A slow row here is somebody else’s slowness arriving as this service’s latency.',
+  'map.hotspots.dependencies.none': 'It called nothing in this window.',
+
+  'map.tx.title': 'What the system was asked to do',
+  'map.tx.hint':
+    'One row per entry point, measured end to end across every service the request crossed. Point at a row to light its path on the map; click to keep it lit.',
+  'map.tx.sort': 'Order by',
+  'map.tx.sort.busiest': 'Most requests',
+  'map.tx.sort.failing': 'Most failures',
+  'map.tx.sort.slowest': 'Slowest',
+  'map.tx.loading': 'Reading the trace index',
+  'map.tx.none': 'No completed transactions in this window',
+  'map.tx.none.hint':
+    'A transaction is a trace with a root span. A window holding only the middle of traces has none of them.',
+  'map.tx.column.name': 'Transaction',
+  'map.tx.column.requests': 'Requests',
+  'map.tx.column.failing': 'Failing',
+  'map.tx.column.p95': 'p95',
+  'map.tx.column.path': 'Path',
+  'map.tx.path': '{services} services · {spans} spans',
+  'map.tx.path.unknown': 'older than the traces',
+
+  'map.timeline.title.service': '{service}, over the window',
+  'map.timeline.title.all': 'Every service, over the window',
+  'map.timeline.hint.service':
+    'The numbers above are one average over the whole window. This is when they happened.',
+  'map.timeline.hint.all':
+    'Every service you can see, summed. Select a node above to narrow this to one of them.',
+  'map.timeline.metric': 'Measure',
+  'map.timeline.deploy': '{service} deployed {when}, version {version}',
+
+  'map.guide.title': 'How to read this',
+  'map.guide.shape':
+    'Every node is drawn as what it is. A cylinder stores, a stack of bars queues, a rounded square runs code — and the two letters inside say which product.',
+  'map.guide.numbers':
+    'On each card: how much it is being asked to do, how much of that is failing, and its p99. The left edge is its health and the bar along the bottom is its share of the busiest node’s traffic.',
+  'map.guide.band':
+    'Below the map: what the system was asked to do, measured end to end, and when it happened. Pick a node and every panel follows it.',
+  'map.identity.unknown': 'The instrumentation did not say what this is written in.',
+  'map.identity.unknown.infra': 'Known only through the calls made to it.',
+  'map.kind.service': 'Service',
+  'map.kind.infra': 'Infrastructure',
+
+  'map.legend.shapes': 'What the shapes mean',
+  'map.legend.shape.service': 'Service',
+  'map.legend.shape.database': 'Database',
+  'map.legend.shape.cache': 'Cache',
+  'map.legend.shape.queue': 'Queue or broker',
+  'map.legend.shape.external': 'Outside this estate',
   'delta.new': 'new',
   'delta.flat': 'Unchanged since the window before',
   'delta.since': 'against the window before',
@@ -1800,7 +1906,7 @@ const uz: Catalog = {
   'map.legend': 'Izoh',
   'map.legend.health': 'Sog‘lik',
   'map.legend.note':
-    'Tugun o‘lchami — chaqiruvlar hajmi; bog‘lanish qalinligi — juftlik orasidagi chaqiruvlar.',
+    'Karta — bu xizmat yoki bog‘liqlik: ikonka nimaligini, chap chekka va nur qanday ahvoldaligini, pastdagi chiziq esa eng band tugun trafigidagi ulushini bildiradi. Bog‘lanish qalinligi — juftlik orasidagi chaqiruvlar.',
   'map.fit': 'Moslash',
   'map.hint':
     'Surish uchun torting · masshtab uchun aylantiring · tugunni mahkamlash uchun uni torting',
@@ -1815,8 +1921,6 @@ const uz: Catalog = {
   'map.edges.none': 'Bu oynada yo‘q.',
   'map.timeouts': 'taymautlar',
   'map.detail.versions': 'Versiyalar',
-  'map.detail.operations': 'Eng band endpointlar',
-  'map.detail.operations.none': 'Bu oynada hech qanday endpoint xabar bermadi.',
   'map.detail.infra': 'Faqat unga qilingan chaqiruvlar o‘lchanadi; o‘zi hech narsa yubormaydi.',
   'map.overlay.alerts': 'Ochiq ogohlantirishlar',
   'map.overlay.alerts.none': 'Bu xizmatda hech narsa ishga tushmagan.',
@@ -1841,6 +1945,110 @@ const uz: Catalog = {
   'map.trend.errors': 'Xatolar ulushi',
   'map.trend.latency': 'p99',
   'map.trend.unavailable': 'Bu oyna uchun qator yo‘q.',
+
+  /* Xarita o‘zi hisoblab chiqqan xulosalar: chapda o‘lchov, o‘ngda amal. */
+  'map.finding.failing': '{name}ga qilingan chaqiruvlarning {rate} qismi nosoz — {calls} tadan {errors} tasi.',
+  'map.finding.failing.fix':
+    'Nosoz trace’lardan birini oching va birinchi bo‘lib qizargan span’dagi xatoni o‘qing. Agar o‘sha span boshqa xizmatga tegishli bo‘lsa, {name}ni o‘zgartirish o‘rniga o‘sha yoqqa boring.',
+  'map.finding.failing.infra': '{name}ga qilingan chaqiruvlarning {rate} qismi xato qaytaradi — {calls} tadan {errors} tasi.',
+  'map.finding.failing.infra.fix':
+    '{name} o‘zi hech narsa yubormaydi, shuning uchun dalil chaqiruvchilar tomonida: ularning ulanish pullari, ma’lumotlari va yuborgan so‘rovlari.',
+  'map.finding.errorsRose':
+    '{name} ilgari {before} nosoz edi, endi {now} — oldingi oynaga nisbatan {points} punkt yomonlashgan.',
+  'map.finding.errorsRose.fix':
+    'Avval shu oynada nima o‘zgarganiga qarang. Bunday keskin o‘sish — joylashtirish, konfiguratsiya o‘zgarishi yoki rad eta boshlagan bog‘liqlik; asta-sekin buzilgan kod emas.',
+  'map.finding.slower': '{name}ning p99 ko‘rsatkichi {now}, bu oldingi oynadagi {before}dan {factor}× ko‘p.',
+  'map.finding.slower.fix':
+    'Shu oynadagi sekin trace’ni undan oldingisi bilan solishtiring. O‘sgan span — javob; agar u boshqa narsaga qilingan chaqiruv bo‘lsa, muammo {name} ichida emas.',
+  'map.finding.waiting': '{name} o‘z p99 vaqtining {share} qismini {peer}ni kutish bilan o‘tkazadi — o‘zining {own} vaqtidan {peerLatency}.',
+  'map.finding.waiting.fix':
+    '{name}ni emas, {peer}ni yaxshilang. {name} kodiga qilingan ish faqat qolgan vaqtga ta’sir qiladi.',
+  'map.finding.waiting.db': '{name} o‘z p99 vaqtining {share} qismini {peer} ichida o‘tkazadi — o‘zining {own} vaqtidan {peerLatency}.',
+  'map.finding.waiting.fix.db':
+    'Bu xizmat emas, so‘rov muammosi: {peer}ga yuborilgan eng sekin so‘rovlarni, ularning indekslarini va bitta so‘rov nechta murojaat qilishini ko‘ring.',
+  'map.finding.waiting.queue': '{name} o‘z p99 vaqtining {share} qismini {peer}ga sarflaydi — o‘zining {own} vaqtidan {peerLatency}.',
+  'map.finding.waiting.fix.queue':
+    '{peer}ning iste’molchi kechikishi va to‘plam o‘lchamini tekshiring. Sekin qabul qiladigan broker odatda orqada qolgan iste’molchi demakdir.',
+  'map.finding.timeouts':
+    '{caller} {name}ga qilgan chaqiruvlarining {rate} qismidan voz kechadi, {name} esa dumida {latency}da javob beradi.',
+  'map.finding.timeouts.fix':
+    'Ikki raqam kelishmayapti: {caller}ning taymauti va {name}ning {latency} vaqti. Yo {name} tezlashadi, yo {caller}ning byudjeti o‘zgaradi — sekin xizmatga qayta urinish uni yanada sekinlashtiradi, shuning uchun qayta urinish qo‘shishdan oldin hal qiling.',
+  'map.finding.endpoint':
+    '{endpoint} {endpointRate} nosoz ishlayapti, {name} esa umuman olganda {serviceRate}da.',
+  'map.finding.endpoint.fix':
+    '{name} buzilmagan; uning bitta endpointi buzilgan. Butun xizmatni orqaga qaytarish o‘rniga {endpoint}dan boshlang.',
+  'map.finding.deployed': '{name} shu oyna ichida joylashtirilgan va sog‘lom emas.',
+  'map.finding.deployed.fix':
+    'Nosozliklar joylashtirishdan keyin boshlanganini tekshiring. Shunday bo‘lsa, avval orqaga qaytaring, tahlilni keyin qiling.',
+  'map.finding.link.traces': 'Nosoz trace’lar',
+  'map.finding.link.slowTraces': 'Eng sekin trace’lar',
+  'map.finding.link.changes': 'Nima o‘zgardi',
+
+  'map.diagnosis.title': 'Nima noto‘g‘ri va nima qilish kerak',
+  'map.diagnosis.hint':
+    'Chapdagi har bir satr — shu ekrandagi raqamlar ustidagi hisob. O‘ngdagi har bir satr — o‘sha o‘lchov sizga keyin nima qilish kerakligini aytadi.',
+  'map.diagnosis.problem': 'Nima o‘lchandi',
+  'map.diagnosis.solution': 'Nima qilish kerak',
+  'map.diagnosis.investigator': 'Tekshiruvchi nimani topdi',
+  'map.diagnosis.candidate': 'Yetakchi nomzod: {component} — {score} {label}.',
+  'map.diagnosis.playbook': 'Playbook: {title}',
+  'map.diagnosis.diagnostics': 'Buni qanday tasdiqlash mumkin',
+
+  'map.hotspots.endpoints': 'Bu xizmatning o‘z vaqti qayerga ketadi',
+  'map.hotspots.endpoints.hint':
+    'Uning o‘z endpointlari. Avval nosoz bo‘lganlari, so‘ng oyna davomida eng ko‘p vaqt olganlari — chaqiruvlar × mediana, eng yomon bitta so‘rov emas.',
+  'map.hotspots.endpoints.none': 'Bu oynada hech qanday endpoint xabar bermadi.',
+  'map.hotspots.dependencies': 'U nimani kutmoqda',
+  'map.hotspots.dependencies.hint':
+    'U chaqiradigan ma’lumotlar bazalari, brokerlar va xizmatlar. Bu yerdagi sekin satr — boshqa birovning sekinligi shu xizmatning kechikishi sifatida ko‘rinmoqda.',
+  'map.hotspots.dependencies.none': 'Bu oynada u hech narsani chaqirmadi.',
+
+  'map.tx.title': 'Tizimdan nima so‘ralgan',
+  'map.tx.hint':
+    'Har bir kirish nuqtasi uchun bitta satr, so‘rov o‘tgan barcha xizmatlar bo‘ylab boshidan oxirigacha o‘lchangan. Satrga kursorni olib boring — uning yo‘li xaritada yonadi; bosing — yonib qoladi.',
+  'map.tx.sort': 'Tartib',
+  'map.tx.sort.busiest': 'Eng ko‘p so‘rov',
+  'map.tx.sort.failing': 'Eng ko‘p nosozlik',
+  'map.tx.sort.slowest': 'Eng sekin',
+  'map.tx.loading': 'Trace indeksi o‘qilmoqda',
+  'map.tx.none': 'Bu oynada tugallangan tranzaksiya yo‘q',
+  'map.tx.none.hint':
+    'Tranzaksiya — ildiz span’i bor trace. Faqat trace’larning o‘rtasini tutgan oynada ular bo‘lmaydi.',
+  'map.tx.column.name': 'Tranzaksiya',
+  'map.tx.column.requests': 'So‘rovlar',
+  'map.tx.column.failing': 'Nosoz',
+  'map.tx.column.p95': 'p95',
+  'map.tx.column.path': 'Yo‘l',
+  'map.tx.path': '{services} ta xizmat · {spans} ta span',
+  'map.tx.path.unknown': 'trace saqlash muddatidan eski',
+
+  'map.timeline.title.service': '{service}, oyna davomida',
+  'map.timeline.title.all': 'Barcha xizmatlar, oyna davomida',
+  'map.timeline.hint.service':
+    'Yuqoridagi raqamlar — butun oyna bo‘yicha bitta o‘rtacha qiymat. Bu esa ular qachon sodir bo‘lganini ko‘rsatadi.',
+  'map.timeline.hint.all':
+    'Siz ko‘ra oladigan barcha xizmatlar yig‘indisi. Bittasiga toraytirish uchun yuqoridan tugunni tanlang.',
+  'map.timeline.metric': 'O‘lchov',
+  'map.timeline.deploy': '{service} {when} joylashtirilgan, versiya {version}',
+
+  'map.guide.title': 'Buni qanday o‘qish kerak',
+  'map.guide.shape':
+    'Har bir tugun o‘zi nima bo‘lsa, shunday chiziladi. Silindr — saqlaydi, ustunchalar — navbatga qo‘yadi, yumaloq kvadrat — kod ishlatadi; ichidagi ikki harf esa qaysi mahsulot ekanini aytadi.',
+  'map.guide.numbers':
+    'Har bir kartada: undan nima so‘ralayotgani, shundan qanchasi nosozligi va p99 ko‘rsatkichi. Chap chekka — sog‘ligi, pastdagi chiziq — eng band tugun trafigidagi ulushi.',
+  'map.guide.band':
+    'Xarita ostida: tizimdan nima so‘ralgani — boshidan oxirigacha o‘lchangan — va bu qachon sodir bo‘lgani. Tugunni tanlang, barcha panellar unga ergashadi.',
+  'map.identity.unknown': 'Instrumentatsiya bu nimada yozilganini aytmadi.',
+  'map.identity.unknown.infra': 'Faqat unga qilingan chaqiruvlar orqali ma’lum.',
+  'map.kind.service': 'Xizmat',
+  'map.kind.infra': 'Infratuzilma',
+
+  'map.legend.shapes': 'Shakllar nimani bildiradi',
+  'map.legend.shape.service': 'Xizmat',
+  'map.legend.shape.database': 'Ma’lumotlar bazasi',
+  'map.legend.shape.cache': 'Kesh',
+  'map.legend.shape.queue': 'Navbat yoki broker',
+  'map.legend.shape.external': 'Bu tizimdan tashqarida',
   'delta.new': 'yangi',
   'delta.flat': 'Oldingi oynadan beri o‘zgarmagan',
   'delta.since': 'oldingi oynaga nisbatan',
@@ -3211,7 +3419,8 @@ const ru: Catalog = {
     'Рёбра выводятся из совпавших клиентских и серверных спанов. Расширьте окно или проверьте, что сервисы отправляют спаны.',
   'map.legend': 'Легенда',
   'map.legend.health': 'Здоровье',
-  'map.legend.note': 'Размер узла — объём вызовов; толщина ребра — вызовы между парой.',
+  'map.legend.note':
+    'Карточка — это сервис или зависимость: иконка говорит, что это, левый край и свечение — как оно себя чувствует, полоса внизу — доля трафика самого нагруженного узла. Толщина ребра — вызовы между парой.',
   'map.fit': 'Вместить',
   'map.hint': 'Тяните, чтобы сдвинуть · колесо — масштаб · перетащите узел, чтобы закрепить',
   'map.keyboardHint':
@@ -3225,8 +3434,6 @@ const ru: Catalog = {
   'map.edges.none': 'В этом окне нет.',
   'map.timeouts': 'таймауты',
   'map.detail.versions': 'Версии',
-  'map.detail.operations': 'Самые нагруженные эндпоинты',
-  'map.detail.operations.none': 'В этом окне ни один эндпоинт ничего не сообщил.',
   'map.detail.infra': 'Измеряются только обращения к нему; сам он ничего не отправляет.',
   'map.overlay.alerts': 'Открытые оповещения',
   'map.overlay.alerts.none': 'На этом сервисе ничего не сработало.',
@@ -3253,6 +3460,110 @@ const ru: Catalog = {
   'map.trend.errors': 'Доля ошибок',
   'map.trend.latency': 'p99',
   'map.trend.unavailable': 'Для этого окна нет ряда.',
+
+  /* То, что карта вычислила сама: слева измерение, справа действие. */
+  'map.finding.failing': '{rate} вызовов к {name} завершаются ошибкой — {errors} из {calls}.',
+  'map.finding.failing.fix':
+    'Откройте один из сбойных трейсов и прочитайте ошибку на спане, который покраснел первым. Если этот спан принадлежит другому сервису, идите туда, а не правьте {name}.',
+  'map.finding.failing.infra': '{rate} вызовов к {name} возвращаются ошибкой — {errors} из {calls}.',
+  'map.finding.failing.infra.fix':
+    '{name} ничего не сообщает о себе, поэтому улики на стороне вызывающих: их пулы соединений, учётные данные и отправляемые запросы.',
+  'map.finding.errorsRose':
+    '{name} раньше отказывал в {before} случаев, теперь — в {now}: на {points} пункта хуже, чем в предыдущем окне.',
+  'map.finding.errorsRose.fix':
+    'Сначала посмотрите, что изменилось в этом окне. Такой резкий рост — это деплой, изменение конфигурации или зависимость, начавшая отказывать, а не медленно гниющий код.',
+  'map.finding.slower': 'p99 у {name} равен {now} — это {factor}× от {before} в предыдущем окне.',
+  'map.finding.slower.fix':
+    'Сравните медленный трейс из этого окна с трейсом до него. Выросший спан и есть ответ; если это вызов чего-то ещё, проблема не внутри {name}.',
+  'map.finding.waiting': '{name} тратит {share} своего p99 на ожидание {peer} — {peerLatency} из собственных {own}.',
+  'map.finding.waiting.fix':
+    'Работайте над {peer}, а не над {name}. Всё, что сделано с кодом {name}, затрагивает лишь оставшееся время.',
+  'map.finding.waiting.db': '{name} тратит {share} своего p99 внутри {peer} — {peerLatency} из собственных {own}.',
+  'map.finding.waiting.fix.db':
+    'Это запрос, а не сервис: посмотрите самые медленные запросы к {peer}, индексы под ними и сколько обращений делает один запрос.',
+  'map.finding.waiting.queue': '{name} тратит {share} своего p99 на {peer} — {peerLatency} из собственных {own}.',
+  'map.finding.waiting.fix.queue':
+    'Проверьте отставание потребителей {peer} и размер пакета. Брокер, медленно принимающий записи, — это обычно отставший потребитель.',
+  'map.finding.timeouts':
+    '{caller} отказывается от {rate} своих вызовов к {name}, который отвечает за {latency} в хвосте.',
+  'map.finding.timeouts.fix':
+    'Два числа не сходятся: таймаут {caller} и {latency} у {name}. Либо {name} становится быстрее, либо меняется бюджет {caller} — и повторы в медленный сервис делают его ещё медленнее, так что решите это до того, как их добавлять.',
+  'map.finding.endpoint':
+    '{endpoint} отказывает в {endpointRate} случаев, тогда как {name} в целом — {serviceRate}.',
+  'map.finding.endpoint.fix':
+    '{name} не сломан; сломан один его эндпоинт. Начните с {endpoint}, а не с отката всего сервиса.',
+  'map.finding.deployed': '{name} был задеплоен внутри этого окна и нездоров.',
+  'map.finding.deployed.fix':
+    'Проверьте, начинаются ли отказы после деплоя. Если да — сначала откатите, диагностируйте потом.',
+  'map.finding.link.traces': 'Сбойные трейсы',
+  'map.finding.link.slowTraces': 'Самые медленные трейсы',
+  'map.finding.link.changes': 'Что изменилось',
+
+  'map.diagnosis.title': 'Что не так и что делать',
+  'map.diagnosis.hint':
+    'Каждая строка слева — арифметика по числам, уже показанным на этом экране. Каждая строка справа — что это измерение означает для следующего шага.',
+  'map.diagnosis.problem': 'Что измерено',
+  'map.diagnosis.solution': 'Что с этим делать',
+  'map.diagnosis.investigator': 'Что нашёл анализатор',
+  'map.diagnosis.candidate': 'Ведущий кандидат: {component} — {score} {label}.',
+  'map.diagnosis.playbook': 'Playbook: {title}',
+  'map.diagnosis.diagnostics': 'Как это подтвердить',
+
+  'map.hotspots.endpoints': 'Куда уходит собственное время сервиса',
+  'map.hotspots.endpoints.hint':
+    'Его собственные эндпоинты. Сначала те, что отказывают, затем те, что стоят больше всего времени за окно — вызовы × медиана, а не худший одиночный запрос.',
+  'map.hotspots.endpoints.none': 'В этом окне ни один эндпоинт ничего не сообщил.',
+  'map.hotspots.dependencies': 'Чего он ждёт',
+  'map.hotspots.dependencies.hint':
+    'Базы данных, брокеры и сервисы, которые он вызывает. Медленная строка здесь — это чужая медлительность, приходящая как задержка этого сервиса.',
+  'map.hotspots.dependencies.none': 'В этом окне он ничего не вызывал.',
+
+  'map.tx.title': 'О чём систему просили',
+  'map.tx.hint':
+    'Одна строка на точку входа, измеренная от начала до конца по всем сервисам, через которые прошёл запрос. Наведите на строку — её путь загорится на карте; нажмите — останется гореть.',
+  'map.tx.sort': 'Сортировка',
+  'map.tx.sort.busiest': 'Больше запросов',
+  'map.tx.sort.failing': 'Больше отказов',
+  'map.tx.sort.slowest': 'Самые медленные',
+  'map.tx.loading': 'Читается индекс трейсов',
+  'map.tx.none': 'В этом окне нет завершённых транзакций',
+  'map.tx.none.hint':
+    'Транзакция — это трейс с корневым спаном. В окне, содержащем только середину трейсов, их нет.',
+  'map.tx.column.name': 'Транзакция',
+  'map.tx.column.requests': 'Запросы',
+  'map.tx.column.failing': 'Отказы',
+  'map.tx.column.p95': 'p95',
+  'map.tx.column.path': 'Путь',
+  'map.tx.path': '{services} сервисов · {spans} спанов',
+  'map.tx.path.unknown': 'старше срока хранения трасс',
+
+  'map.timeline.title.service': '{service} на протяжении окна',
+  'map.timeline.title.all': 'Все сервисы на протяжении окна',
+  'map.timeline.hint.service':
+    'Числа выше — одно среднее за всё окно. Здесь видно, когда это происходило.',
+  'map.timeline.hint.all':
+    'Сумма по всем сервисам, которые вам видны. Выберите узел выше, чтобы сузить до одного.',
+  'map.timeline.metric': 'Показатель',
+  'map.timeline.deploy': '{service} задеплоен {when}, версия {version}',
+
+  'map.guide.title': 'Как это читать',
+  'map.guide.shape':
+    'Каждый узел нарисован тем, чем он является. Цилиндр хранит, стопка полос — очередь, скруглённый квадрат выполняет код, а две буквы внутри говорят, какой это продукт.',
+  'map.guide.numbers':
+    'На каждой карточке: сколько его просят сделать, сколько из этого отказывает, и его p99. Левый край — здоровье, полоса внизу — доля трафика самого нагруженного узла.',
+  'map.guide.band':
+    'Под картой: о чём просили систему, измеренное от начала до конца, и когда это происходило. Выберите узел — и все панели последуют за ним.',
+  'map.identity.unknown': 'Инструментация не сообщила, на чём это написано.',
+  'map.identity.unknown.infra': 'Известен только по вызовам к нему.',
+  'map.kind.service': 'Сервис',
+  'map.kind.infra': 'Инфраструктура',
+
+  'map.legend.shapes': 'Что означают фигуры',
+  'map.legend.shape.service': 'Сервис',
+  'map.legend.shape.database': 'База данных',
+  'map.legend.shape.cache': 'Кэш',
+  'map.legend.shape.queue': 'Очередь или брокер',
+  'map.legend.shape.external': 'Вне этой системы',
   'delta.new': 'новый',
   'delta.flat': 'Без изменений с предыдущего окна',
   'delta.since': 'по сравнению с предыдущим окном',

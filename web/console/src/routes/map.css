@@ -12,14 +12,51 @@
 
 .map-page {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 400px;
+  /* The drawing takes what is left after the band, and the band is sized by
+     its content rather than given a share: a chart and a table both have a
+     height below which they stop being either. */
+  grid-template-rows: auto minmax(300px, 1fr) auto;
   grid-template-areas:
     'toolbar detail'
-    'stage detail';
+    'stage detail'
+    'band detail';
   gap: var(--sp-3) var(--sp-4);
   flex: 1 1 auto;
   min-height: 0;
+}
+
+/*
+ * The band under the map: what was asked for, and when it happened.
+ *
+ * Two columns rather than a stack. They answer different questions about the
+ * same window and are read together — "the checkout transaction started
+ * failing" and "it started failing at 14:32" are one sentence — and a stack
+ * puts one of them below the fold on every laptop.
+ */
+.map-band {
+  grid-area: band;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+.map-band > section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-panel);
+}
+
+@media (max-width: 1200px) {
+  .map-band {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* One row, and it wraps rather than scrolls: a control that has gone off the
@@ -178,8 +215,9 @@
     grid-template-areas:
       'toolbar'
       'stage'
-      'detail';
-    grid-template-rows: auto minmax(320px, 1fr) auto;
+      'detail'
+      'band';
+    grid-template-rows: auto minmax(320px, 1fr) auto auto;
   }
 }
 
@@ -453,9 +491,438 @@
 @media (max-width: 1100px) {
   .map-page {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'toolbar'
+      'stage'
+      'detail'
+      'band';
+    grid-template-rows: auto minmax(320px, 1fr) auto auto;
   }
 
   .map-detail {
-    max-height: 320px;
+    max-height: 420px;
   }
+}
+
+/* --- what a node is ------------------------------------------------------- */
+
+/*
+ * The technology icon, in the panels beside the map.
+ *
+ * It carries its colour through `currentColor` on the svg rather than on each
+ * path, so one inline style on the wrapper tints the whole silhouette and the
+ * shape component stays free of colour entirely.
+ */
+.tech-badge {
+  flex: none;
+  display: block;
+}
+
+.tech-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg-raised);
+  font-size: var(--text-xs);
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+
+.tech-chip-mono {
+  letter-spacing: 0.01em;
+}
+
+.map-detail-identity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+/* The sentence after the chip. It wraps under it on a narrow rail rather than
+   shrinking the chip, which would clip a product name. */
+.map-detail-what {
+  flex: 1 1 12ch;
+  min-width: 0;
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  color: var(--fg-faint);
+}
+
+.map-legend-shapes li {
+  gap: 6px;
+}
+
+/* --- the section furniture the new panels share --------------------------- */
+
+.map-section-title {
+  margin: 0;
+  font-size: var(--text-xs);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--fg-faint);
+}
+
+.map-subsection-title {
+  margin: 0 0 var(--sp-1);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--fg-muted);
+}
+
+/* One sentence saying what a panel is asking, for somebody who has not seen it
+   before. Small, permanent and never a tooltip: a hint nobody can find is a
+   hint nobody reads. */
+.map-section-hint {
+  margin: 2px 0 var(--sp-2);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  color: var(--fg-faint);
+}
+
+/* --- problem and solution, side by side ----------------------------------- */
+
+.map-diagnosis {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.map-diagnosis-grid {
+  display: grid;
+  /* Equal halves. The measurement is not more important than the instruction
+     and it must not be given more room, however much longer it is. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1px;
+  background: var(--line-soft);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.map-diagnosis-column-head {
+  padding: 6px var(--sp-3);
+  background: var(--bg-raised);
+  font-size: var(--text-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fg-faint);
+}
+
+.map-finding {
+  padding: var(--sp-3);
+  background: var(--bg-panel);
+  border-left: 3px solid transparent;
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  min-width: 0;
+}
+
+/* The solution cell carries no severity stripe: the severity belongs to the
+   measurement, and colouring the instruction would suggest that some fixes are
+   more urgent than the facts that produced them. */
+.map-finding-solution {
+  border-left-color: transparent;
+  color: var(--fg-muted);
+}
+
+.map-finding-problem {
+  margin: 0;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+
+.map-finding-action {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.map-evidence {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: var(--sp-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.map-evidence li {
+  padding: 1px 6px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-raised);
+  font-size: var(--text-xs);
+  color: var(--fg-faint);
+  white-space: nowrap;
+}
+
+.map-finding-link {
+  display: inline-block;
+  margin-top: var(--sp-2);
+  font-size: var(--text-xs);
+  color: var(--plasma-300);
+}
+
+.map-diagnosis-deep {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+  font-size: var(--text-sm);
+}
+
+.map-diagnosis-deep-col {
+  min-width: 0;
+}
+
+.map-reasons,
+.map-steps {
+  margin: 0;
+  padding-left: 1.1em;
+  color: var(--fg-muted);
+  line-height: 1.55;
+}
+
+.map-reasons {
+  list-style: disc;
+}
+
+.map-reasons li,
+.map-steps li {
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+
+.map-step-action {
+  display: block;
+  color: var(--fg);
+}
+
+/* Why a step is worth doing, under it. A checklist without it is a ritual. */
+.map-step-why {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--fg-faint);
+}
+
+.map-steps-more summary {
+  margin-top: var(--sp-2);
+  font-size: var(--text-xs);
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+
+.map-diagnosis-candidate {
+  margin: var(--sp-2) 0 0;
+  font-size: var(--text-xs);
+  color: var(--fg-faint);
+}
+
+@media (max-width: 1400px) {
+  .map-diagnosis-deep {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* --- where the time goes -------------------------------------------------- */
+
+.map-hotspots {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.map-hotspot-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.map-hotspot {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  padding: 5px 8px;
+  border-left: 3px solid transparent;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+}
+
+.map-hotspot:hover {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+
+.map-hotspot-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-hotspot-meta {
+  flex: none;
+  display: flex;
+  gap: var(--sp-2);
+  font-size: var(--text-xs);
+}
+
+/* --- what the system was asked to do -------------------------------------- */
+
+.map-transactions-head,
+.map-timeline-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+
+/* The table scrolls inside the band rather than growing it: the drawing above
+   must not lose height because somebody's estate has forty entry points. */
+.map-tx-scroll {
+  max-height: 208px;
+  overflow-y: auto;
+  min-width: 0;
+}
+
+.map-tx-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.map-tx-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 4px var(--sp-2);
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fg-faint);
+  text-align: left;
+}
+
+.map-tx-table thead th.num,
+.map-tx-table tbody td {
+  text-align: right;
+}
+
+.map-tx-table tbody th {
+  font-weight: 400;
+  text-align: left;
+  min-width: 0;
+}
+
+.map-tx-table tbody td,
+.map-tx-table tbody th {
+  padding: 4px var(--sp-2);
+  border-bottom: 1px solid var(--line-soft);
+  vertical-align: baseline;
+  color: var(--fg-muted);
+}
+
+.map-tx-row:hover td,
+.map-tx-row:hover th {
+  background: var(--bg-hover);
+}
+
+.map-tx-row.is-selected td,
+.map-tx-row.is-selected th {
+  background: var(--bg-active);
+  color: var(--fg);
+}
+
+.map-tx-name {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  text-align: left;
+  min-width: 0;
+  color: inherit;
+}
+
+.map-tx-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  align-self: center;
+}
+
+.map-tx-op {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg);
+}
+
+/* The entry point, after the operation and quieter than it: "POST /checkout"
+   is what was asked for and "checkout" is only who was asked. */
+.map-tx-entry {
+  flex: none;
+  font-size: var(--text-xs);
+  color: var(--fg-faint);
+}
+
+/* Inside a dense table the delta is a trailing note on the same line, not a
+   second row: forty transactions at two lines each is a scrollbar. */
+.map-tx-table .delta {
+  display: inline;
+  margin: 0 0 0 5px;
+}
+
+/* --- the window ----------------------------------------------------------- */
+
+.map-timeline {
+  min-width: 0;
+}
+
+.map-timeline .chart {
+  min-width: 0;
+}
+
+/* The roster row carries the same silhouette the card does, so the list and
+   the drawing describe a node identically. */
+.map-edge-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* How to read the screen, shown only while nothing is selected. It is the
+   first thing in the rail and the first thing anybody sees on this page. */
+.map-guide {
+  margin-top: var(--sp-4);
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+}
+
+.map-guide-list {
+  margin: var(--sp-2) 0 0;
+  padding-left: 1.05em;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  font-size: var(--text-xs);
+  line-height: 1.55;
+  color: var(--fg-muted);
 }

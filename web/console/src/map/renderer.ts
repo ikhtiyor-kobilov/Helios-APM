@@ -1,19 +1,19 @@
 /*
- * The WebGL2 renderer behind the service map.
+ * The WebGL2 traffic layer behind the service map.
  *
- * Two draw calls per frame: one triangle strip pair per edge, and one
- * instanced quad per node. Both buffers are rebuilt every frame — a few
- * hundred nodes is tens of kilobytes of float, far cheaper than the branching
- * a partial-update path would add — which is what lets edge width and glow be
- * expressed in screen pixels while the camera zooms.
+ * Edges only. One draw call per frame, rebuilt from scratch — a few thousand
+ * vertices is tens of kilobytes of float, far cheaper than the branching a
+ * partial-update path would add — which is what lets an edge's width and its
+ * flow animation be expressed in screen pixels while the camera zooms.
  *
- * Blending differs between the passes on purpose. Edges are additive so
- * crossing traffic brightens where it overlaps, the way a load map should
- * read. Nodes are alpha-blended so their dark core can sit over an edge and
- * hide it, which is what makes a node look like an object rather than a smear.
+ * Blending is additive on purpose: crossing traffic brightens where it
+ * overlaps, the way a load map should read.
  *
- * Text is not drawn here. Glyph atlases in WebGL buy nothing at this scale, so
- * labels go on a 2D canvas stacked over this one, sharing the same camera.
+ * The nodes are not drawn here. They used to be, as instanced discs, and a
+ * disc is exactly as much as a shader can say without a glyph atlas: one
+ * colour and one size. A node now has to carry a name, a silhouette and three
+ * numbers, so it moved to the 2D canvas stacked over this one, which shares
+ * the same camera and has the browser's own text rendering. See nodeArt.ts.
  */
 
 export interface Camera {
@@ -23,18 +23,8 @@ export interface Camera {
   scale: number
 }
 
-export interface MapNodeView {
-  id: string
-  x: number
-  y: number
-  /** World-space radius. */
-  radius: number
-  color: [number, number, number]
-  state: NodeState
-  dim: number
-}
-
-/** 0 normal, 1 hovered, 2 selected. Passed as a float attribute. */
+/** 0 normal, 1 hovered, 2 selected. The 2D layer draws the node itself; this
+ *  is here because both layers speak the same vocabulary about one. */
 export type NodeState = 0 | 1 | 2
 
 export interface MapEdgeView {
@@ -49,7 +39,6 @@ export interface MapEdgeView {
 }
 
 export interface Scene {
-  nodes: MapNodeView[]
   edges: MapEdgeView[]
   camera: Camera
   /** Seconds since the map opened, for the traffic-flow animation. */
@@ -118,97 +107,16 @@ void main() {
 }
 `
 
-const NODE_VERTEX_SOURCE = `#version 300 es
-precision highp float;
-
-in vec2 a_corner;
-
-in vec2 i_center;
-in float i_radius;
-in vec3 i_color;
-in float i_state;
-in float i_dim;
-
-uniform vec2 u_resolution;
-uniform vec2 u_translate;
-uniform float u_scale;
-uniform float u_glowSpan;
-
-out vec2 v_uv;
-out vec3 v_color;
-out float v_state;
-out float v_dim;
-
-void main() {
-  v_uv = a_corner * u_glowSpan;
-  v_color = i_color;
-  v_state = i_state;
-  v_dim = i_dim;
-
-  vec2 world = i_center + a_corner * i_radius * u_glowSpan;
-  vec2 screen = world * u_scale + u_translate;
-  gl_Position = vec4(
-    screen.x / u_resolution.x * 2.0 - 1.0,
-    1.0 - screen.y / u_resolution.y * 2.0,
-    0.0, 1.0);
-}
-`
-
-const NODE_FRAGMENT_SOURCE = `#version 300 es
-precision highp float;
-
-in vec2 v_uv;
-in vec3 v_color;
-in float v_state;
-in float v_dim;
-
-out vec4 fragColor;
-
-void main() {
-  float d = length(v_uv);
-  float aa = max(fwidth(d), 0.0015) * 1.3;
-
-  float disc = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, d);
-  float ring = smoothstep(0.78 - aa, 0.85, d) * (1.0 - smoothstep(1.0 - aa, 1.0 + aa, d));
-  float halo = exp(-max(d - 1.0, 0.0) * 5.0);
-
-  float emphasis = v_state * 0.5;
-
-  // The core is the page background tinted by the node's own hue: dark enough
-  // to cut the edges behind it, coloured enough to be read at a glance.
-  vec3 core = mix(vec3(0.043, 0.055, 0.078), v_color * 0.42, 0.42 + emphasis * 0.35);
-  vec3 color = core * disc
-             + v_color * ring * (1.15 + emphasis)
-             + v_color * halo * (0.26 + emphasis * 0.6);
-
-  float alpha = max(disc * 0.94, max(ring, halo * (0.3 + emphasis * 0.45)));
-  alpha *= mix(1.0, 0.22, clamp(v_dim, 0.0, 1.0));
-
-  if (alpha <= 0.001) discard;
-  fragColor = vec4(color, alpha);
-}
-`
-
-/** How far past the node radius the quad reaches, in radius units, to leave
- *  room for the halo. */
-const GLOW_SPAN = 1.75
-
 const EDGE_FLOATS_PER_VERTEX = 9 // position(2) color(3) alpha side along length
 const EDGE_VERTICES = 6
-const NODE_FLOATS_PER_INSTANCE = 8 // center(2) radius color(3) state dim
 
 export class MapRenderer {
   private readonly gl: WebGL2RenderingContext
   private readonly edgeProgram: WebGLProgram
-  private readonly nodeProgram: WebGLProgram
   private readonly edgeVAO: WebGLVertexArrayObject
   private readonly edgeBuffer: WebGLBuffer
-  private readonly nodeVAO: WebGLVertexArrayObject
-  private readonly nodeInstanceBuffer: WebGLBuffer
-  private readonly nodeCornerBuffer: WebGLBuffer
 
   private edgeData = new Float32Array(0)
-  private nodeData = new Float32Array(0)
   private width = 0
   private height = 0
 
@@ -216,7 +124,6 @@ export class MapRenderer {
     this.gl = gl
 
     this.edgeProgram = linkProgram(gl, EDGE_VERTEX_SOURCE, EDGE_FRAGMENT_SOURCE)
-    this.nodeProgram = linkProgram(gl, NODE_VERTEX_SOURCE, NODE_FRAGMENT_SOURCE)
 
     this.edgeBuffer = mustCreate(gl.createBuffer(), 'edge buffer')
     this.edgeVAO = mustCreate(gl.createVertexArray(), 'edge vertex array')
@@ -229,28 +136,6 @@ export class MapRenderer {
     bindFloatAttribute(gl, this.edgeProgram, 'a_side', 1, stride, 24)
     bindFloatAttribute(gl, this.edgeProgram, 'a_along', 1, stride, 28)
     bindFloatAttribute(gl, this.edgeProgram, 'a_length', 1, stride, 32)
-
-    this.nodeCornerBuffer = mustCreate(gl.createBuffer(), 'node corner buffer')
-    this.nodeInstanceBuffer = mustCreate(gl.createBuffer(), 'node instance buffer')
-    this.nodeVAO = mustCreate(gl.createVertexArray(), 'node vertex array')
-    gl.bindVertexArray(this.nodeVAO)
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.nodeCornerBuffer)
-    // Two triangles covering -1..1, shared by every instance.
-    gl.bufferData(
-      gl.ARRAY_BUFFER,
-      new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
-      gl.STATIC_DRAW,
-    )
-    bindFloatAttribute(gl, this.nodeProgram, 'a_corner', 2, 8, 0)
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.nodeInstanceBuffer)
-    const instanceStride = NODE_FLOATS_PER_INSTANCE * 4
-    bindFloatAttribute(gl, this.nodeProgram, 'i_center', 2, instanceStride, 0, 1)
-    bindFloatAttribute(gl, this.nodeProgram, 'i_radius', 1, instanceStride, 8, 1)
-    bindFloatAttribute(gl, this.nodeProgram, 'i_color', 3, instanceStride, 12, 1)
-    bindFloatAttribute(gl, this.nodeProgram, 'i_state', 1, instanceStride, 24, 1)
-    bindFloatAttribute(gl, this.nodeProgram, 'i_dim', 1, instanceStride, 28, 1)
 
     gl.bindVertexArray(null)
     gl.disable(gl.DEPTH_TEST)
@@ -295,7 +180,6 @@ export class MapRenderer {
     gl.enable(gl.BLEND)
 
     this.drawEdges(scene)
-    this.drawNodes(scene)
     gl.bindVertexArray(null)
   }
 
@@ -352,38 +236,6 @@ export class MapRenderer {
     gl.drawArrays(gl.TRIANGLES, 0, count * EDGE_VERTICES)
   }
 
-  private drawNodes(scene: Scene): void {
-    const gl = this.gl
-    const count = scene.nodes.length
-    if (count === 0) return
-
-    const needed = count * NODE_FLOATS_PER_INSTANCE
-    if (this.nodeData.length < needed) this.nodeData = new Float32Array(needed)
-    const data = this.nodeData
-
-    let offset = 0
-    for (const node of scene.nodes) {
-      data[offset++] = node.x
-      data[offset++] = node.y
-      data[offset++] = node.radius
-      data[offset++] = node.color[0]
-      data[offset++] = node.color[1]
-      data[offset++] = node.color[2]
-      data[offset++] = node.state
-      data[offset++] = node.dim
-    }
-
-    gl.useProgram(this.nodeProgram)
-    this.setCamera(this.nodeProgram, scene)
-    gl.uniform1f(gl.getUniformLocation(this.nodeProgram, 'u_glowSpan'), GLOW_SPAN)
-
-    gl.bindVertexArray(this.nodeVAO)
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.nodeInstanceBuffer)
-    gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, needed), gl.DYNAMIC_DRAW)
-    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-    gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, count)
-  }
-
   private setCamera(program: WebGLProgram, scene: Scene): void {
     const gl = this.gl
     gl.uniform2f(gl.getUniformLocation(program, 'u_resolution'), this.width, this.height)
@@ -398,12 +250,8 @@ export class MapRenderer {
   destroy(): void {
     const gl = this.gl
     gl.deleteBuffer(this.edgeBuffer)
-    gl.deleteBuffer(this.nodeInstanceBuffer)
-    gl.deleteBuffer(this.nodeCornerBuffer)
     gl.deleteVertexArray(this.edgeVAO)
-    gl.deleteVertexArray(this.nodeVAO)
     gl.deleteProgram(this.edgeProgram)
-    gl.deleteProgram(this.nodeProgram)
   }
 }
 

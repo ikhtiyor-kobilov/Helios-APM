@@ -14,6 +14,10 @@ import { MapDetail } from '../map/MapDetail'
 import { useOverlays } from '../map/useOverlays'
 import { MapRoster } from '../map/MapRoster'
 import { MapLegend } from '../map/MapLegend'
+import { MapTransactions, isTransactionSort } from '../map/MapTransactions'
+import type { TransactionSort } from '../map/MapTransactions'
+import { MapTimeline, isTimelineMetric } from '../map/MapTimeline'
+import type { TimelineMetric } from '../map/MapTimeline'
 import { SelectField } from '../ui/Field'
 import { useT } from '../i18n/I18nProvider'
 import { EmptyState, ErrorState, Spinner } from '../ui/primitives'
@@ -22,23 +26,27 @@ import './map.css'
 /*
  * The service map.
  *
- * The selected node lives in the URL, next to the window and the environment,
- * so "the payment service, last hour, production" is one link rather than a
- * set of instructions.
+ * Three things are on this screen and they are three views of one window, not
+ * three pages that happen to share a route:
  *
- * One toolbar, not three floating panels.
+ *   the drawing   — what the estate is shaped like, and which part of it is red
+ *   the rail      — one node in full: what it is, what is wrong, what to do
+ *   the band      — what the system was asked to do, and how the window moved
  *
- * The legend sat in the top-left of the canvas, the filters in the top-right
- * and the fit button at the bottom, on the reasoning that a legend explains
- * the picture and a filter changes it. What that actually produced was three
- * boxes over a drawing — and the two at the top overlapped, because the
- * breakpoint meant to keep them apart measured the viewport while the thing
- * that runs out of width is the stage, which is the viewport minus the detail
- * panel beside it. At 1440 the legend ran underneath the filters.
+ * They are kept in step by putting every piece of state that could disagree
+ * into the URL — the window, the environment, the selected node, the selected
+ * transaction, the filters, the measure the chart is showing — and reading it
+ * back in one place. "Payment's neighbourhood, last hour, error rate, and the
+ * checkout transaction lit up" is then a link somebody can paste into a
+ * channel, which is the first thing anybody does with a screen showing a
+ * problem.
  *
- * So the controls are one row above the canvas and the legend is a button in
- * it: the things that change the picture are together, what the picture means
- * is one click away, and neither can collide with the other.
+ * The band exists because the drawing structurally cannot answer two
+ * questions. Every number on a map is an average over the window, so it cannot
+ * say *when* — that is the chart. And every number on it is a service's
+ * number, so it cannot say whether the thing a customer was trying to do
+ * worked — that is the transaction table, which is measured end to end across
+ * however many services one request crossed.
  */
 
 export function ServiceMap() {
@@ -49,13 +57,32 @@ export function ServiceMap() {
   const { search } = useLocation()
   const [fitToken, setFitToken] = useState(0)
 
-  /* The filters live in the URL next to the window and the selection, for the
-     same reason the selection does: "payment's neighbourhood, last hour,
-     coloured by what changed" should be one link rather than a set of
-     instructions. */
+  /* Every control's state is a query parameter, for the same reason the
+     selection is: a screen that cannot be linked to is a screen that gets
+     described in prose in a chat window instead. */
   const query = params.get('q') ?? ''
   const unhealthyOnly = params.get('unhealthy') === '1'
   const colorMode: ColorMode = params.get('colour') === 'change' ? 'change' : 'health'
+  const selectedName = params.get('service')
+  const selectedTx = params.get('tx')
+  const txSort: TransactionSort = isTransactionSort(params.get('txsort'))
+    ? (params.get('txsort') as TransactionSort)
+    : 'busiest'
+  const metric: TimelineMetric = isTimelineMetric(params.get('series'))
+    ? (params.get('series') as TimelineMetric)
+    : 'throughput'
+
+  /* A hover is not a navigation. Lighting a transaction's path while the
+     pointer crosses its row must not push a history entry, and must not
+     survive the pointer leaving — so this one piece of state is the exception
+     to the rule above and stays in React. */
+  const [hoveredPath, setHoveredPath] = useState<string[] | null>(null)
+
+  /* The selected transaction's path, which the table hands over when a row is
+     clicked. It is not in the URL: it is derived from the trace index and
+     would be stale the moment the window moved, so a pasted link recomputes
+     it from the table rather than trusting a list somebody copied. */
+  const [selectedPath, setSelectedPath] = useState<string[] | null>(null)
 
   const setParam = useCallback(
     (key: string, value: string) => {
@@ -77,8 +104,6 @@ export function ServiceMap() {
     [range.id, env],
     refresh.ms,
   )
-
-  const selectedName = params.get('service')
 
   const visible = useMemo(
     () =>
@@ -115,14 +140,19 @@ export function ServiceMap() {
       if (existing) {
         existing.node = view.node
         existing.health = view.health
+        existing.shown = view.shown
         existing.color = view.color
         existing.radius = view.radius
+        existing.width = view.width
+        existing.height = view.height
+        existing.tech = view.tech
       }
     }
     model.edges = visible.edges
+    model.maxNodeCalls = fresh.maxNodeCalls
   }, [model, visible, colorMode])
 
-  const overlays = useOverlays(refresh.ms)
+  const { byService: overlays, deploys } = useOverlays(refresh.ms)
 
   // The canvas is handed marks, not overlays: it draws a ring and a triangle,
   // and giving it the alert list would make it a second place that has to
@@ -135,8 +165,6 @@ export function ServiceMap() {
     }
     return out
   }, [overlays])
-
-  const selected = selectedName
 
   const select = useCallback(
     (name: string | null) => {
@@ -153,11 +181,45 @@ export function ServiceMap() {
     [setParams],
   )
 
+  /* Selecting a transaction selects its entry point too. The two answer
+     different halves of the same question — "what was asked for" and "who was
+     asked" — and a reader who has clicked a failing checkout should not have
+     to then find checkout on the map by hand. */
+  const selectTransaction = useCallback(
+    (key: string | null, services?: string[]) => {
+      setSelectedPath(key ? (services ?? null) : null)
+      setParams(
+        (previous) => {
+          const next = new URLSearchParams(previous)
+          if (key) {
+            next.set('tx', key)
+            const entry = key.split('|')[0]
+            if (entry) next.set('service', entry)
+          } else {
+            next.delete('tx')
+          }
+          return next
+        },
+        { replace: true },
+      )
+    },
+    [setParams],
+  )
+
   useEffect(() => setFitToken((token) => token + 1), [shape])
 
-  const detail = selected ? model?.nodes.get(selected) : undefined
-  const inbound = model && selected ? model.edges.filter((e) => e.server === selected) : []
-  const outbound = model && selected ? model.edges.filter((e) => e.client === selected) : []
+  const detail = selectedName ? model?.nodes.get(selectedName) : undefined
+  const inbound = model && selectedName ? model.edges.filter((e) => e.server === selectedName) : []
+  const outbound = model && selectedName ? model.edges.filter((e) => e.client === selectedName) : []
+
+  /* Deploy markers on the chart are scoped the way the chart is: one service's
+     line gets that service's deploys, and the whole-estate line gets all of
+     them. A deploy marker from another service on a single service's chart is
+     an invitation to see a cause that is not there. */
+  const timelineDeploys = useMemo(
+    () => (selectedName ? deploys.filter((change) => change.service === selectedName) : deploys),
+    [deploys, selectedName],
+  )
 
   return (
     <div className="map-page">
@@ -214,13 +276,33 @@ export function ServiceMap() {
         ) : (
           <ServiceMapCanvas
             model={model}
-            selected={selected}
+            selected={selectedName}
             onSelect={select}
             fitToken={fitToken}
             marks={marks}
+            /* A hover beats a selection: pointing at a row is a question
+               about that row, whatever was chosen before. */
+            emphasis={hoveredPath ?? visiblePath(selectedPath, selectedTx, model?.order)}
           />
         )}
+      </div>
 
+      <div className="map-band">
+        <MapTransactions
+          selected={selectedTx}
+          onSelect={selectTransaction}
+          onHover={setHoveredPath}
+          sort={txSort}
+          onSort={(next) => setParam('txsort', next === 'busiest' ? '' : next)}
+          refreshMs={refresh.ms}
+        />
+        <MapTimeline
+          service={selectedName}
+          metric={metric}
+          onMetric={(next) => setParam('series', next === 'throughput' ? '' : next)}
+          deploys={timelineDeploys}
+          refreshMs={refresh.ms}
+        />
       </div>
 
       <aside className="map-detail">
@@ -231,7 +313,7 @@ export function ServiceMap() {
           onSelect={select}
           search={search}
           refreshMs={refresh.ms}
-          overlay={selected ? overlays.get(selected) : undefined}
+          overlay={selectedName ? overlays.get(selectedName) : undefined}
           nodes={model?.order.length ?? 0}
           edges={model?.edges.length ?? 0}
         />
@@ -241,4 +323,31 @@ export function ServiceMap() {
       </aside>
     </div>
   )
+}
+
+/*
+ * The path a selected transaction takes, as far as this map can draw it.
+ *
+ * The table knows which services a transaction's traces crossed; the map may
+ * be filtered to fewer of them. Intersecting the two rather than passing the
+ * list straight through is what stops a selection from dimming the whole graph
+ * when the path was filtered off it — an empty intersection means "no path",
+ * and no path has to mean "dim nothing".
+ *
+ * A link pasted into a channel arrives with a transaction in the URL and no
+ * path at all, because the path is derived from the trace index and would be
+ * a lie by the time anybody opened it. Holding up the entry point alone is the
+ * honest version of that, and the table fills in the rest the moment somebody
+ * points at the row.
+ */
+function visiblePath(
+  path: string[] | null,
+  key: string | null,
+  order: readonly string[] | undefined,
+): string[] | null {
+  if (!key || !order) return null
+
+  const names = path ?? [key.split('|')[0] ?? '']
+  const drawn = names.filter((name) => order.includes(name))
+  return drawn.length > 0 ? drawn : null
 }

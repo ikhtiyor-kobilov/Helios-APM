@@ -6,6 +6,7 @@ import { MapDetail } from './MapDetail'
 import { I18nProvider } from '../i18n/I18nProvider'
 import { QueryProvider } from '../state/query'
 import type { MapNode } from './scene'
+import { identify } from './technology'
 import type { RED, TopologyNode } from '../lib/api'
 
 /*
@@ -35,7 +36,16 @@ function node(over: Partial<TopologyNode> = {}): MapNode {
     ...red(),
     ...over,
   }
-  return { node: topologyNode, health: 'ok', radius: 20, color: [0, 1, 0] }
+  return {
+    node: topologyNode,
+    health: 'ok',
+    shown: 'ok',
+    radius: 90,
+    width: 150,
+    height: 58,
+    tech: identify(topologyNode),
+    color: [0, 1, 0],
+  }
 }
 
 function stubFetch(body: Record<string, unknown> = {}) {
@@ -121,21 +131,70 @@ describe('the map detail panel', () => {
     show(<MapDetail {...empty} detail={node({ name: 'postgres', kind: 'infrastructure', environments: null })} />)
 
     expect(screen.queryByRole('link', { name: 'postgres' })).toBeNull()
-    expect(screen.queryByText('Busiest endpoints')).toBeNull()
+    expect(screen.queryByText(/Where this service’s own time goes/)).toBeNull()
     expect(screen.getByText(/reports nothing of its own/)).toBeInTheDocument()
   })
 
-  it('draws the window behind the numbers for a service', async () => {
-    stubFetch({
-      service: 'checkout',
-      step_seconds: 60,
-      points: [
-        { timestamp: '2026-09-14T10:00:00Z', ...red() },
-        { timestamp: '2026-09-14T10:01:00Z', ...red({ error_rate: 0.2 }) },
-      ],
-    })
+  /*
+   * What the node *is*, before how it is doing.
+   *
+   * A reader who does not know that `orders` is a PostgreSQL database rather
+   * than a service is reading every number under it wrong, and the name alone
+   * has never told anybody which it is.
+   */
+  it('says what a node is built on, from the facet the API reported', () => {
+    stubFetch({ points: [] })
+    show(
+      <MapDetail
+        {...empty}
+        detail={node({ facet: { language: 'go', runtime: 'go', runtime_version: '1.25' } })}
+      />,
+    )
+
+    expect(screen.getByText('Go')).toBeInTheDocument()
+    expect(screen.getByText(/go 1\.25/)).toBeInTheDocument()
+  })
+
+  it('admits when the instrumentation never said what a node is', () => {
+    stubFetch({ points: [] })
     show(<MapDetail {...empty} detail={node()} />)
 
-    await waitFor(() => expect(screen.getByRole('img', { name: 'Error rate' })).toBeInTheDocument())
+    // Not a guess from the name. A service called `postgres-proxy` is a
+    // service, and saying otherwise would be the console inventing a fact.
+    expect(screen.getByText(/did not say what this is written in/)).toBeInTheDocument()
+  })
+
+  /*
+   * The two columns. This is the whole point of the panel: a console that
+   * shows somebody a red number and stops has handed them a problem, not a
+   * tool.
+   */
+  it('puts what was measured beside what to do about it', async () => {
+    stubFetch({ points: [] })
+    show(
+      <MapDetail
+        {...empty}
+        detail={node({
+          ...red({ calls: 4000, errors: 400, error_rate: 0.1 }),
+        })}
+      />,
+    )
+
+    await waitFor(() =>
+      expect(screen.getByText(/10% of the calls to checkout are failing/)).toBeInTheDocument(),
+    )
+    expect(screen.getByText(/Open one of the failing traces/)).toBeInTheDocument()
+    // The numbers the sentence was derived from, so a reader can disagree with
+    // it rather than take it on faith.
+    expect(screen.getByText('400 / 4k')).toBeInTheDocument()
+  })
+
+  it('says nothing at all about a node with nothing wrong with it', () => {
+    stubFetch({ points: [] })
+    const { container } = show(<MapDetail {...empty} detail={node()} />)
+
+    // An empty "what is wrong" heading reads as a claim that the console
+    // looked and is confident, which is not the same as having found nothing.
+    expect(container.querySelector('.map-diagnosis')).toBeNull()
   })
 })

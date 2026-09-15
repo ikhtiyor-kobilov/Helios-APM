@@ -107,6 +107,31 @@ const (
 	NodeInfrastructure = "infrastructure"
 )
 
+// EntityFacet is what a node is made of, as opposed to how it is doing.
+//
+// It answers the question a rollup cannot: is this thing a Go service or a
+// PostgreSQL database. Every field is optional because every field comes from
+// an attribute the instrumentation may simply not have set, and an absent one
+// is reported as absent rather than guessed — a node drawn as a database
+// because its name ends in "-db" would be a claim the telemetry never made.
+type EntityFacet struct {
+	// Technology is the db.system, messaging.system or rpc.system of the calls
+	// made to a node that never reports for itself: postgresql, redis, kafka.
+	Technology string `json:"technology,omitempty"`
+	// Language, Runtime and SDK come off an instrumented service's own
+	// resource, so they describe the process rather than one call.
+	Language       string `json:"language,omitempty"`
+	Runtime        string `json:"runtime,omitempty"`
+	RuntimeVersion string `json:"runtime_version,omitempty"`
+	SDK            string `json:"sdk,omitempty"`
+}
+
+// Empty is true when nothing was ever reported about what this node is, which
+// is a different fact from a node nobody asked about.
+func (f EntityFacet) Empty() bool {
+	return f.Technology == "" && f.Language == "" && f.Runtime == "" && f.SDK == ""
+}
+
 // TopologyNode is one vertex of the service map.
 type TopologyNode struct {
 	Name         string    `json:"name"`
@@ -114,6 +139,12 @@ type TopologyNode struct {
 	Environments []string  `json:"environments"`
 	Versions     []string  `json:"versions"`
 	LastSeen     time.Time `json:"last_seen"`
+	// ConnectionType is how a node that never reports for itself was reached —
+	// db, messaging, grpc, http — taken from the busiest edge into it. It is
+	// empty on a service, which is reached in as many ways as it has callers.
+	ConnectionType string `json:"connection_type,omitempty"`
+	// Facet is what the node is built on, when anything said so.
+	Facet *EntityFacet `json:"facet,omitempty"`
 	RED
 	// Previous is the same rollup over the window immediately before, or nil
 	// when nothing was reported then. Nil rather than a zeroed RED: a service
@@ -176,6 +207,51 @@ type TopologyFilter struct {
 	Environment string
 	// AllowedServices restricts the graph. Nil is unrestricted; see
 	// ServiceFilter for why empty is not.
+	AllowedServices []string
+}
+
+// BusinessTransaction is one thing the system is asked to do, measured end to
+// end.
+//
+// It is the root operation of a trace rather than an endpoint of a service:
+// "POST /checkout" is what a customer did, and the twelve service calls under
+// it are how it was done. A service rollup cannot say this — it measures each
+// of the twelve separately and none of them is the thing that either worked or
+// did not.
+type BusinessTransaction struct {
+	// Service and Name are the root span's service and operation: who was
+	// asked, and what for.
+	Service string `json:"service"`
+	Name    string `json:"name"`
+	RED
+
+	// Services are the services the traces under this transaction touched,
+	// which is what makes it a path across the map rather than a row in a
+	// table. Scoped: a caller sees the ones they are allowed to see.
+	Services []string `json:"services,omitempty"`
+	// SpansPerCall is the average number of spans in one of these
+	// transactions. A checkout that became 40 spans overnight is a fan-out
+	// regression, and no per-service number shows it.
+	SpansPerCall float64 `json:"spans_per_call,omitempty"`
+
+	// Previous is the same rollup over the window immediately before, nil when
+	// the transaction was not seen then. Same meaning as everywhere else: nil
+	// is "not seen", not "was fine".
+	Previous *RED `json:"previous,omitempty"`
+}
+
+// TransactionFilter selects the transactions a window contains.
+type TransactionFilter struct {
+	Range       TimeRange
+	Environment string
+	// Service narrows to the transactions one service is the entry point for,
+	// which is what the map asks when a node is selected.
+	Service string
+	Limit   int
+
+	// AllowedServices restricts both the transactions returned and the service
+	// lists inside them. Nil is unrestricted; see ServiceFilter for why empty
+	// is not.
 	AllowedServices []string
 }
 
@@ -263,6 +339,13 @@ type REDFilter struct {
 	// others.
 	Kind string
 	Step time.Duration
+
+	// AllowedServices restricts an unnamed series to the services the caller
+	// may see. It is what makes Service optional: with no service named the
+	// answer is every service at once, which is the line the service map draws
+	// under itself, and that line must not be summed over services the caller
+	// was never given.
+	AllowedServices []string
 }
 
 // REDPoint is one bucket of a RED series.

@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest'
 
 import type { Topology } from '../lib/api'
 import { HEALTH_RGB } from '../lib/health'
-import { MAX_NODE_RADIUS, MIN_NODE_RADIUS, buildModel, edgeWidthFor, radiusFor } from './scene'
+import {
+  MAX_NODE_RADIUS,
+  MIN_NODE_RADIUS,
+  buildModel,
+  edgeEndpoints,
+  edgeWidthFor,
+  hitCard,
+  radiusFor,
+} from './scene'
 
 function red(calls: number, errors = 0) {
   return {
@@ -74,5 +82,52 @@ describe('edgeWidthFor', () => {
   it('never falls below a visible hairline', () => {
     expect(edgeWidthFor(0, 5000)).toBeGreaterThanOrEqual(1)
     expect(edgeWidthFor(5000, 5000)).toBeGreaterThan(edgeWidthFor(50, 5000))
+  })
+})
+
+describe('hitCard', () => {
+  it('tests the card, not the circle the layout keeps apart', () => {
+    const model = buildModel(topology)
+    const placed = model.layout.get('checkout')!
+    const view = model.nodes.get('checkout')!
+
+    // Inside the card.
+    expect(hitCard(model, placed.x, placed.y)).toBe('checkout')
+    expect(hitCard(model, placed.x + view.width / 2 - 2, placed.y)).toBe('checkout')
+
+    // Beyond its edge but well inside its bounding circle — which is where the
+    // map used to select a node from a finger's width of empty space.
+    expect(hitCard(model, placed.x + view.width / 2 + 20, placed.y + view.height / 2 + 20)).toBeNull()
+  })
+})
+
+describe('edgeEndpoints', () => {
+  it('stops each end at its own card rather than at its centre', () => {
+    const from = { x: 0, y: 0, width: 100, height: 40 }
+    const to = { x: 400, y: 0, width: 100, height: 40 }
+    const { ax, ay, bx, by } = edgeEndpoints(from, to, 0)
+
+    // Straight across, so both ends leave through a vertical wall.
+    expect(ax).toBeCloseTo(50)
+    expect(bx).toBeCloseTo(350)
+    expect(ay).toBeCloseTo(0)
+    expect(by).toBeCloseTo(0)
+  })
+
+  it('leaves through whichever wall the ray actually reaches first', () => {
+    // Straight down: the horizontal walls are nearer than the vertical ones.
+    const { by } = edgeEndpoints(
+      { x: 0, y: 0, width: 200, height: 40 },
+      { x: 0, y: 400, width: 200, height: 40 },
+      0,
+    )
+    expect(by).toBeCloseTo(380)
+  })
+
+  it('has no direction to leave along when two nodes coincide', () => {
+    // Honest rather than NaN: there is no edge to draw yet, and the layout
+    // separates them within a frame.
+    const box = { x: 12, y: 12, width: 100, height: 40 }
+    expect(edgeEndpoints(box, box)).toEqual({ ax: 12, ay: 12, bx: 12, by: 12 })
   })
 })
