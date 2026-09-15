@@ -14,6 +14,7 @@ import { formatCount, formatRelative } from '../../lib/format'
 import './admin.css'
 import '../../code/code.css'
 import { useT } from '../../i18n/I18nProvider'
+import { SelectField } from '../../ui/Field'
 
 /*
  * The repositories a service is built from.
@@ -225,19 +226,13 @@ export function Repositories() {
               required
             />
           </label>
-          <label>
-            <span>{t('repos.field.provider')}</span>
-            <select
-              value={draft.provider}
-              onChange={(e) => setDraft({ ...draft, provider: e.target.value as RepositoryProvider })}
-            >
-              {PROVIDERS.map((provider) => (
-                <option key={provider} value={provider}>
-                  {provider}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SelectField
+            layout="stacked"
+            label={t('repos.field.provider')}
+            value={draft.provider}
+            onChange={(value) => setDraft({ ...draft, provider: value as RepositoryProvider })}
+            options={PROVIDERS.map((provider) => ({ value: provider, label: provider }))}
+          />
           <label>
             <span>{t('repos.field.url')}</span>
             <input

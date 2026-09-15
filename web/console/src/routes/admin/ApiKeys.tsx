@@ -5,6 +5,7 @@ import { ApiError, createApiKey, getApiKeys, revokeApiKey } from '../../lib/api'
 import type { ApiKey } from '../../lib/api'
 import './admin.css'
 import { useT } from '../../i18n/I18nProvider'
+import { Select } from '../../ui/Select'
 
 /*
  * API keys.
@@ -125,17 +126,12 @@ export function ApiKeys() {
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
-        <select
-          aria-label={t('keys.scope')}
+        <Select
+          label={t('keys.scope')}
           value={scope}
-          onChange={(event) => setScope(event.target.value)}
-        >
-          {SCOPES.map((value) => (
-            <option key={value} value={value}>
-              {value}
-            </option>
-          ))}
-        </select>
+          onChange={setScope}
+          options={SCOPES.map((value) => ({ value, label: value }))}
+        />
         <input
           type="number"
           min={0}

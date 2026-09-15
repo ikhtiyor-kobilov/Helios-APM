@@ -126,3 +126,25 @@
   height: 12px;
   color: var(--solar-500);
 }
+
+/* --- the filter ----------------------------------------------------------- */
+
+/* Sticky rather than scrolling away with the options: a filter that has
+   scrolled off the top of its own results is a filter nobody can clear. */
+.sel-search {
+  position: sticky;
+  top: calc(var(--sp-1) * -1);
+  z-index: 1;
+  width: 100%;
+  margin-bottom: var(--sp-1);
+  /* The popup's own padding is the gutter; this sits inside it. */
+  background: var(--bg-panel);
+}
+
+.sel-empty {
+  margin: 0;
+  padding: var(--sp-3) 8px;
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}

@@ -7,6 +7,7 @@ import { useResource } from '../hooks/useResource'
 import { useI18n } from '../i18n/I18nProvider'
 import { RANGE_PRESETS } from '../lib/timeRange'
 import { ErrorState, PageHeader, Panel, Spinner } from '../ui/primitives'
+import { SelectField } from '../ui/Field'
 import { FALLBACK_CHARTS } from './panels'
 import './dashboard.css'
 
@@ -211,16 +212,13 @@ export function DashboardEditor() {
               onChange={(event) => edit({ description: event.target.value })}
             />
           </label>
-          <label>
-            <span>{t('dashboard.window')}</span>
-            <select value={draft.window} onChange={(event) => edit({ window: event.target.value })}>
-              {RANGE_PRESETS.map((preset) => (
-                <option key={preset.id} value={preset.id}>
-                  {preset.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SelectField
+            layout="stacked"
+            label={t('dashboard.window')}
+            value={draft.window}
+            onChange={(value) => edit({ window: value })}
+            options={RANGE_PRESETS.map((preset) => ({ value: preset.id, label: preset.label }))}
+          />
         </div>
       </Panel>
 
@@ -249,53 +247,44 @@ export function DashboardEditor() {
                     />
                   </label>
 
-                  <label>
-                    <span>{t('dashboard.panel.source')}</span>
-                    <select
-                      value={panel.kind}
-                      onChange={(event) => {
-                        const kind = event.target.value as PanelKind
-                        // The parameters belong to the old source, and a chart
-                        // the new one cannot draw is a 400 on save: changing
-                        // the source starts the panel again.
-                        editPanel(index, { kind, params: {}, chart: chartsFor(kind)[0] ?? 'line' })
-                      }}
-                    >
-                      {kinds.map((kind) => (
-                        <option key={kind} value={kind}>
-                          {t(`dashboard.kind.${kind}`)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <SelectField
+                    layout="stacked"
+                    label={t('dashboard.panel.source')}
+                    value={panel.kind}
+                    onChange={(value) => {
+                      const kind = value as PanelKind
+                      // The parameters belong to the old source, and a chart
+                      // the new one cannot draw is a 400 on save: changing
+                      // the source starts the panel again.
+                      editPanel(index, { kind, params: {}, chart: chartsFor(kind)[0] ?? 'line' })
+                    }}
+                    options={kinds.map((kind) => ({
+                      value: kind,
+                      label: t(`dashboard.kind.${kind}`),
+                    }))}
+                  />
 
-                  <label>
-                    <span>{t('dashboard.panel.chart')}</span>
-                    <select
-                      value={panel.chart}
-                      onChange={(event) => editPanel(index, { chart: event.target.value })}
-                    >
-                      {chartsFor(panel.kind).map((chart) => (
-                        <option key={chart} value={chart}>
-                          {t(`dashboard.chart.${chart}`)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <SelectField
+                    layout="stacked"
+                    label={t('dashboard.panel.chart')}
+                    value={panel.chart}
+                    onChange={(value) => editPanel(index, { chart: value })}
+                    options={chartsFor(panel.kind).map((chart) => ({
+                      value: chart,
+                      label: t(`dashboard.chart.${chart}`),
+                    }))}
+                  />
 
-                  <label>
-                    <span>{t('dashboard.panel.width')}</span>
-                    <select
-                      value={String(panel.span)}
-                      onChange={(event) => editPanel(index, { span: Number(event.target.value) })}
-                    >
-                      {SPANS.map((span) => (
-                        <option key={span.value} value={span.value}>
-                          {t(span.key)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <SelectField
+                    layout="stacked"
+                    label={t('dashboard.panel.width')}
+                    value={String(panel.span)}
+                    onChange={(value) => editPanel(index, { span: Number(value) })}
+                    options={SPANS.map((span) => ({
+                      value: String(span.value),
+                      label: t(span.key),
+                    }))}
+                  />
 
                   {[...required, ...optional].map((key) => (
                     <label key={key}>

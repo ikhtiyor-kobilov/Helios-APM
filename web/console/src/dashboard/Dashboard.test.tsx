@@ -8,6 +8,7 @@ import { QueryProvider } from '../state/query'
 import { Dashboards } from './Dashboards'
 import { DashboardView } from './DashboardView'
 import { DashboardEditor } from './DashboardEditor'
+import { optionLabels, pickOption } from '../test/select'
 
 /*
  * The dashboard screens, through what the builder is judged on: a dashboard
@@ -178,8 +179,8 @@ describe('the editor', () => {
     ])
     renderAt('/dashboards/3/edit', <DashboardEditor />, '/dashboards/:id/edit')
 
-    const source = await screen.findByLabelText('Source')
-    const offered = [...source.querySelectorAll('option')].map((option) => option.textContent)
+    await screen.findByRole('combobox', { name: 'Source' })
+    const offered = await optionLabels('Source')
     // "Log patterns" is a real source, but this instance's catalogue did not
     // name it: the editor must not invent a panel the API would refuse.
     expect(offered).toEqual(['Traffic, errors and latency', 'Metric'])
@@ -261,8 +262,8 @@ describe('the editor', () => {
     ])
     renderAt('/dashboards/3/edit', <DashboardEditor />, '/dashboards/:id/edit')
 
-    await screen.findByLabelText('Source')
-    await userEvent.selectOptions(screen.getByLabelText('Source'), 'metric')
+    await screen.findByRole('combobox', { name: 'Source' })
+    await pickOption('Source', 'Metric')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => {

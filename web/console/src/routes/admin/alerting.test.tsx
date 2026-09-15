@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router'
 import { AuthProvider } from '../../auth/AuthProvider'
 import { AlertRules } from './AlertRules'
 import { Channels } from './Channels'
+import { optionLabels, pickOption } from '../../test/select'
 
 /*
  * The two administration screens phase 12 adds, through what each is for: a
@@ -81,9 +82,13 @@ describe('alert rules', () => {
 
     renderPage(<AlertRules />)
 
-    const kinds = (await screen.findByLabelText('Rule kind')) as HTMLSelectElement
-    const values = [...kinds.options].map((option) => option.value)
-    expect(values).toEqual(['threshold', 'baseline_deviation', 'heartbeat', 'slo_burn'])
+    await screen.findByRole('combobox', { name: 'Rule kind' })
+    expect(await optionLabels('Rule kind')).toEqual([
+      'Threshold',
+      'Baseline deviation',
+      'Heartbeat',
+      'SLO burn',
+    ])
   })
 
   it('asks a burn rule for an objective instead of a service, a metric and a for window', async () => {
@@ -108,7 +113,8 @@ describe('alert rules', () => {
     const user = userEvent.setup()
     renderPage(<AlertRules />)
 
-    await user.selectOptions(await screen.findByLabelText('Rule kind'), 'slo_burn')
+    await screen.findByRole('combobox', { name: 'Rule kind' })
+    await pickOption('Rule kind', /^SLO burn/, user)
 
     // The pairs carry their own windows, so `for` and a metric would be two
     // knobs that change nothing.
@@ -117,7 +123,7 @@ describe('alert rules', () => {
     expect(screen.queryByLabelText('Service')).not.toBeInTheDocument()
 
     await user.type(screen.getByLabelText('Rule name'), 'checkout budget')
-    await user.selectOptions(screen.getByLabelText('Objective'), '6')
+    await pickOption('Objective', /checkout availability/, user)
     await user.click(screen.getByRole('checkbox'))
     await user.click(screen.getByRole('button', { name: 'Add rule' }))
 
@@ -170,7 +176,8 @@ describe('alert rules', () => {
     const user = userEvent.setup()
     renderPage(<AlertRules />)
 
-    await user.selectOptions(await screen.findByLabelText('Rule kind'), 'heartbeat')
+    await screen.findByRole('combobox', { name: 'Rule kind' })
+    await pickOption('Rule kind', /^Heartbeat/, user)
 
     // A heartbeat has no metric to compare: it fires on the absence of data.
     expect(screen.queryByLabelText('Threshold')).not.toBeInTheDocument()
@@ -345,7 +352,7 @@ describe('channels', () => {
 
     expect(await screen.findByLabelText('Bot token')).toBeInTheDocument()
 
-    await user.selectOptions(screen.getByLabelText('Channel kind'), 'email')
+    await pickOption('Channel kind', 'email', user)
 
     expect(screen.queryByLabelText('Bot token')).not.toBeInTheDocument()
     expect(screen.getByLabelText('SMTP host')).toBeInTheDocument()

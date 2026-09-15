@@ -118,10 +118,36 @@ describe('the console stylesheets', () => {
     expect(offenders).toEqual([])
   })
 
-  it('keeps the selected label out of the caret in global.css', () => {
-    const select = rules(readFileSync(`${ROOT}styles/global.css`, 'utf8')).find(
-      (rule) => rule.selector === 'select',
-    )
-    expect(select?.declarations).toEqual(expect.arrayContaining(['padding-right', 'text-overflow']))
+})
+
+/*
+ * And the reason the rules above are now only a backstop.
+ *
+ * Styling a `<select>` by element fixed the box and never the popup, because
+ * the popup is drawn by the desktop: a white sheet in the platform's UI font,
+ * over a dark console, with no room for a second line. That was true of all
+ * thirty-three of them, across fifteen routes, and it stayed true however
+ * carefully the element was styled.
+ *
+ * So the console draws its own — ui/Select.tsx, and ui/Field.tsx for the ones
+ * with a visible name beside them. This asserts the native element does not
+ * come back. It is a source test rather than a rendering one for the usual
+ * reason: nothing about a native dropdown fails in jsdom, and nothing about it
+ * looks wrong until somebody opens it on Linux.
+ */
+describe('the console markup', () => {
+  const sources = glob(ROOT, '.tsx').filter((path) => !path.endsWith('.test.tsx'))
+
+  it('has components to check', () => {
+    expect(sources.length).toBeGreaterThan(20)
+  })
+
+  it.each(sources)('%s opens no dropdown the desktop draws', (path) => {
+    /* The opening tag only. The word appears in prose in three files that
+       explain why it is gone, and a test that cannot say so in a comment is a
+       test nobody can edit. */
+    const source = readFileSync(`${ROOT}${path}`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    expect(source).not.toMatch(/<select[\s>]/)
+    expect(source).not.toMatch(/<option[\s>]/)
   })
 })

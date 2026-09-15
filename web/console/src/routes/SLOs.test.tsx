@@ -7,6 +7,7 @@ import { AuthProvider } from '../auth/AuthProvider'
 import { SLOs, formatObjective, formatPercent } from './SLOs'
 import { catalogs } from '../i18n/catalogs'
 import { translate } from '../i18n/i18n'
+import { optionLabels, pickOption } from '../test/select'
 
 /*
  * The SLO page, through what it is for: ranking promises by what is left of
@@ -149,12 +150,13 @@ describe('slos', () => {
     renderSLOs()
 
     await user.click(await screen.findByRole('button', { name: 'New objective' }))
-    await user.selectOptions(screen.getByLabelText('SLI kind'), 'latency')
+    // The kind's explanation is its option's second line, and a second line is
+    // part of the name a screen reader reads out.
+    await pickOption('SLI kind', /^Latency/, user)
 
-    const ladder = screen.getByLabelText('Latency threshold') as HTMLSelectElement
-    const values = [...ladder.options].map((option) => option.value)
-    expect(values).toContain('300')
-    expect(values).not.toContain('333')
+    const rungs = await optionLabels('Latency threshold', user)
+    expect(rungs).toContain('300ms')
+    expect(rungs).not.toContain('333ms')
   })
 
   it('sends a new objective as fractions, not percentages', async () => {

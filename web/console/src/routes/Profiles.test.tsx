@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router'
 import { AuthProvider } from '../auth/AuthProvider'
 import { QueryProvider } from '../state/query'
 import { Profiles } from './Profiles'
+import { pickOption } from '../test/select'
 
 /*
  * The profile page, through what it is for: choosing a measurement that
@@ -119,26 +120,30 @@ describe('Profiles', () => {
   it('offers only the profile types the chosen service actually has', async () => {
     renderProfiles()
 
-    const picker = await screen.findByLabelText('Profile')
-    await waitFor(() => expect(picker).toHaveValue('cpu'))
-    expect([...(picker as HTMLSelectElement).options].map((o) => o.value)).toEqual(['cpu', 'heap'])
+    const picker = await screen.findByRole('combobox', { name: 'Profile' })
+    await waitFor(() => expect(picker).toHaveTextContent('cpu'))
+
+    await userEvent.click(picker)
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['cpu', 'heap'])
   })
 
   it('re-picks a measurement the chosen profile type does not carry', async () => {
     renderProfiles()
 
     // The pickers render before the catalogue answers, so waiting for the
-    // label alone would race an empty select.
-    const profile = await screen.findByLabelText('Profile')
-    await waitFor(() => expect(profile).toHaveValue('cpu'))
+    // label alone would race an empty one.
+    const profile = await screen.findByRole('combobox', { name: 'Profile' })
+    await waitFor(() => expect(profile).toHaveTextContent('cpu'))
 
-    await userEvent.selectOptions(profile, 'heap')
+    await pickOption('Profile', 'heap')
 
     // "samples" belongs to the CPU profile; heap carries neither, so the page
     // must move to one of heap's own rather than ask for a combination that
     // has no rows.
     await waitFor(() =>
-      expect(screen.getByLabelText('Measurement')).toHaveValue('alloc_objects'),
+      expect(screen.getByRole('combobox', { name: 'Measurement' })).toHaveTextContent(
+        'alloc_objects',
+      ),
     )
   })
 

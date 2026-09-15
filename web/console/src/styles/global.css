@@ -60,18 +60,19 @@ button {
 /* --- form controls --------------------------------------------------------
  *
  * Styled by element rather than by class, and that is the point. The console
- * grew twenty-eight <select> elements and thirty-odd <input>s across nineteen
- * routes; two files remembered to put `className="select"` on them. Everywhere
- * else the browser's own control rendered — a light grey box in a dark console,
- * in the platform's UI font, at the platform's size. A class cannot fix that
- * class of bug, because the fix has to be remembered at every new call site and
- * the failure is silent when it is not.
+ * grew thirty-odd <input>s across nineteen routes; two files remembered to put
+ * a class on them. Everywhere else the browser's own control rendered — a light
+ * grey box in a dark console, in the platform's UI font, at the platform's
+ * size. A class cannot fix that class of bug, because the fix has to be
+ * remembered at every new call site and the failure is silent when it is not.
  *
- * `.select` and `.field` stay as aliases below so nothing that already carries
- * them changes, and so a control can still be named in a page's own stylesheet.
+ * `<select>` is not here any more. It was, with an inlined caret and two
+ * properties aimed at its option list, and none of that could reach the popup
+ * itself — which the desktop draws. ui/Select.tsx draws the whole control
+ * instead, and styles/controls.test.ts fails the build if a `<select>` comes
+ * back.
  */
 
-select,
 input:not([type='checkbox']):not([type='radio']):not([type='range']),
 textarea {
   min-height: 28px;
@@ -93,48 +94,11 @@ textarea {
   padding: 6px 9px;
 }
 
-select {
-  /* The arrow is drawn here because `appearance: none` removes the platform's
-     own. It is inlined as a data URI rather than fetched: a control that loses
-     its affordance while a stylesheet is still in flight looks like a disabled
-     text field. */
-  padding-right: 26px;
-  /* And the selected label is cut before it reaches the arrow rather than
-     printed underneath it. A <select> is not a flex container and has no
-     overflow of its own to set, so the browser clips the label at the padding
-     box — which is the far edge of the control, arrow included. These two are
-     the only way to move that cut back to where the text ends. */
-  overflow: hidden;
-  text-overflow: ellipsis;
-  /* A control is at most as wide as what holds it. Without this a service
-     named after its whole repository path sizes the control from that name and
-     pushes the rest of the filter row off the screen. */
-  max-width: 100%;
-  background: var(--bg-raised)
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'><path d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%2398a1b6' stroke-width='1.4' stroke-linecap='round'/></svg>")
-    no-repeat right 7px center;
-  appearance: none;
-  cursor: pointer;
-}
-
-/* The option list itself is painted by the platform, not by this stylesheet.
-   These two properties are the only purchase CSS has on it, and they are what
-   keeps an opened menu from being a white sheet over a dark console. Where the
-   list needs to be more than a list — a description, an icon, a filter — the
-   Select primitive in ui/primitives.tsx renders its own. */
-select option,
-select optgroup {
-  background: var(--bg-raised);
-  color: var(--fg);
-}
-
-select:hover,
 input:not([type='checkbox']):not([type='radio']):not([type='range']):hover,
 textarea:hover {
   border-color: var(--line-strong);
 }
 
-select:disabled,
 input:disabled,
 textarea:disabled {
   opacity: 0.5;

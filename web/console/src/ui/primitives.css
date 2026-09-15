@@ -216,17 +216,6 @@
   background: var(--solar-glow);
 }
 
-/* `.select` and `.field` used to carry the whole appearance of a control, and
-   most call sites forgot them. styles/global.css now styles select, input and
-   textarea by element, so these two are left as names — a control can still be
-   addressed by class from a page's stylesheet, and every existing call site
-   keeps working — plus the one thing the element rules cannot assume: a fixed
-   height, which is what keeps a row of filters on one baseline. */
-.select,
-.field {
-  height: 28px;
-}
-
 /* --- page header ---------------------------------------------------------- */
 
 .page-head {

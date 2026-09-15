@@ -10,6 +10,7 @@ import {
 import type { Invitation, Role } from '../../lib/api'
 import './admin.css'
 import { useT } from '../../i18n/I18nProvider'
+import { Select } from '../../ui/Select'
 
 /*
  * Invitations.
@@ -108,17 +109,12 @@ export function Invitations() {
           value={email}
           onChange={(event) => setEmail(event.target.value)}
         />
-        <select
-          aria-label={t('admin.column.role')}
+        <Select
+          label={t('admin.column.role')}
           value={role}
-          onChange={(event) => setRole(event.target.value as Role)}
-        >
-          {ROLES.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
+          onChange={(value) => setRole(value as Role)}
+          options={ROLES.map((name) => ({ value: name, label: name }))}
+        />
         <button className="button button-primary" type="submit" disabled={busy}>
           {busy ? t('invitations.inviting') : t('invitations.invite')}
         </button>

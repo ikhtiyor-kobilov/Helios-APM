@@ -94,11 +94,11 @@
    a desk rather than during an incident, so they are a size larger than a
    filter bar — that much is theirs to say. */
 .admin-form input,
-.admin-form select,
+.admin-form .sel-trigger,
 .admin-table input,
-.admin-table select,
+.admin-table .sel-trigger,
 .admin-fields input,
-.admin-fields select {
+.admin-fields .sel-trigger {
   font-size: var(--text-base);
   min-height: 32px;
   min-width: 0;
@@ -208,7 +208,7 @@
 }
 
 .admin-form-wide input,
-.admin-form-wide select {
+.admin-form-wide .sel {
   flex: 0 1 auto;
   min-width: 120px;
 }

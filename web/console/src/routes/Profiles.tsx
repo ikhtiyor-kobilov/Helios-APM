@@ -10,6 +10,7 @@ import { FlameGraph } from '../profile/FlameGraph'
 import { buildFlameTree, formatProfileValue, shareOf, splitFrame, topFunctions } from '../profile/flame'
 import type { FunctionStat } from '../profile/flame'
 import { DataTable } from '../ui/DataTable'
+import { SelectField } from '../ui/Field'
 import type { Column } from '../ui/DataTable'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { formatCount, formatPercent, formatRelative } from '../lib/format'
@@ -231,43 +232,34 @@ export function Profiles() {
           />
         ) : (
           <div className="profile-controls">
-            <label className="profile-field">
-              <span>{t('common.service')}</span>
-              <select value={service} onChange={(e) => setParam({ service: e.target.value })}>
-                {services.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <SelectField
+              layout="stacked"
+              className="profile-field"
+              label={t('common.service')}
+              value={service}
+              onChange={(value) => setParam({ service: value })}
+              options={services.map((name) => ({ value: name, label: name }))}
+            />
 
-            <label className="profile-field">
-              <span>{t('profiles.type')}</span>
-              <select value={profileType} onChange={(e) => setParam({ type: e.target.value })}>
-                {profileTypes.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <SelectField
+              layout="stacked"
+              className="profile-field"
+              label={t('profiles.type')}
+              value={profileType}
+              onChange={(value) => setParam({ type: value })}
+              options={profileTypes.map((name) => ({ value: name, label: name }))}
+            />
 
             {/* A heap profile carries four of these and summing two of them is
                 meaningless, so the sample type is a choice and never a default. */}
-            <label className="profile-field">
-              <span>{t('profiles.measurement')}</span>
-              <select
-                value={sampleType}
-                onChange={(e) => setParam({ sample_type: e.target.value })}
-              >
-                {sampleTypes.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <SelectField
+              layout="stacked"
+              className="profile-field"
+              label={t('profiles.measurement')}
+              value={sampleType}
+              onChange={(value) => setParam({ sample_type: value })}
+              options={sampleTypes.map((name) => ({ value: name, label: name }))}
+            />
 
             {selected && (
               <span className="profile-samples">

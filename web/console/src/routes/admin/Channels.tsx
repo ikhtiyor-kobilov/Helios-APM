@@ -14,6 +14,7 @@ import type { DeliveryReceipt, NotificationChannel } from '../../lib/api'
 import { formatRelative } from '../../lib/format'
 import './admin.css'
 import { useT } from '../../i18n/I18nProvider'
+import { Select } from '../../ui/Select'
 
 /*
  * Notification channels, and the receipts that prove they work.
@@ -184,20 +185,15 @@ export function Channels() {
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
-        <select
-          aria-label={t('channels.kind')}
+        <Select
+          label={t('channels.kind')}
           value={kind}
-          onChange={(event) => {
-            setKind(event.target.value as NotificationChannel['kind'])
+          onChange={(value) => {
+            setKind(value as NotificationChannel['kind'])
             setConfig({})
           }}
-        >
-          {KINDS.map((value) => (
-            <option key={value} value={value}>
-              {value}
-            </option>
-          ))}
-        </select>
+          options={KINDS.map((value) => ({ value, label: value }))}
+        />
 
         {FIELDS[kind].map((field) => (
           <input

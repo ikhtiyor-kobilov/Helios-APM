@@ -14,7 +14,9 @@
   align-items: end;
 }
 
-.log-field {
+/* The search box is still a <label> around an <input>, so it keeps the
+   stacking the two dropdowns now get from ui/Field.css. */
+.log-search {
   display: flex;
   flex-direction: column;
   gap: var(--sp-1);
@@ -24,7 +26,7 @@
 
 /* Width only. See the note in routes/admin/admin.css. The upper bound is what
    keeps one long service name from sizing the control to itself. */
-.log-field select,
+.log-field .sel-trigger,
 .log-field input[type='search'] {
   min-width: 180px;
   max-width: 240px;

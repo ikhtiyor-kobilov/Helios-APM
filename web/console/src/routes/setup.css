@@ -45,7 +45,7 @@
 }
 
 .setup-form input,
-.setup-form select {
+.setup-form .sel-trigger {
   font-size: var(--text-base);
   min-height: 32px;
 }

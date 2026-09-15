@@ -16,6 +16,7 @@ import { useT } from '../i18n/I18nProvider'
 import { TimeSeriesChart } from '../charts/TimeSeriesChart'
 import { EmptyState, ErrorState, PageHeader, Panel, Spinner } from '../ui/primitives'
 import { Explain } from '../ui/Explain'
+import { Select } from '../ui/Select'
 import { formatClock } from '../lib/format'
 import './admin/admin.css'
 import './slos.css'
@@ -359,45 +360,45 @@ function SLOForm({
         value={draft.environment}
         onChange={(event) => setDraft({ ...draft, environment: event.target.value })}
       />
-      <select
-        aria-label={t('slo.field.kind')}
+      {/* The explanation is the option's second line now rather than a dash
+          and a clause inside its label: a native <option> could carry only one
+          string, so "latency — the share of requests under a threshold" had to
+          be one. */}
+      <Select
+        label={t('slo.field.kind')}
         value={draft.kind}
-        onChange={(event) => setDraft({ ...draft, kind: event.target.value as SLOKind })}
-      >
-        {KINDS.map((kind) => (
-          <option key={kind} value={kind}>
-            {t(`slo.kind.${kind}`)} — {t(`slo.kind.${kind}.hint`)}
-          </option>
-        ))}
-      </select>
+        onChange={(value) => setDraft({ ...draft, kind: value as SLOKind })}
+        wide
+        options={KINDS.map((kind) => ({
+          value: kind,
+          label: t(`slo.kind.${kind}`),
+          hint: t(`slo.kind.${kind}.hint`),
+        }))}
+      />
 
       {draft.kind === 'latency' && (
         // A dropdown, not a number field: the counts behind these are
         // pre-aggregated, so a threshold off the ladder cannot be answered.
-        <select
-          aria-label={t('slo.field.threshold')}
-          value={draft.latency_threshold_ms ?? 300}
-          onChange={(event) => setDraft({ ...draft, latency_threshold_ms: Number(event.target.value) })}
-        >
-          {LATENCY_LADDER_MS.map((rung) => (
-            <option key={rung} value={rung}>
-              {rung >= 1000 ? `${rung / 1000}s` : `${rung}ms`}
-            </option>
-          ))}
-        </select>
+        <Select
+          label={t('slo.field.threshold')}
+          value={String(draft.latency_threshold_ms ?? 300)}
+          onChange={(value) => setDraft({ ...draft, latency_threshold_ms: Number(value) })}
+          options={LATENCY_LADDER_MS.map((rung) => ({
+            value: String(rung),
+            label: rung >= 1000 ? `${rung / 1000}s` : `${rung}ms`,
+          }))}
+        />
       )}
 
-      <select
-        aria-label={t('slo.field.objective')}
-        value={draft.objective}
-        onChange={(event) => setDraft({ ...draft, objective: Number(event.target.value) })}
-      >
-        {TARGETS.map((target) => (
-          <option key={target} value={target}>
-            {formatPercent(target, 3)}
-          </option>
-        ))}
-      </select>
+      <Select
+        label={t('slo.field.objective')}
+        value={String(draft.objective)}
+        onChange={(value) => setDraft({ ...draft, objective: Number(value) })}
+        options={TARGETS.map((target) => ({
+          value: String(target),
+          label: formatPercent(target, 3),
+        }))}
+      />
       <input
         type="number"
         aria-label={t('slo.field.windowDays')}
