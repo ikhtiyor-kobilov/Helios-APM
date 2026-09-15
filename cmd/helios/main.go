@@ -409,8 +409,12 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 			Dispatch: dispatcher,
 			RCA:      analyzer,
 			Runbooks: registryStore,
-			Lock:     alertStore.EvaluatorLock(),
-			Logger:   logger,
+			// Where a heartbeat rule reads its last sighting from. The span
+			// store only answers for the evaluation window, so a service that
+			// has been silent longer than that is not in it at all.
+			Sightings: registryStore,
+			Lock:      alertStore.EvaluatorLock(),
+			Logger:    logger,
 			// The two halves of a burn rule: the promise from the control
 			// plane, and the counts that judge it from the span store.
 			Objectives: sloStore,
