@@ -161,12 +161,20 @@ func renderTemplate(name, body string, p Params) (string, error) {
 	return strings.TrimRight(b.String(), "\n"), nil
 }
 
-// sharedNotes are appended to every target. They are the three things that go
+// sharedNotes are appended to every target. They are the four things that go
 // wrong for everyone: the endpoint is not reachable from where the service
-// runs, the key is not on the request, or the service name is not what the
-// reader expected to see in the console.
+// runs, the key is not on the request, the service name is not what the reader
+// expected to see in the console, or the databases on the map are named after
+// the software rather than after what they hold.
 var sharedNotes = []string{
 	"The endpoint must be reachable from wherever the service runs — inside Docker that is the container network address, not localhost.",
 	"The key travels in the Authorization header as a bearer token; X-Helios-Api-Key works too for agents that cannot set arbitrary headers.",
 	"The service appears under the name in OTEL_SERVICE_NAME. Change it there and it becomes a second service in the console, not a rename.",
+	// A node nobody instruments is named by what its callers say about it, and
+	// what they say by default is db.system. Every PostgreSQL on the map then
+	// collapses into one circle called `postgresql` — one node, one set of
+	// numbers, for databases that have nothing to do with each other. Setting
+	// peer.service is the difference between a map of the estate and a map of
+	// the technologies it uses.
+	"Set peer.service on calls that leave the process — OTEL_INSTRUMENTATION_COMMON_PEER_SERVICE_MAPPING, or the attribute itself. Without it a database is drawn as `postgresql`; with it, as `orders-db`.",
 }
