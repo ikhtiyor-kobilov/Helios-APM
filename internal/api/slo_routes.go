@@ -40,11 +40,16 @@ func (s *Server) sloRoutes(mux *http.ServeMux) {
 // --- payloads ----------------------------------------------------------------
 
 type sloResponse struct {
-	ID                 int64   `json:"id"`
-	Name               string  `json:"name"`
-	Service            string  `json:"service"`
-	Environment        string  `json:"environment"`
-	Operation          string  `json:"operation,omitempty"`
+	ID          int64  `json:"id"`
+	Name        string `json:"name"`
+	Service     string `json:"service"`
+	Environment string `json:"environment"`
+	Operation   string `json:"operation,omitempty"`
+	// Subject is "service" or "transaction": whether the promise is about what
+	// one service serves, or about one thing the system is asked to do,
+	// measured end to end. On a transaction objective Operation is the
+	// transaction's name and Service is where it enters.
+	Subject            string  `json:"subject"`
 	Kind               string  `json:"kind"`
 	LatencyThresholdMs int     `json:"latency_threshold_ms,omitempty"`
 	Objective          float64 `json:"objective"`
@@ -88,6 +93,7 @@ type sloRequest struct {
 	Service            string  `json:"service"`
 	Environment        string  `json:"environment"`
 	Operation          string  `json:"operation"`
+	Subject            string  `json:"subject"`
 	Kind               string  `json:"kind"`
 	LatencyThresholdMs int     `json:"latency_threshold_ms"`
 	Objective          float64 `json:"objective"`
@@ -98,7 +104,8 @@ type sloRequest struct {
 func (req sloRequest) objective(id int64) slo.Objective {
 	objective := slo.Objective{
 		ID: id, Name: req.Name, Service: req.Service, Environment: req.Environment,
-		Operation: req.Operation, Kind: slo.Kind(req.Kind),
+		Operation: req.Operation, Subject: slo.Subject(req.Subject).OrDefault(),
+		Kind:               slo.Kind(req.Kind),
 		LatencyThresholdMs: req.LatencyThresholdMs, Target: req.Objective,
 		WindowDays: req.WindowDays, Enabled: true,
 	}
@@ -118,7 +125,8 @@ func toSLOResponse(objective slo.Objective) sloResponse {
 	return sloResponse{
 		ID: objective.ID, Name: objective.Name, Service: objective.Service,
 		Environment: objective.Environment, Operation: objective.Operation,
-		Kind: string(objective.Kind), LatencyThresholdMs: objective.LatencyThresholdMs,
+		Subject: string(objective.Subject.OrDefault()),
+		Kind:    string(objective.Kind), LatencyThresholdMs: objective.LatencyThresholdMs,
 		Objective: objective.Target, WindowDays: objective.WindowDays, Enabled: objective.Enabled,
 		Origin: string(objective.Origin),
 	}

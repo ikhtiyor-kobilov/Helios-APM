@@ -16,7 +16,7 @@ import (
 // written to: a promise is control-plane data, not telemetry, so it lives here
 // and the counts that judge it live in ClickHouse.
 
-const sloColumns = `id, name, service_name, deployment_env, operation, sli_kind,
+const sloColumns = `id, name, service_name, deployment_env, operation, subject, sli_kind,
 	latency_threshold_ms, objective, window_days, is_enabled, origin, created_at, updated_at`
 
 // SLOStore reads and writes slo_definitions.
@@ -81,22 +81,22 @@ func (s *SLOStore) SaveSLO(ctx context.Context, objective slo.Objective) (slo.Ob
 	if objective.ID > 0 {
 		row = s.client.Pool.QueryRow(ctx, `
 UPDATE slo_definitions SET
-	name = $2, service_name = $3, deployment_env = $4, operation = $5, sli_kind = $6,
-	latency_threshold_ms = $7, objective = $8, window_days = $9, is_enabled = $10,
+	name = $2, service_name = $3, deployment_env = $4, operation = $5, subject = $6, sli_kind = $7,
+	latency_threshold_ms = $8, objective = $9, window_days = $10, is_enabled = $11,
 	updated_at = now()
 WHERE id = $1
 RETURNING `+sloColumns,
 			objective.ID, objective.Name, objective.Service, objective.Environment, objective.Operation,
-			string(objective.Kind), objective.LatencyThresholdMs, objective.Target,
+			string(objective.Subject.OrDefault()), string(objective.Kind), objective.LatencyThresholdMs, objective.Target,
 			objective.WindowDays, objective.Enabled)
 	} else {
 		row = s.client.Pool.QueryRow(ctx, `
-INSERT INTO slo_definitions (name, service_name, deployment_env, operation, sli_kind,
+INSERT INTO slo_definitions (name, service_name, deployment_env, operation, subject, sli_kind,
 	latency_threshold_ms, objective, window_days, is_enabled, origin)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 RETURNING `+sloColumns,
 			objective.Name, objective.Service, objective.Environment, objective.Operation,
-			string(objective.Kind), objective.LatencyThresholdMs, objective.Target,
+			string(objective.Subject.OrDefault()), string(objective.Kind), objective.LatencyThresholdMs, objective.Target,
 			objective.WindowDays, objective.Enabled, originOrManual(string(objective.Origin)))
 	}
 	return scanSLO(row)
@@ -118,12 +118,12 @@ func (s *SLOStore) DeleteSLO(ctx context.Context, id int64) error {
 
 func scanSLO(row scanner) (slo.Objective, error) {
 	var (
-		objective            slo.Objective
-		kind, origin         string
-		createdAt, updatedAt time.Time
+		objective             slo.Objective
+		subject, kind, origin string
+		createdAt, updatedAt  time.Time
 	)
 	err := row.Scan(&objective.ID, &objective.Name, &objective.Service, &objective.Environment,
-		&objective.Operation, &kind, &objective.LatencyThresholdMs, &objective.Target,
+		&objective.Operation, &subject, &kind, &objective.LatencyThresholdMs, &objective.Target,
 		&objective.WindowDays, &objective.Enabled, &origin, &createdAt, &updatedAt)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
@@ -131,6 +131,7 @@ func scanSLO(row scanner) (slo.Objective, error) {
 	case err != nil:
 		return slo.Objective{}, fmt.Errorf("scan slo: %w", err)
 	}
+	objective.Subject = slo.Subject(subject).OrDefault()
 	objective.Kind = slo.Kind(kind)
 	objective.Origin = slo.Origin(origin)
 	return objective, nil

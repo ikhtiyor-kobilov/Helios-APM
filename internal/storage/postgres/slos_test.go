@@ -51,7 +51,7 @@ func TestScanSLO_MapsEveryColumn(t *testing.T) {
 	now := time.Date(2026, 9, 4, 0, 0, 0, 0, time.UTC)
 	objective, err := scanSLO(fakeRow{values: []any{
 		int64(7), "checkout latency", "checkout", "production", "POST /checkout",
-		"latency", 300, 0.99, 30, true, "manual", now, now,
+		"transaction", "latency", 300, 0.99, 30, true, "manual", now, now,
 	}})
 	if err != nil {
 		t.Fatalf("scanSLO: %v", err)
@@ -68,6 +68,29 @@ func TestScanSLO_MapsEveryColumn(t *testing.T) {
 	}
 	if objective.Origin != slo.OriginManual {
 		t.Fatalf("origin landed wrong: %+v", objective)
+	}
+	// The subject decides which rollup the budget is counted from, so reading
+	// it into the wrong field would silently measure the service instead of
+	// the checkout.
+	if objective.Subject != slo.SubjectTransaction {
+		t.Fatalf("subject landed wrong: %+v", objective)
+	}
+}
+
+func TestScanSLO_AnOlderRowIsAServiceObjective(t *testing.T) {
+	// Rows written before the column existed carry the default, but a database
+	// restored from an older dump, or a test double, can still hand back an
+	// empty string — and an empty subject must not read as an unknown one.
+	now := time.Date(2026, 9, 4, 0, 0, 0, 0, time.UTC)
+	objective, err := scanSLO(fakeRow{values: []any{
+		int64(7), "checkout availability", "checkout", "production", "",
+		"", "availability", 0, 0.999, 30, true, "manual", now, now,
+	}})
+	if err != nil {
+		t.Fatalf("scanSLO: %v", err)
+	}
+	if objective.Subject != slo.SubjectService {
+		t.Fatalf("subject = %q; an objective that predates the column is about a service", objective.Subject)
 	}
 }
 
@@ -93,7 +116,7 @@ func TestNullableID_TurnsTheZeroSentinelIntoNull(t *testing.T) {
 func TestSLOColumnsMatchTheScanOrder(t *testing.T) {
 	// scanSLO reads positionally, so a column added to the list without a
 	// destination is a runtime error on every read.
-	if got := strings.Count(sloColumns, ",") + 1; got != 13 {
-		t.Fatalf("sloColumns lists %d columns; scanSLO expects 13", got)
+	if got := strings.Count(sloColumns, ",") + 1; got != 14 {
+		t.Fatalf("sloColumns lists %d columns; scanSLO expects 14", got)
 	}
 }

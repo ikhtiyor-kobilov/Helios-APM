@@ -604,6 +604,7 @@ budget per request would make ranking cost a request per row.
       "name": "checkout availability",
       "service": "checkout",
       "environment": "production",
+      "subject": "service",
       "kind": "availability",
       "objective": 0.999,
       "window_days": 30,
@@ -622,6 +623,18 @@ budget per request would make ranking cost a request per row.
   ]
 }
 ```
+
+`subject` is `service` or `transaction`, and it decides what the promise is
+about. A service objective is counted from the service's own spans. A
+transaction objective is counted from the entry points, end to end: `service`
+is where the transaction starts, `operation` is its name and is **required**,
+and the counts come from the transaction rollup rather than the service one.
+
+The difference is the arithmetic. Eight services each holding 99.9% multiply
+out to 99.2% for a checkout that crosses all eight — one failure in a hundred
+and twenty — while every one of the eight service objectives is met. Omitting
+`subject` means `service`, which is what every objective written before this
+existed meant.
 
 `objective` is a fraction, never a percentage. `kind` is `availability` or
 `latency`; a latency objective also carries `latency_threshold_ms`, which

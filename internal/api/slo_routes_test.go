@@ -101,6 +101,69 @@ func TestSLOs_AcceptARungAndDefaultTheWindow(t *testing.T) {
 	}
 }
 
+func TestSLOs_APromiseCanBeMadeAboutATransaction(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "editor@example.com", auth.RoleEditor)
+
+	rec := request(t, h.handler, http.MethodPost, "/api/v1/slos",
+		`{"name":"checkout completes","service":"checkout","subject":"transaction",
+		  "operation":"POST /checkout","kind":"availability","objective":0.999}`,
+		withSession(token, csrf))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+
+	var body struct {
+		Subject   string `json:"subject"`
+		Operation string `json:"operation"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	// The subject is what decides which rollup the budget is counted from, so
+	// it has to survive the round trip: a transaction objective stored as a
+	// service one is a promise about a different thing under the same name.
+	if body.Subject != "transaction" || body.Operation != "POST /checkout" {
+		t.Errorf("subject = %q, operation = %q", body.Subject, body.Operation)
+	}
+}
+
+func TestSLOs_ATransactionObjectiveMustNameTheTransaction(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "editor@example.com", auth.RoleEditor)
+
+	rec := request(t, h.handler, http.MethodPost, "/api/v1/slos",
+		`{"name":"checkout completes","service":"checkout","subject":"transaction",
+		  "kind":"availability","objective":0.999}`, withSession(token, csrf))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400: it would measure the service and be read as the checkout", rec.Code)
+	}
+	if body := rec.Body.String(); !contains(body, "operation") {
+		t.Errorf("message does not name the missing field: %s", body)
+	}
+}
+
+func TestSLOs_AnObjectiveWithNoSubjectIsAboutItsService(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "editor@example.com", auth.RoleEditor)
+
+	rec := request(t, h.handler, http.MethodPost, "/api/v1/slos",
+		`{"name":"checkout availability","service":"checkout","kind":"availability","objective":0.999}`,
+		withSession(token, csrf))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+	var body struct {
+		Subject string `json:"subject"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if body.Subject != "service" {
+		t.Errorf("subject = %q; an objective nobody gave a subject is the one everybody has always written", body.Subject)
+	}
+}
+
 func TestSLOs_ViewerMayNotWrite(t *testing.T) {
 	h := newAuthServer(t, authTestConfig())
 	token, csrf := h.seed(t, "viewer@example.com", auth.RoleViewer)

@@ -17,6 +17,41 @@ import (
 	"time"
 )
 
+// Subject is what the promise is about.
+//
+// A service objective is a promise about what one service serves: its own
+// spans, its own error rate, its own latency. A transaction objective is a
+// promise about one thing the system is asked to do, measured from the
+// customer's end of it — the root operation of a trace, across every service
+// it crosses.
+//
+// The difference is not cosmetic and it is the reason this exists. Eight
+// services each meeting 99.9% multiply out to 99.2% for a checkout that
+// crosses all eight: one failure in a hundred and twenty, with every service
+// dashboard green. A promise made about services cannot be a promise about
+// what a customer experienced, and the second is the one anybody actually
+// made.
+type Subject string
+
+const (
+	// SubjectService promises for one service's own work. Empty means this,
+	// because it is what every objective meant before there was a choice and
+	// rows written then carry no value.
+	SubjectService Subject = "service"
+	// SubjectTransaction promises for one entry point, end to end. Service is
+	// the service the transaction starts at and Operation is the transaction's
+	// name, which is why a transaction objective must have one.
+	SubjectTransaction Subject = "transaction"
+)
+
+// OrDefault resolves the empty subject to what it has always meant.
+func (s Subject) OrDefault() Subject {
+	if s == "" {
+		return SubjectService
+	}
+	return s
+}
+
 // Kind is what the objective measures.
 type Kind string
 
@@ -57,9 +92,15 @@ type Objective struct {
 	Service     string
 	Environment string
 	// Operation empty means the whole service, which is the common case: a
-	// promise is usually made about a product surface, not one span name.
+	// promise is usually made about a product surface, not one span name. On a
+	// transaction objective it is the transaction's name and is required —
+	// "the checkout" is a promise, "everything that enters through checkout"
+	// is the service objective next to it.
 	Operation string
-	Kind      Kind
+	// Subject is what is being promised for: one service's own work, or one
+	// transaction end to end. Empty means service.
+	Subject Subject
+	Kind    Kind
 	// LatencyThresholdMs is a rung on LatencyLadder, and zero for availability.
 	LatencyThresholdMs int
 	// Target is a fraction, not a percentage: 0.999. Every formula here uses
@@ -88,6 +129,19 @@ func (o Objective) Validate() error {
 	}
 	if o.Service == "" {
 		return fmt.Errorf("slo: service is required")
+	}
+	switch o.Subject.OrDefault() {
+	case SubjectService:
+	case SubjectTransaction:
+		// Without a name there is nothing to measure: a transaction objective
+		// reads one row of the transaction rollup, and "every transaction this
+		// service is the entry point for" is the service objective it would be
+		// mistaken for.
+		if o.Operation == "" {
+			return fmt.Errorf("slo: a transaction objective must name the transaction in operation")
+		}
+	default:
+		return fmt.Errorf("slo: subject must be service or transaction")
 	}
 	if o.Kind != KindAvailability && o.Kind != KindLatency {
 		return fmt.Errorf("slo: kind must be availability or latency")

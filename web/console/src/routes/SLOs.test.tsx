@@ -185,6 +185,67 @@ describe('slos', () => {
     })
   })
 
+  it('asks for the transaction name only when the promise is about one', async () => {
+    stub([
+      { match: '/slos', method: 'POST', body: { id: 4 } },
+      { match: '/slos', method: 'GET', body: { slos: [] } },
+    ])
+
+    const user = userEvent.setup()
+    renderSLOs()
+
+    await user.click(await screen.findByRole('button', { name: 'New objective' }))
+    // A service objective has no transaction to name: the field is not there
+    // to be left blank and silently ignored.
+    expect(screen.queryByLabelText('Transaction')).not.toBeInTheDocument()
+
+    await pickOption('Promise about', /^A transaction/, user)
+    await user.type(screen.getByLabelText('Objective name'), 'checkout completes')
+    await user.type(screen.getByLabelText('Service'), 'checkout')
+    await user.type(screen.getByLabelText('Transaction'), 'POST /checkout')
+    await user.click(screen.getByRole('button', { name: 'Add objective' }))
+
+    await waitFor(() => {
+      const post = calls.find((call) => call.method === 'POST')
+      expect(post?.body).toMatchObject({
+        subject: 'transaction',
+        operation: 'POST /checkout',
+        service: 'checkout',
+      })
+    })
+  })
+
+  it('says which of two identically named promises is the end-to-end one', async () => {
+    stub([
+      {
+        match: '/slos',
+        method: 'GET',
+        body: {
+          slos: [
+            {
+              id: 1,
+              name: 'checkout',
+              service: 'checkout',
+              environment: 'production',
+              subject: 'transaction',
+              operation: 'POST /checkout',
+              kind: 'availability',
+              objective: 0.999,
+              window_days: 30,
+              enabled: true,
+            },
+          ],
+        },
+      },
+    ])
+
+    renderSLOs()
+
+    // The same name, the same target and a different meaning: one is what the
+    // customer got, the other one service's share of it.
+    expect(await screen.findByText('end to end')).toBeInTheDocument()
+  })
+
   it('draws the burndown only for the objective somebody opens', async () => {
     stub([
       {

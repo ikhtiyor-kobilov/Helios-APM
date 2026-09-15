@@ -9,7 +9,7 @@ import {
   getBurndown,
   getSLOs,
 } from '../lib/api'
-import type { Burndown, SLO, SLOInput, SLOKind } from '../lib/api'
+import type { Burndown, SLO, SLOInput, SLOKind, SLOSubject } from '../lib/api'
 import { useAuth } from '../auth/AuthProvider'
 import { useResource } from '../hooks/useResource'
 import { useT } from '../i18n/I18nProvider'
@@ -36,6 +36,7 @@ import './slos.css'
 /* Values only. The label and its hint are looked up at render: a module
    constant is built at import time, before a locale has been resolved. */
 const KINDS: SLOKind[] = ['availability', 'latency']
+const SUBJECTS: SLOSubject[] = ['service', 'transaction']
 
 /** The objectives worth offering. Anything finer is typed into the field, but
  *  these four are what people actually promise. */
@@ -46,6 +47,8 @@ function blankSLO(): SLOInput {
     name: '',
     service: '',
     environment: 'production',
+    subject: 'service',
+    operation: '',
     kind: 'availability',
     objective: 0.999,
     window_days: 30,
@@ -203,6 +206,15 @@ function SLORow({
             {slo.environment ? ` · ${slo.environment}` : ''}
             {slo.operation ? ` · ${slo.operation}` : ''}
           </span>
+          {/* A transaction objective and a service objective can carry the
+              same name, the same target and completely different meanings —
+              one is what a customer got, the other is one service's share of
+              it. The row has to say which. */}
+          {slo.subject === 'transaction' && (
+            <span className="slo-faint" title={t('slo.subject.transaction.hint')}>
+              {t('slo.subject.badge')}
+            </span>
+          )}
           {!slo.enabled && <span className="slo-faint">{t('slo.disabled')}</span>}
           {slo.origin === 'automatic' && (
             <span className="slo-faint" title={t('origin.automatic.hint')}>
@@ -360,6 +372,41 @@ function SLOForm({
         value={draft.environment}
         onChange={(event) => setDraft({ ...draft, environment: event.target.value })}
       />
+
+      {/* What the promise is about, before what it measures. Eight services at
+          99.9% multiply out to 99.2% for a checkout crossing all eight, so the
+          two subjects are not two ways of saying the same thing: one of them
+          can be met while the thing a customer tried to do fails. */}
+      <Select
+        label={t('slo.field.subject')}
+        value={draft.subject ?? 'service'}
+        onChange={(value) =>
+          setDraft({
+            ...draft,
+            subject: value as SLOSubject,
+            // Switching back to a service objective drops the transaction
+            // name: left behind it would narrow the service to one span name
+            // that happens to share it.
+            ...(value === 'service' ? { operation: '' } : {}),
+          })
+        }
+        wide
+        options={SUBJECTS.map((subject) => ({
+          value: subject,
+          label: t(`slo.subject.${subject}`),
+          hint: t(`slo.subject.${subject}.hint`),
+        }))}
+      />
+
+      {draft.subject === 'transaction' && (
+        <input
+          required
+          placeholder={t('slo.field.transaction.placeholder')}
+          aria-label={t('slo.field.transaction')}
+          value={draft.operation ?? ''}
+          onChange={(event) => setDraft({ ...draft, operation: event.target.value })}
+        />
+      )}
       {/* The explanation is the option's second line now rather than a dash
           and a clause inside its label: a native <option> could carry only one
           string, so "latency — the share of requests under a threshold" had to
