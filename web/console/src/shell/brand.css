@@ -1,0 +1,64 @@
+/*
+ * The logo's own stylesheet, because the logo outlives the shell.
+ *
+ * The sign-in screen draws the same mark and is not inside the shell, so
+ * these rules travel with shell/BrandMark.tsx rather than with the top bar
+ * that happens to be their other caller.
+ *
+ * The mark is drawn, not filled, because it is not always the same shape:
+ * BrandMark swaps the sun for a moon on the reader's own clock, so everything
+ * here is one colour applied to whichever body is on screen. The shapes carry
+ * no colour of their own, and the change between them is a transition on that
+ * colour rather than a second element fading in.
+ */
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  flex: none;
+  color: var(--solar-500);
+  filter: drop-shadow(0 0 5px var(--solar-glow));
+  transition: color 800ms ease, filter 800ms ease;
+}
+
+.brand-mark svg {
+  width: 17px;
+  height: 17px;
+  fill: currentColor;
+  /* The rays reach past the 16 box on purpose; without this the four
+     diagonals are clipped square at the corners. */
+  overflow: visible;
+}
+
+.brand-rays {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  transform-origin: 8px 8px;
+  /* Two minutes for a turn: at that speed it is not an animation anybody
+     watches, it is the difference between a logo and a light that is on.
+     The global prefers-reduced-motion rule stops it entirely. */
+  animation: brand-rays 120s linear infinite;
+}
+
+.brand-mark[data-phase='dawn'] {
+  color: var(--sky-dawn);
+}
+
+.brand-mark[data-phase='dusk'] {
+  color: var(--sky-dusk);
+}
+
+.brand-mark[data-phase='night'] {
+  color: var(--lunar-300);
+  filter: drop-shadow(0 0 5px var(--lunar-glow));
+}
+
+@keyframes brand-rays {
+  to {
+    transform: rotate(360deg);
+  }
+}

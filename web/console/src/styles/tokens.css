@@ -41,6 +41,18 @@
   --solar-700: #a86d09;
   --solar-glow: rgba(245, 165, 36, 0.16);
 
+  /* --- the rest of the sky ----------------------------------------------
+     The mark beside the wordmark follows the reader's own clock, so it needs
+     the three hues the solar accent is not: the two soft ones on either side
+     of the day, and the moon that replaces the sun at night. They are the
+     logo's alone — nothing else on a status screen may be this colour, or an
+     operator would start reading the time of day as a severity. */
+  --sky-dawn: #ffb38a;
+  --sky-dusk: #ff8b5e;
+  --lunar-300: #c7d2fe;
+  --lunar-500: #a5b4fc;
+  --lunar-glow: rgba(165, 180, 252, 0.18);
+
   /* --- secondary, for selection and links ------------------------------- */
   --plasma-300: #7dd3fc;
   --plasma-500: #38bdf8;

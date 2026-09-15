@@ -4,6 +4,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router'
 
 import { ApiError } from '../lib/api'
 import { useAuth } from '../auth/AuthProvider'
+import { BrandMark } from '../shell/BrandMark'
 import { useI18n } from '../i18n/I18nProvider'
 import './login.css'
 
@@ -68,7 +69,7 @@ export function Login() {
     <main className="login">
       <form className="login-card" onSubmit={onSubmit}>
         <div className="login-brand">
-          <span className="brand-mark" aria-hidden="true" />
+          <BrandMark />
           <span className="brand-name">HELIOS</span>
         </div>
         <h1 className="login-title">{t('login.title')}</h1>

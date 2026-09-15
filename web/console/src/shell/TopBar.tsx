@@ -7,6 +7,7 @@ import { RANGE_PRESETS, REFRESH_OPTIONS } from '../lib/timeRange'
 import { formatClock } from '../lib/format'
 import { useI18n } from '../i18n/I18nProvider'
 import { Select } from '../ui/Select'
+import { BrandMark } from './BrandMark'
 import { SavedViews } from './SavedViews'
 import { AccountMenu } from './AccountMenu'
 
@@ -48,7 +49,7 @@ export function TopBar() {
   return (
     <header className="topbar">
       <Link className="brand" to={{ pathname: '/', search }} aria-label={t('shell.home')}>
-        <span className="brand-mark" aria-hidden="true" />
+        <BrandMark />
         <span className="brand-name">HELIOS</span>
       </Link>
 
