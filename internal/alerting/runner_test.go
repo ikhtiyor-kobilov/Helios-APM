@@ -413,3 +413,70 @@ func TestSilenceFromAButtonCoversOnlyThatAlert(t *testing.T) {
 		t.Errorf("silence = %+v, want it to say who and why", silence)
 	}
 }
+
+// fakeSightings is the control plane's record of when telemetry last arrived,
+// which is not bounded by the evaluator's window the way the span store is.
+type fakeSightings struct{ entries []model.ServiceRegistryEntry }
+
+func (f *fakeSightings) Registry(context.Context, string) ([]model.ServiceRegistryEntry, error) {
+	return f.entries, nil
+}
+
+func heartbeatRule(stale time.Duration) alerting.Rule {
+	return alerting.Rule{
+		ID: 9, Name: "No telemetry", Kind: alerting.KindHeartbeat, Service: "checkout",
+		Environment: "production", Severity: alerting.SeverityWarning, Enabled: true,
+		ChannelIDs: []int64{1},
+		Definition:  alerting.Definition{StaleAfterSeconds: int(stale.Seconds())},
+	}
+}
+
+// The failure a heartbeat exists to catch is a service that goes quiet for
+// longer than the evaluator's window. Read from the span store alone, such a
+// service disappears from the rollup entirely and its last sighting reads as
+// zero — "never reported" — so the rule stays quiet through exactly the outage
+// it was written for. The registry is where the answer actually lives.
+func TestHeartbeatFiresForAServiceGoneFromTheWindow(t *testing.T) {
+	h := newHarness(t, []alerting.Rule{heartbeatRule(10 * time.Minute)}, func(o *alerting.RunnerOptions) {
+		o.Sightings = &fakeSightings{entries: []model.ServiceRegistryEntry{{
+			Service:     "checkout",
+			Environment: "production",
+			LastSeenAt:  time.Date(2026, 9, 3, 11, 45, 0, 0, time.UTC),
+		}}}
+	})
+	// Nothing in the rollup: fifteen minutes of silence is three windows.
+	h.series.services = nil
+
+	if err := h.runner.Tick(context.Background()); err != nil {
+		t.Fatalf("evaluate: %v", err)
+	}
+
+	states := h.store.saved
+	if len(states) != 1 {
+		t.Fatalf("want one alert state, got %d", len(states))
+	}
+	if states[0].Phase != alerting.PhaseFiring {
+		t.Fatalf("phase = %q, want firing: %s", states[0].Phase, states[0].Summary)
+	}
+	if !strings.Contains(states[0].Summary, "15m") {
+		t.Errorf("summary = %q, want the silence in it", states[0].Summary)
+	}
+}
+
+// A rule naming a service the registry has never heard of is a typo in the
+// rule, not an outage. It must stay quiet.
+func TestHeartbeatStaysQuietForAServiceNobodyHasEverSeen(t *testing.T) {
+	h := newHarness(t, []alerting.Rule{heartbeatRule(10 * time.Minute)}, func(o *alerting.RunnerOptions) {
+		o.Sightings = &fakeSightings{entries: nil}
+	})
+	h.series.services = nil
+
+	if err := h.runner.Tick(context.Background()); err != nil {
+		t.Fatalf("evaluate: %v", err)
+	}
+	for _, state := range h.store.saved {
+		if state.Phase == alerting.PhaseFiring {
+			t.Fatalf("fired for a service that never reported: %s", state.Summary)
+		}
+	}
+}

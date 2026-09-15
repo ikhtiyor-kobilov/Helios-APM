@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
@@ -27,6 +28,22 @@ import (
 type Series interface {
 	Services(ctx context.Context, f model.ServiceFilter) ([]model.ServiceSummary, error)
 	RED(ctx context.Context, f model.REDFilter) (model.REDSeries, error)
+}
+
+// Sightings is when telemetry last arrived for a service, as the control plane
+// recorded it.
+//
+// A heartbeat rule cannot use the span store for this. The rollup is read over
+// one evaluation window, so a service silent for longer than that window is not
+// in the answer at all and its last sighting reads as zero — which is
+// indistinguishable from a service that never reported, and leaves the rule
+// quiet through exactly the outage it was written to catch. The registry has no
+// window: the collector writes last_seen_at on every flush and it stays.
+//
+// Optional. Without it a heartbeat rule still works for a service inside the
+// window, which is what it did before this interface existed.
+type Sightings interface {
+	Registry(ctx context.Context, environment string) ([]model.ServiceRegistryEntry, error)
 }
 
 // Objectives is the SLO half of the control plane. Optional: without it a
@@ -93,9 +110,12 @@ type RunnerOptions struct {
 	Writer   Writer
 	Series   Series
 	Channels Channels
-	Dispatch *notify.Dispatcher
-	RCA      Analyzer
-	Runbooks Runbooks
+	// Sightings answers "when did this service last send anything" without a
+	// window. Heartbeat rules read it; nothing else does.
+	Sightings Sightings
+	Dispatch  *notify.Dispatcher
+	RCA       Analyzer
+	Runbooks  Runbooks
 	// Objectives and SLI are what slo_burn rules need. Both nil is a valid
 	// deployment — one with no SLOs — and the rules say so rather than
 	// pretending nothing is burning.
@@ -219,6 +239,10 @@ func (r *Runner) Tick(ctx context.Context) error {
 		byService[summary.Name] = summary
 	}
 
+	// One registry read per tick, and only when a heartbeat rule is enabled:
+	// an instance without one should not pay for the query.
+	sightings := r.sightings(ctx, rules)
+
 	// One evaluation per objective, not per rule: two rules watching the same
 	// SLO would otherwise issue the same seven window queries twice.
 	burns := r.burnStates(ctx, rules, now)
@@ -229,7 +253,7 @@ func (r *Runner) Tick(ctx context.Context) error {
 		escalating []Alert
 	)
 	for _, rule := range rules {
-		sample := r.sample(ctx, rule, byService, now)
+		sample := r.sample(ctx, rule, byService, sightings, now)
 		if rule.Kind == KindSLOBurn {
 			sample.Burn = burns[rule.SLOID]
 			if state, ok := burns[rule.SLOID]; ok && state != nil {
@@ -412,8 +436,46 @@ func (r *Runner) burnStates(ctx context.Context, rules []Rule, now time.Time) ma
 	return states
 }
 
+// sightings reads the registry when a heartbeat rule needs it, keyed by service
+// and environment. A failure is logged and returns nothing: the heartbeat then
+// falls back to the window, which is what it read before this existed.
+func (r *Runner) sightings(ctx context.Context, rules []Rule) map[string]time.Time {
+	if r.opts.Sightings == nil {
+		return nil
+	}
+	wanted := false
+	for _, rule := range rules {
+		if rule.Kind == KindHeartbeat {
+			wanted = true
+			break
+		}
+	}
+	if !wanted {
+		return nil
+	}
+	entries, err := r.opts.Sightings.Registry(ctx, "")
+	if err != nil {
+		r.logger.Warn("the registry could not be read, so heartbeats fall back to the evaluation window",
+			"error", err)
+		return nil
+	}
+	seen := make(map[string]time.Time, len(entries))
+	for _, entry := range entries {
+		seen[sightingKey(entry.Service, entry.Environment)] = entry.LastSeenAt
+	}
+	return seen
+}
+
+// sightingKey pairs a service with its environment. A rule that names no
+// environment matches the service under the empty one, which is how a rule
+// written before environments were filled in keeps working.
+func sightingKey(service, environment string) string {
+	return service + "\x00" + environment
+}
+
 // sample assembles what one rule needs to be evaluated.
-func (r *Runner) sample(ctx context.Context, rule Rule, byService map[string]model.ServiceSummary, now time.Time) Sample {
+func (r *Runner) sample(ctx context.Context, rule Rule, byService map[string]model.ServiceSummary,
+	sightings map[string]time.Time, now time.Time) Sample {
 	sample := Sample{
 		Service:     rule.Service,
 		Environment: rule.Environment,
@@ -424,9 +486,18 @@ func (r *Runner) sample(ctx context.Context, rule Rule, byService map[string]mod
 	summary, ok := byService[rule.Service]
 	if !ok {
 		sample.Missing = true
+		// The window has nothing, which for a heartbeat is the interesting
+		// case rather than the uninformative one: the service may have been
+		// silent for hours. The registry is asked before giving up.
+		sample.LastSeen = lastSighting(sightings, rule)
 		return sample
 	}
 	sample.LastSeen = summary.LastSeen
+	if seen := lastSighting(sightings, rule); seen.After(sample.LastSeen) {
+		// The registry is written by the collector on every flush, so it is
+		// never behind the rollup, which waits on a merge.
+		sample.LastSeen = seen
+	}
 	sample.Value = metricValue(rule.Definition.Metric, summary.RED)
 	// A rollup with no calls in the window has no latency and no error rate;
 	// reading its zeroes as measurements is how a quiet service pages somebody.
@@ -707,4 +778,23 @@ func (r *Runner) Silence(ctx context.Context, fingerprint, by string, d time.Dur
 		Recurrence:  RecurrenceNone,
 	}, 0)
 	return err
+}
+
+// lastSighting finds a rule's service in the registry, preferring the exact
+// environment and falling back to any row with the same name.
+func lastSighting(sightings map[string]time.Time, rule Rule) time.Time {
+	if len(sightings) == 0 {
+		return time.Time{}
+	}
+	if seen, ok := sightings[sightingKey(rule.Service, rule.Environment)]; ok {
+		return seen
+	}
+	var newest time.Time
+	for key, seen := range sightings {
+		name, _, found := strings.Cut(key, "\x00")
+		if found && name == rule.Service && seen.After(newest) {
+			newest = seen
+		}
+	}
+	return newest
 }
