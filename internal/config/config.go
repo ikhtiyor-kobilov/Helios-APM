@@ -220,6 +220,13 @@ type CollectorConfig struct {
 	// view, and an operator who does not can move it here without moving
 	// everything else.
 	SelfMetricsEnvironment string
+
+	// AutoProvision gives a service the default objective and alert rules of
+	// internal/provision the first time it is seen. On by default: an instance
+	// that watches nothing until somebody writes a rule is silent in exactly
+	// the week a new service is most likely to break. Turning it off provisions
+	// nothing and leaves what was already written in place.
+	AutoProvision bool
 }
 
 func Load(lookup LookupFunc) (Config, error) {
@@ -279,6 +286,7 @@ func Load(lookup LookupFunc) (Config, error) {
 			SamplingMaxTraces:   l.int("HELIOS_SAMPLING_MAX_TRACES", 10000),
 
 			SelfMetricsEnabled:     l.boolean("HELIOS_SELF_METRICS_ENABLED", true),
+			AutoProvision:          l.boolean("HELIOS_AUTO_PROVISION", true),
 			SelfMetricsEnvironment: l.str("HELIOS_SELF_METRICS_ENVIRONMENT", "production"),
 
 			ServiceGraphWindow:     l.dur("HELIOS_SERVICE_GRAPH_WINDOW", 10*time.Second),

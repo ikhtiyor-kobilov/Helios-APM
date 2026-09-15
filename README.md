@@ -58,6 +58,7 @@ store, no RAG. Every diagnosis is deterministic and explainable.
 | 18 | Hardening: tiered retention, per-key quotas, self-monitoring, Helm chart | done |
 | 19 | Deterministic RCA, incident engineering, playbooks, autopsies | done |
 | 20 | Code intelligence: repository indexing, runtime-to-source mapping, blame | done |
+| 21 | Default protection: a discovered service is given an SLO and three rules | done |
 | 21 | Measured hotspots, proofs, the incident code panel, the repositories screen | done |
 | 22 | Trace replay and span → source | done |
 

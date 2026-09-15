@@ -695,6 +695,13 @@ const en: Catalog = {
   'slo.saveFailed': 'The objective could not be saved.',
   'slo.over': '{objective} over {days}d',
   'slo.disabled': 'disabled',
+
+  // Said of an objective or rule HELIOS wrote itself when a service first
+  // reported. The hint answers the question the badge raises — whether
+  // deleting it does anything, given that discovery runs every ten seconds.
+  'origin.automatic': 'automatic',
+  'origin.automatic.hint':
+    'HELIOS wrote this when it first saw the service. Change it or delete it like any other — it is not written again.',
   'slo.sli.hint': 'Service level indicator over the window',
   'slo.burn.hint': 'Burn rate over the last hour',
   'slo.noData': 'no data yet',
@@ -2014,6 +2021,10 @@ const uz: Catalog = {
   'slo.saveFailed': 'Maqsadni saqlab bo‘lmadi.',
   'slo.over': '{days} kun bo‘yicha {objective}',
   'slo.disabled': 'o‘chirilgan',
+
+  'origin.automatic': 'avtomatik',
+  'origin.automatic.hint':
+    'HELIOS buni xizmatni birinchi marta ko‘rganda yozdi. Boshqalari kabi o‘zgartiring yoki o‘chiring — qaytadan yozilmaydi.',
   'slo.sli.hint': 'Oyna bo‘yicha xizmat darajasi ko‘rsatkichi',
   'slo.burn.hint': 'Oxirgi bir soatdagi sarflanish tezligi',
   'slo.noData': 'hali ma’lumot yo‘q',
@@ -3338,6 +3349,10 @@ const ru: Catalog = {
   'slo.saveFailed': 'Не удалось сохранить цель.',
   'slo.over': '{objective} за {days} дн.',
   'slo.disabled': 'отключено',
+
+  'origin.automatic': 'автоматически',
+  'origin.automatic.hint':
+    'HELIOS записал это, когда впервые увидел сервис. Меняйте или удаляйте как любое другое — заново оно не пишется.',
   'slo.sli.hint': 'Показатель уровня сервиса за окно',
   'slo.burn.hint': 'Скорость расхода за последний час',
   'slo.noData': 'данных пока нет',

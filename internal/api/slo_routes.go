@@ -50,6 +50,10 @@ type sloResponse struct {
 	Objective          float64 `json:"objective"`
 	WindowDays         int     `json:"window_days"`
 	Enabled            bool    `json:"enabled"`
+	// Origin is "automatic" when HELIOS provisioned this objective on
+	// discovering the service, and "manual" when a person wrote it. The console
+	// says which; nothing else behaves differently.
+	Origin string `json:"origin"`
 
 	// The budget, so a list can be ranked without a request per row.
 	Budget *budgetResponse `json:"budget,omitempty"`
@@ -116,6 +120,7 @@ func toSLOResponse(objective slo.Objective) sloResponse {
 		Environment: objective.Environment, Operation: objective.Operation,
 		Kind: string(objective.Kind), LatencyThresholdMs: objective.LatencyThresholdMs,
 		Objective: objective.Target, WindowDays: objective.WindowDays, Enabled: objective.Enabled,
+		Origin: string(objective.Origin),
 	}
 }
 

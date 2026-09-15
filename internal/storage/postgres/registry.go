@@ -66,15 +66,23 @@ FROM service_registry WHERE service_name = $1 AND deployment_env = $2`, ref.Name
 	return scanRegistryEntry(row)
 }
 
-// ObserveService records that telemetry arrived for a service.
+// ObserveService records that telemetry arrived for a service, and reports
+// whether the service is still waiting for its default protection.
 //
 // It is an upsert on the discovery columns only: an operator's display name,
 // tier and runbook survive every subsequent sighting, which they would not if
 // discovery wrote the whole row.
-func (s *RegistryStore) ObserveService(ctx context.Context, service, environment string, at time.Time) error {
+//
+// The provisioned_at flag comes back from the same statement rather than a
+// second query, because this runs once per service per flush and the answer is
+// false for every service but the newest one. It reads NULL — and so asks for
+// defaults — for a service discovered before migration 013 as well as for one
+// discovered a second ago, which is deliberate: an instance upgrading into
+// automatic protection should get it for the services it already has.
+func (s *RegistryStore) ObserveService(ctx context.Context, service, environment string, at time.Time) (bool, error) {
 	ref := auth.ServiceRef{Name: service, Environment: environment}.Normalized()
 	if ref.Name == "" {
-		return nil
+		return false, nil
 	}
 	if at.IsZero() {
 		at = time.Now().UTC()
@@ -85,15 +93,17 @@ func (s *RegistryStore) ObserveService(ctx context.Context, service, environment
 	// takes a week to drain would undo the decision every minute — but its
 	// last_seen_at keeps moving, which is what lets the console say "retired,
 	// and still sending" instead of quietly disagreeing with itself.
-	if _, err := s.client.Pool.Exec(ctx, `
+	var needsDefaults bool
+	if err := s.client.Pool.QueryRow(ctx, `
 INSERT INTO service_registry (service_name, deployment_env, first_seen_at, last_seen_at)
 VALUES ($1, $2, $3, $3)
 ON CONFLICT (service_name, deployment_env) DO UPDATE SET
-	last_seen_at = greatest(service_registry.last_seen_at, excluded.last_seen_at)`,
-		ref.Name, ref.Environment, at); err != nil {
-		return fmt.Errorf("observe service %s: %w", ref.Name, err)
+	last_seen_at = greatest(service_registry.last_seen_at, excluded.last_seen_at)
+RETURNING provisioned_at IS NULL`,
+		ref.Name, ref.Environment, at).Scan(&needsDefaults); err != nil {
+		return false, fmt.Errorf("observe service %s: %w", ref.Name, err)
 	}
-	return nil
+	return needsDefaults, nil
 }
 
 // UpdateRegistryEntry writes the human half.

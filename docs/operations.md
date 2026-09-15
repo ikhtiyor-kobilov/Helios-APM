@@ -257,6 +257,40 @@ The endpoints it hands out are settings, not the listen address: set
 `otlp_http_endpoint` and `otlp_grpc_endpoint` under Administration → Settings
 to whatever a service on another host actually reaches this instance by.
 
+### What a new service is given
+
+A service is watched from its first span, not from the first time somebody
+opens the console. When discovery sees a service it has not provisioned before,
+HELIOS writes it one objective and three rules:
+
+| What | Value | Why this one |
+|------|-------|--------------|
+| SLO — Availability | 99.9% over 30 days | the number most teams pick, and high enough that one failed request is not an incident while an outage is |
+| Rule — No telemetry | heartbeat, 10 minutes | a service that stops sending has no metric left to breach a threshold |
+| Rule — Error rate above 5% | threshold, held 5 minutes, critical | needs no history, so it works on the first day |
+| Rule — Latency above baseline | 3σ from the fitted model, held 5 minutes | watches latency without anybody guessing a millisecond figure |
+
+No latency *objective* is created. Its threshold has to be a rung on the
+latency ladder, and on the day a service is discovered there is nothing to pick
+one from — a guessed error budget is worse than none, because releases get
+frozen on it. Add one by hand once the service has a week of traffic.
+
+None of the four is bound to a notification channel: a fresh instance has none,
+and one chosen for you would page whoever was configured first. They fire into
+the console until you route them.
+
+They are ordinary rules. Edit them, disable them, delete them — and a default
+you delete stays deleted, because the service is marked as provisioned once
+(`service_registry.provisioned_at`, migration 013) rather than checked against
+a list on every sighting. The console marks what it wrote itself as
+*automatic*; the column is `origin` on both tables and it changes nothing about
+how a rule is evaluated.
+
+Set `HELIOS_AUTO_PROVISION=false` to turn the whole thing off. Nothing new is
+written; what was already written stays. An instance that upgrades into this
+gets the defaults for the services it already has, on their next sighting,
+which is the next ten seconds.
+
 ### Retention
 
 Administration → Settings carries two numbers: how long raw spans are kept, and

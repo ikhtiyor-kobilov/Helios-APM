@@ -13,7 +13,7 @@ import (
 )
 
 // fakeRow feeds scanSLO the values a real row would, so the mapping between
-// twelve columns and a struct can be tested without a database.
+// thirteen columns and a struct can be tested without a database.
 type fakeRow struct {
 	values []any
 	err    error
@@ -51,7 +51,7 @@ func TestScanSLO_MapsEveryColumn(t *testing.T) {
 	now := time.Date(2026, 9, 4, 0, 0, 0, 0, time.UTC)
 	objective, err := scanSLO(fakeRow{values: []any{
 		int64(7), "checkout latency", "checkout", "production", "POST /checkout",
-		"latency", 300, 0.99, 30, true, now, now,
+		"latency", 300, 0.99, 30, true, "manual", now, now,
 	}})
 	if err != nil {
 		t.Fatalf("scanSLO: %v", err)
@@ -65,6 +65,9 @@ func TestScanSLO_MapsEveryColumn(t *testing.T) {
 	}
 	if objective.Target != 0.99 || objective.WindowDays != 30 || !objective.Enabled {
 		t.Fatalf("objective columns landed wrong: %+v", objective)
+	}
+	if objective.Origin != slo.OriginManual {
+		t.Fatalf("origin landed wrong: %+v", objective)
 	}
 }
 
@@ -90,7 +93,7 @@ func TestNullableID_TurnsTheZeroSentinelIntoNull(t *testing.T) {
 func TestSLOColumnsMatchTheScanOrder(t *testing.T) {
 	// scanSLO reads positionally, so a column added to the list without a
 	// destination is a runtime error on every read.
-	if got := strings.Count(sloColumns, ",") + 1; got != 12 {
-		t.Fatalf("sloColumns lists %d columns; scanSLO expects 12", got)
+	if got := strings.Count(sloColumns, ",") + 1; got != 13 {
+		t.Fatalf("sloColumns lists %d columns; scanSLO expects 13", got)
 	}
 }

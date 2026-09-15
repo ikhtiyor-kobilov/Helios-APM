@@ -146,16 +146,96 @@ func TestRecorderFlushesOnClose(t *testing.T) {
 type fakeRegistry struct {
 	mu   sync.Mutex
 	seen []string
+	// needs names the services the registry reports as not yet provisioned.
+	needs map[string]bool
 }
 
-func (f *fakeRegistry) ObserveService(_ context.Context, service, environment string, at time.Time) error {
+func (f *fakeRegistry) ObserveService(_ context.Context, service, environment string, at time.Time) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if at.IsZero() {
-		return errors.New("observed a service with no timestamp")
+		return false, errors.New("observed a service with no timestamp")
 	}
-	f.seen = append(f.seen, service+"/"+environment)
+	key := service + "/" + environment
+	f.seen = append(f.seen, key)
+	return f.needs[key], nil
+}
+
+// fakeProvisioner stands in for the default protection a new service gets.
+type fakeProvisioner struct {
+	mu   sync.Mutex
+	done []string
+	err  error
+}
+
+func (f *fakeProvisioner) ProvisionDefaults(_ context.Context, service, environment string, _ time.Time) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.err != nil {
+		return f.err
+	}
+	f.done = append(f.done, service+"/"+environment)
 	return nil
+}
+
+func (f *fakeProvisioner) all() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.done...)
+}
+
+// Only a service the registry reports as unprovisioned is given defaults. A
+// steady sender is seen every flush, and provisioning it every ten seconds
+// would write a rule somebody deleted straight back.
+func TestRecorderProvisionsOnlyTheServicesThatNeedIt(t *testing.T) {
+	registry := &fakeRegistry{needs: map[string]bool{"checkout/staging": true}}
+	provisioner := &fakeProvisioner{}
+	r := ingest.NewRecorder(ingest.RecorderOptions{
+		Sink:          &fakeSink{},
+		Registry:      registry,
+		Provisioner:   provisioner,
+		Logger:        slog.New(slog.NewTextHandler(io.Discard, nil)),
+		FlushInterval: time.Hour,
+	})
+	t.Cleanup(func() { _ = r.Close(context.Background()) })
+
+	r.IngestAccepted("abcd1234", []otlp.ServiceRef{
+		{Name: "checkout", Environment: "staging"},
+		{Name: "cart", Environment: "production"},
+	}, 2)
+
+	if err := r.Flush(context.Background()); err != nil {
+		t.Fatalf("Flush: %v", err)
+	}
+
+	got := provisioner.all()
+	if len(got) != 1 || got[0] != "checkout/staging" {
+		t.Errorf("provisioned %v, want [checkout/staging]", got)
+	}
+}
+
+// Provisioning is the least important thing this flush does. A control plane
+// that refuses the write must not also cost the instance its ingest counters.
+func TestRecorderKeepsItsCountersWhenProvisioningFails(t *testing.T) {
+	registry := &fakeRegistry{needs: map[string]bool{"checkout/staging": true}}
+	sink := &fakeSink{}
+	r := ingest.NewRecorder(ingest.RecorderOptions{
+		Sink:          sink,
+		Registry:      registry,
+		Provisioner:   &fakeProvisioner{err: errors.New("postgres is down")},
+		Logger:        slog.New(slog.NewTextHandler(io.Discard, nil)),
+		FlushInterval: time.Hour,
+	})
+	t.Cleanup(func() { _ = r.Close(context.Background()) })
+
+	r.IngestAccepted("abcd1234", []otlp.ServiceRef{{Name: "checkout", Environment: "staging"}}, 2)
+
+	if err := r.Flush(context.Background()); err != nil {
+		t.Fatalf("Flush = %v, want nil: a failed provision is not a failed flush", err)
+	}
+	if got := len(sink.all()); got != 1 {
+		t.Errorf("wrote %d counter rows, want 1", got)
+	}
 }
 
 func (f *fakeRegistry) all() []string {

@@ -403,7 +403,16 @@ export function AlertRules() {
           <tbody>
             {rules.map((rule) => (
               <tr key={rule.id} className={rule.enabled ? undefined : 'admin-row-off'}>
-                <td>{rule.name}</td>
+                <td>
+                  {rule.name}
+                  {/* Said here rather than in a column of its own: it is true
+                      of a handful of rows and only until somebody edits them. */}
+                  {rule.origin === 'automatic' && (
+                    <span className="admin-origin" title={t('origin.automatic.hint')}>
+                      {t('origin.automatic')}
+                    </span>
+                  )}
+                </td>
                 <td>{rule.kind}</td>
                 <td>
                   {rule.kind === 'slo_burn'

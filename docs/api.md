@@ -513,9 +513,15 @@ recorded.
   "escalate_after_seconds": 900,
   "definition": { "metric": "latency_p99", "comparator": ">", "threshold": 1000 },
   "channel_ids": [5],
-  "escalation_channel_ids": [6]
+  "escalation_channel_ids": [6],
+  "origin": "manual"
 }
 ```
+
+`origin` is read-only and is `automatic` for a rule HELIOS provisioned when it
+first saw the service — see *What a new service is given* in the operations
+guide. It is not accepted on write and changes nothing about evaluation; a
+POST without it, which is every POST, stores `manual`.
 
 | `kind` | `definition` | fires when |
 |---|---|---|
@@ -596,6 +602,7 @@ budget per request would make ranking cost a request per row.
       "objective": 0.999,
       "window_days": 30,
       "enabled": true,
+      "origin": "manual",
       "budget": {
         "total": 1000000, "good": 999750, "bad": 250,
         "sli": 0.99975,

@@ -27,6 +27,7 @@ import (
 	"github.com/helios-io/helios/internal/model"
 	"github.com/helios-io/helios/internal/otlp"
 	"github.com/helios-io/helios/internal/pipeline"
+	"github.com/helios-io/helios/internal/provision"
 	"github.com/helios-io/helios/internal/sampler"
 	"github.com/helios-io/helios/internal/servicegraph"
 	"github.com/helios-io/helios/internal/storage/clickhouse"
@@ -274,10 +275,19 @@ func run(logger *slog.Logger) error {
 		// The registry's discovered half is written here and nowhere else: the
 		// collector is the only process that sees a service's first span, and
 		// a registry fed by hand is a registry that disagrees with reality.
+		// A service's default protection is written here for the same reason
+		// its registry row is: this is the process that sees the first span,
+		// and a rule that waits for somebody to open the console is a rule
+		// that is written after the first outage rather than before it.
+		var provisioner ingest.Provisioner
+		if cfg.Collector.AutoProvision {
+			provisioner = provision.New(postgres.NewProvisionStore(pgClient), logger)
+		}
 		recorder = ingest.NewRecorder(ingest.RecorderOptions{
-			Sink:     postgres.NewIngestStore(pgClient),
-			Registry: postgres.NewRegistryStore(pgClient),
-			Logger:   logger,
+			Sink:        postgres.NewIngestStore(pgClient),
+			Registry:    postgres.NewRegistryStore(pgClient),
+			Provisioner: provisioner,
+			Logger:      logger,
 		})
 	}
 	// Closed after the receivers stop, so the last counters of a shutdown are

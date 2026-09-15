@@ -68,6 +68,8 @@ type Objective struct {
 	Target     float64
 	WindowDays int
 	Enabled    bool
+	// Origin is manual unless discovery provisioned this objective.
+	Origin Origin
 }
 
 // Window is the objective's window as a duration.
@@ -223,3 +225,17 @@ func round2(value float64) float64 {
 	}
 	return math.Round(value*100) / 100
 }
+
+// Origin says who wrote the objective down.
+//
+// It exists so an objective HELIOS provisioned for a service it had just
+// discovered can be told apart from one a person committed to — the console
+// labels it, and the partial unique index that keeps discovery idempotent keys
+// on it. It changes nothing about how an objective is evaluated: an automatic
+// objective is edited, disabled and deleted exactly like any other.
+type Origin string
+
+const (
+	OriginManual    Origin = "manual"
+	OriginAutomatic Origin = "automatic"
+)

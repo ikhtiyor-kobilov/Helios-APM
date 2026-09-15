@@ -203,6 +203,11 @@ function SLORow({
             {slo.operation ? ` · ${slo.operation}` : ''}
           </span>
           {!slo.enabled && <span className="slo-faint">{t('slo.disabled')}</span>}
+          {slo.origin === 'automatic' && (
+            <span className="slo-faint" title={t('origin.automatic.hint')}>
+              {t('origin.automatic')}
+            </span>
+          )}
         </div>
         <div className="slo-numbers">
           <span className="num slo-sli" title={t('slo.sli.hint')}>
