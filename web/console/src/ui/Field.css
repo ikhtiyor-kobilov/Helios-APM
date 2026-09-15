@@ -1,0 +1,50 @@
+/* A labelled control. See Field.tsx for why the label is a span and not a
+   <label>. */
+
+.field {
+  display: flex;
+  min-width: 0;
+}
+
+.field-inline {
+  align-items: center;
+  gap: 7px;
+}
+
+.field-inline > .field-label {
+  flex: none;
+  font-size: var(--text-xs);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--fg-faint);
+}
+
+/* A form field. The name reads as part of the sentence the form is asking,
+   which is why it is neither shouted nor abbreviated here. */
+.field-stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-1);
+}
+
+.field-stacked > .field-label {
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+/* The trigger fills a stacked field rather than shrinking to its longest
+   option: a form column whose controls are all different widths reads as a
+   mistake. */
+.field-stacked > .sel {
+  display: flex;
+}
+
+/* Stacked, because a row of label-beside-control wraps into an unreadable
+   comb long before the controls themselves stop fitting. */
+@media (max-width: 700px) {
+  .field-inline {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 3px;
+  }
+}

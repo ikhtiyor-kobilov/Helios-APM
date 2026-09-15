@@ -262,3 +262,144 @@ describe('Select', () => {
     expect(trigger).not.toHaveAttribute('aria-label')
   })
 })
+
+/*
+ * A list long enough to need filtering.
+ *
+ * Type-ahead alone matches on the first letters, which is the wrong end of a
+ * name for the lists this console actually has: every service in a fleet is
+ * `checkout-api`, `checkout-worker`, `checkout-web`, and the part that tells
+ * them apart is at the end.
+ */
+const many: SelectOption[] = Array.from({ length: 14 }, (_, index) => ({
+  value: `svc-${index}`,
+  label: index === 3 ? 'checkout-api' : index === 7 ? 'checkout-worker' : `service-${index}`,
+}))
+
+describe('Select, when the list is long enough to filter', () => {
+  function search() {
+    return screen.queryByRole('searchbox')
+  }
+
+  it('offers a filter once the list passes the threshold', async () => {
+    const user = userEvent.setup()
+    render(<Select label="Service" value="svc-0" options={many} onChange={() => {}} />)
+    await user.click(screen.getByRole('combobox'))
+    expect(search()).not.toBeNull()
+  })
+
+  it('leaves a short list alone', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(screen.getByRole('combobox'))
+    expect(search()).toBeNull()
+  })
+
+  it('can be asked for on a short list, and refused on a long one', async () => {
+    const user = userEvent.setup()
+    const { unmount } = render(
+      <Select label="Environment" value="" options={options} onChange={() => {}} searchable />,
+    )
+    await user.click(screen.getByRole('combobox'))
+    expect(search()).not.toBeNull()
+    unmount()
+
+    render(<Select label="Service" value="svc-0" options={many} onChange={() => {}} searchable={false} />)
+    await user.click(screen.getByRole('combobox'))
+    expect(search()).toBeNull()
+  })
+
+  it('narrows the list on anything the label contains, not only its start', async () => {
+    const user = userEvent.setup()
+    render(<Select label="Service" value="svc-0" options={many} onChange={() => {}} />)
+    await user.click(screen.getByRole('combobox'))
+    await user.type(search()!, 'work')
+    expect(screen.getAllByRole('option')).toHaveLength(1)
+    expect(screen.getByRole('option')).toHaveTextContent('checkout-worker')
+  })
+
+  it('commits the option the filter left behind', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<Select label="Service" value="svc-0" options={many} onChange={onChange} />)
+    await user.click(screen.getByRole('combobox'))
+    await user.type(search()!, 'checkout-api')
+    await user.keyboard('{Enter}')
+    expect(onChange).toHaveBeenCalledWith('svc-3')
+  })
+
+  // The active row is an index into what is on screen. A filter that shortens
+  // the list without moving it leaves Enter committing whatever now happens to
+  // sit at the old position — which is a different service.
+  it('moves the active row back to the top when the filter changes', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<Select label="Service" value="svc-0" options={many} onChange={onChange} />)
+    await user.click(screen.getByRole('combobox'))
+    await user.keyboard('{ArrowDown}{ArrowDown}')
+    await user.type(search()!, 'checkout')
+    await user.keyboard('{Enter}')
+    expect(onChange).toHaveBeenCalledWith('svc-3')
+  })
+
+  it('says so rather than showing an empty sheet', async () => {
+    const user = userEvent.setup()
+    render(<Select label="Service" value="svc-0" options={many} onChange={() => {}} />)
+    await user.click(screen.getByRole('combobox'))
+    await user.type(search()!, 'zzzz')
+    expect(screen.queryAllByRole('option')).toHaveLength(0)
+    expect(screen.getByRole('listbox')).toHaveTextContent(/nothing matches/i)
+  })
+
+  it('arrows through what the filter left, not through what it hid', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<Select label="Service" value="svc-0" options={many} onChange={onChange} />)
+    await user.click(screen.getByRole('combobox'))
+    await user.type(search()!, 'checkout')
+    await user.keyboard('{ArrowDown}{Enter}')
+    expect(onChange).toHaveBeenCalledWith('svc-7')
+  })
+
+  // Escape is the way back, and there are two things to go back from: the
+  // filter that has been typed, and the popup itself.
+  it('clears the filter on the first Escape and closes on the second', async () => {
+    const user = userEvent.setup()
+    render(<Select label="Service" value="svc-0" options={many} onChange={() => {}} />)
+    await user.click(screen.getByRole('combobox'))
+    await user.type(search()!, 'checkout')
+    await user.keyboard('{Escape}')
+    expect(screen.getByRole('listbox')).not.toBeNull()
+    expect(search()).toHaveValue('')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('listbox')).toBeNull()
+  })
+
+  it('reopens with an empty filter', async () => {
+    const user = userEvent.setup()
+    render(<Select label="Service" value="svc-0" options={many} onChange={() => {}} />)
+    await user.click(screen.getByRole('combobox'))
+    await user.type(search()!, 'checkout')
+    await user.keyboard('{Escape}{Escape}')
+    await user.click(screen.getByRole('combobox'))
+    expect(search()).toHaveValue('')
+    expect(screen.getAllByRole('option')).toHaveLength(many.length)
+  })
+
+  // The focus is in the popup, so the searchbox is what a screen reader is
+  // reading from: the active option has to be named there, not on a trigger
+  // the reader has left behind.
+  it('names the active option on the box that has the focus', async () => {
+    const user = userEvent.setup()
+    render(<Select label="Service" value="svc-0" options={many} onChange={() => {}} />)
+    const trigger = screen.getByRole('combobox')
+    await user.click(trigger)
+    const box = search()!
+    expect(document.activeElement).toBe(box)
+    expect(box).toHaveAttribute('aria-controls', screen.getByRole('listbox').id)
+    expect(box.getAttribute('aria-activedescendant')).toBe(
+      screen.getByRole('option', { name: 'service-0' }).id,
+    )
+    expect(trigger).not.toHaveAttribute('aria-activedescendant')
+  })
+})

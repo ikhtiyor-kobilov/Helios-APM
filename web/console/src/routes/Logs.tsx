@@ -9,6 +9,7 @@ import { TimeSeriesChart } from '../charts/TimeSeriesChart'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { formatClock, formatCount } from '../lib/format'
 import { useT } from '../i18n/I18nProvider'
+import { SelectField } from '../ui/Field'
 import './logs.css'
 
 /*
@@ -145,29 +146,32 @@ export function Logs() {
 
       <Panel>
         <div className="log-filters">
-          <label className="log-field">
-            <span>{t('common.service')}</span>
-            <select value={service} onChange={(e) => setParam('service', e.target.value)}>
-              <option value="">{t('logs.services.all')}</option>
-              {serviceNames.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SelectField
+            layout="stacked"
+            className="log-field"
+            label={t('common.service')}
+            value={service}
+            onChange={(value) => setParam('service', value)}
+            options={[
+              { value: '', label: t('logs.services.all') },
+              ...serviceNames.map((name) => ({ value: name, label: name })),
+            ]}
+          />
 
-          <label className="log-field">
-            <span>{t('logs.level')}</span>
-            <select value={level} onChange={(e) => setParam('level', e.target.value)}>
-              <option value="">{t('logs.level.any')}</option>
-              {LOG_LEVELS.map((name) => (
-                <option key={name} value={name}>
-                  {t('logs.level.andAbove', { level: name })}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SelectField
+            layout="stacked"
+            className="log-field"
+            label={t('logs.level')}
+            value={level}
+            onChange={(value) => setParam('level', value)}
+            options={[
+              { value: '', label: t('logs.level.any') },
+              ...LOG_LEVELS.map((name) => ({
+                value: name,
+                label: t('logs.level.andAbove', { level: name }),
+              })),
+            ]}
+          />
 
           <form
             className="log-field log-search"

@@ -2,17 +2,18 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { createPortal } from 'react-dom'
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
 
+import { useT } from '../i18n/I18nProvider'
 import './Select.css'
 
 /*
  * A dropdown the console actually owns.
  *
- * `<select>` is styled everywhere in styles/global.css, but the popup it opens
- * is drawn by the platform, not by the page: on Linux and Windows Chrome that
- * is a white sheet in the middle of a dark console, in the desktop's UI font,
- * and no stylesheet can reach it. It also cannot carry a second line, so an
- * environment cannot say how many services are in it and a metric cannot say
- * what it is aggregated over.
+ * A `<select>` can be styled down to its border, but the popup it opens is
+ * drawn by the platform, not by the page: on Linux and Windows Chrome that is
+ * a white sheet in the middle of a dark console, in the desktop's UI font, and
+ * no stylesheet can reach it. It also cannot carry a second line, so an
+ * environment cannot say how many services are in it and an alert kind cannot
+ * say what it means.
  *
  * So this renders its own list. It is the pattern from the ARIA combobox
  * guidance rather than a div with a click handler: a real button with
@@ -29,10 +30,13 @@ import './Select.css'
  * cut the list down to the height of that row and left its options
  * unclickable.
  *
- * Where a control is a plain list of short strings, a native `<select>` is
- * still the right answer and is still used — it is one element, it is
- * keyboard-complete for free, and on a phone it opens the platform's own
- * picker. This is for the ones an operator looks at during an incident.
+ * It is now the only dropdown in the console. That was not the plan — a native
+ * `<select>` is one element, keyboard-complete for free, and on a phone it
+ * opens the platform's own picker, so the short plain lists were left on it.
+ * But the popup is drawn by the desktop wherever it appears, and thirty-three
+ * of them across fifteen routes meant that every filter row an operator
+ * touched opened the same white sheet the top bar had already been fixed for.
+ * One control, drawn once. `styles/controls.test.ts` keeps it that way.
  */
 
 export interface SelectOption {
@@ -62,7 +66,22 @@ export interface SelectProps {
   className?: string
   /** Widens the popup past the trigger, for long metric names. */
   wide?: boolean
+  /** Whether the popup carries a filter box. Left alone it appears once the
+   *  list is long enough to need one; pass it to settle the question either
+   *  way for a list whose length the caller knows better. */
+  searchable?: boolean
 }
+
+/*
+ * Where a list stops being readable.
+ *
+ * Type-ahead alone matches from the first letter, which is the wrong end of
+ * the names this console actually holds: a fleet is `checkout-api`,
+ * `checkout-worker`, `checkout-web`, and the part that tells them apart is at
+ * the end. Twelve is about one screenful of options — below it the eye finds
+ * the row faster than the hand finds the box.
+ */
+const FILTER_THRESHOLD = 12
 
 /** How long consecutive keystrokes are treated as one type-ahead word. */
 const TYPEAHEAD_MS = 700
@@ -118,40 +137,60 @@ export function Select({
   empty = '—',
   className = '',
   wide = false,
+  searchable,
 }: SelectProps) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
+  const [query, setQuery] = useState('')
   const [anchor, setAnchor] = useState<Anchor | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
+  const searchRef = useRef<HTMLInputElement>(null)
   const typed = useRef({ text: '', at: 0 })
   const baseID = useId()
   const listID = `${baseID}-list`
 
-  const selectedIndex = options.findIndex((option) => option.value === value)
-  const selected = selectedIndex >= 0 ? options[selectedIndex] : undefined
+  const filtering = searchable ?? options.length >= FILTER_THRESHOLD
 
-  const firstEnabled = useMemo(() => options.findIndex((o) => !o.disabled), [options])
+  /* What the popup is showing. Every index below — the active row, the tick,
+     what Enter commits — is an index into this and never into `options`: a
+     filter that hid three rows without moving the cursor would leave Enter
+     committing whatever now sits at the old position, which is a different
+     service. */
+  const shown = useMemo(() => {
+    const needle = query.trim().toLowerCase()
+    if (!filtering || !needle) return options
+    return options.filter((option) => option.label.toLowerCase().includes(needle))
+  }, [filtering, options, query])
+
+  // The trigger reads from the whole list, not from what survived the filter:
+  // the selected value is what the control says it is whether or not the
+  // filter currently admits it.
+  const selected = options.find((option) => option.value === value)
+  const selectedIndex = shown.findIndex((option) => option.value === value)
+
+  const firstEnabled = useMemo(() => shown.findIndex((o) => !o.disabled), [shown])
 
   // The active row is derived rather than trusted, because `options` can be
   // replaced while the popup is open: the environment list is refreshed on a
   // timer, and an index left pointing past the end of a shorter list makes
   // aria-activedescendant a dangling reference and Enter commit nothing.
-  const activeIndex = active < options.length ? active : Math.max(firstEnabled, 0)
+  const activeIndex = active < shown.length ? active : Math.max(firstEnabled, 0)
 
   const openAt = useCallback(() => {
     if (disabled) return
     // Opening lands on the current value so the first arrow press is a step
     // from where the operator already is, not from the top of a list they did
     // not choose.
-    setActive(selectedIndex >= 0 && !options[selectedIndex].disabled ? selectedIndex : Math.max(firstEnabled, 0))
+    setActive(selectedIndex >= 0 && !shown[selectedIndex].disabled ? selectedIndex : Math.max(firstEnabled, 0))
     setOpen(true)
-  }, [disabled, firstEnabled, options, selectedIndex])
+  }, [disabled, firstEnabled, shown, selectedIndex])
 
   const commit = useCallback(
     (index: number) => {
-      const option = options[index]
+      const option = shown[index]
       if (!option || option.disabled) return
       setOpen(false)
       // Fired even when the value is unchanged: a caller may treat re-picking
@@ -159,18 +198,18 @@ export function Select({
       // that impossible to build on top.
       onChange(option.value)
     },
-    [onChange, options],
+    [onChange, shown],
   )
 
   /** The next selectable index in `step` direction, or `from` if there is none. */
   const step = useCallback(
     (from: number, direction: 1 | -1) => {
-      for (let i = from + direction; i >= 0 && i < options.length; i += direction) {
-        if (!options[i].disabled) return i
+      for (let i = from + direction; i >= 0 && i < shown.length; i += direction) {
+        if (!shown[i].disabled) return i
       }
       return from
     },
-    [options],
+    [shown],
   )
 
   // A click outside closes it. Registered only while open, so a page with
@@ -197,6 +236,26 @@ export function Select({
       window.removeEventListener('blur', close)
     }
   }, [open])
+
+  // A popup reopened on last week's filter is a popup that opens empty for no
+  // reason anybody can see.
+  useEffect(() => {
+    if (!open) setQuery('')
+  }, [open])
+
+  // The filter box is where the typing has to land, so it takes the focus the
+  // moment the popup exists. Guarded on `anchor`, because until the trigger
+  // has been measured the popup is not rendered and there is nothing to focus.
+  useLayoutEffect(() => {
+    if (open && filtering && anchor) searchRef.current?.focus()
+  }, [open, filtering, anchor])
+
+  // A narrowed list is read from the top. The active row is an index, and
+  // leaving it where it was points it at a row the filter has moved.
+  useEffect(() => {
+    setActive(Math.max(firstEnabled, 0))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query])
 
   // The popup is measured from the trigger, so it has to be re-measured
   // whenever the trigger moves: any ancestor scrolling, or the window
@@ -244,7 +303,10 @@ export function Select({
     switch (event.key) {
       case 'Escape':
         event.preventDefault()
-        setOpen(false)
+        // Two things to come back from, innermost first: what has been typed,
+        // and then the popup itself.
+        if (filtering && query) setQuery('')
+        else setOpen(false)
         return
       case 'Tab':
         // Not preventDefault: Tab should move on, and leaving a popup open
@@ -260,16 +322,25 @@ export function Select({
         setActive(step(activeIndex, -1))
         return
       case 'Home':
+        // Left to the caret when there is a filter box: Home in a text field
+        // is how somebody gets back to the start of what they typed.
+        if (filtering) break
         event.preventDefault()
         setActive(firstEnabled >= 0 ? firstEnabled : 0)
         return
       case 'End': {
+        if (filtering) break
         event.preventDefault()
-        setActive(step(options.length, -1))
+        setActive(step(shown.length, -1))
         return
       }
-      case 'Enter':
       case ' ':
+        // A space is a character in a filter and a commit everywhere else.
+        if (filtering) break
+        event.preventDefault()
+        commit(activeIndex)
+        return
+      case 'Enter':
         event.preventDefault()
         commit(activeIndex)
         return
@@ -277,13 +348,17 @@ export function Select({
         break
     }
 
+    // Past here is type-ahead, which a filter box replaces outright: the keys
+    // it would swallow are the ones being typed into the box.
+    if (filtering) return
+
     // Type-ahead. Single printable characters only: anything else is a chord
     // the page or the browser owns.
     if (event.key.length !== 1 || event.metaKey || event.ctrlKey || event.altKey) return
     const now = Date.now()
     const text = (now - typed.current.at < TYPEAHEAD_MS ? typed.current.text : '') + event.key.toLowerCase()
     typed.current = { text, at: now }
-    const match = options.findIndex((o) => !o.disabled && o.label.toLowerCase().startsWith(text))
+    const match = shown.findIndex((o) => !o.disabled && o.label.toLowerCase().startsWith(text))
     if (match >= 0) {
       event.preventDefault()
       setActive(match)
@@ -301,11 +376,16 @@ export function Select({
         aria-expanded={open}
         aria-haspopup="listbox"
         aria-controls={open ? listID : undefined}
-        aria-activedescendant={open && options[activeIndex] ? `${baseID}-o${activeIndex}` : undefined}
+        /* Named on whatever has the focus. With a filter box open that is the
+           box, and a reader following the trigger would be reading a control
+           it has already left. */
+        aria-activedescendant={
+          open && !filtering && shown[activeIndex] ? `${baseID}-o${activeIndex}` : undefined
+        }
         ref={triggerRef}
         disabled={disabled}
         onClick={() => (open ? setOpen(false) : openAt())}
-        onKeyDown={onKeyDown}
+        onKeyDown={filtering && open ? undefined : onKeyDown}
       >
         <span className="sel-value">{selected ? selected.label : empty}</span>
         <svg className="sel-caret" viewBox="0 0 12 12" aria-hidden="true">
@@ -332,7 +412,24 @@ export function Select({
               } as CSSProperties
             }
           >
-          {options.map((option, index) => (
+          {filtering && (
+            <input
+              ref={searchRef}
+              type="search"
+              className="sel-search"
+              value={query}
+              aria-label={t('select.filter')}
+              placeholder={t('select.filter.placeholder')}
+              aria-controls={listID}
+              aria-activedescendant={shown[activeIndex] ? `${baseID}-o${activeIndex}` : undefined}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={onKeyDown}
+            />
+          )}
+
+          {shown.length === 0 && <p className="sel-empty">{t('select.empty')}</p>}
+
+          {shown.map((option, index) => (
             <div
               key={option.value}
               id={`${baseID}-o${index}`}

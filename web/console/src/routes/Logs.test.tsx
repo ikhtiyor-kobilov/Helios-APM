@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router'
 import { AuthProvider } from '../auth/AuthProvider'
 import { QueryProvider } from '../state/query'
 import { Logs } from './Logs'
+import { pickOption } from '../test/select'
 
 /*
  * The log page, through what it is for: filtering a window down to the lines
@@ -93,7 +94,7 @@ describe('Logs', () => {
     renderLogs()
     await screen.findByText('payment 42 declined')
 
-    await userEvent.selectOptions(screen.getByLabelText('Level'), 'warn')
+    await pickOption('Level', 'warn and above')
 
     await waitFor(() => {
       expect(urls.some((url) => url.includes('level=warn'))).toBe(true)

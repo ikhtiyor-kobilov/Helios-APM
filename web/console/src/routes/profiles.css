@@ -13,15 +13,8 @@
   gap: var(--sp-4);
 }
 
-.profile-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-  color: var(--fg-faint);
-  font-size: var(--text-xs);
-}
-
-.profile-field select {
+/* Width only. See the note in routes/metrics.css. */
+.profile-field .sel-trigger {
   min-width: 160px;
   max-width: 240px;
   font-size: var(--text-base);

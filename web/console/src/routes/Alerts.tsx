@@ -16,6 +16,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { useResource } from '../hooks/useResource'
 import { useT } from '../i18n/I18nProvider'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
+import { Select } from '../ui/Select'
 import { formatClock, formatRelative } from '../lib/format'
 // The silence list is the same shape as every administration table, so it
 // borrows those rules rather than growing a second table style.
@@ -366,25 +367,24 @@ function SilenceForm({
         value={reason}
         onChange={(event) => setReason(event.target.value)}
       />
-      <select
-        aria-label={t('alerts.silence.scope')}
+      <Select
+        label={t('alerts.silence.scope')}
         value={scope}
-        onChange={(event) => setScope(event.target.value as 'rule' | 'service')}
-      >
-        <option value="rule">{t('alerts.silence.thisRule')}</option>
-        <option value="service">{t('alerts.silence.allOf', { service: alert.service })}</option>
-      </select>
-      <select
-        aria-label={t('alerts.silence.duration')}
-        value={minutes}
-        onChange={(event) => setMinutes(Number(event.target.value))}
-      >
-        {QUICK_MINUTES.map((value) => (
-          <option key={value} value={value}>
-            {value >= 1440 ? `${value / 1440}d` : `${value / 60}h`}
-          </option>
-        ))}
-      </select>
+        onChange={(value) => setScope(value as 'rule' | 'service')}
+        options={[
+          { value: 'rule', label: t('alerts.silence.thisRule') },
+          { value: 'service', label: t('alerts.silence.allOf', { service: alert.service }) },
+        ]}
+      />
+      <Select
+        label={t('alerts.silence.duration')}
+        value={String(minutes)}
+        onChange={(value) => setMinutes(Number(value))}
+        options={QUICK_MINUTES.map((value) => ({
+          value: String(value),
+          label: value >= 1440 ? `${value / 1440}d` : `${value / 60}h`,
+        }))}
+      />
       <button className="button button-primary" type="submit" disabled={busy}>
         {busy ? t('alerts.silencing') : t('alerts.silence')}
       </button>

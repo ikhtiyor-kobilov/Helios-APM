@@ -6,6 +6,7 @@ import type { TracesResponse, TraceSummary } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { DataTable } from '../ui/DataTable'
+import { SelectField } from '../ui/Field'
 import type { Column } from '../ui/DataTable'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { formatClock, formatCount, formatDurationNs, shortId } from '../lib/format'
@@ -163,49 +164,33 @@ export function Traces() {
         }
       >
         <div className="filter-row">
-          <label className="control">
-            <span className="control-label">{t('common.service')}</span>
-            <select
-              className="select"
-              value={service}
-              onChange={(event) => setParam('service', event.target.value)}
-            >
-              <option value="">{t('common.any')}</option>
-              {serviceNames.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SelectField
+            label={t('common.service')}
+            value={service}
+            onChange={(value) => setParam('service', value)}
+            options={[
+              { value: '', label: t('common.any') },
+              ...serviceNames.map((name) => ({ value: name, label: name })),
+            ]}
+          />
 
-          <label className="control">
-            <span className="control-label">{t('common.status')}</span>
-            <select
-              className="select"
-              value={status}
-              onChange={(event) => setParam('status', event.target.value)}
-            >
-              <option value="">{t('common.any')}</option>
-              <option value="error">{t('traces.status.errors')}</option>
-              <option value="ok">{t('traces.status.ok')}</option>
-            </select>
-          </label>
+          <SelectField
+            label={t('common.status')}
+            value={status}
+            onChange={(value) => setParam('status', value)}
+            options={[
+              { value: '', label: t('common.any') },
+              { value: 'error', label: t('traces.status.errors') },
+              { value: 'ok', label: t('traces.status.ok') },
+            ]}
+          />
 
-          <label className="control">
-            <span className="control-label">{t('common.limit')}</span>
-            <select
-              className="select"
-              value={String(limit)}
-              onChange={(event) => setParam('limit', event.target.value)}
-            >
-              {LIMITS.map((value) => (
-                <option key={value} value={value}>
-                  {value}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SelectField
+            label={t('common.limit')}
+            value={String(limit)}
+            onChange={(value) => setParam('limit', value)}
+            options={LIMITS.map((value) => ({ value: String(value), label: String(value) }))}
+          />
         </div>
       </Panel>
 

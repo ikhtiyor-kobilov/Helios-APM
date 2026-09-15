@@ -47,6 +47,13 @@ const en: Catalog = {
   'shell.refreshing': 'Refreshing…',
   'shell.refreshNow': 'Refresh now',
 
+  'rules.comparator.above': 'above',
+  'rules.comparator.below': 'below',
+
+  'select.filter': 'Filter this list',
+  'select.filter.placeholder': 'Type to filter…',
+  'select.empty': 'Nothing matches',
+
   'common.retry': 'Try again',
   'common.loading': 'Loading',
   'common.close': 'Close',
@@ -1380,6 +1387,13 @@ const uz: Catalog = {
   'shell.skip': 'Asosiy qismga o‘tish',
   'shell.refreshing': 'Yangilanmoqda…',
   'shell.refreshNow': 'Hozir yangilash',
+
+  'rules.comparator.above': 'yuqori',
+  'rules.comparator.below': 'past',
+
+  'select.filter': 'Ro‘yxatni filtrlash',
+  'select.filter.placeholder': 'Filtrlash uchun yozing…',
+  'select.empty': 'Hech nima mos kelmadi',
 
   'common.retry': 'Qayta urinish',
   'common.loading': 'Yuklanmoqda',
@@ -2717,6 +2731,13 @@ const ru: Catalog = {
   'shell.skip': 'Перейти к содержимому',
   'shell.refreshing': 'Обновление…',
   'shell.refreshNow': 'Обновить сейчас',
+
+  'rules.comparator.above': 'выше',
+  'rules.comparator.below': 'ниже',
+
+  'select.filter': 'Отфильтровать список',
+  'select.filter.placeholder': 'Введите, чтобы отфильтровать…',
+  'select.empty': 'Ничего не найдено',
 
   'common.retry': 'Повторить',
   'common.loading': 'Загрузка',

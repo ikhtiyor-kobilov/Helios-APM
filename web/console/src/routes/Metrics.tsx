@@ -8,6 +8,7 @@ import { useT } from '../i18n/I18nProvider'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { TimeSeriesChart } from '../charts/TimeSeriesChart'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
+import { SelectField } from '../ui/Field'
 import './metrics.css'
 
 /*
@@ -196,44 +197,43 @@ export function Metrics() {
                 }
               >
                 <div className="metric-controls">
-                  <label className="metric-field">
-                    <span>{t('metrics.agg')}</span>
-                    <select value={agg} onChange={(e) => setParam('agg', e.target.value)}>
-                      {AGGREGATIONS.map((option) => (
-                        <option key={option} value={option}>
-                          {t(`metrics.agg.${option}`)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <SelectField
+                    layout="stacked"
+                    className="metric-field"
+                    label={t('metrics.agg')}
+                    value={agg}
+                    onChange={(value) => setParam('agg', value)}
+                    options={AGGREGATIONS.map((option) => ({
+                      value: option,
+                      label: t(`metrics.agg.${option}`),
+                    }))}
+                  />
 
                   {agg === 'quantile' && (
-                    <label className="metric-field">
-                      <span>{t('metrics.quantile')}</span>
-                      <select
-                        value={String(quantile)}
-                        onChange={(e) => setParam('quantile', e.target.value)}
-                      >
-                        {['0.5', '0.9', '0.95', '0.99'].map((level) => (
-                          <option key={level} value={level}>
-                            p{level.slice(2)}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                    <SelectField
+                      layout="stacked"
+                      className="metric-field"
+                      label={t('metrics.quantile')}
+                      value={String(quantile)}
+                      onChange={(value) => setParam('quantile', value)}
+                      options={['0.5', '0.9', '0.95', '0.99'].map((level) => ({
+                        value: level,
+                        label: `p${level.slice(2)}`,
+                      }))}
+                    />
                   )}
 
-                  <label className="metric-field">
-                    <span>{t('metrics.groupBy')}</span>
-                    <select value={groupBy} onChange={(e) => setParam('group_by', e.target.value)}>
-                      <option value="">{t('metrics.groupBy.none')}</option>
-                      {groupKeys.map((key) => (
-                        <option key={key} value={key}>
-                          {key}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <SelectField
+                    layout="stacked"
+                    className="metric-field"
+                    label={t('metrics.groupBy')}
+                    value={groupBy}
+                    onChange={(value) => setParam('group_by', value)}
+                    options={[
+                      { value: '', label: t('metrics.groupBy.none') },
+                      ...groupKeys.map((key) => ({ value: key, label: key })),
+                    ]}
+                  />
                 </div>
 
                 {chart.data?.aggregation === 'rate' && (

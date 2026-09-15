@@ -72,15 +72,10 @@
   gap: var(--sp-4);
 }
 
-.metric-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-  font-size: 12px;
-  color: var(--fg-muted);
-}
-
-.metric-field select {
+/* Width only — the stacking is ui/Field.css, and what the control looks like
+   is ui/Select.css. The upper bound keeps one long attribute key from sizing
+   the control to itself. */
+.metric-field .sel-trigger {
   min-width: 180px;
   max-width: 240px;
 }

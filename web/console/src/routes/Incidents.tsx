@@ -7,6 +7,7 @@ import type { Incident, IncidentSeverity, IncidentStatus } from '../lib/api'
 import { useAuth } from '../auth/AuthProvider'
 import { useResource } from '../hooks/useResource'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
+import { SelectField } from '../ui/Field'
 import { formatClock, formatRelative } from '../lib/format'
 import { useT } from '../i18n/I18nProvider'
 import { IncidentCenter } from '../incident/IncidentCenter'
@@ -32,6 +33,12 @@ const STATUS_RANK: Record<IncidentStatus, number> = {
 }
 
 const SEVERITY_RANK: Record<IncidentSeverity, number> = { critical: 0, warning: 1, info: 2 }
+
+/* Not translated, and that is deliberate: these are the words the API stores
+   and the words every alert, webhook and export repeats. A declared incident
+   whose severity reads differently here than in the payload it produced is a
+   second vocabulary for one field. */
+const SEVERITIES: IncidentSeverity[] = ['critical', 'warning', 'info']
 
 export function formatDuration(seconds: number): string {
   if (seconds < 60) return `${Math.max(0, Math.round(seconds))}s`
@@ -237,17 +244,13 @@ function DeclareForm({
             required
           />
         </label>
-        <label>
-          {t('incidents.form.severity')}
-          <select
-            value={severity}
-            onChange={(event) => setSeverity(event.target.value as IncidentSeverity)}
-          >
-            <option value="critical">critical</option>
-            <option value="warning">warning</option>
-            <option value="info">info</option>
-          </select>
-        </label>
+        <SelectField
+          layout="stacked"
+          label={t('incidents.form.severity')}
+          value={severity}
+          onChange={(value) => setSeverity(value as IncidentSeverity)}
+          options={SEVERITIES.map((value) => ({ value, label: value }))}
+        />
         <label>
           {t('common.service')}
           <input

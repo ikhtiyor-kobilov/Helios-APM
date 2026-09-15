@@ -24,6 +24,7 @@ import { describePreview, previewRule } from './rulePreview'
 import type { RulePreview } from './rulePreview'
 import './admin.css'
 import { useT } from '../../i18n/I18nProvider'
+import { Select } from '../../ui/Select'
 
 /*
  * Alert rules.
@@ -215,30 +216,35 @@ export function AlertRules() {
           value={draft.name}
           onChange={(event) => setDraft({ ...draft, name: event.target.value })}
         />
-        <select
-          aria-label={t('rules.kind')}
+        {/* What each kind means is the option's second line rather than a
+            clause bolted onto its name: a native <option> could carry only one
+            string, so the two had to share one. */}
+        <Select
+          label={t('rules.kind')}
           value={draft.kind}
-          onChange={(event) => setDraft({ ...draft, kind: event.target.value as RuleKind })}
-        >
-          {KINDS.map((kind) => (
-            <option key={kind} value={kind}>
-              {t(`rules.kind.${kind}`)} — {t(`rules.kind.${kind}.hint`)}
-            </option>
-          ))}
-        </select>
+          onChange={(value) => setDraft({ ...draft, kind: value as RuleKind })}
+          wide
+          options={KINDS.map((kind) => ({
+            value: kind,
+            label: t(`rules.kind.${kind}`),
+            hint: t(`rules.kind.${kind}.hint`),
+          }))}
+        />
         {draft.kind === 'slo_burn' ? (
-          <select
-            aria-label={t('rules.objective')}
-            value={draft.slo_id ?? 0}
-            onChange={(event) => setDraft({ ...draft, slo_id: Number(event.target.value) })}
-          >
-            <option value={0}>{t('rules.chooseObjective')}</option>
-            {slos.map((slo) => (
-              <option key={slo.id} value={slo.id}>
-                {slo.name} ({slo.service})
-              </option>
-            ))}
-          </select>
+          <Select
+            label={t('rules.objective')}
+            value={String(draft.slo_id ?? 0)}
+            onChange={(value) => setDraft({ ...draft, slo_id: Number(value) })}
+            wide
+            options={[
+              { value: '0', label: t('rules.chooseObjective') },
+              ...slos.map((slo) => ({
+                value: String(slo.id),
+                label: slo.name,
+                hint: slo.service,
+              })),
+            ]}
+          />
         ) : (
           <>
             <input
@@ -259,27 +265,23 @@ export function AlertRules() {
 
         {draft.kind !== 'heartbeat' && draft.kind !== 'slo_burn' && (
           <>
-            <select
-              aria-label={t('rules.metric')}
+            <Select
+              label={t('rules.metric')}
               value={draft.definition.metric ?? 'latency_p99'}
-              onChange={(event) => setDefinition({ metric: event.target.value as AlertMetric })}
-            >
-              {METRICS.map((metric) => (
-                <option key={metric} value={metric}>
-                  {metric}
-                </option>
-              ))}
-            </select>
+              onChange={(value) => setDefinition({ metric: value as AlertMetric })}
+              options={METRICS.map((metric) => ({ value: metric, label: metric }))}
+            />
             {draft.kind === 'threshold' ? (
               <>
-                <select
-                  aria-label={t('rules.comparator')}
+                <Select
+                  label={t('rules.comparator')}
                   value={draft.definition.comparator ?? '>'}
-                  onChange={(event) => setDefinition({ comparator: event.target.value as '>' | '<' })}
-                >
-                  <option value=">">above</option>
-                  <option value="<">below</option>
-                </select>
+                  onChange={(value) => setDefinition({ comparator: value as '>' | '<' })}
+                  options={[
+                    { value: '>', label: t('rules.comparator.above') },
+                    { value: '<', label: t('rules.comparator.below') },
+                  ]}
+                />
                 <input
                   type="number"
                   step="any"
@@ -312,17 +314,12 @@ export function AlertRules() {
           />
         )}
 
-        <select
-          aria-label={t('rules.severity')}
+        <Select
+          label={t('rules.severity')}
           value={draft.severity}
-          onChange={(event) => setDraft({ ...draft, severity: event.target.value as Severity })}
-        >
-          {SEVERITIES.map((severity) => (
-            <option key={severity} value={severity}>
-              {severity}
-            </option>
-          ))}
-        </select>
+          onChange={(value) => setDraft({ ...draft, severity: value as Severity })}
+          options={SEVERITIES.map((severity) => ({ value: severity, label: severity }))}
+        />
         {draft.kind !== 'slo_burn' && (
           <input
             type="number"

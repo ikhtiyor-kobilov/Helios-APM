@@ -12,6 +12,7 @@ import {
 import type { RegistryEntry } from '../../lib/api'
 import { useAuth } from '../../auth/AuthProvider'
 import { useDialog } from '../../ui/useDialog'
+import { Select } from '../../ui/Select'
 import './admin.css'
 import { useT } from '../../i18n/I18nProvider'
 
@@ -197,17 +198,12 @@ export function Registry() {
                   />
                 </td>
                 <td>
-                  <select
-                    aria-label={t('registry.tierOf', { service: entry.service })}
-                    value={entry.tier}
-                    onChange={(event) => void save(entry, { tier: Number(event.target.value) })}
-                  >
-                    {TIERS.map((tier) => (
-                      <option key={tier} value={tier}>
-                        {tier}
-                      </option>
-                    ))}
-                  </select>
+                  <Select
+                    label={t('registry.tierOf', { service: entry.service })}
+                    value={String(entry.tier)}
+                    onChange={(value) => void save(entry, { tier: Number(value) })}
+                    options={TIERS.map((tier) => ({ value: String(tier), label: String(tier) }))}
+                  />
                 </td>
                 <td>
                   <input

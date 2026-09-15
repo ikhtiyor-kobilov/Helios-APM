@@ -6,6 +6,8 @@ import type { AdminUser, Role } from '../../lib/api'
 import { useAuth } from '../../auth/AuthProvider'
 import './users.css'
 import { useT } from '../../i18n/I18nProvider'
+import { Select } from '../../ui/Select'
+import { SelectField } from '../../ui/Field'
 
 /*
  * Enough user administration to add the second person. The full screens —
@@ -120,16 +122,14 @@ export function Users() {
             onChange={(event) => setDisplayName(event.target.value)}
           />
         </label>
-        <label className="users-field">
-          <span>{t('users.field.role')}</span>
-          <select value={role} onChange={(event) => setRole(event.target.value as Role)}>
-            {ROLES.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SelectField
+          layout="stacked"
+          className="users-field"
+          label={t('users.field.role')}
+          value={role}
+          onChange={(value) => setRole(value as Role)}
+          options={ROLES.map((name) => ({ value: name, label: name }))}
+        />
         <label className="users-field">
           <span>{t('users.field.password')}</span>
           <input
@@ -170,18 +170,13 @@ export function Users() {
                 <td>{user.email}</td>
                 <td>{user.display_name}</td>
                 <td>
-                  <select
-                    aria-label={t('users.roleOf', { email: user.email })}
+                  <Select
+                    label={t('users.roleOf', { email: user.email })}
                     value={user.role}
                     disabled={isSelf}
-                    onChange={(event) => void change(user, { role: event.target.value as Role })}
-                  >
-                    {ROLES.map((name) => (
-                      <option key={name} value={name}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(value) => void change(user, { role: value as Role })}
+                    options={ROLES.map((name) => ({ value: name, label: name }))}
+                  />
                 </td>
                 <td>{user.is_active ? t('users.active') : t('users.inactive')}</td>
                 <td className="num">{user.last_login_at ? user.last_login_at.slice(0, 16).replace('T', ' ') : '—'}</td>
