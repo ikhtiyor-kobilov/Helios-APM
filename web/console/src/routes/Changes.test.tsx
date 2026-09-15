@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { App } from '../App'
 
@@ -121,6 +121,21 @@ function renderChanges(path = '/changes?range=6h') {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+})
+
+/*
+ * Pay for the lazy route before the assertions start.
+ *
+ * The console's routes are `lazy` imports, so a test that renders <App /> and
+ * then waits for the page is also waiting for Vite to transform that module —
+ * once per file, in the first test, inside a `waitFor` that is measuring
+ * something else. On a loaded box that is seconds, and what fails is whichever
+ * assertion happened to be first. It is the test environment's cost and not
+ * the console's: a browser fetches a built chunk of a few kilobytes rather
+ * than transforming TypeScript.
+ */
+beforeAll(async () => {
+  await import('./Changes')
 })
 
 describe('the deploy timeline', () => {

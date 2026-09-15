@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 
 import { AppShell } from './shell/AppShell'
@@ -9,37 +10,53 @@ import { ToastProvider } from './ui/Toast'
 import { ConfirmProvider } from './ui/Confirm'
 import { Login } from './routes/Login'
 import { Overview } from './routes/Overview'
-import { ServiceMap } from './routes/ServiceMap'
-import { Traces } from './routes/Traces'
-import { Logs } from './routes/Logs'
-import { Metrics } from './routes/Metrics'
-import { Profiles } from './routes/Profiles'
-import { Changes } from './routes/Changes'
-import { Alerts } from './routes/Alerts'
-import { SLOs } from './routes/SLOs'
-import { Incidents } from './routes/Incidents'
-import { IncidentDetail } from './routes/IncidentDetail'
-import { TraceDetail } from './routes/TraceDetail'
-import { ServiceDetail } from './routes/ServiceDetail'
-import { Setup } from './routes/Setup'
-import { Dashboards } from './dashboard/Dashboards'
-import { DashboardView } from './dashboard/DashboardView'
-import { DashboardEditor } from './dashboard/DashboardEditor'
-import { Guide } from './routes/Guide'
-import { Glossary } from './routes/Glossary'
-import { AcceptInvitation } from './routes/AcceptInvitation'
-import { AdminLayout } from './routes/admin/AdminLayout'
-import { Users } from './routes/admin/Users'
-import { Invitations } from './routes/admin/Invitations'
-import { Teams } from './routes/admin/Teams'
-import { ApiKeys } from './routes/admin/ApiKeys'
-import { Registry } from './routes/admin/Registry'
-import { Repositories } from './routes/admin/Repositories'
-import { Settings } from './routes/admin/Settings'
-import { Audit } from './routes/admin/Audit'
-import { AlertRules } from './routes/admin/AlertRules'
-import { Channels } from './routes/admin/Channels'
 import { NotFound } from './routes/NotFound'
+
+
+/*
+ * Every page but the first is fetched when it is first opened.
+ *
+ * The console shipped as one 732KB bundle, so the login form could not be
+ * drawn until the browser had also downloaded the map's WebGL renderer, the
+ * flamegraph, the dashboard editor and all ten administration screens — none
+ * of which a person signing in is about to look at, and half of which most
+ * accounts are not allowed to open at all.
+ *
+ * What stays eager is what somebody can land on cold: the shell, the login
+ * screen, the service list behind it, and the not-found page. Everything else
+ * is a `lazy` import behind the shell's Suspense boundary, which shows the
+ * same spinner a slow page already shows while it loads its data.
+ */
+const ServiceMap = lazy(() => import('./routes/ServiceMap').then((m) => ({ default: m.ServiceMap })))
+const Traces = lazy(() => import('./routes/Traces').then((m) => ({ default: m.Traces })))
+const Logs = lazy(() => import('./routes/Logs').then((m) => ({ default: m.Logs })))
+const Metrics = lazy(() => import('./routes/Metrics').then((m) => ({ default: m.Metrics })))
+const Profiles = lazy(() => import('./routes/Profiles').then((m) => ({ default: m.Profiles })))
+const Changes = lazy(() => import('./routes/Changes').then((m) => ({ default: m.Changes })))
+const Alerts = lazy(() => import('./routes/Alerts').then((m) => ({ default: m.Alerts })))
+const SLOs = lazy(() => import('./routes/SLOs').then((m) => ({ default: m.SLOs })))
+const Incidents = lazy(() => import('./routes/Incidents').then((m) => ({ default: m.Incidents })))
+const IncidentDetail = lazy(() => import('./routes/IncidentDetail').then((m) => ({ default: m.IncidentDetail })))
+const TraceDetail = lazy(() => import('./routes/TraceDetail').then((m) => ({ default: m.TraceDetail })))
+const ServiceDetail = lazy(() => import('./routes/ServiceDetail').then((m) => ({ default: m.ServiceDetail })))
+const Setup = lazy(() => import('./routes/Setup').then((m) => ({ default: m.Setup })))
+const Dashboards = lazy(() => import('./dashboard/Dashboards').then((m) => ({ default: m.Dashboards })))
+const DashboardView = lazy(() => import('./dashboard/DashboardView').then((m) => ({ default: m.DashboardView })))
+const DashboardEditor = lazy(() => import('./dashboard/DashboardEditor').then((m) => ({ default: m.DashboardEditor })))
+const Guide = lazy(() => import('./routes/Guide').then((m) => ({ default: m.Guide })))
+const Glossary = lazy(() => import('./routes/Glossary').then((m) => ({ default: m.Glossary })))
+const AcceptInvitation = lazy(() => import('./routes/AcceptInvitation').then((m) => ({ default: m.AcceptInvitation })))
+const AdminLayout = lazy(() => import('./routes/admin/AdminLayout').then((m) => ({ default: m.AdminLayout })))
+const Users = lazy(() => import('./routes/admin/Users').then((m) => ({ default: m.Users })))
+const Invitations = lazy(() => import('./routes/admin/Invitations').then((m) => ({ default: m.Invitations })))
+const Teams = lazy(() => import('./routes/admin/Teams').then((m) => ({ default: m.Teams })))
+const ApiKeys = lazy(() => import('./routes/admin/ApiKeys').then((m) => ({ default: m.ApiKeys })))
+const Registry = lazy(() => import('./routes/admin/Registry').then((m) => ({ default: m.Registry })))
+const Repositories = lazy(() => import('./routes/admin/Repositories').then((m) => ({ default: m.Repositories })))
+const Settings = lazy(() => import('./routes/admin/Settings').then((m) => ({ default: m.Settings })))
+const Audit = lazy(() => import('./routes/admin/Audit').then((m) => ({ default: m.Audit })))
+const AlertRules = lazy(() => import('./routes/admin/AlertRules').then((m) => ({ default: m.AlertRules })))
+const Channels = lazy(() => import('./routes/admin/Channels').then((m) => ({ default: m.Channels })))
 
 export function App() {
   return (
@@ -57,7 +74,16 @@ export function App() {
             <Route path="/login" element={<Login />} />
             {/* Also outside the shell, and for a stronger reason: the visitor has
                 no account yet, so a guard here would be a loop with no exit. */}
-            <Route path="/invitations/:token" element={<AcceptInvitation />} />
+            {/* Its own boundary: it is outside the shell, so there is no
+                Suspense above it to catch the lazy import. */}
+            <Route
+              path="/invitations/:token"
+              element={
+                <Suspense fallback={null}>
+                  <AcceptInvitation />
+                </Suspense>
+              }
+            />
 
             <Route
               element={

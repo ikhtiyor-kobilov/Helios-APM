@@ -37,12 +37,14 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     css: false,
     restoreMocks: true,
-    // Longer than the five seconds Testing Library waits for a query, on
+    // Longer than the fifteen seconds Testing Library waits for a query, on
     // purpose: at the same value the test times out first and reports a
     // timeout instead of the assertion that was still waiting. A render here
-    // is the whole app plus two stubbed requests, and on a loaded machine that
-    // is genuinely slow rather than broken.
-    testTimeout: 20000,
-    hookTimeout: 20000,
+    // is the whole app plus two stubbed requests, and since the routes became
+    // `lazy` imports it is also Vite transforming that route's module while
+    // the workers run in parallel. On a loaded machine that is genuinely slow
+    // rather than broken.
+    testTimeout: 40000,
+    hookTimeout: 40000,
   },
 })
