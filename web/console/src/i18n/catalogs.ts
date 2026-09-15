@@ -395,6 +395,7 @@ const en: Catalog = {
   'map.empty.title': 'No service graph in this window',
   'map.empty.hint':
     'Edges are inferred from matched client and server spans. Widen the window, or check that your services are sending spans.',
+  'map.legend': 'Legend',
   'map.legend.health': 'Health',
   'map.legend.note': 'Node size is call volume; edge width is calls between the pair.',
   'map.fit': 'Fit',
@@ -1796,6 +1797,7 @@ const uz: Catalog = {
   'map.empty.title': 'Bu oynada xizmatlar grafi yo‘q',
   'map.empty.hint':
     'Bog‘lanishlar mos kelgan mijoz va server span’laridan chiqariladi. Oynani kengaytiring yoki xizmatlaringiz span yuborayotganini tekshiring.',
+  'map.legend': 'Izoh',
   'map.legend.health': 'Sog‘lik',
   'map.legend.note':
     'Tugun o‘lchami — chaqiruvlar hajmi; bog‘lanish qalinligi — juftlik orasidagi chaqiruvlar.',
@@ -3207,6 +3209,7 @@ const ru: Catalog = {
   'map.empty.title': 'В этом окне нет графа сервисов',
   'map.empty.hint':
     'Рёбра выводятся из совпавших клиентских и серверных спанов. Расширьте окно или проверьте, что сервисы отправляют спаны.',
+  'map.legend': 'Легенда',
   'map.legend.health': 'Здоровье',
   'map.legend.note': 'Размер узла — объём вызовов; толщина ребра — вызовы между парой.',
   'map.fit': 'Вместить',

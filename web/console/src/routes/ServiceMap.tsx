@@ -13,11 +13,10 @@ import type { NodeMark } from '../map/ServiceMapCanvas'
 import { MapDetail } from '../map/MapDetail'
 import { useOverlays } from '../map/useOverlays'
 import { MapRoster } from '../map/MapRoster'
-import { Select } from '../ui/Select'
-import { EmptyState, ErrorState, Spinner } from '../ui/primitives'
-import { HEALTH_KEY, HEALTH_VAR } from '../lib/health'
+import { MapLegend } from '../map/MapLegend'
+import { SelectField } from '../ui/Field'
 import { useT } from '../i18n/I18nProvider'
-import type { Health } from '../lib/health'
+import { EmptyState, ErrorState, Spinner } from '../ui/primitives'
 import './map.css'
 
 /*
@@ -26,9 +25,21 @@ import './map.css'
  * The selected node lives in the URL, next to the window and the environment,
  * so "the payment service, last hour, production" is one link rather than a
  * set of instructions.
+ *
+ * One toolbar, not three floating panels.
+ *
+ * The legend sat in the top-left of the canvas, the filters in the top-right
+ * and the fit button at the bottom, on the reasoning that a legend explains
+ * the picture and a filter changes it. What that actually produced was three
+ * boxes over a drawing — and the two at the top overlapped, because the
+ * breakpoint meant to keep them apart measured the viewport while the thing
+ * that runs out of width is the stage, which is the viewport minus the detail
+ * panel beside it. At 1440 the legend ran underneath the filters.
+ *
+ * So the controls are one row above the canvas and the legend is a button in
+ * it: the things that change the picture are together, what the picture means
+ * is one click away, and neither can collide with the other.
  */
-
-const LEGEND: Health[] = ['ok', 'warn', 'error', 'critical', 'idle']
 
 export function ServiceMap() {
   const t = useT()
@@ -150,6 +161,46 @@ export function ServiceMap() {
 
   return (
     <div className="map-page">
+      <div className="map-toolbar">
+        <input
+          type="search"
+          className="map-search"
+          value={query}
+          placeholder={t('map.filter.search')}
+          aria-label={t('map.filter.search')}
+          onChange={(event) => setParam('q', event.target.value)}
+        />
+        <label className="map-filter-check">
+          <input
+            type="checkbox"
+            checked={unhealthyOnly}
+            onChange={(event) => setParam('unhealthy', event.target.checked ? '1' : '')}
+          />
+          {t('map.filter.unhealthy')}
+        </label>
+        <SelectField
+          label={t('map.filter.colour')}
+          value={colorMode}
+          onChange={(value) => setParam('colour', value === 'change' ? 'change' : '')}
+          options={[
+            { value: 'health', label: t('map.filter.colour.health') },
+            { value: 'change', label: t('map.filter.colour.change') },
+          ]}
+        />
+
+        {/* `token`, not `t`: `t` is the translate function in this scope. */}
+        <button type="button" className="button" onClick={() => setFitToken((token) => token + 1)}>
+          {t('map.fit')}
+        </button>
+        <MapLegend />
+
+        {topology.data && model && model.order.length !== topology.data.nodes.length && (
+          <span className="map-hint">
+            {t('map.filter.hidden', { shown: model.order.length, total: topology.data.nodes.length })}
+          </span>
+        )}
+      </div>
+
       <div className="map-stage">
         {topology.loading ? (
           <Spinner label={t('map.loading')} />
@@ -170,57 +221,6 @@ export function ServiceMap() {
           />
         )}
 
-        <div className="map-overlay map-legend">
-          <span className="map-overlay-title">{t('map.legend.health')}</span>
-          {LEGEND.map((health) => (
-            <span key={health} className="legend-item">
-              <i className="legend-swatch" style={{ background: HEALTH_VAR[health] }} />
-              {t(HEALTH_KEY[health])}
-            </span>
-          ))}
-          <span className="legend-note">{t('map.legend.note')}</span>
-          <span className="legend-note">{t('map.legend.marks')}</span>
-        </div>
-
-        <div className="map-overlay map-filters">
-          <input
-            type="search"
-            value={query}
-            placeholder={t('map.filter.search')}
-            aria-label={t('map.filter.search')}
-            onChange={(event) => setParam('q', event.target.value)}
-          />
-          <label className="map-filter-check">
-            <input
-              type="checkbox"
-              checked={unhealthyOnly}
-              onChange={(event) => setParam('unhealthy', event.target.checked ? '1' : '')}
-            />
-            {t('map.filter.unhealthy')}
-          </label>
-          <Select
-            label={t('map.filter.colour')}
-            value={colorMode}
-            onChange={(value) => setParam('colour', value === 'change' ? 'change' : '')}
-            options={[
-              { value: 'health', label: t('map.filter.colour.health') },
-              { value: 'change', label: t('map.filter.colour.change') },
-            ]}
-          />
-          {topology.data && model && model.order.length !== topology.data.nodes.length && (
-            <span className="map-hint">
-              {t('map.filter.hidden', { shown: model.order.length, total: topology.data.nodes.length })}
-            </span>
-          )}
-        </div>
-
-        <div className="map-overlay map-controls">
-          {/* `token`, not `t`: `t` is the translate function in this scope now. */}
-          <button type="button" className="button" onClick={() => setFitToken((token) => token + 1)}>
-            {t('map.fit')}
-          </button>
-          <span className="map-hint">{t('map.hint')}</span>
-        </div>
       </div>
 
       <aside className="map-detail">

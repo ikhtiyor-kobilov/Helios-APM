@@ -1,17 +1,99 @@
 /*
  * The map takes the whole pane: a graph in a card is a graph you cannot read.
- * Controls float over it rather than stealing height from it.
+ *
+ * The controls used to float over it — a legend in one corner, the filters in
+ * another, the fit button in a third — on the reasoning that a toolbar steals
+ * height from the drawing. It steals 44px. What three floating panels cost is
+ * a drawing with three panels on it, and at 1440 two of them overlapped: the
+ * breakpoint meant to keep them apart measured the viewport, and the box that
+ * runs out of width is the stage, which is the viewport minus the 320px detail
+ * panel beside it.
  */
 
 .map-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;
-  gap: var(--sp-4);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas:
+    'toolbar detail'
+    'stage detail';
+  gap: var(--sp-3) var(--sp-4);
   flex: 1 1 auto;
   min-height: 0;
 }
 
+/* One row, and it wraps rather than scrolls: a control that has gone off the
+   side of a toolbar is a control nobody finds. */
+.map-toolbar {
+  grid-area: toolbar;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+/* Wide enough for a service name, and allowed to give the width back when the
+   row wraps. */
+.map-search {
+  flex: 0 1 220px;
+  min-width: 0;
+}
+
+/* The legend's button keeps its popover anchored to itself. */
+.map-legend {
+  position: relative;
+}
+
+.map-legend-panel {
+  position: absolute;
+  top: calc(100% + var(--sp-1));
+  left: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  width: 300px;
+  max-width: calc(100vw - 2 * var(--sp-3));
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-pop);
+  font-size: var(--text-xs);
+  color: var(--fg-muted);
+}
+
+.map-legend-title {
+  margin: 0;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--fg-faint);
+}
+
+.map-legend-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.map-legend-list li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.map-legend-note {
+  margin: 0;
+  line-height: 1.5;
+  color: var(--fg-faint);
+}
+
 .map-stage {
+  grid-area: stage;
   position: relative;
   min-height: 420px;
   border: 1px solid var(--line);
@@ -67,76 +149,9 @@
   color: var(--fg-faint);
 }
 
-.map-overlay {
-  position: absolute;
-  z-index: 2;
-  display: flex;
-  gap: var(--sp-3);
-  align-items: center;
-  padding: var(--sp-2) var(--sp-3);
-  background: color-mix(in srgb, var(--bg-panel) 88%, transparent);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  backdrop-filter: blur(6px);
+.map-hint {
   font-size: var(--text-xs);
-  color: var(--fg-muted);
-  pointer-events: none;
-}
-
-.map-legend {
-  left: var(--sp-3);
-  top: var(--sp-3);
-  flex-wrap: wrap;
-  max-width: min(560px, calc(100% - var(--sp-6)));
-}
-
-.map-overlay-title {
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
   color: var(--fg-faint);
-}
-
-.legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.legend-swatch {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-
-.legend-note {
-  color: var(--fg-faint);
-  border-left: 1px solid var(--line);
-  padding-left: var(--sp-3);
-}
-
-.map-controls {
-  left: var(--sp-3);
-  bottom: var(--sp-3);
-  pointer-events: auto;
-}
-
-/* Top right, opposite the legend: the legend explains the picture and this
-   changes it, and putting them in one bar makes a reader test every control
-   before finding out which is which. */
-.map-filters {
-  right: var(--sp-3);
-  top: var(--sp-3);
-  pointer-events: auto;
-  flex-wrap: wrap;
-  gap: var(--sp-2);
-  max-width: min(520px, calc(100% - var(--sp-6)));
-}
-
-/* Sized only. The element itself is painted by global.css, which is the one
-   place a control's appearance is allowed to be decided. */
-.map-filters input[type='search'] {
-  width: 150px;
-  min-width: 0;
 }
 
 .map-filter-check {
@@ -145,29 +160,33 @@
   gap: 6px;
   white-space: nowrap;
   cursor: pointer;
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
 }
 
-/* Below this the two overlays would overlap in the corner they share. */
-@media (max-width: 700px) {
-  .map-filters {
-    position: static;
-    max-width: none;
-    border-radius: 0;
-    border-width: 0 0 1px;
-  }
-
-  .map-stage {
-    flex-direction: column;
-  }
+.legend-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
 }
 
-.map-hint {
-  color: var(--fg-faint);
+/* The detail panel goes under the map rather than beside it, and the toolbar
+   keeps the full width it already had. */
+@media (max-width: 900px) {
+  .map-page {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'toolbar'
+      'stage'
+      'detail';
+    grid-template-rows: auto minmax(320px, 1fr) auto;
+  }
 }
 
 /* --- detail panel --------------------------------------------------------- */
 
 .map-detail {
+  grid-area: detail;
   display: flex;
   flex-direction: column;
   gap: var(--sp-4);
