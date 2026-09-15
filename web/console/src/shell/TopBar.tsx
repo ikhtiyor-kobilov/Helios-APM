@@ -8,11 +8,20 @@ import { formatClock } from '../lib/format'
 import { useI18n } from '../i18n/I18nProvider'
 import { Select } from '../ui/Select'
 import { SavedViews } from './SavedViews'
-import { LOCALE_NAMES } from '../i18n/i18n'
-import type { Locale } from '../i18n/i18n'
+import { AccountMenu } from './AccountMenu'
+
+/*
+ * What is on the screen, and nothing else.
+ *
+ * This bar carried thirteen things and at 1440 the refresh button was already
+ * wrapping onto a second line. The five that are not about the current view —
+ * the language, the build, the email, the role and the way out — moved into
+ * the account menu at the end of it. What is left answers one question: what
+ * am I looking at, and are the numbers still arriving.
+ */
 
 export function TopBar() {
-  const { t, locale, setLocale, locales } = useI18n()
+  const { t } = useI18n()
   /* Each control prints its name beside itself, so the control points at that
      text instead of carrying a second copy in an aria-label: a screen reader
      given both reads "Environment" and then "Environment combobox". */
@@ -99,22 +108,6 @@ export function TopBar() {
           />
         </div>
 
-        {/* The language sits with the window and the environment because it is
-            the same kind of control: it changes how everything on every page
-            reads, not what this page is showing. */}
-        <div className="control">
-          <span className="control-label" id={`${labelID}-locale`}>
-            {t('shell.language')}
-          </span>
-          <Select
-            label={t('shell.language')}
-            labelledBy={`${labelID}-locale`}
-            value={locale}
-            onChange={(next) => setLocale(next as Locale)}
-            options={locales.map((code) => ({ value: code, label: LOCALE_NAMES[code] }))}
-          />
-        </div>
-
         <button
           type="button"
           className="button"
@@ -152,26 +145,15 @@ export function TopBar() {
           role="img"
           aria-label={reachable ? t('shell.api.reachable') : t('shell.api.unreachable')}
         />
-        {version && <span className="topbar-version">{version}</span>}
-
-        {principal && principal.auth_enabled && (
-          <div className="topbar-user">
-            <span className="topbar-email" title={principal.user.email}>
-              {principal.user.display_name || principal.user.email}
-            </span>
-            <span className="role-badge">{principal.user.role}</span>
-            <button
-              type="button"
-              className="button"
-              onClick={() => {
-                void logout().then(() => navigate('/login', { replace: true }))
-              }}
-            >
-              {t('shell.signOut')}
-            </button>
-          </div>
-        )}
       </div>
+
+      <AccountMenu
+        principal={principal}
+        version={version}
+        onSignOut={() => {
+          void logout().then(() => navigate('/login', { replace: true }))
+        }}
+      />
     </header>
   )
 }

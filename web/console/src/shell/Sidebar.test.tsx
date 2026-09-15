@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest'
+
+import { NAV_GROUPS, visibleGroups } from './Sidebar'
+
+const all = () => true
+const none = () => false
+
+function links(groups: ReturnType<typeof visibleGroups>): string[] {
+  return groups.flatMap((group) => group.items.map((item) => item.to))
+}
+
+describe('the navigation rail', () => {
+  /*
+   * The rail was fourteen links in one column, which is a list that can only
+   * be used by somebody who has already learnt it. These say the grouping is
+   * the grouping and not an arbitrary reordering: the four ways of asking why
+   * a service is slow belong together, and what shipped belongs with them
+   * rather than eight links away from the traces it explains.
+   */
+  it('puts the four readings of one system in one group, with the change log', () => {
+    const investigate = NAV_GROUPS.find((group) => group.labelKey === 'nav.group.investigate')
+    expect(investigate?.items.map((item) => item.to)).toEqual([
+      '/traces',
+      '/logs',
+      '/metrics',
+      '/profiles',
+      '/changes',
+    ])
+  })
+
+  it('keeps every link it had', () => {
+    expect(links(visibleGroups(NAV_GROUPS, all, undefined)).sort()).toEqual(
+      [
+        '/',
+        '/admin',
+        '/alerts',
+        '/changes',
+        '/dashboards',
+        '/guide',
+        '/incidents',
+        '/logs',
+        '/map',
+        '/metrics',
+        '/profiles',
+        '/setup',
+        '/slos',
+        '/traces',
+      ].sort(),
+    )
+  })
+
+  it('names every group and every link from the catalogue', () => {
+    for (const group of NAV_GROUPS) {
+      if (group.labelKey !== undefined) expect(group.labelKey).toMatch(/^nav\./)
+      for (const item of group.items) expect(item.labelKey).toMatch(/^nav\./)
+    }
+  })
+
+  it('drops what this principal may not read', () => {
+    const shown = links(visibleGroups(NAV_GROUPS, none, undefined))
+    expect(shown).not.toContain('/admin')
+    expect(shown).not.toContain('/alerts')
+    expect(shown).not.toContain('/incidents')
+    expect(shown).not.toContain('/slos')
+    // And what needs no permission is still there.
+    expect(shown).toContain('/')
+    expect(shown).toContain('/traces')
+  })
+
+  /*
+   * A group that has lost every link it had must not leave its heading
+   * standing over nothing: an "Respond" with no rows under it reads as a rail
+   * that failed to load.
+   */
+  it('takes the heading away with the last link under it', () => {
+    const groups = visibleGroups(NAV_GROUPS, none, undefined)
+    expect(groups.map((group) => group.labelKey)).not.toContain('nav.group.respond')
+  })
+
+  it('offers no pillar this instance does not store', () => {
+    const shown = links(
+      visibleGroups(NAV_GROUPS, all, { logs: true, metrics: false, profiles: false }),
+    )
+    expect(shown).toContain('/logs')
+    expect(shown).not.toContain('/metrics')
+    expect(shown).not.toContain('/profiles')
+  })
+
+  // An older API does not report them at all, and hiding a working view is
+  // worse than offering one that turns out to be empty.
+  it('assumes every pillar when the API does not say', () => {
+    const shown = links(visibleGroups(NAV_GROUPS, all, undefined))
+    expect(shown).toContain('/logs')
+    expect(shown).toContain('/metrics')
+    expect(shown).toContain('/profiles')
+  })
+})
