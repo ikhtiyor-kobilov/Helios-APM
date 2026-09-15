@@ -84,4 +84,48 @@ describe('the metric explorer', () => {
 
     await waitFor(() => expect(urls.some((url) => url.includes('q=cpu'))).toBe(true))
   })
+
+  /*
+   * The aggregation is the one control here somebody can set wrong without the
+   * chart looking wrong: a maximum and an average over the same bucket are
+   * both plausible pictures of a metric and only one of them answers the
+   * question being asked. A native `<option>` could carry only its own name,
+   * so this page offered "Average / Maximum / Minimum / Sum" and no way to
+   * find out what that meant.
+   */
+  it('says what each aggregation does to the samples', async () => {
+    const user = userEvent.setup()
+    stubMetrics()
+    render(
+      <MemoryRouter initialEntries={['/metrics?name=process.cpu.seconds']}>
+        <QueryProvider>
+          <Metrics />
+        </QueryProvider>
+      </MemoryRouter>,
+    )
+
+    await user.click(await screen.findByRole('combobox', { name: 'Aggregation' }))
+
+    expect(screen.getByRole('option', { name: /Average/ })).toHaveTextContent(
+      'the mean of the samples in each bucket',
+    )
+    expect(screen.getByRole('option', { name: /Maximum/ })).toHaveTextContent('spikes survive')
+  })
+
+  it('offers a break-down that says what breaking down does', async () => {
+    const user = userEvent.setup()
+    stubMetrics()
+    render(
+      <MemoryRouter initialEntries={['/metrics?name=process.cpu.seconds']}>
+        <QueryProvider>
+          <Metrics />
+        </QueryProvider>
+      </MemoryRouter>,
+    )
+
+    await user.click(await screen.findByRole('combobox', { name: 'Break down by' }))
+    expect(screen.getByRole('option', { name: /Nothing/ })).toHaveTextContent(
+      'every series in one line',
+    )
+  })
 })

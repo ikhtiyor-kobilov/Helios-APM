@@ -1,12 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 
 import { AuthProvider } from '../auth/AuthProvider'
 import { QueryProvider } from '../state/query'
-import { Profiles } from './Profiles'
-import { pickOption } from '../test/select'
+import { explain, Profiles } from './Profiles'
+import { optionLabels, pickOption } from '../test/select'
 
 /*
  * The profile page, through what it is for: choosing a measurement that
@@ -123,8 +122,9 @@ describe('Profiles', () => {
     const picker = await screen.findByRole('combobox', { name: 'Profile' })
     await waitFor(() => expect(picker).toHaveTextContent('cpu'))
 
-    await userEvent.click(picker)
-    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['cpu', 'heap'])
+    // The names alone: each option carries a second line saying what that
+    // profile is, so its text content is the name plus the explanation.
+    expect(await optionLabels('Profile')).toEqual(['cpu', 'heap'])
   })
 
   it('re-picks a measurement the chosen profile type does not carry', async () => {
@@ -135,7 +135,7 @@ describe('Profiles', () => {
     const profile = await screen.findByRole('combobox', { name: 'Profile' })
     await waitFor(() => expect(profile).toHaveTextContent('cpu'))
 
-    await pickOption('Profile', 'heap')
+    await pickOption('Profile', /^heap/)
 
     // "samples" belongs to the CPU profile; heap carries neither, so the page
     // must move to one of heap's own rather than ask for a combination that
@@ -156,5 +156,27 @@ describe('Profiles', () => {
     const table = await screen.findByRole('table')
     expect(within(table).getByText('encodeJSON')).toBeInTheDocument()
     expect(urls.filter((url) => url.includes('/profiles/flamegraph')).length).toBe(1)
+  })
+})
+
+/*
+ * pprof's own vocabulary, explained.
+ *
+ * `alloc_space` and `inuse_space` are one character apart and mean "everything
+ * this process has ever allocated" and "what it is holding right now" — the
+ * page used to print both raw and let the reader work it out. The allow-list
+ * is the part worth a test: a `t()` on whatever name arrived would put
+ * `profiles.type.sampled_cpu.hint` on the screen the first time an exporter
+ * sent one of its own.
+ */
+describe('explain', () => {
+  const t = (key: string) => (key === 'profiles.type.heap.hint' ? 'what it holds' : key)
+
+  it('explains a name it knows', () => {
+    expect(explain(t, ['heap'], 'type', 'heap')).toBe('what it holds')
+  })
+
+  it('says nothing about a name it does not', () => {
+    expect(explain(t, ['heap'], 'type', 'sampled_cpu')).toBeUndefined()
   })
 })

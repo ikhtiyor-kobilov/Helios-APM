@@ -166,19 +166,36 @@ describe('the deploy timeline', () => {
     expect(screen.getByRole('link', { name: 'pull request' })).toHaveAttribute('rel', 'noreferrer noopener')
   })
 
+  /*
+   * The filters were a titled panel wrapping one row of buttons, above a
+   * titled panel wrapping the list — so a window with no deploys in it read as
+   * two empty things rather than one. The row is a named group now and the
+   * page has one panel.
+   */
+  it('offers its filters as a row rather than as a panel of their own', async () => {
+    stubApi()
+    renderChanges()
+
+    const filters = await screen.findByRole('group', { name: 'What kind of change to show' })
+    expect(within(filters).getByRole('button', { name: 'Everything' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Filter' })).not.toBeInTheDocument()
+  })
+
   it('puts the kind filter in the URL and asks the API for it', async () => {
     const user = userEvent.setup()
     const urls = stubApi()
     renderChanges()
 
-    await waitFor(() => expect(screen.getByRole('button', { name: 'deploy' })).toBeInTheDocument())
-    await user.click(screen.getByRole('button', { name: 'deploy' }))
+    // "Deploy", not `deploy`: the kinds are the API's identifiers and the
+    // buttons are words, in whatever language the console is being read in.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Deploy' })).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: 'Deploy' }))
 
     await waitFor(() => expect(urls.some((url) => url.includes('kind=deploy'))).toBe(true))
-    expect(screen.getByRole('button', { name: 'deploy' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Deploy' })).toHaveAttribute('aria-pressed', 'true')
 
     // Clicking it again is how an operator gets back to everything.
-    await user.click(screen.getByRole('button', { name: 'deploy' }))
+    await user.click(screen.getByRole('button', { name: 'Deploy' }))
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Everything' })).toHaveAttribute('aria-pressed', 'true'),
     )

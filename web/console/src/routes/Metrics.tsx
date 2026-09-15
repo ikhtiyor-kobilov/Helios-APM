@@ -40,6 +40,11 @@ const LINE_COLORS = [
    language happened to load first. */
 const AGGREGATIONS = ['avg', 'max', 'min', 'sum', 'quantile']
 
+/* The quantiles worth offering, and what each of them is a claim about. A
+   `<option>` could carry only its own name, so p50 and p99 arrived on this
+   page as four numbers with no way to tell what picking one meant. */
+const QUANTILES = ['0.5', '0.9', '0.95', '0.99']
+
 export function Metrics() {
   const t = useT()
   const resolveWindow = useWindowResolver()
@@ -134,7 +139,12 @@ export function Metrics() {
       <PageHeader title={t('metrics.title')} meta={t('metrics.meta')} />
 
       <div className="metric-layout">
-        <Panel title={t('metrics.title')}>
+        {/* Not "Metrics" again — that is the page's own title directly
+            above it. This says what the rail is for. */}
+        <Panel
+          title={t('metrics.picker')}
+          subtitle={metricNames.length > 0 ? t('metrics.picker.count', { count: String(metricNames.length) }) : undefined}
+        >
           {/* The name is an aria-label rather than a visible one: the box is
               directly under the panel's own heading in a narrow rail, and a
               second line of label there explains less than it costs. A
@@ -206,6 +216,10 @@ export function Metrics() {
                     options={AGGREGATIONS.map((option) => ({
                       value: option,
                       label: t(`metrics.agg.${option}`),
+                      // What the aggregation actually does to the samples in a
+                      // bucket. It is the one control on this page somebody can
+                      // set wrong without the chart looking wrong.
+                      hint: t(`metrics.agg.${option}.hint`),
                     }))}
                   />
 
@@ -216,9 +230,10 @@ export function Metrics() {
                       label={t('metrics.quantile')}
                       value={String(quantile)}
                       onChange={(value) => setParam('quantile', value)}
-                      options={['0.5', '0.9', '0.95', '0.99'].map((level) => ({
+                      options={QUANTILES.map((level) => ({
                         value: level,
                         label: `p${level.slice(2)}`,
+                        hint: t(`metrics.quantile.${level.slice(2)}.hint`),
                       }))}
                     />
                   )}
@@ -230,8 +245,12 @@ export function Metrics() {
                     value={groupBy}
                     onChange={(value) => setParam('group_by', value)}
                     options={[
-                      { value: '', label: t('metrics.groupBy.none') },
-                      ...groupKeys.map((key) => ({ value: key, label: key })),
+                      { value: '', label: t('metrics.groupBy.none'), hint: t('metrics.groupBy.none.hint') },
+                      ...groupKeys.map((key) => ({
+                        value: key,
+                        label: key,
+                        hint: t('metrics.groupBy.hint'),
+                      })),
                     ]}
                   />
                 </div>
