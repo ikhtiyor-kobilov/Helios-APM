@@ -159,6 +159,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		directory     auth.Directory
 		auditSink     auth.AuditSink
 		registry      api.Registry
+		provisioned   api.Provisioned
 		settings      api.Settings
 		ingestEvents  api.IngestEvents
 		// alerts and notifier are interfaces, assigned only when the control
@@ -203,6 +204,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		identity := postgres.NewIdentityStore(pgClient)
 		directory = identity
 		registry = postgres.NewRegistryStore(pgClient)
+		provisioned = postgres.NewProvisionStore(pgClient)
 		settings = postgres.NewSettingsStore(pgClient)
 		ingestEvents = postgres.NewIngestStore(pgClient)
 		alertStore = postgres.NewAlertStore(pgClient)
@@ -353,8 +355,10 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		// Retention and Purge are the two writes the API makes to the span
 		// store, so both are handed the same Queries the reads go through
 		// rather than a second connection nobody would think to configure.
-		Retention:    queries,
-		Purge:        queries,
+		Retention: queries,
+		Purge:     queries,
+		// What discovery wrote for a service goes when the service is purged.
+		Provisioned:  provisioned,
 		IngestEvents: ingestEvents,
 		Alerts:       alerts,
 		Incidents:    apiIncidents(incidentStore),

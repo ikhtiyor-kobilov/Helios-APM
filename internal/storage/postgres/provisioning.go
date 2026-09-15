@@ -117,3 +117,31 @@ WHERE service_name = $1 AND deployment_env = $2 AND provisioned_at IS NULL`,
 	}
 	return nil
 }
+
+// DeleteAutomatic removes what HELIOS wrote for a service itself.
+//
+// Only the automatic rows: a rule or objective a person wrote about this
+// service is their work, and a purge is not a reason to delete it without
+// being asked. The service's registry row is already gone by the time this
+// runs, so the next sighting under the same name provisions a fresh set —
+// which is the right answer, because a purged service that comes back is a new
+// service as far as this instance is concerned.
+func (s *ProvisionStore) DeleteAutomatic(ctx context.Context, service, environment string) (int, int, error) {
+	ref := auth.ServiceRef{Name: service, Environment: environment}.Normalized()
+
+	rules, err := s.client.Pool.Exec(ctx, `
+DELETE FROM alert_rules
+WHERE service_name = $1 AND deployment_env = $2 AND origin = 'automatic'`, ref.Name, ref.Environment)
+	if err != nil {
+		return 0, 0, fmt.Errorf("delete automatic rules for %s: %w", ref.Name, err)
+	}
+
+	objectives, err := s.client.Pool.Exec(ctx, `
+DELETE FROM slo_definitions
+WHERE service_name = $1 AND deployment_env = $2 AND origin = 'automatic'`, ref.Name, ref.Environment)
+	if err != nil {
+		return int(rules.RowsAffected()), 0, fmt.Errorf("delete automatic objectives for %s: %w", ref.Name, err)
+	}
+
+	return int(rules.RowsAffected()), int(objectives.RowsAffected()), nil
+}

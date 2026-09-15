@@ -338,14 +338,27 @@ func TestRegistry_PurgeNeedsAnAdminARetirementAndTheName(t *testing.T) {
 		t.Fatalf("purge = %d, body = %s", rec.Code, rec.Body)
 	}
 	var result struct {
-		Service string   `json:"service"`
-		Purged  []string `json:"purged"`
+		Service           string   `json:"service"`
+		Purged            []string `json:"purged"`
+		RemovedRules      int      `json:"removed_rules"`
+		RemovedObjectives int      `json:"removed_objectives"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if result.Service != "checkout" || len(result.Purged) == 0 {
 		t.Fatalf("purge reported %+v, want the tables it cleared", result)
+	}
+
+	// What HELIOS wrote for this service goes with it. A rule watching a name
+	// nothing can ever report under again is the registry disagreeing with
+	// itself, and the operator never asked for the rule in the first place.
+	if got := h.provisioned.calls; len(got) != 1 || got[0] != "checkout|production" {
+		t.Fatalf("automatic rules were removed for %v, want [checkout|production]", got)
+	}
+	if result.RemovedRules != 3 || result.RemovedObjectives != 1 {
+		t.Errorf("purge reported %d rules and %d objectives removed, want 3 and 1",
+			result.RemovedRules, result.RemovedObjectives)
 	}
 
 	// The row itself is gone, not flagged: a purged service is a service this
