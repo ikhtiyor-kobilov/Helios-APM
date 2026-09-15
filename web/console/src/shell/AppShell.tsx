@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { Outlet, useLocation } from 'react-router'
 
 import { CommandPalette } from './CommandPalette'
@@ -6,6 +7,7 @@ import { Tour } from './Tour'
 import { SkipLink } from './SkipLink'
 import { TopBar } from './TopBar'
 import { ErrorBoundary } from '../ui/ErrorBoundary'
+import { Spinner } from '../ui/primitives'
 import './shell.css'
 
 export function AppShell() {
@@ -33,7 +35,15 @@ export function AppShell() {
             resets it, because a boundary that stays caught across a navigation
             would blank every page after the first one. */}
         <ErrorBoundary resetKey={pathname}>
-          <Outlet />
+          {/* Inside the shell, not around it: every page but the first is a
+              lazy import now, and a fallback that replaced the rail and the
+              top bar would make each first visit to a page look like a reload.
+              The spinner is the one a slow page already shows while it fetches
+              its data, so a slow network and a slow query look the same — which
+              they are, to the person waiting. */}
+          <Suspense fallback={<Spinner />}>
+            <Outlet />
+          </Suspense>
         </ErrorBoundary>
       </main>
     </div>
