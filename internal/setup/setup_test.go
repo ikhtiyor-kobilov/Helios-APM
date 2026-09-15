@@ -95,7 +95,13 @@ func TestRenderSubstitutesTheInstanceAndTheKey(t *testing.T) {
 				t.Errorf("%s does not name the service", target.ID)
 			}
 			if len(out.Notes) == 0 {
-				t.Errorf("%s has no notes: the three things that go wrong for everyone are shared, so every target has some", target.ID)
+				t.Errorf("%s has no notes: the things that go wrong for everyone are shared, so every target has some", target.ID)
+			}
+			// Without peer.service every database in the estate collapses into
+			// one node named after its engine. It is the one piece of advice
+			// that changes what the map is a map of, so no target may omit it.
+			if !strings.Contains(strings.Join(out.Notes, "\n"), "peer.service") {
+				t.Errorf("%s never mentions peer.service: its databases will all be drawn as one node", target.ID)
 			}
 		})
 	}
