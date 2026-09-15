@@ -296,26 +296,6 @@
   color: var(--warn);
 }
 
-/* The one button in the console that deletes something irreversibly. It is
-   outlined rather than filled: a solid red button in a row of six is the most
-   prominent thing on the screen, which is the opposite of what a purge should
-   be. */
-.button-danger {
-  border-color: color-mix(in srgb, var(--error) 40%, transparent);
-  color: var(--error);
-}
-
-.button-danger:hover:not(:disabled) {
-  border-color: var(--error);
-  background: color-mix(in srgb, var(--error) 12%, transparent);
-  color: var(--error);
-}
-
-.button-danger:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
 /* The confirmation. Same geometry as the tour card — one dialog shape in the
    console, not two — but it is its own rule rather than a shared class, because
    the tour's stylesheet is loaded with the shell and this one with the admin

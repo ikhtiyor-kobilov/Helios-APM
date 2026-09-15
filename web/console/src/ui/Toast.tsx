@@ -1,0 +1,123 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+
+import { useT } from '../i18n/I18nProvider'
+import './Toast.css'
+
+/*
+ * What the console says when an action has landed.
+ *
+ * Before this, every page that could change something kept its own `notice`
+ * and `error` string and printed them at the top of its panel. That works
+ * while the panel is what somebody is looking at, and stops working the moment
+ * it is not: a retention change confirmed above a table that has been scrolled
+ * past is a confirmation nobody sees, and a row-level failure in a twenty-row
+ * registry was announced a screenful away from the row that caused it.
+ *
+ * So the answer moves to a fixed corner and comes with the two things a
+ * message about an action needs — a way to leave, and a way to stay.
+ *
+ * What does NOT belong here is a view that failed to load. That belongs in the
+ * space the view would have filled, with the retry beside it: a toast over an
+ * empty panel says the panel is fine and something else went wrong.
+ */
+
+type Tone = 'ok' | 'error'
+
+interface Toast {
+  id: number
+  tone: Tone
+  message: string
+}
+
+export interface ToastApi {
+  /** Something worked. Reads itself out politely and leaves on its own. */
+  ok: (message: string) => void
+  /** Something did not. Interrupts, and waits to be dismissed. */
+  error: (message: string) => void
+}
+
+/** How long a confirmation stays. Long enough to read a sentence twice,
+ *  short enough not to still be there at the next thing. */
+const DISMISS_MS = 6000
+
+/** Past this the column is taller than the failures are useful. The oldest go
+ *  first: in a run of them the newest is the one being worked on. */
+const MAX = 4
+
+const ToastContext = createContext<ToastApi | null>(null)
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const t = useT()
+  const [toasts, setToasts] = useState<Toast[]>([])
+  // A ref rather than the array's length: two messages raised in the same tick
+  // would otherwise be handed the same id and React would draw one of them.
+  const nextID = useRef(1)
+
+  const dismiss = useCallback((id: number) => {
+    setToasts((current) => current.filter((toast) => toast.id !== id))
+  }, [])
+
+  const push = useCallback((tone: Tone, message: string) => {
+    const id = nextID.current
+    nextID.current += 1
+    setToasts((current) => [...current, { id, tone, message }].slice(-MAX))
+  }, [])
+
+  const api = useMemo<ToastApi>(
+    () => ({
+      ok: (message) => push('ok', message),
+      error: (message) => push('error', message),
+    }),
+    [push],
+  )
+
+  return (
+    <ToastContext.Provider value={api}>
+      {children}
+      {/* Rendered even when empty, so a screen reader has the live region
+          mounted before the first message arrives. A region created and filled
+          in the same frame is announced by roughly half the readers in use. */}
+      <div className="toasts" role="region" aria-label={t('toast.region')}>
+        {toasts.map((toast) => (
+          <ToastRow key={toast.id} toast={toast} onDismiss={() => dismiss(toast.id)} />
+        ))}
+      </div>
+    </ToastContext.Provider>
+  )
+}
+
+function ToastRow({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }) {
+  const t = useT()
+
+  useEffect(() => {
+    if (toast.tone === 'error') return
+    const timer = setTimeout(onDismiss, DISMISS_MS)
+    return () => clearTimeout(timer)
+  }, [toast.tone, onDismiss])
+
+  return (
+    <div
+      className={`toast toast-${toast.tone}`}
+      /* `alert` is assertive and interrupts; `status` waits for a gap. A
+         success message that cuts into what a reader is already hearing is
+         worse than one that arrives a sentence late. */
+      role={toast.tone === 'error' ? 'alert' : 'status'}
+    >
+      <span className="toast-message">{toast.message}</span>
+      <button type="button" className="toast-dismiss" onClick={onDismiss}>
+        <span className="visually-hidden">{t('toast.dismiss')}</span>
+        <svg viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M3 3l6 6M9 3l-6 6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        </svg>
+      </button>
+    </div>
+  )
+}
+
+/** The one that does nothing, for a component mounted without a provider. */
+const SILENT: ToastApi = { ok: () => {}, error: () => {} }
+
+export function useToast(): ToastApi {
+  return useContext(ToastContext) ?? SILENT
+}

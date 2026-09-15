@@ -389,7 +389,7 @@ export function AlertRules() {
               <th scope="col">{t('rules.column.kind')}</th>
               <th scope="col">{t('rules.column.target')}</th>
               <th scope="col">{t('rules.column.condition')}</th>
-              <th scope="col">For</th>
+              <th scope="col">{t('rules.column.for')}</th>
               <th scope="col">{t('rules.column.channels')}</th>
               <th scope="col">{t('rules.column.lastDay')}</th>
               <th scope="col">

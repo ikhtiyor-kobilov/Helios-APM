@@ -5,6 +5,8 @@ import { ApiError, createApiKey, getApiKeys, revokeApiKey } from '../../lib/api'
 import type { ApiKey } from '../../lib/api'
 import './admin.css'
 import { useT } from '../../i18n/I18nProvider'
+import { useConfirm } from '../../ui/Confirm'
+import { useToast } from '../../ui/Toast'
 import { Select } from '../../ui/Select'
 
 /*
@@ -19,6 +21,8 @@ const SCOPES = ['ingest', 'read', 'write', 'admin'] as const
 
 export function ApiKeys() {
   const t = useT()
+  const confirm = useConfirm()
+  const toast = useToast()
   const [keys, setKeys] = useState<ApiKey[]>([])
   const [error, setError] = useState<string | null>(null)
   const [secret, setSecret] = useState<string | null>(null)
@@ -74,16 +78,23 @@ export function ApiKeys() {
     const parts: string[] = []
     if (key.quota_rps) parts.push(`${key.quota_rps}/s`)
     if (key.quota_bytes_per_minute) parts.push(`${Math.round(key.quota_bytes_per_minute / 1024)} KiB/min`)
-    return parts.length ? parts.join(', ') : 'unlimited'
+    return parts.length ? parts.join(', ') : t('keys.unlimited')
   }
 
   async function revoke(key: ApiKey) {
-    if (!window.confirm(`Revoke ${key.name}? Anything using it stops working immediately.`)) return
+    const yes = await confirm({
+      title: t('keys.revoke.title', { key: key.name }),
+      body: t('keys.revoke.body'),
+      confirmLabel: t('keys.revoke.confirm'),
+      tone: 'danger',
+    })
+    if (!yes) return
     try {
       await revokeApiKey(key.id)
       await load()
+      toast.ok(t('keys.revoked', { key: key.name }))
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : t('keys.error.revoke'))
+      toast.error(failure instanceof ApiError ? failure.message : t('keys.error.revoke'))
     }
   }
 

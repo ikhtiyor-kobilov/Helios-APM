@@ -57,6 +57,22 @@ button {
   cursor: pointer;
 }
 
+/* Read by a screen reader, not by an eye. Six pages use this and only one of
+   them ever imported the stylesheet it used to live in (routes/alerts.css);
+   the bundler happened to put every route's CSS in one file, so a label that
+   should have been printed in full across half the admin screens was not.
+   A utility belongs where every page already has it. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* --- form controls --------------------------------------------------------
  *
  * Styled by element rather than by class, and that is the point. The console
