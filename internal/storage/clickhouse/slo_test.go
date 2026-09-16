@@ -213,3 +213,17 @@ func TestBuildSLIQueries_ATransactionLatencyObjectiveUsesTheSameLadder(t *testin
 		t.Errorf("the rung is not read from the transaction ladder:\n%s", sql)
 	}
 }
+
+func TestGoodExpression_IsAlwaysTheSameTypeToScan(t *testing.T) {
+	// Availability counts a difference of sums, which comes back as Int64;
+	// latency reads a merged ladder element, which comes back as Float64. The
+	// row is scanned once, into one of them, so both are cast in SQL. Without
+	// it an availability budget failed on every evaluator tick and the
+	// objective silently had no number at all.
+	for _, kind := range []slo.Kind{slo.KindAvailability, slo.KindLatency} {
+		expression := goodExpression(SLIFilter{Kind: kind})
+		if !strings.HasPrefix(expression, "toFloat64(") {
+			t.Errorf("%s reads a type the scan cannot take: %s", kind, expression)
+		}
+	}
+}

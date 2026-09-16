@@ -98,10 +98,15 @@ func predicatesFor(f SLIFilter) *predicates {
 // 1-based, which is the off-by-one this expression exists to contain: every
 // other place in the codebase counts from zero.
 func goodExpression(f SLIFilter) string {
+	// Both are wrapped, because the two branches have different types —
+	// a merged sumForEach element and a difference of sums — and the row is
+	// scanned once, into one of them. Without the cast an availability budget
+	// fails to compute on every evaluator tick and the objective silently has
+	// no number.
 	if f.Kind == slo.KindLatency {
-		return fmt.Sprintf("sumForEachMerge(fast)[%d]", f.LadderIndex+1)
+		return fmt.Sprintf("toFloat64(sumForEachMerge(fast)[%d])", f.LadderIndex+1)
 	}
-	return fmt.Sprintf("sum(%s) - sum(errors)", sourceFor(f).total)
+	return fmt.Sprintf("toFloat64(sum(%s) - sum(errors))", sourceFor(f).total)
 }
 
 func buildSLICountsQuery(db string, f SLIFilter) (string, []any) {
