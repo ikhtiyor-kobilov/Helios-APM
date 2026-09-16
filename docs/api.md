@@ -397,6 +397,65 @@ snapped up to the rungs the counts are kept against. `estimated: true` means
 the transaction had no history and was graded against the window being looked
 at, which can say how many calls were slow but not that it has got slower.
 
+### `GET /api/v1/transactions/detail` — `telemetry:read`
+
+One transaction taken apart: where its time goes, and which of its traces are
+worth opening. `service` and `name` are both required — two services can each
+have a `GET /health`, and they are two transactions.
+
+| Parameter | Meaning |
+|---|---|
+| `service`, `name` | The entry point and the transaction's (normalized) name. |
+| `from`, `to`, `range`, `env` | As everywhere else. |
+| `sample` | How many traces the breakdown reads. Default 200, at most 2000. |
+
+```json
+{
+  "service": "checkout",
+  "name": "POST /checkout",
+  "sampled": 200,
+  "hotspots": [
+    {
+      "service": "orders-db", "operation": "SELECT orders", "kind": "client",
+      "backend": "orders-db",
+      "calls": 8000, "per_transaction": 40, "errors": 0,
+      "self_ns": 420000000000, "avg_ns": 2100000000, "share": 0.62
+    }
+  ],
+  "snapshots": [
+    {
+      "trace_id": "9f2b…", "start": "2026-09-16T04:00:00Z",
+      "duration_ns": 9000000000, "span_count": 40, "error_count": 1,
+      "services": ["checkout", "payment"], "reason": "failed"
+    }
+  ]
+}
+```
+
+The time is **exclusive**: a span's own duration minus what its children took.
+Inclusive time ranks the entry point first every time — a checkout's root span
+is by definition as slow as the checkout — and a list topped by it answers
+nothing. Concurrent children can sum past their parent, so the subtraction is
+clamped at zero rather than allowed to wrap.
+
+`share` is of the time the breakdown accounts for, not of the wall clock: a
+transaction that waits on two services at once takes less time than the sum of
+its parts, and a share of wall clock would add up to more than one.
+
+`per_transaction` is what finds a loop. Forty database calls per checkout is a
+bug whatever the total is, and the total only says the database is busy.
+
+`sampled` is how many traces were read. Both halves are computed over a sample
+of the transaction's most recent traces, because the alternative is reading
+every span of every checkout in the window. A window past the seven-day trace
+retention answers with `sampled: 0` and no breakdown, while the transaction's
+measurements still go back forty-five days.
+
+Scope applies to the breakdown as well as to the entry point: a hotspot in a
+service the caller may not see is dropped, and a snapshot loses the names of
+the services it crossed. The trace ids stay — the trace endpoint applies its
+own check.
+
 ### `GET /api/v1/traces` — `telemetry:read`
 
 The trace list.

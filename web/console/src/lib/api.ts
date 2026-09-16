@@ -1302,6 +1302,61 @@ export interface SLO {
   budget?: SLOBudget
 }
 
+/** One place a transaction's time goes, measured exclusively: a span's own
+ *  duration minus what its children took. Inclusive time would rank the entry
+ *  point first every time, which is true and useless — a checkout's root span
+ *  is by definition as slow as the checkout. */
+export interface TransactionHotspot {
+  service: string
+  operation: string
+  /** The span kind. A `client` row is time spent waiting on something else; a
+   *  `server` or `internal` row is time spent here. */
+  kind: string
+  /** What a client span was talking to, where the telemetry said so. */
+  backend?: string
+  calls: number
+  /** Calls per transaction. Forty database calls per checkout is a bug
+   *  whatever the total is, and no total says so. */
+  per_transaction: number
+  errors: number
+  self_ns: number
+  avg_ns: number
+  /** Of the time the breakdown accounts for, not of the wall clock: a
+   *  transaction that waits on two services at once takes less time than the
+   *  sum of its parts. */
+  share: number
+}
+
+/** A trace kept as evidence, and why it was kept. */
+export interface TransactionSnapshot {
+  trace_id: string
+  start: string
+  duration_ns: number
+  span_count: number
+  error_count: number
+  services?: string[]
+  reason: 'failed' | 'slowest'
+}
+
+export interface TransactionDetail {
+  service: string
+  name: string
+  range: { from: string; to: string }
+  /** How many traces the breakdown was computed over. Reported because a
+   *  breakdown over two hundred traces is a different claim from one over
+   *  two. */
+  sampled: number
+  hotspots: TransactionHotspot[]
+  snapshots: TransactionSnapshot[]
+}
+
+export function getTransactionDetail(
+  params: { service: string; name: string } & Record<string, string | number | undefined>,
+  signal?: AbortSignal,
+): Promise<TransactionDetail> {
+  return apiGet<TransactionDetail>('/transactions/detail', { params, ...(signal ? { signal } : {}) })
+}
+
 export interface BurndownPoint {
   timestamp: string
   total: number

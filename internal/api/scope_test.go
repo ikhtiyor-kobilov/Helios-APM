@@ -203,3 +203,50 @@ func TestScope_TopologyIsUnscopedForAnUnscopedCaller(t *testing.T) {
 		t.Fatalf("an unscoped caller must add no predicate, got %v", h.testStore.topologyFilter.AllowedServices)
 	}
 }
+
+func TestScope_ATransactionBreakdownNamesOnlyServicesInScope(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.scopedSession(t, "guest@example.com", "checkout")
+	h.testStore.transactionDetail = model.TransactionDetail{
+		Service: "checkout", Name: "POST /checkout", Sampled: 10,
+		Hotspots: []model.TransactionHotspot{
+			{Service: "checkout", Operation: "POST /checkout", SelfNs: 100},
+			{Service: "ledger", Operation: "POST /post", SelfNs: 400},
+		},
+		Snapshots: []model.TransactionSnapshot{
+			{Services: []string{"checkout", "ledger"}, Reason: model.SnapshotSlowest},
+		},
+	}
+
+	rec := request(t, h.handler, http.MethodGet,
+		"/api/v1/transactions/detail?service=checkout&name=POST+/checkout", "", withSession(token, csrf))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+
+	// The transaction is theirs; the name of the team whose service it spends
+	// most of its time in is not. A row saying so would still be naming it.
+	if body := rec.Body.String(); strings.Contains(body, "ledger") {
+		t.Errorf("the breakdown names a service out of scope: %s", body)
+	}
+	if body := rec.Body.String(); !strings.Contains(body, "checkout") {
+		t.Errorf("the breakdown lost the service the caller may see: %s", body)
+	}
+}
+
+func TestScope_AnUnscopedCallerSeesTheWholeBreakdown(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "viewer@example.com", auth.RoleViewer)
+	h.testStore.transactionDetail = model.TransactionDetail{
+		Hotspots: []model.TransactionHotspot{{Service: "ledger", SelfNs: 400}},
+	}
+
+	rec := request(t, h.handler, http.MethodGet,
+		"/api/v1/transactions/detail?service=checkout&name=POST+/checkout", "", withSession(token, csrf))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+	if !strings.Contains(rec.Body.String(), "ledger") {
+		t.Errorf("an unrestricted caller lost a hotspot: %s", rec.Body.String())
+	}
+}

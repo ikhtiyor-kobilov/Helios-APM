@@ -191,6 +191,96 @@ func (s *Server) handleTransactions(w http.ResponseWriter, r *http.Request) erro
 	return nil
 }
 
+// handleTransactionDetail takes one transaction apart.
+//
+// Two answers, both from a sample of its traces: where the time goes, measured
+// exclusively so the entry point does not top its own breakdown, and which
+// traces are worth opening — the ones that failed and the ones that crawled.
+//
+// The sample size is in the answer. A breakdown over two hundred traces is a
+// different claim from one over two, and a panel that does not say which is a
+// panel people over-read.
+func (s *Server) handleTransactionDetail(w http.ResponseWriter, r *http.Request) error {
+	q := r.URL.Query()
+	window, err := parseTimeRange(q, s.now())
+	if err != nil {
+		return err
+	}
+
+	service := q.Get("service")
+	name := q.Get("name")
+	if service == "" || name == "" {
+		return badRequest("service and name are required")
+	}
+	// The entry point is a service, so this is the ordinary service check. A
+	// transaction crosses others, and what it says about them is what the
+	// breakdown carries — see below.
+	if err := requireServiceInScope(r, service); err != nil {
+		return err
+	}
+
+	sample, err := parseInt(q, "sample")
+	if err != nil {
+		return err
+	}
+
+	detail, err := s.store.TransactionDetail(r.Context(), model.TransactionDetailFilter{
+		Range:       window,
+		Service:     service,
+		Name:        name,
+		Environment: q.Get("env"),
+		Sample:      sample,
+	})
+	if err != nil {
+		return err
+	}
+
+	// A breakdown names every service the transaction crossed, and a snapshot
+	// lists them. A caller scoped to the entry point alone may know that their
+	// checkout spends 400ms somewhere, and may not learn the name of the team
+	// whose service it is spent in.
+	redactTransactionDetail(&detail, principal(r).AllowedServices())
+
+	writeJSON(w, http.StatusOK, detail)
+	return nil
+}
+
+// redactTransactionDetail removes what a scoped caller may not see.
+//
+// A hotspot in a service out of scope is dropped rather than anonymised: a row
+// saying "something you cannot see took 60% of this" is a better sentence than
+// a named row, but it is still a claim about a service the caller was not
+// given, and the shares of what is left still add up. Snapshots keep their
+// trace ids — the trace endpoint applies its own scope check — and lose the
+// service names they list.
+func redactTransactionDetail(detail *model.TransactionDetail, allowed []string) {
+	if allowed == nil {
+		return
+	}
+	permitted := make(map[string]struct{}, len(allowed))
+	for _, name := range allowed {
+		permitted[name] = struct{}{}
+	}
+
+	hotspots := detail.Hotspots[:0]
+	for _, hotspot := range detail.Hotspots {
+		if _, ok := permitted[hotspot.Service]; ok {
+			hotspots = append(hotspots, hotspot)
+		}
+	}
+	detail.Hotspots = hotspots
+
+	for i := range detail.Snapshots {
+		kept := detail.Snapshots[i].Services[:0]
+		for _, name := range detail.Snapshots[i].Services {
+			if _, ok := permitted[name]; ok {
+				kept = append(kept, name)
+			}
+		}
+		detail.Snapshots[i].Services = kept
+	}
+}
+
 // handleTraces lists traces matching the filter, newest first.
 func (s *Server) handleTraces(w http.ResponseWriter, r *http.Request) error {
 	q := r.URL.Query()
