@@ -142,7 +142,7 @@ func buildBackendsQuery(db string, f model.BackendFilter) (string, []any) {
 
 	sql := fmt.Sprintf(`SELECT
 	server_service,
-	argMax(connection_type, calls) AS connection_type,
+	toString(argMax(connection_type, calls)) AS connection_type,
 	sum(calls)  AS calls,
 	sum(errors) AS errors,
 	%s AS latency,

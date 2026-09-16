@@ -66,9 +66,15 @@ func buildErrorsQuery(db string, f model.ErrorFilter) (string, []any) {
 	// have to stay one row. A span that failed with no exception event at all
 	// — a returned error, a 500 with no throw — is still a failure, and an
 	// ARRAY JOIN over its empty event array would drop it silently.
+	//
+	// The index is clamped to 1 before it is used. ClickHouse arrays are
+	// 1-based and both branches of an if() are evaluated, so `event_attrs[0]`
+	// on a span with no exception event raises rather than taking the other
+	// branch; an out-of-range positive index is simply a default value.
 	const first = "arrayFirstIndex(name -> name = 'exception', event_name)"
-	exceptionType := fmt.Sprintf("if(%s > 0, event_attrs[%s]['exception.type'], '')", first, first)
-	message := fmt.Sprintf(`if(%s > 0, event_attrs[%s]['exception.message'], status_message)`, first, first)
+	at := fmt.Sprintf("greatest(%s, 1)", first)
+	exceptionType := fmt.Sprintf("if(%s > 0, event_attrs[%s]['exception.type'], '')", first, at)
+	message := fmt.Sprintf(`if(%s > 0, event_attrs[%s]['exception.message'], status_message)`, first, at)
 
 	limit := f.Limit
 	switch {

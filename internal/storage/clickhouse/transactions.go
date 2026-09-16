@@ -180,7 +180,7 @@ func buildTransactionsQuery(db string, f model.TransactionFilter) (string, []any
 	sum(calls)  AS calls,
 	sum(errors) AS errors,
 	%s AS latency,
-	sumForEachMerge(fast) AS under
+	arrayMap(count -> toFloat64(count), sumForEachMerge(fast)) AS under
 FROM %s.transactions_1m%s
 GROUP BY service, name
 ORDER BY calls DESC
@@ -248,7 +248,7 @@ func buildTransactionBaselinesQuery(db string, f model.TransactionFilter) (strin
 	sql := fmt.Sprintf(`SELECT
 	service,
 	name,
-	quantileTDigestMerge(0.5)(duration_quantiles) AS median
+	arrayElement(quantilesTDigestMerge(0.5)(duration_quantiles), 1) AS median
 FROM %s.transactions_1m%s
 GROUP BY service, name`, db, p.where())
 
