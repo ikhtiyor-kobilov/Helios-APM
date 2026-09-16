@@ -191,6 +191,51 @@ func (s *Server) handleTransactions(w http.ResponseWriter, r *http.Request) erro
 	return nil
 }
 
+// handleServiceInstances lists the processes behind one service.
+//
+// The pool is what every other rollup measures, and a pool average is exactly
+// what hides one broken pod: nineteen instances answer, the twentieth times
+// out, the service is at 95% and no endpoint is to blame.
+func (s *Server) handleServiceInstances(w http.ResponseWriter, r *http.Request) error {
+	q := r.URL.Query()
+	window, err := parseTimeRange(q, s.now())
+	if err != nil {
+		return err
+	}
+	limit, err := parseLimit(q)
+	if err != nil {
+		return err
+	}
+
+	name := r.PathValue("name")
+	// The scope check is the service's: an instance list is reached through a
+	// service, and the instances of a service the caller may not see are not a
+	// separate thing to be allowed.
+	if err := requireServiceInScope(r, name); err != nil {
+		return err
+	}
+
+	instances, err := s.store.Instances(r.Context(), model.InstanceFilter{
+		Range:       window,
+		Service:     name,
+		Environment: q.Get("env"),
+		Limit:       limit,
+	})
+	if err != nil {
+		return err
+	}
+	if instances == nil {
+		instances = []model.ServiceInstance{}
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"range":     window,
+		"service":   name,
+		"instances": instances,
+	})
+	return nil
+}
+
 // handleErrors groups a window's failures into the kinds of failure they are.
 //
 // An error rate says a service is failing. It does not say what the failure

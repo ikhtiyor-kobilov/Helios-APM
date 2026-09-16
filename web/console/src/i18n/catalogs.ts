@@ -514,6 +514,20 @@ const en: Catalog = {
   'map.tx.column.failing': 'Failing',
   'map.tx.column.p95': 'p95',
   'map.tx.column.path': 'Path',
+  /* --- the processes behind a service --- */
+  'instances.title': 'Instances',
+  'instances.hint': 'The processes answering for this service. Worst first.',
+  'instances.loading': 'Reading the instances',
+  'instances.caption': 'Instances of {service}',
+  'instances.none': 'No instance reported itself in this window',
+  'instances.none.hint':
+    'An instance appears here once its spans carry service.instance.id — most SDKs set it automatically, and a container platform usually sets it to the pod name.',
+  'instances.column.instance': 'Instance',
+  'instances.column.calls': 'Calls',
+  'instances.column.failing': 'Failing',
+  'instances.column.p95': 'p95',
+  'instances.column.lastSeen': 'Last seen',
+
   /* --- what is failing --- */
   'errors.title': 'What is failing',
   'errors.hint': 'Kinds of failure, not occurrences: the same message with a different id is one row.',
@@ -2088,6 +2102,20 @@ const uz: Catalog = {
   'map.tx.column.failing': 'Nosoz',
   'map.tx.column.p95': 'p95',
   'map.tx.column.path': 'Yo‘l',
+  /* --- xizmat ortidagi jarayonlar --- */
+  'instances.title': 'Nusxalar',
+  'instances.hint': 'Bu xizmat uchun javob berayotgan jarayonlar. Avval eng yomoni.',
+  'instances.loading': 'Nusxalar o‘qilmoqda',
+  'instances.caption': '{service} nusxalari',
+  'instances.none': 'Bu oynada birorta nusxa o‘zini bildirmadi',
+  'instances.none.hint':
+    'Nusxa span’larida service.instance.id bo‘lishi bilan shu yerda paydo bo‘ladi — ko‘pchilik SDK uni o‘zi qo‘yadi, konteyner platformasi esa odatda pod nomini beradi.',
+  'instances.column.instance': 'Nusxa',
+  'instances.column.calls': 'Chaqiruvlar',
+  'instances.column.failing': 'Xatolar',
+  'instances.column.p95': 'p95',
+  'instances.column.lastSeen': 'Oxirgi ko‘rilgan',
+
   /* --- nima ishlamayapti --- */
   'errors.title': 'Nima ishlamayapti',
   'errors.hint': 'Hodisalar emas, xato turlari: id’si boshqa bo‘lgan bir xil xabar — bitta qator.',
@@ -3672,6 +3700,20 @@ const ru: Catalog = {
   'map.tx.column.failing': 'Отказы',
   'map.tx.column.p95': 'p95',
   'map.tx.column.path': 'Путь',
+  /* --- процессы за сервисом --- */
+  'instances.title': 'Инстансы',
+  'instances.hint': 'Процессы, отвечающие за этот сервис. Худший сверху.',
+  'instances.loading': 'Читаем инстансы',
+  'instances.caption': 'Инстансы {service}',
+  'instances.none': 'В этом окне ни один инстанс о себе не сообщил',
+  'instances.none.hint':
+    'Инстанс появится здесь, как только в его спанах будет service.instance.id — большинство SDK ставят его сами, а платформа контейнеров обычно подставляет имя пода.',
+  'instances.column.instance': 'Инстанс',
+  'instances.column.calls': 'Вызовы',
+  'instances.column.failing': 'С ошибкой',
+  'instances.column.p95': 'p95',
+  'instances.column.lastSeen': 'Последний раз',
+
   /* --- что ломается --- */
   'errors.title': 'Что ломается',
   'errors.hint': 'Виды ошибок, а не случаи: то же сообщение с другим id — одна строка.',

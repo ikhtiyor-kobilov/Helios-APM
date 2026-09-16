@@ -12,6 +12,7 @@ import type { ChartMarker } from '../charts/TimeSeriesChart'
 import { RootCausePanel } from '../rca/RootCausePanel'
 import { LatencyPanel } from '../analysis/LatencyPanel'
 import { ErrorClasses } from '../analysis/ErrorClasses'
+import { Instances } from '../analysis/Instances'
 import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
 import {
@@ -267,6 +268,11 @@ export function ServiceDetail() {
               question every time, and the one that used to need the trace
               list and a guess at a filter. */}
           <ErrorClasses service={name} refreshMs={refresh.ms} />
+
+          {/* And who was serving it. Every number above this is the pool's,
+              which is exactly what hides one bad pod among nineteen good
+              ones. */}
+          <Instances service={name} refreshMs={refresh.ms} />
 
           <Panel title={t('service.operations')} subtitle={t('service.operations.hint')} flush>
             {operations.length === 0 ? (
