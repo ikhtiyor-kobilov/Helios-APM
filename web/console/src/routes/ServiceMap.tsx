@@ -15,6 +15,7 @@ import { useOverlays } from '../map/useOverlays'
 import { MapRoster } from '../map/MapRoster'
 import { MapLegend } from '../map/MapLegend'
 import { MapTransactions, isTransactionSort } from '../map/MapTransactions'
+import { MapTransactionDetail } from '../map/MapTransactionDetail'
 import type { TransactionSort } from '../map/MapTransactions'
 import { MapTimeline, isTimelineMetric } from '../map/MapTimeline'
 import type { TimelineMetric } from '../map/MapTimeline'
@@ -306,6 +307,11 @@ export function ServiceMap() {
       </div>
 
       <aside className="map-detail">
+        {/* Above the node panel, because a reader who clicked a failing
+            checkout asked about the checkout. The node panel below still
+            answers "and what is wrong with the service it enters through",
+            which is the next question rather than the one that was asked. */}
+        <MapTransactionDetail selected={selectedTx} refreshMs={refresh.ms} />
         <MapDetail
           detail={detail}
           inbound={inbound}

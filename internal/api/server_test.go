@@ -37,6 +37,9 @@ type fakeStore struct {
 	series       model.REDSeries
 	transactions []model.BusinessTransaction
 
+	transactionDetailFilter model.TransactionDetailFilter
+	transactionDetail       model.TransactionDetail
+
 	err error
 }
 
@@ -73,6 +76,11 @@ func (f *fakeStore) RED(_ context.Context, filter model.REDFilter) (model.REDSer
 func (f *fakeStore) Transactions(_ context.Context, filter model.TransactionFilter) ([]model.BusinessTransaction, error) {
 	f.transactionFilter = filter
 	return f.transactions, f.err
+}
+
+func (f *fakeStore) TransactionDetail(_ context.Context, filter model.TransactionDetailFilter) (model.TransactionDetail, error) {
+	f.transactionDetailFilter = filter
+	return f.transactionDetail, f.err
 }
 
 func newServer(t *testing.T, store *fakeStore) http.Handler {
@@ -771,5 +779,37 @@ func TestTransactions_PassesTheWindowAndScope(t *testing.T) {
 	}
 	if !strings.Contains(rec.Body.String(), `"transactions"`) {
 		t.Errorf("body = %s", rec.Body.String())
+	}
+}
+
+func TestTransactionDetail_NeedsBothHalvesOfTheName(t *testing.T) {
+	// Two services can both have a `GET /health`, so a transaction is named by
+	// its entry point and its operation together. Half a name would take the
+	// breakdown of whichever one the query happened to match.
+	server := newServer(t, &fakeStore{})
+	assertStatus(t, get(t, server, "/api/v1/transactions/detail?service=checkout"), http.StatusBadRequest)
+	assertStatus(t, get(t, server, "/api/v1/transactions/detail?name=POST+/checkout"), http.StatusBadRequest)
+}
+
+func TestTransactionDetail_PassesTheSampleThrough(t *testing.T) {
+	store := &fakeStore{transactionDetail: model.TransactionDetail{
+		Service: "checkout", Name: "POST /checkout", Sampled: 200,
+	}}
+
+	rec := get(t, newServer(t, store),
+		"/api/v1/transactions/detail?service=checkout&name=POST+/checkout&env=production&sample=50")
+	assertStatus(t, rec, http.StatusOK)
+
+	filter := store.transactionDetailFilter
+	if filter.Service != "checkout" || filter.Name != "POST /checkout" || filter.Environment != "production" {
+		t.Errorf("filter = %+v", filter)
+	}
+	if filter.Sample != 50 {
+		t.Errorf("sample = %d, want 50", filter.Sample)
+	}
+	// The sample size is part of the answer: a breakdown over two hundred
+	// traces is a different claim from one over two.
+	if !strings.Contains(rec.Body.String(), `"sampled":200`) {
+		t.Errorf("body does not say how much was read: %s", rec.Body.String())
 	}
 }

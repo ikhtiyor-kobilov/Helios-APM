@@ -37,6 +37,7 @@ type Store interface {
 	Trace(ctx context.Context, id model.TraceID) (model.Trace, error)
 	RED(ctx context.Context, f model.REDFilter) (model.REDSeries, error)
 	Transactions(ctx context.Context, f model.TransactionFilter) ([]model.BusinessTransaction, error)
+	TransactionDetail(ctx context.Context, f model.TransactionDetailFilter) (model.TransactionDetail, error)
 }
 
 // Analyzer answers "why" for one symptom. It is an interface here for the same
@@ -471,6 +472,7 @@ func (s *Server) routes() http.Handler {
 	s.route(mux, http.MethodGet, "/api/v1/services/{name}", auth.PermTelemetryRead, s.handleService)
 	s.route(mux, http.MethodGet, "/api/v1/topology", auth.PermTelemetryRead, s.handleTopology)
 	s.route(mux, http.MethodGet, "/api/v1/transactions", auth.PermTelemetryRead, s.handleTransactions)
+	s.route(mux, http.MethodGet, "/api/v1/transactions/detail", auth.PermTelemetryRead, s.handleTransactionDetail)
 	s.route(mux, http.MethodGet, "/api/v1/traces", auth.PermTelemetryRead, s.handleTraces)
 	s.route(mux, http.MethodGet, "/api/v1/traces/{id}", auth.PermTelemetryRead, s.handleTrace)
 	s.route(mux, http.MethodGet, "/api/v1/metrics/red", auth.PermTelemetryRead, s.handleRED)

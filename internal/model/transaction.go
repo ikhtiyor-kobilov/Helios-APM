@@ -1,5 +1,7 @@
 package model
 
+import "time"
+
 // How a transaction did, call by call, rather than on average.
 //
 // A percentile says where the middle and the tail were; it does not say how
@@ -136,4 +138,88 @@ func saturatingSub(a, b uint64) uint64 {
 		return 0
 	}
 	return a - b
+}
+
+// --- what one transaction is made of ----------------------------------------
+
+// TransactionHotspot is one place a transaction's time goes.
+//
+// The time is exclusive: a span's own duration minus what its children took.
+// Inclusive time would say the entry point accounts for all of it, which is
+// true and useless — the root span of a checkout is by definition as slow as
+// the checkout. Exclusive time is the only measure under which the row that
+// tops the list is the row somebody should go and look at.
+type TransactionHotspot struct {
+	Service   string `json:"service"`
+	Operation string `json:"operation"`
+	// Kind is the span kind: a `client` row is time spent waiting for
+	// something else, a `server` or `internal` row is time spent here.
+	Kind string `json:"kind"`
+	// Backend names what a client span was talking to — the database, the
+	// broker, the other service — and is empty for work done in process.
+	Backend string `json:"backend,omitempty"`
+
+	// Calls is how many spans the sample contained, and PerTransaction is what
+	// that works out to per transaction. The second is the one that finds a
+	// loop: forty database calls per checkout is a bug whatever the total is.
+	Calls          uint64  `json:"calls"`
+	PerTransaction float64 `json:"per_transaction"`
+	Errors         uint64  `json:"errors"`
+
+	// SelfNs is the exclusive time over the whole sample, AvgNs the same per
+	// transaction, and Share the fraction of the transaction's time that lands
+	// here.
+	SelfNs uint64  `json:"self_ns"`
+	AvgNs  uint64  `json:"avg_ns"`
+	Share  float64 `json:"share"`
+}
+
+// TransactionSnapshot is one trace kept as evidence for a transaction.
+//
+// The panel shows the ones worth opening rather than the most recent: a list of
+// normal traces of a working transaction is a list nobody clicks. Which is why
+// each one says why it was kept.
+type TransactionSnapshot struct {
+	TraceID    TraceID   `json:"trace_id"`
+	Start      time.Time `json:"start"`
+	DurationNS uint64    `json:"duration_ns"`
+	SpanCount  uint64    `json:"span_count"`
+	ErrorCount uint64    `json:"error_count"`
+	Services   []string  `json:"services,omitempty"`
+	// Reason is why this trace is in the list: SnapshotFailed or
+	// SnapshotSlowest.
+	Reason string `json:"reason"`
+}
+
+// Why a snapshot was kept.
+const (
+	SnapshotFailed  = "failed"
+	SnapshotSlowest = "slowest"
+)
+
+// TransactionDetail is everything about one transaction that the row in the
+// table cannot hold.
+type TransactionDetail struct {
+	Service string    `json:"service"`
+	Name    string    `json:"name"`
+	Range   TimeRange `json:"range"`
+
+	// Sampled is how many traces the breakdown was computed over. It is
+	// reported because the breakdown is a sample and a sample that does not
+	// say its size is a number people over-read.
+	Sampled   uint64                `json:"sampled"`
+	Hotspots  []TransactionHotspot  `json:"hotspots"`
+	Snapshots []TransactionSnapshot `json:"snapshots"`
+}
+
+// TransactionDetailFilter selects the one transaction to take apart.
+type TransactionDetailFilter struct {
+	Range       TimeRange
+	Service     string
+	Name        string
+	Environment string
+	// Sample bounds how many traces the breakdown reads. The whole window
+	// would be every span of every checkout in an hour, which is the one
+	// unbounded query a console page could make.
+	Sample int
 }
