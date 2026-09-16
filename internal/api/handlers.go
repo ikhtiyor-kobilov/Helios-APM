@@ -191,6 +191,51 @@ func (s *Server) handleTransactions(w http.ResponseWriter, r *http.Request) erro
 	return nil
 }
 
+// handleErrors groups a window's failures into the kinds of failure they are.
+//
+// An error rate says a service is failing. It does not say what the failure
+// is, and that is the distance between a chart and a fix: four hundred
+// timeouts against one database and four hundred null dereferences in one
+// handler are the same 2% and two entirely different afternoons.
+func (s *Server) handleErrors(w http.ResponseWriter, r *http.Request) error {
+	q := r.URL.Query()
+	window, err := parseTimeRange(q, s.now())
+	if err != nil {
+		return err
+	}
+	limit, err := parseLimit(q)
+	if err != nil {
+		return err
+	}
+
+	service := q.Get("service")
+	if service != "" {
+		if err := requireServiceInScope(r, service); err != nil {
+			return err
+		}
+	}
+
+	classes, err := s.store.Errors(r.Context(), model.ErrorFilter{
+		Range:           window,
+		Service:         service,
+		Environment:     q.Get("env"),
+		Limit:           limit,
+		AllowedServices: principal(r).AllowedServices(),
+	})
+	if err != nil {
+		return err
+	}
+	if classes == nil {
+		classes = []model.ErrorClass{}
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"range":  window,
+		"errors": classes,
+	})
+	return nil
+}
+
 // handleBackends lists what the estate calls but does not run.
 //
 // A database is usually the busiest thing in a system and the only one with no

@@ -65,3 +65,62 @@
   font-size: var(--text-md);
   font-weight: 400;
 }
+
+/* What is failing: kinds of failure on a service's own page, under the error
+   rate that says how much of it there is. */
+.error-classes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.error-class {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--sp-1) 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.error-class:last-child {
+  border-bottom: 0;
+}
+
+.error-class-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  align-items: baseline;
+}
+
+.error-class-type {
+  font-size: var(--text-sm);
+  color: var(--error);
+}
+
+.error-class-count {
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Two lines at most: an exception message is long, and the part that says
+   which thing was not found is usually at the end of the first line. */
+.error-class-message {
+  font-size: var(--text-xs);
+  color: var(--fg);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  word-break: break-word;
+}
+
+.error-class-meta {
+  display: flex;
+  gap: var(--sp-2);
+  font-size: var(--text-xs);
+  color: var(--fg-faint);
+}

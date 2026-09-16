@@ -28,7 +28,7 @@ const peerNameExpr = `if(peer_service != '', toString(peer_service),
 	if(db_system != '', toString(db_system),
 	if(messaging_system != '', toString(messaging_system), toString(rpc_service))))`
 
-// statementShapeExpr collapses a statement to its shape.
+// statementShapeFormat collapses a statement to its shape.
 //
 // The literals are what make a thousand identical queries look like a thousand
 // queries: `WHERE id = 8412` and `WHERE id = 8413` are one statement taken
@@ -40,11 +40,17 @@ const peerNameExpr = `if(peer_service != '', toString(peer_service),
 // The cost of over-collapsing is two statements that share a shape being
 // counted together; the cost of not collapsing at all is a page that cannot be
 // read.
-const statementShapeExpr = `replaceRegexpAll(
+const statementShapeFormat = `replaceRegexpAll(
 	replaceRegexpAll(
-		replaceRegexpAll(db_statement, '''([^'']*)''', '?'),
+		replaceRegexpAll(%s, '''([^'']*)''', '?'),
 		'\\b\\d+\\b', '?'),
 	'\\s+', ' ')`
+
+// shapeExpr applies that collapsing to any column. The statement list uses
+// it on SQL; the error list uses it on exception messages, where the same
+// argument holds: `order 8412 not found` and `order 8413 not found` are one
+// failure that happened twice.
+func shapeExpr(column string) string { return fmt.Sprintf(statementShapeFormat, column) }
 
 // Backends lists what the estate calls but does not run.
 //
@@ -318,7 +324,7 @@ func buildBackendStatementsQuery(db string, f model.BackendFilter) (string, []an
 	// showed SQL would show nothing at all for half the backends on the page.
 	shape := fmt.Sprintf(`if(db_statement != '', %s,
 	if(db_operation != '', toString(db_operation),
-	if(messaging_operation != '', toString(messaging_operation), toString(span_name))))`, statementShapeExpr)
+	if(messaging_operation != '', toString(messaging_operation), toString(span_name))))`, shapeExpr("db_statement"))
 
 	sql := fmt.Sprintf(`SELECT
 	trimBoth(%s) AS statement,

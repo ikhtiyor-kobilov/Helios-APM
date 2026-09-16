@@ -514,6 +514,16 @@ const en: Catalog = {
   'map.tx.column.failing': 'Failing',
   'map.tx.column.p95': 'p95',
   'map.tx.column.path': 'Path',
+  /* --- what is failing --- */
+  'errors.title': 'What is failing',
+  'errors.hint': 'Kinds of failure, not occurrences: the same message with a different id is one row.',
+  'errors.loading': 'Reading the failures',
+  'errors.none': 'Nothing failed in this window',
+  'errors.none.hint': 'A failure appears here as soon as one span reports an error status.',
+  'errors.occurrences': '{count}×',
+  'errors.lastSeen': 'last {when}',
+  'errors.openTrace': 'Open a trace',
+
   /* --- backends --- */
   'nav.backends': 'Backends',
   'backends.title': 'Backends',
@@ -2078,6 +2088,16 @@ const uz: Catalog = {
   'map.tx.column.failing': 'Nosoz',
   'map.tx.column.p95': 'p95',
   'map.tx.column.path': 'Yo‘l',
+  /* --- nima ishlamayapti --- */
+  'errors.title': 'Nima ishlamayapti',
+  'errors.hint': 'Hodisalar emas, xato turlari: id’si boshqa bo‘lgan bir xil xabar — bitta qator.',
+  'errors.loading': 'Xatolar o‘qilmoqda',
+  'errors.none': 'Bu oynada hech narsa yiqilmadi',
+  'errors.none.hint': 'Bitta span xato holatini yuborishi bilan xato shu yerda paydo bo‘ladi.',
+  'errors.occurrences': '{count}×',
+  'errors.lastSeen': 'oxirgisi {when}',
+  'errors.openTrace': 'Trace’ni ochish',
+
   /* --- backendlar --- */
   'nav.backends': 'Backendlar',
   'backends.title': 'Backendlar',
@@ -3652,6 +3672,16 @@ const ru: Catalog = {
   'map.tx.column.failing': 'Отказы',
   'map.tx.column.p95': 'p95',
   'map.tx.column.path': 'Путь',
+  /* --- что ломается --- */
+  'errors.title': 'Что ломается',
+  'errors.hint': 'Виды ошибок, а не случаи: то же сообщение с другим id — одна строка.',
+  'errors.loading': 'Читаем ошибки',
+  'errors.none': 'В этом окне ничего не упало',
+  'errors.none.hint': 'Ошибка появится здесь, как только хотя бы один спан придёт со статусом error.',
+  'errors.occurrences': '{count}×',
+  'errors.lastSeen': 'последняя {when}',
+  'errors.openTrace': 'Открыть трассу',
+
   /* --- бэкенды --- */
   'nav.backends': 'Бэкенды',
   'backends.title': 'Бэкенды',

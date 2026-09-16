@@ -1435,6 +1435,36 @@ export function getBackend(
   })
 }
 
+/** One kind of failure, with every occurrence collapsed into it. The identity
+ *  is the exception type and the shape of its message: `order 8412 not found`
+ *  and `order 8413 not found` are one failure that happened twice. */
+export interface ErrorClass {
+  service: string
+  operation: string
+  /** Empty for a span that failed without an exception event — a returned
+   *  error, a 500 with nothing thrown. Those group by their status message. */
+  type?: string
+  message?: string
+  occurrences: number
+  first_seen: string
+  last_seen: string
+  /** The most recent trace it happened in, so the row is one click from the
+   *  thing itself. */
+  sample_trace: string
+}
+
+export interface ErrorsResponse {
+  range: { from: string; to: string }
+  errors: ErrorClass[]
+}
+
+export function getErrors(
+  params: Record<string, string | number | undefined>,
+  signal?: AbortSignal,
+): Promise<ErrorsResponse> {
+  return apiGet<ErrorsResponse>('/errors', { params, ...(signal ? { signal } : {}) })
+}
+
 export interface BurndownPoint {
   timestamp: string
   total: number

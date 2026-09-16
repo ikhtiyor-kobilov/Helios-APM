@@ -40,6 +40,9 @@ type fakeStore struct {
 	transactionDetailFilter model.TransactionDetailFilter
 	transactionDetail       model.TransactionDetail
 
+	errorFilter  model.ErrorFilter
+	errorClasses []model.ErrorClass
+
 	backendFilter model.BackendFilter
 	backends      []model.Backend
 	backendDetail model.BackendDetail
@@ -85,6 +88,11 @@ func (f *fakeStore) Transactions(_ context.Context, filter model.TransactionFilt
 func (f *fakeStore) TransactionDetail(_ context.Context, filter model.TransactionDetailFilter) (model.TransactionDetail, error) {
 	f.transactionDetailFilter = filter
 	return f.transactionDetail, f.err
+}
+
+func (f *fakeStore) Errors(_ context.Context, filter model.ErrorFilter) ([]model.ErrorClass, error) {
+	f.errorFilter = filter
+	return f.errorClasses, f.err
 }
 
 func (f *fakeStore) Backends(_ context.Context, filter model.BackendFilter) ([]model.Backend, error) {
@@ -870,6 +878,24 @@ func TestBackend_CarriesTheStatementsAndWhereTheyStart(t *testing.T) {
 		t.Errorf("the statements do not say how far back they go: %s", body)
 	}
 	if !strings.Contains(body, "WHERE id = ?") {
+		t.Errorf("body = %s", body)
+	}
+}
+
+func TestErrors_GroupsFailuresAndPassesTheScope(t *testing.T) {
+	store := &fakeStore{errorClasses: []model.ErrorClass{
+		{Service: "checkout", Operation: "POST /checkout", Type: "TimeoutError",
+			Message: "orders-db timed out", Occurrences: 412},
+	}}
+
+	rec := get(t, newServer(t, store), "/api/v1/errors?range=1h&service=checkout&limit=10")
+	assertStatus(t, rec, http.StatusOK)
+
+	if store.errorFilter.Service != "checkout" || store.errorFilter.Limit != 10 {
+		t.Errorf("filter = %+v", store.errorFilter)
+	}
+	// The type and the message are the answer: an error rate is the question.
+	if body := rec.Body.String(); !strings.Contains(body, "TimeoutError") {
 		t.Errorf("body = %s", body)
 	}
 }
