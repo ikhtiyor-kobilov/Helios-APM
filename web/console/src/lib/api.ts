@@ -1465,6 +1465,37 @@ export function getErrors(
   return apiGet<ErrorsResponse>('/errors', { params, ...(signal ? { signal } : {}) })
 }
 
+/** One process of a service: one pod, one container, one machine. A service is
+ *  a pool, and a pool average is what hides one broken instance. */
+export interface ServiceInstance {
+  id: string
+  version?: string
+  calls: number
+  errors: number
+  error_rate: number
+  calls_per_sec: number
+  latency: Quantiles
+  last_seen: string
+  previous?: RED
+}
+
+export interface InstancesResponse {
+  range: { from: string; to: string }
+  service: string
+  instances: ServiceInstance[]
+}
+
+export function getInstances(
+  service: string,
+  params: Record<string, string | number | undefined>,
+  signal?: AbortSignal,
+): Promise<InstancesResponse> {
+  return apiGet<InstancesResponse>(`/services/${encodeURIComponent(service)}/instances`, {
+    params,
+    ...(signal ? { signal } : {}),
+  })
+}
+
 export interface BurndownPoint {
   timestamp: string
   total: number

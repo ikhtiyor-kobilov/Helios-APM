@@ -40,6 +40,9 @@ type fakeStore struct {
 	transactionDetailFilter model.TransactionDetailFilter
 	transactionDetail       model.TransactionDetail
 
+	instanceFilter model.InstanceFilter
+	instances      []model.ServiceInstance
+
 	errorFilter  model.ErrorFilter
 	errorClasses []model.ErrorClass
 
@@ -93,6 +96,11 @@ func (f *fakeStore) TransactionDetail(_ context.Context, filter model.Transactio
 func (f *fakeStore) Errors(_ context.Context, filter model.ErrorFilter) ([]model.ErrorClass, error) {
 	f.errorFilter = filter
 	return f.errorClasses, f.err
+}
+
+func (f *fakeStore) Instances(_ context.Context, filter model.InstanceFilter) ([]model.ServiceInstance, error) {
+	f.instanceFilter = filter
+	return f.instances, f.err
 }
 
 func (f *fakeStore) Backends(_ context.Context, filter model.BackendFilter) ([]model.Backend, error) {
@@ -897,5 +905,21 @@ func TestErrors_GroupsFailuresAndPassesTheScope(t *testing.T) {
 	// The type and the message are the answer: an error rate is the question.
 	if body := rec.Body.String(); !strings.Contains(body, "TimeoutError") {
 		t.Errorf("body = %s", body)
+	}
+}
+
+func TestServiceInstances_AreReachedThroughTheirService(t *testing.T) {
+	store := &fakeStore{instances: []model.ServiceInstance{
+		{ID: "checkout-7d9f", Version: "v2.4.1", RED: model.RED{Calls: 900, Errors: 90}},
+	}}
+
+	rec := get(t, newServer(t, store), "/api/v1/services/checkout/instances?range=1h&env=production")
+	assertStatus(t, rec, http.StatusOK)
+
+	if store.instanceFilter.Service != "checkout" || store.instanceFilter.Environment != "production" {
+		t.Errorf("filter = %+v", store.instanceFilter)
+	}
+	if !strings.Contains(rec.Body.String(), "checkout-7d9f") {
+		t.Errorf("body = %s", rec.Body.String())
 	}
 }

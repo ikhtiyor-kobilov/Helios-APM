@@ -357,3 +357,31 @@ type ErrorFilter struct {
 
 	AllowedServices []string
 }
+
+// --- the processes behind a service -----------------------------------------
+
+// ServiceInstance is one process of a service: one pod, one container, one
+// machine.
+//
+// A service is a pool, and every other rollup here measures the pool. That
+// hides the failure mode that wastes the most time in practice — one instance
+// is broken and nineteen others are answering, so the average is fine, no
+// endpoint is to blame, and the afternoon goes into traces.
+type ServiceInstance struct {
+	ID      string `json:"id"`
+	Version string `json:"version,omitempty"`
+	RED
+	LastSeen time.Time `json:"last_seen"`
+	// Previous is the same rollup over the window before, absent when this
+	// instance was not answering then — which is what a new pod looks like,
+	// and is a different fact from one that got worse.
+	Previous *RED `json:"previous,omitempty"`
+}
+
+// InstanceFilter selects the processes behind one service.
+type InstanceFilter struct {
+	Range       TimeRange
+	Service     string
+	Environment string
+	Limit       int
+}

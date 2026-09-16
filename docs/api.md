@@ -344,6 +344,39 @@ services, the edges between them, and the infrastructure they call. An edge
 whose far end is a service outside the scope is dropped, because naming it
 would say it exists.
 
+### `GET /api/v1/services/{name}/instances` — `telemetry:read`
+
+The processes behind one service: one pod, one container, one machine.
+
+```json
+{
+  "service": "checkout",
+  "instances": [
+    {
+      "id": "checkout-7d9f", "version": "v2.5.0",
+      "calls": 900, "errors": 90, "error_rate": 0.1,
+      "latency": { "p50_ns": 20000000, "p95_ns": 900000000, "p99_ns": 2000000000 },
+      "last_seen": "2026-09-16T03:59:00Z",
+      "previous": { "calls": 880, "errors": 0, "error_rate": 0 }
+    }
+  ]
+}
+```
+
+Every other rollup here is keyed by service, and a service is a pool. A pool
+average is exactly what hides the failure that wastes the most time: nineteen
+instances answer, the twentieth times out, the service sits at 95% and no
+endpoint is to blame.
+
+Ranked by failures and then by traffic, because the list is opened to find the
+one that is wrong. `version` is the build the instance last reported, which is
+how a half-applied deploy shows up: two versions in one list, and the failing
+half is usually all of one of them.
+
+An instance appears once its spans carry `service.instance.id`. Scope is the
+service's — an instance list is reached through a service, and the instances of
+a service the caller may not see are not a separate thing to be allowed.
+
 ### `GET /api/v1/errors` — `telemetry:read`
 
 A window's failures, grouped into the kinds of failure they are. An error rate
