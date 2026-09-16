@@ -254,8 +254,14 @@ func TestBuildTransactionBaselinesQuery_ReadsTheWeekBeforeTheWindow(t *testing.T
 	// The median, not the mean and not a percentile further out: the mean is
 	// dragged by the very calls this exists to detect, and a p95 baseline
 	// defines normal as the slowest twentieth of normal.
-	if !strings.Contains(sql, "quantileTDigestMerge(0.5)") {
+	if !strings.Contains(sql, "quantilesTDigestMerge(0.5)(duration_quantiles), 1)") {
 		t.Errorf("the baseline is not the median:\n%s", sql)
+	}
+	// The plural function, because -Merge has to name the aggregate the state
+	// was built with: quantileTDigestMerge is a different function, and
+	// ClickHouse refuses the state rather than reading it as one.
+	if strings.Contains(sql, "quantileTDigestMerge") {
+		t.Errorf("the merge does not match the state it reads:\n%s", sql)
 	}
 }
 
