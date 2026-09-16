@@ -191,6 +191,79 @@ func (s *Server) handleTransactions(w http.ResponseWriter, r *http.Request) erro
 	return nil
 }
 
+// handleBackends lists what the estate calls but does not run.
+//
+// A database is usually the busiest thing in a system and the only one with no
+// dashboard of its own, which is why "the database is slow" is the most
+// expensive sentence in operations: nobody can put a number on it. These rows
+// are that number, measured from the calls made to it, because there is
+// nothing else to measure a thing that reports no telemetry from.
+func (s *Server) handleBackends(w http.ResponseWriter, r *http.Request) error {
+	q := r.URL.Query()
+	window, err := parseTimeRange(q, s.now())
+	if err != nil {
+		return err
+	}
+	limit, err := parseLimit(q)
+	if err != nil {
+		return err
+	}
+
+	backends, err := s.store.Backends(r.Context(), model.BackendFilter{
+		Range:       window,
+		Environment: q.Get("env"),
+		Limit:       limit,
+		// The scope is on the caller: a backend has no team, and what a scoped
+		// caller may see of it is the traffic their own services send it.
+		AllowedServices: principal(r).AllowedServices(),
+	})
+	if err != nil {
+		return err
+	}
+	if backends == nil {
+		backends = []model.Backend{}
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"range":    window,
+		"backends": backends,
+	})
+	return nil
+}
+
+// handleBackend is one backend: who calls it, and what they ask it to do.
+func (s *Server) handleBackend(w http.ResponseWriter, r *http.Request) error {
+	q := r.URL.Query()
+	window, err := parseTimeRange(q, s.now())
+	if err != nil {
+		return err
+	}
+
+	name := r.PathValue("name")
+	if name == "" {
+		return badRequest("name is required")
+	}
+
+	detail, err := s.store.BackendDetail(r.Context(), model.BackendFilter{
+		Range:           window,
+		Environment:     q.Get("env"),
+		Name:            name,
+		AllowedServices: principal(r).AllowedServices(),
+	})
+	if err != nil {
+		return err
+	}
+	// Nothing called it in this window, or the name belongs to a service and
+	// has a page of its own. Either way there is nothing here, and saying so is
+	// better than an empty panel that looks like a broken one.
+	if detail.Calls == 0 && len(detail.Statements) == 0 {
+		return notFound("no backend named %q was called in this window", name)
+	}
+
+	writeJSON(w, http.StatusOK, detail)
+	return nil
+}
+
 // handleTransactionDetail takes one transaction apart.
 //
 // Two answers, both from a sample of its traces: where the time goes, measured

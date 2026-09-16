@@ -16,7 +16,31 @@ var window = model.TimeRange{
 // placeholders counts the bind markers in a statement. Every builder must emit
 // exactly as many as it supplies arguments; a mismatch is the failure mode that
 // turns an optional filter into a runtime error nobody sees until production.
-func placeholders(sql string) int { return strings.Count(sql, "?") }
+// placeholders counts the question marks the driver will bind, which is not
+// every question mark in the statement: one inside a string literal is passed
+// through verbatim, and the statement-shape expression writes several — a
+// normalized SQL statement is `WHERE id = ?` by convention.
+func placeholders(sql string) int {
+	var (
+		count    int
+		inString bool
+	)
+	for i := 0; i < len(sql); i++ {
+		switch {
+		case sql[i] == '\'':
+			// A doubled quote is an escaped quote inside a literal, so it
+			// leaves the state where it was.
+			if inString && i+1 < len(sql) && sql[i+1] == '\'' {
+				i++
+				continue
+			}
+			inString = !inString
+		case sql[i] == '?' && !inString:
+			count++
+		}
+	}
+	return count
+}
 
 func assertBindable(t *testing.T, sql string, args []any) {
 	t.Helper()

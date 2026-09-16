@@ -344,6 +344,79 @@ services, the edges between them, and the infrastructure they call. An edge
 whose far end is a service outside the scope is dropped, because naming it
 would say it exists.
 
+### `GET /api/v1/backends` — `telemetry:read`
+
+What the estate calls but does not run: databases, caches, brokers, third-party
+APIs. Measured entirely from the calls made to them, because they report no
+telemetry of their own — which is why "the database is slow" is said in every
+incident and nobody can put a number on it.
+
+```json
+{
+  "backends": [
+    {
+      "name": "orders-db", "technology": "postgresql", "connection_type": "db",
+      "calls": 40000, "errors": 12, "error_rate": 0.0003,
+      "latency": { "p50_ns": 2000000, "p95_ns": 40000000, "p99_ns": 120000000 },
+      "callers": ["checkout", "orders"],
+      "total_ns": 900000000000,
+      "previous": { "calls": 38000, "errors": 4, "error_rate": 0.0001 }
+    }
+  ]
+}
+```
+
+Ranked by `total_ns`, the time the estate spent waiting. That is the only
+number that ranks backends against each other: a 2ms cache read taken a million
+times costs more than a 4s report taken twice, and a page ranked by the tail
+puts the report first.
+
+A server that reports for itself is a service and is not listed here — it has a
+page of its own. `technology` and the node's name both come from the same
+resolution the service map uses: `peer.service` first, then `db.system`. Without
+`peer.service` every PostgreSQL in the estate arrives as one node called
+`postgresql`.
+
+Scope is applied to the **caller**, not to the backend: a database has no team,
+and what a scoped caller may see of it is the traffic their own services send
+it.
+
+### `GET /api/v1/backends/{name}` — `telemetry:read`
+
+One backend: who calls it, and what they ask it to do. 404 when nothing called
+it in the window, rather than an empty panel that looks like a broken one.
+
+```json
+{
+  "name": "orders-db", "technology": "postgresql",
+  "calls": 40000, "total_ns": 900000000000,
+  "caller_detail": [
+    { "service": "checkout", "calls": 30000, "errors": 0, "total_ns": 700000000000 }
+  ],
+  "statements_from": "2026-09-09T00:00:00Z",
+  "statements": [
+    {
+      "statement": "SELECT * FROM orders WHERE id = ?",
+      "operation": "SELECT", "database": "orders",
+      "calls": 20000, "errors": 3,
+      "total_ns": 400000000000, "avg_ns": 20000000,
+      "p95_ns": 60000000, "max_ns": 900000000
+    }
+  ]
+}
+```
+
+`statement` is the call with its literals replaced: `WHERE id = 8412` and
+`WHERE id = 8413` are one statement taken twice, and a list that does not
+collapse them is a thousand rows each taken once with no total worth ranking.
+The collapsing is deliberately crude — it is not a SQL parser. Where there is no
+statement, as for a Redis GET or a Kafka publish, the operation is used instead.
+
+`statements_from` is the oldest span the statements were computed from. The
+numbers above them come from a rollup that keeps weeks; statements come from
+spans, which are kept for days, and a thirty-day window showing a week of
+statements is honest only if it says so.
+
 ### `GET /api/v1/transactions` — `telemetry:read`
 
 What the system was asked to do, measured end to end. One row per entry point:

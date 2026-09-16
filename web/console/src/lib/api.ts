@@ -1357,6 +1357,84 @@ export function getTransactionDetail(
   return apiGet<TransactionDetail>('/transactions/detail', { params, ...(signal ? { signal } : {}) })
 }
 
+/** Something the estate calls but does not run: a database, a cache, a broker,
+ *  a third-party API. It is measured entirely from the calls made to it,
+ *  because it reports no telemetry of its own — which is exactly why "the
+ *  database is slow" is the most expensive sentence in operations. */
+export interface Backend {
+  name: string
+  technology?: string
+  connection_type?: string
+  calls: number
+  errors: number
+  error_rate: number
+  calls_per_sec: number
+  latency: Quantiles
+  callers?: string[]
+  /** The time the estate spent waiting on it. The only number that ranks
+   *  backends against each other: a 2ms cache read taken a million times costs
+   *  more than a 4s report taken twice. */
+  total_ns: number
+  previous?: RED
+}
+
+export interface BackendCaller {
+  service: string
+  calls: number
+  errors: number
+  error_rate: number
+  calls_per_sec: number
+  latency: Quantiles
+  total_ns: number
+}
+
+/** One shape of call made to a backend: a SQL statement with its literals
+ *  replaced, or the operation where there is no statement. */
+export interface BackendStatement {
+  statement: string
+  operation?: string
+  database?: string
+  calls: number
+  errors: number
+  total_ns: number
+  avg_ns: number
+  p95_ns: number
+  max_ns: number
+}
+
+export interface BackendDetail extends Backend {
+  range: { from: string; to: string }
+  caller_detail?: BackendCaller[]
+  statements?: BackendStatement[]
+  /** The oldest span the statements were computed from, which is not where the
+   *  window starts: statements come from spans, and spans are kept for days
+   *  where the rollups above them keep weeks. */
+  statements_from?: string
+}
+
+export interface BackendsResponse {
+  range: { from: string; to: string }
+  backends: Backend[]
+}
+
+export function getBackends(
+  params: Record<string, string | number | undefined>,
+  signal?: AbortSignal,
+): Promise<BackendsResponse> {
+  return apiGet<BackendsResponse>('/backends', { params, ...(signal ? { signal } : {}) })
+}
+
+export function getBackend(
+  name: string,
+  params: Record<string, string | number | undefined>,
+  signal?: AbortSignal,
+): Promise<BackendDetail> {
+  return apiGet<BackendDetail>(`/backends/${encodeURIComponent(name)}`, {
+    params,
+    ...(signal ? { signal } : {}),
+  })
+}
+
 export interface BurndownPoint {
   timestamp: string
   total: number

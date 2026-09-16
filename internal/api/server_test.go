@@ -40,6 +40,10 @@ type fakeStore struct {
 	transactionDetailFilter model.TransactionDetailFilter
 	transactionDetail       model.TransactionDetail
 
+	backendFilter model.BackendFilter
+	backends      []model.Backend
+	backendDetail model.BackendDetail
+
 	err error
 }
 
@@ -81,6 +85,16 @@ func (f *fakeStore) Transactions(_ context.Context, filter model.TransactionFilt
 func (f *fakeStore) TransactionDetail(_ context.Context, filter model.TransactionDetailFilter) (model.TransactionDetail, error) {
 	f.transactionDetailFilter = filter
 	return f.transactionDetail, f.err
+}
+
+func (f *fakeStore) Backends(_ context.Context, filter model.BackendFilter) ([]model.Backend, error) {
+	f.backendFilter = filter
+	return f.backends, f.err
+}
+
+func (f *fakeStore) BackendDetail(_ context.Context, filter model.BackendFilter) (model.BackendDetail, error) {
+	f.backendFilter = filter
+	return f.backendDetail, f.err
 }
 
 func newServer(t *testing.T, store *fakeStore) http.Handler {
@@ -811,5 +825,51 @@ func TestTransactionDetail_PassesTheSampleThrough(t *testing.T) {
 	// traces is a different claim from one over two.
 	if !strings.Contains(rec.Body.String(), `"sampled":200`) {
 		t.Errorf("body does not say how much was read: %s", rec.Body.String())
+	}
+}
+
+func TestBackends_ScopesTheCallerAndPassesTheWindow(t *testing.T) {
+	store := &fakeStore{backends: []model.Backend{
+		{Name: "orders-db", Technology: "postgresql", RED: model.RED{Calls: 40_000}, TotalNs: 900},
+	}}
+
+	rec := get(t, newServer(t, store), "/api/v1/backends?range=1h&env=production&limit=10")
+	assertStatus(t, rec, http.StatusOK)
+
+	if store.backendFilter.Environment != "production" || store.backendFilter.Limit != 10 {
+		t.Errorf("filter = %+v", store.backendFilter)
+	}
+	if !strings.Contains(rec.Body.String(), `"orders-db"`) {
+		t.Errorf("body = %s", rec.Body.String())
+	}
+}
+
+func TestBackend_SaysNotFoundRatherThanShowingAnEmptyPanel(t *testing.T) {
+	// Nothing called it in this window, or the name belongs to a service that
+	// has a page of its own. An empty panel looks like a broken one.
+	rec := get(t, newServer(t, &fakeStore{}), "/api/v1/backends/orders-db?range=1h")
+	assertStatus(t, rec, http.StatusNotFound)
+}
+
+func TestBackend_CarriesTheStatementsAndWhereTheyStart(t *testing.T) {
+	store := &fakeStore{backendDetail: model.BackendDetail{
+		Backend:        model.Backend{Name: "orders-db", RED: model.RED{Calls: 10}},
+		StatementsFrom: time.Date(2026, 9, 9, 0, 0, 0, 0, time.UTC),
+		Statements: []model.BackendStatement{
+			{Statement: "SELECT * FROM orders WHERE id = ?", Calls: 10, TotalNs: 100},
+		},
+	}}
+
+	rec := get(t, newServer(t, store), "/api/v1/backends/orders-db?range=30d")
+	assertStatus(t, rec, http.StatusOK)
+
+	body := rec.Body.String()
+	// A month-long window over a week of spans is honest only if it says where
+	// the statements actually start.
+	if !strings.Contains(body, "statements_from") {
+		t.Errorf("the statements do not say how far back they go: %s", body)
+	}
+	if !strings.Contains(body, "WHERE id = ?") {
+		t.Errorf("body = %s", body)
 	}
 }
