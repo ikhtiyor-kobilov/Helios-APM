@@ -143,8 +143,12 @@ func buildBackendsQuery(db string, f model.BackendFilter) (string, []any) {
 	sql := fmt.Sprintf(`SELECT
 	server_service,
 	toString(argMax(connection_type, calls)) AS connection_type,
-	sum(calls)  AS calls,
-	sum(errors) AS errors,
+	-- Not aliased to their own column names: ClickHouse would then resolve the
+	-- calls inside argMax to the alias rather than to the column, and refuse
+	-- the query as an aggregate nested in an aggregate. Same trap as the SLI
+	-- reads, one table over.
+	sum(calls)  AS call_count,
+	sum(errors) AS error_count,
 	%s AS latency,
 	sum(duration_sum) AS total_ns,
 	groupUniqArray(toString(client_service)) AS callers

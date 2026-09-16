@@ -84,3 +84,14 @@ func TestAttachPreviousBackends_NotCalledThenIsNotZero(t *testing.T) {
 		t.Errorf("a backend first called in this window was compared against zero: %+v", now[1].Previous)
 	}
 }
+
+func TestBuildBackendsQuery_DoesNotAliasAnAggregateAsItsOwnColumn(t *testing.T) {
+	// `sum(calls) AS calls` makes the `calls` inside argMax resolve to the
+	// alias, and ClickHouse refuses the query as an aggregate nested in an
+	// aggregate. It is a query that only fails against a real server, which is
+	// exactly where it did.
+	sql, _ := buildBackendsQuery("helios", model.BackendFilter{Range: window})
+	if strings.Contains(sql, "AS calls") || strings.Contains(sql, "AS errors") {
+		t.Fatalf("an aggregate is aliased as the column argMax reads:\n%s", sql)
+	}
+}

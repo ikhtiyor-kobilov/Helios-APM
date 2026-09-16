@@ -317,3 +317,17 @@ func TestAttachTransactionHealth_SaysWhenItIsGradingSomethingAgainstItself(t *te
 		t.Errorf("baseline = %dns, want this window's own median", health.BaselineNs)
 	}
 }
+
+func TestBuildTransactionBaselinesQuery_ReadsATypeTheScanCanTake(t *testing.T) {
+	// A merged t-digest yields Float32. Scanning that into a float64 fails at
+	// the driver, which is a 500 on a page rather than a wrong number — but it
+	// is a 500 nothing in the test suite could have seen.
+	sql, _ := buildTransactionBaselinesQuery("helios", detailFilter2())
+	if !strings.Contains(sql, "toFloat64(arrayElement(") {
+		t.Errorf("the baseline is read as the float it is not:\n%s", sql)
+	}
+}
+
+func detailFilter2() model.TransactionFilter {
+	return model.TransactionFilter{Range: window, Environment: "production"}
+}

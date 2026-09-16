@@ -248,7 +248,7 @@ func buildTransactionBaselinesQuery(db string, f model.TransactionFilter) (strin
 	sql := fmt.Sprintf(`SELECT
 	service,
 	name,
-	arrayElement(quantilesTDigestMerge(0.5)(duration_quantiles), 1) AS median
+	toFloat64(arrayElement(quantilesTDigestMerge(0.5)(duration_quantiles), 1)) AS median
 FROM %s.transactions_1m%s
 GROUP BY service, name`, db, p.where())
 
