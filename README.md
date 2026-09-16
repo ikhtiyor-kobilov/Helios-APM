@@ -158,13 +158,14 @@ app then calls its own origin, and works at whatever address it is published on
 bundle or a CORS entry added per address. Port `8080` stays the API-only surface
 for scrape jobs and `curl`.
 
-Twelve views, reading the API below:
+Thirteen views, reading the API below:
 
 | View | What it shows |
 |------|---------------|
 | Services | the RED rollup per service, worst health first |
-| Service map | the discovered graph, drawn in WebGL2 |
-| Service detail | one service: throughput, errors and latency over time, the latency heatmap with the traces and attributes behind a slow band, its operations and its neighbours |
+| Service map | the discovered graph, drawn in WebGL2, with what the system was asked to do measured end to end beneath it |
+| Service detail | one service: throughput, errors and latency over time, the latency heatmap with the traces and attributes behind a slow band, the kinds of failure it is producing, the instances answering for it, its operations and its neighbours |
+| Backends | the databases, caches, brokers and third-party APIs the estate calls but does not run, ranked by time spent waiting, and for one of them: who calls it and what they ask it to do |
 | Traces | the trace list, filterable by service and status |
 | Trace waterfall | one trace: every span in time and depth, with the attributes behind a slow or failed call |
 | Changes | the deploy and config timeline, grouped by day, filterable by kind |
@@ -283,6 +284,12 @@ GET /api/v1/health
 GET /api/v1/services                  registry with a RED rollup per service
 GET /api/v1/services/{name}           operations, upstreams, downstreams
 GET /api/v1/topology                  nodes and edges of the service map
+GET /api/v1/transactions              what the system was asked to do, end to end
+GET /api/v1/transactions/detail       one transaction: where its time goes, and which traces to open
+GET /api/v1/backends                  what the estate calls but does not run
+GET /api/v1/backends/{name}           one backend: its callers and its statements
+GET /api/v1/errors                    failures grouped into the kinds of failure they are
+GET /api/v1/services/{name}/instances the processes answering for one service
 GET /api/v1/traces                    trace list
 GET /api/v1/traces/{id}               one trace with every stored span
 GET /api/v1/metrics/red               a rate/error/duration time series
@@ -442,11 +449,20 @@ An SLO is a sentence — *99.9% of checkout requests succeed in under 300ms over
 minutes of failure; a **burn rate** says how fast that allowance is going. Rate
 1 spends it exactly over the window, rate 14.4 spends it in two days.
 
-Two kinds of indicator are measured, both from what a service *served*:
+Two kinds of indicator are measured:
 
 - **availability** — a request that did not fail.
 - **latency** — and finished inside a threshold. An error is never good however
   fast it was: a request that fails in 4ms served nobody.
+
+and about two kinds of subject:
+
+- **a service** — what that service itself served.
+- **a transaction** — one entry point end to end, across every service it
+  crosses. Eight services each holding 99.9% multiply out to 99.2% for a
+  checkout that crosses all eight: one failure in a hundred and twenty, with
+  every service objective met while it happens. A promise that can only name a
+  service can only promise something nobody asked for.
 
 A latency threshold must be one of a fixed ladder (5ms … 10s). The counts
 behind it are pre-aggregated per minute at write time, which is the only way to
@@ -501,6 +517,51 @@ deployed" are different claims, and the API makes the second one out loud.
 The service page shows the ranking under the rollup, one metric at a time, and
 re-runs only when asked. Analysis is a dozen ClickHouse queries and a question
 somebody asked, not a dashboard tile that polls.
+
+## Business transactions
+
+A service rollup measures a service. A customer does not buy a service: they
+buy a checkout, which crosses eight of them, and none of those eight is the
+thing that either worked or did not. A checkout that takes four seconds because
+it makes forty 100ms calls has no slow service in it anywhere.
+
+So the root operation of every trace is rolled up on its own, kept for
+forty-five days — long enough for an objective to be made over it — and named
+after what was asked for rather than after which one: `GET /orders/8412` and
+`GET /orders/8413` are one transaction called `GET /orders/{id}`. Only whole
+path segments are replaced, so `/v2/orders` keeps its `v2`, and the trace keeps
+the raw name for whoever is debugging one order.
+
+Each window is graded call by call against what that transaction normally costs
+— its own median over the week before, three times it is slow, five very slow,
+ten stalled — because a percentile says where the tail was and not how many
+people were in it. A failed call is counted as failed and nowhere else,
+however fast it was.
+
+Selecting one shows where its time goes, measured **exclusively**: a span's own
+duration minus what its children took. Inclusive time ranks the entry point
+first every time — a checkout's root span is by definition as slow as the
+checkout — and a list topped by it answers nothing. Beside it are the traces
+worth opening: the most recent failures and the slowest calls, asked for
+separately, because "show me one that broke" and "show me one that crawled" are
+two questions.
+
+## Backends
+
+A database is usually the busiest thing in a system and the only one with no
+page of its own, which is why "the database is slow" is said in every incident
+and nobody can put a number on it.
+
+Everything the estate calls but does not run — databases, caches, brokers,
+third-party APIs — is listed with what it costs, ranked by time spent waiting
+rather than by latency: a 2ms cache read taken a million times costs more than
+a 4s report taken twice. Opening one shows who calls it and what they ask it to
+do, with the literals collapsed out of the statements, so a thousand queries
+that differ only in an order id are one row taken a thousand times.
+
+Set `peer.service` on the calls that leave your processes. Without it a
+database is named after its engine, and every PostgreSQL in the estate is drawn
+as a single node called `postgresql`.
 
 ## Service graph
 
