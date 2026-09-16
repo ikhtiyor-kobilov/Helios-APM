@@ -11,6 +11,7 @@ import { TimeSeriesChart } from '../charts/TimeSeriesChart'
 import type { ChartMarker } from '../charts/TimeSeriesChart'
 import { RootCausePanel } from '../rca/RootCausePanel'
 import { LatencyPanel } from '../analysis/LatencyPanel'
+import { ErrorClasses } from '../analysis/ErrorClasses'
 import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
 import {
@@ -260,6 +261,12 @@ export function ServiceDetail() {
               that something is slow, and the heatmap under it is where the
               reader finds out which spans and what they have in common. */}
           <LatencyPanel service={name} />
+
+          {/* Under the error rate, because the chart above says how much is
+              failing and this says what the failure is — which is the next
+              question every time, and the one that used to need the trace
+              list and a guess at a filter. */}
+          <ErrorClasses service={name} refreshMs={refresh.ms} />
 
           <Panel title={t('service.operations')} subtitle={t('service.operations.hint')} flush>
             {operations.length === 0 ? (

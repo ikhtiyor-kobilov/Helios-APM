@@ -344,6 +344,51 @@ services, the edges between them, and the infrastructure they call. An edge
 whose far end is a service outside the scope is dropped, because naming it
 would say it exists.
 
+### `GET /api/v1/errors` — `telemetry:read`
+
+A window's failures, grouped into the kinds of failure they are. An error rate
+says a service is failing; this says what the failure is, which is the next
+question every time.
+
+| Parameter | Meaning |
+|---|---|
+| `service` | One service. Omitted, it is every service the caller may see. |
+| `from`, `to`, `range`, `env` | As everywhere else. |
+| `limit` | Rows, at most 100. |
+
+```json
+{
+  "errors": [
+    {
+      "service": "checkout", "operation": "POST /checkout",
+      "type": "TimeoutError", "message": "orders-db timed out after ?ms",
+      "occurrences": 412,
+      "first_seen": "2026-09-16T03:00:00Z",
+      "last_seen": "2026-09-16T03:59:00Z",
+      "sample_trace": "9f2b…"
+    }
+  ]
+}
+```
+
+A row is a kind of failure, identified by the exception type and the shape of
+its message: `order 8412 not found` and `order 8413 not found` are one failure
+that happened twice, and a list that does not collapse them is a list of unique
+strings.
+
+The exception comes from the first `exception` event on the span — a retry loop
+records several, and the first is what happened while the rest are what was
+done about it. A span that failed with no exception event at all is still
+listed, grouped by its status message: a returned error or a 500 with nothing
+thrown is a failure, and usually the harder one to find.
+
+`sample_trace` is the most recent trace the failure occurred in, so a row is one
+click from the thing itself. It is all zeroes when no trace was kept.
+
+Read from spans rather than from a rollup, because no rollup can keep an
+exception type — there is no bounded set of them. The list therefore reaches
+back as far as spans are kept, which is the same limit the trace list has.
+
 ### `GET /api/v1/backends` — `telemetry:read`
 
 What the estate calls but does not run: databases, caches, brokers, third-party

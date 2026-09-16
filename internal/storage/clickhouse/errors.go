@@ -1,0 +1,96 @@
+package clickhouse
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/helios-io/helios/internal/model"
+)
+
+const (
+	defaultErrorClassLimit = 25
+	maxErrorClassLimit     = 100
+)
+
+// Errors groups a window's failures into the kinds of failure they are.
+//
+// An error rate says a service is failing; it does not say what the failure
+// is, and the distance between those two facts is most of an incident. Four
+// hundred timeouts against one database and four hundred null dereferences in
+// one handler are the same 2% on a chart and two entirely different
+// afternoons.
+//
+// The read is over spans rather than a rollup, because no rollup keeps an
+// exception type — there is no bounded set of them to keep. That ties the
+// answer to span retention, which is the same limit the trace list has and the
+// same limit the thing being asked about needs: nobody debugs last month's
+// stack trace.
+func (q *Queries) Errors(ctx context.Context, f model.ErrorFilter) ([]model.ErrorClass, error) {
+	sql, args := buildErrorsQuery(q.db(), f)
+
+	rows, err := q.client.Conn.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, fmt.Errorf("query errors: %w", err)
+	}
+	defer rows.Close()
+
+	classes := make([]model.ErrorClass, 0, 32)
+	for rows.Next() {
+		var (
+			class model.ErrorClass
+			trace []byte
+		)
+		if err := rows.Scan(&class.Service, &class.Operation, &class.Type, &class.Message,
+			&class.Occurrences, &class.FirstSeen, &class.LastSeen, &trace); err != nil {
+			return nil, fmt.Errorf("scan error class: %w", err)
+		}
+		copy(class.SampleTrace[:], trace)
+		classes = append(classes, class)
+	}
+	return classes, rows.Err()
+}
+
+func buildErrorsQuery(db string, f model.ErrorFilter) (string, []any) {
+	p := &predicates{}
+	p.add("status_code = 'error'")
+	p.add("timestamp >= ? AND timestamp < ?", f.Range.From, f.Range.To)
+	p.addIf(f.Service != "", "service_name = ?", f.Service)
+	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
+	p.addScope("service_name", f.AllowedServices)
+
+	// The first exception event on the span, where there is one. A span can
+	// record several — a retry loop, a wrapped cause — and the first is the
+	// one that happened; the rest are what was done about it.
+	//
+	// This is an expression rather than an ARRAY JOIN because the two cases
+	// have to stay one row. A span that failed with no exception event at all
+	// — a returned error, a 500 with no throw — is still a failure, and an
+	// ARRAY JOIN over its empty event array would drop it silently.
+	const first = "arrayFirstIndex(name -> name = 'exception', event_name)"
+	exceptionType := fmt.Sprintf("if(%s > 0, event_attrs[%s]['exception.type'], '')", first, first)
+	message := fmt.Sprintf(`if(%s > 0, event_attrs[%s]['exception.message'], status_message)`, first, first)
+
+	limit := f.Limit
+	switch {
+	case limit <= 0:
+		limit = defaultErrorClassLimit
+	case limit > maxErrorClassLimit:
+		limit = maxErrorClassLimit
+	}
+
+	sql := fmt.Sprintf(`SELECT
+	service_name AS service,
+	span_name    AS operation,
+	%s AS type,
+	trimBoth(%s) AS message,
+	count()        AS occurrences,
+	min(timestamp) AS first_seen,
+	max(timestamp) AS last_seen,
+	argMax(trace_id, timestamp) AS sample_trace
+FROM %s.spans%s
+GROUP BY service, operation, type, message
+ORDER BY occurrences DESC
+LIMIT %d`, exceptionType, shapeExpr(message), db, p.where(), limit)
+
+	return sql, p.args
+}

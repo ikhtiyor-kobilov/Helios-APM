@@ -313,3 +313,47 @@ type BackendFilter struct {
 	// is the honest answer: the rest of its traffic is not theirs to see.
 	AllowedServices []string
 }
+
+// --- what is actually failing -----------------------------------------------
+
+// ErrorClass is one kind of failure, with every occurrence of it collapsed
+// into a single row.
+//
+// An error rate says a service is failing. It does not say what the failure
+// is, and the distance between those two facts is most of an incident: four
+// hundred timeouts against one database and four hundred null dereferences in
+// one handler are the same 2% on a chart and two completely different
+// afternoons.
+//
+// The identity of a class is the exception type and the shape of its message.
+// The shape, not the text: `order 8412 not found` and `order 8413 not found`
+// are one failure that happened twice, and a list that does not say so is a
+// list of unique strings.
+type ErrorClass struct {
+	Service   string `json:"service"`
+	Operation string `json:"operation"`
+	// Type is the exception class where the instrumentation recorded one. It
+	// is empty for a span that failed without an exception event — a returned
+	// error, an HTTP status — and those are grouped by their status message
+	// instead.
+	Type    string `json:"type,omitempty"`
+	Message string `json:"message,omitempty"`
+
+	Occurrences uint64    `json:"occurrences"`
+	FirstSeen   time.Time `json:"first_seen"`
+	LastSeen    time.Time `json:"last_seen"`
+	// SampleTrace is the most recent trace this happened in, so the row is one
+	// click from the thing itself rather than from a search that might not
+	// find it.
+	SampleTrace TraceID `json:"sample_trace"`
+}
+
+// ErrorFilter selects the failures a window contains.
+type ErrorFilter struct {
+	Range       TimeRange
+	Service     string
+	Environment string
+	Limit       int
+
+	AllowedServices []string
+}
