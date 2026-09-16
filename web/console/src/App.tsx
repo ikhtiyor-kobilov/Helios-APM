@@ -28,6 +28,7 @@ import { NotFound } from './routes/NotFound'
  * same spinner a slow page already shows while it loads its data.
  */
 const ServiceMap = lazy(() => import('./routes/ServiceMap').then((m) => ({ default: m.ServiceMap })))
+const Backends = lazy(() => import('./routes/Backends').then((m) => ({ default: m.Backends })))
 const Traces = lazy(() => import('./routes/Traces').then((m) => ({ default: m.Traces })))
 const Logs = lazy(() => import('./routes/Logs').then((m) => ({ default: m.Logs })))
 const Metrics = lazy(() => import('./routes/Metrics').then((m) => ({ default: m.Metrics })))
@@ -96,6 +97,7 @@ export function App() {
             >
               <Route index element={<Overview />} />
               <Route path="map" element={<ServiceMap />} />
+              <Route path="backends" element={<Backends />} />
               <Route path="traces" element={<Traces />} />
               <Route path="logs" element={<Logs />} />
               <Route path="metrics" element={<Metrics />} />

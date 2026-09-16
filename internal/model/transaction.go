@@ -223,3 +223,93 @@ type TransactionDetailFilter struct {
 	// unbounded query a console page could make.
 	Sample int
 }
+
+// --- what a service talks to ------------------------------------------------
+
+// Backend is something the estate calls that never reports for itself: a
+// database, a cache, a broker, a third-party API.
+//
+// It is measured entirely from the calls made to it, because there is nothing
+// else to measure it from. That is also what makes it worth a page of its own:
+// a database is usually the busiest thing in a system and the only one with no
+// dashboard, and "the database is slow" is the most expensive sentence in
+// operations precisely because nobody can put a number on it.
+type Backend struct {
+	Name string `json:"name"`
+	// Technology is what the callers said it was — postgresql, redis, kafka —
+	// and is empty when nothing said.
+	Technology string `json:"technology,omitempty"`
+	// ConnectionType is how it is reached: db, messaging, grpc, http.
+	ConnectionType string `json:"connection_type,omitempty"`
+	RED
+	// Callers is who talks to it. A backend with one caller is that team's
+	// problem; a backend with nine is everybody's.
+	Callers []string `json:"callers,omitempty"`
+	// TotalNs is the time the estate spent waiting on it over the window,
+	// which is the only number that ranks backends against each other: a 2ms
+	// cache read taken a million times costs more than a 4s report taken
+	// twice.
+	TotalNs uint64 `json:"total_ns"`
+
+	// Previous is the same rollup over the window before, absent when it was
+	// not called then.
+	Previous *RED `json:"previous,omitempty"`
+}
+
+// BackendCaller is one service's share of a backend.
+type BackendCaller struct {
+	Service string `json:"service"`
+	RED
+	TotalNs uint64 `json:"total_ns"`
+}
+
+// BackendStatement is one shape of call made to a backend.
+//
+// For a database that is a SQL statement with its literals replaced: the
+// thousand queries that differ only in an order id are one statement, and a
+// list that does not collapse them is a list of one thousand rows each taken
+// once. For a broker or an API it is the operation.
+type BackendStatement struct {
+	// Statement is the normalized text, and Operation the verb where the
+	// instrumentation recorded one: SELECT, INSERT, publish, GET.
+	Statement string `json:"statement"`
+	Operation string `json:"operation,omitempty"`
+	// Database is the schema or queue the call was against.
+	Database string `json:"database,omitempty"`
+
+	Calls   uint64 `json:"calls"`
+	Errors  uint64 `json:"errors"`
+	TotalNs uint64 `json:"total_ns"`
+	AvgNs   uint64 `json:"avg_ns"`
+	P95Ns   uint64 `json:"p95_ns"`
+	MaxNs   uint64 `json:"max_ns"`
+}
+
+// BackendDetail is one backend and everything measurable about it.
+type BackendDetail struct {
+	Backend
+	Range TimeRange `json:"range"`
+	// Callers, worst share first.
+	CallerDetail []BackendCaller `json:"caller_detail,omitempty"`
+	// Statements ranked by total time, which is where the time actually goes:
+	// the slowest single query is usually a nightly report nobody waits for.
+	Statements []BackendStatement `json:"statements,omitempty"`
+	// StatementsFrom is the oldest span the statements were computed from,
+	// which is not where the window starts: statements are read from spans,
+	// and spans are kept for days where the rollups above them keep weeks. A
+	// month-long window over a week of spans is honest only if it says so.
+	StatementsFrom time.Time `json:"statements_from,omitempty"`
+}
+
+// BackendFilter selects the backends a window contains.
+type BackendFilter struct {
+	Range       TimeRange
+	Environment string
+	// Name selects one backend for the detail read.
+	Name  string
+	Limit int
+	// AllowedServices restricts the callers a backend is measured over. A
+	// caller scoped to one team sees the database as their team uses it, which
+	// is the honest answer: the rest of its traffic is not theirs to see.
+	AllowedServices []string
+}
