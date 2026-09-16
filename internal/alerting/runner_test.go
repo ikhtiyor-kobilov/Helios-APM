@@ -427,7 +427,7 @@ func heartbeatRule(stale time.Duration) alerting.Rule {
 		ID: 9, Name: "No telemetry", Kind: alerting.KindHeartbeat, Service: "checkout",
 		Environment: "production", Severity: alerting.SeverityWarning, Enabled: true,
 		ChannelIDs: []int64{1},
-		Definition:  alerting.Definition{StaleAfterSeconds: int(stale.Seconds())},
+		Definition: alerting.Definition{StaleAfterSeconds: int(stale.Seconds())},
 	}
 }
 
