@@ -50,6 +50,9 @@ type fakeStore struct {
 	backends      []model.Backend
 	backendDetail model.BackendDetail
 
+	releaseFilter model.ReleaseFilter
+	releases      []model.Release
+
 	err error
 }
 
@@ -111,6 +114,11 @@ func (f *fakeStore) Backends(_ context.Context, filter model.BackendFilter) ([]m
 func (f *fakeStore) BackendDetail(_ context.Context, filter model.BackendFilter) (model.BackendDetail, error) {
 	f.backendFilter = filter
 	return f.backendDetail, f.err
+}
+
+func (f *fakeStore) Releases(_ context.Context, filter model.ReleaseFilter) ([]model.Release, error) {
+	f.releaseFilter = filter
+	return f.releases, f.err
 }
 
 func newServer(t *testing.T, store *fakeStore) http.Handler {
@@ -920,6 +928,56 @@ func TestServiceInstances_AreReachedThroughTheirService(t *testing.T) {
 		t.Errorf("filter = %+v", store.instanceFilter)
 	}
 	if !strings.Contains(rec.Body.String(), "checkout-7d9f") {
+		t.Errorf("body = %s", rec.Body.String())
+	}
+}
+
+func releaseWith(version string, calls, errors uint64) model.Release {
+	return model.Release{Version: version, Operations: []model.ReleaseOperation{{
+		Name: "POST /checkout",
+		RED:  model.RED{Calls: calls, Errors: errors, ErrorRate: model.ErrorRatio(errors, calls)},
+	}}}
+}
+
+func TestServiceReleases_CompareTheNewestWithTheOneBefore(t *testing.T) {
+	store := &fakeStore{releases: []model.Release{
+		releaseWith("v2", 500, 50),
+		releaseWith("v1", 500, 0),
+	}}
+
+	rec := get(t, newServer(t, store), "/api/v1/services/checkout/releases?range=24h&env=production")
+	assertStatus(t, rec, http.StatusOK)
+
+	if store.releaseFilter.Service != "checkout" || store.releaseFilter.Environment != "production" {
+		t.Errorf("filter = %+v", store.releaseFilter)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{`"base":"v1"`, `"target":"v2"`, `"verdict":"regressed"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("body is missing %s: %s", want, body)
+		}
+	}
+}
+
+func TestServiceReleases_NamedVersions(t *testing.T) {
+	store := &fakeStore{releases: []model.Release{releaseWith("v3", 500, 0), releaseWith("v2", 500, 50), releaseWith("v1", 500, 0)}}
+	h := newServer(t, store)
+
+	rec := get(t, h, "/api/v1/services/checkout/releases?range=24h&base=v2&target=v3")
+	assertStatus(t, rec, http.StatusOK)
+	if !strings.Contains(rec.Body.String(), `"verdict":"improved"`) {
+		t.Errorf("v2 → v3 should read as improved: %s", rec.Body.String())
+	}
+
+	assertStatus(t, get(t, h, "/api/v1/services/checkout/releases?range=24h&base=v2"), http.StatusBadRequest)
+	assertStatus(t, get(t, h, "/api/v1/services/checkout/releases?range=24h&base=v2&target=v9"), http.StatusNotFound)
+}
+
+func TestServiceReleases_OneBuildHasNothingToCompare(t *testing.T) {
+	store := &fakeStore{releases: []model.Release{releaseWith("v1", 500, 0)}}
+	rec := get(t, newServer(t, store), "/api/v1/services/checkout/releases?range=24h")
+	assertStatus(t, rec, http.StatusOK)
+	if !strings.Contains(rec.Body.String(), `"comparison":null`) {
 		t.Errorf("body = %s", rec.Body.String())
 	}
 }

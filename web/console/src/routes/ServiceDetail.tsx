@@ -13,6 +13,7 @@ import { RootCausePanel } from '../rca/RootCausePanel'
 import { LatencyPanel } from '../analysis/LatencyPanel'
 import { ErrorClasses } from '../analysis/ErrorClasses'
 import { Instances } from '../analysis/Instances'
+import { Releases } from '../analysis/Releases'
 import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
 import {
@@ -273,6 +274,11 @@ export function ServiceDetail() {
               which is exactly what hides one bad pod among nineteen good
               ones. */}
           <Instances service={name} refreshMs={refresh.ms} />
+
+          {/* And which build. A deploy moves traffic between two versions over
+              minutes, so every chart above is a blend of both; this separates
+              them and says, per operation, whether the new one is worse. */}
+          <Releases key={name} service={name} refreshMs={refresh.ms} />
 
           <Panel title={t('service.operations')} subtitle={t('service.operations.hint')} flush>
             {operations.length === 0 ? (
