@@ -14,6 +14,9 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+	// The weekly report is scheduled in a named zone; a binary run outside the
+	// image, on a host with no zoneinfo, must still know what Asia/Tashkent is.
+	_ "time/tzdata"
 
 	"github.com/helios-io/helios/internal/action"
 	"github.com/helios-io/helios/internal/alerting"
