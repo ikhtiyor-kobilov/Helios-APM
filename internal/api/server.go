@@ -285,6 +285,8 @@ type Options struct {
 	// Synthetics leaves the routes unregistered.
 	Synthetics      Synthetics
 	SyntheticRunner SyntheticRunner
+	// RUM reads the browser agent's page views. Nil removes the routes.
+	RUM RUM
 
 	// Auth resolves credentials. It is optional, and a nil one serves every
 	// route unauthenticated — which is what the existing handler tests and
@@ -371,6 +373,7 @@ type Server struct {
 
 	synthetics      Synthetics
 	syntheticRunner SyntheticRunner
+	rum             RUM
 
 	auth          *auth.Authenticator
 	directory     auth.Directory
@@ -470,6 +473,7 @@ func NewServer(opts Options) (*Server, error) {
 
 		synthetics:      opts.Synthetics,
 		syntheticRunner: opts.SyntheticRunner,
+		rum:             opts.RUM,
 	}
 	for _, origin := range opts.CORSOrigins {
 		if origin == originWildcard {
@@ -527,6 +531,7 @@ func (s *Server) routes() http.Handler {
 	s.investigationRoutes(mux)
 	s.actionRoutes(mux)
 	s.syntheticRoutes(mux)
+	s.rumRoutes(mux)
 	s.codeRoutes(mux)
 	s.viewRoutes(mux)
 	s.dashboardRoutes(mux)

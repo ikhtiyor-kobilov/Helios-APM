@@ -90,6 +90,18 @@ const WATCH: Item[] = [
     ),
   },
   {
+    to: '/rum',
+    labelKey: 'nav.rum',
+    icon: (
+      /* A browser window: the page as the person using it sees it. */
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
+        <path d="M1.5 5.5h13" />
+        <circle cx="3.6" cy="4" r=".4" />
+      </svg>
+    ),
+  },
+  {
     to: '/synthetics',
     labelKey: 'nav.synthetics',
     icon: (

@@ -367,6 +367,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		CORSOrigins: cfg.API.CORSOrigins,
 
 		TrustedProxies:  cfg.API.TrustedProxies,
+		RUM:             queries,
 		Synthetics:      syntheticChecks(syntheticStore),
 		SyntheticRunner: syntheticRunnerOrNil(syntheticRunner),
 		Actions: &action.Dispatcher{

@@ -189,6 +189,10 @@ func (c ConsoleConfig) Enabled() bool { return c.Addr != "" }
 type CollectorConfig struct {
 	OTLPGRPCAddr string
 	OTLPHTTPAddr string
+	// RUMOrigins are the web origins whose pages may post spans to the OTLP
+	// HTTP port — the sites running the real-user monitoring agent. Empty
+	// keeps the port closed to browsers.
+	RUMOrigins []string
 
 	// RingBufferSize bounds in-flight spans. When it fills, the pipeline spills
 	// to the WAL rather than blocking the receiver.
@@ -291,6 +295,7 @@ func Load(lookup LookupFunc) (Config, error) {
 		Collector: CollectorConfig{
 			OTLPGRPCAddr:        l.str("HELIOS_OTLP_GRPC_ADDR", ":4317"),
 			OTLPHTTPAddr:        l.str("HELIOS_OTLP_HTTP_ADDR", ":4318"),
+			RUMOrigins:          l.list("HELIOS_RUM_ORIGINS", nil),
 			RingBufferSize:      l.int("HELIOS_RING_BUFFER_SIZE", 65536),
 			WALDir:              l.str("HELIOS_WAL_DIR", "./data/wal"),
 			WALMaxBytes:         l.int64("HELIOS_WAL_MAX_BYTES", 2<<30),

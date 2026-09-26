@@ -345,8 +345,10 @@ func run(logger *slog.Logger) error {
 	}
 
 	httpServer := &http.Server{
-		Addr:              cfg.Collector.OTLPHTTPAddr,
-		Handler:           ingest.Guard(otlp.NewHTTPHandler(receiverOpts), guardOpts),
+		Addr: cfg.Collector.OTLPHTTPAddr,
+		// CORS sits outside the guard: a preflight carries no key and must be
+		// answered before anything asks for one.
+		Handler:           ingest.BrowserCORS(ingest.Guard(otlp.NewHTTPHandler(receiverOpts), guardOpts), cfg.Collector.RUMOrigins),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,
