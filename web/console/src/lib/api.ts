@@ -1511,6 +1511,51 @@ export function getInstances(
   })
 }
 
+/** One build of a service, as the window saw it. */
+export interface Release extends RED {
+  version: string
+  first_seen: string
+  last_seen: string
+  operations: ({ name: string } & RED)[]
+}
+
+export type ReleaseVerdict = 'regressed' | 'improved' | 'unchanged' | 'insufficient'
+
+export interface OperationComparison {
+  name: string
+  base?: RED
+  target?: RED
+  verdict: ReleaseVerdict
+  /** The measured differences behind the verdict, both numbers in each. */
+  reasons?: string[]
+}
+
+export interface ReleaseComparison {
+  base: string
+  target: string
+  verdict: ReleaseVerdict
+  operations: OperationComparison[]
+}
+
+export interface ReleasesResponse {
+  range: { from: string; to: string }
+  service: string
+  releases: Release[]
+  /** Absent when the window saw only one build. */
+  comparison: ReleaseComparison | null
+}
+
+export function getReleases(
+  service: string,
+  params: Record<string, string | number | undefined>,
+  signal?: AbortSignal,
+): Promise<ReleasesResponse> {
+  return apiGet<ReleasesResponse>(`/services/${encodeURIComponent(service)}/releases`, {
+    params,
+    ...(signal ? { signal } : {}),
+  })
+}
+
 export interface BurndownPoint {
   timestamp: string
   total: number

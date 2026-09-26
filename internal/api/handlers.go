@@ -236,6 +236,73 @@ func (s *Server) handleServiceInstances(w http.ResponseWriter, r *http.Request) 
 	return nil
 }
 
+// handleServiceReleases lists a service's builds and measures one against
+// another.
+//
+// With no base and target named, the newest build is compared with the one
+// before it — the question after every deploy. Naming them compares any two,
+// which is how a rollback is checked against the build it replaced.
+func (s *Server) handleServiceReleases(w http.ResponseWriter, r *http.Request) error {
+	q := r.URL.Query()
+	window, err := parseTimeRange(q, s.now())
+	if err != nil {
+		return err
+	}
+	name := r.PathValue("name")
+	if err := requireServiceInScope(r, name); err != nil {
+		return err
+	}
+
+	releases, err := s.store.Releases(r.Context(), model.ReleaseFilter{
+		Range: window, Service: name, Environment: q.Get("env"),
+	})
+	if err != nil {
+		return err
+	}
+	if releases == nil {
+		releases = []model.Release{}
+	}
+
+	find := func(version string) (model.Release, bool) {
+		for _, release := range releases {
+			if release.Version == version {
+				return release, true
+			}
+		}
+		return model.Release{}, false
+	}
+
+	var comparison *model.ReleaseComparison
+	baseName, targetName := q.Get("base"), q.Get("target")
+	switch {
+	case baseName != "" || targetName != "":
+		if baseName == "" || targetName == "" {
+			return badRequest("base and target are named together, or neither is")
+		}
+		base, ok := find(baseName)
+		if !ok {
+			return notFound("version %q served nothing in this window", baseName)
+		}
+		target, ok := find(targetName)
+		if !ok {
+			return notFound("version %q served nothing in this window", targetName)
+		}
+		c := model.CompareReleases(base, target)
+		comparison = &c
+	case len(releases) >= 2:
+		c := model.CompareReleases(releases[1], releases[0])
+		comparison = &c
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"range":      window,
+		"service":    name,
+		"releases":   releases,
+		"comparison": comparison,
+	})
+	return nil
+}
+
 // handleErrors groups a window's failures into the kinds of failure they are.
 //
 // An error rate says a service is failing. It does not say what the failure

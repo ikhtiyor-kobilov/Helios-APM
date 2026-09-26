@@ -43,6 +43,7 @@ type Store interface {
 	Instances(ctx context.Context, f model.InstanceFilter) ([]model.ServiceInstance, error)
 	Backends(ctx context.Context, f model.BackendFilter) ([]model.Backend, error)
 	BackendDetail(ctx context.Context, f model.BackendFilter) (model.BackendDetail, error)
+	Releases(ctx context.Context, f model.ReleaseFilter) ([]model.Release, error)
 }
 
 // Analyzer answers "why" for one symptom. It is an interface here for the same
@@ -487,6 +488,7 @@ func (s *Server) routes() http.Handler {
 	s.route(mux, http.MethodGet, "/api/v1/transactions/detail", auth.PermTelemetryRead, s.handleTransactionDetail)
 	s.route(mux, http.MethodGet, "/api/v1/errors", auth.PermTelemetryRead, s.handleErrors)
 	s.route(mux, http.MethodGet, "/api/v1/services/{name}/instances", auth.PermTelemetryRead, s.handleServiceInstances)
+	s.route(mux, http.MethodGet, "/api/v1/services/{name}/releases", auth.PermTelemetryRead, s.handleServiceReleases)
 	s.route(mux, http.MethodGet, "/api/v1/backends", auth.PermTelemetryRead, s.handleBackends)
 	s.route(mux, http.MethodGet, "/api/v1/backends/{name}", auth.PermTelemetryRead, s.handleBackend)
 	s.route(mux, http.MethodGet, "/api/v1/traces", auth.PermTelemetryRead, s.handleTraces)
