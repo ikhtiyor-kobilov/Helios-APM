@@ -62,6 +62,13 @@ type authHarness struct {
 // newAuthServer builds a server with identity switched on.
 func newAuthServer(t *testing.T, cfg config.AuthConfig) *authHarness {
 	t.Helper()
+	return newAuthServerWith(t, cfg, nil)
+}
+
+// newAuthServerWith is newAuthServer with a chance to change the options
+// before the server is built, for the features that are off by default.
+func newAuthServerWith(t *testing.T, cfg config.AuthConfig, adjust func(*api.Options)) *authHarness {
+	t.Helper()
 
 	dir := newMemoryDirectory()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -86,7 +93,7 @@ func newAuthServer(t *testing.T, cfg config.AuthConfig) *authHarness {
 	views := newMemoryViews()
 	dashboards := newMemoryDashboards()
 
-	srv, err := api.NewServer(api.Options{
+	opts := api.Options{
 		Store:        store,
 		RCA:          stubAnalyzer{},
 		Changes:      &fakeChangeLog{},
@@ -114,7 +121,11 @@ func newAuthServer(t *testing.T, cfg config.AuthConfig) *authHarness {
 		CodeIntel:          codeIntel,
 		Views:              views,
 		Dashboards:         dashboards,
-	})
+	}
+	if adjust != nil {
+		adjust(&opts)
+	}
+	srv, err := api.NewServer(opts)
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}

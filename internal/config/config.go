@@ -34,6 +34,19 @@ type Config struct {
 	// telemetry whether the operator has a kubectl, and offering a `docker
 	// compose logs` to a Kubernetes deployment is worse than offering nothing.
 	Diagnostics DiagnosticsConfig
+	// Actions is where an approved playbook step is sent. Empty turns the
+	// feature off and the console shows the steps as text only.
+	Actions ActionsConfig
+}
+
+// ActionsConfig is the operator's runbook endpoint. HELIOS posts to it and
+// runs nothing itself.
+type ActionsConfig struct {
+	WebhookURL string
+	// WebhookSecret signs every request (HMAC-SHA256). Optional, and
+	// strongly advised: without it the endpoint cannot tell HELIOS from
+	// anybody else who found its address.
+	WebhookSecret string
 }
 
 // AuthConfig controls identity: how a password is hashed, how long a session
@@ -298,6 +311,10 @@ func Load(lookup LookupFunc) (Config, error) {
 			ServiceGraphWindow:     l.dur("HELIOS_SERVICE_GRAPH_WINDOW", 10*time.Second),
 			ServiceGraphMaxPending: l.int("HELIOS_SERVICE_GRAPH_MAX_PENDING", 50000),
 		},
+		Actions: ActionsConfig{
+			WebhookURL:    l.str("HELIOS_ACTIONS_WEBHOOK_URL", ""),
+			WebhookSecret: l.str("HELIOS_ACTIONS_WEBHOOK_SECRET", ""),
+		},
 		Diagnostics: DiagnosticsConfig{
 			// Docker by default because that is what `make up` produces, and a
 			// wrong-platform command is a paste that fails rather than a paste
@@ -347,6 +364,11 @@ func (c Config) validate() error {
 	}
 	if c.Postgres.Port <= 0 || c.Postgres.Port > 65535 {
 		problems = append(problems, "HELIOS_POSTGRES_PORT must be a valid port")
+	}
+	if c.Actions.WebhookURL != "" {
+		if u, err := url.Parse(c.Actions.WebhookURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			problems = append(problems, "HELIOS_ACTIONS_WEBHOOK_URL must be an http or https URL")
+		}
 	}
 	switch c.Diagnostics.Platform {
 	case "", "docker", "kubernetes":

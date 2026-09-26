@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/helios-io/helios/internal/action"
 	"github.com/helios-io/helios/internal/alerting"
 	"github.com/helios-io/helios/internal/api"
 	"github.com/helios-io/helios/internal/auth"
@@ -348,12 +349,16 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		CORSOrigins: cfg.API.CORSOrigins,
 
 		TrustedProxies: cfg.API.TrustedProxies,
-		Version:        version,
-		Auth:           authenticator,
-		Directory:      directory,
-		Audit:          auditSink,
-		Registry:       registry,
-		Settings:       settings,
+		Actions: &action.Dispatcher{
+			URL:    cfg.Actions.WebhookURL,
+			Secret: cfg.Actions.WebhookSecret,
+		},
+		Version:   version,
+		Auth:      authenticator,
+		Directory: directory,
+		Audit:     auditSink,
+		Registry:  registry,
+		Settings:  settings,
 		// Retention and Purge are the two writes the API makes to the span
 		// store, so both are handed the same Queries the reads go through
 		// rather than a second connection nobody would think to configure.

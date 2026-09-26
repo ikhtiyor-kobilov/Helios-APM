@@ -792,3 +792,10 @@
   font-size: var(--text-xs);
   white-space: pre-wrap;
 }
+
+/* The button that hands a step to the runbook endpoint. It sits after the step
+   rather than before it: the step is read first, then sent. */
+.playbook-send {
+  margin-left: var(--sp-2);
+  vertical-align: baseline;
+}
