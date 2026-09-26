@@ -14,6 +14,7 @@ import { LatencyPanel } from '../analysis/LatencyPanel'
 import { ErrorClasses } from '../analysis/ErrorClasses'
 import { Instances } from '../analysis/Instances'
 import { Releases } from '../analysis/Releases'
+import { BusinessPanel } from '../analysis/BusinessImpact'
 import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
 import {
@@ -269,6 +270,10 @@ export function ServiceDetail() {
               question every time, and the one that used to need the trace
               list and a guess at a filter. */}
           <ErrorClasses service={name} refreshMs={refresh.ms} />
+
+          {/* Who that touched and what it was worth — only when the spans say
+              who and how much. */}
+          <BusinessPanel service={name} refreshMs={refresh.ms} />
 
           {/* And who was serving it. Every number above this is the pool's,
               which is exactly what hides one bad pod among nineteen good

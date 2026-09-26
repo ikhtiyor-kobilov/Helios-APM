@@ -37,6 +37,15 @@ type Config struct {
 	// Actions is where an approved playbook step is sent. Empty turns the
 	// feature off and the console shows the steps as text only.
 	Actions ActionsConfig
+	// Business names the span attributes read as money and as the person
+	// behind a request. Empty uses the built-in lists.
+	Business BusinessConfig
+}
+
+// BusinessConfig lists attribute names in order of preference.
+type BusinessConfig struct {
+	ValueAttributes []string
+	UserAttributes  []string
 }
 
 // ActionsConfig is the operator's runbook endpoint. HELIOS posts to it and
@@ -315,6 +324,10 @@ func Load(lookup LookupFunc) (Config, error) {
 
 			ServiceGraphWindow:     l.dur("HELIOS_SERVICE_GRAPH_WINDOW", 10*time.Second),
 			ServiceGraphMaxPending: l.int("HELIOS_SERVICE_GRAPH_MAX_PENDING", 50000),
+		},
+		Business: BusinessConfig{
+			ValueAttributes: l.list("HELIOS_BUSINESS_VALUE_ATTRIBUTES", nil),
+			UserAttributes:  l.list("HELIOS_BUSINESS_USER_ATTRIBUTES", nil),
 		},
 		Actions: ActionsConfig{
 			WebhookURL:    l.str("HELIOS_ACTIONS_WEBHOOK_URL", ""),
