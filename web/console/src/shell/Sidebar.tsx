@@ -90,6 +90,16 @@ const WATCH: Item[] = [
     ),
   },
   {
+    to: '/synthetics',
+    labelKey: 'nav.synthetics',
+    icon: (
+      /* A pulse: something asked on a beat, whether or not anyone else is. */
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M1.5 8.5h3l1.6-4 3 8 1.8-4.5h3.6" />
+      </svg>
+    ),
+  },
+  {
     to: '/dashboards',
     labelKey: 'nav.dashboards',
     icon: (

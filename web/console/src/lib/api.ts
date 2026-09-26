@@ -1556,6 +1556,56 @@ export function getReleases(
   })
 }
 
+/** One synthetic check and its latest run. */
+export interface SyntheticCheck {
+  id: number
+  name: string
+  url: string
+  method: string
+  expect_status?: number
+  expect_body?: string
+  interval_seconds: number
+  timeout_ms: number
+  service: string
+  environment?: string
+  enabled: boolean
+  last?: SyntheticResult
+}
+
+export interface SyntheticResult {
+  at: string
+  duration_ms: number
+  status?: number
+  ok: boolean
+  error?: string
+}
+
+export interface SyntheticDraft {
+  name: string
+  url: string
+  interval_seconds: number
+  expect_status?: number
+  expect_body?: string
+  service?: string
+  enabled: boolean
+}
+
+export function getSynthetics(signal?: AbortSignal): Promise<{ checks: SyntheticCheck[] }> {
+  return apiGet('/synthetics', signal ? { signal } : {})
+}
+
+export function createSynthetic(draft: SyntheticDraft): Promise<SyntheticCheck> {
+  return apiPost<SyntheticCheck>('/synthetics', draft)
+}
+
+export function deleteSynthetic(id: number): Promise<void> {
+  return apiDelete<void>(`/synthetics/${id}`)
+}
+
+export function runSynthetic(id: number): Promise<SyntheticResult> {
+  return apiPost<SyntheticResult>(`/synthetics/${id}/run`, {})
+}
+
 export interface BurndownPoint {
   timestamp: string
   total: number

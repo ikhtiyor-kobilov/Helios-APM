@@ -45,6 +45,7 @@ describe('the navigation rail', () => {
         '/profiles',
         '/setup',
         '/slos',
+        '/synthetics',
         '/traces',
       ].sort(),
     )
