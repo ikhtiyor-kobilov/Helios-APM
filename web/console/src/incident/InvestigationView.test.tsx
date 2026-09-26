@@ -179,7 +179,8 @@ describe('InvestigationView', () => {
 
     it('reads in the order an outage is reasoned about', async () => {
       renderView()
-      await screen.findByText('payments-db exhausted its connection pool')
+      // The answer card repeats the root cause above the sections, by design.
+      await screen.findAllByText('payments-db exhausted its connection pool')
 
       const headings = screen.getAllByRole('heading', { level: 2 }).map((node) => node.textContent)
 
@@ -198,6 +199,17 @@ describe('InvestigationView', () => {
         'Recommended actions',
         'Autopsy',
       ])
+    })
+
+    it('answers the four questions before any section', async () => {
+      renderView()
+      const card = await screen.findByRole('region', { name: 'The answer, in four lines' })
+
+      for (const question of ['What happened', 'Why', 'Impact', 'What to do']) {
+        expect(card).toHaveTextContent(question)
+      }
+      expect(card).toHaveTextContent('payments-db exhausted its connection pool')
+      expect(card).toHaveTextContent('Raise the pool size, then find the slow query')
     })
 
     it('shows a term nothing could judge as unjudged, not as zero', async () => {
@@ -284,7 +296,7 @@ describe('InvestigationView', () => {
         { match: '/incidents/7/playbook', body: { playbooks: INVESTIGATION.playbooks, actions_enabled: false } },
       ])
       renderView()
-      await screen.findByText('Raise the pool size, then find the slow query')
+      await screen.findAllByText('Raise the pool size, then find the slow query')
 
       expect(screen.queryByRole('button', { name: /to the runbook/ })).toBeNull()
     })

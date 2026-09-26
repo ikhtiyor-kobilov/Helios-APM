@@ -31,6 +31,8 @@ import { formatClock, formatCount, formatDurationNs, formatRelative, shortId } f
 import { chainSteps, cursorAt, focusServices, sectionsFor, splitAtCursor } from './investigation'
 import { CodePanel } from '../code/CodePanel'
 import { FocusMap } from './FocusMap'
+import { AnswerCard } from './AnswerCard'
+import { ImpactLine } from '../analysis/BusinessImpact'
 import { TimeMachine } from './TimeMachine'
 import './incident.css'
 
@@ -55,10 +57,13 @@ export interface InvestigationViewProps {
   incidentID: number
   /** The incident's own start, which the time machine measures from. */
   startedAt: string
+  /** Where the incident's window ends: its resolution, or now. */
+  endedAt?: string
+  service?: string
   environment?: string
 }
 
-export function InvestigationView({ incidentID, startedAt, environment }: InvestigationViewProps) {
+export function InvestigationView({ incidentID, startedAt, endedAt, service, environment }: InvestigationViewProps) {
   const t = useT()
   const { can } = useAuth()
   const [offset, setOffset] = useState(0)
@@ -97,6 +102,10 @@ export function InvestigationView({ incidentID, startedAt, environment }: Invest
 
   if (missing || !data) {
     return (
+      <>
+      {service && endedAt && (
+        <ImpactLine service={service} from={startedAt} to={endedAt} env={environment || undefined} />
+      )}
       <Panel title={t('inv.title')}>
         <EmptyState
           title={t('inv.empty.title')}
@@ -116,6 +125,7 @@ export function InvestigationView({ incidentID, startedAt, environment }: Invest
           </div>
         )}
       </Panel>
+      </>
     )
   }
 
@@ -125,6 +135,13 @@ export function InvestigationView({ incidentID, startedAt, environment }: Invest
 
   return (
     <div className="investigation">
+      <AnswerCard
+        investigation={data}
+        service={service}
+        from={startedAt}
+        to={endedAt ?? new Date(Math.ceil(Date.now() / 60000) * 60000).toISOString()}
+        environment={environment}
+      />
       <Panel
         title={t('inv.title')}
         subtitle={data.explanation?.summary || t('inv.defaultSummary')}
