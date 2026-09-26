@@ -27,6 +27,7 @@ import (
 	"github.com/helios-io/helios/internal/investigate"
 	"github.com/helios-io/helios/internal/notify"
 	"github.com/helios-io/helios/internal/playbook"
+	"github.com/helios-io/helios/internal/report"
 	"github.com/helios-io/helios/internal/storage/clickhouse"
 	"github.com/helios-io/helios/internal/storage/migrate"
 	"github.com/helios-io/helios/internal/storage/postgres"
@@ -359,6 +360,47 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		})
 	}
 
+	// The weekly report reads whatever this instance has: the span store
+	// always, incidents and synthetic checks when the control plane is up.
+	reportSources := &report.Sources{Services: queries.Services}
+	if incidentStore != nil {
+		reportSources.Incidents = incidentStore.Incidents
+	}
+	if syntheticStore != nil {
+		reportSources.Synthetics = syntheticStore.Checks
+	}
+	reportZone, err := time.LoadLocation(cfg.Report.Timezone)
+	if err != nil {
+		return fmt.Errorf("HELIOS_REPORT_TIMEZONE: %w", err)
+	}
+	reportSchedule, err := report.ParseSchedule(cfg.Report.Schedule, reportZone)
+	if err != nil {
+		return fmt.Errorf("HELIOS_REPORT_SCHEDULE: %w", err)
+	}
+	var reportRunner *report.Runner
+	if alertStore != nil && dispatcher != nil && syntheticStore != nil {
+		settingsStore, _ := settings.(*postgres.SettingsStore)
+		reportRunner = report.NewRunner(report.RunnerOptions{
+			Sources:      *reportSources,
+			Schedule:     reportSchedule,
+			ChannelNames: cfg.Report.Channels,
+			Channels:     alertStore,
+			Dispatch:     dispatcher,
+			Lock:         syntheticStore.ReportLock(),
+			Logger:       logger,
+			ConsoleURL: func(ctx context.Context) string {
+				if settingsStore == nil {
+					return ""
+				}
+				current, err := settingsStore.Settings(ctx)
+				if err != nil {
+					return ""
+				}
+				return current.ConsoleURL
+			},
+		})
+	}
+
 	apiHandler, err := api.NewServer(api.Options{
 		Store:       queries,
 		RCA:         analyzer,
@@ -368,6 +410,8 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 
 		TrustedProxies: cfg.API.TrustedProxies,
 		RUM:            queries,
+		ReportSources:  reportSources,
+		ReportSender:   reportSenderOrNil(reportRunner),
 		Business:       queries,
 
 		BusinessValueAttributes: cfg.Business.ValueAttributes,
@@ -483,6 +527,9 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 	}
 	if syntheticRunner != nil {
 		go syntheticRunner.Run(ctx)
+	}
+	if reportRunner != nil {
+		go reportRunner.Run(ctx)
 	}
 
 	listeners := []listener{{name: "api", server: newHTTPServer(cfg, cfg.API.Addr, apiHandler)}}
@@ -807,6 +854,13 @@ func syntheticChecks(store *postgres.SyntheticStore) api.Synthetics {
 }
 
 func syntheticRunnerOrNil(runner *synthetic.Runner) api.SyntheticRunner {
+	if runner == nil {
+		return nil
+	}
+	return runner
+}
+
+func reportSenderOrNil(runner *report.Runner) api.ReportSender {
 	if runner == nil {
 		return nil
 	}

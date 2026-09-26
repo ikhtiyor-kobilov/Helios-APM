@@ -23,6 +23,7 @@ import (
 	"github.com/helios-io/helios/internal/model"
 	"github.com/helios-io/helios/internal/notify"
 	"github.com/helios-io/helios/internal/playbook"
+	"github.com/helios-io/helios/internal/report"
 	"github.com/helios-io/helios/internal/slo"
 )
 
@@ -292,6 +293,10 @@ type Options struct {
 	Business                Business
 	BusinessValueAttributes []string
 	BusinessUserAttributes  []string
+	// ReportSources and ReportSender back the weekly report. Nil sources
+	// removes the routes; a nil sender leaves the report readable only.
+	ReportSources *report.Sources
+	ReportSender  ReportSender
 
 	// Auth resolves credentials. It is optional, and a nil one serves every
 	// route unauthenticated — which is what the existing handler tests and
@@ -383,6 +388,9 @@ type Server struct {
 	business           Business
 	businessValueAttrs []string
 	businessUserAttrs  []string
+
+	reportSources *report.Sources
+	reportSender  ReportSender
 
 	auth          *auth.Authenticator
 	directory     auth.Directory
@@ -487,6 +495,9 @@ func NewServer(opts Options) (*Server, error) {
 		business:           opts.Business,
 		businessValueAttrs: opts.BusinessValueAttributes,
 		businessUserAttrs:  opts.BusinessUserAttributes,
+
+		reportSources: opts.ReportSources,
+		reportSender:  opts.ReportSender,
 	}
 	for _, origin := range opts.CORSOrigins {
 		if origin == originWildcard {
@@ -546,6 +557,7 @@ func (s *Server) routes() http.Handler {
 	s.syntheticRoutes(mux)
 	s.rumRoutes(mux)
 	s.businessRoutes(mux)
+	s.reportRoutes(mux)
 	s.codeRoutes(mux)
 	s.viewRoutes(mux)
 	s.dashboardRoutes(mux)

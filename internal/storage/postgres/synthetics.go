@@ -25,6 +25,15 @@ var _ synthetic.Store = (*SyntheticStore)(nil)
 // and the investigator's so the three loops can land on different replicas.
 const SyntheticLockKey int64 = 0x48454C494F5303
 
+// ReportLockKey is the weekly report's lock: one replica sends it.
+const ReportLockKey int64 = 0x48454C494F5304
+
+// ReportLock is the lock the weekly report runner should hold. It hangs off
+// this store only because the store already holds a client.
+func (s *SyntheticStore) ReportLock() *AdvisoryLock {
+	return NewAdvisoryLock(s.client, ReportLockKey)
+}
+
 // RunnerLock is the lock this store's runner should hold.
 func (s *SyntheticStore) RunnerLock() *AdvisoryLock {
 	return NewAdvisoryLock(s.client, SyntheticLockKey)

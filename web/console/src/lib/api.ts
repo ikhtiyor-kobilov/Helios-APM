@@ -1692,6 +1692,26 @@ export function getBusiness(
   return apiGet(`/services/${encodeURIComponent(service)}/business`, { params, ...(signal ? { signal } : {}) })
 }
 
+export interface WeeklyReport {
+  from: string
+  to: string
+  services: number
+  calls: number
+  worse: { service: string; why: string }[]
+  incidents: { opened: number; resolved: number; still_open: number; mttr_minutes: number }
+  down: SyntheticCheck[]
+}
+
+export function getWeeklyReport(
+  signal?: AbortSignal,
+): Promise<{ report: WeeklyReport; text: string; scheduled: boolean }> {
+  return apiGet('/reports/weekly', signal ? { signal } : {})
+}
+
+export function sendWeeklyReport(): Promise<{ sent: boolean }> {
+  return apiPost('/reports/weekly/send', {})
+}
+
 export interface BurndownPoint {
   timestamp: string
   total: number
