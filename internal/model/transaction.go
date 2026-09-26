@@ -376,6 +376,44 @@ type ServiceInstance struct {
 	// instance was not answering then — which is what a new pod looks like,
 	// and is a different fact from one that got worse.
 	Previous *RED `json:"previous,omitempty"`
+	// Resources is what the process's own runtime reported beside its spans.
+	// Absent when it sends no metrics: an instance that reports nothing is not
+	// an instance at 0% CPU.
+	Resources *InstanceResources `json:"resources,omitempty"`
+}
+
+// InstanceResources is one process's machine, read from its runtime metrics.
+//
+// The question it answers is the one the RED row cannot: this instance is
+// slow — is it busy, full, or collecting garbage? Each field is zero when no
+// metric for it arrived, and the console shows a dash rather than a zero.
+type InstanceResources struct {
+	// CPU is the process's share of the machine, 0..1: its mean and its peak
+	// over the window. The peak finds the spike, the mean says whether it is
+	// the normal state.
+	CPUMean float64 `json:"cpu_mean,omitempty"`
+	CPUPeak float64 `json:"cpu_peak,omitempty"`
+	// MemoryBytes is the peak resident or runtime memory in use.
+	MemoryBytes float64 `json:"memory_bytes,omitempty"`
+	// HeapUsed and HeapLimit are the managed heap, where the runtime reports
+	// one with a ceiling (the JVM does, Go with GOMEMLIMIT does). HeapLimit
+	// is what turns "1.8 GB" into "96% of what it may have".
+	HeapUsedBytes  float64 `json:"heap_used_bytes,omitempty"`
+	HeapLimitBytes float64 `json:"heap_limit_bytes,omitempty"`
+	// GCShare is the fraction of wall time spent in garbage collection, 0..1.
+	// Above a few per cent a runtime is working for itself rather than for
+	// its callers.
+	GCShare float64 `json:"gc_share,omitempty"`
+	// Threads is the peak count of threads, goroutines or pool workers.
+	Threads float64 `json:"threads,omitempty"`
+}
+
+// HeapFraction is the heap's peak share of its limit, or zero without one.
+func (r InstanceResources) HeapFraction() float64 {
+	if r.HeapLimitBytes <= 0 {
+		return 0
+	}
+	return r.HeapUsedBytes / r.HeapLimitBytes
 }
 
 // InstanceFilter selects the processes behind one service.

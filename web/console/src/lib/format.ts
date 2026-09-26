@@ -55,6 +55,20 @@ export function formatCount(n: number): string {
   return `${trim(n / 1e9)}B`
 }
 
+/** Renders a byte count in binary units, the ones memory limits are set in. */
+export function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return '—'
+  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB']
+  let value = bytes
+  let unit = 0
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024
+    unit++
+  }
+  const digits = unit === 0 || value >= 100 ? 0 : value >= 10 ? 1 : 2
+  return `${value.toFixed(digits)} ${units[unit]}`
+}
+
 /** Renders a 0..1 fraction as a percentage. Small non-zero rates keep enough
  *  decimals to stay non-zero: "0%" on a service that is failing is a lie. */
 export function formatPercent(fraction: number): string {
