@@ -1,0 +1,4 @@
+# Shell scripts run inside Linux containers and on Linux hosts. A Windows
+# checkout with core.autocrlf would otherwise hand them CRLF line endings,
+# and /bin/sh reads the carriage return as part of the command.
+*.sh text eol=lf
