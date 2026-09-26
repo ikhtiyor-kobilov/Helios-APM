@@ -117,7 +117,7 @@ type sessionResponse struct {
 // --- handlers ----------------------------------------------------------------
 
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) error {
-	ip := clientIP(r)
+	ip := s.clientIP(r)
 	if !s.loginLimiter.allow(ip, s.now()) {
 		// Deliberately before the store is touched: a spray costs the attacker
 		// a connection and costs this process nothing.

@@ -310,8 +310,22 @@ func run(logger *slog.Logger) error {
 		receiverOpts.MetricConsumer = metrics.ingress
 	}
 
+	// Both receivers share one guard configuration and one limiter: a key's
+	// quota is the key's, whichever port it sends to.
+	guardOpts := ingest.GuardOptions{
+		Resolver: resolver,
+		Recorder: recorder,
+		// One limiter for the process, shared by every key: the counters
+		// are per key inside it, and a limiter per request would be a
+		// quota that resets on every request.
+		Quotas:   ingest.NewLimiter(),
+		Required: cfg.Auth.IngestRequireKey,
+		Logger:   logger,
+	}
+
 	grpcServer := grpc.NewServer(
 		grpc.MaxRecvMsgSize(16<<20),
+		grpc.UnaryInterceptor(ingest.UnaryGuard(guardOpts)),
 		grpc.KeepaliveEnforcementPolicy(keepalive.EnforcementPolicy{
 			MinTime:             10 * time.Second,
 			PermitWithoutStream: true,
@@ -331,17 +345,8 @@ func run(logger *slog.Logger) error {
 	}
 
 	httpServer := &http.Server{
-		Addr: cfg.Collector.OTLPHTTPAddr,
-		Handler: ingest.Guard(otlp.NewHTTPHandler(receiverOpts), ingest.GuardOptions{
-			Resolver: resolver,
-			Recorder: recorder,
-			// One limiter for the process, shared by every key: the counters
-			// are per key inside it, and a limiter per request would be a
-			// quota that resets on every request.
-			Quotas:   ingest.NewLimiter(),
-			Required: cfg.Auth.IngestRequireKey,
-			Logger:   logger,
-		}),
+		Addr:              cfg.Collector.OTLPHTTPAddr,
+		Handler:           ingest.Guard(otlp.NewHTTPHandler(receiverOpts), guardOpts),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,

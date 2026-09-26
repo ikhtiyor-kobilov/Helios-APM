@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 
 	"github.com/helios-io/helios/internal/auth"
@@ -154,7 +155,7 @@ func (s *Server) recordAudit(r *http.Request, p *auth.Principal, action, targetK
 		TargetKind: targetKind,
 		TargetID:   targetID,
 		StatusCode: status,
-		IP:         clientIP(r),
+		IP:         s.clientIP(r),
 		UserAgent:  r.UserAgent(),
 		Metadata:   metadata,
 		OccurredAt: s.now(),
@@ -166,20 +167,50 @@ func (s *Server) recordAudit(r *http.Request, p *auth.Principal, action, targetK
 	s.audit.Append(r.Context(), entry)
 }
 
-// clientIP is the address to record. X-Forwarded-For is honoured because the
-// stack is routinely published behind a reverse proxy, and the first entry is
-// taken because that is the client the proxy saw.
-func clientIP(r *http.Request) string {
-	if fwd := r.Header.Get("X-Forwarded-For"); fwd != "" {
-		if first, _, found := strings.Cut(fwd, ","); found {
-			return strings.TrimSpace(first)
-		}
-		return strings.TrimSpace(fwd)
-	}
+// clientIP is the address to record and to rate-limit by.
+//
+// X-Forwarded-For is only believed when the peer is a configured proxy, and
+// then read from the right: every hop appends what it saw, so the rightmost
+// entry that is not one of our own proxies is the first address nobody could
+// forge. Taking the leftmost entry let any client pick its own address — a
+// fresh one per login attempt walked straight past the limiter.
+func (s *Server) clientIP(r *http.Request) string {
+	peer := r.RemoteAddr
 	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
-		return host
+		peer = host
 	}
-	return r.RemoteAddr
+	if !s.trusted(peer) {
+		return peer
+	}
+	hops := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
+	for i := len(hops) - 1; i >= 0; i-- {
+		hop := strings.TrimSpace(hops[i])
+		if hop == "" {
+			continue
+		}
+		if !s.trusted(hop) {
+			return hop
+		}
+		peer = hop
+	}
+	return peer
+}
+
+func (s *Server) trusted(addr string) bool {
+	if len(s.trustedProxies) == 0 {
+		return false
+	}
+	a, err := netip.ParseAddr(addr)
+	if err != nil {
+		return false
+	}
+	a = a.Unmap()
+	for _, p := range s.trustedProxies {
+		if p.Contains(a) {
+			return true
+		}
+	}
+	return false
 }
 
 // principal is what a handler calls. It never returns nil: with authentication
