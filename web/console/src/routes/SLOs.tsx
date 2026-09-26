@@ -12,7 +12,7 @@ import {
 import type { Burndown, SLO, SLOInput, SLOKind, SLOSubject } from '../lib/api'
 import { useAuth } from '../auth/AuthProvider'
 import { useResource } from '../hooks/useResource'
-import { useT } from '../i18n/I18nProvider'
+import { useI18n, useT } from '../i18n/I18nProvider'
 import { TimeSeriesChart } from '../charts/TimeSeriesChart'
 import { EmptyState, ErrorState, PageHeader, Panel, Spinner } from '../ui/primitives'
 import { Explain } from '../ui/Explain'
@@ -280,6 +280,9 @@ function BudgetBar({ remaining }: { remaining: number }) {
 
 function BurndownPanel({ id }: { id: number }) {
   const t = useT()
+  // The console's language, not the host's: an English page on a machine set
+  // to Uzbek otherwise reads "1 000".
+  const { locale } = useI18n()
   const burndown = useResource<Burndown>((signal) => getBurndown(id, signal), [id])
 
   if (burndown.loading) return <Spinner label={t('slo.burndown.loading')} />
@@ -312,7 +315,7 @@ function BurndownPanel({ id }: { id: number }) {
         label={t('slo.burndown.label', { days: data.slo.window_days })}
       />
       <p className="slo-faint">
-        {t('slo.burndown.allowed', { count: Math.round(data.allowed).toLocaleString() })}
+        {t('slo.burndown.allowed', { count: Math.round(data.allowed).toLocaleString(locale) })}
       </p>
     </div>
   )
