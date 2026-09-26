@@ -527,6 +527,12 @@ const en: Catalog = {
   'instances.column.failing': 'Failing',
   'instances.column.p95': 'p95',
   'instances.column.lastSeen': 'Last seen',
+  'instances.column.cpu': 'CPU',
+  'instances.column.memory': 'Heap',
+  'instances.column.gc': 'GC',
+  'instances.column.threads': 'Threads',
+  'instances.cpu.title': '{mean} on average, {peak} at its peak',
+  'instances.heap.title': '{used} of a {limit} heap',
 
   /* --- what is failing --- */
   'errors.title': 'What is failing',
@@ -2115,6 +2121,12 @@ const uz: Catalog = {
   'instances.column.failing': 'Xatolar',
   'instances.column.p95': 'p95',
   'instances.column.lastSeen': 'Oxirgi ko‘rilgan',
+  'instances.column.cpu': 'CPU',
+  'instances.column.memory': 'Heap',
+  'instances.column.gc': 'GC',
+  'instances.column.threads': 'Threadlar',
+  'instances.cpu.title': 'O‘rtacha {mean}, eng yuqori {peak}',
+  'instances.heap.title': '{limit} heap’dan {used}',
 
   /* --- nima ishlamayapti --- */
   'errors.title': 'Nima ishlamayapti',
@@ -3713,6 +3725,12 @@ const ru: Catalog = {
   'instances.column.failing': 'С ошибкой',
   'instances.column.p95': 'p95',
   'instances.column.lastSeen': 'Последний раз',
+  'instances.column.cpu': 'CPU',
+  'instances.column.memory': 'Heap',
+  'instances.column.gc': 'GC',
+  'instances.column.threads': 'Потоки',
+  'instances.cpu.title': 'В среднем {mean}, в пике {peak}',
+  'instances.heap.title': '{used} из {limit} heap',
 
   /* --- что ломается --- */
   'errors.title': 'Что ломается',

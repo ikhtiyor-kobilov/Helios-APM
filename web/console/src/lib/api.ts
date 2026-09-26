@@ -1477,6 +1477,21 @@ export interface ServiceInstance {
   latency: Quantiles
   last_seen: string
   previous?: RED
+  /** What the process's runtime reported about its machine. Absent when it
+   *  sends no metrics, which is not the same as 0% CPU. */
+  resources?: InstanceResources
+}
+
+/** One process's CPU, memory, garbage collection and threads. Every field is
+ *  absent when nothing reported it. */
+export interface InstanceResources {
+  cpu_mean?: number
+  cpu_peak?: number
+  memory_bytes?: number
+  heap_used_bytes?: number
+  heap_limit_bytes?: number
+  gc_share?: number
+  threads?: number
 }
 
 export interface InstancesResponse {

@@ -1,11 +1,11 @@
 import { getInstances } from '../lib/api'
-import type { ServiceInstance } from '../lib/api'
+import type { InstanceResources, ServiceInstance } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useWindowResolver } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
 import { Delta } from '../ui/Delta'
 import { EmptyState, Panel, Spinner } from '../ui/primitives'
-import { formatCount, formatDurationNs, formatPercent, formatRelative } from '../lib/format'
+import { formatBytes, formatCount, formatDurationNs, formatPercent, formatRelative } from '../lib/format'
 import { HEALTH_VAR, healthOf } from '../lib/health'
 
 /*
@@ -20,7 +20,18 @@ import { HEALTH_VAR, healthOf } from '../lib/health'
  * to find the one that is wrong. The version is on the row for the same
  * reason: a half-applied deploy is two versions in one list, and the failing
  * half is usually all of one of them.
+ *
+ * Beside the RED columns sits what the process's runtime reported: CPU, heap,
+ * time in garbage collection and threads. The slow pod's row then says
+ * whether it is busy, full or collecting — the next question, answered on the
+ * same line. The columns only appear when some instance sends runtime metrics.
  */
+
+/** Past these a resource is the likely reason a row is slow. 85% is where
+ *  queueing stops being kind; a tenth of wall time in GC is a runtime working
+ *  for itself rather than its callers. */
+const SATURATED = 0.85
+const GC_HEAVY = 0.1
 
 interface Props {
   service: string
@@ -38,6 +49,7 @@ export function Instances({ service, refreshMs }: Props) {
   )
 
   const instances = loaded.data?.instances ?? []
+  const withResources = instances.some((instance) => instance.resources)
 
   return (
     <Panel title={t('instances.title')} subtitle={t('instances.hint')} flush>
@@ -46,37 +58,55 @@ export function Instances({ service, refreshMs }: Props) {
       ) : instances.length === 0 ? (
         <EmptyState title={t('instances.none')} hint={t('instances.none.hint')} />
       ) : (
-        <table className="instances-table">
-          <caption className="sr-only">{t('instances.caption', { service })}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{t('instances.column.instance')}</th>
-              <th scope="col" className="num">
-                {t('instances.column.calls')}
-              </th>
-              <th scope="col" className="num">
-                {t('instances.column.failing')}
-              </th>
-              <th scope="col" className="num">
-                {t('instances.column.p95')}
-              </th>
-              <th scope="col" className="num">
-                {t('instances.column.lastSeen')}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {instances.map((instance) => (
-              <InstanceRow key={instance.id} instance={instance} />
-            ))}
-          </tbody>
-        </table>
+        <div className="instances-scroll">
+          <table className="instances-table">
+            <caption className="sr-only">{t('instances.caption', { service })}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{t('instances.column.instance')}</th>
+                <th scope="col" className="num">
+                  {t('instances.column.calls')}
+                </th>
+                <th scope="col" className="num">
+                  {t('instances.column.failing')}
+                </th>
+                <th scope="col" className="num">
+                  {t('instances.column.p95')}
+                </th>
+                {withResources && (
+                  <>
+                    <th scope="col" className="num">
+                      {t('instances.column.cpu')}
+                    </th>
+                    <th scope="col" className="num">
+                      {t('instances.column.memory')}
+                    </th>
+                    <th scope="col" className="num">
+                      {t('instances.column.gc')}
+                    </th>
+                    <th scope="col" className="num">
+                      {t('instances.column.threads')}
+                    </th>
+                  </>
+                )}
+                <th scope="col" className="num">
+                  {t('instances.column.lastSeen')}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {instances.map((instance) => (
+                <InstanceRow key={instance.id} instance={instance} withResources={withResources} />
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </Panel>
   )
 }
 
-function InstanceRow({ instance }: { instance: ServiceInstance }) {
+function InstanceRow({ instance, withResources }: { instance: ServiceInstance; withResources: boolean }) {
   const t = useT()
   const health = healthOf(instance)
 
@@ -110,7 +140,57 @@ function InstanceRow({ instance }: { instance: ServiceInstance }) {
           metric={t('instances.column.p95')}
         />
       </td>
+      {withResources && <ResourceCells resources={instance.resources} />}
       <td className="num">{formatRelative(instance.last_seen)}</td>
     </tr>
+  )
+}
+
+function ResourceCells({ resources: r }: { resources: InstanceResources | undefined }) {
+  const t = useT()
+  const dash = <td className="num cell-empty">—</td>
+
+  const cpu = r?.cpu_peak
+  const heapFraction = r?.heap_used_bytes && r.heap_limit_bytes ? r.heap_used_bytes / r.heap_limit_bytes : undefined
+
+  return (
+    <>
+      {cpu ? (
+        <td
+          className={cpu >= SATURATED ? 'num cell-bad' : 'num'}
+          title={t('instances.cpu.title', {
+            mean: formatPercent(r?.cpu_mean ?? 0),
+            peak: formatPercent(cpu),
+          })}
+        >
+          {formatPercent(r?.cpu_mean ?? 0)}
+          <span className="instances-peak">{formatPercent(cpu)}</span>
+        </td>
+      ) : (
+        dash
+      )}
+      {heapFraction !== undefined ? (
+        <td
+          className={heapFraction >= SATURATED ? 'num cell-bad' : 'num'}
+          title={t('instances.heap.title', {
+            used: formatBytes(r?.heap_used_bytes ?? 0),
+            limit: formatBytes(r?.heap_limit_bytes ?? 0),
+          })}
+        >
+          {formatPercent(heapFraction)}
+          <span className="instances-peak">{formatBytes(r?.heap_used_bytes ?? 0)}</span>
+        </td>
+      ) : r?.memory_bytes ? (
+        <td className="num">{formatBytes(r.memory_bytes)}</td>
+      ) : (
+        dash
+      )}
+      {r?.gc_share !== undefined ? (
+        <td className={r.gc_share >= GC_HEAVY ? 'num cell-bad' : 'num'}>{formatPercent(r.gc_share)}</td>
+      ) : (
+        dash
+      )}
+      {r?.threads ? <td className="num">{formatCount(r.threads)}</td> : dash}
+    </>
   )
 }

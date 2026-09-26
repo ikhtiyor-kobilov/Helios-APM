@@ -45,6 +45,20 @@ func (q *Queries) Instances(ctx context.Context, f model.InstanceFilter) ([]mode
 			}
 		}
 	}
+
+	// Resources are read beside the RED rows rather than instead of them. A
+	// service that sends no metrics, or an instance whose metrics pillar is
+	// off, still gets its list: the machine is the second question, and a
+	// failure to answer it must not take away the answer to the first.
+	if len(instances) > 0 {
+		if resources, err := q.InstanceResources(ctx, f); err == nil {
+			for i := range instances {
+				if res, ok := resources[instances[i].ID]; ok {
+					instances[i].Resources = &res
+				}
+			}
+		}
+	}
 	return instances, nil
 }
 

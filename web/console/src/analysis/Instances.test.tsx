@@ -79,4 +79,43 @@ describe('the instances panel', () => {
     // And says what makes one appear, which is one resource attribute.
     expect(screen.getByText(/service.instance.id/)).toBeInTheDocument()
   })
+
+  it('shows why a slow instance is slow when its runtime reports metrics', async () => {
+    stub({
+      instances: [
+        instance({
+          id: 'checkout-hot',
+          resources: {
+            cpu_mean: 0.5,
+            cpu_peak: 0.95,
+            heap_used_bytes: 900 * 1024 * 1024,
+            heap_limit_bytes: 1000 * 1024 * 1024,
+            gc_share: 0.2,
+            threads: 180,
+          },
+        }),
+        instance({ id: 'checkout-quiet' }),
+      ],
+    })
+
+    show()
+
+    await waitFor(() => expect(screen.getByText('checkout-hot')).toBeInTheDocument())
+    expect(screen.getByRole('columnheader', { name: 'CPU' })).toBeInTheDocument()
+    expect(screen.getByText('95%').closest('td')).toHaveClass('cell-bad')
+    expect(screen.getByText('90%').closest('td')).toHaveClass('cell-bad')
+    expect(screen.getByText('20%').closest('td')).toHaveClass('cell-bad')
+    expect(screen.getByText('180')).toBeInTheDocument()
+    // The instance that sends nothing reads as unknown, not as idle.
+    const quiet = screen.getByText('checkout-quiet').closest('tr')!
+    expect(quiet.querySelectorAll('.cell-empty')).toHaveLength(4)
+  })
+
+  it('adds no resource columns when nothing reports them', async () => {
+    stub({ instances: [instance()] })
+    show()
+
+    await waitFor(() => expect(screen.getByText('checkout-7d9f')).toBeInTheDocument())
+    expect(screen.queryByRole('columnheader', { name: 'CPU' })).not.toBeInTheDocument()
+  })
 })

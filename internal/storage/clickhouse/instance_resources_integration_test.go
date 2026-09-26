@@ -1,0 +1,92 @@
+//go:build integration
+
+package clickhouse_test
+
+import (
+	"context"
+	"math"
+	"testing"
+	"time"
+
+	"github.com/helios-io/helios/internal/model"
+	chstore "github.com/helios-io/helios/internal/storage/clickhouse"
+)
+
+// The resource reads run against a real server: the per-timestamp sum, the
+// heap flag and the cumulative difference are all SQL the unit tests can only
+// look at.
+func TestQueries_InstanceResourcesReadWhatAJVMReports(t *testing.T) {
+	client := connect(t)
+	service := uniqueService(t)
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		_ = client.Conn.Exec(ctx, "ALTER TABLE "+client.Database+".metrics DELETE WHERE service_name = ?", service)
+	})
+
+	at := bucketStart()
+	start := at.Add(-time.Hour)
+	point := func(ts time.Time, name, unit string, kind model.PointKind, value float64, attrs map[string]string) model.MetricPoint {
+		return model.MetricPoint{
+			Timestamp: ts, StartTimestamp: start, Name: name, Unit: unit, Kind: kind,
+			Temporality: model.TemporalityCumulative,
+			ServiceName: service, ServiceInstanceID: "pod-a", DeploymentEnv: "itest",
+			Attributes: attrs, Value: value,
+		}
+	}
+	heap := map[string]string{"jvm.memory.type": "heap", "jvm.memory.pool.name": "G1 Old Gen"}
+	eden := map[string]string{"jvm.memory.type": "heap", "jvm.memory.pool.name": "G1 Eden Space"}
+	meta := map[string]string{"jvm.memory.type": "non_heap", "jvm.memory.pool.name": "Metaspace"}
+
+	var points []model.MetricPoint
+	for i, ts := range []time.Time{at, at.Add(time.Minute)} {
+		points = append(points,
+			point(ts, "jvm.cpu.recent_utilization", "1", model.PointGauge, 0.2+0.6*float64(i), nil),
+			point(ts, "jvm.memory.used", "By", model.PointSum, 600e6, heap),
+			point(ts, "jvm.memory.used", "By", model.PointSum, 200e6, eden),
+			point(ts, "jvm.memory.used", "By", model.PointSum, 100e6, meta),
+			point(ts, "jvm.memory.limit", "By", model.PointSum, 1000e6, heap),
+			point(ts, "jvm.thread.count", "{thread}", model.PointSum, 40, map[string]string{"jvm.thread.daemon": "true"}),
+			point(ts, "jvm.thread.count", "{thread}", model.PointSum, 10, map[string]string{"jvm.thread.daemon": "false"}),
+		)
+		gcPause := model.MetricPoint{
+			Timestamp: ts, StartTimestamp: start, Name: "jvm.gc.duration", Unit: "s", Kind: model.PointHistogram,
+			Temporality: model.TemporalityCumulative,
+			ServiceName: service, ServiceInstanceID: "pod-a", DeploymentEnv: "itest",
+			Attributes: map[string]string{"jvm.gc.name": "G1 Young Generation"},
+			Count:      uint64(100 + i), Sum: 50 + 6*float64(i), // six seconds inside the window
+		}
+		points = append(points, gcPause)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	if err := chstore.NewMetricWriter(client).WriteMetrics(ctx, points); err != nil {
+		t.Fatalf("WriteMetrics: %v", err)
+	}
+
+	f := model.InstanceFilter{Service: service, Range: testRange(at)}
+	got, err := chstore.NewQueries(client).InstanceResources(ctx, f)
+	if err != nil {
+		t.Fatalf("InstanceResources: %v", err)
+	}
+	res, ok := got["pod-a"]
+	if !ok {
+		t.Fatalf("no resources for pod-a: %+v", got)
+	}
+	if math.Abs(res.CPUPeak-0.8) > 1e-9 {
+		t.Errorf("cpu peak = %v, want 0.8", res.CPUPeak)
+	}
+	if res.MemoryBytes != 900e6 {
+		t.Errorf("memory = %v, want every pool summed at one moment (900MB)", res.MemoryBytes)
+	}
+	if res.HeapUsedBytes != 800e6 || res.HeapLimitBytes != 1000e6 {
+		t.Errorf("heap = %v of %v, want 800MB of 1000MB", res.HeapUsedBytes, res.HeapLimitBytes)
+	}
+	if res.Threads != 50 {
+		t.Errorf("threads = %v, want daemon and non-daemon together (50)", res.Threads)
+	}
+	if want := 6 / f.Range.Duration().Seconds(); math.Abs(res.GCShare-want) > 1e-9 {
+		t.Errorf("gc share = %v, want %v (six seconds of the window)", res.GCShare, want)
+	}
+}
