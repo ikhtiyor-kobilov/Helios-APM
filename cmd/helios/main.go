@@ -30,6 +30,7 @@ import (
 	"github.com/helios-io/helios/internal/storage/clickhouse"
 	"github.com/helios-io/helios/internal/storage/migrate"
 	"github.com/helios-io/helios/internal/storage/postgres"
+	"github.com/helios-io/helios/internal/synthetic"
 	"github.com/helios-io/helios/internal/telemetry"
 )
 
@@ -190,6 +191,9 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		// And phase 17's dashboards, for the same reason: a dashboard that
 		// cannot be stored is worse than one that was never offered.
 		dashboards *postgres.DashboardStore
+		// Synthetic checks need somewhere to keep their definitions; without
+		// the control plane there are none to run.
+		syntheticStore *postgres.SyntheticStore
 	)
 	if pgClient, err := postgres.Connect(connectCtx, cfg.Postgres); err != nil {
 		if cfg.Auth.Enabled {
@@ -236,6 +240,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		codeIntel = codeService.WithQueue(indexPool)
 		views = postgres.NewViewStore(pgClient)
 		dashboards = postgres.NewDashboardStore(pgClient)
+		syntheticStore = postgres.NewSyntheticStore(pgClient)
 		sloStore = postgres.NewSLOStore(pgClient)
 		sloObjectives = sloStore
 
@@ -341,6 +346,19 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		metricStore = queries
 	}
 
+	// The synthetic runner writes its runs as spans straight into the span
+	// store: this process already holds a ClickHouse connection, and routing
+	// them through the collector would need an ingest key minted for itself.
+	var syntheticRunner *synthetic.Runner
+	if syntheticStore != nil {
+		syntheticRunner = synthetic.NewRunner(synthetic.RunnerOptions{
+			Store:  syntheticStore,
+			Spans:  clickhouse.NewSpanWriter(chClient),
+			Lock:   syntheticStore.RunnerLock(),
+			Logger: logger,
+		})
+	}
+
 	apiHandler, err := api.NewServer(api.Options{
 		Store:       queries,
 		RCA:         analyzer,
@@ -348,7 +366,9 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		Logger:      logger,
 		CORSOrigins: cfg.API.CORSOrigins,
 
-		TrustedProxies: cfg.API.TrustedProxies,
+		TrustedProxies:  cfg.API.TrustedProxies,
+		Synthetics:      syntheticChecks(syntheticStore),
+		SyntheticRunner: syntheticRunnerOrNil(syntheticRunner),
 		Actions: &action.Dispatcher{
 			URL:    cfg.Actions.WebhookURL,
 			Secret: cfg.Actions.WebhookSecret,
@@ -455,6 +475,9 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 
 	if investigationWorker != nil {
 		go investigationWorker.Run(ctx)
+	}
+	if syntheticRunner != nil {
+		go syntheticRunner.Run(ctx)
 	}
 
 	listeners := []listener{{name: "api", server: newHTTPServer(cfg, cfg.API.Addr, apiHandler)}}
@@ -767,6 +790,22 @@ func viewStore(store *postgres.ViewStore) api.Views {
 		return nil
 	}
 	return store
+}
+
+// syntheticChecks and syntheticRunnerOrNil turn a typed nil into a nil
+// interface, so the API leaves the routes out rather than serving them broken.
+func syntheticChecks(store *postgres.SyntheticStore) api.Synthetics {
+	if store == nil {
+		return nil
+	}
+	return store
+}
+
+func syntheticRunnerOrNil(runner *synthetic.Runner) api.SyntheticRunner {
+	if runner == nil {
+		return nil
+	}
+	return runner
 }
 
 // dashboardStore does the same for dashboards.

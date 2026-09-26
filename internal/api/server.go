@@ -281,6 +281,10 @@ type Options struct {
 	// Actions posts approved playbook steps to the operator's runbook
 	// endpoint. Nil or unconfigured leaves the route unregistered.
 	Actions *action.Dispatcher
+	// Synthetics and SyntheticRunner back the synthetic checks. Nil
+	// Synthetics leaves the routes unregistered.
+	Synthetics      Synthetics
+	SyntheticRunner SyntheticRunner
 
 	// Auth resolves credentials. It is optional, and a nil one serves every
 	// route unauthenticated — which is what the existing handler tests and
@@ -364,6 +368,9 @@ type Server struct {
 
 	trustedProxies []netip.Prefix
 	actions        *action.Dispatcher
+
+	synthetics      Synthetics
+	syntheticRunner SyntheticRunner
 
 	auth          *auth.Authenticator
 	directory     auth.Directory
@@ -460,6 +467,9 @@ func NewServer(opts Options) (*Server, error) {
 
 		trustedProxies: opts.TrustedProxies,
 		actions:        opts.Actions,
+
+		synthetics:      opts.Synthetics,
+		syntheticRunner: opts.SyntheticRunner,
 	}
 	for _, origin := range opts.CORSOrigins {
 		if origin == originWildcard {
@@ -516,6 +526,7 @@ func (s *Server) routes() http.Handler {
 	s.analysisRoutes(mux)
 	s.investigationRoutes(mux)
 	s.actionRoutes(mux)
+	s.syntheticRoutes(mux)
 	s.codeRoutes(mux)
 	s.viewRoutes(mux)
 	s.dashboardRoutes(mux)
