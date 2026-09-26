@@ -366,10 +366,14 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		Logger:      logger,
 		CORSOrigins: cfg.API.CORSOrigins,
 
-		TrustedProxies:  cfg.API.TrustedProxies,
-		RUM:             queries,
-		Synthetics:      syntheticChecks(syntheticStore),
-		SyntheticRunner: syntheticRunnerOrNil(syntheticRunner),
+		TrustedProxies: cfg.API.TrustedProxies,
+		RUM:            queries,
+		Business:       queries,
+
+		BusinessValueAttributes: cfg.Business.ValueAttributes,
+		BusinessUserAttributes:  cfg.Business.UserAttributes,
+		Synthetics:              syntheticChecks(syntheticStore),
+		SyntheticRunner:         syntheticRunnerOrNil(syntheticRunner),
 		Actions: &action.Dispatcher{
 			URL:    cfg.Actions.WebhookURL,
 			Secret: cfg.Actions.WebhookSecret,

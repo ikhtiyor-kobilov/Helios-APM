@@ -170,3 +170,16 @@
   color: var(--fg-faint);
   font-size: var(--text-sm);
 }
+
+/* Business impact: one sentence, then the operations behind it. */
+
+.business-summary {
+  margin: 0 0 var(--sp-3);
+  color: var(--fg);
+  font-size: var(--text-md);
+  line-height: 1.5;
+}
+
+.business-table td {
+  font-variant-numeric: tabular-nums;
+}

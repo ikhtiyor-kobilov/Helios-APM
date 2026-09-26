@@ -18,6 +18,7 @@ import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/
 import { formatClock, formatRelative } from '../lib/format'
 import { formatDuration } from './Incidents'
 import { InvestigationView } from '../incident/InvestigationView'
+import { ImpactLine } from '../analysis/BusinessImpact'
 import './incidents.css'
 
 /*
@@ -93,6 +94,9 @@ export function IncidentDetail() {
   if (!one) return <EmptyState title={t('incident.missing')} />
 
   const next = NEXT_STATUS[one.status]
+  // An open incident's window runs to now, rounded to the minute so the
+  // request is not a new one on every render.
+  const endOfNow = new Date(Math.ceil(Date.now() / 60000) * 60000).toISOString()
   const target = [one.service, one.environment].filter(Boolean).join(' · ')
 
   return (
@@ -149,6 +153,15 @@ export function IncidentDetail() {
 
       <div className="incident-columns">
         <div className="incident-main">
+          {/* Impact first: the sentence the people outside the room ask for. */}
+          {one.service && (
+            <ImpactLine
+              service={one.service}
+              from={one.started_at}
+              to={one.resolved_at ?? endOfNow}
+              env={one.environment || undefined}
+            />
+          )}
           <Panel
             title={t('incident.timeline')}
             subtitle={t('incident.timeline.subtitle')}

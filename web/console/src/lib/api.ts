@@ -1665,6 +1665,33 @@ export function getRUMOverview(
   return apiGet(`/rum/${encodeURIComponent(service)}`, { params, ...(signal ? { signal } : {}) })
 }
 
+/** Requests counted in customers and money, from span attributes. */
+export interface BusinessImpact {
+  calls: number
+  failed: number
+  users: number
+  users_failed: number
+  value_ok: number
+  value_failed: number
+  currency?: string
+}
+
+export interface BusinessReport {
+  service: string
+  total: BusinessImpact
+  operations: ({ name: string } & BusinessImpact)[]
+  value_attributes: string[]
+  user_attributes: string[]
+}
+
+export function getBusiness(
+  service: string,
+  params: Record<string, string | number | undefined>,
+  signal?: AbortSignal,
+): Promise<{ report: BusinessReport }> {
+  return apiGet(`/services/${encodeURIComponent(service)}/business`, { params, ...(signal ? { signal } : {}) })
+}
+
 export interface BurndownPoint {
   timestamp: string
   total: number

@@ -287,6 +287,11 @@ type Options struct {
 	SyntheticRunner SyntheticRunner
 	// RUM reads the browser agent's page views. Nil removes the routes.
 	RUM RUM
+	// Business reads customers and money from span attributes; the two
+	// lists name the attributes, empty meaning the defaults.
+	Business                Business
+	BusinessValueAttributes []string
+	BusinessUserAttributes  []string
 
 	// Auth resolves credentials. It is optional, and a nil one serves every
 	// route unauthenticated — which is what the existing handler tests and
@@ -374,6 +379,10 @@ type Server struct {
 	synthetics      Synthetics
 	syntheticRunner SyntheticRunner
 	rum             RUM
+
+	business           Business
+	businessValueAttrs []string
+	businessUserAttrs  []string
 
 	auth          *auth.Authenticator
 	directory     auth.Directory
@@ -474,6 +483,10 @@ func NewServer(opts Options) (*Server, error) {
 		synthetics:      opts.Synthetics,
 		syntheticRunner: opts.SyntheticRunner,
 		rum:             opts.RUM,
+
+		business:           opts.Business,
+		businessValueAttrs: opts.BusinessValueAttributes,
+		businessUserAttrs:  opts.BusinessUserAttributes,
 	}
 	for _, origin := range opts.CORSOrigins {
 		if origin == originWildcard {
@@ -532,6 +545,7 @@ func (s *Server) routes() http.Handler {
 	s.actionRoutes(mux)
 	s.syntheticRoutes(mux)
 	s.rumRoutes(mux)
+	s.businessRoutes(mux)
 	s.codeRoutes(mux)
 	s.viewRoutes(mux)
 	s.dashboardRoutes(mux)
