@@ -57,55 +57,73 @@ func Guard(next http.Handler, opts GuardOptions) http.Handler {
 	}
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		credential := ingestCredential(r)
-		prefix, looksLikeKey := auth.ParseAPIKey(credential)
-
-		if credential == "" {
-			if !opts.Required {
-				next.ServeHTTP(w, r)
-				return
+		v := admit(r.Context(), opts, ingestCredential(r), r.ContentLength)
+		switch {
+		case v.allowed:
+			if v.prefix != "" {
+				r = r.WithContext(otlp.WithKeyPrefix(r.Context(), v.prefix))
 			}
-			reject(w, r, opts, logger, http.StatusUnauthorized, "",
-				"no API key: set OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer <key>")
-			return
+			next.ServeHTTP(w, r)
+		case v.throttled != nil:
+			throttle(w, r, opts, logger, v.prefix, *v.throttled)
+		default:
+			reject(w, r, opts, logger, v.status, v.prefix, v.detail)
 		}
-		if opts.Resolver == nil {
-			// Configured to demand a key with nothing able to check one. Failing
-			// closed is the only safe reading of that.
-			reject(w, r, opts, logger, http.StatusServiceUnavailable, prefix,
-				"the control plane is unavailable, so keys cannot be verified")
-			return
-		}
-		if !looksLikeKey {
-			reject(w, r, opts, logger, http.StatusUnauthorized, "",
-				"the credential is not a HELIOS API key")
-			return
-		}
-
-		principal, err := opts.Resolver.Resolve(r.Context(), credential, false)
-		if err != nil || principal == nil {
-			reject(w, r, opts, logger, http.StatusUnauthorized, prefix,
-				"the key is unknown, revoked or expired")
-			return
-		}
-		if !principal.Can(auth.PermIngestWrite) {
-			// A real key without the scope. 403 rather than 401: retrying with
-			// the same credential will never work, and the message says why.
-			reject(w, r, opts, logger, http.StatusForbidden, prefix,
-				"the key does not carry the ingest scope")
-			return
-		}
-
-		// Charged before the body is read. The point of a quota is to stop the
-		// work, not to measure it, and ContentLength is what the sender
-		// declared — which is also what it would have cost to decode.
-		if decision := opts.Quotas.Allow(prefix, principal.Quota, r.ContentLength); !decision.Allowed {
-			throttle(w, r, opts, logger, prefix, decision)
-			return
-		}
-
-		next.ServeHTTP(w, r.WithContext(otlp.WithKeyPrefix(r.Context(), prefix)))
 	})
+}
+
+// verdict is what the guard decided about one request, before it is written
+// out in whichever protocol the request arrived by.
+type verdict struct {
+	allowed bool
+	prefix  string
+	// status is the HTTP status of a refusal; the gRPC interceptor maps it.
+	status    int
+	detail    string
+	throttled *Decision
+}
+
+// admit is the guard's decision, shared by the HTTP and gRPC receivers so the
+// two ports cannot drift apart in what they accept.
+func admit(ctx context.Context, opts GuardOptions, credential string, size int64) verdict {
+	prefix, looksLikeKey := auth.ParseAPIKey(credential)
+
+	if credential == "" {
+		if !opts.Required {
+			return verdict{allowed: true}
+		}
+		return verdict{status: http.StatusUnauthorized,
+			detail: "no API key: set OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer <key>"}
+	}
+	if opts.Resolver == nil {
+		// Configured to demand a key with nothing able to check one. Failing
+		// closed is the only safe reading of that.
+		return verdict{status: http.StatusServiceUnavailable, prefix: prefix,
+			detail: "the control plane is unavailable, so keys cannot be verified"}
+	}
+	if !looksLikeKey {
+		return verdict{status: http.StatusUnauthorized, detail: "the credential is not a HELIOS API key"}
+	}
+
+	principal, err := opts.Resolver.Resolve(ctx, credential, false)
+	if err != nil || principal == nil {
+		return verdict{status: http.StatusUnauthorized, prefix: prefix,
+			detail: "the key is unknown, revoked or expired"}
+	}
+	if !principal.Can(auth.PermIngestWrite) {
+		// A real key without the scope. 403 rather than 401: retrying with
+		// the same credential will never work, and the message says why.
+		return verdict{status: http.StatusForbidden, prefix: prefix,
+			detail: "the key does not carry the ingest scope"}
+	}
+
+	// Charged before the body is read. The point of a quota is to stop the
+	// work, not to measure it, and ContentLength is what the sender
+	// declared — which is also what it would have cost to decode.
+	if decision := opts.Quotas.Allow(prefix, principal.Quota, size); !decision.Allowed {
+		return verdict{status: http.StatusTooManyRequests, prefix: prefix, throttled: &decision}
+	}
+	return verdict{allowed: true, prefix: prefix}
 }
 
 // ingestCredential reads the key from either header it may arrive in.

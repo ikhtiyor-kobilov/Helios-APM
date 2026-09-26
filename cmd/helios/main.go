@@ -346,12 +346,14 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		Changes:     changeLog,
 		Logger:      logger,
 		CORSOrigins: cfg.API.CORSOrigins,
-		Version:     version,
-		Auth:        authenticator,
-		Directory:   directory,
-		Audit:       auditSink,
-		Registry:    registry,
-		Settings:    settings,
+
+		TrustedProxies: cfg.API.TrustedProxies,
+		Version:        version,
+		Auth:           authenticator,
+		Directory:      directory,
+		Audit:          auditSink,
+		Registry:       registry,
+		Settings:       settings,
 		// Retention and Purge are the two writes the API makes to the span
 		// store, so both are handed the same Queries the reads go through
 		// rather than a second connection nobody would think to configure.

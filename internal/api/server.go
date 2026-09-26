@@ -10,6 +10,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -272,6 +273,9 @@ type Options struct {
 	Logger      *slog.Logger
 	CORSOrigins []string
 	Version     string
+	// TrustedProxies are the peers whose X-Forwarded-For is believed. Empty
+	// means the peer address is the client, whatever the header says.
+	TrustedProxies []netip.Prefix
 
 	// Auth resolves credentials. It is optional, and a nil one serves every
 	// route unauthenticated — which is what the existing handler tests and
@@ -352,6 +356,8 @@ type Server struct {
 	// a different IP from every network — without an allow-list entry per
 	// address.
 	anyOrigin bool
+
+	trustedProxies []netip.Prefix
 
 	auth          *auth.Authenticator
 	directory     auth.Directory
@@ -445,6 +451,8 @@ func NewServer(opts Options) (*Server, error) {
 		version:      opts.Version,
 		now:          func() time.Time { return opts.Now().UTC() },
 		origins:      make(map[string]struct{}, len(opts.CORSOrigins)),
+
+		trustedProxies: opts.TrustedProxies,
 	}
 	for _, origin := range opts.CORSOrigins {
 		if origin == originWildcard {

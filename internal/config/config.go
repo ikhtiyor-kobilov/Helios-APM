@@ -9,6 +9,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
@@ -151,6 +152,10 @@ type APIConfig struct {
 	WriteTimeout    time.Duration
 	ShutdownTimeout time.Duration
 	CORSOrigins     []string
+	// TrustedProxies are the addresses whose X-Forwarded-For is believed.
+	// Empty means none: the peer address is the client, and a header anyone
+	// can write cannot move the login limiter or the audit log.
+	TrustedProxies []netip.Prefix
 }
 
 // ConsoleConfig is the listener the web console is published on.
@@ -262,6 +267,7 @@ func Load(lookup LookupFunc) (Config, error) {
 			WriteTimeout:    l.dur("HELIOS_API_WRITE_TIMEOUT", 60*time.Second),
 			ShutdownTimeout: l.dur("HELIOS_API_SHUTDOWN_TIMEOUT", 15*time.Second),
 			CORSOrigins:     l.list("HELIOS_API_CORS_ORIGINS", []string{"http://localhost:5173"}),
+			TrustedProxies:  l.prefixes("HELIOS_API_TRUSTED_PROXIES"),
 		},
 		Console: ConsoleConfig{
 			Addr: l.str("HELIOS_CONSOLE_ADDR", ":8081"),
@@ -535,6 +541,26 @@ func (l *loader) list(key string, def []string) []string {
 		if p = strings.TrimSpace(p); p != "" {
 			out = append(out, p)
 		}
+	}
+	return out
+}
+
+// prefixes reads a comma-separated list of CIDRs or bare addresses; a bare
+// address is its own single-host prefix.
+func (l *loader) prefixes(key string) []netip.Prefix {
+	var out []netip.Prefix
+	for _, v := range l.list(key, nil) {
+		if p, err := netip.ParsePrefix(v); err == nil {
+			out = append(out, p.Masked())
+			continue
+		}
+		a, err := netip.ParseAddr(v)
+		if err != nil {
+			l.problems = append(l.problems, fmt.Sprintf("%s: %q is neither an address nor a CIDR", key, v))
+			continue
+		}
+		a = a.Unmap()
+		out = append(out, netip.PrefixFrom(a, a.BitLen()))
 	}
 	return out
 }
