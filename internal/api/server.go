@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/helios-io/helios/internal/action"
 	"github.com/helios-io/helios/internal/alerting"
 	"github.com/helios-io/helios/internal/auth"
 	"github.com/helios-io/helios/internal/incident"
@@ -277,6 +278,9 @@ type Options struct {
 	// TrustedProxies are the peers whose X-Forwarded-For is believed. Empty
 	// means the peer address is the client, whatever the header says.
 	TrustedProxies []netip.Prefix
+	// Actions posts approved playbook steps to the operator's runbook
+	// endpoint. Nil or unconfigured leaves the route unregistered.
+	Actions *action.Dispatcher
 
 	// Auth resolves credentials. It is optional, and a nil one serves every
 	// route unauthenticated — which is what the existing handler tests and
@@ -359,6 +363,7 @@ type Server struct {
 	anyOrigin bool
 
 	trustedProxies []netip.Prefix
+	actions        *action.Dispatcher
 
 	auth          *auth.Authenticator
 	directory     auth.Directory
@@ -454,6 +459,7 @@ func NewServer(opts Options) (*Server, error) {
 		origins:      make(map[string]struct{}, len(opts.CORSOrigins)),
 
 		trustedProxies: opts.TrustedProxies,
+		actions:        opts.Actions,
 	}
 	for _, origin := range opts.CORSOrigins {
 		if origin == originWildcard {
@@ -509,6 +515,7 @@ func (s *Server) routes() http.Handler {
 	s.signalRoutes(mux)
 	s.analysisRoutes(mux)
 	s.investigationRoutes(mux)
+	s.actionRoutes(mux)
 	s.codeRoutes(mux)
 	s.viewRoutes(mux)
 	s.dashboardRoutes(mux)

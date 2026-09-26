@@ -237,6 +237,59 @@ describe('InvestigationView', () => {
     })
   })
 
+  describe('when the instance has a runbook endpoint', () => {
+    beforeEach(() => {
+      stub([
+        { match: '/incidents/7/investigation', body: INVESTIGATION },
+        { match: '/incidents/7/playbook', body: { playbooks: INVESTIGATION.playbooks, actions_enabled: true } },
+        { match: '/incidents/7/actions', body: { id: 'act_1', accepted: true, result: { status: 202 } } },
+      ])
+    })
+
+    it('offers to send a remediation step and a safe command, never a destructive one', async () => {
+      renderView()
+      await screen.findByRole('button', { name: /Send “Raise the pool size/ })
+
+      expect(screen.getByRole('button', { name: 'Send “Show the pool” to the runbook' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Send “Restart/ })).toBeNull()
+    })
+
+    it('sends only which step, after the reader confirms', async () => {
+      const confirmSpy = vi.fn(() => true)
+      vi.stubGlobal('confirm', confirmSpy)
+      renderView()
+
+      await userEvent.click(await screen.findByRole('button', { name: /Send “Raise the pool size/ }))
+
+      await waitFor(() => expect(calls.some((call) => call.url.includes('/incidents/7/actions'))).toBe(true))
+      expect(confirmSpy).toHaveBeenCalled()
+      const sent = calls.find((call) => call.url.includes('/incidents/7/actions'))
+      expect(sent?.method).toBe('POST')
+    })
+
+    it('sends nothing when the reader declines', async () => {
+      vi.stubGlobal('confirm', vi.fn(() => false))
+      renderView()
+
+      await userEvent.click(await screen.findByRole('button', { name: /Send “Raise the pool size/ }))
+
+      expect(calls.some((call) => call.url.includes('/incidents/7/actions'))).toBe(false)
+    })
+  })
+
+  describe('without a runbook endpoint', () => {
+    it('shows the steps as text only', async () => {
+      stub([
+        { match: '/incidents/7/investigation', body: INVESTIGATION },
+        { match: '/incidents/7/playbook', body: { playbooks: INVESTIGATION.playbooks, actions_enabled: false } },
+      ])
+      renderView()
+      await screen.findByText('Raise the pool size, then find the slow query')
+
+      expect(screen.queryByRole('button', { name: /to the runbook/ })).toBeNull()
+    })
+  })
+
   describe('when nothing has analysed it yet', () => {
     beforeEach(() => {
       stub([

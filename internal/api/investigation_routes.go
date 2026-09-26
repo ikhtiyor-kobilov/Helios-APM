@@ -429,7 +429,10 @@ func (s *Server) handleIncidentPlaybook(w http.ResponseWriter, r *http.Request) 
 	if books == nil {
 		books = []playbook.Playbook{}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"playbooks": books})
+	// actions_enabled tells the console whether a step can be sent to the
+	// runbook endpoint or only read: a button that always fails is worse
+	// than none.
+	writeJSON(w, http.StatusOK, map[string]any{"playbooks": books, "actions_enabled": s.actions.Enabled()})
 	return nil
 }
 
