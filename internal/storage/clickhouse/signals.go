@@ -591,9 +591,9 @@ func buildResourceQuery(db string, f model.SignalFilter) (string, []any) {
 	// whose bad direction is down, is read from the trough. Taking one and
 	// deriving the other is not possible, and taking only the peak would
 	// report a cache that failed for two minutes as healthy.
-	sql := fmt.Sprintf(`SELECT service_name, metric_name, max(value) AS peak, min(value) AS trough
+	sql := fmt.Sprintf(`SELECT service_name, metric_name, unit, max(value) AS peak, min(value) AS trough
 FROM %s.metrics%s
-GROUP BY service_name, metric_name`, db, p.where())
+GROUP BY service_name, metric_name, unit`, db, p.where())
 	return sql, p.args
 }
 
@@ -610,15 +610,15 @@ func (q *Queries) Resources(ctx context.Context, f model.SignalFilter) (map[stri
 	out := map[string]model.ResourceSnapshot{}
 	for rows.Next() {
 		var (
-			service, metric string
-			peak, trough    float64
+			service, metric, unit string
+			peak, trough          float64
 		)
-		if err := rows.Scan(&service, &metric, &peak, &trough); err != nil {
+		if err := rows.Scan(&service, &metric, &unit, &peak, &trough); err != nil {
 			return nil, fmt.Errorf("scan resource: %w", err)
 		}
 		snapshot := out[service]
 		snapshot.Service = service
-		applyResourceMetric(&snapshot, metric, peak, trough)
+		applyResourceMetric(&snapshot, metric, unit, peak, trough)
 		out[service] = snapshot
 	}
 	if err := rows.Err(); err != nil {
@@ -633,13 +633,22 @@ func (q *Queries) Resources(ctx context.Context, f model.SignalFilter) (map[stri
 // An instance emitting percentages and one emitting ratios have to produce the
 // same saturation judgement, and read time is the only place that can be
 // guaranteed — an exporter cannot be asked to change.
-func applyResourceMetric(snapshot *model.ResourceSnapshot, metric string, peak, trough float64) {
+//
+// Only a metric that is a fraction is read as one. jvm.memory.used is bytes and
+// process.cpu.time is seconds: both match the name families, and folding 5e8
+// bytes onto 0..1 made every JVM "out of memory" and every long-lived process
+// "CPU saturated", which the ranking then believed.
+func applyResourceMetric(snapshot *model.ResourceSnapshot, metric, unit string, peak, trough float64) {
 	name := strings.ToLower(metric)
+	fraction := isFraction(name, unit)
 	switch {
 	// The hit ratio is checked first and taken from the trough: it is the one
 	// measurement here that is bad when it is low, and "cache.hit_ratio"
 	// contains none of the saturation needles below by accident only.
 	case strings.Contains(name, "hit"):
+		if !fraction {
+			return
+		}
 		ratio := asFraction(trough)
 		if snapshot.CacheHitRatio == 0 || ratio < snapshot.CacheHitRatio {
 			snapshot.CacheHitRatio = ratio
@@ -650,6 +659,8 @@ func applyResourceMetric(snapshot *model.ResourceSnapshot, metric string, peak, 
 		snapshot.QueueLagSeconds = maxFloat(snapshot.QueueLagSeconds, peak)
 	case strings.Contains(name, "wait"):
 		snapshot.WaitingConnections = maxFloat(snapshot.WaitingConnections, peak)
+	case !fraction:
+		return
 	case strings.Contains(name, "pool"), strings.Contains(name, "connection"):
 		snapshot.PoolUtilisation = maxFloat(snapshot.PoolUtilisation, asFraction(peak))
 	case strings.Contains(name, "cpu"):
@@ -658,6 +669,30 @@ func applyResourceMetric(snapshot *model.ResourceSnapshot, metric string, peak, 
 		snapshot.Memory = maxFloat(snapshot.Memory, asFraction(peak))
 	case strings.Contains(name, "disk"), strings.Contains(name, "filesystem"):
 		snapshot.Disk = maxFloat(snapshot.Disk, asFraction(peak))
+	}
+}
+
+// absoluteMarkers are name fragments of a quantity rather than a share, for
+// the exporters that send no unit at all — Prometheus-style names carry theirs
+// in the name.
+var absoluteMarkers = []string{"bytes", "byte", "seconds", "_total", ".time", "_time", ".count", "_count", ".used", ".limit", ".committed"}
+
+// isFraction reports whether a metric measures a share of a limit. The unit
+// decides when there is one: OTLP's "1" and "%" are shares, and "By", "s" or
+// "{connection}" are quantities. With no unit the name has to say.
+func isFraction(name, unit string) bool {
+	switch strings.ToLower(strings.TrimSpace(unit)) {
+	case "1", "%", "percent", "ratio":
+		return true
+	case "":
+		for _, marker := range absoluteMarkers {
+			if strings.Contains(name, marker) {
+				return false
+			}
+		}
+		return true
+	default:
+		return false
 	}
 }
 
