@@ -221,6 +221,18 @@ const RESPOND: Item[] = [
       </svg>
     ),
   },
+  {
+    to: '/report',
+    labelKey: 'nav.report',
+    permission: 'settings:read',
+    icon: (
+      /* A page with lines: the week, written down. */
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <rect x="3" y="1.5" width="10" height="13" rx="1.2" />
+        <path d="M5.5 5h5M5.5 8h5M5.5 11h3" />
+      </svg>
+    ),
+  },
 ]
 
 /* The console's own furniture. */

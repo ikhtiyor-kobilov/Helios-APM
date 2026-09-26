@@ -40,6 +40,18 @@ type Config struct {
 	// Business names the span attributes read as money and as the person
 	// behind a request. Empty uses the built-in lists.
 	Business BusinessConfig
+	// Report is the weekly summary: where it goes and when.
+	Report ReportConfig
+}
+
+// ReportConfig schedules the weekly report.
+type ReportConfig struct {
+	// Channels are notification channel names. Empty: the report is only
+	// read in the console.
+	Channels []string
+	// Schedule is a weekday and a time, like "mon 09:00", in Timezone.
+	Schedule string
+	Timezone string
 }
 
 // BusinessConfig lists attribute names in order of preference.
@@ -324,6 +336,11 @@ func Load(lookup LookupFunc) (Config, error) {
 
 			ServiceGraphWindow:     l.dur("HELIOS_SERVICE_GRAPH_WINDOW", 10*time.Second),
 			ServiceGraphMaxPending: l.int("HELIOS_SERVICE_GRAPH_MAX_PENDING", 50000),
+		},
+		Report: ReportConfig{
+			Channels: l.list("HELIOS_REPORT_CHANNELS", nil),
+			Schedule: l.str("HELIOS_REPORT_SCHEDULE", "mon 09:00"),
+			Timezone: l.str("HELIOS_REPORT_TIMEZONE", "UTC"),
 		},
 		Business: BusinessConfig{
 			ValueAttributes: l.list("HELIOS_BUSINESS_VALUE_ATTRIBUTES", nil),
