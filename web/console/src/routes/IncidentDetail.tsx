@@ -18,7 +18,6 @@ import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/
 import { formatClock, formatRelative } from '../lib/format'
 import { formatDuration } from './Incidents'
 import { InvestigationView } from '../incident/InvestigationView'
-import { ImpactLine } from '../analysis/BusinessImpact'
 import './incidents.css'
 
 /*
@@ -153,15 +152,6 @@ export function IncidentDetail() {
 
       <div className="incident-columns">
         <div className="incident-main">
-          {/* Impact first: the sentence the people outside the room ask for. */}
-          {one.service && (
-            <ImpactLine
-              service={one.service}
-              from={one.started_at}
-              to={one.resolved_at ?? endOfNow}
-              env={one.environment || undefined}
-            />
-          )}
           <Panel
             title={t('incident.timeline')}
             subtitle={t('incident.timeline.subtitle')}
@@ -204,6 +194,8 @@ export function IncidentDetail() {
           <InvestigationView
             incidentID={incidentID}
             startedAt={one.started_at}
+            endedAt={one.resolved_at ?? endOfNow}
+            service={one.service || undefined}
             environment={one.environment}
           />
 

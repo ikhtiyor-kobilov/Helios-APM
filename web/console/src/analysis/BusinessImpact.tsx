@@ -103,7 +103,8 @@ export function ImpactLine({ service, from, to, env }: { service: string; from: 
   )
 }
 
-function ImpactSentence({ impact }: { impact: Impact }) {
+/** The impact as one or two sentences, for a card that has its own layout. */
+export function ImpactSentence({ impact }: { impact: Impact }) {
   const t = useT()
   const { locale } = useI18n()
   const parts: string[] = []
