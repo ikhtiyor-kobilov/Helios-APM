@@ -1,0 +1,133 @@
+/* Real users: the vitals first, then the pages that earn them. */
+
+.rum-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-4);
+}
+
+.rum-scroll {
+  overflow-x: auto;
+}
+
+.rum-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.rum-table th,
+.rum-table td {
+  padding: var(--sp-1) var(--sp-3);
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--fg-muted);
+  text-align: left;
+  font-weight: 400;
+}
+
+.rum-table thead th {
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.rum-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.rum-page {
+  max-width: 28ch;
+  overflow: hidden;
+  color: var(--fg) !important;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rum-good {
+  color: var(--ok) !important;
+}
+
+.rum-needs-improvement {
+  color: var(--warn) !important;
+}
+
+.rum-poor {
+  color: var(--error) !important;
+}
+
+.rum-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--sp-4);
+  margin: var(--sp-4) 0;
+}
+
+@media (max-width: 900px) {
+  .rum-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.rum-errors,
+.rum-browsers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.rum-errors li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: var(--sp-2);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.rum-error-type {
+  color: var(--error);
+  font-weight: 500;
+}
+
+.rum-error-message {
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+
+.rum-error-meta,
+.rum-faint {
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+}
+
+.rum-browsers li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: var(--sp-3);
+  align-items: baseline;
+}
+
+.rum-mobile {
+  margin-left: var(--sp-1);
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+}
+
+.rum-hint {
+  margin: 0 0 var(--sp-2);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.rum-snippet pre {
+  margin: 0 0 var(--sp-2);
+  padding: var(--sp-3);
+  overflow-x: auto;
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+  font-size: var(--text-xs);
+}

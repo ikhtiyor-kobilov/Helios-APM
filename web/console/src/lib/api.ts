@@ -1606,6 +1606,65 @@ export function runSynthetic(id: number): Promise<SyntheticResult> {
   return apiPost<SyntheticResult>(`/synthetics/${id}/run`, {})
 }
 
+export type VitalRating = 'good' | 'needs-improvement' | 'poor'
+
+/** Google's Core Web Vitals at the 75th percentile, in ms except CLS. Zero is
+ *  "nothing reported it". */
+export interface Vitals {
+  lcp_ms: number
+  inp_ms: number
+  cls: number
+  fcp_ms: number
+  ttfb_ms: number
+  load_p50_ms: number
+  load_p75_ms: number
+  ratings?: Record<string, VitalRating>
+}
+
+export interface RUMApp {
+  service: string
+  views: number
+  error_views: number
+  sessions: number
+  error_rate: number
+}
+
+export interface RUMPage {
+  page: string
+  views: number
+  error_views: number
+  sessions: number
+  error_rate: number
+  vitals: Vitals
+}
+
+export interface RUMOverview {
+  service: string
+  views: number
+  error_views: number
+  sessions: number
+  error_rate: number
+  vitals: Vitals
+  pages: RUMPage[]
+  errors: { type: string; message: string; count: number; sessions: number; page?: string; last_seen: string }[]
+  browsers: { name: string; mobile: boolean; views: number; lcp_ms: number }[]
+}
+
+export function getRUMApps(
+  params: Record<string, string | number | undefined>,
+  signal?: AbortSignal,
+): Promise<{ apps: RUMApp[] }> {
+  return apiGet('/rum', { params, ...(signal ? { signal } : {}) })
+}
+
+export function getRUMOverview(
+  service: string,
+  params: Record<string, string | number | undefined>,
+  signal?: AbortSignal,
+): Promise<{ overview: RUMOverview | null }> {
+  return apiGet(`/rum/${encodeURIComponent(service)}`, { params, ...(signal ? { signal } : {}) })
+}
+
 export interface BurndownPoint {
   timestamp: string
   total: number

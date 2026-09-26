@@ -43,6 +43,7 @@ describe('the navigation rail', () => {
         '/map',
         '/metrics',
         '/profiles',
+        '/rum',
         '/setup',
         '/slos',
         '/synthetics',
