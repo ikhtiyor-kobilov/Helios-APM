@@ -610,6 +610,40 @@ the picker does not accumulate the names of things that no longer exist.
 4. For metrics specifically: is the point type one HELIOS stores? A summary is
    refused, and the export response says how many points were dropped.
 
+## Ingest buffering
+
+The collector answers 200 once a record is in its ring buffer or, when that is
+full, its WAL. What that promise covers depends on how it stops:
+
+| How the collector stops | What is lost |
+|---|---|
+| SIGTERM (`docker compose stop`, a rolling update) | Nothing: it stops accepting, lets the tail sampler forward its last window, then drains the buffer and batcher. The drain has 20 seconds in all; a write ClickHouse refuses, or one it has not answered by then, goes to the WAL instead. The supervisor's grace is 45s in both `docker-compose.yml` and the chart, so the drain is not cut short. |
+| SIGKILL, the OOM killer, a host crash | Whatever was only in memory: up to `HELIOS_RING_BUFFER_SIZE` records per stream, the batch being assembled (up to `HELIOS_BATCH_MAX_DELAY`), and traces still inside the sampler's `HELIOS_TRACE_ASSEMBLY_WINDOW`. The WAL survives if its directory does. |
+| Down, for any reason | Whatever the SDKs gave up on. Most retry for a few seconds and then drop. |
+
+The third row is the common one and the cheap one to close: put an
+OpenTelemetry Collector beside the applications with its sending queue on disk
+(`docs/ulanish/collector.md` has the Compose, `docker run` and DaemonSet
+versions). It holds everything HELIOS did not accept, retries without a
+deadline, and keeps the queue through its own restart. Tested on 2026-09-27
+with `otel/opentelemetry-collector-contrib:0.120.0`: three spans sent while
+the backend was down, the collector killed with SIGKILL and started again,
+then the backend brought up — all three delivered, once each. The same run
+with the queue in memory delivered none.
+
+Two things that setup is easy to get wrong. The collector image runs as uid
+10001 and a new volume belongs to root, so the queue directory needs a `chown`
+first or it refuses to start with `mkdir ...: permission denied`. And
+`retry_on_failure.max_elapsed_time` defaults to five minutes, after which a
+queue on disk is discarded anyway; it is `0` in the documented config.
+
+What it does not close is the second row: a record HELIOS has acknowledged is
+HELIOS's to lose. Making that zero means writing every batch to the WAL before
+answering, which costs a disk write on the hot path of every request, and a
+Kafka between the two, which is deliberately not built. A collector that is
+OOM-killed is the thing to alert on instead — `helios.pipeline.*` stops
+reporting, and the gap in the series is the signal.
+
 ## Backup and restore
 
 There was none until phase 18, it was removed with the drill scaffolding on

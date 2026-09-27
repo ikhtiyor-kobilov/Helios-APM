@@ -3,8 +3,9 @@
 Servislarni to'g'ridan-to'g'ri HELIOS'ga eksport qildirish ishlaydi, lekin
 oldida bitta OpenTelemetry Collector turishi deyarli har doim foydali:
 
-- u paketlaydi va qayta urinadi — HELIOS restart bo'lsa telemetriya emas,
-  kechikish yo'qoladi;
+- u paketlaydi va qayta urinadi, navbatni esa diskda saqlaydi — HELIOS
+  restart bo'lsa yoki collector'ning o'zi o'ldirilsa ham telemetriya emas,
+  kechikish yo'qoladi (pastda: *Navbat diskda*);
 - endpoint bir marta, bitta joyda o'zgaradi — har bir servisda emas;
 - API kalit **faqat collector'da** turadi, ichki tarmoqdagi servislarga
   o'z hisob ma'lumoti kerak bo'lmaydi;
@@ -14,6 +15,13 @@ oldida bitta OpenTelemetry Collector turishi deyarli har doim foydali:
 ## 1. Collector konfiguratsiyasi — `otel-collector.yaml`
 
 ```yaml
+extensions:
+  # Eksport navbati shu papkada yashaydi. Busiz navbat xotirada: HELIOS
+  # o'chiq turganda collector restart bo'lsa, navbatdagi hamma narsa yo'qoladi.
+  file_storage/queue:
+    directory: /var/lib/otelcol/queue
+    create_directory: true
+
 receivers:
   otlp:
     protocols:
@@ -48,11 +56,18 @@ exporters:
       enabled: true
       initial_interval: 5s
       max_interval: 30s
+      # 0 — to'xtamasdan urinadi. Standart 5 daqiqa: undan uzoq uzilishda
+      # diskdagi navbat ham tashlab yuborilardi.
+      max_elapsed_time: 0
     sending_queue:
       enabled: true
-      queue_size: 1000
+      storage: file_storage/queue
+      # Paketlar soni, span emas. To'lsa, yangi telemetriya SDK'ga xato
+      # bilan qaytadi — eskisi yo'qolmaydi.
+      queue_size: 5000
 
 service:
+  extensions: [file_storage/queue]
   pipelines:
     traces:
       receivers: [otlp]
@@ -75,10 +90,29 @@ collector `404` oladi.
 ## 2. Ishga tushirish
 
 ```bash
-docker run --rm -p 4317:4317 -p 4318:4318 \
-  -v "$(pwd)/otel-collector.yaml:/etc/otelcol-contrib/config.yaml" \
+docker volume create otel-queue
+# Collector image'i root emas, 10001 foydalanuvchi sifatida ishlaydi, yangi
+# volume esa root'niki. Busiz: "mkdir /var/lib/otelcol/queue: permission denied".
+docker run --rm -v otel-queue:/var/lib/otelcol busybox:1.36 chown -R 10001:10001 /var/lib/otelcol
+
+docker run -d --name otel-collector --restart unless-stopped \
+  -p 4317:4317 -p 4318:4318 \
+  -v "$(pwd)/otel-collector.yaml:/etc/otelcol-contrib/config.yaml:ro" \
+  -v otel-queue:/var/lib/otelcol \
   otel/opentelemetry-collector-contrib:latest
 ```
+
+### Navbat diskda — tekshirilgan
+
+2026-09-27 da `0.120.0` bilan sinab ko'rilgan: backend o'chiq turganda
+collector'ga 3 ta span yuborildi, collector `docker kill` (SIGKILL) bilan
+o'ldirildi va qayta yoqildi, keyin backend ko'tarildi — **3 tasi ham, bir
+martadan** yetib keldi. `storage:` qatorisiz xuddi shu sinovda **0 ta**.
+
+Himoya qilmaydigan narsa: `batch` protsessorida turgan bir necha soniyalik
+ma'lumot (navbatga hali tushmagan) va HELIOS collector'ining o'zi qabul qilib
+bo'lgan, lekin ClickHouse'ga hali yozmagan narsa — bu HELIOS tomonida
+(`docs/operations.md` → *Ingest buffering*).
 
 ## 3. Servisni collector'ga yo'naltirish
 
@@ -100,15 +134,29 @@ eksport qilmasa hech narsa kelmaydi.
 
 ```yaml
 services:
+  # Bir martalik: navbat volume'ini collector foydalanuvchisiga (10001) beradi.
+  otel-queue-init:
+    image: busybox:1.36
+    command: ["chown", "-R", "10001:10001", "/var/lib/otelcol"]
+    volumes:
+      - otel-queue:/var/lib/otelcol
+
   otel-collector:
     image: otel/opentelemetry-collector-contrib:latest
     command: ["--config=/etc/otelcol-contrib/config.yaml"]
     volumes:
       - ./otel-collector.yaml:/etc/otelcol-contrib/config.yaml:ro
+      - otel-queue:/var/lib/otelcol
     ports:
       - "4317:4317"
       - "4318:4318"
     restart: unless-stopped
+    depends_on:
+      otel-queue-init:
+        condition: service_completed_successfully
+
+volumes:
+  otel-queue:
 ```
 
 Va servisni unga qarating:
@@ -147,6 +195,10 @@ metadata:
   namespace: observability
 data:
   config.yaml: |
+    extensions:
+      file_storage/queue:
+        directory: /var/lib/otelcol/queue
+        create_directory: true
     receivers:
       otlp:
         protocols:
@@ -169,7 +221,13 @@ data:
           # Secret'dan muhit orqali o'qiladi; ConfigMap'ning o'zi ko'pchilik
           # klasterda hamma uchun o'qiladigan narsa.
           Authorization: "Bearer ${env:HELIOS_INGEST_KEY}"
+        retry_on_failure: {enabled: true, max_elapsed_time: 0}
+        sending_queue:
+          enabled: true
+          storage: file_storage/queue
+          queue_size: 5000
     service:
+      extensions: [file_storage/queue]
       pipelines:
         traces:
           receivers: [otlp]
@@ -192,6 +250,14 @@ spec:
     metadata:
       labels: {app: otel-collector}
     spec:
+      # hostPath'ga fsGroup ta'sir qilmaydi, shuning uchun egasini init
+      # konteyner beradi. Navbat node'da qoladi: pod qayta yaratilsa ham.
+      initContainers:
+        - name: queue-owner
+          image: busybox:1.36
+          command: ["chown", "-R", "10001:10001", "/var/lib/otelcol"]
+          volumeMounts:
+            - {name: queue, mountPath: /var/lib/otelcol}
       containers:
         - name: otel-collector
           image: otel/opentelemetry-collector-contrib:latest
@@ -208,9 +274,12 @@ spec:
             requests: {cpu: 100m, memory: 256Mi}
           volumeMounts:
             - {name: config, mountPath: /conf}
+            - {name: queue, mountPath: /var/lib/otelcol}
       volumes:
         - name: config
           configMap: {name: otel-collector-config}
+        - name: queue
+          hostPath: {path: /var/lib/otelcol, type: DirectoryOrCreate}
 ```
 
 ### Pod'larni node'ning collector'iga yo'naltirish
