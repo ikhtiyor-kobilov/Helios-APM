@@ -166,6 +166,11 @@ type SignalEvent struct {
 	// one event in an investigation carries it.
 	FirstBad bool `json:"first_bad,omitempty"`
 
+	// Chronic marks a failure that was already happening before the incident
+	// started, at the rate it happens since. It stays on the timeline and is
+	// left out of the reasoning about what started the incident.
+	Chronic bool `json:"chronic,omitempty"`
+
 	// Attributes carries whatever else mattered, redacted. It is a map rather
 	// than typed fields because the interesting attribute during an incident
 	// is always the one nobody thought to model.

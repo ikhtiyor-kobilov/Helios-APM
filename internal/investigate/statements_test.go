@@ -202,3 +202,54 @@ func TestStatementsAreReadDownstreamOfTheIncidentsService(t *testing.T) {
 		t.Errorf("services = %v: gateway calls order, it is not below it", store.statementFilter.Services)
 	}
 }
+
+// 18. A shop's afternoon: order has declined a card every minute all
+// day, and at the incident's start payment's lookup went sixty-eight times
+// slower. The earliest failure in the window is a decline, and it is not
+// where the incident started.
+func TestScenarioChronicFailuresDoNotStartTheIncident(t *testing.T) {
+	var events []model.SignalEvent
+	for i := -9; i < 10; i++ {
+		e := event(origin.Add(time.Duration(i)*time.Minute), model.EventDependencyFailure, "order", "payment", "t-declined")
+		e.Fingerprint = "declined"
+		events = append(events, e.DeriveID())
+	}
+	events = append(events, event(at(90), model.EventTimeout, "order", "", "t1"))
+
+	lookup := slowLookup()
+	lookup.FirstSlowAt = at(20)
+	store := &fakeStore{
+		topology: checkoutTopology(),
+		events:   events,
+		shifts:   []model.StatementShift{lookup},
+		counts:   model.SignalCounts{Traces: 9000, Requests: 20000, Errors: 400, Timeouts: 100},
+		coverage: model.TraceCoverage{FailingTraces: 400, Shares: map[string]float64{"postgres": 0.8, "payment": 0.8}},
+	}
+	engine, err := New(Options{Telemetry: store, Signals: store, Changes: store, Statements: store,
+		Now: func() time.Time { return origin.Add(10 * time.Minute) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := engine.Investigate(context.Background(), Request{
+		IncidentID: 1, Range: window(), Environment: "production", StartedAt: origin,
+	})
+	if err != nil {
+		t.Fatalf("Investigate: %v", err)
+	}
+
+	if result.RootCause == nil || result.RootCause.Component != "postgres" {
+		t.Fatalf("root cause = %v, want postgres\ncandidates: %s", result.RootCause, describeCandidates(result))
+	}
+	chronic := 0
+	for _, e := range result.Timeline {
+		if e.Chronic {
+			chronic++
+		}
+	}
+	if chronic != 19 {
+		t.Errorf("chronic events on the timeline = %d, want the 19 declines, marked", chronic)
+	}
+	if !containsSubstring(result.Notes, "already happening") {
+		t.Errorf("notes = %v, want one saying what was left out and why", result.Notes)
+	}
+}

@@ -129,6 +129,11 @@ const (
 	// already a footnote.
 	maxStatementFindings = 10
 
+	// failureEventLimit is the failure sample an investigation reads. It is
+	// asked for explicitly because a full sample changes what can be
+	// concluded from it: see separateChronic.
+	failureEventLimit = 1000
+
 	// changeHorizon matches the RCA package's, deliberately: two answers to
 	// "was this the deploy" that disagree is worse than either.
 	changeHorizon = 30 * time.Minute
@@ -236,6 +241,7 @@ func (e *Engine) Investigate(ctx context.Context, req Request) (Investigation, e
 		Service:         req.Service,
 		Services:        req.Services,
 		SlowThresholdNS: slowDependencyNS,
+		Limit:           failureEventLimit,
 		AllowedServices: req.AllowedServices,
 	}
 
@@ -268,6 +274,11 @@ func (e *Engine) Investigate(ctx context.Context, req Request) (Investigation, e
 
 	// 3. The services worth analysing: the ones that actually failed, not the
 	// ones that exist.
+	// 1b. The failures that were already happening before the incident
+	// started, at the rate they happen since. They are the background, and
+	// the earliest of them would otherwise be the "first bad event".
+	events, chronic := e.separateChronic(req, events, &result)
+
 	affected := affectedServices(events, req)
 
 	// 4. Anomalies, per service, over a window wide enough to have a baseline.
@@ -299,7 +310,8 @@ func (e *Engine) Investigate(ctx context.Context, req Request) (Investigation, e
 		result.Notes = append(result.Notes,
 			"no confirmed failure was found in this window, so there is no first bad event to start from")
 	}
-	result.Timeline = events
+	result.Timeline = append(append(make([]model.SignalEvent, 0, len(events)+len(chronic)), events...), chronic...)
+	sortEvents(result.Timeline)
 
 	// 7. How it spread, and 8. what it reached.
 	result.Graph = causal.BuildGraph(events, causal.GraphOptions{Topology: topology})
@@ -370,6 +382,38 @@ func downstreamOf(topology model.Topology, from []string) []string {
 		queue = append(queue, calls[next]...)
 	}
 	return out
+}
+
+// separateChronic takes the chronic failures out of events, marked, so they
+// can go back on the timeline without taking part in the reasoning.
+func (e *Engine) separateChronic(req Request, events []model.SignalEvent, result *Investigation) (kept, chronic []model.SignalEvent) {
+	if !req.StartedAt.After(req.Range.From) || !req.StartedAt.Before(req.Range.To) {
+		return events, nil
+	}
+	if len(events) >= failureEventLimit {
+		// The sample is cut at the limit in time order, so the stretch after
+		// the start is the part missing, and every rate there would read low.
+		result.Notes = append(result.Notes,
+			"the failure sample was full, so failures already happening before the incident started could not be told apart from new ones")
+		return events, nil
+	}
+	fingerprints := causal.ChronicFingerprints(events, req.Range, req.StartedAt)
+	if len(fingerprints) == 0 {
+		return events, nil
+	}
+	kept = make([]model.SignalEvent, 0, len(events))
+	for _, event := range events {
+		if fingerprints[event.Fingerprint] {
+			event.Chronic = true
+			chronic = append(chronic, event)
+			continue
+		}
+		kept = append(kept, event)
+	}
+	result.Notes = append(result.Notes, fmt.Sprintf(
+		"%d failures of %d kinds were already happening before the incident started, at the rate they happen since; they are on the timeline and left out of the ranking",
+		len(chronic), len(fingerprints)))
+	return kept, chronic
 }
 
 // statementOn is the costliest moved statement against a component. The
