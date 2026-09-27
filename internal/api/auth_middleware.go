@@ -55,15 +55,27 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 
 		principal, err := s.auth.Resolve(r.Context(), token, viaCookie)
 		if err != nil {
+			dead := errors.Is(err, auth.ErrInvalidCredentials) || errors.Is(err, auth.ErrSessionExpired) ||
+				errors.Is(err, auth.ErrAccountDisabled)
+			if !dead {
+				// Not an answer about the credential but a failure to get one:
+				// the store timed out, or the client left before it replied.
+				// Either way the cookie may be perfectly good, so it is not
+				// touched — clearing it signed people out on a database blip —
+				// and the request is refused as unavailable rather than
+				// unauthenticated, which the console would take as a sign-out.
+				if r.Context().Err() == nil {
+					s.logger.Error("could not resolve a credential", "error", err)
+				}
+				writeError(w, http.StatusServiceUnavailable, codeUnavailable,
+					"the session could not be checked; try again")
+				return
+			}
 			// A dead cookie is cleared on the way out. Leaving it in place
 			// would make every subsequent request a 401 until the person
 			// thought to clear their own browser storage.
 			if viaCookie {
 				auth.ClearAuthCookies(w, s.auth.Config().CookieSecure)
-			}
-			if !errors.Is(err, auth.ErrInvalidCredentials) && !errors.Is(err, auth.ErrSessionExpired) &&
-				!errors.Is(err, auth.ErrAccountDisabled) {
-				s.logger.Error("could not resolve a credential", "error", err)
 			}
 			next.ServeHTTP(w, r)
 			return

@@ -31,6 +31,10 @@ type memoryDirectory struct {
 	invitations map[int64]auth.Invitation
 	teams       map[int64]auth.Team
 	nextID      int64
+
+	// lookupErr, when set, is what a session lookup fails with: the database
+	// timing out underneath a perfectly good cookie.
+	lookupErr error
 }
 
 func newMemoryDirectory() *memoryDirectory {
@@ -184,6 +188,9 @@ func (m *memoryDirectory) CreateSession(_ context.Context, s auth.Session) (auth
 func (m *memoryDirectory) SessionByTokenHash(_ context.Context, hash string) (auth.Session, auth.User, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.lookupErr != nil {
+		return auth.Session{}, auth.User{}, m.lookupErr
+	}
 	for _, s := range m.sessions {
 		if s.TokenHash == hash && s.RevokedAt == nil && time.Now().UTC().Before(s.ExpiresAt) {
 			return s, m.users[s.UserID], nil

@@ -3,6 +3,7 @@ package api_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -433,5 +434,36 @@ func TestAuth_DisabledServesEverythingAsBefore(t *testing.T) {
 
 	if rec := request(t, h.handler, http.MethodGet, "/api/v1/services", ""); rec.Code != http.StatusOK {
 		t.Fatalf("status = %d; HELIOS_AUTH_ENABLED=false must behave exactly as before identity existed", rec.Code)
+	}
+}
+
+// A session that cannot be looked up is not a session that is invalid. The
+// cookie used to be cleared on every failure, so one Postgres timeout under a
+// good session signed its holder out — seen in a live stack as
+// "write tcp …:5432: i/o timeout". The cookie stays, and the answer is a 503
+// the console retries rather than a 401 it redirects to the login page on.
+func TestAuth_AStoreFailureKeepsTheCookieAndSaysUnavailable(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "viewer@example.com", auth.RoleViewer)
+
+	h.dir.mu.Lock()
+	h.dir.lookupErr = errors.New("write tcp 172.18.0.5:42242->172.18.0.2:5432: i/o timeout")
+	h.dir.mu.Unlock()
+
+	rec := request(t, h.handler, http.MethodGet, "/api/v1/services", "", withSession(token, csrf))
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want 503", rec.Code)
+	}
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == auth.SessionCookie && c.MaxAge < 0 {
+			t.Fatal("a session the store could not read is not a dead one; the cookie must stay")
+		}
+	}
+
+	h.dir.mu.Lock()
+	h.dir.lookupErr = nil
+	h.dir.mu.Unlock()
+	if rec := request(t, h.handler, http.MethodGet, "/api/v1/services", "", withSession(token, csrf)); rec.Code != http.StatusOK {
+		t.Fatalf("after the store recovers: status = %d, want 200", rec.Code)
 	}
 }
