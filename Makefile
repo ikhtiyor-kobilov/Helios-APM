@@ -116,6 +116,12 @@ logs: ## Tail stack logs
 ps: ## Show stack status
 	$(COMPOSE) ps
 
+# --- machine-local targets ---------------------------------------------------
+#
+# local.mk is not tracked: targets for things that exist on one machine only
+# go there, and a checkout without one is unaffected.
+-include local.mk
+
 .PHONY: migrate
 migrate: ## Re-run the ClickHouse and PostgreSQL migrations
 	$(COMPOSE) run --rm migrate
