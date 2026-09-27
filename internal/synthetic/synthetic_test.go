@@ -107,6 +107,12 @@ func TestSpanIsAServerSpanUnderTheChecksService(t *testing.T) {
 	if span.DurationNS != uint64(120*time.Millisecond) || !span.Timestamp.Equal(at) {
 		t.Errorf("duration/timestamp = %d/%s", span.DurationNS, span.Timestamp)
 	}
+
+	// A sub-millisecond answer keeps its real duration rather than zero.
+	fast := synthetic.Span(c, synthetic.Result{At: at, Duration: 420 * time.Microsecond, Status: 200, OK: true})
+	if fast.DurationNS != uint64(420*time.Microsecond) {
+		t.Errorf("a 420µs run was written as %dns", fast.DurationNS)
+	}
 	var zero model.TraceID
 	if span.TraceID == zero {
 		t.Error("the span has no trace id")
