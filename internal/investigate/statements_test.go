@@ -146,3 +146,59 @@ func TestScenarioNPlusOneIsNotARetryStorm(t *testing.T) {
 		t.Errorf("a retry storm was offered for an N+1: %v", playbookIDs(result))
 	}
 }
+
+// An incident has a start, and the statements are judged on each side of it:
+// what they cost since, against what they cost before. The window's lead-in
+// is normal traffic, and counting it as the incident dilutes the regression.
+func TestStatementsAreComparedAcrossTheIncidentsStart(t *testing.T) {
+	store := &fakeStore{topology: checkoutTopology()}
+	engine, err := New(Options{Telemetry: store, Signals: store, Statements: store,
+		Now: func() time.Time { return origin.Add(10 * time.Minute) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	started := origin.Add(-2 * time.Minute)
+	if _, err := engine.Investigate(context.Background(), Request{
+		Range: window(), Environment: "production", StartedAt: started,
+	}); err != nil {
+		t.Fatalf("Investigate: %v", err)
+	}
+
+	f := store.statementFilter
+	if !f.Range.From.Equal(started) || !f.Range.To.Equal(window().To) {
+		t.Errorf("range = %v, want from the incident's start to the window's end", f.Range)
+	}
+	if !f.Baseline.To.Equal(started) || !f.Baseline.From.Equal(window().From.Add(-2*time.Hour)) {
+		t.Errorf("baseline = %v, want the detectors' history up to the incident's start", f.Baseline)
+	}
+}
+
+// The service an incident is declared on is where it was seen, and the
+// database is usually further down: checkout was slow because inventory's
+// statement was. Everything the service reaches is read; what calls it is not.
+func TestStatementsAreReadDownstreamOfTheIncidentsService(t *testing.T) {
+	store := &fakeStore{topology: checkoutTopology()}
+	engine, err := New(Options{Telemetry: store, Signals: store, Statements: store,
+		Now: func() time.Time { return origin.Add(10 * time.Minute) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := engine.Investigate(context.Background(), Request{
+		Range: window(), Environment: "production", Service: "order",
+	}); err != nil {
+		t.Fatalf("Investigate: %v", err)
+	}
+
+	got := map[string]bool{}
+	for _, s := range store.statementFilter.Services {
+		got[s] = true
+	}
+	for _, want := range []string{"order", "payment"} {
+		if !got[want] {
+			t.Errorf("services = %v, want %s among them", store.statementFilter.Services, want)
+		}
+	}
+	if got["gateway"] {
+		t.Errorf("services = %v: gateway calls order, it is not below it", store.statementFilter.Services)
+	}
+}

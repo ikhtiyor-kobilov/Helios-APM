@@ -278,7 +278,7 @@ func (e *Engine) Investigate(ctx context.Context, req Request) (Investigation, e
 
 	// 4b. The database statements, each against its own history. This is
 	// what puts a database that got slower without failing on the timeline.
-	result.Statements = e.statementFindings(ctx, req, &result)
+	result.Statements = e.statementFindings(ctx, req, topology, &result)
 	events = append(events, causal.StatementEvents(result.Statements, req.Environment)...)
 
 	// 5. Deploys, which are events too: a timeline that cannot show the deploy
@@ -349,6 +349,29 @@ func (e *Engine) Investigate(ctx context.Context, req Request) (Investigation, e
 	return result, nil
 }
 
+// downstreamOf is the named services and everything they reach through the
+// topology, in no particular order.
+func downstreamOf(topology model.Topology, from []string) []string {
+	calls := map[string][]string{}
+	for _, edge := range topology.Edges {
+		calls[edge.Client] = append(calls[edge.Client], edge.Server)
+	}
+	seen := map[string]bool{}
+	queue := append([]string(nil), from...)
+	out := make([]string, 0, len(from))
+	for len(queue) > 0 {
+		next := queue[0]
+		queue = queue[1:]
+		if seen[next] {
+			continue
+		}
+		seen[next] = true
+		out = append(out, next)
+		queue = append(queue, calls[next]...)
+	}
+	return out
+}
+
 // statementOn is the costliest moved statement against a component. The
 // findings are already ranked, so the first match is it.
 func statementOn(findings []model.StatementFinding, component string) (model.StatementFinding, bool) {
@@ -373,19 +396,31 @@ func nameStatements(candidates []model.RootCauseCandidate, findings []model.Stat
 
 // statementFindings reads and grades the statements, and records why it could
 // not rather than failing the investigation.
-func (e *Engine) statementFindings(ctx context.Context, req Request, result *Investigation) []model.StatementFinding {
+func (e *Engine) statementFindings(ctx context.Context, req Request, topology model.Topology, result *Investigation) []model.StatementFinding {
 	if e.statements == nil {
 		return nil
 	}
+	// Each side of the incident's start, when it has one inside the window:
+	// the lead-in before it is normal traffic, and counting it as the
+	// incident would dilute the very regression being looked for.
+	window := req.Range
 	baseline := baselineWindow(req.Range)
-	baseline.To = req.Range.From
+	if req.StartedAt.After(req.Range.From) && req.StartedAt.Before(req.Range.To) {
+		window.From = req.StartedAt.UTC()
+	}
+	baseline.To = window.From
 
-	services := req.Services
-	if req.Service != "" {
-		services = []string{req.Service}
+	// The service an incident is declared on is where it was seen; the
+	// statement that slowed it is usually made further down.
+	var services []string
+	switch {
+	case req.Service != "":
+		services = downstreamOf(topology, []string{req.Service})
+	case len(req.Services) > 0:
+		services = downstreamOf(topology, req.Services)
 	}
 	shifts, err := e.statements.StatementShifts(ctx, model.StatementFilter{
-		Range:           req.Range,
+		Range:           window,
 		Baseline:        baseline,
 		Environment:     req.Environment,
 		Services:        services,
