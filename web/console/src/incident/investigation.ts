@@ -19,6 +19,7 @@ export type SectionID =
   | 'why'
   | 'first-bad-event'
   | 'evidence'
+  | 'statements'
   | 'causal-chain'
   | 'blast-radius'
   | 'timeline'
@@ -49,6 +50,7 @@ const ORDER: Section[] = [
   { id: 'why', labelKey: 'inv.section.why' },
   { id: 'first-bad-event', labelKey: 'inv.section.firstBad' },
   { id: 'evidence', labelKey: 'inv.section.evidence' },
+  { id: 'statements', labelKey: 'inv.section.statements' },
   { id: 'causal-chain', labelKey: 'inv.section.chain' },
   { id: 'blast-radius', labelKey: 'inv.section.blast' },
   { id: 'timeline', labelKey: 'inv.section.timeline' },
@@ -72,6 +74,7 @@ export function sectionsFor(investigation: Investigation | null): Section[] {
     why: (investigation.explanation?.reasons ?? []).length > 0 || Boolean(investigation.explanation?.summary),
     'first-bad-event': investigation.first_bad_event != null,
     evidence: (investigation.root_cause?.evidence ?? []).length > 0,
+    statements: (investigation.statements ?? []).length > 0,
     'causal-chain': (investigation.causal_graph?.edges ?? []).length > 0,
     'blast-radius': investigation.blast_radius?.service_count > 0,
     timeline: (investigation.timeline ?? []).length > 0,

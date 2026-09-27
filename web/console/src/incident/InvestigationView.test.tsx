@@ -142,6 +142,29 @@ const INVESTIGATION = {
     { id: 12, kind: 'deploy', service: 'payments', environment: 'production', title: 'v41', occurred_at: '2026-09-06T09:58:00Z' },
   ],
   trace_samples: ['a'.repeat(32)],
+  statements: [
+    {
+      service: 'payments',
+      dependency: 'payments-db',
+      db_system: 'postgresql',
+      statement: 'SELECT * FROM payments WHERE order_id = ?',
+      calls: 4000,
+      errors: 0,
+      traces: 4000,
+      p95_ns: 340_000_000,
+      baseline_calls: 16000,
+      baseline_errors: 0,
+      baseline_traces: 16000,
+      baseline_p95_ns: 5_000_000,
+      first_at: '2026-09-06T10:00:00Z',
+      first_slow_at: '2026-09-06T10:02:00Z',
+      sample_trace: 'b'.repeat(32),
+      verdicts: ['slower'],
+      latency_ratio: 68,
+      error_rate: 0,
+      summary: 'payments → payments-db: SELECT * FROM payments WHERE order_id = ? — p95 5ms → 340ms (68×)',
+    },
+  ],
   playbooks: [
     {
       id: 'pool-exhaustion',
@@ -190,6 +213,7 @@ describe('InvestigationView', () => {
         'Why',
         'First bad event',
         'Evidence',
+        'Database statements',
         'Causal chain',
         'Blast radius',
         'Timeline',
@@ -210,6 +234,18 @@ describe('InvestigationView', () => {
       }
       expect(card).toHaveTextContent('payments-db exhausted its connection pool')
       expect(card).toHaveTextContent('Raise the pool size, then find the slow query')
+    })
+
+    it('names the statement that moved, against its own baseline', async () => {
+      renderView()
+      const section = await screen.findByRole('region', { name: 'Database statements' })
+
+      expect(section).toHaveTextContent('SELECT * FROM payments WHERE order_id = ?')
+      expect(section).toHaveTextContent('payments → payments-db')
+      expect(section).toHaveTextContent('slower')
+      expect(section).toHaveTextContent('5 ms → 340 ms')
+      expect(section).toHaveTextContent('68×')
+      expect(screen.getByRole('link', { name: /^b{12}/ })).toHaveAttribute('href', `/traces/${'b'.repeat(32)}`)
     })
 
     it('shows a term nothing could judge as unjudged, not as zero', async () => {
