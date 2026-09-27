@@ -70,8 +70,12 @@ type Check struct {
 type Result struct {
 	At         time.Time `json:"at"`
 	DurationMs int64     `json:"duration_ms"`
-	Status     int       `json:"status,omitempty"`
-	OK         bool      `json:"ok"`
+	// Duration is the exact time taken, for the span. DurationMs is what is
+	// stored and shown; a local endpoint answers in well under a millisecond,
+	// and a span of zero would read as a request that took no time at all.
+	Duration time.Duration `json:"-"`
+	Status   int           `json:"status,omitempty"`
+	OK       bool          `json:"ok"`
 	// Error is why a run failed, in words: "expected 200, got 503".
 	Error string `json:"error,omitempty"`
 }
@@ -163,7 +167,8 @@ func Probe(ctx context.Context, client *http.Client, c Check, now func() time.Ti
 	started := now()
 	result := Result{At: started}
 	finish := func() Result {
-		result.DurationMs = now().Sub(started).Milliseconds()
+		result.Duration = now().Sub(started)
+		result.DurationMs = result.Duration.Milliseconds()
 		return result
 	}
 
@@ -240,6 +245,9 @@ func Span(c Check, r Result) model.Span {
 	span.Name = c.Name
 	span.Kind = model.KindServer
 	span.DurationNS = uint64(max(r.DurationMs, 0)) * uint64(time.Millisecond)
+	if r.Duration > 0 {
+		span.DurationNS = uint64(r.Duration)
+	}
 	span.HTTPMethod = c.Method
 	span.HTTPURL = target
 	span.HTTPStatusCode = uint16(max(r.Status, 0))
