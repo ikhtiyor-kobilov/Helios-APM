@@ -46,6 +46,10 @@ const (
 	// there is no ratio, so this one is absolute.
 	statementNewSlowNS = 100 * uint64(time.Millisecond)
 
+	// statementStep is the resolution every detector in the investigation
+	// reads at, and so the resolution a statement's event is stamped at.
+	statementStep = time.Minute
+
 	// statementSummaryLen bounds the statement inside a sentence.
 	statementSummaryLen = 120
 )
@@ -122,6 +126,11 @@ func StatementEvents(findings []model.StatementFinding, environment string) []mo
 		if at.IsZero() {
 			at = f.FirstAt
 		}
+		// Stamped with its minute, as the detectors stamp an anomaly. Their
+		// minute starts before any instant inside it, so a statement stamped
+		// at its instant would read as having moved after a service that
+		// slowed in the same minute, because of it.
+		at = at.Truncate(statementStep)
 		attrs := map[string]string{"db.statement": f.Statement}
 		attrs = withSystem(attrs, "db.system", f.DBSystem)
 		event := model.SignalEvent{
