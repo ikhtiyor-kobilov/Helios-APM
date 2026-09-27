@@ -1,6 +1,7 @@
 package playbook
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -419,4 +420,29 @@ func TestQueryAmplificationNeedsAnAmplifiedStatement(t *testing.T) {
 	if _, ok := matched(Match(slowQuerySignals(), Target{}), QueryAmplification); ok {
 		t.Error("query amplification matched with no amplified statement")
 	}
+}
+
+// At equal confidence a playbook about a cause comes before one about a
+// symptom. "p99 is high, diff the slow requests" is true of every latency
+// incident; "this statement got slower, here is its plan" is the answer, and
+// the incident page shows the first playbook as what to do.
+func TestACauseOutranksASymptomAtEqualConfidence(t *testing.T) {
+	s := slowQuerySignals()
+	s.EventCounts[model.EventMetricAnomaly] = 1
+
+	books := Match(s, Target{})
+	if _, ok := matched(books, HighP99Latency); !ok {
+		t.Fatalf("the symptom playbook did not match, so this proves nothing: %v", books)
+	}
+	if books[0].ID != SlowQuery {
+		t.Fatalf("first playbook = %s, want %s: %v", books[0].ID, SlowQuery, playbookOrder(books))
+	}
+}
+
+func playbookOrder(books []Playbook) []string {
+	out := make([]string, 0, len(books))
+	for _, b := range books {
+		out = append(out, fmt.Sprintf("%s %.2f", b.ID, b.Confidence))
+	}
+	return out
 }

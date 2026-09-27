@@ -256,7 +256,11 @@ type rule struct {
 	// match returns the conditions that held and the total it checked, so the
 	// confidence is the rule's own arithmetic rather than a number picked to
 	// make it rank well.
-	match       func(Signals) (matched []string, checked int)
+	match func(Signals) (matched []string, checked int)
+	// symptom marks a playbook that describes what the incident looks like
+	// rather than what caused it. It ranks after a cause at equal confidence:
+	// both are true, and only one of them says what to fix.
+	symptom     bool
 	diagnostics []Step
 	remediation []Step
 	metrics     []string
@@ -277,6 +281,7 @@ const minimumConfidence = 0.5
 // can opt out of it by forgetting a flag.
 func Match(signals Signals, target Target) []Playbook {
 	out := make([]Playbook, 0, 4)
+	symptom := map[string]bool{}
 	for _, r := range registry {
 		matched, checked := r.match(signals)
 		if checked == 0 || len(matched) == 0 {
@@ -300,12 +305,20 @@ func Match(signals Signals, target Target) []Playbook {
 		if r.commands != nil {
 			book.Commands = safeOnly(r.commands(signals, target))
 		}
+		symptom[r.id] = r.symptom
 		out = append(out, book)
 	}
 
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Confidence != out[j].Confidence {
 			return out[i].Confidence > out[j].Confidence
+		}
+		if symptom[out[i].ID] != symptom[out[j].ID] {
+			return !symptom[out[i].ID]
+		}
+		// More conditions held is more evidence for the same confidence.
+		if len(out[i].Matched) != len(out[j].Matched) {
+			return len(out[i].Matched) > len(out[j].Matched)
 		}
 		// A stable secondary key, so two equally matched playbooks do not swap
 		// places between one refresh and the next.
