@@ -1274,6 +1274,17 @@ computed severity, the normalised timeline, the issues, the anomalies, the
 deployments in the window, the matched playbooks, similar past incidents and
 the trace samples that show the chain.
 
+`statements` lists the database statements that moved against their own
+history — the same shape, from the same service to the same database, in the
+window and in the baseline before it — costliest first, at most ten. Each
+carries its figures on both sides and one or more `verdicts`: `slower` (p95 at
+three times its own, with at least 20ms behind the ratio), `amplified` (three
+times as many calls per request and at least ten of them: an N+1), `failing`
+(5% of calls failed, three times the baseline's share) or `new` (never made in
+the baseline, against a database that was). The slower, amplified and slow new
+ones are also events on the timeline against the database, which is what lets
+a database that got slower without failing be the root cause.
+
 An incident nothing has analysed yet is a **404**, and that is not the same as
 an empty investigation: "nobody has looked at this" is a state with a button,
 "the analysis found nothing" is a conclusion. The other sub-resources below are
