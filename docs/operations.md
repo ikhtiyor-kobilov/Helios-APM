@@ -978,7 +978,47 @@ telemetry, set `collector.persistence.enabled=true`. The Deployment uses the
 `Recreate` strategy because the WAL is a directory one process owns; two
 collectors sharing a claim would replay each other's records.
 
-`make helm-lint` runs `helm lint` and renders the default manifests.
+The console is port 8081 of the API Service (`api.service.consolePort`) — the
+app, with the whole API under `/api/` — and 8080 is the REST API alone, for
+scripts and keys. Everything that reaches the product from outside should be
+sent to the first.
+
+### Optional objects
+
+All off unless noted, because each needs something the cluster may not have:
+
+- **Ingress** (`ingress.enabled`) sends `/` on its hosts to the console port.
+  With `ingress.otlp.enabled` the same host also carries `/v1/traces`,
+  `/v1/logs` and `/v1/metrics` to the collector, as `Exact` paths — worth it
+  for browser telemetry and for applications outside the cluster; anything
+  inside should use the collector Service.
+- **HorizontalPodAutoscaler** (`api.autoscaling.enabled`) scales the API on CPU
+  between 2 and 4 replicas. Every background loop in the API — alerting, the
+  investigation worker, the weekly report — takes a PostgreSQL advisory lock,
+  and sessions are in PostgreSQL, so any replica can serve any request and only
+  one evaluates. Needs metrics-server.
+- **PodDisruptionBudget** for the API, **on** by default, as
+  `maxUnavailable: 1`: with two replicas it keeps one serving through a drain,
+  and with one it never blocks the drain, which `minAvailable: 1` would.
+- **NetworkPolicy** (`networkPolicy.enabled`) limits the API and the collector
+  to their own ports; `apiFrom` and `collectorFrom` narrow who may reach them.
+  `networkPolicy.egress.restrict` also holds every HELIOS pod, the migration
+  Job included, to DNS and the two storage ports. That silences the alert
+  channels and repository fetches until their destinations are listed in
+  `networkPolicy.egress.extra`. Only a CNI that enforces NetworkPolicy does
+  anything with these, which is why they are off.
+
+There is no autoscaler, second replica or disruption budget for the
+**collector**, and the chart refuses `collector.replicaCount` other than 1.
+Tail sampling decides on a whole trace, the service graph joins a client span
+to its server span, and the ingest quotas count per key — all in one process's
+memory. A Service spreads connections, not traces, so a second collector would
+sample half-traces, lose edges and double every quota. Scaling it out needs a
+trace-ID-aware load balancer in front: an OpenTelemetry Collector with the
+`loadbalancing` exporter, routing by trace ID.
+
+`make helm-lint` runs `helm lint`, renders the default manifests, and renders
+them again with every optional object switched on.
 
 ## Security posture
 

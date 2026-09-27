@@ -1,0 +1,83 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $egress := .Values.networkPolicy.egress -}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "helios.fullname" . }}-api
+  labels:
+    {{- include "helios.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "helios.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: api
+  policyTypes:
+    - Ingress
+    {{- if $egress.restrict }}
+    - Egress
+    {{- end }}
+  ingress:
+    - ports:
+        - {protocol: TCP, port: {{ .Values.api.service.port }}}
+        - {protocol: TCP, port: {{ .Values.api.service.consolePort }}}
+      {{- with .Values.networkPolicy.apiFrom }}
+      from:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- include "helios.networkPolicyEgress" . }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "helios.fullname" . }}-collector
+  labels:
+    {{- include "helios.labels" . | nindent 4 }}
+    app.kubernetes.io/component: collector
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "helios.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: collector
+  policyTypes:
+    - Ingress
+    {{- if $egress.restrict }}
+    - Egress
+    {{- end }}
+  ingress:
+    - ports:
+        - {protocol: TCP, port: {{ .Values.collector.service.otlpGRPCPort }}}
+        - {protocol: TCP, port: {{ .Values.collector.service.otlpHTTPPort }}}
+      {{- with .Values.networkPolicy.collectorFrom }}
+      from:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- include "helios.networkPolicyEgress" . }}
+{{- if $egress.restrict }}
+---
+# egress.restrict promises that every HELIOS pod is held to storage and DNS,
+# and the migration Job is one of them. It accepts nothing. On the very first
+# install it runs before this policy exists — hooks precede the release's
+# objects — and is held to it on every upgrade after.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "helios.fullname" . }}-migrate
+  labels:
+    {{- include "helios.labels" . | nindent 4 }}
+    app.kubernetes.io/component: migrate
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "helios.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: migrate
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress: []
+{{- include "helios.networkPolicyEgress" . }}
+{{- end }}
+{{- end }}

@@ -1,8 +1,18 @@
 HELIOS {{ .Chart.AppVersion }} is installed as {{ .Release.Name }}.
 
-The API and console:
-  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "helios.fullname" . }}-api {{ .Values.api.service.port }}
-  open http://127.0.0.1:{{ .Values.api.service.port }}/
+The console (the app, with the API under /api/):
+{{- if .Values.ingress.enabled }}
+{{- range .Values.ingress.hosts }}
+  open http{{ if $.Values.ingress.tls }}s{{ end }}://{{ . }}/
+{{- else }}
+  the Ingress {{ include "helios.fullname" . }}, at whatever address its controller gives it
+{{- end }}
+{{- else }}
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "helios.fullname" . }}-api {{ .Values.api.service.consolePort }}
+  open http://127.0.0.1:{{ .Values.api.service.consolePort }}/
+{{- end }}
+
+The REST API alone, for scripts and API keys, is port {{ .Values.api.service.port }} of svc/{{ include "helios.fullname" . }}-api.
 
 Point your exporters at the collector:
   OTEL_EXPORTER_OTLP_ENDPOINT=http://{{ include "helios.fullname" . }}-collector.{{ .Release.Namespace }}:{{ .Values.collector.service.otlpHTTPPort }}
