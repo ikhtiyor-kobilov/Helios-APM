@@ -15,11 +15,11 @@ const maxStatementShifts = 50
 
 // statementKeys are the columns a statement is identified by on both sides of
 // the comparison: the same shape, from the same service, to the same
-// database. The shape is not truncated here — two statements that share their
+// database, named as the map names it. The shape is not truncated here — two statements that share their
 // first kilobyte are still two statements.
 var statementKeys = fmt.Sprintf(`service_name AS service,
 	%s AS dependency,
-	trimBoth(%s) AS statement`, dependencyExpr, shapeExpr("db_statement"))
+	trimBoth(%s) AS statement`, componentExpr, shapeExpr("db_statement"))
 
 // statementScope is the narrowing both sides share. It is built once per side
 // because each binds its own window, and rebuilt rather than copied so the
