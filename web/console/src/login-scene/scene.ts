@@ -1,55 +1,48 @@
 /*
- * The three.js side of the login eclipse: a renderer, two draw calls and a
- * frame loop.
+ * The three.js side of the login sun: a renderer, one draw call and a frame
+ * loop.
  *
- * This module is only ever reached through `import()` from
- * EclipseBackdrop, so three.js is its own chunk and the console's entry
- * bundle — which the login screen is part of — does not grow by a byte for
- * it. It knows nothing about React; the component drives it through the
- * handful of methods on EclipseScene.
+ * This module is only ever reached through `import()` from SolarBackdrop, so
+ * three.js is its own chunk and the console's entry bundle — which the login
+ * screen is part of — does not grow by a byte for it. It knows nothing about
+ * React; the component drives it through the handful of methods on
+ * SolarScene.
  *
- * All the decisions about timing and intensity live in phase.ts. This file
- * copies them into uniforms.
+ * All the decisions about timing and intensity live in phase.ts, and where
+ * things stand in geometry.ts. This file copies them into uniforms.
  */
 
 import {
-  AdditiveBlending,
   BufferAttribute,
   BufferGeometry,
   Camera,
   Mesh,
-  Points,
   RawShaderMaterial,
   Scene,
   Vector2,
   Vector3,
+  Vector4,
   WebGLRenderer,
 } from 'three'
 
-import type { EclipsePalette } from './palette'
+import { coronalLoop, LOOP_SLOTS, sunFor, visibleLimb, type Sun } from './geometry'
+import type { SolarPalette } from './palette'
 import {
   approach,
-  errorFlash,
+  errorTint,
+  flareCurve,
   moodFor,
-  pulseGlow,
+  riseCurve,
   successCurve,
-  type EclipsePhase,
   type Mood,
+  type SolarPhase,
 } from './phase'
-import { CORONA_FRAGMENT, CORONA_VERTEX, SPAN_FRAGMENT, SPAN_VERTEX } from './shaders'
+import { SUN_FRAGMENT, SUN_VERTEX } from './shaders'
 
-/** Where the moon sits, in CSS pixels from the viewport's top-left. */
-export interface Moon {
-  x: number
-  y: number
-  r: number
-}
-
-export interface EclipseScene {
-  setPhase(phase: EclipsePhase): void
+export interface SolarScene {
+  setPhase(phase: SolarPhase): void
   /** One keystroke. */
   pulse(): void
-  setMoon(moon: Moon): void
   /** Pointer position, -1..1 on each axis from the viewport's centre. */
   setPointer(x: number, y: number): void
   dispose(): void
@@ -59,163 +52,91 @@ export interface SceneOptions {
   /** False under prefers-reduced-motion: one frame is drawn, and redrawn only
    *  when the layout changes. The picture stays; the motion goes. */
   animate: boolean
-  /** The GPU took the context away. The component falls back to the CSS
-   *  corona rather than leaving a black rectangle. */
+  /** The GPU took the context away. The component falls back to the CSS sun
+   *  rather than leaving a black rectangle. */
   onLost: () => void
 }
 
-/** Device pixels are capped: the corona is soft by nature and gains nothing
- *  from a 3x panel, while the fragment shader's cost is per pixel. */
-const MAX_DPR = 1.75
-const MAX_PIXELS = 3_600_000
+/** Device pixels are capped: the granulation is the finest thing drawn and it
+ *  is still several pixels across, while the shader's cost is per pixel —
+ *  and this one runs cellular noise over half the screen. */
+const MAX_DPR = 1.5
+const MAX_PIXELS = 2_800_000
 
-/** Where on the limb the diamond ring appears: upper right, where the eye
- *  lands after the button. */
-const RING_ANGLE = Math.PI * 0.22
+const FLARE_SLOTS = 4
+/** Successive keystrokes land a golden ratio apart along the visible limb,
+ *  so a burst of typing spreads along the horizon instead of stacking. */
+const GOLDEN = 0.618034
 
-/** Spans per 1080p screen; scaled with the viewport's area. Five spans a
- *  trace. */
-const SPANS_PER_TRACE = 5
-const TRACES_AT_1080P = 360
-
-const PULSE_SLOTS = 4
-/** Radians per second an arc runs along the limb. */
-const PULSE_SPEED = 2.2
-/** Successive keystrokes start their arc a golden angle apart, so a burst of
- *  typing spreads round the whole ring instead of stacking in one place. */
-const GOLDEN_ANGLE = 2.399963
-
-export function createEclipseScene(
+export function createSolarScene(
   canvas: HTMLCanvasElement,
-  palette: EclipsePalette,
+  palette: SolarPalette,
   options: SceneOptions,
-): EclipseScene {
+): SolarScene {
   const renderer = new WebGLRenderer({
     canvas,
     antialias: false,
     alpha: false,
     depth: false,
     stencil: false,
-    powerPreference: 'low-power',
+    // Not low-power: on a laptop with two GPUs the integrated one cannot
+    // hold 60 fps under this shader, and the page is only open for seconds.
+    powerPreference: 'default',
   })
   renderer.setClearColor(0x000000, 1)
-  renderer.autoClear = true
 
   const scene = new Scene()
-  // The vertex shaders write clip space themselves; the camera is there
-  // because render() insists on one.
+  // The vertex shader writes clip space itself; the camera is there because
+  // render() insists on one.
   const camera = new Camera()
 
   const colour = (rgb: [number, number, number]) => new Vector3(...rgb)
-  const shared = {
-    u_res: { value: new Vector2(1, 1) },
-    u_dpr: { value: 1 },
-    u_moon: { value: new Vector3(0, 0, 1) },
-    u_sun: { value: new Vector2(0, 0) },
-    u_flow: { value: 0 },
-    u_total: { value: 0 },
-  }
-
-  const coronaMaterial = new RawShaderMaterial({
-    vertexShader: CORONA_VERTEX,
-    fragmentShader: CORONA_FRAGMENT,
+  const material = new RawShaderMaterial({
+    vertexShader: SUN_VERTEX,
+    fragmentShader: SUN_FRAGMENT,
     depthTest: false,
     depthWrite: false,
     uniforms: {
-      ...shared,
+      u_res: { value: new Vector2(1, 1) },
+      u_dpr: { value: 1 },
+      u_sun: { value: new Vector3(0, 0, 1) },
+      u_starShift: { value: new Vector2(0, 0) },
       u_time: { value: 0 },
-      u_reach: { value: 1 },
+      u_boil: { value: 0 },
       u_heat: { value: 1 },
-      u_breath: { value: 1 },
+      u_reach: { value: 1 },
+      u_activity: { value: 1 },
       u_error: { value: 0 },
-      u_errorAge: { value: 99 },
-      u_pulses: { value: Array.from({ length: PULSE_SLOTS }, () => new Vector2(0, 0)) },
-      u_ringAngle: { value: RING_ANGLE },
-      u_ring: { value: 0 },
+      u_rise: { value: 0 },
+      u_dark: { value: 0 },
+      u_loops: { value: Array.from({ length: LOOP_SLOTS }, () => new Vector4()) },
+      u_flares: { value: Array.from({ length: FLARE_SLOTS }, () => new Vector4()) },
       c_void: { value: colour(palette.void) },
       c_sky: { value: colour(palette.sky) },
       c_core: { value: colour(palette.core) },
       c_inner: { value: colour(palette.inner) },
-      c_corona: { value: colour(palette.corona) },
-      c_outer: { value: colour(palette.outer) },
+      c_surface: { value: colour(palette.surface) },
+      c_deep: { value: colour(palette.deep) },
+      c_limb: { value: colour(palette.limb) },
       c_star: { value: colour(palette.star) },
       c_error: { value: colour(palette.error) },
     },
   })
-  const coronaGeometry = new BufferGeometry()
-  coronaGeometry.setAttribute(
+  const geometry = new BufferGeometry()
+  geometry.setAttribute(
     'position',
     new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3),
   )
-  const corona = new Mesh(coronaGeometry, coronaMaterial)
-  corona.frustumCulled = false
-  corona.renderOrder = 0
-  scene.add(corona)
-
-  const spanMaterial = new RawShaderMaterial({
-    vertexShader: SPAN_VERTEX,
-    fragmentShader: SPAN_FRAGMENT,
-    transparent: true,
-    blending: AdditiveBlending,
-    depthTest: false,
-    depthWrite: false,
-    uniforms: {
-      ...shared,
-      c_span: { value: colour(palette.span) },
-      c_core: { value: colour(palette.core) },
-    },
-  })
-  let spanGeometry = new BufferGeometry()
-  const spans = new Points(spanGeometry, spanMaterial)
-  spans.frustumCulled = false
-  spans.renderOrder = 1
-  scene.add(spans)
-
-  /* Spans are seeded per viewport size: a phone needs a fraction of what a
-     wide monitor does, and a fixed count either crowds one or starves the
-     other. Seeded deterministically, so a resize does not reshuffle the sky. */
-  let seededFor = 0
-  function seedSpans(cssWidth: number, cssHeight: number) {
-    const traces = Math.round(
-      Math.min(2.2, Math.max(0.35, (cssWidth * cssHeight) / (1920 * 1080))) * TRACES_AT_1080P,
-    )
-    if (traces === seededFor) return
-    seededFor = traces
-    const count = traces * SPANS_PER_TRACE
-    const seed = new Float32Array(count * 4)
-    const size = new Float32Array(count)
-    let s = 0x9e3779b9
-    const rand = () => {
-      // xorshift32: small, fast, and the same sky every time.
-      s ^= s << 13
-      s ^= s >>> 17
-      s ^= s << 5
-      return (s >>> 0) / 4294967296
-    }
-    for (let t = 0; t < traces; t++) {
-      const angle = rand() * Math.PI * 2
-      const orbit = 1.5 + rand() * 3
-      const speed = 0.55 + rand() * 0.9
-      const phase = rand()
-      for (let k = 0; k < SPANS_PER_TRACE; k++) {
-        const i = t * SPANS_PER_TRACE + k
-        seed.set([angle, orbit, speed, (phase + k * 0.012) % 1], i * 4)
-        // The root span leads and is the largest; children trail smaller.
-        size[i] = k === 0 ? 5 + rand() * 2 : 3 + rand() * 1.5
-      }
-    }
-    const next = new BufferGeometry()
-    next.setAttribute('position', new BufferAttribute(new Float32Array(count * 3), 3))
-    next.setAttribute('a_seed', new BufferAttribute(seed, 4))
-    next.setAttribute('a_size', new BufferAttribute(size, 1))
-    spanGeometry.dispose()
-    spanGeometry = next
-    spans.geometry = next
-  }
+  const mesh = new Mesh(geometry, material)
+  mesh.frustumCulled = false
+  scene.add(mesh)
+  const u = material.uniforms
 
   let cssWidth = 1
   let cssHeight = 1
   let dpr = 1
+  let sun: Sun = sunFor(1, 1)
+  let arc: [number, number] = [Math.PI * 0.8, Math.PI * 1.2]
   function resize() {
     cssWidth = Math.max(1, canvas.clientWidth)
     cssHeight = Math.max(1, canvas.clientHeight)
@@ -224,75 +145,95 @@ export function createEclipseScene(
     if (area > MAX_PIXELS) dpr *= Math.sqrt(MAX_PIXELS / area)
     renderer.setPixelRatio(dpr)
     renderer.setSize(cssWidth, cssHeight, false)
-    shared.u_res.value.set(cssWidth * dpr, cssHeight * dpr)
-    shared.u_dpr.value = dpr
-    seedSpans(cssWidth, cssHeight)
+    u.u_res.value.set(cssWidth * dpr, cssHeight * dpr)
+    u.u_dpr.value = dpr
+    sun = sunFor(cssWidth, cssHeight)
+    arc = visibleLimb(sun, cssWidth, cssHeight)
   }
 
   // --- state -------------------------------------------------------------
 
   const now = () => performance.now() / 1000
-  let phase: EclipsePhase = 'idle'
+  let phase: SolarPhase = 'idle'
   let mood: Mood = { ...moodFor('idle') }
-  let flow = 0
+  let boil = 0
   // null until it happens. Not -Infinity: "infinitely long ago" is a
   // finished success sequence, which is a black screen.
   let errorAt: number | null = null
   let successAt: number | null = null
-  let pulses: { angle: number; at: number }[] = []
-  let pulseCount = 0
-  // The moon is eased like everything else: the card grows when an error
-  // message appears, and a moon that jumped with it would look broken.
-  let moon: Moon | null = null
-  let moonTarget: Moon | null = null
+  let flares: { at: number; along: number }[] = []
+  let flareCount = 0
   const pointer = { x: 0, y: 0 }
   const pointerTarget = { x: 0, y: 0 }
 
   function frame(dt: number, t: number) {
     mood = approach(mood, moodFor(phase), dt)
-    flow += dt * mood.flow
+    boil += dt * mood.boil
 
-    if (moonTarget) {
-      if (!moon) moon = { ...moonTarget }
-      const k = 1 - Math.exp(-dt / 0.25)
-      moon.x += (moonTarget.x - moon.x) * k
-      moon.y += (moonTarget.y - moon.y) * k
-      moon.r += (moonTarget.r - moon.r) * k
-    }
-    const kp = 1 - Math.exp(-dt / 0.6)
+    const kp = 1 - Math.exp(-dt / 0.9)
     pointer.x += (pointerTarget.x - pointer.x) * kp
     pointer.y += (pointerTarget.y - pointer.y) * kp
 
-    const m = moon ?? { x: cssWidth / 2, y: cssHeight / 2, r: Math.min(cssWidth, cssHeight) * 0.3 }
+    const rise = options.animate ? riseCurve(t) : 1
+    const success = successAt === null ? { dive: 0, dark: 0 } : successCurve(t - successAt)
+
+    // Where the limb faces the page: the middle of the visible arc. The
+    // sunrise slides the sun in along this direction from past the edge; the
+    // dive zooms about a point inside the limb here — deep enough that the
+    // limb has left the screen by the end, so the last thing seen is surface,
+    // shallow enough that a loop sweeps past on the way in.
+    const facing = (arc[0] + arc[1]) / 2
+    const out = { x: -Math.cos(facing), y: Math.sin(facing) } // CSS, y down, away from the page
+    let cx = sun.x + out.x * sun.r * 0.22 * (1 - rise)
+    let cy = sun.y + out.y * sun.r * 0.22 * (1 - rise)
+    let r = sun.r
+    // The sun sits a little against the pointer, the stars less: two planes
+    // of depth from one mouse, and neither moves enough to chase.
+    cx -= pointer.x * r * 0.018
+    cy -= pointer.y * r * 0.018
+    if (success.dive > 0) {
+      const fx = cx - out.x * r * 0.86
+      const fy = cy - out.y * r * 0.86
+      const zoom = 1 + success.dive * 9
+      cx = fx + (cx - fx) * zoom
+      cy = fy + (cy - fy) * zoom
+      r *= zoom
+    }
     // GL's origin is bottom-left; the DOM's is top-left.
-    const mx = m.x * dpr
-    const my = (cssHeight - m.y) * dpr
-    const mr = m.r * dpr
-    shared.u_moon.value.set(mx, my, mr)
-    // The sun drifts a little against the pointer, so the moon seems to slide
-    // across it and the corona thickens on the side the pointer leaves.
-    shared.u_sun.value.set(mx - pointer.x * mr * 0.035, my + pointer.y * mr * 0.035)
-    shared.u_flow.value = flow
+    u.u_sun.value.set(cx * dpr, (cssHeight - cy) * dpr, r * dpr)
+    u.u_starShift.value.set(pointer.x * 6, -pointer.y * 6)
 
-    const u = coronaMaterial.uniforms
     u.u_time.value = t
-    u.u_reach.value = mood.reach
+    u.u_boil.value = boil
     u.u_heat.value = mood.heat
-    u.u_breath.value = mood.breath
-    u.u_errorAge.value = errorAt === null ? 99 : Math.min(99, t - errorAt)
-    u.u_error.value = errorAt === null ? 0 : errorFlash(t - errorAt)
+    u.u_reach.value = mood.reach
+    u.u_activity.value = mood.activity
+    u.u_error.value = errorAt === null ? 0 : errorTint(t - errorAt)
+    u.u_rise.value = rise
+    u.u_dark.value = success.dark
 
-    pulses = pulses.filter((p) => t - p.at < 0.6)
-    const slots = u.u_pulses.value as Vector2[]
-    slots.forEach((slot, i) => {
-      const p = pulses[i]
-      if (p) slot.set(p.angle + (t - p.at) * PULSE_SPEED, pulseGlow(t - p.at))
-      else slot.set(0, 0)
+    const loops = u.u_loops.value as Vector4[]
+    loops.forEach((slot, i) => {
+      const loop = coronalLoop(i, t, arc)
+      slot.set(
+        loop.angle,
+        loop.halfWidth,
+        loop.height * (0.85 + 0.15 * mood.activity),
+        loop.glow * Math.min(1.5, mood.activity),
+      )
     })
 
-    const success = successAt === null ? { ring: 0, totality: 0 } : successCurve(t - successAt)
-    u.u_ring.value = success.ring
-    shared.u_total.value = success.totality
+    flares = flares.filter((f) => t - f.at < 0.9)
+    const slots = u.u_flares.value as Vector4[]
+    slots.forEach((slot, i) => {
+      const f = flares[i]
+      if (!f) {
+        slot.set(0, 0, 0, 0)
+        return
+      }
+      const { lift, glow } = flareCurve(t - f.at)
+      slot.set(arc[0] + f.along * (arc[1] - arc[0]), lift, glow, f.along * 97)
+    })
 
     renderer.render(scene, camera)
   }
@@ -306,17 +247,17 @@ export function createEclipseScene(
     raf = requestAnimationFrame(tick)
     const t = now()
     // Capped: a tab that was hidden for a minute should resume, not
-    // fast-forward a minute of flow in one frame.
+    // fast-forward a minute of convection in one frame.
     const dt = Math.min(0.1, t - last)
     last = t
     frame(dt, t - startedAt)
   }
   /** Without motion there is no loop; a single frame is drawn whenever the
-   *  picture would otherwise be out of date. The moods are applied at once. */
+   *  picture would otherwise be out of date. The moods are applied at once,
+   *  and the moment is a fixed one with a loop standing. */
   function still() {
     mood = { ...moodFor(phase) }
-    if (moonTarget) moon = { ...moonTarget }
-    frame(0, 12)
+    frame(0, 6)
   }
 
   const onVisibility = () => {
@@ -358,11 +299,8 @@ export function createEclipseScene(
     pulse() {
       if (!options.animate) return
       const t = now() - startedAt
-      pulses = [...pulses, { angle: pulseCount++ * GOLDEN_ANGLE, at: t }].slice(-PULSE_SLOTS)
-    },
-    setMoon(next) {
-      moonTarget = next
-      if (!options.animate) still()
+      const along = 0.12 + ((flareCount++ * GOLDEN) % 1) * 0.76
+      flares = [...flares, { at: t, along }].slice(-FLARE_SLOTS)
     },
     setPointer(x, y) {
       pointerTarget.x = x
@@ -373,10 +311,8 @@ export function createEclipseScene(
       canvas.removeEventListener('webglcontextlost', onLost)
       window.removeEventListener('resize', onResize)
       document.removeEventListener('visibilitychange', onVisibility)
-      coronaGeometry.dispose()
-      coronaMaterial.dispose()
-      spanGeometry.dispose()
-      spanMaterial.dispose()
+      geometry.dispose()
+      material.dispose()
       renderer.dispose()
     },
   }

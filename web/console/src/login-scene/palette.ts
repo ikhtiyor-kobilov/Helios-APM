@@ -1,35 +1,36 @@
 /*
- * The eclipse's colours, read out of tokens.css.
+ * The sun's colours, read out of tokens.css.
  *
  * A shader takes numbers, not custom properties, so the palette is resolved
  * once when the scene mounts. There is deliberately no fallback colour here:
  * a fallback is how a screen drifts off-palette unnoticed (it happened to
  * login.css once already). If a token is missing the scene does not start and
- * the CSS corona is shown instead — which is itself drawn from the tokens.
+ * the CSS sun is shown instead — which is itself drawn from the tokens.
  */
 
 export type RGB = [number, number, number]
 
 /** Role → token. The roles are what the shader means; the tokens are what the
  *  design system calls them. */
-export const ECLIPSE_TOKENS = {
-  /** The sky, and the moon's face. */
+export const SOLAR_TOKENS = {
+  /** Space, and the page's own ground at its edges. */
   void: '--bg-void',
   sky: '--bg-base',
-  /** The chromosphere — the thin white-gold ring right at the limb. */
+  /** The surface, hottest to coolest: granule centres are near white, the
+   *  lanes between them are the deep amber the button's shadow is. */
   core: '--solar-100',
   inner: '--solar-300',
-  corona: '--solar-500',
-  outer: '--solar-700',
-  /** Spans in flight: telemetry is the console's cool colour, and it turns
-   *  gold only as it reaches the sun. */
-  span: '--plasma-300',
-  /** Faint starlight, and the moon's earthshine rim. */
+  surface: '--solar-500',
+  deep: '--solar-700',
+  /** Limb darkening: the surface seen edge-on is cooler and redder, and the
+   *  palette's dusk is exactly that colour. */
+  limb: '--sky-dusk',
+  /** A few far stars, so the dark half of the page has depth. */
   star: '--lunar-300',
   error: '--error',
 } as const
 
-export type EclipsePalette = Record<keyof typeof ECLIPSE_TOKENS, RGB>
+export type SolarPalette = Record<keyof typeof SOLAR_TOKENS, RGB>
 
 /** `#rgb` or `#rrggbb` → 0..1 channels. tokens.css writes its solid colours in
  *  hex, so that one form is all this needs to read. */
@@ -40,13 +41,13 @@ export function parseHex(value: string): RGB | null {
   return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as RGB
 }
 
-export function eclipsePalette(): EclipsePalette | null {
+export function solarPalette(): SolarPalette | null {
   const style = getComputedStyle(document.documentElement)
-  const out: Partial<EclipsePalette> = {}
-  for (const [role, token] of Object.entries(ECLIPSE_TOKENS) as [keyof EclipsePalette, string][]) {
+  const out: Partial<SolarPalette> = {}
+  for (const [role, token] of Object.entries(SOLAR_TOKENS) as [keyof SolarPalette, string][]) {
     const rgb = parseHex(style.getPropertyValue(token))
     if (!rgb) return null
     out[role] = rgb
   }
-  return out as EclipsePalette
+  return out as SolarPalette
 }

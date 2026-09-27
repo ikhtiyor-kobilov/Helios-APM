@@ -7,15 +7,15 @@ import { AuthProvider } from '../auth/AuthProvider'
 import { Login } from './Login'
 
 /*
- * The eclipse is replaced by a stand-in that shows what it was told and
+ * The sun is replaced by a stand-in that shows what it was told and
  * holds the success sequence until the test lets it go — the timing itself is
- * EclipseBackdrop's and is tested there. What is tested here is the contract:
+ * SolarBackdrop's and is tested there. What is tested here is the contract:
  * the form reports its phase, keystrokes, and waits for the backdrop before
  * leaving, without ever depending on it.
  */
-vi.mock('../login-scene/EclipseBackdrop', () => ({
-  EclipseBackdrop: (props: { phase: string; pulse: number; onSettled: () => void }) => (
-    <div data-testid="eclipse" data-phase={props.phase} data-pulse={props.pulse}>
+vi.mock('../login-scene/SolarBackdrop', () => ({
+  SolarBackdrop: (props: { phase: string; pulse: number; onSettled: () => void }) => (
+    <div data-testid="sun" data-phase={props.phase} data-pulse={props.pulse}>
       <button type="button" onClick={props.onSettled}>
         settle
       </button>
@@ -66,7 +66,7 @@ async function openLogin() {
   await screen.findByLabelText('Email')
 }
 
-const phase = () => screen.getByTestId('eclipse').getAttribute('data-phase')
+const phase = () => screen.getByTestId('sun').getAttribute('data-phase')
 
 async function signIn() {
   await userEvent.type(screen.getByLabelText('Email'), 'editor@example.com')
@@ -74,14 +74,14 @@ async function signIn() {
   await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
 }
 
-describe('Login and its eclipse', () => {
-  it('tells the eclipse whether somebody is typing, and counts their keystrokes', async () => {
+describe('Login and its sun', () => {
+  it('tells the sun whether somebody is typing, and counts their keystrokes', async () => {
     await openLogin()
     expect(phase()).toBe('idle')
 
     await userEvent.type(screen.getByLabelText('Email'), 'abc')
     expect(phase()).toBe('focus')
-    expect(Number(screen.getByTestId('eclipse').getAttribute('data-pulse'))).toBe(3)
+    expect(Number(screen.getByTestId('sun').getAttribute('data-pulse'))).toBe(3)
 
     // Tabbing between the two fields is still typing; leaving the form is not.
     await userEvent.tab()
@@ -99,7 +99,7 @@ describe('Login and its eclipse', () => {
     expect(phase()).toBe('error')
   })
 
-  it('stays on the eclipse until it has played, then goes where the visitor was going', async () => {
+  it('stays on the sun until it has played, then goes where the visitor was going', async () => {
     await openLogin()
     fetchMock.mockResolvedValueOnce(jsonResponse(200, editor))
     await signIn()
@@ -120,5 +120,36 @@ describe('Login and its eclipse', () => {
 
     await userEvent.keyboard('{Escape}')
     await screen.findByText('the map')
+  })
+})
+
+describe('Login form', () => {
+  it('shows the password on request and hides it again, without losing the label', async () => {
+    await openLogin()
+    const field = screen.getByLabelText('Password')
+    expect(field).toHaveAttribute('type', 'password')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show password' }))
+    expect(field).toHaveAttribute('type', 'text')
+    // The field keeps its name for autofill whichever way it is showing.
+    expect(field).toHaveAttribute('autocomplete', 'current-password')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hide password' }))
+    expect(field).toHaveAttribute('type', 'password')
+  })
+
+  it('puts the password back behind dots when the form is sent', async () => {
+    await openLogin()
+    await userEvent.click(screen.getByRole('button', { name: 'Show password' }))
+    fetchMock.mockResolvedValueOnce(jsonResponse(401, { error: {} }))
+    await signIn()
+    await screen.findByRole('alert')
+    expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'password')
+  })
+
+  it('reads as one heading and one form to a screen reader', async () => {
+    await openLogin()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Every signal, in one light.')
+    expect(screen.getByRole('form', { name: 'Sign in' })).toBeInTheDocument()
   })
 })
