@@ -44,6 +44,11 @@ const (
 	// issueTraceSamples is how many trace ids each issue carries. Nobody opens
 	// more than a handful, and the real cardinality is reported separately.
 	issueTraceSamples = 5
+
+	// maxEventStatement bounds the statement each timeline event carries. An
+	// ORM writes several kilobytes per query and a timeline holds hundreds
+	// of events; the first kilobyte is what anybody recognises one by.
+	maxEventStatement = 1000
 )
 
 // dependencyExpr resolves what an outbound span called, in the same preference
@@ -332,10 +337,11 @@ func buildFailureEventsQuery(db string, f model.SignalFilter) (string, []any) {
 	db_system,
 	messaging_system,
 	%s                         AS dependency,
-	resource_attrs['host.name'] AS host
+	resource_attrs['host.name'] AS host,
+	substringUTF8(trimBoth(%s), 1, %d) AS statement
 FROM %s.spans%s
 ORDER BY timestamp
-LIMIT %d`, messageExpr, dependencyExpr, db, p.where(), boundedEventLimit(f.Limit))
+LIMIT %d`, messageExpr, dependencyExpr, shapeExpr("db_statement"), maxEventStatement, db, p.where(), boundedEventLimit(f.Limit))
 
 	return sql, p.args
 }
@@ -367,12 +373,12 @@ func (q *Queries) FailureEvents(ctx context.Context, f model.SignalFilter) ([]mo
 			httpStatus                            uint16
 			duration                              uint64
 			dbSystem, messagingSystem, dependency string
-			host                                  string
+			host, statement                       string
 		)
 		if err := rows.Scan(&ts, &traceID, &spanID, &parentSpanID,
 			&service, &version, &environment, &operation, &route, &kind,
 			&isError, &message, &exception, &httpStatus, &duration,
-			&dbSystem, &messagingSystem, &dependency, &host); err != nil {
+			&dbSystem, &messagingSystem, &dependency, &host, &statement); err != nil {
 			return nil, fmt.Errorf("scan failure event: %w", err)
 		}
 
@@ -392,7 +398,14 @@ func (q *Queries) FailureEvents(ctx context.Context, f model.SignalFilter) ([]mo
 			DurationNS:      duration,
 			SlowThresholdNS: f.SlowThresholdNS,
 		}
-		event := causal.EventOf(ts, facts, traceID, spanID, parentSpanID, message, nil)
+		// The statement travels in its collapsed shape, the same one the
+		// backends page lists, so the two can be joined by eye and no literal
+		// a customer typed ever reaches the timeline.
+		var attrs map[string]string
+		if statement != "" {
+			attrs = map[string]string{"db.statement": statement}
+		}
+		event := causal.EventOf(ts, facts, traceID, spanID, parentSpanID, message, attrs)
 		event.ServiceVersion = version
 		event.Host = host
 		if isError {
