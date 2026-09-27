@@ -30,6 +30,10 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
     spec:
+      # Longer than the collector's own 30-second drain after SIGTERM, which
+      # the Kubernetes default of exactly 30 races: the kubelet's SIGKILL
+      # would land as the last batch was being written.
+      terminationGracePeriodSeconds: 45
       serviceAccountName: {{ include "helios.serviceAccountName" . }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:

@@ -175,6 +175,53 @@ func TestBatcher_FlushesWhatItHasOnShutdown(t *testing.T) {
 	}
 }
 
+// hangingSink is a ClickHouse that accepts the connection and never answers:
+// every write waits for its context.
+type hangingSink struct{}
+
+func (hangingSink) Write(ctx context.Context, _ []model.Span) error {
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+// A shutdown against a hung ClickHouse must not outlast the supervisor's
+// grace. Each final write used to get ten seconds of its own, so seven
+// batches were seventy seconds and the SIGKILL landed first, taking the
+// buffer with it. With one budget for the whole drain, what cannot be written
+// in time goes to the WAL, and nothing is lost.
+func TestBatcher_ShutdownAgainstAHungSinkSpillsWithinItsBudget(t *testing.T) {
+	in := newIngress(t, 64, 1<<20)
+	b := NewBatcher(BatcherOptions[model.Span]{
+		Ingress: in, Sink: hangingSink{}, MaxRecords: 3, MaxDelay: time.Hour,
+		ShutdownBudget: 100 * time.Millisecond,
+	})
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { b.Run(ctx); close(done) }()
+	if err := in.Push(testSpans(20, "checkout")); err != nil {
+		t.Fatal(err)
+	}
+	cancel()
+
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("the drain against a hung sink outlasted its budget")
+	}
+
+	var spilled int
+	if err := in.WAL().Replay(func(batch []model.Span) error {
+		spilled += len(batch)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if spilled != 20 || b.Stats().Lost != 0 {
+		t.Fatalf("WAL holds %d of 20 spans, Lost = %d", spilled, b.Stats().Lost)
+	}
+}
+
 func TestBatcher_StatsCountFlushedSpans(t *testing.T) {
 	in := newIngress(t, 64, 1<<20)
 	sink := &recordingSink{}
