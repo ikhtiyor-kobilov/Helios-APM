@@ -47,31 +47,49 @@ export function AccountMenu({
   const name = signedIn ? user?.display_name || user?.email || '' : ''
 
   /*
-   * The ways out of a panel over the page: a click somewhere else, and
-   * Escape. Both are registered only while it is open, so the closed control
-   * costs the page nothing — and the trigger gets the focus back, because a
-   * keyboard left at the top of the document is several Tabs from where it was
-   * working.
+   * The ways out of a panel over the page: a click somewhere else, Escape, and
+   * the focus walking out of it. All registered only while it is open, so the
+   * closed control costs the page nothing — and Escape gives the trigger the
+   * focus back, because a keyboard left at the top of the document is several
+   * Tabs from where it was working.
+   *
+   * "Somewhere else" has to know about the language dropdown. Its list is
+   * rendered into the body, not into this panel (see ui/Select.tsx), so a
+   * pick from it looked like a click outside: the panel closed under the
+   * pointer on every language change. And Escape is listened for after the
+   * page rather than before it, so an open dropdown closes itself first — it
+   * marks the key as handled — and the panel only on the next press.
    */
   useEffect(() => {
     if (!open) return
 
+    const inside = (target: EventTarget | null) =>
+      target instanceof Node &&
+      (rootRef.current?.contains(target) ||
+        (target instanceof Element && target.closest('[role="listbox"]') !== null))
+
     const onPointerDown = (event: PointerEvent) => {
-      if (rootRef.current?.contains(event.target as Node)) return
+      if (inside(event.target)) return
       setOpen(false)
     }
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
+      if (event.key !== 'Escape' || event.defaultPrevented) return
       event.preventDefault()
       setOpen(false)
       triggerRef.current?.focus()
     }
+    const onFocusIn = (event: FocusEvent) => {
+      if (inside(event.target)) return
+      setOpen(false)
+    }
 
     document.addEventListener('pointerdown', onPointerDown, true)
-    document.addEventListener('keydown', onKey, true)
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('focusin', onFocusIn)
     return () => {
       document.removeEventListener('pointerdown', onPointerDown, true)
-      document.removeEventListener('keydown', onKey, true)
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('focusin', onFocusIn)
     }
   }, [open])
 
@@ -81,7 +99,6 @@ export function AccountMenu({
         ref={triggerRef}
         type="button"
         className="account-trigger"
-        aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuID : undefined}
         aria-label={signedIn ? undefined : t('account.menu')}
@@ -100,7 +117,11 @@ export function AccountMenu({
       </button>
 
       {open && (
-        <div className="account-panel" id={menuID} role="menu">
+        /* A group, not a menu. role="menu" promises a list of menuitems moved
+           through with the arrow keys, and this holds an email, a dropdown and
+           a build number: a screen reader in menu mode skipped straight past
+           the language control. Same pattern as the saved views. */
+        <div className="account-panel" id={menuID} role="group" aria-label={t('account.menu')}>
           {signedIn && user && (
             <div className="account-identity">
               <p className="account-email" title={user.email}>
@@ -133,7 +154,7 @@ export function AccountMenu({
           )}
 
           {signedIn && (
-            <button type="button" role="menuitem" className="button account-signout" onClick={onSignOut}>
+            <button type="button" className="button account-signout" onClick={onSignOut}>
               {t('shell.signOut')}
             </button>
           )}
