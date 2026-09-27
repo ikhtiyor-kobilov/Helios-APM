@@ -563,6 +563,17 @@ Set `peer.service` on the calls that leave your processes. Without it a
 database is named after its engine, and every PostgreSQL in the estate is drawn
 as a single node called `postgresql`.
 
+An investigation reads the same statements a second way: each one against
+itself before the incident. A lookup that went from 5ms to 340ms never errors
+and never crosses a one-second line, so a fixed threshold never sees it and the
+service that waited on it takes the blame. Compared with its own p95 it is
+sixty-eight times slower, and that puts the database on the timeline, in the
+root cause's summary and in the plan command — `EXPLAIN (GENERIC_PLAN)` with
+the statement's literals numbered as `$1, $2…`, which PostgreSQL 16 plans
+without running. A statement made fifteen times per request where it used to
+be made once is an N+1: it gets its own playbook, and is not mistaken for a
+retry storm.
+
 ## Service graph
 
 The collector matches each client span to the server span it invoked, joining
