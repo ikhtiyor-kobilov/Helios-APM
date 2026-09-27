@@ -340,3 +340,52 @@ func TestQueueLagPicksTheBrokersCLI(t *testing.T) {
 		t.Errorf("a Kafka dependency produced no Kafka commands:\n%s", kafkaCommandText)
 	}
 }
+
+func slowQuerySignals() Signals {
+	return Signals{
+		Service: "payment", Dependency: "postgres", ConnectionType: "db", DBSystem: "postgresql",
+		LatencyRatio: 6, SlowQueries: 1,
+		EventCounts: map[model.EventType]int{model.EventDBSlowQuery: 1},
+	}
+}
+
+func commandLabeled(book Playbook, label string) (Command, bool) {
+	for _, c := range book.Commands {
+		if c.Label == label {
+			return c, true
+		}
+	}
+	return Command{}, false
+}
+
+// With the statement known, the plan is asked for that statement — and asked
+// in the form that plans without running it, which is safe on a primary.
+func TestSlowQueryPlansTheStatementItWasGiven(t *testing.T) {
+	s := slowQuerySignals()
+	s.Statement = "SELECT * FROM payments WHERE order_id = ? AND state = ?"
+
+	book, ok := matched(Match(s, Target{}), SlowQuery)
+	if !ok {
+		t.Fatal("slow query did not match")
+	}
+	plan, ok := commandLabeled(book, "Plan for the slow statement")
+	if !ok {
+		t.Fatalf("no plan command: %#v", book.Commands)
+	}
+	want := "EXPLAIN (GENERIC_PLAN)\nSELECT * FROM payments WHERE order_id = $1 AND state = $2;"
+	if plan.Command != want || plan.Safety != SafetySafe {
+		t.Fatalf("plan = %q (%s), want %q (safe)", plan.Command, plan.Safety, want)
+	}
+}
+
+// Without one it stays the template it was, and says what goes in it.
+func TestSlowQueryWithoutAStatementKeepsTheTemplate(t *testing.T) {
+	book, ok := matched(Match(slowQuerySignals(), Target{}), SlowQuery)
+	if !ok {
+		t.Fatal("slow query did not match")
+	}
+	plan, _ := commandLabeled(book, "Plan for the slow statement")
+	if !strings.Contains(plan.Command, "<the statement>") || plan.Safety != SafetyCaution {
+		t.Fatalf("plan = %q (%s), want the ANALYZE template", plan.Command, plan.Safety)
+	}
+}

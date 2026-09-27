@@ -129,6 +129,9 @@ type Signals struct {
 	DeploymentCommit string
 	// SlowQueries is how many statements exceeded the slow threshold.
 	SlowQueries int
+	// Statement is the costliest statement that moved on the component, in
+	// its collapsed shape — a ? where each literal was. Empty when unknown.
+	Statement string
 }
 
 func (s Signals) count(kind model.EventType) int { return s.EventCounts[kind] }

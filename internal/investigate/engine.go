@@ -328,6 +328,7 @@ func (e *Engine) Investigate(ctx context.Context, req Request) (Investigation, e
 		Environment:        req.Environment,
 		Weights:            e.weights,
 	})
+	nameStatements(result.Candidates, result.Statements)
 	if len(result.Candidates) > 0 {
 		top := result.Candidates[0]
 		result.RootCause = &top
@@ -346,6 +347,28 @@ func (e *Engine) Investigate(ctx context.Context, req Request) (Investigation, e
 	result.Predictions = e.predictions(ctx, req, affected)
 
 	return result, nil
+}
+
+// statementOn is the costliest moved statement against a component. The
+// findings are already ranked, so the first match is it.
+func statementOn(findings []model.StatementFinding, component string) (model.StatementFinding, bool) {
+	for _, f := range findings {
+		if f.Dependency == component {
+			return f, true
+		}
+	}
+	return model.StatementFinding{}, false
+}
+
+// nameStatements adds to each database candidate's summary the statement
+// that moved on it. "postgres" is where to look; the statement is what to
+// look at.
+func nameStatements(candidates []model.RootCauseCandidate, findings []model.StatementFinding) {
+	for i := range candidates {
+		if finding, ok := statementOn(findings, candidates[i].Component); ok {
+			candidates[i].Summary += ". The statement: " + finding.Summary
+		}
+	}
 }
 
 // statementFindings reads and grades the statements, and records why it could
@@ -710,6 +733,9 @@ func (e *Engine) playbookSignals(result Investigation, resources map[string]mode
 		if issue.Dependency != "" && signals.Dependency == "" {
 			signals.Dependency = issue.Dependency
 		}
+	}
+	if finding, ok := statementOn(result.Statements, result.RootComponent()); ok {
+		signals.Statement = finding.Statement
 	}
 	if snapshot, ok := resources[signals.Service]; ok {
 		signals.CPU = snapshot.CPU
