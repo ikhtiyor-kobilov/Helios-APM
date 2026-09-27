@@ -267,6 +267,13 @@ func FormatBudget(budget Budget, currentRate float64) string {
 	if budget.Total == 0 {
 		return "no requests in the window"
 	}
+	// Past the allowance the remainder is negative, and "-200% left" is
+	// arithmetic rather than a sentence. How far past is still the useful
+	// part, so it is said as how much was spent.
+	if budget.RemainingFraction < 0 {
+		return fmt.Sprintf("budget exhausted: %.2f%% of it spent, burning at %.1fx",
+			(1-budget.RemainingFraction)*100, currentRate)
+	}
 	return fmt.Sprintf("%.2f%% of the budget left, burning at %.1fx",
 		budget.RemainingFraction*100, currentRate)
 }
