@@ -45,30 +45,32 @@ export function Audit() {
       {entries.length === 0 ? (
         <p className="admin-empty">{t('audit.empty')}</p>
       ) : (
-        <table className="admin-table">
-          <thead>
-            <tr>
-              <th scope="col">{t('admin.column.when')}</th>
-              <th scope="col">{t('admin.column.who')}</th>
-              <th scope="col">{t('admin.column.action')}</th>
-              <th scope="col">{t('admin.column.target')}</th>
-              <th scope="col">{t('admin.column.status')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {entries.map((entry, index) => (
-              <tr key={`${entry.occurred_at}-${index}`}>
-                <td>{entry.occurred_at.slice(0, 19).replace('T', ' ')}</td>
-                <td>{entry.actor || t('audit.anonymous')}</td>
-                <td>
-                  <code>{entry.action}</code>
-                </td>
-                <td>{entry.target_id ? `${entry.target_kind} ${entry.target_id}` : entry.target_kind || '—'}</td>
-                <td>{entry.status_code}</td>
+        <div className="table-scroll">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th scope="col">{t('admin.column.when')}</th>
+                <th scope="col">{t('admin.column.who')}</th>
+                <th scope="col">{t('admin.column.action')}</th>
+                <th scope="col">{t('admin.column.target')}</th>
+                <th scope="col">{t('admin.column.status')}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {entries.map((entry, index) => (
+                <tr key={`${entry.occurred_at}-${index}`}>
+                  <td>{entry.occurred_at.slice(0, 19).replace('T', ' ')}</td>
+                  <td>{entry.actor || t('audit.anonymous')}</td>
+                  <td>
+                    <code>{entry.action}</code>
+                  </td>
+                  <td>{entry.target_id ? `${entry.target_kind} ${entry.target_id}` : entry.target_kind || '—'}</td>
+                  <td>{entry.status_code}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   )

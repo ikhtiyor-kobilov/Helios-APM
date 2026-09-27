@@ -156,57 +156,59 @@ export function Users() {
         </button>
       </form>
 
-      <table className="users-table">
-        <thead>
-          <tr>
-            <th scope="col">{t('admin.column.email')}</th>
-            <th scope="col">{t('admin.column.name')}</th>
-            <th scope="col">{t('admin.column.role')}</th>
-            <th scope="col">{t('admin.column.state')}</th>
-            <th scope="col">{t('admin.column.lastLogin')}</th>
-            <th scope="col">
-              <span className="visually-hidden">{t('admin.actions')}</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {users.map((user) => {
-            // The API refuses these too; disabling them here just stops the
-            // click that was always going to fail.
-            const isSelf = user.id === principal?.user.id
-            return (
-              <tr key={user.id}>
-                <td>{user.email}</td>
-                <td>{user.display_name}</td>
-                <td>
-                  <Select
-                    label={t('users.roleOf', { email: user.email })}
-                    value={user.role}
-                    disabled={isSelf}
-                    onChange={(value) => void change(user, { role: value as Role })}
-                    options={ROLES.map((name) => ({ value: name, label: name }))}
-                  />
-                </td>
-                <td>{user.is_active ? t('users.active') : t('users.inactive')}</td>
-                <td className="num">{user.last_login_at ? user.last_login_at.slice(0, 16).replace('T', ' ') : '—'}</td>
-                <td className="users-actions">
-                  <button
-                    type="button"
-                    className="button"
-                    disabled={isSelf}
-                    onClick={() => void change(user, { is_active: !user.is_active })}
-                  >
-                    {user.is_active ? t('users.disable') : t('users.enable')}
-                  </button>
-                  <button type="button" className="button" disabled={isSelf} onClick={() => void remove(user)}>
-                    {t('admin.delete')}
-                  </button>
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
+      <div className="table-scroll">
+        <table className="users-table">
+          <thead>
+            <tr>
+              <th scope="col">{t('admin.column.email')}</th>
+              <th scope="col">{t('admin.column.name')}</th>
+              <th scope="col">{t('admin.column.role')}</th>
+              <th scope="col">{t('admin.column.state')}</th>
+              <th scope="col">{t('admin.column.lastLogin')}</th>
+              <th scope="col">
+                <span className="visually-hidden">{t('admin.actions')}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {users.map((user) => {
+              // The API refuses these too; disabling them here just stops the
+              // click that was always going to fail.
+              const isSelf = user.id === principal?.user.id
+              return (
+                <tr key={user.id}>
+                  <td>{user.email}</td>
+                  <td>{user.display_name}</td>
+                  <td>
+                    <Select
+                      label={t('users.roleOf', { email: user.email })}
+                      value={user.role}
+                      disabled={isSelf}
+                      onChange={(value) => void change(user, { role: value as Role })}
+                      options={ROLES.map((name) => ({ value: name, label: name }))}
+                    />
+                  </td>
+                  <td>{user.is_active ? t('users.active') : t('users.inactive')}</td>
+                  <td className="num">{user.last_login_at ? user.last_login_at.slice(0, 16).replace('T', ' ') : '—'}</td>
+                  <td className="users-actions">
+                    <button
+                      type="button"
+                      className="button"
+                      disabled={isSelf}
+                      onClick={() => void change(user, { is_active: !user.is_active })}
+                    >
+                      {user.is_active ? t('users.disable') : t('users.enable')}
+                    </button>
+                    <button type="button" className="button" disabled={isSelf} onClick={() => void remove(user)}>
+                      {t('admin.delete')}
+                    </button>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
     </section>
   )
 }

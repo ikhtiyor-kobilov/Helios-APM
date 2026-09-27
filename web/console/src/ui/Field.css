@@ -39,6 +39,13 @@
   display: flex;
 }
 
+/* And the button inside it. Making the wrapper a flex row stretched the
+   wrapper and left the trigger at its content width, so a stacked dropdown in
+   a grid column was a short button with empty space beside it. */
+.field-stacked > .sel > .sel-trigger {
+  flex: 1 1 auto;
+}
+
 /* Stacked, because a row of label-beside-control wraps into an unreadable
    comb long before the controls themselves stop fitting. */
 @media (max-width: 700px) {

@@ -224,6 +224,10 @@ export function ServiceMap() {
 
   return (
     <div className="map-page">
+      {/* The one page without a printed title, because the canvas is the
+          title. A screen reader's list of headings still needs it to be a
+          page: every other route opens on an h1. */}
+      <h1 className="visually-hidden">{t('nav.map')}</h1>
       <div className="map-toolbar">
         <input
           type="search"

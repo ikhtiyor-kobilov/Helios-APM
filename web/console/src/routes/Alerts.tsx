@@ -418,41 +418,43 @@ function SilenceTable({
   }
 
   return (
-    <table className="admin-table">
-      <thead>
-        <tr>
-          <th scope="col">{t('alerts.column.reason')}</th>
-          <th scope="col">{t('alerts.column.matches')}</th>
-          <th scope="col">{t('alerts.column.author')}</th>
-          <th scope="col">{t('alerts.column.until')}</th>
-          <th scope="col">
-            <span className="visually-hidden">{t('alerts.column.actions')}</span>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {silences.map((silence) => (
-          <tr key={silence.id}>
-            <td>{silence.reason}</td>
-            <td>{describeMatcher(t, silence)}</td>
-            <td>{silence.author}</td>
-            <td title={formatClock(silence.ends_at)}>
-              {formatRelative(silence.ends_at)}
-              {silence.recurrence === 'weekly' && (
-                <span className="alert-weekly"> · {t('alerts.weekly')}</span>
-              )}
-            </td>
-            <td className="admin-actions">
-              {canLift && (
-                <button type="button" className="button" onClick={() => void lift(silence)}>
-                  {t('alerts.lift')}
-                </button>
-              )}
-            </td>
+    <div className="table-scroll">
+      <table className="admin-table">
+        <thead>
+          <tr>
+            <th scope="col">{t('alerts.column.reason')}</th>
+            <th scope="col">{t('alerts.column.matches')}</th>
+            <th scope="col">{t('alerts.column.author')}</th>
+            <th scope="col">{t('alerts.column.until')}</th>
+            <th scope="col">
+              <span className="visually-hidden">{t('alerts.column.actions')}</span>
+            </th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {silences.map((silence) => (
+            <tr key={silence.id}>
+              <td>{silence.reason}</td>
+              <td>{describeMatcher(t, silence)}</td>
+              <td>{silence.author}</td>
+              <td title={formatClock(silence.ends_at)}>
+                {formatRelative(silence.ends_at)}
+                {silence.recurrence === 'weekly' && (
+                  <span className="alert-weekly"> · {t('alerts.weekly')}</span>
+                )}
+              </td>
+              <td className="admin-actions">
+                {canLift && (
+                  <button type="button" className="button" onClick={() => void lift(silence)}>
+                    {t('alerts.lift')}
+                  </button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }
 

@@ -64,6 +64,13 @@ button {
    A utility belongs where every page already has it. */
 .visually-hidden {
   position: absolute;
+  /* Pinned to its containing block's corner. Left at its static position it
+     stays wherever it would have been laid out — at the far end of a wide
+     table's column heading, say — and when no ancestor is positioned that
+     spot is measured against the page, which then scrolls sideways to reach
+     a one-pixel label nobody can see. */
+  top: 0;
+  left: 0;
   width: 1px;
   height: 1px;
   margin: -1px;
@@ -89,7 +96,13 @@ button {
  * back.
  */
 
-input:not([type='checkbox']):not([type='radio']):not([type='range']),
+/* Inside :where(), so the rule weighs nothing. As a bare element selector
+   with three :not()s it outranked every class in the console — (0,3,1) against
+   a class's (0,1,0) — and the command palette's own padding, border and type
+   size were silently thrown away: its search box rendered as a filter-bar
+   control. The element rules are a floor; a component that says otherwise
+   wins. */
+:where(input:not([type='checkbox']):not([type='radio']):not([type='range'])),
 textarea {
   min-height: 28px;
   padding: 4px 9px;
@@ -99,10 +112,11 @@ textarea {
   color: var(--fg);
   font: inherit;
   font-size: var(--text-sm);
-  transition: border-color 120ms var(--ease), background 120ms var(--ease);
+  transition: border-color 120ms var(--ease), background 120ms var(--ease),
+    box-shadow 120ms var(--ease);
 }
 
-textarea {
+:where(textarea) {
   /* Vertical only: a textarea dragged wider escapes the panel it sits in and
      the layout has no way to reflow around it. */
   resize: vertical;
@@ -110,9 +124,53 @@ textarea {
   padding: 6px 9px;
 }
 
-input:not([type='checkbox']):not([type='radio']):not([type='range']):hover,
-textarea:hover {
+:where(input:not([type='checkbox']):not([type='radio']):not([type='range'])):hover,
+:where(textarea):hover {
   border-color: var(--line-strong);
+}
+
+/* A text field is where the typing lands, so its focus is the field lighting
+   up rather than a ring drawn two pixels away from it: the offset outline the
+   rest of the console uses sat outside the border and read as a second box.
+   The ring is still there — as a shadow, the same colour, flush. */
+:where(input:not([type='checkbox']):not([type='radio']):not([type='range'])):focus-visible,
+:where(textarea):focus-visible {
+  outline: none;
+  border-color: var(--plasma-500);
+  box-shadow: 0 0 0 3px var(--plasma-glow);
+}
+
+/* Only once the operator has been there: :invalid would paint a required
+   field red on a form nobody has touched yet. */
+:where(input:not([type='checkbox']):not([type='radio']):not([type='range'])):user-invalid,
+:where(textarea):user-invalid {
+  border-color: color-mix(in srgb, var(--error) 70%, transparent);
+}
+
+:where(input:not([type='checkbox']):not([type='radio']):not([type='range'])):user-invalid:focus-visible,
+:where(textarea):user-invalid:focus-visible {
+  border-color: var(--error);
+  box-shadow: 0 0 0 3px var(--error-glow);
+}
+
+/* The clear button Chrome puts in a search field is a pale grey glyph drawn
+   for a light page. Drawn here as a mask, so it takes the text colours. */
+input[type='search']::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 10px;
+  height: 10px;
+  margin-left: 6px;
+  background-color: var(--fg-faint);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 1.5l7 7m0-7l-7 7' stroke='black' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 1.5l7 7m0-7l-7 7' stroke='black' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  cursor: pointer;
+}
+
+input[type='search']::-webkit-search-cancel-button:hover {
+  background-color: var(--fg);
 }
 
 input:disabled,
@@ -149,7 +207,11 @@ input:-webkit-autofill:focus {
   caret-color: var(--fg);
 }
 
-:focus-visible {
+/* Weightless, like the control rules above: a default for whatever has no
+   focus style of its own. The radius is for bare text links, whose ring would
+   otherwise be square; as a full-weight rule it also replaced the radius of
+   every rounded control that took the focus — a pill became a box. */
+:where(:focus-visible) {
   outline: 2px solid var(--plasma-500);
   outline-offset: 2px;
   border-radius: var(--radius-xs);
@@ -179,11 +241,29 @@ input:-webkit-autofill:focus {
   background-clip: padding-box;
 }
 
+/* Every wide table scrolls inside itself; the page never scrolls sideways.
+   Here rather than in ui/DataTable.css, where it was until the admin, alert,
+   log and backend tables needed it too: on a phone the user list pushed the
+   whole console 250px past the right edge of the screen. */
+.table-scroll {
+  /* Positioned, so it is the containing block of what is inside it. A column
+     heading's .visually-hidden label is position: absolute, and with no
+     positioned ancestor it was placed against the page rather than against
+     this box — out of reach of the overflow, and still 500px wide the page
+     scrolled sideways even with the table inside a scroller. */
+  position: relative;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
 /* Content for assistive technology only: a table caption, or the numbers
    behind a chart. Kept here rather than beside one component because more than
    one of them needs it. */
 .sr-only {
   position: absolute;
+  /* See .visually-hidden. */
+  top: 0;
+  left: 0;
   width: 1px;
   height: 1px;
   padding: 0;
@@ -192,6 +272,16 @@ input:-webkit-autofill:focus {
   clip: rect(0 0 0 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* How every popup over the page arrives: the dropdowns, the account panel and
+   the saved views. Short and small, so it reads as the panel settling rather
+   than as an animation — and the reduced-motion rule below takes it out. */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.985);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

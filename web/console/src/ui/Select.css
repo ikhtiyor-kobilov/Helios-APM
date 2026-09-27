@@ -17,12 +17,22 @@
   background: var(--bg-raised);
   color: var(--fg);
   font-size: var(--text-sm);
-  transition: border-color 120ms var(--ease), background 120ms var(--ease);
+  transition: border-color 120ms var(--ease), background 120ms var(--ease),
+    box-shadow 120ms var(--ease);
 }
 
 .sel-trigger:hover:not(:disabled) {
   border-color: var(--line-strong);
   background: var(--bg-hover);
+}
+
+/* The same focus as a text field, because the two sit side by side in every
+   filter row: a ring flush on one and two pixels off the other made the row
+   look like it had two different kinds of control in it. */
+.sel-trigger:focus-visible {
+  outline: none;
+  border-color: var(--plasma-500);
+  box-shadow: 0 0 0 3px var(--plasma-glow);
 }
 
 .sel-trigger:disabled {
@@ -65,7 +75,11 @@
    come from the trigger's rect; see Select.tsx. */
 .sel-list {
   position: fixed;
-  z-index: 60;
+  /* Above every layer in the console, dialogs included (the admin dialog and
+     the tour sit at 120): the list is always the last thing opened, so it is
+     always the thing in front. At 60, a dropdown put inside a dialog would
+     have opened behind the backdrop it was on. */
+  z-index: 130;
   /* left, top/bottom, min-width and max-height are set from the trigger. */
   overflow-y: auto;
   padding: var(--sp-1);
@@ -73,6 +87,7 @@
   border: 1px solid var(--line);
   background: var(--bg-panel);
   box-shadow: var(--shadow-pop);
+  animation: pop-in 120ms var(--ease);
 }
 
 .sel-option {
@@ -137,8 +152,9 @@
   z-index: 1;
   width: 100%;
   margin-bottom: var(--sp-1);
-  /* The popup's own padding is the gutter; this sits inside it. */
-  background: var(--bg-panel);
+  /* No background of its own: the field's opaque ground from styles/global.css
+     is what hides the options scrolling under it, and a panel-coloured one
+     made the box disappear into the popup it sits in. */
 }
 
 .sel-empty {

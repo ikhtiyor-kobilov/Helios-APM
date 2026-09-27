@@ -24,6 +24,8 @@
   background: var(--bg-panel);
   box-shadow: var(--shadow-pop);
   padding: var(--sp-3);
+  transform-origin: top right;
+  animation: pop-in 120ms var(--ease);
 }
 
 .views__list {
@@ -52,6 +54,12 @@
 
 .views__apply:hover {
   color: var(--plasma-300);
+}
+
+.views__apply,
+.views__delete {
+  padding-block: 3px;
+  border-radius: var(--radius-xs);
 }
 
 .views__delete {
@@ -92,14 +100,8 @@
   gap: 2px;
 }
 
+/* Size only; how it looks is styles/global.css's. */
 .views__save input {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--bg-base);
-  padding: var(--sp-1) var(--sp-2);
-  color: var(--fg);
-  font: inherit;
-  font-size: var(--text-sm);
   min-width: 0;
 }
 

@@ -192,6 +192,9 @@
 .button {
   display: inline-flex;
   align-items: center;
+  /* A button stretched to a row's width (a form on a phone) keeps its label
+     in the middle rather than against the left edge. */
+  justify-content: center;
   gap: 6px;
   height: 28px;
   padding: 0 11px;
@@ -201,13 +204,27 @@
   color: var(--fg-muted);
   font-size: var(--text-sm);
   transition: background 120ms var(--ease), color 120ms var(--ease),
-    border-color 120ms var(--ease);
+    border-color 120ms var(--ease), transform 80ms var(--ease);
 }
 
-.button:hover {
+.button:hover:not(:disabled) {
   background: var(--bg-hover);
   color: var(--fg);
   border-color: var(--line-strong);
+}
+
+/* A pixel down while held: the difference between a click that landed and
+   one the operator is not sure about, on a request that can take seconds. */
+.button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/* Every variant, not only the danger one. "Refreshing…" and "Adding…" are
+   disabled while their request is in flight, and without this they still lit
+   up under the pointer as if a second click would do something. */
+.button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .button[aria-pressed='true'] {
@@ -228,7 +245,7 @@
   color: var(--solar-100);
 }
 
-.button-primary:hover {
+.button-primary:hover:not(:disabled) {
   background: var(--solar-500);
   color: var(--bg-void);
 }
@@ -247,10 +264,6 @@
   color: var(--error);
 }
 
-.button-danger:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
 
 /* --- page header ---------------------------------------------------------- */
 

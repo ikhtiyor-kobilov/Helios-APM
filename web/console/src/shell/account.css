@@ -72,6 +72,8 @@
   border-radius: var(--radius);
   background: var(--bg-panel);
   box-shadow: var(--shadow-pop);
+  transform-origin: top right;
+  animation: pop-in 120ms var(--ease);
 }
 
 .account-identity {

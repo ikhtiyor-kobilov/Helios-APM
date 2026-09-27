@@ -123,36 +123,38 @@ export function Invitations() {
       {invitations.length === 0 ? (
         <p className="admin-empty">{t('invitations.empty')}</p>
       ) : (
-        <table className="admin-table">
-          <thead>
-            <tr>
-              <th scope="col">{t('admin.column.email')}</th>
-              <th scope="col">{t('admin.column.role')}</th>
-              <th scope="col">{t('admin.column.status')}</th>
-              <th scope="col">{t('admin.column.expires')}</th>
-              <th scope="col">
-                <span className="visually-hidden">{t('admin.actions')}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {invitations.map((invitation) => (
-              <tr key={invitation.id}>
-                <td>{invitation.email}</td>
-                <td>{invitation.role}</td>
-                <td className={`admin-status-${invitation.status}`}>{invitation.status}</td>
-                <td>{invitation.expires_at.slice(0, 10)}</td>
-                <td className="admin-actions">
-                  <button type="button" className="button" onClick={() => void withdraw(invitation)}>
-                    {invitation.status === 'pending'
-                      ? t('invitations.withdraw')
-                      : t('invitations.remove')}
-                  </button>
-                </td>
+        <div className="table-scroll">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th scope="col">{t('admin.column.email')}</th>
+                <th scope="col">{t('admin.column.role')}</th>
+                <th scope="col">{t('admin.column.status')}</th>
+                <th scope="col">{t('admin.column.expires')}</th>
+                <th scope="col">
+                  <span className="visually-hidden">{t('admin.actions')}</span>
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {invitations.map((invitation) => (
+                <tr key={invitation.id}>
+                  <td>{invitation.email}</td>
+                  <td>{invitation.role}</td>
+                  <td className={`admin-status-${invitation.status}`}>{invitation.status}</td>
+                  <td>{invitation.expires_at.slice(0, 10)}</td>
+                  <td className="admin-actions">
+                    <button type="button" className="button" onClick={() => void withdraw(invitation)}>
+                      {invitation.status === 'pending'
+                        ? t('invitations.withdraw')
+                        : t('invitations.remove')}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   )

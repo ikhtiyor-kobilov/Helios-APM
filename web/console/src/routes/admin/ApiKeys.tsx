@@ -167,40 +167,42 @@ export function ApiKeys() {
       {keys.length === 0 ? (
         <p className="admin-empty">{t('keys.empty')}</p>
       ) : (
-        <table className="admin-table">
-          <thead>
-            <tr>
-              <th scope="col">{t('admin.column.name')}</th>
-              <th scope="col">{t('keys.column.prefix')}</th>
-              <th scope="col">{t('keys.column.scopes')}</th>
-              <th scope="col">{t('admin.column.service')}</th>
-              <th scope="col">{t('keys.column.quota')}</th>
-              <th scope="col">{t('keys.column.lastUsed')}</th>
-              <th scope="col">
-                <span className="visually-hidden">{t('admin.actions')}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {keys.map((key) => (
-              <tr key={key.id}>
-                <td>{key.name}</td>
-                <td>
-                  <code>{key.prefix}</code>
-                </td>
-                <td>{key.scopes.join(', ')}</td>
-                <td>{key.service || '—'}</td>
-                <td>{describeQuota(key)}</td>
-                <td>{key.last_used_at ? key.last_used_at.slice(0, 16).replace('T', ' ') : 'never'}</td>
-                <td className="admin-actions">
-                  <button type="button" className="button" onClick={() => void revoke(key)}>
-                    {t('keys.revoke')}
-                  </button>
-                </td>
+        <div className="table-scroll">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th scope="col">{t('admin.column.name')}</th>
+                <th scope="col">{t('keys.column.prefix')}</th>
+                <th scope="col">{t('keys.column.scopes')}</th>
+                <th scope="col">{t('admin.column.service')}</th>
+                <th scope="col">{t('keys.column.quota')}</th>
+                <th scope="col">{t('keys.column.lastUsed')}</th>
+                <th scope="col">
+                  <span className="visually-hidden">{t('admin.actions')}</span>
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {keys.map((key) => (
+                <tr key={key.id}>
+                  <td>{key.name}</td>
+                  <td>
+                    <code>{key.prefix}</code>
+                  </td>
+                  <td>{key.scopes.join(', ')}</td>
+                  <td>{key.service || '—'}</td>
+                  <td>{describeQuota(key)}</td>
+                  <td>{key.last_used_at ? key.last_used_at.slice(0, 16).replace('T', ' ') : 'never'}</td>
+                  <td className="admin-actions">
+                    <button type="button" className="button" onClick={() => void revoke(key)}>
+                      {t('keys.revoke')}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   )

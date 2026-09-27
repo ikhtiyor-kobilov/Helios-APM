@@ -55,46 +55,48 @@ export function Backends() {
       ) : (
         <div className="backends-layout">
           <Panel title={t('backends.list')} subtitle={t('backends.list.hint')} flush>
-            <table className="backends-table">
-              <caption className="sr-only">{t('backends.list')}</caption>
-              <thead>
-                <tr>
-                  <th scope="col">{t('backends.column.name')}</th>
-                  <th scope="col" className="num">
-                    {t('backends.column.calls')}
-                  </th>
-                  <th scope="col" className="num">
-                    {t('backends.column.failing')}
-                  </th>
-                  <th scope="col" className="num">
-                    {t('backends.column.p95')}
-                  </th>
-                  <th scope="col" className="num">
-                    {t('backends.column.total')}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {backends.map((backend) => (
-                  <BackendRow
-                    key={backend.name}
-                    backend={backend}
-                    selected={selected === backend.name}
-                    onSelect={() =>
-                      setParams(
-                        (previous) => {
-                          const next = new URLSearchParams(previous)
-                          if (selected === backend.name) next.delete('backend')
-                          else next.set('backend', backend.name)
-                          return next
-                        },
-                        { replace: true },
-                      )
-                    }
-                  />
-                ))}
-              </tbody>
-            </table>
+            <div className="table-scroll">
+              <table className="backends-table">
+                <caption className="sr-only">{t('backends.list')}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{t('backends.column.name')}</th>
+                    <th scope="col" className="num">
+                      {t('backends.column.calls')}
+                    </th>
+                    <th scope="col" className="num">
+                      {t('backends.column.failing')}
+                    </th>
+                    <th scope="col" className="num">
+                      {t('backends.column.p95')}
+                    </th>
+                    <th scope="col" className="num">
+                      {t('backends.column.total')}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {backends.map((backend) => (
+                    <BackendRow
+                      key={backend.name}
+                      backend={backend}
+                      selected={selected === backend.name}
+                      onSelect={() =>
+                        setParams(
+                          (previous) => {
+                            const next = new URLSearchParams(previous)
+                            if (selected === backend.name) next.delete('backend')
+                            else next.set('backend', backend.name)
+                            return next
+                          },
+                          { replace: true },
+                        )
+                      }
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </Panel>
 
           {selected && <BackendDetailPanel name={selected} refreshMs={refresh.ms} />}
