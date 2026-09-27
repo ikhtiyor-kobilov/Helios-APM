@@ -65,10 +65,44 @@ func logCommands(s Signals, target Target) []Command {
 	return []Command{logsCommand(target, s.Service)}
 }
 
+// SQL dialects the database commands are written in.
+const (
+	dialectNone     = ""
+	dialectPostgres = "postgres"
+	dialectMySQL    = "mysql"
+)
+
+// sqlDialect reads db.system. An unnamed database keeps PostgreSQL, which is
+// what every database was offered before the system was read; a named one
+// this package has no catalogue for gets no SQL at all, because a statement
+// that only errors costs the minutes it takes to see why. MariaDB answers to
+// every MySQL statement below.
+func sqlDialect(s Signals) string {
+	switch strings.ToLower(s.DBSystem) {
+	case "", "postgresql", "postgres":
+		return dialectPostgres
+	case "mysql", "mariadb":
+		return dialectMySQL
+	default:
+		return dialectNone
+	}
+}
+
 // dbPoolCommands are the four questions a saturated pool raises, in the order
-// they narrow it down.
+// they narrow it down, asked in the database's own catalogue.
 func dbPoolCommands(s Signals, target Target) []Command {
-	commands := []Command{
+	var commands []Command
+	switch sqlDialect(s) {
+	case dialectPostgres:
+		commands = postgresPoolCommands()
+	case dialectMySQL:
+		commands = mysqlPoolCommands()
+	}
+	return append(commands, logsCommand(target, s.Service))
+}
+
+func postgresPoolCommands() []Command {
+	return []Command{
 		{
 			Label:       "Connections by state",
 			Platform:    PlatformPostgres,
@@ -112,9 +146,62 @@ func dbPoolCommands(s Signals, target Target) []Command {
 			Safety:      SafetyDestructive,
 			Explanation: "ends a transaction that may be mid-write",
 		},
-		logsCommand(target, s.Service),
 	}
-	return commands
+}
+
+// mysqlPoolCommands ask PostgreSQL's four questions of MySQL.
+//
+// information_schema.processlist rather than performance_schema.processlist:
+// the second is newer and cheaper, but only MySQL 8.0.22 and later have it,
+// and MariaDB has neither its name nor its columns. The idle-in-transaction
+// connection PostgreSQL names in one state is a Sleep here with a row in
+// innodb_trx, which is why the transactions are asked for separately.
+func mysqlPoolCommands() []Command {
+	return []Command{
+		{
+			Label:    "Connections by state",
+			Platform: PlatformMySQL,
+			Command: "SELECT command, state, count(*) AS connections\n" +
+				"FROM information_schema.processlist\nGROUP BY command, state\nORDER BY connections DESC;",
+			Safety:      SafetySafe,
+			Explanation: "a pool full of Sleep connections that still hold a transaction is a leak rather than a capacity problem",
+		},
+		{
+			Label:    "Longest running statements",
+			Platform: PlatformMySQL,
+			Command: "SELECT id, time AS seconds, state, left(info, 120) AS query\n" +
+				"FROM information_schema.processlist\nWHERE command <> 'Sleep'\nORDER BY time DESC\nLIMIT 20;",
+			Safety:      SafetySafe,
+			Explanation: "one statement holding a connection for minutes empties a pool on its own",
+		},
+		{
+			Label:    "Transactions open longest",
+			Platform: PlatformMySQL,
+			Command: "SELECT trx_mysql_thread_id AS id, timediff(now(), trx_started) AS transaction_age,\n" +
+				"       trx_state, left(trx_query, 120) AS query\n" +
+				"FROM information_schema.innodb_trx\nORDER BY trx_started\nLIMIT 20;",
+			Safety: SafetySafe,
+			Explanation: "a transaction left open by an error path holds its connection until the timeout; " +
+				"an empty query column is a connection doing nothing inside one",
+		},
+		{
+			Label:    "Blocking and blocked queries",
+			Platform: PlatformMySQL,
+			Command: "SELECT waiting_pid, blocking_pid, left(waiting_query, 80) AS waiting_query,\n" +
+				"       left(blocking_query, 80) AS blocking_query, wait_age\n" +
+				"FROM sys.innodb_lock_waits;",
+			Safety:      SafetySafe,
+			Explanation: "needs the sys schema (MySQL 5.7 and later, MariaDB 10.6 and later); a blocked query is slow without being expensive",
+		},
+		{
+			// Never emitted, for the reason pg_terminate_backend is not.
+			Label:       "Kill the blocking connection",
+			Platform:    PlatformMySQL,
+			Command:     "KILL <id>;",
+			Safety:      SafetyDestructive,
+			Explanation: "rolls back a transaction that may be mid-write",
+		},
+	}
 }
 
 // planCommand asks for the plan of the statement that moved, when it is known.
@@ -143,13 +230,48 @@ func planCommand(s Signals) Command {
 	}
 }
 
+// mysqlPlanCommand is planCommand for MySQL, which has no generic plan: its
+// EXPLAIN refuses a ?. The statement is still the most useful thing to hand
+// over, so every driver's placeholder is written as ? — one mark for "a value
+// from a sample trace goes here" — and the command is plain EXPLAIN, which
+// plans without executing. EXPLAIN ANALYZE would run it, and is not offered.
+func mysqlPlanCommand(s Signals) Command {
+	statement := " <the statement>"
+	explanation := "plans without running it; EXPLAIN ANALYZE would execute the statement"
+	if s.Statement != "" {
+		statement = "\n" + markPlaceholders(s.Statement)
+		explanation = "put the values from a sample trace in place of each ? first — MySQL will not plan a placeholder; " +
+			"plain EXPLAIN plans without running it"
+	}
+	return Command{
+		Label:       "Plan for the slow statement",
+		Platform:    PlatformMySQL,
+		Command:     "EXPLAIN" + statement + ";",
+		Safety:      SafetySafe,
+		Explanation: explanation,
+	}
+}
+
 // numberPlaceholders writes a statement's placeholders the way PostgreSQL
-// numbers them. The shape arrives with ? for each collapsed literal, and the
-// driver's own placeholders survive the collapsing: JDBC's ?, psycopg's %s
-// and %(name)s — the same name is the same parameter — and $n already. %% is
-// psycopg's literal percent sign. It works byte by byte: every character it
-// looks for is ASCII, and the rest is copied through untouched.
+// numbers them — the same name is the same parameter.
 func numberPlaceholders(statement string) string {
+	return rewritePlaceholders(statement, func(n int) string { return fmt.Sprintf("$%d", n) })
+}
+
+// markPlaceholders writes every placeholder as ?, for a server that numbers
+// nothing.
+func markPlaceholders(statement string) string {
+	return rewritePlaceholders(statement, func(int) string { return "?" })
+}
+
+// rewritePlaceholders finds a statement's placeholders and writes each one
+// with mark. The shape arrives with ? for each collapsed literal, and the
+// driver's own placeholders survive the collapsing: JDBC's and mysql2's ?,
+// psycopg's and PyMySQL's %s and %(name)s — the same name is the same
+// parameter — and $n already. %% is the Python drivers' literal percent sign.
+// It works byte by byte: every character it looks for is ASCII, and the rest
+// is copied through untouched.
+func rewritePlaceholders(statement string, mark func(n int) string) string {
 	var b strings.Builder
 	n := 0
 	named := map[string]int{}
@@ -159,12 +281,12 @@ func numberPlaceholders(statement string) string {
 		rest := statement[i:]
 		switch {
 		case c == '?':
-			fmt.Fprintf(&b, "$%d", next())
+			b.WriteString(mark(next()))
 		case strings.HasPrefix(rest, "%%"):
 			b.WriteByte('%')
 			i++
 		case strings.HasPrefix(rest, "%s"):
-			fmt.Fprintf(&b, "$%d", next())
+			b.WriteString(mark(next()))
 			i++
 		case strings.HasPrefix(rest, "%(") && strings.Contains(rest, ")s"):
 			end := strings.Index(rest, ")s")
@@ -174,7 +296,7 @@ func numberPlaceholders(statement string) string {
 				k = next()
 				named[name] = k
 			}
-			fmt.Fprintf(&b, "$%d", k)
+			b.WriteString(mark(k))
 			i += end + 1
 		default:
 			b.WriteByte(c)
@@ -184,6 +306,17 @@ func numberPlaceholders(statement string) string {
 }
 
 func slowQueryCommands(s Signals, target Target) []Command {
+	switch sqlDialect(s) {
+	case dialectPostgres:
+		return postgresSlowQueryCommands(s)
+	case dialectMySQL:
+		return mysqlSlowQueryCommands(s)
+	default:
+		return nil
+	}
+}
+
+func postgresSlowQueryCommands(s Signals) []Command {
 	return []Command{
 		{
 			Label:    "Slowest statements by total time",
@@ -202,6 +335,33 @@ func slowQueryCommands(s Signals, target Target) []Command {
 				"FROM pg_stat_user_tables\nORDER BY n_dead_tup DESC\nLIMIT 20;",
 			Safety:      SafetySafe,
 			Explanation: "a plan that stopped using an index usually follows statistics that stopped being collected",
+		},
+	}
+}
+
+// mysqlSlowQueryCommands are the same three: what costs the most, its plan,
+// and how old the statistics behind that plan are. The digest summary is
+// MySQL's pg_stat_statements; its timers count picoseconds, hence the 1e9.
+func mysqlSlowQueryCommands(s Signals) []Command {
+	return []Command{
+		{
+			Label:    "Slowest statements by total time",
+			Platform: PlatformMySQL,
+			Command: "SELECT count_star AS calls, round(avg_timer_wait / 1e9, 2) AS mean_ms,\n" +
+				"       round(sum_timer_wait / 1e9, 2) AS total_ms, left(digest_text, 120) AS query\n" +
+				"FROM performance_schema.events_statements_summary_by_digest\n" +
+				"ORDER BY sum_timer_wait DESC\nLIMIT 20;",
+			Safety:      SafetySafe,
+			Explanation: "requires performance_schema, on by default in MySQL and off in MariaDB; the top row is usually the whole regression",
+		},
+		mysqlPlanCommand(s),
+		{
+			Label:    "Table statistics and last analyze",
+			Platform: PlatformMySQL,
+			Command: "SELECT database_name, table_name, n_rows, last_update\n" +
+				"FROM mysql.innodb_table_stats\nORDER BY last_update\nLIMIT 20;",
+			Safety:      SafetySafe,
+			Explanation: "oldest first; a plan that stopped using an index usually follows statistics that stopped being refreshed",
 		},
 	}
 }

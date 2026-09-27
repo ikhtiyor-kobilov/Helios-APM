@@ -571,8 +571,11 @@ service that waited on it takes the blame. Compared with its own p95 it is
 sixty-eight times slower, and that puts the database on the timeline, in the
 root cause's summary and in the plan command — `EXPLAIN (GENERIC_PLAN)` with
 the statement's literals numbered as `$1, $2…`, which PostgreSQL 16 plans
-without running. A statement made fifteen times per request where it used to
-be made once is an N+1: it gets its own playbook, and is not mistaken for a
+without running. A MySQL or MariaDB is asked the same questions in its own
+catalogue — `information_schema`, `performance_schema`, plain `EXPLAIN` with a
+`?` where each value goes — and a database with no dialect here is offered its
+logs rather than SQL it would only reject. A statement made fifteen times per
+request where it used to be made once is an N+1: it gets its own playbook, and is not mistaken for a
 retry storm.
 
 ## Service graph

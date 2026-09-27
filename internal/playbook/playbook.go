@@ -60,6 +60,7 @@ const (
 	PlatformDocker     = "docker"
 	PlatformKubernetes = "kubernetes"
 	PlatformPostgres   = "postgres"
+	PlatformMySQL      = "mysql"
 	PlatformRedis      = "redis"
 	PlatformKafka      = "kafka"
 	PlatformRabbitMQ   = "rabbitmq"
