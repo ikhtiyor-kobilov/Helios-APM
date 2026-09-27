@@ -921,3 +921,15 @@
 .statement-verdict-new {
   color: var(--plasma-300);
 }
+
+/* A failure that was already happening before the incident: on the timeline
+   because it happened, quieter because it is not what changed. */
+.signal-chronic {
+  opacity: 0.55;
+}
+
+.signal-badge-chronic {
+  background: transparent;
+  border: 1px dashed currentColor;
+  color: var(--fg-muted);
+}

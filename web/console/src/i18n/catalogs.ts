@@ -1342,6 +1342,8 @@ const en: Catalog = {
   'inv.timeline.cursor': 'The time machine cursor',
   'inv.timeline.notYet': '{time} — everything below had not happened yet',
   'inv.firstBadBadge': 'first bad',
+  'inv.chronicBadge': 'already happening',
+  'inv.chronicHint': 'This failure was happening before the incident started, at the same rate. It is shown, and left out of the ranking.',
   'inv.deployments.subtitle':
     'What changed in the window, and how close it sits to the first bad event.',
   'inv.deployments.nearest': 'nearest the candidate',
@@ -3095,6 +3097,8 @@ const uz: Catalog = {
   'inv.timeline.cursor': 'Vaqt mashinasi kursori',
   'inv.timeline.notYet': '{time} — quyidagilarning hammasi hali sodir bo‘lmagan edi',
   'inv.firstBadBadge': 'birinchi nosoz',
+  'inv.chronicBadge': 'avvaldan bor',
+  'inv.chronicHint': 'Bu xato incident boshlanishidan oldin ham xuddi shu tezlikda bo‘lgan. U ko‘rsatiladi, lekin tartiblashda hisobga olinmaydi.',
   'inv.deployments.subtitle':
     'Oynada nima o‘zgargani va u birinchi nosoz hodisaga qanchalik yaqinligi.',
   'inv.deployments.nearest': 'nomzodga eng yaqini',
@@ -4857,6 +4861,8 @@ const ru: Catalog = {
   'inv.timeline.cursor': 'Курсор машины времени',
   'inv.timeline.notYet': '{time} — всё, что ниже, ещё не произошло',
   'inv.firstBadBadge': 'первый сбой',
+  'inv.chronicBadge': 'было и раньше',
+  'inv.chronicHint': 'Эта ошибка происходила и до начала инцидента с той же частотой. Она показана, но не учитывается в ранжировании.',
   'inv.deployments.subtitle':
     'Что изменилось в окне и насколько близко это к первому сбойному событию.',
   'inv.deployments.nearest': 'ближайшее к кандидату',

@@ -2287,6 +2287,9 @@ export interface SignalEvent {
   message?: string
   /** Set on the one event the engine judged to be where it started. */
   first_bad?: boolean
+  /** Already happening before the incident started, at the same rate: shown,
+   *  and left out of the ranking. */
+  chronic?: boolean
   attributes?: Record<string, string> | null
 }
 

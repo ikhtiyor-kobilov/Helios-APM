@@ -688,7 +688,7 @@ function TimelineSection({
 function EventLine({ event }: { event: SignalEvent }) {
   const t = useT()
   return (
-    <span className={event.first_bad ? 'signal signal-first-bad' : 'signal'}>
+    <span className={`signal${event.first_bad ? ' signal-first-bad' : ''}${event.chronic ? ' signal-chronic' : ''}`}>
       <span className="signal-time" title={formatClock(event.timestamp)}>
         {formatClock(event.timestamp)}
       </span>
@@ -704,6 +704,11 @@ function EventLine({ event }: { event: SignalEvent }) {
         </Link>
       )}
       {event.first_bad && <span className="signal-badge">{t('inv.firstBadBadge')}</span>}
+      {event.chronic && (
+        <span className="signal-badge signal-badge-chronic" title={t('inv.chronicHint')}>
+          {t('inv.chronicBadge')}
+        </span>
+      )}
     </span>
   )
 }
