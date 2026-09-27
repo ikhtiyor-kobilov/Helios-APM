@@ -135,6 +135,7 @@ const INVESTIGATION = {
   timeline: [
     { id: 'e1', timestamp: '2026-09-06T10:02:00Z', type: 'connection_pool_exhaustion', service: 'payments', message: 'pool exhausted', first_bad: true },
     { id: 'e2', timestamp: '2026-09-06T10:20:00Z', type: 'error', service: 'checkout', message: '5xx' },
+    { id: 'e0', timestamp: '2026-09-06T09:50:00Z', type: 'dependency_failure', service: 'checkout', message: 'card declined', chronic: true },
   ],
   issues: [],
   anomalies: [],
@@ -246,6 +247,14 @@ describe('InvestigationView', () => {
       expect(section).toHaveTextContent('5 ms → 340 ms')
       expect(section).toHaveTextContent('68×')
       expect(screen.getByRole('link', { name: /^b{12}/ })).toHaveAttribute('href', `/traces/${'b'.repeat(32)}`)
+    })
+
+    it('marks a failure that was already happening as background', async () => {
+      renderView()
+      const declined = await screen.findByText('card declined')
+      const row = declined.closest('.signal')
+      expect(row).toHaveClass('signal-chronic')
+      expect(row).toHaveTextContent('already happening')
     })
 
     it('shows a term nothing could judge as unjudged, not as zero', async () => {
