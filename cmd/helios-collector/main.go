@@ -44,7 +44,12 @@ const (
 	// steadily, not hammered.
 	drainInterval = 5 * time.Second
 
-	statsInterval   = 30 * time.Second
+	statsInterval = 30 * time.Second
+	// shutdownTimeout bounds closing the listeners and the graph's last
+	// expiry; the pipeline's drain has its own budget, 20s, after which it
+	// spills to the WAL. The supervisor's grace must cover both —
+	// stop_grace_period in docker-compose.yml and terminationGracePeriodSeconds
+	// in the chart are 45s — or its SIGKILL cuts the drain short.
 	shutdownTimeout = 30 * time.Second
 
 	// graphExpireInterval is how often the service-graph matcher releases
@@ -218,6 +223,13 @@ func run(logger *slog.Logger) error {
 	// already talk to, so turning it on changes one variable and nothing else.
 	// Off by default — see HELIOS_SAMPLING_ENABLED.
 	spanConsumer := otlp.Consumer(spans.ingress)
+	// The sampler stops on its own context, before the pipeline's: its last
+	// act is to forward the traces it still holds into the span ingress, and a
+	// batcher that had already finished draining would leave them in the ring
+	// buffer to die with the process.
+	samplerCtx, stopSampler := context.WithCancel(context.WithoutCancel(ctx))
+	defer stopSampler()
+	var samplerDone sync.WaitGroup
 	if cfg.Collector.SamplingEnabled {
 		tail, err := sampler.New(sampler.Options{
 			Next:                spans.ingress,
@@ -232,11 +244,11 @@ func run(logger *slog.Logger) error {
 		}
 		spanConsumer = tail
 
-		// It runs on the pipeline context, which outlives the receivers: the
-		// last window of buffered traces must still be decided and forwarded
-		// after the servers stop accepting.
-		workers.Add(1)
-		go func() { defer workers.Done(); tail.Run(pipelineCtx) }()
+		// It outlives the receivers, like the pipeline: the last window of
+		// buffered traces must still be decided and forwarded after the
+		// servers stop accepting.
+		samplerDone.Add(1)
+		go func() { defer samplerDone.Done(); tail.Run(samplerCtx) }()
 
 		logger.Info("tail sampling is on",
 			"window", cfg.Collector.TraceAssemblyWindow,
@@ -408,7 +420,10 @@ func run(logger *slog.Logger) error {
 	}
 	grpcServer.GracefulStop()
 
-	// Then let the pipeline finish what it already holds.
+	// Then let the pipeline finish what it already holds — the sampler's last
+	// window first, so the batchers drain it too.
+	stopSampler()
+	samplerDone.Wait()
 	stopPipeline()
 	workers.Wait()
 

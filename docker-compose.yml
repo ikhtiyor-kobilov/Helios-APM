@@ -279,6 +279,11 @@ services:
     container_name: ${HELIOS_COLLECTOR_CONTAINER_NAME}
     command: ["/usr/local/bin/helios-collector"]
     restart: ${RESTART_POLICY}
+    # The collector drains its ring buffer and batcher for up to 30 seconds
+    # after SIGTERM. Compose's default grace is 10, after which it sends
+    # SIGKILL and whatever was still in memory is gone — the one loss a clean
+    # `docker compose stop` should never cause.
+    stop_grace_period: 45s
     logging: *logging
     environment:
       <<: *helios-env

@@ -17,7 +17,12 @@ type BatcherOptions[T any] struct {
 	Kind       string
 	MaxRecords int
 	MaxDelay   time.Duration
-	Logger     *slog.Logger
+	// ShutdownBudget bounds the whole drain after Run's context ends. What
+	// cannot be written to the sink inside it goes to the WAL instead, so a
+	// hung ClickHouse costs latency on the next start rather than the records
+	// a supervisor's SIGKILL would otherwise cut off.
+	ShutdownBudget time.Duration
+	Logger         *slog.Logger
 }
 
 // BatcherStats is a snapshot of counters.
@@ -34,12 +39,13 @@ type BatcherStats struct {
 // ClickHouse rewards few large inserts and punishes many small ones with merge
 // pressure, so the batch size is a storage constraint, not a throughput knob.
 type Batcher[T any] struct {
-	ingress    *Ingress[T]
-	sink       Sink[T]
-	kind       string
-	maxRecords int
-	maxDelay   time.Duration
-	logger     *slog.Logger
+	ingress        *Ingress[T]
+	sink           Sink[T]
+	kind           string
+	maxRecords     int
+	maxDelay       time.Duration
+	shutdownBudget time.Duration
+	logger         *slog.Logger
 
 	buffered      atomic.Uint64
 	flushed       atomic.Uint64
@@ -51,6 +57,9 @@ type Batcher[T any] struct {
 const (
 	defaultMaxRecords = 10000
 	defaultMaxDelay   = time.Second
+	// defaultShutdownBudget sits well inside the 45 seconds of grace the
+	// Compose file and the chart give the collector after SIGTERM.
+	defaultShutdownBudget = 20 * time.Second
 )
 
 func NewBatcher[T any](opts BatcherOptions[T]) *Batcher[T] {
@@ -60,6 +69,9 @@ func NewBatcher[T any](opts BatcherOptions[T]) *Batcher[T] {
 	if opts.MaxDelay <= 0 {
 		opts.MaxDelay = defaultMaxDelay
 	}
+	if opts.ShutdownBudget <= 0 {
+		opts.ShutdownBudget = defaultShutdownBudget
+	}
 	if opts.Logger == nil {
 		opts.Logger = slog.Default()
 	}
@@ -68,12 +80,13 @@ func NewBatcher[T any](opts BatcherOptions[T]) *Batcher[T] {
 	}
 
 	return &Batcher[T]{
-		ingress:    opts.Ingress,
-		sink:       opts.Sink,
-		kind:       opts.Kind,
-		maxRecords: opts.MaxRecords,
-		maxDelay:   opts.MaxDelay,
-		logger:     opts.Logger,
+		ingress:        opts.Ingress,
+		sink:           opts.Sink,
+		kind:           opts.Kind,
+		maxRecords:     opts.MaxRecords,
+		maxDelay:       opts.MaxDelay,
+		shutdownBudget: opts.ShutdownBudget,
+		logger:         opts.Logger,
 	}
 }
 
@@ -107,13 +120,16 @@ func (b *Batcher[T]) Run(ctx context.Context) {
 
 		case <-ctx.Done():
 			// Drain whatever is already in the buffer so a clean shutdown does
-			// not lose accepted records.
+			// not lose accepted records. One deadline covers every write here:
+			// per write, seven batches against a hung sink would be seven
+			// timeouts end to end.
+			deadline := time.Now().Add(b.shutdownBudget)
 			for {
 				select {
 				case record := <-b.ingress.Records():
 					batch = append(batch, record)
 					if len(batch) >= b.maxRecords {
-						b.flushDetached(batch)
+						b.flushDetached(batch, deadline)
 						batch = batch[:0]
 					}
 					continue
@@ -122,7 +138,7 @@ func (b *Batcher[T]) Run(ctx context.Context) {
 				break
 			}
 			if len(batch) > 0 {
-				b.flushDetached(batch)
+				b.flushDetached(batch, deadline)
 			}
 			b.buffered.Store(0)
 			return
@@ -140,9 +156,15 @@ func (b *Batcher[T]) flush(ctx context.Context, batch []T) {
 }
 
 // flushDetached flushes during shutdown, when the run context is already
-// cancelled and would cancel the write immediately.
-func (b *Batcher[T]) flushDetached(batch []T) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(context.Background()), 10*time.Second)
+// cancelled and would cancel the write immediately. Past the drain's deadline
+// the sink is not asked at all: the batch goes straight to the WAL rather
+// than relying on every driver to fail fast on an expired context.
+func (b *Batcher[T]) flushDetached(batch []T, deadline time.Time) {
+	if !time.Now().Before(deadline) {
+		b.handleFlushFailure(batch, context.DeadlineExceeded)
+		return
+	}
+	ctx, cancel := context.WithDeadline(context.WithoutCancel(context.Background()), deadline)
 	defer cancel()
 	b.flush(ctx, batch)
 }
