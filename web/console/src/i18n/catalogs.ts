@@ -265,9 +265,6 @@ const en: Catalog = {
 
   /* --- the way in: sign-in, a wrong address, the service list, the trace list --- */
   'login.title': 'Sign in',
-  'login.eyebrow': 'Observability console',
-  'login.headline': 'Every signal,\nin one light.',
-  'login.meta': 'Photosphere · 5 772 K',
   'login.show': 'Show',
   'login.hide': 'Hide',
   'login.showPassword': 'Show password',
@@ -276,8 +273,6 @@ const en: Catalog = {
   'login.password': 'Password',
   'login.submit': 'Sign in',
   'login.submitting': 'Signing in…',
-  'login.note':
-    'No account? There is no self-service sign-up. An administrator creates accounts; the first one is created with {command}.',
   'login.error.locked':
     'This account is locked after repeated failures. Try again in a few minutes.',
   'login.error.throttled': 'Too many attempts from this address. Wait a minute and try again.',
@@ -2031,9 +2026,6 @@ const uz: Catalog = {
 
   /* --- the way in: sign-in, a wrong address, the service list, the trace list --- */
   'login.title': 'Kirish',
-  'login.eyebrow': 'Observability konsoli',
-  'login.headline': 'Har bir signal —\nbir nurda.',
-  'login.meta': 'Fotosfera · 5 772 K',
   'login.show': 'Ko‘rsatish',
   'login.hide': 'Yashirish',
   'login.showPassword': 'Parolni ko‘rsatish',
@@ -2042,8 +2034,6 @@ const uz: Catalog = {
   'login.password': 'Parol',
   'login.submit': 'Kirish',
   'login.submitting': 'Kirilmoqda…',
-  'login.note':
-    'Hisobingiz yo‘qmi? Bu yerda o‘z-o‘zidan ro‘yxatdan o‘tish yo‘q. Hisoblarni administrator yaratadi; birinchisi {command} bilan yaratiladi.',
   'login.error.locked':
     'Bu hisob takroriy muvaffaqiyatsiz urinishlardan so‘ng qulflandi. Bir necha daqiqadan keyin urinib ko‘ring.',
   'login.error.throttled':
@@ -3802,9 +3792,6 @@ const ru: Catalog = {
 
   /* --- the way in: sign-in, a wrong address, the service list, the trace list --- */
   'login.title': 'Вход',
-  'login.eyebrow': 'Консоль наблюдаемости',
-  'login.headline': 'Каждый сигнал —\nв одном свете.',
-  'login.meta': 'Фотосфера · 5 772 K',
   'login.show': 'Показать',
   'login.hide': 'Скрыть',
   'login.showPassword': 'Показать пароль',
@@ -3813,8 +3800,6 @@ const ru: Catalog = {
   'login.password': 'Пароль',
   'login.submit': 'Войти',
   'login.submitting': 'Выполняется вход…',
-  'login.note':
-    'Нет учётной записи? Самостоятельная регистрация не предусмотрена. Учётные записи создаёт администратор; первая создаётся командой {command}.',
   'login.error.locked':
     'Учётная запись заблокирована после повторных неудачных попыток. Повторите через несколько минут.',
   'login.error.throttled': 'Слишком много попыток с этого адреса. Подождите минуту и повторите.',

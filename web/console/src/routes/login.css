@@ -2,7 +2,7 @@
    own layout rather than borrowing the grid it is not inside.
 
    It is also the one page that is a first impression, so it is set in its own
-   type (--font-display / --font-ui / --font-label, see tokens.css) and its
+   type (--font-ui / --font-label, see tokens.css) and its
    controls are drawn here rather than by the element rules in global.css:
    those are built for a filter bar used a hundred times a shift, this form
    for being typed into once. Colour still comes only from the tokens. */
@@ -21,12 +21,12 @@
   -webkit-font-smoothing: antialiased;
 }
 
-/* One column down the dark half: the brand at the top, the words and the
-   form in the middle, the small print at the foot. No card — the page is the
+/* One column down the dark half: the brand at the top, the form in the
+   middle. No card — the page is the
    surface, and a box on it would put the form back in a dialog. */
 .login-column {
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto 1fr;
   gap: 40px;
   width: min(27rem, 100%);
   min-height: calc(100dvh - 2 * clamp(24px, 4.5vh, 56px));
@@ -65,13 +65,6 @@
     height: 50px;
     margin-top: 2px;
   }
-  .login-eyebrow {
-    margin-bottom: 14px;
-  }
-  .login-headline {
-    margin-bottom: 26px;
-    font-size: clamp(2.3rem, 4.6vw, 3.6rem);
-  }
   .login-form {
     gap: 18px;
   }
@@ -89,6 +82,9 @@
 }
 
 .login-brand {
+  /* An h1 (the page's one heading) that must not look like one. */
+  margin: 0;
+  font: inherit;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -103,55 +99,6 @@
 
 .login-body {
   align-self: center;
-}
-
-/* A short rule in the sun's colour, then the label: the one warm mark on
-   the dark side, and the thread the eye follows from the horizon. */
-.login-eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 0 0 22px;
-  font-family: var(--font-label);
-  font-size: 11px;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-  color: var(--fg-muted);
-}
-
-.login-eyebrow::before {
-  content: '';
-  width: 28px;
-  height: 1px;
-  background: var(--solar-300);
-}
-
-.login-headline {
-  margin: 0 0 48px;
-  font-family: var(--font-display);
-  font-size: clamp(2.6rem, 5.4vw, 4.9rem);
-  font-weight: 400;
-  line-height: 0.98;
-  letter-spacing: -0.015em;
-  text-wrap: balance;
-}
-
-/* Each line is a window its words rise into. The padding keeps descenders
-   and the italic's overhang inside the mask. */
-.login-line {
-  display: block;
-  overflow: hidden;
-  padding: 0 0.08em 0.1em 0;
-}
-
-.login-line > span {
-  display: block;
-}
-
-/* The second line turns: italic, and the pale gold of the sun's core. */
-.login-line:last-child:not(:first-child) {
-  font-style: italic;
-  color: var(--solar-100);
 }
 
 .login-form {
@@ -433,32 +380,6 @@
   color: var(--fg-muted);
 }
 
-/* The plate's caption, engraved into the surface in the bottom-right corner:
-   dark text on burning gold. Only where the sun is behind it — on a phone
-   that corner is empty sky, and the caption goes. */
-.login-meta {
-  position: fixed;
-  right: clamp(24px, 4vw, 56px);
-  bottom: clamp(24px, 4.5vh, 56px);
-  margin: 0;
-  font-family: var(--font-label);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.3em;
-  text-transform: uppercase;
-  color: color-mix(in srgb, var(--bg-void) 72%, transparent);
-  transition:
-    opacity 480ms var(--ease),
-    transform 480ms var(--ease),
-    filter 480ms var(--ease);
-}
-
-@media (max-aspect-ratio: 9 / 10) {
-  .login-meta {
-    display: none;
-  }
-}
-
 /* --- entrance, success ----------------------------------------------------- */
 
 @media (prefers-reduced-motion: no-preference) {
@@ -470,10 +391,6 @@
     animation-delay: calc(250ms + var(--step, 0) * 110ms);
   }
 
-  .login-line > span {
-    animation: login-line 1100ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-    animation-delay: calc(250ms + var(--step, 0) * 110ms);
-  }
 
   .login-error {
     animation: login-enter 420ms var(--ease);
@@ -487,16 +404,9 @@
   }
 }
 
-@keyframes login-line {
-  from {
-    transform: translateY(108%);
-  }
-}
-
-/* On success the words step back so the dive is what is seen. Not motion-
+/* On success the form steps back so the dive is what is seen. Not motion-
    gated: under reduced motion the navigation is immediate anyway. */
-.login[data-phase='success'] .login-column,
-.login[data-phase='success'] .login-meta {
+.login[data-phase='success'] .login-column {
   opacity: 0;
   transform: translateX(-12px);
   filter: blur(6px);

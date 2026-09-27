@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import type { CSSProperties, FocusEvent, FormEvent, KeyboardEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 
@@ -8,14 +8,8 @@ import { BrandMark } from '../shell/BrandMark'
 import { useI18n } from '../i18n/I18nProvider'
 import type { SolarPhase } from '../login-scene/phase'
 import { SolarBackdrop } from '../login-scene/SolarBackdrop'
-// The login screen's faces (see --font-display in tokens.css). Imported here
+// The login screen's faces (see --font-ui in tokens.css). Imported here
 // rather than globally so the rest of the console never asks for them.
-import '@fontsource/instrument-serif/latin-400.css'
-import '@fontsource/instrument-serif/latin-ext-400.css'
-import '@fontsource/instrument-serif/latin-400-italic.css'
-import '@fontsource/instrument-serif/latin-ext-400-italic.css'
-import '@fontsource-variable/cormorant-garamond/wght.css'
-import '@fontsource-variable/cormorant-garamond/wght-italic.css'
 import '@fontsource-variable/geist/wght.css'
 import '@fontsource-variable/geist-mono/wght.css'
 import './login.css'
@@ -47,7 +41,7 @@ function explain(error: unknown, t: (key: string) => string): string {
 }
 
 export function Login() {
-  const { t, tx } = useI18n()
+  const { t } = useI18n()
   const { principal, login, ready } = useAuth()
   const navigate = useNavigate()
   const { search } = useLocation()
@@ -122,9 +116,6 @@ export function Login() {
     }
   }
 
-  // The headline's lines come from the catalogue, so each language breaks
-  // where its own phrase breaks; each line is masked and rises on its own.
-  const headline = t('login.headline').split('\n')
   // Everything enters in one order, top to bottom, a beat apart.
   const step = (n: number) => ({ '--step': n }) as CSSProperties
 
@@ -133,26 +124,14 @@ export function Login() {
       <SolarBackdrop phase={phase} pulse={pulse} onSettled={leave} />
 
       <div className="login-column">
-        <div className="login-brand login-enter" style={step(0)}>
+        {/* The brand is the page's one heading: the sun and the form say the
+            rest, and a tagline over the fields was words nobody reads twice. */}
+        <h1 className="login-brand login-enter" style={step(0)}>
           <BrandMark />
           <span className="brand-name">HELIOS</span>
-        </div>
+        </h1>
 
         <div className="login-body">
-          <p className="login-eyebrow login-enter" style={step(1)}>
-            {t('login.eyebrow')}
-          </p>
-          <h1 className="login-headline">
-            {headline.map((line, index) => (
-              <Fragment key={index}>
-                {index > 0 && ' '}
-                <span className="login-line">
-                  <span style={step(1.5 + index * 0.6)}>{line}</span>
-                </span>
-              </Fragment>
-            ))}
-          </h1>
-
           <form
             className="login-form"
             // Named for screen readers only: on screen the button already
@@ -169,7 +148,7 @@ export function Login() {
                 off a focused or filled field; the placeholder is one space so
                 :placeholder-shown can tell "empty" without any JS, which is
                 what keeps a browser's autofill from printing under it. */}
-            <div className="login-field login-enter" style={step(3.5)}>
+            <div className="login-field login-enter" style={step(1)}>
               <input
                 id={`${ids}-email`}
                 type="email"
@@ -184,7 +163,7 @@ export function Login() {
               <span className="login-field-line" aria-hidden="true" />
             </div>
 
-            <div className="login-field login-enter" style={step(4)}>
+            <div className="login-field login-enter" style={step(1.5)}>
               <input
                 id={`${ids}-password`}
                 type={reveal ? 'text' : 'password'}
@@ -215,7 +194,7 @@ export function Login() {
 
             <button
               className="login-submit login-enter"
-              style={step(4.5)}
+              style={step(2)}
               type="submit"
               disabled={submitting || succeeded}
             >
@@ -226,17 +205,7 @@ export function Login() {
             </button>
           </form>
         </div>
-
-        <p className="login-note login-enter" style={step(5.5)}>
-          {tx('login.note', { command: <code>helios bootstrap</code> })}
-        </p>
       </div>
-
-      {/* A caption for the picture, the way a plate in an atlas has one. It
-          says nothing a screen reader user is missing. */}
-      <p className="login-meta login-enter" style={step(6)} aria-hidden="true">
-        {t('login.meta')}
-      </p>
     </main>
   )
 }

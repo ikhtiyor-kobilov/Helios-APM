@@ -149,7 +149,15 @@ describe('Login form', () => {
 
   it('reads as one heading and one form to a screen reader', async () => {
     await openLogin()
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Every signal, in one light.')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('HELIOS')
     expect(screen.getByRole('form', { name: 'Sign in' })).toBeInTheDocument()
+  })
+
+  it('carries no copy beyond the brand and the form', async () => {
+    await openLogin()
+    expect(screen.queryByText(/Observability console/)).toBeNull()
+    expect(screen.queryByText(/Every signal/)).toBeNull()
+    expect(screen.queryByText(/Photosphere/)).toBeNull()
+    expect(screen.queryByText(/No account\?/)).toBeNull()
   })
 })
