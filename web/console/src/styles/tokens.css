@@ -106,6 +106,19 @@
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Mono",
     Menlo, Consolas, monospace;
 
+  /* The login screen's own voice. The console's working type stays the
+     platform's, on purpose: tables and traces read best in the face the
+     reader's OS already renders crisply. The one page that is a first
+     impression gets faces of its own, bundled with the console (woff2 via
+     @fontsource, no font CDN) because it is often installed where nothing
+     outside the network is reachable. Instrument Serif has no Cyrillic, so
+     Cormorant Garamond stands in for those glyphs only — its files carry a
+     unicode-range, and a Latin page never downloads them. */
+  --font-display: "Instrument Serif", "Cormorant Garamond Variable", ui-serif,
+    Georgia, serif;
+  --font-ui: "Geist Variable", var(--font-sans);
+  --font-label: "Geist Mono Variable", var(--font-mono);
+
   --text-xs: 11px;
   --text-sm: 12px;
   --text-base: 13px;

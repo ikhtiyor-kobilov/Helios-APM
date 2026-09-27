@@ -1,13 +1,23 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import type { FocusEvent, FormEvent, KeyboardEvent } from 'react'
+import { Fragment, useCallback, useEffect, useId, useState } from 'react'
+import type { CSSProperties, FocusEvent, FormEvent, KeyboardEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 
 import { ApiError } from '../lib/api'
 import { useAuth } from '../auth/AuthProvider'
 import { BrandMark } from '../shell/BrandMark'
 import { useI18n } from '../i18n/I18nProvider'
-import { EclipseBackdrop } from '../login-scene/EclipseBackdrop'
-import type { EclipsePhase } from '../login-scene/phase'
+import type { SolarPhase } from '../login-scene/phase'
+import { SolarBackdrop } from '../login-scene/SolarBackdrop'
+// The login screen's faces (see --font-display in tokens.css). Imported here
+// rather than globally so the rest of the console never asks for them.
+import '@fontsource/instrument-serif/latin-400.css'
+import '@fontsource/instrument-serif/latin-ext-400.css'
+import '@fontsource/instrument-serif/latin-400-italic.css'
+import '@fontsource/instrument-serif/latin-ext-400-italic.css'
+import '@fontsource-variable/cormorant-garamond/wght.css'
+import '@fontsource-variable/cormorant-garamond/wght-italic.css'
+import '@fontsource-variable/geist/wght.css'
+import '@fontsource-variable/geist-mono/wght.css'
 import './login.css'
 
 /*
@@ -49,7 +59,8 @@ export function Login() {
   const [succeeded, setSucceeded] = useState(false)
   const [focused, setFocused] = useState(false)
   const [pulse, setPulse] = useState(0)
-  const cardRef = useRef<HTMLFormElement>(null)
+  const [reveal, setReveal] = useState(false)
+  const ids = useId()
 
   const next = new URLSearchParams(search).get('next') || '/'
   const leave = useCallback(() => navigate(next, { replace: true }), [navigate, next])
@@ -68,11 +79,11 @@ export function Login() {
 
   // Somebody already signed in has no business on this page, and bouncing them
   // is what makes the "next" round trip end where it started. Not somebody who
-  // has just signed in here, though: their principal arrives while the eclipse
-  // is still playing, and it is the eclipse that says when to go.
+  // has just signed in here, though: their principal arrives while the sun
+  // is still playing, and it is the dive into the sun that says when to go.
   if (ready && principal && !submitting && !succeeded) return <Navigate to={next} replace />
 
-  const phase: EclipsePhase = succeeded
+  const phase: SolarPhase = succeeded
     ? 'success'
     : submitting
       ? 'submitting'
@@ -96,6 +107,9 @@ export function Login() {
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
+    // A shown password goes back behind its dots the moment it is sent: the
+    // wait for the server is exactly when somebody looks away from the screen.
+    setReveal(false)
     setSubmitting(true)
     setError(null)
     try {
@@ -108,61 +122,121 @@ export function Login() {
     }
   }
 
+  // The headline's lines come from the catalogue, so each language breaks
+  // where its own phrase breaks; each line is masked and rises on its own.
+  const headline = t('login.headline').split('\n')
+  // Everything enters in one order, top to bottom, a beat apart.
+  const step = (n: number) => ({ '--step': n }) as CSSProperties
+
   return (
     <main className="login" data-phase={phase}>
-      <EclipseBackdrop phase={phase} pulse={pulse} moonRef={cardRef} onSettled={leave} />
-      <form
-        ref={cardRef}
-        className="login-card"
-        onSubmit={onSubmit}
-        onFocus={() => setFocused(true)}
-        onBlur={onBlur}
-        onKeyDown={onKeyDown}
-      >
-        <div className="login-brand">
+      <SolarBackdrop phase={phase} pulse={pulse} onSettled={leave} />
+
+      <div className="login-column">
+        <div className="login-brand login-enter" style={step(0)}>
           <BrandMark />
           <span className="brand-name">HELIOS</span>
         </div>
-        <h1 className="login-title">{t('login.title')}</h1>
 
-        <label className="login-field">
-          <span>{t('login.email')}</span>
-          <input
-            type="email"
-            name="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
-        </label>
-
-        <label className="login-field">
-          <span>{t('login.password')}</span>
-          <input
-            type="password"
-            name="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
-        </label>
-
-        {error && (
-          <p className="login-error" role="alert">
-            {error}
+        <div className="login-body">
+          <p className="login-eyebrow login-enter" style={step(1)}>
+            {t('login.eyebrow')}
           </p>
-        )}
+          <h1 className="login-headline">
+            {headline.map((line, index) => (
+              <Fragment key={index}>
+                {index > 0 && ' '}
+                <span className="login-line">
+                  <span style={step(1.5 + index * 0.6)}>{line}</span>
+                </span>
+              </Fragment>
+            ))}
+          </h1>
 
-        <button className="button button-primary" type="submit" disabled={submitting || succeeded}>
-          {submitting ? t('login.submitting') : t('login.submit')}
-        </button>
+          <form
+            className="login-form"
+            // Named for screen readers only: on screen the button already
+            // says "Sign in", and a heading saying it again above the fields
+            // was the same words twice.
+            aria-label={t('login.title')}
+            data-invalid={error ? '' : undefined}
+            onSubmit={onSubmit}
+            onFocus={() => setFocused(true)}
+            onBlur={onBlur}
+            onKeyDown={onKeyDown}
+          >
+            {/* The input comes before its label so CSS can float the label
+                off a focused or filled field; the placeholder is one space so
+                :placeholder-shown can tell "empty" without any JS, which is
+                what keeps a browser's autofill from printing under it. */}
+            <div className="login-field login-enter" style={step(3.5)}>
+              <input
+                id={`${ids}-email`}
+                type="email"
+                name="email"
+                autoComplete="email"
+                placeholder=" "
+                required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+              <label htmlFor={`${ids}-email`}>{t('login.email')}</label>
+              <span className="login-field-line" aria-hidden="true" />
+            </div>
 
-        <p className="login-note">
+            <div className="login-field login-enter" style={step(4)}>
+              <input
+                id={`${ids}-password`}
+                type={reveal ? 'text' : 'password'}
+                name="password"
+                autoComplete="current-password"
+                placeholder=" "
+                required
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+              <label htmlFor={`${ids}-password`}>{t('login.password')}</label>
+              <span className="login-field-line" aria-hidden="true" />
+              <button
+                type="button"
+                className="login-reveal"
+                aria-label={reveal ? t('login.hidePassword') : t('login.showPassword')}
+                onClick={() => setReveal((shown) => !shown)}
+              >
+                {reveal ? t('login.hide') : t('login.show')}
+              </button>
+            </div>
+
+            {error && (
+              <p className="login-error" role="alert">
+                {error}
+              </p>
+            )}
+
+            <button
+              className="login-submit login-enter"
+              style={step(4.5)}
+              type="submit"
+              disabled={submitting || succeeded}
+            >
+              <span>{submitting ? t('login.submitting') : t('login.submit')}</span>
+              <svg className="login-submit-arrow" viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M3 10h13M11 4.5 16.5 10 11 15.5" />
+              </svg>
+            </button>
+          </form>
+        </div>
+
+        <p className="login-note login-enter" style={step(5.5)}>
           {tx('login.note', { command: <code>helios bootstrap</code> })}
         </p>
-      </form>
+      </div>
+
+      {/* A caption for the picture, the way a plate in an atlas has one. It
+          says nothing a screen reader user is missing. */}
+      <p className="login-meta login-enter" style={step(6)} aria-hidden="true">
+        {t('login.meta')}
+      </p>
     </main>
   )
 }

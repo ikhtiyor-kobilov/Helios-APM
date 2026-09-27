@@ -1,37 +1,37 @@
 import { useEffect, useRef, useState } from 'react'
-import type { RefObject } from 'react'
+import type { CSSProperties } from 'react'
 
-import { eclipsePalette } from './palette'
-import { SUCCESS_MS, type EclipsePhase } from './phase'
-import type { EclipseScene, Moon } from './scene'
-import './eclipse.css'
+import { sunFor, type Sun } from './geometry'
+import { solarPalette } from './palette'
+import { SUCCESS_MS, type SolarPhase } from './phase'
+import type { SolarScene } from './scene'
+import './solar.css'
 
 /*
- * The eclipse behind the login card: the card is the moon, and a corona of
- * spans falling into the sun burns round it.
+ * The sun behind the login form: the burning limb of a star much larger than
+ * the window, rising from its right edge (or hanging over the top of a
+ * phone), with coronal loops standing on its horizon.
  *
  * It is decoration, and it is built so that nothing about signing in depends
- * on it. The form sits over it as ordinary HTML — password managers, screen
- * readers and autofill see exactly what they saw before — and the backdrop
- * degrades in steps rather than failing:
+ * on it. The form sits beside it as ordinary HTML — password managers,
+ * screen readers and autofill see exactly what they would without it — and
+ * the backdrop degrades in steps rather than failing:
  *
  *   live   three.js scene, animated
  *   live   three.js scene, one still frame     (prefers-reduced-motion)
- *   still  CSS corona drawn from the tokens     (no WebGL2, no tokens, lost GPU)
+ *   still  CSS sun drawn from the tokens       (no WebGL2, no tokens, lost GPU)
  *
- * The CSS corona is always underneath, so the page never flashes empty while
+ * The CSS sun is always underneath, so the page never flashes empty while
  * the three.js chunk downloads; the canvas fades in over it once it draws.
  */
 
 type Mode = 'still' | 'starting' | 'live'
 
 interface Props {
-  phase: EclipsePhase
+  phase: SolarPhase
   /** Incremented once per keystroke. A counter rather than a callback, so the
    *  parent stays declarative and never holds the scene. */
   pulse: number
-  /** The element the moon sits behind — the login card. */
-  moonRef: RefObject<HTMLElement | null>
   /** Called once the success sequence has played (or at once, when there is
    *  none to play). The parent navigates here. */
   onSettled: () => void
@@ -45,24 +45,25 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 }
 
-/** The moon for a card: centred on it, large enough to clear its corners, and
- *  never so large on a phone that the corona is pushed off the screen. */
-export function moonFor(rect: Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>, vw: number, vh: number): Moon | null {
-  if (rect.width <= 0 || rect.height <= 0) return null
-  const halfDiagonal = Math.hypot(rect.width, rect.height) / 2
-  return {
-    x: rect.left + rect.width / 2,
-    y: rect.top + rect.height / 2,
-    r: Math.min(halfDiagonal * 1.08, Math.min(vw, vh) * 0.62),
-  }
+/** The CSS sun is placed by custom properties from the same sunFor() the
+ *  shader uses: one rule, so the two cannot drift apart. */
+function useSun(): Sun {
+  const [sun, setSun] = useState(() => sunFor(window.innerWidth, window.innerHeight))
+  useEffect(() => {
+    const onResize = () => setSun(sunFor(window.innerWidth, window.innerHeight))
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+  return sun
 }
 
-export function EclipseBackdrop({ phase, pulse, moonRef, onSettled }: Props) {
+export function SolarBackdrop({ phase, pulse, onSettled }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const sceneRef = useRef<EclipseScene | null>(null)
+  const sceneRef = useRef<SolarScene | null>(null)
   const [mode, setMode] = useState<Mode>(() => (hasWebGL2() ? 'starting' : 'still'))
   // Read once: a preference flipped mid-sign-in is not worth a restart.
   const [motion] = useState(() => !prefersReducedMotion())
+  const sun = useSun()
 
   const phaseRef = useRef(phase)
   const settledRef = useRef(onSettled)
@@ -73,22 +74,22 @@ export function EclipseBackdrop({ phase, pulse, moonRef, onSettled }: Props) {
   // Start the scene. Once, on mount: everything later is a message to it.
   useEffect(() => {
     if (!hasWebGL2()) return
-    const palette = eclipsePalette()
+    const palette = solarPalette()
     if (!palette) {
       setMode('still')
       return
     }
     let cancelled = false
-    let scene: EclipseScene | null = null
+    let scene: SolarScene | null = null
     const stop = () => {
       scene?.dispose()
       scene = null
       sceneRef.current = null
     }
     import('./scene')
-      .then(({ createEclipseScene }) => {
+      .then(({ createSolarScene }) => {
         if (cancelled || !canvasRef.current) return
-        scene = createEclipseScene(canvasRef.current, palette, {
+        scene = createSolarScene(canvasRef.current, palette, {
           animate: motion,
           onLost: () => {
             stop()
@@ -100,7 +101,7 @@ export function EclipseBackdrop({ phase, pulse, moonRef, onSettled }: Props) {
         setMode('live')
       })
       // A failed chunk download and a refused WebGL context end the same way:
-      // the CSS corona that is already on screen stays there.
+      // the CSS sun that is already on screen stays there.
       .catch(() => {
         if (!cancelled) setMode('still')
       })
@@ -118,28 +119,6 @@ export function EclipseBackdrop({ phase, pulse, moonRef, onSettled }: Props) {
   useEffect(() => {
     if (pulse > 0) sceneRef.current?.pulse()
   }, [pulse])
-
-  // Keep the moon behind the card. The card changes height when an error
-  // appears and moves when a short window scrolls, so both are watched.
-  useEffect(() => {
-    if (mode !== 'live') return
-    const card = moonRef.current
-    const measure = () => {
-      if (!card) return
-      const moon = moonFor(card.getBoundingClientRect(), window.innerWidth, window.innerHeight)
-      if (moon) sceneRef.current?.setMoon(moon)
-    }
-    measure()
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
-    if (card) observer?.observe(card)
-    window.addEventListener('resize', measure)
-    window.addEventListener('scroll', measure, { passive: true })
-    return () => {
-      observer?.disconnect()
-      window.removeEventListener('resize', measure)
-      window.removeEventListener('scroll', measure)
-    }
-  }, [mode, moonRef])
 
   // Parallax from a mouse only: on touch, the "pointer" is a finger that has
   // just tapped a field, and a sky lurching towards it is noise.
@@ -168,10 +147,16 @@ export function EclipseBackdrop({ phase, pulse, moonRef, onSettled }: Props) {
     return () => clearTimeout(timer)
   }, [phase, mode, motion])
 
+  const place = {
+    '--sun-x': `${sun.x}px`,
+    '--sun-y': `${sun.y}px`,
+    '--sun-r': `${sun.r}px`,
+  } as CSSProperties
+
   return (
-    <div className="eclipse" data-mode={mode} aria-hidden="true">
-      <div className="eclipse-still" />
-      {mode !== 'still' && <canvas ref={canvasRef} className="eclipse-canvas" />}
+    <div className="solar" data-mode={mode} aria-hidden="true" style={place}>
+      <div className="solar-still" />
+      {mode !== 'still' && <canvas ref={canvasRef} className="solar-canvas" />}
     </div>
   )
 }

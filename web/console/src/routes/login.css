@@ -1,127 +1,505 @@
 /* The login screen is the one page with no shell around it, so it carries its
-   own layout rather than borrowing the grid it is not inside. */
+   own layout rather than borrowing the grid it is not inside.
+
+   It is also the one page that is a first impression, so it is set in its own
+   type (--font-display / --font-ui / --font-label, see tokens.css) and its
+   controls are drawn here rather than by the element rules in global.css:
+   those are built for a filter bar used a hundred times a shift, this form
+   for being typed into once. Colour still comes only from the tokens. */
 
 .login {
-  /* isolation gives the eclipse (z-index -1) a stacking context to sit at the
+  /* isolation gives the sun (z-index -1) a stacking context to sit at the
      bottom of, instead of falling behind the page's own ground. */
   position: relative;
   isolation: isolate;
   min-height: 100vh;
-  display: grid;
-  place-items: center;
-  padding: var(--sp-6) var(--sp-4);
+  min-height: 100dvh;
+  padding: clamp(24px, 4.5vh, 56px) clamp(24px, 7vw, 112px);
   background: var(--bg-void);
+  color: var(--fg);
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
 }
 
-/* The card is the moon's face: dark glass over the eclipse, so the corona
-   reads through its edge without a single word under it losing contrast. */
-.login-card {
-  width: min(24rem, 100%);
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-4);
-  padding: var(--sp-6);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--bg-panel) 78%, transparent);
-  backdrop-filter: blur(14px) saturate(1.2);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--solar-500) 8%, transparent),
-    0 1.5rem 4rem -1rem var(--bg-void);
+/* One column down the dark half: the brand at the top, the words and the
+   form in the middle, the small print at the foot. No card — the page is the
+   surface, and a box on it would put the form back in a dialog. */
+.login-column {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 40px;
+  width: min(27rem, 100%);
+  min-height: calc(100dvh - 2 * clamp(24px, 4.5vh, 56px));
   transition:
-    opacity 420ms ease,
-    transform 420ms ease,
-    filter 420ms ease;
+    opacity 480ms var(--ease),
+    transform 480ms var(--ease),
+    filter 480ms var(--ease);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .login-card {
-    --login-rise: login-rise 700ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
-    animation: var(--login-rise);
-  }
-
-  /* A refusal shakes the card once — the same "no" a desktop login gives. The
-     phase leaves 'error' while the next attempt is in flight, so a second
-     refusal shakes again. The rise stays first in the list: animations are
-     matched by name, so keeping it there stops it replaying on every retry. */
-  .login[data-phase='error'] .login-card {
-    animation:
-      var(--login-rise),
-      login-shake 420ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+/* Landscape: the sun's limb is at 55vw at its nearest (sunFor in
+   geometry.ts), and its loops stand a little proud of that. The column stops
+   well short of them, so on a small laptop no loop is drawn through a field. */
+@media (min-aspect-ratio: 9 / 10) {
+  .login-column {
+    width: min(27rem, 100%, calc(47vw - clamp(24px, 7vw, 112px)));
   }
 }
 
-/* On success the card steps back so the diamond ring is what is seen. Not
-   motion-gated: under reduced motion the navigation is immediate anyway. */
-.login[data-phase='success'] .login-card {
-  opacity: 0;
-  transform: scale(0.97);
-  filter: blur(4px);
-}
-
-@keyframes login-rise {
-  from {
-    opacity: 0;
-    transform: translateY(0.75rem) scale(0.985);
+/* A short window keeps the whole form on one screen: the rhythm tightens
+   before anything has to scroll. */
+@media (max-height: 720px) {
+  .login {
+    padding-block: 20px;
+  }
+  .login-column {
+    gap: 16px;
+    min-height: calc(100dvh - 40px);
+  }
+  .login-field input {
+    padding-block: 7px 8px;
+  }
+  .login-field label {
+    top: 25px;
+  }
+  .login-submit {
+    height: 50px;
+    margin-top: 2px;
+  }
+  .login-eyebrow {
+    margin-bottom: 14px;
+  }
+  .login-headline {
+    margin-bottom: 26px;
+    font-size: clamp(2.3rem, 4.6vw, 3.6rem);
+  }
+  .login-form {
+    gap: 18px;
   }
 }
 
-@keyframes login-shake {
-  20%,
-  60% {
-    transform: translateX(-6px);
+/* Portrait: the sun hangs over the top fifth (sunFor in geometry.ts), so
+   the column starts below its horizon. */
+@media (max-aspect-ratio: 9 / 10) {
+  .login {
+    padding-top: calc(20vh + 24px);
   }
-  40%,
-  80% {
-    transform: translateX(6px);
+  .login-column {
+    min-height: calc(80dvh - 24px - clamp(24px, 4.5vh, 56px));
   }
 }
 
 .login-brand {
   display: flex;
   align-items: center;
-  gap: var(--sp-2);
-  margin-bottom: var(--sp-1);
+  gap: 10px;
 }
 
-.login-title {
-  margin: 0 0 var(--sp-1);
-  font-size: var(--text-lg);
-  font-weight: 600;
+.login-brand .brand-name {
+  font-family: var(--font-label);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.32em;
 }
 
-.login-field {
+.login-body {
+  align-self: center;
+}
+
+/* A short rule in the sun's colour, then the label: the one warm mark on
+   the dark side, and the thread the eye follows from the horizon. */
+.login-eyebrow {
   display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-  font-size: var(--text-sm);
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 22px;
+  font-family: var(--font-label);
+  font-size: 11px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
   color: var(--fg-muted);
 }
 
-/* Taller and larger than a filter-bar control: this is the one form on the
-   page and it is typed into once, not adjusted repeatedly. Everything else
-   about it — the border, the ground, the focus ring — comes from the element
-   rules in styles/global.css. */
+.login-eyebrow::before {
+  content: '';
+  width: 28px;
+  height: 1px;
+  background: var(--solar-300);
+}
+
+.login-headline {
+  margin: 0 0 48px;
+  font-family: var(--font-display);
+  font-size: clamp(2.6rem, 5.4vw, 4.9rem);
+  font-weight: 400;
+  line-height: 0.98;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+/* Each line is a window its words rise into. The padding keeps descenders
+   and the italic's overhang inside the mask. */
+.login-line {
+  display: block;
+  overflow: hidden;
+  padding: 0 0.08em 0.1em 0;
+}
+
+.login-line > span {
+  display: block;
+}
+
+/* The second line turns: italic, and the pale gold of the sun's core. */
+.login-line:last-child:not(:first-child) {
+  font-style: italic;
+  color: var(--solar-100);
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+/* --- fields ----------------------------------------------------------------
+   A line, not a box. The label lies where the text will go and lifts off
+   when the field is focused or filled; the line lights from the left. */
+
+.login-field {
+  position: relative;
+  padding-top: 18px;
+}
+
 .login-field input {
-  min-height: 34px;
-  font-size: var(--text-base);
+  display: block;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 10px 0 11px;
+  border: 0;
+  border-bottom: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  appearance: none;
+  font-family: var(--font-ui);
+  font-size: 17px;
+  font-weight: 400;
+  letter-spacing: 0.005em;
+  color: var(--fg);
+  caret-color: var(--solar-300);
+  transition: border-color 240ms var(--ease);
+}
+
+.login-field input:hover {
+  border-bottom-color: var(--line-bright);
+}
+
+.login-field input[type='password'] {
+  letter-spacing: 0.18em;
+}
+
+/* Room for the show/hide control, on the password field only. */
+.login-field:has(.login-reveal) input {
+  padding-right: 88px;
+}
+
+.login-field label {
+  position: absolute;
+  left: 0;
+  top: 28px;
+  font-size: 17px;
+  color: var(--fg-muted);
+  pointer-events: none;
+  transform-origin: left top;
+  transition:
+    transform 380ms var(--ease),
+    color 380ms var(--ease),
+    letter-spacing 380ms var(--ease);
+}
+
+.login-field input:focus + label,
+.login-field input:not(:placeholder-shown) + label,
+.login-field input:autofill + label,
+.login-field input:-webkit-autofill + label {
+  transform: translateY(-26px) scale(0.72);
+  letter-spacing: 0.04em;
+  color: var(--fg-faint);
+}
+
+.login-field input:focus + label {
+  color: var(--solar-300);
+}
+
+.login-field-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, var(--solar-100), var(--solar-500) 60%, var(--solar-700));
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 650ms var(--ease);
+}
+
+/* The lit line is the focus indicator: two pixels of the brand's gold across
+   the whole field, which is more than a browser ring shows. */
+.login-field input:focus ~ .login-field-line {
+  transform: scaleX(1);
+  height: 2px;
+}
+
+/* global.css rings a focused invalid field with a glow. Its selector keeps
+   :user-invalid:focus-visible outside its :where(), so it weighs (0,2,0) and
+   beats the plain rule above; this matches it. The line is this form's
+   indicator, invalid or not: here it only turns the error colour. */
+.login-field input:user-invalid,
+.login-field input:focus-visible {
+  box-shadow: none;
+  outline: none;
+}
+
+.login-field input:user-invalid {
+  border-bottom-color: color-mix(in srgb, var(--error) 60%, transparent);
+}
+
+.login-field input:user-invalid ~ .login-field-line {
+  background: var(--error);
+}
+
+/* A refusal marks both fields, quietly: the message says which is wrong. */
+.login-form[data-invalid] .login-field input {
+  border-bottom-color: color-mix(in srgb, var(--error) 60%, transparent);
+}
+
+/* Autofill paints its own pale background and dark text over any field it
+   fills. The inset shadow covers the one; the text-fill colour, the other.
+   The transition stops Chrome's paint from ever arriving at all. */
+.login-field input:-webkit-autofill,
+.login-field input:autofill {
+  -webkit-text-fill-color: var(--fg);
+  caret-color: var(--solar-300);
+  box-shadow: 0 0 0 100px var(--bg-void) inset;
+  transition:
+    background-color 600000s 0s,
+    color 600000s 0s;
+}
+
+.login-reveal {
+  position: absolute;
+  right: 0;
+  bottom: 9px;
+  padding: 6px 0 6px 12px;
+  font-family: var(--font-label);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--fg-faint);
+  transition: color 200ms var(--ease);
+}
+
+.login-reveal:hover,
+.login-reveal:focus-visible {
+  color: var(--solar-300);
 }
 
 /* role="alert" already announces this; the colour is for everyone else. */
 .login-error {
-  margin: 0;
-  padding: var(--sp-2) var(--sp-3);
-  border-radius: var(--radius-sm);
-  background: var(--error-glow);
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: -8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
   color: var(--error);
-  font-size: var(--text-sm);
+}
+
+.login-error::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  transform: translateY(-1px);
+}
+
+/* --- the button --------------------------------------------------------------
+   A pill outlined in gold that fills with the sun from below on hover, and
+   runs a thin light along its foot while the server decides. */
+
+.login-submit {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 58px;
+  margin-top: 10px;
+  padding: 0 24px 0 28px;
+  border: 1px solid color-mix(in srgb, var(--solar-300) 55%, transparent);
+  border-radius: 999px;
+  font-family: var(--font-ui);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--solar-100);
+  transition:
+    color 450ms var(--ease),
+    border-color 450ms var(--ease);
+}
+
+.login-submit::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: linear-gradient(100deg, var(--solar-100), var(--solar-300) 45%, var(--solar-500));
+  transform: translateY(101%);
+  transition: transform 550ms cubic-bezier(0.7, 0, 0.2, 1);
+}
+
+.login-submit:hover:not(:disabled),
+.login-submit:focus-visible {
+  color: var(--bg-void);
+  border-color: var(--solar-300);
+}
+
+.login-submit:hover:not(:disabled)::before,
+.login-submit:focus-visible::before {
+  transform: translateY(0);
+}
+
+.login-submit:focus-visible {
+  outline: 2px solid var(--solar-300);
+  outline-offset: 4px;
+}
+
+.login-submit-arrow {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 450ms var(--ease);
+}
+
+.login-submit:hover:not(:disabled) .login-submit-arrow {
+  transform: translateX(4px);
+}
+
+.login-submit:disabled {
+  cursor: progress;
+}
+
+.login[data-phase='submitting'] .login-submit::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 40%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--solar-100), transparent);
+  animation: login-wait 1.1s var(--ease) infinite;
+}
+
+@keyframes login-wait {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
 }
 
 .login-note {
-  margin: var(--sp-1) 0 0;
-  font-size: var(--text-xs);
-  line-height: 1.45;
+  margin: 0;
+  max-width: 36ch;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--fg-faint);
+}
+
+.login-note code {
+  font-family: var(--font-label);
+  font-size: 11px;
   color: var(--fg-muted);
+}
+
+/* The plate's caption, engraved into the surface in the bottom-right corner:
+   dark text on burning gold. Only where the sun is behind it — on a phone
+   that corner is empty sky, and the caption goes. */
+.login-meta {
+  position: fixed;
+  right: clamp(24px, 4vw, 56px);
+  bottom: clamp(24px, 4.5vh, 56px);
+  margin: 0;
+  font-family: var(--font-label);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--bg-void) 72%, transparent);
+  transition:
+    opacity 480ms var(--ease),
+    transform 480ms var(--ease),
+    filter 480ms var(--ease);
+}
+
+@media (max-aspect-ratio: 9 / 10) {
+  .login-meta {
+    display: none;
+  }
+}
+
+/* --- entrance, success ----------------------------------------------------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Everything arrives top to bottom while the sun rises, a beat apart
+     (--step, set per element in Login.tsx). `backwards` holds the first
+     frame through the delay, so nothing is seen before its turn. */
+  .login-enter {
+    animation: login-enter 900ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+    animation-delay: calc(250ms + var(--step, 0) * 110ms);
+  }
+
+  .login-line > span {
+    animation: login-line 1100ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+    animation-delay: calc(250ms + var(--step, 0) * 110ms);
+  }
+
+  .login-error {
+    animation: login-enter 420ms var(--ease);
+  }
+}
+
+@keyframes login-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes login-line {
+  from {
+    transform: translateY(108%);
+  }
+}
+
+/* On success the words step back so the dive is what is seen. Not motion-
+   gated: under reduced motion the navigation is immediate anyway. */
+.login[data-phase='success'] .login-column,
+.login[data-phase='success'] .login-meta {
+  opacity: 0;
+  transform: translateX(-12px);
+  filter: blur(6px);
 }
 
 .auth-pending {

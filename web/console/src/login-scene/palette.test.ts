@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { ECLIPSE_TOKENS, eclipsePalette, parseHex } from './palette'
+import { SOLAR_TOKENS, solarPalette, parseHex } from './palette'
 
 describe('parseHex', () => {
   it('reads the long and the short form into 0..1 channels', () => {
@@ -16,27 +16,27 @@ describe('parseHex', () => {
   })
 })
 
-describe('eclipsePalette', () => {
+describe('solarPalette', () => {
   const root = document.documentElement
 
   afterEach(() => {
-    for (const name of Object.values(ECLIPSE_TOKENS)) root.style.removeProperty(name)
+    for (const name of Object.values(SOLAR_TOKENS)) root.style.removeProperty(name)
   })
 
   it('takes every colour from the tokens', () => {
-    for (const name of Object.values(ECLIPSE_TOKENS)) root.style.setProperty(name, '#000000')
-    root.style.setProperty(ECLIPSE_TOKENS.core, '#ffffff')
+    for (const name of Object.values(SOLAR_TOKENS)) root.style.setProperty(name, '#000000')
+    root.style.setProperty(SOLAR_TOKENS.core, '#ffffff')
 
-    const palette = eclipsePalette()
+    const palette = solarPalette()
     expect(palette).not.toBeNull()
     expect(palette!.core).toEqual([1, 1, 1])
     expect(palette!.void).toEqual([0, 0, 0])
   })
 
   it('gives up when a token is missing, so the page falls back instead of inventing one', () => {
-    for (const name of Object.values(ECLIPSE_TOKENS)) root.style.setProperty(name, '#000000')
-    root.style.removeProperty(ECLIPSE_TOKENS.span)
+    for (const name of Object.values(SOLAR_TOKENS)) root.style.setProperty(name, '#000000')
+    root.style.removeProperty(SOLAR_TOKENS.limb)
 
-    expect(eclipsePalette()).toBeNull()
+    expect(solarPalette()).toBeNull()
   })
 })

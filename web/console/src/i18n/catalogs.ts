@@ -265,6 +265,13 @@ const en: Catalog = {
 
   /* --- the way in: sign-in, a wrong address, the service list, the trace list --- */
   'login.title': 'Sign in',
+  'login.eyebrow': 'Observability console',
+  'login.headline': 'Every signal,\nin one light.',
+  'login.meta': 'Photosphere · 5 772 K',
+  'login.show': 'Show',
+  'login.hide': 'Hide',
+  'login.showPassword': 'Show password',
+  'login.hidePassword': 'Hide password',
   'login.email': 'Email',
   'login.password': 'Password',
   'login.submit': 'Sign in',
@@ -2024,6 +2031,13 @@ const uz: Catalog = {
 
   /* --- the way in: sign-in, a wrong address, the service list, the trace list --- */
   'login.title': 'Kirish',
+  'login.eyebrow': 'Observability konsoli',
+  'login.headline': 'Har bir signal —\nbir nurda.',
+  'login.meta': 'Fotosfera · 5 772 K',
+  'login.show': 'Ko‘rsatish',
+  'login.hide': 'Yashirish',
+  'login.showPassword': 'Parolni ko‘rsatish',
+  'login.hidePassword': 'Parolni yashirish',
   'login.email': 'Email',
   'login.password': 'Parol',
   'login.submit': 'Kirish',
@@ -3788,6 +3802,13 @@ const ru: Catalog = {
 
   /* --- the way in: sign-in, a wrong address, the service list, the trace list --- */
   'login.title': 'Вход',
+  'login.eyebrow': 'Консоль наблюдаемости',
+  'login.headline': 'Каждый сигнал —\nв одном свете.',
+  'login.meta': 'Фотосфера · 5 772 K',
+  'login.show': 'Показать',
+  'login.hide': 'Скрыть',
+  'login.showPassword': 'Показать пароль',
+  'login.hidePassword': 'Скрыть пароль',
   'login.email': 'Эл. почта',
   'login.password': 'Пароль',
   'login.submit': 'Войти',

@@ -1,0 +1,62 @@
+/* The login sun. Everything here is behind the form and ignores the pointer;
+   see SolarBackdrop.tsx for how it degrades. */
+
+.solar {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--bg-void);
+  overflow: hidden;
+}
+
+/* The CSS sun: what somebody without WebGL sees, and what everybody sees for
+   the moment the three.js chunk takes to arrive. Placed by --sun-x/-y/-r,
+   which the component sets from the same sunFor() the shader uses, so the
+   crossfade does not jump. A limb, a thin bright rim and a glow — the shader's
+   picture with the life taken out, not a different picture. */
+.solar-still {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      circle var(--sun-r) at var(--sun-x) var(--sun-y),
+      var(--solar-300) 0%,
+      var(--solar-500) 82%,
+      color-mix(in srgb, var(--solar-700) 75%, var(--sky-dusk)) 98%,
+      var(--solar-100) 99.75%,
+      transparent 100%
+    ),
+    radial-gradient(
+      circle calc(var(--sun-r) * 1.45) at var(--sun-x) var(--sun-y),
+      var(--solar-glow) 68%,
+      transparent 100%
+    ),
+    var(--bg-void);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .solar-still {
+    animation: solar-rise 1.8s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+}
+
+@keyframes solar-rise {
+  from {
+    opacity: 0;
+  }
+}
+
+.solar-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0;
+  transition: opacity 900ms ease;
+}
+
+.solar[data-mode='live'] .solar-canvas {
+  opacity: 1;
+}
