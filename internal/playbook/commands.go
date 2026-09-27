@@ -117,6 +117,47 @@ func dbPoolCommands(s Signals, target Target) []Command {
 	return commands
 }
 
+// planCommand asks for the plan of the statement that moved, when it is known.
+//
+// The statement arrives with its literals collapsed to ?, which no server
+// will plan. Numbered as $1, $2… it is exactly what GENERIC_PLAN (PostgreSQL
+// 16 and later) accepts, and GENERIC_PLAN plans without executing, so unlike
+// ANALYZE it is safe on a primary. Without a statement it stays the template.
+func planCommand(s Signals) Command {
+	if s.Statement == "" {
+		return Command{
+			Label:       "Plan for the slow statement",
+			Platform:    PlatformPostgres,
+			Command:     "EXPLAIN (ANALYZE, BUFFERS) <the statement>;",
+			Safety:      SafetyCaution,
+			Explanation: "ANALYZE executes the statement, so run it against a read replica or a statement you know is read-only",
+		}
+	}
+	return Command{
+		Label:    "Plan for the slow statement",
+		Platform: PlatformPostgres,
+		Command:  "EXPLAIN (GENERIC_PLAN)\n" + numberPlaceholders(s.Statement) + ";",
+		Safety:   SafetySafe,
+		Explanation: "PostgreSQL 16 and later; plans without running it. On an older server, put the values " +
+			"from a sample trace back and run EXPLAIN (ANALYZE, BUFFERS) on a replica",
+	}
+}
+
+// numberPlaceholders turns each ? into $1, $2… in order.
+func numberPlaceholders(statement string) string {
+	var b strings.Builder
+	n := 0
+	for _, r := range statement {
+		if r == '?' {
+			n++
+			fmt.Fprintf(&b, "$%d", n)
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return strings.TrimSuffix(strings.TrimSpace(b.String()), ";")
+}
+
 func slowQueryCommands(s Signals, target Target) []Command {
 	return []Command{
 		{
@@ -128,13 +169,7 @@ func slowQueryCommands(s Signals, target Target) []Command {
 			Safety:      SafetySafe,
 			Explanation: "requires pg_stat_statements; the top row is usually the whole regression",
 		},
-		{
-			Label:       "Plan for the slow statement",
-			Platform:    PlatformPostgres,
-			Command:     "EXPLAIN (ANALYZE, BUFFERS) <the statement>;",
-			Safety:      SafetyCaution,
-			Explanation: "ANALYZE executes the statement, so run it against a read replica or a statement you know is read-only",
-		},
+		planCommand(s),
 		{
 			Label:    "Table statistics and last analyze",
 			Platform: PlatformPostgres,

@@ -49,6 +49,22 @@ func TestScenarioSlowStatementWithoutErrors(t *testing.T) {
 	if !hasPlaybook(result, playbook.SlowQuery) {
 		t.Errorf("playbook %s did not match; got %v", playbook.SlowQuery, playbookIDs(result))
 	}
+
+	// The answer names the statement, not only the database.
+	if !strings.Contains(result.RootCause.Summary, slowLookup().Statement) {
+		t.Errorf("root cause summary %q does not name the statement", result.RootCause.Summary)
+	}
+	plan := ""
+	for _, book := range result.Playbooks {
+		for _, c := range book.Commands {
+			if c.Label == "Plan for the slow statement" {
+				plan = c.Command
+			}
+		}
+	}
+	if !strings.Contains(plan, "WHERE order_id = $1") {
+		t.Errorf("plan command = %q, want it written for the statement", plan)
+	}
 }
 
 // The window the statements are compared against is the detectors' baseline,
