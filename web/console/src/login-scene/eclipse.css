@@ -1,0 +1,56 @@
+/* The login eclipse. Everything here is behind the form and ignores the
+   pointer; see EclipseBackdrop.tsx for how it degrades. */
+
+.eclipse {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--bg-void);
+}
+
+/* The CSS corona: what somebody without WebGL sees, and what everybody sees
+   for the moment the three.js chunk takes to arrive. Sized by the same rule
+   as the shader's moon (moonFor) so the crossfade does not jump: about the
+   card's half-diagonal, capped on a phone. */
+.eclipse-still {
+  --moon: min(19.5rem, 62vmin);
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      circle at 50% 50%,
+      var(--bg-void) 0 var(--moon),
+      var(--solar-100) calc(var(--moon) + 1px),
+      var(--solar-500) calc(var(--moon) + 0.5rem),
+      var(--solar-glow) calc(var(--moon) + 4rem),
+      transparent calc(var(--moon) * 1.9)
+    ),
+    radial-gradient(circle at 50% 50%, var(--bg-base), var(--bg-void) 75%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .eclipse-still {
+    animation: eclipse-breathe 7s ease-in-out infinite;
+  }
+}
+
+@keyframes eclipse-breathe {
+  50% {
+    transform: scale(1.025);
+  }
+}
+
+.eclipse-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0;
+  transition: opacity 900ms ease;
+}
+
+.eclipse[data-mode='live'] .eclipse-canvas {
+  opacity: 1;
+}
