@@ -206,6 +206,7 @@ var registry = []rule{
 	},
 	{
 		id:        HTTP5xxSpike,
+		symptom:   true,
 		title:     "HTTP 5xx spike",
 		condition: "the share of 5xx responses is far above baseline",
 		match: func(s Signals) ([]string, int) {
@@ -262,6 +263,7 @@ var registry = []rule{
 	},
 	{
 		id:        HighP99Latency,
+		symptom:   true,
 		title:     "High tail latency",
 		condition: "p99 far above baseline while the median is not",
 		match: func(s Signals) ([]string, int) {
