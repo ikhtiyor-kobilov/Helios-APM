@@ -673,6 +673,25 @@ It is not the whole story: it proves the archives restore and are complete, not
 that `make restore` puts them back under the names the binaries read. That is
 one `DROP`/`RESTORE` apart, and it is what the drill below covers.
 
+### On a schedule, and without make
+
+```bash
+scripts/backup-rotate.sh                     # into HELIOS_BACKUP_DIR from .env
+scripts/backup-rotate.sh /d/helios-backups   # or anywhere else
+```
+
+Takes a backup, runs the verify above on it at once, and then keeps the newest
+`HELIOS_BACKUP_KEEP` (7 by default), deleting only directories named like a
+backup stamp and only after the new one has passed. It reads `.env` itself, so
+it needs neither make nor an exported credential, which is what a scheduler
+wants. On Windows, point it at a drive other than the one Docker's volumes live
+on and register it once:
+
+```powershell
+schtasks /Create /SC DAILY /ST 03:00 /TN "Helios backup" `
+  /TR "\"C:\Program Files\Git\bin\bash.exe\" -lc 'cd /c/path/to/Helios-APM && scripts/backup-rotate.sh /d/helios-backups'"
+```
+
 ### Restoring
 
 ```bash
