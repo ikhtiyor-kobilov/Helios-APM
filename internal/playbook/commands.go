@@ -143,17 +143,42 @@ func planCommand(s Signals) Command {
 	}
 }
 
-// numberPlaceholders turns each ? into $1, $2… in order.
+// numberPlaceholders writes a statement's placeholders the way PostgreSQL
+// numbers them. The shape arrives with ? for each collapsed literal, and the
+// driver's own placeholders survive the collapsing: JDBC's ?, psycopg's %s
+// and %(name)s — the same name is the same parameter — and $n already. %% is
+// psycopg's literal percent sign. It works byte by byte: every character it
+// looks for is ASCII, and the rest is copied through untouched.
 func numberPlaceholders(statement string) string {
 	var b strings.Builder
 	n := 0
-	for _, r := range statement {
-		if r == '?' {
-			n++
-			fmt.Fprintf(&b, "$%d", n)
-			continue
+	named := map[string]int{}
+	next := func() int { n++; return n }
+	for i := 0; i < len(statement); i++ {
+		c := statement[i]
+		rest := statement[i:]
+		switch {
+		case c == '?':
+			fmt.Fprintf(&b, "$%d", next())
+		case strings.HasPrefix(rest, "%%"):
+			b.WriteByte('%')
+			i++
+		case strings.HasPrefix(rest, "%s"):
+			fmt.Fprintf(&b, "$%d", next())
+			i++
+		case strings.HasPrefix(rest, "%(") && strings.Contains(rest, ")s"):
+			end := strings.Index(rest, ")s")
+			name := rest[2:end]
+			k, ok := named[name]
+			if !ok {
+				k = next()
+				named[name] = k
+			}
+			fmt.Fprintf(&b, "$%d", k)
+			i += end + 1
+		default:
+			b.WriteByte(c)
 		}
-		b.WriteRune(r)
 	}
 	return strings.TrimSuffix(strings.TrimSpace(b.String()), ";")
 }

@@ -446,3 +446,21 @@ func playbookOrder(books []Playbook) []string {
 	}
 	return out
 }
+
+// Drivers write their own placeholders into db.statement: psycopg's %s and
+// %(name)s, JDBC's ?, and PostgreSQL's own $1. Each becomes $n; a statement
+// already numbered is left as it is, and %% is a literal percent sign.
+func TestNumberPlaceholdersReadsEveryDriversStyle(t *testing.T) {
+	cases := map[string]string{
+		"SELECT * FROM t WHERE a = ? AND b = ?":             "SELECT * FROM t WHERE a = $1 AND b = $2",
+		"SELECT * FROM t WHERE a = %s AND b = %s":           "SELECT * FROM t WHERE a = $1 AND b = $2",
+		"SELECT * FROM t WHERE a = %(sku)s AND b = %(sku)s": "SELECT * FROM t WHERE a = $1 AND b = $1",
+		"SELECT * FROM t WHERE a = $1 AND b = $2":           "SELECT * FROM t WHERE a = $1 AND b = $2",
+		"SELECT * FROM t WHERE a LIKE 'x%%' AND b = %s;":    "SELECT * FROM t WHERE a LIKE 'x%' AND b = $1",
+	}
+	for in, want := range cases {
+		if got := numberPlaceholders(in); got != want {
+			t.Errorf("numberPlaceholders(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
