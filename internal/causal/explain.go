@@ -61,9 +61,17 @@ func Explain(in ExplainInput) model.Explanation {
 	// 1 and 2: what measurably changed, worst first. This is what the question
 	// is actually asking.
 	if in.DNA != nil {
+		said := map[[2]float64]bool{}
 		for _, m := range changedMeasures(in.DNA) {
+			// When every dependency is a database, "dependency latency" and
+			// "database latency" are one number under two names.
+			if key := [2]float64{m.Baseline, m.Current}; said[key] {
+				continue
+			} else {
+				said[key] = true
+			}
 			reasons = append(reasons, fmt.Sprintf("%s changed from %s to %s%s.",
-				m.Name, formatValue(m.Baseline), formatValue(m.Current), ratioSuffix(m)))
+				m.Name, formatMeasure(m.Baseline, m.Unit), formatMeasure(m.Current, m.Unit), ratioSuffix(m)))
 			if len(reasons) == 2 {
 				break
 			}
@@ -144,6 +152,15 @@ func departure(m model.DNAMeasure) float64 {
 		return -d
 	}
 	return d
+}
+
+// formatMeasure writes a value in its unit where the unit is one a person
+// reads differently: 350000000 nanoseconds is 350ms.
+func formatMeasure(v float64, unit string) string {
+	if unit == "ns" && v >= 0 {
+		return formatNS(uint64(v))
+	}
+	return formatValue(v)
 }
 
 func ratioSuffix(m model.DNAMeasure) string {
