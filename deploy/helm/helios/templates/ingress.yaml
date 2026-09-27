@@ -1,0 +1,55 @@
+{{- if .Values.ingress.enabled }}
+{{- $fullname := include "helios.fullname" . -}}
+{{- $consolePort := .Values.api.service.consolePort -}}
+{{- $otlp := .Values.ingress.otlp.enabled -}}
+{{- $otlpPort := .Values.collector.service.otlpHTTPPort -}}
+{{- $hosts := .Values.ingress.hosts | default (list "") -}}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $fullname }}
+  labels:
+    {{- include "helios.labels" . | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- with .Values.ingress.tls }}
+  tls:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    {{- range $hosts }}
+    - http:
+        paths:
+          {{- if $otlp }}
+          # Exact, so a console route that happens to start with /v1 can never
+          # be swallowed by the collector.
+          {{- range list "/v1/traces" "/v1/logs" "/v1/metrics" }}
+          - path: {{ . }}
+            pathType: Exact
+            backend:
+              service:
+                name: {{ $fullname }}-collector
+                port:
+                  number: {{ $otlpPort }}
+          {{- end }}
+          {{- end }}
+          # The console, not the bare API port: it serves the app and the
+          # same API under /api/, so one path is the whole product.
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $fullname }}-api
+                port:
+                  number: {{ $consolePort }}
+      {{- with . }}
+      host: {{ . | quote }}
+      {{- end }}
+    {{- end }}
+{{- end }}

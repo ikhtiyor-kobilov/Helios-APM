@@ -6,7 +6,11 @@ metadata:
     {{- include "helios.labels" . | nindent 4 }}
     app.kubernetes.io/component: api
 spec:
+  {{- if not .Values.api.autoscaling.enabled }}
+  # Left out under the autoscaler: a replica count here would be put back on
+  # every upgrade, undoing whatever the autoscaler had scaled to.
   replicas: {{ .Values.api.replicaCount }}
+  {{- end }}
   selector:
     matchLabels:
       app.kubernetes.io/name: {{ include "helios.name" . }}
@@ -37,9 +41,13 @@ spec:
             {{- include "helios.env" . | nindent 12 }}
             - name: HELIOS_API_ADDR
               value: ":{{ .Values.api.service.port }}"
+            - name: HELIOS_CONSOLE_ADDR
+              value: ":{{ .Values.api.service.consolePort }}"
           ports:
             - name: http
               containerPort: {{ .Values.api.service.port }}
+            - name: console
+              containerPort: {{ .Values.api.service.consolePort }}
           # The API serves the span store even when the control plane is
           # unreachable, so /api/v1/health answering is a real readiness signal
           # and not a tautology.
@@ -79,6 +87,9 @@ spec:
     - name: http
       port: {{ .Values.api.service.port }}
       targetPort: http
+    - name: console
+      port: {{ .Values.api.service.consolePort }}
+      targetPort: console
   selector:
     app.kubernetes.io/name: {{ include "helios.name" . }}
     app.kubernetes.io/instance: {{ .Release.Name }}

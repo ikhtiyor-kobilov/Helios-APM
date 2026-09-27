@@ -87,3 +87,27 @@ would put them in `helm get values`, which is printed in CI logs.
   value: {{ $value | quote }}
 {{- end }}
 {{- end -}}
+
+{{/*
+Egress for every HELIOS pod once networkPolicy.egress.restrict is on: DNS, the
+two storage ports, and whatever the operator adds. One definition, because
+the API, the collector and the migration Job reach storage the same way.
+*/}}
+{{- define "helios.networkPolicyEgress" -}}
+{{- $root := . -}}
+{{- if $root.Values.networkPolicy.egress.restrict }}
+  egress:
+    # DNS, wherever the cluster runs it: the storage hosts are names.
+    - ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    # Storage by port and not by address. It lives outside this release, often
+    # outside the cluster, and a NetworkPolicy cannot select a host name.
+    - ports:
+        - {protocol: TCP, port: {{ $root.Values.clickhouse.port }}}
+        - {protocol: TCP, port: {{ $root.Values.postgres.port }}}
+    {{- with $root.Values.networkPolicy.egress.extra }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- end }}
+{{- end }}

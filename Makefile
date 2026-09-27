@@ -194,6 +194,11 @@ helm-lint: ## Lint and render the Kubernetes chart (needs helm on PATH)
 	@# Rendering with the defaults is the other half: lint checks the chart,
 	@# template checks that the manifests it produces are actually valid.
 	helm template helios deploy/helm/helios >/dev/null
+	@# And with every optional object on, which the defaults never render.
+	helm template helios deploy/helm/helios \
+		--set ingress.enabled=true,ingress.otlp.enabled=true,ingress.hosts[0]=helios.example.com \
+		--set networkPolicy.enabled=true,networkPolicy.egress.restrict=true \
+		--set api.autoscaling.enabled=true,collector.persistence.enabled=true >/dev/null
 	@echo "chart ok"
 
 .PHONY: traffic

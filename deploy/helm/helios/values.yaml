@@ -42,16 +42,46 @@ postgres:
 
 api:
   replicaCount: 1
-  # The alert evaluator elects itself with an advisory lock in PostgreSQL, so
-  # more than one replica is safe — exactly one of them evaluates.
+  # Every background loop in the API — the alert evaluator, the investigation
+  # worker, the weekly report — elects itself with an advisory lock in
+  # PostgreSQL, and sessions live there too, so more than one replica is safe:
+  # exactly one of them evaluates, and any of them can serve any request.
   service:
     type: ClusterIP
+    # The REST API alone, for scripts and API keys.
     port: 8080
+    # The console: the app, with the same API mounted under /api/. It is what
+    # a browser should be sent to, and what the Ingress points at.
+    consolePort: 8081
+  # Scales on CPU, which is what a burst of console queries costs the API; the
+  # queries themselves run in ClickHouse, so memory stays flat. Off by default
+  # because it needs metrics-server, which not every cluster runs.
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 4
+    targetCPUUtilizationPercentage: 70
+  # maxUnavailable rather than minAvailable: with one replica, minAvailable 1
+  # would refuse every eviction and hold a node drain until somebody deleted
+  # the budget by hand. maxUnavailable 1 never blocks a drain, and with two or
+  # more replicas it keeps one serving through it.
+  podDisruptionBudget:
+    enabled: true
+    maxUnavailable: 1
   resources:
     requests: {cpu: 100m, memory: 128Mi}
     limits: {memory: 512Mi}
 
 collector:
+  # Exactly one, and the chart refuses anything else. The collector holds three
+  # things in memory that only work when every span of a trace reaches the same
+  # process: tail sampling decides on the whole trace, the service graph joins
+  # a client span to its server span, and the ingest quotas count per key. A
+  # Service spreads connections, not traces, so a second replica would sample
+  # half-traces, lose edges and double every quota. Scaling it out needs a
+  # trace-ID-aware load balancer in front (an OpenTelemetry Collector with the
+  # loadbalancing exporter), which is why there is no autoscaler here and no
+  # disruption budget either: one pod's budget can only block a drain.
   replicaCount: 1
   service:
     type: ClusterIP
@@ -75,6 +105,46 @@ collector:
 migrate:
   enabled: true
   backoffLimit: 3
+
+# --- reaching it --------------------------------------------------------------
+
+# One host for the console and, optionally, for telemetry. The console port
+# already serves the API under /api/, so a browser needs nothing else; the OTLP
+# paths are only worth publishing for browser (RUM) telemetry or applications
+# outside the cluster — everything inside it should use the collector Service.
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  # Host names the rules answer to. Empty is one rule for any host.
+  hosts: []
+  # Standard Ingress TLS: [{secretName: helios-tls, hosts: [helios.example.com]}]
+  tls: []
+  otlp:
+    # Routes /v1/traces, /v1/logs and /v1/metrics to the collector's OTLP/HTTP
+    # port on the same host. Ingest still needs a key when
+    # HELIOS_INGEST_REQUIRE_KEY is on, which is the default.
+    enabled: false
+
+# Off by default: a NetworkPolicy is only enforced by a CNI that implements
+# them, and one that does not accepts the object and enforces nothing, which
+# is worse than not having it.
+networkPolicy:
+  enabled: false
+  # Who may open the console and the API, as NetworkPolicy `from` peers. Empty
+  # is anyone, restricted to the two ports: the ingress controller is usually in
+  # another namespace under labels this chart cannot know.
+  apiFrom: []
+  # Who may send telemetry. Empty is anyone: applications live in every
+  # namespace.
+  collectorFrom: []
+  egress:
+    # Off, egress is not restricted. On, every HELIOS pod may reach DNS and
+    # the two storage ports and nothing else — which silences the alert
+    # channels (Telegram, Slack, e-mail, webhooks) and repository fetches until
+    # their destinations are added to `extra` as NetworkPolicy `to` rules.
+    restrict: false
+    extra: []
 
 # --- configuration -----------------------------------------------------------
 #

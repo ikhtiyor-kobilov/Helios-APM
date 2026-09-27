@@ -1,3 +1,6 @@
+{{- if ne (int .Values.collector.replicaCount) 1 }}
+{{- fail "collector.replicaCount must be 1: tail sampling, the service graph and the ingest quotas each need every span of a trace in one process (see values.yaml)" }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -50,6 +53,17 @@ spec:
               containerPort: {{ .Values.collector.service.otlpGRPCPort }}
             - name: otlp-http
               containerPort: {{ .Values.collector.service.otlpHTTPPort }}
+          # The same /health the Compose healthcheck calls. Without a
+          # readiness probe the Service would send telemetry to a pod whose
+          # listener is not up yet, and the SDKs would count it as refused.
+          readinessProbe:
+            httpGet: {path: /health, port: otlp-http}
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: otlp-http}
+            initialDelaySeconds: 30
+            periodSeconds: 30
           volumeMounts:
             - name: wal
               mountPath: /var/lib/helios
