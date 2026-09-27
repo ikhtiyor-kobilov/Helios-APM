@@ -216,3 +216,27 @@ func TestObjectiveRejectsASubjectItCannotMeasure(t *testing.T) {
 		t.Error("an objective was accepted for a subject nothing measures")
 	}
 }
+
+func TestFormatBudgetSaysSpentRatherThanANegativeRemainder(t *testing.T) {
+	// Three times the allowance spent. "-200.00% of the budget left" was the
+	// old reading: true arithmetic, and a sentence nobody can act on. The
+	// console's banner showed "-5994.59% of the budget left" for a test shop.
+	budget := Compute(availability(), Counts{Total: 1_000_000, Good: 997_000})
+	got := FormatBudget(budget, 3)
+	if strings.Contains(got, "-") {
+		t.Fatalf("FormatBudget = %q, want no negative figure", got)
+	}
+	want := "budget exhausted: 300.00% of it spent, burning at 3.0x"
+	if got != want {
+		t.Fatalf("FormatBudget = %q, want %q", got, want)
+	}
+}
+
+func TestFormatBudgetInsideTheAllowanceIsUnchanged(t *testing.T) {
+	// A quarter spent: 250 bad against a 1000 budget.
+	budget := Compute(availability(), Counts{Total: 1_000_000, Good: 999_750})
+	want := "75.00% of the budget left, burning at 0.2x"
+	if got := FormatBudget(budget, 0.25); got != want {
+		t.Fatalf("FormatBudget = %q, want %q", got, want)
+	}
+}
