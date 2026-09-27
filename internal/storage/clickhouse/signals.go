@@ -60,6 +60,16 @@ const dependencyExpr = `if(span_kind IN ('client', 'producer'),
 	if(db_system != '', db_system,
 	if(messaging_system != '', messaging_system, net_peer_name)))), '')`
 
+// componentExpr is what an investigation calls the thing a span depended on:
+// dependencyExpr, except that a database is named as the map names it —
+// peer.service, then its engine, never db.name (peerNameExpr). The engine
+// joins events to the topology by this name, and an event on "orders" is a
+// component the graph has never heard of when the map drew "postgresql".
+// dependencyExpr itself stays as it is, because it is part of an issue's
+// fingerprint and changing it would change every database issue's identity.
+const componentExpr = `if(span_kind IN ('client', 'producer') AND peer_service = '' AND db_system != '',
+	toString(db_system), ` + dependencyExpr + `)`
+
 // endpointExpr is the route template where there is one and the span name
 // otherwise. A filled-in path would make every request its own endpoint.
 const endpointExpr = `if(http_route != '', http_route, span_name)`
@@ -337,11 +347,12 @@ func buildFailureEventsQuery(db string, f model.SignalFilter) (string, []any) {
 	db_system,
 	messaging_system,
 	%s                         AS dependency,
+	%s                         AS component,
 	resource_attrs['host.name'] AS host,
 	substringUTF8(trimBoth(%s), 1, %d) AS statement
 FROM %s.spans%s
 ORDER BY timestamp
-LIMIT %d`, messageExpr, dependencyExpr, shapeExpr("db_statement"), maxEventStatement, db, p.where(), boundedEventLimit(f.Limit))
+LIMIT %d`, messageExpr, dependencyExpr, componentExpr, shapeExpr("db_statement"), maxEventStatement, db, p.where(), boundedEventLimit(f.Limit))
 
 	return sql, p.args
 }
@@ -373,12 +384,13 @@ func (q *Queries) FailureEvents(ctx context.Context, f model.SignalFilter) ([]mo
 			httpStatus                            uint16
 			duration                              uint64
 			dbSystem, messagingSystem, dependency string
+			component                             string
 			host, statement                       string
 		)
 		if err := rows.Scan(&ts, &traceID, &spanID, &parentSpanID,
 			&service, &version, &environment, &operation, &route, &kind,
 			&isError, &message, &exception, &httpStatus, &duration,
-			&dbSystem, &messagingSystem, &dependency, &host, &statement); err != nil {
+			&dbSystem, &messagingSystem, &dependency, &component, &host, &statement); err != nil {
 			return nil, fmt.Errorf("scan failure event: %w", err)
 		}
 
@@ -391,7 +403,7 @@ func (q *Queries) FailureEvents(ctx context.Context, f model.SignalFilter) ([]mo
 			IsError:         isError,
 			StatusMessage:   message,
 			Exception:       exception,
-			Dependency:      dependency,
+			Dependency:      component,
 			DBSystem:        dbSystem,
 			MessagingSystem: messagingSystem,
 			HTTPStatus:      httpStatus,

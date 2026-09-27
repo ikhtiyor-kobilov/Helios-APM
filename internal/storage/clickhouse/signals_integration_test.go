@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/helios-io/helios/internal/causal"
 	"github.com/helios-io/helios/internal/model"
 	chstore "github.com/helios-io/helios/internal/storage/clickhouse"
 )
@@ -52,6 +53,42 @@ func TestQueries_FailureEventsCarryTheStatementShape(t *testing.T) {
 	want := "SELECT * FROM orders WHERE customer_id = ? AND status = ?"
 	if got := events[0].Attributes["db.statement"]; got != want {
 		t.Fatalf("db.statement = %q, want %q", got, want)
+	}
+}
+
+// The investigation joins events to the topology by name, and the map names a
+// database by peer.service, then by its engine — never by db.name. An event
+// named after db.name was a component the graph had never heard of, so a
+// failing database could not be reached from the service that called it.
+// The fingerprint keeps the name it always had, or every database issue
+// would change identity.
+func TestQueries_FailureEventsNameADatabaseAsTheMapDoes(t *testing.T) {
+	client := connect(t)
+	service := uniqueService(t)
+	cleanup(t, client, service)
+
+	at := bucketStart()
+	failed := dbCallAt(service, at, uniqueTraceID(t), 1, 2_000_000, model.StatusError, "SELECT 1")
+	failed.StatusMessage = "relation does not exist"
+	writeSpans(t, client, []model.Span{failed})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	events, err := chstore.NewQueries(client).FailureEvents(ctx, model.SignalFilter{Range: testRange(at), Service: service})
+	if err != nil {
+		t.Fatalf("FailureEvents: %v", err)
+	}
+	if len(events) != 1 {
+		t.Fatalf("events = %d, want 1", len(events))
+	}
+	if got := events[0].Dependency; got != "postgresql" {
+		t.Errorf("dependency = %q, want the map's name postgresql", got)
+	}
+	want := causal.Fingerprint(causal.FingerprintInput{
+		Service: service, Message: "relation does not exist", Dependency: "orders",
+	})
+	if events[0].Fingerprint != want {
+		t.Errorf("fingerprint = %s, want %s: the issue's identity must not move", events[0].Fingerprint, want)
 	}
 }
 
@@ -130,7 +167,7 @@ func TestQueries_StatementShiftsCompareTheWindowWithItsBaseline(t *testing.T) {
 	}
 	s := shifts[0]
 	want := model.StatementShift{
-		Service: service, Dependency: "orders", DBSystem: "postgresql",
+		Service: service, Dependency: "postgresql", DBSystem: "postgresql",
 		Statement: "SELECT * FROM orders WHERE customer_id = ?",
 		Calls:     10, Errors: 1, Traces: 2, P95NS: 400_000_000,
 		BaselineCalls: 10, BaselineTraces: 10, BaselineP95NS: 5_000_000,
