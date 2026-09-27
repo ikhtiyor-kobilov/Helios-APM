@@ -1,11 +1,13 @@
-import { useState } from 'react'
-import type { FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { FocusEvent, FormEvent, KeyboardEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 
 import { ApiError } from '../lib/api'
 import { useAuth } from '../auth/AuthProvider'
 import { BrandMark } from '../shell/BrandMark'
 import { useI18n } from '../i18n/I18nProvider'
+import { EclipseBackdrop } from '../login-scene/EclipseBackdrop'
+import type { EclipsePhase } from '../login-scene/phase'
 import './login.css'
 
 /*
@@ -44,12 +46,53 @@ export function Login() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [succeeded, setSucceeded] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const [pulse, setPulse] = useState(0)
+  const cardRef = useRef<HTMLFormElement>(null)
 
   const next = new URLSearchParams(search).get('next') || '/'
+  const leave = useCallback(() => navigate(next, { replace: true }), [navigate, next])
+
+  // The success sequence is under a second, but it is the fifth sign-in of
+  // somebody's incident too: any key or click goes straight through.
+  useEffect(() => {
+    if (!succeeded) return
+    window.addEventListener('keydown', leave)
+    window.addEventListener('pointerdown', leave)
+    return () => {
+      window.removeEventListener('keydown', leave)
+      window.removeEventListener('pointerdown', leave)
+    }
+  }, [succeeded, leave])
 
   // Somebody already signed in has no business on this page, and bouncing them
-  // is what makes the "next" round trip end where it started.
-  if (ready && principal) return <Navigate to={next} replace />
+  // is what makes the "next" round trip end where it started. Not somebody who
+  // has just signed in here, though: their principal arrives while the eclipse
+  // is still playing, and it is the eclipse that says when to go.
+  if (ready && principal && !submitting && !succeeded) return <Navigate to={next} replace />
+
+  const phase: EclipsePhase = succeeded
+    ? 'success'
+    : submitting
+      ? 'submitting'
+      : error
+        ? 'error'
+        : focused
+          ? 'focus'
+          : 'idle'
+
+  // Moving between the two fields is still typing; only leaving the form is not.
+  function onBlur(event: FocusEvent<HTMLFormElement>) {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false)
+  }
+
+  // Keys that change a field, not the ones that move between them.
+  function onKeyDown(event: KeyboardEvent<HTMLFormElement>) {
+    if (event.key.length === 1 || event.key === 'Backspace' || event.key === 'Delete') {
+      setPulse((count) => count + 1)
+    }
+  }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
@@ -57,7 +100,7 @@ export function Login() {
     setError(null)
     try {
       await login(email, password)
-      navigate(next, { replace: true })
+      setSucceeded(true)
     } catch (failure) {
       setError(explain(failure, t))
     } finally {
@@ -66,8 +109,16 @@ export function Login() {
   }
 
   return (
-    <main className="login">
-      <form className="login-card" onSubmit={onSubmit}>
+    <main className="login" data-phase={phase}>
+      <EclipseBackdrop phase={phase} pulse={pulse} moonRef={cardRef} onSettled={leave} />
+      <form
+        ref={cardRef}
+        className="login-card"
+        onSubmit={onSubmit}
+        onFocus={() => setFocused(true)}
+        onBlur={onBlur}
+        onKeyDown={onKeyDown}
+      >
         <div className="login-brand">
           <BrandMark />
           <span className="brand-name">HELIOS</span>
@@ -104,7 +155,7 @@ export function Login() {
           </p>
         )}
 
-        <button className="button button-primary" type="submit" disabled={submitting}>
+        <button className="button button-primary" type="submit" disabled={submitting || succeeded}>
           {submitting ? t('login.submitting') : t('login.submit')}
         </button>
 

@@ -2,13 +2,19 @@
    own layout rather than borrowing the grid it is not inside. */
 
 .login {
+  /* isolation gives the eclipse (z-index -1) a stacking context to sit at the
+     bottom of, instead of falling behind the page's own ground. */
+  position: relative;
+  isolation: isolate;
   min-height: 100vh;
   display: grid;
   place-items: center;
   padding: var(--sp-6) var(--sp-4);
-  background: var(--bg-base);
+  background: var(--bg-void);
 }
 
+/* The card is the moon's face: dark glass over the eclipse, so the corona
+   reads through its edge without a single word under it losing contrast. */
 .login-card {
   width: min(24rem, 100%);
   display: flex;
@@ -17,7 +23,58 @@
   padding: var(--sp-6);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
-  background: var(--bg-panel);
+  background: color-mix(in srgb, var(--bg-panel) 78%, transparent);
+  backdrop-filter: blur(14px) saturate(1.2);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--solar-500) 8%, transparent),
+    0 1.5rem 4rem -1rem var(--bg-void);
+  transition:
+    opacity 420ms ease,
+    transform 420ms ease,
+    filter 420ms ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .login-card {
+    --login-rise: login-rise 700ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+    animation: var(--login-rise);
+  }
+
+  /* A refusal shakes the card once — the same "no" a desktop login gives. The
+     phase leaves 'error' while the next attempt is in flight, so a second
+     refusal shakes again. The rise stays first in the list: animations are
+     matched by name, so keeping it there stops it replaying on every retry. */
+  .login[data-phase='error'] .login-card {
+    animation:
+      var(--login-rise),
+      login-shake 420ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+  }
+}
+
+/* On success the card steps back so the diamond ring is what is seen. Not
+   motion-gated: under reduced motion the navigation is immediate anyway. */
+.login[data-phase='success'] .login-card {
+  opacity: 0;
+  transform: scale(0.97);
+  filter: blur(4px);
+}
+
+@keyframes login-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem) scale(0.985);
+  }
+}
+
+@keyframes login-shake {
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
 }
 
 .login-brand {
