@@ -31,6 +31,13 @@ type SignalStore interface {
 	Resources(ctx context.Context, f model.SignalFilter) (map[string]model.ResourceSnapshot, error)
 }
 
+// StatementStore compares each database statement with its own history.
+// Optional: without it a database is only on the timeline when it failed or
+// crossed the fixed slow line, and the investigation says so.
+type StatementStore interface {
+	StatementShifts(ctx context.Context, f model.StatementFilter) ([]model.StatementShift, error)
+}
+
 // ChangeLog is the deploy half of the control plane. Optional: an instance
 // without one still investigates, and says that deploy proximity counted for
 // nothing rather than silently scoring every candidate lower.
@@ -53,8 +60,10 @@ type Options struct {
 	Telemetry Telemetry
 	Signals   SignalStore
 	Changes   ChangeLog
-	Registry  Registry
-	History   History
+	// Statements is optional; see StatementStore.
+	Statements StatementStore
+	Registry   Registry
+	History    History
 	// Code is the code-intelligence port. Optional: it supplies the caller's
 	// configured timeout budget, and without it that one playbook condition
 	// stays unevaluable rather than guessed.
@@ -72,16 +81,17 @@ type Options struct {
 
 // Engine runs the pipeline.
 type Engine struct {
-	telemetry Telemetry
-	signals   SignalStore
-	changes   ChangeLog
-	registry  Registry
-	history   History
-	code      CodeIntel
-	logger    *slog.Logger
-	weights   causal.Weights
-	target    playbook.Target
-	now       func() time.Time
+	telemetry  Telemetry
+	signals    SignalStore
+	changes    ChangeLog
+	statements StatementStore
+	registry   Registry
+	history    History
+	code       CodeIntel
+	logger     *slog.Logger
+	weights    causal.Weights
+	target     playbook.Target
+	now        func() time.Time
 }
 
 const (
@@ -114,6 +124,11 @@ const (
 	// hundred series reads.
 	maxAnalysedServices = 12
 
+	// maxStatementFindings is how many moved statements an investigation
+	// keeps. They are ranked by the extra time they cost; the tenth is
+	// already a footnote.
+	maxStatementFindings = 10
+
 	// changeHorizon matches the RCA package's, deliberately: two answers to
 	// "was this the deploy" that disagree is worse than either.
 	changeHorizon = 30 * time.Minute
@@ -139,16 +154,17 @@ func New(opts Options) (*Engine, error) {
 		weights = causal.DefaultWeights()
 	}
 	return &Engine{
-		telemetry: opts.Telemetry,
-		signals:   opts.Signals,
-		changes:   opts.Changes,
-		registry:  opts.Registry,
-		history:   opts.History,
-		code:      opts.Code,
-		logger:    opts.Logger,
-		weights:   weights,
-		target:    opts.Target,
-		now:       func() time.Time { return opts.Now().UTC() },
+		telemetry:  opts.Telemetry,
+		signals:    opts.Signals,
+		changes:    opts.Changes,
+		statements: opts.Statements,
+		registry:   opts.Registry,
+		history:    opts.History,
+		code:       opts.Code,
+		logger:     opts.Logger,
+		weights:    weights,
+		target:     opts.Target,
+		now:        func() time.Time { return opts.Now().UTC() },
 	}, nil
 }
 
@@ -260,6 +276,11 @@ func (e *Engine) Investigate(ctx context.Context, req Request) (Investigation, e
 		events = append(events, anomaly.Event())
 	}
 
+	// 4b. The database statements, each against its own history. This is
+	// what puts a database that got slower without failing on the timeline.
+	result.Statements = e.statementFindings(ctx, req, &result)
+	events = append(events, causal.StatementEvents(result.Statements, req.Environment)...)
+
 	// 5. Deploys, which are events too: a timeline that cannot show the deploy
 	// beside the spike is a timeline that hides the answer.
 	result.Deployments = e.deployments(ctx, req, affected, &result)
@@ -325,6 +346,40 @@ func (e *Engine) Investigate(ctx context.Context, req Request) (Investigation, e
 	result.Predictions = e.predictions(ctx, req, affected)
 
 	return result, nil
+}
+
+// statementFindings reads and grades the statements, and records why it could
+// not rather than failing the investigation.
+func (e *Engine) statementFindings(ctx context.Context, req Request, result *Investigation) []model.StatementFinding {
+	if e.statements == nil {
+		return nil
+	}
+	baseline := baselineWindow(req.Range)
+	baseline.To = req.Range.From
+
+	services := req.Services
+	if req.Service != "" {
+		services = []string{req.Service}
+	}
+	shifts, err := e.statements.StatementShifts(ctx, model.StatementFilter{
+		Range:           req.Range,
+		Baseline:        baseline,
+		Environment:     req.Environment,
+		Services:        services,
+		SlowFactor:      causal.StatementSlowFactor,
+		AllowedServices: req.AllowedServices,
+	})
+	if err != nil {
+		e.logger.Warn("investigate: statements unavailable", "error", err)
+		result.Notes = append(result.Notes,
+			"the database statements could not be read, so a database is only named here if its calls failed or took over a second")
+		return nil
+	}
+	findings := causal.GradeStatements(shifts)
+	if len(findings) > maxStatementFindings {
+		findings = findings[:maxStatementFindings]
+	}
+	return findings
 }
 
 // issues reads the error fingerprints, and records why it could not rather

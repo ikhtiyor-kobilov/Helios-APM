@@ -84,3 +84,66 @@ func TestQueries_FailureEventsBoundTheStatement(t *testing.T) {
 		t.Fatalf("db.statement is %d bytes, want a prefix of at most 1024", len(got))
 	}
 }
+
+// Each statement is read twice — in the window and in the baseline before it —
+// so the engine can judge it against itself rather than against a constant.
+func TestQueries_StatementShiftsCompareTheWindowWithItsBaseline(t *testing.T) {
+	client := connect(t)
+	service := uniqueService(t)
+	cleanup(t, client, service)
+
+	at := bucketStart()
+	const lookup = "SELECT * FROM orders WHERE customer_id = 1"
+	var spans []model.Span
+	for i := 0; i < 10; i++ {
+		spans = append(spans, dbCallAt(service, at.Add(-30*time.Minute+time.Duration(i)*time.Second),
+			uniqueTraceID(t), byte(i), 5_000_000, model.StatusOK, lookup))
+	}
+	// Retired before the window: nothing to say about it now.
+	spans = append(spans, dbCallAt(service, at.Add(-30*time.Minute), uniqueTraceID(t), 50, 5_000_000,
+		model.StatusOK, "DELETE FROM carts WHERE id = 3"))
+	traces := []model.TraceID{uniqueTraceID(t), uniqueTraceID(t)}
+	for i := 0; i < 10; i++ {
+		status := model.StatusOK
+		if i == 9 {
+			status = model.StatusError
+		}
+		spans = append(spans, dbCallAt(service, at.Add(time.Duration(i)*time.Second),
+			traces[i%2], byte(100+i), 400_000_000, status, lookup))
+	}
+	writeSpans(t, client, spans)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	window := testRange(at)
+	shifts, err := chstore.NewQueries(client).StatementShifts(ctx, model.StatementFilter{
+		Range:      window,
+		Baseline:   model.TimeRange{From: window.From.Add(-time.Hour), To: window.From},
+		Services:   []string{service},
+		SlowFactor: 3,
+	})
+	if err != nil {
+		t.Fatalf("StatementShifts: %v", err)
+	}
+	if len(shifts) != 1 {
+		t.Fatalf("shifts = %+v, want the one statement made in the window", shifts)
+	}
+	s := shifts[0]
+	want := model.StatementShift{
+		Service: service, Dependency: "orders", DBSystem: "postgresql",
+		Statement: "SELECT * FROM orders WHERE customer_id = ?",
+		Calls:     10, Errors: 1, Traces: 2, P95NS: 400_000_000,
+		BaselineCalls: 10, BaselineTraces: 10, BaselineP95NS: 5_000_000,
+	}
+	got := s
+	got.FirstAt, got.FirstSlowAt, got.SampleTrace = time.Time{}, time.Time{}, ""
+	if got != want {
+		t.Fatalf("shift =\n%+v\nwant\n%+v", got, want)
+	}
+	if !s.FirstAt.Equal(at) || !s.FirstSlowAt.Equal(at) {
+		t.Errorf("first %v, first slow %v, want both %v", s.FirstAt, s.FirstSlowAt, at)
+	}
+	if s.SampleTrace == "" {
+		t.Error("no sample trace to open")
+	}
+}
