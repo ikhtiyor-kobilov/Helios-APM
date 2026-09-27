@@ -29,7 +29,7 @@ describe('the account menu', () => {
   it('is one control until it is opened', () => {
     renderMenu()
     expect(screen.getByRole('button', { name: /oncall/i })).toBeInTheDocument()
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: /account|hisob/i })).not.toBeInTheDocument()
     expect(screen.queryByText('1.4.0')).not.toBeInTheDocument()
   })
 
@@ -38,7 +38,7 @@ describe('the account menu', () => {
     renderMenu()
     await user.click(screen.getByRole('button', { name: /oncall/i }))
 
-    const menu = screen.getByRole('menu')
+    const menu = screen.getByRole('group', { name: /account|hisob/i })
     expect(menu).toHaveTextContent('oncall@example.com')
     expect(menu).toHaveTextContent('owner')
     expect(menu).toHaveTextContent('1.4.0')
@@ -55,7 +55,7 @@ describe('the account menu', () => {
     const user = userEvent.setup()
     const { onSignOut } = renderMenu()
     await user.click(screen.getByRole('button', { name: /oncall/i }))
-    await user.click(screen.getByRole('menuitem', { name: 'Sign out' }))
+    await user.click(screen.getByRole('button', { name: 'Sign out' }))
     expect(onSignOut).toHaveBeenCalled()
   })
 
@@ -65,7 +65,7 @@ describe('the account menu', () => {
     const trigger = screen.getByRole('button', { name: /oncall/i })
     await user.click(trigger)
     await user.keyboard('{Escape}')
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: /account|hisob/i })).not.toBeInTheDocument()
     expect(document.activeElement).toBe(trigger)
   })
 
@@ -79,7 +79,7 @@ describe('the account menu', () => {
     )
     await user.click(screen.getByRole('button', { name: /oncall/i }))
     await user.click(screen.getByRole('button', { name: 'elsewhere' }))
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: /account|hisob/i })).not.toBeInTheDocument()
   })
 
   /*
@@ -91,7 +91,30 @@ describe('the account menu', () => {
     const user = userEvent.setup()
     renderMenu({ principal: { ...principal, auth_enabled: false } })
     await user.click(screen.getByRole('button', { name: /account|hisob/i }))
-    expect(screen.getByRole('menu')).toHaveTextContent('1.4.0')
-    expect(screen.queryByRole('menuitem', { name: 'Sign out' })).not.toBeInTheDocument()
+    expect(screen.getByRole('group', { name: /account|hisob/i })).toHaveTextContent('1.4.0')
+    expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument()
+  })
+
+  /*
+   * The language list is rendered into the body rather than into the panel,
+   * so a pick from it used to read as a click outside and shut the panel
+   * under the pointer. And Escape inside the open list is the list's, not the
+   * panel's.
+   */
+  it('stays open while a language is picked, and Escape closes the list first', async () => {
+    const user = userEvent.setup()
+    renderMenu()
+    await user.click(screen.getByRole('button', { name: /oncall/i }))
+    const language = screen.getByRole('combobox', { name: 'Language' })
+
+    await user.click(language)
+    expect(screen.getByRole('listbox')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    expect(screen.getByRole('group', { name: /account|hisob/i })).toBeInTheDocument()
+
+    await user.click(language)
+    await user.click(screen.getAllByRole('option')[1])
+    expect(screen.getByRole('group', { name: /account|hisob/i })).toBeInTheDocument()
   })
 })
