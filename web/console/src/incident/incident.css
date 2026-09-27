@@ -879,6 +879,11 @@
   white-space: nowrap;
 }
 
+/* The statement is the point of the row; the numbers beside it are short. */
+.statement-table td:first-child {
+  min-width: 32ch;
+}
+
 .statement-table .num {
   text-align: right;
   white-space: nowrap;

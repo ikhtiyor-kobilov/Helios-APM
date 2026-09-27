@@ -83,10 +83,20 @@ export function formatPercent(fraction: number): string {
 
 /** Renders how long ago an instant was, in the shortest form that is still
  *  unambiguous. */
-export function formatRelative(instant: string | Date, now: Date = new Date()): string {
+/** Whether a timestamp from the API is a time at all. Go writes an unset
+ *  time.Time as its zero value, 0001-01-01, instead of leaving the field out,
+ *  and read as a date that is two thousand years ago. */
+export function isSetTime(instant: string | Date | null | undefined): boolean {
+  if (!instant) return false
   const then = instant instanceof Date ? instant : new Date(instant)
   const ms = then.getTime()
-  if (!Number.isFinite(ms)) return '—'
+  return Number.isFinite(ms) && then.getUTCFullYear() > 1
+}
+
+export function formatRelative(instant: string | Date, now: Date = new Date()): string {
+  if (!isSetTime(instant)) return '—'
+  const then = instant instanceof Date ? instant : new Date(instant)
+  const ms = then.getTime()
 
   const seconds = Math.round((now.getTime() - ms) / 1000)
   if (seconds < 0) return 'in the future'
