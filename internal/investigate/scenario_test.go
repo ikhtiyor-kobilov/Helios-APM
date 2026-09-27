@@ -481,10 +481,11 @@ func runScenario(t *testing.T, s scenario) Investigation {
 	t.Helper()
 
 	engine, err := New(Options{
-		Telemetry: s.store,
-		Signals:   s.store,
-		Changes:   s.store,
-		Now:       func() time.Time { return origin.Add(10 * time.Minute) },
+		Telemetry:  s.store,
+		Signals:    s.store,
+		Changes:    s.store,
+		Statements: s.store,
+		Now:        func() time.Time { return origin.Add(10 * time.Minute) },
 	})
 	if err != nil {
 		t.Fatalf("New: %v", err)

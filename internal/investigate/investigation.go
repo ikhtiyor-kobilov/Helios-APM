@@ -71,14 +71,17 @@ type Investigation struct {
 
 	// Timeline is every event that went into the analysis, in order. It is the
 	// evidence the rest of the document is derived from, so it ships with it.
-	Timeline    []model.SignalEvent     `json:"timeline"`
-	Issues      []model.Issue           `json:"issues"`
-	Anomalies   []model.Anomaly         `json:"anomalies"`
-	Deployments []model.ChangeEvent     `json:"deployments"`
-	DNA         []model.ServiceDNA      `json:"service_dna,omitempty"`
-	Predictions []model.Prediction      `json:"predictions,omitempty"`
-	Playbooks   []playbook.Playbook     `json:"playbooks"`
-	Similar     []model.SimilarIncident `json:"similar_incidents,omitempty"`
+	Timeline    []model.SignalEvent `json:"timeline"`
+	Issues      []model.Issue       `json:"issues"`
+	Anomalies   []model.Anomaly     `json:"anomalies"`
+	Deployments []model.ChangeEvent `json:"deployments"`
+	// Statements are the database statements that moved against their own
+	// history, costliest first.
+	Statements  []model.StatementFinding `json:"statements,omitempty"`
+	DNA         []model.ServiceDNA       `json:"service_dna,omitempty"`
+	Predictions []model.Prediction       `json:"predictions,omitempty"`
+	Playbooks   []playbook.Playbook      `json:"playbooks"`
+	Similar     []model.SimilarIncident  `json:"similar_incidents,omitempty"`
 
 	// TraceSamples are representative failing traces, so the page can offer
 	// "open one of these" rather than a search the operator has to compose.

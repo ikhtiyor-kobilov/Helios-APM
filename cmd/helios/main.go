@@ -292,11 +292,12 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 	// registry, past incidents — removes a term or a section when absent and
 	// says so in the result's notes.
 	engine, err := investigate.New(investigate.Options{
-		Telemetry: queries,
-		Signals:   queries,
-		Changes:   investigateChanges(rcaChanges),
-		Registry:  investigateRegistry(registry),
-		History:   investigateHistory(investigationStore),
+		Telemetry:  queries,
+		Signals:    queries,
+		Statements: queries,
+		Changes:    investigateChanges(rcaChanges),
+		Registry:   investigateRegistry(registry),
+		History:    investigateHistory(investigationStore),
 		// The caller's configured timeout budget, when a repository is
 		// connected. Without it the dependency-timeout playbook's strongest
 		// condition stays unevaluable, which is the honest answer for a

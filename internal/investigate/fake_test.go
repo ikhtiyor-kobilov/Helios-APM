@@ -28,12 +28,17 @@ type fakeStore struct {
 	services  []model.ServiceSummary
 	details   map[string]model.ServiceDetail
 	changes   []model.ChangeEvent
+	shifts    []model.StatementShift
 
 	// failures make one query fail, to prove the pipeline degrades into a note
 	// rather than an error.
-	failIssues    bool
-	failCoverage  bool
-	failResources bool
+	failIssues     bool
+	failCoverage   bool
+	failResources  bool
+	failStatements bool
+
+	// statementFilter is the last statement comparison asked for.
+	statementFilter model.StatementFilter
 
 	// calls records what was asked, so a test can assert the pipeline does not
 	// read a series per service in a hundred-service estate.
@@ -69,6 +74,14 @@ func (f *fakeStore) Service(_ context.Context, name string, _ model.ServiceFilte
 
 func (f *fakeStore) FailureEvents(context.Context, model.SignalFilter) ([]model.SignalEvent, error) {
 	return f.events, nil
+}
+
+func (f *fakeStore) StatementShifts(_ context.Context, filter model.StatementFilter) ([]model.StatementShift, error) {
+	f.statementFilter = filter
+	if f.failStatements {
+		return nil, errUnavailable
+	}
+	return f.shifts, nil
 }
 
 func (f *fakeStore) Issues(context.Context, model.IssueFilter) ([]model.Issue, error) {
