@@ -464,3 +464,123 @@ func TestNumberPlaceholdersReadsEveryDriversStyle(t *testing.T) {
 		}
 	}
 }
+
+func poolSignals(system string) Signals {
+	return Signals{
+		Service: "order", Dependency: "orders-db", ConnectionType: "db", DBSystem: system,
+		PoolUtilisation: 1, WaitingConnections: 12, LatencyRatio: 1,
+		EventCounts: map[model.EventType]int{model.EventPoolExhaustion: 1},
+	}
+}
+
+func commandText(book Playbook) string {
+	var b strings.Builder
+	for _, c := range book.Commands {
+		b.WriteString(c.Platform + ": " + c.Command + "\n")
+	}
+	return b.String()
+}
+
+// A MySQL has no pg_stat_activity. The pool and the slow-query playbooks ask
+// it the same questions in its own catalogue, and not one PostgreSQL view
+// reaches an operator who would only get an error back from it. MariaDB
+// answers to the same statements.
+func TestMySQLIsAskedInItsOwnDialect(t *testing.T) {
+	for _, system := range []string{"mysql", "mariadb", "MySQL"} {
+		pool, ok := matched(Match(poolSignals(system), Target{}), DBPoolExhaustion)
+		if !ok {
+			t.Fatalf("%s: pool exhaustion did not match", system)
+		}
+		s := slowQuerySignals()
+		s.DBSystem = system
+		slow, ok := matched(Match(s, Target{}), SlowQuery)
+		if !ok {
+			t.Fatalf("%s: slow query did not match", system)
+		}
+		for _, book := range []Playbook{pool, slow} {
+			text := commandText(book)
+			if strings.Contains(text, "pg_") || strings.Contains(text, PlatformPostgres+":") {
+				t.Errorf("%s %s offered PostgreSQL:\n%s", system, book.ID, text)
+			}
+			if !strings.Contains(text, PlatformMySQL+":") {
+				t.Errorf("%s %s offered no MySQL command:\n%s", system, book.ID, text)
+			}
+		}
+		if text := commandText(pool); !strings.Contains(text, "information_schema.innodb_trx") {
+			t.Errorf("%s: the pool playbook does not ask for open transactions:\n%s", system, text)
+		}
+		if text := commandText(slow); !strings.Contains(text, "events_statements_summary_by_digest") {
+			t.Errorf("%s: the slow-query playbook does not rank the statements:\n%s", system, text)
+		}
+	}
+}
+
+// MySQL has no generic plan: EXPLAIN will not take a ?. What it is given is
+// the statement with every driver's placeholder written as ?, so each one is
+// visibly the place a value from a sample trace goes — and plain EXPLAIN,
+// which plans without executing, never EXPLAIN ANALYZE, which executes.
+func TestMySQLPlanMarksWhereTheValuesGo(t *testing.T) {
+	s := slowQuerySignals()
+	s.DBSystem = "mysql"
+	s.Statement = "SELECT * FROM payments WHERE order_id = %s AND state = %(state)s;"
+
+	book, _ := matched(Match(s, Target{}), SlowQuery)
+	plan, ok := commandLabeled(book, "Plan for the slow statement")
+	if !ok {
+		t.Fatalf("no plan command:\n%s", commandText(book))
+	}
+	want := "EXPLAIN\nSELECT * FROM payments WHERE order_id = ? AND state = ?;"
+	if plan.Command != want || plan.Safety != SafetySafe || plan.Platform != PlatformMySQL {
+		t.Fatalf("plan = %q (%s, %s), want %q (safe, mysql)", plan.Command, plan.Safety, plan.Platform, want)
+	}
+	if !strings.Contains(plan.Explanation, "sample trace") {
+		t.Errorf("the plan does not say where the values come from: %q", plan.Explanation)
+	}
+
+	s.Statement = ""
+	book, _ = matched(Match(s, Target{}), SlowQuery)
+	plan, _ = commandLabeled(book, "Plan for the slow statement")
+	if plan.Command != "EXPLAIN <the statement>;" || strings.Contains(plan.Command, "ANALYZE") {
+		t.Fatalf("template plan = %q", plan.Command)
+	}
+}
+
+// A database this package has no dialect for gets no SQL at all rather than
+// PostgreSQL's: a wrong command costs the minutes it takes to see why it
+// fails. An unnamed one keeps PostgreSQL, which is what it always had.
+func TestAnUnknownDialectIsOfferedNoSQL(t *testing.T) {
+	pool, ok := matched(Match(poolSignals("mssql"), Target{}), DBPoolExhaustion)
+	if !ok {
+		t.Fatal("pool exhaustion did not match")
+	}
+	for _, c := range pool.Commands {
+		if c.Platform == PlatformPostgres || c.Platform == PlatformMySQL {
+			t.Errorf("mssql was offered %s: %q", c.Platform, c.Command)
+		}
+	}
+	if len(pool.Commands) == 0 {
+		t.Error("mssql lost the logs command too")
+	}
+
+	unnamed, _ := matched(Match(poolSignals(""), Target{}), DBPoolExhaustion)
+	if !strings.Contains(commandText(unnamed), "pg_stat_activity") {
+		t.Errorf("an unnamed database no longer gets PostgreSQL:\n%s", commandText(unnamed))
+	}
+}
+
+// MySQL's KILL is written down beside pg_terminate_backend and dropped the
+// same way.
+func TestMySQLKillIsNeverEmitted(t *testing.T) {
+	raw := dbPoolCommands(poolSignals("mysql"), Target{})
+	var listed bool
+	for _, c := range raw {
+		listed = listed || (c.Safety == SafetyDestructive && strings.HasPrefix(c.Command, "KILL"))
+	}
+	if !listed {
+		t.Fatal("the MySQL pool commands no longer list KILL as destructive")
+	}
+	book, _ := matched(Match(poolSignals("mysql"), Target{}), DBPoolExhaustion)
+	if strings.Contains(commandText(book), "KILL") {
+		t.Fatal("KILL was emitted")
+	}
+}
