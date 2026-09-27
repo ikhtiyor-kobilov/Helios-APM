@@ -98,10 +98,11 @@ docker compose exec api helios bootstrap --reset-password
 ```
 
 The same applies to `CLICKHOUSE_PASSWORD`, `POSTGRES_PASSWORD` and
-`REDIS_PASSWORD`: they are public defaults, and `HELIOS_BIND_IP=0.0.0.0`
-publishes those three ports on every interface. On a host that is not behind a
-firewall, set the passwords and `HELIOS_BIND_IP=127.0.0.1` in `.env` before the
-first `docker compose up`.
+`REDIS_PASSWORD`: they are public defaults. `HELIOS_BIND_IP` is `127.0.0.1`,
+so the console, the API and the OTLP ports answer only on this machine, and the
+stores' ports are local by `HELIOS_DB_BIND_IP` as well. To send telemetry or
+open the console from another machine, set `HELIOS_BIND_IP=0.0.0.0` — and
+change the passwords first.
 
 The Makefile is a set of conveniences on top, not a requirement:
 
