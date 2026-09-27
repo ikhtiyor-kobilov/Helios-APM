@@ -42,6 +42,9 @@ const (
 	// of the system but of a change to it: the numbers moved, and a deploy
 	// landed immediately before they did.
 	DeployRegression = "DEPLOYMENT_REGRESSION"
+	// QueryAmplification is an N+1: a statement no slower than it was, made
+	// many more times per request than it was.
+	QueryAmplification = "QUERY_AMPLIFICATION"
 )
 
 // Safety grades. A command that changes the state of production is not a
@@ -129,6 +132,9 @@ type Signals struct {
 	DeploymentCommit string
 	// SlowQueries is how many statements exceeded the slow threshold.
 	SlowQueries int
+	// AmplifiedStatement is the costliest statement on the component now made
+	// several times as often per request as in the baseline. Empty when none.
+	AmplifiedStatement string
 	// Statement is the costliest statement that moved on the component, in
 	// its collapsed shape — a ? where each literal was. Empty when unknown.
 	Statement string

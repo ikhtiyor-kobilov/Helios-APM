@@ -113,3 +113,36 @@ func containsSubstring(values []string, want string) bool {
 	}
 	return false
 }
+
+// 17. The N+1. Each lookup is as fast as ever and there are fifteen of them
+// per request; the repeats inside one trace are what the retry count sees,
+// and a retry storm is the wrong answer to it.
+func TestScenarioNPlusOneIsNotARetryStorm(t *testing.T) {
+	lines := model.StatementShift{
+		Service: "payment", Dependency: "postgres", DBSystem: "postgresql",
+		Statement: "SELECT * FROM payment_lines WHERE payment_id = ?",
+		Calls:     60000, Traces: 4000, P95NS: 3_000_000,
+		BaselineCalls: 16000, BaselineTraces: 16000, BaselineP95NS: 3_000_000,
+		FirstAt: at(3), SampleTrace: "t1",
+	}
+	store := &fakeStore{
+		topology: checkoutTopology(),
+		events: []model.SignalEvent{
+			event(at(9), model.EventTimeout, "payment", "", "t1"),
+			event(at(11), model.EventError, "order", "", "t1"),
+		},
+		shifts: []model.StatementShift{lines},
+		counts: model.SignalCounts{Traces: 4000, Requests: 8000, Errors: 300, Timeouts: 100,
+			ClientCalls: 64000, DistinctClientCalls: 4000},
+		coverage: model.TraceCoverage{FailingTraces: 300, Shares: map[string]float64{"postgres": 0.9, "payment": 0.9}},
+	}
+
+	result := runScenario(t, scenario{store: store})
+
+	if !hasPlaybook(result, playbook.QueryAmplification) {
+		t.Errorf("playbook %s did not match; got %v", playbook.QueryAmplification, playbookIDs(result))
+	}
+	if hasPlaybook(result, playbook.RetryStorm) {
+		t.Errorf("a retry storm was offered for an N+1: %v", playbookIDs(result))
+	}
+}
