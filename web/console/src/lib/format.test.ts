@@ -6,6 +6,7 @@ import {
   formatPercent,
   formatRate,
   formatRelative,
+  isSetTime,
   shortId,
 } from './format'
 
@@ -60,6 +61,15 @@ describe('formatCount', () => {
 
 describe('formatRelative', () => {
   const now = new Date('2026-08-31T12:00:00Z')
+
+  // Go writes an unset time.Time as its zero value rather than leaving the
+  // field out, and "739885d ago" is how that read on the evidence cards.
+  it("reads Go's zero time as no time at all", () => {
+    expect(formatRelative('0001-01-01T00:00:00Z', now)).toBe('—')
+    expect(isSetTime('0001-01-01T00:00:00Z')).toBe(false)
+    expect(isSetTime(undefined)).toBe(false)
+    expect(isSetTime('2026-08-31T11:00:00Z')).toBe(true)
+  })
 
   it('reads as an age, not a timestamp', () => {
     expect(formatRelative('2026-08-31T11:59:58Z', now)).toBe('just now')

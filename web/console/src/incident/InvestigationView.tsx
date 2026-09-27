@@ -28,7 +28,7 @@ import { EmptyState, ErrorState, Panel, Pill, Spinner } from '../ui/primitives'
 import { Explain } from '../ui/Explain'
 import { useConfirm } from '../ui/Confirm'
 import { useToast } from '../ui/Toast'
-import { formatClock, formatCount, formatDurationNs, formatRelative, shortId } from '../lib/format'
+import { formatClock, formatCount, formatDurationNs, formatRelative, isSetTime, shortId } from '../lib/format'
 import { chainSteps, cursorAt, focusServices, sectionsFor, splitAtCursor } from './investigation'
 import { CodePanel } from '../code/CodePanel'
 import { FocusMap } from './FocusMap'
@@ -385,7 +385,7 @@ function EvidenceSection({ evidence }: { evidence: Evidence[] }) {
                 {formatMeasure(item.actual_value, item.unit)}
               </span>
             )}
-            {item.timestamp && (
+            {isSetTime(item.timestamp) && item.timestamp && (
               <span className="evidence-time" title={formatClock(item.timestamp)}>
                 {formatRelative(item.timestamp)}
               </span>
