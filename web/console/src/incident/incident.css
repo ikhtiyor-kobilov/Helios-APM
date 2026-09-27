@@ -854,3 +854,65 @@
     gap: 2px;
   }
 }
+
+/* --- database statements --- */
+
+.statement-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.statement-table th,
+.statement-table td {
+  padding: var(--sp-2) var(--sp-3);
+  border-bottom: 1px solid var(--line-soft);
+  text-align: left;
+  vertical-align: top;
+}
+
+.statement-table th {
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+
+.statement-table .num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A statement can be kilobytes of SQL: three lines of it, and the rest on
+   hover through the title. */
+.statement-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 48ch;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  word-break: break-word;
+}
+
+.statement-verdict {
+  display: inline-block;
+  margin: 0 var(--sp-1) var(--sp-1) 0;
+  padding: 0 var(--sp-2);
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  color: var(--warn);
+}
+
+.statement-verdict-failing {
+  color: var(--error);
+}
+
+.statement-verdict-new {
+  color: var(--plasma-300);
+}

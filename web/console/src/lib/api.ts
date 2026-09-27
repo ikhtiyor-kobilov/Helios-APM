@@ -2703,7 +2703,35 @@ export interface Investigation {
   playbooks: Playbook[] | null
   similar_incidents?: SimilarIncident[] | null
   trace_samples?: string[] | null
+  /** Database statements that moved against their own history, costliest first. */
+  statements?: StatementFinding[] | null
   notes?: string[] | null
+}
+
+export type StatementVerdict = 'slower' | 'amplified' | 'failing' | 'new'
+
+export interface StatementFinding {
+  service: string
+  dependency: string
+  db_system?: string
+  /** The statement's shape: each literal collapsed to `?`. */
+  statement: string
+  calls: number
+  errors: number
+  traces: number
+  p95_ns: number
+  baseline_calls: number
+  baseline_errors: number
+  baseline_traces: number
+  baseline_p95_ns: number
+  first_at: string
+  first_slow_at?: string
+  sample_trace?: string
+  verdicts: StatementVerdict[]
+  latency_ratio?: number
+  calls_ratio?: number
+  error_rate: number
+  summary: string
 }
 
 export interface AutopsyEntry {

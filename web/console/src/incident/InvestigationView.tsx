@@ -19,6 +19,7 @@ import type {
   RootCauseCandidate,
   ScoreTerm,
   SignalEvent,
+  StatementFinding,
 } from '../lib/api'
 import { useAuth } from '../auth/AuthProvider'
 import { useResource } from '../hooks/useResource'
@@ -197,6 +198,7 @@ export function InvestigationView({ incidentID, startedAt, endedAt, service, env
           {section.id === 'why' && <WhySection investigation={data} />}
           {section.id === 'first-bad-event' && <FirstBadSection investigation={data} />}
           {section.id === 'evidence' && <EvidenceSection evidence={data.root_cause?.evidence ?? []} />}
+          {section.id === 'statements' && <StatementsSection statements={data.statements ?? []} />}
           {section.id === 'causal-chain' && <ChainSection investigation={data} />}
           {section.id === 'blast-radius' && (
             <BlastSection investigation={data} focus={focus} environment={environment} />
@@ -393,6 +395,81 @@ function EvidenceSection({ evidence }: { evidence: Evidence[] }) {
       </ul>
     </Panel>
   )
+}
+
+/* --- database statements ---------------------------------------------------- */
+
+/*
+ * The statements that moved, each beside what it cost before. "The database
+ * is slow" is where to look; the statement is what to look at, and the
+ * before-and-after is why the engine thinks so. The shape carries a ? for
+ * every literal, which is also what the backends page lists, so a row here
+ * can be found there.
+ */
+function StatementsSection({ statements }: { statements: StatementFinding[] }) {
+  const t = useT()
+  const title = t('inv.section.statements')
+  return (
+    <div role="region" aria-label={title}>
+      <Panel title={title} subtitle={t('inv.statements.subtitle')} flush>
+        <div className="table-scroll">
+          <table className="statement-table">
+            <thead>
+              <tr>
+                <th scope="col">{t('inv.statements.col.statement')}</th>
+                <th scope="col">{t('inv.statements.col.from')}</th>
+                <th scope="col">{t('inv.statements.col.verdict')}</th>
+                <th scope="col" className="num">{t('inv.statements.col.p95')}</th>
+                <th scope="col" className="num">{t('inv.statements.col.perRequest')}</th>
+                <th scope="col" className="num">{t('inv.statements.col.errors')}</th>
+                <th scope="col">{t('inv.statements.col.trace')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {statements.map((s) => (
+                <tr key={`${s.service}|${s.dependency}|${s.statement}`}>
+                  <td>
+                    <code className="statement-text" title={s.statement}>
+                      {s.statement}
+                    </code>
+                  </td>
+                  <td>
+                    {s.service} → {s.dependency}
+                  </td>
+                  <td>
+                    {s.verdicts.map((v) => (
+                      <span key={v} className={`statement-verdict statement-verdict-${v}`}>
+                        {t(`inv.statements.verdict.${v}`)}
+                      </span>
+                    ))}
+                  </td>
+                  <td className="num">
+                    {s.baseline_p95_ns > 0 ? `${formatDurationNs(s.baseline_p95_ns)} → ` : ''}
+                    {formatDurationNs(s.p95_ns)}
+                    {s.latency_ratio ? ` (${formatRatio(s.latency_ratio)}×)` : ''}
+                  </td>
+                  <td className="num">
+                    {s.baseline_traces > 0 ? `${perRequest(s.baseline_calls, s.baseline_traces)} → ` : ''}
+                    {perRequest(s.calls, s.traces)}
+                  </td>
+                  <td className="num">{`${(s.error_rate * 100).toFixed(1)}%`}</td>
+                  <td>{s.sample_trace ? <Link to={`/traces/${s.sample_trace}`}>{shortId(s.sample_trace, 12)}</Link> : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Panel>
+    </div>
+  )
+}
+
+function perRequest(calls: number, traces: number): string {
+  return traces > 0 ? (calls / traces).toFixed(1) : '—'
+}
+
+function formatRatio(ratio: number): string {
+  return ratio >= 10 ? ratio.toFixed(0) : ratio.toFixed(1)
 }
 
 /** Renders a measurement in the unit the engine named. An unknown unit is
