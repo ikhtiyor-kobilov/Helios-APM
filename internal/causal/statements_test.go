@@ -54,8 +54,12 @@ func TestGradeStatementsFindsAStatementSlowerThanItsBaseline(t *testing.T) {
 	if e.Type != model.EventDBSlowQuery || e.Service != "checkout" || e.Dependency != "orders" {
 		t.Errorf("event = %s %s → %s, want db_slow_query checkout → orders", e.Type, e.Service, e.Dependency)
 	}
-	if !e.Timestamp.Equal(s.FirstSlowAt) {
-		t.Errorf("timestamp = %v, want the first slow call %v: ordering is what first-bad reads", e.Timestamp, s.FirstSlowAt)
+	// The minute of the first slow call, not its instant: the detectors'
+	// anomalies are stamped with the start of their minute, and an instant
+	// compared with a minute's start always loses by however far into the
+	// minute it fell.
+	if want := s.FirstSlowAt.Truncate(time.Minute); !e.Timestamp.Equal(want) {
+		t.Errorf("timestamp = %v, want the minute of the first slow call %v", e.Timestamp, want)
 	}
 	if e.Attributes["db.statement"] != s.Statement || e.Attributes["db.system"] != "postgresql" {
 		t.Errorf("attributes = %v, want the statement and the system", e.Attributes)
