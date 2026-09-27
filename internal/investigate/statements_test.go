@@ -253,3 +253,29 @@ func TestScenarioChronicFailuresDoNotStartTheIncident(t *testing.T) {
 		t.Errorf("notes = %v, want one saying what was left out and why", result.Notes)
 	}
 }
+
+// A database's own metrics are reported under the database's name, below the
+// service the incident was declared on. Reading only that service's resources
+// meant a saturated database could never be the saturated component.
+func TestResourcesAreReadDownstreamOfTheIncidentsService(t *testing.T) {
+	store := &fakeStore{topology: checkoutTopology()}
+	engine, err := New(Options{Telemetry: store, Signals: store,
+		Now: func() time.Time { return origin.Add(10 * time.Minute) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := engine.Investigate(context.Background(), Request{
+		Range: window(), Environment: "production", Service: "payment",
+	}); err != nil {
+		t.Fatalf("Investigate: %v", err)
+	}
+
+	f := store.resourceFilter
+	got := map[string]bool{}
+	for _, s := range f.Services {
+		got[s] = true
+	}
+	if f.Service != "" || !got["payment"] || !got["postgres"] || got["order"] {
+		t.Errorf("resource filter service=%q services=%v, want payment and postgres, not order", f.Service, f.Services)
+	}
+}

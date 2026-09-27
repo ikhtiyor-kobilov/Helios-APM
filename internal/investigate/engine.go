@@ -256,7 +256,6 @@ func (e *Engine) Investigate(ctx context.Context, req Request) (Investigation, e
 	}
 	result.Issues = e.issues(ctx, req, &result)
 	coverage := e.coverage(ctx, filter, &result)
-	resources := e.resources(ctx, filter, &result)
 
 	// 2. Who calls whom, always from telemetry and never from configuration.
 	topology, err := e.telemetry.Topology(ctx, model.TopologyFilter{
@@ -272,12 +271,22 @@ func (e *Engine) Investigate(ctx context.Context, req Request) (Investigation, e
 			"no call between services was observed in this window, so causation could not be established structurally")
 	}
 
+	// Resources are read for everything the incident's service reaches: a
+	// database reports its own metrics under its own name, below the service
+	// the incident was seen on.
+	resourceFilter := filter
+	if services := incidentScope(req, topology); services != nil {
+		resourceFilter.Service, resourceFilter.Services = "", services
+	}
+	resources := e.resources(ctx, resourceFilter, &result)
+
+	// The failures that were already happening before the incident started,
+	// at the rate they happen since. They are the background, and the
+	// earliest of them would otherwise be the "first bad event".
+	events, chronic := e.separateChronic(req, events, &result)
+
 	// 3. The services worth analysing: the ones that actually failed, not the
 	// ones that exist.
-	// 1b. The failures that were already happening before the incident
-	// started, at the rate they happen since. They are the background, and
-	// the earliest of them would otherwise be the "first bad event".
-	events, chronic := e.separateChronic(req, events, &result)
 
 	affected := affectedServices(events, req)
 
@@ -359,6 +368,19 @@ func (e *Engine) Investigate(ctx context.Context, req Request) (Investigation, e
 	result.Predictions = e.predictions(ctx, req, affected)
 
 	return result, nil
+}
+
+// incidentScope is the services an incident's evidence may come from: the
+// ones it names and everything they reach. Nil when it names none, which
+// means the whole estate.
+func incidentScope(req Request, topology model.Topology) []string {
+	switch {
+	case req.Service != "":
+		return downstreamOf(topology, []string{req.Service})
+	case len(req.Services) > 0:
+		return downstreamOf(topology, req.Services)
+	}
+	return nil
 }
 
 // downstreamOf is the named services and everything they reach through the
@@ -456,13 +478,7 @@ func (e *Engine) statementFindings(ctx context.Context, req Request, topology mo
 
 	// The service an incident is declared on is where it was seen; the
 	// statement that slowed it is usually made further down.
-	var services []string
-	switch {
-	case req.Service != "":
-		services = downstreamOf(topology, []string{req.Service})
-	case len(req.Services) > 0:
-		services = downstreamOf(topology, req.Services)
-	}
+	services := incidentScope(req, topology)
 	shifts, err := e.statements.StatementShifts(ctx, model.StatementFilter{
 		Range:           window,
 		Baseline:        baseline,

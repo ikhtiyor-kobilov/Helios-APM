@@ -39,6 +39,8 @@ type fakeStore struct {
 
 	// statementFilter is the last statement comparison asked for.
 	statementFilter model.StatementFilter
+	// resourceFilter is the last resource read asked for.
+	resourceFilter model.SignalFilter
 
 	// calls records what was asked, so a test can assert the pipeline does not
 	// read a series per service in a hundred-service estate.
@@ -102,7 +104,8 @@ func (f *fakeStore) SignalCounts(context.Context, model.SignalFilter) (model.Sig
 	return f.counts, nil
 }
 
-func (f *fakeStore) Resources(context.Context, model.SignalFilter) (map[string]model.ResourceSnapshot, error) {
+func (f *fakeStore) Resources(_ context.Context, filter model.SignalFilter) (map[string]model.ResourceSnapshot, error) {
+	f.resourceFilter = filter
 	if f.failResources {
 		return nil, errUnavailable
 	}

@@ -594,7 +594,7 @@ func (q *Queries) SignalCounts(ctx context.Context, f model.SignalFilter) (model
 // exporter names `app_cpu_pct`, and there is no registry that maps either onto
 // "this is CPU". A metric that does not match is simply not considered, which
 // costs a term in a score rather than producing a wrong one.
-var resourceFamilies = []string{"cpu", "memory", "disk", "filesystem", "pool", "lag", "queue", "connection", "hit"}
+var resourceFamilies = []string{"cpu", "memory", "disk", "filesystem", "pool", "lag", "queue", "connection", "hit", "backends"}
 
 func buildResourceQuery(db string, f model.SignalFilter) (string, []any) {
 	p := &predicates{}
@@ -632,24 +632,58 @@ func (q *Queries) Resources(ctx context.Context, f model.SignalFilter) (map[stri
 	}
 	defer rows.Close()
 
-	out := map[string]model.ResourceSnapshot{}
+	var read []resourceRow
 	for rows.Next() {
-		var (
-			service, metric, unit string
-			peak, trough          float64
-		)
-		if err := rows.Scan(&service, &metric, &unit, &peak, &trough); err != nil {
+		var r resourceRow
+		if err := rows.Scan(&r.service, &r.metric, &r.unit, &r.peak, &r.trough); err != nil {
 			return nil, fmt.Errorf("scan resource: %w", err)
 		}
-		snapshot := out[service]
-		snapshot.Service = service
-		applyResourceMetric(&snapshot, metric, unit, peak, trough)
-		out[service] = snapshot
+		read = append(read, r)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate resources: %w", err)
 	}
-	return out, nil
+	return snapshotsFrom(read), nil
+}
+
+// resourceRow is one metric's extremes for one service in the window.
+type resourceRow struct {
+	service, metric, unit string
+	peak, trough          float64
+}
+
+// snapshotsFrom folds the rows into one snapshot per service.
+//
+// Most resources arrive as a fraction of their limit. A PostgreSQL does not:
+// the receiver reports connected backends and the connection limit as two
+// counts, and their ratio at the peak is its connection utilisation — the
+// number "the database ran out of connections" is about. A count with no
+// limit beside it is left alone rather than divided by a guess.
+func snapshotsFrom(rows []resourceRow) map[string]model.ResourceSnapshot {
+	out := map[string]model.ResourceSnapshot{}
+	backends := map[string]float64{}
+	limits := map[string]float64{}
+	for _, r := range rows {
+		snapshot := out[r.service]
+		snapshot.Service = r.service
+		applyResourceMetric(&snapshot, r.metric, r.unit, r.peak, r.trough)
+		out[r.service] = snapshot
+
+		switch strings.ToLower(r.metric) {
+		case "postgresql.backends":
+			backends[r.service] = maxFloat(backends[r.service], r.peak)
+		case "postgresql.connection.max":
+			limits[r.service] = maxFloat(limits[r.service], r.peak)
+		}
+	}
+	for service, limit := range limits {
+		if used := backends[service]; used > 0 && limit > 0 {
+			snapshot := out[service]
+			snapshot.PoolUtilisation = maxFloat(snapshot.PoolUtilisation, used/limit)
+			out[service] = snapshot
+		}
+	}
+	return out
 }
 
 // applyResourceMetric folds one metric into a snapshot, normalising whatever
