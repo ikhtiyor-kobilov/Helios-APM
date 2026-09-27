@@ -17,14 +17,10 @@
   }
 }
 
+/* Size only; how it looks is styles/global.css's, like every other field. */
 .metric-search {
   width: 100%;
-  padding: 6px 8px;
   margin-bottom: var(--sp-3);
-  background: var(--bg-raised);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  color: var(--fg);
 }
 
 .metric-names {

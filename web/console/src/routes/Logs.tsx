@@ -315,41 +315,43 @@ export function Logs() {
               hint={t('logs.patterns.empty.hint')}
             />
           ) : (
-            <table className="log-patterns">
-              <thead>
-                <tr>
-                  <th scope="col">{t('logs.column.pattern')}</th>
-                  <th scope="col">{t('common.service')}</th>
-                  <th scope="col" className="numeric">
-                    {t('logs.column.lines')}
-                  </th>
-                  <th scope="col" className="numeric">
-                    {t('logs.series.errors')}
-                  </th>
-                  <th scope="col">{t('logs.column.lastSeen')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(patterns.data?.patterns ?? []).map((row) => (
-                  <tr key={`${row.service}:${row.hash}`}>
-                    <td>
-                      <button
-                        type="button"
-                        className="log-pattern-open"
-                        onClick={() => setFilters({ pattern: row.hash, tab: '' })}
-                      >
-                        <code className={`log-template log-level-${row.level}`}>{row.template}</code>
-                      </button>
-                      <p className="log-sample">{row.sample}</p>
-                    </td>
-                    <td>{row.service}</td>
-                    <td className="numeric">{formatCount(row.count)}</td>
-                    <td className="numeric">{row.errors > 0 ? formatCount(row.errors) : '—'}</td>
-                    <td>{formatClock(row.last_seen)}</td>
+            <div className="table-scroll">
+              <table className="log-patterns">
+                <thead>
+                  <tr>
+                    <th scope="col">{t('logs.column.pattern')}</th>
+                    <th scope="col">{t('common.service')}</th>
+                    <th scope="col" className="numeric">
+                      {t('logs.column.lines')}
+                    </th>
+                    <th scope="col" className="numeric">
+                      {t('logs.series.errors')}
+                    </th>
+                    <th scope="col">{t('logs.column.lastSeen')}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {(patterns.data?.patterns ?? []).map((row) => (
+                    <tr key={`${row.service}:${row.hash}`}>
+                      <td>
+                        <button
+                          type="button"
+                          className="log-pattern-open"
+                          onClick={() => setFilters({ pattern: row.hash, tab: '' })}
+                        >
+                          <code className={`log-template log-level-${row.level}`}>{row.template}</code>
+                        </button>
+                        <p className="log-sample">{row.sample}</p>
+                      </td>
+                      <td>{row.service}</td>
+                      <td className="numeric">{formatCount(row.count)}</td>
+                      <td className="numeric">{row.errors > 0 ? formatCount(row.errors) : '—'}</td>
+                      <td>{formatClock(row.last_seen)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </Panel>
       )}

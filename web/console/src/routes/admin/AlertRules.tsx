@@ -382,71 +382,73 @@ export function AlertRules() {
       {rules.length === 0 ? (
         <p className="admin-empty">{t('rules.empty')}</p>
       ) : (
-        <table className="admin-table">
-          <thead>
-            <tr>
-              <th scope="col">{t('admin.column.name')}</th>
-              <th scope="col">{t('rules.column.kind')}</th>
-              <th scope="col">{t('rules.column.target')}</th>
-              <th scope="col">{t('rules.column.condition')}</th>
-              <th scope="col">{t('rules.column.for')}</th>
-              <th scope="col">{t('rules.column.channels')}</th>
-              <th scope="col">{t('rules.column.lastDay')}</th>
-              <th scope="col">
-                <span className="visually-hidden">{t('admin.actions')}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rules.map((rule) => (
-              <tr key={rule.id} className={rule.enabled ? undefined : 'admin-row-off'}>
-                <td>
-                  {rule.name}
-                  {/* Said here rather than in a column of its own: it is true
-                      of a handful of rows and only until somebody edits them. */}
-                  {rule.origin === 'automatic' && (
-                    <span className="admin-origin" title={t('origin.automatic.hint')}>
-                      {t('origin.automatic')}
-                    </span>
-                  )}
-                </td>
-                <td>{rule.kind}</td>
-                <td>
-                  {rule.kind === 'slo_burn'
-                    ? (slos.find((slo) => slo.id === rule.slo_id)?.name ?? `SLO #${rule.slo_id}`)
-                    : `${rule.service}${rule.environment ? ` · ${rule.environment}` : ''}${
-                        rule.operation ? ` · ${rule.operation}` : ''
-                      }`}
-                </td>
-                <td className="num">{describeCondition(t, rule)}</td>
-                <td className="num">{rule.kind === 'slo_burn' ? '—' : `${rule.for_seconds}s`}</td>
-                <td>{channelNames(rule.channel_ids, channels)}</td>
-                <td className="admin-faint">
-                  {previews[rule.id] === undefined ? (
-                    <button type="button" className="button" onClick={() => void preview(rule)}>
-                      {t('rules.preview')}
-                    </button>
-                  ) : previews[rule.id] === 'loading' ? (
-                    'replaying…'
-                  ) : (
-                    describePreview(rule, previews[rule.id] as RulePreview)
-                  )}
-                </td>
-                <td className="admin-actions">
-                  <button type="button" className="button" onClick={() => void toggle(rule)}>
-                    {rule.enabled ? t('users.disable') : t('users.enable')}
-                  </button>
-                  <button type="button" className="button" onClick={() => edit(rule)}>
-                    {t('rules.edit')}
-                  </button>
-                  <button type="button" className="button" onClick={() => void remove(rule)}>
-                    {t('admin.delete')}
-                  </button>
-                </td>
+        <div className="table-scroll">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th scope="col">{t('admin.column.name')}</th>
+                <th scope="col">{t('rules.column.kind')}</th>
+                <th scope="col">{t('rules.column.target')}</th>
+                <th scope="col">{t('rules.column.condition')}</th>
+                <th scope="col">{t('rules.column.for')}</th>
+                <th scope="col">{t('rules.column.channels')}</th>
+                <th scope="col">{t('rules.column.lastDay')}</th>
+                <th scope="col">
+                  <span className="visually-hidden">{t('admin.actions')}</span>
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rules.map((rule) => (
+                <tr key={rule.id} className={rule.enabled ? undefined : 'admin-row-off'}>
+                  <td>
+                    {rule.name}
+                    {/* Said here rather than in a column of its own: it is true
+                        of a handful of rows and only until somebody edits them. */}
+                    {rule.origin === 'automatic' && (
+                      <span className="admin-origin" title={t('origin.automatic.hint')}>
+                        {t('origin.automatic')}
+                      </span>
+                    )}
+                  </td>
+                  <td>{rule.kind}</td>
+                  <td>
+                    {rule.kind === 'slo_burn'
+                      ? (slos.find((slo) => slo.id === rule.slo_id)?.name ?? `SLO #${rule.slo_id}`)
+                      : `${rule.service}${rule.environment ? ` · ${rule.environment}` : ''}${
+                          rule.operation ? ` · ${rule.operation}` : ''
+                        }`}
+                  </td>
+                  <td className="num">{describeCondition(t, rule)}</td>
+                  <td className="num">{rule.kind === 'slo_burn' ? '—' : `${rule.for_seconds}s`}</td>
+                  <td>{channelNames(rule.channel_ids, channels)}</td>
+                  <td className="admin-faint">
+                    {previews[rule.id] === undefined ? (
+                      <button type="button" className="button" onClick={() => void preview(rule)}>
+                        {t('rules.preview')}
+                      </button>
+                    ) : previews[rule.id] === 'loading' ? (
+                      'replaying…'
+                    ) : (
+                      describePreview(rule, previews[rule.id] as RulePreview)
+                    )}
+                  </td>
+                  <td className="admin-actions">
+                    <button type="button" className="button" onClick={() => void toggle(rule)}>
+                      {rule.enabled ? t('users.disable') : t('users.enable')}
+                    </button>
+                    <button type="button" className="button" onClick={() => edit(rule)}>
+                      {t('rules.edit')}
+                    </button>
+                    <button type="button" className="button" onClick={() => void remove(rule)}>
+                      {t('admin.delete')}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   )

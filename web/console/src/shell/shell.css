@@ -330,9 +330,11 @@
     display: none;
   }
 
+  /* Not a scroller of its own: .nav-groups already scrolls, and a second
+     scrolling box per group meant four strips inside one, each clipping the
+     focus ring of the link at its edge. */
   .nav-list {
     flex-direction: row;
-    overflow-x: auto;
   }
 
   /* In a row the strip is as tall as its tallest link, so one two-word label
@@ -342,12 +344,31 @@
     white-space: nowrap;
   }
 
+  /* Inside the scrolling strip, which clips anything drawn outside a link:
+     the usual 2px-offset ring lost its top and bottom there. Drawn inside. */
+  .nav-item:focus-visible {
+    outline-offset: -2px;
+  }
+
+  /* The rail's mark is a bar down the left edge, which in a horizontal strip
+     reads as a divider between two links. Under the link instead, where a
+     tab row puts it. */
+  .nav-item-active {
+    box-shadow: inset 0 -2px 0 var(--solar-500);
+  }
+
   .nav-footer {
     display: none;
   }
 
   .brand {
     width: auto;
+  }
+
+  /* A 24px gutter is a desk's; on a 390px screen it is an eighth of the width
+     gone before any content starts. */
+  .shell-main {
+    padding: var(--sp-4);
   }
 }
 

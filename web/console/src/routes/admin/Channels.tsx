@@ -215,40 +215,42 @@ export function Channels() {
       {channels.length === 0 ? (
         <p className="admin-empty">{t('channels.empty')}</p>
       ) : (
-        <table className="admin-table">
-          <thead>
-            <tr>
-              <th scope="col">{t('admin.column.name')}</th>
-              <th scope="col">{t('rules.column.kind')}</th>
-              <th scope="col">{t('channels.column.destination')}</th>
-              <th scope="col">{t('channels.column.lastDelivery')}</th>
-              <th scope="col">
-                <span className="visually-hidden">{t('admin.actions')}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {channels.map((channel) => (
-              <tr key={channel.id} className={channel.enabled ? undefined : 'admin-row-off'}>
-                <td>{channel.name}</td>
-                <td>{channel.kind}</td>
-                <td className="admin-faint">{describeDestination(channel)}</td>
-                <td>{describeLastDelivery(t, channel.id, deliveries)}</td>
-                <td className="admin-actions">
-                  <button type="button" className="button" onClick={() => void sendTest(channel)}>
-                    {t('channels.sendTest')}
-                  </button>
-                  <button type="button" className="button" onClick={() => edit(channel)}>
-                    {t('rules.edit')}
-                  </button>
-                  <button type="button" className="button" onClick={() => void remove(channel)}>
-                    {t('admin.delete')}
-                  </button>
-                </td>
+        <div className="table-scroll">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th scope="col">{t('admin.column.name')}</th>
+                <th scope="col">{t('rules.column.kind')}</th>
+                <th scope="col">{t('channels.column.destination')}</th>
+                <th scope="col">{t('channels.column.lastDelivery')}</th>
+                <th scope="col">
+                  <span className="visually-hidden">{t('admin.actions')}</span>
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {channels.map((channel) => (
+                <tr key={channel.id} className={channel.enabled ? undefined : 'admin-row-off'}>
+                  <td>{channel.name}</td>
+                  <td>{channel.kind}</td>
+                  <td className="admin-faint">{describeDestination(channel)}</td>
+                  <td>{describeLastDelivery(t, channel.id, deliveries)}</td>
+                  <td className="admin-actions">
+                    <button type="button" className="button" onClick={() => void sendTest(channel)}>
+                      {t('channels.sendTest')}
+                    </button>
+                    <button type="button" className="button" onClick={() => edit(channel)}>
+                      {t('rules.edit')}
+                    </button>
+                    <button type="button" className="button" onClick={() => void remove(channel)}>
+                      {t('admin.delete')}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       <h2 className="admin-subhead">{t('channels.deliveries')}</h2>
@@ -256,30 +258,32 @@ export function Channels() {
       {deliveries.length === 0 ? (
         <p className="admin-empty">{t('channels.deliveries.empty')}</p>
       ) : (
-        <table className="admin-table">
-          <thead>
-            <tr>
-              <th scope="col">{t('admin.column.when')}</th>
-              <th scope="col">{t('channels.kind')}</th>
-              <th scope="col">{t('channels.column.notification')}</th>
-              <th scope="col">{t('admin.column.status')}</th>
-              <th scope="col">{t('channels.column.attempts')}</th>
-              <th scope="col">{t('channels.column.error')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {deliveries.slice(0, 50).map((delivery) => (
-              <tr key={delivery.id}>
-                <td title={delivery.created_at}>{formatRelative(delivery.created_at)}</td>
-                <td>{channels.find((channel) => channel.id === delivery.channel_id)?.name ?? `#${delivery.channel_id}`}</td>
-                <td>{delivery.notification}</td>
-                <td className={`admin-status-${delivery.status}`}>{delivery.status}</td>
-                <td className="num">{delivery.attempts}</td>
-                <td className="admin-faint">{delivery.last_error ?? ''}</td>
+        <div className="table-scroll">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th scope="col">{t('admin.column.when')}</th>
+                <th scope="col">{t('channels.kind')}</th>
+                <th scope="col">{t('channels.column.notification')}</th>
+                <th scope="col">{t('admin.column.status')}</th>
+                <th scope="col">{t('channels.column.attempts')}</th>
+                <th scope="col">{t('channels.column.error')}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {deliveries.slice(0, 50).map((delivery) => (
+                <tr key={delivery.id}>
+                  <td title={delivery.created_at}>{formatRelative(delivery.created_at)}</td>
+                  <td>{channels.find((channel) => channel.id === delivery.channel_id)?.name ?? `#${delivery.channel_id}`}</td>
+                  <td>{delivery.notification}</td>
+                  <td className={`admin-status-${delivery.status}`}>{delivery.status}</td>
+                  <td className="num">{delivery.attempts}</td>
+                  <td className="admin-faint">{delivery.last_error ?? ''}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   )

@@ -23,9 +23,16 @@
   overflow: hidden;
 }
 
+/* The whole top of the palette rather than a field in it. None of this
+   reached the screen until styles/global.css put its element rules inside
+   :where() — they outranked this class, and the palette opened with a small
+   bordered filter box where its search bar should have been. */
 .palette__input {
+  flex: none;
+  min-height: 48px;
   border: 0;
   border-bottom: 1px solid var(--line);
+  border-radius: 0;
   background: var(--bg-raised);
   padding: var(--sp-3) var(--sp-4);
   color: var(--fg);
@@ -33,8 +40,13 @@
   font-size: var(--text-md);
 }
 
-.palette__input:focus {
+/* The palette takes the focus the moment it opens and nothing else in it can
+   hold it, so a ring would only ever say what the caret already does. */
+.palette__input:focus,
+.palette__input:hover {
   outline: none;
+  border-color: var(--line);
+  box-shadow: none;
 }
 
 .palette__list,

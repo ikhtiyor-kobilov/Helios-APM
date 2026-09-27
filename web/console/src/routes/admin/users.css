@@ -3,11 +3,21 @@
    sat a shade off every other admin screen. It is on the scale now, and the
    inputs are left to the element rules in styles/global.css. */
 
+/* No padding: it sits inside .admin, inside .shell-main, and with a gutter
+   of its own at each level the form began 72px in from the edge of a phone. */
 .users {
   display: flex;
   flex-direction: column;
   gap: var(--sp-4);
-  padding: var(--sp-5);
+  min-width: 0;
+}
+
+/* One field per line on a phone, each the full width: wrapped at their own
+   widths they came out as four controls of four different lengths. */
+@media (max-width: 700px) {
+  .users-create > * {
+    flex: 1 1 100%;
+  }
 }
 
 .users-header h1 {

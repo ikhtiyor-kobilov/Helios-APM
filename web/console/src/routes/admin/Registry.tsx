@@ -156,97 +156,99 @@ export function Registry() {
           {t('registry.empty')} <Link to="/setup">{t('registry.emptyAction')}</Link>
         </p>
       ) : (
-        <table className="admin-table">
-          <thead>
-            <tr>
-              <th scope="col">{t('admin.column.service')}</th>
-              <th scope="col">{t('admin.column.environment')}</th>
-              <th scope="col">{t('admin.column.owner')}</th>
-              <th scope="col">{t('admin.column.tier')}</th>
-              <th scope="col">{t('admin.column.repository')}</th>
-              <th scope="col">{t('admin.column.runbook')}</th>
-              <th scope="col">{t('admin.column.lastSeen')}</th>
-              <th scope="col">{t('admin.actions')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {entries.map((entry) => (
-              <tr key={entry.id} className={entry.retired_at ? 'admin-row-off' : undefined}>
-                <td>
-                  {entry.display_name || entry.service}
-                  {entry.retired_at && (
-                    <span className="admin-chip">{t('registry.retiredChip')}</span>
-                  )}
-                  {stillSending(entry) && (
-                    <span className="admin-chip admin-chip-warn">
-                      {t('registry.stillSending')}
-                    </span>
-                  )}
-                </td>
-                <td>{entry.environment}</td>
-                <td>
-                  <input
-                    type="text"
-                    aria-label={t('registry.ownerOf', { service: entry.service })}
-                    defaultValue={entry.team}
-                    onBlur={(event) => void save(entry, { team: event.target.value })}
-                  />
-                </td>
-                <td>
-                  <Select
-                    label={t('registry.tierOf', { service: entry.service })}
-                    value={String(entry.tier)}
-                    onChange={(value) => void save(entry, { tier: Number(value) })}
-                    options={TIERS.map((tier) => ({ value: String(tier), label: String(tier) }))}
-                  />
-                </td>
-                <td>
-                  <input
-                    type="url"
-                    aria-label={t('registry.repositoryOf', { service: entry.service })}
-                    defaultValue={entry.repository_url}
-                    onBlur={(event) => void save(entry, { repository_url: event.target.value })}
-                  />
-                </td>
-                <td>
-                  <input
-                    type="url"
-                    aria-label={t('registry.runbookOf', { service: entry.service })}
-                    defaultValue={entry.runbook_url}
-                    onBlur={(event) => void save(entry, { runbook_url: event.target.value })}
-                  />
-                </td>
-                <td>{entry.last_seen_at.slice(0, 16).replace('T', ' ')}</td>
-                <td>
-                  <div className="admin-actions">
-                    {mayEdit && (
-                      <button
-                        type="button"
-                        className="button"
-                        onClick={() => void setRetired(entry, !entry.retired_at)}
-                      >
-                        {t(entry.retired_at ? 'registry.restore' : 'registry.retire')}
-                      </button>
-                    )}
-                    {/* Purge appears only where it can actually be used. A
-                        button that is always there and always answers 409
-                        teaches an operator that the console is lying to them
-                        about what is possible. */}
-                    {mayPurge && entry.retired_at && (
-                      <button
-                        type="button"
-                        className="button button-danger"
-                        onClick={() => setPurging(entry)}
-                      >
-                        {t('registry.purge')}
-                      </button>
-                    )}
-                  </div>
-                </td>
+        <div className="table-scroll">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th scope="col">{t('admin.column.service')}</th>
+                <th scope="col">{t('admin.column.environment')}</th>
+                <th scope="col">{t('admin.column.owner')}</th>
+                <th scope="col">{t('admin.column.tier')}</th>
+                <th scope="col">{t('admin.column.repository')}</th>
+                <th scope="col">{t('admin.column.runbook')}</th>
+                <th scope="col">{t('admin.column.lastSeen')}</th>
+                <th scope="col">{t('admin.actions')}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {entries.map((entry) => (
+                <tr key={entry.id} className={entry.retired_at ? 'admin-row-off' : undefined}>
+                  <td>
+                    {entry.display_name || entry.service}
+                    {entry.retired_at && (
+                      <span className="admin-chip">{t('registry.retiredChip')}</span>
+                    )}
+                    {stillSending(entry) && (
+                      <span className="admin-chip admin-chip-warn">
+                        {t('registry.stillSending')}
+                      </span>
+                    )}
+                  </td>
+                  <td>{entry.environment}</td>
+                  <td>
+                    <input
+                      type="text"
+                      aria-label={t('registry.ownerOf', { service: entry.service })}
+                      defaultValue={entry.team}
+                      onBlur={(event) => void save(entry, { team: event.target.value })}
+                    />
+                  </td>
+                  <td>
+                    <Select
+                      label={t('registry.tierOf', { service: entry.service })}
+                      value={String(entry.tier)}
+                      onChange={(value) => void save(entry, { tier: Number(value) })}
+                      options={TIERS.map((tier) => ({ value: String(tier), label: String(tier) }))}
+                    />
+                  </td>
+                  <td>
+                    <input
+                      type="url"
+                      aria-label={t('registry.repositoryOf', { service: entry.service })}
+                      defaultValue={entry.repository_url}
+                      onBlur={(event) => void save(entry, { repository_url: event.target.value })}
+                    />
+                  </td>
+                  <td>
+                    <input
+                      type="url"
+                      aria-label={t('registry.runbookOf', { service: entry.service })}
+                      defaultValue={entry.runbook_url}
+                      onBlur={(event) => void save(entry, { runbook_url: event.target.value })}
+                    />
+                  </td>
+                  <td>{entry.last_seen_at.slice(0, 16).replace('T', ' ')}</td>
+                  <td>
+                    <div className="admin-actions">
+                      {mayEdit && (
+                        <button
+                          type="button"
+                          className="button"
+                          onClick={() => void setRetired(entry, !entry.retired_at)}
+                        >
+                          {t(entry.retired_at ? 'registry.restore' : 'registry.retire')}
+                        </button>
+                      )}
+                      {/* Purge appears only where it can actually be used. A
+                          button that is always there and always answers 409
+                          teaches an operator that the console is lying to them
+                          about what is possible. */}
+                      {mayPurge && entry.retired_at && (
+                        <button
+                          type="button"
+                          className="button button-danger"
+                          onClick={() => setPurging(entry)}
+                        >
+                          {t('registry.purge')}
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       {purging && (

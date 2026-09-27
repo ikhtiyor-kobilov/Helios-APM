@@ -1,9 +1,3 @@
-.table-scroll {
-  overflow-x: auto;
-  /* Every wide table scrolls inside itself; the page never scrolls sideways. */
-  max-width: 100%;
-}
-
 .data-table {
   width: 100%;
   border-collapse: collapse;

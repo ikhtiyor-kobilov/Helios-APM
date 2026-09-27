@@ -1,10 +1,15 @@
+// First, before anything that brings a stylesheet of its own. CSS is emitted
+// in import order, and global.css below App put the base layer after the
+// shell's and the controls' own rules: at equal specificity the base won, and
+// its :focus-visible radius squared off every rounded control that took focus.
+import './styles/global.css'
+
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
 
 import { App } from './App'
 import { ErrorBoundary } from './ui/ErrorBoundary'
-import './styles/global.css'
 
 const container = document.getElementById('root')
 if (!container) throw new Error('console: index.html is missing #root')

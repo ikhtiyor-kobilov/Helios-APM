@@ -7,7 +7,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-4);
-  padding: var(--sp-5);
+  /* No padding of its own: .shell-main is the page gutter. Doubling it here
+     set this page's title 24px in from every other page's. */
   min-width: 0;
 }
 
@@ -102,6 +103,27 @@
   font-size: var(--text-base);
   min-height: 32px;
   min-width: 0;
+}
+
+/* The button at the end of the row is the same height as the fields in it:
+   at 28px against 32px it sat on the row's centre line with its top and
+   bottom four pixels short of everything beside it. */
+.admin-form .button {
+  height: 32px;
+}
+
+/* Full-width fields on a phone, for the same reason as the user form. */
+@media (max-width: 700px) {
+  .admin-form > input,
+  .admin-form > .sel,
+  .admin-form > .field,
+  .admin-form > label {
+    flex: 1 1 100%;
+  }
+
+  .admin-form > .sel > .sel-trigger {
+    flex: 1 1 auto;
+  }
 }
 
 .admin-fields {
