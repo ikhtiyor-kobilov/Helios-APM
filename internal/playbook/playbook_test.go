@@ -20,7 +20,7 @@ func TestRegistryCoversTheSpecsList(t *testing.T) {
 	want := []string{
 		DBPoolExhaustion, DependencyTimeout, CacheLatency, QueueLag, HTTP5xxSpike,
 		ConnectionRefused, HighP99Latency, MemoryPressure, CPUSaturation,
-		DiskPressure, RetryStorm, SlowQuery, DeployRegression,
+		DiskPressure, RetryStorm, SlowQuery, DeployRegression, QueryAmplification,
 	}
 	have := map[string]bool{}
 	for _, id := range IDs() {
@@ -387,5 +387,36 @@ func TestSlowQueryWithoutAStatementKeepsTheTemplate(t *testing.T) {
 	plan, _ := commandLabeled(book, "Plan for the slow statement")
 	if !strings.Contains(plan.Command, "<the statement>") || plan.Safety != SafetyCaution {
 		t.Fatalf("plan = %q (%s), want the ANALYZE template", plan.Command, plan.Safety)
+	}
+}
+
+// An N+1 repeats a call inside one trace exactly as a retry does, and the fix
+// is the opposite: fetch together, not back off. With the statement known to
+// be made fifteen times per request, it is the amplification playbook, and
+// the retry storm is not offered.
+func TestAnAmplifiedStatementIsNotARetryStorm(t *testing.T) {
+	s := slowQuerySignals()
+	s.RetryRatio = 14
+	s.LatencyRatio = 3
+	s.AmplifiedStatement = "SELECT * FROM order_lines WHERE order_id = ?"
+	s.EventCounts[model.EventTimeout] = 3
+
+	books := Match(s, Target{})
+	if _, ok := matched(books, RetryStorm); ok {
+		t.Errorf("retry storm offered for an N+1: %v", books)
+	}
+	book, ok := matched(books, QueryAmplification)
+	if !ok {
+		t.Fatalf("query amplification did not match: %v", books)
+	}
+	if len(book.Remediation) == 0 {
+		t.Error("the amplification playbook says nothing about how to fix it")
+	}
+}
+
+// Without an amplified statement nothing suggests one.
+func TestQueryAmplificationNeedsAnAmplifiedStatement(t *testing.T) {
+	if _, ok := matched(Match(slowQuerySignals(), Target{}), QueryAmplification); ok {
+		t.Error("query amplification matched with no amplified statement")
 	}
 }

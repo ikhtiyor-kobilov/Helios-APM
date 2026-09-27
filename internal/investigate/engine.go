@@ -737,6 +737,12 @@ func (e *Engine) playbookSignals(result Investigation, resources map[string]mode
 	if finding, ok := statementOn(result.Statements, result.RootComponent()); ok {
 		signals.Statement = finding.Statement
 	}
+	for _, finding := range result.Statements {
+		if finding.Dependency == result.RootComponent() && finding.Has(model.StatementAmplified) {
+			signals.AmplifiedStatement = finding.Statement
+			break
+		}
+	}
 	if snapshot, ok := resources[signals.Service]; ok {
 		signals.CPU = snapshot.CPU
 		signals.Memory = snapshot.Memory

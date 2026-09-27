@@ -88,6 +88,31 @@ var registry = []rule{
 		commands: slowQueryCommands,
 	},
 	{
+		id:        QueryAmplification,
+		title:     "Statement made many times per request (N+1)",
+		condition: "a database statement is made several times as often per request as before, each call no slower",
+		match: func(s Signals) ([]string, int) {
+			var c conditions
+			c.require(s.AmplifiedStatement != "",
+				"a statement is made several times as often per request as in the baseline")
+			c.measure(s.LatencyRatio > 0, s.LatencyRatio >= 1.5,
+				"the requests that make it are slower than their baseline")
+			return c.result()
+		},
+		diagnostics: []Step{
+			{Action: "Open a sample trace and find the parent span the repeated calls hang from",
+				Why: "the calls are siblings under one parent, and that parent is the loop"},
+			{Action: "Check the change that preceded it for a relation that became lazily loaded, or a query moved inside a loop",
+				Why: "an N+1 is almost always introduced by a change to the code, not to the database"},
+		},
+		remediation: []Step{
+			{Action: "Fetch the rows in one statement: a join, an IN list, or the ORM's eager loading"},
+			{Action: "Where one statement is not possible, batch the lookups the loop makes"},
+			{Action: "If the rows do not change within a request, load them once and reuse them"},
+		},
+		metrics: []string{"db.client.operation.duration"},
+	},
+	{
 		id:        DependencyTimeout,
 		title:     "Dependency timeout",
 		condition: "a downstream dependency's latency has passed the caller's timeout",
@@ -339,6 +364,11 @@ var registry = []rule{
 		match: func(s Signals) ([]string, int) {
 			var c conditions
 			c.require(s.RetryRatio >= 1, "there are at least as many retries as first attempts")
+			// A statement made fifteen times per request repeats inside one
+			// trace exactly as a retry does. It is an N+1, and backing off
+			// is the wrong fix for it.
+			c.require(s.AmplifiedStatement == "",
+				"the repeated calls are not one statement made more often per request")
 			c.check(s.count(model.EventTimeout) > 0 || s.count(model.EventDependencyFailure) > 0,
 				"the dependency being retried is failing")
 			c.measure(s.BaselineErrorRate > 0, s.ErrorRate > s.BaselineErrorRate*3,
