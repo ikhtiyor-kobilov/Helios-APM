@@ -82,6 +82,15 @@ func (s *Server) respondError(w http.ResponseWriter, r *http.Request, err error)
 		writeError(w, apiErr.status, apiErr.code, apiErr.message)
 	case errors.Is(err, model.ErrNotFound):
 		writeError(w, http.StatusNotFound, codeNotFound, "not found")
+	case r.Context().Err() != nil:
+		// The client went away — a page navigated off, a tab closed — and the
+		// query was cancelled under it. Nothing failed that anybody can fix,
+		// and at ERROR these were 242 of the 243 lines a short session of
+		// clicking through the console left in the log.
+		s.logger.Debug("request abandoned by the client",
+			"method", r.Method, "path", r.URL.Path, "error", err)
+		writeError(w, http.StatusServiceUnavailable, codeUnavailable,
+			"the request was cancelled")
 	default:
 		s.logger.Error("request failed",
 			"method", r.Method, "path", r.URL.Path, "error", err)
