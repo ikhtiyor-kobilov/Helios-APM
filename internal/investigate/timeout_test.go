@@ -206,7 +206,94 @@ func latencySeries(service string, factor float64) model.REDSeries {
 // why it is not naming one, rather than returning a latency incident with a
 // silent gap where the cause goes.
 func TestUniformLatencyRiseIsExplainedRatherThanBlamed(t *testing.T) {
-	store := &fakeStore{
+	store := uniformStore()
+
+	engine := newEngine(t, store)
+	result, err := engine.Investigate(context.Background(), Request{Range: window(), Environment: "production"})
+	if err != nil {
+		t.Fatalf("Investigate: %v", err)
+	}
+
+	note := uniformNote(result)
+	if note == "" {
+		t.Fatalf("a uniform slowdown was not explained: notes = %v, anomalies = %d",
+			result.Notes, len(result.Anomalies))
+	}
+	// The note has to say what is missing, or it is a shrug.
+	if !strings.Contains(note, "network") || !strings.Contains(note, "hosts") {
+		t.Fatalf("the note does not say what would have to be measured: %q", note)
+	}
+	// The ranking is not suppressed — it is deterministic and other answers
+	// depend on it — but the note has to say what separates its top entry from
+	// the rest, which here is nothing but ordering.
+	if !strings.Contains(note, "confirmed first") {
+		t.Fatalf("the note does not say why the ranking is not evidence: %q", note)
+	}
+}
+
+// On one Docker host every service shares its CPU. With the host at its limit
+// the uniform rise has a name, and the note gives it rather than saying the
+// host was not measured.
+func TestUniformLatencyNamesASaturatedHost(t *testing.T) {
+	store := uniformStore()
+	store.hosts = map[string]model.ResourceSnapshot{
+		"docker-1": {Service: "docker-1", CPU: 0.97, Memory: 0.4},
+		"docker-2": {Service: "docker-2", CPU: 0.2},
+	}
+	engine := newEngine(t, store, func(o *Options) { o.Hosts = store })
+	result, err := engine.Investigate(context.Background(), Request{Range: window(), Environment: "production"})
+	if err != nil {
+		t.Fatalf("Investigate: %v", err)
+	}
+
+	note := uniformNote(result)
+	if !strings.Contains(note, "docker-1") || !strings.Contains(note, "CPU at 97%") {
+		t.Fatalf("the saturated host is not named: %q", note)
+	}
+	if strings.Contains(note, "docker-2") {
+		t.Fatalf("a healthy host was named beside the saturated one: %q", note)
+	}
+	if !strings.Contains(note, "confirmed first") {
+		t.Fatalf("the note stopped qualifying the ranking: %q", note)
+	}
+	// The hosts are read across the estate, not only the incident's services:
+	// hostmetrics report under a service of their own.
+	if store.hostFilter.Service != "" || len(store.hostFilter.Services) != 0 {
+		t.Fatalf("the host read was narrowed to the incident's services: %+v", store.hostFilter)
+	}
+}
+
+// Hosts measured and none at a limit leaves less unexplained, and the note
+// says so: only the network and DNS remain unmeasured.
+func TestUniformLatencyWithHealthyHostsNarrowsTheRemainder(t *testing.T) {
+	store := uniformStore()
+	store.hosts = map[string]model.ResourceSnapshot{"docker-1": {Service: "docker-1", CPU: 0.3}}
+	engine := newEngine(t, store, func(o *Options) { o.Hosts = store })
+	result, err := engine.Investigate(context.Background(), Request{Range: window(), Environment: "production"})
+	if err != nil {
+		t.Fatalf("Investigate: %v", err)
+	}
+
+	note := uniformNote(result)
+	if !strings.Contains(note, "1 host") || !strings.Contains(note, "network") {
+		t.Fatalf("the note does not say the hosts were measured and healthy: %q", note)
+	}
+	if strings.Contains(note, "the hosts or DNS") {
+		t.Fatalf("the note still says the hosts are unmeasured: %q", note)
+	}
+}
+
+func uniformNote(result Investigation) string {
+	for _, candidate := range result.Notes {
+		if strings.Contains(candidate, "every measured path slowed") {
+			return candidate
+		}
+	}
+	return ""
+}
+
+func uniformStore() *fakeStore {
+	return &fakeStore{
 		topology: checkoutTopology(),
 		events: []model.SignalEvent{
 			event(at(4), model.EventSpan, "order", "payment", "t1"),
@@ -225,33 +312,6 @@ func TestUniformLatencyRiseIsExplainedRatherThanBlamed(t *testing.T) {
 			"payment": latencySeries("payment", 2.0),
 			"gateway": latencySeries("gateway", 1.8),
 		},
-	}
-
-	engine := newEngine(t, store)
-	result, err := engine.Investigate(context.Background(), Request{Range: window(), Environment: "production"})
-	if err != nil {
-		t.Fatalf("Investigate: %v", err)
-	}
-
-	var note string
-	for _, candidate := range result.Notes {
-		if strings.Contains(candidate, "every measured path slowed") {
-			note = candidate
-		}
-	}
-	if note == "" {
-		t.Fatalf("a uniform slowdown was not explained: notes = %v, anomalies = %d",
-			result.Notes, len(result.Anomalies))
-	}
-	// The note has to say what is missing, or it is a shrug.
-	if !strings.Contains(note, "network") {
-		t.Fatalf("the note does not say what would have to be measured: %q", note)
-	}
-	// The ranking is not suppressed — it is deterministic and other answers
-	// depend on it — but the note has to say what separates its top entry from
-	// the rest, which here is nothing but ordering.
-	if !strings.Contains(note, "confirmed first") {
-		t.Fatalf("the note does not say why the ranking is not evidence: %q", note)
 	}
 }
 

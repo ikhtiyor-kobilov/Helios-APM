@@ -147,6 +147,10 @@ services:
     # Docker socket root:docker egaligida; image esa 10001 foydalanuvchi
     # bilan ishlaydi. Guruh ID'si host'da: getent group docker
     group_add: ["${DOCKER_GID:-999}"]
+    # Host'ning hostname'i. Busiz resourcedetection konteynerning ID'sini
+    # (masalan e0df6199562a) host.name deb yozadi va RCA eslatmasi host'ni
+    # shu nom bilan ataydi.
+    uts: host
     volumes:
       - ./otel-agent.yaml:/etc/otel/config.yaml:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
@@ -175,10 +179,28 @@ HELIOS uni oynada kamida 300 ta davr (100ms'lik davrda 30 soniya ishlash)
 bo'lgandagina baholaydi: bo'sh turgan konteyner bir necha o'nta davr ishlaydi,
 va 22 tadan 4 tasi throttle bo'lgani hech narsa demaydi.
 
-## 6. Bu host'da sinalgan
+## 6. RCA'da host
+
+Incident'da **hamma yo'l birdek sekinlashsa** va xato ham, to'lgan servis
+ham bo'lmasa, HELIOS hech bir servisni root cause deb ko'rsatmaydi va buni
+eslatmada aytadi. Host metrikalari kelayotgan bo'lsa, eslatma aniqroq bo'ladi:
+
+- host limitga yetgan bo'lsa — uni nomi va resursi bilan ataydi
+  (`master (CPU at 97%)`): bitta Docker host'dagi hamma konteyner bir CPU'ni
+  bo'lishadi, va umumiy sabab eng ehtimoli shu;
+- host'lar o'lchangan-u, hech biri limitda bo'lmasa — noma'lum qolgani faqat
+  tarmoq va DNS ekanini aytadi.
+
+Host'lar incident servislari bilan cheklanmay o'qiladi (host hammasini
+ko'taradi), lekin ko'rish huquqi bilan cheklanadi: `infra` ni ko'ra olmaydigan
+foydalanuvchi eslatmada host'ni ko'rmaydi.
+
+## 7. Bu host'da sinalgan
 
 2026-09-30 da shu konfiguratsiya `otel/opentelemetry-collector-contrib:0.120.0`
 bilan Docker 29.8.1 ustida ishga tushirildi va chiqishi HELIOS'ning saturation
 hisobidan o'tkazildi. Eski hisob host'ni "CPU 99%" (`idle` qatori) va
 `helios-api` ni "CPU 49%" (bir yadroning 0.49 foizi) deb o'qigan bo'lardi;
-yangisi — 12.7% va 0.7% (0.75 yadro limitiga nisbatan).
+yangisi — 12.7% va 0.7% (0.75 yadro limitiga nisbatan). Ikkala so'rov
+(servis resurslari va host'lar) shu nuqtalar ustida ClickHouse 24.8'da
+ishlatildi; 100% ga to'la read-only squashfs qatori natijaga kirmadi.

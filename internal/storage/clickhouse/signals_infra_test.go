@@ -199,3 +199,33 @@ func TestDockerSettingsAreNotUtilisation(t *testing.T) {
 		t.Fatalf("a setting was read as a measurement: %#v", snapshot)
 	}
 }
+
+// A host carries every service on it, and hostmetrics report under a service
+// of their own, so the host read is not narrowed to the incident's services.
+// It is still narrowed to what the caller may see.
+func TestHostQueryReadsHostmetricsAcrossServicesWithinScope(t *testing.T) {
+	f := model.SignalFilter{
+		Range: window, Service: "order", Services: []string{"order", "payment"},
+		AllowedServices: []string{"infra"},
+	}
+	sql, args := buildHostQuery("helios", f)
+	assertBindable(t, sql, args)
+	for _, want := range []string{
+		"startsWith(metric_name, 'system.')",
+		"resource_attrs['host.name']",
+		"attrs['state']",
+		"attrs['mode'] != 'ro'",
+	} {
+		if !strings.Contains(sql, want) {
+			t.Errorf("the host query is missing %s:\n%s", want, sql)
+		}
+	}
+	if strings.Contains(sql, "service_name = ?") || len(args) != 3 {
+		t.Errorf("the host query was narrowed to the incident's services (%d args):\n%s", len(args), sql)
+	}
+
+	empty, _ := buildHostQuery("helios", model.SignalFilter{Range: window, AllowedServices: []string{}})
+	if !strings.Contains(empty, "1 = 0") {
+		t.Errorf("the host query does not refuse an empty scope:\n%s", empty)
+	}
+}

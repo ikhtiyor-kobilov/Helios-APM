@@ -295,6 +295,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		Telemetry:  queries,
 		Signals:    queries,
 		Statements: queries,
+		Hosts:      queries,
 		Changes:    investigateChanges(rcaChanges),
 		Registry:   investigateRegistry(registry),
 		History:    investigateHistory(investigationStore),

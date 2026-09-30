@@ -3,6 +3,7 @@ package investigate
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -260,15 +261,67 @@ func uniformLatencyRise(anomalies []model.Anomaly, resources map[string]model.Re
 // with every path equally slow the ranking is decided by which anomaly the
 // detectors happened to confirm first, and a component at the top of that list
 // with no evidence beneath it is exactly what somebody would go and restart.
-func noteUniformLatency(result *Investigation, resources map[string]model.ResourceSnapshot, counts model.SignalCounts) {
+//
+// What it can say about the cause depends on whether the hosts were measured.
+// A host at its limit is the likeliest shared cause on an estate where every
+// container shares one machine, and is named. Hosts measured and healthy
+// leave the network and DNS. No host metrics leave all three.
+func noteUniformLatency(result *Investigation, resources, hosts map[string]model.ResourceSnapshot, counts model.SignalCounts) {
 	factor, ok := uniformLatencyRise(result.Anomalies, resources, counts)
 	if !ok {
 		return
 	}
-	result.Notes = append(result.Notes, fmt.Sprintf(
-		"every measured path slowed by about %.1f× together, with no errors and nothing saturated: "+
-			"no component stands out, and the candidates below are separated by which anomaly was "+
-			"confirmed first rather than by evidence. Nothing in this telemetry measures the network, "+
-			"the hosts or DNS, so none of those can be named without a signal HELIOS does not ingest",
-		factor))
+	const ranking = "the candidates below are separated by which anomaly was confirmed first rather than by evidence"
+
+	var saturated []string
+	for name, snapshot := range hosts {
+		if snapshot.Saturated() {
+			saturated = append(saturated, fmt.Sprintf("%s (%s)", name, describeSaturation(snapshot)))
+		}
+	}
+	sort.Strings(saturated)
+
+	switch {
+	case len(saturated) > 0:
+		result.Notes = append(result.Notes, fmt.Sprintf(
+			"every measured path slowed by about %.1f× together, with no errors and no service saturated, "+
+				"while %s reached its limit: a shared host is the likeliest common cause. No single service "+
+				"stands out, and %s", factor, strings.Join(saturated, " and "), ranking))
+	case len(hosts) > 0:
+		result.Notes = append(result.Notes, fmt.Sprintf(
+			"every measured path slowed by about %.1f× together, with no errors and nothing saturated — "+
+				"%d %s measured, none at a limit: no component stands out, and %s. Nothing in this "+
+				"telemetry measures the network or DNS, so neither can be named without a signal HELIOS "+
+				"does not ingest", factor, len(hosts), plural(len(hosts), "host", "hosts"), ranking))
+	default:
+		result.Notes = append(result.Notes, fmt.Sprintf(
+			"every measured path slowed by about %.1f× together, with no errors and nothing saturated: "+
+				"no component stands out, and %s. Nothing in this telemetry measures the network, "+
+				"the hosts or DNS, so none of those can be named without a signal HELIOS does not ingest",
+			factor, ranking))
+	}
+}
+
+// describeSaturation names the resources of a snapshot that are at their
+// limit, as "CPU at 97%".
+func describeSaturation(r model.ResourceSnapshot) string {
+	var parts []string
+	add := func(name string, share, limit float64) {
+		if share >= limit {
+			parts = append(parts, fmt.Sprintf("%s at %.0f%%", name, share*100))
+		}
+	}
+	add("CPU", r.CPU, 0.85)
+	add("memory", r.Memory, 0.85)
+	add("disk", r.Disk, 0.85)
+	add("connections", r.PoolUtilisation, 0.85)
+	add("CPU throttled", r.CPUThrottled, model.ThrottledSaturation)
+	return strings.Join(parts, ", ")
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
 }
