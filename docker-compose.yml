@@ -36,9 +36,6 @@ x-helios-env: &helios-env
   HELIOS_POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
   HELIOS_POSTGRES_SSLMODE: "${POSTGRES_SSLMODE}"
   HELIOS_POSTGRES_MAX_CONNS: "${HELIOS_POSTGRES_MAX_CONNS}"
-  HELIOS_REDIS_ADDR: "${REDIS_SERVICE_HOST}:${REDIS_PORT}"
-  HELIOS_REDIS_PASSWORD: "${REDIS_PASSWORD}"
-  HELIOS_REDIS_DB: "${HELIOS_REDIS_DB}"
   HELIOS_LOG_LEVEL: "${HELIOS_LOG_LEVEL}"
   HELIOS_LOG_FORMAT: "${HELIOS_LOG_FORMAT}"
   # Empty by default, which turns the profiling listener off. Note that a port
@@ -200,57 +197,6 @@ services:
       retries: ${POSTGRES_HEALTHCHECK_RETRIES}
       start_period: ${POSTGRES_HEALTHCHECK_START_PERIOD}
 
-  redis:
-    image: ${REDIS_IMAGE}
-    container_name: ${REDIS_CONTAINER_NAME}
-    restart: ${RESTART_POLICY}
-    logging: *logging
-    environment:
-      REDIS_PORT: "${REDIS_PORT}"
-      REDIS_PASSWORD: "${REDIS_PASSWORD}"
-      REDIS_MAXMEMORY: "${REDIS_MAXMEMORY}"
-      REDIS_MAXMEMORY_POLICY: "${REDIS_MAXMEMORY_POLICY}"
-      REDIS_SAVE: "${REDIS_SAVE}"
-      REDIS_APPENDONLY: "${REDIS_APPENDONLY}"
-    # Built in the shell rather than as a static argv because --requirepass has
-    # to disappear entirely when no password is configured: passing it an empty
-    # value is a startup error, not "no auth".
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - |
-        set -eu
-        if [ -n "$$REDIS_PASSWORD" ]; then
-          exec redis-server --port "$$REDIS_PORT" \
-            --maxmemory "$$REDIS_MAXMEMORY" \
-            --maxmemory-policy "$$REDIS_MAXMEMORY_POLICY" \
-            --save "$$REDIS_SAVE" \
-            --appendonly "$$REDIS_APPENDONLY" \
-            --requirepass "$$REDIS_PASSWORD"
-        fi
-        exec redis-server --port "$$REDIS_PORT" \
-          --maxmemory "$$REDIS_MAXMEMORY" \
-          --maxmemory-policy "$$REDIS_MAXMEMORY_POLICY" \
-          --save "$$REDIS_SAVE" \
-          --appendonly "$$REDIS_APPENDONLY"
-    ports:
-      - "${HELIOS_DB_BIND_IP:-127.0.0.1}:${REDIS_HOST_PORT}:${REDIS_PORT}"
-    deploy:
-      resources:
-        limits:
-          cpus: "${REDIS_CPU_LIMIT}"
-          memory: ${REDIS_MEMORY_LIMIT}
-    healthcheck:
-      test:
-        - CMD-SHELL
-        - >-
-          if [ -n "$$REDIS_PASSWORD" ];
-          then redis-cli -p "$$REDIS_PORT" -a "$$REDIS_PASSWORD" --no-auth-warning ping;
-          else redis-cli -p "$$REDIS_PORT" ping; fi
-      interval: ${REDIS_HEALTHCHECK_INTERVAL}
-      timeout: ${REDIS_HEALTHCHECK_TIMEOUT}
-      retries: ${REDIS_HEALTHCHECK_RETRIES}
-      start_period: ${REDIS_HEALTHCHECK_START_PERIOD}
-
   # --- schema ----------------------------------------------------------------
 
   # One-shot. It owns every schema change for both stores, and the API waits for
@@ -305,6 +251,7 @@ services:
       HELIOS_PER_SERVICE_RATE_LIMIT: "${HELIOS_PER_SERVICE_RATE_LIMIT}"
       HELIOS_SERVICE_GRAPH_WINDOW: "${HELIOS_SERVICE_GRAPH_WINDOW}"
       HELIOS_SERVICE_GRAPH_MAX_PENDING: "${HELIOS_SERVICE_GRAPH_MAX_PENDING}"
+      HELIOS_SELF_METRICS_ENABLED: "${HELIOS_SELF_METRICS_ENABLED:-false}"
     volumes:
       - collector-wal:${HELIOS_DATA_DIR}
     ports:

@@ -299,3 +299,23 @@ func TestLoad_AuthRejectsBadSettings(t *testing.T) {
 		})
 	}
 }
+
+// HELIOS watches the applications it is pointed at; its own pipeline counters
+// appear as a service only when somebody asks for them.
+func TestLoad_SelfMetricsAreOffByDefault(t *testing.T) {
+	cfg, err := Load(func(string) (string, bool) { return "", false })
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.Collector.SelfMetricsEnabled {
+		t.Fatal("the collector reports itself as a service by default")
+	}
+
+	cfg, err = Load(lookupFrom(map[string]string{"HELIOS_SELF_METRICS_ENABLED": "true"}))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if !cfg.Collector.SelfMetricsEnabled {
+		t.Fatal("HELIOS_SELF_METRICS_ENABLED=true was ignored")
+	}
+}
