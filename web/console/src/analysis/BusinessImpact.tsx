@@ -18,7 +18,7 @@ import './analysis.css'
  */
 
 /** Money in the console's language, not the host's. */
-export function money(value: number, currency: string | undefined, locale: string): string {
+function money(value: number, currency: string | undefined, locale: string): string {
   if (currency) {
     try {
       return new Intl.NumberFormat(locale, { style: 'currency', currency, maximumFractionDigits: 0 }).format(value)

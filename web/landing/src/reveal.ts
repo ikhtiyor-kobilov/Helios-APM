@@ -12,7 +12,7 @@
  */
 
 /** Marks an element to be revealed. */
-export const REVEAL_ATTRIBUTE = 'data-reveal'
+const REVEAL_ATTRIBUTE = 'data-reveal'
 /** Set on an element once it has been seen. Styles key off this. */
 export const REVEAL_CLASS = 'is-revealed'
 

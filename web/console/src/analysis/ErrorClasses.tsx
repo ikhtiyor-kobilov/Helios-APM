@@ -59,7 +59,7 @@ export function ErrorClasses({ service, refreshMs }: Props) {
   )
 }
 
-export function rowKey(failure: ErrorClass): string {
+function rowKey(failure: ErrorClass): string {
   return `${failure.operation}|${failure.type}|${failure.message}`
 }
 

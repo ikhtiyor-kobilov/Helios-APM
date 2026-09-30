@@ -253,7 +253,7 @@ interface Day {
  *
  *  Local rather than UTC: somebody reading this is comparing it with when they
  *  were awake. */
-export function groupByDay(changes: ChangeEvent[]): Day[] {
+function groupByDay(changes: ChangeEvent[]): Day[] {
   const days: Day[] = []
   for (const change of changes) {
     const label = dayLabel(change.occurred_at)

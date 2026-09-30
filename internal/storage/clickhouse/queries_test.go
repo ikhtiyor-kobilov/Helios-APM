@@ -104,7 +104,7 @@ func TestBuilders_BindEveryPlaceholder(t *testing.T) {
 		} {
 			namesSQL, namesArgs := buildServiceNamesQuery("helios", f)
 			assertBindable(t, namesSQL, namesArgs)
-			nodeSQL, nodeArgs := buildTopologyNodesQuery("helios", f)
+			nodeSQL, nodeArgs := buildServicesQuery("helios", topologyServiceFilter(f))
 			assertBindable(t, nodeSQL, nodeArgs)
 			edgeSQL, edgeArgs := buildTopologyEdgesQuery("helios", f)
 			assertBindable(t, edgeSQL, edgeArgs)

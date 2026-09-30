@@ -33,7 +33,7 @@ const UNSUPPORTED: RulePreview = { episodes: 0, worst: null, approximate: false,
 /** The value the evaluator would read out of one bucket. Latency is in
  *  nanoseconds, an error rate is a 0..1 fraction, a rate is per second — the
  *  same units `internal/alerting` compares against. */
-export function metricValue(metric: AlertRule['definition']['metric'], point: REDPoint): number {
+function metricValue(metric: AlertRule['definition']['metric'], point: REDPoint): number {
   switch (metric) {
     case 'latency_p50':
       return point.latency.p50_ns

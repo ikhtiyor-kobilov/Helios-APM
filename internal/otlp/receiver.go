@@ -260,9 +260,6 @@ func NewHTTPHandler(opts ReceiverOptions) http.Handler {
 	return mux
 }
 
-// Stats exposes receiver counters. Only meaningful on a handler built here.
-func (r *httpReceiver) Stats() ReceiverStats { return r.counters.stats() }
-
 func (r *httpReceiver) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	stats := r.counters.stats()
 	w.Header().Set("Content-Type", contentTypeJSON)

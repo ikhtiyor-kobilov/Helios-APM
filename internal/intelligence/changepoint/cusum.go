@@ -160,15 +160,6 @@ func Detect(values []float64, opt Options) []Change {
 	return changes
 }
 
-// First returns the earliest regime shift, if there is one.
-func First(values []float64, opt Options) (Change, bool) {
-	changes := Detect(values, opt)
-	if len(changes) == 0 {
-		return Change{}, false
-	}
-	return changes[0], true
-}
-
 // InSeries runs the detector over a timestamped series, carrying the timestamp
 // of each onset back with it.
 func InSeries(s model.Series, opt Options) []model.ChangePoint {

@@ -106,7 +106,6 @@ type scanState struct {
 	class        string
 	classRoute   string
 	pendingRoute *Route
-	pendingAsync bool
 	lastCodeLine int
 }
 

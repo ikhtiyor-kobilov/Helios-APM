@@ -37,9 +37,6 @@ const (
 
 var providers = []Provider{ProviderGitHub, ProviderGitLab, ProviderGitLabSelf, ProviderLocal}
 
-// Providers lists every provider this build supports.
-func Providers() []Provider { return append([]Provider(nil), providers...) }
-
 // Valid reports whether the provider is one this build knows.
 func (p Provider) Valid() bool {
 	for _, known := range providers {

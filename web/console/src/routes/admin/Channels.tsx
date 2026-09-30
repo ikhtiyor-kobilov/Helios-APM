@@ -291,7 +291,7 @@ export function Channels() {
 
 /** What a channel points at, without ever showing a secret: a chat ID or a host
  *  is enough to tell two channels apart. */
-export function describeDestination(channel: NotificationChannel): string {
+function describeDestination(channel: NotificationChannel): string {
   const value = (key: string) => {
     const raw = channel.config[key]
     return raw === undefined || raw === null ? '' : String(raw)
