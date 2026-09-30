@@ -56,8 +56,6 @@ LOCAL_ENV := \
 	HELIOS_POSTGRES_USER=$(POSTGRES_USER) \
 	HELIOS_POSTGRES_PASSWORD=$(POSTGRES_PASSWORD) \
 	HELIOS_POSTGRES_SSLMODE=$(POSTGRES_SSLMODE) \
-	HELIOS_REDIS_ADDR=$(HELIOS_LOCALHOST):$(REDIS_HOST_PORT) \
-	HELIOS_REDIS_PASSWORD=$(REDIS_PASSWORD) \
 	HELIOS_API_ADDR=:$(HELIOS_API_HOST_PORT) \
 	HELIOS_CONSOLE_ADDR=:$(HELIOS_CONSOLE_HOST_PORT) \
 	HELIOS_API_CORS_ORIGINS='$(HELIOS_API_CORS_ORIGINS)' \
@@ -98,7 +96,6 @@ wait: ## Block until every stack service answers
 	@timeout 300 bash -c 'until $(CH_EXEC) --query "SELECT 1" >/dev/null 2>&1; \
 		do sleep 3; done' && echo "clickhouse ready" || { echo "clickhouse did not become ready"; exit 1; }
 	@docker exec $(POSTGRES_CONTAINER_NAME) pg_isready -p $(POSTGRES_PORT) -U $(POSTGRES_USER) -d $(POSTGRES_DB) >/dev/null && echo "postgres ready"
-	@docker exec $(REDIS_CONTAINER_NAME) redis-cli -p $(REDIS_PORT) ping >/dev/null && echo "redis ready"
 
 .PHONY: down
 down: ## Stop the stack, keep data

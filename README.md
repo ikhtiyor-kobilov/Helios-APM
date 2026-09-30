@@ -80,7 +80,7 @@ docker compose up -d
 
 That is the whole installation. `.env` is tracked in git and compose reads it
 on its own, so there is nothing to copy, template or generate first: the command
-builds the image, starts ClickHouse, PostgreSQL and Redis, applies both schemas,
+builds the image, starts ClickHouse and PostgreSQL, applies both schemas,
 creates the first owner and starts the collector, the API and the console.
 
 Sign in at **`http://<host>:8081`** with the credentials `.env` ships:
@@ -97,8 +97,8 @@ public file, so every HELIOS checkout starts with the same one:
 docker compose exec api helios bootstrap --reset-password
 ```
 
-The same applies to `CLICKHOUSE_PASSWORD`, `POSTGRES_PASSWORD` and
-`REDIS_PASSWORD`: they are public defaults. `HELIOS_BIND_IP` is `127.0.0.1`,
+The same applies to `CLICKHOUSE_PASSWORD` and `POSTGRES_PASSWORD`: they are
+public defaults. `HELIOS_BIND_IP` is `127.0.0.1`,
 so the console, the API and the OTLP ports answer only on this machine, and the
 stores' ports are local by `HELIOS_DB_BIND_IP` as well. To send telemetry or
 open the console from another machine, set `HELIOS_BIND_IP=0.0.0.0` — and
@@ -128,8 +128,8 @@ instance then refuses every credential and says so at start-up.
 `docs/operations.md` covers roles, service scoping, API keys and recovering a
 lost owner password.
 
-Everything runs in Docker. `docker compose up -d` brings up ClickHouse,
-PostgreSQL and Redis, applies both schemas with a one-shot `migrate` container, then starts the OTLP
+Everything runs in Docker. `docker compose up -d` brings up ClickHouse
+and PostgreSQL, applies both schemas with a one-shot `migrate` container, then starts the OTLP
 collector and the read API — the API waits for the migration to succeed, so it
 never serves against a stale schema.
 

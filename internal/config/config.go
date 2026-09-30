@@ -23,7 +23,6 @@ type LookupFunc func(key string) (string, bool)
 type Config struct {
 	ClickHouse ClickHouseConfig
 	Postgres   PostgresConfig
-	Redis      RedisConfig
 	API        APIConfig
 	Console    ConsoleConfig
 	Collector  CollectorConfig
@@ -174,12 +173,6 @@ func (p PostgresConfig) DSN() string {
 	return u.String()
 }
 
-type RedisConfig struct {
-	Addr     string
-	Password string
-	DB       int
-}
-
 type APIConfig struct {
 	Addr            string
 	ReadTimeout     time.Duration
@@ -253,9 +246,11 @@ type CollectorConfig struct {
 	ServiceGraphMaxPending int
 
 	// SelfMetricsEnabled makes the collector ingest its own pipeline health as
-	// a service. On by default: a monitoring system that cannot be monitored
-	// is not one you can run, and the numbers are a handful of points every
-	// thirty seconds.
+	// a service named `helios`. Off by default since 2026-09-30: HELIOS is for
+	// the applications it is pointed at, and its own row in their service
+	// list, map and SLO pages was noise to every user who had not asked for
+	// it. The same counters are logged as `pipeline stats` every thirty
+	// seconds either way.
 	SelfMetricsEnabled bool
 	// SelfMetricsEnvironment labels those points. It is separate from the
 	// instance's default environment because the collector is infrastructure:
@@ -294,11 +289,6 @@ func Load(lookup LookupFunc) (Config, error) {
 			SSLMode:  l.str("HELIOS_POSTGRES_SSLMODE", "disable"),
 			MaxConns: l.int("HELIOS_POSTGRES_MAX_CONNS", 8),
 		},
-		Redis: RedisConfig{
-			Addr:     l.str("HELIOS_REDIS_ADDR", "127.0.0.1:6379"),
-			Password: l.str("HELIOS_REDIS_PASSWORD", ""),
-			DB:       l.int("HELIOS_REDIS_DB", 0),
-		},
 		API: APIConfig{
 			Addr:            l.str("HELIOS_API_ADDR", ":8080"),
 			ReadTimeout:     l.dur("HELIOS_API_READ_TIMEOUT", 15*time.Second),
@@ -330,7 +320,7 @@ func Load(lookup LookupFunc) (Config, error) {
 			SamplingEnabled:     l.boolean("HELIOS_SAMPLING_ENABLED", false),
 			SamplingMaxTraces:   l.int("HELIOS_SAMPLING_MAX_TRACES", 10000),
 
-			SelfMetricsEnabled:     l.boolean("HELIOS_SELF_METRICS_ENABLED", true),
+			SelfMetricsEnabled:     l.boolean("HELIOS_SELF_METRICS_ENABLED", false),
 			AutoProvision:          l.boolean("HELIOS_AUTO_PROVISION", true),
 			SelfMetricsEnvironment: l.str("HELIOS_SELF_METRICS_ENVIRONMENT", "production"),
 

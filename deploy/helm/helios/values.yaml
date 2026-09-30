@@ -155,7 +155,7 @@ env:
   HELIOS_INGEST_REQUIRE_KEY: "true"
   HELIOS_LOGS_ENABLED: "true"
   HELIOS_METRICS_ENABLED: "true"
-  HELIOS_SELF_METRICS_ENABLED: "true"
+  HELIOS_SELF_METRICS_ENABLED: "false"
   HELIOS_LOG_LEVEL: "info"
 
 # The first owner. Left empty, no bootstrap happens and the instance is created

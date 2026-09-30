@@ -15,9 +15,8 @@ browser -> helios (:8081 console, :8080 API) -----------+
                  +-> PostgreSQL   change log, control plane
 ```
 
-Two binaries and two stores the code actually reads. Redis is started by the
-stack and reserved for the query cache, but nothing in the read path uses it
-yet: it is 48 MB of headroom, not a dependency.
+Two binaries and two stores. There is no cache tier: Redis shipped with the
+stack until 2026-09-30 without a line of code reading it, and was removed.
 
 The split between the planes is the point: query load must never throttle
 ingest, so the collector owns the hot path and holds no query state, while the
@@ -62,7 +61,6 @@ that produce many small writes, not the ones that produce large ones.
 |---|---|
 | ClickHouse | ~1.2 GB |
 | PostgreSQL | 160 MB |
-| Redis | 48 MB |
 | `helios` | 120 MB |
 | `helios-collector` | 220 MB |
 
@@ -712,8 +710,8 @@ What it does not close is the second row: a record HELIOS has acknowledged is
 HELIOS's to lose. Making that zero means writing every batch to the WAL before
 answering, which costs a disk write on the hot path of every request, and a
 Kafka between the two, which is deliberately not built. A collector that is
-OOM-killed is the thing to alert on instead — `helios.pipeline.*` stops
-reporting, and the gap in the series is the signal.
+OOM-killed is the thing to alert on instead — its container restarting, or,
+with self-metrics on, `helios.pipeline.*` going quiet.
 
 ## Backup and restore
 
@@ -1059,13 +1057,19 @@ the incident it was meant to contain.
 
 ## HELIOS watching itself
 
-A monitoring system that cannot be monitored is not one you can run. The
-collector's pipeline counters used to exist only in a log line that had already
-scrolled; since phase 18 it ingests them **as a service like any other**, under
-the service name `helios`, through the same metrics ingress every exporter uses.
+**Off by default since 2026-09-30.** HELIOS is for the applications it is
+pointed at; its own row among theirs — in the service list, on the map, with an
+SLO page — was noise to everyone who had not asked for it. Either way the
+collector logs every counter below every thirty seconds:
 
-No `/metrics` scrape to configure, no second storage path: the metric explorer
-draws them, a dashboard panel charts them, and an alert rule fires on them.
+```bash
+docker logs helios-collector 2>&1 | grep 'pipeline stats' | tail -3
+```
+
+Set `HELIOS_SELF_METRICS_ENABLED=true` to have the collector ingest them **as a
+service like any other**, under the name `helios`, through the same metrics
+ingress every exporter uses — then the metric explorer draws them, a dashboard
+panel charts them, and an alert rule fires on them.
 
 | Series | Kind | What it says |
 | ------ | ---- | ------------ |
@@ -1082,8 +1086,7 @@ Each carries a `stream` attribute — `spans`, `logs` or `metrics` — reported
 separately rather than summed: one number across three signals would hide the
 case this exists to make visible, which is logs flowing while spans are refused.
 
-Turn it off with `HELIOS_SELF_METRICS_ENABLED=false`; label it with
-`HELIOS_SELF_METRICS_ENVIRONMENT`. Note the one thing it cannot do: a collector
+Label them with `HELIOS_SELF_METRICS_ENVIRONMENT`. Note the one thing it cannot do: a collector
 whose pipeline is completely broken cannot report that it is broken. The gap in
 the series is the signal.
 
