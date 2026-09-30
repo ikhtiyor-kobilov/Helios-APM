@@ -47,6 +47,12 @@ x-helios-env: &helios-env
   HELIOS_METRICS_ENABLED: "${HELIOS_METRICS_ENABLED}"
   HELIOS_AUTO_PROVISION: "${HELIOS_AUTO_PROVISION}"
 
+# Every HELIOS container says so. The host agent (deploy/agent) reads this
+# label and leaves these containers out: HELIOS reports on the applications
+# it is pointed at, not on itself.
+x-helios-labels: &helios-labels
+  io.helios.role: self
+
 # Build definition for the one image every HELIOS binary ships in. It is
 # declared on a single service on purpose: repeating it would make compose run
 # one build per service for an image that is byte-identical each time.
@@ -70,6 +76,7 @@ services:
     image: ${CLICKHOUSE_IMAGE}
     container_name: ${CLICKHOUSE_CONTAINER_NAME}
     restart: ${RESTART_POLICY}
+    labels: *helios-labels
     logging: *logging
     ulimits:
       nofile:
@@ -157,6 +164,7 @@ services:
     image: ${POSTGRES_IMAGE}
     container_name: ${POSTGRES_CONTAINER_NAME}
     restart: ${RESTART_POLICY}
+    labels: *helios-labels
     logging: *logging
     environment:
       POSTGRES_DB: "${POSTGRES_DB}"
@@ -206,6 +214,7 @@ services:
     container_name: ${HELIOS_MIGRATE_CONTAINER_NAME}
     command: ["/usr/local/bin/helios", "migrate"]
     restart: "no"
+    labels: *helios-labels
     logging: *logging
     environment:
       <<: *helios-env
@@ -235,6 +244,7 @@ services:
     # SIGKILL and whatever was still in memory is gone — the one loss a clean
     # `docker compose stop` should never cause.
     stop_grace_period: 45s
+    labels: *helios-labels
     logging: *logging
     environment:
       <<: *helios-env
@@ -285,6 +295,7 @@ services:
     container_name: ${HELIOS_API_CONTAINER_NAME}
     command: ["/usr/local/bin/helios", "serve"]
     restart: ${RESTART_POLICY}
+    labels: *helios-labels
     logging: *logging
     environment:
       <<: *helios-env

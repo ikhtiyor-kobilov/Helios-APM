@@ -1,0 +1,43 @@
+# HELIOS host agent — run once on every Docker host whose containers HELIOS
+# should see, including the HELIOS host itself:
+#
+#   cd deploy/agent && cp .env.example .env    # then set the two values
+#   docker compose up -d
+#
+# It reads the Docker socket and the host's /proc read-only, changes nothing,
+# and costs a quarter of a core at most.
+
+name: helios-agent
+
+services:
+  otel-agent:
+    image: ${OTEL_AGENT_IMAGE:-otel/opentelemetry-collector-contrib:0.120.0}
+    container_name: helios-agent
+    command: ["--config=/etc/otel/config.yaml"]
+    restart: unless-stopped
+    # Host networking: on the HELIOS host the OTLP port answers on 127.0.0.1
+    # (HELIOS_BIND_IP's default), which no bridge network can reach. It also
+    # gives the host metrics the host's hostname rather than a container id.
+    network_mode: host
+    # The socket is root:docker and the image runs as uid 10001; the docker
+    # group's id on this host is `getent group docker | cut -d: -f3`.
+    group_add: ["${DOCKER_GID:-999}"]
+    environment:
+      HELIOS_OTLP_ENDPOINT: "${HELIOS_OTLP_ENDPOINT:-http://127.0.0.1:4318}"
+      HELIOS_API_KEY: "${HELIOS_API_KEY:-}"
+    labels:
+      io.helios.role: self
+    volumes:
+      - ./otel-agent.yaml:/etc/otel/config.yaml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # hostmetrics reads the host's /proc and disks through this, not the
+      # container's own.
+      - /:/hostfs:ro
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }

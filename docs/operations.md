@@ -645,7 +645,8 @@ service:
 How those points are read during an investigation — idle as the complement
 of busy, only the `used` memory state, read-only mounts left out — and the
 Docker half of the same picture (`docker_stats`, CPU against the container's
-own limit, throttling) are in `docs/ulanish/docker.md`.
+own limit, throttling) are in `docs/ulanish/docker.md`. A ready-made agent
+for both halves ships in `deploy/agent`.
 
 Two OTLP metric types are refused rather than stored: summary, whose
 pre-computed quantiles cannot be re-aggregated, and exponential histogram,

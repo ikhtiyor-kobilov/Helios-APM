@@ -4,6 +4,244 @@ HELIOS — OpenTelemetry-native. Ya'ni ulash uchun HELIOS'ning maxsus agenti yok
 SDK'si yo'q: ilovangizga standart OpenTelemetry SDK'sini qo'yasiz va uni
 HELIOS'ning OTLP portiga yo'naltirasiz. Kod HELIOS haqida hech narsa bilmaydi.
 
+## 5 daqiqada: Docker Compose'dagi ilova
+
+Ikki fayl o'zgaradi, uchinchi qadam bitta buyruq:
+
+| Fayl | Nima qo'shiladi | Nima uchun |
+|---|---|---|
+| ilovaning `docker-compose.yml` | 4 ta `OTEL_*` o'zgaruvchi va HELIOS tarmog'i | telemetriya **qayerga** va **qaysi nom** bilan boradi |
+| ilovaning `Dockerfile` | OpenTelemetry paketi va ishga tushirish buyrug'i | telemetriyani **kim** yig'adi |
+| — | `deploy/agent` ni bir marta ishga tushirish | konteynerlarning CPU, xotira, throttling'i |
+
+HELIOS shu host'da `make up` bilan ishlab turgan bo'lsin. Boshqa host'da bo'lsa,
+pastdagi [1-qadam](#1-qadam-endpointni-aniqlang) ga qarang.
+
+### A. `docker-compose.yml`
+
+<table>
+<tr><th>Oldin</th><th>Keyin</th></tr>
+<tr><td>
+
+```yaml
+services:
+  checkout:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      DATABASE_URL: postgres://db/orders
+```
+
+</td><td>
+
+```yaml
+services:
+  checkout:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      DATABASE_URL: postgres://db/orders
+      OTEL_SERVICE_NAME: checkout
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment=production,service.version=${APP_VERSION:-dev}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+    networks: [default, helios]
+
+networks:
+  helios:
+    external: true
+    name: helios_default
+```
+
+</td></tr>
+</table>
+
+- `collector` — HELIOS'ning collector servisi, `helios_default` esa uning
+  tarmog'i (`COMPOSE_PROJECT_NAME=helios` bo'lganda). Ilova shu tarmoqqa
+  qo'shilgani uchun HELIOS portlari host'da `127.0.0.1` da qolaveradi.
+- `networks:` yozilsa Compose standart tarmoqni avtomatik qo'shmaydi, shuning
+  uchun `default` qo'lda yoziladi — busiz `checkout` o'z bazasini ko'rmay qoladi.
+- `OTEL_SERVICE_NAME` — konsoldagi servis nomi. Keyin o'zgartirsangiz, HELIOS uni
+  yangi servis deb biladi.
+- Ingest kaliti majburiy bo'lsa (`HELIOS_INGEST_REQUIRE_KEY=true`), yana bitta
+  qator: `OTEL_EXPORTER_OTLP_HEADERS: Authorization=Bearer ${HELIOS_API_KEY}`.
+
+### B. `Dockerfile`
+
+Bu to'rt tilda kodga tegilmaydi — o'zgarish faqat Dockerfile'da.
+
+**Python**
+
+<table>
+<tr><th>Oldin</th><th>Keyin</th></tr>
+<tr><td>
+
+```dockerfile
+FROM python:3.12-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install -r requirements.txt
+COPY . .
+CMD ["gunicorn", "-b", "0.0.0.0:8000", "app:app"]
+```
+
+</td><td>
+
+```dockerfile
+FROM python:3.12-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install -r requirements.txt \
+ && pip install opentelemetry-distro opentelemetry-exporter-otlp \
+ && opentelemetry-bootstrap -a install
+COPY . .
+CMD ["opentelemetry-instrument", \
+     "gunicorn", "-b", "0.0.0.0:8000", "app:app"]
+```
+
+</td></tr>
+</table>
+
+`opentelemetry-bootstrap` o'rnatilgan kutubxonalarga (Flask, psycopg, redis…)
+qarab ularning instrumentatsiyasini qo'yadi, shuning uchun u `requirements.txt`
+dan **keyin** turadi. Batafsil: [python.md](python.md).
+
+**Node.js**
+
+<table>
+<tr><th>Oldin</th><th>Keyin</th></tr>
+<tr><td>
+
+```dockerfile
+FROM node:22-slim
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --omit=dev
+COPY . .
+CMD ["node", "server.js"]
+```
+
+</td><td>
+
+```dockerfile
+FROM node:22-slim
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --omit=dev \
+ && npm install --no-save @opentelemetry/api \
+      @opentelemetry/auto-instrumentations-node
+COPY . .
+ENV NODE_OPTIONS="--import @opentelemetry/auto-instrumentations-node/register"
+CMD ["node", "server.js"]
+```
+
+</td></tr>
+</table>
+
+Paketlarni `package.json` ga qo'shsangiz, `npm install` qatori kerak emas.
+Batafsil: [node.md](node.md).
+
+**Java**
+
+<table>
+<tr><th>Oldin</th><th>Keyin</th></tr>
+<tr><td>
+
+```dockerfile
+FROM eclipse-temurin:21-jre
+COPY target/app.jar /app/app.jar
+CMD ["java", "-jar", "/app/app.jar"]
+```
+
+</td><td>
+
+```dockerfile
+FROM eclipse-temurin:21-jre
+COPY target/app.jar /app/app.jar
+ADD --chmod=644 https://github.com/open-telemetry/opentelemetry-java-instrumentation/releases/latest/download/opentelemetry-javaagent.jar /otel/javaagent.jar
+ENV JAVA_TOOL_OPTIONS="-javaagent:/otel/javaagent.jar"
+CMD ["java", "-jar", "/app/app.jar"]
+```
+
+</td></tr>
+</table>
+
+`--chmod=644`: URL'dan `ADD` qilingan fayl `600` bo'lib tushadi va ilova root
+bo'lmagan foydalanuvchi bilan ishlasa agentni o'qiy olmaydi. Batafsil:
+[java.md](java.md).
+
+**.NET**
+
+<table>
+<tr><th>Oldin</th><th>Keyin</th></tr>
+<tr><td>
+
+```dockerfile
+FROM mcr.microsoft.com/dotnet/aspnet:8.0
+WORKDIR /app
+COPY publish/ .
+ENTRYPOINT ["dotnet", "Checkout.dll"]
+```
+
+</td><td>
+
+```dockerfile
+FROM mcr.microsoft.com/dotnet/aspnet:8.0
+WORKDIR /app
+ENV OTEL_DOTNET_AUTO_HOME=/otel
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends curl unzip \
+ && curl -sSfL https://github.com/open-telemetry/opentelemetry-dotnet-instrumentation/releases/latest/download/otel-dotnet-auto-install.sh | sh \
+ && rm -rf /var/lib/apt/lists/*
+COPY publish/ .
+ENTRYPOINT ["/bin/sh", "-c", \
+  ". /otel/instrument.sh && exec dotnet Checkout.dll"]
+```
+
+</td></tr>
+</table>
+
+`instrument.sh` CLR profiler o'zgaruvchilarini qo'yadi; ular `dotnet` bilan
+bitta jarayonda bo'lishi kerak, shuning uchun `exec`. Batafsil:
+[dotnet.md](dotnet.md).
+
+**Go, Rust, PHP, Ruby** — bu tillarda Dockerfile'ning o'zi yetmaydi (Go va
+Rust'da tracer kodda ulanadi, PHP'da kengaytma, Ruby'da initializer fayl).
+Compose qismi (A) o'zgarmaydi; qolgani: [go.md](go.md), [rust.md](rust.md),
+[php.md](php.md), [ruby.md](ruby.md).
+
+### C. Konteyner metrikalari — bir marta, har bir Docker host'da
+
+Span'lar so'rov qancha kutganini ko'rsatadi; konteyner CPU limitiga urilgani
+yoki xotirasi tugagani esa host agentidan keladi:
+
+```bash
+cd deploy/agent
+cp .env.example .env    # DOCKER_GID: getent group docker | cut -d: -f3
+docker compose up -d
+```
+
+Agent Docker socket'ini va host'ning `/proc` ini faqat o'qiydi, chorak yadrodan
+ko'p olmaydi. Har bir konteyner metrikasi span'lardagi nom bilan tushadi
+(`OTEL_SERVICE_NAME` → Compose servis nomi → konteyner nomi), HELIOS'ning o'z
+konteynerlari (`io.helios.role=self` label'i) esa tashlanadi. Nima o'qilishi va
+RCA'da nima bo'lishi: [docker.md](docker.md).
+
+### D. Tekshirish
+
+```bash
+docker compose up -d --build
+```
+
+Bir-ikki so'rov yuboring va konsolda `http://HELIOS-HOST:8081/setup` ni oching —
+`checkout` uchun `connected` ko'rinishi kerak. Ko'rinmasa, pastdagi
+[xatolar jadvali](#tez-tez-uchraydigan-xatolar) ga qarang. Servis birinchi
+span'idayoq xaritada paydo bo'ladi va avtomatik bitta SLO va uchta qoida oladi.
+
+---
+
+## Batafsil
+
 Har bir til uchun alohida qo'llanma:
 
 | Til | Fayl | Kodga tegiladimi |
@@ -18,10 +256,10 @@ Har bir til uchun alohida qo'llanma:
 | Rust | [rust.md](rust.md) | ha — `tracing` qatlami qo'lda |
 | Collector / Compose / Kubernetes | [collector.md](collector.md) | yo'q |
 | PostgreSQL'ning o'z metrikalari | [postgresql.md](postgresql.md) | yo'q — Collector receiver |
-| Docker konteynerlari va host | [docker.md](docker.md) | yo'q — Collector receiver |
+| Docker konteynerlari va host | [docker.md](docker.md) | yo'q — tayyor agent: `deploy/agent` |
 
-Quyidagi 4 qadam hamma tilga birdek tegishli. Til faylini ochishdan oldin
-shularni bajaring.
+Quyidagi 4 qadam hamma tilga birdek tegishli — Compose'siz (systemd, VM,
+boshqa host) ulayotganda til faylini ochishdan oldin shularni bajaring.
 
 ---
 
@@ -45,11 +283,12 @@ yozasiz.
 `HELIOS-HOST` qayerdan ko'rinishiga e'tibor bering:
 
 - ilova host'da ishlasa — `localhost`;
-- ilova boshqa konteynerda, HELIOS bilan bir Compose tarmog'ida bo'lsa —
-  `http://collector:4318` (compose servis nomi, `localhost` emas: konteyner
-  ichida `localhost` o'sha konteynerning o'zi);
-- ilova boshqa host'da bo'lsa — HELIOS host'ining IP/DNS nomi, va 4318-port
-  firewall'dan ochilgan bo'lishi kerak.
+- ilova shu host'dagi konteynerda bo'lsa — `http://collector:4318`, konteyner
+  `helios_default` tarmog'iga qo'shilgan holda (yuqoridagi A-qadam).
+  `localhost` emas: konteyner ichida `localhost` o'sha konteynerning o'zi;
+- ilova boshqa host'da bo'lsa — HELIOS host'ining IP/DNS nomi. HELIOS'ning
+  `.env` ida `HELIOS_BIND_IP=0.0.0.0` bo'lishi (standart `127.0.0.1` portni
+  faqat shu host'ga ochadi) va 4318-port firewall'dan ochilgan bo'lishi kerak.
 
 ## 2-qadam. API kalit (agar kerak bo'lsa)
 
