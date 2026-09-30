@@ -624,9 +624,11 @@ func buildResourceQuery(db string, f model.SignalFilter) (string, []any) {
 	// throttling counters are a share only when paired within one container.
 	// A read-only mount is left out: a squashfs or an ISO is 100% used by
 	// construction, and every host with snaps installed read as a full disk.
+	//
+	// The quartiles are for CPU, which bursts: see resourceRow.
 	p.add("attrs['mode'] != 'ro'")
 	sql := fmt.Sprintf(`SELECT service_name, resource_attrs['container.id'] AS container, metric_name, unit, attrs['state'] AS state,
-       max(value) AS peak, min(value) AS trough
+       max(value) AS peak, min(value) AS trough, quantiles(0.25, 0.75)(value) AS quartiles
 FROM %s.metrics%s
 GROUP BY service_name, container, metric_name, unit, state`, db, p.where())
 	return sql, p.args
@@ -645,9 +647,11 @@ func (q *Queries) Resources(ctx context.Context, f model.SignalFilter) (map[stri
 	var read []resourceRow
 	for rows.Next() {
 		var r resourceRow
-		if err := rows.Scan(&r.service, &r.container, &r.metric, &r.unit, &r.state, &r.peak, &r.trough); err != nil {
+		var quartiles []float64
+		if err := rows.Scan(&r.service, &r.container, &r.metric, &r.unit, &r.state, &r.peak, &r.trough, &quartiles); err != nil {
 			return nil, fmt.Errorf("scan resource: %w", err)
 		}
+		r.setQuartiles(quartiles)
 		read = append(read, r)
 	}
 	if err := rows.Err(); err != nil {
@@ -678,7 +682,7 @@ func buildHostQuery(db string, f model.SignalFilter) (string, []any) {
 
 	sql := fmt.Sprintf(`SELECT if(resource_attrs['host.name'] != '', resource_attrs['host.name'], service_name) AS host,
        '' AS container, metric_name, unit, attrs['state'] AS state,
-       max(value) AS peak, min(value) AS trough
+       max(value) AS peak, min(value) AS trough, quantiles(0.25, 0.75)(value) AS quartiles
 FROM %s.metrics%s
 GROUP BY host, metric_name, unit, state`, db, p.where())
 	return sql, p.args
@@ -696,9 +700,11 @@ func (q *Queries) Hosts(ctx context.Context, f model.SignalFilter) (map[string]m
 	var read []resourceRow
 	for rows.Next() {
 		var r resourceRow
-		if err := rows.Scan(&r.service, &r.container, &r.metric, &r.unit, &r.state, &r.peak, &r.trough); err != nil {
+		var quartiles []float64
+		if err := rows.Scan(&r.service, &r.container, &r.metric, &r.unit, &r.state, &r.peak, &r.trough, &quartiles); err != nil {
 			return nil, fmt.Errorf("scan host: %w", err)
 		}
+		r.setQuartiles(quartiles)
 		read = append(read, r)
 	}
 	if err := rows.Err(); err != nil {
@@ -709,16 +715,36 @@ func (q *Queries) Hosts(ctx context.Context, f model.SignalFilter) (map[string]m
 
 // resourceRow is one metric's extremes for one service in the window, per
 // container and per state where the exporter sends them.
+//
+// CPU is also read from its quartiles, because CPU bursts. A container that
+// idles and spikes to its limit for one 15-second scrape every few minutes has
+// the limit as its peak in every window, and a host's per-core idle series has
+// its busiest core's busiest scrape as its trough. Neither is the service
+// being short of CPU. upper is the level the samples held for a quarter of the
+// window from above, lower from below: saturated means at the limit for at
+// least that long, the same quarter the throttled share is judged against.
 type resourceRow struct {
 	service, container, metric, unit, state string
 	peak, trough                            float64
+	upper, lower                            float64
+}
+
+// setQuartiles takes quantiles(0.25, 0.75) as the query returns them. Without
+// them the extremes stand in: a burst read as saturation is a worse ranking,
+// an idle host read as 100% busy is a wrong one.
+func (r *resourceRow) setQuartiles(q []float64) {
+	if len(q) == 2 {
+		r.lower, r.upper = q[0], q[1]
+		return
+	}
+	r.lower, r.upper = r.trough, r.peak
 }
 
 // containerCPU is what docker_stats reports about one container's CPU, which
 // only becomes a judgement once the parts are put together.
 type containerCPU struct {
-	// percent is container.cpu.utilization's peak: a percentage of one core,
-	// so 250 is two and a half cores.
+	// percent is container.cpu.utilization's upper quartile: a percentage of
+	// one core, so 250 is two and a half cores.
 	percent float64
 	// limit is the quota in cores, reported only when one is set; cores is
 	// what the container can see, which is the host's count without a limit.
@@ -781,7 +807,7 @@ func snapshotsFrom(rows []resourceRow) map[string]model.ResourceSnapshot {
 			limits[r.service] = maxFloat(limits[r.service], r.peak)
 		case "container.cpu.utilization":
 			c := container(r)
-			c.percent = maxFloat(c.percent, r.peak)
+			c.percent = maxFloat(c.percent, r.upper)
 		case "container.cpu.limit":
 			c := container(r)
 			c.limit = maxFloat(c.limit, r.peak)
@@ -864,12 +890,12 @@ func applyResourceMetric(snapshot *model.ResourceSnapshot, r resourceRow) {
 
 	// A series split by state is one part of a total. Only "used" is the
 	// pressure, and a CPU's busy share is what idle leaves, taken from idle's
-	// trough: user, system, iowait and steal each alone understate it.
+	// lower quartile: user, system, iowait and steal each alone understate it.
 	switch r.state {
 	case "", "used":
 	case "idle":
 		if strings.Contains(name, "cpu") && isFraction(name, unit) {
-			snapshot.CPU = maxFloat(snapshot.CPU, 1-utilisationShare(name, unit, r.trough))
+			snapshot.CPU = maxFloat(snapshot.CPU, 1-utilisationShare(name, unit, r.lower))
 		}
 		return
 	default:

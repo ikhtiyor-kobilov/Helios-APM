@@ -90,3 +90,54 @@ func TestQueries_InstanceResourcesReadWhatAJVMReports(t *testing.T) {
 		t.Errorf("gc share = %v, want %v (six seconds of the window)", res.GCShare, want)
 	}
 }
+
+// A bursty container and a busy one, read through the real quartiles: one
+// scrape at the limit among thirty-nine idle ones is not saturation, a third
+// of the window at the limit is. (At exactly a quarter the quantile
+// interpolates between the two levels, so the line is not tested on.)
+func TestQueries_ResourcesJudgeContainerCPUByTheLevelHeld(t *testing.T) {
+	client := connect(t)
+	bursty, busy := uniqueService(t)+"_bursty", uniqueService(t)+"_busy"
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		_ = client.Conn.Exec(ctx, "ALTER TABLE "+client.Database+".metrics DELETE WHERE service_name IN (?, ?)", bursty, busy)
+	})
+
+	at := bucketStart()
+	var points []model.MetricPoint
+	for _, service := range []string{bursty, busy} {
+		for i := 0; i < 40; i++ {
+			percent := 0.0
+			if service == bursty && i == 20 || service == busy && i%3 == 0 {
+				percent = 74 // of one core, under a 0.75-core limit
+			}
+			resource := map[string]string{"container.id": service}
+			ts := at.Add(time.Duration(i) * 15 * time.Second)
+			points = append(points,
+				model.MetricPoint{Timestamp: ts, Name: "container.cpu.utilization", Unit: "1", Kind: model.PointGauge,
+					ServiceName: service, DeploymentEnv: "itest", ResourceAttributes: resource, Value: percent},
+				model.MetricPoint{Timestamp: ts, Name: "container.cpu.limit", Unit: "{cpus}", Kind: model.PointGauge,
+					ServiceName: service, DeploymentEnv: "itest", ResourceAttributes: resource, Value: 0.75},
+			)
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	if err := chstore.NewMetricWriter(client).WriteMetrics(ctx, points); err != nil {
+		t.Fatalf("WriteMetrics: %v", err)
+	}
+
+	got, err := chstore.NewQueries(client).Resources(ctx, model.SignalFilter{
+		Range: model.TimeRange{From: at, To: at.Add(10 * time.Minute)}, Services: []string{bursty, busy},
+	})
+	if err != nil {
+		t.Fatalf("Resources: %v", err)
+	}
+	if got[bursty].Saturated() {
+		t.Errorf("one burst in forty scrapes was saturation: CPU = %v", got[bursty].CPU)
+	}
+	if !got[busy].Saturated() {
+		t.Errorf("a third of the window at the limit was not saturation: CPU = %v", got[busy].CPU)
+	}
+}

@@ -21,6 +21,7 @@ func TestResourceQueryKeepsStateContainerAndDropsReadOnlyMounts(t *testing.T) {
 		"attrs['state']",
 		"resource_attrs['container.id']",
 		"attrs['mode'] != 'ro'",
+		"quantiles(0.25, 0.75)(value)",
 	} {
 		if !strings.Contains(sql, want) {
 			t.Errorf("the resource query is missing %s:\n%s", want, sql)
@@ -33,7 +34,7 @@ func TestResourceQueryKeepsStateContainerAndDropsReadOnlyMounts(t *testing.T) {
 // made every host with hostmetrics "CPU saturated".
 func TestHostCPUIsTheComplementOfIdle(t *testing.T) {
 	quiet := snapshotsFrom([]resourceRow{
-		{service: "infra", metric: "system.cpu.utilization", unit: "1", state: "idle", peak: 0.99, trough: 0.7},
+		{service: "infra", metric: "system.cpu.utilization", unit: "1", state: "idle", peak: 0.99, trough: 0.7, lower: 0.7},
 		{service: "infra", metric: "system.cpu.utilization", unit: "1", state: "user", peak: 0.2, trough: 0.01},
 		{service: "infra", metric: "system.cpu.utilization", unit: "1", state: "system", peak: 0.1, trough: 0.0},
 	})["infra"]
@@ -42,7 +43,7 @@ func TestHostCPUIsTheComplementOfIdle(t *testing.T) {
 	}
 
 	busy := snapshotsFrom([]resourceRow{
-		{service: "infra", metric: "system.cpu.utilization", unit: "1", state: "idle", peak: 0.5, trough: 0.04},
+		{service: "infra", metric: "system.cpu.utilization", unit: "1", state: "idle", peak: 0.5, trough: 0.02, lower: 0.04},
 		{service: "infra", metric: "system.cpu.utilization", unit: "1", state: "user", peak: 0.8, trough: 0.4},
 	})["infra"]
 	if !near(busy.CPU, 0.96) || !busy.Saturated() {
@@ -96,28 +97,28 @@ func TestContainerCPUIsAShareOfItsCores(t *testing.T) {
 		want float64
 	}{
 		{"unlimited on eight cores", []resourceRow{
-			{service: "order", container: "c1", metric: "container.cpu.utilization", unit: "1", peak: 90},
+			{service: "order", container: "c1", metric: "container.cpu.utilization", unit: "1", upper: 90},
 			{service: "order", container: "c1", metric: "container.cpu.logical.count", unit: "{cpus}", peak: 8},
 		}, 0.1125},
 		{"two and a half cores of eight", []resourceRow{
-			{service: "order", container: "c1", metric: "container.cpu.utilization", unit: "1", peak: 250},
+			{service: "order", container: "c1", metric: "container.cpu.utilization", unit: "1", upper: 250},
 			{service: "order", container: "c1", metric: "container.cpu.logical.count", unit: "{cpus}", peak: 8},
 		}, 0.3125},
 		{"the limit wins over the host", []resourceRow{
-			{service: "order", container: "c1", metric: "container.cpu.utilization", unit: "1", peak: 190},
+			{service: "order", container: "c1", metric: "container.cpu.utilization", unit: "1", upper: 190},
 			{service: "order", container: "c1", metric: "container.cpu.logical.count", unit: "{cpus}", peak: 8},
 			{service: "order", container: "c1", metric: "container.cpu.limit", unit: "{cpus}", peak: 2},
 		}, 0.95},
 		{"no core count is not a judgement", []resourceRow{
-			{service: "order", container: "c1", metric: "container.cpu.utilization", unit: "1", peak: 90},
+			{service: "order", container: "c1", metric: "container.cpu.utilization", unit: "1", upper: 90},
 		}, 0},
 		// Two replicas of one service are paired separately: a busy one with a
 		// low limit is the finding, and the other's larger count must not
 		// dilute it.
 		{"replicas are paired per container", []resourceRow{
-			{service: "order", container: "c1", metric: "container.cpu.utilization", unit: "1", peak: 190},
+			{service: "order", container: "c1", metric: "container.cpu.utilization", unit: "1", upper: 190},
 			{service: "order", container: "c1", metric: "container.cpu.limit", unit: "{cpus}", peak: 2},
-			{service: "order", container: "c2", metric: "container.cpu.utilization", unit: "1", peak: 50},
+			{service: "order", container: "c2", metric: "container.cpu.utilization", unit: "1", upper: 50},
 			{service: "order", container: "c2", metric: "container.cpu.logical.count", unit: "{cpus}", peak: 16},
 		}, 0.95},
 	}
@@ -126,6 +127,42 @@ func TestContainerCPUIsAShareOfItsCores(t *testing.T) {
 		if !near(got, tc.want) {
 			t.Errorf("%s: CPU = %v, want %v", tc.name, got, tc.want)
 		}
+	}
+}
+
+// CPU is judged by the level it held for a quarter of the window, not by its
+// worst sample. Seen on this host: an API under a 0.75-core limit idles at 0%
+// and bursts to 91% of a core for one 15s sample every few minutes, and Redis
+// read 42% once among thirty-eight samples of 1–9%. Judged by the peak, both
+// were saturated in every ten-minute window, and every incident ranked them.
+func TestContainerCPUIsTheLevelHeldNotABurst(t *testing.T) {
+	bursty := snapshotsFrom([]resourceRow{
+		{service: "api", container: "c1", metric: "container.cpu.utilization", unit: "1", peak: 91, trough: 0, upper: 3},
+		{service: "api", container: "c1", metric: "container.cpu.limit", unit: "{cpus}", peak: 0.75, trough: 0.75},
+	})["api"]
+	if bursty.Saturated() {
+		t.Fatalf("one burst made the container saturated: CPU = %v", bursty.CPU)
+	}
+
+	held := snapshotsFrom([]resourceRow{
+		{service: "api", container: "c1", metric: "container.cpu.utilization", unit: "1", peak: 91, trough: 0, upper: 72},
+		{service: "api", container: "c1", metric: "container.cpu.limit", unit: "{cpus}", peak: 0.75, trough: 0.75},
+	})["api"]
+	if !near(held.CPU, 0.96) || !held.Saturated() {
+		t.Fatalf("a container at 96%% of its limit for a quarter of the window read as CPU %v", held.CPU)
+	}
+}
+
+// The same for a host, and one more trap: hostmetrics sends a series per core,
+// so the lowest idle in the window is the busiest core at its busiest scrape.
+// On this 12-core host that read 73% busy while three quarters of the
+// core-samples were more than two thirds idle.
+func TestHostCPUIsTheLevelHeldAcrossItsCores(t *testing.T) {
+	snapshot := snapshotsFrom([]resourceRow{
+		{service: "infra", metric: "system.cpu.utilization", unit: "1", state: "idle", peak: 0.99, trough: 0.27, lower: 0.68},
+	})["infra"]
+	if !near(snapshot.CPU, 0.32) || snapshot.Saturated() {
+		t.Fatalf("a host busy on one core for one scrape read as CPU %v", snapshot.CPU)
 	}
 }
 
@@ -215,6 +252,7 @@ func TestHostQueryReadsHostmetricsAcrossServicesWithinScope(t *testing.T) {
 		"resource_attrs['host.name']",
 		"attrs['state']",
 		"attrs['mode'] != 'ro'",
+		"quantiles(0.25, 0.75)(value)",
 	} {
 		if !strings.Contains(sql, want) {
 			t.Errorf("the host query is missing %s:\n%s", want, sql)
