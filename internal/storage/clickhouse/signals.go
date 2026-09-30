@@ -656,6 +656,57 @@ func (q *Queries) Resources(ctx context.Context, f model.SignalFilter) (map[stri
 	return snapshotsFrom(read), nil
 }
 
+// buildHostQuery reads the Collector's hostmetrics for the window, one row
+// set per host.
+//
+// It is not narrowed to the incident's services. A host carries every
+// container on it, and hostmetrics report under a service of their own
+// ("infra" in the documented setup), so the services an incident touched say
+// nothing about which host rows belong to it. It is narrowed to what the
+// caller may see, like every other read.
+//
+// The host name stands where the service does in the resource query, so the
+// rows fold through the same code: idle's complement, the "used" state, no
+// read-only mounts.
+func buildHostQuery(db string, f model.SignalFilter) (string, []any) {
+	p := &predicates{}
+	p.add("timestamp >= ? AND timestamp < ?", f.Range.From, f.Range.To)
+	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
+	p.addScope("service_name", f.AllowedServices)
+	p.add("startsWith(metric_name, 'system.')")
+	p.add("attrs['mode'] != 'ro'")
+
+	sql := fmt.Sprintf(`SELECT if(resource_attrs['host.name'] != '', resource_attrs['host.name'], service_name) AS host,
+       '' AS container, metric_name, unit, attrs['state'] AS state,
+       max(value) AS peak, min(value) AS trough
+FROM %s.metrics%s
+GROUP BY host, metric_name, unit, state`, db, p.where())
+	return sql, p.args
+}
+
+// Hosts reports the worst utilisation each host reached in the window.
+func (q *Queries) Hosts(ctx context.Context, f model.SignalFilter) (map[string]model.ResourceSnapshot, error) {
+	sql, args := buildHostQuery(q.db(), f)
+	rows, err := q.client.Conn.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, fmt.Errorf("query hosts: %w", err)
+	}
+	defer rows.Close()
+
+	var read []resourceRow
+	for rows.Next() {
+		var r resourceRow
+		if err := rows.Scan(&r.service, &r.container, &r.metric, &r.unit, &r.state, &r.peak, &r.trough); err != nil {
+			return nil, fmt.Errorf("scan host: %w", err)
+		}
+		read = append(read, r)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate hosts: %w", err)
+	}
+	return snapshotsFrom(read), nil
+}
+
 // resourceRow is one metric's extremes for one service in the window, per
 // container and per state where the exporter sends them.
 type resourceRow struct {

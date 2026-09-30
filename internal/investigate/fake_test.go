@@ -41,6 +41,9 @@ type fakeStore struct {
 	statementFilter model.StatementFilter
 	// resourceFilter is the last resource read asked for.
 	resourceFilter model.SignalFilter
+	// hosts is what the host store returns, and hostFilter what it was asked.
+	hosts      map[string]model.ResourceSnapshot
+	hostFilter model.SignalFilter
 
 	// calls records what was asked, so a test can assert the pipeline does not
 	// read a series per service in a hundred-service estate.
@@ -110,6 +113,11 @@ func (f *fakeStore) Resources(_ context.Context, filter model.SignalFilter) (map
 		return nil, errUnavailable
 	}
 	return f.resources, nil
+}
+
+func (f *fakeStore) Hosts(_ context.Context, filter model.SignalFilter) (map[string]model.ResourceSnapshot, error) {
+	f.hostFilter = filter
+	return f.hosts, nil
 }
 
 func (f *fakeStore) Changes(context.Context, model.ChangeFilter) ([]model.ChangeEvent, error) {

@@ -38,6 +38,13 @@ type StatementStore interface {
 	StatementShifts(ctx context.Context, f model.StatementFilter) ([]model.StatementShift, error)
 }
 
+// HostStore reads the hosts' own metrics. Optional: without it an incident
+// where every path slowed together can only say that nothing HELIOS measures
+// stands out, not whether the machine underneath did.
+type HostStore interface {
+	Hosts(ctx context.Context, f model.SignalFilter) (map[string]model.ResourceSnapshot, error)
+}
+
 // ChangeLog is the deploy half of the control plane. Optional: an instance
 // without one still investigates, and says that deploy proximity counted for
 // nothing rather than silently scoring every candidate lower.
@@ -62,8 +69,10 @@ type Options struct {
 	Changes   ChangeLog
 	// Statements is optional; see StatementStore.
 	Statements StatementStore
-	Registry   Registry
-	History    History
+	// Hosts is optional; see HostStore.
+	Hosts    HostStore
+	Registry Registry
+	History  History
 	// Code is the code-intelligence port. Optional: it supplies the caller's
 	// configured timeout budget, and without it that one playbook condition
 	// stays unevaluable rather than guessed.
@@ -85,6 +94,7 @@ type Engine struct {
 	signals    SignalStore
 	changes    ChangeLog
 	statements StatementStore
+	hosts      HostStore
 	registry   Registry
 	history    History
 	code       CodeIntel
@@ -163,6 +173,7 @@ func New(opts Options) (*Engine, error) {
 		signals:    opts.Signals,
 		changes:    opts.Changes,
 		statements: opts.Statements,
+		hosts:      opts.Hosts,
 		registry:   opts.Registry,
 		history:    opts.History,
 		code:       opts.Code,
@@ -355,7 +366,7 @@ func (e *Engine) Investigate(ctx context.Context, req Request) (Investigation, e
 		result.RootCause = &top
 	}
 
-	noteUniformLatency(&result, resources, counts)
+	noteUniformLatency(&result, resources, e.hostResources(ctx, filter), counts)
 
 	// 10. How bad, 11. what to do, 12. how to say it.
 	result.Severity = e.grade(ctx, req, result, counts)
@@ -537,6 +548,24 @@ func (e *Engine) resources(ctx context.Context, filter model.SignalFilter, resul
 		return nil
 	}
 	return resources
+}
+
+// hostResources reads every host the caller may see, across the estate. Nil
+// when there is no host store or it failed, which the uniform-latency note
+// reads as "the hosts were not measured".
+func (e *Engine) hostResources(ctx context.Context, filter model.SignalFilter) map[string]model.ResourceSnapshot {
+	if e.hosts == nil {
+		return nil
+	}
+	hostFilter := model.SignalFilter{
+		Range: filter.Range, Environment: filter.Environment, AllowedServices: filter.AllowedServices,
+	}
+	hosts, err := e.hosts.Hosts(ctx, hostFilter)
+	if err != nil {
+		e.logger.Warn("investigate: host metrics unavailable", "error", err)
+		return nil
+	}
+	return hosts
 }
 
 // saturationSet is the components whose resources reached their limits. Nil
