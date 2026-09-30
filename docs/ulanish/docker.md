@@ -10,17 +10,17 @@ receiver'i bilan to'ldiradi:
   throttling, xotirasi;
 - `hostmetrics` — host'ning CPU, xotira va disk bandligi.
 
-Ilova kodi ham, Dockerfile ham o'zgarmaydi.
+Ilova kodi ham, Dockerfile ham o'zgarmaydi. Tayyor agent — `deploy/agent`.
 
 ## 1. HELIOS nimani o'qiydi
 
 | Metrika | RCA'da nima bo'ladi |
 |---|---|
-| `container.cpu.utilization` ÷ `container.cpu.limit` (limit bo'lmasa `container.cpu.logical.count`) | konteyner CPU'si 85% dan oshsa — **saturation** |
+| `container.cpu.utilization` ÷ `container.cpu.limit` (limit bo'lmasa `container.cpu.logical.count`) | konteyner CPU'si oynaning kamida choragida 85% dan yuqori tursa — **saturation** |
 | `container.cpu.throttling_data.throttled_periods` ÷ `…periods` | davrlarning 25% i throttle bo'lsa — **saturation** va `CPU_THROTTLING` playbook |
 | `container.memory.percent` | 85% dan oshsa — **saturation**, `MEMORY_PRESSURE` |
 | `container.memory.fails` oynada o'ssa | xotira limitiga urilgan — **saturation** (faqat cgroup v1) |
-| `system.cpu.utilization` (`idle` dan tashqari hammasi) | host CPU'si |
+| `system.cpu.utilization` (`idle` dan tashqari hammasi) | host CPU'si, xuddi shunday: yadro-namunalarning kamida choragida |
 | `system.memory.utilization` (`state=used`) | host xotirasi |
 | `system.filesystem.utilization` (read-only mount'lardan tashqari) | disk to'lishi |
 
@@ -31,6 +31,14 @@ Ikki narsa ataylab **o'qilmaydi**:
   yomonligini aytib bo'lmaydi.
 - `container.cpu.shares` — bu sozlama (1024), o'lchov emas.
 
+**Nega chorak, peak emas.** CPU sakraydi. 0.75 yadro limitli API bo'sh
+turadi-yu, har 2–3 daqiqada bitta 15 soniyalik namunada limitiga chiqadi;
+peak bo'yicha u har o'n daqiqalik oynada "to'lgan" bo'lardi va har bir
+incident'da root cause nomzodi bo'lib chiqardi. Host'da bundan ham yomon:
+`hostmetrics` har bir yadroga alohida qator yuboradi, va eng past `idle` —
+eng band yadroning eng band namunasi. Chorak — throttling ulushi baholanadigan
+25% chizig'ining o'zi.
+
 **Throttling nega alohida.** `--cpus 2` bilan ishlayotgan konteyner 16
 yadroli host'da atigi 12% band ko'rinadi, lekin har 100ms davrning boshida
 kvotasini tugatib, qolgan vaqt kutib turadi. Ko'pincha sababi — runtime
@@ -38,135 +46,69 @@ host'ning 16 yadrosini ko'rib, 16 ta thread ochgani (`GOMAXPROCS`, JVM'ning
 `ActiveProcessorCount`, worker soni). Yechim CPU saturation'nikidan boshqa,
 shuning uchun playbook ham boshqa.
 
-## 2. Konteyner metrikalarini servisga bog'lash
+## 2. Ishga tushirish
 
-HELIOS metrikani servisga `service.name` resource atributi orqali bog'laydi.
-`docker_stats` bu atributni o'zi qo'ymaydi, lekin konteynerning environment
-o'zgaruvchisidan olib qo'ya oladi. OpenTelemetry bilan instrument qilingan
-konteynerda `OTEL_SERVICE_NAME` allaqachon bor — span'lardagi nom ham shu:
+Tayyor agent repozitoriyda: [`deploy/agent`](../../deploy/agent). Uni har bir
+Docker host'da bir marta ishga tushirasiz, HELIOS host'ining o'zida ham:
 
-```yaml
-docker_stats:
-  env_vars_to_metric_labels:
-    OTEL_SERVICE_NAME: service.name
+```bash
+cd deploy/agent
+cp .env.example .env
+docker compose up -d
 ```
 
-Shunda konteynerning CPU'si aynan o'sha servisning span'lari bilan bir joyga
-tushadi. `OTEL_SERVICE_NAME` qo'yilmagan konteynerlar (baza, Redis, nginx)
-nomsiz qoladi — ular uchun Compose label'idan foydalaning:
+`.env` da uchta qiymat:
 
-```yaml
-docker_stats:
-  container_labels_to_metric_labels:
-    com.docker.compose.service: service.name
-```
+| O'zgaruvchi | Qachon o'zgartiriladi |
+|---|---|
+| `HELIOS_OTLP_ENDPOINT` | agent HELIOS'dan boshqa host'da bo'lsa: `http://<helios-host>:4318` (HELIOS tomonda `HELIOS_BIND_IP=0.0.0.0`) |
+| `HELIOS_API_KEY` | HELIOS'da `HELIOS_INGEST_REQUIRE_KEY=true` bo'lsa |
+| `DOCKER_GID` | `getent group docker \| cut -d: -f3` 999 bo'lmasa |
 
-Ikkalasini birga yozsangiz, **label yutadi** (receiver avval env'ni, keyin
-label'ni yozadi). Shuning uchun faqat Compose servis nomi span'lardagi nom
-bilan bir xil bo'lganda ikkalasini birga ishlating.
+Agent `network_mode: host` bilan ishlaydi: HELIOS host'ida OTLP porti faqat
+`127.0.0.1` da ochiq, unga bridge tarmoqdan yetib bo'lmaydi; host metrikalari
+ham host'ning haqiqiy hostname'i bilan keladi, konteyner ID'si bilan emas.
+Limit — 0.25 yadro va 128 MiB.
 
-## 3. Collector konfiguratsiyasi
+Konfiguratsiya — [`otel-agent.yaml`](../../deploy/agent/otel-agent.yaml); har
+bir yoqilgan metrika va processor yonida nega kerakligi yozilgan. Tahrirlash
+odatda kerak emas.
 
-```yaml
-receivers:
-  docker_stats:
-    endpoint: unix:///var/run/docker.sock
-    # Receiver standart holatda API 1.25 bilan so'raydi; yangi Docker (bu
-    # host'da 29.8.1) undan pastini rad etadi: "client version 1.25 is too
-    # old. Minimum supported API version is 1.40". Qiymat `docker version`
-    # dagi API'dan katta bo'lmasin.
-    api_version: "1.44"
-    collection_interval: 15s
-    env_vars_to_metric_labels:
-      OTEL_SERVICE_NAME: service.name
-    metrics:
-      # Ular standart holatda o'chiq, lekin HELIOS'ga aynan shular kerak.
-      container.cpu.limit: { enabled: true }
-      container.cpu.logical.count: { enabled: true }
-      container.cpu.throttling_data.periods: { enabled: true }
-      container.cpu.throttling_data.throttled_periods: { enabled: true }
-      container.memory.fails: { enabled: true }
+## 3. Konteyner qaysi servis nomi bilan keladi
 
-  hostmetrics:
-    root_path: /hostfs
-    collection_interval: 30s
-    scrapers:
-      cpu:
-        metrics:
-          system.cpu.utilization: { enabled: true }
-      memory:
-        metrics:
-          system.memory.utilization: { enabled: true }
-      filesystem:
-        metrics:
-          system.filesystem.utilization: { enabled: true }
-        exclude_fs_types:
-          fs_types: [squashfs, overlay, tmpfs, devtmpfs, nsfs, proc, sysfs]
-          match_type: strict
+HELIOS metrikani servisga `service.name` orqali bog'laydi. Agent uni shu
+tartibda qo'yadi, birinchi topilgani yutadi:
 
-processors:
-  resourcedetection:
-    detectors: [system]
-  # Host metrikalari hech qaysi servisga tegishli emas. Nom qo'yilmasa ular
-  # "unknown_service" bo'lib keladi va ko'rish huquqi (scope) ularni
-  # hech kimga ko'rsatmaydi.
-  resource/host:
-    attributes:
-      - { key: service.name, value: infra, action: insert }
-  batch: {}
+1. konteynerning `OTEL_SERVICE_NAME` environment o'zgaruvchisi — instrument
+   qilingan ilovada bu span'lardagi nomning o'zi, shuning uchun konteyner CPU'si
+   aynan o'sha servisning span'lari yoniga tushadi;
+2. Compose servis nomi (`com.docker.compose.service` label'i) — baza, Redis,
+   nginx kabi o'zi telemetriya yubormaydigan konteynerlar uchun;
+3. konteyner nomi.
 
-exporters:
-  otlphttp:
-    endpoint: http://<helios-host>:4318
-    # headers: { Authorization: "Bearer <kalit>" }   # kalit majburiy bo'lsa
+Host metrikalari `infra` nomi bilan keladi: host hech qaysi servisga tegishli
+emas, nomsiz esa ular `unknown_service` bo'lib qolardi va ko'rish huquqi
+(scope) ularni hech kimga ko'rsatmasdi.
 
-service:
-  pipelines:
-    metrics/containers:
-      receivers: [docker_stats]
-      processors: [batch]
-      exporters: [otlphttp]
-    metrics/host:
-      receivers: [hostmetrics]
-      processors: [resourcedetection, resource/host, batch]
-      exporters: [otlphttp]
-```
+`io.helios.role=self` label'i bor konteynerlar tashlanadi. HELIOS'ning
+`docker-compose.yml` idagi hamma servis va agentning o'zi shu label'ni oladi:
+HELIOS kuzatilayotgan ilovalar haqida gapiradi, o'zi haqida emas. Label faqat
+konteyner **qayta yaratilganda** qo'shiladi — eski HELIOS konteynerlari
+`make up` gacha ro'yxatda ko'rinishi mumkin.
 
-`resource/host` da `action: insert` — faqat nom yo'q bo'lsa qo'yadi.
-Konteyner pipeline'iga bu processor **qo'shilmaydi**: aks holda
-`OTEL_SERVICE_NAME` topilmagan konteynerlar ham `infra` bo'lib qoladi va
-host'ning bir qismidek o'qiladi.
+## 4. Docker API versiyasi
 
-## 4. Compose servisi
-
-```yaml
-services:
-  otel-agent:
-    image: otel/opentelemetry-collector-contrib:0.120.0
-    command: ["--config=/etc/otel/config.yaml"]
-    # Docker socket root:docker egaligida; image esa 10001 foydalanuvchi
-    # bilan ishlaydi. Guruh ID'si host'da: getent group docker
-    group_add: ["${DOCKER_GID:-999}"]
-    # Host'ning hostname'i. Busiz resourcedetection konteynerning ID'sini
-    # (masalan e0df6199562a) host.name deb yozadi va RCA eslatmasi host'ni
-    # shu nom bilan ataydi.
-    uts: host
-    volumes:
-      - ./otel-agent.yaml:/etc/otel/config.yaml:ro
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-      - /:/hostfs:ro
-    restart: unless-stopped
-```
-
-`/:/hostfs:ro` — `hostmetrics` host'ning `/proc` va disklarini konteyner
-ichidan emas, host'nikidan o'qishi uchun. Busiz u konteynerning o'zini
-o'lchaydi.
+`docker_stats` standart holatda API 1.25 bilan so'raydi; Docker 25+ undan
+pastini rad etadi: `client version 1.25 is too old. Minimum supported API
+version is 1.40`. Agentda `api_version: "1.44"` qo'yilgan. Undan eski Docker'da
+(`docker version` → `API version`) qiymatni o'sha versiyaga tushiring.
 
 ## 5. Tekshirish
 
 Bir-ikki daqiqadan keyin metrika explorer'da `container.cpu.utilization`
 servis nomlari bilan ko'rinishi kerak. Nomsiz (`unknown_service`) bo'lib
-kelsa, 2-bo'limga qayting: konteynerda `OTEL_SERVICE_NAME` yo'q.
+kelsa, agent eski: `deploy/agent` dagi konfiguratsiya uchala nom manbasini
+ham sinaydi (3-bo'lim).
 
 Konteyner va host nomlari servislar ro'yxatida ham paydo bo'ladi (`postgres`,
 `redis`, `infra`...), lekin ularga **avtomatik SLO va qoidalar yozilmaydi**:
@@ -218,5 +160,5 @@ tushdi (`helios-api` → `helios`, host → `infra`, DB'lar Compose nomi bilan),
 servis resurslari hamda host so'rovi jonli ClickHouse'da ishladi — host
 `master`, `helios-api` ning throttling ulushi oynada 16%. Ikki narsa ochildi:
 metrika yuborgan har bir nomga avtomatik SLO yozilayotgan edi (tuzatildi, 5-bo'lim),
-va konteyner CPU'si bitta 15 soniyalik namunaning peak'idan baholanadi —
-TODO.md → RCA.
+va konteyner CPU'si bitta 15 soniyalik namunaning peak'idan baholanardi
+(tuzatildi, 1-bo'lim: endi oynaning choragida ushlab turilgan daraja).

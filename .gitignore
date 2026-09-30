@@ -24,6 +24,7 @@ web/*/.vite/
 *.wal
 *.log
 .env.local
+deploy/agent/.env
 
 # editors
 .DS_Store
