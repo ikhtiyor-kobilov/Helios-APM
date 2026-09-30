@@ -9,6 +9,8 @@ import (
 
 	collogsv1 "go.opentelemetry.io/proto/otlp/collector/logs/v1"
 	colmetricsv1 "go.opentelemetry.io/proto/otlp/collector/metrics/v1"
+	coltracev1 "go.opentelemetry.io/proto/otlp/collector/trace/v1"
+	commonv1 "go.opentelemetry.io/proto/otlp/common/v1"
 	logsv1 "go.opentelemetry.io/proto/otlp/logs/v1"
 	metricsv1 "go.opentelemetry.io/proto/otlp/metrics/v1"
 	"google.golang.org/protobuf/proto"
@@ -179,5 +181,45 @@ func TestServicesOf_ListsDistinctServicesInOrder(t *testing.T) {
 	}
 	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] || got[2] != want[2] {
 		t.Errorf("services = %v, want %v", got, want)
+	}
+}
+
+// Discovery provisions request objectives only for what sent spans, so the
+// observer has to be told which pillar a request carried: a host or a database
+// container reporting metrics is not a service with requests to fail.
+func TestHTTPHandler_TellsTheObserverWhichSignalArrived(t *testing.T) {
+	observer := &fakeObserver{}
+	handler := NewHTTPHandler(ReceiverOptions{
+		Consumer:       &captureConsumer{},
+		LogConsumer:    &captureLogs{},
+		MetricConsumer: &captureMetrics{},
+		Observer:       observer,
+	})
+
+	traces := &coltracev1.ExportTraceServiceRequest{ResourceSpans: resourceSpans(
+		[]*commonv1.KeyValue{strAttr("service.name", "checkout")}, basicSpan())}
+	metrics := &colmetricsv1.ExportMetricsServiceRequest{ResourceMetrics: resourceMetrics(&metricsv1.Metric{
+		Name: "process.memory.usage",
+		Data: &metricsv1.Metric_Gauge{Gauge: &metricsv1.Gauge{
+			DataPoints: []*metricsv1.NumberDataPoint{{
+				TimeUnixNano: 1_700_000_000_000_000_000,
+				Value:        &metricsv1.NumberDataPoint_AsDouble{AsDouble: 1},
+			}},
+		}},
+	})}
+	for path, msg := range map[string]proto.Message{"/v1/traces": traces, "/v1/logs": logsRequest(), "/v1/metrics": metrics} {
+		if w := post(t, handler, path, msg); w.Code != http.StatusOK {
+			t.Fatalf("%s: status = %d, body %q", path, w.Code, w.Body.String())
+		}
+	}
+
+	got := map[Signal]bool{}
+	for _, s := range observer.signals {
+		got[s] = true
+	}
+	for _, want := range []Signal{SignalTraces, SignalLogs, SignalMetrics} {
+		if !got[want] {
+			t.Errorf("observer was never told of %q; it heard %v", want, observer.signals)
+		}
 	}
 }

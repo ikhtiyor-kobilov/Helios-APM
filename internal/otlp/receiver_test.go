@@ -368,12 +368,14 @@ func TestGRPCReceiver_EmptyRequestIsAccepted(t *testing.T) {
 type fakeObserver struct {
 	mu       sync.Mutex
 	accepted [][]ServiceRef
+	signals  []Signal
 }
 
-func (o *fakeObserver) IngestAccepted(_ string, services []ServiceRef, _ int) {
+func (o *fakeObserver) IngestAccepted(_ string, signal Signal, services []ServiceRef, _ int) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.accepted = append(o.accepted, services)
+	o.signals = append(o.signals, signal)
 }
 
 func (o *fakeObserver) IngestRejected(string, string) {}

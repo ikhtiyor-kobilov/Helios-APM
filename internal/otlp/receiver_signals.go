@@ -114,7 +114,7 @@ func (r *httpReceiver) handleLogs(w http.ResponseWriter, req *http.Request) {
 		r.overloaded(w, err)
 		return
 	}
-	r.accepted(keyPrefix, result)
+	r.accepted(keyPrefix, SignalLogs, result)
 
 	resp := &collogsv1.ExportLogsServiceResponse{}
 	if result.rejected > 0 {
@@ -139,7 +139,7 @@ func (r *httpReceiver) handleMetrics(w http.ResponseWriter, req *http.Request) {
 		r.overloaded(w, err)
 		return
 	}
-	r.accepted(keyPrefix, result)
+	r.accepted(keyPrefix, SignalMetrics, result)
 
 	resp := &colmetricsv1.ExportMetricsServiceResponse{}
 	if result.rejected > 0 {
@@ -306,7 +306,7 @@ func (r *GRPCLogsReceiver) Export(
 		return nil, status.Error(codes.ResourceExhausted, "pipeline is overloaded, retry later")
 	}
 	if r.opts.Observer != nil && result.accepted > 0 {
-		r.opts.Observer.IngestAccepted("", result.services, result.accepted)
+		r.opts.Observer.IngestAccepted("", SignalLogs, result.services, result.accepted)
 	}
 
 	resp := &collogsv1.ExportLogsServiceResponse{}
@@ -349,7 +349,7 @@ func (r *GRPCMetricsReceiver) Export(
 		return nil, status.Error(codes.ResourceExhausted, "pipeline is overloaded, retry later")
 	}
 	if r.opts.Observer != nil && result.accepted > 0 {
-		r.opts.Observer.IngestAccepted("", result.services, result.accepted)
+		r.opts.Observer.IngestAccepted("", SignalMetrics, result.services, result.accepted)
 	}
 
 	resp := &colmetricsv1.ExportMetricsServiceResponse{}

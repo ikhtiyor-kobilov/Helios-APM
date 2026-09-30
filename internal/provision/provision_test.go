@@ -143,3 +143,14 @@ func TestDefaultsRefusesAnEmptyService(t *testing.T) {
 		t.Error("Empty() disagrees with a plan that has nothing in it")
 	}
 }
+
+// "unknown_service" is what an SDK sends when nobody named the service —
+// "unknown_service:java" from some — and what the receiver fills in for a
+// resource with no name. It is the nameless case under another spelling.
+func TestDefaultsRefusesTheSDKsPlaceholderName(t *testing.T) {
+	for _, name := range []string{"unknown_service", "unknown_service:java", "unknown_service:node"} {
+		if plan := provision.Defaults(name, "production"); !plan.Empty() {
+			t.Errorf("%q was given defaults: it is an agent nobody named, not a service", name)
+		}
+	}
+}
