@@ -110,3 +110,64 @@ func TestPatternHandlesEmptyAndUnicode(t *testing.T) {
 		}
 	}
 }
+
+// The fast path only skips passes that could not have matched, so it must
+// agree with running every pass on every line. The corpus leans on the cases
+// the skips are about: lines with no digit, no '@', no "://", no dash, and
+// whitespace that only TrimSpace would touch.
+func TestPatternSkipsOnlyPassesThatCannotMatch(t *testing.T) {
+	reference := func(body string) string {
+		template := body
+		if len(template) > maxBodyBytes {
+			template = truncate(template, maxBodyBytes)
+		}
+		if idx := strings.IndexByte(template, '\n'); idx >= 0 {
+			template = template[:idx]
+		}
+		for _, r := range replacements {
+			template = r.pattern.ReplaceAllString(template, r.with)
+		}
+		template = strings.TrimSpace(whitespace.ReplaceAllString(template, " "))
+		if len(template) > maxTemplateBytes {
+			template = truncate(template, maxTemplateBytes) + ellipsis
+		}
+		return template
+	}
+
+	corpus := []string{
+		"handled GET /checkout",
+		"  leading and trailing  ",
+		"tab\tseparated\tfields",
+		"carriage\rreturn",
+		"form\ffeed",
+		"abcdefab-cdef-abcd-efab-cdefabcdefab rolled back",
+		"user alice@example.org signed in",
+		"see https://example.com/docs for help",
+		"deadbeefdeadbeef is not a trace id",
+		"retry 3 of 5 after 250ms",
+		"2026-09-30T06:00:00Z ok",
+		"order=123456 failed: card declined upstream",
+		"ütf-8 ✓ ok",
+		"a  b",
+		"",
+		strings.Repeat("x ", 400),
+	}
+	for _, body := range corpus {
+		if got, want := Pattern(body), reference(body); got != want {
+			t.Errorf("Pattern(%q) = %q, reference %q", body, got, want)
+		}
+	}
+}
+
+func BenchmarkPattern(b *testing.B) {
+	lines := []string{
+		"handled GET /checkout",
+		"request 4f2a1c3d-1111-2222-3333-444455556666 completed in 132.5ms",
+		"connection from 10.0.3.17:54233 refused",
+		"cache warmed",
+	}
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		Pattern(lines[i%len(lines)])
+	}
+}

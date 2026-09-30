@@ -68,6 +68,20 @@ func Connect(ctx context.Context, cfg config.ClickHouseConfig) (*Client, error) 
 	return &Client{Conn: conn, Database: cfg.Database}, nil
 }
 
+// batchedInsert turns async_insert off for one insert that is already a
+// batch. The connection keeps it on for the small writes the API makes — a
+// synthetic run, an uploaded profile — where server-side coalescing is what
+// keeps the part count down. The collector's writers hand ClickHouse up to
+// HELIOS_BATCH_MAX_SPANS rows at a time, and for those the async buffer only
+// adds a wait: with wait_for_async_insert the insert returns when the buffer
+// flushes, which under load was 2.7s on average and 6.9s at worst for 10,000
+// spans, all of it with the batcher blocked and the ring filling behind it.
+// A synchronous insert is acknowledged once the part is written, which is
+// the same durability promise the async wait was there to keep.
+func batchedInsert(ctx context.Context) context.Context {
+	return ch.Context(ctx, ch.WithSettings(ch.Settings{"async_insert": 0}))
+}
+
 func (c *Client) Close() error {
 	if c == nil || c.Conn == nil {
 		return nil

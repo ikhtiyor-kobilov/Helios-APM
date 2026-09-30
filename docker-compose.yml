@@ -134,6 +134,11 @@ services:
     ports:
       - "${HELIOS_DB_BIND_IP:-127.0.0.1}:${CLICKHOUSE_HTTP_HOST_PORT}:${CLICKHOUSE_HTTP_PORT}"
       - "${HELIOS_DB_BIND_IP:-127.0.0.1}:${CLICKHOUSE_NATIVE_HOST_PORT}:${CLICKHOUSE_NATIVE_PORT}"
+    # Empty by default: no pinning. On a virtual machine every cross-core
+    # thread wake-up is a VM exit, and ClickHouse wakes hundreds of threads;
+    # pinned to three cores it burnt ~60% less CPU idle and ~30% less under
+    # 2,000 spans/s on the reference host. See CLICKHOUSE_CPUSET in .env.
+    cpuset: "${CLICKHOUSE_CPUSET:-}"
     deploy:
       resources:
         limits:

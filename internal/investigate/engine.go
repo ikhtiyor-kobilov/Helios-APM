@@ -10,6 +10,7 @@ import (
 
 	"github.com/helios-io/helios/internal/causal"
 	"github.com/helios-io/helios/internal/model"
+	"github.com/helios-io/helios/internal/parallel"
 	"github.com/helios-io/helios/internal/playbook"
 )
 
@@ -613,9 +614,9 @@ func affectedServices(events []model.SignalEvent, req Request) []string {
 // rate, and confirms each anomaly against the other families.
 func (e *Engine) detect(ctx context.Context, req Request, services []string, resources map[string]model.ResourceSnapshot) []model.Anomaly {
 	window := baselineWindow(req.Range)
-	out := make([]model.Anomaly, 0, len(services)*2)
-
-	for _, service := range services {
+	// The series are read side by side; confirming against resources stays
+	// in order below, so the output is the same as a sequential scan.
+	series := parallel.Map(ctx, services, parallel.Reads, func(ctx context.Context, service string) *model.REDSeries {
 		red, err := e.telemetry.RED(ctx, model.REDFilter{
 			Range:       window,
 			Service:     service,
@@ -627,6 +628,15 @@ func (e *Engine) detect(ctx context.Context, req Request, services []string, res
 			// One unreadable series must not lose the others: a partial
 			// answer during an incident beats no answer.
 			e.logger.Warn("investigate: series unavailable", "service", service, "error", err)
+			return nil
+		}
+		return &red
+	})
+
+	out := make([]model.Anomaly, 0, len(services)*2)
+	for i, service := range services {
+		red := series[i]
+		if red == nil {
 			continue
 		}
 
@@ -1059,20 +1069,27 @@ func (e *Engine) similar(ctx context.Context, req Request, result Investigation)
 // budget nobody has configured, and inventing one would produce a confident
 // number about the wrong threshold.
 func (e *Engine) predictions(ctx context.Context, req Request, services []string) []model.Prediction {
-	out := make([]model.Prediction, 0, len(services))
-	for _, service := range services {
+	predictions := parallel.Map(ctx, services, parallel.Reads, func(ctx context.Context, service string) *model.Prediction {
 		red, err := e.telemetry.RED(ctx, model.REDFilter{
 			Range: req.Range, Service: service, Environment: req.Environment,
 			Kind: model.KindServer.String(), Step: step,
 		})
 		if err != nil {
-			continue
+			return nil
 		}
 		prediction, ok := causal.Predict(red.Metric(model.MetricErrorRate), 1.0, causal.PredictOptions{
 			Metric: string(model.MetricErrorRate), Service: service,
 		})
-		if ok {
-			out = append(out, prediction)
+		if !ok {
+			return nil
+		}
+		return &prediction
+	})
+
+	out := make([]model.Prediction, 0, len(services))
+	for _, prediction := range predictions {
+		if prediction != nil {
+			out = append(out, *prediction)
 		}
 	}
 	return out
