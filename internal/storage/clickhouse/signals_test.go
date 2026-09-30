@@ -155,7 +155,7 @@ func TestApplyResourceMetricNormalisesUnits(t *testing.T) {
 	}
 	for _, tc := range cases {
 		var snapshot model.ResourceSnapshot
-		applyResourceMetric(&snapshot, tc.metric, "", tc.peak, tc.peak)
+		applyResourceMetric(&snapshot, resourceRow{metric: tc.metric, peak: tc.peak, trough: tc.peak})
 		if got := tc.check(snapshot); got != tc.want {
 			t.Errorf("%s at %v became %v, want %v", tc.metric, tc.peak, got, tc.want)
 		}
@@ -176,14 +176,14 @@ func TestApplyResourceMetricIgnoresQuantities(t *testing.T) {
 	}
 	for _, tc := range cases {
 		var snapshot model.ResourceSnapshot
-		applyResourceMetric(&snapshot, tc.metric, tc.unit, 5e8, 5e8)
+		applyResourceMetric(&snapshot, resourceRow{metric: tc.metric, unit: tc.unit, peak: 5e8, trough: 5e8})
 		if snapshot.Saturated() || snapshot.CPU != 0 || snapshot.Memory != 0 || snapshot.PoolUtilisation != 0 {
 			t.Errorf("%s (%q) was read as a share: %#v", tc.metric, tc.unit, snapshot)
 		}
 	}
 
 	var share model.ResourceSnapshot
-	applyResourceMetric(&share, "process.cpu.utilization", "1", 0.9, 0.9)
+	applyResourceMetric(&share, resourceRow{metric: "process.cpu.utilization", unit: "1", peak: 0.9, trough: 0.9})
 	if share.CPU != 0.9 {
 		t.Errorf("a unit-1 utilisation became %v, want 0.9", share.CPU)
 	}
@@ -194,13 +194,13 @@ func TestApplyResourceMetricIgnoresQuantities(t *testing.T) {
 // that served nothing for two minutes and recovered has a peak of 0.99.
 func TestApplyResourceMetricTakesTheHitRatioTrough(t *testing.T) {
 	var snapshot model.ResourceSnapshot
-	applyResourceMetric(&snapshot, "cache.hit_ratio", "1", 0.99, 0.4)
+	applyResourceMetric(&snapshot, resourceRow{metric: "cache.hit_ratio", unit: "1", peak: 0.99, trough: 0.4})
 	if snapshot.CacheHitRatio != 0.4 {
 		t.Fatalf("hit ratio = %v, want the trough 0.4", snapshot.CacheHitRatio)
 	}
 	// A percentage exporter has to reach the same judgement as a ratio one.
 	var percent model.ResourceSnapshot
-	applyResourceMetric(&percent, "redis_keyspace_hit_pct", "", 99, 40)
+	applyResourceMetric(&percent, resourceRow{metric: "redis_keyspace_hit_pct", peak: 99, trough: 40})
 	if percent.CacheHitRatio != 0.4 {
 		t.Fatalf("hit ratio = %v, want 0.4 from a percentage exporter", percent.CacheHitRatio)
 	}

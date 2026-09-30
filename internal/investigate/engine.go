@@ -841,6 +841,7 @@ func (e *Engine) playbookSignals(result Investigation, resources map[string]mode
 	if snapshot, ok := resources[signals.Service]; ok {
 		signals.CPU = snapshot.CPU
 		signals.Memory = snapshot.Memory
+		signals.CPUThrottled = snapshot.CPUThrottled
 		signals.Disk = snapshot.Disk
 		signals.PoolUtilisation = snapshot.PoolUtilisation
 		signals.WaitingConnections = int(snapshot.WaitingConnections)

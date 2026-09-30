@@ -16,12 +16,14 @@ import (
 // is not guessed at — a wrong "CPU" is worse than a dash.
 
 var (
-	// cpuMetrics are shares of the machine, unit "1".
+	// cpuMetrics are shares of the machine, unit "1". Not
+	// container.cpu.utilization: docker_stats sends it as a percentage of one
+	// core under the same unit, and it is a share only beside the container's
+	// core count — which the investigation pairs and this panel does not.
 	cpuMetrics = []string{
 		"process.cpu.utilization",
 		"jvm.cpu.recent_utilization",
 		"process.runtime.jvm.cpu.utilization",
-		"container.cpu.utilization",
 	}
 	// memoryMetrics are in order of preference: resident memory is the
 	// process's whole footprint, a runtime's own figure only its managed part.

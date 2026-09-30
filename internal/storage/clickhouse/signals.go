@@ -616,9 +616,19 @@ func buildResourceQuery(db string, f model.SignalFilter) (string, []any) {
 	// whose bad direction is down, is read from the trough. Taking one and
 	// deriving the other is not possible, and taking only the peak would
 	// report a cache that failed for two minutes as healthy.
-	sql := fmt.Sprintf(`SELECT service_name, metric_name, unit, max(value) AS peak, min(value) AS trough
+	//
+	// The state attribute stays in the key because hostmetrics splits CPU and
+	// memory into states that partition a total, idle and free among them, and
+	// the peak across all of them is the idle series on every quiet host. The
+	// container stays because docker_stats' utilisation, core count and
+	// throttling counters are a share only when paired within one container.
+	// A read-only mount is left out: a squashfs or an ISO is 100% used by
+	// construction, and every host with snaps installed read as a full disk.
+	p.add("attrs['mode'] != 'ro'")
+	sql := fmt.Sprintf(`SELECT service_name, resource_attrs['container.id'] AS container, metric_name, unit, attrs['state'] AS state,
+       max(value) AS peak, min(value) AS trough
 FROM %s.metrics%s
-GROUP BY service_name, metric_name, unit`, db, p.where())
+GROUP BY service_name, container, metric_name, unit, state`, db, p.where())
 	return sql, p.args
 }
 
@@ -635,7 +645,7 @@ func (q *Queries) Resources(ctx context.Context, f model.SignalFilter) (map[stri
 	var read []resourceRow
 	for rows.Next() {
 		var r resourceRow
-		if err := rows.Scan(&r.service, &r.metric, &r.unit, &r.peak, &r.trough); err != nil {
+		if err := rows.Scan(&r.service, &r.container, &r.metric, &r.unit, &r.state, &r.peak, &r.trough); err != nil {
 			return nil, fmt.Errorf("scan resource: %w", err)
 		}
 		read = append(read, r)
@@ -646,27 +656,71 @@ func (q *Queries) Resources(ctx context.Context, f model.SignalFilter) (map[stri
 	return snapshotsFrom(read), nil
 }
 
-// resourceRow is one metric's extremes for one service in the window.
+// resourceRow is one metric's extremes for one service in the window, per
+// container and per state where the exporter sends them.
 type resourceRow struct {
-	service, metric, unit string
-	peak, trough          float64
+	service, container, metric, unit, state string
+	peak, trough                            float64
+}
+
+// containerCPU is what docker_stats reports about one container's CPU, which
+// only becomes a judgement once the parts are put together.
+type containerCPU struct {
+	// percent is container.cpu.utilization's peak: a percentage of one core,
+	// so 250 is two and a half cores.
+	percent float64
+	// limit is the quota in cores, reported only when one is set; cores is
+	// what the container can see, which is the host's count without a limit.
+	limit, cores float64
+	// throttled and periods are the window's increase of the two cumulative
+	// CFS counters.
+	throttled, periods float64
+}
+
+// share is the container's CPU as a fraction of what it may use, and false
+// when nothing says how many cores that is.
+func (c containerCPU) share() (float64, bool) {
+	cores := c.limit
+	if cores <= 0 {
+		cores = c.cores
+	}
+	if cores <= 0 || c.percent <= 0 {
+		return 0, false
+	}
+	return clampShare(c.percent / 100 / cores), true
 }
 
 // snapshotsFrom folds the rows into one snapshot per service.
 //
-// Most resources arrive as a fraction of their limit. A PostgreSQL does not:
-// the receiver reports connected backends and the connection limit as two
+// Most resources arrive as a fraction of their limit. Two exporters do not.
+// A PostgreSQL reports connected backends and the connection limit as two
 // counts, and their ratio at the peak is its connection utilisation — the
-// number "the database ran out of connections" is about. A count with no
+// number "the database ran out of connections" is about. A Docker container
+// reports its CPU as a percentage of one core beside a core count, and its
+// throttling as two counters. Each pair is divided here, and a count with no
 // limit beside it is left alone rather than divided by a guess.
+//
+// Containers are paired one at a time and only then folded into their
+// service: two replicas with different limits would otherwise divide one's
+// utilisation by the other's cores.
 func snapshotsFrom(rows []resourceRow) map[string]model.ResourceSnapshot {
 	out := map[string]model.ResourceSnapshot{}
 	backends := map[string]float64{}
 	limits := map[string]float64{}
+	type containerKey struct{ service, container string }
+	containers := map[containerKey]*containerCPU{}
+	container := func(r resourceRow) *containerCPU {
+		key := containerKey{r.service, r.container}
+		if containers[key] == nil {
+			containers[key] = &containerCPU{}
+		}
+		return containers[key]
+	}
+
 	for _, r := range rows {
 		snapshot := out[r.service]
 		snapshot.Service = r.service
-		applyResourceMetric(&snapshot, r.metric, r.unit, r.peak, r.trough)
+		applyResourceMetric(&snapshot, r)
 		out[r.service] = snapshot
 
 		switch strings.ToLower(r.metric) {
@@ -674,6 +728,22 @@ func snapshotsFrom(rows []resourceRow) map[string]model.ResourceSnapshot {
 			backends[r.service] = maxFloat(backends[r.service], r.peak)
 		case "postgresql.connection.max":
 			limits[r.service] = maxFloat(limits[r.service], r.peak)
+		case "container.cpu.utilization":
+			c := container(r)
+			c.percent = maxFloat(c.percent, r.peak)
+		case "container.cpu.limit":
+			c := container(r)
+			c.limit = maxFloat(c.limit, r.peak)
+		case "container.cpu.logical.count":
+			c := container(r)
+			c.cores = maxFloat(c.cores, r.peak)
+		// Cumulative, so the window's share is the ratio of the increases. A
+		// restart inside the window resets both counters together, which
+		// overstates both increases in roughly the same proportion.
+		case "container.cpu.throttling_data.throttled_periods":
+			container(r).throttled += increase(r)
+		case "container.cpu.throttling_data.periods":
+			container(r).periods += increase(r)
 		}
 	}
 	for service, limit := range limits {
@@ -683,7 +753,33 @@ func snapshotsFrom(rows []resourceRow) map[string]model.ResourceSnapshot {
 			out[service] = snapshot
 		}
 	}
+	for key, c := range containers {
+		snapshot := out[key.service]
+		if cpu, ok := c.share(); ok {
+			snapshot.CPU = maxFloat(snapshot.CPU, cpu)
+		}
+		if c.periods >= minThrottlePeriods {
+			snapshot.CPUThrottled = maxFloat(snapshot.CPUThrottled, clampShare(c.throttled/c.periods))
+		}
+		out[key.service] = snapshot
+	}
 	return out
+}
+
+// minThrottlePeriods is how many scheduling periods a container must have run
+// in before its throttled share is judged: thirty seconds of runnable time at
+// Docker's 100ms period. The kernel counts a period only when the container
+// had something to run, so an idle one reports a handful, and 4 throttled of
+// 22 — an API waking for one garbage collection, seen on a real host — is a
+// share of nothing.
+const minThrottlePeriods = 300
+
+// increase is how much a cumulative counter grew across the window.
+func increase(r resourceRow) float64 {
+	if r.peak > r.trough {
+		return r.peak - r.trough
+	}
+	return 0
 }
 
 // applyResourceMetric folds one metric into a snapshot, normalising whatever
@@ -697,8 +793,39 @@ func snapshotsFrom(rows []resourceRow) map[string]model.ResourceSnapshot {
 // process.cpu.time is seconds: both match the name families, and folding 5e8
 // bytes onto 0..1 made every JVM "out of memory" and every long-lived process
 // "CPU saturated", which the ranking then believed.
-func applyResourceMetric(snapshot *model.ResourceSnapshot, metric, unit string, peak, trough float64) {
-	name := strings.ToLower(metric)
+func applyResourceMetric(snapshot *model.ResourceSnapshot, r resourceRow) {
+	name := strings.ToLower(r.metric)
+	unit := r.unit
+	switch {
+	// Each increase is the kernel refusing the container memory at its limit,
+	// whatever the percentage read at the scrapes either side of it.
+	case name == "container.memory.fails":
+		if r.peak > r.trough {
+			snapshot.Memory = 1
+		}
+		return
+	// docker_stats' CPU series are paired in snapshotsFrom or are settings:
+	// cpu.shares is a scheduling weight of 1024 with unit "1". Its blockio
+	// series are operation counts, and "queued" is not a lag.
+	case strings.HasPrefix(name, "container.cpu."), strings.HasPrefix(name, "container.blockio."):
+		return
+	}
+
+	// A series split by state is one part of a total. Only "used" is the
+	// pressure, and a CPU's busy share is what idle leaves, taken from idle's
+	// trough: user, system, iowait and steal each alone understate it.
+	switch r.state {
+	case "", "used":
+	case "idle":
+		if strings.Contains(name, "cpu") && isFraction(name, unit) {
+			snapshot.CPU = maxFloat(snapshot.CPU, 1-utilisationShare(name, unit, r.trough))
+		}
+		return
+	default:
+		return
+	}
+
+	peak, trough := r.peak, r.trough
 	fraction := isFraction(name, unit)
 	switch {
 	// The hit ratio is checked first and taken from the trough: it is the one
@@ -708,7 +835,7 @@ func applyResourceMetric(snapshot *model.ResourceSnapshot, metric, unit string, 
 		if !fraction {
 			return
 		}
-		ratio := asFraction(trough)
+		ratio := utilisationShare(name, unit, trough)
 		if snapshot.CacheHitRatio == 0 || ratio < snapshot.CacheHitRatio {
 			snapshot.CacheHitRatio = ratio
 		}
@@ -721,14 +848,34 @@ func applyResourceMetric(snapshot *model.ResourceSnapshot, metric, unit string, 
 	case !fraction:
 		return
 	case strings.Contains(name, "pool"), strings.Contains(name, "connection"):
-		snapshot.PoolUtilisation = maxFloat(snapshot.PoolUtilisation, asFraction(peak))
+		snapshot.PoolUtilisation = maxFloat(snapshot.PoolUtilisation, utilisationShare(name, unit, peak))
 	case strings.Contains(name, "cpu"):
-		snapshot.CPU = maxFloat(snapshot.CPU, asFraction(peak))
+		snapshot.CPU = maxFloat(snapshot.CPU, utilisationShare(name, unit, peak))
 	case strings.Contains(name, "memory"):
-		snapshot.Memory = maxFloat(snapshot.Memory, asFraction(peak))
+		snapshot.Memory = maxFloat(snapshot.Memory, utilisationShare(name, unit, peak))
 	case strings.Contains(name, "disk"), strings.Contains(name, "filesystem"):
-		snapshot.Disk = maxFloat(snapshot.Disk, asFraction(peak))
+		snapshot.Disk = maxFloat(snapshot.Disk, utilisationShare(name, unit, peak))
 	}
+}
+
+// utilisationShare normalises one utilisation onto 0..1. A metric whose unit or name
+// says percent is a percentage at every value — container.memory.percent
+// arrives with unit "1", and 0.9% of the host's memory read as a ratio was
+// "90% used". Only a metric that says neither is left to asFraction's guess.
+func utilisationShare(name, unit string, v float64) float64 {
+	if isPercent(name, unit) {
+		return clampShare(v / 100)
+	}
+	return asFraction(v)
+}
+
+// isPercent reports whether a metric declares itself a percentage.
+func isPercent(name, unit string) bool {
+	switch strings.ToLower(strings.TrimSpace(unit)) {
+	case "%", "percent":
+		return true
+	}
+	return strings.Contains(name, "percent") || strings.HasSuffix(name, "_pct") || strings.HasSuffix(name, ".pct")
 }
 
 // absoluteMarkers are name fragments of a quantity rather than a share, for
@@ -764,6 +911,12 @@ func asFraction(v float64) float64 {
 	if v > 1.5 {
 		v /= 100
 	}
+	return clampShare(v)
+}
+
+// clampShare bounds a share to 0..1: a broken exporter is still bounded rather
+// than propagated.
+func clampShare(v float64) float64 {
 	if v > 1 {
 		return 1
 	}

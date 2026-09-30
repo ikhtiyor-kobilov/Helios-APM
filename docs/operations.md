@@ -549,7 +549,17 @@ HELIOS.
 receivers:
   hostmetrics:
     collection_interval: 30s
-    scrapers: { cpu: {}, memory: {}, disk: {}, filesystem: {}, network: {}, load: {} }
+    # The utilisation metrics are off by default, and they are the ones the
+    # investigation reads: system.cpu.time alone is a counter of seconds.
+    scrapers:
+      cpu: { metrics: { system.cpu.utilization: { enabled: true } } }
+      memory: { metrics: { system.memory.utilization: { enabled: true } } }
+      filesystem:
+        metrics: { system.filesystem.utilization: { enabled: true } }
+        exclude_fs_types: { fs_types: [squashfs, overlay, tmpfs], match_type: strict }
+      disk: {}
+      network: {}
+      load: {}
   postgresql:
     endpoint: postgres:5432
     username: helios
@@ -577,6 +587,11 @@ service:
       processors: [resourcedetection, resource, batch]
       exporters: [otlphttp]
 ```
+
+How those points are read during an investigation — idle as the complement
+of busy, only the `used` memory state, read-only mounts left out — and the
+Docker half of the same picture (`docker_stats`, CPU against the container's
+own limit, throttling) are in `docs/ulanish/docker.md`.
 
 Two OTLP metric types are refused rather than stored: summary, whose
 pre-computed quantiles cannot be re-aggregated, and exponential histogram,

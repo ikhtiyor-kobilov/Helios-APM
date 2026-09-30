@@ -676,3 +676,44 @@ func resourceCommands(s Signals, target Target) []Command {
 		}
 	}
 }
+
+// throttlingCommands read the quota and the kernel's throttling counters for
+// the service's container. cgroup v2 names the file cpu.stat; v1 kept it under
+// the cpu controller, and the fallback covers a host still on it.
+func throttlingCommands(s Signals, target Target) []Command {
+	switch target.Platform {
+	case PlatformKubernetes:
+		return resourceCommands(s, target)
+	}
+	compose := "docker compose"
+	if target.Project != "" {
+		compose += " -p " + target.Project
+	}
+	service := serviceRef(target, s.Service)
+	return []Command{
+		{
+			Label:    "Throttling counters",
+			Platform: PlatformDocker,
+			Command: fmt.Sprintf("%s exec %s sh -c 'cat /sys/fs/cgroup/cpu.stat 2>/dev/null || cat /sys/fs/cgroup/cpu/cpu.stat'",
+				compose, service),
+			Safety:      SafetySafe,
+			Explanation: "nr_throttled over nr_periods is the share of periods the quota stalled; run it twice and compare",
+		},
+		{
+			Label:    "The quota",
+			Platform: PlatformDocker,
+			Command: fmt.Sprintf("docker inspect --format '{{.HostConfig.NanoCpus}} {{.HostConfig.CpuQuota}} {{.HostConfig.CpuPeriod}}' $(%s ps -q %s)",
+				compose, service),
+			Safety:      SafetySafe,
+			Explanation: "NanoCpus is --cpus in billionths; a quota over a period is the older way of saying the same",
+		},
+		{
+			Label:       "Container resource usage",
+			Platform:    PlatformDocker,
+			Command:     "docker stats --no-stream",
+			Safety:      SafetySafe,
+			Explanation: "one snapshot of CPU, memory and I/O per container",
+		},
+		logsCommand(target, s.Service),
+	}
+}

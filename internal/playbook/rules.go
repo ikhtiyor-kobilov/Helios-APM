@@ -337,6 +337,32 @@ var registry = []rule{
 		commands: resourceCommands,
 	},
 	{
+		id:        CPUThrottling,
+		title:     "CPU throttling",
+		condition: "a container stalled against its CPU quota with latency rising",
+		match: func(s Signals) ([]string, int) {
+			var c conditions
+			c.require(s.CPUThrottled >= model.ThrottledSaturation,
+				"the container was throttled in at least a quarter of its scheduling periods")
+			c.measure(s.LatencyRatio > 0, s.LatencyRatio >= 1.5, "latency rose alongside it")
+			return c.result()
+		},
+		diagnostics: []Step{
+			{Action: "Read the container's own nr_throttled and throttled_usec",
+				Why: "the kernel's counters, before any exporter has averaged them"},
+			{Action: "Compare the runtime's thread or worker count with the quota",
+				Why: "a runtime that sizes itself by the host's cores burns a two-core quota in the first few milliseconds of each period"},
+			{Action: "Check whether throughput rose, which is capacity, or stayed flat, which is a regression"},
+		},
+		remediation: []Step{
+			{Action: "Size the runtime to the quota: GOMAXPROCS, -XX:ActiveProcessorCount, or the worker count"},
+			{Action: "Raise the container's cpus limit if the work genuinely needs it"},
+			{Action: "Roll back the change that made the same traffic cost more"},
+		},
+		metrics:  []string{"container.cpu.throttling_data.throttled_periods", "container.cpu.throttling_data.periods"},
+		commands: throttlingCommands,
+	},
+	{
 		id:        DiskPressure,
 		title:     "Disk pressure",
 		condition: "disk utilisation near full",

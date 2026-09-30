@@ -337,6 +337,7 @@ var resilienceByPlaybook = map[string][]string{
 	},
 	playbook.MemoryPressure: {"a memory limit with an alert below it, rather than a restart loop"},
 	playbook.CPUSaturation:  {"autoscaling on the saturating signal, or a capacity review"},
+	playbook.CPUThrottling:  {"a runtime sized to its CPU quota, and an alert on throttled periods"},
 	playbook.DiskPressure:   {"a disk alert at 80%, which is where there is still time to act"},
 	playbook.HTTP5xxSpike:   {"an error-rate alert on the endpoint rather than on the service"},
 	playbook.HighP99Latency: {"a latency objective on the affected endpoint"},
