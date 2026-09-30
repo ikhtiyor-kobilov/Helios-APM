@@ -27,11 +27,11 @@ ENV npm_config_fetch_retries=5 \
     npm_config_fetch_timeout=600000
 RUN --mount=type=cache,target=/root/.npm \
         for attempt in 1 2 3 4 5; do \
-            npm ci --no-audit --no-fund && break; \
+            npm ci --no-audit --no-fund && exit 0; \
             echo "npm ci failed (attempt $attempt), retrying"; \
             sleep 5; \
         done; \
-        npm ci --no-audit --no-fund
+        exit 1
 
 COPY web/console/ ./
 RUN npm run build
@@ -51,11 +51,11 @@ COPY go.mod go.sum ./
 # fetches only the rest.
 RUN --mount=type=cache,target=/go/pkg/mod \
         for attempt in 1 2 3 4 5; do \
-            go mod download && break; \
+            go mod download && exit 0; \
             echo "go mod download failed (attempt $attempt), retrying"; \
             sleep 5; \
         done; \
-        go mod download
+        exit 1
 
 COPY . .
 
