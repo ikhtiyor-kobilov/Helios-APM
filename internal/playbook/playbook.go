@@ -45,6 +45,9 @@ const (
 	// QueryAmplification is an N+1: a statement no slower than it was, made
 	// many more times per request than it was.
 	QueryAmplification = "QUERY_AMPLIFICATION"
+	// CPUThrottling is a container stalled against its CPU quota, which can
+	// happen at a utilisation the host calls healthy and has a different fix.
+	CPUThrottling = "CPU_THROTTLING"
 )
 
 // Safety grades. A command that changes the state of production is not a
@@ -111,6 +114,9 @@ type Signals struct {
 	CPU    float64
 	Memory float64
 	Disk   float64
+	// CPUThrottled is the share of scheduling periods a container spent
+	// stalled against its CPU quota.
+	CPUThrottled float64
 
 	// RetryRatio is retried requests over first attempts. Above one, the
 	// system is generating more load than its callers asked for.

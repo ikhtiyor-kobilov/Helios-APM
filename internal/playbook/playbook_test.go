@@ -20,7 +20,7 @@ func matched(books []Playbook, id string) (Playbook, bool) {
 func TestRegistryCoversTheSpecsList(t *testing.T) {
 	want := []string{
 		DBPoolExhaustion, DependencyTimeout, CacheLatency, QueueLag, HTTP5xxSpike,
-		ConnectionRefused, HighP99Latency, MemoryPressure, CPUSaturation,
+		ConnectionRefused, HighP99Latency, MemoryPressure, CPUSaturation, CPUThrottling,
 		DiskPressure, RetryStorm, SlowQuery, DeployRegression, QueryAmplification,
 	}
 	have := map[string]bool{}
@@ -582,5 +582,34 @@ func TestMySQLKillIsNeverEmitted(t *testing.T) {
 	book, _ := matched(Match(poolSignals("mysql"), Target{}), DBPoolExhaustion)
 	if strings.Contains(commandText(book), "KILL") {
 		t.Fatal("KILL was emitted")
+	}
+}
+
+// Throttling is its own finding, not CPU saturation: a container at 40% of
+// the host can spend a third of its scheduling periods stalled against its
+// quota, and the fix is the quota or the runtime's idea of its cores, not a
+// profile of the hot function.
+func TestThrottlingMatchesWithoutSaturation(t *testing.T) {
+	books := Match(Signals{Service: "order", CPU: 0.4, CPUThrottled: 0.3, LatencyRatio: 2},
+		Target{Platform: PlatformDocker, Project: "shop"})
+	book, ok := matched(books, CPUThrottling)
+	if !ok {
+		t.Fatalf("throttling did not match: %#v", books)
+	}
+	if _, ok := matched(books, CPUSaturation); ok {
+		t.Fatal("a container at 40% CPU was offered the saturation playbook")
+	}
+	var sawStat bool
+	for _, c := range book.Commands {
+		if strings.Contains(c.Command, "cpu.stat") && strings.Contains(c.Command, "-p shop") && strings.Contains(c.Command, "order") {
+			sawStat = true
+		}
+	}
+	if !sawStat {
+		t.Fatalf("no command reads the container's own throttling counters: %#v", book.Commands)
+	}
+
+	if _, ok := matched(Match(Signals{Service: "order", CPUThrottled: 0.05, LatencyRatio: 2}, Target{Platform: PlatformDocker}), CPUThrottling); ok {
+		t.Fatal("5% of periods throttled matched the throttling playbook")
 	}
 }

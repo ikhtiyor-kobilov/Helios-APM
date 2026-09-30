@@ -404,11 +404,24 @@ type ResourceSnapshot struct {
 	// is the one measurement here whose bad direction is down. Zero means
 	// nothing reported one.
 	CacheHitRatio float64 `json:"cache_hit_ratio,omitempty"`
+	// CPUThrottled is the share of CFS scheduling periods in which a container
+	// hit its CPU quota. It is not a utilisation: a container limited to two
+	// cores on a host of sixteen reads 12% busy to the host while every thread
+	// in it waits for the next period.
+	CPUThrottled float64 `json:"cpu_throttled,omitempty"`
 }
+
+// ThrottledSaturation is the share of throttled periods that counts as
+// running out. Each throttled period stalls every runnable thread in the
+// container until the next one begins — up to 100ms at Docker's default — so
+// with a quarter of them throttled, a request that spans a handful of periods
+// is more likely than not to wait in at least one.
+const ThrottledSaturation = 0.25
 
 // Saturated reports whether any resource is close enough to its limit to be
 // worth calling out. 0.85 is where queueing theory stops being kind: latency
 // rises faster than utilisation from there on.
 func (r ResourceSnapshot) Saturated() bool {
-	return r.CPU >= 0.85 || r.Memory >= 0.85 || r.Disk >= 0.85 || r.PoolUtilisation >= 0.85
+	return r.CPU >= 0.85 || r.Memory >= 0.85 || r.Disk >= 0.85 || r.PoolUtilisation >= 0.85 ||
+		r.CPUThrottled >= ThrottledSaturation
 }

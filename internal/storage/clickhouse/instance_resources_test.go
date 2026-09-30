@@ -61,7 +61,7 @@ func TestFoldInstanceResourcesPrefersResidentMemory(t *testing.T) {
 
 func TestFoldInstanceResourcesReadsPercentAndIgnoresQuantities(t *testing.T) {
 	readings := map[string][]gaugeReading{
-		"pct": {{metric: "container.cpu.utilization", unit: "%", peak: 75, mean: 50}},
+		"pct": {{metric: "process.cpu.utilization", unit: "%", peak: 75, mean: 50}},
 		"odd": {{metric: "process.cpu.utilization", unit: "s", peak: 5000, mean: 5000}},
 	}
 	out := foldInstanceResources(readings, nil, 60)
@@ -70,6 +70,18 @@ func TestFoldInstanceResourcesReadsPercentAndIgnoresQuantities(t *testing.T) {
 	}
 	if _, ok := out["odd"]; ok {
 		t.Errorf("a CPU figure in seconds was read as a share: %+v", out["odd"])
+	}
+}
+
+// docker_stats' container.cpu.utilization is a percentage of one core with
+// unit "1": an API using half a percent of a core read as 49% busy here. It
+// is a share only beside the container's core count, which this panel does
+// not pair, so it is not read at all.
+func TestFoldInstanceResourcesLeavesDockerCPUAlone(t *testing.T) {
+	for _, name := range gaugeMetricNames() {
+		if name == "container.cpu.utilization" {
+			t.Fatal("container.cpu.utilization is read as a share of the machine")
+		}
 	}
 }
 

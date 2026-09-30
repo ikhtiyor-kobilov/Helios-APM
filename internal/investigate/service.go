@@ -135,6 +135,7 @@ func (e *Engine) dnaResources(ctx context.Context, service string, current, refe
 	}
 	add("cpu", "ratio", snapshot.CPU, was.CPU, causal.DirectionUp)
 	add("memory", "ratio", snapshot.Memory, was.Memory, causal.DirectionUp)
+	add("cpu throttled", "ratio", snapshot.CPUThrottled, was.CPUThrottled, causal.DirectionUp)
 	add("queue lag", "seconds", snapshot.QueueLagSeconds, was.QueueLagSeconds, causal.DirectionUp)
 	add("cache hit ratio", "ratio", snapshot.CacheHitRatio, was.CacheHitRatio, causal.DirectionDown)
 	return out

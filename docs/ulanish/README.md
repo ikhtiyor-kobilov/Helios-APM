@@ -18,6 +18,7 @@ Har bir til uchun alohida qo'llanma:
 | Rust | [rust.md](rust.md) | ha — `tracing` qatlami qo'lda |
 | Collector / Compose / Kubernetes | [collector.md](collector.md) | yo'q |
 | PostgreSQL'ning o'z metrikalari | [postgresql.md](postgresql.md) | yo'q — Collector receiver |
+| Docker konteynerlari va host | [docker.md](docker.md) | yo'q — Collector receiver |
 
 Quyidagi 4 qadam hamma tilga birdek tegishli. Til faylini ochishdan oldin
 shularni bajaring.
