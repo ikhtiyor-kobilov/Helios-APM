@@ -33,7 +33,7 @@ type Recorder struct {
 	// were last heard from. It rides this buffer rather than opening a second
 	// one because it is the same fact the counters already carry — telemetry
 	// arrived under this name — and the ingest path should pay for it once.
-	seen map[otlp.ServiceRef]time.Time
+	seen map[otlp.ServiceRef]sighting
 
 	stop     chan struct{}
 	wg       sync.WaitGroup
@@ -118,7 +118,7 @@ func NewRecorder(opts RecorderOptions) *Recorder {
 		maxKeys:     opts.MaxKeys,
 		interval:    opts.FlushInterval,
 		pending:     make(map[aggKey]*Event, opts.MaxKeys),
-		seen:        make(map[otlp.ServiceRef]time.Time, opts.MaxKeys),
+		seen:        make(map[otlp.ServiceRef]sighting, opts.MaxKeys),
 		stop:        make(chan struct{}),
 	}
 	if r.sink != nil || r.registry != nil {
@@ -185,7 +185,7 @@ func (r *Recorder) Record(ev Event) {
 // One event per service named in the payload: a single OTLP request may carry
 // resource spans from several services, and attributing them all to the first
 // one would make the wizard's "arrived under a different name" answer wrong.
-func (r *Recorder) IngestAccepted(keyPrefix string, services []otlp.ServiceRef, records int) {
+func (r *Recorder) IngestAccepted(keyPrefix string, signal otlp.Signal, services []otlp.ServiceRef, records int) {
 	if len(services) == 0 {
 		r.Record(Event{KeyPrefix: keyPrefix, Outcome: OutcomeAccepted, Count: int64(records)})
 		return
@@ -195,13 +195,22 @@ func (r *Recorder) IngestAccepted(keyPrefix string, services []otlp.ServiceRef, 
 		// whether anything arrived under this name, and a key that sends from
 		// two environments is still one key sending.
 		r.Record(Event{KeyPrefix: keyPrefix, Service: service.Name, Outcome: OutcomeAccepted, Count: 1})
-		r.observe(service)
+		r.observe(service, signal == otlp.SignalTraces)
 	}
+}
+
+// sighting is what one flush learned about one service.
+type sighting struct {
+	at time.Time
+	// spans is whether any of it was traces. A service is protected by
+	// request objectives only once it has sent a request; metrics and logs
+	// alone come from hosts, databases and sidecars as often as from services.
+	spans bool
 }
 
 // observe notes a sighting for the registry, at the grain the registry is
 // keyed at: one row per service per environment.
-func (r *Recorder) observe(service otlp.ServiceRef) {
+func (r *Recorder) observe(service otlp.ServiceRef, spans bool) {
 	if r.registry == nil || service.Name == "" {
 		return
 	}
@@ -214,7 +223,7 @@ func (r *Recorder) observe(service otlp.ServiceRef) {
 			"service", service.Name, "environment", service.Environment, "services", len(r.seen))
 		return
 	}
-	r.seen[service] = at
+	r.seen[service] = sighting{at: at, spans: r.seen[service].spans || spans}
 }
 
 // IngestRejected is the receiver's callback for a payload it could not use.
@@ -240,7 +249,7 @@ func (r *Recorder) flush(ctx context.Context) error {
 	// Cleared before the write: a store that is down must not make the buffer
 	// grow without bound, and these are counters, not evidence.
 	r.pending = make(map[aggKey]*Event, r.maxKeys)
-	r.seen = make(map[otlp.ServiceRef]time.Time, r.maxKeys)
+	r.seen = make(map[otlp.ServiceRef]sighting, r.maxKeys)
 	r.mu.Unlock()
 
 	err := r.flushSightings(ctx, seen)
@@ -258,12 +267,13 @@ func (r *Recorder) flush(ctx context.Context) error {
 // but does not hold back the counters: the two halves answer different
 // questions, and a registry that is down should not also hide why spans are
 // being refused.
-func (r *Recorder) flushSightings(ctx context.Context, seen map[otlp.ServiceRef]time.Time) error {
+func (r *Recorder) flushSightings(ctx context.Context, seen map[otlp.ServiceRef]sighting) error {
 	if r.registry == nil || len(seen) == 0 {
 		return nil
 	}
 	var err error
-	for service, at := range seen {
+	for service, sight := range seen {
+		at := sight.at
 		needsDefaults, observeErr := r.registry.ObserveService(ctx, service.Name, service.Environment, at)
 		if observeErr != nil {
 			r.logger.Warn("a service sighting could not be stored",
@@ -271,7 +281,9 @@ func (r *Recorder) flushSightings(ctx context.Context, seen map[otlp.ServiceRef]
 			err = observeErr
 			continue
 		}
-		if !needsDefaults || r.provisioner == nil {
+		// Seen but not yet sent a span: the registry still answers
+		// needsDefaults on the flush that carries its first one.
+		if !needsDefaults || !sight.spans || r.provisioner == nil {
 			continue
 		}
 		// Not returned as the flush's error. Provisioning is the least

@@ -46,10 +46,22 @@ type Observer interface {
 	// records counts records of whichever signal arrived — spans, log records
 	// or metric points — because what onboarding asks is "did anything arrive
 	// under this key", not which pillar it belonged to.
-	IngestAccepted(keyPrefix string, services []ServiceRef, records int)
+	//
+	// signal names the pillar, because discovery treats them differently: any
+	// of them proves a service is alive, only spans prove it serves requests.
+	IngestAccepted(keyPrefix string, signal Signal, services []ServiceRef, records int)
 	// IngestRejected reports a payload that could not be used, and why.
 	IngestRejected(keyPrefix, detail string)
 }
+
+// Signal is the OTLP pillar a request carried.
+type Signal string
+
+const (
+	SignalTraces  Signal = "traces"
+	SignalLogs    Signal = "logs"
+	SignalMetrics Signal = "metrics"
+)
 
 // ServiceRef is one service in one environment — the grain everything
 // downstream is keyed at, because the same name in staging and in production
@@ -277,7 +289,7 @@ func (r *httpReceiver) handleTraces(w http.ResponseWriter, req *http.Request) {
 		r.overloaded(w, err)
 		return
 	}
-	r.accepted(keyPrefix, result)
+	r.accepted(keyPrefix, SignalTraces, result)
 
 	writeExportResponse(w, isJSON, result.rejected)
 }
@@ -290,11 +302,11 @@ func (r *httpReceiver) rejected(keyPrefix, detail string) {
 	}
 }
 
-func (r *httpReceiver) accepted(keyPrefix string, result consumeResult) {
+func (r *httpReceiver) accepted(keyPrefix string, signal Signal, result consumeResult) {
 	if r.opts.Observer == nil || result.accepted == 0 {
 		return
 	}
-	r.opts.Observer.IngestAccepted(keyPrefix, result.services, result.accepted)
+	r.opts.Observer.IngestAccepted(keyPrefix, signal, result.services, result.accepted)
 }
 
 func writeExportResponse(w http.ResponseWriter, isJSON bool, rejected int64) {
@@ -388,7 +400,7 @@ func (r *GRPCReceiver) Export(
 	// Reported with no key prefix: this transport has no credential check yet,
 	// so claiming one would attribute somebody else's spans to a key.
 	if r.opts.Observer != nil && result.accepted > 0 {
-		r.opts.Observer.IngestAccepted("", result.services, result.accepted)
+		r.opts.Observer.IngestAccepted("", SignalTraces, result.services, result.accepted)
 	}
 
 	resp := &coltracev1.ExportTraceServiceResponse{}

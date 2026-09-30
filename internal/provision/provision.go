@@ -17,6 +17,7 @@
 package provision
 
 import (
+	"strings"
 	"time"
 
 	"github.com/helios-io/helios/internal/alerting"
@@ -59,8 +60,13 @@ const (
 // Defaults is the plan for one service. A nameless service gets nothing: it is
 // a malformed agent rather than a service, and provisioning for it would fill
 // the console with rules watching a series that will never report.
+//
+// "unknown_service" is the same case spelled the way the OpenTelemetry spec
+// spells it — SDKs send it, some with ":<language>" appended, and the receiver
+// fills it in for a resource with no name. Every unnamed agent in an estate
+// lands on it, so its "availability" would be the sum of unrelated processes.
 func Defaults(service, environment string) Plan {
-	if service == "" {
+	if service == "" || strings.HasPrefix(service, "unknown_service") {
 		return Plan{}
 	}
 

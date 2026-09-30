@@ -270,6 +270,15 @@ HELIOS writes it one objective and three rules:
 | Rule — Error rate above 5% | threshold, held 5 minutes, critical | needs no history, so it works on the first day |
 | Rule — Latency above baseline | 3σ from the fitted model, held 5 minutes | watches latency without anybody guessing a millisecond figure |
 
+Only a span earns them. A name that arrives with metrics or logs alone — a
+host's `hostmetrics`, a database or Redis container named by `docker_stats`, a
+sidecar — is still listed and its last sighting still recorded, but it has no
+requests to fail, so an availability objective and an error-rate rule would
+watch a series that never comes. It is provisioned on the flush that carries
+its first span, if one ever does. `unknown_service` — what an SDK sends when
+nobody set `service.name`, sometimes as `unknown_service:java` — is never
+provisioned: every unnamed agent in the estate lands on it.
+
 No latency *objective* is created. Its threshold has to be a rung on the
 latency ladder, and on the day a service is discovered there is nothing to pick
 one from — a guessed error budget is worse than none, because releases get

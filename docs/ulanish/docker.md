@@ -168,6 +168,13 @@ Bir-ikki daqiqadan keyin metrika explorer'da `container.cpu.utilization`
 servis nomlari bilan ko'rinishi kerak. Nomsiz (`unknown_service`) bo'lib
 kelsa, 2-bo'limga qayting: konteynerda `OTEL_SERVICE_NAME` yo'q.
 
+Konteyner va host nomlari servislar ro'yxatida ham paydo bo'ladi (`postgres`,
+`redis`, `infra`...), lekin ularga **avtomatik SLO va qoidalar yozilmaydi**:
+bu himoya faqat span yuborgan servisga beriladi. Metrika yoki log'ning
+o'zi so'rov emas, va DB konteynerining "availability"si hech qachon ma'lumot
+ko'rmaydi. `unknown_service` ga ham yozilmaydi — unga nomsiz agentlarning
+hammasi tushadi.
+
 Throttling'ni qo'lda ko'rish:
 
 ```sh
@@ -204,3 +211,12 @@ hisobidan o'tkazildi. Eski hisob host'ni "CPU 99%" (`idle` qatori) va
 yangisi — 12.7% va 0.7% (0.75 yadro limitiga nisbatan). Ikkala so'rov
 (servis resurslari va host'lar) shu nuqtalar ustida ClickHouse 24.8'da
 ishlatildi; 100% ga to'la read-only squashfs qatori natijaga kirmadi.
+
+Shu kuni keyinroq konfiguratsiya **deploy qilingan stack** (`22ce7cb`) ga
+ulandi: `docker_stats` va `hostmetrics` `:4318` orqali keldi, nomlar kutilgandek
+tushdi (`helios-api` → `helios`, host → `infra`, DB'lar Compose nomi bilan), va
+servis resurslari hamda host so'rovi jonli ClickHouse'da ishladi — host
+`master`, `helios-api` ning throttling ulushi oynada 16%. Ikki narsa ochildi:
+metrika yuborgan har bir nomga avtomatik SLO yozilayotgan edi (tuzatildi, 5-bo'lim),
+va konteyner CPU'si bitta 15 soniyalik namunaning peak'idan baholanadi —
+TODO.md → RCA.
