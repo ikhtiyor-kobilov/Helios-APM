@@ -32,30 +32,51 @@ const (
 // The replacements run in order, and the order is the design: a UUID is also a
 // run of hex digits, and a hex digest is also a run of digits, so the most
 // specific pattern must claim its text first.
+//
+// Each one also names what its text cannot do without, checked with a plain
+// scan before the regexp runs. Most lines have no email, no URL and often no
+// digit, and ten regexp passes per line were 7% of the collector's CPU under
+// load; a skipped pass is one that could not have matched, so the template is
+// the same either way.
 var replacements = []struct {
 	pattern *regexp.Regexp
 	with    string
+	needs   func(string) bool
 }{
 	// 2026-09-04T10:00:00.123456Z, 2026-09-04 10:00:00, 10:00:00.123
-	{regexp.MustCompile(`\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?`), "<ts>"},
-	{regexp.MustCompile(`\b\d{4}-\d{2}-\d{2}\b`), "<date>"},
-	{regexp.MustCompile(`\b\d{2}:\d{2}:\d{2}(\.\d+)?\b`), "<time>"},
-	{regexp.MustCompile(`\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b`), "<uuid>"},
-	{regexp.MustCompile(`\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b`), "<email>"},
-	{regexp.MustCompile(`\b[a-z][a-z0-9+.-]*://[^\s"']+`), "<url>"},
-	{regexp.MustCompile(`\b\d{1,3}(\.\d{1,3}){3}(:\d+)?\b`), "<ip>"},
-	{regexp.MustCompile(`\b0[xX][0-9a-fA-F]+\b`), "<hex>"},
+	{regexp.MustCompile(`\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?`), "<ts>", hasDigit},
+	{regexp.MustCompile(`\b\d{4}-\d{2}-\d{2}\b`), "<date>", hasDigit},
+	{regexp.MustCompile(`\b\d{2}:\d{2}:\d{2}(\.\d+)?\b`), "<time>", hasDigit},
+	// Not hasDigit: a UUID can be all letters. It cannot be without dashes.
+	{regexp.MustCompile(`\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b`), "<uuid>", has("-")},
+	{regexp.MustCompile(`\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b`), "<email>", has("@")},
+	{regexp.MustCompile(`\b[a-z][a-z0-9+.-]*://[^\s"']+`), "<url>", has("://")},
+	{regexp.MustCompile(`\b\d{1,3}(\.\d{1,3}){3}(:\d+)?\b`), "<ip>", hasDigit},
+	{regexp.MustCompile(`\b0[xX][0-9a-fA-F]+\b`), "<hex>", hasDigit},
 	// A trace id, a span id, a git sha or a digest: long enough that it cannot
 	// be a word, and containing at least one digit so that "deadbeefdeadbeef"
 	// style English does not get swallowed.
-	{regexp.MustCompile(`\b(?:[0-9a-f]*\d[0-9a-f]*){16,}\b`), "<hex>"},
+	{regexp.MustCompile(`\b(?:[0-9a-f]*\d[0-9a-f]*){16,}\b`), "<hex>", hasDigit},
 	// A number, but only where it stands on its own: the leading group keeps
 	// the "1" in "v1", "utf8" and "h2" out of the template, because those are
 	// part of the message rather than part of the data.
-	{regexp.MustCompile(`(^|[^A-Za-z0-9_])[+-]?\d+(\.\d+)?`), "${1}<num>"},
+	{regexp.MustCompile(`(^|[^A-Za-z0-9_])[+-]?\d+(\.\d+)?`), "${1}<num>", hasDigit},
 }
 
 var whitespace = regexp.MustCompile(`\s+`)
+
+func hasDigit(s string) bool { return strings.ContainsAny(s, "0123456789") }
+
+func has(sub string) func(string) bool {
+	return func(s string) bool { return strings.Contains(s, sub) }
+}
+
+// needsCollapse reports whether the whitespace pass would change anything
+// beyond what TrimSpace does: a run of two spaces, or any \s other than a
+// space (RE2's \s is [\t\n\f\r ]).
+func needsCollapse(s string) bool {
+	return strings.Contains(s, "  ") || strings.ContainsAny(s, "\t\n\f\r")
+}
 
 // Pattern returns the template a body belongs to.
 //
@@ -80,10 +101,15 @@ func Pattern(body string) string {
 	}
 
 	for _, r := range replacements {
-		template = r.pattern.ReplaceAllString(template, r.with)
+		if r.needs(template) {
+			template = r.pattern.ReplaceAllString(template, r.with)
+		}
 	}
 
-	template = strings.TrimSpace(whitespace.ReplaceAllString(template, " "))
+	if needsCollapse(template) {
+		template = whitespace.ReplaceAllString(template, " ")
+	}
+	template = strings.TrimSpace(template)
 	if len(template) > maxTemplateBytes {
 		template = truncate(template, maxTemplateBytes) + ellipsis
 	}

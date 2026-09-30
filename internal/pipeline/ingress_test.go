@@ -19,6 +19,24 @@ func newIngress(t *testing.T, capacity int, walMax int64) *Ingress[model.Span] {
 	return in
 }
 
+// take reads n records off the ring the way the batcher does: a batch at a
+// time, handing each batch's slots back as it goes.
+func take(t *testing.T, in *Ingress[model.Span], n int, within time.Duration) []model.Span {
+	t.Helper()
+	var got []model.Span
+	deadline := time.After(within)
+	for len(got) < n {
+		select {
+		case batch := <-in.Batches():
+			in.Release(len(batch))
+			got = append(got, batch...)
+		case <-deadline:
+			t.Fatalf("got %d of %d records", len(got), n)
+		}
+	}
+	return got
+}
+
 func TestIngress_PushDeliversSpansToConsumers(t *testing.T) {
 	in := newIngress(t, 16, 1<<20)
 
@@ -26,15 +44,52 @@ func TestIngress_PushDeliversSpansToConsumers(t *testing.T) {
 		t.Fatalf("Push: %v", err)
 	}
 
-	for i := 0; i < 3; i++ {
-		select {
-		case got := <-in.Records():
-			if got.ServiceName != "checkout" {
-				t.Errorf("span %d from %q", i, got.ServiceName)
-			}
-		case <-time.After(time.Second):
-			t.Fatalf("span %d never arrived", i)
+	for i, got := range take(t, in, 3, time.Second) {
+		if got.ServiceName != "checkout" {
+			t.Errorf("span %d from %q", i, got.ServiceName)
 		}
+	}
+}
+
+// One request is one channel operation, not one per record. Moving records
+// through the channel one at a time was 43% of the collector's CPU at 2,000
+// spans a second: a lock and a 512-byte copy per span.
+func TestIngress_ABatchThatFitsTravelsAsOne(t *testing.T) {
+	in := newIngress(t, 16, 1<<20)
+	if err := in.Push(testSpans(5, "checkout")); err != nil {
+		t.Fatalf("Push: %v", err)
+	}
+	select {
+	case batch := <-in.Batches():
+		if len(batch) != 5 {
+			t.Errorf("first batch carries %d records, want all 5", len(batch))
+		}
+	case <-time.After(time.Second):
+		t.Fatal("nothing arrived")
+	}
+}
+
+// The capacity is counted in records, not batches, and a slot is only free
+// again once the consumer has released it — otherwise a burst of large
+// requests could hold many times the configured memory.
+func TestIngress_CapacityIsRecordsAndFreesOnRelease(t *testing.T) {
+	in := newIngress(t, 4, 1<<20)
+	if err := in.Push(testSpans(4, "a")); err != nil {
+		t.Fatal(err)
+	}
+	if err := in.Push(testSpans(1, "b")); err != nil {
+		t.Fatal(err)
+	}
+	if got := in.Stats().Spilled; got != 1 {
+		t.Fatalf("Spilled = %d with the ring full, want 1", got)
+	}
+
+	take(t, in, 4, time.Second)
+	if err := in.Push(testSpans(4, "c")); err != nil {
+		t.Fatal(err)
+	}
+	if got := in.Stats().Spilled; got != 1 {
+		t.Errorf("Spilled = %d after the ring was released, want still 1", got)
 	}
 }
 
@@ -81,9 +136,7 @@ func TestIngress_DrainMovesWALSpansBackIntoTheBuffer(t *testing.T) {
 	}
 
 	// Free the buffer so the drain has somewhere to put the spilled spans.
-	for i := 0; i < 4; i++ {
-		<-in.Records()
-	}
+	take(t, in, 4, time.Second)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -91,13 +144,7 @@ func TestIngress_DrainMovesWALSpansBackIntoTheBuffer(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { done <- in.Drain(ctx) }()
 
-	for i := 0; i < 6; i++ {
-		select {
-		case <-in.Records():
-		case <-time.After(3 * time.Second):
-			t.Fatalf("spilled span %d never came back from the WAL", i)
-		}
-	}
+	take(t, in, 6, 3*time.Second)
 	if err := <-done; err != nil {
 		t.Fatalf("Drain: %v", err)
 	}

@@ -10,6 +10,7 @@ import (
 
 	"github.com/helios-io/helios/internal/auth"
 	"github.com/helios-io/helios/internal/model"
+	"github.com/helios-io/helios/internal/parallel"
 	"github.com/helios-io/helios/internal/slo"
 )
 
@@ -141,22 +142,25 @@ func (s *Server) handleListSLOs(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	allowed := principal(r).AllowedServices()
-	out := make([]sloResponse, 0, len(objectives))
+	visible := make([]slo.Objective, 0, len(objectives))
 	for _, objective := range objectives {
-		if !serviceVisible(allowed, objective.Service) {
-			continue
+		if serviceVisible(allowed, objective.Service) {
+			visible = append(visible, objective)
 		}
+	}
+	// A budget per row costs two window queries per objective. That is what
+	// makes the list rankable, and ranking is the only reason to open it
+	// during an incident — so the rows are computed side by side rather than
+	// as one long queue of round trips.
+	out := parallel.Map(r.Context(), visible, parallel.Reads, func(ctx context.Context, objective slo.Objective) sloResponse {
 		response := toSLOResponse(objective)
-		// A budget per row costs two window queries per objective. That is
-		// what makes the list rankable, and ranking is the only reason to open
-		// it during an incident.
-		if budget, err := s.budgetOf(r.Context(), objective); err == nil {
+		if budget, err := s.budgetOf(ctx, objective); err == nil {
 			response.Budget = &budget
 		} else {
 			s.logger.Warn("budget could not be computed", "slo", objective.ID, "error", err)
 		}
-		out = append(out, response)
-	}
+		return response
+	})
 	writeJSON(w, http.StatusOK, map[string]any{"slos": out})
 	return nil
 }

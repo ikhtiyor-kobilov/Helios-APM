@@ -74,6 +74,53 @@ Disk is dominated by ClickHouse. Spans carry a seven-day TTL, and the rollups
 are materialised views over them, so the steady-state size is a function of the
 span rate and nothing else.
 
+## Capacity
+
+Measured on **2026-09-30** on the reference host (a 12-vCPU virtual machine,
+3.8 GiB RAM) against an isolated copy of the stack, with a generator sending a
+three-tier topology over OTLP/HTTP: seven spans and three log records per
+request, 1% errors, database and cache calls on every trace.
+
+| Offered load | Accepted | Lost | collector | ClickHouse | OTLP p50 / p99 |
+| --- | --- | --- | --- | --- | --- |
+| 350 spans/s + 150 logs/s | all | 0 | 0.35 cores | 0.66 cores | 73 ms / 276 ms |
+| 2,100 spans/s + 900 logs/s | all | 0 | 0.71 cores | 0.73 cores ¹ | 65 ms / 228 ms |
+| 4,100 spans/s + 1,750 logs/s | all | 0 | 1.27 cores | 1.46 cores | 156 ms / 2.3 s |
+
+¹ with `CLICKHOUSE_CPUSET` pinning ClickHouse to three cores; 1.13 cores
+without it.
+
+Past ~4,000 spans a second the collector's two cores are the ceiling: requests
+queue in the receiver, OTLP latency climbs into seconds, and nothing is lost —
+the ring buffer and WAL absorb it. A service that sends more than that should
+sample at the SDK or turn on `HELIOS_SAMPLING_ENABLED`.
+
+What the run changed, and why:
+
+- **The ring buffer moves requests, not records.** A span per channel send was
+  43% of the collector's CPU at 2,000 spans/s. One send per request is what
+  `internal/pipeline/ingress.go` does now, still bounded in records.
+- **Log templating skips the passes that cannot match.** Ten regexp passes per
+  line were 7% of the collector; a line with no digit, `@` or `://` now skips
+  most of them (22.6 µs → 6.4 µs per line).
+- **The collector's inserts are synchronous.** It already batches up to
+  `HELIOS_BATCH_MAX_SPANS`; `async_insert` on top only made each flush wait for
+  the server's buffer. The API's small writes keep it.
+- **Per-service reads run four at a time.** The SLO list, the anomaly scan and
+  the predictions were one ClickHouse round trip after another.
+- **CPU caps.** The API's 0.75 of a core was throttled in 22% of periods while
+  idle — the Go runtime spends 75 ms of quota in one burst on two threads — so
+  it is 1.5 now. The collector's 1.25 was throttled in 19–30% of periods at
+  2,000 spans/s and is 2.
+
+On a virtual machine, set `CLICKHOUSE_CPUSET`. Every cross-core thread wake-up
+is a VM exit there, and ClickHouse wakes hundreds of threads: pinned to three
+cores it used 0.09 cores idle instead of 0.24, measured back to back.
+
+To repeat the run, bring up a second stack from a copy of `.env` with its own
+`COMPOSE_PROJECT_NAME`, container names and host ports, so the test data never
+lands in the instance people use.
+
 ## Profiling
 
 Both binaries can serve `net/http/pprof`, and neither does by default.

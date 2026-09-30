@@ -45,8 +45,17 @@ type IngressStats struct {
 // One Ingress carries one record type. Spans, logs and metric points get their
 // own buffer and their own WAL directory so a flood of debug logs cannot push
 // out the traces an incident is being diagnosed from.
+//
+// The ring moves whole batches, not records. Capacity is still counted in
+// records — queued is the reservation — but a request that fits costs one
+// channel operation instead of one per record. Per-record sends were measured
+// at 43% of the collector's CPU at 2,000 spans a second: a channel lock, a
+// futex wake and a 512-byte copy for every span.
 type Ingress[T any] struct {
-	records          chan T
+	batches          chan []T
+	capacity         int64
+	queued           atomic.Int64
+	freed            chan struct{}
 	wal              *WAL[T]
 	drainSendTimeout time.Duration
 
@@ -70,19 +79,53 @@ func NewIngress[T any](opts IngressOptions[T]) (*Ingress[T], error) {
 	}
 
 	return &Ingress[T]{
-		records:          make(chan T, opts.Capacity),
+		// One slot per record is the worst case — every batch a single
+		// record — so a send that holds a reservation can never block.
+		batches:          make(chan []T, opts.Capacity),
+		capacity:         int64(opts.Capacity),
+		freed:            make(chan struct{}, 1),
 		wal:              opts.WAL,
 		drainSendTimeout: opts.DrainSendTimeout,
 	}, nil
 }
 
-// Records is the consumer side of the ring buffer.
-func (i *Ingress[T]) Records() <-chan T { return i.records }
+// Batches is the consumer side of the ring buffer. Every batch received must
+// be handed back with Release once it has left the buffer, or its slots stay
+// taken.
+func (i *Ingress[T]) Batches() <-chan []T { return i.batches }
+
+// Release returns n records' worth of slots to the ring.
+func (i *Ingress[T]) Release(n int) {
+	i.queued.Add(-int64(n))
+	select {
+	case i.freed <- struct{}{}:
+	default:
+	}
+}
+
+// reserve claims up to want slots and reports how many it got.
+func (i *Ingress[T]) reserve(want int) int {
+	for {
+		queued := i.queued.Load()
+		room := i.capacity - queued
+		if room <= 0 {
+			return 0
+		}
+		n := int64(want)
+		if n > room {
+			n = room
+		}
+		if i.queued.CompareAndSwap(queued, queued+n) {
+			return int(n)
+		}
+	}
+}
 
 // WAL exposes the overflow log so a supervisor can report its size.
 func (i *Ingress[T]) WAL() *WAL[T] { return i.wal }
 
-// Push accepts a decoded batch without blocking.
+// Push accepts a decoded batch without blocking, and takes ownership of it:
+// the caller must not touch the slice afterwards.
 //
 // Records go into the ring buffer until it is full; the remainder is appended
 // to the WAL as one record. If the WAL is full too, the whole remainder is
@@ -93,22 +136,22 @@ func (i *Ingress[T]) Push(batch []T) error {
 		return nil
 	}
 
-	for idx, record := range batch {
-		select {
-		case i.records <- record:
-			i.accepted.Add(1)
-		default:
-			overflow := batch[idx:]
-			if err := i.wal.Append(overflow); err != nil {
-				i.dropped.Add(uint64(len(overflow)))
-				return fmt.Errorf("%w: %v", ErrOverloaded, err)
-			}
-			i.accepted.Add(uint64(len(overflow)))
-			i.spilled.Add(uint64(len(overflow)))
-			return nil
-		}
+	n := i.reserve(len(batch))
+	if n > 0 {
+		i.batches <- batch[:n:n]
+		i.accepted.Add(uint64(n))
+	}
+	if n == len(batch) {
+		return nil
 	}
 
+	overflow := batch[n:]
+	if err := i.wal.Append(overflow); err != nil {
+		i.dropped.Add(uint64(len(overflow)))
+		return fmt.Errorf("%w: %v", ErrOverloaded, err)
+	}
+	i.accepted.Add(uint64(len(overflow)))
+	i.spilled.Add(uint64(len(overflow)))
 	return nil
 }
 
@@ -120,27 +163,37 @@ func (i *Ingress[T]) Push(batch []T) error {
 // Push, turning a slow sink into a receiver outage.
 func (i *Ingress[T]) Drain(ctx context.Context) error {
 	return i.wal.Replay(func(batch []T) error {
-		for idx, record := range batch {
-			if err := i.send(ctx, record); err != nil {
-				return fmt.Errorf("delivered %d of %d records: %w", idx, len(batch), err)
+		delivered := 0
+		for delivered < len(batch) {
+			n, err := i.send(ctx, batch[delivered:])
+			if err != nil {
+				return fmt.Errorf("delivered %d of %d records: %w", delivered, len(batch), err)
 			}
-			i.drained.Add(1)
+			delivered += n
+			i.drained.Add(uint64(n))
 		}
 		return nil
 	})
 }
 
-func (i *Ingress[T]) send(ctx context.Context, record T) error {
+// send puts as much of records into the ring as there is room for, waiting up
+// to drainSendTimeout for the consumer to free a slot.
+func (i *Ingress[T]) send(ctx context.Context, records []T) (int, error) {
 	timer := time.NewTimer(i.drainSendTimeout)
 	defer timer.Stop()
 
-	select {
-	case i.records <- record:
-		return nil
-	case <-timer.C:
-		return errors.New("ring buffer stayed full")
-	case <-ctx.Done():
-		return ctx.Err()
+	for {
+		if n := i.reserve(len(records)); n > 0 {
+			i.batches <- records[:n:n]
+			return n, nil
+		}
+		select {
+		case <-i.freed:
+		case <-timer.C:
+			return 0, errors.New("ring buffer stayed full")
+		case <-ctx.Done():
+			return 0, ctx.Err()
+		}
 	}
 }
 

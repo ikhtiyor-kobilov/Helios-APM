@@ -140,7 +140,7 @@ func TestInvestigateReadsHistoryAndReportsOnlyTheWindow(t *testing.T) {
 				anomaly.Timestamp, result.Range.From, result.Range.To)
 		}
 	}
-	if store.redCalls == 0 {
+	if store.redCalls.Load() == 0 {
 		t.Fatal("no series was read at all")
 	}
 }
@@ -160,8 +160,8 @@ func TestInvestigateBoundsTheServicesItAnalyses(t *testing.T) {
 	}
 	// One RED read per analysed service for detection, one more per service
 	// for the prediction pass, plus the two the explanation's DNA makes.
-	if store.redCalls > 2*maxAnalysedServices+4 {
-		t.Fatalf("%d series reads for a hundred-service window", store.redCalls)
+	if store.redCalls.Load() > 2*maxAnalysedServices+4 {
+		t.Fatalf("%d series reads for a hundred-service window", store.redCalls.Load())
 	}
 }
 

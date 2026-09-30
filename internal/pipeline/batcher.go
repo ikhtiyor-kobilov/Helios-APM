@@ -107,13 +107,20 @@ func (b *Batcher[T]) Run(ctx context.Context) {
 
 	for {
 		select {
-		case record := <-b.ingress.Records():
-			batch = append(batch, record)
-			b.buffered.Store(uint64(len(batch)))
-			if len(batch) >= b.maxRecords {
-				flush()
-				ticker.Reset(b.maxDelay)
+		case records := <-b.ingress.Batches():
+			b.ingress.Release(len(records))
+			// A request can carry more than one flush's worth; cut it so no
+			// insert is ever larger than MaxRecords.
+			for len(records) > 0 {
+				n := min(b.maxRecords-len(batch), len(records))
+				batch = append(batch, records[:n]...)
+				records = records[n:]
+				if len(batch) >= b.maxRecords {
+					flush()
+					ticker.Reset(b.maxDelay)
+				}
 			}
+			b.buffered.Store(uint64(len(batch)))
 
 		case <-ticker.C:
 			flush()
@@ -126,11 +133,16 @@ func (b *Batcher[T]) Run(ctx context.Context) {
 			deadline := time.Now().Add(b.shutdownBudget)
 			for {
 				select {
-				case record := <-b.ingress.Records():
-					batch = append(batch, record)
-					if len(batch) >= b.maxRecords {
-						b.flushDetached(batch, deadline)
-						batch = batch[:0]
+				case records := <-b.ingress.Batches():
+					b.ingress.Release(len(records))
+					for len(records) > 0 {
+						n := min(b.maxRecords-len(batch), len(records))
+						batch = append(batch, records[:n]...)
+						records = records[n:]
+						if len(batch) >= b.maxRecords {
+							b.flushDetached(batch, deadline)
+							batch = batch[:0]
+						}
 					}
 					continue
 				default:

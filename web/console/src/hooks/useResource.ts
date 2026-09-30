@@ -37,14 +37,20 @@ export function useResource<T>(
 
   const reload = useCallback(() => setNonce((n) => n + 1), [])
 
+  // Whether a request is out. The poll reads it rather than `pending` so the
+  // interval does not restart on every answer.
+  const inFlight = useRef(false)
+
   useEffect(() => {
     const controller = new AbortController()
     let live = true
+    inFlight.current = true
     setPending(true)
 
     fetcherRef.current(controller.signal).then(
       (next) => {
         if (!live) return
+        inFlight.current = false
         setData(next)
         setError(null)
         setUpdatedAt(new Date())
@@ -53,6 +59,7 @@ export function useResource<T>(
       (cause: unknown) => {
         // An abort is this effect being replaced, not a failure to report.
         if (!live || controller.signal.aborted) return
+        inFlight.current = false
         setError(cause instanceof Error ? cause : new Error(String(cause)))
         setPending(false)
       },
@@ -67,8 +74,11 @@ export function useResource<T>(
 
   useEffect(() => {
     if (!refreshMs) return
+    // A tick that finds the last request still out is skipped. Reloading
+    // would abort it, and a query slower than the interval would then be
+    // replaced forever and never answer — under load, when it matters most.
     const id = window.setInterval(() => {
-      if (document.visibilityState === 'visible') reload()
+      if (document.visibilityState === 'visible' && !inFlight.current) reload()
     }, refreshMs)
     return () => window.clearInterval(id)
   }, [refreshMs, reload])

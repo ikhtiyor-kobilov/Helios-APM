@@ -3,6 +3,7 @@ package investigate
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/helios-io/helios/internal/causal"
@@ -47,7 +48,8 @@ type fakeStore struct {
 
 	// calls records what was asked, so a test can assert the pipeline does not
 	// read a series per service in a hundred-service estate.
-	redCalls int
+	// Atomic: the engine reads series side by side.
+	redCalls atomic.Int64
 }
 
 func (f *fakeStore) Topology(context.Context, model.TopologyFilter) (model.Topology, error) {
@@ -55,7 +57,7 @@ func (f *fakeStore) Topology(context.Context, model.TopologyFilter) (model.Topol
 }
 
 func (f *fakeStore) RED(_ context.Context, filter model.REDFilter) (model.REDSeries, error) {
-	f.redCalls++
+	f.redCalls.Add(1)
 	if series, ok := f.series[filter.Service]; ok {
 		return series, nil
 	}

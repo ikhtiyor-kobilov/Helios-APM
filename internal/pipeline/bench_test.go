@@ -38,7 +38,8 @@ func BenchmarkIngress_PushToRing(b *testing.B) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		for range in.Records() {
+		for batch := range in.Batches() {
+			in.Release(len(batch))
 		}
 	}()
 
