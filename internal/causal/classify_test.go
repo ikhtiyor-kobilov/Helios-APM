@@ -88,21 +88,6 @@ func TestClassifySeparatesRefusedFromTimedOut(t *testing.T) {
 	}
 }
 
-func TestConnectionTypeOf(t *testing.T) {
-	cases := map[string]SpanFacts{
-		"cache":     {DBSystem: "redis"},
-		"db":        {DBSystem: "postgresql"},
-		"messaging": {MessagingSystem: "kafka"},
-		"http":      {Route: "/checkout"},
-		"":          {},
-	}
-	for want, facts := range cases {
-		if got := ConnectionTypeOf(facts); got != want {
-			t.Errorf("ConnectionTypeOf(%#v) = %q, want %q", facts, got, want)
-		}
-	}
-}
-
 func TestEventOfRedactsAndIdentifies(t *testing.T) {
 	at := time.Date(2026, 9, 6, 10, 42, 3, 0, time.UTC)
 	event := EventOf(at,

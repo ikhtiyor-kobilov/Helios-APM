@@ -60,7 +60,7 @@ function isTimeout(span: TraceSpan): boolean {
  * self time, not total, because a parent that spent all its time waiting for a
  * child is not itself slow.
  */
-export const SLOW_SHARE = 0.2
+const SLOW_SHARE = 0.2
 
 export function slowThresholdNs(waterfall: Waterfall): number {
   return waterfall.durationNs * SLOW_SHARE

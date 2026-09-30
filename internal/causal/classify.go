@@ -150,24 +150,6 @@ func isOutbound(kind model.Kind) bool {
 	return kind == model.KindClient || kind == model.KindProducer
 }
 
-// ConnectionTypeOf names the kind of edge a span sits on, in the vocabulary
-// the service graph already uses. It is here rather than on model.Span because
-// a query row is not a span and both need the same answer.
-func ConnectionTypeOf(f SpanFacts) string {
-	switch {
-	case isCache(f):
-		return "cache"
-	case f.DBSystem != "":
-		return "db"
-	case f.MessagingSystem != "":
-		return "messaging"
-	case f.HTTPStatus > 0 || f.Route != "":
-		return "http"
-	default:
-		return ""
-	}
-}
-
 // EventOf projects one span row into the common vocabulary, redacted.
 //
 // It is the single place a span becomes a SignalEvent, so the identifier, the

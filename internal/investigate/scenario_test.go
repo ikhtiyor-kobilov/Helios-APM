@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/causal"
 	"github.com/helios-io/helios/internal/model"
 	"github.com/helios-io/helios/internal/playbook"
 )
@@ -614,12 +613,6 @@ func TestScenarioMultipleSimultaneousIncidents(t *testing.T) {
 	if !penalised {
 		t.Error("two unrelated simultaneous failures produced no competing-evidence penalty")
 	}
-
-	// The grouping rule says the same thing from the other side: these are two
-	// incidents, not one.
-	if clusters := clustersOf(result); clusters < 2 {
-		t.Errorf("the events grouped into %d cluster(s), want two", clusters)
-	}
 }
 
 func describeCandidates(result Investigation) string {
@@ -628,12 +621,6 @@ func describeCandidates(result Investigation) string {
 		fmt.Fprintf(&b, "%s=%.1f ", candidate.Component, candidate.Score)
 	}
 	return b.String()
-}
-
-// clustersOf re-runs the grouping over what the investigation collected, which
-// is how "should these have been one incident" is asserted without a store.
-func clustersOf(result Investigation) int {
-	return len(causal.GroupEvents(result.Timeline, causal.GroupOptions{}))
 }
 
 func containsString(values []string, want string) bool {

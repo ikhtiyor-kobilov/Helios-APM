@@ -29,7 +29,7 @@ import type { Technology } from './technology'
  *  purpose: below the small end the three numbers inside stop being readable,
  *  and a node nobody can read is worse than a node that understates its
  *  traffic. */
-export const CARD = {
+const CARD = {
   minWidth: 150,
   maxWidth: 196,
   minHeight: 58,
@@ -47,7 +47,7 @@ export interface CardSize {
   radius: number
 }
 
-export function cardFor(calls: number, maxCalls: number, kind: string): CardSize {
+function cardFor(calls: number, maxCalls: number, kind: string): CardSize {
   const share = Math.sqrt(Math.max(calls, 0) / Math.max(maxCalls, 1))
   const scale = kind === 'infrastructure' ? CARD.infraScale : 1
   const width = (CARD.minWidth + (CARD.maxWidth - CARD.minWidth) * share) * scale
@@ -199,7 +199,7 @@ function link(map: Map<string, Set<string>>, from: string, to: string): void {
  * line between two boxes, which is what a reader is already expecting, and it
  * leaves room at the target end for an arrowhead that is actually visible.
  */
-export function exitPoint(
+function exitPoint(
   centreX: number,
   centreY: number,
   halfWidth: number,

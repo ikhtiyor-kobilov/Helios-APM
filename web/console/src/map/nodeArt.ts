@@ -93,12 +93,6 @@ export function cardPalette(): CardInk {
   return inkCache
 }
 
-/** Test seam: the palette is cached for the life of the page, and a test that
- *  renders twice must not be answered from the first render's document. */
-export function resetCardPalette(): void {
-  inkCache = null
-}
-
 export interface CardMetrics {
   /** Throughput, already formatted — "1.2k/s". */
   rate: string
@@ -286,7 +280,7 @@ function drawSeparator(
  * legible at 10 pixels, the letters are not, and at 10 pixels "it is a
  * database" is the part that still matters.
  */
-export function drawGlyph(
+function drawGlyph(
   ctx: CanvasRenderingContext2D,
   ink: CardInk,
   tech: Technology,
@@ -314,7 +308,7 @@ export function drawGlyph(
 }
 
 /** The outline for one category, centred on (x, y) and fitting inside `size`. */
-export function drawShape(
+function drawShape(
   ctx: CanvasRenderingContext2D,
   shape: EntityShape,
   x: number,
@@ -466,7 +460,7 @@ export function drawBadges(
 
 /** Shortens text to fit, with a real ellipsis. Returns the original when it
  *  already fits, so the common case measures once and copies nothing. */
-export function ellipsis(ctx: CanvasRenderingContext2D, text: string, limit: number): string {
+function ellipsis(ctx: CanvasRenderingContext2D, text: string, limit: number): string {
   if (ctx.measureText(text).width <= limit) return text
 
   let low = 0

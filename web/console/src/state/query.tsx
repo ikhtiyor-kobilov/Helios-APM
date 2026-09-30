@@ -53,7 +53,7 @@ const maxLiveChanges = 50
 
 /** Merges arriving changes into what is held, newest first and without
  *  duplicates: a reconnect can redeliver an event the console already has. */
-export function mergeChanges(held: ChangeEvent[], arriving: ChangeEvent[]): ChangeEvent[] {
+function mergeChanges(held: ChangeEvent[], arriving: ChangeEvent[]): ChangeEvent[] {
   const byId = new Map(held.map((change) => [change.id, change]))
   for (const change of arriving) byId.set(change.id, change)
 

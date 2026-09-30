@@ -441,7 +441,7 @@ export function apiPost<T>(path: string, body: unknown, options: RequestOptions 
   })
 }
 
-export function apiPatch<T>(path: string, body: unknown): Promise<T> {
+function apiPatch<T>(path: string, body: unknown): Promise<T> {
   return send<T>(`${API_BASE}${path}`, {
     method: 'PATCH',
     headers: writeHeaders(),
@@ -452,7 +452,7 @@ export function apiPatch<T>(path: string, body: unknown): Promise<T> {
 /** PUT is a full replacement, which is what the admin screens send: they edit a
  *  form they loaded a moment earlier, and a partial update of a document with
  *  nested fields is where two editors quietly overwrite each other. */
-export function apiPut<T>(path: string, body: unknown): Promise<T> {
+function apiPut<T>(path: string, body: unknown): Promise<T> {
   return send<T>(`${API_BASE}${path}`, {
     method: 'PUT',
     headers: writeHeaders(),
@@ -460,7 +460,7 @@ export function apiPut<T>(path: string, body: unknown): Promise<T> {
   })
 }
 
-export function apiDelete<T>(path: string): Promise<T> {
+function apiDelete<T>(path: string): Promise<T> {
   return send<T>(`${API_BASE}${path}`, { method: 'DELETE', headers: writeHeaders() })
 }
 
@@ -639,21 +639,6 @@ export function login(email: string, password: string): Promise<Principal> {
 
 export function logout(): Promise<void> {
   return apiPost<void>('/auth/logout', {})
-}
-
-export function changePassword(currentPassword: string, newPassword: string): Promise<void> {
-  return apiPost<void>('/auth/password', {
-    current_password: currentPassword,
-    new_password: newPassword,
-  })
-}
-
-export function getSessions(signal?: AbortSignal): Promise<{ sessions: SessionSummary[] }> {
-  return apiGet<{ sessions: SessionSummary[] }>('/auth/sessions', signal ? { signal } : {})
-}
-
-export function revokeSession(id: number): Promise<void> {
-  return apiDelete<void>(`/auth/sessions/${id}`)
 }
 
 export function getUsers(signal?: AbortSignal): Promise<{ users: AdminUser[] }> {
@@ -1732,18 +1717,10 @@ export function getSLOs(signal?: AbortSignal): Promise<{ slos: SLO[] | null }> {
   return apiGet<{ slos: SLO[] | null }>('/slos', signal ? { signal } : {})
 }
 
-export function getSLO(id: number, signal?: AbortSignal): Promise<SLO> {
-  return apiGet<SLO>(`/slos/${id}`, signal ? { signal } : {})
-}
-
 export type SLOInput = Omit<SLO, 'id' | 'budget'>
 
 export function createSLO(objective: SLOInput): Promise<SLO> {
   return apiPost<SLO>('/slos', objective)
-}
-
-export function updateSLO(id: number, objective: SLOInput): Promise<SLO> {
-  return apiPut<SLO>(`/slos/${id}`, objective)
 }
 
 export function deleteSLO(id: number): Promise<void> {
@@ -2065,22 +2042,6 @@ export function getAnnotations(
   })
 }
 
-export function createAnnotation(input: {
-  text: string
-  service?: string
-  environment?: string
-  kind?: string
-  incident_id?: number
-  occurred_at?: string
-  ends_at?: string
-}): Promise<Annotation> {
-  return apiPost<Annotation>('/annotations', input)
-}
-
-export function deleteAnnotation(id: number): Promise<void> {
-  return apiDelete<void>(`/annotations/${id}`)
-}
-
 /* --- profiling ------------------------------------------------------------- */
 
 export interface ProfileTypeSummary {
@@ -2234,15 +2195,6 @@ export function diffAttributes(
 
 export type AnomalySeverity = 'none' | 'low' | 'medium' | 'high' | 'critical'
 
-/** The order the API grades in, so a console sort cannot invent its own. */
-export const SEVERITY_RANK: Record<AnomalySeverity, number> = {
-  none: 0,
-  low: 1,
-  medium: 2,
-  high: 3,
-  critical: 4,
-}
-
 export type EventType =
   | 'request'
   | 'span'
@@ -2358,13 +2310,6 @@ export function getIssues(
   signal?: AbortSignal,
 ): Promise<{ range: TimeRangeJSON; issues: Issue[] | null }> {
   return apiGet<{ range: TimeRangeJSON; issues: Issue[] | null }>('/issues', {
-    params: { ...query },
-    ...(signal ? { signal } : {}),
-  })
-}
-
-export function getIssue(fingerprint: string, query: IssueQuery = {}, signal?: AbortSignal): Promise<Issue> {
-  return apiGet<Issue>(`/issues/${encodeURIComponent(fingerprint)}`, {
     params: { ...query },
     ...(signal ? { signal } : {}),
   })
@@ -2508,28 +2453,6 @@ export interface Playbook {
   related_traces?: string[] | null
 }
 
-export function getServiceDNA(
-  name: string,
-  query: Partial<WindowParams> & { env?: string } = {},
-  signal?: AbortSignal,
-): Promise<ServiceDNA> {
-  return apiGet<ServiceDNA>(`/services/${encodeURIComponent(name)}/dna`, {
-    params: { ...query },
-    ...(signal ? { signal } : {}),
-  })
-}
-
-export function getServiceHealthScore(
-  name: string,
-  query: Partial<WindowParams> & { env?: string } = {},
-  signal?: AbortSignal,
-): Promise<ServiceHealthScore> {
-  return apiGet<ServiceHealthScore>(`/services/${encodeURIComponent(name)}/health`, {
-    params: { ...query },
-    ...(signal ? { signal } : {}),
-  })
-}
-
 export function explainService(
   name: string,
   query: Partial<WindowParams> & { env?: string } = {},
@@ -2573,13 +2496,6 @@ export interface Simulation {
   risk: AnomalySeverity
   summary: string
   notes?: string[] | null
-}
-
-export function simulate(
-  input: { target: string; mode?: string; env?: string; from?: string; to?: string },
-  signal?: AbortSignal,
-): Promise<Simulation> {
-  return apiPost<Simulation>('/simulations', input, { ...(signal ? { signal } : {}) })
 }
 
 /* --- an incident's investigation ------------------------------------------- */
@@ -2776,39 +2692,6 @@ export function getInvestigation(id: number, signal?: AbortSignal): Promise<Inve
   return apiGet<Investigation>(`/incidents/${id}/investigation`, signal ? { signal } : {})
 }
 
-export function getIncidentRootCause(
-  id: number,
-  signal?: AbortSignal,
-): Promise<{
-  root_cause?: RootCauseCandidate
-  candidates: RootCauseCandidate[] | null
-  weights: ScoreWeights
-  explanation: Explanation
-  first_bad_event?: FirstBadEvent
-  computed_at: string
-  engine: string
-}> {
-  return apiGet(`/incidents/${id}/root-cause`, signal ? { signal } : {})
-}
-
-export function getIncidentEvidence(
-  id: number,
-  signal?: AbortSignal,
-): Promise<{ evidence: Evidence[] | null; issues: Issue[] | null; anomalies: Anomaly[] | null }> {
-  return apiGet(`/incidents/${id}/evidence`, signal ? { signal } : {})
-}
-
-export function getIncidentGraph(id: number, signal?: AbortSignal): Promise<CausalGraph> {
-  return apiGet<CausalGraph>(`/incidents/${id}/causal-graph`, signal ? { signal } : {})
-}
-
-export function getIncidentBlastRadius(
-  id: number,
-  signal?: AbortSignal,
-): Promise<{ blast_radius: BlastRadius; severity: ComputedSeverity }> {
-  return apiGet(`/incidents/${id}/blast-radius`, signal ? { signal } : {})
-}
-
 export function getIncidentPlaybook(
   id: number,
   signal?: AbortSignal,
@@ -2833,13 +2716,6 @@ export interface IncidentActionResponse {
 
 export function sendIncidentAction(id: number, request: IncidentActionRequest): Promise<IncidentActionResponse> {
   return apiPost<IncidentActionResponse>(`/incidents/${id}/actions`, request)
-}
-
-export function getSimilarIncidents(
-  id: number,
-  signal?: AbortSignal,
-): Promise<{ similar_incidents: SimilarIncident[] | null }> {
-  return apiGet(`/incidents/${id}/similar`, signal ? { signal } : {})
 }
 
 export function getAutopsy(id: number, signal?: AbortSignal): Promise<Autopsy> {
@@ -3072,60 +2948,6 @@ export function indexRepository(
   return apiPost(`/repositories/${id}/index`, {}, { params: { mode, async: 'true' } })
 }
 
-export function getCodeHotspots(
-  repositoryID: number,
-  signal?: AbortSignal,
-): Promise<{ hotspots: CodeHotspot[] | null }> {
-  return apiGet('/code/hotspots', {
-    params: { repository_id: repositoryID },
-    ...(signal ? { signal } : {}),
-  })
-}
-
-export function getCodeFindings(
-  repositoryID: number,
-  params: { rule?: string; file?: string } = {},
-  signal?: AbortSignal,
-): Promise<{ findings: CodeFinding[] | null }> {
-  return apiGet('/code/findings', {
-    params: { repository_id: repositoryID, ...params },
-    ...(signal ? { signal } : {}),
-  })
-}
-
-/** The measured window for one service's code. `prove` asks for the top
- *  locations' arithmetic with it, which costs two more aggregates each. */
-export function getCodeAnalysis(
-  params: { service: string; from?: string; to?: string; env?: string; prove?: number },
-  signal?: AbortSignal,
-): Promise<CodeAnalysis> {
-  return apiGet('/code/analysis', {
-    params: {
-      service: params.service,
-      ...(params.from ? { from: params.from } : {}),
-      ...(params.to ? { to: params.to } : {}),
-      ...(params.env ? { env: params.env } : {}),
-      ...(params.prove ? { prove: params.prove } : {}),
-    },
-    ...(signal ? { signal } : {}),
-  })
-}
-
-export function proveLocation(
-  request: {
-    service: string
-    file: string
-    line: number
-    function?: string
-    local_timeout_ms?: number
-    from?: string
-    to?: string
-  },
-  signal?: AbortSignal,
-): Promise<CodeProof> {
-  return apiPost<CodeProof>('/code/prove', request, signal ? { signal } : {})
-}
-
 /** The code beneath an incident, measured over the window the investigation
  *  itself was computed over. A 404 means one of two different things — nothing
  *  has analysed the incident, or no repository is connected for its service —
@@ -3154,35 +2976,6 @@ export function locateCode(
   signal?: AbortSignal,
 ): Promise<CodeLocateResult> {
   return apiPost<CodeLocateResult>('/code/locate', request, signal ? { signal } : {})
-}
-
-export function getBlame(
-  params: { repository_id: number; file: string; from?: number; to?: number },
-  signal?: AbortSignal,
-): Promise<{ file: string; blame: BlameLine[] | null }> {
-  return apiGet('/code/blame', {
-    params: {
-      repository_id: params.repository_id,
-      file: params.file,
-      ...(params.from ? { from: params.from } : {}),
-      ...(params.to ? { to: params.to } : {}),
-    },
-    ...(signal ? { signal } : {}),
-  })
-}
-
-export function getCodeCommits(
-  params: { repository_id: number; file?: string; limit?: number },
-  signal?: AbortSignal,
-): Promise<{ commits: CodeCommit[] | null }> {
-  return apiGet('/code/commits', {
-    params: {
-      repository_id: params.repository_id,
-      ...(params.file ? { file: params.file } : {}),
-      ...(params.limit ? { limit: params.limit } : {}),
-    },
-    ...(signal ? { signal } : {}),
-  })
 }
 
 /* --- saved views ----------------------------------------------------------- */

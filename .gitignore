@@ -11,6 +11,7 @@ node_modules/
 .pnpm-store/
 web/*/dist/
 web/*/.vite/
+*.tsbuildinfo
 
 # embedded console build output (generated). The directory itself is tracked:
 # //go:embed needs it to exist, so a checkout that has never built the console

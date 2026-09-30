@@ -456,7 +456,7 @@ export function AlertRules() {
 
 /** The condition in the words the rule was written in, so the table can be read
  *  without opening each rule. */
-export function describeCondition(
+function describeCondition(
   t: (key: string, params?: Record<string, string | number>) => string,
   rule: AlertRule,
 ): string {

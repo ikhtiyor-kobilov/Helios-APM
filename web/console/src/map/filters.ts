@@ -58,7 +58,7 @@ export function applyFilters(topology: Topology, filters: MapFilters): Topology 
  * errors is three points worse, and calling that "four times worse" would rank
  * it above a service that went from 20% to 60%.
  */
-export const CHANGE_THRESHOLDS = {
+const CHANGE_THRESHOLDS = {
   /** Rise in the error rate, in fractions — 0.05 is five points. */
   points: { warn: 0.005, error: 0.02, critical: 0.05 },
   /** Rise in p99, as a fraction of what it was. */

@@ -19,7 +19,7 @@ export type TxState = 'normal' | 'slow' | 'very_slow' | 'stalled' | 'failed'
 
 /** Worst last, so a stacked bar reads left to right from what went right to
  *  what did not, and the eye lands on the end of it. */
-export const TX_STATES: TxState[] = ['normal', 'slow', 'very_slow', 'stalled', 'failed']
+const TX_STATES: TxState[] = ['normal', 'slow', 'very_slow', 'stalled', 'failed']
 
 /** The token each state is drawn in. Failed and stalled share the critical hue
  *  on purpose: a call nobody waited for and a call that returned an error cost
@@ -39,7 +39,7 @@ export interface TxSegment {
   share: number
 }
 
-export function txCount(health: TransactionHealth, state: TxState): number {
+function txCount(health: TransactionHealth, state: TxState): number {
   switch (state) {
     case 'normal':
       return health.normal

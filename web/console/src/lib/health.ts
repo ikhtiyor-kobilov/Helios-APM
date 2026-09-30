@@ -37,7 +37,7 @@ export function healthOf({ calls, error_rate }: HealthInput): Health {
  *  call that failed immediately released its connection, and one that timed
  *  out held it for the caller's whole budget first, which is what exhausts a
  *  pool. The API grades edges the same way — see TopologyEdge.Health. */
-export const TIMEOUT_WEIGHT = 2
+const TIMEOUT_WEIGHT = 2
 
 export interface EdgeHealthInput extends HealthInput {
   timeout_rate: number

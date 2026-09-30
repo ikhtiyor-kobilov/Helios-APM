@@ -385,10 +385,6 @@ func topologyServiceFilter(f model.TopologyFilter) model.ServiceFilter {
 	}
 }
 
-func buildTopologyNodesQuery(db string, f model.TopologyFilter) (string, []any) {
-	return buildServicesQuery(db, topologyServiceFilter(f))
-}
-
 func buildTopologyEdgesQuery(db string, f model.TopologyFilter) (string, []any) {
 	p := &predicates{}
 	p.add("ts >= ? AND ts < ?", f.Range.From, f.Range.To)

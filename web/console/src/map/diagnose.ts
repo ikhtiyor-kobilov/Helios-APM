@@ -72,7 +72,7 @@ export interface DiagnosisInput {
  * same numbers the health colours already use where there is an equivalent:
  * a node the map drew as "warn" must not produce a finding that calls it fine.
  */
-export const DIAGNOSIS = {
+const DIAGNOSIS = {
   /** A latency rise worth mentioning, as a fraction of what it was. */
   latencyRise: 0.5,
   /** An error-rate rise worth mentioning, in fractions — 0.01 is one point. */
