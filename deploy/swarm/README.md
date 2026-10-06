@@ -72,6 +72,21 @@ HELIOS_OTLP_ENDPOINT=https://apm.example.com        # OTLP/HTTP
 # gRPC: https://apm.example.com:4317
 ```
 
+## Parolni o'zgartirish
+
+Postgres parolni faqat volume birinchi yaratilganda o'qiydi (ClickHouse esa har
+boot'da env'dan oladi). `POSTGRES_PASSWORD` variable'i o'zgarsa, migrate
+`password authentication failed` bilan to'xtaydi. Avval deploy'ni ishga
+tushiring (postgres yangi env bilan qayta ko'tariladi), keyin swarm-2'da:
+
+```sh
+c=$(docker ps -q --filter label=com.docker.swarm.service.name=helios-data_postgres | head -1)
+docker exec "$c" sh -c 'psql -U helios -d helios -c "ALTER USER helios PASSWORD '\''$POSTGRES_PASSWORD'\''"'
+```
+
+va deploy'ni qayta ishga tushiring. Qiymat container ichidagi env'dan olinadi,
+hech qayerda ko'rinmaydi.
+
 ## Rollback
 
 **rollback:production** (`docker service rollback` api + collector) yoki eski

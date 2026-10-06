@@ -166,7 +166,19 @@ migrate() {
 }
 
 for attempt in $(seq 1 30); do
-    migrate && break
+    if out=$(migrate 2>&1); then
+        printf '%s\n' "$out"
+        break
+    fi
+    printf '%s\n' "$out"
+    # A refused password is not storage still starting, and no retry fixes it:
+    # the stores keep the password they were initialised with, so a changed
+    # CI/CD variable has to be matched in the database (or put back).
+    if grep -qE 'password authentication failed|Authentication failed|AUTHENTICATION_FAILED' <<<"$out"; then
+        echo "a store refused the password: the CI/CD variable no longer matches the one its volume was created with." >&2
+        echo "Put the old value back, or set the new one in the store (deploy/swarm/README.md, 'Parolni o'zgartirish')." >&2
+        exit 1
+    fi
     if [ "$attempt" -eq 30 ]; then
         echo "migration failed after $attempt attempts; the application was not touched" >&2
         exit 1
