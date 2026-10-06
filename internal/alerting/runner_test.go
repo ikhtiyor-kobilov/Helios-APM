@@ -126,7 +126,7 @@ func (f *fakeLock) Release(context.Context) error         { return nil }
 type stubAnalyzer struct{ narrative string }
 
 func (s stubAnalyzer) Analyze(context.Context, model.RCARequest) (model.RCAResult, error) {
-	return model.RCAResult{Narrative: s.narrative}, nil
+	return model.RCAResult{Narrative: s.narrative, ChangePoint: &model.ChangePoint{}}, nil
 }
 
 // --- harness -----------------------------------------------------------------
@@ -366,8 +366,8 @@ func TestHeartbeatFiresForAServiceThatStopped(t *testing.T) {
 	if len(messages) != 1 {
 		t.Fatalf("%d messages, want one for the silent service", len(messages))
 	}
-	if !strings.Contains(messages[0].Body, "no telemetry") {
-		t.Errorf("body = %q, want it to say the service went quiet", messages[0].Body)
+	if text := messages[0].Text(); !strings.Contains(text, "stopped sending data") || !strings.Contains(text, "30m ago") {
+		t.Errorf("text = %q, want it to say the service went quiet, and for how long", text)
 	}
 }
 

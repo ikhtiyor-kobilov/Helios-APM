@@ -39,7 +39,7 @@ func (w *WebhookSender) Send(ctx context.Context, channel Channel, message Messa
 
 	payload, err := json.Marshal(map[string]any{
 		"title":       message.Title,
-		"body":        message.Body,
+		"body":        message.Text(),
 		"severity":    message.Severity,
 		"url":         message.URL,
 		"fingerprint": message.Fingerprint,
@@ -155,7 +155,7 @@ func (e *EmailSender) Send(ctx context.Context, channel Channel, message Message
 	}
 
 	body := fmt.Sprintf("From: %s\r\nTo: %s\r\nSubject: %s\r\n\r\n%s\r\n\r\n%s\r\n",
-		from, strings.Join(recipients, ", "), message.Title, message.Body, message.URL)
+		from, strings.Join(recipients, ", "), message.Title, message.Text(), message.URL)
 
 	client, err := e.connect(net.JoinHostPort(host, port), host, channel)
 	if err != nil {

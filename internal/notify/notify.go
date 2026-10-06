@@ -117,7 +117,11 @@ type Button struct {
 
 // Message is what a channel delivers.
 type Message struct {
-	Title    string
+	Title string
+	// Headline is the problem in plain words — "Errors are up" — read before
+	// any number. Telegram sets it in bold; channels without formatting get it
+	// as the first line of Text.
+	Headline string
 	Body     string
 	Severity string
 	// URL is where the console shows this. Every channel includes it: a
@@ -126,6 +130,18 @@ type Message struct {
 	URL         string
 	Fingerprint string
 	Buttons     []Button
+}
+
+// Text is the headline and the body as one block, for the channels that have
+// a single text field to fill.
+func (m Message) Text() string {
+	if m.Headline == "" {
+		return m.Body
+	}
+	if m.Body == "" {
+		return m.Headline
+	}
+	return m.Headline + "\n\n" + m.Body
 }
 
 // Sender delivers to one kind of channel.

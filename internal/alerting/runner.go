@@ -589,11 +589,18 @@ func (r *Runner) analyze(ctx context.Context, rule Rule, sample Sample, now time
 		return nil, ""
 	}
 
+	// With no change point the narrative says there is nothing to explain.
+	// That is worth keeping in the snapshot, but not worth a line in a page:
+	// "no cause to find" under every alert teaches people to skip the line.
+	narrative := result.Narrative
+	if result.ChangePoint == nil {
+		narrative = ""
+	}
 	snapshot, err := json.Marshal(result)
 	if err != nil {
-		return nil, result.Narrative
+		return nil, narrative
 	}
-	return snapshot, result.Narrative
+	return snapshot, narrative
 }
 
 // rcaMetric maps a rule's metric onto the analyzer's vocabulary. A heartbeat

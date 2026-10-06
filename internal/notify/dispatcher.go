@@ -134,7 +134,7 @@ func (d *Dispatcher) record(ctx context.Context, channel Channel, message Messag
 	delivery := Delivery{
 		ChannelID: channel.ID, Fingerprint: message.Fingerprint, GroupKey: groupKey,
 		Notification: notification, Status: StatusSent, Attempts: attempts,
-		Payload: strings.TrimSpace(message.Title + "\n" + message.Body),
+		Payload: strings.TrimSpace(message.Title + "\n" + message.Text()),
 	}
 	if err != nil {
 		delivery.Status, delivery.LastError = StatusFailed, err.Error()
