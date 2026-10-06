@@ -1,0 +1,185 @@
+# HELIOS on Docker Swarm — the application stack: the collector and the API.
+#
+# Deployed by deploy/swarm/deploy.sh as `${HELIOS_STACK}`, after data.yml is
+# up and the migration has run. Every value is interpolated from the
+# environment that script builds; see the header of data.yml.
+#
+# Nothing here reaches the internet. The ports below are swarm ingress ports,
+# open on every node, and the nodes live on the gateway's br0 (192.0.2.0/24)
+# with no public address: the gateway nginx (deploy/gateway) and VPN peers are
+# all that can reach them.
+
+x-logging: &logging
+  driver: ${DOCKER_LOG_DRIVER}
+  options:
+    max-size: ${DOCKER_LOG_MAX_SIZE}
+    max-file: "${DOCKER_LOG_MAX_FILE}"
+
+x-helios-env: &helios-env
+  HELIOS_CLICKHOUSE_ADDR: "${CLICKHOUSE_SERVICE_HOST}:${CLICKHOUSE_NATIVE_PORT}"
+  HELIOS_CLICKHOUSE_DATABASE: "${CLICKHOUSE_DB}"
+  HELIOS_CLICKHOUSE_USER: "${CLICKHOUSE_USER}"
+  HELIOS_CLICKHOUSE_PASSWORD: "${CLICKHOUSE_PASSWORD}"
+  HELIOS_CLICKHOUSE_DIAL_TIMEOUT: "${HELIOS_CLICKHOUSE_DIAL_TIMEOUT}"
+  HELIOS_CLICKHOUSE_MAX_CONNS: "${HELIOS_CLICKHOUSE_MAX_CONNS}"
+  HELIOS_POSTGRES_HOST: "${POSTGRES_SERVICE_HOST}"
+  HELIOS_POSTGRES_PORT: "${POSTGRES_PORT}"
+  HELIOS_POSTGRES_DATABASE: "${POSTGRES_DB}"
+  HELIOS_POSTGRES_USER: "${POSTGRES_USER}"
+  HELIOS_POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
+  HELIOS_POSTGRES_SSLMODE: "${POSTGRES_SSLMODE}"
+  HELIOS_POSTGRES_MAX_CONNS: "${HELIOS_POSTGRES_MAX_CONNS}"
+  HELIOS_LOG_LEVEL: "${HELIOS_LOG_LEVEL}"
+  HELIOS_LOG_FORMAT: "${HELIOS_LOG_FORMAT}"
+  HELIOS_PPROF_ADDR: "${HELIOS_PPROF_ADDR}"
+  HELIOS_LOGS_ENABLED: "${HELIOS_LOGS_ENABLED}"
+  HELIOS_METRICS_ENABLED: "${HELIOS_METRICS_ENABLED}"
+  HELIOS_AUTO_PROVISION: "${HELIOS_AUTO_PROVISION}"
+
+x-helios-labels: &helios-labels
+  io.helios.role: self
+
+services:
+
+  # Exactly one, always: tail sampling, the service graph and the ingest quotas
+  # all need every span of a trace in one process (deploy/helm/helios/values.yaml
+  # explains why). Pinned, because its write-ahead log is a local volume and a
+  # collector rescheduled elsewhere would start with an empty one — the spans
+  # that were queued in it would never reach ClickHouse.
+  collector:
+    image: ${HELIOS_IMAGE}
+    command: ["/usr/local/bin/helios-collector"]
+    # The drain after SIGTERM takes up to 30 seconds; see docker-compose.yml.
+    stop_grace_period: 45s
+    labels: *helios-labels
+    logging: *logging
+    environment:
+      <<: *helios-env
+      HELIOS_OTLP_GRPC_ADDR: ":${HELIOS_OTLP_GRPC_PORT}"
+      HELIOS_OTLP_HTTP_ADDR: ":${HELIOS_OTLP_HTTP_PORT}"
+      HELIOS_RUM_ORIGINS: "${HELIOS_RUM_ORIGINS:-}"
+      HELIOS_RING_BUFFER_SIZE: "${HELIOS_RING_BUFFER_SIZE}"
+      HELIOS_WAL_DIR: "${HELIOS_DATA_DIR}/${HELIOS_WAL_SUBDIR}"
+      HELIOS_WAL_MAX_BYTES: "${HELIOS_WAL_MAX_BYTES}"
+      HELIOS_BATCH_MAX_SPANS: "${HELIOS_BATCH_MAX_SPANS}"
+      HELIOS_BATCH_MAX_DELAY: "${HELIOS_BATCH_MAX_DELAY}"
+      HELIOS_TRACE_ASSEMBLY_WINDOW: "${HELIOS_TRACE_ASSEMBLY_WINDOW}"
+      HELIOS_SAMPLING_PROBABILITY: "${HELIOS_SAMPLING_PROBABILITY}"
+      HELIOS_PER_SERVICE_RATE_LIMIT: "${HELIOS_PER_SERVICE_RATE_LIMIT}"
+      HELIOS_SERVICE_GRAPH_WINDOW: "${HELIOS_SERVICE_GRAPH_WINDOW}"
+      HELIOS_SERVICE_GRAPH_MAX_PENDING: "${HELIOS_SERVICE_GRAPH_MAX_PENDING}"
+      HELIOS_SELF_METRICS_ENABLED: "${HELIOS_SELF_METRICS_ENABLED:-false}"
+    volumes:
+      - collector-wal:${HELIOS_DATA_DIR}
+    networks: [backend]
+    ports:
+      - target: ${HELIOS_OTLP_GRPC_PORT}
+        published: ${HELIOS_OTLP_GRPC_HOST_PORT}
+      - target: ${HELIOS_OTLP_HTTP_PORT}
+        published: ${HELIOS_OTLP_HTTP_HOST_PORT}
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [node.labels.helios.collector == true]
+      # stop-first: a second collector would open the same WAL. The gap is the
+      # drain plus a start — agents retry, and the WAL holds what was accepted.
+      update_config:
+        order: stop-first
+        failure_action: rollback
+        monitor: 60s
+      rollback_config:
+        order: stop-first
+      restart_policy:
+        condition: any
+        delay: 5s
+      resources:
+        limits:
+          cpus: "${HELIOS_COLLECTOR_CPU_LIMIT}"
+          memory: ${HELIOS_COLLECTOR_MEMORY_LIMIT}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:${HELIOS_OTLP_HTTP_PORT}/health"]
+      interval: ${HELIOS_COLLECTOR_HEALTHCHECK_INTERVAL}
+      timeout: ${HELIOS_COLLECTOR_HEALTHCHECK_TIMEOUT}
+      retries: ${HELIOS_COLLECTOR_HEALTHCHECK_RETRIES}
+      start_period: ${HELIOS_COLLECTOR_HEALTHCHECK_START_PERIOD}
+
+  # Stateless: sessions and the background loops' leader election both live in
+  # PostgreSQL, so any number of replicas may run and any node may hold them.
+  api:
+    image: ${HELIOS_IMAGE}
+    command: ["/usr/local/bin/helios", "serve"]
+    labels: *helios-labels
+    logging: *logging
+    environment:
+      <<: *helios-env
+      HELIOS_API_ADDR: ":${HELIOS_API_PORT}"
+      HELIOS_CONSOLE_ADDR: ":${HELIOS_CONSOLE_PORT}"
+      HELIOS_API_CORS_ORIGINS: "${HELIOS_API_CORS_ORIGINS}"
+      HELIOS_API_TRUSTED_PROXIES: "${HELIOS_API_TRUSTED_PROXIES:-}"
+      HELIOS_REPORT_CHANNELS: "${HELIOS_REPORT_CHANNELS:-}"
+      HELIOS_REPORT_SCHEDULE: "${HELIOS_REPORT_SCHEDULE:-mon 09:00}"
+      HELIOS_REPORT_TIMEZONE: "${HELIOS_REPORT_TIMEZONE:-UTC}"
+      HELIOS_BUSINESS_VALUE_ATTRIBUTES: "${HELIOS_BUSINESS_VALUE_ATTRIBUTES:-}"
+      HELIOS_BUSINESS_USER_ATTRIBUTES: "${HELIOS_BUSINESS_USER_ATTRIBUTES:-}"
+      HELIOS_ACTIONS_WEBHOOK_URL: "${HELIOS_ACTIONS_WEBHOOK_URL:-}"
+      HELIOS_ACTIONS_WEBHOOK_SECRET: "${HELIOS_ACTIONS_WEBHOOK_SECRET:-}"
+      HELIOS_DIAGNOSTICS_PLATFORM: "${HELIOS_DIAGNOSTICS_PLATFORM:-docker}"
+      HELIOS_DIAGNOSTICS_NAMESPACE: "${HELIOS_DIAGNOSTICS_NAMESPACE:-}"
+      HELIOS_DIAGNOSTICS_PROJECT: "${HELIOS_DIAGNOSTICS_PROJECT:-}"
+      HELIOS_DIAGNOSTICS_BROKER: "${HELIOS_DIAGNOSTICS_BROKER:-}"
+      HELIOS_DIAGNOSTICS_CONSUMER_GROUP: "${HELIOS_DIAGNOSTICS_CONSUMER_GROUP:-}"
+      HELIOS_API_READ_TIMEOUT: "${HELIOS_API_READ_TIMEOUT}"
+      HELIOS_API_WRITE_TIMEOUT: "${HELIOS_API_WRITE_TIMEOUT}"
+      HELIOS_API_SHUTDOWN_TIMEOUT: "${HELIOS_API_SHUTDOWN_TIMEOUT}"
+      HELIOS_AUTH_ENABLED: "${HELIOS_AUTH_ENABLED}"
+      HELIOS_SESSION_TTL: "${HELIOS_SESSION_TTL}"
+      HELIOS_SESSION_IDLE_TIMEOUT: "${HELIOS_SESSION_IDLE_TIMEOUT}"
+      HELIOS_SESSION_COOKIE_SECURE: "${HELIOS_SESSION_COOKIE_SECURE}"
+      HELIOS_ARGON2_MEMORY_KIB: "${HELIOS_ARGON2_MEMORY_KIB}"
+      HELIOS_ARGON2_TIME: "${HELIOS_ARGON2_TIME}"
+      HELIOS_ARGON2_PARALLELISM: "${HELIOS_ARGON2_PARALLELISM}"
+      HELIOS_LOGIN_MAX_ATTEMPTS: "${HELIOS_LOGIN_MAX_ATTEMPTS}"
+      HELIOS_LOGIN_LOCKOUT: "${HELIOS_LOGIN_LOCKOUT}"
+      HELIOS_BOOTSTRAP_EMAIL: "${HELIOS_BOOTSTRAP_EMAIL}"
+      HELIOS_BOOTSTRAP_PASSWORD: "${HELIOS_BOOTSTRAP_PASSWORD}"
+      HELIOS_INGEST_REQUIRE_KEY: "${HELIOS_INGEST_REQUIRE_KEY}"
+    networks: [backend]
+    # The console port only: it serves the same API under /api/, so the bare
+    # REST listener (HELIOS_API_PORT) stays inside the overlay network.
+    ports:
+      - target: ${HELIOS_CONSOLE_PORT}
+        published: ${HELIOS_CONSOLE_HOST_PORT}
+    deploy:
+      replicas: ${HELIOS_API_REPLICAS}
+      # start-first: the new task has to pass its healthcheck before the old one
+      # is stopped, so a deploy is not an outage and a broken image never takes
+      # the place of a working one.
+      update_config:
+        parallelism: 1
+        order: start-first
+        failure_action: rollback
+        monitor: 30s
+      rollback_config:
+        parallelism: 1
+        order: start-first
+      restart_policy:
+        condition: any
+        delay: 5s
+      resources:
+        limits:
+          cpus: "${HELIOS_API_CPU_LIMIT}"
+          memory: ${HELIOS_API_MEMORY_LIMIT}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:${HELIOS_API_PORT}/api/v1/health"]
+      interval: ${HELIOS_API_HEALTHCHECK_INTERVAL}
+      timeout: ${HELIOS_API_HEALTHCHECK_TIMEOUT}
+      retries: ${HELIOS_API_HEALTHCHECK_RETRIES}
+      start_period: ${HELIOS_API_HEALTHCHECK_START_PERIOD}
+
+volumes:
+  collector-wal:
+
+networks:
+  backend:
+    external: true
+    name: ${HELIOS_SWARM_NETWORK}

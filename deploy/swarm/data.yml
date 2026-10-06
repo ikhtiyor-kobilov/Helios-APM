@@ -1,0 +1,195 @@
+# HELIOS on Docker Swarm — the storage stack: ClickHouse and PostgreSQL.
+#
+# Deployed by deploy/swarm/deploy.sh as `${HELIOS_STACK}-data`, never by hand:
+# the script builds the environment this file is interpolated from (.env, then
+# deploy/swarm/production.env, then the CI/CD variables that carry the secrets)
+# and `docker stack deploy` reads no .env of its own.
+#
+# It is a stack of its own, apart from the application, for two reasons. The
+# migration has to run between "storage is up" and "the new binaries start",
+# which one stack cannot express. And an application deploy should never be
+# able to touch the databases: this stack changes when its images or tuning
+# change, which is rarely.
+#
+# Both stores keep their data in local volumes, so each is pinned to one node
+# by a label. A volume does not follow a task to another node — an unpinned
+# database rescheduled after a reboot comes back empty.
+#
+#   docker node update --label-add helios.clickhouse=true <node>
+#   docker node update --label-add helios.postgres=true   <node>
+
+x-logging: &logging
+  driver: ${DOCKER_LOG_DRIVER}
+  options:
+    max-size: ${DOCKER_LOG_MAX_SIZE}
+    max-file: "${DOCKER_LOG_MAX_FILE}"
+
+x-helios-labels: &helios-labels
+  io.helios.role: self
+
+services:
+
+  clickhouse:
+    image: ${CLICKHOUSE_IMAGE}
+    labels: *helios-labels
+    logging: *logging
+    ulimits:
+      nofile:
+        soft: ${CLICKHOUSE_NOFILE}
+        hard: ${CLICKHOUSE_NOFILE}
+    environment:
+      CLICKHOUSE_DB: "${CLICKHOUSE_DB}"
+      CLICKHOUSE_USER: "${CLICKHOUSE_USER}"
+      CLICKHOUSE_PASSWORD: "${CLICKHOUSE_PASSWORD}"
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "${CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT}"
+      # Read by the XML below through `from_env`; see docker-compose.yml.
+      CH_LISTEN_HOST: "${CH_LISTEN_HOST}"
+      CH_LISTEN_TRY: "${CH_LISTEN_TRY}"
+      CH_MAX_SERVER_MEMORY_USAGE: "${CH_MAX_SERVER_MEMORY_USAGE}"
+      CH_MAX_SERVER_MEMORY_USAGE_TO_RAM_RATIO: "${CH_MAX_SERVER_MEMORY_USAGE_TO_RAM_RATIO}"
+      CH_MARK_CACHE_SIZE: "${CH_MARK_CACHE_SIZE}"
+      CH_UNCOMPRESSED_CACHE_SIZE: "${CH_UNCOMPRESSED_CACHE_SIZE}"
+      CH_INDEX_MARK_CACHE_SIZE: "${CH_INDEX_MARK_CACHE_SIZE}"
+      CH_BACKGROUND_POOL_SIZE: "${CH_BACKGROUND_POOL_SIZE}"
+      CH_BACKGROUND_SCHEDULE_POOL_SIZE: "${CH_BACKGROUND_SCHEDULE_POOL_SIZE}"
+      CH_BACKGROUND_MERGES_MUTATIONS_CONCURRENCY_RATIO: "${CH_BACKGROUND_MERGES_MUTATIONS_CONCURRENCY_RATIO}"
+      CH_MAX_CONCURRENT_QUERIES: "${CH_MAX_CONCURRENT_QUERIES}"
+      CH_FREE_ENTRIES_TO_EXECUTE_MUTATION: "${CH_FREE_ENTRIES_TO_EXECUTE_MUTATION}"
+      CH_FREE_ENTRIES_TO_LOWER_MAX_SIZE_OF_MERGE: "${CH_FREE_ENTRIES_TO_LOWER_MAX_SIZE_OF_MERGE}"
+      CH_FREE_ENTRIES_TO_EXECUTE_OPTIMIZE_ENTIRE_PARTITION: "${CH_FREE_ENTRIES_TO_EXECUTE_OPTIMIZE_ENTIRE_PARTITION}"
+      CH_MAX_BYTES_TO_MERGE_AT_MAX_SPACE_IN_POOL: "${CH_MAX_BYTES_TO_MERGE_AT_MAX_SPACE_IN_POOL}"
+      CH_MERGE_MAX_BLOCK_SIZE: "${CH_MERGE_MAX_BLOCK_SIZE}"
+      CH_QUERY_LOG_DATABASE: "${CH_QUERY_LOG_DATABASE}"
+      CH_QUERY_LOG_TABLE: "${CH_QUERY_LOG_TABLE}"
+      CH_QUERY_LOG_FLUSH_INTERVAL_MS: "${CH_QUERY_LOG_FLUSH_INTERVAL_MS}"
+      CH_QUERY_LOG_TTL: "${CH_QUERY_LOG_TTL}"
+      CH_LOG_LEVEL: "${CH_LOG_LEVEL}"
+      CH_LOG_CONSOLE: "${CH_LOG_CONSOLE}"
+      CH_LOG_SIZE: "${CH_LOG_SIZE}"
+      CH_LOG_COUNT: "${CH_LOG_COUNT}"
+      CH_ASYNC_INSERT: "${CH_ASYNC_INSERT}"
+      CH_WAIT_FOR_ASYNC_INSERT: "${CH_WAIT_FOR_ASYNC_INSERT}"
+      CH_ASYNC_INSERT_MAX_DATA_SIZE: "${CH_ASYNC_INSERT_MAX_DATA_SIZE}"
+      CH_ASYNC_INSERT_BUSY_TIMEOUT_MS: "${CH_ASYNC_INSERT_BUSY_TIMEOUT_MS}"
+      CH_MAX_MEMORY_USAGE: "${CH_MAX_MEMORY_USAGE}"
+      CH_MAX_BYTES_BEFORE_EXTERNAL_GROUP_BY: "${CH_MAX_BYTES_BEFORE_EXTERNAL_GROUP_BY}"
+      CH_MAX_EXECUTION_TIME: "${CH_MAX_EXECUTION_TIME}"
+      CH_MAX_THREADS: "${CH_MAX_THREADS}"
+      CH_JOIN_ALGORITHM: "${CH_JOIN_ALGORITHM}"
+    # Swarm configs rather than bind mounts: a bind mount needs the checkout on
+    # the node, a config travels with the task. Mounted file by file, so
+    # users.d stays a writable directory — the entrypoint writes
+    # default-user.xml into it at every boot.
+    configs:
+      - source: ch-helios
+        target: /etc/clickhouse-server/config.d/helios.xml
+      - source: ch-backups
+        target: /etc/clickhouse-server/config.d/backups.xml
+      - source: ch-users
+        target: /etc/clickhouse-server/users.d/helios.xml
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+      - clickhouse-backups:/backups
+    networks:
+      backend:
+        aliases: ["${CLICKHOUSE_SERVICE_HOST}"]
+    # No published port. The stores answer on the overlay network only; an
+    # operator reaches them with `docker exec` on the node that holds them.
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [node.labels.helios.clickhouse == true]
+      # stop-first: two ClickHouse servers on one data directory corrupt it.
+      update_config:
+        order: stop-first
+        failure_action: pause
+      restart_policy:
+        condition: any
+        delay: 10s
+      resources:
+        limits:
+          cpus: "${CLICKHOUSE_CPU_LIMIT}"
+          memory: ${CLICKHOUSE_MEMORY_LIMIT}
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:${CLICKHOUSE_HTTP_PORT}/ping"]
+      interval: ${CLICKHOUSE_HEALTHCHECK_INTERVAL}
+      timeout: ${CLICKHOUSE_HEALTHCHECK_TIMEOUT}
+      retries: ${CLICKHOUSE_HEALTHCHECK_RETRIES}
+      start_period: ${CLICKHOUSE_HEALTHCHECK_START_PERIOD}
+
+  postgres:
+    image: ${POSTGRES_IMAGE}
+    labels: *helios-labels
+    logging: *logging
+    environment:
+      POSTGRES_DB: "${POSTGRES_DB}"
+      POSTGRES_USER: "${POSTGRES_USER}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
+      PGDATA: "${PGDATA}"
+    command:
+      - postgres
+      - -c
+      - port=${POSTGRES_PORT}
+      - -c
+      - shared_buffers=${POSTGRES_SHARED_BUFFERS}
+      - -c
+      - work_mem=${POSTGRES_WORK_MEM}
+      - -c
+      - maintenance_work_mem=${POSTGRES_MAINTENANCE_WORK_MEM}
+      - -c
+      - max_connections=${POSTGRES_MAX_CONNECTIONS}
+      - -c
+      - effective_cache_size=${POSTGRES_EFFECTIVE_CACHE_SIZE}
+      - -c
+      - random_page_cost=${POSTGRES_RANDOM_PAGE_COST}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      backend:
+        aliases: ["${POSTGRES_SERVICE_HOST}"]
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [node.labels.helios.postgres == true]
+      update_config:
+        order: stop-first
+        failure_action: pause
+      restart_policy:
+        condition: any
+        delay: 10s
+      resources:
+        limits:
+          cpus: "${POSTGRES_CPU_LIMIT}"
+          memory: ${POSTGRES_MEMORY_LIMIT}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -p ${POSTGRES_PORT} -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: ${POSTGRES_HEALTHCHECK_INTERVAL}
+      timeout: ${POSTGRES_HEALTHCHECK_TIMEOUT}
+      retries: ${POSTGRES_HEALTHCHECK_RETRIES}
+      start_period: ${POSTGRES_HEALTHCHECK_START_PERIOD}
+
+# A config is immutable once created, so its name carries a hash of the XML:
+# a changed file is a new config, and the service rolls onto it. deploy.sh
+# computes HELIOS_CH_CONFIG_REV.
+configs:
+  ch-helios:
+    name: helios-ch-helios-${HELIOS_CH_CONFIG_REV}
+    file: ../clickhouse/config.d/helios.xml
+  ch-backups:
+    name: helios-ch-backups-${HELIOS_CH_CONFIG_REV}
+    file: ../clickhouse/config.d/backups.xml
+  ch-users:
+    name: helios-ch-users-${HELIOS_CH_CONFIG_REV}
+    file: ../clickhouse/users.d/helios.xml
+
+volumes:
+  clickhouse-data:
+  clickhouse-backups:
+  postgres-data:
+
+# Created by deploy.sh before either stack, because both stacks and the
+# one-shot migration container join it.
+networks:
+  backend:
+    external: true
+    name: ${HELIOS_SWARM_NETWORK}

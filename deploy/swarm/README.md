@@ -1,0 +1,86 @@
+# HELIOS — production: GitLab CI/CD → Docker Swarm, faqat VPN
+
+**https://apm.example.com** — gitlab/elastic/registry kabi faqat NetBird VPN
+ichida. DNS `192.0.2.1`ga (gateway `br0`) qaraydi, gateway nginx faqat shu
+IP'da tinglaydi; internetdan ulanish yo'q.
+
+```
+NetBird peer ─► apm.example.com:443  /       ─► gateway nginx   ─► swarm :8081 ─► api ×2
+                apm.example.com:443  /v1/*   ─►  192.0.2.1      ─► swarm :4318 ─► collector ×1 (swarm-2)
+                apm.example.com:4317 gRPC    ─►  (203.0.113.50)  ─► swarm :4317 ─┘
+                                                     overlay helios-backend ─► clickhouse (swarm-1)
+                                                                           └─► postgres   (swarm-2)
+```
+
+| Fayl | Nima |
+|---|---|
+| `../../.gitlab-ci.yml` | test → docker-image → trivy → deploy (manual, `swarm-deploy` runner) |
+| `data.yml` | `helios-data` stack: ClickHouse, PostgreSQL (node label'ga pin) |
+| `app.yml` | `helios` stack: collector (1 ta, pin), api (2 ta, start-first, auto-rollback) |
+| `production.env` | prod'dagi sir bo'lmagan farqlar |
+| `deploy.sh` | env → network → data stack → `helios migrate` → app stack |
+| `../gateway/apm.example.com.conf` | gateway nginx site (192.0.2.1:443 va :4317) |
+| `../gateway/gateway-site.sh` | Cloudflare DNS (A → 192.0.2.1, DNS only) + certbot DNS-01 + nginx |
+
+## Bir martalik sozlash
+
+**Node label'lar** (swarm-1'da):
+
+```sh
+docker node update --label-add helios.clickhouse=true swarm-1
+docker node update --label-add helios.postgres=true   swarm-2
+docker node update --label-add helios.collector=true  swarm-2
+```
+
+swarm-3'ga ma'lumot qo'yilmaydi — u yerda trading robot. RAM: ClickHouse
+1.4G limit, Postgres 220M, collector 320M, api 2×192M; har node 4 GB, swap yo'q.
+
+**GitLab** (`ikhtiyor/HeliosAPM`): CI/CD variables — protected, masked,
+environment scope `production`: `CLICKHOUSE_PASSWORD`, `POSTGRES_PASSWORD`,
+`HELIOS_BOOTSTRAP_PASSWORD`, `HELIOS_BOOTSTRAP_EMAIL`, va `read_registry`
+deploy token: `DEPLOY_REGISTRY_USER` / `DEPLOY_REGISTRY_PASSWORD`.
+`deploy.sh` dev parollar (`helios_dev`, `helios-change-me`) bilan ishlamaydi.
+
+> Postgres va ClickHouse paroli volume birinchi yaratilganda yoziladi.
+> Keyin variable'ni o'zgartirish bazani o'zgartirmaydi — avval `ALTER USER`.
+
+**Gateway** (Cloudflare + sertifikat + nginx; sudo kerak, siz ishga tushirasiz):
+
+```sh
+scp -r deploy/gateway ikhtiyor@203.0.113.50:/tmp/helios-gw
+ssh -t ikhtiyor@203.0.113.50 sudo bash /tmp/helios-gw/gateway-site.sh
+```
+
+Cloudflare yozuvi **DNS only** bo'lishi shart: proxy edge'i `192.0.2.1`ga
+yeta olmaydi (522). Sertifikat Let's Encrypt DNS-01 orqali
+(`/root/.secrets/cloudflare.ini`), chunki HTTP-01 VPN ichiga kirmaydi.
+
+## Deploy
+
+`main`ga push yoki `v1.2.3` tag → test, build, trivy → **deploy:production**
+(manual). Birinchi deploy'dan keyin owner — api task turgan node'da:
+
+```sh
+docker exec -it $(docker ps -qf label=com.docker.swarm.service.name=helios_api | head -1) helios bootstrap
+```
+
+## Agentlar
+
+OTLP ham VPN ichida: yuboradigan server NetBird peer yoki 192.0.2.0/24 da
+bo'lishi kerak.
+
+```sh
+HELIOS_OTLP_ENDPOINT=https://apm.example.com        # OTLP/HTTP
+# gRPC: https://apm.example.com:4317
+```
+
+## Rollback
+
+**rollback:production** (`docker service rollback` api + collector) yoki eski
+pipeline'ning deploy'ini qayta ishga tushirish. Schema qaytarilmaydi.
+
+## Hali qilinmagan
+
+- `make backup` / `scripts/*.sh` `docker exec <container_name>` ishlatadi;
+  swarm'da nom tasodifiy — swarm-1'da cron + label filter bilan moslash kerak.
+- ClickHouse swarm-1 diskida (29G, ~10G bo'sh) — TTL'ni kuzating.

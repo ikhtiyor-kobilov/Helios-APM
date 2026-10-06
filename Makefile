@@ -45,12 +45,17 @@ PG_EXEC := docker exec $(POSTGRES_CONTAINER_NAME) psql -U $(POSTGRES_USER) -d $(
 # Host-side coordinates for the binaries when they run outside Docker. Inside
 # Compose the services reach each other by service name; from the host they are
 # only reachable on the published ports, so those two views are kept apart.
+#
+# One host per store, both the local host by default. CI overrides them: its
+# ClickHouse and PostgreSQL are separate containers with names of their own.
+LOCAL_CLICKHOUSE_HOST ?= $(HELIOS_LOCALHOST)
+LOCAL_POSTGRES_HOST   ?= $(HELIOS_LOCALHOST)
 LOCAL_ENV := \
-	HELIOS_CLICKHOUSE_ADDR=$(HELIOS_LOCALHOST):$(CLICKHOUSE_NATIVE_HOST_PORT) \
+	HELIOS_CLICKHOUSE_ADDR=$(LOCAL_CLICKHOUSE_HOST):$(CLICKHOUSE_NATIVE_HOST_PORT) \
 	HELIOS_CLICKHOUSE_DATABASE=$(CLICKHOUSE_DB) \
 	HELIOS_CLICKHOUSE_USER=$(CLICKHOUSE_USER) \
 	HELIOS_CLICKHOUSE_PASSWORD=$(CLICKHOUSE_PASSWORD) \
-	HELIOS_POSTGRES_HOST=$(HELIOS_LOCALHOST) \
+	HELIOS_POSTGRES_HOST=$(LOCAL_POSTGRES_HOST) \
 	HELIOS_POSTGRES_PORT=$(POSTGRES_HOST_PORT) \
 	HELIOS_POSTGRES_DATABASE=$(POSTGRES_DB) \
 	HELIOS_POSTGRES_USER=$(POSTGRES_USER) \

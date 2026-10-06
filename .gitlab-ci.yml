@@ -1,0 +1,232 @@
+# HELIOS — GitLab CI/CD (gitlab.example.com; runners on swarm-1/2/3, deploy runner on swarm-1).
+#
+#   test     go (fmt, vet, unit), console (typecheck, unit), integration
+#   build    the one image every binary ships in, pushed to this project's
+#            registry as :<short sha>, plus :main or :<tag>
+#   scan     Trivy over that image (advisory)
+#   deploy   deploy/swarm/deploy.sh on swarm-1's `swarm-deploy` runner (host
+#            Docker socket, protected refs only); manual
+#
+# Merge requests run the tests only. The default branch and v* tags also build,
+# scan and offer the deploy. Production always runs an immutable :<short sha>,
+# so a rollback is a redeploy of an older pipeline.
+#
+# CI/CD variables (Settings → CI/CD → Variables), protected and masked, scoped
+# to the `production` environment so only the deploy jobs see them — unscoped,
+# CLICKHOUSE_PASSWORD would override the integration job's throwaway one:
+#
+#   CLICKHOUSE_PASSWORD, POSTGRES_PASSWORD, HELIOS_BOOTSTRAP_PASSWORD
+#   HELIOS_BOOTSTRAP_EMAIL
+#   DEPLOY_REGISTRY_USER / DEPLOY_REGISTRY_PASSWORD   a read_registry deploy
+#       token: the swarm pulls again whenever it reschedules a task, long after
+#       this job's own token has expired
+#
+# Anything else production changes goes in deploy/swarm/production.env.
+#
+# Never name a job `image`: it is a reserved top-level key, and GitLab then
+# silently creates no pipeline at all.
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    # A branch with an open merge request already has the MR pipeline.
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+    - if: $CI_COMMIT_TAG
+
+stages:
+  - test
+  - build
+  - scan
+  - deploy
+
+default:
+  # A newer push cancels this pipeline's remaining work; deploys opt out.
+  interruptible: true
+
+variables:
+  GO_IMAGE: golang:1.25
+  NODE_IMAGE: node:22
+  DOCKER_IMAGE: docker:27
+  HELIOS_IMAGE: $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA
+
+# The refs that build, scan and may deploy.
+.release-rules: &release-rules
+  - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/
+
+.go:
+  image: $GO_IMAGE
+  variables:
+    GOMODCACHE: $CI_PROJECT_DIR/.cache/go-mod
+    GOCACHE: $CI_PROJECT_DIR/.cache/go-build
+    GOFLAGS: -mod=readonly
+  cache:
+    key:
+      files: [go.sum]
+    paths: [.cache/go-mod, .cache/go-build]
+
+# --- test -------------------------------------------------------------------
+
+go:
+  extends: .go
+  stage: test
+  script:
+    - make fmt-check
+    - make vet
+    - make test
+    - make build
+
+console:
+  stage: test
+  image: $NODE_IMAGE
+  cache:
+    key:
+      files: [web/console/package-lock.json]
+    paths: [.npm]
+  variables:
+    npm_config_cache: $CI_PROJECT_DIR/.npm
+  script:
+    - make console-deps
+    - make console-check
+    # Proves the bundle builds and lands where //go:embed expects it.
+    - make console
+
+integration:
+  extends: .go
+  stage: test
+  # The same literals as .env's development values, for a throwaway database.
+  variables:
+    CLICKHOUSE_DB: helios
+    CLICKHOUSE_USER: helios
+    CLICKHOUSE_PASSWORD: helios_dev
+    POSTGRES_DB: helios
+    POSTGRES_USER: helios
+    POSTGRES_PASSWORD: helios_dev
+  services:
+    - name: clickhouse/clickhouse-server:24.8-alpine
+      alias: clickhouse
+    - name: postgres:16-alpine
+      alias: postgres
+  script:
+    - timeout 180 bash -c 'until curl -sf -u helios:helios_dev "http://clickhouse:8123/?query=SELECT+1" >/dev/null; do sleep 3; done'
+    # Each store is its own container here, on its container port.
+    - export CI_STORES="LOCAL_CLICKHOUSE_HOST=clickhouse CLICKHOUSE_NATIVE_HOST_PORT=9000 LOCAL_POSTGRES_HOST=postgres POSTGRES_HOST_PORT=5432"
+    - make migrate-local $CI_STORES
+    - make test-integration $CI_STORES
+
+# --- build ------------------------------------------------------------------
+
+docker-image:
+  stage: build
+  image: $DOCKER_IMAGE
+  services: ["$DOCKER_IMAGE-dind"]
+  variables:
+    DOCKER_TLS_CERTDIR: /certs
+  rules: *release-rules
+  needs: [go, console, integration]
+  before_script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login --username "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    # The docker-container driver, because the default one cannot export a
+    # build cache to a registry. buildx will not make a builder from the dind
+    # TLS environment variables; it needs a named context.
+    - docker context create ci-dind >/dev/null
+    - docker buildx create --use --driver docker-container --name ci ci-dind >/dev/null
+  script:
+    - VERSION=${CI_COMMIT_TAG:-$CI_COMMIT_SHORT_SHA}
+    - MOVING_TAG=${CI_COMMIT_TAG:-$CI_COMMIT_REF_SLUG}
+    - >
+      docker buildx build
+      --provenance=false
+      --build-arg HELIOS_VERSION="$VERSION"
+      --cache-from type=registry,ref=$CI_REGISTRY_IMAGE:buildcache
+      --cache-to type=registry,ref=$CI_REGISTRY_IMAGE:buildcache,mode=max
+      --label org.opencontainers.image.revision=$CI_COMMIT_SHA
+      --label org.opencontainers.image.version=$VERSION
+      --label org.opencontainers.image.source=$CI_PROJECT_URL
+      --tag "$HELIOS_IMAGE"
+      --tag "$CI_REGISTRY_IMAGE:$MOVING_TAG"
+      --push
+      .
+
+# --- scan -------------------------------------------------------------------
+
+trivy:
+  stage: scan
+  image:
+    name: aquasec/trivy:0.58.2
+    entrypoint: [""]
+  rules: *release-rules
+  needs: [docker-image]
+  variables:
+    TRIVY_USERNAME: $CI_REGISTRY_USER
+    TRIVY_PASSWORD: $CI_REGISTRY_PASSWORD
+    TRIVY_CACHE_DIR: $CI_PROJECT_DIR/.cache/trivy
+    TRIVY_NO_PROGRESS: "true"
+  cache:
+    key: trivy
+    paths: [.cache/trivy]
+  script:
+    - trivy image --severity HIGH,CRITICAL --format table "$HELIOS_IMAGE"
+    # The gate: a CRITICAL that already has a fix fails the job.
+    - trivy image --severity CRITICAL --ignore-unfixed --exit-code 1 "$HELIOS_IMAGE"
+  # Advisory until the first clean report; then delete this line.
+  allow_failure: true
+
+# --- deploy -----------------------------------------------------------------
+
+.swarm:
+  image: $DOCKER_IMAGE-cli
+  tags: [swarm-deploy]
+  # One deploy at a time, in pipeline order; a newer push never cancels one.
+  resource_group: production
+  interruptible: false
+  cache: []
+  before_script:
+    - apk add --no-cache bash >/dev/null
+
+deploy:production:
+  extends: .swarm
+  stage: deploy
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/
+      when: manual
+  needs: [docker-image, trivy]
+  environment:
+    name: production
+    url: https://apm.example.com
+  script:
+    - bash deploy/swarm/deploy.sh
+    # The ingress port answers on every node; the job container is on a bridge
+    # network, so not 127.0.0.1. Fail the job if the new API is not serving.
+    - |
+      for i in $(seq 1 30); do
+        wget -q -O /dev/null "${HELIOS_HEALTH_URL:-http://192.0.2.108:8081/api/v1/health}" && echo "health ok" && exit 0
+        sleep 4
+      done
+      echo "HELIOS did not become healthy"; exit 1
+
+# Puts the application services back on the image they ran before the last
+# deploy. The schema is not rolled back: if the release being undone shipped a
+# migration the previous binaries cannot run against, the answer is a forward
+# fix, not this job.
+rollback:production:
+  extends: .swarm
+  stage: deploy
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/
+      when: manual
+  needs: []
+  # Optional: a manual job without this holds the pipeline as "blocked".
+  allow_failure: true
+  environment:
+    name: production
+    action: access
+  script:
+    - docker service rollback --detach=false helios_api
+    - docker service rollback --detach=false helios_collector
