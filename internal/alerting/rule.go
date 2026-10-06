@@ -236,7 +236,7 @@ func (r Rule) evaluateThreshold(s Sample) Breach {
 		Firing: firing,
 		Value:  s.Value,
 		Summary: fmt.Sprintf("%s is %s (threshold %s %s)",
-			r.Definition.Metric, FormatMetric(r.Definition.Metric, s.Value),
+			metricLabel(r.Definition.Metric), FormatMetric(r.Definition.Metric, s.Value),
 			r.comparator(), FormatMetric(r.Definition.Metric, r.Definition.Threshold)),
 	}
 }
@@ -270,9 +270,9 @@ func (r Rule) evaluateBaseline(s Sample) Breach {
 	return Breach{
 		Firing: firing,
 		Value:  s.Value,
-		Summary: fmt.Sprintf("%s is %s, %.1fσ from the predicted %s",
-			r.Definition.Metric, FormatMetric(r.Definition.Metric, s.Value),
-			deviation, FormatMetric(r.Definition.Metric, s.Baseline.Expected)),
+		Summary: fmt.Sprintf("%s is %s, usually %s at this time (%+.1fσ)",
+			metricLabel(r.Definition.Metric), FormatMetric(r.Definition.Metric, s.Value),
+			FormatMetric(r.Definition.Metric, s.Baseline.Expected), deviation),
 	}
 }
 
@@ -310,9 +310,14 @@ func FormatMetric(metric Metric, value float64) string {
 	case MetricLatencyP99, MetricLatencyP50:
 		return roundDuration(time.Duration(value)).String()
 	case MetricErrorRate:
-		return fmt.Sprintf("%.2f%%", value*100)
+		return fmt.Sprintf("%.1f%%", value*100)
 	case MetricRate:
-		return fmt.Sprintf("%.1f/s", value)
+		// Below ten a second, one decimal rounds a quiet service's whole
+		// traffic to zero.
+		if value < 10 {
+			return fmt.Sprintf("%.2f req/s", value)
+		}
+		return fmt.Sprintf("%.1f req/s", value)
 	default:
 		return fmt.Sprintf("%.3f", value)
 	}

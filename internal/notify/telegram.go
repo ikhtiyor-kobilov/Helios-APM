@@ -79,6 +79,11 @@ func telegramText(message Message) string {
 	b.WriteString("<b>")
 	b.WriteString(escapeHTML(message.Title))
 	b.WriteString("</b>\n")
+	if message.Headline != "" {
+		b.WriteString("<b>")
+		b.WriteString(escapeHTML(message.Headline))
+		b.WriteString("</b>\n\n")
+	}
 	b.WriteString(escapeHTML(message.Body))
 
 	text := b.String()

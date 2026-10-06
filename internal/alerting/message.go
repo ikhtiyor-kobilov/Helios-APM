@@ -3,6 +3,7 @@ package alerting
 import (
 	"fmt"
 	"net/url"
+	"sort"
 	"strings"
 	"time"
 
@@ -13,10 +14,11 @@ import (
 // so what an operator reads on Telegram and what arrives on a webhook say the
 // same thing.
 //
-// The shape is deliberate: what broke, what the numbers are, what probably
-// caused it, who is on call, and the buttons. An alert that says only "checkout
-// p99 high" sends somebody to a laptop to find out what this message already
-// knows.
+// The shape is deliberate, and it is read top to bottom on a lock screen:
+// how bad and where (the title), what is wrong in plain words (the headline),
+// the number against the limit it broke, how long, what probably caused it,
+// who is on call, and the buttons. An alert that says only "checkout p99 high"
+// sends somebody to a laptop to find out what this message already knows.
 
 // Render turns a group into the message that will be delivered.
 //
@@ -26,50 +28,63 @@ import (
 func Render(group Group, notification Notification, consoleURL string, onCall []string, cause string) notify.Message {
 	message := notify.Message{
 		Severity: string(group.Severity()),
-		Title:    prefix(notification, group.Severity()) + " " + group.Title(),
+		Title:    prefix(notification, group.Severity()) + " · " + subject(group),
 	}
 
 	var b strings.Builder
-	for _, alert := range group.Alerts {
-		b.WriteString("• ")
-		b.WriteString(alert.State.Service)
-		if alert.State.Operation != "" {
-			b.WriteString(" ")
-			b.WriteString(alert.State.Operation)
+	if len(group.Alerts) == 1 {
+		alert := group.Alerts[0]
+		message.Headline = headline(alert.Rule, notification)
+		writeDetails(&b, alert, notification)
+	} else {
+		message.Headline = plural(len(group.Alerts), "alert")
+		if notification == NotifyResolved {
+			message.Headline += " back to normal"
 		}
-		if alert.State.Environment != "" {
-			b.WriteString(" [")
-			b.WriteString(alert.State.Environment)
-			b.WriteString("]")
+		for _, alert := range group.Alerts {
+			b.WriteString("• ")
+			b.WriteString(where(alert.State, true))
+			b.WriteString(": ")
+			b.WriteString(alert.State.Summary)
+			b.WriteString("\n")
 		}
-		b.WriteString(": ")
-		b.WriteString(alert.State.Summary)
-		b.WriteString("\n")
+		if notification == NotifyResolved {
+			if lasted := longestFiring(group); lasted > 0 {
+				b.WriteString("⏱ Lasted up to ")
+				b.WriteString(shortDuration(lasted))
+				b.WriteString("\n")
+			}
+		}
 	}
 
-	if notification == NotifyResolved {
-		b.WriteString("\nRecovered")
-		if lasted := longestFiring(group); lasted > 0 {
-			b.WriteString(" after ")
-			b.WriteString(roundDuration(lasted).String())
-		}
-		b.WriteString(".")
-	}
-	if cause != "" {
+	if cause != "" && notification != NotifyResolved {
 		// The RCA summary as it stood when the alert fired. It is the
 		// difference between a page that starts an investigation and one that
 		// finishes it.
-		b.WriteString("\nLikely cause: ")
+		b.WriteString("\n🔎 Likely cause: ")
 		b.WriteString(cause)
+		b.WriteString("\n")
+	}
+	if len(group.Alerts) == 1 {
+		if runbook := runbookOf(group.Alerts[0]); runbook != "" {
+			b.WriteString("📘 Runbook: ")
+			b.WriteString(runbook)
+			b.WriteString("\n")
+		}
 	}
 	if len(onCall) > 0 {
-		b.WriteString("\nOn call: ")
+		b.WriteString("👤 On call: ")
 		b.WriteString(strings.Join(onCall, ", "))
+		b.WriteString("\n")
 	}
 	if notification == NotifyEscalation {
-		b.WriteString("\nNobody has acknowledged this yet.")
+		b.WriteString("\n❗ Nobody has acknowledged this yet.\n")
 	}
-	message.Body = strings.TrimRight(b.String(), "\n")
+	if name := ruleName(group); name != "" {
+		b.WriteString("\nRule: ")
+		b.WriteString(name)
+	}
+	message.Body = strings.TrimSpace(b.String())
 
 	// A single-alert group carries its fingerprint, which is what the buttons
 	// act on. A group of several has no single thing to acknowledge, so it
@@ -85,9 +100,6 @@ func Render(group Group, notification Notification, consoleURL string, onCall []
 				notify.Button{Label: "Silence 1h", Action: notify.ActionSilence, Data: alert.State.Fingerprint},
 			)
 		}
-		if runbook := runbookOf(alert); runbook != "" {
-			message.Body += "\nRunbook: " + runbook
-		}
 	} else {
 		message.URL = strings.TrimRight(consoleURL, "/") + "/alerts"
 	}
@@ -99,20 +111,216 @@ func Render(group Group, notification Notification, consoleURL string, onCall []
 	return message
 }
 
-// prefix is the first thing read on a phone's lock screen, so it says the state
+// writeDetails is the body of a single-alert message: the measured value, the
+// limit it is held to, how long, and where. The value and the limit are on
+// separate lines because "12.40%" means nothing until the reader sees "5%"
+// directly under it.
+func writeDetails(b *strings.Builder, alert Alert, notification Notification) {
+	rule, state := alert.Rule, alert.State
+	switch rule.Kind {
+	case KindThreshold:
+		fmt.Fprintf(b, "📊 %s: %s\n", metricLabel(rule.Definition.Metric),
+			FormatMetric(rule.Definition.Metric, state.Value))
+		fmt.Fprintf(b, "🎯 Limit: must stay %s %s\n", allowedSide(rule.Definition.Comparator),
+			FormatMetric(rule.Definition.Metric, rule.Definition.Threshold))
+	case KindHeartbeat:
+		stale := time.Duration(rule.Definition.StaleAfterSeconds) * time.Second
+		if stale <= 0 {
+			stale = 5 * time.Minute
+		}
+		if notification == NotifyResolved {
+			b.WriteString("📊 Data is arriving again\n")
+		} else {
+			fmt.Fprintf(b, "📊 Last data: %s ago\n",
+				shortDuration(time.Duration(state.Value*float64(time.Second))))
+		}
+		fmt.Fprintf(b, "🎯 Limit: at most %s without data\n", shortDuration(stale))
+	default:
+		// A baseline deviation or a burn rate: the evaluator's sentence
+		// already pairs the value with what it was expected to be.
+		if state.Summary != "" {
+			fmt.Fprintf(b, "📊 %s\n", state.Summary)
+		}
+	}
+
+	switch {
+	case notification == NotifyResolved:
+		if state.FiringSince != nil {
+			if lasted := state.Since.Sub(*state.FiringSince); lasted > 0 {
+				fmt.Fprintf(b, "⏱ Lasted %s\n", shortDuration(lasted))
+			}
+		}
+	case state.FiringSince != nil:
+		since := state.FiringSince.UTC().Format("15:04 UTC")
+		if ongoing := state.LastEvaluatedAt.Sub(*state.FiringSince); !state.LastEvaluatedAt.IsZero() && ongoing >= time.Minute {
+			fmt.Fprintf(b, "⏱ Ongoing for %s · since %s\n", shortDuration(ongoing), since)
+		} else {
+			fmt.Fprintf(b, "⏱ Started %s\n", since)
+		}
+	}
+
+	if place := where(state, false); place != "" {
+		fmt.Fprintf(b, "🌍 %s\n", place)
+	}
+}
+
+// headline says what is wrong without a number or a metric name in it, so the
+// person who reads only one line still knows whether to get up.
+func headline(rule Rule, notification Notification) string {
+	if notification == NotifyResolved {
+		return "Back to normal"
+	}
+	below := rule.Definition.Comparator == Below
+	switch rule.Kind {
+	case KindHeartbeat:
+		return "Service stopped sending data"
+	case KindSLOBurn:
+		return "Error budget is burning fast"
+	case KindThreshold:
+		switch rule.Definition.Metric {
+		case MetricErrorRate:
+			if below {
+				return "Error rate is unusually low"
+			}
+			return "Errors are up"
+		case MetricLatencyP99, MetricLatencyP50:
+			if below {
+				return "Responses are unusually fast"
+			}
+			return "Requests are slow"
+		case MetricRate:
+			if below {
+				return "Traffic dropped"
+			}
+			return "Traffic is above the limit"
+		}
+	case KindBaselineDeviation:
+		switch rule.Definition.Metric {
+		case MetricErrorRate:
+			if below {
+				return "Fewer errors than usual"
+			}
+			return "More errors than usual"
+		case MetricLatencyP99, MetricLatencyP50:
+			if below {
+				return "Faster than usual"
+			}
+			return "Slower than usual"
+		case MetricRate:
+			if below {
+				return "Less traffic than usual"
+			}
+			return "More traffic than usual"
+		}
+	}
+	return rule.Name
+}
+
+// metricLabel is the name a person uses for a metric, not the column name.
+func metricLabel(metric Metric) string {
+	switch metric {
+	case MetricLatencyP99:
+		return "p99 latency"
+	case MetricLatencyP50:
+		return "p50 latency"
+	case MetricErrorRate:
+		return "Error rate"
+	case MetricRate:
+		return "Traffic"
+	default:
+		return string(metric)
+	}
+}
+
+// allowedSide turns the direction a rule fires in into the direction the value
+// is meant to stay in, which is how a limit is read.
+func allowedSide(comparator Comparator) string {
+	if comparator == Below {
+		return "above"
+	}
+	return "below"
+}
+
+// where is the environment and the operation, the two things that say which
+// part of a service is in trouble. withService prefixes the service name, for
+// the lines of a multi-alert message where the title cannot carry it.
+func where(state State, withService bool) string {
+	parts := make([]string, 0, 3)
+	if withService {
+		parts = append(parts, state.Service)
+	}
+	if state.Environment != "" {
+		parts = append(parts, state.Environment)
+	}
+	if state.Operation != "" {
+		parts = append(parts, state.Operation)
+	}
+	return strings.Join(parts, " · ")
+}
+
+// subject is the title's second half: the service, or the services, affected.
+func subject(group Group) string {
+	services := make([]string, 0, len(group.Alerts))
+	seen := make(map[string]struct{}, len(group.Alerts))
+	for _, alert := range group.Alerts {
+		if _, ok := seen[alert.State.Service]; ok {
+			continue
+		}
+		seen[alert.State.Service] = struct{}{}
+		services = append(services, alert.State.Service)
+	}
+	sort.Strings(services)
+	return strings.Join(services, ", ")
+}
+
+// ruleName is the rule the message is about, when there is exactly one. It goes
+// last: it is what to search for in the console, not what to read first.
+func ruleName(group Group) string {
+	name := ""
+	for _, alert := range group.Alerts {
+		if name != "" && alert.Rule.Name != name {
+			return ""
+		}
+		name = alert.Rule.Name
+	}
+	return name
+}
+
+// prefix is the first thing read on a phone's lock screen, so it says how bad
 // before it says anything else.
 func prefix(notification Notification, severity Severity) string {
 	if notification == NotifyResolved {
 		return "✅ RESOLVED"
 	}
-	marker := "⚠️"
-	if severity == SeverityCritical {
-		marker = "🔴"
+	label := "⚠️ WARNING"
+	switch severity {
+	case SeverityCritical:
+		label = "🔴 CRITICAL"
+	case SeverityInfo:
+		label = "ℹ️ INFO"
 	}
 	if notification == NotifyEscalation {
-		return marker + " STILL FIRING"
+		return label + " · STILL FIRING"
 	}
-	return marker + " FIRING"
+	return label
+}
+
+// shortDuration is a duration as a person writes it: "30m", "1h5m", "45s" —
+// not Go's "30m0s". Above a minute the seconds are noise.
+func shortDuration(d time.Duration) string {
+	if d >= time.Minute {
+		d = d.Round(time.Minute)
+	} else {
+		d = d.Round(time.Second)
+	}
+	s := d.String()
+	if strings.HasSuffix(s, "m0s") {
+		s = strings.TrimSuffix(s, "0s")
+	}
+	if strings.HasSuffix(s, "h0m") {
+		s = strings.TrimSuffix(s, "0m")
+	}
+	return s
 }
 
 // longestFiring is how long the worst member of the group was firing, measured
