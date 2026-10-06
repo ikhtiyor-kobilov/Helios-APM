@@ -310,7 +310,9 @@ fmt: ## Format Go sources
 
 .PHONY: fmt-check
 fmt-check: ## Fail if any Go source is unformatted
-	@files=$$(gofmt -l .); \
+	@# Tracked files only: CI keeps its module cache inside the checkout
+	@# (.cache/go-mod), and `gofmt -l .` would judge every dependency too.
+	@files=$$(git ls-files -z '*.go' | xargs -0 gofmt -l); \
 	if [ -n "$$files" ]; then echo "unformatted:"; echo "$$files"; exit 1; fi
 
 .PHONY: tidy
