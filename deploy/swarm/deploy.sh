@@ -97,6 +97,28 @@ app_stack="${HELIOS_STACK}"
 
 echo "deploying $HELIOS_IMAGE to stack $app_stack on $(docker info --format '{{.Name}}')"
 
+# --detach=false waits until every service has converged, which a service
+# that never converges — a first deploy that crash-loops has nothing to roll
+# back to — never does: the job, and with it the production resource group,
+# would hang until GitLab's job timeout. So the wait is bounded, and on
+# timeout the job says why.
+converge_timeout=${HELIOS_CONVERGE_TIMEOUT:-900}
+
+stack_deploy() {
+    local file=$1 stack=$2 svc
+    shift 2
+    if timeout "$converge_timeout" docker stack deploy --with-registry-auth --detach=false "$@" -c "$file" "$stack"; then
+        return 0
+    fi
+    echo "stack $stack did not converge within ${converge_timeout}s" >&2
+    for svc in $(docker stack services --format '{{.Name}}' "$stack"); do
+        echo "--- $svc" >&2
+        docker service ps --no-trunc --format '{{.Node}} {{.CurrentState}} {{.Error}}' "$svc" | head -3 >&2
+        docker service logs --raw --tail 5 "$svc" >&2 2>&1 || true
+    done
+    exit 1
+}
+
 # --- 3. network ----------------------------------------------------------------
 
 if ! docker network inspect "$HELIOS_SWARM_NETWORK" >/dev/null 2>&1; then
@@ -108,8 +130,7 @@ fi
 
 # --- 4. storage ----------------------------------------------------------------
 
-docker stack deploy --with-registry-auth --detach=false \
-    -c deploy/swarm/data.yml "$data_stack"
+stack_deploy deploy/swarm/data.yml "$data_stack"
 
 # --- 5. migrate ----------------------------------------------------------------
 
@@ -128,7 +149,16 @@ export HELIOS_POSTGRES_PASSWORD="$POSTGRES_PASSWORD"
 export HELIOS_POSTGRES_SSLMODE="$POSTGRES_SSLMODE"
 
 migrate() {
-    docker run --rm --network "$HELIOS_SWARM_NETWORK"         --label io.helios.role=self         --memory "$HELIOS_MIGRATE_MEMORY_LIMIT"         -e HELIOS_CLICKHOUSE_ADDR -e HELIOS_CLICKHOUSE_DATABASE         -e HELIOS_CLICKHOUSE_USER -e HELIOS_CLICKHOUSE_PASSWORD         -e HELIOS_CLICKHOUSE_DIAL_TIMEOUT         -e HELIOS_POSTGRES_HOST -e HELIOS_POSTGRES_PORT -e HELIOS_POSTGRES_DATABASE         -e HELIOS_POSTGRES_USER -e HELIOS_POSTGRES_PASSWORD -e HELIOS_POSTGRES_SSLMODE         -e HELIOS_LOG_LEVEL -e HELIOS_LOG_FORMAT         "$HELIOS_IMAGE" /usr/local/bin/helios migrate
+    docker run --rm --network "$HELIOS_SWARM_NETWORK" \
+        --label io.helios.role=self \
+        --memory "$HELIOS_MIGRATE_MEMORY_LIMIT" \
+        -e HELIOS_CLICKHOUSE_ADDR -e HELIOS_CLICKHOUSE_DATABASE \
+        -e HELIOS_CLICKHOUSE_USER -e HELIOS_CLICKHOUSE_PASSWORD \
+        -e HELIOS_CLICKHOUSE_DIAL_TIMEOUT \
+        -e HELIOS_POSTGRES_HOST -e HELIOS_POSTGRES_PORT -e HELIOS_POSTGRES_DATABASE \
+        -e HELIOS_POSTGRES_USER -e HELIOS_POSTGRES_PASSWORD -e HELIOS_POSTGRES_SSLMODE \
+        -e HELIOS_LOG_LEVEL -e HELIOS_LOG_FORMAT \
+        "$HELIOS_IMAGE" /usr/local/bin/helios migrate
 }
 
 for attempt in $(seq 1 30); do
@@ -143,10 +173,9 @@ done
 
 # --- 6. application --------------------------------------------------------------
 
-# --detach=false waits until every service has converged, and an update that
-# fails its healthcheck is rolled back by the swarm (failure_action: rollback).
-docker stack deploy --with-registry-auth --detach=false --prune \
-    -c deploy/swarm/app.yml "$app_stack"
+# An update that fails its healthcheck is rolled back by the swarm
+# (failure_action: rollback); a first deploy that fails hits the bound above.
+stack_deploy deploy/swarm/app.yml "$app_stack" --prune
 
 # A rolled-back update still "converges", onto the old image. Say so.
 failed=0
