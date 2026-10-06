@@ -88,8 +88,12 @@ fi
 # DEPLOY_REGISTRY_USER/PASSWORD; the job token is only the fallback.
 registry_user=${DEPLOY_REGISTRY_USER:-${CI_REGISTRY_USER:-}}
 if [ -n "$registry_user" ]; then
-    printf '%s' "${DEPLOY_REGISTRY_PASSWORD:-${CI_REGISTRY_PASSWORD:-}}" |
-        docker login --username "$registry_user" --password-stdin "${CI_REGISTRY:?CI_REGISTRY is not set}"
+    if ! printf '%s' "${DEPLOY_REGISTRY_PASSWORD:-${CI_REGISTRY_PASSWORD:-}}" |
+        docker login --username "$registry_user" --password-stdin "${CI_REGISTRY:?CI_REGISTRY is not set}"; then
+        echo "registry login as '$registry_user' was refused. A deploy token needs the read_registry" >&2
+        echo "scope, and DEPLOY_REGISTRY_USER/PASSWORD must be the username and token of the same one." >&2
+        exit 1
+    fi
 fi
 
 data_stack="${HELIOS_STACK}-data"
