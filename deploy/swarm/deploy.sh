@@ -75,6 +75,13 @@ for name in CLICKHOUSE_PASSWORD POSTGRES_PASSWORD HELIOS_BOOTSTRAP_PASSWORD; do
     esac
 done
 
+# The API creates the owner from this at start and exits if it is refused, so
+# a short one is a crash loop on every replica rather than a login problem.
+if [ "${#HELIOS_BOOTSTRAP_PASSWORD}" -lt 12 ]; then
+    echo "refusing to deploy: HELIOS_BOOTSTRAP_PASSWORD is ${#HELIOS_BOOTSTRAP_PASSWORD} characters; the API needs at least 12." >&2
+    exit 1
+fi
+
 # The token the nodes pull with outlives this job: --with-registry-auth hands
 # it to the swarm, which uses it again whenever it reschedules a task. A
 # CI_JOB_TOKEN would be dead by then, so production sets a deploy token in

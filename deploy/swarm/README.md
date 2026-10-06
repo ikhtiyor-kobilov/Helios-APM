@@ -58,11 +58,9 @@ yeta olmaydi (522). Sertifikat Let's Encrypt DNS-01 orqali
 ## Deploy
 
 `main`ga push yoki `v1.2.3` tag → test, build, trivy → **deploy:production**
-(manual). Birinchi deploy'dan keyin owner — api task turgan node'da:
-
-```sh
-docker exec -it $(docker ps -qf label=com.docker.swarm.service.name=helios_api | head -1) helios bootstrap
-```
+(manual). Owner'ni API start'da o'zi yaratadi (`HELIOS_BOOTSTRAP_EMAIL` /
+`_PASSWORD`); parol kamida 12 belgi, aks holda api crash-loop qiladi —
+`deploy.sh` buni oldindan tekshiradi.
 
 ## Agentlar
 
