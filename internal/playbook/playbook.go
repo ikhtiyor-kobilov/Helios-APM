@@ -15,9 +15,7 @@
 package playbook
 
 import (
-	"fmt"
 	"sort"
-	"strings"
 
 	"github.com/helios-io/helios/internal/model"
 )
@@ -358,8 +356,8 @@ func numbered(steps []Step) []Step {
 
 func round2(v float64) float64 { return float64(int(v*100+0.5)) / 100 }
 
-// IDs lists every playbook this build knows, for the console's filter and for
-// a test that asserts the registry is complete.
+// IDs lists every playbook this build knows, for a test that asserts the
+// registry is complete.
 func IDs() []string {
 	out := make([]string, 0, len(registry))
 	for _, r := range registry {
@@ -367,13 +365,4 @@ func IDs() []string {
 	}
 	sort.Strings(out)
 	return out
-}
-
-// Describe renders a playbook as the paragraph an incident timeline shows.
-func Describe(book Playbook) string {
-	if len(book.Diagnostics) == 0 {
-		return book.Title
-	}
-	return fmt.Sprintf("%s (%d%% of the pattern matched): start with %s",
-		book.Title, int(book.Confidence*100), strings.ToLower(book.Diagnostics[0].Action))
 }

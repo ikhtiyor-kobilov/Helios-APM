@@ -51,9 +51,9 @@ const (
 	maxEventStatement = 1000
 )
 
-// dependencyExpr resolves what an outbound span called, in the same preference
-// order as causal.FromSpan. The two are written out separately because one runs
-// in ClickHouse and one in Go; a shared test asserts they agree.
+// dependencyExpr resolves what an outbound span called: peer.service, then the
+// database's name, then its engine, then the messaging system, then the peer's
+// host. The order is part of an issue's fingerprint, so a test pins it.
 const dependencyExpr = `if(span_kind IN ('client', 'producer'),
 	if(peer_service != '', peer_service,
 	if(db_name != '', db_name,
