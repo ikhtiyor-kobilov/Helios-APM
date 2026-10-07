@@ -58,12 +58,17 @@ export function Metrics() {
   const groupBy = params.get('group_by') ?? ''
   const quantile = Number(params.get('quantile')) || 0.99
 
-  const setParam = (key: string, value: string) => {
+  // One patch per change, never two calls: setParams hands each updater the URL
+  // of the render it was called from, not the one a previous call queued, so a
+  // second call in the same click would write the first one's change back out.
+  const setParam = (patch: Record<string, string>) => {
     setParams(
       (previous) => {
         const next = new URLSearchParams(previous)
-        if (value) next.set(key, value)
-        else next.delete(key)
+        for (const [key, value] of Object.entries(patch)) {
+          if (value) next.set(key, value)
+          else next.delete(key)
+        }
         return next
       },
       { replace: true },
@@ -115,7 +120,7 @@ export function Metrics() {
   // behind claiming to be current.
   useEffect(() => {
     if (name && metricNames.length > 0 && !metricNames.includes(name) && !search) {
-      setParam('name', '')
+      setParam({ name: '' })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [metricNames, name, search])
@@ -175,8 +180,7 @@ export function Metrics() {
                     type="button"
                     className={entry === name ? 'metric-name metric-name-active' : 'metric-name'}
                     onClick={() => {
-                      setParam('name', entry)
-                      setParam('group_by', '')
+                      setParam({ name: entry, group_by: '' })
                     }}
                   >
                     {entry}
@@ -212,7 +216,7 @@ export function Metrics() {
                     className="metric-field"
                     label={t('metrics.agg')}
                     value={agg}
-                    onChange={(value) => setParam('agg', value)}
+                    onChange={(value) => setParam({ agg: value })}
                     options={AGGREGATIONS.map((option) => ({
                       value: option,
                       label: t(`metrics.agg.${option}`),
@@ -229,7 +233,7 @@ export function Metrics() {
                       className="metric-field"
                       label={t('metrics.quantile')}
                       value={String(quantile)}
-                      onChange={(value) => setParam('quantile', value)}
+                      onChange={(value) => setParam({ quantile: value })}
                       options={QUANTILES.map((level) => ({
                         value: level,
                         label: `p${level.slice(2)}`,
@@ -243,7 +247,7 @@ export function Metrics() {
                     className="metric-field"
                     label={t('metrics.groupBy')}
                     value={groupBy}
-                    onChange={(value) => setParam('group_by', value)}
+                    onChange={(value) => setParam({ group_by: value })}
                     options={[
                       { value: '', label: t('metrics.groupBy.none'), hint: t('metrics.groupBy.none.hint') },
                       ...groupKeys.map((key) => ({

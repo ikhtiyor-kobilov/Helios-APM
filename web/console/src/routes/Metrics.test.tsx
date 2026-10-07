@@ -86,6 +86,30 @@ describe('the metric explorer', () => {
   })
 
   /*
+   * Picking a metric sets its name and clears the previous break-down in one
+   * click. As two setSearchParams calls, the second started from the URL the
+   * click was made on and wrote the name back out, so the picker did nothing.
+   */
+  it('charts the metric that was picked', async () => {
+    const user = userEvent.setup()
+    stubMetrics()
+    render(
+      <MemoryRouter initialEntries={['/metrics?group_by=host']}>
+        <QueryProvider>
+          <Metrics />
+        </QueryProvider>
+      </MemoryRouter>,
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'process.cpu.seconds' }))
+
+    await waitFor(() =>
+      expect(urls.some((url) => url.includes('/metrics/query') && url.includes('name=process.cpu.seconds'))).toBe(true),
+    )
+    expect(urls.some((url) => url.includes('/metrics/query') && url.includes('group_by'))).toBe(false)
+  })
+
+  /*
    * The aggregation is the one control here somebody can set wrong without the
    * chart looking wrong: a maximum and an average over the same bucket are
    * both plausible pictures of a metric and only one of them answers the
