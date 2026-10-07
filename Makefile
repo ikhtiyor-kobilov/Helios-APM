@@ -37,6 +37,8 @@ LANDING_SRC  := web/landing
 VERSION     ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS     := -s -w -X main.version=$(VERSION)
 GO_PACKAGES := ./...
+# Pinned so a new release cannot fail a build that changed nothing.
+DEADCODE_VERSION := v0.51.0
 
 CH_EXEC := docker exec $(CLICKHOUSE_CONTAINER_NAME) clickhouse-client \
 	--user $(CLICKHOUSE_USER) --password $(CLICKHOUSE_PASSWORD) --database $(CLICKHOUSE_DB)
@@ -241,8 +243,9 @@ console-test: ## Run the console unit tests
 	$(NPM) test
 
 .PHONY: console-check
-console-check: ## Typecheck and test the console
+console-check: ## Typecheck, look for unused code, and test the console
 	$(NPM) run typecheck
+	$(NPM) run unused
 	$(NPM) test
 
 ## -------------------------------------------------------------- landing ----
@@ -315,12 +318,18 @@ fmt-check: ## Fail if any Go source is unformatted
 	@files=$$(git ls-files -z '*.go' | xargs -0 gofmt -l); \
 	if [ -n "$$files" ]; then echo "unformatted:"; echo "$$files"; exit 1; fi
 
+.PHONY: deadcode
+deadcode: ## Fail if a Go function is reachable from nothing, not even a test
+	@# deadcode reports and exits 0, so the output is the verdict. -test keeps
+	@# the helpers only tests call (rbac's lists, a receiver's Verify).
+	@out=$$(go run golang.org/x/tools/cmd/deadcode@$(DEADCODE_VERSION) -test $(GO_PACKAGES)); 	if [ -n "$$out" ]; then echo "$$out"; exit 1; fi
+
 .PHONY: tidy
 tidy: ## Tidy go.mod
 	go mod tidy
 
 .PHONY: check
-check: fmt-check vet test ## Everything the Go CI job runs
+check: fmt-check vet deadcode test ## Everything the Go CI job runs
 
 .PHONY: check-all
 check-all: check console-check landing-check ## The Go checks and both web checks
