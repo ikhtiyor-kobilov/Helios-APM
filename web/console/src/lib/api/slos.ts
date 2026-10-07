@@ -313,115 +313,6 @@ export function getReleases(
   })
 }
 
-/** One synthetic check and its latest run. */
-export interface SyntheticCheck {
-  id: number
-  name: string
-  url: string
-  method: string
-  expect_status?: number
-  expect_body?: string
-  interval_seconds: number
-  timeout_ms: number
-  service: string
-  environment?: string
-  enabled: boolean
-  last?: SyntheticResult
-}
-
-export interface SyntheticResult {
-  at: string
-  duration_ms: number
-  status?: number
-  ok: boolean
-  error?: string
-}
-
-export interface SyntheticDraft {
-  name: string
-  url: string
-  interval_seconds: number
-  expect_status?: number
-  expect_body?: string
-  service?: string
-  enabled: boolean
-}
-
-export function getSynthetics(signal?: AbortSignal): Promise<{ checks: SyntheticCheck[] }> {
-  return apiGet('/synthetics', signal ? { signal } : {})
-}
-
-export function createSynthetic(draft: SyntheticDraft): Promise<SyntheticCheck> {
-  return apiPost<SyntheticCheck>('/synthetics', draft)
-}
-
-export function deleteSynthetic(id: number): Promise<void> {
-  return apiDelete<void>(`/synthetics/${id}`)
-}
-
-export function runSynthetic(id: number): Promise<SyntheticResult> {
-  return apiPost<SyntheticResult>(`/synthetics/${id}/run`, {})
-}
-
-export type VitalRating = 'good' | 'needs-improvement' | 'poor'
-
-/** Google's Core Web Vitals at the 75th percentile, in ms except CLS. Zero is
- *  "nothing reported it". */
-export interface Vitals {
-  lcp_ms: number
-  inp_ms: number
-  cls: number
-  fcp_ms: number
-  ttfb_ms: number
-  load_p50_ms: number
-  load_p75_ms: number
-  ratings?: Record<string, VitalRating>
-}
-
-export interface RUMApp {
-  service: string
-  views: number
-  error_views: number
-  sessions: number
-  error_rate: number
-}
-
-export interface RUMPage {
-  page: string
-  views: number
-  error_views: number
-  sessions: number
-  error_rate: number
-  vitals: Vitals
-}
-
-export interface RUMOverview {
-  service: string
-  views: number
-  error_views: number
-  sessions: number
-  error_rate: number
-  vitals: Vitals
-  pages: RUMPage[]
-  errors: { type: string; message: string; count: number; sessions: number; page?: string; last_seen: string }[]
-  browsers: { name: string; mobile: boolean; views: number; lcp_ms: number }[]
-}
-
-export function getRUMApps(
-  params: Record<string, string | number | undefined>,
-  signal?: AbortSignal,
-): Promise<{ apps: RUMApp[] }> {
-  return apiGet('/rum', { params, ...(signal ? { signal } : {}) })
-}
-
-export function getRUMOverview(
-  service: string,
-  params: Record<string, string | number | undefined>,
-  signal?: AbortSignal,
-): Promise<{ overview: RUMOverview | null }> {
-  return apiGet(`/rum/${encodeURIComponent(service)}`, { params, ...(signal ? { signal } : {}) })
-}
-
 /** Requests counted in customers and money, from span attributes. */
 export interface BusinessImpact {
   calls: number
@@ -456,7 +347,6 @@ export interface WeeklyReport {
   calls: number
   worse: { service: string; why: string }[]
   incidents: { opened: number; resolved: number; still_open: number; mttr_minutes: number }
-  down: SyntheticCheck[]
 }
 
 export function getWeeklyReport(

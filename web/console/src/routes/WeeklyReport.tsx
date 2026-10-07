@@ -75,11 +75,6 @@ export function WeeklyReport() {
               })}
               tone={data.report.incidents.still_open > 0 ? 'error' : undefined}
             />
-            <Stat
-              label={t('report.down')}
-              value={String(data.report.down.length)}
-              tone={data.report.down.length > 0 ? 'error' : undefined}
-            />
           </div>
           <Panel title={t('report.message')} subtitle={t('report.message.hint')}>
             <pre className="report-text">{data.text}</pre>

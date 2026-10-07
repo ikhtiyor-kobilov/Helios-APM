@@ -29,8 +29,6 @@ import { NotFound } from './routes/NotFound'
  */
 const ServiceMap = lazy(() => import('./routes/ServiceMap').then((m) => ({ default: m.ServiceMap })))
 const Backends = lazy(() => import('./routes/Backends').then((m) => ({ default: m.Backends })))
-const Synthetics = lazy(() => import('./routes/Synthetics').then((m) => ({ default: m.Synthetics })))
-const RealUsers = lazy(() => import('./routes/RealUsers').then((m) => ({ default: m.RealUsers })))
 const WeeklyReport = lazy(() => import('./routes/WeeklyReport').then((m) => ({ default: m.WeeklyReport })))
 const Traces = lazy(() => import('./routes/Traces').then((m) => ({ default: m.Traces })))
 const Logs = lazy(() => import('./routes/Logs').then((m) => ({ default: m.Logs })))
@@ -102,8 +100,6 @@ export function App() {
               <Route index element={<Overview />} />
               <Route path="map" element={<ServiceMap />} />
               <Route path="backends" element={<Backends />} />
-              <Route path="synthetics" element={<Synthetics />} />
-              <Route path="rum" element={<RealUsers />} />
               <Route path="report" element={<WeeklyReport />} />
               <Route path="traces" element={<Traces />} />
               <Route path="logs" element={<Logs />} />

@@ -282,12 +282,6 @@ type Options struct {
 	// Actions posts approved playbook steps to the operator's runbook
 	// endpoint. Nil or unconfigured leaves the route unregistered.
 	Actions *action.Dispatcher
-	// Synthetics and SyntheticRunner back the synthetic checks. Nil
-	// Synthetics leaves the routes unregistered.
-	Synthetics      Synthetics
-	SyntheticRunner SyntheticRunner
-	// RUM reads the browser agent's page views. Nil removes the routes.
-	RUM RUM
 	// Business reads customers and money from span attributes; the two
 	// lists name the attributes, empty meaning the defaults.
 	Business                Business
@@ -380,10 +374,6 @@ type Server struct {
 
 	trustedProxies []netip.Prefix
 	actions        *action.Dispatcher
-
-	synthetics      Synthetics
-	syntheticRunner SyntheticRunner
-	rum             RUM
 
 	business           Business
 	businessValueAttrs []string
@@ -488,10 +478,6 @@ func NewServer(opts Options) (*Server, error) {
 		trustedProxies: opts.TrustedProxies,
 		actions:        opts.Actions,
 
-		synthetics:      opts.Synthetics,
-		syntheticRunner: opts.SyntheticRunner,
-		rum:             opts.RUM,
-
 		business:           opts.Business,
 		businessValueAttrs: opts.BusinessValueAttributes,
 		businessUserAttrs:  opts.BusinessUserAttributes,
@@ -554,8 +540,6 @@ func (s *Server) routes() http.Handler {
 	s.analysisRoutes(mux)
 	s.investigationRoutes(mux)
 	s.actionRoutes(mux)
-	s.syntheticRoutes(mux)
-	s.rumRoutes(mux)
 	s.businessRoutes(mux)
 	s.reportRoutes(mux)
 	s.codeRoutes(mux)

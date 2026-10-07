@@ -18,15 +18,13 @@ import (
 	"github.com/helios-io/helios/internal/incident"
 	"github.com/helios-io/helios/internal/model"
 	"github.com/helios-io/helios/internal/notify"
-	"github.com/helios-io/helios/internal/synthetic"
 )
 
 // Sources are what a report reads. Each is optional: a report without the
 // control plane still has the services section.
 type Sources struct {
-	Services   func(ctx context.Context, f model.ServiceFilter) ([]model.ServiceSummary, error)
-	Incidents  func(ctx context.Context, f incident.Filter) ([]incident.Incident, error)
-	Synthetics func(ctx context.Context) ([]synthetic.Check, error)
+	Services  func(ctx context.Context, f model.ServiceFilter) ([]model.ServiceSummary, error)
+	Incidents func(ctx context.Context, f incident.Filter) ([]incident.Incident, error)
 }
 
 // Report is one week.
@@ -34,11 +32,10 @@ type Report struct {
 	From time.Time `json:"from"`
 	To   time.Time `json:"to"`
 
-	Services  int               `json:"services"`
-	Calls     uint64            `json:"calls"`
-	Worse     []ServiceChange   `json:"worse"`
-	Incidents IncidentSummary   `json:"incidents"`
-	Down      []synthetic.Check `json:"down"`
+	Services  int             `json:"services"`
+	Calls     uint64          `json:"calls"`
+	Worse     []ServiceChange `json:"worse"`
+	Incidents IncidentSummary `json:"incidents"`
 }
 
 // ServiceChange is one service's week against the week before.
@@ -91,7 +88,7 @@ func Build(ctx context.Context, src Sources, end time.Time) (Report, error) {
 	end = end.UTC()
 	week := model.TimeRange{From: end.Add(-7 * 24 * time.Hour), To: end}
 	before := model.TimeRange{From: week.From.Add(-7 * 24 * time.Hour), To: week.From}
-	r := Report{From: week.From, To: week.To, Worse: []ServiceChange{}, Down: []synthetic.Check{}}
+	r := Report{From: week.From, To: week.To, Worse: []ServiceChange{}}
 
 	if src.Services != nil {
 		now, err := src.Services(ctx, model.ServiceFilter{Range: week})
@@ -131,17 +128,6 @@ func Build(ctx context.Context, src Sources, end time.Time) (Report, error) {
 		r.Incidents = summarise(all, week, end)
 	}
 
-	if src.Synthetics != nil {
-		checks, err := src.Synthetics(ctx)
-		if err != nil {
-			return r, fmt.Errorf("read synthetic checks: %w", err)
-		}
-		for _, c := range checks {
-			if c.Enabled && c.Last != nil && !c.Last.OK {
-				r.Down = append(r.Down, c)
-			}
-		}
-	}
 	return r, nil
 }
 
@@ -232,19 +218,13 @@ func (r Report) Text() string {
 		fmt.Fprintf(&b, "  • #%d [%s] %s — %s\n", l.ID, l.Severity, l.Title, state)
 	}
 
-	if len(r.Down) > 0 {
-		b.WriteString("\nFailing right now:\n")
-		for _, c := range r.Down {
-			fmt.Fprintf(&b, "  • %s (%s) — %s\n", c.Name, c.URL, c.Last.Error)
-		}
-	}
 	return b.String()
 }
 
 // Message is the report for a channel.
 func (r Report) Message(consoleURL string) notify.Message {
 	severity := "info"
-	if len(r.Down) > 0 || r.Incidents.StillOpen > 0 {
+	if r.Incidents.StillOpen > 0 {
 		severity = "warning"
 	}
 	return notify.Message{

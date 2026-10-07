@@ -110,8 +110,8 @@ migrate:
 
 # One host for the console and, optionally, for telemetry. The console port
 # already serves the API under /api/, so a browser needs nothing else; the OTLP
-# paths are only worth publishing for browser (RUM) telemetry or applications
-# outside the cluster — everything inside it should use the collector Service.
+# paths are only worth publishing for applications outside the cluster —
+# everything inside it should use the collector Service.
 ingress:
   enabled: false
   className: ""
