@@ -1,0 +1,316 @@
+/* --- wire types ----------------------------------------------------------- */
+
+export interface Quantiles {
+  p50_ns: number
+  p95_ns: number
+  p99_ns: number
+}
+
+export interface RED {
+  calls: number
+  errors: number
+  error_rate: number
+  calls_per_sec: number
+  latency: Quantiles
+}
+
+export interface TimeRangeJSON {
+  from: string
+  to: string
+}
+
+export interface ServiceSummary extends RED {
+  name: string
+  environments: string[] | null
+  versions: string[] | null
+  last_seen: string
+}
+
+export interface ServicesResponse {
+  range: TimeRangeJSON
+  services: ServiceSummary[]
+}
+
+export interface OperationSummary extends RED {
+  name: string
+  kind: string
+}
+
+export interface Dependency extends RED {
+  service: string
+  connection_type: string
+}
+
+export interface ServiceDetail extends ServiceSummary {
+  range: TimeRangeJSON
+  operations: OperationSummary[] | null
+  upstreams: Dependency[] | null
+  downstreams: Dependency[] | null
+}
+
+export type NodeKind = 'service' | 'infrastructure'
+
+/** What a node is made of, as opposed to how it is doing. Every field is
+ *  optional because every field is an attribute the instrumentation may simply
+ *  not have set, and an absent one is absent rather than guessed. */
+export interface EntityFacet {
+  /** `db.system`, `messaging.system` or `rpc.system` of the calls made to a
+   *  node that never reports for itself: postgresql, redis, kafka. */
+  technology?: string
+  /** `telemetry.sdk.language` and the process resource behind it, which
+   *  describe an instrumented service rather than one of its calls. */
+  language?: string
+  runtime?: string
+  runtime_version?: string
+  sdk?: string
+}
+
+export interface TopologyNode extends RED {
+  name: string
+  kind: NodeKind
+  environments: string[] | null
+  versions: string[] | null
+  last_seen: string
+  /** How a node that never reports for itself was reached — db, messaging,
+   *  grpc, http — from the busiest edge into it. Empty on a service. */
+  connection_type?: string
+  facet?: EntityFacet
+  /** The same rollup over the window of equal width immediately before.
+   *  Absent, never zeroed, when nothing was reported then: a service that did
+   *  not exist an hour ago has no error rate to be compared against. */
+  previous?: RED
+}
+
+export interface TopologyEdge extends RED {
+  client: string
+  server: string
+  connection_type: string
+  /** Share of calls the caller gave up on. Separate from the error rate: a
+   *  refused connection is the callee's problem and a timeout is a
+   *  disagreement between its latency and the caller's budget. */
+  timeout_rate: number
+  /** See TopologyNode.previous: absent is "not seen before", not "was fine". */
+  previous?: RED
+}
+
+export interface Topology {
+  range: TimeRangeJSON
+  nodes: TopologyNode[]
+  edges: TopologyEdge[]
+}
+
+export interface TraceSummary {
+  trace_id: string
+  start: string
+  end: string
+  duration_ns: number
+  root_service: string
+  root_operation: string
+  span_count: number
+  error_count: number
+  services: string[] | null
+  environment: string
+}
+
+export interface TracesResponse {
+  range: TimeRangeJSON
+  traces: TraceSummary[]
+}
+
+/** One span as the waterfall draws it. The API sends the fields that explain a
+ *  slow or failed call, not the whole span: a thousand-span trace carrying every
+ *  resource attribute would be megabytes to render one screen. */
+export interface TraceSpan {
+  span_id: string
+  /** Empty on a root span, and on one whose parent was not sampled. */
+  parent_span_id: string
+  service: string
+  service_version: string
+  operation: string
+  kind: string
+  start: string
+  duration_ns: number
+  status: string
+  status_message?: string
+  http_method?: string
+  http_route?: string
+  http_status_code?: number
+  db_system?: string
+  db_operation?: string
+  db_statement?: string
+  peer_service?: string
+  attributes?: Record<string, string> | null
+}
+
+export interface Trace extends TraceSummary {
+  spans: TraceSpan[]
+}
+
+export interface REDPoint extends RED {
+  timestamp: string
+}
+
+export interface REDSeries {
+  service: string
+  operation?: string
+  range: TimeRangeJSON
+  step_seconds: number
+  points: REDPoint[]
+}
+
+export interface Health {
+  status: string
+  version: string
+  /** Which pillars this instance stores. Absent from an older API, which is
+   *  read as "all of them" rather than "none": hiding a working view is worse
+   *  than offering one that turns out to be empty. */
+  pillars?: { traces: boolean; logs: boolean; metrics: boolean; profiles?: boolean }
+}
+
+/* --- intelligence plane --------------------------------------------------- */
+
+/** The metrics the intelligence plane can be asked about. Latency is in
+ *  nanoseconds, an error rate is a 0..1 fraction and a rate is per second, so
+ *  a renderer has to know which it is holding. */
+export type MetricKind = 'latency_p99' | 'latency_p50' | 'error_rate' | 'rate'
+
+export interface SeriesPoint {
+  timestamp: string
+  value: number
+}
+
+/** The bucket at which a series changed regime, not the bucket at which the
+ *  detector became sure of it. */
+export interface ChangePoint {
+  index: number
+  timestamp: string
+  /** +1 for a rise, -1 for a fall. */
+  direction: number
+  before: number
+  after: number
+  /** The shift in standard deviations of the previous regime. */
+  magnitude: number
+}
+
+export interface ChangeEvent {
+  id: number
+  kind: string
+  service: string
+  environment: string
+  version?: string
+  previous_version?: string
+  title?: string
+  description?: string
+  author?: string
+  source?: string
+  commit_sha?: string
+  links?: Record<string, string> | null
+  metadata?: Record<string, string> | null
+  occurred_at: string
+  created_at?: string
+}
+
+/** Each weighted term of a score. They sum to the score exactly, which is what
+ *  lets the panel show the arithmetic instead of asking for trust. */
+export interface RCAComponents {
+  correlation: number
+  contribution: number
+  lead_time: number
+  change_proximity: number
+}
+
+export interface RCAEvidence {
+  correlation: number
+  contribution: number
+  /** Positive means the candidate moved before the symptom. */
+  lead_seconds: number
+  change_proximity_seconds?: number
+  sample_count: number
+  change_point?: ChangePoint
+  before: number
+  after: number
+  delta: number
+  components: RCAComponents
+}
+
+export interface RCACause {
+  kind: 'service' | 'call'
+  service?: string
+  operation?: string
+  client?: string
+  server?: string
+  hops: number
+  score: number
+  evidence: RCAEvidence
+  change?: ChangeEvent
+  summary: string
+  series?: SeriesPoint[] | null
+  metric: MetricKind
+}
+
+export interface RCAWeights {
+  correlation: number
+  contribution: number
+  lead_time: number
+  change_proximity: number
+}
+
+export interface RCAResult {
+  symptom: { service: string; operation?: string; metric: MetricKind }
+  range: TimeRangeJSON
+  step_seconds: number
+  environment?: string
+  change_point?: ChangePoint
+  symptom_series?: SeriesPoint[] | null
+  weights: RCAWeights
+  causes: RCACause[]
+  narrative: string
+  /** Why an answer is thin: no change log, no downstream, nothing to explain. */
+  notes?: string[] | null
+}
+
+/* --- identity ------------------------------------------------------------- */
+
+export type Role = 'viewer' | 'editor' | 'admin' | 'owner'
+
+export interface PrincipalUser {
+  id: number
+  email: string
+  display_name: string
+  role: Role | ''
+  kind: 'user' | 'api_key'
+}
+
+export interface Principal {
+  user: PrincipalUser
+  /** What this principal actually holds, which for a key is its role narrowed
+   *  by its scopes. The console renders navigation from this rather than from
+   *  a second copy of the role matrix, because a second copy is one that
+   *  drifts. */
+  permissions: string[]
+  scope: { mode: 'all' | 'teams'; services: string[] }
+  /** False when the server is running with HELIOS_AUTH_ENABLED=false. */
+  auth_enabled: boolean
+}
+
+export interface SessionSummary {
+  id: number
+  user_agent: string
+  ip: string
+  created_at: string
+  last_seen_at: string
+  expires_at: string
+  current: boolean
+}
+
+export interface AdminUser {
+  id: number
+  email: string
+  display_name: string
+  role: Role
+  scope_mode: 'all' | 'teams'
+  is_active: boolean
+  last_login_at?: string
+  locked_until?: string
+  created_at: string
+}
