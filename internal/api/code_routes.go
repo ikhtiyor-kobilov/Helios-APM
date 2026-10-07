@@ -37,19 +37,9 @@ func (s *Server) codeRoutes(mux *http.ServeMux) {
 	s.route(mux, http.MethodPost, "/api/v1/repositories/{id}/index", auth.PermServicesWrite, s.handleIndexRepository)
 	s.route(mux, http.MethodGet, "/api/v1/repositories/{id}/symbols", auth.PermTelemetryRead, s.handleRepositorySymbols)
 
-	s.route(mux, http.MethodGet, "/api/v1/code/routes", auth.PermTelemetryRead, s.handleCodeRoutes)
-	s.route(mux, http.MethodGet, "/api/v1/code/findings", auth.PermTelemetryRead, s.handleCodeFindings)
-	s.route(mux, http.MethodGet, "/api/v1/code/hotspots", auth.PermTelemetryRead, s.handleCodeHotspots)
-	s.route(mux, http.MethodGet, "/api/v1/code/blame", auth.PermTelemetryRead, s.handleCodeBlame)
-	s.route(mux, http.MethodGet, "/api/v1/code/commits", auth.PermTelemetryRead, s.handleCodeCommits)
-	s.route(mux, http.MethodGet, "/api/v1/code/diff", auth.PermTelemetryRead, s.handleCodeDiff)
-	s.route(mux, http.MethodGet, "/api/v1/code/analysis", auth.PermTelemetryRead, s.handleCodeAnalysis)
 	// A locate is a POST because it carries a stack trace, which does not fit
-	// in a query string, not because it changes anything. A proof is a POST
-	// for the same shape of reason: a file path, a line and a timeout the
-	// caller knows are a body, not a query string.
+	// in a query string, not because it changes anything.
 	s.route(mux, http.MethodPost, "/api/v1/code/locate", auth.PermTelemetryRead, s.handleCodeLocate)
-	s.route(mux, http.MethodPost, "/api/v1/code/prove", auth.PermTelemetryRead, s.handleCodeProve)
 
 	// The incident's code panel needs both halves: without an investigation
 	// there is no window and no service to measure, so the route only exists
@@ -226,122 +216,6 @@ func (s *Server) handleRepositorySymbols(w http.ResponseWriter, r *http.Request)
 	return nil
 }
 
-func (s *Server) handleCodeRoutes(w http.ResponseWriter, r *http.Request) error {
-	id, err := repositoryQuery(r)
-	if err != nil {
-		return err
-	}
-	routes, err := s.codeIntel.Routes(r.Context(), id)
-	if err != nil {
-		return repositoryError(id, err)
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"routes": routes})
-	return nil
-}
-
-func (s *Server) handleCodeFindings(w http.ResponseWriter, r *http.Request) error {
-	id, err := repositoryQuery(r)
-	if err != nil {
-		return err
-	}
-	limit, err := parseLimit(r.URL.Query())
-	if err != nil {
-		return err
-	}
-	findings, err := s.codeIntel.Findings(r.Context(), code.FindingFilter{
-		RepositoryID: id,
-		RuleID:       r.URL.Query().Get("rule"),
-		File:         r.URL.Query().Get("file"),
-		Limit:        limit,
-	})
-	if err != nil {
-		return repositoryError(id, err)
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"findings": findings})
-	return nil
-}
-
-func (s *Server) handleCodeHotspots(w http.ResponseWriter, r *http.Request) error {
-	id, err := repositoryQuery(r)
-	if err != nil {
-		return err
-	}
-	limit, err := parseLimit(r.URL.Query())
-	if err != nil {
-		return err
-	}
-	hotspots, err := s.codeIntel.Hotspots(r.Context(), id, limit)
-	if err != nil {
-		return repositoryError(id, err)
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"hotspots": hotspots})
-	return nil
-}
-
-func (s *Server) handleCodeBlame(w http.ResponseWriter, r *http.Request) error {
-	id, err := repositoryQuery(r)
-	if err != nil {
-		return err
-	}
-	query := r.URL.Query()
-	file := query.Get("file")
-	if file == "" {
-		return badRequest("file is required")
-	}
-	start, err := parseInt(query, "from")
-	if err != nil {
-		return err
-	}
-	end, err := parseInt(query, "to")
-	if err != nil {
-		return err
-	}
-	if end == 0 {
-		end = start
-	}
-	blame, err := s.codeIntel.Blame(r.Context(), id, file, start, end)
-	if err != nil {
-		return repositoryError(id, err)
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"file": file, "blame": blame})
-	return nil
-}
-
-func (s *Server) handleCodeCommits(w http.ResponseWriter, r *http.Request) error {
-	id, err := repositoryQuery(r)
-	if err != nil {
-		return err
-	}
-	limit, err := parseLimit(r.URL.Query())
-	if err != nil {
-		return err
-	}
-	commits, err := s.codeIntel.Commits(r.Context(), id, r.URL.Query().Get("file"), limit)
-	if err != nil {
-		return repositoryError(id, err)
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"commits": commits})
-	return nil
-}
-
-func (s *Server) handleCodeDiff(w http.ResponseWriter, r *http.Request) error {
-	id, err := repositoryQuery(r)
-	if err != nil {
-		return err
-	}
-	query := r.URL.Query()
-	from, to := query.Get("from"), query.Get("to")
-	if from == "" || to == "" {
-		return badRequest("from and to are required")
-	}
-	hunks, err := s.codeIntel.Diff(r.Context(), id, from, to, query.Get("file"))
-	if err != nil {
-		return repositoryError(id, err)
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"from": from, "to": to, "hunks": hunks})
-	return nil
-}
-
 func (s *Server) handleCodeLocate(w http.ResponseWriter, r *http.Request) error {
 	body, err := io.ReadAll(io.LimitReader(r.Body, 256<<10))
 	if err != nil {
@@ -370,127 +244,11 @@ func (s *Server) handleCodeLocate(w http.ResponseWriter, r *http.Request) error 
 	return nil
 }
 
-// handleCodeAnalysis measures a window of one service's code and fuses it with
-// the index.
-//
-// It is a GET because it is a read: the window is stored on the way through so
-// the hotspot list and the incident view agree, but nothing a caller can see
-// changes, and a console that re-renders on a time-range change must be able
-// to make this request as often as it likes.
-func (s *Server) handleCodeAnalysis(w http.ResponseWriter, r *http.Request) error {
-	query := r.URL.Query()
-	service := query.Get("service")
-	if service == "" {
-		return badRequest("service is required")
-	}
-	if err := requireServiceInScope(r, service); err != nil {
-		return err
-	}
-	window, err := parseTimeRange(query, s.now())
-	if err != nil {
-		return err
-	}
-	limit, err := parseLimit(query)
-	if err != nil {
-		return err
-	}
-
-	request := code.AnalyzeRequest{
-		Service: service, Environment: query.Get("env"),
-		From: window.From, To: window.To,
-		SinceCommit: query.Get("since_commit"), Limit: limit,
-		AllowedServices: principal(r).AllowedServices(),
-	}
-	if raw := query.Get("repository_id"); raw != "" {
-		id, err := strconv.ParseInt(raw, 10, 64)
-		if err != nil || id <= 0 {
-			return badRequest("repository_id must be a positive integer")
-		}
-		request.RepositoryID = id
-	}
-
-	analysis, err := s.codeIntel.Analyze(r.Context(), request)
-	if err != nil {
-		return measurementError(err)
-	}
-
-	// The proofs are opt-in: each one is two more aggregates over the window,
-	// and the hotspot list itself is useful without them.
-	if prove := provenCount(query.Get("prove")); prove > 0 {
-		if proofs := s.codeIntel.ProvenHotspots(r.Context(), request, analysis.Hotspots, prove); len(proofs) > 0 {
-			writeJSON(w, http.StatusOK, analysisResponse{Analysis: analysis, Proofs: proofs})
-			return nil
-		}
-	}
-	writeJSON(w, http.StatusOK, analysis)
-	return nil
-}
-
 // analysisResponse embeds the analysis so the proofs are an addition to the
 // document rather than a wrapper the console has to unwrap when they are absent.
 type analysisResponse struct {
 	code.Analysis
 	Proofs []code.Proof `json:"proofs,omitempty"`
-}
-
-// maxProofsPerAnalysis bounds the opt-in proofs. Ten is already more locations
-// than an operator reads before acting, and every one of them is two queries.
-const maxProofsPerAnalysis = 10
-
-func provenCount(raw string) int {
-	switch raw {
-	case "":
-		return 0
-	case "true":
-		return 3
-	}
-	n, err := strconv.Atoi(raw)
-	if err != nil || n <= 0 {
-		return 0
-	}
-	if n > maxProofsPerAnalysis {
-		return maxProofsPerAnalysis
-	}
-	return n
-}
-
-func (s *Server) handleCodeProve(w http.ResponseWriter, r *http.Request) error {
-	body, err := io.ReadAll(io.LimitReader(r.Body, 64<<10))
-	if err != nil {
-		return badRequest("read body: %v", err)
-	}
-	var request code.ProveRequest
-	if err := json.Unmarshal(body, &request); err != nil {
-		return badRequest("decode body: %v", err)
-	}
-	if request.File == "" {
-		return badRequest("file is required")
-	}
-	if request.Service == "" && request.RepositoryID == 0 {
-		return badRequest("service or repository_id is required")
-	}
-	if request.Service != "" {
-		if err := requireServiceInScope(r, request.Service); err != nil {
-			return err
-		}
-	}
-	// A proof with no window would measure the whole retention period, which
-	// is not what "prove this incident" means. The default matches every other
-	// read on this API.
-	if request.To.IsZero() {
-		request.To = s.now()
-	}
-	if request.From.IsZero() {
-		request.From = request.To.Add(-defaultWindow)
-	}
-	request.AllowedServices = principal(r).AllowedServices()
-
-	proof, err := s.codeIntel.ProveLocation(r.Context(), request)
-	if err != nil {
-		return measurementError(err)
-	}
-	writeJSON(w, http.StatusOK, proof)
-	return nil
 }
 
 // measurementError separates the three ways a measured request can fail to
@@ -515,18 +273,6 @@ func repositoryID(r *http.Request) (int64, error) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
 		return 0, badRequest("repository id must be a positive integer")
-	}
-	return id, nil
-}
-
-func repositoryQuery(r *http.Request) (int64, error) {
-	raw := r.URL.Query().Get("repository_id")
-	if raw == "" {
-		return 0, badRequest("repository_id is required")
-	}
-	id, err := strconv.ParseInt(raw, 10, 64)
-	if err != nil || id <= 0 {
-		return 0, badRequest("repository_id must be a positive integer")
 	}
 	return id, nil
 }
@@ -565,14 +311,7 @@ type CodeIntelligence interface {
 	// deployment has none, and the handler falls back to the synchronous run.
 	SubmitIndex(ctx context.Context, id int64, full bool) error
 	Symbols(ctx context.Context, id int64, file string) ([]code.Symbol, error)
-	Routes(ctx context.Context, id int64) ([]code.Route, error)
-	Findings(ctx context.Context, filter code.FindingFilter) ([]code.Finding, error)
-	Hotspots(ctx context.Context, id int64, limit int) ([]code.Hotspot, error)
 	Locate(ctx context.Context, request code.LocateRequest) (code.LocateResult, error)
-	Blame(ctx context.Context, id int64, file string, start, end int) ([]code.BlameLine, error)
-	Commits(ctx context.Context, id int64, file string, limit int) ([]code.Commit, error)
-	Diff(ctx context.Context, id int64, from, to, file string) ([]code.Hunk, error)
 	Analyze(ctx context.Context, request code.AnalyzeRequest) (code.Analysis, error)
-	ProveLocation(ctx context.Context, request code.ProveRequest) (code.Proof, error)
 	ProvenHotspots(ctx context.Context, request code.AnalyzeRequest, hotspots []code.Hotspot, top int) []code.Proof
 }

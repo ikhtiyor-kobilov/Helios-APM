@@ -73,16 +73,6 @@ type DiffLine struct {
 	Text string `json:"text"`
 }
 
-// BlameLine is one line's provenance.
-type BlameLine struct {
-	Line    int       `json:"line"`
-	SHA     string    `json:"sha"`
-	Author  string    `json:"author"`
-	When    time.Time `json:"timestamp"`
-	Summary string    `json:"message"`
-	Text    string    `json:"text,omitempty"`
-}
-
 // LogOptions bounds a history query. Every field is optional.
 type LogOptions struct {
 	Ref   string
@@ -103,7 +93,6 @@ type Git interface {
 	Show(ctx context.Context, sha string) (Commit, error)
 	Diff(ctx context.Context, from, to string, paths ...string) ([]Hunk, error)
 	ChangedFiles(ctx context.Context, from, to string) ([]FileChange, error)
-	Blame(ctx context.Context, ref, file string, start, end int) ([]BlameLine, error)
 	ListFiles(ctx context.Context, ref string) ([]string, error)
 	ReadFile(ctx context.Context, ref, file string) ([]byte, error)
 }
@@ -397,60 +386,6 @@ func parseHunkHeader(line string) Hunk {
 		}
 	}
 	return hunk
-}
-
-// Blame returns the provenance of a line range.
-func (c *CLI) Blame(ctx context.Context, ref, file string, start, end int) ([]BlameLine, error) {
-	if ref == "" {
-		ref = "HEAD"
-	}
-	args := []string{"blame", "--line-porcelain"}
-	if start > 0 && end >= start {
-		args = append(args, "-L", fmt.Sprintf("%d,%d", start, end))
-	}
-	args = append(args, ref, "--", file)
-	out, err := c.run(ctx, args...)
-	if err != nil {
-		return nil, err
-	}
-	return parseBlame(string(out)), nil
-}
-
-func parseBlame(out string) []BlameLine {
-	lines := []BlameLine{}
-	current := BlameLine{}
-	open := false
-	for _, line := range strings.Split(out, "\n") {
-		switch {
-		case strings.HasPrefix(line, "\t"):
-			if open {
-				current.Text = strings.TrimPrefix(line, "\t")
-				lines = append(lines, current)
-				open = false
-			}
-		case strings.HasPrefix(line, "author "):
-			current.Author = strings.TrimPrefix(line, "author ")
-		case strings.HasPrefix(line, "author-time "):
-			seconds, err := strconv.ParseInt(strings.TrimPrefix(line, "author-time "), 10, 64)
-			if err == nil {
-				current.When = time.Unix(seconds, 0).UTC()
-			}
-		case strings.HasPrefix(line, "summary "):
-			current.Summary = strings.TrimPrefix(line, "summary ")
-		default:
-			fields := strings.Fields(line)
-			// The header of a porcelain block: <sha> <old> <new> [<count>].
-			if len(fields) >= 3 && len(fields[0]) == 40 {
-				number, err := strconv.Atoi(fields[2])
-				if err != nil {
-					continue
-				}
-				current = BlameLine{SHA: fields[0], Line: number}
-				open = true
-			}
-		}
-	}
-	return lines
 }
 
 // ListFiles lists the tracked files at a ref.
