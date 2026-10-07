@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"sync"
-	"time"
 
 	"github.com/helios-io/helios/internal/code"
 	"github.com/helios-io/helios/internal/storage/postgres"
@@ -26,13 +25,9 @@ type memoryCodeIntel struct {
 	indexed     []int64
 	fullRuns    []bool
 	lastLocate  code.LocateRequest
-	lastFilter  code.FindingFilter
 	hotspots    []code.Hotspot
 	findings    []code.Finding
 	locations   []code.Location
-	blame       []code.BlameLine
-	commits     []code.Commit
-	hunks       []code.Hunk
 	locateError error
 
 	lastAnalyze  code.AnalyzeRequest
@@ -62,9 +57,6 @@ func newMemoryCodeIntel() *memoryCodeIntel {
 		File: "internal/pay/client.go", Line: 184, Function: "Charge",
 		Method: code.MethodCodeAttributes, Confidence: 1,
 	}}
-	intel.blame = []code.BlameLine{{Line: 184, SHA: "abc123", Author: "Ada", When: time.Now()}}
-	intel.commits = []code.Commit{{SHA: "abc123", Short: "abc123", Author: "Ada", Subject: "fix: bound the call"}}
-	intel.hunks = []code.Hunk{{File: "internal/pay/client.go", NewStart: 180, NewLines: 8}}
 	return intel
 }
 
@@ -137,24 +129,6 @@ func (m *memoryCodeIntel) Symbols(_ context.Context, id int64, file string) ([]c
 	return []code.Symbol{{File: file, Name: "Charge", Kind: code.SymbolFunction, StartLine: 180}}, nil
 }
 
-func (m *memoryCodeIntel) Routes(_ context.Context, id int64) ([]code.Route, error) {
-	if _, ok := m.repositories[id]; !ok {
-		return nil, postgres.ErrRepositoryNotFound
-	}
-	return []code.Route{{Method: "POST", Path: "/api/orders", Handler: "createOrder"}}, nil
-}
-
-func (m *memoryCodeIntel) Findings(_ context.Context, filter code.FindingFilter) ([]code.Finding, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.lastFilter = filter
-	return m.findings, nil
-}
-
-func (m *memoryCodeIntel) Hotspots(_ context.Context, _ int64, _ int) ([]code.Hotspot, error) {
-	return m.hotspots, nil
-}
-
 func (m *memoryCodeIntel) Locate(_ context.Context, request code.LocateRequest) (code.LocateResult, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -165,18 +139,6 @@ func (m *memoryCodeIntel) Locate(_ context.Context, request code.LocateRequest) 
 	return code.LocateResult{
 		Repository: m.repositories[1], Locations: m.locations, Findings: m.findings,
 	}, nil
-}
-
-func (m *memoryCodeIntel) Blame(_ context.Context, _ int64, _ string, _, _ int) ([]code.BlameLine, error) {
-	return m.blame, nil
-}
-
-func (m *memoryCodeIntel) Commits(_ context.Context, _ int64, _ string, _ int) ([]code.Commit, error) {
-	return m.commits, nil
-}
-
-func (m *memoryCodeIntel) Diff(_ context.Context, _ int64, _, _, _ string) ([]code.Hunk, error) {
-	return m.hunks, nil
 }
 
 func (m *memoryCodeIntel) failLocate() {

@@ -39,9 +39,6 @@ func (g *fakeGit) Diff(context.Context, string, string, ...string) ([]Hunk, erro
 func (g *fakeGit) ChangedFiles(_ context.Context, from, to string) ([]FileChange, error) {
 	return g.changed[from+".."+to], nil
 }
-func (g *fakeGit) Blame(context.Context, string, string, int, int) ([]BlameLine, error) {
-	return nil, nil
-}
 func (g *fakeGit) ListFiles(context.Context, string) ([]string, error) {
 	files := make([]string, 0, len(g.files))
 	for name := range g.files {

@@ -110,17 +110,6 @@ func TestGitCLIAgainstARealRepository(t *testing.T) {
 		t.Fatalf("added line = %q", added)
 	}
 
-	blame, err := repo.Blame(ctx, "HEAD", "pay/client.go", 4, 4)
-	if err != nil {
-		t.Fatalf("Blame: %v", err)
-	}
-	if len(blame) != 1 {
-		t.Fatalf("blame = %+v", blame)
-	}
-	if blame[0].Line != 4 || blame[0].Author != "Ada" || blame[0].Summary != "fix: bound the payment call" {
-		t.Fatalf("blame line = %+v", blame[0])
-	}
-
 	files, err := repo.ListFiles(ctx, "HEAD")
 	if err != nil || len(files) != 1 || files[0] != "pay/client.go" {
 		t.Fatalf("ListFiles = %v, %v", files, err)

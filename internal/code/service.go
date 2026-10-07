@@ -272,29 +272,6 @@ func (s *Service) Symbols(ctx context.Context, id int64, file string) ([]Symbol,
 	return lookup.byFile[file], nil
 }
 
-// Routes returns the endpoint map.
-func (s *Service) Routes(ctx context.Context, id int64) ([]Route, error) {
-	repo, err := s.store.Repository(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	lookup, err := s.Lookup(ctx, repo)
-	if err != nil {
-		return nil, err
-	}
-	return lookup.Routes(), nil
-}
-
-// Findings reads static findings.
-func (s *Service) Findings(ctx context.Context, filter FindingFilter) ([]Finding, error) {
-	return s.store.ListFindings(ctx, filter)
-}
-
-// Hotspots reads the most recent scored window.
-func (s *Service) Hotspots(ctx context.Context, id int64, limit int) ([]Hotspot, error) {
-	return s.store.ListHotspots(ctx, id, limit)
-}
-
 // ScoreHotspots scores measured locations, enriches them with when the line
 // last changed, and stores the window.
 //
@@ -327,41 +304,6 @@ func (s *Service) ScoreHotspots(ctx context.Context, id int64, service string, f
 		return hotspots, err
 	}
 	return hotspots, nil
-}
-
-// Blame returns the provenance of a line range.
-func (s *Service) Blame(ctx context.Context, id int64, file string, start, end int) ([]BlameLine, error) {
-	repo, err := s.store.Repository(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	return s.git(repo).Blame(ctx, repo.IndexedCommit, file, start, end)
-}
-
-// Commits returns the history behind a file, or the repository when file is
-// empty.
-func (s *Service) Commits(ctx context.Context, id int64, file string, limit int) ([]Commit, error) {
-	repo, err := s.store.Repository(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	if limit <= 0 {
-		limit = 20
-	}
-	return s.git(repo).Log(ctx, LogOptions{Ref: repo.DefaultBranch, Path: file, Limit: limit, WithFiles: true})
-}
-
-// Diff returns the hunks between two refs.
-func (s *Service) Diff(ctx context.Context, id int64, from, to, file string) ([]Hunk, error) {
-	repo, err := s.store.Repository(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	var paths []string
-	if file != "" {
-		paths = []string{file}
-	}
-	return s.git(repo).Diff(ctx, from, to, paths...)
 }
 
 // CorrelateDeployment grades a deployment against an incident, fetching the
