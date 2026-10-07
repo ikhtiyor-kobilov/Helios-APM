@@ -236,7 +236,7 @@ To work on it:
 make console-deps   # once
 make serve-local &  # the API on :8080, against the containerised stores
 make console-dev    # Vite on :5173, proxying /api to it
-make console-check  # typecheck and unit tests
+make console-check  # typecheck, unused code (knip) and unit tests
 make console        # build the bundle into cmd/helios/webdist
 ```
 

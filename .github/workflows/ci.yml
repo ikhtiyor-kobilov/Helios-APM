@@ -27,6 +27,9 @@ jobs:
       - name: vet
         run: make vet
 
+      - name: dead code
+        run: make deadcode
+
       - name: unit tests
         run: make test
 

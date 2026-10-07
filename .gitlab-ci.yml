@@ -75,6 +75,7 @@ go:
   script:
     - make fmt-check
     - make vet
+    - make deadcode
     - make test
     - make build
 
