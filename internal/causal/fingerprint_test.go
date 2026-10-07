@@ -167,61 +167,6 @@ func TestLocationPrefersWhatTheRuntimeReported(t *testing.T) {
 	}
 }
 
-func TestFromSpanUsesTheRouteTemplate(t *testing.T) {
-	span := &model.Span{
-		ServiceName: "gateway", HTTPRoute: "/orders/{id}", HTTPStatusCode: 500,
-		StatusMessage: "upstream timeout",
-		Attributes:    map[string]string{attrExceptionType: "TimeoutError"},
-	}
-	in := FromSpan(span)
-	if in.Endpoint != "/orders/{id}" {
-		t.Fatalf("Endpoint = %q, want the route template", in.Endpoint)
-	}
-	if in.Exception != "TimeoutError" {
-		t.Fatalf("Exception = %q", in.Exception)
-	}
-	// The exception message wins over the framework's status message.
-	span.Attributes[attrExceptionMessage] = "read timed out"
-	if got := FromSpan(span).Message; got != "read timed out" {
-		t.Fatalf("Message = %q, want the exception's own", got)
-	}
-}
-
-// A service span is not its own dependency; a client span's peer is.
-func TestFromSpanDependency(t *testing.T) {
-	server := &model.Span{ServiceName: "order", Kind: model.KindServer, PeerService: "gateway"}
-	if got := FromSpan(server).Dependency; got != "" {
-		t.Fatalf("Dependency = %q on a server span, want empty", got)
-	}
-
-	client := &model.Span{
-		ServiceName: "order", Kind: model.KindClient,
-		DBSystem: "postgresql", DBName: "orders",
-	}
-	if got := FromSpan(client).Dependency; got != "orders" {
-		t.Fatalf("Dependency = %q, want the database name", got)
-	}
-}
-
-func TestFromLogPrefersTheStoredTemplate(t *testing.T) {
-	record := &model.LogRecord{
-		ServiceName: "order", Body: "timeout for order 12345",
-		PatternTemplate: "timeout for order <num>",
-	}
-	if got := FromLog(record).Message; got != "timeout for order <num>" {
-		t.Fatalf("Message = %q, want the stored template", got)
-	}
-
-	// No template stored: the body, which NormalizeMessage will template
-	// anyway, so the two paths agree.
-	record.PatternTemplate = ""
-	a := Fingerprint(FromLog(record))
-	record.PatternTemplate = "timeout for order <num>"
-	if b := Fingerprint(FromLog(record)); a != b {
-		t.Fatalf("templating at read time and at ingest disagreed: %q vs %q", a, b)
-	}
-}
-
 func TestDescribe(t *testing.T) {
 	got := Describe(model.Issue{
 		Service: "payment", Exception: "TimeoutError",

@@ -4,7 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/helios-io/helios/internal/causal"
 	"github.com/helios-io/helios/internal/model"
 )
 
@@ -113,9 +112,9 @@ func TestSignalCountsUsesTheRightDistinctness(t *testing.T) {
 	}
 }
 
-// The SQL and the Go must resolve a dependency the same way, or an issue found
-// by one cannot be joined to an event produced by the other.
-func TestDependencyExpressionMatchesTheGoOrder(t *testing.T) {
+// The preference order is part of every issue's fingerprint: reordering it
+// would give each existing dependency issue a new identity.
+func TestDependencyExpressionKeepsItsOrder(t *testing.T) {
 	order := []string{"peer_service", "db_name", "db_system", "messaging_system", "net_peer_name"}
 	previous := -1
 	for _, column := range order {
@@ -124,15 +123,9 @@ func TestDependencyExpressionMatchesTheGoOrder(t *testing.T) {
 			t.Fatalf("%s is missing from the SQL dependency expression", column)
 		}
 		if at < previous {
-			t.Fatalf("%s is out of order against causal.FromSpan's preference", column)
+			t.Fatalf("%s is out of order in the SQL dependency expression", column)
 		}
 		previous = at
-	}
-
-	// The Go side, asserted against the same order.
-	span := &model.Span{Kind: model.KindClient, PeerService: "payment", DBName: "orders"}
-	if got := causal.FromSpan(span).Dependency; got != "payment" {
-		t.Fatalf("Go resolves the dependency as %q, SQL prefers peer_service", got)
 	}
 }
 

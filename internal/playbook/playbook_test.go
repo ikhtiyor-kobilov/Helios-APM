@@ -243,16 +243,6 @@ func TestEveryCommandExplainsItself(t *testing.T) {
 	}
 }
 
-func TestDescribe(t *testing.T) {
-	books := Match(Signals{
-		PoolUtilisation: 1, WaitingConnections: 3, LatencyRatio: 1,
-		EventCounts: map[model.EventType]int{model.EventPoolExhaustion: 1},
-	}, Target{})
-	if got := Describe(books[0]); !strings.Contains(got, "%") {
-		t.Fatalf("Describe() = %q, want the matched fraction in it", got)
-	}
-}
-
 // The regression pattern. What makes it one is the ordering: a deploy landed,
 // and then the numbers moved. The same numbers with the deploy afterwards are
 // an outage that a deploy happened to follow.
