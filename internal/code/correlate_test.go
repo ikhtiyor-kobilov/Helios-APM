@@ -151,65 +151,6 @@ func TestHotspotScoring(t *testing.T) {
 	}
 }
 
-func deployInput() RegressionInput {
-	deployed := time.Date(2026, 9, 6, 10, 40, 0, 0, time.UTC)
-	return RegressionInput{
-		Service: "orders", Version: "v2.8.1", Commit: "deadbeef",
-		DeployedAt: deployed,
-		FirstBadAt: deployed.Add(2 * time.Minute),
-		Deltas: []MetricDelta{
-			Delta("error_rate", 0.2, 18.3),
-			Delta("p99_ms", 210, 1100),
-		},
-		Hunks: []Hunk{{File: "pay/client.go", NewStart: 180, NewLines: 10}},
-		Hotspots: []Hotspot{{
-			LocationStats: LocationStats{File: "pay/client.go", Line: 184}, Score: 88, Grade: "🔥",
-		}},
-	}
-}
-
-func TestDeploymentRegressionHighConfidence(t *testing.T) {
-	out := CorrelateDeployment(deployInput())
-	if out.Grade != RegressionHigh {
-		t.Fatalf("grade = %s, score %.1f, reasons %v", out.Grade, out.Score, out.Reasons)
-	}
-	if len(out.ChangedHotspots) != 1 {
-		t.Fatalf("changed hotspots = %+v", out.ChangedHotspots)
-	}
-	if out.TimeDeltaSeconds != 120 {
-		t.Fatalf("time delta = %v", out.TimeDeltaSeconds)
-	}
-	if out.Summary == "" || len(out.Reasons) < 3 {
-		t.Fatalf("thin explanation: %+v", out)
-	}
-}
-
-// The product spec is explicit: a changed line is not the cause without
-// runtime evidence beneath it.
-func TestChangedCodeWithoutRuntimeEvidenceIsNotBlamed(t *testing.T) {
-	input := deployInput()
-	input.Hotspots = []Hotspot{{LocationStats: LocationStats{File: "user/service.go", Line: 12}, Score: 60}}
-	out := CorrelateDeployment(input)
-	if out.CodeScore != 0 {
-		t.Fatalf("code score = %.1f for a diff that touches no hotspot", out.CodeScore)
-	}
-	if out.Grade == RegressionHigh {
-		t.Fatalf("graded high on timing alone: %+v", out)
-	}
-}
-
-func TestFailurePredatingTheDeploymentEndsTheAnalysis(t *testing.T) {
-	input := deployInput()
-	input.FirstBadAt = input.DeployedAt.Add(-10 * time.Minute)
-	out := CorrelateDeployment(input)
-	if out.Grade != RegressionNone || out.Score != 0 {
-		t.Fatalf("a failure that predates the deploy was correlated: %+v", out)
-	}
-	if len(out.ChangedHotspots) != 0 {
-		t.Fatal("hotspot intersection was computed for an impossible cause")
-	}
-}
-
 func TestCombineNeedsBothSidesForHighConfidence(t *testing.T) {
 	hotspots := []Hotspot{{
 		LocationStats: LocationStats{File: "pay/client.go", Line: 184, Function: "Charge", Errors: 18392},

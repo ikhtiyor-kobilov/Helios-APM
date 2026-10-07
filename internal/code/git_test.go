@@ -86,7 +86,7 @@ func TestGitCLIAgainstARealRepository(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ChangedFiles: %v", err)
 	}
-	if len(changed) != 1 || !changed[0].Touches("pay/client.go") {
+	if len(changed) != 1 || changed[0].Path != "pay/client.go" {
 		t.Fatalf("changed = %+v", changed)
 	}
 
