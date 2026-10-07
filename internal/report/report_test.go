@@ -10,7 +10,6 @@ import (
 	"github.com/helios-io/helios/internal/model"
 	"github.com/helios-io/helios/internal/notify"
 	"github.com/helios-io/helios/internal/report"
-	"github.com/helios-io/helios/internal/synthetic"
 )
 
 var end = time.Date(2026, 9, 28, 9, 0, 0, 0, time.UTC) // a Monday
@@ -41,12 +40,6 @@ func sources() report.Sources {
 				{ID: 3, Title: "last month", Severity: incident.SeverityCritical, StartedAt: end.Add(-30 * 24 * time.Hour)},
 			}, nil
 		},
-		Synthetics: func(context.Context) ([]synthetic.Check, error) {
-			return []synthetic.Check{
-				{Name: "shop up", URL: "https://shop.example.com", Enabled: true, Last: &synthetic.Result{OK: false, Error: "got 503"}},
-				{Name: "api up", URL: "https://api.example.com", Enabled: true, Last: &synthetic.Result{OK: true}},
-			}, nil
-		},
 	}
 }
 
@@ -68,12 +61,9 @@ func TestBuildSaysWhatGotWorseAndWhatBroke(t *testing.T) {
 	if inc.Worst[0].ID != 1 {
 		t.Errorf("the critical incident is not first: %+v", inc.Worst)
 	}
-	if len(r.Down) != 1 || r.Down[0].Name != "shop up" {
-		t.Fatalf("down = %+v", r.Down)
-	}
 
 	text := r.Text()
-	for _, want := range []string{"checkout — failing", "2 opened, 1 resolved, 1 still open", "resolved in 30 min on average", "shop up", "got 503"} {
+	for _, want := range []string{"checkout — failing", "2 opened, 1 resolved, 1 still open", "resolved in 30 min on average"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the text is missing %q:\n%s", want, text)
 		}

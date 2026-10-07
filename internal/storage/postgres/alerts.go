@@ -614,6 +614,15 @@ func (s *AlertStore) EvaluatorLock() *AdvisoryLock {
 	return NewAdvisoryLock(s.client, EvaluatorLockKey)
 }
 
+// ReportLockKey is the weekly report's lock: one replica sends it.
+const ReportLockKey int64 = 0x48454C494F5304
+
+// ReportLock is the lock the weekly report runner should hold. It hangs off
+// this store because the report needs the alert store's channels anyway.
+func (s *AlertStore) ReportLock() *AdvisoryLock {
+	return NewAdvisoryLock(s.client, ReportLockKey)
+}
+
 // Acquire takes the lock, or reports that somebody else holds it. Calling it
 // while already holding it verifies the connection is still alive, so a process
 // that lost its connection stops evaluating instead of assuming.

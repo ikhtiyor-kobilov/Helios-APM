@@ -34,7 +34,6 @@ import (
 	"github.com/helios-io/helios/internal/storage/clickhouse"
 	"github.com/helios-io/helios/internal/storage/migrate"
 	"github.com/helios-io/helios/internal/storage/postgres"
-	"github.com/helios-io/helios/internal/synthetic"
 	"github.com/helios-io/helios/internal/telemetry"
 )
 
@@ -195,9 +194,6 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		// And phase 17's dashboards, for the same reason: a dashboard that
 		// cannot be stored is worse than one that was never offered.
 		dashboards *postgres.DashboardStore
-		// Synthetic checks need somewhere to keep their definitions; without
-		// the control plane there are none to run.
-		syntheticStore *postgres.SyntheticStore
 	)
 	if pgClient, err := postgres.Connect(connectCtx, cfg.Postgres); err != nil {
 		if cfg.Auth.Enabled {
@@ -244,7 +240,6 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		codeIntel = codeService.WithQueue(indexPool)
 		views = postgres.NewViewStore(pgClient)
 		dashboards = postgres.NewDashboardStore(pgClient)
-		syntheticStore = postgres.NewSyntheticStore(pgClient)
 		sloStore = postgres.NewSLOStore(pgClient)
 		sloObjectives = sloStore
 
@@ -352,27 +347,11 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		metricStore = queries
 	}
 
-	// The synthetic runner writes its runs as spans straight into the span
-	// store: this process already holds a ClickHouse connection, and routing
-	// them through the collector would need an ingest key minted for itself.
-	var syntheticRunner *synthetic.Runner
-	if syntheticStore != nil {
-		syntheticRunner = synthetic.NewRunner(synthetic.RunnerOptions{
-			Store:  syntheticStore,
-			Spans:  clickhouse.NewSpanWriter(chClient),
-			Lock:   syntheticStore.RunnerLock(),
-			Logger: logger,
-		})
-	}
-
 	// The weekly report reads whatever this instance has: the span store
-	// always, incidents and synthetic checks when the control plane is up.
+	// always, incidents when the control plane is up.
 	reportSources := &report.Sources{Services: queries.Services}
 	if incidentStore != nil {
 		reportSources.Incidents = incidentStore.Incidents
-	}
-	if syntheticStore != nil {
-		reportSources.Synthetics = syntheticStore.Checks
 	}
 	reportZone, err := time.LoadLocation(cfg.Report.Timezone)
 	if err != nil {
@@ -383,7 +362,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		return fmt.Errorf("HELIOS_REPORT_SCHEDULE: %w", err)
 	}
 	var reportRunner *report.Runner
-	if alertStore != nil && dispatcher != nil && syntheticStore != nil {
+	if alertStore != nil && dispatcher != nil {
 		settingsStore, _ := settings.(*postgres.SettingsStore)
 		reportRunner = report.NewRunner(report.RunnerOptions{
 			Sources:      *reportSources,
@@ -391,7 +370,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 			ChannelNames: cfg.Report.Channels,
 			Channels:     alertStore,
 			Dispatch:     dispatcher,
-			Lock:         syntheticStore.ReportLock(),
+			Lock:         alertStore.ReportLock(),
 			Logger:       logger,
 			ConsoleURL: func(ctx context.Context) string {
 				if settingsStore == nil {
@@ -414,15 +393,12 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		CORSOrigins: cfg.API.CORSOrigins,
 
 		TrustedProxies: cfg.API.TrustedProxies,
-		RUM:            queries,
 		ReportSources:  reportSources,
 		ReportSender:   reportSenderOrNil(reportRunner),
 		Business:       queries,
 
 		BusinessValueAttributes: cfg.Business.ValueAttributes,
 		BusinessUserAttributes:  cfg.Business.UserAttributes,
-		Synthetics:              syntheticChecks(syntheticStore),
-		SyntheticRunner:         syntheticRunnerOrNil(syntheticRunner),
 		Actions: &action.Dispatcher{
 			URL:    cfg.Actions.WebhookURL,
 			Secret: cfg.Actions.WebhookSecret,
@@ -529,9 +505,6 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 
 	if investigationWorker != nil {
 		go investigationWorker.Run(ctx)
-	}
-	if syntheticRunner != nil {
-		go syntheticRunner.Run(ctx)
 	}
 	if reportRunner != nil {
 		go reportRunner.Run(ctx)
@@ -847,22 +820,6 @@ func viewStore(store *postgres.ViewStore) api.Views {
 		return nil
 	}
 	return store
-}
-
-// syntheticChecks and syntheticRunnerOrNil turn a typed nil into a nil
-// interface, so the API leaves the routes out rather than serving them broken.
-func syntheticChecks(store *postgres.SyntheticStore) api.Synthetics {
-	if store == nil {
-		return nil
-	}
-	return store
-}
-
-func syntheticRunnerOrNil(runner *synthetic.Runner) api.SyntheticRunner {
-	if runner == nil {
-		return nil
-	}
-	return runner
 }
 
 func reportSenderOrNil(runner *report.Runner) api.ReportSender {
