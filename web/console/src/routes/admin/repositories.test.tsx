@@ -53,7 +53,7 @@ const REPO = {
   default_branch: 'main',
   local_path: '/srv/repos/orders',
   services: ['orders-api'],
-  status: 'ready',
+  indexing_status: 'ready',
   indexed_commit: 'abc123def456',
 }
 
@@ -80,7 +80,7 @@ describe('repositories', () => {
   it('never sends a credential, only the name of one', async () => {
     stub([
       { match: '/repositories', method: 'GET', body: { repositories: [] } },
-      { match: '/repositories', method: 'POST', body: { ...REPO, id: 2, status: 'pending' } },
+      { match: '/repositories', method: 'POST', body: { ...REPO, id: 2, indexing_status: 'pending' } },
     ])
     renderPage()
 
@@ -135,7 +135,7 @@ describe('repositories', () => {
         status: 'queued', repository_id: 1,
       } },
       { match: '/repositories', method: 'GET', body: {
-        repositories: [{ ...REPO, status: 'indexing' }],
+        repositories: [{ ...REPO, indexing_status: 'indexing' }],
       } },
     ])
     renderPage()
@@ -153,7 +153,7 @@ describe('repositories', () => {
   it('says a repository has never been indexed rather than showing nothing', async () => {
     stub([
       { match: '/repositories', method: 'GET', body: {
-        repositories: [{ ...REPO, status: 'pending', indexed_commit: '' }],
+        repositories: [{ ...REPO, indexing_status: 'pending', indexed_commit: '' }],
       } },
     ])
     renderPage()

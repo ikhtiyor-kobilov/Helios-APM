@@ -183,9 +183,8 @@ export function sourceLink(
     case 'github':
       return `${base}/blob/${commit}/${location.file}${line ? `#L${line}` : ''}`
     case 'gitlab':
+    case 'gitlab_self_managed':
       return `${base}/-/blob/${commit}/${location.file}${line ? `#L${line}` : ''}`
-    case 'bitbucket':
-      return `${base}/src/${commit}/${location.file}${line ? `#lines-${line}` : ''}`
     default:
       return null
   }

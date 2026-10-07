@@ -1,14 +1,17 @@
 import { useMemo, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 
-import { getChanges } from '../lib/api'
-import type { ChangeEvent, ChangesResponse } from '../lib/api'
+import { getChanges, getRepositories } from '../lib/api'
+import type { ChangeEvent, ChangesResponse, Repository } from '../lib/api'
 import { ApiError } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useI18n, useT } from '../i18n/I18nProvider'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { formatClock, formatRelative } from '../lib/format'
+import { Commits } from '../changes/Commits'
+import { CommitDiff } from '../changes/CommitDiff'
+import './logs.css'
 import './changes.css'
 
 /*
@@ -38,6 +41,21 @@ export function Changes() {
 
   const service = params.get('service') ?? ''
   const kind = params.get('kind') ?? ''
+  const view = params.get('view') === 'commits' ? 'commits' : 'timeline'
+
+  // The connected repositories, for the commits view and for turning a
+  // deploy's commit SHA into its diff. A 404 is an instance with no code
+  // intelligence, which simply has no commits view to offer.
+  const repos = useResource<{ repositories: Repository[] | null }>(
+    (signal) =>
+      getRepositories(signal).catch((failure: unknown) => {
+        if (failure instanceof ApiError && failure.status === 404) return { repositories: null }
+        throw failure
+      }),
+    [],
+  )
+  const repositories = repos.data ? (repos.data.repositories ?? []) : null
+  const repoFor = (name: string) => (repositories ?? []).find((repo) => (repo.services ?? []).includes(name))
 
   const timeline = useResource<ChangesResponse>(
     (signal) =>
@@ -100,6 +118,38 @@ export function Changes() {
         }
       />
 
+      <div className="log-tabs" role="tablist">
+        <button
+          role="tab"
+          type="button"
+          aria-selected={view === 'timeline'}
+          className={view === 'timeline' ? 'log-tab log-tab-active' : 'log-tab'}
+          onClick={() => setFilter('view', '')}
+        >
+          {t('changes.view.timeline')}
+        </button>
+        <button
+          role="tab"
+          type="button"
+          aria-selected={view === 'commits'}
+          className={view === 'commits' ? 'log-tab log-tab-active' : 'log-tab'}
+          onClick={() => setFilter('view', 'commits')}
+        >
+          {t('changes.view.commits')}
+          {repositories && repositories.length > 0 && <span className="changes-tab-count">{repositories.length}</span>}
+        </button>
+      </div>
+
+      {view === 'commits' ? (
+        repos.error ? (
+          <ErrorState error={repos.error} onRetry={repos.reload} />
+        ) : repos.data && repos.data.repositories === null ? (
+          <EmptyState title={t('commits.unavailable.title')} hint={t('commits.unavailable.hint')} />
+        ) : (
+          <Commits service={service} repositories={repositories} onRepositoriesChanged={repos.reload} />
+        )
+      ) : (
+      <>
       {/* A row of eight buttons, not a panel containing a row of eight
           buttons: this page is a filter and a list, and wrapping one control
           in its own titled card made a screen with nothing on it look like two
@@ -148,7 +198,12 @@ export function Changes() {
                 <h3 className="timeline-date">{dayHeading(t, day.label)}</h3>
                 <ol className="timeline-events">
                   {day.changes.map((change) => (
-                    <ChangeRow key={change.id} change={change} search={search} />
+                    <ChangeRow
+                      key={change.id}
+                      change={change}
+                      search={search}
+                      repository={repoFor(change.service)}
+                    />
                   ))}
                 </ol>
               </li>
@@ -156,11 +211,21 @@ export function Changes() {
           </ol>
         )}
       </Panel>
+      </>
+      )}
     </>
   )
 }
 
-function ChangeRow({ change, search }: { change: ChangeEvent; search: string }) {
+function ChangeRow({
+  change,
+  search,
+  repository,
+}: {
+  change: ChangeEvent
+  search: string
+  repository?: Repository | undefined
+}) {
   const [open, setOpen] = useState(false)
   const t = useT()
   const detail = [
@@ -221,6 +286,7 @@ function ChangeRow({ change, search }: { change: ChangeEvent; search: string }) 
                     {t('changes.commit', { sha: change.commit_sha.slice(0, 12) })}
                   </p>
                 )}
+                {change.commit_sha && repository && <CommitDiff repositoryId={repository.id} sha={change.commit_sha} />}
                 {hasLinks(change) && (
                   <ul className="timeline-links">
                     {Object.entries(change.links ?? {}).map(([label, href]) => (

@@ -10,6 +10,7 @@ import (
 
 	"github.com/helios-io/helios/internal/auth"
 	"github.com/helios-io/helios/internal/code"
+	"github.com/helios-io/helios/internal/scm"
 	"github.com/helios-io/helios/internal/storage/postgres"
 )
 
@@ -36,6 +37,12 @@ func (s *Server) codeRoutes(mux *http.ServeMux) {
 	s.route(mux, http.MethodDelete, "/api/v1/repositories/{id}", auth.PermServicesWrite, s.handleDeleteRepository)
 	s.route(mux, http.MethodPost, "/api/v1/repositories/{id}/index", auth.PermServicesWrite, s.handleIndexRepository)
 	s.route(mux, http.MethodGet, "/api/v1/repositories/{id}/symbols", auth.PermTelemetryRead, s.handleRepositorySymbols)
+
+	// The commit log, read from the provider's API for a hosted repository
+	// and from the working tree for a local one.
+	s.route(mux, http.MethodGet, "/api/v1/repositories/{id}/commits", auth.PermTelemetryRead, s.handleRepositoryCommits)
+	s.route(mux, http.MethodGet, "/api/v1/repositories/{id}/commits/{sha}", auth.PermTelemetryRead, s.handleRepositoryCommit)
+	s.route(mux, http.MethodGet, "/api/v1/commits", auth.PermTelemetryRead, s.handleCommits)
 
 	// A locate is a POST because it carries a stack trace, which does not fit
 	// in a query string, not because it changes anything.
@@ -111,9 +118,31 @@ func (s *Server) handleCreateRepository(w http.ResponseWriter, r *http.Request) 
 	if err := json.Unmarshal(body, &repo); err != nil {
 		return badRequest("decode body: %v", err)
 	}
+	// The token is the one field Repository refuses to decode, so it can
+	// never be echoed back by accident; it is read here, on the way in only.
+	var secret struct {
+		AccessToken string `json:"access_token"`
+	}
+	_ = json.Unmarshal(body, &secret)
+	repo.AccessToken = secret.AccessToken
 	// The id and every indexing field are server-owned. Accepting them would
 	// let a caller declare a repository "ready" at a commit nothing parsed.
 	repo.ID, repo.Status, repo.IndexedCommit, repo.LastError = 0, "", "", ""
+
+	// A hosted repository is checked before it is stored: a typo in the URL
+	// or a token without read access is said now, on the form, rather than
+	// later as an empty timeline nobody can explain.
+	repo = repo.Normalize()
+	if err := repo.Validate(); err != nil {
+		return badRequest("%v", err)
+	}
+	// Only a repository linked by URL alone: one with a clone is read through
+	// git, and the provider is only where its links point.
+	if repo.Provider.Hosted() && repo.LocalPath == "" && r.URL.Query().Get("verify") != "false" {
+		if _, err := s.repositoryCommits(r.Context(), repo, scm.ListOptions{Limit: 1}); err != nil {
+			return badRequest("the repository could not be read: %v", err)
+		}
+	}
 	created, err := s.codeIntel.CreateRepository(r.Context(), repo)
 	if err != nil {
 		return badRequest("%v", err)

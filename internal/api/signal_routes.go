@@ -42,6 +42,9 @@ func (s *Server) signalRoutes(mux *http.ServeMux) {
 		s.route(mux, http.MethodGet, "/api/v1/logs/volume", auth.PermTelemetryRead, s.handleLogVolume)
 		s.route(mux, http.MethodGet, "/api/v1/logs/patterns", auth.PermTelemetryRead, s.handleLogPatterns)
 		s.route(mux, http.MethodGet, "/api/v1/logs/tail", auth.PermTelemetryRead, s.handleLogTail)
+		// A POST because it carries the line itself, stack trace and all,
+		// not because it changes anything.
+		s.route(mux, http.MethodPost, "/api/v1/logs/root-cause", auth.PermTelemetryRead, s.handleLogRootCause)
 	}
 	if s.metrics != nil {
 		s.route(mux, http.MethodGet, "/api/v1/metrics/names", auth.PermTelemetryRead, s.handleMetricNames)

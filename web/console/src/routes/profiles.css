@@ -63,3 +63,76 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* --- connecting a profiler ------------------------------------------------- */
+
+.profile-setup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin-top: var(--sp-4);
+}
+
+.profile-setup-compact {
+  margin-top: var(--sp-3);
+}
+
+.profile-setup-lead {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: 13px;
+}
+
+.profile-setup-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}
+
+.profile-setup-code {
+  position: relative;
+}
+
+.profile-setup-code pre {
+  margin: 0;
+  padding: var(--sp-3) var(--sp-4);
+  padding-right: 110px;
+  background: var(--bg-void);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-x: auto;
+}
+
+.profile-setup-code .button {
+  position: absolute;
+  top: var(--sp-2);
+  right: var(--sp-2);
+  font-size: 12px;
+  padding: 3px 10px;
+}
+
+.profile-setup-notes {
+  margin: 0;
+  padding-left: var(--sp-5);
+  color: var(--fg-faint);
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.profile-connect {
+  margin-top: var(--sp-4);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--bg-panel);
+}
+
+.profile-connect summary {
+  cursor: pointer;
+  color: var(--fg-muted);
+  font-size: 13px;
+}

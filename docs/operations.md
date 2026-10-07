@@ -43,6 +43,7 @@ The values that matter most on a small host:
 | `*_HEALTHCHECK_INTERVAL` | Each check is a `docker exec`: a new process and a new namespace. Six containers on a five-second rhythm is a permanent background load. |
 | `HELIOS_API_CORS_ORIGINS` | `*` echoes every `Origin`. Convenient on a host whose address changes; set real origins when there is a stable name. |
 | `HELIOS_PPROF_ADDR` | Empty turns profiling off, which is the default. See below. |
+| `HELIOS_SELF_PROFILE_INTERVAL` | How often the API profiles itself into its own profile store (a 10 s CPU profile, then heap and goroutine). `0` turns it off; the default is `1m`. |
 
 ### What one wrong number does
 

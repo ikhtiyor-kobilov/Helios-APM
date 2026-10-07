@@ -5,6 +5,9 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/helios-io/helios/internal/auth"
@@ -40,6 +43,11 @@ func (s *Server) analysisRoutes(mux *http.ServeMux) {
 	}
 	if s.profileWriter != nil {
 		s.route(mux, http.MethodPost, "/api/v1/ingest/profiles", auth.PermIngestWrite, s.handleIngestProfile)
+		// Pyroscope's push protocol. Its SDKs append "/ingest" to the server
+		// address they are given, so an application points its Pyroscope
+		// client at ".../api/v1/ingest/pyroscope" and sends its API key as
+		// the auth token — no agent, no sidecar.
+		s.route(mux, http.MethodPost, "/api/v1/ingest/pyroscope/ingest", auth.PermIngestWrite, s.handlePyroscopeIngest)
 	}
 	if s.analysis != nil {
 		s.route(mux, http.MethodGet, "/api/v1/analysis/heatmap", auth.PermTelemetryRead, s.handleHeatmap)
@@ -190,6 +198,172 @@ func (s *Server) handleIngestProfile(w http.ResponseWriter, r *http.Request) err
 		"sample_types": types,
 	})
 	return nil
+}
+
+// handlePyroscopeIngest accepts an upload in Pyroscope's push protocol.
+//
+// The profile is either a pprof file — the body, or the "profile" part of a
+// multipart form, which is how the Go, Node and .NET clients send it — or
+// collapsed stacks with a count per line, which is how the Python and Ruby
+// clients send theirs.
+func (s *Server) handlePyroscopeIngest(w http.ResponseWriter, r *http.Request) error {
+	q := r.URL.Query()
+	service, profileType, labels := profile.PyroscopeName(q.Get("name"))
+	if service == "" {
+		return badRequest("name is required: Pyroscope sends it as app.type{labels}")
+	}
+	if err := requireServiceInScope(r, service); err != nil {
+		return err
+	}
+
+	body, err := pyroscopeBody(w, r)
+	if err != nil {
+		return err
+	}
+	if len(body) == 0 {
+		return badRequest("the upload carries no profile")
+	}
+
+	meta := profile.Meta{
+		Service:     service,
+		Version:     firstNonEmpty(labels["version"], labels["service_version"]),
+		Environment: firstNonEmpty(labels["env"], labels["environment"], labels["deployment.environment"]),
+		Type:        profileType,
+		Received:    profile.UnixOrNow(q.Get("until"), s.now()),
+	}
+
+	var samples []model.ProfileSample
+	format := strings.ToLower(q.Get("format"))
+	switch format {
+	case "", "pprof":
+		decoded, err := profile.Decode(body)
+		if err != nil {
+			if format == "" {
+				// An untyped upload that is not pprof is the collapsed
+				// format, which is what Pyroscope's default always was.
+				samples, err = pyroscopeFolded(body, meta, q)
+				if err != nil {
+					return badRequest("%s", err)
+				}
+				break
+			}
+			return badRequest("%s", err)
+		}
+		samples = profile.Flatten(decoded, meta)
+		// A client that sends one heap file per measurement names the
+		// measurement in the suffix; keeping the other three would count the
+		// same allocations four times.
+		if suffix := nameSuffix(q.Get("name")); suffix != "" {
+			kept := samples[:0]
+			matched := false
+			for _, sample := range samples {
+				if sample.SampleType == suffix {
+					kept, matched = append(kept, sample), true
+				}
+			}
+			if matched {
+				samples = kept
+			}
+		}
+	case "folded", "lines", "collapsed":
+		samples, err = pyroscopeFolded(body, meta, q)
+		if err != nil {
+			return badRequest("%s", err)
+		}
+	default:
+		return badRequest("format %q is not supported; send pprof or folded stacks", format)
+	}
+
+	for i := range samples {
+		if len(labels) == 0 {
+			break
+		}
+		merged := make(map[string]string, len(samples[i].Labels)+len(labels))
+		for k, v := range samples[i].Labels {
+			merged[k] = v
+		}
+		for k, v := range labels {
+			merged[k] = v
+		}
+		samples[i].Labels = merged
+	}
+
+	if len(samples) > 0 {
+		if err := s.profileWriter.WriteProfiles(r.Context(), samples); err != nil {
+			return err
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"service": service, "profile_type": profileType, "samples": len(samples),
+	})
+	return nil
+}
+
+// pyroscopeBody reads the profile out of a raw body or a multipart form.
+func pyroscopeBody(w http.ResponseWriter, r *http.Request) ([]byte, error) {
+	limited := http.MaxBytesReader(w, r.Body, maxProfileBody)
+	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+		r.Body = limited
+		if err := r.ParseMultipartForm(maxProfileBody); err != nil {
+			return nil, badRequest("multipart: %s", err)
+		}
+		file, _, err := r.FormFile("profile")
+		if err != nil {
+			return nil, badRequest("multipart: the form has no \"profile\" part")
+		}
+		defer file.Close()
+		return io.ReadAll(file)
+	}
+	body, err := io.ReadAll(limited)
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			return nil, badRequest("profile is larger than the %d byte limit", maxProfileBody)
+		}
+		return nil, badRequest("body: %s", err)
+	}
+	return body, nil
+}
+
+// pyroscopeFolded reads collapsed stacks. CPU counts are samples taken at
+// sampleRate Hz and are turned into nanoseconds, so a Python flamegraph and
+// a Go one are read on the same axis.
+func pyroscopeFolded(body []byte, meta profile.Meta, q url.Values) ([]model.ProfileSample, error) {
+	sampleType, unit := "samples", "count"
+	switch q.Get("units") {
+	case "objects":
+		sampleType, unit = "alloc_objects", "count"
+	case "bytes":
+		sampleType, unit = "alloc_space", "bytes"
+	case "goroutines":
+		sampleType, unit = "goroutine", "count"
+	}
+	samples, err := profile.ParseFolded(body, meta, sampleType, unit)
+	if err != nil {
+		return nil, err
+	}
+	if meta.Type == "cpu" && (q.Get("units") == "" || q.Get("units") == "samples") {
+		rate, _ := strconv.ParseInt(q.Get("sampleRate"), 10, 64)
+		if rate <= 0 {
+			rate = 100
+		}
+		step := int64(time.Second) / rate
+		for i := range samples {
+			samples[i].SampleType, samples[i].SampleUnit = "cpu", "nanoseconds"
+			samples[i].Value *= step
+		}
+	}
+	return samples, nil
+}
+
+func nameSuffix(name string) string {
+	if open := strings.IndexByte(name, '{'); open >= 0 {
+		name = name[:open]
+	}
+	if dot := strings.LastIndexByte(name, '.'); dot > 0 {
+		return name[dot+1:]
+	}
+	return ""
 }
 
 // --- heatmap ----------------------------------------------------------------

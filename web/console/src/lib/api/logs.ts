@@ -1,6 +1,6 @@
-import { apiGet } from './client'
+import { apiGet, apiPost } from './client'
 import type { WindowParams } from './services'
-import type { TimeRangeJSON } from './types'
+import type { ChangeEvent, TimeRangeJSON } from './types'
 
 /* --- logs ----------------------------------------------------------------- */
 
@@ -93,4 +93,83 @@ export function getLogPatterns(
     params: { ...query },
     ...(signal ? { signal } : {}),
   })
+}
+
+/* --- root cause of one line ------------------------------------------------ */
+
+export interface StackFrame {
+  function?: string
+  file?: string
+  line?: number
+  /** False for a frame inside a runtime, a framework or a dependency. */
+  app: boolean
+}
+
+export interface OriginSpan {
+  span_id: string
+  service: string
+  operation: string
+  kind: string
+  start: string
+  duration_ns: number
+  status_message?: string
+  http_status_code?: number
+  db_system?: string
+  db_statement?: string
+  peer_service?: string
+  exception?: string
+  attributes?: Record<string, string> | null
+}
+
+export interface CodePointer extends StackFrame {
+  source: 'log' | 'span' | 'code_attrs'
+  repository?: string
+  links?: { file?: string; blame?: string; commit?: string; diff?: string }
+  guessed?: boolean
+}
+
+export type RootCauseKind = 'span' | 'frame' | 'change' | 'neighbour' | 'unknown'
+
+export interface LogRootCause {
+  verdict: {
+    kind: RootCauseKind
+    service: string
+    operation?: string
+    message?: string
+    confidence: 'low' | 'medium' | 'high'
+  }
+  origin?: OriginSpan
+  chain?: OriginSpan[] | null
+  trace_errors?: LogLine[] | null
+  frames?: StackFrame[] | null
+  code?: CodePointer
+  pattern?: {
+    first_seen?: string
+    is_new: boolean
+    total: number
+    step_seconds: number
+    points: LogVolumePoint[] | null
+  }
+  changes?: ChangeEvent[] | null
+  neighbours?: { service: string; count: number; first: string; sample: string; before: boolean }[] | null
+  missing?: Record<string, string> | null
+}
+
+/** Everything the stores know about where one line's failure started. A POST
+ *  because it carries the line, stack trace and all. */
+export function getLogRootCause(line: LogLine, signal?: AbortSignal): Promise<LogRootCause> {
+  return apiPost<LogRootCause>(
+    '/logs/root-cause',
+    {
+      timestamp: line.timestamp,
+      service: line.service,
+      environment: line.environment,
+      trace_id: line.trace_id,
+      span_id: line.span_id,
+      pattern_hash: line.pattern_hash,
+      body: line.body,
+      attributes: line.attributes ?? {},
+    },
+    signal ? { signal } : {},
+  )
 }

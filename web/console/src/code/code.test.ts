@@ -56,7 +56,7 @@ const repository: Repository = {
   default_branch: 'main',
   local_path: '/srv/repos/orders',
   services: ['orders-api'],
-  status: 'ready',
+  indexing_status: 'ready',
   indexed_commit: 'abc123',
 }
 
@@ -168,8 +168,8 @@ describe('sourceLink', () => {
     expect(sourceLink({ ...repository, provider: 'gitlab' }, { file: 'a.go', line: 2 })).toBe(
       'https://github.com/acme/orders/-/blob/abc123/a.go#L2',
     )
-    expect(sourceLink({ ...repository, provider: 'bitbucket' }, { file: 'a.go', line: 2 })).toBe(
-      'https://github.com/acme/orders/src/abc123/a.go#lines-2',
+    expect(sourceLink({ ...repository, provider: 'gitlab_self_managed' }, { file: 'a.go', line: 2 })).toBe(
+      'https://github.com/acme/orders/-/blob/abc123/a.go#L2',
     )
   })
 

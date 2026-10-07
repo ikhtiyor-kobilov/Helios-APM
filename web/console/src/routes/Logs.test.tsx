@@ -76,6 +76,17 @@ describe('Logs', () => {
   beforeEach(() => {
     stub([
       { match: '/logs/volume', body: { range: {}, step_seconds: 60, points: [] } },
+      {
+        match: '/logs/root-cause',
+        body: {
+          verdict: { kind: 'span', service: 'payments', operation: 'charge', message: 'card declined', confidence: 'high' },
+          chain: [
+            { span_id: '1', service: 'checkout', operation: 'POST /pay', kind: 'server', start: '', duration_ns: 1e6 },
+            { span_id: '2', service: 'payments', operation: 'charge', kind: 'server', start: '', duration_ns: 1e6, exception: 'card declined' },
+          ],
+          missing: { code: 'no stack trace or code location on the line or its trace' },
+        },
+      },
       { match: '/logs/patterns', body: { range: {}, patterns: [] } },
       { match: '/logs?', body: { range: {}, lines: [line('payment 42 declined', 'error')] } },
       { match: '/services', body: { range: {}, services: [{ name: 'checkout' }] } },
@@ -135,5 +146,19 @@ describe('Logs', () => {
     await userEvent.type(search, 'declined{Enter}')
 
     await waitFor(() => expect(urls.some((url) => url.includes('q=declined'))).toBe(true))
+  })
+
+  it('picks lines and asks where the first one started', async () => {
+    renderLogs()
+    await screen.findByText('payment 42 declined')
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select this line' }))
+    expect(screen.getByText('1 selected')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Find root cause' }))
+
+    expect(await screen.findByText('The failure started in payments › charge')).toBeInTheDocument()
+    expect(urls.some((url) => url.includes('/logs/root-cause'))).toBe(true)
+    expect(screen.getByText('no stack trace or code location on the line or its trace')).toBeInTheDocument()
   })
 })

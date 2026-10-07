@@ -6,7 +6,7 @@ import type { Camera, MapEdgeView } from './renderer'
 import { SETTLED_ENERGY } from './layout'
 import { edgeEndpoints, edgeWidthFor, hitCard } from './scene'
 import type { MapModel } from './scene'
-import { cardPalette, drawBadges, drawNodeCard, nodeDetail } from './nodeArt'
+import { cardPalette, drawBadges, drawEdgeLabel, drawNodeCard, nodeDetail } from './nodeArt'
 import type { CardInk } from './nodeArt'
 import { mapKeyAction } from './keys'
 import { HEALTH_KEY } from '../lib/health'
@@ -234,7 +234,7 @@ export function ServiceMapCanvas({
           color,
           alpha: related ? 0.85 : 0.16,
         })
-        arrows.push({ ...ends, health, related })
+        arrows.push({ ...ends, health, related, rate: edge.calls_per_sec })
       }
 
       renderer.draw({
@@ -416,6 +416,8 @@ interface Arrow {
   by: number
   health: Health
   related: boolean
+  /** Calls per second along the edge, for its label. */
+  rate: number
 }
 
 function clamp(value: number, low: number, high: number): number {
@@ -476,6 +478,22 @@ function drawNodes(
 
   for (const arrow of arrows) {
     drawArrowhead(ctx, ink, arrow, toScreenX, toScreenY, camera.scale, onScreen)
+  }
+
+  // Edge throughput, under the cards so a label never covers a name. Only
+  // the related edges, and only once the map is zoomed in far enough for the
+  // cards to carry their own numbers: past that a field of labels is noise.
+  if (camera.scale >= 0.45) {
+    for (const arrow of arrows) {
+      if (!arrow.related || arrow.rate <= 0) continue
+      const ax = toScreenX(arrow.ax)
+      const ay = toScreenY(arrow.ay)
+      const bx = toScreenX(arrow.bx)
+      const by = toScreenY(arrow.by)
+      if (!onScreen((ax + bx) / 2, (ay + by) / 2, 40, 12)) continue
+      const color = arrow.health === 'ok' || arrow.health === 'idle' ? ink.line : ink.health[arrow.health]
+      drawEdgeLabel(ctx, ink, formatRate(arrow.rate), ax, ay, bx, by, color)
+    }
   }
 
   // Two passes rather than a sort: the order within each pass is model.order,
