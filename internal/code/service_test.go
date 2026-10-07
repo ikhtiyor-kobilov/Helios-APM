@@ -205,28 +205,3 @@ func TestServiceScoreHotspotsFillsInTheLastChangeFromGit(t *testing.T) {
 		t.Fatalf("the window was not stored: %+v", store.hotspots)
 	}
 }
-
-func TestServiceCorrelateDeploymentUsesStoredHotspots(t *testing.T) {
-	service, store, _ := newTestService(t)
-	ctx := context.Background()
-	store.hotspots = []Hotspot{{
-		LocationStats: LocationStats{File: "internal/pay/client.go", Line: 4}, Score: 90,
-	}}
-
-	deployed := time.Now().Add(-10 * time.Minute)
-	out, err := service.CorrelateDeployment(ctx, 1, RegressionInput{
-		Service: "orders-api", Version: "v2.8.1",
-		DeployedAt: deployed, FirstBadAt: deployed.Add(90 * time.Second),
-		Deltas: []MetricDelta{Delta("error_rate", 0.2, 18.3)},
-		Hunks:  []Hunk{{File: "internal/pay/client.go", NewStart: 1, NewLines: 20}},
-	})
-	if err != nil {
-		t.Fatalf("CorrelateDeployment: %v", err)
-	}
-	if out.Grade != RegressionHigh {
-		t.Fatalf("grade = %s (%.1f): %v", out.Grade, out.Score, out.Reasons)
-	}
-	if len(out.ChangedHotspots) != 1 {
-		t.Fatalf("the stored hotspots were not used: %+v", out)
-	}
-}

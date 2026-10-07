@@ -44,12 +44,6 @@ type FileChange struct {
 	Deleted int    `json:"deleted"`
 }
 
-// Touches reports whether the change covers a line, using the hunks when they
-// are known and the file identity otherwise.
-func (f FileChange) Touches(file string) bool {
-	return f.Path == file || f.OldPath == file
-}
-
 // Hunk is one contiguous change in a diff.
 type Hunk struct {
 	File     string     `json:"file"`

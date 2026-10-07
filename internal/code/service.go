@@ -306,34 +306,6 @@ func (s *Service) ScoreHotspots(ctx context.Context, id int64, service string, f
 	return hotspots, nil
 }
 
-// CorrelateDeployment grades a deployment against an incident, fetching the
-// diff behind the deployment's commit when one is available.
-func (s *Service) CorrelateDeployment(ctx context.Context, id int64, input RegressionInput) (Regression, error) {
-	repo, err := s.store.Repository(ctx, id)
-	if err != nil {
-		return Regression{}, err
-	}
-	if len(input.Hunks) == 0 && input.Commit != "" {
-		git := s.git(repo)
-		if hunks, err := git.Diff(ctx, input.Commit+"~1", input.Commit); err == nil {
-			input.Hunks = hunks
-		} else if commit, err := git.Show(ctx, input.Commit); err == nil {
-			// A first commit, a shallow clone or a squashed merge has no
-			// parent to diff against. File-level correlation is weaker, and
-			// the grading knows that.
-			input.Changed = commit.Files
-		}
-	}
-	if len(input.Hotspots) == 0 {
-		hotspots, err := s.store.ListHotspots(ctx, id, 200)
-		if err != nil {
-			return Regression{}, err
-		}
-		input.Hotspots = hotspots
-	}
-	return CorrelateDeployment(input), nil
-}
-
 // TimeoutBudgetMS is the timeout a service's own source configures for calls
 // of a kind, in milliseconds.
 //
