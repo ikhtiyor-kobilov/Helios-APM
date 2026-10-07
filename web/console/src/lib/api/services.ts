@@ -1,0 +1,178 @@
+import { apiGet, apiPost } from './client'
+import type {
+  ChangeEvent,
+  Health,
+  MetricKind,
+  RCAResult,
+  RED,
+  REDSeries,
+  ServiceDetail,
+  ServicesResponse,
+  TimeRangeJSON,
+  Topology,
+  Trace,
+  TracesResponse,
+} from './types'
+
+/* --- endpoints ------------------------------------------------------------ */
+
+export interface WindowParams {
+  from: string
+  to: string
+  env?: string
+}
+
+export function getHealth(signal?: AbortSignal): Promise<Health> {
+  return apiGet<Health>('/health', signal ? { signal } : {})
+}
+
+export function getServices(window: WindowParams, signal?: AbortSignal): Promise<ServicesResponse> {
+  return apiGet<ServicesResponse>('/services', { params: { ...window }, ...(signal ? { signal } : {}) })
+}
+
+export function getService(
+  name: string,
+  window: WindowParams,
+  signal?: AbortSignal,
+): Promise<ServiceDetail> {
+  return apiGet<ServiceDetail>(`/services/${encodeURIComponent(name)}`, {
+    params: { ...window },
+    ...(signal ? { signal } : {}),
+  })
+}
+
+export function getTopology(window: WindowParams, signal?: AbortSignal): Promise<Topology> {
+  return apiGet<Topology>('/topology', { params: { ...window }, ...(signal ? { signal } : {}) })
+}
+
+export interface TraceQuery extends WindowParams {
+  service?: string
+  operation?: string
+  status?: 'error' | 'ok' | ''
+  min_duration_ns?: number
+  limit?: number
+}
+
+export function getTraces(query: TraceQuery, signal?: AbortSignal): Promise<TracesResponse> {
+  return apiGet<TracesResponse>('/traces', { params: { ...query }, ...(signal ? { signal } : {}) })
+}
+
+export function getTrace(id: string, signal?: AbortSignal): Promise<Trace> {
+  return apiGet<Trace>(`/traces/${encodeURIComponent(id)}`, signal ? { signal } : {})
+}
+
+export interface REDQuery extends WindowParams {
+  /** Omitted is every service the caller may see, summed — which is the line
+   *  the service map draws under itself. "Is the whole system busier than it
+   *  was" is not a question about any one node. */
+  service?: string
+  operation?: string
+  /** Span kind the series covers. The API defaults to `server`: a service's own
+   *  throughput is what was asked of it, not what it asked of others. */
+  kind?: string
+  /** Bucket width, as a Go duration such as `30s`. */
+  step?: string
+}
+
+export function getRED(query: REDQuery, signal?: AbortSignal): Promise<REDSeries> {
+  return apiGet<REDSeries>('/metrics/red', { params: { ...query }, ...(signal ? { signal } : {}) })
+}
+
+/*
+ * One thing the system was asked to do, measured end to end.
+ *
+ * A transaction is the root operation of a trace, not an endpoint of a service:
+ * "POST /checkout" is what a customer did, and the twelve service calls under
+ * it are how it was done. No service rollup can say this — it measures each of
+ * the twelve separately, and none of them is the thing that either worked or
+ * did not.
+ */
+/** How a window of one transaction's calls was spent, graded against what that
+ *  transaction normally costs rather than against a fixed threshold: three
+ *  times its own baseline is slow, five very slow, ten stalled. The five counts
+ *  add up to `calls`. */
+export interface TransactionHealth {
+  normal: number
+  slow: number
+  very_slow: number
+  stalled: number
+  failed: number
+  /** What the thresholds were derived from: this transaction's median over the
+   *  week before the window. Shown, because "slow" means nothing without it. */
+  baseline_ns: number
+  slow_ns: number
+  very_slow_ns: number
+  stalled_ns: number
+  /** True when the baseline came from the window being graded — a transaction
+   *  first seen an hour ago is graded against itself, which can say how many
+   *  calls were slow but not that it has got slower. */
+  estimated?: boolean
+}
+
+export interface BusinessTransaction extends RED {
+  service: string
+  name: string
+  /** The services the traces under it touched, scoped to what the caller may
+   *  see. This is what makes it a path across the map rather than a table row. */
+  services?: string[]
+  /** Average spans in one of these. A checkout that became 40 spans overnight
+   *  is a fan-out regression no per-service number shows. */
+  spans_per_call?: number
+  health?: TransactionHealth
+  /** See TopologyNode.previous: absent is "not seen before", not "was fine". */
+  previous?: RED
+}
+
+export interface TransactionsResponse {
+  range: TimeRangeJSON
+  transactions: BusinessTransaction[]
+}
+
+export interface TransactionQuery extends WindowParams {
+  /** Narrows to the transactions one service is the entry point for. */
+  service?: string
+  limit?: number
+}
+
+export function getTransactions(
+  query: TransactionQuery,
+  signal?: AbortSignal,
+): Promise<TransactionsResponse> {
+  return apiGet<TransactionsResponse>('/transactions', {
+    params: { ...query },
+    ...(signal ? { signal } : {}),
+  })
+}
+
+export interface ChangesResponse {
+  range: TimeRangeJSON
+  changes: ChangeEvent[]
+}
+
+export interface ChangeQuery extends WindowParams {
+  service?: string
+  /** Comma-separated kinds, e.g. `deploy,rollback`. */
+  kind?: string
+  limit?: number
+}
+
+/** The deploy and config timeline. */
+export function getChanges(query: ChangeQuery, signal?: AbortSignal): Promise<ChangesResponse> {
+  return apiGet<ChangesResponse>('/changes', { params: { ...query }, ...(signal ? { signal } : {}) })
+}
+
+export interface RCAQuery extends WindowParams {
+  service: string
+  operation?: string
+  metric?: MetricKind
+  /** How far downstream a candidate may be. The API defaults to three hops. */
+  max_hops?: number
+  max_causes?: number
+  step_seconds?: number
+}
+
+/** Asks why one service's metric changed, and gets back a ranked list in which
+ *  every score carries the numbers behind it. */
+export function analyzeRootCause(query: RCAQuery, signal?: AbortSignal): Promise<RCAResult> {
+  return apiPost<RCAResult>('/rca', query, signal ? { signal } : {})
+}
