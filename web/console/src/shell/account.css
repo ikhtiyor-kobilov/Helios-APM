@@ -118,3 +118,14 @@
 .account-signout {
   justify-content: center;
 }
+
+.account-link {
+  font-size: var(--text-sm);
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.account-link:hover,
+.account-link:focus-visible {
+  text-decoration: underline;
+}

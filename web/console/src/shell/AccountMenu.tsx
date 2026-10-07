@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { Link } from 'react-router'
 
 import { useI18n } from '../i18n/I18nProvider'
 import { LOCALE_NAMES } from '../i18n/i18n'
@@ -151,6 +152,14 @@ export function AccountMenu({
               <span className="account-row-label">{t('account.build')}</span>
               <span className="num">{version}</span>
             </p>
+          )}
+
+          {signedIn && user?.kind === 'user' && (
+            /* A link rather than a button: the password and the sessions are
+               a page, and a page is something you can open in a new tab. */
+            <Link className="account-link" to="/account" onClick={() => setOpen(false)}>
+              {t('account.security')}
+            </Link>
           )}
 
           {signedIn && (

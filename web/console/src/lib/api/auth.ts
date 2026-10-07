@@ -1,5 +1,5 @@
 import { apiDelete, apiGet, apiPatch, apiPost } from './client'
-import type { AdminUser, Principal, Role } from './types'
+import type { AdminUser, Principal, Role, SessionSummary } from './types'
 
 /* --- identity endpoints --------------------------------------------------- */
 
@@ -13,6 +13,20 @@ export function login(email: string, password: string): Promise<Principal> {
 
 export function logout(): Promise<void> {
   return apiPost<void>('/auth/logout', {})
+}
+
+/** Changes the signed-in user's password. The server ends every other session
+ *  of theirs on success; this one stays. */
+export function changePassword(input: { current_password: string; new_password: string }): Promise<void> {
+  return apiPost<void>('/auth/password', input)
+}
+
+export function getSessions(signal?: AbortSignal): Promise<{ sessions: SessionSummary[] | null }> {
+  return apiGet<{ sessions: SessionSummary[] | null }>('/auth/sessions', signal ? { signal } : {})
+}
+
+export function revokeSession(id: number): Promise<void> {
+  return apiDelete<void>(`/auth/sessions/${id}`)
 }
 
 export function getUsers(signal?: AbortSignal): Promise<{ users: AdminUser[] }> {

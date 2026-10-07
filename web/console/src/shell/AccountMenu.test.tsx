@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router'
 
 import { AccountMenu } from './AccountMenu'
 import type { Principal } from '../lib/api'
@@ -14,7 +15,11 @@ const principal: Principal = {
 
 function renderMenu(overrides: Partial<Parameters<typeof AccountMenu>[0]> = {}) {
   const onSignOut = vi.fn()
-  render(<AccountMenu principal={principal} version="1.4.0" onSignOut={onSignOut} {...overrides} />)
+  render(
+    <MemoryRouter>
+      <AccountMenu principal={principal} version="1.4.0" onSignOut={onSignOut} {...overrides} />
+    </MemoryRouter>,
+  )
   return { onSignOut }
 }
 
@@ -51,6 +56,20 @@ describe('the account menu', () => {
     expect(screen.getByRole('combobox', { name: 'Language' })).toBeInTheDocument()
   })
 
+  it('leads to the password and the sessions, for a person but not a key', async () => {
+    const user = userEvent.setup()
+    renderMenu()
+    await user.click(screen.getByRole('button', { name: /oncall/i }))
+    expect(screen.getByRole('link', { name: 'Password and sessions' })).toHaveAttribute('href', '/account')
+  })
+
+  it('offers an API key no password page', async () => {
+    const user = userEvent.setup()
+    renderMenu({ principal: { ...principal, user: { ...principal.user, kind: 'api_key' } } })
+    await user.click(screen.getByRole('button', { name: /oncall/i }))
+    expect(screen.queryByRole('link', { name: 'Password and sessions' })).not.toBeInTheDocument()
+  })
+
   it('signs out', async () => {
     const user = userEvent.setup()
     const { onSignOut } = renderMenu()
@@ -72,10 +91,10 @@ describe('the account menu', () => {
   it('closes when something else is clicked', async () => {
     const user = userEvent.setup()
     render(
-      <>
+      <MemoryRouter>
         <AccountMenu principal={principal} version="1.4.0" onSignOut={() => {}} />
         <button type="button">elsewhere</button>
-      </>,
+      </MemoryRouter>,
     )
     await user.click(screen.getByRole('button', { name: /oncall/i }))
     await user.click(screen.getByRole('button', { name: 'elsewhere' }))

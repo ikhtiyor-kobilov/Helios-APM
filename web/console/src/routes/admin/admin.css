@@ -362,3 +362,11 @@
   color: var(--fg-faint);
   font-size: var(--text-xs);
 }
+
+/* The account page reuses this section's panels, two to a page, so each needs
+   a heading the admin screens get from their tab instead. */
+.account-page-heading {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+}
