@@ -44,8 +44,11 @@ describe('formatPercent', () => {
 describe('formatRate', () => {
   it('keeps sub-unit rates distinguishable from silence', () => {
     expect(formatRate(0)).toBe('0/s')
-    expect(formatRate(0.004)).toBe('<0.01/s')
-    expect(formatRate(0.42)).toBe('0.42/s')
+    expect(formatRate(0.004)).toBe('14/h')
+    expect(formatRate(0.0005)).toBe('1.8/h')
+    expect(formatRate(0.42)).toBe('25/min')
+    expect(formatRate(0.05)).toBe('3/min')
+    expect(formatRate(2.5)).toBe('2.50/s')
     expect(formatRate(41.6)).toBe('41.6/s')
   })
 })

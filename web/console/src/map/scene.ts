@@ -30,10 +30,10 @@ import type { Technology } from './technology'
  *  and a node nobody can read is worse than a node that understates its
  *  traffic. */
 const CARD = {
-  minWidth: 150,
-  maxWidth: 196,
-  minHeight: 58,
-  maxHeight: 70,
+  minWidth: 176,
+  maxWidth: 224,
+  minHeight: 64,
+  maxHeight: 76,
   /** Infrastructure sits a size below a service carrying the same traffic: a
    *  database is context for the call, not the thing being diagnosed. */
   infraScale: 0.86,

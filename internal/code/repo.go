@@ -96,6 +96,11 @@ type Repository struct {
 	// is stored is a name, which is useless on its own. Resolve() is the only
 	// path from the name to the value.
 	AuthSecretRef string `json:"auth_secret_ref,omitempty"`
+	// AccessToken is a provider token stored with the repository, for a
+	// private repository connected from the console. It is never serialised:
+	// the API decodes it from its own request type and answers with HasToken.
+	AccessToken string `json:"-"`
+	HasToken    bool   `json:"has_token"`
 
 	Status        IndexStatus `json:"indexing_status"`
 	IndexedCommit string      `json:"indexed_commit,omitempty"`
@@ -116,10 +121,13 @@ func (r Repository) Validate() error {
 	if !r.Provider.Valid() {
 		return fmt.Errorf("unknown provider %q", r.Provider)
 	}
-	if strings.TrimSpace(r.LocalPath) == "" {
+	// A hosted repository can be linked without a clone: its commits are read
+	// from the provider's API. Only indexing needs a working tree, and a
+	// local repository is nothing but one.
+	if strings.TrimSpace(r.LocalPath) == "" && !r.Provider.Hosted() {
 		return fmt.Errorf("local_path is required: the indexer parses a working tree")
 	}
-	if !path.IsAbs(r.LocalPath) {
+	if r.LocalPath != "" && !path.IsAbs(r.LocalPath) && !filepathIsAbs(r.LocalPath) {
 		return fmt.Errorf("local_path %q must be absolute", r.LocalPath)
 	}
 	if r.Provider.Hosted() {
@@ -173,6 +181,9 @@ func validSecretRef(ref string) bool {
 // It is deliberately the only accessor: the token exists as a local variable
 // inside a request that needs it and nowhere else in the process.
 func (r Repository) Token() (string, bool) {
+	if r.AccessToken != "" {
+		return r.AccessToken, true
+	}
 	if r.AuthSecretRef == "" {
 		return "", false
 	}
@@ -187,7 +198,19 @@ func (r Repository) Token() (string, bool) {
 func (r Repository) Normalize() Repository {
 	r.Name = strings.TrimSpace(r.Name)
 	r.URL = strings.TrimRight(strings.TrimSpace(r.URL), "/")
+	r.URL = strings.TrimSuffix(r.URL, ".git")
 	r.ProjectIdentifier = strings.Trim(strings.TrimSpace(r.ProjectIdentifier), "/")
+	// The project is the URL's path on both GitHub and GitLab, so a person
+	// who pasted the URL has already said it.
+	if r.ProjectIdentifier == "" && r.Provider.Hosted() {
+		if parsed, err := url.Parse(r.URL); err == nil {
+			r.ProjectIdentifier = strings.Trim(parsed.Path, "/")
+		}
+	}
+	if r.Name == "" && r.ProjectIdentifier != "" {
+		r.Name = r.ProjectIdentifier
+	}
+	r.AccessToken = strings.TrimSpace(r.AccessToken)
 	r.LocalPath = strings.TrimRight(strings.TrimSpace(r.LocalPath), "/")
 	if r.DefaultBranch == "" {
 		r.DefaultBranch = "main"
@@ -195,6 +218,7 @@ func (r Repository) Normalize() Repository {
 	if r.Status == "" {
 		r.Status = StatusPending
 	}
+	r.HasToken = r.AccessToken != ""
 	services := make([]string, 0, len(r.Services))
 	seen := map[string]struct{}{}
 	for _, service := range r.Services {
@@ -264,4 +288,10 @@ func (r Repository) LinksFor(ref, file string, line int, sha string) Links {
 		links.Diff = fmt.Sprintf("%s/commit/%s#%s", base, sha, file)
 	}
 	return links
+}
+
+// filepathIsAbs accepts a Windows path as absolute too, for an API run on a
+// developer's machine against a local clone.
+func filepathIsAbs(p string) bool {
+	return len(p) > 2 && p[1] == ':' && (p[2] == '\\' || p[2] == '/')
 }

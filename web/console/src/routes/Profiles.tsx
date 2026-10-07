@@ -7,6 +7,7 @@ import { useResource } from '../hooks/useResource'
 import { useT } from '../i18n/I18nProvider'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { FlameGraph } from '../profile/FlameGraph'
+import { ProfilingSetup } from '../profile/ProfilingSetup'
 import { buildFlameTree, formatProfileValue, shareOf, splitFrame, topFunctions } from '../profile/flame'
 import type { FunctionStat } from '../profile/flame'
 import { DataTable } from '../ui/DataTable'
@@ -267,10 +268,13 @@ export function Profiles() {
         ) : catalogue.loading ? (
           <Spinner label={t('profiles.loading')} />
         ) : summaries.length === 0 ? (
-          <EmptyState
-            title={t('profiles.empty.title')}
-            hint={t('profiles.empty.hint')}
-          />
+          <>
+            <EmptyState
+              title={t('profiles.empty.title')}
+              hint={t('profiles.empty.hint')}
+            />
+            <ProfilingSetup />
+          </>
         ) : (
           <div className="profile-controls">
             <SelectField
@@ -369,6 +373,11 @@ export function Profiles() {
               />
             )}
           </Panel>
+
+          <details className="profile-connect">
+            <summary>{t('profiles.setup.more')}</summary>
+            <ProfilingSetup compact />
+          </details>
         </>
       )}
     </div>

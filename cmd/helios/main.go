@@ -30,6 +30,7 @@ import (
 	"github.com/helios-io/helios/internal/investigate"
 	"github.com/helios-io/helios/internal/notify"
 	"github.com/helios-io/helios/internal/playbook"
+	"github.com/helios-io/helios/internal/profile"
 	"github.com/helios-io/helios/internal/report"
 	"github.com/helios-io/helios/internal/storage/clickhouse"
 	"github.com/helios-io/helios/internal/storage/migrate"
@@ -505,6 +506,20 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 
 	if investigationWorker != nil {
 		go investigationWorker.Run(ctx)
+	}
+	// The API profiles itself into its own store, so the profiling page has
+	// something true to show before any application sends a profile — and
+	// the process that answers every console request is the one most worth
+	// watching anyway. HELIOS_SELF_PROFILE_INTERVAL=0 turns it off.
+	if cfg.Profiling.SelfInterval > 0 {
+		go (&profile.SelfProfiler{
+			Writer:   clickhouse.NewProfileWriter(chClient),
+			Service:  cfg.Profiling.SelfService,
+			Version:  version,
+			Interval: cfg.Profiling.SelfInterval,
+			Duration: cfg.Profiling.SelfDuration,
+			Logger:   logger,
+		}).Run(ctx)
 	}
 	if reportRunner != nil {
 		go reportRunner.Run(ctx)

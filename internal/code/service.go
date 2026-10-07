@@ -69,10 +69,38 @@ type cachedLookup struct {
 func NewService(store Store) *Service {
 	return &Service{
 		store:  store,
-		git:    func(repo Repository) Git { return NewCLI(repo.LocalPath) },
+		git:    defaultGit,
 		rules:  DefaultRuleConfig(),
 		cached: map[int64]*cachedLookup{},
 	}
+}
+
+// defaultGit runs git in the repository's working tree. A repository linked
+// by URL alone has none, and running git with an empty directory would run
+// it wherever the API was started — in a container, HELIOS's own tree.
+func defaultGit(repo Repository) Git {
+	if repo.LocalPath == "" {
+		return noTree{}
+	}
+	return NewCLI(repo.LocalPath)
+}
+
+// ErrNoWorkingTree is what every git operation on a URL-only repository
+// returns.
+var ErrNoWorkingTree = errors.New("this repository is linked by URL only; set local_path to a clone to index it")
+
+type noTree struct{}
+
+func (noTree) Resolve(context.Context, string) (string, error)          { return "", ErrNoWorkingTree }
+func (noTree) Log(context.Context, LogOptions) ([]Commit, error)        { return nil, ErrNoWorkingTree }
+func (noTree) Show(context.Context, string) (Commit, error)             { return Commit{}, ErrNoWorkingTree }
+func (noTree) ListFiles(context.Context, string) ([]string, error)      { return nil, ErrNoWorkingTree }
+func (noTree) ReadFile(context.Context, string, string) ([]byte, error) { return nil, ErrNoWorkingTree }
+func (noTree) Diff(context.Context, string, string, ...string) ([]Hunk, error) {
+	return nil, ErrNoWorkingTree
+}
+func (noTree) ChangedFiles(context.Context, string, string) ([]FileChange, error) {
+	return nil, ErrNoWorkingTree
 }
 
 // WithGit replaces the Git factory. Used by tests and by any deployment that

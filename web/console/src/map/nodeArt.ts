@@ -213,12 +213,16 @@ export function drawNodeCard(ctx: CanvasRenderingContext2D, ink: CardInk, card: 
   // The three numbers. Drawn as one baseline with two separators rather than
   // as three columns: a column layout has to reserve width for the widest
   // possible value on every card, and most cards then look mostly empty.
-  const metricSize = Math.max(8.5, Math.min(11.5, h * 0.185))
+  // Throughput leads the line and is drawn brighter and heavier than the
+  // two beside it: it is the number a reader compares across cards, and at
+  // the old 8.5 px floor in the muted colour it was the one nobody could read.
+  const metricSize = Math.max(10.5, Math.min(13, h * 0.21))
   const metricY = top + h * 0.7
-  ctx.font = `${metricSize}px ${ink.mono}`
+  ctx.font = `600 ${metricSize}px ${ink.mono}`
 
   let cursor = textLeft
-  cursor = drawChip(ctx, card.metrics.rate, cursor, metricY, ink.fgMuted, textRight)
+  cursor = drawChip(ctx, card.metrics.rate, cursor, metricY, ink.fg, textRight)
+  ctx.font = `${metricSize}px ${ink.mono}`
   cursor = drawSeparator(ctx, ink, cursor, metricY, textRight)
   cursor = drawChip(
     ctx,
@@ -266,7 +270,50 @@ function drawSeparator(
   y: number,
   limit: number,
 ): number {
-  return drawChip(ctx, '  ·  ', x, y, ink.fgFaint, limit)
+  return drawChip(ctx, ' · ', x, y, ink.fgFaint, limit)
+}
+
+/**
+ * The throughput of one edge, written on the edge.
+ *
+ * A pill at the midpoint, drawn only where it can be read: a related edge,
+ * long enough on screen to hold its own label. Without it the only way to
+ * learn how much one service calls another was to open the panel, and edge
+ * width alone cannot say "3/min" from "40/s".
+ */
+export function drawEdgeLabel(
+  ctx: CanvasRenderingContext2D,
+  ink: CardInk,
+  text: string,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  color: string,
+): void {
+  const length = Math.hypot(bx - ax, by - ay)
+  ctx.save()
+  ctx.font = `600 11px ${ink.mono}`
+  const width = ctx.measureText(text).width + 10
+  if (length < width + 24) {
+    ctx.restore()
+    return
+  }
+  const x = (ax + bx) / 2
+  const y = (ay + by) / 2
+  roundRect(ctx, x - width / 2, y - 9, width, 18, 9)
+  ctx.fillStyle = ink.bg
+  ctx.globalAlpha = 0.92
+  ctx.fill()
+  ctx.globalAlpha = 1
+  ctx.strokeStyle = color
+  ctx.lineWidth = 1
+  ctx.stroke()
+  ctx.fillStyle = ink.fg
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(text, x, y + 0.5)
+  ctx.restore()
 }
 
 /*

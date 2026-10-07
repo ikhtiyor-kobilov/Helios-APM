@@ -51,7 +51,7 @@ const RESULT = {
     default_branch: 'main',
     local_path: '/srv/repos/orders',
     services: ['orders-api'],
-    status: 'ready',
+    indexing_status: 'ready',
     indexed_commit: 'abc123',
   },
   locations: [

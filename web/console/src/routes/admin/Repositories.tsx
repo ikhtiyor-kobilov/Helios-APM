@@ -19,11 +19,10 @@ import { SelectField } from '../../ui/Field'
 /*
  * The repositories a service is built from.
  *
- * There is no token field on this form, and there is none in the API either:
- * what is stored is the *name* of a secret the server resolves from its own
- * environment at use time. An admin screen that accepted a personal access
- * token would put one in a browser, in a request log and in a database dump,
- * and the platform has no need to hold one to do its job.
+ * There is no token field on this form: what it stores is the *name* of a
+ * secret the server resolves from its own environment at use time. A private
+ * repository connected only to read its commits can be given a read-only
+ * token on the Changes page instead, which stores it write-only.
  *
  * Indexing is a button rather than a schedule, but not a button that holds the
  * browser open: the server queues the run and this screen follows it through
@@ -36,7 +35,7 @@ import { SelectField } from '../../ui/Field'
  *  not look stuck. */
 const POLL_MS = 5000
 
-const PROVIDERS: RepositoryProvider[] = ['github', 'gitlab', 'bitbucket', 'local']
+const PROVIDERS: RepositoryProvider[] = ['github', 'gitlab', 'gitlab_self_managed', 'local']
 
 const EMPTY = {
   name: '',
@@ -78,7 +77,7 @@ export function Repositories() {
   // from the server rather than from what this screen last asked for, so a run
   // somebody else started is followed too.
   useEffect(() => {
-    if (!repositories.some((repo) => repo.status === 'indexing')) return
+    if (!repositories.some((repo) => repo.indexing_status === 'indexing')) return
     const timer = window.setTimeout(() => {
       void load()
     }, POLL_MS)
@@ -167,7 +166,7 @@ export function Repositories() {
               <div>
                 <div className="repos__name">
                   {repo.name}{' '}
-                  <span className={`repos__status repos__status--${repo.status}`}>{repo.status}</span>
+                  <span className={`repos__status repos__status--${repo.indexing_status}`}>{repo.indexing_status}</span>
                 </div>
                 <div className="repos__detail">
                   {repo.url} · {repo.default_branch} ·{' '}

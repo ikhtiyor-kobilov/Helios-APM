@@ -26,7 +26,7 @@ func TestRepositoryValidate(t *testing.T) {
 		"missing name":      func(r *Repository) { r.Name = "" },
 		"bad provider":      func(r *Repository) { r.Provider = "bitbucket" },
 		"relative path":     func(r *Repository) { r.LocalPath = "repos/orders" },
-		"missing path":      func(r *Repository) { r.LocalPath = "" },
+		"local, no path":    func(r *Repository) { r.Provider, r.LocalPath = ProviderLocal, "" },
 		"missing url":       func(r *Repository) { r.URL = "" },
 		"missing project":   func(r *Repository) { r.ProjectIdentifier = "" },
 		"missing branch":    func(r *Repository) { r.DefaultBranch = "" },
@@ -120,5 +120,17 @@ func TestNormalizeDeduplicatesServices(t *testing.T) {
 	}
 	if !repo.Serves("Orders-API") || repo.Serves("payments") {
 		t.Fatalf("Serves is wrong for %v", repo.Services)
+	}
+}
+
+// A hosted repository is linked by its URL alone: the change timeline reads
+// its commits from the provider, and only indexing needs a clone.
+func TestHostedRepositoryNeedsNoPath(t *testing.T) {
+	repo := Repository{Provider: ProviderGitHub, URL: "https://github.com/acme/orders.git"}.Normalize()
+	if err := repo.Validate(); err != nil {
+		t.Fatalf("hosted repository without a path rejected: %v", err)
+	}
+	if repo.ProjectIdentifier != "acme/orders" || repo.Name != "acme/orders" || repo.URL != "https://github.com/acme/orders" {
+		t.Fatalf("defaults not derived from the URL: %+v", repo)
 	}
 }

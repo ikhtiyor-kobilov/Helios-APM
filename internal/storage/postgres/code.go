@@ -36,7 +36,7 @@ var ErrRepositoryNotFound = errors.New("repository not found")
 
 const repositoryColumns = `id, name, provider, url, project_identifier, default_branch, local_path,
 	services, languages, auth_secret_ref, indexing_status, indexed_commit, indexed_at, last_error,
-	created_at, updated_at`
+	created_at, updated_at, access_token`
 
 func scanRepository(row pgx.Row) (code.Repository, error) {
 	var (
@@ -45,10 +45,12 @@ func scanRepository(row pgx.Row) (code.Repository, error) {
 	)
 	err := row.Scan(&repo.ID, &repo.Name, &repo.Provider, &repo.URL, &repo.ProjectIdentifier,
 		&repo.DefaultBranch, &repo.LocalPath, &repo.Services, &repo.Languages, &repo.AuthSecretRef,
-		&repo.Status, &repo.IndexedCommit, &indexedAt, &repo.LastError, &repo.CreatedAt, &repo.UpdatedAt)
+		&repo.Status, &repo.IndexedCommit, &indexedAt, &repo.LastError, &repo.CreatedAt, &repo.UpdatedAt,
+		&repo.AccessToken)
 	if err != nil {
 		return code.Repository{}, err
 	}
+	repo.HasToken = repo.AccessToken != ""
 	if indexedAt != nil {
 		repo.IndexedAt = *indexedAt
 	}
@@ -62,12 +64,12 @@ func (s *CodeStore) CreateRepository(ctx context.Context, repo code.Repository) 
 		return code.Repository{}, err
 	}
 	const stmt = `INSERT INTO code_repositories
-		(name, provider, url, project_identifier, default_branch, local_path, services, auth_secret_ref, indexing_status)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		(name, provider, url, project_identifier, default_branch, local_path, services, auth_secret_ref, indexing_status, access_token)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 		RETURNING ` + repositoryColumns
 	return scanRepository(s.client.Pool.QueryRow(ctx, stmt,
 		repo.Name, repo.Provider, repo.URL, repo.ProjectIdentifier, repo.DefaultBranch,
-		repo.LocalPath, repo.Services, repo.AuthSecretRef, repo.Status))
+		repo.LocalPath, repo.Services, repo.AuthSecretRef, repo.Status, repo.AccessToken))
 }
 
 // Repository reads one repository by id.

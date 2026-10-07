@@ -2,7 +2,7 @@ import { apiDelete, apiGet, apiPost } from './client'
 
 /* --- code intelligence ----------------------------------------------------- */
 
-export type RepositoryProvider = 'github' | 'gitlab' | 'bitbucket' | 'local'
+export type RepositoryProvider = 'github' | 'gitlab' | 'gitlab_self_managed' | 'local'
 export type IndexStatus = 'pending' | 'indexing' | 'ready' | 'failed'
 
 /** A connected repository. There is no token field anywhere in this type: the
@@ -18,7 +18,9 @@ export interface Repository {
   local_path: string
   services: string[] | null
   auth_secret_ref?: string
-  status: IndexStatus
+  /** Whether a provider token is stored. The token itself never comes back. */
+  has_token?: boolean
+  indexing_status: IndexStatus
   indexed_commit?: string
   indexed_at?: string
   last_error?: string
@@ -173,7 +175,9 @@ export function getRepositories(signal?: AbortSignal): Promise<{ repositories: R
   return apiGet('/repositories', signal ? { signal } : {})
 }
 
-export function createRepository(repo: Partial<Repository>): Promise<Repository> {
+export function createRepository(
+  repo: Partial<Repository> & { access_token?: string },
+): Promise<Repository> {
   return apiPost<Repository>('/repositories', repo)
 }
 
@@ -244,4 +248,60 @@ export function locateCode(
   signal?: AbortSignal,
 ): Promise<CodeLocateResult> {
   return apiPost<CodeLocateResult>('/code/locate', request, signal ? { signal } : {})
+}
+
+/* --- commits ---------------------------------------------------------------- */
+
+export interface RepoCommit {
+  sha: string
+  short_sha: string
+  title: string
+  message?: string
+  author: string
+  email?: string
+  avatar_url?: string
+  timestamp: string
+  web_url?: string
+  additions: number
+  deletions: number
+  files?: number
+  parents?: number
+  repository_id?: number
+  repository?: string
+  services?: string[] | null
+}
+
+export interface CommitFile {
+  path: string
+  old_path?: string
+  status: string
+  additions: number
+  deletions: number
+  patch?: string
+}
+
+export interface CommitDetail extends RepoCommit {
+  file_changes: CommitFile[] | null
+  truncated?: boolean
+}
+
+export interface CommitsResponse {
+  commits: RepoCommit[] | null
+  repositories: number
+  /** Repository name → why it could not be read. */
+  errors?: Record<string, string> | null
+}
+
+export function getCommits(
+  query: { from?: string; to?: string; range?: string; service?: string; limit?: number },
+  signal?: AbortSignal,
+): Promise<CommitsResponse> {
+  return apiGet<CommitsResponse>('/commits', { params: { ...query }, ...(signal ? { signal } : {}) })
+}
+
+export function getCommit(repositoryId: number, sha: string, signal?: AbortSignal): Promise<CommitDetail> {
+  return apiGet<CommitDetail>(
+    `/repositories/${repositoryId}/commits/${encodeURIComponent(sha)}`,
+    signal ? { signal } : {},
+  )
 }

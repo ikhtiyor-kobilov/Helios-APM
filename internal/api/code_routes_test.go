@@ -104,7 +104,7 @@ func TestRepositories_RejectInvalidConnections(t *testing.T) {
 	token, csrf := h.seed(t, "editor@example.com", auth.RoleEditor)
 
 	cases := map[string]string{
-		"no local path":      `{"name":"a","provider":"github","url":"https://github.com/a/b","project_identifier":"a/b"}`,
+		"no local path":      `{"name":"a","provider":"local"}`,
 		"relative path":      `{"name":"a","provider":"local","local_path":"repos/a"}`,
 		"unknown provider":   `{"name":"a","provider":"svn","local_path":"/srv/a"}`,
 		"token in the ref":   `{"name":"a","provider":"local","local_path":"/srv/a","auth_secret_ref":"glpat-abc"}`,

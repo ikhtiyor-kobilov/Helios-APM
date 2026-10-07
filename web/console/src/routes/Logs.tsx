@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 
 import { API_BASE, LOG_LEVELS, buildQuery, getLogPatterns, getLogVolume, getLogs } from '../lib/api'
 import type { LogLine, LogPatternsResponse, LogVolume, LogsResponse } from '../lib/api'
@@ -10,6 +10,17 @@ import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/
 import { formatClock, formatCount } from '../lib/format'
 import { useT } from '../i18n/I18nProvider'
 import { SelectField } from '../ui/Field'
+import { LogRootCause } from '../logs/LogRootCause'
+import {
+  copyText,
+  download,
+  highlight,
+  lineKey,
+  linesAsJSON,
+  linesAsText,
+  rootCauseCandidate,
+  toggleSelection,
+} from '../logs/selection'
 import './logs.css'
 
 /*
@@ -24,13 +35,20 @@ import './logs.css'
  * The histogram is above the stream rather than beside it because the shape of
  * an error spike against a flat info line is the question the page is opened
  * with; the lines are the follow-up.
+ *
+ * Lines can be picked — one at a time, or a run of them with shift — and
+ * what is picked can be copied, downloaded, or asked "why": the root cause
+ * panel follows the line into its trace, its stack, its history and the
+ * changes before it.
  */
 
 type Tab = 'stream' | 'patterns'
 
-/** How often the tail's own frames are counted as one render. A burst that
- *  arrives in twenty frames should not be twenty React renders. */
+/** How many lines the stream holds at most, tail included. */
 const TAIL_CAP = 1000
+
+/** One page of the stream. */
+const PAGE = 200
 
 export function Logs() {
   const t = useT()
@@ -47,6 +65,15 @@ export function Logs() {
   const [live, setLive] = useState(false)
   const [draft, setDraft] = useState(search)
   const searchID = useId()
+
+  const [selected, setSelected] = useState<Set<string>>(() => new Set())
+  const [anchor, setAnchor] = useState<number | null>(null)
+  const [wrap, setWrap] = useState(true)
+  const [rootCause, setRootCause] = useState<LogLine | null>(null)
+  const [older, setOlder] = useState<LogLine[]>([])
+  const [olderState, setOlderState] = useState<'idle' | 'loading' | 'done'>('idle')
+  const [notice, setNotice] = useState<string | null>(null)
+  const rootCauseRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => setDraft(search), [search])
 
@@ -91,7 +118,7 @@ export function Logs() {
   const pollMs = live ? 0 : refresh.ms
 
   const logs = useResource<LogsResponse>(
-    (signal) => getLogs({ ...resolveWindow(), ...filter, limit: 200 }, signal),
+    (signal) => getLogs({ ...resolveWindow(), ...filter, limit: PAGE }, signal),
     [range.id, env, filter, tab],
     tab === 'stream' ? pollMs : 0,
   )
@@ -112,7 +139,7 @@ export function Logs() {
   const tailed = useLiveTail(live && tab === 'stream', filter)
 
   const lines = useMemo(() => {
-    const base = logs.data?.lines ?? []
+    const base = [...(logs.data?.lines ?? []), ...older]
     if (!live || tailed.length === 0) return base
     // The tail carries what arrived after the page loaded; the query carries
     // what was already there. Merging by timestamp and id keeps a line that
@@ -120,7 +147,62 @@ export function Logs() {
     const seen = new Set(base.map(lineKey))
     const merged = [...tailed.filter((line) => !seen.has(lineKey(line))).reverse(), ...base]
     return merged.slice(0, TAIL_CAP)
-  }, [logs.data, tailed, live])
+  }, [logs.data, older, tailed, live])
+
+  const keys = useMemo(() => lines.map(lineKey), [lines])
+  const chosen = useMemo(() => lines.filter((line) => selected.has(lineKey(line))), [lines, selected])
+
+  // A new question starts a new selection and forgets the older pages that
+  // were loaded for the previous one.
+  const question = `${JSON.stringify(filter)}|${range.id}|${env}`
+  useEffect(() => {
+    setSelected(new Set())
+    setAnchor(null)
+    setOlder([])
+    setOlderState('idle')
+  }, [question])
+
+  useEffect(() => {
+    if (rootCause) rootCauseRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  }, [rootCause])
+
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => setNotice(null), 2500)
+    return () => clearTimeout(timer)
+  }, [notice])
+
+  const select = (index: number, rangeClick: boolean) => {
+    setSelected((previous) => toggleSelection(previous, keys, index, rangeClick, anchor))
+    if (!rangeClick) setAnchor(index)
+  }
+
+  const loadOlder = async () => {
+    const oldest = lines[lines.length - 1]
+    if (!oldest) return
+    setOlderState('loading')
+    try {
+      const page = await getLogs({ ...resolveWindow(), ...filter, before: oldest.timestamp, limit: PAGE })
+      const more = page.lines ?? []
+      setOlder((previous) => [...previous, ...more])
+      setOlderState(more.length < PAGE ? 'done' : 'idle')
+    } catch {
+      setOlderState('idle')
+      setNotice(t('logs.older.failed'))
+    }
+  }
+
+  const copySelection = async (format: 'text' | 'json') => {
+    const ok = await copyText(format === 'json' ? linesAsJSON(chosen) : linesAsText(chosen))
+    setNotice(ok ? t('logs.copied', { count: chosen.length }) : t('logs.copy.failed'))
+  }
+
+  const exportLines = (format: 'text' | 'json') => {
+    const rows = chosen.length > 0 ? chosen : lines
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+    if (format === 'json') download(`helios-logs-${stamp}.json`, linesAsJSON(rows), 'application/json')
+    else download(`helios-logs-${stamp}.log`, linesAsText(rows), 'text/plain')
+  }
 
   const serviceNames = useMemo(
     () => (services.data?.services ?? []).map((s) => s.name).sort(),
@@ -199,10 +281,31 @@ export function Logs() {
             <input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} />
             <span>{t('logs.liveTail')}</span>
           </label>
+
+          {/* The one filter asked for more than any other during an incident,
+              one click away instead of two. */}
+          <button
+            type="button"
+            className="button log-errors-only"
+            aria-pressed={level === 'error'}
+            onClick={() => setParam('level', level === 'error' ? '' : 'error')}
+          >
+            {t('logs.errorsOnly')}
+          </button>
         </div>
 
-        {(pattern || traceId) && (
+        {(pattern || traceId || service || search) && (
           <div className="log-chips">
+            {service && (
+              <button type="button" className="log-chip" onClick={() => setParam('service', '')}>
+                {service} ✕
+              </button>
+            )}
+            {search && (
+              <button type="button" className="log-chip" onClick={() => setParam('q', '')}>
+                “{search}” ✕
+              </button>
+            )}
             {pattern && (
               <button type="button" className="log-chip" onClick={() => setParam('pattern', '')}>
                 {t('logs.chip.pattern', { hash: pattern.slice(0, 8) })} ✕
@@ -271,6 +374,14 @@ export function Logs() {
             )}
           </Panel>
 
+          {rootCause && (
+            <div ref={rootCauseRef} className="log-rc-wrap">
+              <Panel>
+                <LogRootCause line={rootCause} onClose={() => setRootCause(null)} />
+              </Panel>
+            </div>
+          )}
+
           <Panel
             title={t('logs.tab.stream')}
             actions={
@@ -281,6 +392,66 @@ export function Logs() {
               )
             }
           >
+            {lines.length > 0 && (
+              <div className="log-toolbar" role="toolbar" aria-label={t('logs.toolbar')}>
+                <label className="log-select-all">
+                  <input
+                    type="checkbox"
+                    checked={chosen.length > 0 && chosen.length === lines.length}
+                    ref={(el) => {
+                      if (el) el.indeterminate = chosen.length > 0 && chosen.length < lines.length
+                    }}
+                    onChange={(e) => setSelected(e.target.checked ? new Set(keys) : new Set())}
+                  />
+                  <span>
+                    {chosen.length > 0 ? t('logs.selected', { count: chosen.length }) : t('logs.selectAll')}
+                  </span>
+                </label>
+                {chosen.length > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      className="button button-primary"
+                      onClick={() => setRootCause(rootCauseCandidate(chosen))}
+                      title={t('logs.rc.action.hint')}
+                    >
+                      {t('logs.rc.action')}
+                    </button>
+                    <button type="button" className="button" onClick={() => void copySelection('text')}>
+                      {t('logs.copy')}
+                    </button>
+                    <button type="button" className="button" onClick={() => void copySelection('json')}>
+                      {t('logs.copyJson')}
+                    </button>
+                    <button type="button" className="button" onClick={() => setSelected(new Set())}>
+                      {t('logs.clearSelection')}
+                    </button>
+                  </>
+                )}
+                <span className="log-toolbar-spacer" />
+                <button type="button" className="button" onClick={() => exportLines('text')}>
+                  {chosen.length > 0 ? t('logs.download.selected') : t('logs.download.all')}
+                </button>
+                <button type="button" className="button" onClick={() => exportLines('json')}>
+                  JSON
+                </button>
+                <button
+                  type="button"
+                  className="button"
+                  aria-pressed={wrap}
+                  onClick={() => setWrap((v) => !v)}
+                  title={t('logs.wrap.hint')}
+                >
+                  {t('logs.wrap')}
+                </button>
+                {notice && (
+                  <span className="log-notice" role="status">
+                    {notice}
+                  </span>
+                )}
+              </div>
+            )}
+
             {logs.error ? (
               <ErrorState error={logs.error} onRetry={logs.reload} />
             ) : logs.loading ? (
@@ -291,15 +462,35 @@ export function Logs() {
                 hint={t('logs.empty.hint')}
               />
             ) : (
-              <ol className="log-list">
-                {lines.map((line) => (
-                  <LogRow
-                    key={lineKey(line)}
-                    line={line}
-                    onPattern={() => setFilters({ pattern: line.pattern_hash, tab: '' })}
-                  />
-                ))}
-              </ol>
+              <>
+                <ol className={wrap ? 'log-list' : 'log-list log-list-nowrap'}>
+                  {lines.map((line, index) => (
+                    <LogRow
+                      key={keys[index]}
+                      line={line}
+                      search={search}
+                      selected={selected.has(keys[index]!)}
+                      onSelect={(rangeClick) => select(index, rangeClick)}
+                      onPattern={() => setFilters({ pattern: line.pattern_hash, tab: '' })}
+                      onFilter={setFilters}
+                      onRootCause={() => setRootCause(line)}
+                      onNotice={setNotice}
+                    />
+                  ))}
+                </ol>
+                {!live && olderState !== 'done' && lines.length >= PAGE && (
+                  <div className="log-more">
+                    <button
+                      type="button"
+                      className="button"
+                      disabled={olderState === 'loading'}
+                      onClick={() => void loadOlder()}
+                    >
+                      {olderState === 'loading' ? t('logs.older.loading') : t('logs.older')}
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </Panel>
         </>
@@ -337,7 +528,7 @@ export function Logs() {
                         <button
                           type="button"
                           className="log-pattern-open"
-                          onClick={() => setFilters({ pattern: row.hash, tab: '' })}
+                          onClick={() => setFilters({ pattern: row.hash, service: row.service, tab: '' })}
                         >
                           <code className={`log-template log-level-${row.level}`}>{row.template}</code>
                         </button>
@@ -359,31 +550,105 @@ export function Logs() {
   )
 }
 
-function LogRow({ line, onPattern }: { line: LogLine; onPattern: () => void }) {
+interface RowProps {
+  line: LogLine
+  search: string
+  selected: boolean
+  onSelect: (range: boolean) => void
+  onPattern: () => void
+  onFilter: (updates: Record<string, string>) => void
+  onRootCause: () => void
+  onNotice: (message: string) => void
+}
+
+function LogRow({ line, search, selected, onSelect, onPattern, onFilter, onRootCause, onNotice }: RowProps) {
   const t = useT()
   const [open, setOpen] = useState(false)
+  const [context, setContext] = useState(false)
   const attributes = Object.entries(line.attributes ?? {})
   // Only worth showing when the two disagree: a clock minutes out of step is
   // the one thing this field is kept for.
   const skewed = line.observed && Math.abs(Date.parse(line.observed) - Date.parse(line.timestamp)) > 60_000
+  const failing = line.severity >= 17
+
+  const copy = async (text: string) => {
+    onNotice((await copyText(text)) ? t('logs.copied', { count: 1 }) : t('logs.copy.failed'))
+  }
 
   return (
-    <li className={`log-row log-level-${line.level}`}>
-      <button type="button" className="log-line" onClick={() => setOpen((v) => !v)}>
-        <time className="log-time">{formatClock(line.timestamp)}</time>
-        <span className="log-badge">{line.level}</span>
-        <span className="log-service">{line.service}</span>
-        <span className="log-body">{line.body}</span>
-      </button>
+    <li className={`log-row log-level-${line.level}${selected ? ' log-row-selected' : ''}`}>
+      <div className="log-row-main">
+        <input
+          type="checkbox"
+          className="log-check"
+          aria-label={t('logs.select')}
+          checked={selected}
+          readOnly
+          onClick={(e) => onSelect(e.shiftKey)}
+        />
+        <button type="button" className="log-line" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          <time className="log-time" title={line.timestamp}>
+            {formatClock(line.timestamp)}
+          </time>
+          <span className="log-badge">{line.level}</span>
+          <span className="log-service">{line.service}</span>
+          <span className="log-body">
+            {search
+              ? highlight(line.body, search).map((part, i) =>
+                  part.hit ? <mark key={i}>{part.text}</mark> : <span key={i}>{part.text}</span>,
+                )
+              : line.body}
+          </span>
+        </button>
+        {failing && (
+          <button
+            type="button"
+            className="log-rc-quick"
+            title={t('logs.rc.action.hint')}
+            aria-label={t('logs.rc.quick.label')}
+            onClick={onRootCause}
+          >
+            {t('logs.rc.quick')}
+          </button>
+        )}
+      </div>
 
       {open && (
         <div className="log-detail">
+          <div className="log-actions">
+            <button type="button" className="button button-primary" onClick={onRootCause}>
+              {t('logs.rc.action')}
+            </button>
+            <button type="button" className="button" aria-pressed={context} onClick={() => setContext((v) => !v)}>
+              {t('logs.context')}
+            </button>
+            <button type="button" className="button" onClick={() => void copy(line.body)}>
+              {t('logs.copyLine')}
+            </button>
+            <button type="button" className="button" onClick={() => void copy(JSON.stringify(line, null, 2))}>
+              {t('logs.copyJson')}
+            </button>
+            <button type="button" className="button" onClick={() => onFilter({ service: line.service })}>
+              {t('logs.onlyService', { service: line.service })}
+            </button>
+            {line.trace_id && (
+              <button type="button" className="button" onClick={() => onFilter({ trace_id: line.trace_id })}>
+                {t('logs.onlyTrace')}
+              </button>
+            )}
+            <button type="button" className="button" onClick={onPattern}>
+              {t('logs.showShape')}
+            </button>
+          </div>
+
+          {context && <LogContext line={line} />}
+
           <dl>
             {line.trace_id && (
               <>
                 <dt>{t('logs.detail.trace')}</dt>
                 <dd>
-                  <a href={`/traces/${line.trace_id}`}>{line.trace_id}</a>
+                  <Link to={`/traces/${line.trace_id}`}>{line.trace_id}</Link>
                 </dd>
               </>
             )}
@@ -403,29 +668,76 @@ function LogRow({ line, onPattern }: { line: LogLine; onPattern: () => void }) {
                 </dd>
               </>
             )}
+            <dt>{t('logs.detail.time')}</dt>
+            <dd>
+              <code>{line.timestamp}</code>
+            </dd>
+            {line.environment && (
+              <>
+                <dt>{t('logs.detail.environment')}</dt>
+                <dd>{line.environment}</dd>
+              </>
+            )}
             <dt>{t('logs.detail.scope')}</dt>
             <dd>{line.scope || '—'}</dd>
             {attributes.map(([key, value]) => (
               <div key={key} className="log-attr">
                 <dt>{key}</dt>
-                <dd>{value}</dd>
+                <dd>
+                  <button
+                    type="button"
+                    className="log-attr-value"
+                    title={t('logs.attr.copy')}
+                    onClick={() => void copy(value)}
+                  >
+                    {value}
+                  </button>
+                </dd>
               </div>
             ))}
           </dl>
-          <button type="button" className="log-pattern-link" onClick={onPattern}>
-            {t('logs.showShape')}
-          </button>
         </div>
       )}
     </li>
   )
 }
 
-/** A line's identity for de-duplication. Two lines from one process in the same
- *  nanosecond with the same body are the same line as far as a reader is
- *  concerned, and treating them otherwise would double every tailed burst. */
-function lineKey(line: LogLine): string {
-  return `${line.timestamp}|${line.service}|${line.span_id}|${line.body}`
+/** The lines the same service wrote around this one, so a line is read with
+ *  what came just before it rather than on its own. */
+function LogContext({ line }: { line: LogLine }) {
+  const t = useT()
+  const at = Date.parse(line.timestamp)
+  const around = useResource<LogsResponse>(
+    (signal) =>
+      getLogs(
+        {
+          service: line.service,
+          from: new Date(at - 30_000).toISOString(),
+          to: new Date(at + 30_000).toISOString(),
+          limit: 80,
+        },
+        signal,
+      ),
+    [lineKey(line)],
+  )
+  if (around.error) return <ErrorState error={around.error} onRetry={around.reload} />
+  if (around.loading) return <Spinner label={t('logs.context.loading')} />
+  const rows = [...(around.data?.lines ?? [])].sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp))
+  const me = lineKey(line)
+  return (
+    <ol className="log-context" aria-label={t('logs.context')}>
+      {rows.map((row) => {
+        const key = lineKey(row)
+        return (
+          <li key={key} className={`log-context-row log-level-${row.level}${key === me ? ' log-context-me' : ''}`}>
+            <time className="log-time">{formatClock(row.timestamp)}</time>
+            <span className="log-badge">{row.level}</span>
+            <span className="log-body">{row.body}</span>
+          </li>
+        )
+      })}
+    </ol>
+  )
 }
 
 /**
@@ -467,6 +779,7 @@ function useLiveTail(enabled: boolean, filter: Record<string, string>): LogLine[
     })
 
     return () => source.close()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, key])
 
   return lines

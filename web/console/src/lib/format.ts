@@ -39,10 +39,18 @@ export function formatDurationNs(ns: number): string {
 export function formatRate(perSec: number): string {
   if (!Number.isFinite(perSec) || perSec < 0) return '—'
   if (perSec === 0) return '0/s'
-  if (perSec < 0.01) return '<0.01/s'
+  // Below one a second the unit grows instead of the decimals: a quiet
+  // service read as "<0.01/s" or "0.02/s" says nothing a person can picture,
+  // and "1.2/min" or "14/h" does.
+  if (perSec < 1 / 60) return `${trimFixed(perSec * 3600)}/h`
+  if (perSec < 1) return `${trimFixed(perSec * 60)}/min`
   if (perSec < 10) return `${perSec.toFixed(2)}/s`
   if (perSec < 1000) return `${perSec.toFixed(1)}/s`
   return `${formatCount(perSec)}/s`
+}
+
+function trimFixed(n: number): string {
+  return n < 10 ? n.toFixed(1).replace(/\.0$/, '') : Math.round(n).toString()
 }
 
 /** Abbreviates a count. Exact below a thousand: call counts in the tens are
