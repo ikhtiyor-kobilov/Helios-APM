@@ -174,9 +174,9 @@ func TestTransactionNameExpr_MatchesTheMigrationItIsCopiedFrom(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Migrations: %v", err)
 	}
-	body, err := fs.ReadFile(fsys, "012_transaction_names.sql")
+	body, err := fs.ReadFile(fsys, "014_transaction_entry_points.sql")
 	if err != nil {
-		t.Fatalf("read migration 012: %v", err)
+		t.Fatalf("read migration 014: %v", err)
 	}
 
 	// Whitespace differs — the migration indents for SQL, the Go const for Go —
@@ -189,11 +189,42 @@ func TestTransactionNameExpr_MatchesTheMigrationItIsCopiedFrom(t *testing.T) {
 	} {
 		normalize := func(s string) string { return strings.Join(strings.Fields(s), " ") }
 		if !strings.Contains(normalize(string(body)), normalize(fragment)) {
-			t.Errorf("migration 012 does not carry %q", fragment)
+			t.Errorf("migration 014 does not carry %q", fragment)
 		}
 		if !strings.Contains(normalize(transactionNameExpr), normalize(fragment)) {
 			t.Errorf("transactionNameExpr does not carry %q", fragment)
 		}
+	}
+}
+
+func TestMigration014CountsOnlyEntryPoints(t *testing.T) {
+	// A transaction is a request the system was asked to serve. A parentless
+	// internal span — Next.js runs middleware in a trace of its own — is not
+	// one, and neither is a server span that handed the request on: both were
+	// listed as transactions beside the request they belonged to.
+	fsys, err := Migrations()
+	if err != nil {
+		t.Fatalf("Migrations: %v", err)
+	}
+	body, err := fs.ReadFile(fsys, "014_transaction_entry_points.sql")
+	if err != nil {
+		t.Fatalf("read migration 014: %v", err)
+	}
+	sql := strings.Join(strings.Fields(string(body)), " ")
+	for _, want := range []string{
+		"CREATE MATERIALIZED VIEW IF NOT EXISTS helios.transactions_1m_mv",
+		"TRUNCATE TABLE IF EXISTS helios.transactions_1m",
+		"INSERT INTO helios.transactions_1m",
+	} {
+		if !strings.Contains(sql, want) {
+			t.Errorf("migration 014 does not carry %q", want)
+		}
+	}
+	// The view and the backfill each filter the same way, or the rows written
+	// before and after the migration disagree about what a transaction is.
+	where := "WHERE empty(parent_span_id) AND span_kind IN ('server', 'consumer') AND span_attrs['next.bubble'] != 'true'"
+	if n := strings.Count(sql, where); n != 2 {
+		t.Errorf("entry-point filter appears %d times, want 2 (view and backfill):\n%s", n, sql)
 	}
 }
 
@@ -220,7 +251,7 @@ func TestMigration012LadderMatchesTheGoLadder(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Migrations: %v", err)
 	}
-	for _, name := range []string{"011_transactions_1m.sql", "012_transaction_names.sql"} {
+	for _, name := range []string{"011_transactions_1m.sql", "012_transaction_names.sql", "014_transaction_entry_points.sql"} {
 		body, err := fs.ReadFile(fsys, name)
 		if err != nil {
 			t.Fatalf("read migration %s: %v", name, err)

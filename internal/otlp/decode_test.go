@@ -271,6 +271,34 @@ func TestDecode_SpanKindMapping(t *testing.T) {
 	}
 }
 
+// Next.js opens a server span for each pass it makes over a request, and a
+// pass that hands the request on ends its span with next.bubble=true. That span
+// answered nothing: counted as a server span it doubles the service's calls and
+// lists a second transaction for every request.
+func TestDecode_BubbledNextJSServerSpanIsNotAnEntryPoint(t *testing.T) {
+	span := basicSpan()
+	span.ParentSpanId = nil
+	span.Name = "GET"
+	span.Attributes = []*commonv1.KeyValue{
+		{Key: "next.bubble", Value: &commonv1.AnyValue{Value: &commonv1.AnyValue_BoolValue{BoolValue: true}}},
+		strAttr("next.span_type", "BaseServer.handleRequest"),
+	}
+	got := decodeOne(t, nil, span)
+	if got.Kind != model.KindInternal {
+		t.Errorf("bubbled server span decoded as %v, want internal", got.Kind)
+	}
+	if got.Attributes["next.bubble"] != "true" {
+		t.Errorf("next.bubble = %q, want it kept so the span still says why", got.Attributes["next.bubble"])
+	}
+
+	// The pass that did answer is left alone.
+	served := basicSpan()
+	served.Attributes = []*commonv1.KeyValue{strAttr("next.span_type", "BaseServer.handleRequest")}
+	if got := decodeOne(t, nil, served).Kind; got != model.KindServer {
+		t.Errorf("served request decoded as %v, want server", got)
+	}
+}
+
 func TestDecode_EventsAndLinks(t *testing.T) {
 	eventTime := time.Date(2026, 8, 30, 14, 22, 11, 0, time.UTC)
 	span := basicSpan()
