@@ -32,6 +32,7 @@ const Applications = lazy(() => import('./routes/Applications').then((m) => ({ d
 const ApplicationView = lazy(() => import('./routes/ApplicationView').then((m) => ({ default: m.ApplicationView })))
 const Transactions = lazy(() => import('./routes/Transactions').then((m) => ({ default: m.Transactions })))
 const TransactionView = lazy(() => import('./routes/TransactionView').then((m) => ({ default: m.TransactionView })))
+const Infrastructure = lazy(() => import('./routes/Infrastructure').then((m) => ({ default: m.Infrastructure })))
 const Backends = lazy(() => import('./routes/Backends').then((m) => ({ default: m.Backends })))
 const WeeklyReport = lazy(() => import('./routes/WeeklyReport').then((m) => ({ default: m.WeeklyReport })))
 const Traces = lazy(() => import('./routes/Traces').then((m) => ({ default: m.Traces })))
@@ -108,6 +109,7 @@ export function App() {
               <Route path="transactions" element={<Transactions />} />
               <Route path="transactions/view" element={<TransactionView />} />
               <Route path="backends" element={<Backends />} />
+              <Route path="infrastructure" element={<Infrastructure />} />
               <Route path="report" element={<WeeklyReport />} />
               <Route path="traces" element={<Traces />} />
               <Route path="logs" element={<Logs />} />

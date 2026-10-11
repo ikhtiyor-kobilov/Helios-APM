@@ -283,7 +283,10 @@ type Options struct {
 	Actions *action.Dispatcher
 	// Business reads customers and money from span attributes; the two
 	// lists name the attributes, empty meaning the defaults.
-	Business                Business
+	Business Business
+	// Infrastructure reads hosts and containers from the metric pillar.
+	// Nil removes the route.
+	Infrastructure          Infrastructure
 	BusinessValueAttributes []string
 	BusinessUserAttributes  []string
 	// ReportSources and ReportSender back the weekly report. Nil sources
@@ -375,6 +378,7 @@ type Server struct {
 	actions        *action.Dispatcher
 
 	business           Business
+	infrastructure     Infrastructure
 	businessValueAttrs []string
 	businessUserAttrs  []string
 
@@ -478,6 +482,7 @@ func NewServer(opts Options) (*Server, error) {
 		actions:        opts.Actions,
 
 		business:           opts.Business,
+		infrastructure:     opts.Infrastructure,
 		businessValueAttrs: opts.BusinessValueAttributes,
 		businessUserAttrs:  opts.BusinessUserAttributes,
 
@@ -533,6 +538,7 @@ func (s *Server) routes() http.Handler {
 	s.adminRoutes(mux)
 	s.instanceRoutes(mux)
 	s.applicationRoutes(mux)
+	s.infrastructureRoutes(mux)
 	s.setupRoutes(mux)
 	s.alertRoutes(mux)
 	s.sloRoutes(mux)

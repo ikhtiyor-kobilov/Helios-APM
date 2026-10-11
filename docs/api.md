@@ -253,6 +253,42 @@ edge with one of its services at either end. A node that is not one of its
 Both reads are scoped: a service the caller may not see is not counted in, or
 named by, any application.
 
+### `GET /api/v1/infrastructure` — `telemetry:read`
+
+The hosts and containers under the services, read from the Collector's
+`hostmetrics` and `docker_stats` receivers (the agent in `deploy/agent`).
+Registered only when the metric pillar is on. `from`, `to`, `range`, `env` and
+`step` as for `/metrics/red`.
+
+```json
+{
+  "step_seconds": 60,
+  "hosts": [
+    { "name": "node-01", "cpu": 0.92, "memory": 0.41, "disk": 0.6,
+      "saturated": true, "last_seen": "…", "services": ["webshop"],
+      "series": [ { "timestamp": "…", "cpu": 0.5, "memory": 0.4 } ] }
+  ],
+  "containers": [
+    { "service": "webshop", "name": "webshop_app.1", "image": "webshop:latest",
+      "host": "node-01", "cpu": 0.95, "memory": 0.3, "cpu_throttled": 0.4,
+      "saturated": true, "last_seen": "…" }
+  ]
+}
+```
+
+Every utilisation is a fraction, and the numbers are the investigation's own:
+a host's CPU is the complement of idle read from the window's upper quartile,
+its disk the fullest writable mount; a container's CPU is against its own limit
+(or the cores it can see), and `cpu_throttled` is the share of CFS periods spent
+at the quota. `saturated` is the root-cause engine's test — any resource past
+85%, or a quarter of periods throttled — so this page and the root-cause panel
+never disagree. A zero means nothing reported that resource.
+
+A host is listed only when it sent system metrics of its own; `services` are
+the services that reported from it. Rows are scoped on the service that
+reported them, so a caller scoped to their own services sees their containers,
+not the hosts, which report under the agent's own service name.
+
 ### `DELETE /api/v1/registry/{name}` — `services:write`
 
 Retires a service: hides it from the registry, from `GET /api/v1/services` and

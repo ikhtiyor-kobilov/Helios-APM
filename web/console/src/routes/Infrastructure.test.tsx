@@ -1,0 +1,73 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router'
+
+import { Infrastructure } from './Infrastructure'
+import { I18nProvider } from '../i18n/I18nProvider'
+import { QueryProvider } from '../state/query'
+
+/*
+ * The hosts and containers under the services: is it the code, or the box?
+ */
+
+function stub(body: unknown) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      const hit = url.includes('/infrastructure') ? body : {}
+      return { ok: true, status: 200, statusText: '200', json: async () => hit }
+    }) as unknown as typeof fetch,
+  )
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+function show() {
+  return render(
+    <MemoryRouter initialEntries={['/infrastructure?range=1h']}>
+      <I18nProvider initial="en">
+        <QueryProvider>
+          <Infrastructure />
+        </QueryProvider>
+      </I18nProvider>
+    </MemoryRouter>,
+  )
+}
+
+describe('the infrastructure page', () => {
+  it('lists hosts with what runs on them, and containers against their own limit', async () => {
+    stub({
+      range: { from: '2026-10-11T10:00:00Z', to: '2026-10-11T11:00:00Z' },
+      step_seconds: 60,
+      hosts: [
+        {
+          name: 'node-01', cpu: 0.92, memory: 0.4, disk: 0.6, saturated: true,
+          last_seen: '2026-10-11T10:59:00Z', services: ['webshop'],
+          series: [
+            { timestamp: '2026-10-11T10:00:00Z', cpu: 0.5, memory: 0.4 },
+            { timestamp: '2026-10-11T10:01:00Z', cpu: 0.92, memory: 0.41 },
+          ],
+        },
+      ],
+      containers: [
+        { service: 'webshop', name: 'webshop_app.1', image: 'webshop:latest', host: 'node-01', cpu: 0.95, cpu_throttled: 0.4, saturated: true, last_seen: '2026-10-11T10:59:00Z' },
+      ],
+    })
+    show()
+
+    await waitFor(() => expect(screen.getByText('node-01', { selector: '.cell-name' })).toBeInTheDocument())
+    expect(screen.getByText('1 hosts · 1 containers')).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'webshop' })[0]).toHaveAttribute('href', expect.stringContaining('/services/webshop'))
+    // A quarter of periods at the quota is saturation, and the cell says so.
+    const containers = screen.getByRole('table', { name: 'Containers' })
+    expect(within(containers).getByText('40%')).toHaveClass('cell-bad')
+    expect(screen.getByRole('img', { name: 'CPU of node-01 over the window' })).toBeInTheDocument()
+  })
+
+  it('says what to run when nothing reports', async () => {
+    stub({ range: { from: '', to: '' }, step_seconds: 60, hosts: [], containers: [] })
+    show()
+    await waitFor(() => expect(screen.getByText('No host or container metrics in this window')).toBeInTheDocument())
+  })
+})
