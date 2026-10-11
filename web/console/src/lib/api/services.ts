@@ -109,6 +109,32 @@ export interface TransactionHealth {
   estimated?: boolean
 }
 
+/** A transaction's verdict. Unknown is "too few calls to say", which is a
+ *  different fact from normal. */
+export type TransactionLevel = 'unknown' | 'normal' | 'warning' | 'critical'
+
+export type TransactionReasonCode =
+  | 'errors'
+  | 'slow_calls'
+  | 'stalled_calls'
+  | 'latency_regression'
+  | 'error_regression'
+  | 'low_traffic'
+
+/** One rule that fired, with the numbers it fired on. Shares are fractions,
+ *  regressions are ratios against the window before. */
+export interface TransactionReason {
+  code: TransactionReasonCode
+  level: TransactionLevel
+  value: number
+  threshold: number
+}
+
+export interface TransactionStatus {
+  level: TransactionLevel
+  reasons?: TransactionReason[]
+}
+
 export interface BusinessTransaction extends RED {
   service: string
   name: string
@@ -121,6 +147,8 @@ export interface BusinessTransaction extends RED {
   health?: TransactionHealth
   /** See TopologyNode.previous: absent is "not seen before", not "was fine". */
   previous?: RED
+  /** The verdict the API's rules reached on the numbers above. */
+  status?: TransactionStatus
 }
 
 export interface TransactionsResponse {
@@ -131,6 +159,8 @@ export interface TransactionsResponse {
 export interface TransactionQuery extends WindowParams {
   /** Narrows to the transactions one service is the entry point for. */
   service?: string
+  /** With service, narrows to one transaction. */
+  name?: string
   limit?: number
 }
 

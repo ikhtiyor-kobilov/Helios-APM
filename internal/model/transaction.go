@@ -210,6 +210,68 @@ type TransactionDetail struct {
 	Sampled   uint64                `json:"sampled"`
 	Hotspots  []TransactionHotspot  `json:"hotspots"`
 	Snapshots []TransactionSnapshot `json:"snapshots"`
+	// Flow is the transaction's own map: which tier called which, and what
+	// it called outside the estate, as measured in the sample.
+	Flow []TransactionEdge `json:"flow"`
+	// Errors are the failures inside the sampled traces, grouped by kind. A
+	// checkout can fail in four different services for four different
+	// reasons, and the service pages each show one of them.
+	Errors []ErrorClass `json:"errors"`
+}
+
+// TransactionEdge is one hop of a transaction's flow map.
+//
+// From is always a service. To is a service when the callee reported its own
+// spans, and a backend — a database, a broker — when it did not, which is what
+// Backend says. Calls are per sampled transaction as well as in total,
+// because "forty calls to postgres per checkout" is the finding and the total
+// is only the evidence.
+type TransactionEdge struct {
+	From    string `json:"from"`
+	To      string `json:"to"`
+	Backend bool   `json:"backend,omitempty"`
+
+	Calls          uint64  `json:"calls"`
+	PerTransaction float64 `json:"per_transaction"`
+	Errors         uint64  `json:"errors"`
+	// AvgNs is the callee's time per call, as the callee measured it for a
+	// service and as the caller waited for it for a backend.
+	AvgNs uint64 `json:"avg_ns"`
+}
+
+// TransactionPoint is one bucket of a transaction's series: its RED numbers
+// and its calls graded against the transaction's own baseline, so the chart
+// under the scorecard is the scorecard over time.
+type TransactionPoint struct {
+	Timestamp time.Time `json:"timestamp"`
+	RED
+	Normal   uint64 `json:"normal"`
+	Slow     uint64 `json:"slow"`
+	VerySlow uint64 `json:"very_slow"`
+	Stalled  uint64 `json:"stalled"`
+	Failed   uint64 `json:"failed"`
+}
+
+// TransactionSeries is one transaction over time.
+type TransactionSeries struct {
+	Service     string    `json:"service"`
+	Name        string    `json:"name"`
+	Range       TimeRange `json:"range"`
+	StepSeconds int       `json:"step_seconds"`
+	// Health carries the baseline and the thresholds every point was graded
+	// against, which is what the chart draws its reference lines from. Absent
+	// when the window held no calls.
+	Health *TransactionHealth `json:"health,omitempty"`
+	Points []TransactionPoint `json:"points"`
+}
+
+// TransactionSeriesFilter selects one transaction's series.
+type TransactionSeriesFilter struct {
+	Range       TimeRange
+	Service     string
+	Name        string
+	Environment string
+	Step        time.Duration
 }
 
 // TransactionDetailFilter selects the one transaction to take apart.

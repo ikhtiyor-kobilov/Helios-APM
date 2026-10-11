@@ -250,3 +250,47 @@ func TestScope_AnUnscopedCallerSeesTheWholeBreakdown(t *testing.T) {
 		t.Errorf("an unrestricted caller lost a hotspot: %s", rec.Body.String())
 	}
 }
+
+func TestScope_ATransactionFlowAndErrorsNameOnlyServicesInScope(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.scopedSession(t, "guest@example.com", "checkout")
+	h.testStore.transactionDetail = model.TransactionDetail{
+		Service: "checkout", Name: "POST /checkout", Sampled: 10,
+		Flow: []model.TransactionEdge{
+			{From: "checkout", To: "postgresql", Backend: true, Calls: 40},
+			{From: "checkout", To: "ledger", Calls: 10},
+			{From: "ledger", To: "redis", Backend: true, Calls: 10},
+		},
+		Errors: []model.ErrorClass{
+			{Service: "checkout", Operation: "POST /checkout", Occurrences: 3},
+			{Service: "ledger", Operation: "POST /post", Occurrences: 9},
+		},
+	}
+
+	rec := request(t, h.handler, http.MethodGet,
+		"/api/v1/transactions/detail?service=checkout&name=POST+/checkout", "", withSession(token, csrf))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+	body := rec.Body.String()
+	// An edge into ledger names ledger, and an edge out of it says what
+	// ledger does; an error in it is ledger's.
+	if strings.Contains(body, "ledger") {
+		t.Errorf("the flow names a service out of scope: %s", body)
+	}
+	// A backend is seen through its caller and carries no scope of its own.
+	if !strings.Contains(body, "postgresql") {
+		t.Errorf("the caller's own backend hop was dropped: %s", body)
+	}
+}
+
+func TestScope_ATransactionSeriesIsTheEntryPointsToSee(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.scopedSession(t, "guest@example.com", "checkout")
+
+	rec := request(t, h.handler, http.MethodGet,
+		"/api/v1/transactions/series?service=ledger&name=POST+/post", "", withSession(token, csrf))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("a series for a service out of scope = %d, want 404", rec.Code)
+	}
+}

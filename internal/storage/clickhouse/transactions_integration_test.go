@@ -1,0 +1,118 @@
+//go:build integration
+
+package clickhouse_test
+
+import (
+	"context"
+	"fmt"
+	"testing"
+	"time"
+
+	"github.com/helios-io/helios/internal/model"
+	chstore "github.com/helios-io/helios/internal/storage/clickhouse"
+)
+
+// A transaction's own page, read back from what the span writer stored: the
+// series from the rollup, the flow and the failures from its traces. The
+// shapes of these queries — a self-join on the parent span, a UNION of two
+// kinds of hop — are the kind of SQL a unit test can bind but only ClickHouse
+// can parse.
+func TestQueries_ATransactionHasASeriesAFlowAndItsFailures(t *testing.T) {
+	client := connect(t)
+	entry := uniqueService(t)
+	callee := entry + "_payments"
+	cleanupRollups(t, client, entry)
+	cleanupRollups(t, client, callee)
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		_ = client.Conn.Exec(ctx, fmt.Sprintf("ALTER TABLE %s.transactions_1m DELETE WHERE service = ?", client.Database), entry)
+	})
+
+	at := bucketStart()
+	var spans []model.Span
+	for i := 0; i < 3; i++ {
+		trace := uniqueTraceID(t)
+		root := serverSpanAt(entry, at.Add(time.Duration(i)*time.Second), trace, 1, 300_000_000, model.StatusOK)
+		root.Name = "POST /checkout/42"
+
+		call := serverSpanAt(entry, root.Timestamp.Add(time.Millisecond), trace, 2, 200_000_000, model.StatusOK)
+		call.Kind, call.Name, call.ParentSpanID[0] = model.KindClient, "POST /charge", 1
+
+		charge := serverSpanAt(callee, root.Timestamp.Add(2*time.Millisecond), trace, 3, 180_000_000, model.StatusOK)
+		charge.Name, charge.ParentSpanID[0] = "POST /charge", 2
+		if i == 0 {
+			charge.StatusCode, charge.StatusMessage = model.StatusError, "card declined"
+		}
+
+		query := serverSpanAt(callee, root.Timestamp.Add(3*time.Millisecond), trace, 4, 20_000_000, model.StatusOK)
+		query.Kind, query.Name, query.ParentSpanID[0] = model.KindClient, "SELECT ledger", 3
+		query.DBSystem = "postgresql"
+
+		spans = append(spans, root, call, charge, query)
+	}
+	writeSpans(t, client, spans)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	queries := chstore.NewQueries(client)
+	window := testRange(at)
+	name := "POST /checkout/{id}"
+
+	series, err := queries.TransactionSeries(ctx, model.TransactionSeriesFilter{
+		Range: window, Service: entry, Name: name, Environment: "itest", Step: time.Minute,
+	})
+	if err != nil {
+		t.Fatalf("TransactionSeries: %v", err)
+	}
+	var calls uint64
+	for _, point := range series.Points {
+		calls += point.Calls
+		if graded := point.Normal + point.Slow + point.VerySlow + point.Stalled + point.Failed; graded != point.Calls {
+			t.Errorf("a bucket of %d calls graded %d of them", point.Calls, graded)
+		}
+	}
+	if calls != 3 {
+		t.Errorf("series counted %d calls, want 3", calls)
+	}
+	if series.Health == nil || series.Health.BaselineNs == 0 {
+		t.Errorf("no baseline to draw the thresholds from: %+v", series.Health)
+	}
+
+	detail, err := queries.TransactionDetail(ctx, model.TransactionDetailFilter{
+		Range: window, Service: entry, Name: name, Environment: "itest",
+	})
+	if err != nil {
+		t.Fatalf("TransactionDetail: %v", err)
+	}
+	if detail.Sampled != 3 {
+		t.Fatalf("sampled %d traces, want 3", detail.Sampled)
+	}
+
+	hops := map[string]model.TransactionEdge{}
+	for _, edge := range detail.Flow {
+		hops[edge.From+">"+edge.To] = edge
+	}
+	if hop, ok := hops[entry+">"+callee]; !ok || hop.Backend || hop.Calls != 3 || hop.Errors != 1 {
+		t.Errorf("service hop = %+v (present %v), want 3 calls and 1 failure", hop, ok)
+	}
+	if hop, ok := hops[callee+">postgresql"]; !ok || !hop.Backend || hop.PerTransaction != 1 {
+		t.Errorf("backend hop = %+v (present %v), want one call per transaction", hop, ok)
+	}
+
+	if len(detail.Errors) != 1 || detail.Errors[0].Service != callee || detail.Errors[0].Occurrences != 1 {
+		t.Errorf("errors = %+v, want the one declined card", detail.Errors)
+	}
+
+	one, err := queries.Transactions(ctx, model.TransactionFilter{Range: window, Service: entry, Name: name, Environment: "itest"})
+	if err != nil {
+		t.Fatalf("Transactions: %v", err)
+	}
+	if len(one) != 1 || one[0].Status == nil {
+		t.Fatalf("one transaction = %+v", one)
+	}
+	// Three calls is under the traffic a verdict is given on.
+	if one[0].Status.Level != model.TransactionUnknown {
+		t.Errorf("level = %s, want unknown on three calls", one[0].Status.Level)
+	}
+}

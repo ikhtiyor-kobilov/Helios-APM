@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
+import { useSearchParams } from 'react-router'
 
 import {
   ApiError,
@@ -62,7 +63,29 @@ export function SLOs() {
   const { can } = useAuth()
   const [error, setError] = useState<string | null>(null)
   const [open, setOpen] = useState<number | null>(null)
-  const [adding, setAdding] = useState(false)
+  const [params, setParams] = useSearchParams()
+  // A transaction page sends its reader here with the objective already
+  // described: ?new=transaction&service=…&operation=…. The form opens filled
+  // in, and the parameters are dropped once it closes so a reload does not
+  // open it again.
+  const prefill = useMemo<Partial<SLOInput> | null>(() => {
+    if (params.get('new') !== 'transaction') return null
+    const service = params.get('service') ?? ''
+    const operation = params.get('operation') ?? ''
+    return { subject: 'transaction', service, operation, name: operation ? `${operation} availability` : '' }
+  }, [params])
+  const [adding, setAdding] = useState(prefill !== null)
+  const closeForm = useCallback(() => {
+    setAdding(false)
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous)
+        for (const key of ['new', 'service', 'operation']) next.delete(key)
+        return next
+      },
+      { replace: true },
+    )
+  }, [setParams])
 
   const slos = useResource((signal) => getSLOs(signal), [], 60_000)
 
@@ -101,7 +124,7 @@ export function SLOs() {
         }
         actions={
           can('slo:write') && (
-            <button type="button" className="button button-primary" onClick={() => setAdding((on) => !on)}>
+            <button type="button" className="button button-primary" onClick={() => (adding ? closeForm() : setAdding(true))}>
               {adding ? t('incidents.cancel') : t('slo.new')}
             </button>
           )
@@ -117,8 +140,9 @@ export function SLOs() {
       {adding && (
         <Panel title={t('slo.new')} subtitle={t('slo.new.subtitle')}>
           <SLOForm
+            {...(prefill ? { initial: prefill } : {})}
             onSaved={() => {
-              setAdding(false)
+              closeForm()
               reload()
             }}
             onError={setError}
@@ -324,14 +348,16 @@ function BurndownPanel({ id }: { id: number }) {
 /* --- the form ------------------------------------------------------------- */
 
 function SLOForm({
+  initial,
   onSaved,
   onError,
 }: {
+  initial?: Partial<SLOInput>
   onSaved: () => void
   onError: (message: string | null) => void
 }) {
   const t = useT()
-  const [draft, setDraft] = useState<SLOInput>(blankSLO)
+  const [draft, setDraft] = useState<SLOInput>(() => ({ ...blankSLO(), ...initial }))
   const [busy, setBusy] = useState(false)
 
   async function submit(event: FormEvent) {

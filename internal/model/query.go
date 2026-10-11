@@ -243,6 +243,10 @@ type BusinessTransaction struct {
 	// transaction normally costs, rather than summarised as a percentile. A
 	// p95 says where the tail was; the scorecard says how many people waited.
 	Health *TransactionHealth `json:"health,omitempty"`
+
+	// Status is the verdict the rules in transaction_status.go reach on the
+	// numbers above, with the rule and the numbers behind it.
+	Status *TransactionStatus `json:"status,omitempty"`
 }
 
 // TransactionFilter selects the transactions a window contains.
@@ -252,7 +256,10 @@ type TransactionFilter struct {
 	// Service narrows to the transactions one service is the entry point for,
 	// which is what the map asks when a node is selected.
 	Service string
-	Limit   int
+	// Name narrows to one transaction, which is what its own page asks. It is
+	// the normalized name the rollup keys on.
+	Name  string
+	Limit int
 
 	// AllowedServices restricts both the transactions returned and the service
 	// lists inside them. Nil is unrestricted; see ServiceFilter for why empty

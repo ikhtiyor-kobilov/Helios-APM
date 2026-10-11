@@ -33,7 +33,18 @@ func (q *Queries) Errors(ctx context.Context, f model.ErrorFilter) ([]model.Erro
 		return nil, fmt.Errorf("query errors: %w", err)
 	}
 	defer rows.Close()
+	return scanErrorClasses(rows)
+}
 
+// errorRows is the part of a driver result set scanErrorClasses needs.
+type errorRows interface {
+	Next() bool
+	Scan(dest ...any) error
+	Err() error
+}
+
+// scanErrorClasses reads the columns errorClassColumns selects.
+func scanErrorClasses(rows errorRows) ([]model.ErrorClass, error) {
 	classes := make([]model.ErrorClass, 0, 32)
 	for rows.Next() {
 		var (
@@ -58,24 +69,6 @@ func buildErrorsQuery(db string, f model.ErrorFilter) (string, []any) {
 	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
 	p.addScope("service_name", f.AllowedServices)
 
-	// The first exception event on the span, where there is one. A span can
-	// record several — a retry loop, a wrapped cause — and the first is the
-	// one that happened; the rest are what was done about it.
-	//
-	// This is an expression rather than an ARRAY JOIN because the two cases
-	// have to stay one row. A span that failed with no exception event at all
-	// — a returned error, a 500 with no throw — is still a failure, and an
-	// ARRAY JOIN over its empty event array would drop it silently.
-	//
-	// The index is clamped to 1 before it is used. ClickHouse arrays are
-	// 1-based and both branches of an if() are evaluated, so `event_attrs[0]`
-	// on a span with no exception event raises rather than taking the other
-	// branch; an out-of-range positive index is simply a default value.
-	const first = "arrayFirstIndex(name -> name = 'exception', event_name)"
-	at := fmt.Sprintf("greatest(%s, 1)", first)
-	exceptionType := fmt.Sprintf("if(%s > 0, event_attrs[%s]['exception.type'], '')", first, at)
-	message := fmt.Sprintf(`if(%s > 0, event_attrs[%s]['exception.message'], status_message)`, first, at)
-
 	limit := f.Limit
 	switch {
 	case limit <= 0:
@@ -85,18 +78,43 @@ func buildErrorsQuery(db string, f model.ErrorFilter) (string, []any) {
 	}
 
 	sql := fmt.Sprintf(`SELECT
-	service_name AS service,
+%s
+FROM %s.spans%s
+GROUP BY service, operation, type, message
+ORDER BY occurrences DESC
+LIMIT %d`, errorClassColumns(), db, p.where(), limit)
+
+	return sql, p.args
+}
+
+// errorClassColumns is the select list one error class is read from, shared by
+// the window-wide list and a transaction's own.
+//
+// The type and message come from the first exception event on the span, where
+// there is one. A span can record several — a retry loop, a wrapped cause —
+// and the first is the one that happened; the rest are what was done about it.
+//
+// This is an expression rather than an ARRAY JOIN because the two cases have
+// to stay one row. A span that failed with no exception event at all — a
+// returned error, a 500 with no throw — is still a failure, and an ARRAY JOIN
+// over its empty event array would drop it silently.
+//
+// The index is clamped to 1 before it is used. ClickHouse arrays are 1-based
+// and both branches of an if() are evaluated, so `event_attrs[0]` on a span
+// with no exception event raises rather than taking the other branch; an
+// out-of-range positive index is simply a default value.
+func errorClassColumns() string {
+	const first = "arrayFirstIndex(name -> name = 'exception', event_name)"
+	at := fmt.Sprintf("greatest(%s, 1)", first)
+	exceptionType := fmt.Sprintf("if(%s > 0, event_attrs[%s]['exception.type'], '')", first, at)
+	message := fmt.Sprintf(`if(%s > 0, event_attrs[%s]['exception.message'], status_message)`, first, at)
+
+	return fmt.Sprintf(`	service_name AS service,
 	span_name    AS operation,
 	%s AS type,
 	trimBoth(%s) AS message,
 	count()        AS occurrences,
 	min(timestamp) AS first_seen,
 	max(timestamp) AS last_seen,
-	argMax(trace_id, timestamp) AS sample_trace
-FROM %s.spans%s
-GROUP BY service, operation, type, message
-ORDER BY occurrences DESC
-LIMIT %d`, exceptionType, shapeExpr(message), db, p.where(), limit)
-
-	return sql, p.args
+	argMax(trace_id, timestamp) AS sample_trace`, exceptionType, shapeExpr(message))
 }

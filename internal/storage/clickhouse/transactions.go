@@ -109,6 +109,10 @@ func (q *Queries) Transactions(ctx context.Context, f model.TransactionFilter) (
 		}
 		attachTransactionPaths(transactions, paths, f.AllowedServices)
 	}
+	for i := range transactions {
+		status := model.GradeTransaction(transactions[i])
+		transactions[i].Status = &status
+	}
 	return transactions, nil
 }
 
@@ -172,6 +176,7 @@ func buildTransactionsQuery(db string, f model.TransactionFilter) (string, []any
 	// see is not theirs to list: its name would be the name of a service they
 	// were not given.
 	p.addIf(f.Service != "", "service = ?", f.Service)
+	p.addIf(f.Name != "", "name = ?", f.Name)
 	p.addScope("service", f.AllowedServices)
 
 	sql := fmt.Sprintf(`SELECT
@@ -243,6 +248,7 @@ func buildTransactionBaselinesQuery(db string, f model.TransactionFilter) (strin
 	p.add("ts >= ? AND ts < ?", f.Range.From.Add(-transactionBaselineWindow), f.Range.From)
 	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
 	p.addIf(f.Service != "", "service = ?", f.Service)
+	p.addIf(f.Name != "", "name = ?", f.Name)
 	p.addScope("service", f.AllowedServices)
 
 	sql := fmt.Sprintf(`SELECT

@@ -1,0 +1,450 @@
+/* --- the scorecard bar ----------------------------------------------------- */
+
+/* One bar per row, the window's calls sorted into what happened to them.
+   Widths are flex-grow rather than percentages so the segments always fill the
+   cell exactly, whatever rounding does to the shares. */
+.tx-health {
+  display: flex;
+  width: 100%;
+  min-width: 64px;
+  height: 8px;
+  gap: 1px;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.tx-health-part {
+  flex-basis: 0;
+  min-width: 1px;
+}
+
+.tx-ungraded {
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+}
+
+/* --- the list -------------------------------------------------------------- */
+
+.tx-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.tx-levels {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}
+
+.tx-level {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: background 120ms var(--ease), color 120ms var(--ease), border-color 120ms var(--ease);
+}
+
+.tx-level:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+
+.tx-level.is-active {
+  background: var(--bg-active);
+  border-color: var(--line-strong);
+  color: var(--fg);
+}
+
+.tx-level:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.tx-level .num {
+  color: var(--fg-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.tx-search {
+  min-width: 240px;
+}
+
+.tx-row-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.tx-row-text {
+  display: inline-flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tx-row-text .cell-name {
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.tx-estimated {
+  color: var(--fg-faint);
+  font-style: italic;
+}
+
+.tx-footnote {
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+}
+
+/* --- one transaction ------------------------------------------------------- */
+
+.tx-title {
+  font-family: var(--font-mono);
+  word-break: break-all;
+}
+
+.tx-verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.tx-verdict-critical {
+  color: var(--crit);
+}
+
+.tx-verdict-warning {
+  color: var(--warn);
+}
+
+.tx-verdict-normal {
+  color: var(--ok);
+}
+
+.pill-link {
+  text-decoration: none;
+}
+
+/* The verdict, as sentences. The colour is the level; the text is the reason. */
+.tx-banner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--idle);
+  border-radius: var(--radius);
+  background: var(--bg-panel);
+}
+
+.tx-banner ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tx-banner li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  color: var(--fg-muted);
+}
+
+.tx-banner-normal {
+  border-left-color: var(--ok);
+  flex-direction: row;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+
+.tx-banner-normal span {
+  color: var(--fg-muted);
+}
+
+.tx-banner-warning {
+  border-left-color: var(--warn);
+}
+
+.tx-banner-critical {
+  border-left-color: var(--crit);
+}
+
+.tx-reason-level {
+  flex: none;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.tx-reason-critical {
+  color: var(--crit);
+}
+
+.tx-reason-warning {
+  color: var(--warn);
+}
+
+.tx-reason-unknown {
+  color: var(--idle);
+}
+
+/* --- scorecard over time --------------------------------------------------- */
+
+.tx-score {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.tx-score-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+}
+
+.tx-score-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tx-score-legend i,
+.tx-score-tip i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.tx-score-legend .num {
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.tx-score-plot {
+  position: relative;
+}
+
+.tx-score-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.tx-score-col.is-hover rect:not([fill='transparent']) {
+  filter: brightness(1.25);
+}
+
+.tx-score-tip {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-pop);
+  font-size: var(--text-xs);
+  color: var(--fg-muted);
+  pointer-events: none;
+}
+
+.tx-score-tip span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- the flow map ---------------------------------------------------------- */
+
+.tx-flow-scroll {
+  overflow-x: auto;
+  padding-bottom: var(--sp-2);
+}
+
+.tx-flow-svg {
+  display: block;
+  max-width: none;
+}
+
+.tx-flow-link path {
+  transition: opacity 120ms var(--ease);
+}
+
+.tx-flow-link.is-dim,
+.tx-flow-node.is-dim {
+  opacity: 0.25;
+}
+
+.tx-flow-arrowhead {
+  fill: var(--line-strong);
+}
+
+.tx-flow-edge-label {
+  fill: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  paint-order: stroke;
+  stroke: var(--bg-panel);
+  stroke-width: 4px;
+}
+
+.tx-flow-box {
+  fill: var(--bg-raised);
+  stroke: var(--line-strong);
+  stroke-width: 1.2;
+  transition: fill 120ms var(--ease);
+}
+
+.tx-flow-box.is-entry {
+  stroke: var(--plasma-500);
+  stroke-width: 1.6;
+}
+
+.tx-flow-node {
+  cursor: pointer;
+}
+
+.tx-flow-node:hover .tx-flow-box,
+.tx-flow-node:focus-visible .tx-flow-box {
+  fill: var(--bg-hover);
+}
+
+.tx-flow-node:focus-visible {
+  outline: none;
+}
+
+.tx-flow-node:focus-visible .tx-flow-box {
+  stroke: var(--plasma-300);
+  stroke-width: 2;
+}
+
+.tx-flow-name {
+  fill: var(--fg);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.tx-flow-sub {
+  fill: var(--fg-faint);
+  font-size: 10.5px;
+  font-family: var(--font-mono);
+}
+
+.tx-flow-share {
+  fill: var(--solar-300);
+  font-size: 11px;
+  font-weight: 600;
+  font-family: var(--font-mono);
+}
+
+/* --- tables ---------------------------------------------------------------- */
+
+.tx-hot {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tx-hot .cell-name {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tx-hot-bar {
+  display: block;
+  width: 120px;
+  height: 3px;
+  background: var(--line-soft);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.tx-hot-bar i {
+  display: block;
+  height: 100%;
+  background: var(--solar-500);
+}
+
+.tx-loop {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.tx-error {
+  display: inline-flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tx-error-message {
+  max-width: 460px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+}
+
+.tx-slos {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.tx-slos li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: var(--sp-3);
+  align-items: baseline;
+}
+
+@media (max-width: 720px) {
+  .tx-search {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .tx-row-text .cell-name {
+    max-width: 200px;
+  }
+
+  .tx-slos li {
+    grid-template-columns: 1fr;
+  }
+}

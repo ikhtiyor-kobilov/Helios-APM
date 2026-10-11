@@ -172,6 +172,7 @@ func (s *Server) handleTransactions(w http.ResponseWriter, r *http.Request) erro
 		Range:       window,
 		Environment: q.Get("env"),
 		Service:     service,
+		Name:        q.Get("name"),
 		Limit:       limit,
 		// A transaction names its entry point and lists the services it
 		// crossed, so an unscoped answer is an inventory of the whole estate.
@@ -470,8 +471,53 @@ func (s *Server) handleTransactionDetail(w http.ResponseWriter, r *http.Request)
 	// checkout spends 400ms somewhere, and may not learn the name of the team
 	// whose service it is spent in.
 	redactTransactionDetail(&detail, principal(r).AllowedServices())
+	if detail.Flow == nil {
+		detail.Flow = []model.TransactionEdge{}
+	}
+	if detail.Errors == nil {
+		detail.Errors = []model.ErrorClass{}
+	}
 
 	writeJSON(w, http.StatusOK, detail)
+	return nil
+}
+
+// handleTransactionSeries is one transaction over time, graded bucket by
+// bucket against its own baseline.
+func (s *Server) handleTransactionSeries(w http.ResponseWriter, r *http.Request) error {
+	q := r.URL.Query()
+	window, err := parseTimeRange(q, s.now())
+	if err != nil {
+		return err
+	}
+	step, err := parseStep(q)
+	if err != nil {
+		return err
+	}
+	if err := checkBuckets(window, step); err != nil {
+		return err
+	}
+
+	service, name := q.Get("service"), q.Get("name")
+	if service == "" || name == "" {
+		return badRequest("service and name are required")
+	}
+	// The series is the entry point's own rollup — it names no other service,
+	// so the entry point's scope is the whole check.
+	if err := requireServiceInScope(r, service); err != nil {
+		return err
+	}
+
+	series, err := s.store.TransactionSeries(r.Context(), model.TransactionSeriesFilter{
+		Range: window, Service: service, Name: name, Environment: q.Get("env"), Step: step,
+	})
+	if err != nil {
+		return err
+	}
+	if series.Points == nil {
+		series.Points = []model.TransactionPoint{}
+	}
+	writeJSON(w, http.StatusOK, series)
 	return nil
 }
 
@@ -509,6 +555,29 @@ func redactTransactionDetail(detail *model.TransactionDetail, allowed []string) 
 		}
 		detail.Snapshots[i].Services = kept
 	}
+
+	// A hop is kept only when both ends are the caller's: an edge into a
+	// service they were not given names it. A backend is not a service and
+	// carries no scope of its own — it is seen through its caller.
+	flow := detail.Flow[:0]
+	for _, edge := range detail.Flow {
+		if _, ok := permitted[edge.From]; !ok {
+			continue
+		}
+		if _, ok := permitted[edge.To]; !ok && !edge.Backend {
+			continue
+		}
+		flow = append(flow, edge)
+	}
+	detail.Flow = flow
+
+	errs := detail.Errors[:0]
+	for _, class := range detail.Errors {
+		if _, ok := permitted[class.Service]; ok {
+			errs = append(errs, class)
+		}
+	}
+	detail.Errors = errs
 }
 
 // handleTraces lists traces matching the filter, newest first.

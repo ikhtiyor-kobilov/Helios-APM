@@ -1,5 +1,6 @@
 import type { RuleOrigin } from './alerting'
 import { apiDelete, apiGet, apiPost } from './client'
+import type { TransactionHealth } from './services'
 import type { Quantiles, RED, TimeRangeJSON } from './types'
 
 /* --- SLOs and error budgets ------------------------------------------------ */
@@ -105,6 +106,52 @@ export interface TransactionDetail {
   sampled: number
   hotspots: TransactionHotspot[]
   snapshots: TransactionSnapshot[]
+  /** The transaction's own map: who called whom, and which databases and
+   *  brokers it reached, as measured in the sample. */
+  flow: TransactionEdge[]
+  /** Every failure inside the sampled traces, grouped by kind — including the
+   *  ones the entry point recovered from. */
+  errors: ErrorClass[]
+}
+
+/** One hop of a transaction's flow. `to` is a backend when the callee does not
+ *  report spans of its own. */
+export interface TransactionEdge {
+  from: string
+  to: string
+  backend?: boolean
+  calls: number
+  per_transaction: number
+  errors: number
+  avg_ns: number
+}
+
+/** One bucket of a transaction's series, its calls graded against the
+ *  transaction's own baseline. */
+export interface TransactionPoint extends RED {
+  timestamp: string
+  normal: number
+  slow: number
+  very_slow: number
+  stalled: number
+  failed: number
+}
+
+export interface TransactionSeries {
+  service: string
+  name: string
+  range: TimeRangeJSON
+  step_seconds: number
+  /** The baseline and thresholds every point was graded against. */
+  health?: TransactionHealth
+  points: TransactionPoint[]
+}
+
+export function getTransactionSeries(
+  params: { service: string; name: string } & Record<string, string | number | undefined>,
+  signal?: AbortSignal,
+): Promise<TransactionSeries> {
+  return apiGet<TransactionSeries>('/transactions/series', { params, ...(signal ? { signal } : {}) })
 }
 
 export function getTransactionDetail(
