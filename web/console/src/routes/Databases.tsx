@@ -1,0 +1,334 @@
+import { useMemo, useState } from 'react'
+import { Link, useLocation } from 'react-router'
+
+import { getDatabases } from '../lib/api'
+import type { Database, DatabaseStatement, StatementVerdict } from '../lib/api'
+import { useResource } from '../hooks/useResource'
+import { useQueryState, useWindowResolver } from '../state/query'
+import { useT } from '../i18n/I18nProvider'
+import { DataTable } from '../ui/DataTable'
+import type { Column } from '../ui/DataTable'
+import { EmptyState, ErrorState, PageHeader, Panel, Spinner, Stat, StatusDot } from '../ui/primitives'
+import { formatCount, formatDurationNs, formatPercent, formatRate } from '../lib/format'
+import { healthOf } from '../lib/health'
+import { backendHref } from '../transactions/status'
+import '../transactions/transactions.css'
+import './routes.css'
+
+/*
+ * Databases: where the estate's database time goes, statement by statement.
+ *
+ * "The database is slow" is the most expensive sentence in operations because
+ * nobody can put a number on it. This page puts three: which statement the
+ * time goes to, how many times one request makes it, and what changed against
+ * the window before. Forty calls to the same SELECT per request is a loop in
+ * somebody's code, whatever the database is doing, and it is the first thing
+ * an APM's database view is opened to find.
+ *
+ * The verdicts are the investigation's own — a statement this page calls
+ * amplified is the statement an incident's root cause names.
+ */
+
+const VERDICTS: StatementVerdict[] = ['amplified', 'slower', 'failing', 'new']
+
+/** Ten calls per request is where a repeated statement stops being a design
+ *  and starts being a loop. */
+const LOOP_CALLS = 10
+
+export function Databases() {
+  const t = useT()
+  const { search } = useLocation()
+  const resolveWindow = useWindowResolver()
+  const { range, env, refresh } = useQueryState()
+  const [verdict, setVerdict] = useState<StatementVerdict | ''>('')
+
+  const loaded = useResource((signal) => getDatabases(resolveWindow(), signal), [range.id, env], refresh.ms)
+  const databases = loaded.data?.databases ?? []
+  const statements = loaded.data?.statements ?? []
+
+  const counts = useMemo(() => {
+    const out: Record<StatementVerdict, number> = { amplified: 0, slower: 0, failing: 0, new: 0 }
+    for (const statement of statements) for (const v of statement.verdicts ?? []) out[v] += 1
+    return out
+  }, [statements])
+  const loops = statements.filter((statement) => statement.calls_per_request >= LOOP_CALLS).length
+
+  const shown = verdict ? statements.filter((statement) => statement.verdicts?.includes(verdict)) : statements
+
+  return (
+    <>
+      <PageHeader
+        title={t('dbs.title')}
+        meta={
+          <>
+            <span>{range.label.toLowerCase()}</span>
+            <span>{t('dbs.vsBefore')}</span>
+          </>
+        }
+        actions={
+          <Link className="button" to={{ pathname: '/backends', search }}>
+            {t('dbs.allBackends')}
+          </Link>
+        }
+      />
+
+      {loaded.loading && !loaded.data ? (
+        <Panel>
+          <Spinner label={t('dbs.loading')} />
+        </Panel>
+      ) : loaded.error ? (
+        <Panel>
+          <ErrorState error={loaded.error} onRetry={loaded.reload} />
+        </Panel>
+      ) : databases.length === 0 && statements.length === 0 ? (
+        <Panel>
+          <EmptyState title={t('dbs.none')} hint={t('dbs.none.hint')} />
+        </Panel>
+      ) : (
+        <>
+          <div className="stat-row">
+            <Stat label={t('dbs.databases')} value={formatCount(databases.length)} hint={t('dbs.databases.hint')} />
+            <Stat
+              label={t('dbs.loops')}
+              value={formatCount(loops)}
+              hint={t('dbs.loops.hint', { count: LOOP_CALLS })}
+              tone={loops > 0 ? 'warn' : 'ok'}
+            />
+            <Stat
+              label={t('dbs.changed')}
+              value={formatCount(counts.slower + counts.amplified + counts.failing)}
+              hint={t('dbs.changed.hint', { slower: counts.slower, amplified: counts.amplified, failing: counts.failing })}
+              tone={counts.failing > 0 ? 'critical' : counts.slower + counts.amplified > 0 ? 'warn' : 'ok'}
+            />
+            <Stat label={t('dbs.statements')} value={formatCount(statements.length)} hint={t('dbs.statements.hint')} />
+          </div>
+
+          <Panel title={t('dbs.databases')} subtitle={t('dbs.databases.subtitle')} flush>
+            {databases.length === 0 ? (
+              <EmptyState title={t('dbs.databases.none')} />
+            ) : (
+              <DatabaseTable rows={databases} search={search} />
+            )}
+          </Panel>
+
+          <Panel title={t('dbs.statements')} subtitle={t('dbs.statements.subtitle')} flush>
+            <div className="tx-toolbar">
+              <div className="tx-levels" role="group" aria-label={t('dbs.filter')}>
+                <button
+                  type="button"
+                  className={verdict === '' ? 'tx-level is-active' : 'tx-level'}
+                  aria-pressed={verdict === ''}
+                  onClick={() => setVerdict('')}
+                >
+                  {t('txs.level.all')} <span className="num">{statements.length}</span>
+                </button>
+                {VERDICTS.map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className={verdict === value ? 'tx-level is-active' : 'tx-level'}
+                    aria-pressed={verdict === value}
+                    disabled={counts[value] === 0 && verdict !== value}
+                    onClick={() => setVerdict(verdict === value ? '' : value)}
+                  >
+                    {t(`dbs.verdict.${value}`)} <span className="num">{counts[value]}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            {shown.length === 0 ? (
+              <EmptyState title={t('dbs.statements.none')} hint={t('dbs.statements.none.hint')} />
+            ) : (
+              <StatementTable rows={shown} search={search} />
+            )}
+          </Panel>
+        </>
+      )}
+    </>
+  )
+}
+
+function DatabaseTable({ rows, search }: { rows: Database[]; search: string }) {
+  const t = useT()
+  const columns: Column<Database>[] = [
+    {
+      key: 'name',
+      header: t('dbs.column.database'),
+      compare: (a, b) => a.name.localeCompare(b.name),
+      render: (db) => (
+        <span className="tx-row-name">
+          <StatusDot health={db.saturated ? 'critical' : healthOf(db)} />
+          <span className="tx-row-text">
+            <Link className="cell-link" to={backendHref(db.name, search)}>
+              {db.name}
+            </Link>
+            <span className="cell-sub">{db.technology || db.connection_type}</span>
+          </span>
+        </span>
+      ),
+    },
+    {
+      key: 'time',
+      header: t('dbs.column.time'),
+      numeric: true,
+      align: 'right',
+      compare: (a, b) => a.total_ns - b.total_ns,
+      render: (db) => formatDurationNs(db.total_ns),
+    },
+    {
+      key: 'rate',
+      header: t('txs.column.rate'),
+      numeric: true,
+      align: 'right',
+      compare: (a, b) => a.calls - b.calls,
+      render: (db) => formatRate(db.calls_per_sec),
+    },
+    {
+      key: 'p95',
+      header: 'p95',
+      numeric: true,
+      align: 'right',
+      compare: (a, b) => a.latency.p95_ns - b.latency.p95_ns,
+      render: (db) => formatDurationNs(db.latency.p95_ns),
+    },
+    {
+      key: 'errors',
+      header: t('txs.column.errors'),
+      numeric: true,
+      align: 'right',
+      compare: (a, b) => a.error_rate - b.error_rate,
+      render: (db) => <span className={db.errors > 0 ? 'cell-bad' : undefined}>{formatPercent(db.error_rate)}</span>,
+    },
+    {
+      key: 'pool',
+      header: t('dbs.column.pool'),
+      numeric: true,
+      align: 'right',
+      compare: (a, b) => (a.pool_utilisation ?? 0) - (b.pool_utilisation ?? 0),
+      render: (db) =>
+        db.pool_utilisation ? (
+          <span className={db.pool_utilisation >= 0.85 ? 'cell-bad' : undefined} title={t('dbs.column.pool.hint')}>
+            {formatPercent(db.pool_utilisation)}
+          </span>
+        ) : (
+          <span className="cell-sub" title={t('dbs.column.pool.none')}>
+            —
+          </span>
+        ),
+    },
+    {
+      key: 'callers',
+      header: t('dbs.column.callers'),
+      render: (db) => <span className="cell-sub">{(db.callers ?? []).join(' · ') || '—'}</span>,
+    },
+  ]
+  return (
+    <DataTable
+      caption={t('dbs.databases')}
+      columns={columns}
+      rows={rows}
+      rowKey={(db) => db.name}
+      initialSort={{ key: 'time', direction: 'desc' }}
+    />
+  )
+}
+
+function StatementTable({ rows, search }: { rows: DatabaseStatement[]; search: string }) {
+  const t = useT()
+  const columns: Column<DatabaseStatement>[] = [
+    {
+      key: 'statement',
+      header: t('dbs.column.statement'),
+      compare: (a, b) => a.statement.localeCompare(b.statement),
+      render: (row) => (
+        <span className="db-statement">
+          <code title={row.statement}>{row.statement}</code>
+          <span className="cell-sub">
+            <Link className="cell-link" to={{ pathname: `/services/${encodeURIComponent(row.service)}`, search }}>
+              {row.service}
+            </Link>
+            {' → '}
+            <Link className="cell-link" to={backendHref(row.dependency, search)}>
+              {row.dependency}
+            </Link>
+          </span>
+          {(row.verdicts ?? []).length > 0 && (
+            <span className="db-verdicts" title={row.summary}>
+              {row.verdicts!.map((v) => (
+                <span key={v} className={`db-verdict db-verdict-${v}`}>
+                  {t(`dbs.verdict.${v}`)}
+                </span>
+              ))}
+            </span>
+          )}
+        </span>
+      ),
+    },
+    {
+      key: 'perRequest',
+      header: t('dbs.column.perRequest'),
+      numeric: true,
+      align: 'right',
+      compare: (a, b) => a.calls_per_request - b.calls_per_request,
+      render: (row) => (
+        <span
+          className={row.calls_per_request >= LOOP_CALLS ? 'tx-loop' : undefined}
+          title={row.calls_per_request >= LOOP_CALLS ? t('txv.hotspots.loop') : undefined}
+        >
+          {row.calls_per_request.toFixed(1)}×
+        </span>
+      ),
+    },
+    {
+      key: 'calls',
+      header: t('dbs.column.calls'),
+      numeric: true,
+      align: 'right',
+      compare: (a, b) => a.calls - b.calls,
+      render: (row) => formatCount(row.calls),
+    },
+    {
+      key: 'p95',
+      header: 'p95',
+      numeric: true,
+      align: 'right',
+      compare: (a, b) => a.p95_ns - b.p95_ns,
+      render: (row) => (
+        <span title={row.baseline_p95_ns ? t('dbs.before', { value: formatDurationNs(row.baseline_p95_ns) }) : undefined}>
+          {formatDurationNs(row.p95_ns)}
+          {row.latency_ratio && row.latency_ratio >= 1.5 ? (
+            <span className="cell-bad"> {row.latency_ratio.toFixed(1)}×</span>
+          ) : null}
+        </span>
+      ),
+    },
+    {
+      key: 'errors',
+      header: t('txs.column.errors'),
+      numeric: true,
+      align: 'right',
+      compare: (a, b) => a.error_rate - b.error_rate,
+      render: (row) => <span className={row.errors > 0 ? 'cell-bad' : undefined}>{formatPercent(row.error_rate)}</span>,
+    },
+    {
+      key: 'trace',
+      header: t('dbs.column.trace'),
+      render: (row) =>
+        row.sample_trace ? (
+          <Link className="cell-link" to={`/traces/${row.sample_trace}`}>
+            {t('dbs.slowest')}
+          </Link>
+        ) : (
+          <span className="cell-sub">—</span>
+        ),
+    },
+  ]
+  return (
+    <DataTable
+      caption={t('dbs.statements')}
+      columns={columns}
+      rows={rows}
+      rowKey={(row) => `${row.service}|${row.dependency}|${row.statement}`}
+    />
+  )
+}

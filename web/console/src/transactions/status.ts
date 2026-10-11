@@ -58,6 +58,14 @@ export function txKey(tx: Pick<BusinessTransaction, 'service' | 'name'>): string
   return `${tx.service}|${tx.name}`
 }
 
+/** The backends page with one backend open. The page keeps its selection in
+ *  the query rather than the path, beside the window. */
+export function backendHref(name: string, search = ''): { pathname: string; search: string } {
+  const params = new URLSearchParams(search)
+  params.set('backend', name)
+  return { pathname: '/backends', search: `?${params.toString()}` }
+}
+
 /** The page a transaction is opened on. Query parameters rather than path
  *  segments: a transaction's name is a path itself, with slashes and braces. */
 export function txHref(tx: Pick<BusinessTransaction, 'service' | 'name'>, search = ''): string {

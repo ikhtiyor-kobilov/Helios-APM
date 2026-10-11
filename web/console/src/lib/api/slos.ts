@@ -1,5 +1,6 @@
 import type { RuleOrigin } from './alerting'
 import { apiDelete, apiGet, apiPost } from './client'
+import type { StatementVerdict } from './incidents'
 import type { TransactionHealth } from './services'
 import type { Quantiles, RED, TimeRangeJSON } from './types'
 
@@ -438,4 +439,54 @@ export function deleteSLO(id: number): Promise<void> {
 
 export function getBurndown(id: number, signal?: AbortSignal): Promise<Burndown> {
   return apiGet<Burndown>(`/slos/${id}/burndown`, signal ? { signal } : {})
+}
+
+/*
+ * Databases: the statements the estate makes, each against the window before.
+ * The verdicts are the investigation's own — slower, amplified (more calls per
+ * request: the N+1 signature), failing, new.
+ */
+
+export interface DatabaseStatement {
+  service: string
+  dependency: string
+  db_system?: string
+  statement: string
+  calls: number
+  errors: number
+  traces: number
+  p95_ns: number
+  baseline_calls: number
+  baseline_errors: number
+  baseline_traces: number
+  baseline_p95_ns: number
+  first_at: string
+  first_slow_at?: string
+  sample_trace?: string
+  calls_per_request: number
+  error_rate: number
+  verdicts?: StatementVerdict[]
+  latency_ratio?: number
+  calls_ratio?: number
+  summary?: string
+}
+
+export interface Database extends Backend {
+  /** Peak share of the server's connection limit, from its own metrics. */
+  pool_utilisation?: number
+  saturated: boolean
+}
+
+export interface DatabasesResponse {
+  range: TimeRangeJSON
+  baseline: TimeRangeJSON
+  databases: Database[]
+  statements: DatabaseStatement[]
+}
+
+export function getDatabases(
+  params: Record<string, string | number | undefined>,
+  signal?: AbortSignal,
+): Promise<DatabasesResponse> {
+  return apiGet<DatabasesResponse>('/databases', { params, ...(signal ? { signal } : {}) })
 }

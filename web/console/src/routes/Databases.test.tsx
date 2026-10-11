@@ -1,0 +1,80 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router'
+
+import { Databases } from './Databases'
+import { I18nProvider } from '../i18n/I18nProvider'
+import { QueryProvider } from '../state/query'
+
+/*
+ * The databases page: which statement the time goes to, how many times a
+ * request makes it, and what changed.
+ */
+
+function stub(body: unknown) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      const hit = String(input).includes('/databases') ? body : {}
+      return { ok: true, status: 200, statusText: '200', json: async () => hit }
+    }) as unknown as typeof fetch,
+  )
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+const statement = (text: string, extra: Record<string, unknown>) => ({
+  service: 'checkout', dependency: 'orders-db', statement: text, calls: 4000, errors: 0, traces: 100,
+  p95_ns: 3e6, baseline_calls: 200, baseline_errors: 0, baseline_traces: 100, baseline_p95_ns: 3e6,
+  first_at: '2026-10-11T10:00:00Z', calls_per_request: 40, error_rate: 0, sample_trace: 'abc',
+  ...extra,
+})
+
+function show() {
+  return render(
+    <MemoryRouter initialEntries={['/databases?range=1h']}>
+      <I18nProvider initial="en">
+        <QueryProvider>
+          <Databases />
+        </QueryProvider>
+      </I18nProvider>
+    </MemoryRouter>,
+  )
+}
+
+describe('the databases page', () => {
+  it('finds the loop and says what changed', async () => {
+    stub({
+      range: { from: '', to: '' }, baseline: { from: '', to: '' },
+      databases: [{
+        name: 'orders-db', technology: 'postgresql', connection_type: 'db', calls: 9000, errors: 0, error_rate: 0,
+        calls_per_sec: 2.5, latency: { p50_ns: 1e6, p95_ns: 3e6, p99_ns: 9e6 }, total_ns: 27e9,
+        callers: ['checkout'], pool_utilisation: 0.9, saturated: true,
+      }],
+      statements: [
+        statement('SELECT * FROM items WHERE order_id = ?', { verdicts: ['amplified'], calls_ratio: 20 }),
+        statement('INSERT INTO audit VALUES (?)', { calls: 100, calls_per_request: 1 }),
+      ],
+    })
+    const user = userEvent.setup()
+    show()
+
+    await waitFor(() => expect(screen.getByText('SELECT * FROM items WHERE order_id = ?')).toBeInTheDocument())
+    // Forty per request is flagged as a loop.
+    expect(screen.getByTitle(/N\+1/)).toHaveTextContent('40.0×')
+    // The pool is full, and the database table says so.
+    const dbs = screen.getByRole('table', { name: 'Databases' })
+    expect(within(dbs).getByText('90%')).toHaveClass('cell-bad')
+    expect(within(dbs).getByRole('link', { name: 'orders-db' })).toHaveAttribute('href', expect.stringContaining('backend=orders-db'))
+
+    await user.click(screen.getByRole('button', { name: /more calls per request/ }))
+    expect(screen.queryByText('INSERT INTO audit VALUES (?)')).not.toBeInTheDocument()
+  })
+
+  it('says what to instrument when there is nothing', async () => {
+    stub({ range: { from: '', to: '' }, baseline: { from: '', to: '' }, databases: [], statements: [] })
+    show()
+    await waitFor(() => expect(screen.getByText('No database calls in this window')).toBeInTheDocument())
+  })
+})

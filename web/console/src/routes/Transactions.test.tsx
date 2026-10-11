@@ -211,7 +211,7 @@ describe('one transaction', () => {
     showOne(path)
 
     await waitFor(() => expect(screen.getByRole('img', { name: /Flow map of 4/ })).toBeInTheDocument())
-    expect(screen.getByRole('link', { name: 'Open backend postgresql' })).toHaveAttribute('href', expect.stringContaining('/backends/postgresql'))
+    expect(screen.getByRole('link', { name: 'Open backend postgresql' })).toHaveAttribute('href', expect.stringMatching(/^\/backends\?.*backend=postgresql/))
     expect(screen.getByText('TimeoutError')).toBeInTheDocument()
     // Forty calls per checkout is a loop, and the table says so.
     expect(screen.getByTitle(/N\+1/)).toHaveTextContent('40.0×')

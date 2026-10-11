@@ -253,6 +253,22 @@ edge with one of its services at either end. A node that is not one of its
 Both reads are scoped: a service the caller may not see is not counted in, or
 named by, any application.
 
+### `GET /api/v1/databases` — `telemetry:read`
+
+The databases the estate calls — the `db` backends, with `pool_utilisation`
+where the database sends its own metrics under the backend's name — and the
+fifty costliest statement shapes made to them, each against the window before
+(`baseline`, as long as the window).
+
+Each statement carries `calls_per_request` (calls over the distinct traces
+that made them — forty means a loop) and, when it moved, `verdicts`:
+`slower`, `amplified` (more calls per request: the N+1 signature), `failing`,
+`new`. The verdicts are `causal.GradeStatements`, the investigation's own, so
+a statement this view calls amplified is the one an incident's root cause
+names. A statement that did not move is listed without verdicts rather than
+left out. Statements are read from spans and need `db.statement` on the client
+span.
+
 ### `GET /api/v1/infrastructure` — `telemetry:read`
 
 The hosts and containers under the services, read from the Collector's

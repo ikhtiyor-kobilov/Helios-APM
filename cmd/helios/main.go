@@ -401,6 +401,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		ReportSender:   reportSenderOrNil(reportRunner),
 		Business:       queries,
 		Infrastructure: infraStore,
+		Databases:      queries,
 
 		BusinessValueAttributes: cfg.Business.ValueAttributes,
 		BusinessUserAttributes:  cfg.Business.UserAttributes,
