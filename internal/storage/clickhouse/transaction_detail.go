@@ -163,7 +163,7 @@ func buildTransactionHotspotsQuery(db string, f model.TransactionDetailFilter) (
 	sql := fmt.Sprintf(`WITH sample AS (%s)
 SELECT
 	s.service_name AS service,
-	s.span_name    AS operation,
+	%s AS operation,
 	toString(s.span_kind) AS kind,
 	max(if(s.peer_service != '', toString(s.peer_service),
 	    if(s.db_system != '', toString(s.db_system),
@@ -183,7 +183,7 @@ WHERE s.trace_id IN (SELECT trace_id FROM sample)
   AND s.timestamp >= ? AND s.timestamp < ?
 GROUP BY service, operation, kind
 ORDER BY self_ns DESC
-LIMIT %d`, sample, db, db, maxHotspots)
+LIMIT %d`, sample, fmt.Sprintf(transactionNameExpr, "toString(s.span_name)"), db, db, maxHotspots)
 
 	// The sample's arguments are bound once although it is referenced twice:
 	// the CTE is written once, and placeholders are positional in the text.

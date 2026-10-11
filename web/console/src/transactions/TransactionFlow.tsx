@@ -81,7 +81,18 @@ export function TransactionFlow({
           aria-label={t('txs.flow.label', { count: layout.nodes.length })}
         >
           <defs>
-            <marker id="tx-flow-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+            {/* Sized in the drawing's own units rather than the stroke's: a thick
+                edge is a busy one, and its arrow should not grow with it. */}
+            <marker
+              id="tx-flow-arrow"
+              viewBox="0 0 8 8"
+              refX="7"
+              refY="4"
+              markerWidth="9"
+              markerHeight="9"
+              markerUnits="userSpaceOnUse"
+              orient="auto"
+            >
               <path d="M0 0 L8 4 L0 8 z" className="tx-flow-arrowhead" />
             </marker>
           </defs>

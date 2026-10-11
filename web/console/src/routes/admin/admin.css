@@ -377,6 +377,9 @@
   grid-column: 1 / -1;
   display: flex;
   flex-direction: column;
+  /* The fieldset centres its row of checkboxes; a column of conditions reads
+     from the left edge like the rest of the form. */
+  align-items: flex-start;
   gap: var(--sp-2);
   border-left: 3px solid var(--line-strong);
 }
@@ -405,4 +408,10 @@
 
 .health-threshold input {
   width: 110px;
+}
+
+/* The form's inputs are sized for text; a checkbox is not one. */
+.health-condition input[type='checkbox'] {
+  min-height: 0;
+  width: auto;
 }

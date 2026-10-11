@@ -109,12 +109,15 @@ func errorClassColumns() string {
 	exceptionType := fmt.Sprintf("if(%s > 0, event_attrs[%s]['exception.type'], '')", first, at)
 	message := fmt.Sprintf(`if(%s > 0, event_attrs[%s]['exception.message'], status_message)`, first, at)
 
+	// The operation is named the way a transaction is: `GET /orders/8412`
+	// and `GET /orders/8413` failing the same way are one kind of failure, and
+	// keyed by the raw name they would be one row per order.
 	return fmt.Sprintf(`	service_name AS service,
-	span_name    AS operation,
+	%s AS operation,
 	%s AS type,
 	trimBoth(%s) AS message,
 	count()        AS occurrences,
 	min(timestamp) AS first_seen,
 	max(timestamp) AS last_seen,
-	argMax(trace_id, timestamp) AS sample_trace`, exceptionType, shapeExpr(message))
+	argMax(trace_id, timestamp) AS sample_trace`, fmt.Sprintf(transactionNameExpr, "toString(span_name)"), exceptionType, shapeExpr(message))
 }

@@ -26,13 +26,33 @@ type Migration struct {
 
 // Checksum identifies the migration's content. Applying a migration records it,
 // so an edit to an already-applied file is detected instead of silently ignored.
+//
+// Line endings are not content. A Windows checkout with core.autocrlf has the
+// same files with CRLF, and without this every migration applied from Linux
+// reads as edited there; the checksum of a file that has no CR is unchanged.
 func (m Migration) Checksum() string {
+	h := sha256.New()
+	for _, s := range m.Statements {
+		h.Write([]byte(strings.ReplaceAll(strings.TrimSpace(s), "\r\n", "\n")))
+		h.Write([]byte{0})
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// Matches reports whether a recorded checksum is this migration's. Besides
+// the current checksum it accepts the one computed before line endings were
+// normalised, which is what an instance migrated from a CRLF checkout has on
+// record: the same file, recorded the old way, is not an edit.
+func (m Migration) Matches(recorded string) bool {
+	if recorded == m.Checksum() {
+		return true
+	}
 	h := sha256.New()
 	for _, s := range m.Statements {
 		h.Write([]byte(strings.TrimSpace(s)))
 		h.Write([]byte{0})
 	}
-	return hex.EncodeToString(h.Sum(nil))
+	return recorded == hex.EncodeToString(h.Sum(nil))
 }
 
 // Parse reads every `NNN_name.sql` file in fsys and returns them ordered by
