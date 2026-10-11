@@ -56,13 +56,16 @@ func (s *Server) alertRoutes(mux *http.ServeMux) {
 // --- payloads ----------------------------------------------------------------
 
 type alertResponse struct {
-	Fingerprint    string     `json:"fingerprint"`
-	RuleID         int64      `json:"rule_id"`
-	Rule           string     `json:"rule"`
-	Severity       string     `json:"severity"`
-	Service        string     `json:"service"`
-	Environment    string     `json:"environment,omitempty"`
-	Operation      string     `json:"operation,omitempty"`
+	Fingerprint string `json:"fingerprint"`
+	RuleID      int64  `json:"rule_id"`
+	Rule        string `json:"rule"`
+	Severity    string `json:"severity"`
+	Service     string `json:"service"`
+	Environment string `json:"environment,omitempty"`
+	Operation   string `json:"operation,omitempty"`
+	// Scope is a health rule's: what Service names. For a database rule it is
+	// a database, and a link to a service page by that name opens nothing.
+	Scope          string     `json:"scope,omitempty"`
 	Phase          string     `json:"phase"`
 	Summary        string     `json:"summary"`
 	Value          float64    `json:"value"`
@@ -190,7 +193,8 @@ func (s *Server) handleListAlerts(w http.ResponseWriter, r *http.Request) error 
 		response := alertResponse{
 			Fingerprint: state.Fingerprint, RuleID: state.RuleID, Rule: rule.Name,
 			Severity: string(rule.Severity), Service: state.Service, Environment: state.Environment,
-			Operation: state.Operation, Phase: string(state.Phase), Summary: state.Summary,
+			Operation: state.Operation, Scope: string(rule.Definition.Scope),
+			Phase: string(state.Phase), Summary: state.Summary,
 			Value: state.Value, Since: state.Since, FiringSince: state.FiringSince,
 			AcknowledgedAt: state.AcknowledgedAt, AcknowledgedBy: state.AcknowledgedBy,
 		}

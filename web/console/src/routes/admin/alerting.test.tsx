@@ -182,6 +182,39 @@ describe('alert rules', () => {
     })
   })
 
+  it('applies a health rule to one database by name', async () => {
+    stub([
+      { match: '/alert-rules', method: 'POST', body: { id: 13 } },
+      { match: '/alert-rules', method: 'GET', body: { rules: [] } },
+      { match: '/channels', method: 'GET', body: { channels: [telegram] } },
+      { match: '/slos', method: 'GET', body: { slos: [] } },
+    ])
+
+    const user = userEvent.setup()
+    renderPage(<AlertRules />)
+
+    await screen.findByRole('combobox', { name: 'Rule kind' })
+    await pickOption('Rule kind', /^Health rule/, user)
+    await pickOption('Applies to', /^Databases/, user)
+
+    // A database has no transactions to name.
+    expect(screen.queryByLabelText('Transaction')).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText('Rule name'), 'orders db')
+    await user.type(screen.getByLabelText('Database'), 'postgresql')
+    await user.click(screen.getByRole('checkbox', { name: /oncall chat/ }))
+    await user.click(screen.getByRole('button', { name: 'Add rule' }))
+
+    await waitFor(() => {
+      const post = calls.find((call) => call.method === 'POST' && call.url.includes('/alert-rules'))
+      expect(post?.body).toMatchObject({
+        name: 'orders db',
+        kind: 'health',
+        service: 'postgresql',
+        definition: { scope: 'database' },
+      })
+    })
+  })
+
   it('sends the whole rule, with the channels it notifies', async () => {
     stub([
       { match: '/alert-rules', method: 'POST', body: { id: 9 } },

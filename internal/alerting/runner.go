@@ -127,9 +127,12 @@ type RunnerOptions struct {
 	// TransactionRules are the transactions the list leaves out, which a rule
 	// over every transaction leaves out too. Optional.
 	TransactionRules TransactionRules
-	Incidents        Incidents
-	Lock             Lock
-	Logger           *slog.Logger
+	// Backends is what database-scoped health rules read. Optional, the same
+	// way Transactions is.
+	Backends  HealthBackends
+	Incidents Incidents
+	Lock      Lock
+	Logger    *slog.Logger
 	// ConsoleURL resolves the address the Open button points at. It is a
 	// function because the setting behind it is editable at runtime, and a
 	// value captured at start-up would send people to the old address until

@@ -354,6 +354,32 @@ func TestAlertRules_AHealthRuleIsValidatedAndSaved(t *testing.T) {
 	}
 }
 
+func TestAlertRules_AHealthRuleCanWatchADatabase(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "editor@example.com", auth.RoleEditor)
+
+	rec := request(t, h.handler, http.MethodPost, "/api/v1/alert-rules", `{
+		"name":"orders db","kind":"health","service":"postgresql",
+		"definition":{"scope":"database",
+			"critical":{"match":"any","conditions":[{"metric":"latency_p95","comparator":">","threshold":3,"relative":true}]}},
+		"channel_ids":[1]
+	}`, withSession(token, csrf))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+
+	// A database has no baseline of its own to be slower than.
+	rec = request(t, h.handler, http.MethodPost, "/api/v1/alert-rules", `{
+		"name":"orders db slow","kind":"health",
+		"definition":{"scope":"database",
+			"critical":{"match":"any","conditions":[{"metric":"slow_share","comparator":">","threshold":0.1}]}},
+		"channel_ids":[1]
+	}`, withSession(token, csrf))
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("a database rule over slow_share = %d, want 400", rec.Code)
+	}
+}
+
 // A rule over every service would alert, by name, on services a scoped
 // caller was never given.
 func TestAlertRules_AScopedCallerCannotWatchEveryService(t *testing.T) {

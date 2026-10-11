@@ -2,6 +2,7 @@ package alerting
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/helios-io/helios/internal/model"
@@ -15,6 +16,11 @@ import (
 // so, rather than reading their silence as health.
 type HealthTransactions interface {
 	Transactions(ctx context.Context, f model.TransactionFilter) ([]model.BusinessTransaction, error)
+}
+
+// HealthBackends is what database-scoped health rules read.
+type HealthBackends interface {
+	Backends(ctx context.Context, f model.BackendFilter) ([]model.Backend, error)
 }
 
 // TransactionRules is transaction detection: what the transaction list leaves
@@ -55,6 +61,8 @@ type healthData struct {
 	transactions   []model.BusinessTransaction
 	txBefore       map[[2]string]model.RED
 	txRules        []model.TransactionRule
+	databases      []model.Backend
+	dbBefore       map[string]model.RED
 	appOf          map[string]string
 	loaded         map[string]bool
 }
@@ -139,6 +147,44 @@ func (r *Runner) healthTransactionsBefore(ctx context.Context, d *healthData) ma
 	return d.txBefore
 }
 
+// healthDatabases are the backends called as databases over the window.
+func (r *Runner) healthDatabases(ctx context.Context, d *healthData) []model.Backend {
+	if !d.loaded["databases"] {
+		d.loaded["databases"] = true
+		if r.opts.Backends == nil {
+			return nil
+		}
+		backends, err := r.opts.Backends.Backends(ctx, model.BackendFilter{Range: d.window, Limit: maxHealthSubjects})
+		if err != nil {
+			r.logger.Warn("health rules: databases could not be read", "error", err)
+		}
+		for _, backend := range backends {
+			if backend.ConnectionType == "db" {
+				d.databases = append(d.databases, backend)
+			}
+		}
+	}
+	return d.databases
+}
+
+func (r *Runner) healthDatabasesBefore(ctx context.Context, d *healthData) map[string]model.RED {
+	if !d.loaded["dbBefore"] {
+		d.loaded["dbBefore"] = true
+		d.dbBefore = map[string]model.RED{}
+		if r.opts.Backends == nil {
+			return d.dbBefore
+		}
+		backends, err := r.opts.Backends.Backends(ctx, model.BackendFilter{Range: d.before, Limit: maxHealthSubjects})
+		if err != nil {
+			r.logger.Warn("health rules: the hour before could not be read", "error", err)
+		}
+		for _, backend := range backends {
+			d.dbBefore[backend.Name] = backend.RED
+		}
+	}
+	return d.dbBefore
+}
+
 func (r *Runner) healthApplications(ctx context.Context, d *healthData) map[string]string {
 	if !d.loaded["apps"] {
 		d.loaded["apps"] = true
@@ -190,6 +236,27 @@ func (r *Runner) healthSubjects(ctx context.Context, rule Rule, d *healthData) [
 			subjects = append(subjects, subject)
 		}
 
+	case ScopeDatabase:
+		var before map[string]model.RED
+		if relative {
+			before = r.healthDatabasesBefore(ctx, d)
+		}
+		for _, db := range r.healthDatabases(ctx, d) {
+			if rule.Service != "" && db.Name != rule.Service {
+				continue
+			}
+			// A database belongs to an application when one of the
+			// application's services calls it.
+			if def.Application != "" && !slices.ContainsFunc(db.Callers, inApp) {
+				continue
+			}
+			subject := Subject{Service: db.Name, Now: db.RED}
+			if red, ok := before[db.Name]; ok {
+				subject.Before = &red
+			}
+			subjects = append(subjects, subject)
+		}
+
 	default:
 		var before map[string]model.RED
 		if relative {
@@ -226,6 +293,11 @@ func (r *Runner) healthEvaluations(ctx context.Context, rule Rule, d *healthData
 	if rule.Definition.Scope == ScopeTransaction && r.opts.Transactions == nil {
 		r.logger.Warn("rule could not be evaluated", "rule", rule.Name,
 			"error", "this instance cannot read business transactions")
+		return nil
+	}
+	if rule.Definition.Scope == ScopeDatabase && r.opts.Backends == nil {
+		r.logger.Warn("rule could not be evaluated", "rule", rule.Name,
+			"error", "this instance cannot read databases")
 		return nil
 	}
 

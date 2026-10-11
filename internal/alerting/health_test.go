@@ -245,3 +245,44 @@ func TestRunner_HealthRuleOverTransactions(t *testing.T) {
 		t.Errorf("messages = %+v", messages)
 	}
 }
+
+type fakeBackends struct{ backends []model.Backend }
+
+func (f *fakeBackends) Backends(context.Context, model.BackendFilter) ([]model.Backend, error) {
+	return f.backends, nil
+}
+
+// A database is judged the way AppDynamics judges one: by how it answers the
+// services that call it. A messaging or HTTP backend is not a database.
+func TestRunner_HealthRuleOverDatabases(t *testing.T) {
+	rule := healthRule(alerting.ScopeDatabase)
+	backends := &fakeBackends{backends: []model.Backend{
+		{Name: "orders-db", ConnectionType: "db", RED: red(100, 20, 50*time.Millisecond), Callers: []string{"checkout"}},
+		{Name: "cache", ConnectionType: "db", RED: red(100, 0, time.Millisecond), Callers: []string{"checkout"}},
+		{Name: "events", ConnectionType: "messaging", RED: red(100, 90, time.Second), Callers: []string{"checkout"}},
+	}}
+	h := newHarness(t, []alerting.Rule{rule}, func(o *alerting.RunnerOptions) { o.Backends = backends })
+	if err := h.runner.Tick(context.Background()); err != nil {
+		t.Fatalf("Tick: %v", err)
+	}
+	crit := alerting.HealthFingerprint(7, "orders-db", "", "", alerting.SeverityCritical)
+	if h.store.states[crit].Phase != alerting.PhaseFiring {
+		t.Errorf("orders-db = %+v, want critical firing", h.store.states[crit])
+	}
+	for _, state := range h.store.states {
+		if state.Service == "events" {
+			t.Errorf("a messaging backend was judged as a database: %+v", state)
+		}
+	}
+}
+
+func TestValidateHealth_DatabaseScope(t *testing.T) {
+	rule := healthRule(alerting.ScopeDatabase)
+	if err := alerting.ValidateHealth(rule.Definition); err != nil {
+		t.Errorf("a database rule was refused: %v", err)
+	}
+	rule.Definition.Critical.Conditions[0].Metric = alerting.MetricSlowShare
+	if err := alerting.ValidateHealth(rule.Definition); err == nil {
+		t.Error("a database rule over a transaction-only metric was accepted")
+	}
+}
