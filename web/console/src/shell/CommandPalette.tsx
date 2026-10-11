@@ -53,6 +53,9 @@ export function CommandPalette() {
         ? [{ id: 'page:/profiles', group: 'pages' as const, label: t('nav.profiles'), to: '/profiles', keywords: ['/profiles'] }]
         : []),
       { id: 'page:/changes', group: 'pages', label: t('nav.changes'), to: '/changes' },
+      ...(can('telemetry:read')
+        ? [{ id: 'page:/events', group: 'pages' as const, label: t('nav.events'), to: '/events', keywords: ['/events', 'timeline'] }]
+        : []),
       ...(can('alerts:read')
         ? [{ id: 'page:/alerts', group: 'pages' as const, label: t('nav.alerts'), to: '/alerts' }]
         : []),

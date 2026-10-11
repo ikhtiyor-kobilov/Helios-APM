@@ -80,7 +80,7 @@ export function TopBar() {
             onChange={setRangeId}
             options={RANGE_PRESETS.map((preset) => ({
               value: preset.id,
-              label: preset.label,
+              label: t(`range.${preset.id}`),
               // The bucket width is what decides whether a two-minute spike is
               // a spike or an average, and it is not otherwise anywhere on the
               // screen.
