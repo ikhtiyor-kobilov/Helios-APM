@@ -60,7 +60,7 @@ type ServiceRegistry interface {
 	// was happening anyway: asking separately would be a second query per
 	// service per flush, for an answer that is false for every service but the
 	// newest one.
-	ObserveService(ctx context.Context, service, environment string, at time.Time) (needsDefaults bool, err error)
+	ObserveService(ctx context.Context, service, environment, namespace string, at time.Time) (needsDefaults bool, err error)
 }
 
 // Provisioner gives a newly discovered service the objective and rules a
@@ -206,6 +206,10 @@ type sighting struct {
 	// request objectives only once it has sent a request; metrics and logs
 	// alone come from hosts, databases and sidecars as often as from services.
 	spans bool
+	// namespace is the service.namespace any of it carried. Kept beside the
+	// sighting rather than in its key: a service whose traces say "shop" and
+	// whose host metrics say nothing is one service in one application.
+	namespace string
 }
 
 // observe notes a sighting for the registry, at the grain the registry is
@@ -215,15 +219,21 @@ func (r *Recorder) observe(service otlp.ServiceRef, spans bool) {
 		return
 	}
 	at := r.now()
+	namespace := service.Namespace
+	service.Namespace = ""
 
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if _, ok := r.seen[service]; !ok && len(r.seen) >= r.maxKeys {
+	was, ok := r.seen[service]
+	if !ok && len(r.seen) >= r.maxKeys {
 		r.logger.Warn("service sightings are full; one was not recorded",
 			"service", service.Name, "environment", service.Environment, "services", len(r.seen))
 		return
 	}
-	r.seen[service] = sighting{at: at, spans: r.seen[service].spans || spans}
+	if namespace == "" {
+		namespace = was.namespace
+	}
+	r.seen[service] = sighting{at: at, spans: was.spans || spans, namespace: namespace}
 }
 
 // IngestRejected is the receiver's callback for a payload it could not use.
@@ -274,7 +284,7 @@ func (r *Recorder) flushSightings(ctx context.Context, seen map[otlp.ServiceRef]
 	var err error
 	for service, sight := range seen {
 		at := sight.at
-		needsDefaults, observeErr := r.registry.ObserveService(ctx, service.Name, service.Environment, at)
+		needsDefaults, observeErr := r.registry.ObserveService(ctx, service.Name, service.Environment, sight.namespace, at)
 		if observeErr != nil {
 			r.logger.Warn("a service sighting could not be stored",
 				"service", service.Name, "environment", service.Environment, "error", observeErr)

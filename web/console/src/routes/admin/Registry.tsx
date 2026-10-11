@@ -162,6 +162,7 @@ export function Registry() {
               <tr>
                 <th scope="col">{t('admin.column.service')}</th>
                 <th scope="col">{t('admin.column.environment')}</th>
+                <th scope="col">{t('admin.column.application')}</th>
                 <th scope="col">{t('admin.column.owner')}</th>
                 <th scope="col">{t('admin.column.tier')}</th>
                 <th scope="col">{t('admin.column.repository')}</th>
@@ -185,6 +186,23 @@ export function Registry() {
                     )}
                   </td>
                   <td>{entry.environment}</td>
+                  <td>
+                    {/* The discovered namespace is the placeholder: an empty
+                        field is not "no application" but "what telemetry says",
+                        and the reader should see what that is. */}
+                    <input
+                      type="text"
+                      aria-label={t('registry.applicationOf', { service: entry.service })}
+                      placeholder={entry.namespace || t('registry.application.none')}
+                      title={entry.namespace ? t('registry.application.discovered', { namespace: entry.namespace }) : undefined}
+                      defaultValue={entry.application ?? ''}
+                      maxLength={64}
+                      onBlur={(event) => {
+                        const value = event.target.value.trim()
+                        if (value !== (entry.application ?? '')) void save(entry, { application: value })
+                      }}
+                    />
+                  </td>
                   <td>
                     <input
                       type="text"

@@ -203,6 +203,7 @@ type registryPatchRequest struct {
 	Tier          *int    `json:"tier"`
 	RepositoryURL *string `json:"repository_url"`
 	RunbookURL    *string `json:"runbook_url"`
+	Application   *string `json:"application"`
 }
 
 func (s *Server) handlePutRegistryEntry(w http.ResponseWriter, r *http.Request) error {
@@ -218,7 +219,7 @@ func (s *Server) handlePutRegistryEntry(w http.ResponseWriter, r *http.Request) 
 
 	entry, err := s.registry.UpdateRegistryEntry(r.Context(), name, req.Environment, model.RegistryPatch{
 		DisplayName: req.DisplayName, Team: req.Team, Tier: req.Tier,
-		RepositoryURL: req.RepositoryURL, RunbookURL: req.RunbookURL,
+		RepositoryURL: req.RepositoryURL, RunbookURL: req.RunbookURL, Application: req.Application,
 	})
 	if err != nil {
 		if errors.Is(err, model.ErrInvalid) {

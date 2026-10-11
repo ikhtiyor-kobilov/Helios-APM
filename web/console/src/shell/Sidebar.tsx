@@ -64,6 +64,19 @@ const WATCH: Item[] = [
     ),
   },
   {
+    /* Services grouped into what a team ships: boxes inside a frame. */
+    to: '/applications',
+    labelKey: 'nav.applications',
+    icon: (
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <rect x="1.4" y="1.8" width="13.2" height="12.4" rx="2" />
+        <rect x="3.6" y="4.4" width="3.6" height="3.2" rx="0.8" />
+        <rect x="8.8" y="4.4" width="3.6" height="3.2" rx="0.8" />
+        <rect x="3.6" y="9.2" width="8.8" height="2.6" rx="0.8" />
+      </svg>
+    ),
+  },
+  {
     /* A request crossing tiers: the shape the page is about, an arrow
        threading three boxes. */
     to: '/transactions',

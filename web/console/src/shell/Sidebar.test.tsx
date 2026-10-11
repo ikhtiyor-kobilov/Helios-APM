@@ -33,6 +33,7 @@ describe('the navigation rail', () => {
       [
         '/',
         '/admin',
+        '/applications',
         '/alerts',
         '/backends',
         '/changes',

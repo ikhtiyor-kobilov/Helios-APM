@@ -532,6 +532,7 @@ func (s *Server) routes() http.Handler {
 	s.authRoutes(mux)
 	s.adminRoutes(mux)
 	s.instanceRoutes(mux)
+	s.applicationRoutes(mux)
 	s.setupRoutes(mux)
 	s.alertRoutes(mux)
 	s.sloRoutes(mux)

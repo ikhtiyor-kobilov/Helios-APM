@@ -8,8 +8,11 @@ import type {
   REDSeries,
   ServiceDetail,
   ServicesResponse,
+  ServiceSummary,
   TimeRangeJSON,
   Topology,
+  TopologyEdge,
+  TopologyNode,
   Trace,
   TracesResponse,
 } from './types'
@@ -205,4 +208,55 @@ export interface RCAQuery extends WindowParams {
  *  every score carries the numbers behind it. */
 export function analyzeRootCause(query: RCAQuery, signal?: AbortSignal): Promise<RCAResult> {
   return apiPost<RCAResult>('/rca', query, signal ? { signal } : {})
+}
+
+/*
+ * Applications: services grouped the way a team ships them, read from
+ * service.namespace or set in the registry. An application is judged by its
+ * worst business transaction, and by its own summed error rate beside that.
+ */
+
+export interface TransactionCounts {
+  critical: number
+  warning: number
+  normal: number
+  unknown: number
+}
+
+export interface Application {
+  name: string
+  services: string[]
+  calls: number
+  errors: number
+  error_rate: number
+  calls_per_sec: number
+  transactions: TransactionCounts
+  status: TransactionStatus
+}
+
+export interface ApplicationsResponse {
+  range: TimeRangeJSON
+  applications: Application[]
+  /** Services filed under no application. */
+  unassigned: string[]
+}
+
+export interface ApplicationDetail extends Application {
+  range: TimeRangeJSON
+  tiers: ServiceSummary[]
+  business_transactions: BusinessTransaction[]
+  /** Its part of the service map. A node not in `services` is a neighbour. */
+  nodes: TopologyNode[]
+  edges: TopologyEdge[]
+}
+
+export function getApplications(query: WindowParams, signal?: AbortSignal): Promise<ApplicationsResponse> {
+  return apiGet<ApplicationsResponse>('/applications', { params: { ...query }, ...(signal ? { signal } : {}) })
+}
+
+export function getApplication(name: string, query: WindowParams, signal?: AbortSignal): Promise<ApplicationDetail> {
+  return apiGet<ApplicationDetail>(`/applications/${encodeURIComponent(name)}`, {
+    params: { ...query },
+    ...(signal ? { signal } : {}),
+  })
 }
