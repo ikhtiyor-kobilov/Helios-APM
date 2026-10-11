@@ -34,6 +34,10 @@ const (
 	// ScopeTransaction applies it to business transactions: one, every one of
 	// a service, every one of an application, or all of them.
 	ScopeTransaction Scope = "transaction"
+	// ScopeDatabase applies it to the databases the estate calls, measured
+	// from the client spans of the services that call them: one by name,
+	// every one, or every one an application's services call.
+	ScopeDatabase Scope = "database"
 )
 
 // Match joins the conditions of one criteria.
@@ -220,9 +224,9 @@ func symbol(c Comparator) string {
 // definition is a 400 when it is saved rather than a rule that never fires.
 func ValidateHealth(d Definition) error {
 	switch d.Scope {
-	case ScopeService, ScopeTransaction:
+	case ScopeService, ScopeTransaction, ScopeDatabase:
 	default:
-		return fmt.Errorf("a health rule's scope is service or transaction")
+		return fmt.Errorf("a health rule's scope is service, transaction or database")
 	}
 	if d.Critical == nil && d.Warning == nil {
 		return fmt.Errorf("a health rule needs critical or warning criteria")

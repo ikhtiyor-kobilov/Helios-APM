@@ -283,7 +283,7 @@ export function AlertRules() {
                 // The share metrics exist only on a transaction; leaving one
                 // behind on a tier scope is a rule the API refuses.
                 const strip = (criteria: typeof draft.definition.critical) =>
-                  criteria && scope === 'service'
+                  criteria && scope !== 'transaction'
                     ? {
                         ...criteria,
                         conditions: criteria.conditions.filter(
@@ -296,18 +296,22 @@ export function AlertRules() {
                 const warning = strip(draft.definition.warning)
                 if (critical) definition.critical = critical
                 if (warning) definition.warning = warning
-                setDraft({ ...draft, operation: scope === 'service' ? '' : (draft.operation ?? ''), definition })
+                setDraft({ ...draft, operation: scope === 'transaction' ? (draft.operation ?? '') : '', definition })
               }}
               wide
-              options={(['service', 'transaction'] as HealthScope[]).map((scope) => ({
+              options={(['service', 'transaction', 'database'] as HealthScope[]).map((scope) => ({
                 value: scope,
                 label: t(`rules.health.scope.${scope}`),
                 hint: t(`rules.health.scope.${scope}.hint`),
               }))}
             />
             <input
-              placeholder={t('rules.health.service.placeholder')}
-              aria-label={t('common.service')}
+              placeholder={
+                draft.definition.scope === 'database'
+                  ? t('rules.health.database.placeholder')
+                  : t('rules.health.service.placeholder')
+              }
+              aria-label={draft.definition.scope === 'database' ? t('rules.health.database') : t('common.service')}
               value={draft.service}
               onChange={(event) => setDraft({ ...draft, service: event.target.value })}
             />

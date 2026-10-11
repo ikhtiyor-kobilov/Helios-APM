@@ -16,6 +16,8 @@ export interface Alert {
   service: string
   environment?: string
   operation?: string
+  /** A health rule's scope; for `database`, `service` names a database. */
+  scope?: HealthScope
   phase: AlertPhase
   summary: string
   value: number
@@ -44,7 +46,7 @@ export interface AlertRuleDefinition {
   warning?: HealthCriteria
 }
 
-export type HealthScope = 'service' | 'transaction'
+export type HealthScope = 'service' | 'transaction' | 'database'
 export type HealthMetric = 'latency_p50' | 'latency_p95' | 'latency_p99' | 'error_rate' | 'rate' | 'slow_share' | 'stalled_share'
 
 /** One comparison. With `relative`, the threshold is a multiple of the same

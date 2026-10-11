@@ -215,7 +215,10 @@ function AlertCard({
         <div className="alert-identity">
           <span className={`alert-sev sev-${alert.severity}`}>{alert.severity}</span>
           <span className="alert-phase">{alert.phase}</span>
-          <Link className="alert-service" to={`/services/${encodeURIComponent(alert.service)}`}>
+          <Link
+            className="alert-service"
+            to={alert.scope === 'database' ? '/databases' : `/services/${encodeURIComponent(alert.service)}`}
+          >
             {target}
           </Link>
         </div>

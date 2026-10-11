@@ -477,6 +477,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 			Writer:           alertStore,
 			Series:           queries,
 			Transactions:     queries,
+			Backends:         queries,
 			TransactionRules: transactionRuleSource(transactionRules),
 			Channels:         alertStore,
 			Dispatch:         dispatcher,
