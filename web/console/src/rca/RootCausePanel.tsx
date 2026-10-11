@@ -147,7 +147,10 @@ function Result({ result }: { result: RCAResult }) {
 
   return (
     <div className="rca">
-      <p className="rca-narrative">{result.narrative}</p>
+      {/* With no shift the empty state below says so in the reader's own
+          language; the server's English sentence beside it only repeated it,
+          and in a translated console it was the one line left in English. */}
+      {shift && <p className="rca-narrative">{result.narrative}</p>}
 
       {shift && (
         <dl className="rca-shift" role="group" aria-label={t('rca.shift.group')}>

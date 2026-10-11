@@ -1,45 +1,52 @@
 /*
  * The HELIOS design system, as custom properties.
  *
- * Dark only, and deliberately so: this is a console people stare at during an
- * incident, in a room where every other pane is dark. Surfaces are a very low
- * chroma blue rather than neutral grey so the one warm accent — the solar
- * amber the product is named for — reads as light rather than as another
- * status colour.
+ * "Solar observatory": the console is an instrument in a dark dome. Dark only,
+ * deliberately — it is stared at during incidents, in rooms where every other
+ * pane is dark. The surfaces are graphite with a faint warmth, the way a
+ * telescope's housing reads under red light, so the one accent — the corona
+ * orange the product is named for — reads as light rather than as paint.
  *
- * Status hues are never the accent, and never each other's neighbours: an
- * error must be distinguishable from a warning at a glance and at a distance.
+ * Status hues are never the accent and never each other's neighbours: an error
+ * must be told from a warning at a glance and at a distance. Every text colour
+ * below clears WCAG AA (4.5:1) on every surface it is used on.
+ *
+ * The names are older than the palette. Components refer to --solar-500 and
+ * --plasma-500 by role — accent, secondary — so the palette can change without
+ * a sweep through two hundred stylesheets, which is how it just did.
  */
 
 :root {
   color-scheme: dark;
 
   /* --- surfaces, by elevation ------------------------------------------- */
-  --bg-void: #07090d;
-  --bg-base: #0b0e14;
-  --bg-panel: #11151d;
-  --bg-raised: #171c26;
-  --bg-hover: #1d2431;
-  --bg-active: #232b3a;
+  --bg-void: #080706;
+  --bg-base: #0c0b09;
+  --bg-panel: #14120f;
+  --bg-raised: #1b1915;
+  --bg-hover: #23201b;
+  --bg-active: #2b2721;
 
-  --line: #232a38;
-  --line-soft: #191f2a;
-  --line-strong: #33405a;
+  /* Translucent, so a line drawn over the backdrop's glow or a raised panel
+     takes the colour of what it divides instead of cutting a grey stripe. */
+  --line: rgba(255, 236, 214, 0.085);
+  --line-soft: rgba(255, 236, 214, 0.05);
+  --line-strong: rgba(255, 236, 214, 0.15);
   /* Only the scrollbar thumb's hover uses this, and only because a thumb that
      does not lift on hover reads as a decoration rather than a handle. */
-  --line-bright: #48587a;
+  --line-bright: rgba(255, 236, 214, 0.26);
 
   /* --- text ------------------------------------------------------------- */
-  --fg: #e8ebf2;
-  --fg-muted: #98a1b6;
-  --fg-faint: #626d84;
+  --fg: #f3eee6;
+  --fg-muted: #b3a99b;
+  --fg-faint: #8a8073;
 
-  /* --- solar accent ----------------------------------------------------- */
-  --solar-100: #ffe7b6;
-  --solar-300: #ffc861;
-  --solar-500: #f5a524;
-  --solar-700: #a86d09;
-  --solar-glow: rgba(245, 165, 36, 0.16);
+  /* --- solar accent: the corona ---------------------------------------- */
+  --solar-100: #ffe4d1;
+  --solar-300: #ffbe8f;
+  --solar-500: #ec8f55;
+  --solar-700: #9b4f22;
+  --solar-glow: rgba(236, 143, 85, 0.16);
 
   /* --- the rest of the sky ----------------------------------------------
      The mark beside the wordmark follows the reader's own clock, so it needs
@@ -47,42 +54,44 @@
      of the day, and the moon that replaces the sun at night. They are the
      logo's alone — nothing else on a status screen may be this colour, or an
      operator would start reading the time of day as a severity. */
-  --sky-dawn: #ffb38a;
-  --sky-dusk: #ff8b5e;
-  --lunar-300: #c7d2fe;
-  --lunar-500: #a5b4fc;
-  --lunar-glow: rgba(165, 180, 252, 0.18);
+  --sky-dawn: #ffc29e;
+  --sky-dusk: #ff8f66;
+  --lunar-300: #cfd8f6;
+  --lunar-500: #a9b6ec;
+  --lunar-glow: rgba(169, 182, 236, 0.18);
 
-  /* --- secondary, for selection and links ------------------------------- */
-  --plasma-300: #7dd3fc;
-  --plasma-500: #38bdf8;
-  --plasma-glow: rgba(56, 189, 248, 0.16);
+  /* --- secondary, for selection, links and the first chart series ------
+     A cool cyan against the warm surfaces: the one colour on the screen that
+     is plainly not the accent and not a status. */
+  --plasma-300: #93dde8;
+  --plasma-500: #57c6d8;
+  --plasma-glow: rgba(87, 198, 216, 0.16);
 
-  /* --- the fourth service hue -------------------------------------------
-     A trace colours its services plasma, solar, ok, then this. It is a hue of
-     its own rather than a status colour reused: a service tinted --warn in a
-     waterfall reads as a service in trouble. Defined here because it lived as
-     a bare hex in trace/colors.ts, where a palette change could not reach it. */
-  --hue-4: #f472b6;
+  /* --- the fourth service hue ------------------------------------------- */
+  --hue-4: #e486c4;
 
   /* --- status ----------------------------------------------------------- */
-  --ok: #34d399;
-  --warn: #fbbf24;
-  --error: #fb7185;
-  --crit: #f43f5e;
-  --idle: #64748b;
+  --ok: #5fd39a;
+  --warn: #f0c454;
+  --error: #f47a86;
+  --crit: #ef5266;
+  --idle: #857f77;
 
-  --ok-glow: rgba(52, 211, 153, 0.14);
-  --warn-glow: rgba(251, 191, 36, 0.14);
-  --error-glow: rgba(251, 113, 133, 0.14);
-  --crit-glow: rgba(244, 63, 94, 0.18);
-  --idle-glow: rgba(100, 116, 139, 0.14);
+  --ok-glow: rgba(95, 211, 154, 0.14);
+  --warn-glow: rgba(240, 196, 84, 0.14);
+  --error-glow: rgba(244, 122, 134, 0.14);
+  --crit-glow: rgba(239, 82, 102, 0.2);
+  --idle-glow: rgba(133, 127, 119, 0.14);
 
-  /* --- geometry --------------------------------------------------------- */
-  --radius-xs: 3px;
-  --radius-sm: 5px;
-  --radius: 9px;
-  --radius-lg: 14px;
+  /* --- geometry ---------------------------------------------------------
+     Radii grow with the size of the thing: a chip is tight, a panel is soft,
+     the rail that holds everything is softer still. One radius everywhere is
+     what makes a console look generated. */
+  --radius-xs: 4px;
+  --radius-sm: 7px;
+  --radius: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
 
   --sp-1: 4px;
   --sp-2: 8px;
@@ -91,36 +100,75 @@
   --sp-5: 24px;
   --sp-6: 32px;
   --sp-7: 48px;
+  --sp-8: 64px;
 
-  --shell-topbar: 56px;
-  --shell-sidebar: 216px;
+  --shell-topbar: 60px;
+  --shell-sidebar: 244px;
+  --shell-sidebar-collapsed: 72px;
+  --shell-gutter: 12px;
+  --content-max: 1680px;
 
-  --shadow-panel: 0 1px 0 rgba(255, 255, 255, 0.03) inset,
-    0 10px 30px -18px rgba(0, 0, 0, 0.9);
-  --shadow-pop: 0 12px 32px -12px rgba(0, 0, 0, 0.85),
-    0 0 0 1px var(--line) inset;
+  /* One light source, above and slightly behind the reader: every panel has
+     a lit top edge and a shadow that falls straight down, tinted with the
+     surface's own warmth rather than a neutral black. */
+  --shadow-panel: 0 1px 0 rgba(255, 240, 222, 0.05) inset,
+    0 0 0 1px var(--line),
+    0 22px 44px -30px rgba(6, 3, 0, 0.95);
+  --shadow-pop: 0 24px 60px -20px rgba(6, 3, 0, 0.9),
+    0 0 0 1px var(--line-strong),
+    0 1px 0 rgba(255, 240, 222, 0.06) inset;
+  --shadow-glow: 0 0 0 1px color-mix(in srgb, var(--solar-500) 40%, transparent),
+    0 10px 40px -12px color-mix(in srgb, var(--solar-500) 45%, transparent);
 
-  /* --- type ------------------------------------------------------------- */
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+  /* --- layers ------------------------------------------------------------ */
+  --z-backdrop: 0;
+  --z-content: 1;
+  --z-rail: 10;
+  --z-topbar: 20;
+  --z-popover: 40;
+  --z-overlay: 60;
+  --z-toast: 80;
+  --z-skip: 100;
+
+  /* --- type --------------------------------------------------------------
+     Three faces, each with one job. Onest for reading — a grotesk drawn for
+     Latin and Cyrillic alike, so a Russian console is not set in a fallback.
+     Geologica for the few things that are titles, with its sharpness axis
+     turned up a little so a heading has an edge. JetBrains Mono for every
+     number and identifier, because in this console a number is always being
+     compared with the one above it. All three are bundled with the console
+     (woff2 via @fontsource): it is often installed where no font CDN is
+     reachable. */
+  --font-sans: "Onest Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Mono",
-    Menlo, Consolas, monospace;
+  --font-display: "Geologica Variable", var(--font-sans);
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", "Cascadia Mono", Menlo,
+    Consolas, monospace;
 
-  /* The login screen's own voice. The console's working type stays the
-     platform's, on purpose: tables and traces read best in the face the
-     reader's OS already renders crisply. The one page that is a first
-     impression gets faces of its own, bundled with the console (woff2 via
-     @fontsource, no font CDN) because it is often installed where nothing
-     outside the network is reachable. */
-  --font-ui: "Geist Variable", var(--font-sans);
-  --font-label: "Geist Mono Variable", var(--font-mono);
+  /* The login screen's names for the same faces. */
+  --font-ui: var(--font-sans);
+  --font-label: var(--font-mono);
 
   --text-xs: 11px;
-  --text-sm: 12px;
-  --text-base: 13px;
+  --text-sm: 12.5px;
+  --text-base: 13.5px;
   --text-md: 15px;
-  --text-lg: 19px;
-  --text-xl: 25px;
+  --text-lg: 22px;
+  --text-xl: 28px;
+  --text-2xl: 38px;
 
+  /* --- motion ------------------------------------------------------------
+     Out-expo for things arriving, a spring for things answering a hand.
+     Nothing in the console animates for longer than the eye takes to follow
+     it, and prefers-reduced-motion takes all of it out (global.css). */
   --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: linear(
+    0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017 19.4%,
+    1.077 22.3%, 1.104 25.6%, 1.107 28.7%, 1.074 34.4%, 1.019 41.3%, 0.995 47.1%,
+    0.988 53.4%, 1.001 71.9%, 1
+  );
+  --dur-fast: 140ms;
+  --dur: 240ms;
+  --dur-slow: 520ms;
 }

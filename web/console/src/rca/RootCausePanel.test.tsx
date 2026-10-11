@@ -220,8 +220,9 @@ describe('the root cause panel', () => {
     })
     renderPanel()
 
-    await waitFor(() => expect(screen.getByText(/no cause to find/)).toBeInTheDocument())
-    expect(screen.getByText('Nothing changed regime in this window')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('Nothing changed regime in this window')).toBeInTheDocument())
+    // Said once, in the catalogue's words, not again in the server's English.
+    expect(screen.queryByText(/no cause to find/)).not.toBeInTheDocument()
   })
 
   it('reports a server without an analyzer as a state, not an error', async () => {

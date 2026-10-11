@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 
 import { useQueryState } from '../state/query'
 import { useAuth } from '../auth/AuthProvider'
@@ -7,7 +7,6 @@ import { RANGE_PRESETS, REFRESH_OPTIONS } from '../lib/timeRange'
 import { formatClock } from '../lib/format'
 import { useI18n } from '../i18n/I18nProvider'
 import { Select } from '../ui/Select'
-import { BrandMark } from './BrandMark'
 import { SavedViews } from './SavedViews'
 import { AccountMenu } from './AccountMenu'
 
@@ -27,7 +26,6 @@ export function TopBar() {
      text instead of carrying a second copy in an aria-label: a screen reader
      given both reads "Environment" and then "Environment combobox". */
   const labelID = useId()
-  const { search } = useLocation()
   const navigate = useNavigate()
   const { principal, logout } = useAuth()
   const {
@@ -48,11 +46,6 @@ export function TopBar() {
 
   return (
     <header className="topbar">
-      <Link className="brand" to={{ pathname: '/', search }} aria-label={t('shell.home')}>
-        <BrandMark />
-        <span className="brand-name">HELIOS</span>
-      </Link>
-
       <div className="topbar-controls">
         {/* Each of these is a Select rather than a <select>: the popup a native
             one opens is drawn by the desktop, so on Linux and Windows the four
