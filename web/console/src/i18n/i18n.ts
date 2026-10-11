@@ -112,10 +112,12 @@ export function splitTemplate(template: string): TemplatePart[] {
   return parts
 }
 
+/** English is always loaded; the others arrive as their own chunks (see
+ *  catalogs.ts) and are absent until then. */
 export interface Catalogs {
   en: Catalog
-  uz: Catalog
-  ru: Catalog
+  uz?: Catalog
+  ru?: Catalog
 }
 
 /*
@@ -184,7 +186,7 @@ export function resolveLocale(stored: string | null, preferred: readonly string[
  *  a test rather than by the app: an untranslated string is allowed at
  *  runtime, but it should be a decision somebody made, not a surprise. */
 export function missingKeys(catalogs: Catalogs, locale: Locale): string[] {
-  const base = catalogs[BASE_LOCALE]
+  const base = catalogs.en
   const target = catalogs[locale] ?? {}
   return Object.keys(base)
     .filter((key) => !(key in target))

@@ -3,16 +3,28 @@
 // shell's and the controls' own rules: at equal specificity the base won, and
 // its :focus-visible radius squared off every rounded control that took focus.
 import './styles/global.css'
+// The three faces, bundled (woff2, no font CDN). Before any component, so a
+// first paint never measures text in the fallback and reflows when they land.
+import '@fontsource-variable/onest/wght.css'
+import '@fontsource-variable/geologica/shrp.css'
+import '@fontsource-variable/jetbrains-mono/wght.css'
 
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
 
 import { App } from './App'
+import { loadCatalog } from './i18n/catalogs'
+import { preferredLocale } from './i18n/I18nProvider'
 import { ErrorBoundary } from './ui/ErrorBoundary'
 
 const container = document.getElementById('root')
 if (!container) throw new Error('console: index.html is missing #root')
+
+// The reader's language before the first render: a chunk from the same origin,
+// and the difference between the console opening in Uzbek and opening in
+// English for a moment first.
+await loadCatalog(preferredLocale())
 
 createRoot(container).render(
   <StrictMode>
