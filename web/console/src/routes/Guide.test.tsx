@@ -47,7 +47,7 @@ describe('guide', () => {
   })
 
   it.each(LOCALES)('is written in %s, not falling back to English keys', (locale) => {
-    const catalog = catalogs[locale]
+    const catalog = catalogs[locale] ?? {}
     const entries = guideEntries((key) => catalog[key] ?? `MISSING:${key}`)
 
     for (const entry of entries) {

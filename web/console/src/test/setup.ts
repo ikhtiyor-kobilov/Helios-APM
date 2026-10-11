@@ -2,6 +2,8 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup, configure } from '@testing-library/react'
 import { afterEach } from 'vitest'
 
+import { loadCatalog } from '../i18n/catalogs'
+
 // A render here is the whole app: the router, the provider, two stubbed
 // requests, and — since the routes became `lazy` imports — Vite transforming
 // the route's module the first time a file asks for it. With the workers
@@ -13,3 +15,7 @@ configure({ asyncUtilTimeout: 15000 })
 afterEach(() => {
   cleanup()
 })
+
+// Every catalogue up front: a test renders in whatever language it names, and
+// the app's own preload (main.tsx) is not part of a component test.
+await Promise.all([loadCatalog('uz'), loadCatalog('ru')])

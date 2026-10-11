@@ -1,7 +1,7 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 
-import { catalogs } from './catalogs'
+import { catalogs, loadCatalog } from './catalogs'
 import {
   BASE_LOCALE,
   LOCALES,
@@ -53,10 +53,14 @@ function storedLocale(): string | null {
   }
 }
 
+/** The locale the console opens in: the reader's last choice, then their
+ *  browser's languages, then English. */
+export function preferredLocale(): Locale {
+  return resolveLocale(storedLocale(), navigator.languages ?? [navigator.language])
+}
+
 export function I18nProvider({ children, initial }: { children: ReactNode; initial?: Locale }) {
-  const [locale, setLocaleState] = useState<Locale>(
-    () => initial ?? resolveLocale(storedLocale(), navigator.languages ?? [navigator.language]),
-  )
+  const [locale, setLocaleState] = useState<Locale>(() => initial ?? preferredLocale())
 
   useEffect(() => {
     document.documentElement.lang = locale
@@ -64,14 +68,30 @@ export function I18nProvider({ children, initial }: { children: ReactNode; initi
 
   const setLocale = useCallback((next: Locale) => {
     if (!isLocale(next)) return
-    setLocaleState(next)
     try {
       window.localStorage.setItem(STORAGE_KEY, next)
     } catch {
       // The choice still applies to this session; it just will not survive a
       // reload, which is better than refusing to switch at all.
     }
+    // Switched once its catalogue is here, so the screen goes from one whole
+    // language to the other rather than through a moment of English.
+    void loadCatalog(next).then(() => setLocaleState(next))
   }, [])
+
+  // A locale chosen before its catalogue arrived (a provider given `initial`,
+  // a stored choice main.tsx did not preload) re-renders when it lands.
+  const [, setLoaded] = useState(0)
+  useEffect(() => {
+    if (catalogs[locale]) return
+    let live = true
+    void loadCatalog(locale).then(() => {
+      if (live) setLoaded((n) => n + 1)
+    })
+    return () => {
+      live = false
+    }
+  }, [locale])
 
   const value = useMemo<I18nValue>(
     () => ({

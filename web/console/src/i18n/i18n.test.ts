@@ -154,7 +154,7 @@ describe('catalogues', () => {
 
   it('has no key in a translation that the base catalogue does not define', () => {
     for (const locale of ['uz', 'ru'] as const) {
-      const extra = Object.keys(catalogs[locale]).filter((key) => {
+      const extra = Object.keys(catalogs[locale] ?? {}).filter((key) => {
         if (key in catalogs.en) return false
         // A plural form the base language does not need is not an extra key.
         return !/\.(one|few|many|other)$/.test(key)
