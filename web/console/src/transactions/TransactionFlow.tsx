@@ -6,6 +6,7 @@ import { useT } from '../i18n/I18nProvider'
 import { formatCount, formatDurationNs, formatPercent, formatRate } from '../lib/format'
 import { HEALTH_VAR, healthOf } from '../lib/health'
 import { NODE_H, NODE_W, layoutFlow, linkMidpoint, linkPath } from './flowLayout'
+import { backendHref } from './status'
 import type { FlowLink, FlowNode } from './flowLayout'
 import './transactions.css'
 
@@ -65,12 +66,8 @@ export function TransactionFlow({
       ? healthOf({ calls: 1, error_rate: entryErrorRate })
       : healthOf({ calls: node.calls, error_rate: node.calls > 0 ? node.errors / node.calls : 0 })
 
-  const href = (node: FlowNode) => {
-    const path = node.backend
-      ? `/backends/${encodeURIComponent(node.name)}`
-      : `/services/${encodeURIComponent(node.name)}`
-    return { pathname: path, search }
-  }
+  const href = (node: FlowNode) =>
+    node.backend ? backendHref(node.name, search) : { pathname: `/services/${encodeURIComponent(node.name)}`, search }
 
   return (
     <div className="tx-flow">

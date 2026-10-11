@@ -117,6 +117,18 @@ const WATCH: Item[] = [
     ),
   },
   {
+    /* A table's rows: what the page is about is the statements, not the
+       server. The cylinder is already the backends'. */
+    to: '/databases',
+    labelKey: 'nav.databases',
+    icon: (
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <rect x="1.8" y="2.4" width="12.4" height="11.2" rx="1.4" />
+        <path d="M1.8 6.2h12.4M1.8 9.8h12.4M6 2.4v11.2" />
+      </svg>
+    ),
+  },
+  {
     /* A rack of two machines: what the services run on. */
     to: '/infrastructure',
     labelKey: 'nav.infrastructure',

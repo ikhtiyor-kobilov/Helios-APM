@@ -16,7 +16,7 @@ import { formatClock, formatCount, formatDurationNs, formatPercent, formatRate, 
 import { TransactionFlow } from '../transactions/TransactionFlow'
 import { ScorecardChart } from '../transactions/ScorecardChart'
 import { TxHealthBar } from '../transactions/TxHealthBar'
-import { TX_LEVEL_HEALTH, levelOf, reasonParams } from '../transactions/status'
+import { TX_LEVEL_HEALTH, backendHref, levelOf, reasonParams } from '../transactions/status'
 import { txSegments } from '../map/txHealth'
 import '../transactions/transactions.css'
 import './routes.css'
@@ -423,10 +423,11 @@ function HotspotTable({ rows, search }: { rows: TransactionHotspot[]; search: st
             </span>
             <Link
               className="cell-sub"
-              to={{
-                pathname: row.backend && row.kind === 'client' ? `/backends/${encodeURIComponent(row.backend)}` : `/services/${encodeURIComponent(row.service)}`,
-                search,
-              }}
+              to={
+                row.backend && row.kind === 'client'
+                  ? backendHref(row.backend, search)
+                  : { pathname: `/services/${encodeURIComponent(row.service)}`, search }
+              }
             >
               {row.backend && row.kind === 'client' ? row.backend : row.service}
             </Link>
