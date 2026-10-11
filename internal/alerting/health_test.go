@@ -178,10 +178,44 @@ func TestRunner_HealthRuleResolvesASubjectThatLeftTheScope(t *testing.T) {
 	}
 }
 
-type fakeTransactions struct{ txs []model.BusinessTransaction }
+type fakeTransactions struct {
+	txs     []model.BusinessTransaction
+	filters []model.TransactionFilter
+}
 
-func (f *fakeTransactions) Transactions(context.Context, model.TransactionFilter) ([]model.BusinessTransaction, error) {
+func (f *fakeTransactions) Transactions(_ context.Context, filter model.TransactionFilter) ([]model.BusinessTransaction, error) {
+	f.filters = append(f.filters, filter)
 	return f.txs, nil
+}
+
+type fakeTransactionRules []model.TransactionRule
+
+func (f fakeTransactionRules) TransactionRules(context.Context) ([]model.TransactionRule, error) {
+	return f, nil
+}
+
+// An excluded transaction is out of the list, and a health rule over "every
+// transaction" is a rule over the list: a health check nobody wants paged on
+// is the reason the exclusion was written.
+func TestRunner_HealthRuleSkipsExcludedTransactions(t *testing.T) {
+	rule := healthRule(alerting.ScopeTransaction)
+	txs := &fakeTransactions{}
+	excluded := fakeTransactionRules{{Pattern: "GET /api/health"}}
+	h := newHarness(t, []alerting.Rule{rule}, func(o *alerting.RunnerOptions) {
+		o.Transactions = txs
+		o.TransactionRules = excluded
+	})
+	if err := h.runner.Tick(context.Background()); err != nil {
+		t.Fatalf("Tick: %v", err)
+	}
+	if len(txs.filters) == 0 {
+		t.Fatal("transactions were never read")
+	}
+	for _, filter := range txs.filters {
+		if len(filter.Exclude) != 1 || filter.Exclude[0].Pattern != "GET /api/health" {
+			t.Errorf("read with exclusions %+v, want the detection rule", filter.Exclude)
+		}
+	}
 }
 
 func TestRunner_HealthRuleOverTransactions(t *testing.T) {

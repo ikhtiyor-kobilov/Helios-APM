@@ -112,6 +112,56 @@
   font-size: var(--text-xs);
 }
 
+/* --- transaction detection -------------------------------------------------- */
+
+.tx-rules summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.tx-rules summary .num {
+  color: var(--fg-faint);
+  margin-left: 4px;
+}
+
+.tx-rules-hint {
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  margin: 8px 0 12px;
+  max-width: 72ch;
+}
+
+.tx-rules-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+
+.tx-rules-list li {
+  align-items: center;
+  border-top: 1px solid var(--line-soft);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.tx-rules-list li .button {
+  margin-left: auto;
+}
+
+.tx-rules-form {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tx-rules-form input[type='text'] {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
 /* --- one transaction ------------------------------------------------------- */
 
 .tx-title {

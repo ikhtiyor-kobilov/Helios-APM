@@ -195,6 +195,8 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		// And phase 17's dashboards, for the same reason: a dashboard that
 		// cannot be stored is worse than one that was never offered.
 		dashboards *postgres.DashboardStore
+		// Transaction detection rules live in the control plane too.
+		transactionRules *postgres.TransactionRuleStore
 	)
 	if pgClient, err := postgres.Connect(connectCtx, cfg.Postgres); err != nil {
 		if cfg.Auth.Enabled {
@@ -241,6 +243,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		codeIntel = codeService.WithQueue(indexPool)
 		views = postgres.NewViewStore(pgClient)
 		dashboards = postgres.NewDashboardStore(pgClient)
+		transactionRules = postgres.NewTransactionRuleStore(pgClient)
 		sloStore = postgres.NewSLOStore(pgClient)
 		sloObjectives = sloStore
 
@@ -452,9 +455,10 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		// minutes of work only on the first full run of a large repository,
 		// and a background indexer would need a second lock, a second queue
 		// and a second thing to explain when it stalls.
-		CodeIntel:  codeIntel,
-		Views:      viewStore(views),
-		Dashboards: dashboardStore(dashboards),
+		CodeIntel:        codeIntel,
+		Views:            viewStore(views),
+		Dashboards:       dashboardStore(dashboards),
+		TransactionRules: transactionRuleStore(transactionRules),
 	})
 	if err != nil {
 		return err
@@ -469,14 +473,15 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		settingsStore, _ := settings.(*postgres.SettingsStore)
 
 		runner := alerting.NewRunner(alerting.RunnerOptions{
-			Store:        alertStore,
-			Writer:       alertStore,
-			Series:       queries,
-			Transactions: queries,
-			Channels:     alertStore,
-			Dispatch:     dispatcher,
-			RCA:          analyzer,
-			Runbooks:     registryStore,
+			Store:            alertStore,
+			Writer:           alertStore,
+			Series:           queries,
+			Transactions:     queries,
+			TransactionRules: transactionRuleSource(transactionRules),
+			Channels:         alertStore,
+			Dispatch:         dispatcher,
+			RCA:              analyzer,
+			Runbooks:         registryStore,
 			// Where a heartbeat rule reads its last sighting from. The span
 			// store only answers for the evaluation window, so a service that
 			// has been silent longer than that is not in it at all.
@@ -837,6 +842,20 @@ func alertingIncidents(store *postgres.IncidentStore) alerting.Incidents {
 // is nil when the store is. A typed nil inside an interface is not nil, and
 // the API removes routes by checking for nil.
 func viewStore(store *postgres.ViewStore) api.Views {
+	if store == nil {
+		return nil
+	}
+	return store
+}
+
+func transactionRuleStore(store *postgres.TransactionRuleStore) api.TransactionRules {
+	if store == nil {
+		return nil
+	}
+	return store
+}
+
+func transactionRuleSource(store *postgres.TransactionRuleStore) alerting.TransactionRules {
 	if store == nil {
 		return nil
 	}

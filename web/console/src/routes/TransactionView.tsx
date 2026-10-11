@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
-import { Link, useLocation, useSearchParams } from 'react-router'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 
-import { getSLOs, getTransactionDetail, getTransactionSeries, getTransactions } from '../lib/api'
+import { ApiError, createTransactionRule, getSLOs, getTransactionDetail, getTransactionSeries, getTransactions } from '../lib/api'
 import type { ErrorClass, TransactionHotspot, TransactionLevel, TransactionReason, TransactionSnapshot } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useAuth } from '../auth/AuthProvider'
@@ -11,6 +11,8 @@ import { TimeSeriesChart } from '../charts/TimeSeriesChart'
 import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
 import { Delta } from '../ui/Delta'
+import { useConfirm } from '../ui/Confirm'
+import { useToast } from '../ui/Toast'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner, Stat, StatusDot } from '../ui/primitives'
 import { formatClock, formatCount, formatDurationNs, formatPercent, formatRate, formatRelative } from '../lib/format'
 import { TransactionFlow } from '../transactions/TransactionFlow'
@@ -43,6 +45,9 @@ const ERRORS = 'var(--error)'
 export function TransactionView() {
   const t = useT()
   const { can } = useAuth()
+  const confirm = useConfirm()
+  const toast = useToast()
+  const navigate = useNavigate()
   const [params] = useSearchParams()
   const { search } = useLocation()
   const resolveWindow = useWindowResolver()
@@ -136,6 +141,25 @@ export function TransactionView() {
     return `?${next.toString()}`
   })()
 
+  // Excluding is reversible from the list page, so it asks once and goes back
+  // there: the next thing anybody does after excluding a transaction is look
+  // at the list without it.
+  async function exclude() {
+    const yes = await confirm({
+      title: t('txrules.exclude.title', { name }),
+      body: t('txrules.exclude.body', { service }),
+      confirmLabel: t('txrules.exclude'),
+    })
+    if (!yes) return
+    try {
+      await createTransactionRule({ service, pattern: name })
+      toast.ok(t('txrules.added', { pattern: name }))
+      void navigate({ pathname: '/transactions', search: serviceSearch })
+    } catch (failure) {
+      toast.error(failure instanceof ApiError ? failure.message : t('txrules.error'))
+    }
+  }
+
   return (
     <>
       <PageHeader
@@ -163,6 +187,11 @@ export function TransactionView() {
             <Link className="button" to={{ pathname: '/map', search: mapSearch }}>
               {t('txv.onMap')}
             </Link>
+            {can('services:write') && (
+              <button type="button" className="button" onClick={() => void exclude()}>
+                {t('txrules.exclude')}
+              </button>
+            )}
             {can('slo:write') && objectives.length === 0 && (
               <Link className="button button-primary" to={{ pathname: '/slos', search: sloSearch }}>
                 {t('txv.slo.create')}

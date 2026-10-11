@@ -178,6 +178,9 @@ func buildTransactionsQuery(db string, f model.TransactionFilter) (string, []any
 	p.addIf(f.Service != "", "service = ?", f.Service)
 	p.addIf(f.Name != "", "name = ?", f.Name)
 	p.addScope("service", f.AllowedServices)
+	if f.Name == "" {
+		addTransactionExclusions(p, f.Exclude)
+	}
 
 	sql := fmt.Sprintf(`SELECT
 	service,
@@ -192,6 +195,20 @@ ORDER BY calls DESC
 LIMIT %d`, transactionQuantiles, db, p.where(), boundedTransactionLimit(f.Limit))
 
 	return sql, p.args
+}
+
+// addTransactionExclusions leaves out what the detection rules exclude. It is
+// a predicate rather than a filter on the rows that come back, because the
+// query is ranked by calls and limited: a health check filtered out afterwards
+// would still have taken the first place in the limit.
+func addTransactionExclusions(p *predicates, rules []model.TransactionRule) {
+	for _, rule := range rules {
+		if rule.Service == "" {
+			p.add("NOT (name LIKE ?)", rule.LikePattern())
+			continue
+		}
+		p.add("NOT (service = ? AND name LIKE ?)", rule.Service, rule.LikePattern())
+	}
 }
 
 func boundedTransactionLimit(n int) int {

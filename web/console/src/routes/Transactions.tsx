@@ -1,14 +1,16 @@
 import { useMemo } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 
-import { getTransactions } from '../lib/api'
+import { getTransactionRules, getTransactions } from '../lib/api'
 import type { TransactionLevel } from '../lib/api'
+import { useAuth } from '../auth/AuthProvider'
 import { useResource } from '../hooks/useResource'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
 import { SelectField } from '../ui/Field'
 import { EmptyState, ErrorState, PageHeader, Panel, Spinner, Stat, StatusDot } from '../ui/primitives'
 import { formatCount, formatPercent, formatRate } from '../lib/format'
+import { ExcludedTransactions } from '../transactions/ExcludedTransactions'
 import { TransactionTable } from '../transactions/TransactionTable'
 import { TX_LEVELS, TX_LEVEL_HEALTH, byVerdict, levelOf } from '../transactions/status'
 import { txSegments } from '../map/txHealth'
@@ -34,6 +36,8 @@ const LIMIT = 200
 
 export function Transactions() {
   const t = useT()
+  const { can } = useAuth()
+  const mayReadRules = can('services:read')
   const resolveWindow = useWindowResolver()
   const { range, env, refresh, services } = useQueryState()
   const [params, setParams] = useSearchParams()
@@ -47,6 +51,10 @@ export function Transactions() {
     (signal) => getTransactions({ ...resolveWindow(), ...(service ? { service } : {}), limit: LIMIT }, signal),
     [range.id, env, service],
     refresh.ms,
+  )
+  const rules = useResource(
+    (signal) => (mayReadRules ? getTransactionRules(signal) : Promise.resolve({ rules: [] })),
+    [mayReadRules],
   )
 
   const setParam = (key: string, value: string) => {
@@ -202,6 +210,18 @@ export function Transactions() {
       </Panel>
 
       {all.length >= LIMIT && <p className="tx-footnote">{t('txs.limited', { count: LIMIT })}</p>}
+
+      {mayReadRules && rules.data && (
+        <ExcludedTransactions
+          rules={rules.data.rules ?? []}
+          services={serviceNames}
+          mayEdit={can('services:write')}
+          onChange={() => {
+            rules.reload()
+            loaded.reload()
+          }}
+        />
+      )}
     </>
   )
 }
