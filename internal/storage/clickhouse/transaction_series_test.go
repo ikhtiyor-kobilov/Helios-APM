@@ -1,6 +1,7 @@
 package clickhouse
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -125,5 +126,19 @@ func TestBuildTransactionErrorsQuery_IsTheSampleNotTheWindow(t *testing.T) {
 	// The same columns as the window-wide list, so one scanner reads both.
 	if !strings.Contains(sql, errorClassColumns()) {
 		t.Errorf("the select list differs from the error list's:\n%s", sql)
+	}
+}
+
+// A failure in `POST /checkout/8412` and the same failure in `/8413` are one
+// kind of failure, and a hotspot is one place whatever the order id was.
+func TestOperationsAreNamedTheWayTransactionsAre(t *testing.T) {
+	normalized := fmt.Sprintf(transactionNameExpr, "toString(span_name)")
+	if !strings.Contains(errorClassColumns(), normalized+" AS operation") {
+		t.Errorf("error classes group by the raw span name:\n%s", errorClassColumns())
+	}
+	sql, args := buildTransactionHotspotsQuery("helios", detailFilter())
+	assertBindable(t, sql, args)
+	if !strings.Contains(sql, fmt.Sprintf(transactionNameExpr, "toString(s.span_name)")+" AS operation") {
+		t.Errorf("hotspots group by the raw span name:\n%s", sql)
 	}
 }

@@ -61,7 +61,7 @@ export function Infrastructure() {
   const hosts = loaded.data?.hosts ?? []
   const containers = loaded.data?.containers ?? []
   const saturatedHosts = hosts.filter((host) => host.saturated).length
-  const throttled = containers.filter((container) => container.saturated).length
+  const saturatedContainers = containers.filter((container) => container.saturated).length
 
   return (
     <>
@@ -99,10 +99,10 @@ export function Infrastructure() {
             />
             <Stat label={t('infra.containers')} value={formatCount(containers.length)} hint={t('infra.containers.hint')} />
             <Stat
-              label={t('infra.throttled')}
-              value={formatCount(throttled)}
-              hint={t('infra.throttled.hint')}
-              tone={throttled > 0 ? 'critical' : 'ok'}
+              label={t('infra.containersSaturated')}
+              value={formatCount(saturatedContainers)}
+              hint={t('infra.containersSaturated.hint')}
+              tone={saturatedContainers > 0 ? 'critical' : 'ok'}
             />
           </div>
 

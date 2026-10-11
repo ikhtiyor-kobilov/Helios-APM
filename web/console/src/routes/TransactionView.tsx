@@ -453,7 +453,7 @@ function HotspotTable({ rows, search }: { rows: TransactionHotspot[]; search: st
     },
     {
       key: 'per',
-      header: t('txs.flow.perTx'),
+      header: t('txv.hotspots.calls'),
       numeric: true,
       align: 'right',
       compare: (a, b) => a.per_transaction - b.per_transaction,

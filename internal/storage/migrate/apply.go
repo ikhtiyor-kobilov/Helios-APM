@@ -50,7 +50,7 @@ func Apply(ctx context.Context, d Driver, migrations []Migration) ([]int, error)
 		label := fmt.Sprintf("%03d_%s", m.Version, m.Name)
 
 		if recorded, ok := applied[m.Version]; ok {
-			if recorded != m.Checksum() {
+			if !m.Matches(recorded) {
 				return ran, fmt.Errorf(
 					"migration %s was edited after being applied: checksum %s on disk, %s in the database",
 					label, m.Checksum(), recorded)
