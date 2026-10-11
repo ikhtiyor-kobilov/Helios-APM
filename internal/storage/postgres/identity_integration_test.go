@@ -22,6 +22,12 @@ import (
 // against a stack that may or may not be up.
 func newStore(t *testing.T) *pgstore.IdentityStore {
 	t.Helper()
+	return pgstore.NewIdentityStore(connectClient(t))
+}
+
+// connectClient is newStore's connection, for the suites of the other stores.
+func connectClient(t *testing.T) *pgstore.Client {
+	t.Helper()
 
 	cfg, err := config.Load(os.LookupEnv)
 	if err != nil {
@@ -49,7 +55,7 @@ func newStore(t *testing.T) *pgstore.IdentityStore {
 		t.Fatalf("apply migrations: %v", err)
 	}
 
-	return pgstore.NewIdentityStore(client)
+	return client
 }
 
 // uniqueEmail keeps parallel runs and repeated runs from colliding on the

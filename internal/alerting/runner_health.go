@@ -17,6 +17,12 @@ type HealthTransactions interface {
 	Transactions(ctx context.Context, f model.TransactionFilter) ([]model.BusinessTransaction, error)
 }
 
+// TransactionRules is transaction detection: what the transaction list leaves
+// out, which the health rules judging that list leave out with it.
+type TransactionRules interface {
+	TransactionRules(ctx context.Context) ([]model.TransactionRule, error)
+}
+
 const (
 	// maxHealthSubjects bounds one rule's fan-out. A rule over every
 	// transaction of a large estate would otherwise be thousands of series,
@@ -48,6 +54,7 @@ type healthData struct {
 	servicesBefore map[string]model.RED
 	transactions   []model.BusinessTransaction
 	txBefore       map[[2]string]model.RED
+	txRules        []model.TransactionRule
 	appOf          map[string]string
 	loaded         map[string]bool
 }
@@ -83,13 +90,33 @@ func (r *Runner) healthTransactions(ctx context.Context, d *healthData) []model.
 		if r.opts.Transactions == nil {
 			return nil
 		}
-		txs, err := r.opts.Transactions.Transactions(ctx, model.TransactionFilter{Range: d.window, Limit: maxHealthSubjects})
+		txs, err := r.opts.Transactions.Transactions(ctx, model.TransactionFilter{
+			Range: d.window, Limit: maxHealthSubjects, Exclude: r.excludedTransactions(ctx, d),
+		})
 		if err != nil {
 			r.logger.Warn("health rules: transactions could not be read", "error", err)
 		}
 		d.transactions = txs
 	}
 	return d.transactions
+}
+
+// excludedTransactions reads the detection rules once per tick. A failure is
+// logged and evaluated through: paging on a health check is a smaller wrong
+// than not paging on checkout.
+func (r *Runner) excludedTransactions(ctx context.Context, d *healthData) []model.TransactionRule {
+	if !d.loaded["txRules"] {
+		d.loaded["txRules"] = true
+		if r.opts.TransactionRules == nil {
+			return nil
+		}
+		rules, err := r.opts.TransactionRules.TransactionRules(ctx)
+		if err != nil {
+			r.logger.Warn("health rules: transaction detection rules could not be read", "error", err)
+		}
+		d.txRules = rules
+	}
+	return d.txRules
 }
 
 func (r *Runner) healthTransactionsBefore(ctx context.Context, d *healthData) map[[2]string]model.RED {
@@ -99,7 +126,9 @@ func (r *Runner) healthTransactionsBefore(ctx context.Context, d *healthData) ma
 		if r.opts.Transactions == nil {
 			return d.txBefore
 		}
-		txs, err := r.opts.Transactions.Transactions(ctx, model.TransactionFilter{Range: d.before, Limit: maxHealthSubjects})
+		txs, err := r.opts.Transactions.Transactions(ctx, model.TransactionFilter{
+			Range: d.before, Limit: maxHealthSubjects, Exclude: r.excludedTransactions(ctx, d),
+		})
 		if err != nil {
 			r.logger.Warn("health rules: the hour before could not be read", "error", err)
 		}

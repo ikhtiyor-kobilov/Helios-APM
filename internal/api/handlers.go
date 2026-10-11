@@ -168,6 +168,10 @@ func (s *Server) handleTransactions(w http.ResponseWriter, r *http.Request) erro
 		}
 	}
 
+	excluded, err := s.excludedTransactions(r.Context())
+	if err != nil {
+		return err
+	}
 	transactions, err := s.store.Transactions(r.Context(), model.TransactionFilter{
 		Range:       window,
 		Environment: q.Get("env"),
@@ -177,6 +181,7 @@ func (s *Server) handleTransactions(w http.ResponseWriter, r *http.Request) erro
 		// A transaction names its entry point and lists the services it
 		// crossed, so an unscoped answer is an inventory of the whole estate.
 		AllowedServices: principal(r).AllowedServices(),
+		Exclude:         excluded,
 	})
 	if err != nil {
 		return err

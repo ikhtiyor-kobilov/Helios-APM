@@ -124,9 +124,12 @@ type RunnerOptions struct {
 	// Transactions is what transaction-scoped health rules read. Optional:
 	// without it those rules log that they cannot be evaluated.
 	Transactions HealthTransactions
-	Incidents    Incidents
-	Lock         Lock
-	Logger       *slog.Logger
+	// TransactionRules are the transactions the list leaves out, which a rule
+	// over every transaction leaves out too. Optional.
+	TransactionRules TransactionRules
+	Incidents        Incidents
+	Lock             Lock
+	Logger           *slog.Logger
 	// ConsoleURL resolves the address the Open button points at. It is a
 	// function because the setting behind it is editable at runtime, and a
 	// value captured at start-up would send people to the old address until

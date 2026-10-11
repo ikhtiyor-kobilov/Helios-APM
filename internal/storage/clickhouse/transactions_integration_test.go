@@ -161,3 +161,60 @@ func TestQueries_OnlyAnEntryPointIsATransaction(t *testing.T) {
 		t.Errorf("transactions = %v, want only GET /api/health with 1 call", names)
 	}
 }
+
+// An exclusion rule is a LIKE predicate built from a glob; only ClickHouse can
+// say whether the escaping it writes means what the glob meant.
+func TestQueries_ExcludedTransactionsAreLeftOutOfTheList(t *testing.T) {
+	client := connect(t)
+	service := uniqueService(t)
+	cleanupRollups(t, client, service)
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		_ = client.Conn.Exec(ctx, fmt.Sprintf("ALTER TABLE %s.transactions_1m DELETE WHERE service = ?", client.Database), service)
+	})
+
+	at := bucketStart()
+	var spans []model.Span
+	for i, name := range []string{"GET /api/health", "POST /checkout", "GET /internal/cache_stats"} {
+		span := serverSpanAt(service, at.Add(time.Duration(i)*time.Second), uniqueTraceID(t), 1, 5_000_000, model.StatusOK)
+		span.Name = name
+		spans = append(spans, span)
+	}
+	writeSpans(t, client, spans)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	queries := chstore.NewQueries(client)
+	got, err := queries.Transactions(ctx, model.TransactionFilter{
+		Range: testRange(at), Service: service, Environment: "itest",
+		Exclude: []model.TransactionRule{
+			{Pattern: "GET /api/health"},
+			// `_` is literal in a glob and a wildcard in LIKE.
+			{Service: service, Pattern: "GET /internal/cache_*"},
+			// Another service's rule leaves this one's transactions alone.
+			{Service: service + "_other", Pattern: "POST *"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("Transactions: %v", err)
+	}
+	if len(got) != 1 || got[0].Name != "POST /checkout" {
+		names := make([]string, 0, len(got))
+		for _, tx := range got {
+			names = append(names, tx.Name)
+		}
+		t.Errorf("transactions = %v, want only POST /checkout", names)
+	}
+
+	one, err := queries.Transactions(ctx, model.TransactionFilter{
+		Range: testRange(at), Service: service, Environment: "itest", Name: "GET /api/health",
+		Exclude: []model.TransactionRule{{Pattern: "GET /api/health"}},
+	})
+	if err != nil {
+		t.Fatalf("Transactions by name: %v", err)
+	}
+	if len(one) != 1 {
+		t.Errorf("an excluded transaction asked for by name returned %d rows, want 1", len(one))
+	}
+}

@@ -265,6 +265,10 @@ type TransactionFilter struct {
 	// lists inside them. Nil is unrestricted; see ServiceFilter for why empty
 	// is not.
 	AllowedServices []string
+
+	// Exclude are the detection rules a list leaves out. A lookup by Name
+	// ignores them: an excluded transaction's own page still answers.
+	Exclude []TransactionRule
 }
 
 // Status values accepted by TraceFilter.

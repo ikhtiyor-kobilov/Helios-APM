@@ -351,6 +351,9 @@ type Options struct {
 	// Views is: a dashboard that cannot be stored is worse than one that was
 	// never offered.
 	Dashboards Dashboards
+	// TransactionRules is transaction detection: what the transaction list
+	// leaves out. Absent, every entry point is listed.
+	TransactionRules TransactionRules
 	// Now is injectable so a test can assert the default time window instead
 	// of guessing at it.
 	Now func() time.Time
@@ -413,6 +416,7 @@ type Server struct {
 	codeIntel          CodeIntelligence
 	views              Views
 	dashboards         Dashboards
+	transactionRules   TransactionRules
 
 	audit       auth.AuditSink
 	authEnabled bool
@@ -468,6 +472,7 @@ func NewServer(opts Options) (*Server, error) {
 		codeIntel:          opts.CodeIntel,
 		views:              opts.Views,
 		dashboards:         opts.Dashboards,
+		transactionRules:   opts.TransactionRules,
 
 		loginLimiter: newRateLimiter(loginRateLimit, loginRateWindow),
 		audit:        opts.Audit,
@@ -557,6 +562,7 @@ func (s *Server) routes() http.Handler {
 	s.codeRoutes(mux)
 	s.viewRoutes(mux)
 	s.dashboardRoutes(mux)
+	s.transactionRuleRoutes(mux)
 
 	s.registerMethodFallbacks(mux)
 

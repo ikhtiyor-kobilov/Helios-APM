@@ -15,12 +15,14 @@ import { QueryProvider } from '../state/query'
  */
 
 let calls: string[] = []
+let posted: { url: string; body: unknown }[] = []
 
 function stub(bodies: { match: string; body: unknown }[]) {
   calls = []
+  posted = []
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (input: RequestInfo | URL) => {
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       calls.push(url)
       if (url.includes('/auth/me')) {
@@ -30,12 +32,13 @@ function stub(bodies: { match: string; body: unknown }[]) {
           statusText: '200',
           json: async () => ({
             user: { id: 1, email: 'sre@example.com', display_name: 'sre', role: 'admin', kind: 'user' },
-            permissions: ['telemetry:read', 'slo:read', 'slo:write'],
+            permissions: ['telemetry:read', 'slo:read', 'slo:write', 'services:read', 'services:write'],
             scope: { mode: 'all', services: [] },
             auth_enabled: true,
           }),
         }
       }
+      if (init?.method === 'POST') posted.push({ url, body: JSON.parse(String(init.body)) })
       const hit = [...bodies].sort((a, b) => b.match.length - a.match.length).find((b) => url.includes(b.match))
       return { ok: true, status: 200, statusText: '200', json: async () => hit?.body ?? {} }
     }) as unknown as typeof fetch,
@@ -82,12 +85,14 @@ function showList(path = '/transactions?range=1h') {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <I18nProvider initial="en">
-        <QueryProvider>
-          <Routes>
-            <Route path="/transactions" element={<Transactions />} />
-            <Route path="/transactions/view" element={<p>opened</p>} />
-          </Routes>
-        </QueryProvider>
+        <AuthProvider>
+          <QueryProvider>
+            <Routes>
+              <Route path="/transactions" element={<Transactions />} />
+              <Route path="/transactions/view" element={<p>opened</p>} />
+            </Routes>
+          </QueryProvider>
+        </AuthProvider>
       </I18nProvider>
     </MemoryRouter>,
   )
@@ -131,6 +136,25 @@ describe('the transactions list', () => {
     expect(params.get('name')).toBe('POST /checkout')
     expect(params.get('service')).toBe('gateway')
     expect(params.get('range')).toBe('1h')
+  })
+})
+
+describe('excluded transactions', () => {
+  it('lists the rules and adds one for every service', async () => {
+    stub([
+      { match: '/transactions', body: { transactions: [checkout] } },
+      { match: '/transaction-rules', body: { rules: [{ id: 1, service: 'gateway', pattern: 'GET /healthz', note: '', created_at: '' }] } },
+    ])
+    showList()
+    await waitFor(() => expect(screen.getByText('Excluded transactions')).toBeInTheDocument())
+    await userEvent.click(screen.getByText('Excluded transactions'))
+    expect(screen.getByText('GET /healthz')).toBeInTheDocument()
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Transaction name or pattern' }), 'GET /internal/*')
+    await userEvent.click(screen.getByRole('button', { name: 'Exclude' }))
+    await waitFor(() => expect(posted).toHaveLength(1))
+    expect(posted[0]!.url).toContain('/transaction-rules')
+    expect(posted[0]!.body).toEqual({ service: '', pattern: 'GET /internal/*' })
   })
 })
 

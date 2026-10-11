@@ -40,6 +40,38 @@ func TestBuildTransactionsQuery_BindsEveryFilter(t *testing.T) {
 	}
 }
 
+func TestBuildTransactionsQuery_LeavesOutExcludedTransactions(t *testing.T) {
+	rules := []model.TransactionRule{
+		{Pattern: "GET /api/health"},
+		{Service: "onatili", Pattern: "* /internal/*"},
+	}
+	sql, args := buildTransactionsQuery("helios", model.TransactionFilter{Range: window, Exclude: rules})
+	assertBindable(t, sql, args)
+	if !strings.Contains(sql, "NOT (name LIKE ?)") {
+		t.Errorf("an every-service rule is not applied:\n%s", sql)
+	}
+	if !strings.Contains(sql, "NOT (service = ? AND name LIKE ?)") {
+		t.Errorf("a one-service rule is not scoped to its service:\n%s", sql)
+	}
+	var sawLike bool
+	for _, arg := range args {
+		if arg == "% /internal/%" {
+			sawLike = true
+		}
+	}
+	if !sawLike {
+		t.Errorf("the glob is not bound as a LIKE pattern: %v", args)
+	}
+
+	// Asked for by name, a transaction is answered whatever the rules say: its
+	// page and an objective made on it still have to read.
+	sql, args = buildTransactionsQuery("helios", model.TransactionFilter{Range: window, Name: "GET /api/health", Exclude: rules})
+	assertBindable(t, sql, args)
+	if strings.Contains(sql, "LIKE") {
+		t.Errorf("a lookup by name is filtered by the exclusion rules:\n%s", sql)
+	}
+}
+
 func TestBuildTransactionsQuery_LimitIsAlwaysBounded(t *testing.T) {
 	sql, _ := buildTransactionsQuery("helios", model.TransactionFilter{Range: window, Limit: 10_000})
 	if !strings.Contains(sql, "LIMIT 200") {
