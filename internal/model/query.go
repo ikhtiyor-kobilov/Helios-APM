@@ -269,6 +269,10 @@ type TransactionFilter struct {
 	// Exclude are the detection rules a list leaves out. A lookup by Name
 	// ignores them: an excluded transaction's own page still answers.
 	Exclude []TransactionRule
+
+	// Thresholds are the static thresholds operators set; a transaction with
+	// some is graded against them instead of against its baseline.
+	Thresholds []TransactionThresholds
 }
 
 // Status values accepted by TraceFilter.

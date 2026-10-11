@@ -354,6 +354,10 @@ type Options struct {
 	// TransactionRules is transaction detection: what the transaction list
 	// leaves out. Absent, every entry point is listed.
 	TransactionRules TransactionRules
+	// TransactionThresholds are the static slow/very slow/stall thresholds
+	// operators set per transaction. Absent, every transaction is graded
+	// against its baseline.
+	TransactionThresholds TransactionThresholdStore
 	// Now is injectable so a test can assert the default time window instead
 	// of guessing at it.
 	Now func() time.Time
@@ -410,13 +414,14 @@ type Server struct {
 	profileWriter ProfileIngest
 	analysis      Analysis
 
-	investigator       Investigator
-	investigations     Investigations
-	investigationQueue InvestigationQueue
-	codeIntel          CodeIntelligence
-	views              Views
-	dashboards         Dashboards
-	transactionRules   TransactionRules
+	investigator          Investigator
+	investigations        Investigations
+	investigationQueue    InvestigationQueue
+	codeIntel             CodeIntelligence
+	views                 Views
+	dashboards            Dashboards
+	transactionRules      TransactionRules
+	transactionThresholds TransactionThresholdStore
 
 	audit       auth.AuditSink
 	authEnabled bool
@@ -466,13 +471,14 @@ func NewServer(opts Options) (*Server, error) {
 		profileWriter: opts.ProfileWriter,
 		analysis:      opts.Analysis,
 
-		investigator:       opts.Investigator,
-		investigations:     opts.Investigations,
-		investigationQueue: opts.InvestigationQueue,
-		codeIntel:          opts.CodeIntel,
-		views:              opts.Views,
-		dashboards:         opts.Dashboards,
-		transactionRules:   opts.TransactionRules,
+		investigator:          opts.Investigator,
+		investigations:        opts.Investigations,
+		investigationQueue:    opts.InvestigationQueue,
+		codeIntel:             opts.CodeIntel,
+		views:                 opts.Views,
+		dashboards:            opts.Dashboards,
+		transactionRules:      opts.TransactionRules,
+		transactionThresholds: opts.TransactionThresholds,
 
 		loginLimiter: newRateLimiter(loginRateLimit, loginRateWindow),
 		audit:        opts.Audit,
@@ -563,6 +569,7 @@ func (s *Server) routes() http.Handler {
 	s.viewRoutes(mux)
 	s.dashboardRoutes(mux)
 	s.transactionRuleRoutes(mux)
+	s.transactionThresholdRoutes(mux)
 
 	s.registerMethodFallbacks(mux)
 

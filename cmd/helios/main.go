@@ -455,10 +455,11 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		// minutes of work only on the first full run of a large repository,
 		// and a background indexer would need a second lock, a second queue
 		// and a second thing to explain when it stalls.
-		CodeIntel:        codeIntel,
-		Views:            viewStore(views),
-		Dashboards:       dashboardStore(dashboards),
-		TransactionRules: transactionRuleStore(transactionRules),
+		CodeIntel:             codeIntel,
+		Views:                 viewStore(views),
+		Dashboards:            dashboardStore(dashboards),
+		TransactionRules:      transactionRuleStore(transactionRules),
+		TransactionThresholds: transactionThresholdStore(transactionRules),
 	})
 	if err != nil {
 		return err
@@ -479,6 +480,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 			Transactions:     queries,
 			Backends:         queries,
 			TransactionRules: transactionRuleSource(transactionRules),
+			Thresholds:       transactionThresholdSource(transactionRules),
 			Channels:         alertStore,
 			Dispatch:         dispatcher,
 			RCA:              analyzer,
@@ -857,6 +859,20 @@ func transactionRuleStore(store *postgres.TransactionRuleStore) api.TransactionR
 }
 
 func transactionRuleSource(store *postgres.TransactionRuleStore) alerting.TransactionRules {
+	if store == nil {
+		return nil
+	}
+	return store
+}
+
+func transactionThresholdStore(store *postgres.TransactionRuleStore) api.TransactionThresholdStore {
+	if store == nil {
+		return nil
+	}
+	return store
+}
+
+func transactionThresholdSource(store *postgres.TransactionRuleStore) alerting.TransactionThresholdSource {
 	if store == nil {
 		return nil
 	}

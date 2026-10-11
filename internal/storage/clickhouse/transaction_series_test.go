@@ -59,7 +59,7 @@ func TestGradeTransactionPoints_UsesOneBaselineForEveryBucket(t *testing.T) {
 	}
 	ladders := [][]uint64{ladder(10, 10, 10), ladder(4, 6, 7)}
 
-	gradeTransactionPoints(points, ladders, 50_000_000, false)
+	gradeTransactionPoints(points, ladders, 50_000_000, false, nil)
 
 	if points[0].Normal != 10 || points[0].Slow+points[0].VerySlow+points[0].Stalled != 0 {
 		t.Errorf("a quiet bucket = %+v", points[0])

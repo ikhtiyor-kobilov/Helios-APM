@@ -101,7 +101,7 @@ func (q *Queries) Transactions(ctx context.Context, f model.TransactionFilter) (
 		if err != nil {
 			return nil, err
 		}
-		attachTransactionHealth(transactions, ladders, baselines)
+		attachTransactionHealth(transactions, ladders, baselines, f.Thresholds)
 
 		paths, err := q.transactionPaths(ctx, f, transactions)
 		if err != nil {
@@ -286,7 +286,7 @@ GROUP BY service, name`, db, p.where())
 // having on the day something is connected, and it cannot answer "slower than
 // it used to be", which is why the answer is marked as an estimate rather than
 // quietly presented as one.
-func attachTransactionHealth(transactions []model.BusinessTransaction, ladders map[[2]string][]uint64, baselines map[[2]string]uint64) {
+func attachTransactionHealth(transactions []model.BusinessTransaction, ladders map[[2]string][]uint64, baselines map[[2]string]uint64, thresholds []model.TransactionThresholds) {
 	for i := range transactions {
 		key := [2]string{transactions[i].Service, transactions[i].Name}
 
@@ -294,9 +294,10 @@ func attachTransactionHealth(transactions []model.BusinessTransaction, ladders m
 		if !known {
 			baseline = transactions[i].Latency.P50
 		}
-		health := model.ClassifyTransaction(
+		health := model.ClassifyTransactionWith(
 			transactions[i].Calls, transactions[i].Errors, ladders[key],
 			slo.LatencyLadder, baseline, !known,
+			model.ThresholdsFor(thresholds, transactions[i].Service, transactions[i].Name),
 		)
 		transactions[i].Health = &health
 	}

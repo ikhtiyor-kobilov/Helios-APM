@@ -127,6 +127,9 @@ type RunnerOptions struct {
 	// TransactionRules are the transactions the list leaves out, which a rule
 	// over every transaction leaves out too. Optional.
 	TransactionRules TransactionRules
+	// Thresholds are the static thresholds set per transaction, which the
+	// slow and stalled shares are measured against when there are some.
+	Thresholds TransactionThresholdSource
 	// Backends is what database-scoped health rules read. Optional, the same
 	// way Transactions is.
 	Backends  HealthBackends
