@@ -87,8 +87,22 @@ func TestHandler_ServesTheApp(t *testing.T) {
 	if got := rec.Header().Get("X-Content-Type-Options"); got != "nosniff" {
 		t.Errorf("X-Content-Type-Options = %q", got)
 	}
-	if rec.Header().Get("Content-Security-Policy") == "" {
-		t.Error("no Content-Security-Policy on the document")
+	csp := rec.Header().Get("Content-Security-Policy")
+	for _, directive := range []string{"script-src 'self'", "frame-ancestors 'none'", "form-action 'self'", "object-src 'none'"} {
+		if !strings.Contains(csp, directive) {
+			t.Errorf("Content-Security-Policy %q lacks %q", csp, directive)
+		}
+	}
+	for header, want := range map[string]string{
+		"X-Frame-Options":            "DENY",
+		"Cross-Origin-Opener-Policy": "same-origin",
+	} {
+		if got := rec.Header().Get(header); got != want {
+			t.Errorf("%s = %q, want %q", header, got, want)
+		}
+	}
+	if !strings.Contains(rec.Header().Get("Permissions-Policy"), "camera=()") {
+		t.Errorf("Permissions-Policy = %q, want the camera refused", rec.Header().Get("Permissions-Policy"))
 	}
 }
 

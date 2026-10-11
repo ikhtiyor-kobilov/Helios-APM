@@ -216,6 +216,12 @@ func securityHeaders(w http.ResponseWriter) {
 	h := w.Header()
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Referrer-Policy", "same-origin")
+	// The console needs no camera, microphone, location or payment, and a
+	// policy that says so means a script that got in cannot ask for them.
+	h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
+	// Another origin that opens the console in a window gets no handle on it.
+	h.Set("Cross-Origin-Opener-Policy", "same-origin")
+	h.Set("X-Frame-Options", "DENY")
 	h.Set("Content-Security-Policy", strings.Join([]string{
 		"default-src 'self'",
 		"script-src 'self'",
@@ -223,7 +229,9 @@ func securityHeaders(w http.ResponseWriter) {
 		"img-src 'self' data:",
 		"font-src 'self' data:",
 		"connect-src 'self'",
+		"worker-src 'self'",
 		"base-uri 'none'",
+		"form-action 'self'",
 		"object-src 'none'",
 		"frame-ancestors 'none'",
 	}, "; "))
