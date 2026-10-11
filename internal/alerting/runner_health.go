@@ -23,6 +23,11 @@ type HealthBackends interface {
 	Backends(ctx context.Context, f model.BackendFilter) ([]model.Backend, error)
 }
 
+// TransactionThresholdSource is where the static thresholds come from.
+type TransactionThresholdSource interface {
+	TransactionThresholds(ctx context.Context) ([]model.TransactionThresholds, error)
+}
+
 // TransactionRules is transaction detection: what the transaction list leaves
 // out, which the health rules judging that list leave out with it.
 type TransactionRules interface {
@@ -61,6 +66,7 @@ type healthData struct {
 	transactions   []model.BusinessTransaction
 	txBefore       map[[2]string]model.RED
 	txRules        []model.TransactionRule
+	txThresholds   []model.TransactionThresholds
 	databases      []model.Backend
 	dbBefore       map[string]model.RED
 	appOf          map[string]string
@@ -100,6 +106,7 @@ func (r *Runner) healthTransactions(ctx context.Context, d *healthData) []model.
 		}
 		txs, err := r.opts.Transactions.Transactions(ctx, model.TransactionFilter{
 			Range: d.window, Limit: maxHealthSubjects, Exclude: r.excludedTransactions(ctx, d),
+			Thresholds: r.staticThresholds(ctx, d),
 		})
 		if err != nil {
 			r.logger.Warn("health rules: transactions could not be read", "error", err)
@@ -125,6 +132,24 @@ func (r *Runner) excludedTransactions(ctx context.Context, d *healthData) []mode
 		d.txRules = rules
 	}
 	return d.txRules
+}
+
+// staticThresholds reads the per-transaction thresholds once per tick; on a
+// failure the transactions are graded against their baselines, and it is
+// logged.
+func (r *Runner) staticThresholds(ctx context.Context, d *healthData) []model.TransactionThresholds {
+	if !d.loaded["txThresholds"] {
+		d.loaded["txThresholds"] = true
+		if r.opts.Thresholds == nil {
+			return nil
+		}
+		thresholds, err := r.opts.Thresholds.TransactionThresholds(ctx)
+		if err != nil {
+			r.logger.Warn("health rules: transaction thresholds could not be read", "error", err)
+		}
+		d.txThresholds = thresholds
+	}
+	return d.txThresholds
 }
 
 func (r *Runner) healthTransactionsBefore(ctx context.Context, d *healthData) map[[2]string]model.RED {

@@ -17,6 +17,7 @@ import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner, Stat, StatusD
 import { formatClock, formatCount, formatDurationNs, formatPercent, formatRate, formatRelative } from '../lib/format'
 import { TransactionFlow } from '../transactions/TransactionFlow'
 import { ScorecardChart } from '../transactions/ScorecardChart'
+import { ThresholdsEditor } from '../transactions/ThresholdsEditor'
 import { TxHealthBar } from '../transactions/TxHealthBar'
 import { TX_LEVEL_HEALTH, backendHref, levelOf, reasonParams } from '../transactions/status'
 import { txSegments } from '../map/txHealth'
@@ -265,6 +266,17 @@ export function TransactionView() {
               <ScorecardChart points={series.data?.points ?? []} />
             </SeriesBody>
           </Panel>
+
+          <ThresholdsEditor
+            service={service}
+            name={name}
+            health={series.data?.health}
+            mayEdit={can('services:write')}
+            onChange={() => {
+              series.reload()
+              summary.reload()
+            }}
+          />
 
           <div className="chart-grid-2">
             <Panel title={t('txv.load')} subtitle={t('txv.load.hint')}>

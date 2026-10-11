@@ -74,25 +74,25 @@ func (q *Queries) TransactionSeries(ctx context.Context, f model.TransactionSeri
 		baseline = whole[0].Latency.P50
 	}
 	if len(whole) > 0 {
-		health := model.ClassifyTransaction(whole[0].Calls, whole[0].Errors, wholeLadders[key],
-			slo.LatencyLadder, baseline, !known)
+		health := model.ClassifyTransactionWith(whole[0].Calls, whole[0].Errors, wholeLadders[key],
+			slo.LatencyLadder, baseline, !known, f.Thresholds)
 		series.Health = &health
 	}
 
-	gradeTransactionPoints(series.Points, ladders, baseline, !known)
+	gradeTransactionPoints(series.Points, ladders, baseline, !known, f.Thresholds)
 	return series, nil
 }
 
 // gradeTransactionPoints sorts each bucket's calls into the scorecard against
 // one baseline.
-func gradeTransactionPoints(points []model.TransactionPoint, ladders [][]uint64, baselineNs uint64, estimated bool) {
+func gradeTransactionPoints(points []model.TransactionPoint, ladders [][]uint64, baselineNs uint64, estimated bool, fixed *model.TransactionThresholds) {
 	for i := range points {
 		var under []uint64
 		if i < len(ladders) {
 			under = ladders[i]
 		}
-		health := model.ClassifyTransaction(points[i].Calls, points[i].Errors, under,
-			slo.LatencyLadder, baselineNs, estimated)
+		health := model.ClassifyTransactionWith(points[i].Calls, points[i].Errors, under,
+			slo.LatencyLadder, baselineNs, estimated, fixed)
 		points[i].Normal = health.Normal
 		points[i].Slow = health.Slow
 		points[i].VerySlow = health.VerySlow

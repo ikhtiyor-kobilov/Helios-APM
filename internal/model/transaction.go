@@ -54,6 +54,9 @@ type TransactionHealth struct {
 	// against itself, which can say "a fifth of these were slow" but cannot
 	// say "slower than it used to be".
 	Estimated bool `json:"estimated,omitempty"`
+	// Static is true when the thresholds are an operator's, set for this
+	// transaction, rather than multiples of its baseline.
+	Static bool `json:"static,omitempty"`
 }
 
 // ClassifyTransaction sorts a window's calls into the scorecard.
@@ -69,6 +72,18 @@ type TransactionHealth struct {
 // "slow" is the conservative reading: a call is only called slow when it is
 // certainly past the multiple.
 func ClassifyTransaction(calls, failed uint64, under []uint64, ladderMs []int, baselineNs uint64, estimated bool) TransactionHealth {
+	return classify(calls, failed, under, ladderMs, baselineNs, estimated, nil)
+}
+
+// ClassifyTransactionWith is ClassifyTransaction against thresholds an
+// operator set instead of multiples of the baseline, when there are any:
+// a classic APM's static slow, very slow and stall thresholds for one business
+// transaction. The baseline is still reported, so a page can show both.
+func ClassifyTransactionWith(calls, failed uint64, under []uint64, ladderMs []int, baselineNs uint64, estimated bool, fixed *TransactionThresholds) TransactionHealth {
+	return classify(calls, failed, under, ladderMs, baselineNs, estimated, fixed)
+}
+
+func classify(calls, failed uint64, under []uint64, ladderMs []int, baselineNs uint64, estimated bool, fixed *TransactionThresholds) TransactionHealth {
 	health := TransactionHealth{Failed: failed, BaselineNs: baselineNs, Estimated: estimated}
 	if calls < failed {
 		// Cannot happen from consistent rows; a merged aggregate and a sum read
@@ -82,14 +97,21 @@ func ClassifyTransaction(calls, failed uint64, under []uint64, ladderMs []int, b
 	// against a threshold of zero would put every call past every rung and
 	// report a healthy transaction as entirely stalled, so the calls stay
 	// ungraded and the thresholds stay visibly absent.
-	if baselineNs == 0 {
+	slowAt, verySlowAt, stalledAt := baselineNs*SlowMultiple, baselineNs*VerySlowMultiple, baselineNs*StalledMultiple
+	if fixed != nil {
+		// Thresholds somebody set do not need a baseline to mean something,
+		// and they are not an estimate whatever the history.
+		slowAt, verySlowAt, stalledAt = fixed.SlowNs(), fixed.VerySlowNs(), fixed.StalledNs()
+		health.Static = true
+		health.Estimated = false
+	} else if baselineNs == 0 {
 		health.Normal = succeeded
 		return health
 	}
 
-	slowIndex, slowNs := rungAtLeast(ladderMs, baselineNs*SlowMultiple)
-	verySlowIndex, verySlowNs := rungAtLeast(ladderMs, baselineNs*VerySlowMultiple)
-	stalledIndex, stalledNs := rungAtLeast(ladderMs, baselineNs*StalledMultiple)
+	slowIndex, slowNs := rungAtLeast(ladderMs, slowAt)
+	verySlowIndex, verySlowNs := rungAtLeast(ladderMs, verySlowAt)
+	stalledIndex, stalledNs := rungAtLeast(ladderMs, stalledAt)
 	health.SlowNs, health.VerySlowNs, health.StalledNs = slowNs, verySlowNs, stalledNs
 
 	// Counts are cumulative and monotonic, so each band is the difference
@@ -272,6 +294,8 @@ type TransactionSeriesFilter struct {
 	Name        string
 	Environment string
 	Step        time.Duration
+	// Thresholds, when set, grade the series instead of the baseline.
+	Thresholds *TransactionThresholds
 }
 
 // TransactionDetailFilter selects the one transaction to take apart.

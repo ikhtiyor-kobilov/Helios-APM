@@ -172,6 +172,10 @@ func (s *Server) handleTransactions(w http.ResponseWriter, r *http.Request) erro
 	if err != nil {
 		return err
 	}
+	thresholds, err := s.staticThresholds(r.Context())
+	if err != nil {
+		return err
+	}
 	transactions, err := s.store.Transactions(r.Context(), model.TransactionFilter{
 		Range:       window,
 		Environment: q.Get("env"),
@@ -182,6 +186,7 @@ func (s *Server) handleTransactions(w http.ResponseWriter, r *http.Request) erro
 		// crossed, so an unscoped answer is an inventory of the whole estate.
 		AllowedServices: principal(r).AllowedServices(),
 		Exclude:         excluded,
+		Thresholds:      thresholds,
 	})
 	if err != nil {
 		return err
@@ -513,8 +518,13 @@ func (s *Server) handleTransactionSeries(w http.ResponseWriter, r *http.Request)
 		return err
 	}
 
+	thresholds, err := s.staticThresholds(r.Context())
+	if err != nil {
+		return err
+	}
 	series, err := s.store.TransactionSeries(r.Context(), model.TransactionSeriesFilter{
 		Range: window, Service: service, Name: name, Environment: q.Get("env"), Step: step,
+		Thresholds: model.ThresholdsFor(thresholds, service, name),
 	})
 	if err != nil {
 		return err

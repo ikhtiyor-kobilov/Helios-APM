@@ -106,6 +106,8 @@ export interface TransactionHealth {
   slow_ns: number
   very_slow_ns: number
   stalled_ns: number
+  /** True when the thresholds are an operator's, set for this transaction. */
+  static?: boolean
   /** True when the baseline came from the window being graded — a transaction
    *  first seen an hour ago is graded against itself, which can say how many
    *  calls were slow but not that it has got slower. */

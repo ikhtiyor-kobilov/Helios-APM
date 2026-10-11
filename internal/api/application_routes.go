@@ -60,9 +60,13 @@ func (s *Server) applicationParts(r *http.Request) (model.TimeRange, []model.Ser
 	if err != nil {
 		return model.TimeRange{}, nil, nil, nil, err
 	}
+	thresholds, err := s.staticThresholds(r.Context())
+	if err != nil {
+		return model.TimeRange{}, nil, nil, nil, err
+	}
 	transactions, err := s.store.Transactions(r.Context(), model.TransactionFilter{
 		Range: window, Environment: env, Limit: applicationTransactionLimit, AllowedServices: allowed,
-		Exclude: excluded,
+		Exclude: excluded, Thresholds: thresholds,
 	})
 	if err != nil {
 		return model.TimeRange{}, nil, nil, nil, err

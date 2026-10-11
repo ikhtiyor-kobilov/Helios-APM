@@ -346,7 +346,7 @@ func TestAttachTransactionHealth_GradesAgainstHistoryWhenThereIsSome(t *testing.
 
 	attachTransactionHealth(transactions,
 		map[[2]string][]uint64{key: ladder},
-		map[[2]string]uint64{key: 100e6})
+		map[[2]string]uint64{key: 100e6}, nil)
 
 	health := transactions[0].Health
 	if health == nil {
@@ -360,6 +360,43 @@ func TestAttachTransactionHealth_GradesAgainstHistoryWhenThereIsSome(t *testing.
 	}
 }
 
+// A transaction with thresholds an operator set is graded against them, not
+// against its baseline, and the others are left on their baselines.
+func TestAttachTransactionHealth_HonoursStaticThresholds(t *testing.T) {
+	transactions := []model.BusinessTransaction{
+		{Service: "gateway", Name: "POST /checkout", RED: model.RED{Calls: 100}},
+		{Service: "gateway", Name: "GET /cart", RED: model.RED{Calls: 100}},
+	}
+	// Every call finished inside 300ms and none inside 250ms.
+	ladder := make([]uint64, len(slo.LatencyLadder))
+	for i, rung := range slo.LatencyLadder {
+		if rung >= 300 {
+			ladder[i] = 100
+		}
+	}
+	ladders := map[[2]string][]uint64{
+		{"gateway", "POST /checkout"}: ladder,
+		{"gateway", "GET /cart"}:      ladder,
+	}
+	baselines := map[[2]string]uint64{
+		{"gateway", "POST /checkout"}: 100e6,
+		{"gateway", "GET /cart"}:      100e6,
+	}
+	thresholds := []model.TransactionThresholds{
+		{Service: "gateway", Name: "POST /checkout", SlowMs: 200, VerySlowMs: 250, StalledMs: 1000},
+	}
+
+	attachTransactionHealth(transactions, ladders, baselines, thresholds)
+
+	checkout, cart := transactions[0].Health, transactions[1].Health
+	if !checkout.Static || checkout.Normal != 0 || checkout.VerySlow != 100 {
+		t.Errorf("checkout = %+v, want every call very slow against its 250ms threshold", checkout)
+	}
+	if cart.Static || cart.Normal != 100 {
+		t.Errorf("cart = %+v, want it graded against its own baseline", cart)
+	}
+}
+
 func TestAttachTransactionHealth_SaysWhenItIsGradingSomethingAgainstItself(t *testing.T) {
 	transactions := []model.BusinessTransaction{
 		{Service: "checkout", Name: "POST /new", RED: model.RED{
@@ -368,7 +405,7 @@ func TestAttachTransactionHealth_SaysWhenItIsGradingSomethingAgainstItself(t *te
 	}
 
 	// No baseline: the transaction was first seen in this window.
-	attachTransactionHealth(transactions, map[[2]string][]uint64{}, map[[2]string]uint64{})
+	attachTransactionHealth(transactions, map[[2]string][]uint64{}, map[[2]string]uint64{}, nil)
 
 	health := transactions[0].Health
 	if health == nil || !health.Estimated {

@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPost } from './client'
+import { apiDelete, apiGet, apiPost, apiPut } from './client'
 
 /* --- transaction detection -------------------------------------------------- */
 
@@ -26,4 +26,26 @@ export function createTransactionRule(rule: { service: string; pattern: string; 
 
 export function deleteTransactionRule(id: number): Promise<void> {
   return apiDelete<void>(`/transaction-rules/${id}`)
+}
+
+/* --- static thresholds ----------------------------------------------------- */
+
+/** Slow, very slow and stall thresholds an operator set for one transaction,
+ *  in place of the multiples of its baseline. */
+export interface TransactionThresholds {
+  service: string
+  name: string
+  slow_ms: number
+  very_slow_ms: number
+  stalled_ms: number
+  updated_at?: string
+}
+
+export function setTransactionThresholds(thresholds: Omit<TransactionThresholds, 'updated_at'>): Promise<TransactionThresholds> {
+  return apiPut<TransactionThresholds>('/transaction-thresholds', thresholds)
+}
+
+export function deleteTransactionThresholds(service: string, name: string): Promise<void> {
+  const query = new URLSearchParams({ service, name })
+  return apiDelete<void>(`/transaction-thresholds?${query.toString()}`)
 }
