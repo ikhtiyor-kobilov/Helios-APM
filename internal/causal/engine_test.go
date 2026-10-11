@@ -238,50 +238,6 @@ func TestPredictRefusesFlatFallingAndArrivedSeries(t *testing.T) {
 	}
 }
 
-func TestSimulateWalksUpTheCallGraph(t *testing.T) {
-	sim := Simulate(SimulateOptions{
-		Topology:  checkoutTopology(),
-		Target:    "postgres",
-		Mode:      ModeFail,
-		Endpoints: map[string][]string{"gateway": {"/checkout", "/orders"}, "order": {"/orders"}},
-		Tiers:     map[string]int{"gateway": 0},
-	})
-
-	if !sim.DryRun {
-		t.Fatal("a simulation that is not a dry run is a chaos tool")
-	}
-	if len(sim.DirectlyAffected) != 1 || sim.DirectlyAffected[0].Service != "payment" {
-		t.Fatalf("directly affected = %#v, want payment", sim.DirectlyAffected)
-	}
-	indirect := map[string]bool{}
-	for _, node := range sim.IndirectlyAffected {
-		indirect[node.Service] = true
-	}
-	if !indirect["order"] || !indirect["gateway"] {
-		t.Fatalf("indirectly affected = %#v, want order and gateway", sim.IndirectlyAffected)
-	}
-	if sim.AffectedEndpoints != 3 {
-		t.Fatalf("affected endpoints = %d, want the three the callers serve", sim.AffectedEndpoints)
-	}
-	if sim.Risk != model.SeverityCritical {
-		t.Fatalf("risk = %s, want critical: it reaches a tier 0 service", sim.Risk)
-	}
-}
-
-func TestSimulateOnSomethingUnknown(t *testing.T) {
-	sim := Simulate(SimulateOptions{Topology: checkoutTopology(), Target: "ghost"})
-	if len(sim.DirectlyAffected) != 0 || len(sim.Notes) == 0 {
-		t.Fatalf("an unknown target produced an answer instead of a note: %#v", sim)
-	}
-}
-
-func TestSimulateIsBoundedByHops(t *testing.T) {
-	sim := Simulate(SimulateOptions{Topology: checkoutTopology(), Target: "postgres", MaxHops: 1})
-	if len(sim.IndirectlyAffected) != 0 {
-		t.Fatalf("one hop reached %#v", sim.IndirectlyAffected)
-	}
-}
-
 func TestExplainOpensWithWhatChanged(t *testing.T) {
 	dna := DNA(DNAInput{
 		Service: "payment",

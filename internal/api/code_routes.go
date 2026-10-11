@@ -36,7 +36,6 @@ func (s *Server) codeRoutes(mux *http.ServeMux) {
 	s.route(mux, http.MethodGet, "/api/v1/repositories/{id}", auth.PermTelemetryRead, s.handleRepository)
 	s.route(mux, http.MethodDelete, "/api/v1/repositories/{id}", auth.PermServicesWrite, s.handleDeleteRepository)
 	s.route(mux, http.MethodPost, "/api/v1/repositories/{id}/index", auth.PermServicesWrite, s.handleIndexRepository)
-	s.route(mux, http.MethodGet, "/api/v1/repositories/{id}/symbols", auth.PermTelemetryRead, s.handleRepositorySymbols)
 
 	// The commit log, read from the provider's API for a hosted repository
 	// and from the working tree for a local one.
@@ -232,19 +231,6 @@ func (s *Server) handleIndexRepository(w http.ResponseWriter, r *http.Request) e
 	return nil
 }
 
-func (s *Server) handleRepositorySymbols(w http.ResponseWriter, r *http.Request) error {
-	id, err := repositoryID(r)
-	if err != nil {
-		return err
-	}
-	symbols, err := s.codeIntel.Symbols(r.Context(), id, r.URL.Query().Get("file"))
-	if err != nil {
-		return repositoryError(id, err)
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"symbols": symbols})
-	return nil
-}
-
 func (s *Server) handleCodeLocate(w http.ResponseWriter, r *http.Request) error {
 	body, err := io.ReadAll(io.LimitReader(r.Body, 256<<10))
 	if err != nil {
@@ -339,7 +325,6 @@ type CodeIntelligence interface {
 	// this request's goroutine. It returns code.ErrNoQueue when the
 	// deployment has none, and the handler falls back to the synchronous run.
 	SubmitIndex(ctx context.Context, id int64, full bool) error
-	Symbols(ctx context.Context, id int64, file string) ([]code.Symbol, error)
 	Locate(ctx context.Context, request code.LocateRequest) (code.LocateResult, error)
 	Analyze(ctx context.Context, request code.AnalyzeRequest) (code.Analysis, error)
 	ProvenHotspots(ctx context.Context, request code.AnalyzeRequest, hotspots []code.Hotspot, top int) []code.Proof

@@ -304,41 +304,6 @@ type Prediction struct {
 	Summary          string          `json:"summary"`
 }
 
-// ImpactNode is one service a simulated failure would reach.
-type ImpactNode struct {
-	Service string `json:"service"`
-	// Hops is 1 for a direct caller of the failed component.
-	Hops      int      `json:"hops"`
-	Endpoints []string `json:"endpoints,omitempty"`
-	// CallsPerSec is what the edge into this node was carrying, which is how
-	// "directly affected" is ranked against "also affected".
-	CallsPerSec float64 `json:"calls_per_sec,omitempty"`
-}
-
-// Simulation is the answer to "what if this fails".
-//
-// Dry run only: nothing is killed, nothing is throttled, and the traversal is
-// over the topology that telemetry observed.
-type Simulation struct {
-	Target string `json:"target"`
-	// Mode is the scenario name — fail, slow, drop_traffic. Only the graph
-	// consequences differ; none of them touches a real service.
-	Mode string `json:"mode"`
-	// DryRun is always true in this build. It is a field rather than an
-	// assumption so that a future adapter cannot be added without a caller
-	// noticing the flag flip.
-	DryRun bool `json:"dry_run"`
-
-	DirectlyAffected   []ImpactNode    `json:"directly_affected"`
-	IndirectlyAffected []ImpactNode    `json:"indirectly_affected"`
-	AffectedEndpoints  int             `json:"affected_endpoints"`
-	Risk               AnomalySeverity `json:"risk"`
-	Summary            string          `json:"summary"`
-	// Notes explain a thin answer, exactly as RCA's do: an unknown service, a
-	// window with no traffic.
-	Notes []string `json:"notes,omitempty"`
-}
-
 // Explanation is the deterministic answer to "why is this red".
 type Explanation struct {
 	Subject string `json:"subject"`

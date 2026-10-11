@@ -232,18 +232,16 @@ type Incidents interface {
 // them.
 //
 // Optional, like every other analysis dependency. Without it the issue,
-// anomaly, prediction, DNA, health, explain, playbook and simulation routes are
-// not registered — which is a 404 rather than an endpoint that answers "no
+// anomaly, prediction, health, explain and playbook routes are not
+// registered — which is a 404 rather than an endpoint that answers "no
 // data" on an instance that never had the feature.
 type Investigator interface {
 	Issues(ctx context.Context, f model.IssueFilter) ([]model.Issue, error)
 	Anomalies(ctx context.Context, service, environment string, window model.TimeRange, allowed []string) ([]model.Anomaly, error)
 	Predictions(ctx context.Context, environment string, window model.TimeRange, allowed []string) ([]model.Prediction, error)
-	DNA(ctx context.Context, service, environment string, window model.TimeRange, allowed []string) (model.ServiceDNA, error)
 	Health(ctx context.Context, service, environment string, window model.TimeRange, allowed []string) (model.HealthScore, error)
 	ExplainService(ctx context.Context, service, environment string, window model.TimeRange, allowed []string) (model.Explanation, error)
 	Playbooks(ctx context.Context, service, environment string, window model.TimeRange, allowed []string) ([]playbook.Playbook, error)
-	Simulate(ctx context.Context, target, mode, environment string, window model.TimeRange, allowed []string) (model.Simulation, error)
 }
 
 // Investigations reads what the worker computed about an incident.

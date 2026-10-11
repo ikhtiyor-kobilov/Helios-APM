@@ -341,32 +341,6 @@ func TestEngineDNAAndHealth(t *testing.T) {
 	}
 }
 
-func TestEngineSimulate(t *testing.T) {
-	store := cascadeStore()
-	store.details = map[string]model.ServiceDetail{
-		"payment": {Operations: []model.OperationSummary{
-			{Name: "POST /charge", Kind: model.KindServer.String()},
-			{Name: "SELECT orders", Kind: model.KindClient.String()},
-		}},
-	}
-
-	engine := newEngine(t, store)
-	sim, err := engine.Simulate(context.Background(), "postgres", causal.ModeFail, "production", window(), nil)
-	if err != nil {
-		t.Fatalf("Simulate: %v", err)
-	}
-	if !sim.DryRun {
-		t.Fatal("a simulation that is not a dry run is a chaos tool")
-	}
-	if len(sim.DirectlyAffected) == 0 {
-		t.Fatalf("nothing was reported affected: %#v", sim)
-	}
-	// Only the endpoints a service serves, not the calls it makes.
-	if sim.AffectedEndpoints != 1 {
-		t.Fatalf("affected endpoints = %d, want only the server operation", sim.AffectedEndpoints)
-	}
-}
-
 func TestEngineExplainService(t *testing.T) {
 	store := cascadeStore()
 	store.issues = []model.Issue{{
