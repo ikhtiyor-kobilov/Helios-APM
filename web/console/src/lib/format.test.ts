@@ -93,3 +93,13 @@ describe('shortId', () => {
     expect(shortId('0123456789abcdef', 8)).toBe('01234567…')
   })
 })
+
+describe('formatRelative in the reader language', () => {
+  const now = new Date('2026-10-11T12:00:00Z')
+  it('speaks Uzbek and Russian compactly, and English by default', () => {
+    expect(formatRelative('2026-10-11T11:37:00Z', now, 'uz')).toBe('23 daq oldin')
+    expect(formatRelative('2026-09-27T12:00:00Z', now, 'ru')).toBe('14 д назад')
+    expect(formatRelative('2026-10-11T11:37:00Z', now, 'en')).toBe('23m ago')
+    expect(formatRelative('2026-10-11T11:37:00Z', now, 'xx')).toBe('23m ago')
+  })
+})

@@ -34,7 +34,8 @@ func TestAnomalySeverityOrdering(t *testing.T) {
 // one cannot be resolved by the other.
 func TestDeriveIDIsDeterministicAndDistinguishing(t *testing.T) {
 	base := SignalEvent{Type: EventError, Service: "payment", Endpoint: "/charge"}
-	if base.DeriveID().ID != base.DeriveID().ID {
+	first, second := base.DeriveID(), base.DeriveID()
+	if first.ID != second.ID {
 		t.Fatal("DeriveID is not deterministic")
 	}
 

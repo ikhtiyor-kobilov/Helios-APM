@@ -101,24 +101,38 @@ export function isSetTime(instant: string | Date | null | undefined): boolean {
   return Number.isFinite(ms) && then.getUTCFullYear() > 1
 }
 
-export function formatRelative(instant: string | Date, now: Date = new Date()): string {
+/** How long ago, in the reader's language, as compactly as a table cell
+ *  needs. The language is the document's, which the i18n provider keeps in
+ *  step with the reader's choice; English is the fallback. */
+const RELATIVE: Record<string, { future: string; now: string; s: string; m: string; h: string; d: string }> = {
+  en: { future: 'in the future', now: 'just now', s: '{n}s ago', m: '{n}m ago', h: '{n}h ago', d: '{n}d ago' },
+  ru: { future: 'в будущем', now: 'только что', s: '{n} с назад', m: '{n} мин назад', h: '{n} ч назад', d: '{n} д назад' },
+  uz: { future: 'kelajakda', now: 'hozirgina', s: '{n} s oldin', m: '{n} daq oldin', h: '{n} soat oldin', d: '{n} kun oldin' },
+}
+
+function documentLocale(): string {
+  return typeof document === 'undefined' ? 'en' : document.documentElement.lang || 'en'
+}
+
+export function formatRelative(instant: string | Date, now: Date = new Date(), locale: string = documentLocale()): string {
   if (!isSetTime(instant)) return '—'
+  const words = RELATIVE[locale] ?? RELATIVE.en!
   const then = instant instanceof Date ? instant : new Date(instant)
   const ms = then.getTime()
+  const say = (template: string, n: number) => template.replace('{n}', String(n))
 
   const seconds = Math.round((now.getTime() - ms) / 1000)
-  if (seconds < 0) return 'in the future'
-  if (seconds < 5) return 'just now'
-  if (seconds < 60) return `${seconds}s ago`
+  if (seconds < 0) return words.future
+  if (seconds < 5) return words.now
+  if (seconds < 60) return say(words.s, seconds)
 
   const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) return `${minutes}m ago`
+  if (minutes < 60) return say(words.m, minutes)
 
   const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `${hours}h ago`
+  if (hours < 24) return say(words.h, hours)
 
-  const days = Math.floor(hours / 24)
-  return `${days}d ago`
+  return say(words.d, Math.floor(hours / 24))
 }
 
 /** Wall-clock time in the viewer's zone, to the second. */

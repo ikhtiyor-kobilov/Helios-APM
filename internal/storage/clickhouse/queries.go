@@ -627,9 +627,7 @@ func (q *Queries) Topology(ctx context.Context, f model.TopologyFilter) (model.T
 	// the only measurement anyone has of it. Derived after the scope pass, so a
 	// dropped edge cannot put a node on the map on its own, and after the
 	// comparison, so its own history is the sum of its edges' histories.
-	for _, node := range infrastructureNodes(topo.Edges, known, f.Range.Duration()) {
-		topo.Nodes = append(topo.Nodes, node)
-	}
+	topo.Nodes = append(topo.Nodes, infrastructureNodes(topo.Edges, known, f.Range.Duration())...)
 
 	// What each node is, as opposed to how it is doing. One small read for the
 	// whole graph, and a failure here would cost the map its icons rather than

@@ -246,13 +246,12 @@ func relativeTo(from, to time.Time) string {
 // system offered.
 func prevention(inv Investigation) []string {
 	out := make([]string, 0, 6)
-	for _, book := range inv.Playbooks {
-		for _, step := range book.Remediation {
+	// Only the best-matching playbook's remediation. The second one's advice
+	// is for a problem that mostly did not happen.
+	if len(inv.Playbooks) > 0 {
+		for _, step := range inv.Playbooks[0].Remediation {
 			out = append(out, step.Action)
 		}
-		// Only the best-matching playbook's remediation. The second one's
-		// advice is for a problem that mostly did not happen.
-		break
 	}
 	if len(out) == 0 {
 		out = append(out, "No playbook matched this incident's evidence; the prevention is a judgement call.")
