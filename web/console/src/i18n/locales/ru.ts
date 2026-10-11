@@ -1826,6 +1826,8 @@ export const ru: Catalog = {
   'map.noWebgl': 'В этом браузере нет контекста WebGL2, поэтому карту сервисов нарисовать нельзя.',
   'map.noWebgl.hint': 'Списку сервисов и списку трассировок он не нужен.',
   'shell.home': 'Главная HELIOS',
+  'shell.rail.collapse': 'Свернуть панель',
+  'shell.rail.expand': 'Развернуть панель',
   'shell.primaryNav': 'Основная',
   'code.openAtCommit': 'Открыть на проиндексированном коммите',
   'inv.investigateNow': 'Расследовать сейчас',

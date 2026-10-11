@@ -1826,6 +1826,8 @@ export const uz: Catalog = {
     'Bu brauzerda WebGL2 konteksti yo‘q, shuning uchun xizmatlar xaritasini chizib bo‘lmaydi.',
   'map.noWebgl.hint': 'Xizmatlar ro‘yxati va trace’lar ro‘yxati unga muhtoj emas.',
   'shell.home': 'HELIOS bosh sahifasi',
+  'shell.rail.collapse': 'Panelni yig‘ish',
+  'shell.rail.expand': 'Panelni yoyish',
   'shell.primaryNav': 'Asosiy',
   'code.openAtCommit': 'Indekslangan commit’da ochish',
   'inv.investigateNow': 'Hozir tekshirish',

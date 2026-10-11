@@ -1,9 +1,11 @@
+import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { NavLink, useLocation } from 'react-router'
+import { Link, NavLink, useLocation } from 'react-router'
 
 import { useAuth } from '../auth/AuthProvider'
 import { useQueryState } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
+import { BrandMark } from './BrandMark'
 
 /*
  * Navigation keeps the query string.
@@ -340,16 +342,62 @@ export function visibleGroups(
  *  fixture that can drift away from it. */
 export const NAV_GROUPS = GROUPS
 
+const RAIL_KEY = 'helios.rail'
+
+/** Whether the rail is folded down to its icons, remembered per browser. The
+ *  storage can be missing or refuse (a private window, a locked-down kiosk),
+ *  and the rail then simply opens unfolded. */
+function useRailCollapsed(): [boolean, () => void] {
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem(RAIL_KEY) === 'collapsed'
+    } catch {
+      return false
+    }
+  })
+
+  const toggle = useCallback(() => setCollapsed((value) => !value), [])
+
+  useEffect(() => {
+    document.documentElement.dataset.rail = collapsed ? 'collapsed' : 'open'
+    try {
+      window.localStorage.setItem(RAIL_KEY, collapsed ? 'collapsed' : 'open')
+    } catch {
+      // Remembering is a convenience; the rail works without it.
+    }
+  }, [collapsed])
+
+  // `[` folds and unfolds it, as in most editors — but never while typing.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== '[' || event.metaKey || event.ctrlKey || event.altKey) return
+      const target = event.target
+      if (target instanceof Element && target.closest('input, textarea, [contenteditable="true"], [role="combobox"]')) return
+      toggle()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [toggle])
+
+  return [collapsed, toggle]
+}
+
 export function Sidebar() {
   const t = useT()
   const { search } = useLocation()
   const { can } = useAuth()
   const { health } = useQueryState()
+  const [collapsed, toggle] = useRailCollapsed()
 
   const groups = visibleGroups(GROUPS, can, health.data?.pillars)
 
   return (
-    <nav className="sidebar" aria-label={t('shell.primaryNav')}>
+    <nav className={collapsed ? 'sidebar is-collapsed' : 'sidebar'} aria-label={t('shell.primaryNav')}>
+      <Link className="brand" to={{ pathname: '/', search }} aria-label={t('shell.home')}>
+        <BrandMark />
+        <span className="brand-name">HELIOS</span>
+      </Link>
+
       <div className="nav-groups">
         {groups.map((group, index) => (
           <section className="nav-group" key={group.labelKey ?? `group-${index}`}>
@@ -363,12 +411,16 @@ export function Sidebar() {
                   <NavLink
                     to={{ pathname: item.to, search }}
                     end={item.end}
+                    // Folded, the label is gone from the screen; the title is
+                    // what a pointer gets, and the accessible name stays the
+                    // text inside, which is only visually hidden.
+                    title={collapsed ? t(item.labelKey) : undefined}
                     className={({ isActive }) =>
                       isActive ? 'nav-item nav-item-active' : 'nav-item'
                     }
                   >
                     <span className="nav-icon">{item.icon}</span>
-                    {t(item.labelKey)}
+                    <span className="nav-label">{t(item.labelKey)}</span>
                   </NavLink>
                 </li>
               ))}
@@ -379,6 +431,21 @@ export function Sidebar() {
 
       <div className="nav-footer">
         <p className="nav-note">{t('nav.note')}</p>
+        <button
+          type="button"
+          className="rail-toggle"
+          onClick={toggle}
+          aria-pressed={collapsed}
+          aria-label={collapsed ? t('shell.rail.expand') : t('shell.rail.collapse')}
+          title={`${collapsed ? t('shell.rail.expand') : t('shell.rail.collapse')} ( [ )`}
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="1.5" y="2.5" width="13" height="11" rx="2.5" />
+            <path d="M6 2.8v10.4" />
+            <path d={collapsed ? 'M9 6.2l1.8 1.8L9 9.8' : 'M11 6.2L9.2 8l1.8 1.8'} />
+          </svg>
+          <span className="nav-label">{collapsed ? t('shell.rail.expand') : t('shell.rail.collapse')}</span>
+        </button>
       </div>
     </nav>
   )

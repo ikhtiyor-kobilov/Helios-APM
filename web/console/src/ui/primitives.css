@@ -1,11 +1,45 @@
 /* --- panel ---------------------------------------------------------------- */
 
+/* A panel is a lit surface, not a bordered box: the edge is a hairline drawn
+   by the shadow, its top catches the light, and under the pointer a soft
+   corona follows the cursor along the rim (the position comes from
+   shell/useSpotlight.ts). The body stays opaque — the backdrop is atmosphere,
+   and a table must never have it showing through the numbers. */
 .panel {
-  background: var(--bg-panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+  position: relative;
+  background:
+    linear-gradient(180deg, rgba(255, 240, 222, 0.025), transparent 120px),
+    var(--bg-panel);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-panel);
   min-width: 0;
+  isolation: isolate;
+}
+
+.panel::before,
+.stat::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  padding: 1px;
+  background: radial-gradient(
+    260px circle at var(--mx, -400px) var(--my, -400px),
+    rgba(236, 143, 85, 0.45),
+    transparent 70%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur) var(--ease);
+}
+
+.panel:hover::before,
+.stat:hover::before {
+  opacity: 1;
 }
 
 .panel-head {
@@ -13,7 +47,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--sp-4);
-  padding: var(--sp-3) var(--sp-4);
+  padding: var(--sp-4) var(--sp-5) var(--sp-3);
   border-bottom: 1px solid var(--line-soft);
 }
 
@@ -21,17 +55,19 @@
   min-width: 0;
 }
 
+/* Sentence case in the display face, not shouted capitals: a page has a
+   dozen of these, and twelve all-caps labels are a wall. */
 .panel-title {
   margin: 0;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--fg-muted);
+  font-size: var(--text-md);
+  font-weight: 560;
+  letter-spacing: -0.01em;
+  color: var(--fg);
 }
 
 .panel-subtitle {
-  margin: 2px 0 0;
+  margin: 3px 0 0;
+  max-width: 72ch;
   font-size: var(--text-sm);
   color: var(--fg-faint);
 }
@@ -44,7 +80,7 @@
 }
 
 .panel-body {
-  padding: var(--sp-4);
+  padding: var(--sp-4) var(--sp-5) var(--sp-5);
 }
 
 .panel-body-flush {
@@ -94,40 +130,56 @@
 .pill {
   display: inline-flex;
   align-items: center;
-  padding: 1px 7px;
+  padding: 1px 8px;
   border-radius: var(--radius-xs);
-  border: 1px solid var(--line);
-  background: var(--bg-raised);
+  background: rgba(255, 236, 214, 0.05);
+  box-shadow: 0 0 0 1px var(--line) inset;
   color: var(--fg-muted);
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
   white-space: nowrap;
 }
 
 /* --- stats ---------------------------------------------------------------- */
 
+/* A stat is an instrument readout: a small mono label, a big number in the
+   display face, and a faint glow from below in the tone of what it says. */
 .stat {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: var(--sp-3) var(--sp-4);
-  background: var(--bg-panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+  gap: 4px;
+  padding: var(--sp-4) var(--sp-5);
+  background:
+    radial-gradient(120% 90% at 0% 120%, color-mix(in srgb, var(--tone, var(--solar-500)) 9%, transparent), transparent 60%),
+    var(--bg-panel);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-panel);
   min-width: 0;
+  isolation: isolate;
+  transition: transform var(--dur) var(--ease-spring);
+}
+
+.stat:hover {
+  transform: translateY(-2px);
 }
 
 .stat-label {
-  font-size: var(--text-xs);
-  letter-spacing: 0.07em;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--fg-faint);
 }
 
 .stat-value {
+  font-family: var(--font-display);
+  font-variation-settings: 'SHRP' 40;
   font-size: var(--text-xl);
-  line-height: 1.15;
-  font-weight: 500;
-  letter-spacing: -0.02em;
+  line-height: 1.1;
+  font-weight: 560;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
 }
 
 .stat-toned {
@@ -150,13 +202,27 @@
   font-size: var(--text-sm);
 }
 
+/* An orbit rather than a ring: a small sun circling its own track. */
 .spinner-ring {
-  width: 15px;
-  height: 15px;
+  position: relative;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
-  border: 2px solid var(--line-strong);
-  border-top-color: var(--solar-500);
-  animation: spin 0.75s linear infinite;
+  border: 1.5px solid var(--line-strong);
+  animation: spin 1.1s linear infinite;
+}
+
+.spinner-ring::after {
+  content: '';
+  position: absolute;
+  top: -3.5px;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: var(--solar-500);
+  box-shadow: 0 0 10px 2px rgba(236, 143, 85, 0.6);
 }
 
 @keyframes spin {
@@ -174,7 +240,9 @@
 .state-title {
   margin: 0;
   color: var(--fg-muted);
+  font-family: var(--font-display);
   font-size: var(--text-md);
+  font-weight: 500;
 }
 
 .state-hint {
@@ -196,27 +264,36 @@
      in the middle rather than against the left edge. */
   justify-content: center;
   gap: 6px;
-  height: 28px;
-  padding: 0 11px;
-  border-radius: var(--radius-sm);
+  height: 30px;
+  padding: 0 13px;
+  border-radius: 9px;
   border: 1px solid var(--line);
-  background: var(--bg-raised);
+  background: linear-gradient(180deg, rgba(255, 240, 222, 0.06), rgba(255, 240, 222, 0.02));
   color: var(--fg-muted);
   font-size: var(--text-sm);
-  transition: background 120ms var(--ease), color 120ms var(--ease),
-    border-color 120ms var(--ease), transform 80ms var(--ease);
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: 0 1px 0 rgba(255, 240, 222, 0.05) inset;
+  transition:
+    background var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease),
+    transform var(--dur) var(--ease-spring);
 }
 
 .button:hover:not(:disabled) {
-  background: var(--bg-hover);
+  background: linear-gradient(180deg, rgba(255, 240, 222, 0.1), rgba(255, 240, 222, 0.04));
   color: var(--fg);
   border-color: var(--line-strong);
+  transform: translateY(-1px);
 }
 
 /* A pixel down while held: the difference between a click that landed and
    one the operator is not sure about, on a request that can take seconds. */
 .button:active:not(:disabled) {
-  transform: translateY(1px);
+  transform: translateY(0) scale(0.97);
+  transition-duration: 60ms;
 }
 
 /* Every variant, not only the danger one. "Refreshing…" and "Adding…" are
@@ -240,14 +317,22 @@
    from anywhere, so a danger button that is red only on the admin screens is a
    destructive action that looks ordinary everywhere else. */
 .button-primary {
-  border-color: var(--solar-700);
-  background: var(--solar-glow);
-  color: var(--solar-100);
+  border-color: transparent;
+  background: linear-gradient(180deg, #f3a171, var(--solar-500));
+  color: #1a0d05;
+  font-weight: 600;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.25) inset,
+    0 8px 22px -10px rgba(236, 143, 85, 0.75);
 }
 
 .button-primary:hover:not(:disabled) {
-  background: var(--solar-500);
-  color: var(--bg-void);
+  background: linear-gradient(180deg, #f7b285, #ef9a63);
+  color: #1a0d05;
+  border-color: transparent;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.3) inset,
+    0 12px 28px -10px rgba(236, 143, 85, 0.9);
 }
 
 /* Outlined rather than filled: a solid red button in a row of six is the most
@@ -273,13 +358,31 @@
   justify-content: space-between;
   gap: var(--sp-4);
   flex-wrap: wrap;
+  padding-bottom: var(--sp-1);
 }
 
+/* The one large thing on a page: heavy, tight and sharp-edged, with a corona
+   sweeping through it once as it arrives. */
 .page-title {
   margin: 0;
-  font-size: var(--text-lg);
-  font-weight: 600;
-  letter-spacing: -0.015em;
+  font-size: clamp(24px, 1.2vw + 16px, 34px);
+  line-height: 1.08;
+  font-weight: 620;
+  letter-spacing: -0.03em;
+  font-variation-settings: 'SHRP' 48;
+  background: linear-gradient(100deg, var(--fg) 0%, var(--fg) 40%, var(--solar-300) 50%, var(--fg) 60%, var(--fg) 100%);
+  background-size: 250% 100%;
+  background-position: 100% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: title-sweep 1.6s var(--ease-out) 120ms both;
+}
+
+@keyframes title-sweep {
+  from {
+    background-position: 0% 0;
+  }
 }
 
 .page-meta {

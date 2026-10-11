@@ -1,24 +1,28 @@
-import { Suspense } from 'react'
+import { Suspense, useRef } from 'react'
 import { Outlet, useLocation } from 'react-router'
 
+import { AmbientField } from './AmbientField'
 import { CommandPalette } from './CommandPalette'
 import { Sidebar } from './Sidebar'
 import { Tour } from './Tour'
 import { SkipLink } from './SkipLink'
 import { TopBar } from './TopBar'
+import { useSpotlight } from './useSpotlight'
 import { ErrorBoundary } from '../ui/ErrorBoundary'
 import { Spinner } from '../ui/primitives'
 import './shell.css'
 
 export function AppShell() {
   const { pathname } = useLocation()
+  const main = useRef<HTMLElement>(null)
+  useSpotlight(main)
 
   return (
     <div className="shell">
+      <AmbientField />
       {/* First in the document, because that is the only place a skip link is
           any use. */}
       <SkipLink />
-      <TopBar />
       {/* Mounted at the shell so Ctrl-K works on every page, including the
           ones that render their own full-screen views. */}
       <CommandPalette />
@@ -28,7 +32,10 @@ export function AppShell() {
       <Sidebar />
       {/* tabIndex -1 so the skip link has something to move the focus to: a
           <main> is not focusable on its own. */}
-      <main className="shell-main" id="content" tabIndex={-1}>
+      <main className="shell-main" id="content" tabIndex={-1} ref={main}>
+        {/* Inside the scrolling column and sticky in it, so the content slides
+            under the glass instead of stopping at a ruled edge. */}
+        <TopBar />
         {/* Around the routed page rather than around the shell: a page that
             throws must leave the rail and the top bar standing, so the way out
             of a broken view is a click rather than a reload. The pathname
@@ -42,7 +49,11 @@ export function AppShell() {
               its data, so a slow network and a slow query look the same — which
               they are, to the person waiting. */}
           <Suspense fallback={<Spinner />}>
-            <Outlet />
+            {/* Keyed by the path, so each page arrives with its own entrance
+                rather than a refresh of the old one replaying it. */}
+            <div className="page-enter" key={pathname}>
+              <Outlet />
+            </div>
           </Suspense>
         </ErrorBoundary>
       </main>

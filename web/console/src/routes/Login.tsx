@@ -10,8 +10,6 @@ import type { SolarPhase } from '../login-scene/phase'
 import { SolarBackdrop } from '../login-scene/SolarBackdrop'
 // The login screen's faces (see --font-ui in tokens.css). Imported here
 // rather than globally so the rest of the console never asks for them.
-import '@fontsource-variable/geist/wght.css'
-import '@fontsource-variable/geist-mono/wght.css'
 import './login.css'
 
 /*

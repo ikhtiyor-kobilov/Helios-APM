@@ -1827,6 +1827,8 @@ export const en: Catalog = {
   'map.noWebgl': 'This browser has no WebGL2 context, so the service map cannot be drawn.',
   'map.noWebgl.hint': 'The service list and the trace list do not need it.',
   'shell.home': 'HELIOS home',
+  'shell.rail.collapse': 'Fold the rail',
+  'shell.rail.expand': 'Unfold the rail',
   'shell.primaryNav': 'Primary',
   'code.openAtCommit': 'Open at the indexed commit',
   'inv.investigateNow': 'Investigate now',

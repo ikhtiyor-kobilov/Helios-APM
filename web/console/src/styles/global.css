@@ -12,15 +12,55 @@ body,
   height: 100%;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
   margin: 0;
   background: var(--bg-base);
   color: var(--fg);
   font-family: var(--font-sans);
   font-size: var(--text-base);
-  line-height: 1.5;
+  font-weight: 400;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+  font-optical-sizing: auto;
+}
+
+/* Titles in the display face, with a little of its sharpness axis: enough
+   that a heading has an edge next to the round body text, not so much that it
+   turns into a logo. Wrapped as balanced lines, so a two-line title does not
+   leave one word hanging. */
+h1,
+h2,
+h3,
+.display {
+  font-family: var(--font-display);
+  font-variation-settings: "SHRP" 24;
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+/* --- the grain -------------------------------------------------------------
+   A fixed, weightless layer of noise over everything. A perfectly flat dark
+   surface reads as a screenshot; a few percent of grain reads as a material.
+   An SVG turbulence filter rather than an image, so it costs one tile and no
+   request. */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+  pointer-events: none;
+  opacity: 0.045;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 /* Every number in this console is compared against the number above it, so
@@ -284,12 +324,80 @@ input:-webkit-autofill:focus {
   }
 }
 
+/* --- motion -----------------------------------------------------------------
+ *
+ * How things arrive. A page's blocks rise into place one after another rather
+ * than all at once, and further down a long page each block settles as it
+ * scrolls into view. Transform and opacity only, so it runs on the compositor
+ * and never makes the layout move under the pointer.
+ *
+ * The scroll-driven half is progressive: where animation-timeline: view() is
+ * supported the reveal is tied to scroll position with no JavaScript at all;
+ * elsewhere a block simply arrives with the page.
+ */
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes settle-in {
+  from {
+    opacity: 0.001;
+    transform: translateY(26px) scale(0.985);
+  }
+}
+
+/* The routed page. Each direct child staggers by its position; past the
+   eighth they all arrive together, since nobody watches a list of forty
+   rows cascade. */
+.page-enter > * {
+  animation: rise-in var(--dur-slow) var(--ease-out) both;
+}
+.page-enter > :nth-child(2) { animation-delay: 40ms; }
+.page-enter > :nth-child(3) { animation-delay: 80ms; }
+.page-enter > :nth-child(4) { animation-delay: 120ms; }
+.page-enter > :nth-child(5) { animation-delay: 160ms; }
+.page-enter > :nth-child(6) { animation-delay: 200ms; }
+.page-enter > :nth-child(7) { animation-delay: 240ms; }
+.page-enter > :nth-child(n + 8) { animation-delay: 280ms; }
+
+@supports (animation-timeline: view()) {
+  /* Below the first screen, a panel settles as it is scrolled to instead of
+     having arrived, unseen, when the page loaded. */
+  .page-enter > :nth-child(n + 4) {
+    animation: settle-in linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 42%;
+    animation-delay: 0ms;
+  }
+}
+
+/* A stat's number counts up from nothing when it first appears: the eye goes
+   to what moved, and on an overview that should be the numbers. */
+.stat-value {
+  animation: fade-in var(--dur-slow) var(--ease-out) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   *,
   *::before,
   *::after {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
+    animation-timeline: auto !important;
     transition-duration: 0.001ms !important;
   }
 }

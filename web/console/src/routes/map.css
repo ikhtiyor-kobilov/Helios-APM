@@ -136,8 +136,8 @@
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background:
-    radial-gradient(circle at 50% 42%, rgba(245, 165, 36, 0.05), transparent 62%),
-    radial-gradient(circle at 18% 88%, rgba(56, 189, 248, 0.045), transparent 55%),
+    radial-gradient(circle at 50% 42%, rgba(236, 143, 85, 0.06), transparent 62%),
+    radial-gradient(circle at 18% 88%, rgba(87, 198, 216, 0.045), transparent 55%),
     var(--bg-void);
   overflow: hidden;
   display: flex;
