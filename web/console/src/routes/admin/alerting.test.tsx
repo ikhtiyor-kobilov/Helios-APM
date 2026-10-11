@@ -90,6 +90,7 @@ describe('alert rules', () => {
 
     await screen.findByRole('combobox', { name: 'Rule kind' })
     expect(await optionLabels('Rule kind')).toEqual([
+      'Health rule',
       'Threshold',
       'Baseline deviation',
       'Heartbeat',
@@ -136,6 +137,48 @@ describe('alert rules', () => {
     await waitFor(() => {
       const post = calls.find((call) => call.method === 'POST' && call.url.includes('/alert-rules'))
       expect(post?.body).toMatchObject({ name: 'checkout budget', kind: 'slo_burn', slo_id: 6, channel_ids: [5] })
+    })
+  })
+
+  it('builds a health rule from two levels of conditions, with no severity of its own', async () => {
+    stub([
+      { match: '/alert-rules', method: 'POST', body: { id: 12 } },
+      { match: '/alert-rules', method: 'GET', body: { rules: [] } },
+      { match: '/channels', method: 'GET', body: { channels: [telegram] } },
+      { match: '/slos', method: 'GET', body: { slos: [] } },
+    ])
+
+    const user = userEvent.setup()
+    renderPage(<AlertRules />)
+
+    await screen.findByRole('combobox', { name: 'Rule kind' })
+    await pickOption('Rule kind', /^Health rule/, user)
+
+    // The level is the severity, so there is no severity to choose.
+    expect(screen.queryByRole('combobox', { name: 'Severity' })).not.toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Critical' })).toBeInTheDocument()
+
+    // The warning level goes; the rule keeps only its critical criteria.
+    const warning = screen.getByRole('group', { name: 'Warning' })
+    await user.click(within(warning).getByRole('button', { name: 'Remove this level' }))
+
+    await user.type(screen.getByLabelText('Rule name'), 'every tier')
+    await user.click(screen.getByRole('checkbox', { name: /oncall chat/ }))
+    await user.click(screen.getByRole('button', { name: 'Add rule' }))
+
+    await waitFor(() => {
+      const post = calls.find((call) => call.method === 'POST' && call.url.includes('/alert-rules'))
+      expect(post?.body).toMatchObject({
+        name: 'every tier',
+        kind: 'health',
+        service: '',
+        definition: {
+          scope: 'service',
+          min_calls: 10,
+          critical: { match: 'any', conditions: [{ metric: 'error_rate', comparator: '>', threshold: 0.1 }] },
+        },
+      })
+      expect((post?.body as { definition: Record<string, unknown> }).definition.warning).toBeUndefined()
     })
   })
 

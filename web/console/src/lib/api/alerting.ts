@@ -5,7 +5,7 @@ import type { RCAResult } from './types'
 
 export type AlertPhase = 'ok' | 'pending' | 'firing' | 'resolved'
 export type Severity = 'info' | 'warning' | 'critical'
-export type RuleKind = 'threshold' | 'baseline_deviation' | 'heartbeat' | 'slo_burn'
+export type RuleKind = 'threshold' | 'baseline_deviation' | 'heartbeat' | 'slo_burn' | 'health'
 export type AlertMetric = 'latency_p99' | 'latency_p50' | 'error_rate' | 'rate'
 
 export interface Alert {
@@ -36,6 +36,29 @@ export interface AlertRuleDefinition {
   sigma?: number
   stale_after_seconds?: number
   group_by?: string[]
+  /* The health rule half: what it applies to, and its two levels. */
+  scope?: HealthScope
+  application?: string
+  min_calls?: number
+  critical?: HealthCriteria
+  warning?: HealthCriteria
+}
+
+export type HealthScope = 'service' | 'transaction'
+export type HealthMetric = 'latency_p50' | 'latency_p95' | 'latency_p99' | 'error_rate' | 'rate' | 'slow_share' | 'stalled_share'
+
+/** One comparison. With `relative`, the threshold is a multiple of the same
+ *  metric over the hour before the evaluation window. */
+export interface HealthCondition {
+  metric: HealthMetric
+  comparator: '>' | '<'
+  threshold: number
+  relative?: boolean
+}
+
+export interface HealthCriteria {
+  match: 'all' | 'any'
+  conditions: HealthCondition[]
 }
 
 export interface AlertRule {

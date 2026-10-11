@@ -31,6 +31,10 @@ const (
 	// The evaluator refuses it with a message that says so rather than
 	// silently never firing.
 	KindSLOBurn Kind = "slo_burn"
+	// KindHealth is a health rule: critical and warning criteria, each a set
+	// of conditions, applied to every tier or transaction in its scope. See
+	// health.go.
+	KindHealth Kind = "health"
 )
 
 // Severity orders how loudly something is said.
@@ -77,6 +81,16 @@ type Definition struct {
 	StaleAfterSeconds int `json:"stale_after_seconds,omitempty"`
 	// GroupBy names the labels alerts are bundled by. Empty means the rule.
 	GroupBy []string `json:"group_by,omitempty"`
+
+	// The health rule half. Scope is what it applies to, Application narrows
+	// that to the tiers or transactions of one application, and MinCalls is
+	// the traffic below which a subject is not judged — one failed call in
+	// three is not a 33% error rate anybody should be woken for.
+	Scope       Scope     `json:"scope,omitempty"`
+	Application string    `json:"application,omitempty"`
+	MinCalls    int       `json:"min_calls,omitempty"`
+	Critical    *Criteria `json:"critical,omitempty"`
+	Warning     *Criteria `json:"warning,omitempty"`
 }
 
 // Rule is one thing being watched.
@@ -190,6 +204,10 @@ func (r Rule) Evaluate(s Sample, now time.Time) Breach {
 		return r.evaluateHeartbeat(s, now)
 	case KindSLOBurn:
 		return r.evaluateSLOBurn(s)
+	case KindHealth:
+		// A health rule fans out over its scope and is evaluated by the
+		// runner subject by subject, never through this single-sample path.
+		return Breach{Err: fmt.Errorf("alerting: rule %q is a health rule and has no single sample", r.Name)}
 	default:
 		return Breach{Err: fmt.Errorf("alerting: unknown rule kind %q", r.Kind)}
 	}
@@ -307,8 +325,10 @@ func (r Rule) comparator() string {
 // consumers to each guess whether a latency is seconds or nanoseconds.
 func FormatMetric(metric Metric, value float64) string {
 	switch metric {
-	case MetricLatencyP99, MetricLatencyP50:
+	case MetricLatencyP99, MetricLatencyP95, MetricLatencyP50:
 		return roundDuration(time.Duration(value)).String()
+	case MetricSlowShare, MetricStalledShare:
+		return fmt.Sprintf("%.1f%%", value*100)
 	case MetricErrorRate:
 		return fmt.Sprintf("%.1f%%", value*100)
 	case MetricRate:
@@ -342,7 +362,7 @@ func roundDuration(d time.Duration) time.Duration {
 // bad value is rejected at the edge rather than stored and skipped forever.
 func ParseKind(raw string) (Kind, error) {
 	switch Kind(raw) {
-	case KindThreshold, KindBaselineDeviation, KindHeartbeat, KindSLOBurn:
+	case KindThreshold, KindBaselineDeviation, KindHeartbeat, KindSLOBurn, KindHealth:
 		return Kind(raw), nil
 	default:
 		return "", fmt.Errorf("alerting: unknown rule kind %q", raw)

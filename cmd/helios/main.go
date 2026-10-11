@@ -464,13 +464,14 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		settingsStore, _ := settings.(*postgres.SettingsStore)
 
 		runner := alerting.NewRunner(alerting.RunnerOptions{
-			Store:    alertStore,
-			Writer:   alertStore,
-			Series:   queries,
-			Channels: alertStore,
-			Dispatch: dispatcher,
-			RCA:      analyzer,
-			Runbooks: registryStore,
+			Store:        alertStore,
+			Writer:       alertStore,
+			Series:       queries,
+			Transactions: queries,
+			Channels:     alertStore,
+			Dispatch:     dispatcher,
+			RCA:          analyzer,
+			Runbooks:     registryStore,
 			// Where a heartbeat rule reads its last sighting from. The span
 			// store only answers for the evaluation window, so a service that
 			// has been silent longer than that is not in it at all.
