@@ -561,3 +561,31 @@
   padding: 0;
   list-style: none;
 }
+
+/* --- infrastructure -------------------------------------------------------- */
+
+.infra-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.infra-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.infra-meter-track {
+  display: inline-block;
+  width: 64px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line-soft);
+  overflow: hidden;
+}
+
+.infra-meter-track i {
+  display: block;
+  height: 100%;
+}

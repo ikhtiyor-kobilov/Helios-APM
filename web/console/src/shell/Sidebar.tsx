@@ -117,6 +117,19 @@ const WATCH: Item[] = [
     ),
   },
   {
+    /* A rack of two machines: what the services run on. */
+    to: '/infrastructure',
+    labelKey: 'nav.infrastructure',
+    pillar: 'metrics',
+    icon: (
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <rect x="2" y="2.4" width="12" height="4.8" rx="1.2" />
+        <rect x="2" y="8.8" width="12" height="4.8" rx="1.2" />
+        <path d="M4.6 4.8h.01M4.6 11.2h.01M7 4.8h4.4M7 11.2h4.4" />
+      </svg>
+    ),
+  },
+  {
     to: '/dashboards',
     labelKey: 'nav.dashboards',
     icon: (

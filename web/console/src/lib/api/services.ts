@@ -260,3 +260,52 @@ export function getApplication(name: string, query: WindowParams, signal?: Abort
     ...(signal ? { signal } : {}),
   })
 }
+
+/*
+ * Infrastructure: the hosts and containers under the services, read from the
+ * Collector's hostmetrics and docker_stats receivers. Utilisations are 0..1;
+ * zero means nothing reported one.
+ */
+
+export interface HostPoint {
+  timestamp: string
+  cpu: number
+  memory: number
+}
+
+export interface Host {
+  name: string
+  cpu?: number
+  memory?: number
+  disk?: number
+  last_seen: string
+  services?: string[]
+  saturated: boolean
+  series?: HostPoint[]
+}
+
+export interface Container {
+  service: string
+  name?: string
+  image?: string
+  host?: string
+  cpu?: number
+  memory?: number
+  cpu_throttled?: number
+  saturated: boolean
+  last_seen: string
+}
+
+export interface InfrastructureResponse {
+  range: TimeRangeJSON
+  step_seconds: number
+  hosts: Host[]
+  containers: Container[]
+}
+
+export function getInfrastructure(
+  query: WindowParams & { step?: string },
+  signal?: AbortSignal,
+): Promise<InfrastructureResponse> {
+  return apiGet<InfrastructureResponse>('/infrastructure', { params: { ...query }, ...(signal ? { signal } : {}) })
+}
