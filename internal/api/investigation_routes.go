@@ -1,7 +1,6 @@
 package api
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/helios-io/helios/internal/auth"
@@ -10,7 +9,6 @@ import (
 	"github.com/helios-io/helios/internal/investigate"
 	"github.com/helios-io/helios/internal/model"
 	"github.com/helios-io/helios/internal/playbook"
-	"io"
 	"net/http"
 )
 
@@ -22,7 +20,7 @@ import (
 // /investigate` enqueues and hands back the current state; the console follows
 // the existing SSE stream for the update.
 //
-// The per-service endpoints — DNA, health, explain, playbook — are the
+// The per-service endpoints — health, explain, playbook — are the
 // exception, and deliberately so: each is two or three bounded queries about
 // one named service, which is the same cost as the service page beside them.
 
@@ -32,14 +30,9 @@ func (s *Server) investigationRoutes(mux *http.ServeMux) {
 		s.route(mux, http.MethodGet, "/api/v1/issues/{fingerprint}", auth.PermTelemetryRead, s.handleIssue)
 		s.route(mux, http.MethodGet, "/api/v1/anomalies", auth.PermTelemetryRead, s.handleAnomalies)
 		s.route(mux, http.MethodGet, "/api/v1/predictions", auth.PermTelemetryRead, s.handlePredictions)
-		s.route(mux, http.MethodGet, "/api/v1/services/{name}/dna", auth.PermTelemetryRead, s.handleServiceDNA)
 		s.route(mux, http.MethodGet, "/api/v1/services/{name}/health", auth.PermTelemetryRead, s.handleServiceHealth)
 		s.route(mux, http.MethodGet, "/api/v1/services/{name}/explain", auth.PermTelemetryRead, s.handleServiceExplain)
 		s.route(mux, http.MethodGet, "/api/v1/services/{name}/playbook", auth.PermTelemetryRead, s.handleServicePlaybook)
-		// A simulation is a POST because it carries a scenario, not because it
-		// changes anything: it is a dry run over the observed topology and
-		// there is no adapter in this build that could make it otherwise.
-		s.route(mux, http.MethodPost, "/api/v1/simulations", auth.PermTelemetryRead, s.handleSimulate)
 	}
 
 	// The incident sub-resources need both an incident store to resolve the
@@ -50,10 +43,8 @@ func (s *Server) investigationRoutes(mux *http.ServeMux) {
 	s.route(mux, http.MethodGet, "/api/v1/incidents/{id}/investigation", auth.PermIncidentsRead, s.handleIncidentInvestigation)
 	s.route(mux, http.MethodGet, "/api/v1/incidents/{id}/root-cause", auth.PermIncidentsRead, s.handleIncidentRootCause)
 	s.route(mux, http.MethodGet, "/api/v1/incidents/{id}/evidence", auth.PermIncidentsRead, s.handleIncidentEvidence)
-	s.route(mux, http.MethodGet, "/api/v1/incidents/{id}/causal-graph", auth.PermIncidentsRead, s.handleIncidentGraph)
 	s.route(mux, http.MethodGet, "/api/v1/incidents/{id}/blast-radius", auth.PermIncidentsRead, s.handleIncidentBlastRadius)
 	s.route(mux, http.MethodGet, "/api/v1/incidents/{id}/playbook", auth.PermIncidentsRead, s.handleIncidentPlaybook)
-	s.route(mux, http.MethodGet, "/api/v1/incidents/{id}/similar", auth.PermIncidentsRead, s.handleIncidentSimilar)
 	s.route(mux, http.MethodGet, "/api/v1/incidents/{id}/autopsy", auth.PermIncidentsRead, s.handleIncidentAutopsy)
 	s.route(mux, http.MethodPost, "/api/v1/incidents/{id}/investigate", auth.PermIncidentsWrite, s.handleInvestigate)
 }
@@ -172,19 +163,6 @@ func (s *Server) serviceRequest(r *http.Request) (string, string, model.TimeRang
 	return name, r.URL.Query().Get("env"), window, nil
 }
 
-func (s *Server) handleServiceDNA(w http.ResponseWriter, r *http.Request) error {
-	name, env, window, err := s.serviceRequest(r)
-	if err != nil {
-		return err
-	}
-	profile, err := s.investigator.DNA(r.Context(), name, env, window, principal(r).AllowedServices())
-	if err != nil {
-		return investigationError(err)
-	}
-	writeJSON(w, http.StatusOK, profile)
-	return nil
-}
-
 func (s *Server) handleServiceHealth(w http.ResponseWriter, r *http.Request) error {
 	name, env, window, err := s.serviceRequest(r)
 	if err != nil {
@@ -221,43 +199,6 @@ func (s *Server) handleServicePlaybook(w http.ResponseWriter, r *http.Request) e
 		return investigationError(err)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"service": name, "playbooks": books})
-	return nil
-}
-
-// simulationRequest is the "what if" body.
-type simulationRequest struct {
-	Target string `json:"target"`
-	Mode   string `json:"mode"`
-	Env    string `json:"env"`
-	From   string `json:"from"`
-	To     string `json:"to"`
-}
-
-func (s *Server) handleSimulate(w http.ResponseWriter, r *http.Request) error {
-	var body simulationRequest
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxRequestBody))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil && !errors.Is(err, io.EOF) {
-		return badRequest("body: %s", err)
-	}
-
-	q := r.URL.Query()
-	target := firstNonEmpty(body.Target, q.Get("target"))
-	if target == "" {
-		return badRequest("target is required")
-	}
-	window, err := parseTimeRange(q, s.now())
-	if err != nil {
-		return err
-	}
-
-	simulation, err := s.investigator.Simulate(r.Context(), target,
-		firstNonEmpty(body.Mode, q.Get("mode")), firstNonEmpty(body.Env, q.Get("env")),
-		window, principal(r).AllowedServices())
-	if err != nil {
-		return investigationError(err)
-	}
-	writeJSON(w, http.StatusOK, simulation)
 	return nil
 }
 
@@ -399,15 +340,6 @@ func hotspotSummary(hotspot code.Hotspot) string {
 	return fmt.Sprintf("%s carries %d of the window's errors", where, hotspot.Errors)
 }
 
-func (s *Server) handleIncidentGraph(w http.ResponseWriter, r *http.Request) error {
-	_, stored, err := s.visibleInvestigation(r)
-	if err != nil {
-		return err
-	}
-	writeJSON(w, http.StatusOK, stored.Graph)
-	return nil
-}
-
 func (s *Server) handleIncidentBlastRadius(w http.ResponseWriter, r *http.Request) error {
 	_, stored, err := s.visibleInvestigation(r)
 	if err != nil {
@@ -433,19 +365,6 @@ func (s *Server) handleIncidentPlaybook(w http.ResponseWriter, r *http.Request) 
 	// runbook endpoint or only read: a button that always fails is worse
 	// than none.
 	writeJSON(w, http.StatusOK, map[string]any{"playbooks": books, "actions_enabled": s.actions.Enabled()})
-	return nil
-}
-
-func (s *Server) handleIncidentSimilar(w http.ResponseWriter, r *http.Request) error {
-	_, stored, err := s.visibleInvestigation(r)
-	if err != nil {
-		return err
-	}
-	similar := stored.Similar
-	if similar == nil {
-		similar = []model.SimilarIncident{}
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"similar_incidents": similar})
 	return nil
 }
 

@@ -283,23 +283,6 @@ func (s *Service) resolveRepository(ctx context.Context, id int64, service strin
 	return repo, nil
 }
 
-// Symbols returns the symbols in a file, or the whole repository when file is
-// empty.
-func (s *Service) Symbols(ctx context.Context, id int64, file string) ([]Symbol, error) {
-	repo, err := s.store.Repository(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	lookup, err := s.Lookup(ctx, repo)
-	if err != nil {
-		return nil, err
-	}
-	if file == "" {
-		return lookup.Symbols(), nil
-	}
-	return lookup.byFile[file], nil
-}
-
 // ScoreHotspots scores measured locations, enriches them with when the line
 // last changed, and stores the window.
 //

@@ -23,11 +23,9 @@ type memoryInvestigator struct {
 	issues      []model.Issue
 	anomalies   []model.Anomaly
 	predictions []model.Prediction
-	dna         model.ServiceDNA
 	health      model.HealthScore
 	explanation model.Explanation
 	playbooks   []playbook.Playbook
-	simulation  model.Simulation
 
 	err error
 	// lastScope records the visibility scope the handler passed down, so a
@@ -55,15 +53,9 @@ func newMemoryInvestigator() *memoryInvestigator {
 			RSquared: 0.94, SecondsToCeiling: 480, Severity: model.SeverityHigh,
 			Summary: "checkout error_rate reaches 1 in about 8m",
 		}},
-		dna:         model.ServiceDNA{Service: "checkout", Changed: true, Summary: "checkout behaviour changed"},
 		health:      model.HealthScore{Service: "checkout", Score: 78, Level: model.SeverityLow, Summary: "78 out of 100"},
 		explanation: model.Explanation{Subject: "checkout", Reasons: []string{"error rate changed from 0.004 to 0.081."}},
 		playbooks:   []playbook.Playbook{{ID: playbook.DependencyTimeout, Title: "Dependency timeout", Confidence: 1}},
-		simulation: model.Simulation{
-			Target: "redis", Mode: causal.ModeFail, DryRun: true,
-			DirectlyAffected: []model.ImpactNode{{Service: "cart", Hops: 1}},
-			Risk:             model.SeverityHigh, Summary: "if redis stops answering: 1 service directly affected",
-		},
 	}
 }
 
@@ -105,11 +97,6 @@ func (m *memoryInvestigator) Predictions(_ context.Context, _ string, _ model.Ti
 	return m.predictions, m.err
 }
 
-func (m *memoryInvestigator) DNA(_ context.Context, service, _ string, _ model.TimeRange, allowed []string) (model.ServiceDNA, error) {
-	m.record(service, allowed)
-	return m.dna, m.err
-}
-
 func (m *memoryInvestigator) Health(_ context.Context, service, _ string, _ model.TimeRange, allowed []string) (model.HealthScore, error) {
 	m.record(service, allowed)
 	return m.health, m.err
@@ -123,11 +110,6 @@ func (m *memoryInvestigator) ExplainService(_ context.Context, service, _ string
 func (m *memoryInvestigator) Playbooks(_ context.Context, service, _ string, _ model.TimeRange, allowed []string) ([]playbook.Playbook, error) {
 	m.record(service, allowed)
 	return m.playbooks, m.err
-}
-
-func (m *memoryInvestigator) Simulate(_ context.Context, target, _, _ string, _ model.TimeRange, allowed []string) (model.Simulation, error) {
-	m.record(target, allowed)
-	return m.simulation, m.err
 }
 
 // memoryInvestigations is what the worker would have stored.

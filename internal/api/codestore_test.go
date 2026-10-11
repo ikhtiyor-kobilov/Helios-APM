@@ -122,13 +122,6 @@ func (m *memoryCodeIntel) Index(_ context.Context, id int64, full bool) (code.In
 	}, nil
 }
 
-func (m *memoryCodeIntel) Symbols(_ context.Context, id int64, file string) ([]code.Symbol, error) {
-	if _, ok := m.repositories[id]; !ok {
-		return nil, postgres.ErrRepositoryNotFound
-	}
-	return []code.Symbol{{File: file, Name: "Charge", Kind: code.SymbolFunction, StartLine: 180}}, nil
-}
-
 func (m *memoryCodeIntel) Locate(_ context.Context, request code.LocateRequest) (code.LocateResult, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

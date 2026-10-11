@@ -1220,19 +1220,6 @@ slope, the r², and when the line reaches the limit. A poor fit is why a
 prediction is absent, which is the honest answer for a series that is merely
 noisy.
 
-### `GET /api/v1/services/{name}/dna` — `telemetry:read`
-
-What normal looks like for one service, and whether it still looks like that.
-Each measure carries its baseline, its band and the current value, so "changed"
-is a statement the reader can check rather than a flag they must trust.
-
-The profile spans throughput, p50/p95/p99, error rate and timeout rate, the
-saturation an exporter reported (CPU, memory, queue lag, cache hit ratio), and
-the latency of what the service calls — split into databases, caches and the
-rest, because one average over all three describes none of them. A measure
-nothing reported is absent rather than zero: "the CPU is at 0%" and "nothing
-exports it" are different facts.
-
 ### `GET /api/v1/services/{name}/health` — `telemetry:read`
 
 A 0..100 score with the factors that earned it. A factor nothing could measure
@@ -1254,17 +1241,6 @@ package boundary unless they are explicitly asked for, and even then they are
 labelled and explained. There is no endpoint that runs one, deliberately.
 `HELIOS_DIAGNOSTICS_PLATFORM` and its siblings decide which shell they are
 written for.
-
-### `POST /api/v1/simulations` — `telemetry:read`
-
-What if this service went away. The body takes `target`, `mode`, `env` and a
-window; the answer lists what depends on the target directly and transitively,
-how many endpoints that touches, and a risk grade.
-
-It is a dry run over the observed topology and always says so: `dry_run` is
-true in every response, because there is no adapter in this build that could
-make it otherwise. It is a POST because it carries a scenario, not because it
-changes anything.
 
 ### `GET /api/v1/incidents/{id}/investigation` — `incidents:read`
 
@@ -1305,16 +1281,6 @@ instead of scoring zero.
 What was observed: the evidence behind the candidate, the grouped issues and
 the anomalies of the window.
 
-### `GET /api/v1/incidents/{id}/causal-graph` — `incidents:read`
-
-Events and the directed edges between them, plus the chain from cause to
-symptom when there is a single path through the graph.
-
-An edge earns `caused` only when four facts hold together: the order is right,
-a dependency path exists, a failing trace contains both ends, and the gap sits
-inside the propagation window. Anything else that merely moves together is
-`correlated_with`, and correlation earns nothing in the ranking.
-
 ### `GET /api/v1/incidents/{id}/blast-radius` — `incidents:read`
 
 How far it reached — services, endpoints, dependencies, traces, errors,
@@ -1324,12 +1290,6 @@ the factors behind it.
 ### `GET /api/v1/incidents/{id}/playbook` — `incidents:read`
 
 The playbooks matched for this incident rather than for a service in general.
-
-### `GET /api/v1/incidents/{id}/similar` — `incidents:read`
-
-Past incidents that share features with this one, with the features that
-matched and, where they exist, the root cause and resolution that were recorded.
-Similarity is a count of shared features, not a distance in a learned space.
 
 ### `GET /api/v1/incidents/{id}/autopsy` — `incidents:read`
 

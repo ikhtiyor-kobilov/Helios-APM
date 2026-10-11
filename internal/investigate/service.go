@@ -362,64 +362,6 @@ func (e *Engine) ExplainService(ctx context.Context, service, environment string
 	return causal.Explain(in), nil
 }
 
-// Simulate answers "what if this fails", as a dry run over the observed
-// topology.
-func (e *Engine) Simulate(ctx context.Context, target, mode, environment string, window model.TimeRange, allowed []string) (model.Simulation, error) {
-	topology, err := e.telemetry.Topology(ctx, model.TopologyFilter{
-		Range: window, Environment: environment, AllowedServices: allowed,
-	})
-	if err != nil {
-		return model.Simulation{}, err
-	}
-
-	opts := causal.SimulateOptions{
-		Topology:  topology,
-		Target:    target,
-		Mode:      mode,
-		Endpoints: map[string][]string{},
-		Tiers:     e.tiers(ctx, environment),
-	}
-
-	// The endpoints of the services that would notice, so the answer can count
-	// them. Only the callers, and only one level of detail: reading every
-	// service's operations to answer a hypothetical is not worth the query.
-	preview := causal.Simulate(causal.SimulateOptions{Topology: topology, Target: target, Mode: mode})
-	for _, node := range append(preview.DirectlyAffected, preview.IndirectlyAffected...) {
-		detail, err := e.telemetry.Service(ctx, node.Service, model.ServiceFilter{
-			Range: window, Environment: environment, AllowedServices: allowed,
-		})
-		if err != nil {
-			continue
-		}
-		names := make([]string, 0, len(detail.Operations))
-		for _, operation := range detail.Operations {
-			if operation.Kind == model.KindServer.String() {
-				names = append(names, operation.Name)
-			}
-		}
-		sort.Strings(names)
-		opts.Endpoints[node.Service] = names
-	}
-
-	return causal.Simulate(opts), nil
-}
-
-func (e *Engine) tiers(ctx context.Context, environment string) map[string]int {
-	if e.registry == nil {
-		return nil
-	}
-	entries, err := e.registry.Registry(ctx, environment)
-	if err != nil {
-		e.logger.Warn("investigate: registry unavailable", "error", err)
-		return nil
-	}
-	out := make(map[string]int, len(entries))
-	for _, entry := range entries {
-		out[entry.Service] = entry.Tier
-	}
-	return out
-}
-
 // Playbooks matches the rules against one service's current state, which is
 // what the "what should I check" button on a service page asks.
 func (e *Engine) Playbooks(ctx context.Context, service, environment string, window model.TimeRange, allowed []string) ([]playbook.Playbook, error) {

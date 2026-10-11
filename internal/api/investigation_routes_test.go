@@ -80,7 +80,6 @@ func TestInvestigation_RefusesAServiceOutOfScope(t *testing.T) {
 	token, csrf := h.scopedSession(t, "scoped@example.com", "checkout")
 
 	for _, endpoint := range []string{
-		"/api/v1/services/payments/dna",
 		"/api/v1/services/payments/health",
 		"/api/v1/services/payments/explain",
 		"/api/v1/services/payments/playbook",
@@ -99,7 +98,6 @@ func TestPerServiceEndpoints(t *testing.T) {
 	token, csrf := h.seed(t, "viewer@example.com", auth.RoleViewer)
 
 	for _, endpoint := range []string{
-		"/api/v1/services/checkout/dna",
 		"/api/v1/services/checkout/health",
 		"/api/v1/services/checkout/explain",
 		"/api/v1/services/checkout/playbook",
@@ -110,34 +108,6 @@ func TestPerServiceEndpoints(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Errorf("%s = %d, body = %s", endpoint, rec.Code, rec.Body)
 		}
-	}
-}
-
-// A simulation is a POST because it carries a scenario, and it must stay a dry
-// run all the way out to the wire.
-func TestSimulate_IsADryRun(t *testing.T) {
-	h := newAuthServer(t, authTestConfig())
-	token, csrf := h.seed(t, "viewer@example.com", auth.RoleViewer)
-
-	rec := request(t, h.handler, http.MethodPost, "/api/v1/simulations",
-		`{"target":"redis","mode":"fail"}`, withSession(token, csrf))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
-	}
-	var body struct {
-		DryRun bool   `json:"dry_run"`
-		Target string `json:"target"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if !body.DryRun || body.Target != "redis" {
-		t.Fatalf("simulation = %+v", body)
-	}
-
-	rec = request(t, h.handler, http.MethodPost, "/api/v1/simulations", `{}`, withSession(token, csrf))
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("a simulation with no target = %d, want 400", rec.Code)
 	}
 }
 
@@ -182,8 +152,8 @@ func TestIncidentInvestigation_NotAnalysedIsNotFound(t *testing.T) {
 	one := h.incidents.seed(openIncident())
 
 	for _, suffix := range []string{
-		"investigation", "root-cause", "evidence", "causal-graph",
-		"blast-radius", "playbook", "similar", "autopsy",
+		"investigation", "root-cause", "evidence",
+		"blast-radius", "playbook", "autopsy",
 	} {
 		rec := request(t, h.handler, http.MethodGet,
 			path(one.ID, "/"+suffix), "", withSession(token, csrf))
@@ -199,7 +169,7 @@ func TestIncidentSubResources(t *testing.T) {
 	id := seedInvestigatedIncident(t, h)
 
 	for _, suffix := range []string{
-		"root-cause", "evidence", "causal-graph", "blast-radius", "playbook", "similar", "autopsy",
+		"root-cause", "evidence", "blast-radius", "playbook", "autopsy",
 	} {
 		rec := request(t, h.handler, http.MethodGet,
 			path(id, "/"+suffix), "", withSession(token, csrf))
