@@ -15,11 +15,13 @@ import type {
   AlertMetric,
   AlertRule,
   AlertRuleInput,
+  HealthScope,
   NotificationChannel,
   RuleKind,
   Severity,
   SLO,
 } from '../../lib/api'
+import { HealthCriteriaEditor, describeCriteria } from './HealthCriteria'
 import { describePreview, previewRule } from './rulePreview'
 import type { RulePreview } from './rulePreview'
 import './admin.css'
@@ -42,7 +44,25 @@ import { Select } from '../../ui/Select'
 
 /* Values only. The label and its hint are looked up at render, because a
    module constant is built before a locale has been resolved. */
-const KINDS: RuleKind[] = ['threshold', 'baseline_deviation', 'heartbeat', 'slo_burn']
+const KINDS: RuleKind[] = ['health', 'threshold', 'baseline_deviation', 'heartbeat', 'slo_burn']
+
+/** What a new health rule starts as: every tier, critical past 10% errors,
+ *  warning past 2% or a p95 three times the hour before. The two most common
+ *  health rules anybody writes, in one. */
+function healthDefaults(): AlertRuleInput['definition'] {
+  return {
+    scope: 'service',
+    min_calls: 10,
+    critical: { match: 'any', conditions: [{ metric: 'error_rate', comparator: '>', threshold: 0.1 }] },
+    warning: {
+      match: 'any',
+      conditions: [
+        { metric: 'error_rate', comparator: '>', threshold: 0.02 },
+        { metric: 'latency_p95', comparator: '>', threshold: 3, relative: true },
+      ],
+    },
+  }
+}
 
 const METRICS: AlertMetric[] = ['latency_p99', 'latency_p50', 'error_rate', 'rate']
 
@@ -222,7 +242,15 @@ export function AlertRules() {
         <Select
           label={t('rules.kind')}
           value={draft.kind}
-          onChange={(value) => setDraft({ ...draft, kind: value as RuleKind })}
+          onChange={(value) =>
+            setDraft({
+              ...draft,
+              kind: value as RuleKind,
+              // A health rule's definition is a different shape; starting it
+              // from the defaults beats an empty builder.
+              ...(value === 'health' && !draft.definition.scope ? { definition: healthDefaults() } : {}),
+            })
+          }
           wide
           options={KINDS.map((kind) => ({
             value: kind,
@@ -245,6 +273,89 @@ export function AlertRules() {
               })),
             ]}
           />
+        ) : draft.kind === 'health' ? (
+          <>
+            <Select
+              label={t('rules.health.scope')}
+              value={draft.definition.scope ?? 'service'}
+              onChange={(value) => {
+                const scope = value as HealthScope
+                // The share metrics exist only on a transaction; leaving one
+                // behind on a tier scope is a rule the API refuses.
+                const strip = (criteria: typeof draft.definition.critical) =>
+                  criteria && scope === 'service'
+                    ? {
+                        ...criteria,
+                        conditions: criteria.conditions.filter(
+                          (condition) => condition.metric !== 'slow_share' && condition.metric !== 'stalled_share',
+                        ),
+                      }
+                    : criteria
+                const definition = { ...draft.definition, scope }
+                const critical = strip(draft.definition.critical)
+                const warning = strip(draft.definition.warning)
+                if (critical) definition.critical = critical
+                if (warning) definition.warning = warning
+                setDraft({ ...draft, operation: scope === 'service' ? '' : (draft.operation ?? ''), definition })
+              }}
+              wide
+              options={(['service', 'transaction'] as HealthScope[]).map((scope) => ({
+                value: scope,
+                label: t(`rules.health.scope.${scope}`),
+                hint: t(`rules.health.scope.${scope}.hint`),
+              }))}
+            />
+            <input
+              placeholder={t('rules.health.service.placeholder')}
+              aria-label={t('common.service')}
+              value={draft.service}
+              onChange={(event) => setDraft({ ...draft, service: event.target.value })}
+            />
+            {draft.definition.scope === 'transaction' && (
+              <input
+                placeholder={t('rules.health.operation.placeholder')}
+                aria-label={t('rules.health.operation')}
+                value={draft.operation ?? ''}
+                onChange={(event) => setDraft({ ...draft, operation: event.target.value })}
+              />
+            )}
+            <input
+              placeholder={t('rules.health.application.placeholder')}
+              aria-label={t('admin.column.application')}
+              value={draft.definition.application ?? ''}
+              onChange={(event) => setDefinition({ application: event.target.value })}
+            />
+            <input
+              type="number"
+              min="0"
+              aria-label={t('rules.health.minCalls')}
+              placeholder={t('rules.health.minCalls')}
+              value={draft.definition.min_calls ?? 0}
+              onChange={(event) => setDefinition({ min_calls: Number(event.target.value) })}
+            />
+            <input
+              placeholder={t('slo.field.environment.placeholder')}
+              aria-label={t('slo.field.environment')}
+              value={draft.environment}
+              onChange={(event) => setDraft({ ...draft, environment: event.target.value })}
+            />
+            {(['critical', 'warning'] as const).map((level) => (
+              <HealthCriteriaEditor
+                key={level}
+                level={level}
+                scope={draft.definition.scope ?? 'service'}
+                value={draft.definition[level]}
+                onChange={(criteria) =>
+                  setDraft((current) => {
+                    const definition = { ...current.definition }
+                    if (criteria) definition[level] = criteria
+                    else delete definition[level]
+                    return { ...current, definition }
+                  })
+                }
+              />
+            ))}
+          </>
         ) : (
           <>
             <input
@@ -263,7 +374,7 @@ export function AlertRules() {
           </>
         )}
 
-        {draft.kind !== 'heartbeat' && draft.kind !== 'slo_burn' && (
+        {draft.kind !== 'heartbeat' && draft.kind !== 'slo_burn' && draft.kind !== 'health' && (
           <>
             <Select
               label={t('rules.metric')}
@@ -314,12 +425,17 @@ export function AlertRules() {
           />
         )}
 
-        <Select
-          label={t('rules.severity')}
-          value={draft.severity}
-          onChange={(value) => setDraft({ ...draft, severity: value as Severity })}
-          options={SEVERITIES.map((severity) => ({ value: severity, label: severity }))}
-        />
+        {/* A health rule's severity is its level: critical and warning are
+            each their own criteria, so a single severity would contradict one
+            of them. */}
+        {draft.kind !== 'health' && (
+          <Select
+            label={t('rules.severity')}
+            value={draft.severity}
+            onChange={(value) => setDraft({ ...draft, severity: value as Severity })}
+            options={SEVERITIES.map((severity) => ({ value: severity, label: severity }))}
+          />
+        )}
         {draft.kind !== 'slo_burn' && (
           <input
             type="number"
@@ -415,7 +531,9 @@ export function AlertRules() {
                   <td>
                     {rule.kind === 'slo_burn'
                       ? (slos.find((slo) => slo.id === rule.slo_id)?.name ?? `SLO #${rule.slo_id}`)
-                      : `${rule.service}${rule.environment ? ` · ${rule.environment}` : ''}${
+                      : rule.kind === 'health'
+                        ? describeHealthTarget(t, rule)
+                        : `${rule.service}${rule.environment ? ` · ${rule.environment}` : ''}${
                           rule.operation ? ` · ${rule.operation}` : ''
                         }`}
                   </td>
@@ -423,7 +541,9 @@ export function AlertRules() {
                   <td className="num">{rule.kind === 'slo_burn' ? '—' : `${rule.for_seconds}s`}</td>
                   <td>{channelNames(rule.channel_ids, channels)}</td>
                   <td className="admin-faint">
-                    {previews[rule.id] === undefined ? (
+                    {rule.kind === 'health' ? (
+                      t('rules.health.noPreview')
+                    ) : previews[rule.id] === undefined ? (
                       <button type="button" className="button" onClick={() => void preview(rule)}>
                         {t('rules.preview')}
                       </button>
@@ -476,9 +596,31 @@ function describeCondition(
       // The pairs are fixed and not per rule, so there is nothing to show but
       // the fact that they are being applied.
       return t('rules.condition.sloBurn')
+    case 'health':
+      return [
+        rule.definition.critical && `${t('rules.health.critical')}: ${describeCriteria(t, rule.definition.critical)}`,
+        rule.definition.warning && `${t('rules.health.warning')}: ${describeCriteria(t, rule.definition.warning)}`,
+      ]
+        .filter(Boolean)
+        .join(' · ')
     default:
       return ''
   }
+}
+
+/** What a health rule is applied to, in words: every transaction of shop,
+ *  every tier of checkout. */
+function describeHealthTarget(
+  t: (key: string, params?: Record<string, string | number>) => string,
+  rule: AlertRule,
+): string {
+  const scope = rule.definition.scope ?? 'service'
+  const parts = [t(`rules.health.target.${scope}`)]
+  if (rule.operation) parts.push(rule.operation)
+  if (rule.service) parts.push(rule.service)
+  if (rule.definition.application) parts.push(t('rules.health.target.app', { name: rule.definition.application }))
+  if (rule.environment) parts.push(rule.environment)
+  return parts.join(' · ')
 }
 
 function channelNames(ids: number[], channels: NotificationChannel[]): string {

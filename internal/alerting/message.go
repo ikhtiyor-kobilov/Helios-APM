@@ -176,6 +176,13 @@ func headline(rule Rule, notification Notification) string {
 		return "Service stopped sending data"
 	case KindSLOBurn:
 		return "Error budget is burning fast"
+	case KindHealth:
+		// The level is the news: a health rule's two series share a name, and
+		// "critical" is what tells the reader the warning just got worse.
+		if rule.Severity == SeverityCritical {
+			return "Health rule is critical"
+		}
+		return "Health rule warning"
 	case KindThreshold:
 		switch rule.Definition.Metric {
 		case MetricErrorRate:
@@ -223,6 +230,12 @@ func metricLabel(metric Metric) string {
 		return "p99 latency"
 	case MetricLatencyP50:
 		return "p50 latency"
+	case MetricLatencyP95:
+		return "p95 latency"
+	case MetricSlowShare:
+		return "Slow calls"
+	case MetricStalledShare:
+		return "Stalled calls"
 	case MetricErrorRate:
 		return "Error rate"
 	case MetricRate:

@@ -14,10 +14,21 @@ import (
 // scopedSession returns a viewer restricted to the named services.
 func (h *authHarness) scopedSession(t *testing.T, email string, services ...string) (string, string) {
 	t.Helper()
+	return h.scopedSessionAs(t, email, auth.RoleViewer, services...)
+}
+
+// scopedEditor is a scoped account that may write rules and objectives.
+func (h *authHarness) scopedEditor(t *testing.T, email string, services ...string) (string, string) {
+	t.Helper()
+	return h.scopedSessionAs(t, email, auth.RoleEditor, services...)
+}
+
+func (h *authHarness) scopedSessionAs(t *testing.T, email string, role auth.Role, services ...string) (string, string) {
+	t.Helper()
 	ctx := context.Background()
 
 	owner := &auth.Principal{Kind: auth.KindUser, Role: auth.RoleOwner}
-	user, err := h.auth.CreateUser(ctx, owner, email, email, auth.RoleViewer, "a fine passphrase")
+	user, err := h.auth.CreateUser(ctx, owner, email, email, role, "a fine passphrase")
 	if err != nil {
 		t.Fatalf("CreateUser: %v", err)
 	}

@@ -370,3 +370,39 @@
   font-size: var(--text-base);
   font-weight: 600;
 }
+
+/* --- health rule criteria --------------------------------------------------- */
+
+.health-criteria {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  border-left: 3px solid var(--line-strong);
+}
+
+.health-criteria-critical {
+  border-left-color: var(--crit);
+}
+
+.health-criteria-warning {
+  border-left-color: var(--warn);
+}
+
+.health-match,
+.health-condition {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.health-threshold {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.health-threshold input {
+  width: 110px;
+}

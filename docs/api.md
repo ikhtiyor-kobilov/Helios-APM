@@ -916,11 +916,56 @@ POST without it, which is every POST, stores `manual`.
 | `threshold` | `metric`, `comparator` (`>` or `<`), `threshold` | the metric crosses the bound |
 | `baseline_deviation` | `metric`, `sigma` | the metric leaves the band the baseline predicts |
 | `heartbeat` | `stale_after_seconds` | a service that was reporting stops |
-| `slo_burn` | — | **not yet.** The schema accepts the kind; the evaluator answers 400 and says phase 13 |
+| `slo_burn` | — (the rule names `slo_id`) | the objective's multi-window burn rate trips |
+| `health` | `scope`, `critical` and/or `warning`, optionally `application`, `min_calls` | see below |
 
 `metric` is one of `latency_p99`, `latency_p50`, `error_rate`, `rate`.
 `for_seconds` is the window the condition has to hold for: one scrape over a
 bound is a spike, five minutes over it is a problem.
+
+**Health rules** are written the way an operator describes health: critical
+and warning criteria, each a list of up to eight conditions joined by `all` or
+`any`, applied to everything in a scope at once.
+
+```json
+{
+  "name": "shop transactions", "kind": "health", "service": "", "operation": "",
+  "definition": {
+    "scope": "transaction", "application": "shop", "min_calls": 10,
+    "critical": { "match": "any", "conditions": [
+      { "metric": "error_rate", "comparator": ">", "threshold": 0.1 },
+      { "metric": "stalled_share", "comparator": ">", "threshold": 0.05 } ] },
+    "warning": { "match": "all", "conditions": [
+      { "metric": "latency_p95", "comparator": ">", "threshold": 3, "relative": true } ] }
+  },
+  "channel_ids": [1]
+}
+```
+
+- `scope` is `service` (tiers) or `transaction` (business transactions). The
+  rule's `service` narrows it to one tier, or to the transactions entering
+  through one; `operation` to one transaction; `definition.application` to the
+  tiers or transactions of one application. Empty means all of them, up to the
+  busiest 200.
+- Condition metrics are `error_rate`, `latency_p50`, `latency_p95`,
+  `latency_p99`, `rate`, and — for transactions only — `slow_share` and
+  `stalled_share`, the shares of calls past three and five times the
+  transaction's own baseline.
+- With `relative: true` the threshold is a multiple of the same metric over the
+  hour before the evaluation window. A condition nothing measured — a latency
+  with no calls, a relative one with no hour before — cannot confirm an `all`
+  and does not count towards an `any`. A rate is always measured: zero calls is
+  a rate of zero, which is what a "traffic below" condition is written for.
+- `min_calls` is the traffic below which a subject is not judged at all.
+
+Each subject becomes up to two alerts, one per level, each with a fixed
+severity — the rule's own `severity` is not used. The warning is quiet while
+the critical holds, so a warning that gets worse reads as the warning resolving
+and the critical firing. A subject that leaves the scope while firing — a
+transaction nobody calls any more — is resolved. A subject that never fired
+stores no state. A caller scoped to some services must name one of theirs: a
+rule over every service would alert, by name, on services they were never
+given.
 
 ### `GET|POST /api/v1/silences`, `DELETE /api/v1/silences/{id}`
 

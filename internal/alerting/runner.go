@@ -121,9 +121,12 @@ type RunnerOptions struct {
 	// pretending nothing is burning.
 	Objectives Objectives
 	SLI        SLIWindows
-	Incidents  Incidents
-	Lock       Lock
-	Logger     *slog.Logger
+	// Transactions is what transaction-scoped health rules read. Optional:
+	// without it those rules log that they cannot be evaluated.
+	Transactions HealthTransactions
+	Incidents    Incidents
+	Lock         Lock
+	Logger       *slog.Logger
 	// ConsoleURL resolves the address the Open button points at. It is a
 	// function because the setting behind it is editable at runtime, and a
 	// value captured at start-up would send people to the old address until
@@ -247,12 +250,16 @@ func (r *Runner) Tick(ctx context.Context) error {
 	// SLO would otherwise issue the same seven window queries twice.
 	burns := r.burnStates(ctx, rules, now)
 
-	var (
-		firing     []Alert
-		resolved   []Alert
-		escalating []Alert
-	)
+	// Every series' verdict first, then one pass through the state machine.
+	// A health rule is many series — one per subject in its scope and level —
+	// and every other kind is one.
+	var evaluations []evaluation
+	health := r.newHealthData(byService, now)
 	for _, rule := range rules {
+		if rule.Kind == KindHealth {
+			evaluations = append(evaluations, r.healthEvaluations(ctx, rule, health, states, now)...)
+			continue
+		}
 		sample := r.sample(ctx, rule, byService, sightings, now)
 		if rule.Kind == KindSLOBurn {
 			sample.Burn = burns[rule.SLOID]
@@ -274,8 +281,23 @@ func (r *Runner) Tick(ctx context.Context) error {
 			continue
 		}
 
-		fingerprint := Fingerprint(rule.ID, sample.Service, sample.Environment, sample.Operation)
-		previous := states[fingerprint]
+		evaluations = append(evaluations, evaluation{
+			rule: rule, sample: sample, breach: breach,
+			fingerprint: Fingerprint(rule.ID, sample.Service, sample.Environment, sample.Operation),
+		})
+	}
+
+	var (
+		firing     []Alert
+		resolved   []Alert
+		escalating []Alert
+	)
+	for _, ev := range evaluations {
+		rule, sample, breach, fingerprint := ev.rule, ev.sample, ev.breach, ev.fingerprint
+		previous, known := states[fingerprint]
+		if ev.sparse && !known && !breach.Firing {
+			continue
+		}
 		previous.Fingerprint = fingerprint
 		previous.Service, previous.Environment, previous.Operation = sample.Service, sample.Environment, sample.Operation
 
@@ -579,7 +601,7 @@ func (r *Runner) analyze(ctx context.Context, rule Rule, sample Sample, now time
 		Symptom: model.RCASymptom{
 			Service:   sample.Service,
 			Operation: sample.Operation,
-			Metric:    rcaMetric(rule.Definition.Metric),
+			Metric:    rcaMetric(rule.Definition.primaryMetric()),
 		},
 		Environment: sample.Environment,
 		Range:       model.TimeRange{From: now.Add(-time.Hour), To: now},
@@ -607,8 +629,13 @@ func (r *Runner) analyze(ctx context.Context, rule Rule, sample Sample, now time
 // has no metric of its own, so it asks about error rate — the question "what
 // else changed when this went quiet" is the useful one.
 func rcaMetric(metric Metric) model.MetricKind {
-	if metric == "" {
+	switch metric {
+	case "":
 		return model.MetricKind(MetricErrorRate)
+	case MetricLatencyP95, MetricSlowShare, MetricStalledShare:
+		// The analyzer reads the percentiles the rollups keep; a slow tail is
+		// asked about as the tail it is.
+		return model.MetricKind(MetricLatencyP99)
 	}
 	return model.MetricKind(metric)
 }

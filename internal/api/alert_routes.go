@@ -323,7 +323,7 @@ func (s *Server) decodeRule(w http.ResponseWriter, r *http.Request, id int64) (a
 
 	kind, err := alerting.ParseKind(req.Kind)
 	if err != nil {
-		return alerting.Rule{}, badRequest("kind must be one of threshold, baseline_deviation, heartbeat, slo_burn")
+		return alerting.Rule{}, badRequest("kind must be one of threshold, baseline_deviation, heartbeat, slo_burn, health")
 	}
 	severity := alerting.SeverityWarning
 	if req.Severity != "" {
@@ -334,6 +334,16 @@ func (s *Server) decodeRule(w http.ResponseWriter, r *http.Request, id int64) (a
 	if kind == alerting.KindSLOBurn {
 		if req.SLOID <= 0 {
 			return alerting.Rule{}, badRequest("an slo_burn rule watches an objective, so it needs slo_id")
+		}
+	} else if kind == alerting.KindHealth {
+		if err := alerting.ValidateHealth(req.Definition); err != nil {
+			return alerting.Rule{}, badRequest("%s", err.Error())
+		}
+		// A rule over every service fires for services a scoped caller was
+		// never given, and its alerts would name them. Such a caller writes
+		// rules about the services they have.
+		if req.Service == "" && principal(r).AllowedServices() != nil {
+			return alerting.Rule{}, badRequest("a health rule over every service needs access to every service; name one of yours")
 		}
 	} else if req.Service == "" && kind != alerting.KindThreshold {
 		return alerting.Rule{}, badRequest("%s rules watch one service, so this rule needs one", kind)

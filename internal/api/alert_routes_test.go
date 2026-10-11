@@ -327,3 +327,45 @@ func TestChannels_EditorCannotConfigureThem(t *testing.T) {
 		t.Fatalf("status = %d, want 403: a channel holds a credential", rec.Code)
 	}
 }
+
+func TestAlertRules_AHealthRuleIsValidatedAndSaved(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "editor@example.com", auth.RoleEditor)
+
+	rec := request(t, h.handler, http.MethodPost, "/api/v1/alert-rules", `{
+		"name":"every tier","kind":"health",
+		"definition":{"scope":"service","min_calls":10,
+			"critical":{"match":"any","conditions":[{"metric":"error_rate","comparator":">","threshold":0.1}]},
+			"warning":{"match":"all","conditions":[{"metric":"latency_p95","comparator":">","threshold":2,"relative":true}]}},
+		"channel_ids":[1]
+	}`, withSession(token, csrf))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+	if !strings.Contains(rec.Body.String(), `"relative":true`) {
+		t.Errorf("the criteria did not round-trip: %s", rec.Body)
+	}
+
+	rec = request(t, h.handler, http.MethodPost, "/api/v1/alert-rules", `{
+		"name":"broken","kind":"health","definition":{"scope":"service"},"channel_ids":[1]
+	}`, withSession(token, csrf))
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("a health rule with no criteria = %d, want 400", rec.Code)
+	}
+}
+
+// A rule over every service would alert, by name, on services a scoped
+// caller was never given.
+func TestAlertRules_AScopedCallerCannotWatchEveryService(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.scopedEditor(t, "lead@example.com", "checkout")
+
+	rec := request(t, h.handler, http.MethodPost, "/api/v1/alert-rules", `{
+		"name":"every tier","kind":"health",
+		"definition":{"scope":"service","critical":{"match":"any","conditions":[{"metric":"error_rate","comparator":">","threshold":0.1}]}},
+		"channel_ids":[1]
+	}`, withSession(token, csrf))
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("status = %d, want 400: %s", rec.Code, rec.Body)
+	}
+}
