@@ -40,6 +40,9 @@ type fakeStore struct {
 	transactionDetailFilter model.TransactionDetailFilter
 	transactionDetail       model.TransactionDetail
 
+	transactionSeriesFilter model.TransactionSeriesFilter
+	transactionSeries       model.TransactionSeries
+
 	instanceFilter model.InstanceFilter
 	instances      []model.ServiceInstance
 
@@ -94,6 +97,11 @@ func (f *fakeStore) Transactions(_ context.Context, filter model.TransactionFilt
 func (f *fakeStore) TransactionDetail(_ context.Context, filter model.TransactionDetailFilter) (model.TransactionDetail, error) {
 	f.transactionDetailFilter = filter
 	return f.transactionDetail, f.err
+}
+
+func (f *fakeStore) TransactionSeries(_ context.Context, filter model.TransactionSeriesFilter) (model.TransactionSeries, error) {
+	f.transactionSeriesFilter = filter
+	return f.transactionSeries, f.err
 }
 
 func (f *fakeStore) Errors(_ context.Context, filter model.ErrorFilter) ([]model.ErrorClass, error) {
@@ -979,5 +987,45 @@ func TestServiceReleases_OneBuildHasNothingToCompare(t *testing.T) {
 	assertStatus(t, rec, http.StatusOK)
 	if !strings.Contains(rec.Body.String(), `"comparison":null`) {
 		t.Errorf("body = %s", rec.Body.String())
+	}
+}
+
+func TestTransactionSeries_NeedsBothHalvesOfTheName(t *testing.T) {
+	server := newServer(t, &fakeStore{})
+	assertStatus(t, get(t, server, "/api/v1/transactions/series?service=checkout"), http.StatusBadRequest)
+	assertStatus(t, get(t, server, "/api/v1/transactions/series?name=POST+/checkout"), http.StatusBadRequest)
+}
+
+func TestTransactionSeries_PassesTheFilterAndNeverAnswersNull(t *testing.T) {
+	store := &fakeStore{}
+	rec := get(t, newServer(t, store),
+		"/api/v1/transactions/series?service=checkout&name=POST+/checkout&env=production&step=5m")
+	assertStatus(t, rec, http.StatusOK)
+
+	filter := store.transactionSeriesFilter
+	if filter.Service != "checkout" || filter.Name != "POST /checkout" ||
+		filter.Environment != "production" || filter.Step != 5*time.Minute {
+		t.Errorf("filter = %+v", filter)
+	}
+	// An empty window is an empty array: a chart handed null has to guess.
+	if !strings.Contains(rec.Body.String(), `"points":[]`) {
+		t.Errorf("body = %s", rec.Body.String())
+	}
+}
+
+func TestTransactions_PassesTheNameThrough(t *testing.T) {
+	store := &fakeStore{}
+	assertStatus(t, get(t, newServer(t, store), "/api/v1/transactions?service=checkout&name=POST+/checkout"), http.StatusOK)
+	if store.transactionFilter.Name != "POST /checkout" {
+		t.Errorf("name = %q", store.transactionFilter.Name)
+	}
+}
+
+func TestTransactionDetail_AnswersEmptyListsRatherThanNull(t *testing.T) {
+	rec := get(t, newServer(t, &fakeStore{}), "/api/v1/transactions/detail?service=checkout&name=POST+/checkout")
+	assertStatus(t, rec, http.StatusOK)
+	body := rec.Body.String()
+	if !strings.Contains(body, `"flow":[]`) || !strings.Contains(body, `"errors":[]`) {
+		t.Errorf("body = %s", body)
 	}
 }

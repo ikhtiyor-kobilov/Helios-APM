@@ -9,8 +9,8 @@ import { Delta } from '../ui/Delta'
 import { EmptyState, Spinner } from '../ui/primitives'
 import { formatCount, formatDurationNs, formatPercent } from '../lib/format'
 import { HEALTH_VAR, HEALTH_RANK, healthOf } from '../lib/health'
-import { TX_STATE_VAR, txSegments } from './txHealth'
-import type { TxSegment } from './txHealth'
+import { TxHealthBar } from '../transactions/TxHealthBar'
+import { TX_LEVEL_HEALTH } from '../transactions/status'
 import { SelectField } from '../ui/Field'
 
 /*
@@ -150,7 +150,9 @@ export function MapTransactions({ selected, onSelect, onHover, sort, onSort, ref
             <tbody>
               {rows.map((tx) => {
                 const key = transactionKey(tx)
-                const health = healthOf(tx)
+                // The API's verdict where there is one, so this dot and the
+                // transaction's own page are never two different colours.
+                const health = tx.status ? TX_LEVEL_HEALTH[tx.status.level] : healthOf(tx)
                 return (
                   <tr
                     key={key}
@@ -227,52 +229,6 @@ export function MapTransactions({ selected, onSelect, onHover, sort, onSort, ref
         </div>
       )}
     </section>
-  )
-}
-
-/*
- * A row of calls rather than a percentile.
- *
- * The bar is the window's calls sorted into what happened to them, graded
- * against what this transaction itself normally costs. It is next to the p95
- * rather than instead of it because the two answer different questions: the
- * percentile says how slow the tail was, the bar says how many people were in
- * it.
- */
-function TxHealthBar({ tx }: { tx: BusinessTransaction }) {
-  const t = useT()
-  const segments = txSegments(tx)
-
-  if (segments.length === 0) {
-    return <span className="map-tx-ungraded">{t('map.tx.health.none')}</span>
-  }
-
-  const describe = (segment: TxSegment) =>
-    t('map.tx.health.segment', {
-      state: t(`tx.state.${segment.state}`),
-      count: formatCount(segment.count),
-      share: formatPercent(segment.share),
-    })
-
-  // The baseline is part of the sentence: "slow" is three times what this
-  // transaction usually costs, and without that number it is an opinion.
-  const baseline = tx.health?.baseline_ns
-    ? t('map.tx.health.baseline', { duration: formatDurationNs(tx.health.baseline_ns) })
-    : ''
-  const estimated = tx.health?.estimated ? t('map.tx.health.estimated') : ''
-  const title = [...segments.map(describe), baseline, estimated].filter(Boolean).join(' · ')
-
-  return (
-    <span className="map-tx-health" title={title} aria-label={title}>
-      {segments.map((segment) => (
-        <i
-          key={segment.state}
-          className="map-tx-health-part"
-          style={{ background: TX_STATE_VAR[segment.state], flexGrow: segment.share }}
-          aria-hidden="true"
-        />
-      ))}
-    </span>
   )
 }
 

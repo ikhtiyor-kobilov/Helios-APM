@@ -1,4 +1,4 @@
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 
 import { getTransactionDetail } from '../lib/api'
 import type { TransactionHotspot, TransactionSnapshot } from '../lib/api'
@@ -7,6 +7,7 @@ import { useWindowResolver } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
 import { EmptyState, Spinner } from '../ui/primitives'
 import { formatClock, formatCount, formatDurationNs, formatPercent } from '../lib/format'
+import { txHref } from '../transactions/status'
 
 /*
  * Where a transaction's time actually goes, and which of its traces to open.
@@ -43,6 +44,7 @@ export function splitTransactionKey(key: string): { service: string; name: strin
 
 export function MapTransactionDetail({ selected, refreshMs }: Props) {
   const t = useT()
+  const { search } = useLocation()
   const resolveWindow = useWindowResolver()
   const chosen = selected ? splitTransactionKey(selected) : null
 
@@ -69,6 +71,11 @@ export function MapTransactionDetail({ selected, refreshMs }: Props) {
             ? t('map.txdetail.sampled', { count: formatCount(detail.sampled) })
             : t('map.txdetail.hint')}
         </p>
+        {/* The map shows where it goes; its own page shows everything else. The
+            selection and highlight parameters stay behind on the map. */}
+        <Link className="cell-link" to={txHref(chosen, withoutMapParams(search))}>
+          {t('map.txdetail.open')}
+        </Link>
       </header>
 
       {loaded.loading && !detail ? (
@@ -150,4 +157,10 @@ function Snapshot({ snapshot }: { snapshot: TransactionSnapshot }) {
       </Link>
     </li>
   )
+}
+
+function withoutMapParams(search: string): string {
+  const params = new URLSearchParams(search)
+  for (const key of ['tx', 'txsort', 'service', 'q', 'unhealthy', 'colour', 'series']) params.delete(key)
+  return params.toString()
 }

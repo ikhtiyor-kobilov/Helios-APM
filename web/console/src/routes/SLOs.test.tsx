@@ -215,6 +215,32 @@ describe('slos', () => {
     })
   })
 
+  it('opens filled in when a transaction page sends its reader here', async () => {
+    stub([
+      { match: '/slos', method: 'POST', body: { id: 5 } },
+      { match: '/slos', method: 'GET', body: { slos: [] } },
+    ])
+
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter initialEntries={['/slos?new=transaction&service=gateway&operation=POST+%2Fcheckout']}>
+        <AuthProvider>
+          <SLOs />
+        </AuthProvider>
+      </MemoryRouter>,
+    )
+
+    // No click: the reader already said what they wanted on the page before.
+    expect(await screen.findByLabelText('Transaction')).toHaveValue('POST /checkout')
+    expect(screen.getByLabelText('Service')).toHaveValue('gateway')
+    await user.click(screen.getByRole('button', { name: 'Add objective' }))
+
+    await waitFor(() => {
+      const post = calls.find((call) => call.method === 'POST')
+      expect(post?.body).toMatchObject({ subject: 'transaction', service: 'gateway', operation: 'POST /checkout' })
+    })
+  })
+
   it('says which of two identically named promises is the end-to-end one', async () => {
     stub([
       {

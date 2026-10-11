@@ -112,9 +112,22 @@ describe('the transaction breakdown', () => {
 
     show(<MapTransactionDetail selected="checkout|POST /checkout" refreshMs={0} />)
 
-    const link = await screen.findByRole('link')
+    const link = await screen.findByRole('link', { name: /failed/ })
     expect(link).toHaveAttribute('href', '/traces/abc123')
-    expect(link).toHaveTextContent('failed')
+  })
+
+  it('opens the transaction’s own page, leaving the map’s selection behind', async () => {
+    stubFetch({ service: 'checkout', name: 'POST /checkout', sampled: 0, hotspots: [], snapshots: [] })
+
+    show(<MapTransactionDetail selected="checkout|POST /checkout" refreshMs={0} />)
+
+    const link = await screen.findByRole('link', { name: 'Open the transaction' })
+    const href = link.getAttribute('href')!
+    const params = new URLSearchParams(href.split('?')[1])
+    expect(href.startsWith('/transactions/view?')).toBe(true)
+    expect(params.get('service')).toBe('checkout')
+    expect(params.get('name')).toBe('POST /checkout')
+    expect(params.has('tx')).toBe(false)
   })
 
   it('explains an empty sample rather than drawing an empty breakdown', async () => {

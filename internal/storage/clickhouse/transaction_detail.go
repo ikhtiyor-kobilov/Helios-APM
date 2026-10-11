@@ -20,6 +20,15 @@ const (
 	// maxSnapshots is how many traces are kept per reason.
 	maxSnapshots = 5
 
+	// maxFlowEdges bounds the transaction's map. A checkout with sixty
+	// distinct hops is one nobody reads as a picture, and the busiest sixty
+	// are the ones that carry it.
+	maxFlowEdges = 60
+
+	// maxTransactionErrors is how many kinds of failure the page lists. The
+	// list is ranked by occurrences, and the tenth kind is already rare.
+	maxTransactionErrors = 10
+
 	// traceSpanMargin widens the span scan either side of the window.
 	//
 	// The sample is chosen by when a trace started; its spans can finish after
@@ -63,6 +72,18 @@ func (q *Queries) TransactionDetail(ctx context.Context, f model.TransactionDeta
 		return model.TransactionDetail{}, err
 	}
 	detail.Snapshots = snapshots
+
+	flow, err := q.transactionFlow(ctx, f, sampled)
+	if err != nil {
+		return model.TransactionDetail{}, err
+	}
+	detail.Flow = flow
+
+	errs, err := q.transactionErrors(ctx, f)
+	if err != nil {
+		return model.TransactionDetail{}, err
+	}
+	detail.Errors = errs
 	return detail, nil
 }
 
@@ -305,4 +326,145 @@ func (q *Queries) transactionSnapshots(ctx context.Context, f model.TransactionD
 		}
 	}
 	return snapshots, nil
+}
+
+// buildTransactionFlowQuery draws the transaction's own map from its sample.
+//
+// Two kinds of hop, read in one pass:
+//
+//   - service to service, wherever a span's parent belongs to another
+//     service. That is a call crossing a process boundary, measured by the
+//     callee — the server span — because that is the time the callee owns;
+//   - service to backend, for client and producer spans against a database or
+//     a broker, which never report spans of their own. They are named exactly
+//     as the Backends page names them, so a hop on this map and a row there
+//     are the same thing.
+//
+// An HTTP call to an uninstrumented API is not drawn: without the callee's
+// span there is nothing that tells it apart from a call that did reach a
+// service whose spans were dropped, and a guessed edge is worse than none.
+func buildTransactionFlowQuery(db string, f model.TransactionDetailFilter) (string, []any) {
+	sample, sampleArgs := transactionSampleSQL(db, f)
+
+	from := f.Range.From.Add(-traceSpanMargin)
+	to := f.Range.To.Add(traceSpanMargin)
+
+	sql := fmt.Sprintf(`WITH sample AS (%s)
+SELECT caller, callee, backend,
+	count()          AS calls,
+	countIf(errored) AS errors,
+	sum(duration_ns) AS total_ns
+FROM (
+	SELECT
+		toString(p.service_name)    AS caller,
+		toString(c.service_name)    AS callee,
+		toUInt8(0)                  AS backend,
+		toUInt8(c.status_code = 'error') AS errored,
+		c.duration_ns               AS duration_ns
+	FROM %s.spans AS c
+	INNER JOIN (
+		SELECT trace_id, span_id, service_name
+		FROM %s.spans
+		WHERE trace_id IN (SELECT trace_id FROM sample)
+		  AND timestamp >= ? AND timestamp < ?
+	) AS p ON p.trace_id = c.trace_id AND p.span_id = c.parent_span_id
+	WHERE c.trace_id IN (SELECT trace_id FROM sample)
+	  AND c.timestamp >= ? AND c.timestamp < ?
+	  AND c.service_name != p.service_name
+	UNION ALL
+	SELECT
+		toString(service_name),
+		%s,
+		toUInt8(1),
+		toUInt8(status_code = 'error'),
+		duration_ns
+	FROM %s.spans
+	WHERE trace_id IN (SELECT trace_id FROM sample)
+	  AND timestamp >= ? AND timestamp < ?
+	  AND span_kind IN ('client', 'producer')
+	  AND (db_system != '' OR messaging_system != '')
+)
+GROUP BY caller, callee, backend
+ORDER BY calls DESC
+LIMIT %d`, sample, db, db, peerNameExpr, db, maxFlowEdges)
+
+	args := append([]any{}, sampleArgs...)
+	args = append(args, from, to, from, to, from, to)
+	return sql, args
+}
+
+func (q *Queries) transactionFlow(ctx context.Context, f model.TransactionDetailFilter, sampled uint64) ([]model.TransactionEdge, error) {
+	sql, args := buildTransactionFlowQuery(q.db(), f)
+
+	rows, err := q.client.Conn.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, fmt.Errorf("query transaction flow: %w", err)
+	}
+	defer rows.Close()
+
+	edges := make([]model.TransactionEdge, 0, 16)
+	for rows.Next() {
+		var (
+			edge    model.TransactionEdge
+			backend uint8
+			totalNS uint64
+		)
+		if err := rows.Scan(&edge.From, &edge.To, &backend, &edge.Calls, &edge.Errors, &totalNS); err != nil {
+			return nil, fmt.Errorf("scan transaction edge: %w", err)
+		}
+		edge.Backend = backend == 1
+		edges = append(edges, edge)
+		scaleEdge(&edges[len(edges)-1], totalNS, sampled)
+	}
+	return edges, rows.Err()
+}
+
+// scaleEdge turns an edge's sample totals into per-call and per-transaction
+// numbers.
+func scaleEdge(edge *model.TransactionEdge, totalNS, sampled uint64) {
+	if edge.Calls > 0 {
+		edge.AvgNs = totalNS / edge.Calls
+	}
+	if sampled > 0 {
+		edge.PerTransaction = float64(edge.Calls) / float64(sampled)
+	}
+}
+
+// buildTransactionErrorsQuery groups the failures inside the sampled traces.
+//
+// Every failed span counts, not only the entry point's: a checkout that
+// recovered from a payment timeout still had one, and the next one may not
+// recover. The rollup's error rate is the entry point's verdict; this list is
+// what happened underneath it.
+func buildTransactionErrorsQuery(db string, f model.TransactionDetailFilter) (string, []any) {
+	sample, sampleArgs := transactionSampleSQL(db, f)
+
+	from := f.Range.From.Add(-traceSpanMargin)
+	to := f.Range.To.Add(traceSpanMargin)
+
+	sql := fmt.Sprintf(`WITH sample AS (%s)
+SELECT
+%s
+FROM %s.spans
+WHERE status_code = 'error'
+  AND trace_id IN (SELECT trace_id FROM sample)
+  AND timestamp >= ? AND timestamp < ?
+GROUP BY service, operation, type, message
+ORDER BY occurrences DESC
+LIMIT %d`, sample, errorClassColumns(), db, maxTransactionErrors)
+
+	args := append([]any{}, sampleArgs...)
+	args = append(args, from, to)
+	return sql, args
+}
+
+func (q *Queries) transactionErrors(ctx context.Context, f model.TransactionDetailFilter) ([]model.ErrorClass, error) {
+	sql, args := buildTransactionErrorsQuery(q.db(), f)
+
+	rows, err := q.client.Conn.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, fmt.Errorf("query transaction errors: %w", err)
+	}
+	defer rows.Close()
+	return scanErrorClasses(rows)
 }

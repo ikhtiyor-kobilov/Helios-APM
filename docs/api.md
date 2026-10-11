@@ -505,6 +505,7 @@ the root operation of a trace, not an endpoint of a service.
 | `from`, `to`, `range` | The window, as everywhere else. |
 | `env` | One deployment environment. |
 | `service` | Only the transactions this service is the entry point for. |
+| `name` | With `service`, one transaction — what its own page asks for. |
 | `limit` | Rows, at most 200. |
 
 ```json
@@ -523,6 +524,10 @@ the root operation of a trace, not an endpoint of a service.
         "normal": 9400, "slow": 400, "very_slow": 120, "stalled": 50, "failed": 30,
         "baseline_ns": 120000000,
         "slow_ns": 400000000, "very_slow_ns": 750000000, "stalled_ns": 1500000000
+      },
+      "status": {
+        "level": "warning",
+        "reasons": [{ "code": "slow_calls", "level": "warning", "value": 0.12, "threshold": 0.1 }]
       }
     }
   ]
@@ -547,6 +552,52 @@ thresholds are reported because "slow" means nothing without them, and they are
 snapped up to the rungs the counts are kept against. `estimated: true` means
 the transaction had no history and was graded against the window being looked
 at, which can say how many calls were slow but not that it has got slower.
+
+`status` is the verdict: `critical`, `warning`, `normal`, or `unknown` when the
+window holds fewer than ten calls. It is reached by rules rather than a score,
+and every rule that fired is listed with the number it read and the threshold it
+held it against, so a red row can say why it is red. Shares are fractions of
+the window's calls; regressions are ratios against the window before.
+
+| `code` | Warning | Critical |
+|---|---|---|
+| `errors` — calls that failed | 2% | 10% |
+| `stalled_calls` — calls past five times normal | 2% | 5% |
+| `slow_calls` — calls past three times normal; not reported beside `stalled_calls` | 10% | 25% |
+| `latency_regression` — p95 against the window before, when it had ten calls | 2× | 4× |
+| `error_regression` — error rate against the window before, above 1% | 3× | — |
+| `low_traffic` — fewer than ten calls, which makes the level `unknown` | | |
+
+### `GET /api/v1/transactions/series` — `telemetry:read`
+
+One transaction over time. Each bucket carries its RED numbers and its calls
+graded into the same five states as `health`, all against **one** baseline for
+the whole window — so a stripe of slow calls that starts at 14:20 is a change at
+14:20, not a re-grading.
+
+| Parameter | Meaning |
+|---|---|
+| `service`, `name` | Both required, as for the detail. |
+| `from`, `to`, `range`, `env`, `step` | As for `/metrics/red`. |
+
+```json
+{
+  "service": "checkout", "name": "POST /checkout/{id}", "step_seconds": 300,
+  "health": { "baseline_ns": 120000000, "slow_ns": 400000000, "…": "…" },
+  "points": [
+    {
+      "timestamp": "2026-10-11T10:00:00Z",
+      "calls": 500, "errors": 2, "error_rate": 0.004, "calls_per_sec": 1.67,
+      "latency": { "p50_ns": 110000000, "p95_ns": 380000000, "p99_ns": 900000000 },
+      "normal": 470, "slow": 20, "very_slow": 5, "stalled": 3, "failed": 2
+    }
+  ]
+}
+```
+
+`health` is the window as a whole and is where the chart draws its reference
+lines from. It is read from the forty-five-day rollup, so it reaches as far back
+as the list does.
 
 ### `GET /api/v1/transactions/detail` — `telemetry:read`
 
@@ -579,6 +630,17 @@ have a `GET /health`, and they are two transactions.
       "duration_ns": 9000000000, "span_count": 40, "error_count": 1,
       "services": ["checkout", "payment"], "reason": "failed"
     }
+  ],
+  "flow": [
+    { "from": "checkout", "to": "payment", "calls": 200, "per_transaction": 1,
+      "errors": 3, "avg_ns": 600000000 },
+    { "from": "payment", "to": "orders-db", "backend": true, "calls": 8000,
+      "per_transaction": 40, "errors": 0, "avg_ns": 3000000 }
+  ],
+  "errors": [
+    { "service": "payment", "operation": "POST /charge", "type": "TimeoutError",
+      "message": "deadline exceeded after <num>ms", "occurrences": 3,
+      "first_seen": "…", "last_seen": "…", "sample_trace": "9f2b…" }
   ]
 }
 ```
@@ -602,10 +664,22 @@ every span of every checkout in the window. A window past the seven-day trace
 retention answers with `sampled: 0` and no breakdown, while the transaction's
 measurements still go back forty-five days.
 
+`flow` is the transaction's own map, from the same sample. A hop between
+services is a span whose parent belongs to another service, measured by the
+callee. A hop to a backend is a client or producer span against a database or a
+broker, named exactly as `/backends` names it. An HTTP call to an API that
+reports no spans is not drawn: without the callee's span it cannot be told
+apart from a call to a service whose spans were dropped.
+
+`errors` are every failed span inside the sampled traces, grouped as
+`/errors` groups them — including failures the entry point recovered from,
+which the transaction's own `error_rate` does not count.
+
 Scope applies to the breakdown as well as to the entry point: a hotspot in a
 service the caller may not see is dropped, and a snapshot loses the names of
-the services it crossed. The trace ids stay — the trace endpoint applies its
-own check.
+the services it crossed. A hop is kept only when both ends are visible — a
+backend is seen through its caller — and an error class only when its service
+is. The trace ids stay — the trace endpoint applies its own check.
 
 ### `GET /api/v1/traces` — `telemetry:read`
 
