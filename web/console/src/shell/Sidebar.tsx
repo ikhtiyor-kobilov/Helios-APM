@@ -221,6 +221,19 @@ const INVESTIGATE: Item[] = [
 /* What is wrong now, and what was promised. */
 const RESPOND: Item[] = [
   {
+    to: '/events',
+    labelKey: 'nav.events',
+    permission: 'telemetry:read',
+    icon: (
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M3 2.5v11" />
+        <circle cx="3" cy="4.4" r="1.3" />
+        <circle cx="3" cy="11.6" r="1.3" />
+        <path d="M6 4.4h7.4M6 8h5.2M6 11.6h6.4" />
+      </svg>
+    ),
+  },
+  {
     to: '/alerts',
     labelKey: 'nav.alerts',
     permission: 'alerts:read',

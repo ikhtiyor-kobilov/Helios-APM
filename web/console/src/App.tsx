@@ -42,6 +42,7 @@ const Metrics = lazy(() => import('./routes/Metrics').then((m) => ({ default: m.
 const Profiles = lazy(() => import('./routes/Profiles').then((m) => ({ default: m.Profiles })))
 const Changes = lazy(() => import('./routes/Changes').then((m) => ({ default: m.Changes })))
 const Alerts = lazy(() => import('./routes/Alerts').then((m) => ({ default: m.Alerts })))
+const Events = lazy(() => import('./routes/Events').then((m) => ({ default: m.Events })))
 const SLOs = lazy(() => import('./routes/SLOs').then((m) => ({ default: m.SLOs })))
 const Incidents = lazy(() => import('./routes/Incidents').then((m) => ({ default: m.Incidents })))
 const IncidentDetail = lazy(() => import('./routes/IncidentDetail').then((m) => ({ default: m.IncidentDetail })))
@@ -118,6 +119,7 @@ export function App() {
               <Route path="metrics" element={<Metrics />} />
               <Route path="profiles" element={<Profiles />} />
               <Route path="changes" element={<Changes />} />
+              <Route path="events" element={<Events />} />
               <Route path="alerts" element={<Alerts />} />
               <Route path="slos" element={<SLOs />} />
               <Route path="incidents" element={<Incidents />} />

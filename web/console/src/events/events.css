@@ -1,0 +1,269 @@
+/* --- the event stream ------------------------------------------------------ */
+
+.events-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--sp-5);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.events-types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.events-chip {
+  --mark: var(--fg-faint);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(255, 236, 214, 0.035);
+  box-shadow: 0 0 0 1px var(--line-soft) inset;
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  transition:
+    background var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease);
+}
+
+.events-chip:hover:not(:disabled) {
+  color: var(--fg);
+  background: rgba(255, 236, 214, 0.07);
+}
+
+.events-chip.is-active {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--mark) 14%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mark) 45%, transparent) inset;
+}
+
+.events-chip:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.events-chip .num {
+  color: var(--fg-faint);
+}
+
+.events-chip-mark {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--mark);
+}
+
+.type-alert {
+  --mark: var(--error);
+}
+.type-incident {
+  --mark: var(--crit);
+}
+.type-anomaly {
+  --mark: var(--warn);
+}
+.type-deploy {
+  --mark: var(--solar-500);
+}
+.type-change {
+  --mark: var(--plasma-500);
+}
+
+/* The density strip: sixty columns across the window, each a stack of its
+   levels, drawn from the bottom. */
+.events-density {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: 2px;
+  height: 56px;
+  padding: var(--sp-4) var(--sp-5) var(--sp-2);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.events-bin {
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  border-radius: 2px;
+  background: rgba(255, 236, 214, 0.025);
+}
+
+.events-bin-stack {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  border-radius: 2px;
+  overflow: hidden;
+  transform-origin: bottom;
+  animation: bin-grow var(--dur-slow) var(--ease-out) both;
+}
+
+@keyframes bin-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+.events-bin-stack > span {
+  min-height: 2px;
+}
+
+.lvl-critical > .events-marker,
+.events-bin-stack .lvl-critical {
+  background: var(--crit);
+}
+.lvl-warning > .events-marker,
+.events-bin-stack .lvl-warning {
+  background: var(--warn);
+}
+.lvl-info > .events-marker,
+.events-bin-stack .lvl-info {
+  background: var(--plasma-500);
+}
+
+/* The timeline: a time column, a rail of markers, and the event. */
+.events-timeline {
+  list-style: none;
+  margin: 0;
+  padding: var(--sp-2) 0 var(--sp-4);
+}
+
+.events-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 76px 18px 96px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0 var(--sp-3);
+  padding: 9px var(--sp-5);
+  transition: background var(--dur-fast) var(--ease);
+  animation: rise-in var(--dur) var(--ease-out) both;
+}
+
+.events-row:hover {
+  background: linear-gradient(90deg, rgba(255, 236, 214, 0.035), transparent 70%);
+}
+
+/* The rail running through the markers. */
+.events-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--sp-5) + 76px + var(--sp-3) + 8px);
+  width: 2px;
+  background: var(--line-soft);
+}
+
+.events-day {
+  grid-column: 1 / -1;
+  margin: var(--sp-3) 0 var(--sp-2);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--fg-faint);
+}
+
+.events-time {
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+  padding-top: 1px;
+}
+
+.events-marker {
+  position: relative;
+  z-index: 1;
+  width: 10px;
+  height: 10px;
+  margin: 5px 0 0 4px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--bg-panel), 0 0 12px 1px color-mix(in srgb, var(--mark) 60%, transparent);
+}
+
+.lvl-critical > .events-marker {
+  animation: dot-pulse 1.8s var(--ease) infinite;
+  --dot: var(--crit);
+}
+
+.events-type {
+  justify-self: start;
+  padding: 1px 8px;
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--mark);
+  background: color-mix(in srgb, var(--mark) 12%, transparent);
+  white-space: nowrap;
+}
+
+.events-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.events-title {
+  color: var(--fg);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.events-detail {
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.events-service {
+  padding: 1px 8px;
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--fg-muted);
+  box-shadow: 0 0 0 1px var(--line) inset;
+  transition: color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+
+.events-service:hover {
+  color: var(--fg);
+  box-shadow: 0 0 0 1px var(--line-strong) inset;
+}
+
+.events-missing {
+  margin: 0;
+  padding: var(--sp-3) var(--sp-5) var(--sp-4);
+  border-top: 1px solid var(--line-soft);
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 700px) {
+  .events-row {
+    grid-template-columns: 56px 18px minmax(0, 1fr);
+  }
+
+  .events-row::before {
+    left: calc(var(--sp-5) + 56px + var(--sp-3) + 8px);
+  }
+
+  .events-type,
+  .events-service {
+    display: none;
+  }
+}

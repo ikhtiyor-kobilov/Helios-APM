@@ -7,6 +7,7 @@ import type { ChangeEvent, ServicesResponse, Health } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import type { Resource } from '../hooks/useResource'
 import { useEventStream } from '../hooks/useEventStream'
+import { useT } from '../i18n/I18nProvider'
 import type { StreamState } from '../hooks/useEventStream'
 import {
   DEFAULT_REFRESH_ID,
@@ -67,7 +68,12 @@ const QueryContext = createContext<QueryContextValue | null>(null)
 export function QueryProvider({ children }: { children: ReactNode }) {
   const [params, setParams] = useSearchParams()
 
-  const range = rangeById(params.get('range'))
+  const t = useT()
+  const preset = rangeById(params.get('range'))
+  // The preset's label is English; every page prints it, so it is translated
+  // once here rather than at each of them. Memoised on the preset, so the
+  // context value stays the same object while the window does.
+  const range = useMemo(() => ({ ...preset, label: t(`range.${preset.id}`) }), [preset, t])
   const env = params.get('env') ?? ''
   const refresh = refreshById(params.get('refresh') ?? DEFAULT_REFRESH_ID)
 
