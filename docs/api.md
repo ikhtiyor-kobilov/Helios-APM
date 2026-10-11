@@ -201,12 +201,57 @@ counts ingest outcomes: a service appears within a flush of its first span, log
 record or metric point, keyed by the name and the environment its resource
 declared — a resource that declares no `deployment.environment` lands in
 `production`, which is what a reference without one has always meant here. Only
-`first_seen_at` and `last_seen_at` are written by discovery, so an operator's
-description of a service survives every later sighting.
+`first_seen_at`, `last_seen_at` and `namespace` are written by discovery, so an
+operator's description of a service survives every later sighting.
+
+`namespace` is the resource's `service.namespace`, the last non-empty one
+reported — host metrics and logs often carry none while the traces do.
+`application` is an operator's override of it, set with `PUT`; an empty string
+clears the override and the service follows its namespace again. An application
+name is at most 64 characters, with no slashes and no surrounding spaces.
 
 `?include_retired=1` adds the services somebody has taken out of the console.
 Without it they are left out, which is what every screen but the registry
 itself wants.
+
+### `GET /api/v1/applications` — `telemetry:read`
+
+Services grouped into applications: by `application` where an operator set
+one, by `service.namespace` otherwise. Retired services are left out, and
+services in no application are listed under `unassigned` rather than hidden.
+
+```json
+{
+  "applications": [
+    {
+      "name": "shop",
+      "services": ["cart", "checkout"],
+      "calls": 1000, "errors": 150, "error_rate": 0.15, "calls_per_sec": 0.28,
+      "transactions": { "critical": 1, "warning": 0, "normal": 3, "unknown": 0 },
+      "status": { "level": "critical", "reasons": [ … ] }
+    }
+  ],
+  "unassigned": ["cron"]
+}
+```
+
+The load and failures are summed over the services' own server spans. There is
+no application latency: a percentile averaged across a cache and a report
+describes neither, and the transactions carry real ones. The verdict is the
+worse of the application's worst business transaction — a transaction belongs
+to the application of its entry service — and its own summed error rate graded
+by the transaction error rule, so an application whose traffic is not traced
+end to end is still judged. Worst first, then busiest.
+
+### `GET /api/v1/applications/{name}` — `telemetry:read`
+
+One application, with `tiers` (its services' rollups), `business_transactions`
+(worst first) and its part of the service map as `nodes` and `edges`: every
+edge with one of its services at either end. A node that is not one of its
+`services` is a neighbour — a database, or another application's service.
+
+Both reads are scoped: a service the caller may not see is not counted in, or
+named by, any application.
 
 ### `DELETE /api/v1/registry/{name}` — `services:write`
 

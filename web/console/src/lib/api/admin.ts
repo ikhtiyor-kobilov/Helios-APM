@@ -126,6 +126,10 @@ export interface RegistryEntry {
    *  included — which is what lets the registry show "retired, and still
    *  sending" rather than pretending the service stopped. */
   retired_at?: string
+  /** The service.namespace telemetry last reported. */
+  namespace?: string
+  /** An operator's override of the namespace. Empty falls back to it. */
+  application?: string
 }
 
 export interface PurgeResult {
@@ -288,7 +292,7 @@ function envQuery(environment?: string): string {
 
 export function updateRegistryEntry(
   service: string,
-  patch: Partial<Pick<RegistryEntry, 'display_name' | 'team' | 'tier' | 'repository_url' | 'runbook_url'>> & {
+  patch: Partial<Pick<RegistryEntry, 'display_name' | 'team' | 'tier' | 'repository_url' | 'runbook_url' | 'application'>> & {
     environment?: string
   },
 ): Promise<RegistryEntry> {

@@ -207,7 +207,8 @@ func consumeLogs(c LogConsumer, cnt *counters, req *collogsv1.ExportLogsServiceR
 	cnt.accepted.Add(uint64(len(records)))
 	result.accepted = len(records)
 	result.services = servicesOf(records, func(r model.LogRecord) ServiceRef {
-		return ServiceRef{Name: r.ServiceName, Environment: r.DeploymentEnv}
+		return ServiceRef{Name: r.ServiceName, Environment: r.DeploymentEnv,
+			Namespace: r.ResourceAttributes[NamespaceAttribute]}
 	})
 	return result, nil
 }
@@ -233,7 +234,8 @@ func consumeMetrics(c MetricConsumer, cnt *counters, req *colmetricsv1.ExportMet
 	cnt.accepted.Add(uint64(len(points)))
 	result.accepted = len(points)
 	result.services = servicesOf(points, func(p model.MetricPoint) ServiceRef {
-		return ServiceRef{Name: p.ServiceName, Environment: p.DeploymentEnv}
+		return ServiceRef{Name: p.ServiceName, Environment: p.DeploymentEnv,
+			Namespace: p.ResourceAttributes[NamespaceAttribute]}
 	})
 	return result, nil
 }

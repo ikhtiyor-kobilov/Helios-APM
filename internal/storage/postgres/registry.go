@@ -17,7 +17,7 @@ import (
 // API owns the rest, and neither writes the other's.
 
 const registryColumns = `id, service_name, deployment_env, display_name, team, tier,
-	repository_url, runbook_url, first_seen_at, last_seen_at, retired_at`
+	repository_url, runbook_url, first_seen_at, last_seen_at, retired_at, namespace, application`
 
 // RegistryStore reads and writes service_registry.
 type RegistryStore struct {
@@ -79,7 +79,7 @@ FROM service_registry WHERE service_name = $1 AND deployment_env = $2`, ref.Name
 // defaults — for a service discovered before migration 013 as well as for one
 // discovered a second ago, which is deliberate: an instance upgrading into
 // automatic protection should get it for the services it already has.
-func (s *RegistryStore) ObserveService(ctx context.Context, service, environment string, at time.Time) (bool, error) {
+func (s *RegistryStore) ObserveService(ctx context.Context, service, environment, namespace string, at time.Time) (bool, error) {
 	ref := auth.ServiceRef{Name: service, Environment: environment}.Normalized()
 	if ref.Name == "" {
 		return false, nil
@@ -95,12 +95,15 @@ func (s *RegistryStore) ObserveService(ctx context.Context, service, environment
 	// and still sending" instead of quietly disagreeing with itself.
 	var needsDefaults bool
 	if err := s.client.Pool.QueryRow(ctx, `
-INSERT INTO service_registry (service_name, deployment_env, first_seen_at, last_seen_at)
-VALUES ($1, $2, $3, $3)
+INSERT INTO service_registry (service_name, deployment_env, first_seen_at, last_seen_at, namespace)
+VALUES ($1, $2, $3, $3, $4)
 ON CONFLICT (service_name, deployment_env) DO UPDATE SET
-	last_seen_at = greatest(service_registry.last_seen_at, excluded.last_seen_at)
+	last_seen_at = greatest(service_registry.last_seen_at, excluded.last_seen_at),
+	-- A sighting with no namespace says nothing about it: host metrics and
+	-- logs often arrive without one while the traces carry it.
+	namespace = CASE WHEN excluded.namespace <> '' THEN excluded.namespace ELSE service_registry.namespace END
 RETURNING provisioned_at IS NULL`,
-		ref.Name, ref.Environment, at).Scan(&needsDefaults); err != nil {
+		ref.Name, ref.Environment, at, namespace).Scan(&needsDefaults); err != nil {
 		return false, fmt.Errorf("observe service %s: %w", ref.Name, err)
 	}
 	return needsDefaults, nil
@@ -119,20 +122,26 @@ func (s *RegistryStore) UpdateRegistryEntry(ctx context.Context, service, enviro
 	if p.Tier != nil && (*p.Tier < 0 || *p.Tier > 5) {
 		return model.ServiceRegistryEntry{}, fmt.Errorf("%w: tier runs 0 to 5", model.ErrInvalid)
 	}
+	if p.Application != nil {
+		if err := model.ValidateApplicationName(*p.Application); err != nil {
+			return model.ServiceRegistryEntry{}, err
+		}
+	}
 
 	row := s.client.Pool.QueryRow(ctx, `
 INSERT INTO service_registry (service_name, deployment_env, display_name, team, tier,
-	repository_url, runbook_url)
+	repository_url, runbook_url, application)
 VALUES ($1, $2, coalesce($3, ''), coalesce($4, ''), coalesce($5, `+fmt.Sprint(model.TierUnset)+`),
-	coalesce($6, ''), coalesce($7, ''))
+	coalesce($6, ''), coalesce($7, ''), coalesce($8, ''))
 ON CONFLICT (service_name, deployment_env) DO UPDATE SET
 	display_name   = coalesce($3, service_registry.display_name),
 	team           = coalesce($4, service_registry.team),
 	tier           = coalesce($5, service_registry.tier),
 	repository_url = coalesce($6, service_registry.repository_url),
-	runbook_url    = coalesce($7, service_registry.runbook_url)
+	runbook_url    = coalesce($7, service_registry.runbook_url),
+	application    = coalesce($8, service_registry.application)
 RETURNING `+registryColumns,
-		ref.Name, ref.Environment, p.DisplayName, p.Team, p.Tier, p.RepositoryURL, p.RunbookURL)
+		ref.Name, ref.Environment, p.DisplayName, p.Team, p.Tier, p.RepositoryURL, p.RunbookURL, p.Application)
 
 	return scanRegistryEntry(row)
 }
@@ -245,7 +254,7 @@ func (s *RegistryStore) RetiredServices(ctx context.Context, environment string)
 func scanRegistryEntry(row scanner) (model.ServiceRegistryEntry, error) {
 	var e model.ServiceRegistryEntry
 	err := row.Scan(&e.ID, &e.Service, &e.Environment, &e.DisplayName, &e.Team, &e.Tier,
-		&e.RepositoryURL, &e.RunbookURL, &e.FirstSeenAt, &e.LastSeenAt, &e.RetiredAt)
+		&e.RepositoryURL, &e.RunbookURL, &e.FirstSeenAt, &e.LastSeenAt, &e.RetiredAt, &e.Namespace, &e.Application)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return model.ServiceRegistryEntry{}, model.ErrNotFound

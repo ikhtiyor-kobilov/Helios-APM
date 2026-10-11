@@ -1,6 +1,11 @@
 package model
 
-import "time"
+import (
+	"fmt"
+	"strings"
+	"time"
+	"unicode"
+)
 
 // The control plane's human side: what an operator knows about a service that
 // telemetry cannot tell them, and the handful of settings that would otherwise
@@ -33,6 +38,42 @@ type ServiceRegistryEntry struct {
 	// carries on moving if the service is still sending. That pairing — retired
 	// but still talking — is the one the console has to show rather than hide.
 	RetiredAt *time.Time `json:"retired_at,omitempty"`
+
+	// Namespace is the service.namespace telemetry last reported, and
+	// Application an operator's override of it. The application a service is
+	// filed under is the override where there is one — see AppName.
+	Namespace   string `json:"namespace"`
+	Application string `json:"application"`
+}
+
+// AppName is the application this service belongs to: the operator's word if
+// they gave one, what telemetry said otherwise, and empty when neither did.
+func (e ServiceRegistryEntry) AppName() string {
+	if e.Application != "" {
+		return e.Application
+	}
+	return e.Namespace
+}
+
+// maxApplicationName bounds a name typed into a form. Long enough for any real
+// product name, short enough that a card can print it.
+const maxApplicationName = 64
+
+// ValidateApplicationName refuses a name the console could not route to or
+// print. Empty is allowed: it clears the override.
+func ValidateApplicationName(name string) error {
+	if len(name) > maxApplicationName {
+		return fmt.Errorf("%w: an application name is at most %d characters", ErrInvalid, maxApplicationName)
+	}
+	if strings.TrimSpace(name) != name {
+		return fmt.Errorf("%w: an application name has no leading or trailing spaces", ErrInvalid)
+	}
+	for _, r := range name {
+		if r == '/' || unicode.IsControl(r) {
+			return fmt.Errorf("%w: an application name has no slashes or control characters", ErrInvalid)
+		}
+	}
+	return nil
 }
 
 // RegistryPatch edits the human half. Nil fields are left alone, so a form that
@@ -43,6 +84,7 @@ type RegistryPatch struct {
 	Tier          *int
 	RepositoryURL *string
 	RunbookURL    *string
+	Application   *string
 }
 
 // TierUnset is the tier a row gets before anyone has classified it. Tiers run

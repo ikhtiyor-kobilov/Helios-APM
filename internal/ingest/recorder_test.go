@@ -146,11 +146,13 @@ func TestRecorderFlushesOnClose(t *testing.T) {
 type fakeRegistry struct {
 	mu   sync.Mutex
 	seen []string
+	// namespaces is what each service was observed under.
+	namespaces map[string]string
 	// needs names the services the registry reports as not yet provisioned.
 	needs map[string]bool
 }
 
-func (f *fakeRegistry) ObserveService(_ context.Context, service, environment string, at time.Time) (bool, error) {
+func (f *fakeRegistry) ObserveService(_ context.Context, service, environment, namespace string, at time.Time) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if at.IsZero() {
@@ -158,6 +160,10 @@ func (f *fakeRegistry) ObserveService(_ context.Context, service, environment st
 	}
 	key := service + "/" + environment
 	f.seen = append(f.seen, key)
+	if f.namespaces == nil {
+		f.namespaces = map[string]string{}
+	}
+	f.namespaces[key] = namespace
 	return f.needs[key], nil
 }
 
@@ -330,5 +336,32 @@ func TestRecorderProvisionsOnlyWhatSentSpans(t *testing.T) {
 	}
 	if got := provisioner.all(); len(got) != 1 || got[0] != "checkout/production" {
 		t.Errorf("provisioned %v, want [checkout/production] once it sent a span", got)
+	}
+}
+
+// A service's traces carry service.namespace and its host metrics usually do
+// not. Both are one sighting of one service, filed under the namespace the
+// traces gave, whichever arrived first.
+func TestRecorderKeepsTheNamespaceOneSignalCarried(t *testing.T) {
+	registry := &fakeRegistry{}
+	r := ingest.NewRecorder(ingest.RecorderOptions{
+		Sink:          &fakeSink{},
+		Registry:      registry,
+		Logger:        slog.New(slog.NewTextHandler(io.Discard, nil)),
+		FlushInterval: time.Hour,
+	})
+	t.Cleanup(func() { _ = r.Close(context.Background()) })
+
+	r.IngestAccepted("k", otlp.SignalTraces, []otlp.ServiceRef{{Name: "checkout", Environment: "production", Namespace: "shop"}}, 1)
+	r.IngestAccepted("k", otlp.SignalMetrics, []otlp.ServiceRef{{Name: "checkout", Environment: "production"}}, 1)
+
+	if err := r.Flush(context.Background()); err != nil {
+		t.Fatalf("Flush: %v", err)
+	}
+	if len(registry.seen) != 1 {
+		t.Fatalf("seen = %v, want one sighting", registry.seen)
+	}
+	if got := registry.namespaces["checkout/production"]; got != "shop" {
+		t.Errorf("namespace = %q, want shop", got)
 	}
 }

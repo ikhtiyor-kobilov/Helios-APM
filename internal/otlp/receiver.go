@@ -73,7 +73,14 @@ const (
 type ServiceRef struct {
 	Name        string
 	Environment string
+	// Namespace is the resource's service.namespace: the application a service
+	// belongs to, in OpenTelemetry's own vocabulary. Empty when the SDK did not
+	// set one, which is most of them.
+	Namespace string
 }
+
+// NamespaceAttribute is the resource attribute an application is read from.
+const NamespaceAttribute = "service.namespace"
 
 // keyPrefixContextKey carries the public half of the API key that a request
 // authenticated with, from the guard that checked it to the handler that
@@ -204,7 +211,8 @@ func servicesIn(spans []model.Span) []ServiceRef {
 		if span.ServiceName == "" {
 			continue
 		}
-		ref := ServiceRef{Name: span.ServiceName, Environment: span.DeploymentEnv}
+		ref := ServiceRef{Name: span.ServiceName, Environment: span.DeploymentEnv,
+			Namespace: span.ResourceAttributes[NamespaceAttribute]}
 		if _, ok := seen[ref]; ok {
 			continue
 		}

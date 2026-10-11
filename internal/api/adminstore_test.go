@@ -57,6 +57,11 @@ func (m *memoryRegistry) UpdateRegistryEntry(_ context.Context, service, environ
 	if p.Tier != nil && (*p.Tier < 0 || *p.Tier > 5) {
 		return model.ServiceRegistryEntry{}, model.ErrInvalid
 	}
+	if p.Application != nil {
+		if err := model.ValidateApplicationName(*p.Application); err != nil {
+			return model.ServiceRegistryEntry{}, err
+		}
+	}
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -85,6 +90,9 @@ func (m *memoryRegistry) UpdateRegistryEntry(_ context.Context, service, environ
 	}
 	if p.RunbookURL != nil {
 		e.RunbookURL = *p.RunbookURL
+	}
+	if p.Application != nil {
+		e.Application = *p.Application
 	}
 	m.entries[key] = e
 	return e, nil
