@@ -102,6 +102,15 @@ func decodeResource(attrs []*commonv1.KeyValue) resource {
 	return res
 }
 
+// decodeSpan converts one span.
+//
+// One correction is made to what the SDK said. Next.js opens a server span for
+// every pass it makes over a request, each the root of its own trace, and a
+// pass that hands the request on to the next ends its span with
+// next.bubble=true. That span answered nothing, but as a server span it would
+// be counted as a call to the service and listed as a transaction of its own:
+// one health check became two calls and two transactions. It is kept, as an
+// internal span, so the time the pass took is still in the trace.
 func decodeSpan(s *tracev1.Span, res resource, scopeName, scopeVersion string) (model.Span, bool) {
 	if s == nil || len(s.TraceId) != 16 || len(s.SpanId) != 8 {
 		return model.Span{}, false
@@ -145,6 +154,10 @@ func decodeSpan(s *tracev1.Span, res resource, scopeName, scopeVersion string) (
 
 	span.Events = decodeEvents(s.Events)
 	span.Links = decodeLinks(s.Links)
+
+	if span.Kind == model.KindServer && span.Attributes["next.bubble"] == "true" {
+		span.Kind = model.KindInternal
+	}
 
 	return span, true
 }

@@ -116,3 +116,48 @@ func TestQueries_ATransactionHasASeriesAFlowAndItsFailures(t *testing.T) {
 		t.Errorf("level = %s, want unknown on three calls", one[0].Status.Level)
 	}
 }
+
+// Next.js makes three parentless spans for one request: the server span that
+// answered it, middleware as an internal span in a trace of its own, and a
+// server span for a pass that handed the request on (next.bubble). Only the
+// first is a transaction; the rollup used to list all three.
+func TestQueries_OnlyAnEntryPointIsATransaction(t *testing.T) {
+	client := connect(t)
+	service := uniqueService(t)
+	cleanupRollups(t, client, service)
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		_ = client.Conn.Exec(ctx, fmt.Sprintf("ALTER TABLE %s.transactions_1m DELETE WHERE service = ?", client.Database), service)
+	})
+
+	at := bucketStart()
+	served := serverSpanAt(service, at, uniqueTraceID(t), 1, 15_000_000, model.StatusOK)
+	served.Name = "GET /api/health"
+
+	middleware := serverSpanAt(service, at, uniqueTraceID(t), 1, 300_000, model.StatusOK)
+	middleware.Kind, middleware.Name = model.KindInternal, "middleware GET"
+
+	// Stored the way the collector stored it before it learned to demote one.
+	bubbled := serverSpanAt(service, at, uniqueTraceID(t), 1, 2_000_000, model.StatusOK)
+	bubbled.Name = "GET"
+	bubbled.Attributes = map[string]string{"next.bubble": "true"}
+
+	writeSpans(t, client, []model.Span{served, middleware, bubbled})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	got, err := chstore.NewQueries(client).Transactions(ctx, model.TransactionFilter{
+		Range: testRange(at), Service: service, Environment: "itest",
+	})
+	if err != nil {
+		t.Fatalf("Transactions: %v", err)
+	}
+	if len(got) != 1 || got[0].Name != "GET /api/health" || got[0].Calls != 1 {
+		names := make([]string, 0, len(got))
+		for _, tx := range got {
+			names = append(names, fmt.Sprintf("%s (%d)", tx.Name, tx.Calls))
+		}
+		t.Errorf("transactions = %v, want only GET /api/health with 1 call", names)
+	}
+}
