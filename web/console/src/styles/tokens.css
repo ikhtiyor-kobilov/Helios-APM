@@ -3,9 +3,9 @@
  *
  * "Solar observatory": the console is an instrument in a dark dome. Dark only,
  * deliberately — it is stared at during incidents, in rooms where every other
- * pane is dark. The surfaces are graphite with a faint warmth, the way a
- * telescope's housing reads under red light, so the one accent — the corona
- * orange the product is named for — reads as light rather than as paint.
+ * pane is dark. The surfaces are a deep midnight navy, the night sky the
+ * instrument looks into, so the one accent — a violet star — reads as light
+ * rather than as paint, and the cyan beside it reads as a second, cooler one.
  *
  * Status hues are never the accent and never each other's neighbours: an error
  * must be told from a warning at a glance and at a distance. Every text colour
@@ -20,33 +20,35 @@
   color-scheme: dark;
 
   /* --- surfaces, by elevation ------------------------------------------- */
-  --bg-void: #080706;
-  --bg-base: #0c0b09;
-  --bg-panel: #14120f;
-  --bg-raised: #1b1915;
-  --bg-hover: #23201b;
-  --bg-active: #2b2721;
+  --bg-void: #070814;
+  --bg-base: #0b0d1a;
+  --bg-panel: #11132a;
+  --bg-raised: #171a37;
+  --bg-hover: #1f2345;
+  --bg-active: #282c54;
 
   /* Translucent, so a line drawn over the backdrop's glow or a raised panel
      takes the colour of what it divides instead of cutting a grey stripe. */
-  --line: rgba(255, 236, 214, 0.085);
-  --line-soft: rgba(255, 236, 214, 0.05);
-  --line-strong: rgba(255, 236, 214, 0.15);
+  --line: rgba(214, 222, 255, 0.085);
+  --line-soft: rgba(214, 222, 255, 0.05);
+  --line-strong: rgba(214, 222, 255, 0.15);
   /* Only the scrollbar thumb's hover uses this, and only because a thumb that
      does not lift on hover reads as a decoration rather than a handle. */
-  --line-bright: rgba(255, 236, 214, 0.26);
+  --line-bright: rgba(214, 222, 255, 0.26);
 
   /* --- text ------------------------------------------------------------- */
-  --fg: #f3eee6;
-  --fg-muted: #b3a99b;
-  --fg-faint: #8a8073;
+  --fg: #eceefe;
+  --fg-muted: #aeb2d6;
+  --fg-faint: #8a90bd;
 
-  /* --- solar accent: the corona ---------------------------------------- */
-  --solar-100: #ffe4d1;
-  --solar-300: #ffbe8f;
-  --solar-500: #ec8f55;
-  --solar-700: #9b4f22;
-  --solar-glow: rgba(236, 143, 85, 0.16);
+  /* --- accent: the violet star ----------------------------------------- */
+  --solar-100: #ece8ff;
+  --solar-300: #c4b8ff;
+  --solar-500: #8b7cf6;
+  --solar-700: #4a3aa6;
+  --solar-glow: rgba(139, 124, 246, 0.18);
+  /* Text on a filled accent: the primary button. */
+  --on-accent: #0e0a2a;
 
   /* --- the rest of the sky ----------------------------------------------
      The mark beside the wordmark follows the reader's own clock, so it needs
@@ -55,33 +57,33 @@
      logo's alone — nothing else on a status screen may be this colour, or an
      operator would start reading the time of day as a severity. */
   --sky-dawn: #ffc29e;
-  --sky-dusk: #ff8f66;
+  --sky-dusk: #c084fc;
   --lunar-300: #cfd8f6;
   --lunar-500: #a9b6ec;
   --lunar-glow: rgba(169, 182, 236, 0.18);
 
   /* --- secondary, for selection, links and the first chart series ------
-     A cool cyan against the warm surfaces: the one colour on the screen that
+     A bright cyan against the violet accent: the one colour on the screen that
      is plainly not the accent and not a status. */
-  --plasma-300: #93dde8;
-  --plasma-500: #57c6d8;
-  --plasma-glow: rgba(87, 198, 216, 0.16);
+  --plasma-300: #a6e4fa;
+  --plasma-500: #5ec8f2;
+  --plasma-glow: rgba(94, 200, 242, 0.16);
 
   /* --- the fourth service hue ------------------------------------------- */
   --hue-4: #e486c4;
 
   /* --- status ----------------------------------------------------------- */
-  --ok: #5fd39a;
-  --warn: #f0c454;
-  --error: #f47a86;
+  --ok: #4fd1a1;
+  --warn: #f2c14e;
+  --error: #f2667a;
   --crit: #ef5266;
-  --idle: #857f77;
+  --idle: #7d82a6;
 
-  --ok-glow: rgba(95, 211, 154, 0.14);
-  --warn-glow: rgba(240, 196, 84, 0.14);
-  --error-glow: rgba(244, 122, 134, 0.14);
+  --ok-glow: rgba(79, 209, 161, 0.14);
+  --warn-glow: rgba(242, 193, 78, 0.14);
+  --error-glow: rgba(242, 102, 122, 0.14);
   --crit-glow: rgba(239, 82, 102, 0.2);
-  --idle-glow: rgba(133, 127, 119, 0.14);
+  --idle-glow: rgba(125, 130, 166, 0.14);
 
   /* --- geometry ---------------------------------------------------------
      Radii grow with the size of the thing: a chip is tight, a panel is soft,
@@ -110,13 +112,13 @@
 
   /* One light source, above and slightly behind the reader: every panel has
      a lit top edge and a shadow that falls straight down, tinted with the
-     surface's own warmth rather than a neutral black. */
-  --shadow-panel: 0 1px 0 rgba(255, 240, 222, 0.05) inset,
+     surface's own blue rather than a neutral black. */
+  --shadow-panel: 0 1px 0 rgba(222, 228, 255, 0.05) inset,
     0 0 0 1px var(--line),
-    0 22px 44px -30px rgba(6, 3, 0, 0.95);
-  --shadow-pop: 0 24px 60px -20px rgba(6, 3, 0, 0.9),
+    0 22px 44px -30px rgba(2, 3, 14, 0.95);
+  --shadow-pop: 0 24px 60px -20px rgba(2, 3, 14, 0.9),
     0 0 0 1px var(--line-strong),
-    0 1px 0 rgba(255, 240, 222, 0.06) inset;
+    0 1px 0 rgba(222, 228, 255, 0.06) inset;
   --shadow-glow: 0 0 0 1px color-mix(in srgb, var(--solar-500) 40%, transparent),
     0 10px 40px -12px color-mix(in srgb, var(--solar-500) 45%, transparent);
 

@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 /*
  * The light behind the console.
  *
- * A slow corona of warm plasma in the upper corner and a dusting of far
+ * A slow corona of violet plasma in the upper corner and a dusting of far
  * stars, drawn by one fragment shader on a full-screen triangle behind
  * everything. It is atmosphere, not information, so it is held to rules that
  * keep it from costing the information anything:
@@ -69,21 +69,21 @@ void main() {
   float flame = fbm(d * 2.4 + warp * 1.7 + vec2(t * 1.3, -t));
   float corona = exp(-r * 2.5) * (0.45 + 1.1 * flame * flame);
 
-  vec3 ember = vec3(0.925, 0.561, 0.333);
-  vec3 deep = vec3(0.42, 0.16, 0.06);
+  vec3 ember = vec3(0.545, 0.486, 0.965);
+  vec3 deep = vec3(0.16, 0.10, 0.42);
   vec3 col = mix(deep, ember, smoothstep(0.2, 0.85, flame)) * corona * 0.55;
 
   // A faint cool counter-glow low on the left, so the field has depth rather
   // than a single hot corner.
   float cool = exp(-length(p - vec2(-0.1, -0.15)) * 2.2) * 0.07;
-  col += vec3(0.34, 0.78, 0.85) * cool * (0.6 + 0.4 * fbm(p * 2.0 - t));
+  col += vec3(0.37, 0.78, 0.95) * cool * (0.6 + 0.4 * fbm(p * 2.0 - t));
 
   // Far stars: sparse single points, still, a few of them twinkling. One
   // buffer pixel each, which the upscale softens into a dot rather than a
   // square.
   float s = hash(floor(gl_FragCoord.xy));
   float star = step(0.9988, s) * (0.3 + 0.7 * (0.5 + 0.5 * sin(u_time * (0.3 + s * 1.7) + s * 50.0)));
-  col += vec3(1.0, 0.94, 0.88) * star * 0.22 * (1.0 - min(corona * 2.0, 1.0));
+  col += vec3(0.88, 0.91, 1.0) * star * 0.22 * (1.0 - min(corona * 2.0, 1.0));
 
   gl_FragColor = vec4(col, 1.0);
 }
