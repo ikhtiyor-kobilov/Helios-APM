@@ -21,6 +21,9 @@ var now = time.Date(2026, 8, 30, 12, 0, 0, 0, time.UTC)
 // fakeStore records what the handlers asked for and returns what a test told
 // it to. Handlers are HTTP logic; they are tested without a database.
 type fakeStore struct {
+	requestFilter     model.RequestFilter
+	requestSummary    model.RequestSummary
+	requests          []model.RequestSample
 	serviceFilter     model.ServiceFilter
 	topologyFilter    model.TopologyFilter
 	traceFilter       model.TraceFilter
@@ -122,6 +125,16 @@ func (f *fakeStore) Backends(_ context.Context, filter model.BackendFilter) ([]m
 func (f *fakeStore) BackendDetail(_ context.Context, filter model.BackendFilter) (model.BackendDetail, error) {
 	f.backendFilter = filter
 	return f.backendDetail, f.err
+}
+
+func (f *fakeStore) RequestSummary(_ context.Context, filter model.RequestFilter) (model.RequestSummary, error) {
+	f.requestFilter = filter
+	return f.requestSummary, f.err
+}
+
+func (f *fakeStore) Requests(_ context.Context, filter model.RequestFilter) ([]model.RequestSample, error) {
+	f.requestFilter = filter
+	return f.requests, f.err
 }
 
 func (f *fakeStore) Releases(_ context.Context, filter model.ReleaseFilter) ([]model.Release, error) {

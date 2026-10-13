@@ -47,6 +47,8 @@ type Store interface {
 	Backends(ctx context.Context, f model.BackendFilter) ([]model.Backend, error)
 	BackendDetail(ctx context.Context, f model.BackendFilter) (model.BackendDetail, error)
 	Releases(ctx context.Context, f model.ReleaseFilter) ([]model.Release, error)
+	RequestSummary(ctx context.Context, f model.RequestFilter) (model.RequestSummary, error)
+	Requests(ctx context.Context, f model.RequestFilter) ([]model.RequestSample, error)
 }
 
 // Analyzer answers "why" for one symptom. It is an interface here for the same
@@ -537,6 +539,8 @@ func (s *Server) routes() http.Handler {
 	s.route(mux, http.MethodGet, "/api/v1/transactions/detail", auth.PermTelemetryRead, s.handleTransactionDetail)
 	s.route(mux, http.MethodGet, "/api/v1/transactions/series", auth.PermTelemetryRead, s.handleTransactionSeries)
 	s.route(mux, http.MethodGet, "/api/v1/errors", auth.PermTelemetryRead, s.handleErrors)
+	s.route(mux, http.MethodGet, "/api/v1/requests", auth.PermTelemetryRead, s.handleRequests)
+	s.route(mux, http.MethodGet, "/api/v1/requests/summary", auth.PermTelemetryRead, s.handleRequestSummary)
 	s.route(mux, http.MethodGet, "/api/v1/services/{name}/instances", auth.PermTelemetryRead, s.handleServiceInstances)
 	s.route(mux, http.MethodGet, "/api/v1/services/{name}/releases", auth.PermTelemetryRead, s.handleServiceReleases)
 	s.route(mux, http.MethodGet, "/api/v1/backends", auth.PermTelemetryRead, s.handleBackends)

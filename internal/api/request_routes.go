@@ -1,0 +1,111 @@
+package api
+
+import (
+	"net/http"
+	"strings"
+
+	"github.com/helios-io/helios/internal/model"
+)
+
+// handleRequestSummary breaks a window's requests down into the grades an
+// operator acts on — normal, slow, very slow, stalled, failed — and the HTTP
+// classes and swallowed exceptions beside them, with a series for the chart
+// and the problems behind the bad counts.
+//
+// It is what the map's side panel and the charts on the overview read, so one
+// read answers "how many", "since when" and "which ones" for the same window.
+func (s *Server) handleRequestSummary(w http.ResponseWriter, r *http.Request) error {
+	f, err := s.requestFilter(r)
+	if err != nil {
+		return err
+	}
+	if r.URL.Query().Get("step") != "" {
+		step, err := parseStep(r.URL.Query())
+		if err != nil {
+			return err
+		}
+		if err := checkBuckets(f.Range, step); err != nil {
+			return err
+		}
+		f.Step = step
+	}
+
+	summary, err := s.store.RequestSummary(r.Context(), f)
+	if err != nil {
+		return err
+	}
+	if summary.Series == nil {
+		summary.Series = []model.RequestBucket{}
+	}
+	if summary.Problems == nil {
+		summary.Problems = []model.RequestProblem{}
+	}
+	writeJSON(w, http.StatusOK, summary)
+	return nil
+}
+
+// handleRequests lists the requests of one category: the slow ones longest
+// first, everything else newest first. A click on a count, or on a bucket of a
+// chart, lands here with the bucket as the window.
+func (s *Server) handleRequests(w http.ResponseWriter, r *http.Request) error {
+	f, err := s.requestFilter(r)
+	if err != nil {
+		return err
+	}
+	category := r.URL.Query().Get("category")
+	if category != "" && !model.IsRequestCategory(category) {
+		return badRequest("category: %q is not one of %s", category, strings.Join(model.RequestCategories, ", "))
+	}
+	f.Category = category
+	limit, err := parseLimit(r.URL.Query())
+	if err != nil {
+		return err
+	}
+	f.Limit = limit
+
+	requests, err := s.store.Requests(r.Context(), f)
+	if err != nil {
+		return err
+	}
+	if requests == nil {
+		requests = []model.RequestSample{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"range": f.Range, "requests": requests})
+	return nil
+}
+
+// requestFilter reads what both request endpoints share. Each named service
+// must be the caller's: one outside the scope is a 404, as it is everywhere a
+// service is named, rather than a smaller answer claiming to be the whole.
+func (s *Server) requestFilter(r *http.Request) (model.RequestFilter, error) {
+	q := r.URL.Query()
+	window, err := parseTimeRange(q, s.now())
+	if err != nil {
+		return model.RequestFilter{}, err
+	}
+
+	var services []string
+	for _, name := range strings.Split(q.Get("services"), ",") {
+		if name = strings.TrimSpace(name); name == "" {
+			continue
+		}
+		if err := requireServiceInScope(r, name); err != nil {
+			return model.RequestFilter{}, err
+		}
+		services = append(services, name)
+	}
+
+	thresholds, err := s.staticThresholds(r.Context())
+	if err != nil {
+		return model.RequestFilter{}, err
+	}
+	return model.RequestFilter{
+		Range:           window,
+		Environment:     q.Get("env"),
+		Services:        services,
+		Operation:       q.Get("operation"),
+		Entry:           q.Get("entry") == "1" || q.Get("entry") == "true",
+		AllowedServices: principal(r).AllowedServices(),
+		Thresholds:      thresholds,
+	}, nil
+}
