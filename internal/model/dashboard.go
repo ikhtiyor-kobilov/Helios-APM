@@ -38,6 +38,10 @@ const (
 	PanelHeatmap PanelKind = "heatmap"
 	// PanelIncidentCounts is how many incidents are open, by status.
 	PanelIncidentCounts PanelKind = "incident_counts"
+	// PanelRequests is requests graded one by one — normal, slow, very slow,
+	// stalled, failed, with 4xx, 5xx and suspicious beside them — from
+	// /requests/summary: the same answer the map's side panel draws.
+	PanelRequests PanelKind = "requests"
 )
 
 // panelSource describes what one kind accepts.
@@ -86,6 +90,13 @@ var panelSources = map[PanelKind]panelSource{
 	PanelIncidentCounts: {
 		optional: []string{"status", "service"},
 		charts:   []string{"stat", "table"},
+	},
+	PanelRequests: {
+		// `services` is a comma-separated list, `entry` counts trace roots
+		// only, and `measure` picks what is drawn (grades, load, response,
+		// errors) — read by the console, as RED's is.
+		optional: []string{"services", "operation", "entry", "measure"},
+		charts:   []string{"bar", "line", "area", "stat", "table"},
 	},
 }
 

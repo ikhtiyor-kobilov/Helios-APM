@@ -68,6 +68,7 @@ func TestDashboardPanel_Validate(t *testing.T) {
 		{Kind: PanelMetric, Params: map[string]string{"name": "process.cpu", "agg": "avg"}, Chart: "line", Span: 12},
 		{Kind: PanelHeatmap, Params: map[string]string{"service": "api"}, Chart: "heatmap", Span: 12},
 		{Kind: PanelIncidentCounts, Params: map[string]string{"status": "open"}, Chart: "stat", Span: 3},
+		{Kind: PanelRequests, Params: map[string]string{"services": "gateway,orders", "entry": "1", "measure": "grades"}, Chart: "bar", Span: 12},
 	}
 	for _, panel := range ok {
 		if err := panel.Validate(); err != nil {

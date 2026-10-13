@@ -8,7 +8,8 @@ import { useI18n } from '../i18n/I18nProvider'
 import { RANGE_PRESETS } from '../lib/timeRange'
 import { ErrorState, PageHeader, Panel, Spinner } from '../ui/primitives'
 import { SelectField } from '../ui/Field'
-import { FALLBACK_CHARTS } from './panels'
+import { FALLBACK_CHARTS, PARAM_CHOICES, measuresFor } from './panels'
+import { Select } from '../ui/Select'
 import './dashboard.css'
 
 /*
@@ -292,18 +293,39 @@ export function DashboardEditor() {
                         {t(`dashboard.param.${key}`)}
                         {required.includes(key) ? ' *' : ''}
                       </span>
-                      <input
-                        value={panel.params[key] ?? ''}
-                        onChange={(event) => {
-                          const params = { ...panel.params }
-                          // An empty box is an absent parameter, not an empty
-                          // filter: the API would reject `service=` as a
-                          // filter matching nothing.
-                          if (event.target.value) params[key] = event.target.value
-                          else delete params[key]
-                          editPanel(index, { params })
-                        }}
-                      />
+                      {PARAM_CHOICES[key] ? (
+                        <Select
+                          label={t(`dashboard.param.${key}`)}
+                          value={panel.params[key] ?? ''}
+                          onChange={(value) => {
+                            const params = { ...panel.params }
+                            if (value) params[key] = value
+                            else delete params[key]
+                            editPanel(index, { params })
+                          }}
+                          options={[
+                            { value: '', label: t('dashboard.choice.default') },
+                            ...(key === 'measure' ? measuresFor(panel.kind) : PARAM_CHOICES[key]!).map((value) => ({
+                              value,
+                              label: t(`dashboard.choice.${key}.${value}`),
+                            })),
+                          ]}
+                        />
+                      ) : (
+                        <input
+                          value={panel.params[key] ?? ''}
+                          placeholder={key === 'services' ? 'gateway,orders' : undefined}
+                          onChange={(event) => {
+                            const params = { ...panel.params }
+                            // An empty box is an absent parameter, not an empty
+                            // filter: the API would reject `service=` as a
+                            // filter matching nothing.
+                            if (event.target.value) params[key] = event.target.value
+                            else delete params[key]
+                            editPanel(index, { params })
+                          }}
+                        />
+                      )}
                     </label>
                   ))}
                 </div>

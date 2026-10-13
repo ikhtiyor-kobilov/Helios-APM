@@ -36,7 +36,7 @@ export function deleteSavedView(id: number): Promise<void> {
 /** A panel's source. The set is closed and defined by the API: a panel that
  *  cannot be expressed as an endpoint that already exists does not go in, so
  *  there is no query language and no second charting path. */
-export type PanelKind = 'red' | 'slo_burndown' | 'log_patterns' | 'metric' | 'heatmap' | 'incident_counts'
+export type PanelKind = 'red' | 'slo_burndown' | 'log_patterns' | 'metric' | 'heatmap' | 'incident_counts' | 'requests'
 
 export interface DashboardPanel {
   id: number
