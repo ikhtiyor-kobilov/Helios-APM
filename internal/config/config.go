@@ -307,7 +307,7 @@ func Load(lookup LookupFunc) (Config, error) {
 			Addr: l.str("HELIOS_CONSOLE_ADDR", ":8081"),
 		},
 		Profiling: ProfilingConfig{
-			Addr:         l.str("HELIOS_PPROF_ADDR", ""),
+			Addr: l.str("HELIOS_PPROF_ADDR", ""),
 			// Off by default since the console's Profiles page was removed:
 			// ten seconds of CPU profiling every minute, written to ClickHouse
 			// for a page nobody can open, is cost with no reader.
