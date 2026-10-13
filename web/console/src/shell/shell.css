@@ -30,8 +30,8 @@
   z-index: var(--z-backdrop);
   pointer-events: none;
   background:
-    radial-gradient(70% 60% at 100% 0%, rgba(139, 124, 246, 0.1), transparent 62%),
-    radial-gradient(50% 50% at 0% 100%, rgba(94, 200, 242, 0.04), transparent 70%),
+    radial-gradient(70% 60% at 100% 0%, color-mix(in srgb, var(--solar-500) 10%, transparent), transparent 62%),
+    radial-gradient(50% 50% at 0% 100%, color-mix(in srgb, var(--plasma-500) 4%, transparent), transparent 70%),
     var(--bg-base);
 }
 
@@ -52,7 +52,7 @@
   min-height: var(--shell-topbar);
   margin: 0 calc(var(--sp-5) * -1);
   padding: var(--sp-2) var(--sp-5);
-  background: rgba(11, 13, 26, 0.92);
+  background: color-mix(in srgb, var(--bg-base) 92%, transparent);
   border-bottom: 1px solid var(--line-soft);
 }
 
@@ -393,8 +393,8 @@
   padding: var(--sp-3) var(--sp-2) var(--sp-3);
   border-radius: var(--radius-xl);
   background:
-    radial-gradient(120% 40% at 0% 0%, rgba(139, 124, 246, 0.07), transparent 60%),
-    rgba(17, 19, 42, 0.72);
+    radial-gradient(120% 40% at 0% 0%, color-mix(in srgb, var(--solar-500) 7%, transparent), transparent 60%),
+    color-mix(in srgb, var(--bg-panel) 72%, transparent);
   backdrop-filter: blur(22px) saturate(1.4);
   -webkit-backdrop-filter: blur(22px) saturate(1.4);
   box-shadow: var(--shadow-panel);
@@ -504,9 +504,9 @@
 .nav-item-active {
   color: var(--fg);
   background:
-    linear-gradient(90deg, rgba(139, 124, 246, 0.16), rgba(139, 124, 246, 0.03) 70%),
+    linear-gradient(90deg, color-mix(in srgb, var(--solar-500) 16%, transparent), color-mix(in srgb, var(--solar-500) 3%, transparent) 70%),
     rgba(214, 222, 255, 0.04);
-  box-shadow: 0 0 0 1px rgba(139, 124, 246, 0.18) inset;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--solar-500) 18%, transparent) inset;
 }
 
 .nav-item-active::before {
@@ -519,7 +519,7 @@
   margin-top: -9px;
   border-radius: 0 4px 4px 0;
   background: var(--solar-500);
-  box-shadow: 0 0 12px 2px rgba(139, 124, 246, 0.55);
+  box-shadow: 0 0 12px 2px color-mix(in srgb, var(--solar-500) 55%, transparent);
   animation: rail-mark var(--dur-slow) var(--ease-spring) both;
 }
 
@@ -561,7 +561,7 @@
 
 .nav-item-active .nav-icon svg {
   color: var(--solar-300);
-  filter: drop-shadow(0 0 6px rgba(139, 124, 246, 0.45));
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--solar-500) 45%, transparent));
 }
 
 .nav-item-active .nav-icon svg rect {
