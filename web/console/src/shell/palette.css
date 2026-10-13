@@ -8,7 +8,7 @@
   display: flex;
   justify-content: center;
   padding-top: 12vh;
-  background: rgba(5, 6, 16, 0.62);
+  background: color-mix(in srgb, var(--bg-scrim) 62%, transparent);
   backdrop-filter: blur(6px);
 }
 

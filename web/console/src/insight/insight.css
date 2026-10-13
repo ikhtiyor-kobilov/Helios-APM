@@ -354,7 +354,7 @@
   z-index: var(--z-overlay);
   display: flex;
   justify-content: flex-end;
-  background: rgba(4, 5, 14, 0.5);
+  background: color-mix(in srgb, var(--bg-scrim) 50%, transparent);
 }
 
 .drawer {

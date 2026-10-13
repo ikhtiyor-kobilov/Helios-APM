@@ -3,57 +3,66 @@
  *
  * "Solar observatory": the console is an instrument in a dark dome. Dark only,
  * deliberately — it is stared at during incidents, in rooms where every other
- * pane is dark. The surfaces are a deep midnight navy, the night sky the
- * instrument looks into, so the one accent — a violet star — reads as light
- * rather than as paint, and the cyan beside it reads as a second, cooler one.
+ * pane is dark. Since 2026-10-14 the dome is the operator's own navy: three
+ * near-equal darks (#1A1A2E, #12263A, #0B2545) told apart by hue rather than
+ * by lightness — the ink-violet shell, the slate page, and the saturated deep
+ * blue of a panel, so a panel reads as a pane of sky set into the page. The
+ * one accent is the star the instrument is pointed at: the sun's gold, the
+ * complement of that blue, so it reads as light and never as a status. The
+ * cyan beside it is the second, cooler light, for selection, links and data.
  *
  * Status hues are never the accent and never each other's neighbours: an error
- * must be told from a warning at a glance and at a distance. Every text colour
- * below clears WCAG AA (4.5:1) on every surface it is used on.
+ * must be told from a warning at a glance and at a distance. The warning is a
+ * lemon yellow for that reason — a gold warning beside a gold button would ask
+ * the operator to read hue to the nearest ten degrees. Every text colour below
+ * clears WCAG AA (4.5:1) on every surface it is used on.
  *
  * The names are older than the palette. Components refer to --solar-500 and
- * --plasma-500 by role — accent, secondary — so the palette can change without
- * a sweep through two hundred stylesheets, which is how it just did.
+ * --plasma-500 by role — accent, secondary — and stylesheets mix tints from the
+ * tokens with color-mix() rather than copying them as rgba(), so a new palette
+ * is this file and nothing else.
  */
 
 :root {
   color-scheme: dark;
 
   /* --- surfaces, by elevation ------------------------------------------- */
-  --bg-void: #070814;
-  --bg-base: #0b0d1a;
-  --bg-panel: #11132a;
-  --bg-raised: #171a37;
-  --bg-hover: #1f2345;
-  --bg-active: #282c54;
+  --bg-void: #1a1a2e;
+  --bg-base: #12263a;
+  --bg-panel: #0b2545;
+  --bg-raised: #10305a;
+  --bg-hover: #163c6a;
+  --bg-active: #1d4a7d;
+  /* Under a modal: darker than anything it covers. */
+  --bg-scrim: #0a0a16;
 
-  /* Translucent, so a line drawn over the backdrop's glow or a raised panel
-     takes the colour of what it divides instead of cutting a grey stripe. */
-  --line: rgba(214, 222, 255, 0.085);
-  --line-soft: rgba(214, 222, 255, 0.05);
-  --line-strong: rgba(214, 222, 255, 0.15);
+  /* Translucent, so a line drawn over a raised panel takes the colour of
+     what it divides instead of cutting a grey stripe. */
+  --line: rgba(176, 206, 245, 0.1);
+  --line-soft: rgba(176, 206, 245, 0.06);
+  --line-strong: rgba(176, 206, 245, 0.18);
   /* Only the scrollbar thumb's hover uses this, and only because a thumb that
      does not lift on hover reads as a decoration rather than a handle. */
-  --line-bright: rgba(214, 222, 255, 0.26);
+  --line-bright: rgba(176, 206, 245, 0.3);
 
   /* --- text ------------------------------------------------------------- */
-  --fg: #eceefe;
-  --fg-muted: #aeb2d6;
-  --fg-faint: #8a90bd;
+  --fg: #ecf2fb;
+  --fg-muted: #b0c3db;
+  --fg-faint: #9aafca;
 
-  /* --- accent: the violet star ----------------------------------------- */
-  --solar-100: #ece8ff;
-  --solar-300: #c4b8ff;
-  --solar-500: #8b7cf6;
-  --solar-700: #4a3aa6;
-  --solar-glow: rgba(139, 124, 246, 0.18);
+  /* --- accent: the sun's gold ------------------------------------------ */
+  --solar-100: #fff3d6;
+  --solar-300: #ffd47e;
+  --solar-500: #f4b740;
+  --solar-700: #9c6914;
+  --solar-glow: rgba(244, 183, 64, 0.18);
   /* Text on a filled accent: the primary button. */
-  --on-accent: #0e0a2a;
+  --on-accent: #1b1204;
 
   /* --- the sun on the sign-in page -------------------------------------
-     A real star's colours, not the accent's. The console's violet is the
-     night sky the instrument looks into; the thing it looks at is a G-type
-     star, and a violet sun read as a lamp, not as Helios. Hottest to
+     A real star's colours. The accent is drawn from the same gold, but the
+     photosphere needs the whole ramp of a G-type star, which no button
+     does. Hottest to
      coolest: the white of a granule's centre, the gold of the face, the
      amber of the lanes, the ember of the limb. Used by the login scene and
      its still fallback only. */
@@ -77,7 +86,7 @@
   --lunar-glow: rgba(169, 182, 236, 0.18);
 
   /* --- secondary, for selection, links and the first chart series ------
-     A bright cyan against the violet accent: the one colour on the screen that
+     A bright cyan against the gold accent: the one colour on the screen that
      is plainly not the accent and not a status. */
   --plasma-300: #a6e4fa;
   --plasma-500: #5ec8f2;
@@ -88,10 +97,10 @@
 
   /* --- status ----------------------------------------------------------- */
   --ok: #4fd1a1;
-  --warn: #f2c14e;
-  --error: #f2667a;
+  --warn: #e6dc5c;
+  --error: #f77c8d;
   --crit: #ef5266;
-  --idle: #7d82a6;
+  --idle: #7f93ae;
 
   /* --- request grades -------------------------------------------------
      The five grades a request is sorted into, from fine to failed, as a
@@ -99,18 +108,18 @@
      ember, red. 4xx and "suspicious" are a second view of the same requests
      and get hues off the ramp so they are never read as a grade. */
   --grade-normal: #4fd1a1;
-  --grade-slow: #f2c14e;
+  --grade-slow: #e6dc5c;
   --grade-very-slow: #f5974a;
   --grade-stalled: #e8633f;
-  --grade-error: #f2667a;
+  --grade-error: #f77c8d;
   --grade-4xx: #8fa0ff;
   --grade-suspicious: #e486c4;
 
   --ok-glow: rgba(79, 209, 161, 0.14);
-  --warn-glow: rgba(242, 193, 78, 0.14);
-  --error-glow: rgba(242, 102, 122, 0.14);
+  --warn-glow: rgba(230, 220, 92, 0.14);
+  --error-glow: rgba(247, 124, 141, 0.14);
   --crit-glow: rgba(239, 82, 102, 0.2);
-  --idle-glow: rgba(125, 130, 166, 0.14);
+  --idle-glow: rgba(127, 147, 174, 0.14);
 
   /* --- geometry ---------------------------------------------------------
      Radii grow with the size of the thing: a chip is tight, a panel is soft,
@@ -140,12 +149,12 @@
   /* One light source, above and slightly behind the reader: every panel has
      a lit top edge and a shadow that falls straight down, tinted with the
      surface's own blue rather than a neutral black. */
-  --shadow-panel: 0 1px 0 rgba(222, 228, 255, 0.05) inset,
+  --shadow-panel: 0 1px 0 rgba(196, 222, 255, 0.05) inset,
     0 0 0 1px var(--line),
-    0 22px 44px -30px rgba(2, 3, 14, 0.95);
-  --shadow-pop: 0 24px 60px -20px rgba(2, 3, 14, 0.9),
+    0 22px 44px -30px rgba(3, 9, 22, 0.95);
+  --shadow-pop: 0 24px 60px -20px rgba(3, 9, 22, 0.9),
     0 0 0 1px var(--line-strong),
-    0 1px 0 rgba(222, 228, 255, 0.06) inset;
+    0 1px 0 rgba(196, 222, 255, 0.06) inset;
   --shadow-glow: 0 0 0 1px color-mix(in srgb, var(--solar-500) 40%, transparent),
     0 10px 40px -12px color-mix(in srgb, var(--solar-500) 45%, transparent);
 

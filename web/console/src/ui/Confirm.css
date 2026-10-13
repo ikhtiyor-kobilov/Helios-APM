@@ -9,7 +9,7 @@
   justify-content: center;
   padding: var(--sp-4);
   /* The same wash the registry's purge dialog uses. */
-  background: rgba(5, 6, 16, 0.7);
+  background: color-mix(in srgb, var(--bg-scrim) 70%, transparent);
   backdrop-filter: blur(6px);
 }
 
