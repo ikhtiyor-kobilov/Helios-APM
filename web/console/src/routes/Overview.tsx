@@ -20,6 +20,7 @@ import { formatCount, formatDurationNs, formatPercent, formatRate, formatRelativ
 import { HEALTH_RANK, healthOf } from '../lib/health'
 import type { Health } from '../lib/health'
 import type { ServiceSummary } from '../lib/api'
+import { REDCharts } from '../charts/REDCharts'
 import { NowBand } from './Now'
 import './routes.css'
 
@@ -201,6 +202,13 @@ export function Overview() {
           hint={t('overview.stat.acrossAll')}
         />
       </div>
+
+      {/* The system's own load, errors and response time over the window,
+          under the totals that summarise them: a number says how much, the
+          line under it says since when. Left out while nothing has arrived —
+          three empty charts above an empty registry say the same thing four
+          times. */}
+      {rows.length > 0 && <REDCharts subject={t('overview.allServices')} />}
 
       <Panel title={t('overview.registry')} subtitle={t('overview.registry.hint')} flush>
         {services.loading ? (

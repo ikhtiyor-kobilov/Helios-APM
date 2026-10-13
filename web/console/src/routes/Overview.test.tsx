@@ -27,6 +27,20 @@ function service(name: string, calls: number, errors: number) {
 
 const services = [service('checkout', 4000, 900), service('auth', 12_000, 0)]
 
+// The whole system's series: every service the caller may see, summed.
+const series = {
+  range: { from: '', to: '' },
+  step: '30s',
+  points: [0, 1, 2].map((index) => ({
+    timestamp: new Date(Date.UTC(2026, 9, 13, 10, 0, index * 30)).toISOString(),
+    calls: 300,
+    errors: 6,
+    error_rate: 0.02,
+    calls_per_sec: 10,
+    latency: { p50_ns: 2_000_000, p95_ns: 40_000_000, p99_ns: 120_000_000 },
+  })),
+}
+
 function stubApi() {
   const calls: string[] = []
   vi.stubGlobal(
@@ -37,7 +51,9 @@ function stubApi() {
 
       const body = url.startsWith('/api/v1/health')
         ? { status: 'ok', version: 'v2.4.1' }
-        : { range: { from: '', to: '' }, services }
+        : url.startsWith('/api/v1/metrics/red')
+          ? series
+          : { range: { from: '', to: '' }, services }
 
       return new Response(JSON.stringify(body), {
         status: 200,
@@ -67,7 +83,9 @@ describe('the console shell', () => {
 
     await waitFor(() => expect(screen.getByText('checkout')).toBeInTheDocument())
 
-    const rows = screen.getAllByRole('row').slice(1)
+    // The registry's own rows: each chart carries a table of its points too.
+    const registry = screen.getByRole('table', { name: 'Services with their rate, error and duration rollup' })
+    const rows = within(registry).getAllByRole('row').slice(1)
     // checkout is failing at 22%, auth is clean: the default sort is by health.
     expect(within(rows[0]!).getByText('checkout')).toBeInTheDocument()
     expect(within(rows[0]!).getByText('Critical')).toBeInTheDocument()
@@ -82,6 +100,19 @@ describe('the console shell', () => {
 
     expect(screen.getAllByText('120 ms').length).toBeGreaterThan(0)
     expect(screen.getByText('16k')).toBeInTheDocument() // total calls
+  })
+
+  it('charts load, errors and response time for the whole system, as AppDynamics does', async () => {
+    const calls = stubApi()
+    renderApp('/?range=1h')
+
+    expect(await screen.findByRole('img', { name: 'Calls per second for all services' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Error rate for all services' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Latency percentiles for all services' })).toBeInTheDocument()
+
+    // No service named: the API sums every service the caller may see.
+    const red = new URL(calls.find((url) => url.startsWith('/api/v1/metrics/red'))!, 'http://x')
+    expect(red.searchParams.has('service')).toBe(false)
   })
 
   it('asks for the window named in the URL', async () => {
@@ -128,7 +159,8 @@ describe('the console shell', () => {
     )
     renderApp()
 
-    expect(await screen.findByText('clickhouse is down')).toBeInTheDocument()
+    // The registry and each chart report it; none of them goes quietly empty.
+    expect((await screen.findAllByText('clickhouse is down')).length).toBeGreaterThan(0)
   })
 
   it('serves an unknown path from the app rather than blanking', async () => {

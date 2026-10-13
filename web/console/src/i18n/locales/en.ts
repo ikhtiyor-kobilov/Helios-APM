@@ -313,6 +313,7 @@ export const en: Catalog = {
   'overview.stat.failed': '{count} failed calls',
   'overview.stat.worstP99': 'Worst p99',
   'overview.stat.acrossAll': 'across all services',
+  'overview.allServices': 'all services',
   'overview.registry': 'Service registry',
   'overview.registry.hint': 'Click a service for its charts, operations and neighbours.',
   'overview.loading': 'Loading services',

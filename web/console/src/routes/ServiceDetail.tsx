@@ -1,14 +1,12 @@
-import { useMemo } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 
-import { getAnnotations, getRED, getService } from '../lib/api'
-import type { Dependency, OperationSummary, REDSeries, ServiceDetail as ServiceDetailData } from '../lib/api'
+import { getService } from '../lib/api'
+import type { Dependency, OperationSummary, ServiceDetail as ServiceDetailData } from '../lib/api'
 import { ApiError } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
-import { TimeSeriesChart } from '../charts/TimeSeriesChart'
-import type { ChartMarker } from '../charts/TimeSeriesChart'
+import { REDCharts } from '../charts/REDCharts'
 import { RootCausePanel } from '../rca/RootCausePanel'
 import { LatencyPanel } from '../analysis/LatencyPanel'
 import { ErrorClasses } from '../analysis/ErrorClasses'
@@ -28,21 +26,13 @@ import {
   Stat,
 } from '../ui/primitives'
 import { formatCount, formatDurationNs, formatPercent, formatRate, formatRelative } from '../lib/format'
-import { healthOf, HEALTH_THRESHOLDS } from '../lib/health'
+import { healthOf } from '../lib/health'
 import './routes.css'
 
 /*
  * One service, in the order the questions are asked: is it healthy, what is it
  * doing, which of its endpoints is doing it, and who is on either side of it.
- *
- * The three charts share an x axis and each keep their own y axis. Throughput,
- * error rate and latency have nothing in common as numbers, and putting two of
- * them on one pair of axes would draw a relationship the data does not claim.
  */
-
-const THROUGHPUT = 'var(--solar-500)'
-const LATENCY = 'var(--plasma-500)'
-const ERRORS = 'var(--error)'
 
 export function ServiceDetail() {
   const t = useT()
@@ -56,54 +46,6 @@ export function ServiceDetail() {
     [name, range.id, env],
     refresh.ms,
   )
-
-  const series = useResource<REDSeries>(
-    (signal) => getRED({ ...resolveWindow(), service: name, step: range.step }, signal),
-    [name, range.id, env],
-    refresh.ms,
-  )
-
-  // The markers under the charts. Annotations are fetched separately from the
-  // series because they are control-plane rows on a different clock: a chart
-  // that reloaded its data every time somebody wrote a note would flicker for
-  // everybody watching it.
-  const annotations = useResource(
-    (signal) => getAnnotations({ ...resolveWindow(), service: name }, signal),
-    [name, range.id, env],
-    refresh.ms,
-  )
-
-  const markers = useMemo<ChartMarker[]>(
-    () =>
-      (annotations.data?.annotations ?? []).map((annotation) => ({
-        id: String(annotation.id),
-        at: annotation.occurred_at,
-        ...(annotation.ends_at ? { until: annotation.ends_at } : {}),
-        // The author is part of the label: "rolled back" without a name is a
-        // note nobody can follow up on.
-        label: [annotation.kind, annotation.text, annotation.author && `— ${annotation.author}`]
-          .filter(Boolean)
-          .join(' '),
-      })),
-    [annotations.data],
-  )
-
-  // A bucket with no calls has no error rate and no latency to report. Zero
-  // would be a measurement; null is the truth, and the chart leaves a gap.
-  const chart = useMemo(() => {
-    const points = series.data?.points ?? []
-    const measured = <T,>(pick: (index: number) => T) =>
-      points.map((point, index) => (point.calls > 0 ? pick(index) : null))
-
-    return {
-      timestamps: points.map((point) => point.timestamp),
-      rate: points.map((point) => point.calls_per_sec),
-      errorRate: measured((index) => points[index]!.error_rate),
-      p50: measured((index) => points[index]!.latency.p50_ns),
-      p95: measured((index) => points[index]!.latency.p95_ns),
-      p99: measured((index) => points[index]!.latency.p99_ns),
-    }
-  }, [series.data])
 
   const operations = detail.data?.operations ?? []
   const upstreams = detail.data?.upstreams ?? []
@@ -199,66 +141,7 @@ export function ServiceDetail() {
               something is wrong, and this says what to look at next. */}
           <RootCausePanel service={name} />
 
-          <div className="chart-grid-2">
-            <Panel title={t('service.throughput')} subtitle={t('service.throughput.hint')}>
-              <ChartBody resource={series}>
-                <TimeSeriesChart
-                  label={t('service.chart.rateLabel', { name })}
-                  timestamps={chart.timestamps}
-                  markers={markers}
-                  format={formatRate}
-                  series={[
-                    {
-                      id: 'rate',
-                      label: t('service.chart.rate'),
-                      values: chart.rate,
-                      color: THROUGHPUT,
-                      kind: 'area',
-                    },
-                  ]}
-                />
-              </ChartBody>
-            </Panel>
-
-            <Panel title={t('service.errors')} subtitle={t('service.errors.hint')}>
-              <ChartBody resource={series}>
-                <TimeSeriesChart
-                  label={t('service.chart.errorLabel', { name })}
-                  timestamps={chart.timestamps}
-                  markers={markers}
-                  format={formatPercent}
-                  reference={{ value: HEALTH_THRESHOLDS.warn, label: t('service.degraded') }}
-                  series={[
-                    {
-                      id: 'errors',
-                      label: t('service.stat.errorRate'),
-                      values: chart.errorRate,
-                      color: ERRORS,
-                      kind: 'area',
-                    },
-                  ]}
-                />
-              </ChartBody>
-            </Panel>
-          </div>
-
-          <Panel title={t('service.latency')} subtitle={t('service.latency.hint')}>
-            <ChartBody resource={series}>
-              <TimeSeriesChart
-                label={t('service.chart.latencyLabel', { name })}
-                height={200}
-                timestamps={chart.timestamps}
-                markers={markers}
-                format={formatDurationNs}
-                band={{ label: 'p50–p99', lower: chart.p50, upper: chart.p99, color: LATENCY }}
-                series={[
-                  { id: 'p95', label: 'p95', values: chart.p95, color: LATENCY },
-                  { id: 'p50', label: 'p50', values: chart.p50, color: LATENCY, weight: 'soft' },
-                  { id: 'p99', label: 'p99', values: chart.p99, color: LATENCY, weight: 'soft' },
-                ]}
-              />
-            </ChartBody>
-          </Panel>
+          <REDCharts service={name} subject={name} />
 
           {/* The distribution sits under the percentiles on purpose: p99 says
               that something is slow, and the heatmap under it is where the
@@ -326,22 +209,6 @@ export function ServiceDetail() {
 }
 
 /** Shows the chart, or why it is not there. Repeated three times otherwise. */
-function ChartBody({
-  resource,
-  children,
-}: {
-  resource: { loading: boolean; error: Error | null; reload: () => void; data: REDSeries | null }
-  children: React.ReactNode
-}) {
-  const t = useT()
-  if (resource.loading) return <Spinner label={t('series.loading')} />
-  if (resource.error) return <ErrorState error={resource.error} onRetry={resource.reload} />
-  if ((resource.data?.points.length ?? 0) === 0) {
-    return <EmptyState title={t('series.empty.title')} hint={t('series.empty.hint')} />
-  }
-  return <>{children}</>
-}
-
 /* A function of `t` rather than a module constant: the headers are strings
    the reader has chosen a language for, and a constant is built once at import
    time when no locale has been resolved yet. */
