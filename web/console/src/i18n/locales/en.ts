@@ -2051,9 +2051,9 @@ export const en: Catalog = {
 
   /* --- databases --- */
   'nav.databases': 'Databases',
-  'dbs.title': 'Databases',
+  'dbs.title': 'Databases & backends',
   'dbs.vsBefore': 'compared with the window before',
-  'dbs.allBackends': 'Every backend',
+  'dbs.allBackends': 'Every backend ↓',
   'dbs.loading': 'Reading the statements',
   'dbs.none': 'No database calls in this window',
   'dbs.none.hint': 'Database client spans carry db.system and db.statement; instrument the driver and they arrive here.',
@@ -2180,4 +2180,12 @@ export const en: Catalog = {
   'apps.flow.clear': 'Whole application',
   'apps.performance': 'Requests',
   'apps.performance.hint': "Requests entering the application, graded against each operation's baseline.",
+  'dbs.stat.time': 'Time waited',
+  'dbs.stat.time.hint': 'what the estate spent waiting on databases',
+  'dbs.stat.load': 'Queries',
+  'dbs.stat.load.hint': '{count} in the window',
+  'dbs.stat.errors': 'Failing',
+  'dbs.stat.errors.hint': '{count} failed queries',
+  'dbs.share': 'Where the time goes',
+  'dbs.share.hint': "Each database's share of the time spent waiting on databases.",
 }

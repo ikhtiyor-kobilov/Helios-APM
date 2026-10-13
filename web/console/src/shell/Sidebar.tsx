@@ -92,27 +92,15 @@ const WATCH: Item[] = [
     ),
   },
   {
-    to: '/backends',
-    labelKey: 'nav.backends',
-    icon: (
-      /* A cylinder: the one shape every operator reads as "the database", and
-         this page is mostly about databases even when it is about brokers. */
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <ellipse cx="8" cy="3.6" rx="5.4" ry="2.1" />
-        <path d="M2.6 3.6v8.8c0 1.2 2.4 2.1 5.4 2.1s5.4-.9 5.4-2.1V3.6" />
-        <path d="M2.6 8c0 1.2 2.4 2.1 5.4 2.1s5.4-.9 5.4-2.1" />
-      </svg>
-    ),
-  },
-  {
-    /* A table's rows: what the page is about is the statements, not the
-       server. The cylinder is already the backends'. */
+    /* A cylinder: the one shape every operator reads as "the database". The
+       page holds every other backend too — caches, brokers, outside APIs. */
     to: '/databases',
     labelKey: 'nav.databases',
     icon: (
       <svg viewBox="0 0 16 16" aria-hidden="true">
-        <rect x="1.8" y="2.4" width="12.4" height="11.2" rx="1.4" />
-        <path d="M1.8 6.2h12.4M1.8 9.8h12.4M6 2.4v11.2" />
+        <ellipse cx="8" cy="3.6" rx="5.4" ry="2.1" />
+        <path d="M2.6 3.6v8.8c0 1.2 2.4 2.1 5.4 2.1s5.4-.9 5.4-2.1V3.6" />
+        <path d="M2.6 8c0 1.2 2.4 2.1 5.4 2.1s5.4-.9 5.4-2.1" />
       </svg>
     ),
   },

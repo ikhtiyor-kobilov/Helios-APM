@@ -6,7 +6,7 @@ import { useResource } from '../hooks/useResource'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
 import { Delta } from '../ui/Delta'
-import { EmptyState, ErrorState, PageHeader, Panel, Spinner } from '../ui/primitives'
+import { EmptyState, ErrorState, Panel, Spinner } from '../ui/primitives'
 import { formatClock, formatCount, formatDurationNs, formatPercent } from '../lib/format'
 import { HEALTH_VAR, healthOf } from '../lib/health'
 import './backends.css'
@@ -27,7 +27,7 @@ import './backends.css'
  * thing actually costing the afternoon twentieth.
  */
 
-export function Backends() {
+export function BackendsSection() {
   const t = useT()
   const { refresh } = useQueryState()
   const resolveWindow = useWindowResolver()
@@ -43,8 +43,9 @@ export function Backends() {
   const backends = loaded.data?.backends ?? []
 
   return (
-    <section className="page">
-      <PageHeader title={t('backends.title')} meta={t('backends.subtitle')} />
+    <section className="backends-section" id="backends">
+      <h2 className="section-title">{t('backends.title')}</h2>
+      <p className="section-hint">{t('backends.subtitle')}</p>
 
       {loaded.error ? (
         <ErrorState error={loaded.error} />

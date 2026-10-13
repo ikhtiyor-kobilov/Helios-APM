@@ -2049,9 +2049,9 @@ export const ru: Catalog = {
 
   /* --- databases --- */
   'nav.databases': 'Базы данных',
-  'dbs.title': 'Базы данных',
+  'dbs.title': 'Базы данных и бэкенды',
   'dbs.vsBefore': 'в сравнении с предыдущим окном',
-  'dbs.allBackends': 'Все бэкенды',
+  'dbs.allBackends': 'Все бэкенды ↓',
   'dbs.loading': 'Чтение запросов',
   'dbs.none': 'В этом окне нет обращений к базам данных',
   'dbs.none.hint': 'Клиентские спаны базы несут db.system и db.statement; инструментируйте драйвер, и они появятся здесь.',
@@ -2178,4 +2178,12 @@ export const ru: Catalog = {
   'apps.flow.clear': 'Всё приложение',
   'apps.performance': 'Запросы',
   'apps.performance.hint': 'Запросы на входе в приложение, оценённые относительно базовой линии каждой операции.',
+  'dbs.stat.time': 'Время ожидания',
+  'dbs.stat.time.hint': 'сколько система ждала базы данных',
+  'dbs.stat.load': 'Запросы',
+  'dbs.stat.load.hint': '{count} за окно',
+  'dbs.stat.errors': 'С ошибкой',
+  'dbs.stat.errors.hint': '{count} запросов с ошибкой',
+  'dbs.share': 'Куда уходит время',
+  'dbs.share.hint': 'Доля каждой базы во времени ожидания.',
 }

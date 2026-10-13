@@ -2049,9 +2049,9 @@ export const uz: Catalog = {
 
   /* --- databases --- */
   'nav.databases': 'Ma’lumotlar bazalari',
-  'dbs.title': 'Ma’lumotlar bazalari',
+  'dbs.title': 'Ma’lumotlar bazalari va backend’lar',
   'dbs.vsBefore': 'oldingi oyna bilan solishtirilgan',
-  'dbs.allBackends': 'Barcha backend’lar',
+  'dbs.allBackends': 'Barcha backend’lar ↓',
   'dbs.loading': 'So‘rovlar o‘qilmoqda',
   'dbs.none': 'Bu oynada ma’lumotlar bazasiga chaqiruv yo‘q',
   'dbs.none.hint': 'Ma’lumotlar bazasi client span’lari db.system va db.statement olib keladi; drayverni instrument qiling, ular shu yerda paydo bo‘ladi.',
@@ -2178,4 +2178,12 @@ export const uz: Catalog = {
   'apps.flow.clear': 'Butun ilova',
   'apps.performance': 'So‘rovlar',
   'apps.performance.hint': 'Ilovaga kirayotgan so‘rovlar, har bir operatsiyaning baseline’iga nisbatan baholangan.',
+  'dbs.stat.time': 'Kutilgan vaqt',
+  'dbs.stat.time.hint': 'tizim ma’lumotlar bazalarini kutib o‘tkazgan vaqt',
+  'dbs.stat.load': 'So‘rovlar',
+  'dbs.stat.load.hint': 'oraliqda {count} ta',
+  'dbs.stat.errors': 'Xatoli',
+  'dbs.stat.errors.hint': '{count} ta xatoli so‘rov',
+  'dbs.share': 'Vaqt qayerga ketyapti',
+  'dbs.share.hint': 'Har bir bazaning umumiy kutish vaqtidagi ulushi.',
 }

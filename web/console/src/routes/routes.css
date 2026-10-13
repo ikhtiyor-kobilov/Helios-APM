@@ -194,3 +194,83 @@
   color: var(--fg-faint);
   font-size: var(--text-xs);
 }
+
+/* --- databases: where the time goes ---------------------------------------- */
+
+.db-share {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.db-share li {
+  display: grid;
+  grid-template-columns: minmax(160px, 260px) minmax(0, 1fr) 56px 72px 96px;
+  align-items: center;
+  gap: var(--sp-3);
+  font-size: var(--text-sm);
+}
+
+.db-share-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--fg);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.db-share-name .cell-sub {
+  font-size: var(--text-xs);
+}
+
+.db-share-track {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--bg-hover);
+  overflow: hidden;
+}
+
+.db-share-bar {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  opacity: 0.85;
+}
+
+.db-share .num {
+  text-align: right;
+  font-size: var(--text-xs);
+}
+
+@media (max-width: 760px) {
+  .db-share li {
+    grid-template-columns: 1fr 56px;
+  }
+
+  .db-share-track,
+  .db-share li > .num.cell-sub {
+    display: none;
+  }
+}
+
+.backends-section {
+  margin-top: var(--sp-6);
+  scroll-margin-top: calc(var(--shell-topbar) + var(--sp-4));
+}
+
+.section-title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.section-hint {
+  margin: 4px 0 var(--sp-3);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}

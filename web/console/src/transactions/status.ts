@@ -63,7 +63,7 @@ export function txKey(tx: Pick<BusinessTransaction, 'service' | 'name'>): string
 export function backendHref(name: string, search = ''): { pathname: string; search: string } {
   const params = new URLSearchParams(search)
   params.set('backend', name)
-  return { pathname: '/backends', search: `?${params.toString()}` }
+  return { pathname: '/databases', search: `?${params.toString()}` }
 }
 
 /** The page a transaction is opened on. Query parameters rather than path
