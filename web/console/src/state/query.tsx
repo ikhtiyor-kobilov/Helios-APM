@@ -10,7 +10,9 @@ import { useEventStream } from '../hooks/useEventStream'
 import { useT } from '../i18n/I18nProvider'
 import type { StreamState } from '../hooks/useEventStream'
 import {
+  ABSOLUTE_RANGE_ID,
   DEFAULT_REFRESH_ID,
+  absoluteRange,
   rangeById,
   refreshById,
   resolveRange,
@@ -30,6 +32,9 @@ interface QueryContextValue {
   env: string
   refresh: RefreshOption
   setRangeId: (id: string) => void
+  /** Fixes the window to two instants: a custom range picked in the top bar,
+   *  or a stretch dragged across on any chart. Every page follows it. */
+  setAbsolute: (from: string, to: string) => void
   setEnv: (env: string) => void
   setRefreshId: (id: string) => void
 
@@ -69,11 +74,19 @@ export function QueryProvider({ children }: { children: ReactNode }) {
   const [params, setParams] = useSearchParams()
 
   const t = useT()
-  const preset = rangeById(params.get('range'))
+  const rangeParam = params.get('range')
+  const fromParam = params.get('from')
+  const toParam = params.get('to')
   // The preset's label is English; every page prints it, so it is translated
-  // once here rather than at each of them. Memoised on the preset, so the
-  // context value stays the same object while the window does.
-  const range = useMemo(() => ({ ...preset, label: t(`range.${preset.id}`) }), [preset, t])
+  // once here rather than at each of them. Memoised on the id, so the context
+  // value stays the same object while the window does. An absolute range is
+  // labelled by its own instants.
+  const range = useMemo(() => {
+    const absolute = rangeParam === ABSOLUTE_RANGE_ID ? absoluteRange(fromParam, toParam) : null
+    if (absolute) return absolute
+    const preset = rangeById(rangeParam)
+    return { ...preset, label: t(`range.${preset.id}`) }
+  }, [rangeParam, fromParam, toParam, t])
   const env = params.get('env') ?? ''
   const refresh = refreshById(params.get('refresh') ?? DEFAULT_REFRESH_ID)
 
@@ -132,7 +145,27 @@ export function QueryProvider({ children }: { children: ReactNode }) {
       range,
       env,
       refresh,
-      setRangeId: (id) => setParam('range', id),
+      setRangeId: (id) =>
+        setParams(
+          (previous) => {
+            const next = new URLSearchParams(previous)
+            next.set('range', id)
+            next.delete('from')
+            next.delete('to')
+            return next
+          },
+          { replace: true },
+        ),
+      // A push, not a replace: zooming into a spike is a step somebody wants
+      // the back button to undo.
+      setAbsolute: (from, to) =>
+        setParams((previous) => {
+          const next = new URLSearchParams(previous)
+          next.set('range', ABSOLUTE_RANGE_ID)
+          next.set('from', from)
+          next.set('to', to)
+          return next
+        }),
       setEnv: (next) => setParam('env', next),
       setRefreshId: (id) => setParam('refresh', id),
       services,
@@ -141,7 +174,7 @@ export function QueryProvider({ children }: { children: ReactNode }) {
       live,
       liveChanges,
     }),
-    [range, env, refresh, setParam, services, environments, health, live, liveChanges],
+    [range, env, refresh, setParam, setParams, services, environments, health, live, liveChanges],
   )
 
   return <QueryContext.Provider value={value}>{children}</QueryContext.Provider>
