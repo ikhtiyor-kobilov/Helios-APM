@@ -334,14 +334,12 @@ func (s *Server) sloInScope(r *http.Request) (slo.Objective, error) {
 // last hour. They are different windows on purpose — see slo.Exhaustion.
 func (s *Server) budgetOf(ctx context.Context, objective slo.Objective) (budgetResponse, error) {
 	now := s.now()
-	window, err := s.sli.SLIWindow(ctx, objective, now.Add(-objective.Window()), now)
+	// The budget to date and the last hour's burn, in one read.
+	read, err := slo.ReadWindows(ctx, s.sli, objective, now, []time.Duration{objective.Window(), time.Hour})
 	if err != nil {
 		return budgetResponse{}, err
 	}
-	recent, err := s.sli.SLIWindow(ctx, objective, now.Add(-time.Hour), now)
-	if err != nil {
-		return budgetResponse{}, err
-	}
+	window, recent := read[objective.Window()], read[time.Hour]
 
 	budget := slo.Compute(objective, window)
 	current := slo.BurnRate(objective, recent)

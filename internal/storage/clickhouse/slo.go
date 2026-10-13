@@ -3,6 +3,8 @@ package clickhouse
 import (
 	"context"
 	"fmt"
+	"sort"
+	"strings"
 	"time"
 
 	"github.com/helios-io/helios/internal/model"
@@ -227,4 +229,119 @@ func (q *Queries) SLIBuckets(ctx context.Context, objective slo.Objective, from,
 		LadderIndex: index,
 		Step:        step,
 	})
+}
+
+// --- several windows in one read -------------------------------------------
+
+// The alert evaluator reads every burn window of an objective each tick, and
+// the SLO list reads two windows per row. One query per window made that the
+// busiest query in the system: with an objective on every discovered service
+// a thousand-service estate asked ClickHouse for ~6,000 window totals a
+// minute, one at a time.
+//
+// The windows all end now and are nested, so they are read as disjoint
+// bands — [now-5m, now), [now-30m, now-5m), … — in one GROUP BY, and each
+// window is the sum of the bands inside it. Counts add, so the answer is the
+// one the per-window queries gave; the latency ladder's per-band digest
+// merge is a plain sumForEachMerge, so no combinator beyond what one window
+// already used is needed.
+
+// sortedWindows returns the distinct positive windows, shortest first.
+func sortedWindows(windows []time.Duration) []time.Duration {
+	out := make([]time.Duration, 0, len(windows))
+	seen := make(map[time.Duration]bool, len(windows))
+	for _, w := range windows {
+		if w > 0 && !seen[w] {
+			seen[w] = true
+			out = append(out, w)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
+	return out
+}
+
+func buildSLIWindowsQuery(db string, f SLIFilter, now time.Time, windows []time.Duration) (string, []any) {
+	windows = sortedWindows(windows)
+	source := sourceFor(f)
+	f.Range = model.TimeRange{From: now.Add(-windows[len(windows)-1]), To: now}
+	p := predicatesFor(f)
+
+	// multiIf(ts >= now-w0, 0, ts >= now-w1, 1, …, last): the WHERE already
+	// bounds ts by the longest window, so the last band needs no test.
+	var band strings.Builder
+	args := make([]any, 0, len(windows))
+	band.WriteString("multiIf(")
+	for i, w := range windows[:len(windows)-1] {
+		fmt.Fprintf(&band, "ts >= ?, %d, ", i)
+		args = append(args, now.Add(-w))
+	}
+	fmt.Fprintf(&band, "%d)", len(windows)-1)
+
+	sql := fmt.Sprintf(`SELECT
+	%s AS band,
+	sum(%s) AS events,
+	%s AS good
+FROM %s.%s%s
+GROUP BY band`, band.String(), source.total, goodExpression(f), db, source.table, p.where())
+
+	return sql, append(args, p.args...)
+}
+
+// cumulate turns per-band totals into per-window totals: window i is every
+// band up to and including i.
+func cumulate(windows []time.Duration, bands map[int]slo.Counts) map[time.Duration]slo.Counts {
+	out := make(map[time.Duration]slo.Counts, len(windows))
+	var running slo.Counts
+	for i, w := range windows {
+		b := bands[i]
+		running.Total += b.Total
+		running.Good += b.Good
+		counts := running
+		if counts.Good > counts.Total {
+			counts.Good = counts.Total
+		}
+		out[w] = counts
+	}
+	return out
+}
+
+// SLIWindows counts several windows ending now for one objective, in one
+// query. The result has an entry for every positive window asked for.
+func (q *Queries) SLIWindows(ctx context.Context, objective slo.Objective, now time.Time, windows []time.Duration) (map[time.Duration]slo.Counts, error) {
+	sorted := sortedWindows(windows)
+	if len(sorted) == 0 {
+		return map[time.Duration]slo.Counts{}, nil
+	}
+	index, _ := slo.LadderIndex(objective.LatencyThresholdMs)
+	sql, args := buildSLIWindowsQuery(q.db(), SLIFilter{
+		Service:     objective.Service,
+		Operation:   objective.Operation,
+		Environment: objective.Environment,
+		Subject:     objective.Subject,
+		Kind:        objective.Kind,
+		LadderIndex: index,
+	}, now, sorted)
+
+	rows, err := q.client.Conn.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, fmt.Errorf("query sli windows for %s: %w", objective.Service, err)
+	}
+	defer rows.Close()
+
+	bands := make(map[int]slo.Counts, len(sorted))
+	for rows.Next() {
+		var (
+			band  uint8
+			total uint64
+			good  float64
+		)
+		if err := rows.Scan(&band, &total, &good); err != nil {
+			return nil, fmt.Errorf("scan sli band: %w", err)
+		}
+		bands[int(band)] = slo.Counts{Total: total, Good: uint64(good)}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return cumulate(sorted, bands), nil
 }
