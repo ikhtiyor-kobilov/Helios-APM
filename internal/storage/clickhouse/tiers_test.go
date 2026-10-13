@@ -124,3 +124,43 @@ func TestBuilders_TieredWindowsBindEveryPlaceholder(t *testing.T) {
 		t.Errorf("an every-caller series must not pin one client:\n%s", sql)
 	}
 }
+
+func TestTieredSourceFrom_KeepsTheBandEdgesAmongMinutes(t *testing.T) {
+	now := time.Date(2026, 10, 14, 12, 34, 0, 0, time.UTC)
+	at(t, now)
+	month := model.TimeRange{From: now.Add(-30 * 24 * time.Hour), To: now}
+
+	_, args := tieredSourceFrom("helios", "slo_events", month, 0, now.Add(-6*time.Hour))
+	// Hours stop at the hour below now-6h (06:00); everything after is minutes.
+	if got := args[1].(time.Time); !got.Equal(time.Date(2026, 10, 14, 6, 0, 0, 0, time.UTC)) {
+		t.Errorf("hour tier ends at %v, want 06:00", got)
+	}
+}
+
+func TestSLIQueries_ReadTheHourTierForAMonth(t *testing.T) {
+	now := time.Date(2026, 10, 14, 12, 34, 0, 0, time.UTC)
+	at(t, now)
+	month := model.TimeRange{From: now.Add(-30 * 24 * time.Hour), To: now}
+
+	for name, build := range map[string]func() (string, []any){
+		"counts": func() (string, []any) {
+			return buildSLICountsQuery("helios", SLIFilter{Range: month, Service: "checkout"})
+		},
+		"windows": func() (string, []any) {
+			return buildSLIWindowsQuery("helios", SLIFilter{Service: "checkout"}, now,
+				[]time.Duration{5 * time.Minute, time.Hour, 6 * time.Hour, 30 * 24 * time.Hour})
+		},
+		"transactions": func() (string, []any) {
+			return buildTransactionsQuery("helios", model.TransactionFilter{Range: month})
+		},
+		"transaction baselines": func() (string, []any) {
+			return buildTransactionBaselinesQuery("helios", model.TransactionFilter{Range: month})
+		},
+	} {
+		sql, args := build()
+		if !strings.Contains(sql, "_1h") {
+			t.Errorf("%s: a month must read the hour tier:\n%s", name, sql)
+		}
+		assertBindable(t, sql, args)
+	}
+}

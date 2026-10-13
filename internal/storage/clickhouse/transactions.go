@@ -182,6 +182,7 @@ func buildTransactionsQuery(db string, f model.TransactionFilter) (string, []any
 		addTransactionExclusions(p, f.Exclude)
 	}
 
+	src, srcArgs := tieredSource(db, "transactions", f.Range, 0)
 	sql := fmt.Sprintf(`SELECT
 	service,
 	name,
@@ -189,12 +190,12 @@ func buildTransactionsQuery(db string, f model.TransactionFilter) (string, []any
 	sum(errors) AS errors,
 	%s AS latency,
 	arrayMap(count -> toFloat64(count), sumForEachMerge(fast)) AS under
-FROM %s.transactions_1m%s
+FROM %s%s
 GROUP BY service, name
 ORDER BY calls DESC
-LIMIT %d`, transactionQuantiles, db, p.where(), boundedTransactionLimit(f.Limit))
+LIMIT %d`, transactionQuantiles, src, p.where(), boundedTransactionLimit(f.Limit))
 
-	return sql, p.args
+	return sql, append(srcArgs, p.args...)
 }
 
 // addTransactionExclusions leaves out what the detection rules exclude. It is
@@ -268,14 +269,18 @@ func buildTransactionBaselinesQuery(db string, f model.TransactionFilter) (strin
 	p.addIf(f.Name != "", "name = ?", f.Name)
 	p.addScope("service", f.AllowedServices)
 
+	// A week before the window: the hour tier carries all but its edges.
+	src, srcArgs := tieredSource(db, "transactions", model.TimeRange{
+		From: f.Range.From.Add(-transactionBaselineWindow), To: f.Range.From,
+	}, 0)
 	sql := fmt.Sprintf(`SELECT
 	service,
 	name,
 	toFloat64(arrayElement(quantilesTDigestMerge(0.5)(duration_quantiles), 1)) AS median
-FROM %s.transactions_1m%s
-GROUP BY service, name`, db, p.where())
+FROM %s%s
+GROUP BY service, name`, src, p.where())
 
-	return sql, p.args
+	return sql, append(srcArgs, p.args...)
 }
 
 // attachTransactionHealth grades each window against what the transaction

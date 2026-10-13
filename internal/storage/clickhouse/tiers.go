@@ -37,6 +37,15 @@ var tierClock = time.Now
 // The current hour is never read from the hour tier: it is still filling, and
 // the hour the tier was created in was only partly backfilled.
 func tieredSource(db, base string, r model.TimeRange, step time.Duration) (string, []any) {
+	return tieredSourceFrom(db, base, r, step, time.Time{})
+}
+
+// tieredSourceFrom is tieredSource with the minutes from minuteFrom onwards
+// always read by the minute. A query that classifies rows by a boundary
+// inside the window — the burn windows' bands, which end at now-5m, now-1h,
+// now-6h — needs every row near a boundary to be a minute row, since an
+// hour row cannot be split between two bands.
+func tieredSourceFrom(db, base string, r model.TimeRange, step time.Duration, minuteFrom time.Time) (string, []any) {
 	minute := fmt.Sprintf("%s.%s_1m", db, base)
 	if r.Duration() < tierMinWindow || (step != 0 && (step < tierGrain || step%tierGrain != 0)) {
 		return minute, nil
@@ -49,6 +58,11 @@ func tieredSource(db, base string, r model.TimeRange, step time.Duration) (strin
 	hourTo := r.To.Truncate(tierGrain)
 	if current := tierClock().Truncate(tierGrain); hourTo.After(current) {
 		hourTo = current
+	}
+	if !minuteFrom.IsZero() {
+		if edge := minuteFrom.Truncate(tierGrain); hourTo.After(edge) {
+			hourTo = edge
+		}
 	}
 	if !hourTo.After(hourFrom) {
 		return minute, nil

@@ -185,7 +185,7 @@ func requestLimit(limit int) int {
 // operation's baseline.
 //
 // The baseline is the operation's median over the week before the window,
-// from the service_ops_1m rollup; an operation with no history is graded
+// from the service_ops rollups (whole hours from the hour tier); an operation with no history is graded
 // against its median in the window itself, which can still say "a fifth of
 // these were slow". Slow, very slow and stalled are three, five and ten times
 // that, as for transactions — unless an operator set static thresholds for
@@ -203,10 +203,13 @@ func buildGradedRequests(db string, f model.RequestFilter, window model.TimeRang
 		p.addIn("service_name", f.Services)
 		p.addIf(f.Operation != "", "span_name = ?", f.Operation)
 		p.addScope("service_name", f.AllowedServices)
+		// A week of minutes is the widest read in the request path; the hour
+		// tier answers it with a sixtieth of the rows (tiers.go).
+		src, srcArgs := tieredSource(db, "service_ops", model.TimeRange{From: from, To: to}, 0)
 		return fmt.Sprintf(`SELECT service_name, span_name,
 		toUInt64(arrayElement(quantilesTDigestMerge(0.5)(duration_quantiles), 1)) AS median
-	FROM %s.service_ops_1m%s
-	GROUP BY service_name, span_name`, db, p.where()), p.args
+	FROM %s%s
+	GROUP BY service_name, span_name`, src, p.where()), append(srcArgs, p.args...)
 	}
 	baseSQL, baseArgs := medians(window.From.Add(-requestBaselineWindow), window.From)
 	nowSQL, nowArgs := medians(window.From.Truncate(time.Minute), window.To)

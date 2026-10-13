@@ -103,6 +103,7 @@ func gradeTransactionPoints(points []model.TransactionPoint, ladders [][]uint64,
 
 func buildTransactionSeriesQuery(db string, f model.TransactionSeriesFilter) (string, []any) {
 	stepSeconds := int64(boundedStep(f.Step).Seconds())
+	src, srcArgs := tieredSource(db, "transactions", f.Range, boundedStep(f.Step))
 
 	p := &predicates{}
 	p.add("service = ?", f.Service)
@@ -116,9 +117,10 @@ func buildTransactionSeriesQuery(db string, f model.TransactionSeriesFilter) (st
 	sum(errors) AS errors,
 	%s AS latency,
 	arrayMap(count -> toFloat64(count), sumForEachMerge(fast)) AS under
-FROM %s.transactions_1m%s
+FROM %s%s
 GROUP BY bucket
-ORDER BY bucket`, transactionQuantiles, db, p.where())
+ORDER BY bucket`, transactionQuantiles, src, p.where())
 
-	return sql, append([]any{stepSeconds, stepSeconds}, p.args...)
+	args := append([]any{stepSeconds, stepSeconds}, srcArgs...)
+	return sql, append(args, p.args...)
 }

@@ -53,9 +53,16 @@ const dbToken = "{db}"
 // byService is the predicate almost every table uses: one service, in one
 // environment.
 func byService(table string) purgeTarget {
+	return byServiceColumn(table, "service_name")
+}
+
+// byServiceColumn is byService for a table that names its service column
+// otherwise — the transaction rollups call it `service`, because there it is
+// the transaction's entry point rather than the reporter of a span.
+func byServiceColumn(table, column string) purgeTarget {
 	return purgeTarget{
 		table: table,
-		where: "service_name = ? AND deployment_env = ?",
+		where: column + " = ? AND deployment_env = ?",
 		args:  func(service, environment string) []any { return []any{service, environment} },
 	}
 }
@@ -90,6 +97,10 @@ var purgeTargets = []purgeTarget{
 	byService("metric_series"),
 	byService("profiles"),
 	byService("slo_events_1m"),
+	byService("slo_events_1h"),
+	byServiceColumn("transactions_1m", "service"),
+	byServiceColumn("transactions_1h", "service"),
+	byService("instances_1m"),
 	entityFacetsTarget(),
 }
 
