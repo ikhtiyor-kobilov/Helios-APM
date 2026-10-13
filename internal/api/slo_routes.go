@@ -10,7 +10,6 @@ import (
 
 	"github.com/helios-io/helios/internal/auth"
 	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/parallel"
 	"github.com/helios-io/helios/internal/slo"
 )
 
@@ -148,19 +147,22 @@ func (s *Server) handleListSLOs(w http.ResponseWriter, r *http.Request) error {
 			visible = append(visible, objective)
 		}
 	}
-	// A budget per row costs two window queries per objective. That is what
-	// makes the list rankable, and ranking is the only reason to open it
-	// during an incident — so the rows are computed side by side rather than
-	// as one long queue of round trips.
-	out := parallel.Map(r.Context(), visible, parallel.Reads, func(ctx context.Context, objective slo.Objective) sloResponse {
-		response := toSLOResponse(objective)
-		if budget, err := s.budgetOf(ctx, objective); err == nil {
-			response.Budget = &budget
-		} else {
-			s.logger.Warn("budget could not be computed", "slo", objective.ID, "error", err)
+	// Every row's budget and last-hour burn in one read for the lot (per
+	// subject kind): ranking is the only reason to open the list during an
+	// incident, and a read per row was a thousand reads on an estate.
+	now := s.now()
+	counts := slo.ReadWindowsMany(r.Context(), s.sli, visible, now, []time.Duration{time.Hour})
+	out := make([]sloResponse, len(visible))
+	for i, objective := range visible {
+		out[i] = toSLOResponse(objective)
+		read, ok := counts[objective.ID]
+		if !ok {
+			s.logger.Warn("budget could not be computed", "slo", objective.ID)
+			continue
 		}
-		return response
-	})
+		budget := budgetFrom(objective, read[objective.Window()], read[time.Hour], now)
+		out[i].Budget = &budget
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"slos": out})
 	return nil
 }
@@ -341,6 +343,11 @@ func (s *Server) budgetOf(ctx context.Context, objective slo.Objective) (budgetR
 	}
 	window, recent := read[objective.Window()], read[time.Hour]
 
+	return budgetFrom(objective, window, recent, now), nil
+}
+
+// budgetFrom is a row's budget from its window to date and its last hour.
+func budgetFrom(objective slo.Objective, window, recent slo.Counts, now time.Time) budgetResponse {
 	budget := slo.Compute(objective, window)
 	current := slo.BurnRate(objective, recent)
 	response := budgetResponse{
@@ -355,7 +362,7 @@ func (s *Server) budgetOf(ctx context.Context, objective slo.Objective) (budgetR
 		exhaustedAt := at
 		response.ExhaustedAt = &exhaustedAt
 	}
-	return response, nil
+	return response
 }
 
 func sloError(err error) error {

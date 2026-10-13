@@ -13,7 +13,6 @@ import (
 	"github.com/helios-io/helios/internal/intelligence/baseline"
 	"github.com/helios-io/helios/internal/model"
 	"github.com/helios-io/helios/internal/notify"
-	"github.com/helios-io/helios/internal/parallel"
 	"github.com/helios-io/helios/internal/slo"
 )
 
@@ -29,6 +28,12 @@ import (
 type Series interface {
 	Services(ctx context.Context, f model.ServiceFilter) ([]model.ServiceSummary, error)
 	RED(ctx context.Context, f model.REDFilter) (model.REDSeries, error)
+}
+
+// BatchSeries reads one RED series per service in one query. Optional: the
+// span store has it, and without it each baseline is read on its own.
+type BatchSeries interface {
+	REDPerService(ctx context.Context, f model.REDFilter) (map[string]model.REDSeries, error)
 }
 
 // Sightings is when telemetry last arrived for a service, as the control plane
@@ -172,6 +177,13 @@ type Runner struct {
 	logger *slog.Logger
 	now    func() time.Time
 
+	// baselines holds the series deviation rules fit against, for one
+	// baselineStep: a twelve-hour series at five-minute resolution changes
+	// one point per step, and refetching it every thirty-second tick for
+	// every rule was, at estate scale, most of ClickHouse's work.
+	baselineMu sync.Mutex
+	baselines  baselineCache
+
 	mu        sync.Mutex
 	holdsLock bool
 }
@@ -251,6 +263,10 @@ func (r *Runner) Tick(ctx context.Context) error {
 	for _, summary := range summaries {
 		byService[summary.Name] = summary
 	}
+
+	// Every deviation rule's history in one read per environment, once per
+	// baseline step.
+	r.prefetchBaselines(ctx, rules, now)
 
 	// One registry read per tick, and only when a heartbeat rule is enabled:
 	// an instance without one should not pay for the query.
@@ -413,39 +429,54 @@ func (r *Runner) burnStates(ctx context.Context, rules []Rule, now time.Time) ma
 		return nil
 	}
 
-	ids := make([]int64, 0, len(wanted))
-	for id := range wanted {
-		ids = append(ids, id)
-	}
-	// Side by side, and each objective in one read of all its windows: with
-	// an objective on every discovered service this loop is the busiest
-	// reader of the SLI rollups, and a tick must finish inside its interval.
-	evaluated := parallel.Map(ctx, ids, parallel.Reads, func(ctx context.Context, id int64) *BurnState {
-		return r.burnState(ctx, id, now)
-	})
-	states := make(map[int64]*BurnState, len(ids))
-	for i, id := range ids {
-		if evaluated[i] != nil {
-			states[id] = evaluated[i]
+	objectives := r.objectives(ctx, wanted)
+	// Every objective's burn windows and budget in one read (per subject
+	// kind) where the store can: with an objective on every discovered
+	// service, a read per objective could not finish inside a tick.
+	counts := slo.ReadWindowsMany(ctx, r.opts.SLI, objectives, now, slo.Durations())
+	states := make(map[int64]*BurnState, len(objectives))
+	for _, objective := range objectives {
+		read, ok := counts[objective.ID]
+		if !ok {
+			r.logger.Warn("sli windows could not be read", "slo", objective.ID)
+			continue
 		}
+		states[objective.ID] = burnStateOf(objective, read)
 	}
 	return states
 }
 
-// burnState evaluates one objective: its burn-rate pairs and its budget to
-// date, all read in one query.
-func (r *Runner) burnState(ctx context.Context, id int64, now time.Time) *BurnState {
-	objective, err := r.opts.Objectives.SLO(ctx, id)
-	if err != nil {
-		r.logger.Warn("objective could not be read", "slo", id, "error", err)
-		return nil
+// objectives reads the objectives the rules watch: all at once when the
+// control plane can list them, one by one otherwise.
+func (r *Runner) objectives(ctx context.Context, wanted map[int64]bool) []slo.Objective {
+	if lister, ok := r.opts.Objectives.(interface {
+		SLOs(ctx context.Context) ([]slo.Objective, error)
+	}); ok {
+		if all, err := lister.SLOs(ctx); err == nil {
+			out := make([]slo.Objective, 0, len(wanted))
+			for _, objective := range all {
+				if wanted[objective.ID] {
+					out = append(out, objective)
+				}
+			}
+			return out
+		}
 	}
-	windows := append(slo.Durations(), objective.Window())
-	read, err := slo.ReadWindows(ctx, r.opts.SLI, objective, now, windows)
-	if err != nil {
-		r.logger.Warn("sli windows could not be read", "slo", id, "error", err)
-		return nil
+	out := make([]slo.Objective, 0, len(wanted))
+	for id := range wanted {
+		objective, err := r.opts.Objectives.SLO(ctx, id)
+		if err != nil {
+			r.logger.Warn("objective could not be read", "slo", id, "error", err)
+			continue
+		}
+		out = append(out, objective)
 	}
+	return out
+}
+
+// burnStateOf evaluates one objective from its windows: its burn-rate
+// pairs and its budget to date.
+func burnStateOf(objective slo.Objective, read map[time.Duration]slo.Counts) *BurnState {
 	counts := make(map[time.Duration]slo.Counts, len(slo.Durations()))
 	for _, window := range slo.Durations() {
 		counts[window] = read[window]
@@ -571,13 +602,7 @@ func metricValue(metric Metric, red model.RED) float64 {
 // table — is a background refit job and a staleness question, and phase 12 does
 // not need one to answer "is this abnormal now".
 func (r *Runner) fitBaseline(ctx context.Context, rule Rule, now time.Time) *Band {
-	series, err := r.opts.Series.RED(ctx, model.REDFilter{
-		Service:     rule.Service,
-		Operation:   rule.Operation,
-		Environment: rule.Environment,
-		Range:       model.TimeRange{From: now.Add(-baselineWindow), To: now},
-		Step:        baselineStep,
-	})
+	series, err := r.baselineSeries(ctx, rule, now)
 	if err != nil {
 		r.logger.Warn("baseline series could not be read", "rule", rule.Name, "error", err)
 		return nil
