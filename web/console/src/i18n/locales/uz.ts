@@ -312,6 +312,7 @@ export const uz: Catalog = {
   'overview.stat.failed': '{count} ta chaqiruv muvaffaqiyatsiz',
   'overview.stat.worstP99': 'Eng yomon p99',
   'overview.stat.acrossAll': 'barcha xizmatlar bo‘yicha',
+  'overview.allServices': 'barcha xizmatlar',
   'overview.registry': 'Xizmatlar reyestri',
   'overview.registry.hint':
     'Grafiklari, operatsiyalari va qo‘shnilarini ko‘rish uchun xizmatni bosing.',

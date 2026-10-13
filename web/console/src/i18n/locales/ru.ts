@@ -315,6 +315,7 @@ export const ru: Catalog = {
   'overview.stat.failed': 'неудачных вызовов: {count}',
   'overview.stat.worstP99': 'Худший p99',
   'overview.stat.acrossAll': 'по всем сервисам',
+  'overview.allServices': 'всех сервисов',
   'overview.registry': 'Реестр сервисов',
   'overview.registry.hint': 'Нажмите на сервис, чтобы увидеть его графики, операции и соседей.',
   'overview.loading': 'Загрузка сервисов',
