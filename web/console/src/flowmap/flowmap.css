@@ -1,12 +1,12 @@
 /* --- the flow map ----------------------------------------------------------- */
 
 .flowmap {
-  --flow-edge: rgba(174, 178, 214, 0.42);
+  --flow-edge: color-mix(in srgb, var(--fg-faint) 42%, transparent);
   position: relative;
   min-height: 320px;
   border-radius: var(--radius);
   background:
-    radial-gradient(circle at 1px 1px, rgba(214, 222, 255, 0.07) 1px, transparent 0) 0 0 / 22px 22px,
+    radial-gradient(circle at 1px 1px, var(--line) 1px, transparent 0) 0 0 / 22px 22px,
     var(--bg-base);
   box-shadow: 0 0 0 1px var(--line) inset;
   overflow: hidden;
@@ -199,4 +199,188 @@
   width: 8px;
   height: 8px;
   border-radius: 2px;
+}
+
+.flow-node-stack {
+  fill: var(--bg-panel);
+  stroke: color-mix(in srgb, var(--health) 30%, var(--line));
+  stroke-width: 1;
+}
+
+/* --- the WebGL painter ------------------------------------------------------
+   The canvas draws the shapes; everything here is the words over them. The
+   labels let the pointer through to the stage, which hit-tests the layout
+   itself, and stay focusable for the keyboard. */
+
+.flowgl {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.flowgl:active {
+  cursor: grabbing;
+}
+
+.flowgl.is-pointing {
+  cursor: pointer;
+}
+
+.flowgl-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.flowgl-labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.flowgl-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  transform-origin: 0 0;
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+.flowgl-card:focus-visible {
+  outline: 2px solid var(--solar-300);
+  outline-offset: 2px;
+}
+
+.flowgl-card.is-dim {
+  opacity: 0.3;
+}
+
+.flowgl-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--bg-hover);
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--health) 60%, transparent) inset;
+}
+
+.flowgl-text {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.flowgl-name {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.flowgl-count {
+  margin-left: 6px;
+  color: var(--solar-300);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.flowgl-stats {
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.flowgl-stats .is-bad {
+  color: var(--error);
+}
+
+.flowgl-card.is-compact {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-panel) 82%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--health) 45%, var(--line));
+  font-size: 11px;
+}
+
+.flowgl-card.is-compact .flowgl-name {
+  font-size: 11px;
+}
+
+.flowgl-card.is-group.is-compact {
+  color: var(--solar-100);
+}
+
+.flowgl-badge {
+  position: absolute;
+  top: -8px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.flowgl-alert-critical {
+  background: var(--error);
+  color: var(--on-accent);
+}
+
+.flowgl-alert-warning {
+  background: var(--warn);
+  color: var(--on-accent);
+}
+
+.flowgl-alert-info {
+  background: var(--plasma-500);
+  color: var(--on-accent);
+}
+
+.flowgl-deploy {
+  right: 28px;
+  background: var(--bg-raised);
+  box-shadow: 0 0 0 1.5px var(--plasma-500) inset;
+  color: var(--plasma-300);
+  font-size: 8px;
+}
+
+.flowgl-edge {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--bg-raised);
+  box-shadow: 0 0 0 1px var(--line);
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.flowgl-edge.is-bad {
+  color: var(--error);
 }

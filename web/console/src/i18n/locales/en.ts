@@ -2212,5 +2212,11 @@ export const en: Catalog = {
   'dashboard.choice.agg.max': 'Maximum',
   'dashboard.choice.agg.quantile': 'Quantile',
   'map.wide': 'Wide map',
-  'map.narrow': 'Map beside details',
+  'map.narrow': 'Show details beside the map',
+  'map.group.count.one': '{count} node',
+  'map.group.count.other': '{count} nodes',
+  'map.group.aria': 'Group {name}, {count} nodes — open it',
+  'map.groups.hint': '{nodes} nodes, grouped into {shown} by application and technology. Click a group to open it.',
+  'map.groups.close.one': 'Close {count} group',
+  'map.groups.close.other': 'Close {count} groups',
 }

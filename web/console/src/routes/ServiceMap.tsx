@@ -12,6 +12,7 @@ import { TechBadge } from '../map/TechBadge'
 import { FlowMap } from '../flowmap/FlowMap'
 import type { NodeMark } from '../flowmap/FlowMap'
 import { neighbourhood } from '../flowmap/layout'
+import { clusterTopology } from '../flowmap/cluster'
 import { RequestInsight } from '../insight/RequestInsight'
 import { RequestScorecard } from '../insight/RequestScorecard'
 import { RequestCharts } from '../insight/RequestCharts'
@@ -53,6 +54,10 @@ export function ServiceMap() {
   const selected = params.get('service')
   const app = params.get('app') ?? ''
   const wide = params.get('wide') === '1'
+  // Opened groups, by id, in the URL like everything else on this page: a
+  // link to an opened application opens it for whoever follows the link.
+  const openParam = params.get('open') ?? ''
+  const open = useMemo(() => new Set(openParam.split(',').filter(Boolean)), [openParam])
 
   const setParam = useCallback(
     (key: string, value: string) => {
@@ -81,6 +86,19 @@ export function ServiceMap() {
     const scoped = appServices ? neighbourhood(topology.data, appServices) : topology.data
     return applyFilters(scoped, { query, unhealthyOnly, keep: selected })
   }, [topology.data, appServices, query, unhealthyOnly, selected])
+
+  // Every service's application, for grouping an estate too big to draw
+  // node by node.
+  const appOf = useMemo(() => {
+    const out = new Map<string, string>()
+    for (const a of apps.data?.applications ?? []) for (const service of a.services) out.set(service, a.name)
+    return out
+  }, [apps.data])
+  const clustered = useMemo(
+    () => (visible ? clusterTopology(visible, appOf, { open, keep: selected ? [selected] : [] }) : null),
+    [visible, appOf, open, selected],
+  )
+  const openGroup = (id: string) => setParam('open', [...open, id].join(','))
 
   const { byService: overlays } = useOverlays(refresh.ms)
   const marks = useMemo(() => {
@@ -146,6 +164,11 @@ export function ServiceMap() {
             />
             {t('map.filter.unhealthy')}
           </label>
+          {open.size > 0 && (
+            <button type="button" className="button" onClick={() => setParam('open', '')}>
+              {t('map.groups.close', { count: open.size })}
+            </button>
+          )}
           <button type="button" className="button" aria-pressed={wide} onClick={() => setParam('wide', wide ? '' : '1')}>
             {wide ? t('map.narrow') : t('map.wide')}
           </button>
@@ -164,13 +187,22 @@ export function ServiceMap() {
               hint={query || unhealthyOnly ? t('map.roster.hint') : t('map.empty.hint')}
             />
           ) : (
-            <FlowMap
-              topology={visible}
-              selected={selected}
-              onSelect={(name) => setParam('service', name ?? '')}
-              marks={marks}
-              height={680}
-            />
+            <>
+              {clustered && clustered.groups.size > 0 && (
+                <p className="map-grouped cell-sub">
+                  {t('map.groups.hint', { nodes: visible.nodes.length, shown: clustered.topology.nodes.length })}
+                </p>
+              )}
+              <FlowMap
+                topology={clustered?.topology ?? visible}
+                selected={selected}
+                onSelect={(name) => setParam('service', name ?? '')}
+                marks={marks}
+                groups={clustered?.groups}
+                onOpenGroup={openGroup}
+                height={680}
+              />
+            </>
           )}
         </div>
 

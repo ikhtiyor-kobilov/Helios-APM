@@ -1,28 +1,33 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import type { Topology } from '../lib/api'
-import { HEALTH_VAR, edgeHealthOf, healthOf } from '../lib/health'
+import { HEALTH_VAR } from '../lib/health'
 import { formatCount, formatDurationNs, formatPercent } from '../lib/format'
 import { identify } from '../map/technology'
 import { TechBadge } from '../map/TechBadge'
 import { useT } from '../i18n/I18nProvider'
+import type { ClusterGroup } from './cluster'
+import { GLStage } from './GLStage'
 import { NODE_H, NODE_W, layoutTopology } from './layout'
 import type { PlacedEdge, PlacedNode } from './layout'
+import { edgeHealth, edgeText, edgeWidth, nodeHealth, shortName } from './text'
 import './flowmap.css'
 
 /*
  * The flow map: services and what they call, left to right, as cards.
  *
- * It replaces a WebGL force simulation. That drawing moved on every refresh,
- * cost a GPU to keep animating, could not be read without hovering, and drew
- * nothing at all where WebGL was unavailable. This one is plain SVG laid out
- * once per shape (see layout.ts): every card says what it is, how much it is
- * asked, how often it fails and how long it takes, and every line says how
- * much flows along it — the classic APM flow map, readable at a glance.
+ * Laid out once per shape (layout.ts), so every card stays where it was on a
+ * refresh: every card says what it is, how much it is asked, how often it
+ * fails and how long it takes — the classic APM flow map, readable at a
+ * glance. Where WebGL is available it is painted on the GPU (GLStage) with
+ * the requests themselves moving along the lines, which is what lets a
+ * thousand-node estate stay smooth; elsewhere — no WebGL, a lost GPU, the
+ * tests — the same layout is painted as SVG, so the map never draws nothing.
  *
  * Interaction is what an operator does with a map: point at a node to light
- * its neighbours, click to select it (the page's side panel follows), drag to
- * pan, wheel or the buttons to zoom, and "fit" to see all of it.
+ * its neighbours, click to select it (the page's side panel follows) or to
+ * open a group, drag to pan, wheel or the buttons to zoom, and "fit" to see
+ * all of it.
  */
 
 export interface NodeMark {
@@ -30,9 +35,18 @@ export interface NodeMark {
   deployed: boolean
 }
 
-const MIN_SCALE = 0.25
 const MAX_SCALE = 2.5
 const READABLE_SCALE = 0.68
+/** How far out each painter may zoom. The WebGL map draws a card too small to
+ *  read as a coloured shape with its name beside it (GLStage), so it can show
+ *  a whole estate at once; the SVG map has no such level of detail and stops
+ *  where its cards stop being readable. */
+const MIN_SCALE = { gl: 0.06, svg: 0.25 } as const
+const FIT_FLOOR = { gl: 0.1, svg: READABLE_SCALE } as const
+
+function canUseWebGL(): boolean {
+  return typeof window !== 'undefined' && 'WebGL2RenderingContext' in window
+}
 
 export function FlowMap({
   topology,
@@ -41,6 +55,8 @@ export function FlowMap({
   marks,
   highlight,
   height = 560,
+  groups,
+  onOpenGroup,
 }: {
   topology: Pick<Topology, 'nodes' | 'edges'>
   selected: string | null
@@ -49,12 +65,41 @@ export function FlowMap({
   /** Names to hold up, the rest dimmed: a transaction's path. */
   highlight?: readonly string[] | null
   height?: number
+  /** Closed groups on the map, by node name (cluster.ts). */
+  groups?: Map<string, ClusterGroup>
+  /** A click on a closed group opens it rather than selecting it. */
+  onOpenGroup?: (id: string) => void
 }) {
   const t = useT()
   const box = useRef<HTMLDivElement>(null)
   const [hover, setHover] = useState<string | null>(null)
   const [view, setView] = useState({ x: 0, y: 0, k: 1 })
   const drag = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null)
+  const [painter, setPainter] = useState<'gl' | 'svg'>(() => (canUseWebGL() ? 'gl' : 'svg'))
+  const [size, setSize] = useState({ width: 0, height })
+
+  // Measured before the first paint, and again whenever the stage changes
+  // size (the side panel opening, the wide toggle). An element with no
+  // layout reads 0, as fit() assumes, so the same fallback applies.
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el) return
+    const measure = () => setSize({ width: el.clientWidth || 900, height: el.clientHeight || height })
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [height])
+
+  // The wheel handler is attached once; it reads the floor through a ref.
+  const minScale = useRef<number>(MIN_SCALE[painter])
+  minScale.current = MIN_SCALE[painter]
+
+  const activate = (name: string) => {
+    if (groups?.has(name) && onOpenGroup) onOpenGroup(name)
+    else onSelect(name)
+  }
 
   // The layout depends on the shape only; a refresh with new numbers keeps
   // every card where it was.
@@ -90,10 +135,11 @@ export function FlowMap({
     // map whose point is that every card can be read. A graph too wide for
     // that is shown readable from its front doors, and the rest is a drag
     // away.
-    const k = Math.max(READABLE_SCALE, fits)
-    const x = fits >= READABLE_SCALE ? (width - layout.width * k) / 2 : 16
+    const floor = FIT_FLOOR[painter]
+    const k = Math.max(floor, fits)
+    const x = fits >= floor ? (width - layout.width * k) / 2 : 16
     setView({ k, x, y: Math.max(16, (tall - layout.height * k) / 2) })
-  }, [layout.width, layout.height, height])
+  }, [layout.width, layout.height, height, painter])
 
   useLayoutEffect(fit, [shape]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -108,7 +154,7 @@ export function FlowMap({
       const px = event.clientX - rect.left
       const py = event.clientY - rect.top
       setView((v) => {
-        const k = Math.min(MAX_SCALE, Math.max(MIN_SCALE, v.k * Math.exp(-event.deltaY * 0.0015)))
+        const k = Math.min(MAX_SCALE, Math.max(minScale.current, v.k * Math.exp(-event.deltaY * 0.0015)))
         return { k, x: px - ((px - v.x) * k) / v.k, y: py - ((py - v.y) * k) / v.k }
       })
     }
@@ -121,7 +167,7 @@ export function FlowMap({
     const cx = (el?.clientWidth ?? 800) / 2
     const cy = (el?.clientHeight ?? height) / 2
     setView((v) => {
-      const k = Math.min(MAX_SCALE, Math.max(MIN_SCALE, v.k * factor))
+      const k = Math.min(MAX_SCALE, Math.max(MIN_SCALE[painter], v.k * factor))
       return { k, x: cx - ((cx - v.x) * k) / v.k, y: cy - ((cy - v.y) * k) / v.k }
     })
   }
@@ -140,13 +186,30 @@ export function FlowMap({
     return near
   }, [focus, highlight, topology.edges])
 
-  const maxCalls = Math.max(1, ...layout.edges.map((p) => p.edge.calls))
+  const maxCalls = layout.edges.reduce((max, p) => Math.max(max, p.edge.calls), 1)
   // Labels on every line only for a small map: on a big one they pile up
   // between the columns, and the lit neighbourhood shows its own anyway.
   const showAllLabels = layout.edges.length <= 8
 
   return (
     <div className="flowmap" ref={box} style={{ height }}>
+      {painter === 'gl' ? (
+        <GLStage
+          layout={layout}
+          view={view}
+          setView={setView}
+          size={size}
+          lit={lit}
+          selected={selected}
+          hover={hover}
+          setHover={setHover}
+          marks={marks}
+          groups={groups}
+          onActivate={activate}
+          onClear={() => onSelect(null)}
+          onFail={() => setPainter('svg')}
+        />
+      ) : (
       <svg
         className="flowmap-svg"
         role="group"
@@ -207,15 +270,17 @@ export function FlowMap({
               selected={placed.node.name === selected}
               dim={lit !== null && !lit.has(placed.node.name)}
               mark={marks?.get(placed.node.name)}
+              group={groups?.get(placed.node.name)}
               // A pan that started on a card is a pan, not a click on it.
               onSelect={(name) => {
-                if (!drag.current?.moved) onSelect(name)
+                if (!drag.current?.moved) activate(name)
               }}
               onHover={setHover}
             />
           ))}
         </g>
       </svg>
+      )}
 
       <div className="flowmap-zoom">
         <button type="button" onClick={() => zoomBy(1.25)} aria-label={t('map.zoomIn')} title={t('map.zoomIn')}>
@@ -245,11 +310,10 @@ export function FlowMap({
 
 function Edge({ placed, maxCalls, dim, label }: { placed: PlacedEdge; maxCalls: number; dim: boolean; label: boolean }) {
   const { edge } = placed
-  const health = edge.calls > 0 ? edgeHealthOf(edge) : 'idle'
-  const width = 1.2 + 3.8 * Math.sqrt(edge.calls / maxCalls)
+  const health = edgeHealth(edge)
+  const width = edgeWidth(edge, maxCalls)
   const stroke = health === 'ok' || health === 'idle' ? 'var(--flow-edge)' : HEALTH_VAR[health]
-  const perMin = edge.calls_per_sec * 60
-  const text = `${formatCount(perMin)}/min · ${formatDurationNs(edge.latency.p50_ns)}${edge.error_rate > 0 ? ` · ${formatPercent(edge.error_rate)}` : ''}`
+  const text = edgeText(edge)
   const textWidth = text.length * 6.1 + 14
 
   return (
@@ -273,6 +337,7 @@ function Node({
   selected,
   dim,
   mark,
+  group,
   onSelect,
   onHover,
 }: {
@@ -280,17 +345,18 @@ function Node({
   selected: boolean
   dim: boolean
   mark?: NodeMark
+  group?: ClusterGroup
   onSelect: (name: string) => void
   onHover: (name: string | null) => void
 }) {
   const t = useT()
   const { node, x, y } = placed
-  const health = node.calls > 0 ? healthOf(node) : 'idle'
+  const health = nodeHealth(node)
   const tech = identify(node)
   const backend = node.kind !== 'service'
-  const name = node.name.length > 24 ? `${node.name.slice(0, 23)}…` : node.name
+  const name = group ? `${shortName(group.label, 14)} · ${t('map.group.count', { count: group.members.length })}` : shortName(node.name)
   const perMin = node.calls_per_sec * 60
-  const classes = ['flow-node', selected ? 'is-selected' : '', dim ? 'is-dim' : '', backend ? 'is-backend' : '']
+  const classes = ['flow-node', selected ? 'is-selected' : '', dim ? 'is-dim' : '', backend ? 'is-backend' : '', group ? 'is-group' : '']
     .filter(Boolean)
     .join(' ')
 
@@ -301,7 +367,11 @@ function Node({
       tabIndex={0}
       role="button"
       aria-pressed={selected}
-      aria-label={`${node.name}: ${t(`health.${health}`)}`}
+      aria-label={
+        group
+          ? `${t('map.group.aria', { name: group.label, count: group.members.length })}: ${t(`health.${health}`)}`
+          : `${node.name}: ${t(`health.${health}`)}`
+      }
       onPointerEnter={() => onHover(node.name)}
       onPointerLeave={() => onHover(null)}
       onPointerUp={(event) => {
@@ -316,6 +386,13 @@ function Node({
       }}
       style={{ ['--health' as string]: HEALTH_VAR[health] }}
     >
+      {group && (
+        // A closed group is a pile of the cards in it.
+        <>
+          <rect className="flow-node-stack" x={8} y={8} width={NODE_W} height={NODE_H} rx={backend ? 18 : 12} />
+          <rect className="flow-node-stack" x={4} y={4} width={NODE_W} height={NODE_H} rx={backend ? 18 : 12} />
+        </>
+      )}
       <rect className="flow-node-card" width={NODE_W} height={NODE_H} rx={backend ? 18 : 12} />
       <rect className="flow-node-stripe" x={0} y={10} width={3} height={NODE_H - 20} rx={1.5} />
       <g transform="translate(14,16)">

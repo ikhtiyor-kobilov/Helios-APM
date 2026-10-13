@@ -2210,5 +2210,9 @@ export const uz: Catalog = {
   'dashboard.choice.agg.max': 'Maksimum',
   'dashboard.choice.agg.quantile': 'Kvantil',
   'map.wide': 'Kengroq xarita',
-  'map.narrow': 'Xarita va tafsilotlar yonma-yon',
+  'map.narrow': 'Tafsilotlarni xarita yonida ko‘rsatish',
+  'map.group.count.other': '{count} ta tugun',
+  'map.group.aria': '{name} guruhi, {count} ta tugun — ochish',
+  'map.groups.hint': '{nodes} ta tugun ilova va texnologiya bo‘yicha {shown} ta guruhga jamlangan. Guruhni ochish uchun ustiga bosing.',
+  'map.groups.close.other': '{count} ta guruhni yopish',
 }
