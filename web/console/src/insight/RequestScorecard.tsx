@@ -25,7 +25,7 @@ const WORSE_UP = true
 
 export function RequestScorecard({ compact = false }: { compact?: boolean }) {
   const t = useT()
-  const { summary, baseline, open } = useInsight()
+  const { summary, open } = useInsight()
 
   if (summary.loading && !summary.data) return <Spinner label={t('insight.loading')} />
   if (summary.error && !summary.data) return <ErrorState error={summary.error} onRetry={summary.reload} />
@@ -35,11 +35,9 @@ export function RequestScorecard({ compact = false }: { compact?: boolean }) {
   if (!data?.totals) return null
 
   const totals = data.totals
-  const before: RequestBreakdown | undefined = baseline.data?.totals ?? data.previous
+  const before: RequestBreakdown | undefined = data.previous
   const seconds = Math.max(1, (Date.parse(data.range.to) - Date.parse(data.range.from)) / 1000)
-  const beforeSeconds = baseline.data
-    ? Math.max(1, (Date.parse(baseline.data.range.to) - Date.parse(baseline.data.range.from)) / 1000)
-    : seconds
+  const beforeSeconds = seconds
 
   const perMin = (totals.calls / seconds) * 60
   const perMinBefore = before ? (before.calls / beforeSeconds) * 60 : undefined

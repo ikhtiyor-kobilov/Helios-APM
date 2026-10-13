@@ -54,3 +54,16 @@ func TestRequests_ValidatesTheCategory(t *testing.T) {
 		t.Errorf("body = %s", rec.Body.String())
 	}
 }
+
+func TestRequestSummary_TakesTheComparisonOffset(t *testing.T) {
+	store := &fakeStore{}
+	assertStatus(t, get(t, newServer(t, store), "/api/v1/requests/summary?compare=86400"), http.StatusOK)
+	if store.requestFilter.CompareOffset != 24*time.Hour {
+		t.Errorf("offset = %s", store.requestFilter.CompareOffset)
+	}
+	assertStatus(t, get(t, newServer(t, store), "/api/v1/requests/summary?compare=0"), http.StatusOK)
+	if store.requestFilter.CompareOffset >= 0 {
+		t.Errorf("compare=0 did not turn the comparison off: %s", store.requestFilter.CompareOffset)
+	}
+	assertStatus(t, get(t, newServer(t, &fakeStore{}), "/api/v1/requests/summary?compare=soon"), http.StatusBadRequest)
+}

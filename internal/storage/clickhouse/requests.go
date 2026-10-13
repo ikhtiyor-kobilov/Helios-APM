@@ -36,42 +36,36 @@ func (q *Queries) RequestSummary(ctx context.Context, f model.RequestFilter) (mo
 		summary.Step = f.Step.String()
 	}
 
-	series, err := q.requestBuckets(ctx, f, f.Range, f.Step)
+	// One scan per window: the buckets and the window's own totals come back
+	// together (GROUPING SETS), because quantiles do not add up across
+	// buckets and a second scan for them doubled the cost of every panel.
+	totals, series, err := q.requestBuckets(ctx, f, f.Range, f.Step)
 	if err != nil {
 		return model.RequestSummary{}, err
 	}
-	for _, bucket := range series {
-		summary.Totals.Add(bucket.RequestBreakdown)
-	}
+	summary.Totals = totals
 	if f.Step > 0 {
 		summary.Series = series
 	}
 
-	// Quantiles do not add up across buckets, so the window's own are read
-	// once over the whole of it — but only when there was a series to sum.
-	// With no step the single bucket already is the window.
-	if f.Step > 0 && summary.Totals.Calls > 0 {
-		whole, err := q.requestBuckets(ctx, f, f.Range, 0)
-		if err != nil {
-			return model.RequestSummary{}, err
-		}
-		if len(whole) == 1 {
-			summary.Totals.P50Ns, summary.Totals.P95Ns, summary.Totals.P99Ns = whole[0].P50Ns, whole[0].P95Ns, whole[0].P99Ns
-		}
-	} else if len(series) == 1 {
-		summary.Totals = series[0].RequestBreakdown
+	// The comparison window: the window before by default, so "40 slow
+	// requests" can be read against "and there were 4".
+	offset := f.CompareOffset
+	if offset == 0 {
+		offset = f.Range.Duration()
 	}
-
-	// The window before, as one bucket: "40 slow requests" is only a problem
-	// if it was 4 a quarter of an hour ago.
-	if previous := f.Range.Previous(); previous.Duration() > 0 {
-		was, err := q.requestBuckets(ctx, f, previous, 0)
+	if offset > 0 && f.Range.Duration() > 0 {
+		compare := model.TimeRange{From: f.Range.From.Add(-offset), To: f.Range.To.Add(-offset)}
+		was, wasSeries, err := q.requestBuckets(ctx, f, compare, f.Step)
 		if err != nil {
 			return model.RequestSummary{}, err
 		}
-		if len(was) == 1 && was[0].Calls > 0 {
-			before := was[0].RequestBreakdown
-			summary.Previous = &before
+		summary.Compare = &compare
+		if was.Calls > 0 {
+			summary.Previous = &was
+			if f.Step > 0 {
+				summary.PreviousSeries = wasSeries
+			}
 		}
 	}
 
@@ -112,34 +106,43 @@ func (q *Queries) Requests(ctx context.Context, f model.RequestFilter) ([]model.
 	return out, rows.Err()
 }
 
-func (q *Queries) requestBuckets(ctx context.Context, f model.RequestFilter, window model.TimeRange, step time.Duration) ([]model.RequestBucket, error) {
+// requestBuckets reads one window: its totals, and its buckets when a step
+// is given, from one scan.
+func (q *Queries) requestBuckets(ctx context.Context, f model.RequestFilter, window model.TimeRange, step time.Duration) (model.RequestBreakdown, []model.RequestBucket, error) {
 	sql, args := buildRequestBucketsQuery(q.db(), f, window, step)
 
 	rows, err := q.client.Conn.Query(ctx, sql, args...)
 	if err != nil {
-		return nil, fmt.Errorf("query request breakdown: %w", err)
+		return model.RequestBreakdown{}, nil, fmt.Errorf("query request breakdown: %w", err)
 	}
 	defer rows.Close()
 
-	var out []model.RequestBucket
+	var (
+		totals model.RequestBreakdown
+		out    []model.RequestBucket
+	)
 	for rows.Next() {
 		var (
 			b         model.RequestBucket
 			quantiles []float64
+			total     uint8
 		)
-		if err := rows.Scan(&b.Time, &b.Calls, &b.Normal, &b.Slow, &b.VerySlow, &b.Stalled, &b.Errors,
+		if err := rows.Scan(&total, &b.Time, &b.Calls, &b.Normal, &b.Slow, &b.VerySlow, &b.Stalled, &b.Errors,
 			&b.HTTP4xx, &b.HTTP5xx, &b.Suspicious, &b.DurationSumNs, &quantiles); err != nil {
-			return nil, fmt.Errorf("scan request breakdown: %w", err)
-		}
-		if b.Calls == 0 {
-			continue
+			return model.RequestBreakdown{}, nil, fmt.Errorf("scan request breakdown: %w", err)
 		}
 		if len(quantiles) == 3 {
 			b.P50Ns, b.P95Ns, b.P99Ns = uint64(quantiles[0]), uint64(quantiles[1]), uint64(quantiles[2])
 		}
-		out = append(out, b)
+		if total == 1 {
+			totals = b.RequestBreakdown
+			continue
+		}
+		if b.Calls > 0 {
+			out = append(out, b)
+		}
 	}
-	return out, rows.Err()
+	return totals, out, rows.Err()
 }
 
 func (q *Queries) requestProblems(ctx context.Context, f model.RequestFilter) ([]model.RequestProblem, error) {
@@ -307,23 +310,24 @@ const requestBreakdownColumns = `count() AS calls,
 	sum(duration) AS duration_sum,
 	quantiles(0.5, 0.95, 0.99)(duration) AS q`
 
+// buildRequestBucketsQuery reads the window's totals as one row marked
+// is_total = 1 and, with a step, its buckets beside them — one scan either
+// way.
 func buildRequestBucketsQuery(db string, f model.RequestFilter, window model.TimeRange, step time.Duration) (string, []any) {
 	inner, args := buildGradedRequests(db, f, window)
 
 	if step <= 0 {
-		// One bucket stamped with the window's start, so the scan is the same
-		// shape whether or not the caller asked for a series.
-		args = append([]any{window.From}, args...)
-		return fmt.Sprintf(`SELECT toDateTime(?) AS bucket,
+		return fmt.Sprintf(`SELECT toUInt8(1) AS is_total, toDateTime(0) AS bucket,
 	%s
 FROM (%s)`, requestBreakdownColumns, inner), args
 	}
 
-	return fmt.Sprintf(`SELECT toStartOfInterval(ts, INTERVAL %d SECOND) AS bucket,
+	return fmt.Sprintf(`SELECT toUInt8(grouping(bucket)) AS is_total,
+	toStartOfInterval(ts, INTERVAL %d SECOND) AS bucket,
 	%s
 FROM (%s)
-GROUP BY bucket
-ORDER BY bucket`, int64(step/time.Second), requestBreakdownColumns, inner), args
+GROUP BY GROUPING SETS ((bucket), ())
+ORDER BY is_total, bucket`, int64(step/time.Second), requestBreakdownColumns, inner), args
 }
 
 func buildRequestProblemsQuery(db string, f model.RequestFilter) (string, []any) {

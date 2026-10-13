@@ -4,7 +4,6 @@ import { useSearchParams } from 'react-router'
 
 import { getRequestSummary, requestParams } from '../lib/api'
 import type { RequestCategory, RequestScope, RequestSummary } from '../lib/api'
-import { shiftRange } from '../lib/timeRange'
 import { useResource } from '../hooks/useResource'
 import type { Resource } from '../hooks/useResource'
 import { useQueryState, useWindowResolver } from '../state/query'
@@ -40,8 +39,6 @@ export interface Drill {
 interface InsightValue {
   scope: RequestScope
   summary: Resource<RequestSummary>
-  /** The same summary over the comparison window, or null when off. */
-  baseline: Resource<RequestSummary | null>
   compare: Compare
   setCompare: (next: Compare) => void
   /** Seconds per bucket of the summary's series. */
@@ -115,33 +112,29 @@ export function RequestInsight({
   // new query.
   const key = `${scope.services?.join(',') ?? ''}|${scope.operation ?? ''}|${scope.entry ? 1 : 0}`
 
-  const summary = useResource<RequestSummary>(
-    (signal) => getRequestSummary({ ...resolveWindow(), ...requestParams(scope), step: range.step }, signal),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [key, range.id, env],
-    refresh.ms,
-  )
-
+  // The comparison comes back in the same answer — one read per window on
+  // the server rather than a second request asking for its own.
   const offset = compareOffsetSeconds(compare, range.seconds)
-  const baseline = useResource<RequestSummary | null>(
+  const summary = useResource<RequestSummary>(
     (signal) =>
-      offset === 0
-        ? Promise.resolve(null)
-        : getRequestSummary(
-            { ...shiftRange(resolveWindow(), offset), ...(env ? { env } : {}), ...requestParams(scope), step: range.step },
-            signal,
-          ),
+      getRequestSummary(
+        {
+          ...resolveWindow(),
+          ...requestParams(scope),
+          step: range.step,
+          ...(compare === 'previous' ? {} : { compare: offset }),
+        },
+        signal,
+      ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [key, range.id, env, offset],
-    // The past does not change; there is nothing to poll for.
-    0,
+    [key, range.id, env, compare],
+    refresh.ms,
   )
 
   const value = useMemo<InsightValue>(
     () => ({
       scope,
       summary,
-      baseline,
       compare,
       setCompare,
       stepSeconds: stepSeconds(range.step),
@@ -150,7 +143,7 @@ export function RequestInsight({
       close: () => setDrill(null),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [key, summary, baseline, compare, setCompare, range.step, drill],
+    [key, summary, compare, setCompare, range.step, drill],
   )
 
   return (

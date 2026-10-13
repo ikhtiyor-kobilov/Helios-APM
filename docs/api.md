@@ -680,6 +680,7 @@ operator's static thresholds for the transaction.
 | `operation` | One operation (span name) of those services. |
 | `entry` | `1` counts trace roots only, so a request is counted once however many tiers it crossed. |
 | `from`, `to`, `env`, `step` | As for `/metrics/red`. Without `step` there is no `series`. |
+| `compare` | Seconds back to the comparison window (`86400` = the same time yesterday); `0` turns it off. Absent is the window before. Its totals come back as `previous`, its buckets as `previous_series`. |
 
 ```json
 {

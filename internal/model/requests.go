@@ -60,6 +60,10 @@ type RequestFilter struct {
 	Entry bool
 	// Step buckets a breakdown's series. Zero asks for totals only.
 	Step time.Duration
+	// CompareOffset is how far back the comparison window starts: the window
+	// before (its own width) by default, a day, a week. Negative turns the
+	// comparison off.
+	CompareOffset time.Duration
 	// Category narrows a list to one category; empty is every request.
 	Category string
 	Limit    int
@@ -137,7 +141,12 @@ type RequestSummary struct {
 	Totals   RequestBreakdown  `json:"totals"`
 	Previous *RequestBreakdown `json:"previous,omitempty"`
 	Series   []RequestBucket   `json:"series"`
-	Problems []RequestProblem  `json:"problems"`
+	// PreviousSeries is the comparison window's series, bucket for bucket,
+	// so a chart can draw it dashed under the window's own.
+	PreviousSeries []RequestBucket `json:"previous_series,omitempty"`
+	// Compare is the comparison window, when there is one.
+	Compare  *TimeRange       `json:"compare,omitempty"`
+	Problems []RequestProblem `json:"problems"`
 }
 
 // RequestSample is one request, as a list of them shows it.
