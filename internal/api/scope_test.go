@@ -109,6 +109,7 @@ func TestScope_NamedServiceOutsideTheScopeIsNotFound(t *testing.T) {
 		"/api/v1/services/payment",
 		"/api/v1/traces?service=payment",
 		"/api/v1/metrics/red?service=payment",
+		"/api/v1/metrics/red?services=checkout,payment",
 	} {
 		rec := request(t, h.handler, http.MethodGet, target, "", withSession(token, csrf))
 		// 404 rather than 403: telling somebody a service exists but is not

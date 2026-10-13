@@ -13,6 +13,7 @@ import type { Column } from '../ui/DataTable'
 import { EmptyState, ErrorState, PageHeader, Panel, Spinner, Stat, StatusDot } from '../ui/primitives'
 import { formatCount, formatDurationNs, formatPercent, formatRate } from '../lib/format'
 import { healthOf } from '../lib/health'
+import { REDCharts } from '../charts/REDCharts'
 import { TransactionFlow } from '../transactions/TransactionFlow'
 import { TransactionTable } from '../transactions/TransactionTable'
 import { TX_LEVEL_HEALTH } from '../transactions/status'
@@ -118,6 +119,10 @@ export function ApplicationView() {
         />
         <Stat label={t('apps.tiers')} value={formatCount(app.services.length)} hint={t('apps.tiers.hint')} />
       </div>
+
+      {/* The same sum as the numbers above, over the window: its tiers'
+          load, errors and response time, with deploys marked. */}
+      <REDCharts services={app.services} subject={app.name} />
 
       <Panel title={t('apps.transactions')} subtitle={t('apps.transactions.hint')} flush>
         {app.business_transactions.length === 0 ? (
