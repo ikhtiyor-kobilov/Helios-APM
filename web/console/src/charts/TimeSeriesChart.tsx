@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { formatClock } from '../lib/format'
 import type { Geometry, Series } from './scale'
@@ -85,6 +85,8 @@ export interface TimeSeriesChartProps {
   label: string
 }
 
+/* The width drawn before the plot has been measured, and wherever it cannot be
+   (jsdom has no layout). */
 const VIEW_WIDTH = 720
 const PADDING = { top: 10, right: 14, bottom: 20, left: 52 }
 
@@ -101,8 +103,9 @@ export function TimeSeriesChart({
   const t = useT()
   const [hover, setHover] = useState<number | null>(null)
   const plotRef = useRef<SVGSVGElement | null>(null)
+  const width = usePlotWidth(plotRef)
 
-  const geometry: Geometry = { width: VIEW_WIDTH, height, ...PADDING }
+  const geometry: Geometry = { width, height, ...PADDING }
 
   const max = useMemo(() => {
     const fromSeries = maxOf(...series.map((s) => s.values))
@@ -123,12 +126,12 @@ export function TimeSeriesChart({
       const box = svg.getBoundingClientRect()
       // The plot is inset by the axis padding, in viewBox units; convert once
       // rather than trying to read pixel positions off a scaled SVG.
-      const scale = box.width / VIEW_WIDTH
+      const scale = box.width / width
       const left = box.left + PADDING.left * scale
-      const width = (VIEW_WIDTH - PADDING.left - PADDING.right) * scale
-      setHover(indexAtFraction((event.clientX - left) / width, count))
+      const inner = (width - PADDING.left - PADDING.right) * scale
+      setHover(indexAtFraction((event.clientX - left) / inner, count))
     },
-    [count],
+    [count, width],
   )
 
   const onKey = useCallback(
@@ -173,7 +176,7 @@ export function TimeSeriesChart({
         <svg
           ref={plotRef}
           className="chart-svg"
-          viewBox={`0 0 ${VIEW_WIDTH} ${height}`}
+          viewBox={`0 0 ${width} ${height}`}
           style={{ height }}
           role="img"
           aria-label={label}
@@ -189,7 +192,7 @@ export function TimeSeriesChart({
                 <line
                   className="chart-grid"
                   x1={PADDING.left}
-                  x2={VIEW_WIDTH - PADDING.right}
+                  x2={width - PADDING.right}
                   y1={y}
                   y2={y}
                 />
@@ -257,13 +260,13 @@ export function TimeSeriesChart({
               <line
                 className="chart-reference"
                 x1={PADDING.left}
-                x2={VIEW_WIDTH - PADDING.right}
+                x2={width - PADDING.right}
                 y1={yAt(reference.value, max, geometry)}
                 y2={yAt(reference.value, max, geometry)}
               />
               <text
                 className="chart-reference-label"
-                x={VIEW_WIDTH - PADDING.right}
+                x={width - PADDING.right}
                 y={yAt(reference.value, max, geometry) - 5}
                 textAnchor="end"
               >
@@ -298,7 +301,7 @@ export function TimeSeriesChart({
               </text>
               <text
                 className="chart-axis-label"
-                x={VIEW_WIDTH - PADDING.right}
+                x={width - PADDING.right}
                 y={height - 6}
                 textAnchor="end"
               >
@@ -407,4 +410,25 @@ export function TimeSeriesChart({
       </table>
     </div>
   )
+}
+
+/** The plot's own width in pixels, so the viewBox is drawn one unit to a pixel.
+ *  A fixed viewBox in a box of any other shape is letterboxed — a wide panel
+ *  had the chart floating in its middle — or scaled down, which took the axis
+ *  labels to seven pixels in a half-width panel. */
+function usePlotWidth(ref: React.RefObject<SVGSVGElement | null>): number {
+  const [width, setWidth] = useState(VIEW_WIDTH)
+  useLayoutEffect(() => {
+    const svg = ref.current
+    if (!svg || typeof ResizeObserver === 'undefined') return
+    const measure = (next: number) => {
+      // Below the axis padding there is no plot to draw; keep the last width.
+      if (next > PADDING.left + PADDING.right) setWidth(Math.round(next))
+    }
+    measure(svg.getBoundingClientRect().width)
+    const observer = new ResizeObserver(([entry]) => entry && measure(entry.contentRect.width))
+    observer.observe(svg)
+    return () => observer.disconnect()
+  }, [ref])
+  return width
 }
