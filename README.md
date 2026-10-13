@@ -166,7 +166,7 @@ The views, reading the API below:
 |------|---------------|
 | Services | the system's requests graded (normal, slow, very slow, stalled, failed, 5xx, 4xx, suspicious) and charted against a baseline, the problems behind the failures, what is being handled, and the RED rollup per service |
 | Applications | the estate as its owners group it; inside one, its flow map beside its request scorecard, its charts, its business transactions and its problems |
-| Service map | the discovered graph as a left-to-right flow map, with the selection's requests — graded, charted, and one click from the requests themselves — beside it |
+| Service map | the discovered graph as a left-to-right flow map drawn by WebGL, requests moving along every line (count = throughput, speed = latency, red = failures); above 120 nodes grouped by application and backend technology, a click opens a group; pick a node for its graded requests and why it is red, or a line for the calls along it |
 | Service detail | one service: throughput, errors and latency over time, the latency heatmap with the traces and attributes behind a slow band, the kinds of failure it is producing, the instances answering for it, its operations and its neighbours |
 | Databases & backends | where the database time goes, statement by statement, and every database, cache, broker and third-party API the estate calls but does not run, ranked by time spent waiting, with who calls one and what they ask it to do |
 | Dashboards | panels anybody builds from the same sources the pages read: requests by grade, RED, metrics, heatmaps, error budgets, log patterns, incidents |
@@ -287,6 +287,7 @@ GET /api/v1/health
 GET /api/v1/services                  registry with a RED rollup per service
 GET /api/v1/services/{name}           operations, upstreams, downstreams
 GET /api/v1/topology                  nodes and edges of the service map
+GET /api/v1/edges/red                 the series of one line on the map, or of every call into a database
 GET /api/v1/requests/summary          requests graded one by one, with a series and the problems
 GET /api/v1/requests                  the requests of one grade or class, worst first
 GET /api/v1/transactions              what the system was asked to do, end to end
