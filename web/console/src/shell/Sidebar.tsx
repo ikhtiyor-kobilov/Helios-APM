@@ -79,20 +79,6 @@ const WATCH: Item[] = [
     ),
   },
   {
-    /* A request crossing tiers: the shape the page is about, an arrow
-       threading three boxes. */
-    to: '/transactions',
-    labelKey: 'nav.transactions',
-    icon: (
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <rect x="1.4" y="5.6" width="3.4" height="4.8" rx="1" />
-        <rect x="6.3" y="5.6" width="3.4" height="4.8" rx="1" />
-        <rect x="11.2" y="5.6" width="3.4" height="4.8" rx="1" />
-        <path d="M3.1 3.6h9.8M11 2l1.9 1.6L11 5.2" />
-      </svg>
-    ),
-  },
-  {
     to: '/map',
     labelKey: 'nav.map',
     icon: (

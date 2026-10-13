@@ -2032,7 +2032,7 @@ export const uz: Catalog = {
   'apps.tx.warning': '{count} ta ogohlantirish',
   'apps.tx.normal': '{count} ta normal',
   'apps.flow': 'Ilova oqimi',
-  'apps.flow.hint': 'Uning tier’lari, ular nimani chaqiradi va ularni chaqiradigan qo‘shnilar',
+  'apps.flow.hint': 'Uning qatlamlari va ular chaqiradigan narsalar. Quyidagi ko‘rsatkichlarni o‘sha qatlamga burish uchun uni bosing.',
   'apps.flow.none': 'Bu oynada tier’lar orasida chaqiruv yo‘q',
   'apps.flow.external': 'boshqa ilova',
   'apps.flow.edge': '{from} → {to}: {per}, mediana {avg}, {calls} tadan {errors} tasi xato',
@@ -2241,4 +2241,9 @@ export const uz: Catalog = {
   'map.side.open': 'Xizmat sahifasi',
   'map.side.inbound': 'Kim chaqiradi',
   'map.side.outbound': 'Nimani chaqiradi',
+  'apps.openMap': 'Xizmatlar xaritasida',
+  'apps.flow.focused': 'Quyida {name} ning o‘z so‘rovlari ko‘rsatilmoqda.',
+  'apps.flow.clear': 'Butun ilova',
+  'apps.performance': 'So‘rovlar',
+  'apps.performance.hint': 'Ilovaga kirayotgan so‘rovlar, har bir operatsiyaning baseline’iga nisbatan baholangan.',
 }

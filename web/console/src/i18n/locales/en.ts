@@ -2033,7 +2033,7 @@ export const en: Catalog = {
   'apps.tx.warning': '{count} warning',
   'apps.tx.normal': '{count} normal',
   'apps.flow': 'Application flow',
-  'apps.flow.hint': 'Its tiers, what they call, and the neighbours that call them',
+  'apps.flow.hint': 'Its tiers and what they call. Click a tier to turn the numbers below to it.',
   'apps.flow.none': 'No calls between its tiers in this window',
   'apps.flow.external': 'other application',
   'apps.flow.edge': '{from} → {to}: {per}, {avg} median, {errors} failed of {calls}',
@@ -2242,4 +2242,9 @@ export const en: Catalog = {
   'map.side.open': 'Service page',
   'map.side.inbound': 'Called by',
   'map.side.outbound': 'Calls',
+  'apps.openMap': 'On the service map',
+  'apps.flow.focused': "Showing {name}'s own requests below.",
+  'apps.flow.clear': 'Whole application',
+  'apps.performance': 'Requests',
+  'apps.performance.hint': "Requests entering the application, graded against each operation's baseline.",
 }

@@ -508,7 +508,7 @@
 
 .app-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
   gap: var(--sp-4);
   margin: 0;
   padding: 0;
@@ -518,23 +518,25 @@
 .app-card {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-3);
+  gap: var(--sp-4);
   height: 100%;
-  padding: var(--sp-4);
+  min-height: 260px;
+  padding: var(--sp-5);
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel);
   border: 1px solid var(--line);
   border-top: 3px solid var(--idle);
-  border-radius: var(--radius);
-  background: var(--bg-panel);
-  color: inherit;
+  color: var(--fg);
   text-decoration: none;
-  transition: border-color 120ms var(--ease), background 120ms var(--ease), transform 120ms var(--ease);
+  box-shadow: var(--shadow-panel);
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
 }
 
 .app-card:hover,
 .app-card:focus-visible {
-  background: var(--bg-hover);
+  background: var(--bg-raised);
   border-color: var(--line-strong);
-  transform: translateY(-1px);
+  transform: translateY(-2px);
 }
 
 .app-card-critical {
@@ -552,24 +554,46 @@
 .app-card-head {
   display: flex;
   align-items: center;
-  gap: var(--sp-2);
+  gap: var(--sp-3);
+}
+
+.app-card-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--solar-glow);
+  color: var(--solar-300);
+  font-weight: 700;
+  font-size: var(--text-sm);
+  letter-spacing: 0.04em;
+}
+
+.app-card-titles {
+  flex: 1;
+  min-width: 0;
 }
 
 .app-card-name {
-  flex: 1;
   margin: 0;
-  min-width: 0;
+  font-size: 18px;
+  font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--text-lg);
-  font-weight: 600;
+}
+
+.app-card-sub {
+  font-size: var(--text-xs);
+  color: var(--fg-faint);
 }
 
 .app-card-numbers {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: var(--sp-2);
+  gap: var(--sp-3);
   margin: 0;
 }
 
@@ -579,28 +603,79 @@
 }
 
 .app-card-numbers dd {
-  margin: 0;
-  font-size: var(--text-md);
-  font-weight: 500;
+  margin: 2px 0 0;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.app-card-txbar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.app-card-txbar i {
+  min-width: 0;
 }
 
 .app-card-tx {
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-2);
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--fg-muted);
+  margin: -8px 0 0;
+  font-size: var(--text-xs);
 }
 
 .app-card-services {
-  margin: 0;
-  color: var(--fg-faint);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: auto 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app-card-services li {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-hover);
+  color: var(--fg-muted);
   font-size: var(--text-xs);
-  font-family: var(--font-mono);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.app-card-services li.more {
+  background: transparent;
+  color: var(--fg-faint);
+}
+
+/* --- one application: its map beside its scorecard ------------------------ */
+
+.app-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-4);
+}
+
+.app-lower {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: var(--sp-4);
+  margin: var(--sp-4) 0;
+}
+
+.app-map-panel .flowmap {
+  border-radius: 0 0 var(--radius) var(--radius);
+  box-shadow: none;
+}
+
+@media (max-width: 1200px) {
+  .app-overview,
+  .app-lower {
+    grid-template-columns: 1fr;
+  }
 }
 
 .app-unassigned {

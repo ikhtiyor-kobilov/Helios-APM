@@ -51,7 +51,6 @@ describe('the navigation rail', () => {
         '/setup',
         '/slos',
         '/traces',
-        '/transactions',
       ].sort(),
     )
   })

@@ -113,7 +113,7 @@ export function TransactionView() {
       <>
         <PageHeader title={t('txs.title')} />
         <Panel>
-          <EmptyState title={t('txv.missing')} hint={<Link to={{ pathname: '/transactions', search }}>{t('txv.back')}</Link>} />
+          <EmptyState title={t('txv.missing')} hint={<Link to={{ pathname: '/applications', search }}>{t('txv.back')}</Link>} />
         </Panel>
       </>
     )
@@ -155,7 +155,7 @@ export function TransactionView() {
     try {
       await createTransactionRule({ service, pattern: name })
       toast.ok(t('txrules.added', { pattern: name }))
-      void navigate({ pathname: '/transactions', search: serviceSearch })
+      void navigate({ pathname: '/applications', search: serviceSearch })
     } catch (failure) {
       toast.error(failure instanceof ApiError ? failure.message : t('txrules.error'))
     }
@@ -182,7 +182,7 @@ export function TransactionView() {
         }
         actions={
           <>
-            <Link className="button" to={{ pathname: '/transactions', search: serviceSearch }}>
+            <Link className="button" to={{ pathname: '/applications', search: serviceSearch }}>
               {t('txv.all')}
             </Link>
             <Link className="button" to={{ pathname: '/map', search: mapSearch }}>

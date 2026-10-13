@@ -2032,7 +2032,7 @@ export const ru: Catalog = {
   'apps.tx.warning': 'предупреждений: {count}',
   'apps.tx.normal': 'в норме: {count}',
   'apps.flow': 'Поток приложения',
-  'apps.flow.hint': 'Его уровни, что они вызывают и соседи, которые вызывают их',
+  'apps.flow.hint': 'Его уровни и то, что они вызывают. Нажмите на уровень, чтобы показатели ниже переключились на него.',
   'apps.flow.none': 'В этом окне нет вызовов между уровнями',
   'apps.flow.external': 'другое приложение',
   'apps.flow.edge': '{from} → {to}: {per}, медиана {avg}, ошибок {errors} из {calls}',
@@ -2241,4 +2241,9 @@ export const ru: Catalog = {
   'map.side.open': 'Страница сервиса',
   'map.side.inbound': 'Кто вызывает',
   'map.side.outbound': 'Что вызывает',
+  'apps.openMap': 'На карте сервисов',
+  'apps.flow.focused': 'Ниже — собственные запросы {name}.',
+  'apps.flow.clear': 'Всё приложение',
+  'apps.performance': 'Запросы',
+  'apps.performance.hint': 'Запросы на входе в приложение, оценённые относительно базовой линии каждой операции.',
 }
