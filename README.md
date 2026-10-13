@@ -43,7 +43,7 @@ store, no RAG. Every diagnosis is deterministic and explainable.
 | 1 | OTLP receiver, WAL, ClickHouse writer | done |
 | 2 | Demo services, load generator, chaos injector | dropped |
 | 3 | Service graph, query layer, REST API | done |
-| 4 | Console shell, design system, WebGL service map | done |
+| 4 | Console shell, design system, service map | done |
 | 5 | Trace waterfall, RED charts, service detail | done |
 | 6 | Baseline, change-point detection, RCA | done |
 | 7 | Change intelligence, deploy timeline, live SSE | done |
@@ -159,14 +159,16 @@ app then calls its own origin, and works at whatever address it is published on
 bundle or a CORS entry added per address. Port `8080` stays the API-only surface
 for scrape jobs and `curl`.
 
-Thirteen views, reading the API below:
+The views, reading the API below:
 
 | View | What it shows |
 |------|---------------|
-| Services | the RED rollup per service, worst health first |
-| Service map | the discovered graph, drawn in WebGL2, with what the system was asked to do measured end to end beneath it |
+| Services | the system's requests graded (normal, slow, very slow, stalled, failed, 5xx, 4xx, suspicious) and charted against a baseline, the problems behind the failures, what is being handled, and the RED rollup per service |
+| Applications | the estate as its owners group it; inside one, its flow map beside its request scorecard, its charts, its business transactions and its problems |
+| Service map | the discovered graph as a left-to-right flow map, with the selection's requests — graded, charted, and one click from the requests themselves — beside it |
 | Service detail | one service: throughput, errors and latency over time, the latency heatmap with the traces and attributes behind a slow band, the kinds of failure it is producing, the instances answering for it, its operations and its neighbours |
-| Backends | the databases, caches, brokers and third-party APIs the estate calls but does not run, ranked by time spent waiting, and for one of them: who calls it and what they ask it to do |
+| Databases & backends | where the database time goes, statement by statement, and every database, cache, broker and third-party API the estate calls but does not run, ranked by time spent waiting, with who calls one and what they ask it to do |
+| Dashboards | panels anybody builds from the same sources the pages read: requests by grade, RED, metrics, heatmaps, error budgets, log patterns, incidents |
 | Traces | the trace list, filterable by service and status |
 | Trace waterfall | one trace: every span in time and depth, with the attributes behind a slow or failed call |
 | Changes | the deploy and config timeline, grouped by day, filterable by kind |
@@ -174,13 +176,13 @@ Thirteen views, reading the API below:
 | SLOs | every objective ranked by budget remaining, and the burndown behind one |
 | Logs | the stream with its volume histogram, and the patterns a million lines collapse into |
 | Metrics | a metric picker and one chart, broken down by any attribute the series carry |
-| Profiles | the flamegraph and the top functions of one measurement, off a single fetch |
 | Incidents | the Incident Center — critical services, anomalies, potential failures, top root causes, recent deployments — over what is broken now, least handled first |
 | Incident | one outage: the investigation — root cause, why, first bad event, evidence, causal chain, blast radius, timeline, deployments, traces, actions, autopsy — beside the frozen analysis and the postmortem |
 
-The window, the environment, the refresh interval, the selected node and the
-selected span all live in the query string, so the useful artefact of any view
-is its link.
+The window — a preset, or a fixed from/to picked in the top bar or dragged
+across any chart — the environment, the refresh interval, the comparison, the
+selected node and the selected span all live in the query string, so the
+useful artefact of any view is its link.
 
 The shell subscribes to `/api/v1/stream` once and stops polling while that
 subscription is up: a live connection already says when the rollup moved, so a
@@ -195,8 +197,9 @@ Charts are drawn as SVG by the console itself rather than by a plotting
 library, and each measure gets its own axes: throughput, error rate and latency
 share nothing as numbers, and putting two of them on one pair of axes would
 draw a relationship the data does not claim. Every chart answers "what was the
-value at 14:32" on hover and carries the same numbers as a table for screen
-readers.
+value at 14:32" on hover, opens the requests of the bucket under a click, zooms
+the whole console into a stretch dragged across it (Back undoes it), and
+carries the same numbers as a table for screen readers.
 
 The waterfall keeps working on the traces that matter during an incident: a
 span whose parent was never sampled is shown at the top level and marked
@@ -205,16 +208,14 @@ instead of overflowing it, and a parent cycle from broken instrumentation is
 drawn rather than recursed into. Self time is the span minus the *union* of its
 children, so a service that fans out never reports a negative.
 
-The map is drawn with two WebGL2 draw calls — instanced quads for nodes,
-triangle pairs for edges — over a force-directed layout seeded by a hash of the
-service names. That seeding is what keeps the graph in the same shape across a
-thirty-second poll: a map that reshuffles itself on every refresh cannot be
-learned. Node size is call volume, edge width is calls between the pair, and
-colour is the error rate. Drag to pan, scroll to zoom, drag a node to pin it,
-click one to focus its neighbourhood. The surface takes focus as well: arrow
-keys step between nodes in the order the API returned them, Escape lets go, F
-fits the graph, and the selection is read out in a live region — a canvas is
-otherwise the one view a keyboard cannot reach anything in.
+The map is SVG, laid out left to right in the direction requests travel:
+whatever nobody calls first, what they call next, databases in the last column,
+cycles broken and columns ordered to cut crossings. The layout depends on the
+graph's shape only, so a refresh moves nothing and the eye learns the map.
+Every card carries calls a minute, error rate and p95, every line its own
+traffic, and a line is as thick as what flows along it. Drag to pan, wheel or
+the buttons to zoom, point at a card to light its neighbours, click it — or
+Enter on it — to select it, and the side panel turns to it.
 
 The console speaks English, Uzbek and Russian, and the picker in the top bar
 changes every string on every page rather than only the chrome. A missing
@@ -285,6 +286,8 @@ GET /api/v1/health
 GET /api/v1/services                  registry with a RED rollup per service
 GET /api/v1/services/{name}           operations, upstreams, downstreams
 GET /api/v1/topology                  nodes and edges of the service map
+GET /api/v1/requests/summary          requests graded one by one, with a series and the problems
+GET /api/v1/requests                  the requests of one grade or class, worst first
 GET /api/v1/transactions              what the system was asked to do, end to end
 GET /api/v1/transactions/detail       one transaction: where its time goes, and which traces to open
 GET /api/v1/backends                  what the estate calls but does not run
