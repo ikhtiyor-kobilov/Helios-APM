@@ -2188,4 +2188,6 @@ export const en: Catalog = {
   'dbs.stat.errors.hint': '{count} failed queries',
   'dbs.share': 'Where the time goes',
   'dbs.share.hint': "Each database's share of the time spent waiting on databases.",
+  'overview.requests': 'Requests',
+  'overview.requests.hint': "Requests entering the system, graded against each operation's own baseline.",
 }

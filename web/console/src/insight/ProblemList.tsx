@@ -18,7 +18,7 @@ export function ProblemList({ limit = 8, compact = false }: { limit?: number; co
   const { summary, open } = useInsight()
   const problems = (summary.data?.problems ?? []).slice(0, limit)
 
-  if (!summary.data) return null
+  if (!summary.data?.problems) return null
   if (problems.length === 0) return <EmptyState title={t('insight.problems.none')} />
 
   return (

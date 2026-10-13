@@ -20,7 +20,10 @@ import { formatCount, formatDurationNs, formatPercent, formatRate, formatRelativ
 import { HEALTH_RANK, healthOf } from '../lib/health'
 import type { Health } from '../lib/health'
 import type { ServiceSummary } from '../lib/api'
-import { REDCharts } from '../charts/REDCharts'
+import { RequestInsight } from '../insight/RequestInsight'
+import { RequestScorecard } from '../insight/RequestScorecard'
+import { RequestCharts } from '../insight/RequestCharts'
+import { ProblemList } from '../insight/ProblemList'
 import { NowBand } from './Now'
 import './routes.css'
 
@@ -30,11 +33,15 @@ import './routes.css'
  * alphabetically — an operator opening this page has a question, not a
  * directory lookup.
  *
- * The question itself is answered above the table by NowBand, which joins
- * incidents, firing alerts and burning error budgets into one ranked list. The
- * table stays: "what is broken" and "what exists" are different questions, and
- * this page is where both are asked.
+ * Above the table: the system's requests graded and charted against a
+ * baseline, the problems behind its failures, and NowBand — incidents,
+ * firing alerts and burning error budgets — under them. The table stays:
+ * "what is broken" and "what exists" are different questions, and this page
+ * is where both are asked.
  */
+
+/** The whole system's requests: the ones that entered it, each once. */
+const SYSTEM = { entry: true }
 
 interface Row extends ServiceSummary {
   health: Health
@@ -174,16 +181,12 @@ export function Overview() {
         }
       />
 
-      {/* Above the numbers, because the numbers are context for this and not
-          the other way round: an operator opening this page is asking whether
-          anything is broken, not how many calls there were. */}
-      <NowBand />
-
       <div className="stat-row">
         <Stat
           label={t('overview.stat.services')}
           value={formatCount(rows.length)}
           hint={t('overview.stat.unhealthy', { count: totals.unhealthy })}
+          tone={totals.unhealthy > 0 ? 'error' : undefined}
         />
         <Stat
           label={t('overview.stat.calls')}
@@ -203,12 +206,29 @@ export function Overview() {
         />
       </div>
 
-      {/* The system's own load, errors and response time over the window,
-          under the totals that summarise them: a number says how much, the
-          line under it says since when. Left out while nothing has arrived —
-          three empty charts above an empty registry say the same thing four
-          times. */}
-      {rows.length > 0 && <REDCharts subject={t('overview.allServices')} />}
+      {/* First the system's requests — how much, how fast, how many went
+          wrong and how — because that is what somebody opening the console
+          asks first; then since when, against a baseline. Every number and
+          every bar opens the requests behind it. Left out while nothing has
+          arrived: empty charts above an empty registry say nothing. */}
+      {rows.length > 0 && (
+        <RequestInsight scope={SYSTEM} title={t('overview.allServices')}>
+          <div className="overview-insight">
+            <Panel title={t('overview.requests')} subtitle={t('overview.requests.hint')}>
+              <RequestScorecard />
+            </Panel>
+            <Panel title={t('insight.problems')} subtitle={t('insight.problems.hint')} flush>
+              <ProblemList limit={8} />
+            </Panel>
+          </div>
+          <RequestCharts />
+        </RequestInsight>
+      )}
+
+      {/* Incidents, firing alerts and burning budgets: below the system's
+          picture rather than above it, so the page opens on the state of
+          everything and the list of what is being handled follows. */}
+      <NowBand />
 
       <Panel title={t('overview.registry')} subtitle={t('overview.registry.hint')} flush>
         {services.loading ? (

@@ -30,7 +30,9 @@ export function RequestScorecard({ compact = false }: { compact?: boolean }) {
   if (summary.loading && !summary.data) return <Spinner label={t('insight.loading')} />
   if (summary.error && !summary.data) return <ErrorState error={summary.error} onRetry={summary.reload} />
   const data = summary.data
-  if (!data) return null
+  // An answer without totals is not a summary (a proxy's error page, an
+  // older API): drawing nothing beats throwing the whole page away.
+  if (!data?.totals) return null
 
   const totals = data.totals
   const before: RequestBreakdown | undefined = baseline.data?.totals ?? data.previous

@@ -48,7 +48,7 @@ export function RequestCharts({
 
   const view = useMemo(() => {
     const data = summary.data
-    if (!data) return null
+    if (!data?.series || !data.range) return null
     const points = fillRequestBuckets(data.series, data.range.from, data.range.to, stepSeconds)
     const before = baseline.data
       ? fillRequestBuckets(baseline.data.series, baseline.data.range.from, baseline.data.range.to, stepSeconds)
