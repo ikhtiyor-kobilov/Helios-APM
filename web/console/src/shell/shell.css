@@ -22,9 +22,7 @@
   grid-template-columns: var(--shell-sidebar-collapsed) minmax(0, 1fr);
 }
 
-/* --- the backdrop ---------------------------------------------------------
-   The canvas is AmbientField's. The gradient underneath is what shows when
-   there is no WebGL, before the first frame, and if the context is lost. */
+/* --- the backdrop: a still gradient behind everything. */
 
 .ambient {
   position: fixed;
@@ -32,28 +30,17 @@
   z-index: var(--z-backdrop);
   pointer-events: none;
   background:
-    radial-gradient(70% 60% at 100% 0%, rgba(139, 124, 246, 0.13), transparent 62%),
-    radial-gradient(50% 50% at 0% 100%, rgba(94, 200, 242, 0.05), transparent 70%),
+    radial-gradient(70% 60% at 100% 0%, rgba(139, 124, 246, 0.1), transparent 62%),
+    radial-gradient(50% 50% at 0% 100%, rgba(94, 200, 242, 0.04), transparent 70%),
     var(--bg-base);
 }
 
-.ambient-canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
-  opacity: 0;
-  transition: opacity 1.2s var(--ease-out);
-}
+/* --- top bar --------------------------------------------------------------
 
-.ambient-canvas[data-ready='true'] {
-  opacity: 1;
-}
-
-.ambient-canvas[data-lost='true'] {
-  opacity: 0;
-}
-
-/* --- top bar -------------------------------------------------------------- */
+   One row, two halves. On the left, the three things every number on the page
+   depends on — the window, the environment, the refresh — as one instrument.
+   On the right, whether the numbers are current, the saved views and the
+   account. Nothing else: page actions belong to the page. */
 
 .topbar {
   position: sticky;
@@ -61,100 +48,308 @@
   z-index: var(--z-topbar);
   display: flex;
   align-items: center;
-  gap: var(--sp-4);
+  gap: var(--sp-3);
   min-height: var(--shell-topbar);
   margin: 0 calc(var(--sp-5) * -1);
   padding: var(--sp-2) var(--sp-5);
-  background: linear-gradient(180deg, rgba(11, 13, 26, 0.86), rgba(11, 13, 26, 0.62));
-  backdrop-filter: blur(18px) saturate(1.3);
-  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  background: rgba(11, 13, 26, 0.92);
   border-bottom: 1px solid var(--line-soft);
 }
 
 .topbar-controls {
   display: flex;
   align-items: center;
-  gap: var(--sp-1);
+  gap: var(--sp-2);
   flex: 1 1 auto;
   min-width: 0;
-  overflow-x: auto;
-  /* The row scrolls sideways, and a box that scrolls on one axis clips on the
-     other: the padding keeps the 2px focus ring of every control inside the
-     clip, and the negative margin keeps the bar the same height. */
-  padding: 5px;
-  margin: -5px;
-  scroll-padding-inline: var(--sp-3);
+  /* Room for the 2px focus ring; the negative margin keeps the bar's height. */
+  padding: 4px;
+  margin: -4px;
 }
 
-/* The four controls read as one instrument: a capsule of segments rather
-   than four loose boxes. */
-.control {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-  padding: 3px 4px 3px 12px;
-  border-radius: 999px;
-  background: rgba(214, 222, 255, 0.035);
-  box-shadow: 0 0 0 1px var(--line-soft) inset;
-  transition: background var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
-}
-
-.control:hover,
-.control:focus-within {
-  background: rgba(214, 222, 255, 0.06);
-  box-shadow: 0 0 0 1px var(--line) inset;
-}
-
-.control-label {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--fg-faint);
-}
-
-.topbar-status {
+.topbar-right {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
   flex: none;
   margin-left: auto;
-  padding: 5px 12px;
-  border-radius: 999px;
-  background: rgba(214, 222, 255, 0.035);
-  box-shadow: 0 0 0 1px var(--line-soft) inset;
-  color: var(--fg-faint);
+}
+
+.control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 34px;
+  padding: 0 4px 0 12px;
+  border-radius: 10px;
+  background: var(--bg-panel);
+  box-shadow: 0 0 0 1px var(--line) inset;
+}
+
+.control:hover,
+.control:focus-within {
+  box-shadow: 0 0 0 1px var(--line-strong) inset;
+}
+
+.control-label {
   font-size: var(--text-xs);
+  color: var(--fg-faint);
+}
+
+.control-refresh {
+  padding-left: 4px;
+}
+
+.refresh-now {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+
+.refresh-now:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+
+.refresh-now svg,
+.range-step svg,
+.range-trigger svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.refresh-now.is-spinning svg {
+  animation: refresh-spin 0.9s linear infinite;
+}
+
+@keyframes refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The window: earlier · [label] · later · zoom out, as one segmented capsule. */
+.range-picker {
+  position: relative;
+  flex: none;
+}
+
+.range-group {
+  display: flex;
+  align-items: stretch;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--bg-panel);
+  box-shadow: 0 0 0 1px var(--line) inset;
+  overflow: hidden;
+}
+
+.range-step,
+.range-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--fg-muted);
+  cursor: pointer;
+  font: inherit;
+}
+
+.range-step {
+  justify-content: center;
+  width: 32px;
+  padding: 0;
+}
+
+.range-step + .range-trigger,
+.range-trigger + .range-step,
+.range-step + .range-step {
+  border-left: 1px solid var(--line-soft);
+}
+
+.range-step:hover:not(:disabled),
+.range-trigger:hover {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+
+.range-step:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.range-trigger {
+  padding: 0 12px;
+  color: var(--fg);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.range-trigger > svg:first-child {
+  color: var(--solar-300);
+}
+
+.range-trigger-fixed {
+  background: var(--solar-glow);
+}
+
+.range-caret {
+  width: 12px !important;
+  height: 12px !important;
+  color: var(--fg-faint);
+}
+
+.range-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: var(--z-popover);
+  display: grid;
+  grid-template-columns: 200px 280px;
+  gap: 0;
+  border-radius: 14px;
+  background: var(--bg-raised);
+  box-shadow: 0 0 0 1px var(--line-strong) inset, 0 24px 48px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+
+.range-panel h3 {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fg-faint);
+}
+
+.range-quick {
+  padding: var(--sp-3);
+  border-right: 1px solid var(--line-soft);
+}
+
+.range-quick ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 2px;
+}
+
+.range-option {
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.range-option:hover {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+
+.range-option.is-current {
+  background: var(--solar-glow);
+  color: var(--solar-100);
+}
+
+.range-custom {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+}
+
+.range-days {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.range-chip {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--bg-hover);
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.range-chip:hover {
+  background: var(--bg-active);
+  color: var(--fg);
+}
+
+.range-field {
+  display: grid;
+  gap: 4px;
+  font-size: var(--text-xs);
+  color: var(--fg-faint);
+}
+
+.range-field input {
+  width: 100%;
+}
+
+.range-error {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--error);
+}
+
+.range-hint {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--fg-faint);
+}
+
+/* Are these numbers current: the stream, the last load, the API. */
+.topbar-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--bg-panel);
+  box-shadow: 0 0 0 1px var(--line) inset;
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+}
+
+.topbar-status.is-down {
+  color: var(--error);
+  box-shadow: 0 0 0 1px rgba(242, 102, 122, 0.4) inset;
+}
+
+.topbar-status-word {
+  font-weight: 500;
 }
 
 .topbar-updated {
-  font-size: var(--text-xs);
-}
-
-/* The refresh button says "Refreshing…" while it works, which is longer than
-   what it says at rest; it must not break the bar onto a second line. */
-.topbar-controls .button {
-  flex: none;
-  white-space: nowrap;
-  border-radius: 999px;
-}
-
-.api-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-}
-
-.api-ok {
-  background: var(--ok);
-  box-shadow: 0 0 0 3px var(--ok-glow);
-}
-
-.api-down {
-  background: var(--crit);
-  box-shadow: 0 0 0 3px var(--crit-glow);
-  animation: dot-pulse 1.6s var(--ease) infinite;
+  color: var(--fg-faint);
 }
 
 /* The way past the navigation. Off-screen until it has the focus — see
@@ -510,9 +705,22 @@
     flex-basis: 100%;
   }
 
-  .topbar-status {
+  .topbar-controls {
     flex-wrap: wrap;
-    margin-left: auto;
+  }
+
+  .range-panel {
+    grid-template-columns: 1fr;
+    width: min(320px, calc(100vw - 32px));
+  }
+
+  .range-quick {
+    border-right: 0;
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  .range-quick ul {
+    grid-template-columns: 1fr 1fr;
   }
 
   /* At this width the rail is a strip above the page: one scrolling row of
@@ -610,6 +818,12 @@
 
 .live-off {
   background: transparent;
+}
+
+.live-down {
+  background: var(--crit);
+  border-color: var(--crit);
+  animation: dot-pulse 1.6s var(--ease) infinite;
 }
 
 /* --- who is signed in ------------------------------------------------------ */

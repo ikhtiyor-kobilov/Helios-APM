@@ -1,7 +1,6 @@
 import { Suspense, useRef } from 'react'
 import { Outlet, useLocation } from 'react-router'
 
-import { AmbientField } from './AmbientField'
 import { CommandPalette } from './CommandPalette'
 import { Sidebar } from './Sidebar'
 import { Tour } from './Tour'
@@ -19,7 +18,10 @@ export function AppShell() {
 
   return (
     <div className="shell">
-      <AmbientField />
+      {/* A still gradient, not the WebGL corona it used to be: an animated
+          full-screen shader behind every page cost a core on a modest laptop
+          and made every chart under it stutter. */}
+      <div className="ambient" aria-hidden="true" />
       {/* First in the document, because that is the only place a skip link is
           any use. */}
       <SkipLink />
