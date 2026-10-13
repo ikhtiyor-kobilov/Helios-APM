@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router'
 
-import { Backends } from './Backends'
+import { BackendsSection as Backends } from './BackendsSection'
 import { I18nProvider } from '../i18n/I18nProvider'
 import { QueryProvider } from '../state/query'
 

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { Navigate, Route, Routes } from 'react-router'
+import { Navigate, Route, Routes, useLocation } from 'react-router'
 
 import { AppShell } from './shell/AppShell'
 import { QueryProvider } from './state/query'
@@ -33,7 +33,6 @@ const ApplicationView = lazy(() => import('./routes/ApplicationView').then((m) =
 const TransactionView = lazy(() => import('./routes/TransactionView').then((m) => ({ default: m.TransactionView })))
 const Infrastructure = lazy(() => import('./routes/Infrastructure').then((m) => ({ default: m.Infrastructure })))
 const Databases = lazy(() => import('./routes/Databases').then((m) => ({ default: m.Databases })))
-const Backends = lazy(() => import('./routes/Backends').then((m) => ({ default: m.Backends })))
 const WeeklyReport = lazy(() => import('./routes/WeeklyReport').then((m) => ({ default: m.WeeklyReport })))
 const Traces = lazy(() => import('./routes/Traces').then((m) => ({ default: m.Traces })))
 const Logs = lazy(() => import('./routes/Logs').then((m) => ({ default: m.Logs })))
@@ -65,6 +64,11 @@ const Settings = lazy(() => import('./routes/admin/Settings').then((m) => ({ def
 const Audit = lazy(() => import('./routes/admin/Audit').then((m) => ({ default: m.Audit })))
 const AlertRules = lazy(() => import('./routes/admin/AlertRules').then((m) => ({ default: m.AlertRules })))
 const Channels = lazy(() => import('./routes/admin/Channels').then((m) => ({ default: m.Channels })))
+
+function KeepQuery({ to }: { to: string }) {
+  const { search } = useLocation()
+  return <Navigate to={{ pathname: to, search }} replace />
+}
 
 export function App() {
   return (
@@ -110,7 +114,9 @@ export function App() {
                   old list's links land on the applications. */}
               <Route path="transactions" element={<Navigate to="/applications" replace />} />
               <Route path="transactions/view" element={<TransactionView />} />
-              <Route path="backends" element={<Backends />} />
+              {/* Backends are a section of the databases page now; an old link keeps
+                  its ?backend= and lands on the same detail. */}
+              <Route path="backends" element={<KeepQuery to="/databases" />} />
               <Route path="databases" element={<Databases />} />
               <Route path="infrastructure" element={<Infrastructure />} />
               <Route path="report" element={<WeeklyReport />} />
