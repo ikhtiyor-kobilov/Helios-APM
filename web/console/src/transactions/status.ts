@@ -12,7 +12,6 @@ import { formatPercent } from '../lib/format'
  * threshold moves.
  */
 
-export const TX_LEVELS: TransactionLevel[] = ['critical', 'warning', 'normal', 'unknown']
 
 export const TX_LEVEL_RANK: Record<TransactionLevel, number> = {
   critical: 3,

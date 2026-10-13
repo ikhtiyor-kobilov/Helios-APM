@@ -14,18 +14,6 @@ import type { WindowParams } from './services'
 export type RequestGrade = 'normal' | 'slow' | 'very_slow' | 'stalled' | 'error'
 export type RequestCategory = RequestGrade | '4xx' | '5xx' | 'suspicious'
 
-export const REQUEST_GRADES: readonly RequestGrade[] = ['normal', 'slow', 'very_slow', 'stalled', 'error']
-export const REQUEST_CATEGORIES: readonly RequestCategory[] = [
-  'slow',
-  'very_slow',
-  'stalled',
-  'error',
-  '5xx',
-  '4xx',
-  'suspicious',
-  'normal',
-]
-
 export interface RequestBreakdown {
   calls: number
   normal: number
