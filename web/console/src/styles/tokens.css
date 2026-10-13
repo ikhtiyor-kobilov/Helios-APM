@@ -50,6 +50,20 @@
   /* Text on a filled accent: the primary button. */
   --on-accent: #0e0a2a;
 
+  /* --- the sun on the sign-in page -------------------------------------
+     A real star's colours, not the accent's. The console's violet is the
+     night sky the instrument looks into; the thing it looks at is a G-type
+     star, and a violet sun read as a lamp, not as Helios. Hottest to
+     coolest: the white of a granule's centre, the gold of the face, the
+     amber of the lanes, the ember of the limb. Used by the login scene and
+     its still fallback only. */
+  --sun-100: #fff6dc;
+  --sun-300: #ffd27a;
+  --sun-500: #f7a531;
+  --sun-700: #c4581a;
+  --sun-limb: #9c2f12;
+  --sun-glow: rgba(255, 170, 60, 0.2);
+
   /* --- the rest of the sky ----------------------------------------------
      The mark beside the wordmark follows the reader's own clock, so it needs
      the three hues the solar accent is not: the two soft ones on either side
