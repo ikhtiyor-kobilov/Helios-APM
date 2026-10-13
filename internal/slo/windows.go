@@ -37,3 +37,29 @@ func ReadWindows(ctx context.Context, r WindowReader, objective Objective, now t
 	}
 	return out, nil
 }
+
+// ManyWindowReader counts several windows ending at now for many objectives
+// in as few reads as the store can manage — one per kind of subject.
+type ManyWindowReader interface {
+	SLIWindowsMany(ctx context.Context, objectives []Objective, now time.Time, windows []time.Duration) (map[int64]map[time.Duration]Counts, error)
+}
+
+// ReadWindowsMany counts, for every objective, each of windows and its own
+// window, ending at now. With a ManyWindowReader that is one read for the
+// lot; otherwise one ReadWindows per objective. An objective whose read
+// failed is absent from the result rather than failing the others.
+func ReadWindowsMany(ctx context.Context, r WindowReader, objectives []Objective, now time.Time, windows []time.Duration) map[int64]map[time.Duration]Counts {
+	if many, ok := r.(ManyWindowReader); ok {
+		if got, err := many.SLIWindowsMany(ctx, objectives, now, windows); err == nil {
+			return got
+		}
+	}
+	out := make(map[int64]map[time.Duration]Counts, len(objectives))
+	for _, objective := range objectives {
+		got, err := ReadWindows(ctx, r, objective, now, append(append([]time.Duration{}, windows...), objective.Window()))
+		if err == nil {
+			out[objective.ID] = got
+		}
+	}
+	return out
+}
