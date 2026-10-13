@@ -32,6 +32,7 @@ export interface NodeMark {
 
 const MIN_SCALE = 0.25
 const MAX_SCALE = 2.5
+const READABLE_SCALE = 0.68
 
 export function FlowMap({
   topology,
@@ -84,8 +85,14 @@ export function FlowMap({
     if (!el) return
     const width = el.clientWidth || 900
     const tall = el.clientHeight || height
-    const k = Math.max(MIN_SCALE, Math.min(1.15, (width - 32) / layout.width, (tall - 32) / layout.height))
-    setView({ k, x: (width - layout.width * k) / 2, y: (tall - layout.height * k) / 2 })
+    const fits = Math.min(1.15, (width - 32) / layout.width, (tall - 32) / layout.height)
+    // Below about two-thirds the cards stop being readable, which defeats a
+    // map whose point is that every card can be read. A graph too wide for
+    // that is shown readable from its front doors, and the rest is a drag
+    // away.
+    const k = Math.max(READABLE_SCALE, fits)
+    const x = fits >= READABLE_SCALE ? (width - layout.width * k) / 2 : 16
+    setView({ k, x, y: Math.max(16, (tall - layout.height * k) / 2) })
   }, [layout.width, layout.height, height])
 
   useLayoutEffect(fit, [shape]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -134,7 +141,9 @@ export function FlowMap({
   }, [focus, highlight, topology.edges])
 
   const maxCalls = Math.max(1, ...layout.edges.map((p) => p.edge.calls))
-  const showAllLabels = layout.edges.length <= 24
+  // Labels on every line only for a small map: on a big one they pile up
+  // between the columns, and the lit neighbourhood shows its own anyway.
+  const showAllLabels = layout.edges.length <= 8
 
   return (
     <div className="flowmap" ref={box} style={{ height }}>
