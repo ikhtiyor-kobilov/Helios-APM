@@ -283,7 +283,7 @@ func Load(lookup LookupFunc) (Config, error) {
 			User:         l.str("HELIOS_CLICKHOUSE_USER", "helios"),
 			Password:     l.str("HELIOS_CLICKHOUSE_PASSWORD", "helios_dev"),
 			DialTimeout:  l.dur("HELIOS_CLICKHOUSE_DIAL_TIMEOUT", 10*time.Second),
-			MaxOpenConns: l.int("HELIOS_CLICKHOUSE_MAX_CONNS", 8),
+			MaxOpenConns: l.int("HELIOS_CLICKHOUSE_MAX_CONNS", 16),
 		},
 		Postgres: PostgresConfig{
 			Host: l.str("HELIOS_POSTGRES_HOST", "127.0.0.1"),
