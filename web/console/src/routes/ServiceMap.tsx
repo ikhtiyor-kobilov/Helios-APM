@@ -17,6 +17,9 @@ import { RequestInsight } from '../insight/RequestInsight'
 import { RequestScorecard } from '../insight/RequestScorecard'
 import { RequestCharts } from '../insight/RequestCharts'
 import { ProblemList } from '../insight/ProblemList'
+import { EdgePanel } from '../insight/EdgePanel'
+import { Diagnosis } from '../insight/Diagnosis'
+import { edgeKey } from '../flowmap/layout'
 import { useI18n } from '../i18n/I18nProvider'
 import { SelectField } from '../ui/Field'
 import { EmptyState, ErrorState, HealthBadge, Spinner } from '../ui/primitives'
@@ -52,6 +55,7 @@ export function ServiceMap() {
   const query = params.get('q') ?? ''
   const unhealthyOnly = params.get('unhealthy') === '1'
   const selected = params.get('service')
+  const pickedEdge = params.get('edge')
   const app = params.get('app') ?? ''
   const wide = params.get('wide') === '1'
   // Opened groups, by id, in the URL like everything else on this page: a
@@ -109,6 +113,32 @@ export function ServiceMap() {
     }
     return out
   }, [overlays])
+
+  // One selection at a time: a node or a line. Picking one clears the other,
+  // in the same URL write, so the panel never describes both.
+  const selectNode = (name: string | null) =>
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous)
+        next.delete('edge')
+        if (name) next.set('service', name)
+        else next.delete('service')
+        return next
+      },
+      { replace: true },
+    )
+  const selectEdge = (picked: TopologyEdge | null) =>
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous)
+        next.delete('service')
+        if (picked) next.set('edge', edgeKey(picked.client, picked.server))
+        else next.delete('edge')
+        return next
+      },
+      { replace: true },
+    )
+  const edge = pickedEdge && !selected ? topology.data?.edges.find((e) => edgeKey(e.client, e.server) === pickedEdge) : undefined
 
   const node = selected ? topology.data?.nodes.find((n) => n.name === selected) : undefined
   const isService = node ? node.kind === 'service' : false
@@ -196,10 +226,12 @@ export function ServiceMap() {
               <FlowMap
                 topology={clustered?.topology ?? visible}
                 selected={selected}
-                onSelect={(name) => setParam('service', name ?? '')}
+                onSelect={selectNode}
                 marks={marks}
                 groups={clustered?.groups}
                 onOpenGroup={openGroup}
+                selectedEdge={edge ? pickedEdge : null}
+                onSelectEdge={selectEdge}
                 height={680}
               />
             </>
@@ -207,6 +239,39 @@ export function ServiceMap() {
         </div>
 
         <aside className="map-side" aria-label={t('map.side.label')}>
+          {edge ? (
+            <>
+              <header className="map-side-head">
+                <div className="map-side-titles">
+                  <h2>
+                    {edge.client} → {edge.server}
+                  </h2>
+                  <div className="map-side-meta">
+                    <HealthBadge health={edge.calls > 0 ? edgeHealthOf(edge) : 'idle'} />
+                    <span className="cell-sub">{edge.connection_type}</span>
+                  </div>
+                </div>
+                <button type="button" className="map-side-close" onClick={() => selectEdge(null)} aria-label={t('common.close')}>
+                  ×
+                </button>
+              </header>
+              <nav className="map-side-links">
+                <button type="button" className="button" onClick={() => selectNode(edge.client)}>
+                  {edge.client}
+                </button>
+                <button type="button" className="button" onClick={() => selectNode(edge.server)}>
+                  {edge.server}
+                </button>
+                <Link className="button" to={{ pathname: '/traces', search: withParam(search, 'service', edge.client) }}>
+                  {t('nav.traces')}
+                </Link>
+              </nav>
+              <section className="map-side-section">
+                <EdgePanel edge={edge} />
+              </section>
+            </>
+          ) : (
+          <>
           <header className="map-side-head">
             {node ? (
               <>
@@ -220,7 +285,7 @@ export function ServiceMap() {
                     {!isService && <span className="cell-sub">{t('map.side.backendNote')}</span>}
                   </div>
                 </div>
-                <button type="button" className="map-side-close" onClick={() => setParam('service', '')} aria-label={t('common.close')}>
+                <button type="button" className="map-side-close" onClick={() => selectNode(null)} aria-label={t('common.close')}>
                   ×
                 </button>
               </>
@@ -248,6 +313,13 @@ export function ServiceMap() {
             </nav>
           )}
 
+          {node && isService && node.calls > 0 && healthOf(node) !== 'ok' && (
+            <section className="map-side-section">
+              <h3 className="map-side-h">{t('map.why')}</h3>
+              <Diagnosis service={node.name} />
+            </section>
+          )}
+
           <RequestInsight scope={scope} title={title}>
             <section className="map-side-section">
               <RequestScorecard compact />
@@ -263,9 +335,11 @@ export function ServiceMap() {
 
           {node && (inbound.length > 0 || outbound.length > 0) && (
             <section className="map-side-section">
-              <Calls title={t('map.side.inbound')} edges={inbound} far="client" onSelect={(name) => setParam('service', name)} />
-              <Calls title={t('map.side.outbound')} edges={outbound} far="server" onSelect={(name) => setParam('service', name)} />
+              <Calls title={t('map.side.inbound')} edges={inbound} far="client" onSelect={selectNode} />
+              <Calls title={t('map.side.outbound')} edges={outbound} far="server" onSelect={selectNode} />
             </section>
+          )}
+          </>
           )}
         </aside>
       </div>

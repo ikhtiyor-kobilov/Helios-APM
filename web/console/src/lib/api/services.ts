@@ -84,6 +84,18 @@ export function getRED(query: REDQuery, signal?: AbortSignal): Promise<REDSeries
   return apiGet<REDSeries>('/metrics/red', { params: { ...query }, ...(signal ? { signal } : {}) })
 }
 
+export interface EdgeREDQuery extends WindowParams {
+  client: string
+  server: string
+  connection_type?: string
+  step?: string
+}
+
+/** The series of one line on the map: the calls `client` made to `server`. */
+export function getEdgeRED(query: EdgeREDQuery, signal?: AbortSignal): Promise<REDSeries> {
+  return apiGet<REDSeries>('/edges/red', { params: { ...query }, ...(signal ? { signal } : {}) })
+}
+
 /*
  * One thing the system was asked to do, measured end to end.
  *

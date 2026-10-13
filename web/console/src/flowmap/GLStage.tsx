@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 
+import type { TopologyEdge } from '../lib/api'
 import { formatCount, formatDurationNs, formatPercent } from '../lib/format'
 import { HEALTH_VAR } from '../lib/health'
 import { identify } from '../map/technology'
@@ -9,7 +10,7 @@ import { useI18n, useT } from '../i18n/I18nProvider'
 import type { ClusterGroup } from './cluster'
 import type { NodeMark } from './FlowMap'
 import type { FlowScene, SceneEdge, SceneNode } from './glscene'
-import { NODE_H, NODE_W, nodeAt } from './layout'
+import { NODE_H, NODE_W, edgeAt, edgeKey, nodeAt } from './layout'
 import type { FlowLayout, PlacedNode } from './layout'
 import { mapPalette } from './palette'
 import { planAll } from './particles'
@@ -47,6 +48,8 @@ export function GLStage({
   marks,
   groups,
   onActivate,
+  onPickEdge,
+  selectedEdge,
   onClear,
   onFail,
 }: {
@@ -61,6 +64,8 @@ export function GLStage({
   marks?: Map<string, NodeMark>
   groups?: Map<string, ClusterGroup>
   onActivate: (name: string) => void
+  onPickEdge?: (edge: TopologyEdge) => boolean
+  selectedEdge: string | null
   onClear: () => void
   onFail: () => void
 }) {
@@ -143,13 +148,13 @@ export function GLStage({
     }))
     const edges: SceneEdge[] = layout.edges.map((p, i) => ({
       curve: p.curve,
-      width: edgeWidth(p.edge, maxCalls),
+      width: edgeWidth(p.edge, maxCalls) + (selectedEdge === edgeKey(p.edge.client, p.edge.server) ? 2.5 : 0),
       health: edgeHealth(p.edge),
       dim: lit !== null && !(lit.has(p.edge.client) && lit.has(p.edge.server)),
       plan: plans[i]!,
     }))
     scene.current?.setGraph(nodes, edges)
-  }, [ready, layout, plans, maxCalls, lit, selected, hover, groups])
+  }, [ready, layout, plans, maxCalls, lit, selected, hover, groups, selectedEdge])
 
   const toWorld = (event: { clientX: number; clientY: number }) => {
     const rect = canvas.current!.getBoundingClientRect()
@@ -200,8 +205,13 @@ export function GLStage({
         if (!d || d.moved) return
         const { x, y } = toWorld(event)
         const hit = nodeAt(layout, x, y)
-        if (hit) onActivate(hit.node.name)
-        else onClear()
+        if (hit) {
+          onActivate(hit.node.name)
+          return
+        }
+        // Six screen pixels either side of a line, whatever the zoom.
+        const line = onPickEdge ? edgeAt(layout, x, y, 6 / view.k) : null
+        if (!line || !onPickEdge!(line.edge)) onClear()
       }}
       onPointerLeave={() => {
         drag.current = null

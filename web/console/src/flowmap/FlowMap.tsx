@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-import type { Topology } from '../lib/api'
+import type { Topology, TopologyEdge } from '../lib/api'
 import { HEALTH_VAR } from '../lib/health'
 import { formatCount, formatDurationNs, formatPercent } from '../lib/format'
 import { identify } from '../map/technology'
@@ -8,7 +8,7 @@ import { TechBadge } from '../map/TechBadge'
 import { useI18n, useT } from '../i18n/I18nProvider'
 import type { ClusterGroup } from './cluster'
 import { GLStage } from './GLStage'
-import { NODE_H, NODE_W, layoutTopology } from './layout'
+import { NODE_H, NODE_W, edgeKey, layoutTopology } from './layout'
 import type { PlacedEdge, PlacedNode } from './layout'
 import { edgeHealth, edgeText, edgeWidth, nodeHealth, shortName } from './text'
 import './flowmap.css'
@@ -57,6 +57,8 @@ export function FlowMap({
   height = 560,
   groups,
   onOpenGroup,
+  selectedEdge,
+  onSelectEdge,
 }: {
   topology: Pick<Topology, 'nodes' | 'edges'>
   selected: string | null
@@ -69,6 +71,10 @@ export function FlowMap({
   groups?: Map<string, ClusterGroup>
   /** A click on a closed group opens it rather than selecting it. */
   onOpenGroup?: (id: string) => void
+  /** The picked line, as edgeKey(client, server). */
+  selectedEdge?: string | null
+  /** Given, lines between two real nodes can be picked. */
+  onSelectEdge?: (edge: TopologyEdge | null) => void
 }) {
   const t = useT()
   const box = useRef<HTMLDivElement>(null)
@@ -95,6 +101,16 @@ export function FlowMap({
   // The wheel handler is attached once; it reads the floor through a ref.
   const minScale = useRef<number>(MIN_SCALE[painter])
   minScale.current = MIN_SCALE[painter]
+
+  // A line between two groups is a sum of many edges and has no series of its
+  // own, so only a line between two real nodes can be picked.
+  const pickEdge = onSelectEdge
+    ? (edge: TopologyEdge) => {
+        if (groups?.has(edge.client) || groups?.has(edge.server)) return false
+        onSelectEdge(edge)
+        return true
+      }
+    : undefined
 
   const activate = (name: string) => {
     if (groups?.has(name) && onOpenGroup) onOpenGroup(name)
@@ -177,6 +193,11 @@ export function FlowMap({
   const focus = hover ?? selected
   const lit = useMemo(() => {
     if (highlight && highlight.length > 0) return new Set(highlight)
+    // A picked line lights its two ends, unless the pointer is on a node.
+    if (!hover && selectedEdge) {
+      const [client, server] = selectedEdge.split('>')
+      if (client && server) return new Set([client, server])
+    }
     if (!focus) return null
     const near = new Set([focus])
     for (const e of topology.edges) {
@@ -184,7 +205,7 @@ export function FlowMap({
       if (e.server === focus) near.add(e.client)
     }
     return near
-  }, [focus, highlight, topology.edges])
+  }, [focus, hover, selectedEdge, highlight, topology.edges])
 
   const maxCalls = layout.edges.reduce((max, p) => Math.max(max, p.edge.calls), 1)
   // Labels on every line only for a small map: on a big one they pile up
@@ -206,7 +227,12 @@ export function FlowMap({
           marks={marks}
           groups={groups}
           onActivate={activate}
-          onClear={() => onSelect(null)}
+          onPickEdge={pickEdge}
+          selectedEdge={selectedEdge ?? null}
+          onClear={() => {
+            onSelect(null)
+            onSelectEdge?.(null)
+          }}
           onFail={() => setPainter('svg')}
         />
       ) : (
@@ -258,6 +284,8 @@ export function FlowMap({
             <Edge
               key={`${placed.edge.client}>${placed.edge.server}`}
               placed={placed}
+              picked={selectedEdge === edgeKey(placed.edge.client, placed.edge.server)}
+              onPick={pickEdge}
               maxCalls={maxCalls}
               dim={lit !== null && !(lit.has(placed.edge.client) && lit.has(placed.edge.server))}
               label={showAllLabels || (lit !== null && lit.has(placed.edge.client) && lit.has(placed.edge.server))}
@@ -308,7 +336,21 @@ export function FlowMap({
   )
 }
 
-function Edge({ placed, maxCalls, dim, label }: { placed: PlacedEdge; maxCalls: number; dim: boolean; label: boolean }) {
+function Edge({
+  placed,
+  maxCalls,
+  dim,
+  label,
+  picked,
+  onPick,
+}: {
+  placed: PlacedEdge
+  maxCalls: number
+  dim: boolean
+  label: boolean
+  picked: boolean
+  onPick?: (edge: TopologyEdge) => boolean
+}) {
   const { edge } = placed
   const health = edgeHealth(edge)
   const width = edgeWidth(edge, maxCalls)
@@ -317,8 +359,22 @@ function Edge({ placed, maxCalls, dim, label }: { placed: PlacedEdge; maxCalls: 
   const textWidth = text.length * 6.1 + 14
 
   return (
-    <g className={dim ? 'flow-edge is-dim' : 'flow-edge'}>
-      <path d={placed.path} fill="none" stroke={stroke} strokeWidth={width} markerEnd={`url(#flow-arrow-${health})`} />
+    <g className={['flow-edge', dim ? 'is-dim' : '', picked ? 'is-picked' : '', onPick ? 'is-pickable' : ''].filter(Boolean).join(' ')}>
+      <path d={placed.path} fill="none" stroke={stroke} strokeWidth={picked ? width + 2 : width} markerEnd={`url(#flow-arrow-${health})`} />
+      {onPick && (
+        // A wide invisible stroke to aim at: a two-pixel line is not a target.
+        <path
+          className="flow-edge-hit"
+          d={placed.path}
+          fill="none"
+          stroke="transparent"
+          strokeWidth={14}
+          onPointerUp={(event) => {
+            event.stopPropagation()
+            onPick(edge)
+          }}
+        />
+      )}
       {label && edge.calls > 0 && (
         <g transform={`translate(${placed.mid.x - textWidth / 2},${placed.mid.y - 9})`} className="flow-edge-label">
           <rect width={textWidth} height={18} rx={9} />

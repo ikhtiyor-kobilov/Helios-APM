@@ -16,7 +16,19 @@ import './transactions.css'
  *
  * Sorted by verdict by default, worst first, then by name.
  */
-export function TransactionTable({ rows, search }: { rows: BusinessTransaction[]; search: string }) {
+export function TransactionTable({
+  rows,
+  search,
+  traced,
+  onTrace,
+}: {
+  rows: BusinessTransaction[]
+  search: string
+  /** The transaction whose path the map beside the table holds up. */
+  traced?: string | null
+  /** Given, each row can hold its path up on the map. */
+  onTrace?: (tx: BusinessTransaction | null) => void
+}) {
   const t = useT()
 
   const columns: Column<BusinessTransaction>[] = [
@@ -122,6 +134,31 @@ export function TransactionTable({ rows, search }: { rows: BusinessTransaction[]
         ),
     },
   ]
+
+  if (onTrace) {
+    columns.push({
+      key: 'trace',
+      header: <span className="sr-only">{t('apps.tx.onMap')}</span>,
+      render: (tx) => {
+        const on = traced === txKey(tx)
+        return (
+          <button
+            type="button"
+            className="button tx-trace"
+            aria-pressed={on}
+            title={t('apps.tx.onMap.hint')}
+            onClick={(event) => {
+              // The row is a link; this button is not the way into it.
+              event.stopPropagation()
+              onTrace(on ? null : tx)
+            }}
+          >
+            {t('apps.tx.onMap')}
+          </button>
+        )
+      },
+    })
+  }
 
   return (
     <DataTable

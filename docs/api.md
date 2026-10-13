@@ -855,6 +855,20 @@ a chart that quietly changed its resolution is a wrong chart.
 A bucket in which the service handled no calls carries no error rate and no
 latency. It is absent, not zero.
 
+### `GET /api/v1/edges/red` — `telemetry:read`
+
+The same series for one line on the map: the calls `client` made to `server`.
+
+| Parameter | Meaning |
+|---|---|
+| `client`, `server` | Required. The two ends, as the topology names them. |
+| `connection_type` | Narrow it to one kind of call (`http`, `grpc`, `db`, `messaging`). |
+| `from`, `to`, `range`, `env`, `step` | As for `/metrics/red`. |
+
+A scoped caller must be allowed to see `client`, and `server` must be a
+service they may see or not a service at all (a database, a broker). Anything
+else is a 404: an edge into a hidden service would say the service exists.
+
 ### `POST /api/v1/rca` — `rca:run`
 
 Why one metric moved. Takes a JSON body or a query string, so it can be asked

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { layoutTopology, neighbourhood, nodeAt, NODE_H, NODE_W } from './layout'
+import { edgeAt, layoutTopology, neighbourhood, nodeAt, NODE_H, NODE_W } from './layout'
 import type { Topology, TopologyEdge, TopologyNode } from '../lib/api'
 
 const red = { calls: 10, errors: 0, error_rate: 0, calls_per_sec: 1, latency: { p50_ns: 1, p95_ns: 2, p99_ns: 3 } }
@@ -104,5 +104,15 @@ describe('nodeAt', () => {
     expect(nodeAt(layout, 12, 12)?.node.name).toBe('a')
     expect(nodeAt(layout, 300 + NODE_W - 1, 10 + NODE_H - 1)?.node.name).toBe('b')
     expect(nodeAt(layout, 250, 20)).toBeNull()
+  })
+})
+
+describe('edgeAt', () => {
+  const line = (client: string, curve: number[]) => ({ edge: { client, server: 'x' }, curve }) as never
+  it('finds the line under a point and ignores one beyond the tolerance', () => {
+    const layout = { edges: [line('a', [0, 0, 50, 0, 50, 0, 100, 0]), line('b', [0, 100, 50, 100, 50, 100, 100, 100])] }
+    expect((edgeAt(layout, 50, 3) as { edge: { client: string } } | null)?.edge.client).toBe('a')
+    expect((edgeAt(layout, 50, 97) as { edge: { client: string } } | null)?.edge.client).toBe('b')
+    expect(edgeAt(layout, 50, 50)).toBeNull()
   })
 })
