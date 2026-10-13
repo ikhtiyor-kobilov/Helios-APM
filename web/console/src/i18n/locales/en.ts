@@ -10,6 +10,7 @@ export const en: Catalog = {
   'nav.changes': 'Changes',
   'nav.alerts': 'Alerts',
   'nav.incidents': 'Incidents',
+  'incidents.title': 'Incidents',
   'nav.slos': 'SLOs',
   'nav.setup': 'Quick setup',
   'nav.admin': 'Administration',
@@ -23,7 +24,6 @@ export const en: Catalog = {
   'shell.language': 'Language',
   'shell.live.connected': 'Live updates connected',
   'shell.live.disconnected': 'Live updates disconnected',
-  'shell.api.reachable': 'API reachable',
   'shell.api.unreachable': 'API unreachable',
   'shell.updated': 'Time of the last successful load',
   'shell.signOut': 'Sign out',
@@ -91,7 +91,6 @@ export const en: Catalog = {
   'common.loading': 'Loading',
   'common.close': 'Close',
   'common.cancel': 'Cancel',
-  'common.search': 'Search',
   'common.learnMore': 'What does this mean?',
 
   'palette.title': 'Command palette',
@@ -100,11 +99,7 @@ export const en: Catalog = {
   'palette.section.pages': 'Pages',
   'palette.section.services': 'Services',
   'palette.section.actions': 'Actions',
-  'palette.hint': 'Press {key} to open this from anywhere',
 
-  'empty.services.title': 'No service has sent telemetry yet',
-  'empty.services.hint':
-    'Point an OpenTelemetry exporter at this collector and the first service appears here within a minute.',
   'empty.traces.title': 'No trace matches this window',
   'empty.traces.hint':
     'Widen the time range, or clear the service filter. A trace is stored for seven days.',
@@ -112,9 +107,6 @@ export const en: Catalog = {
   'empty.incidents.hint':
     'An incident is opened by an alert rule, or by hand from a service that is misbehaving.',
   'empty.incidents.none': 'No incident has ever been opened here',
-  'empty.slos.title': 'No objective is defined yet',
-  'empty.slos.hint':
-    'An objective turns a service into a promise: how often it must succeed, over how long.',
 
   'nav.guide': 'Guide',
   'guide.title': 'How HELIOS works',
@@ -410,124 +402,19 @@ export const en: Catalog = {
   'map.empty.hint':
     'Edges are inferred from matched client and server spans. Widen the window, or check that your services are sending spans.',
   'map.legend': 'Legend',
-  'map.legend.health': 'Health',
-  'map.legend.note':
-    'A card is a service or a dependency: the icon says what it is, the left edge and the glow say how it is doing, and the bar along the bottom is its share of the busiest node’s traffic. Edge width is calls between the pair.',
   'map.fit': 'Fit to screen',
-  'map.hint': 'Drag to pan · scroll to zoom · drag a node to pin it',
-  'map.keyboardHint':
-    'Service map, {count} services. Arrow keys move between them, Escape clears the selection, F fits the whole graph.',
-  'map.selection': '{name}, {health}, {calls} calls, {errors} failing',
-  'map.noSelection': 'No service selected',
-  'map.detail.empty': 'Nothing selected',
-  'map.detail.hint': 'Pick a node to see its rollup and the calls on either side of it.',
-  'map.detail.size': 'This window has {nodes} nodes and {edges} edges.',
-  'map.detail.lastSpan': 'Last span {when}',
-  'map.edges.none': 'None in this window.',
-  'map.timeouts': 'timeouts',
-  'map.detail.versions': 'Versions',
-  'map.detail.infra': 'Only the calls made to it are measured; it reports nothing of its own.',
-  'map.overlay.alerts': 'Open alerts',
-  'map.overlay.alerts.none': 'Nothing firing on this service.',
-  'map.overlay.budget': 'Error budget',
-  'map.overlay.budget.left': '{percent} left of {name}',
-  'map.overlay.budget.spent': '{percent} past the budget of {name}',
-  'map.overlay.burn': 'burning {rate}× the sustainable rate',
-  'map.overlay.deploys.one': '{count} deploy in this window',
-  'map.overlay.deploys.other': '{count} deploys in this window',
-  'map.overlay.deploy.last': 'last {when}{version}',
-  'map.overlay.deploy.version': ', version {version}',
-  'map.legend.marks': 'A ring marks a service with something firing; ▲ marks one deployed in this window.',
   'map.filter.search': 'Filter by name',
   'map.filter.unhealthy': 'Only what is not ok',
-  'map.filter.colour': 'Colour by',
-  'map.filter.colour.health': 'Health',
-  'map.filter.colour.change': 'Change since before',
-  'map.filter.hidden': '{shown} of {total} nodes',
   'map.filter.none': 'Nothing on the map matches.',
-  'map.roster.title': 'Worst first',
   'map.roster.hint': 'Or pick one from the map.',
-  'map.trend.throughput': 'Throughput',
-  'map.trend.errors': 'Error rate',
-  'map.trend.latency': 'p99',
-  'map.trend.unavailable': 'No series for this window.',
 
   /* What the map worked out by itself, as pairs: one sentence of measurement,
      one of instruction. Kept adjacent so a translator sees what a line is
      answering, and worded so that nothing on the left tells anybody what to do
      and nothing on the right claims a number it has not shown. */
-  'map.finding.failing': '{rate} of the calls to {name} are failing — {errors} of {calls}.',
-  'map.finding.failing.fix':
-    'Open one of the failing traces and read the error on the span that first went red. If that span belongs to another service, follow it there rather than changing {name}.',
-  'map.finding.failing.infra': '{rate} of the calls to {name} come back as errors — {errors} of {calls}.',
-  'map.finding.failing.infra.fix':
-    '{name} reports nothing of its own, so the evidence is on the callers’ side: their connection pools, their credentials, and the statements they send.',
-  'map.finding.errorsRose':
-    '{name} was failing {before} of the time and is now failing {now} — {points} points worse than the window before.',
-  'map.finding.errorsRose.fix':
-    'Look at what changed in this window first. A rise this sharp is a deploy, a configuration change or a dependency that started refusing — not code that slowly rotted.',
-  'map.finding.slower': '{name}’s p99 is {now}, {factor}× the {before} it was in the window before.',
-  'map.finding.slower.fix':
-    'Compare a slow trace from this window against one from before it. The span that grew is the answer, and if it is a call to something else then the problem is not inside {name}.',
-  'map.finding.waiting': '{name} spends {share} of its p99 waiting on {peer} — {peerLatency} of its own {own}.',
-  'map.finding.waiting.fix':
-    'Work on {peer}, not on {name}. Anything done to {name}’s own code can only touch the time that is left over.',
-  'map.finding.waiting.db': '{name} spends {share} of its p99 inside {peer} — {peerLatency} of its own {own}.',
-  'map.finding.waiting.fix.db':
-    'This is a query, not a service: look at the slowest statements against {peer}, the indexes behind them, and how many round trips one request makes.',
-  'map.finding.waiting.queue': '{name} spends {share} of its p99 on {peer} — {peerLatency} of its own {own}.',
-  'map.finding.waiting.fix.queue':
-    'Check {peer}’s consumer lag and batch size. A broker that is slow to accept is usually a consumer that has fallen behind.',
-  'map.finding.timeouts':
-    '{caller} gives up on {rate} of its calls to {name}, which answers in {latency} at the tail.',
-  'map.finding.timeouts.fix':
-    'Two numbers disagree: {caller}’s timeout and {name}’s {latency}. Either {name} gets faster or {caller}’s budget moves — and retries into a slow service make it slower, so decide before adding any.',
-  'map.finding.endpoint':
-    '{endpoint} is failing {endpointRate} of the time while {name} as a whole is at {serviceRate}.',
-  'map.finding.endpoint.fix':
-    '{name} is not broken; one of its endpoints is. Start at {endpoint} rather than rolling the whole service back.',
-  'map.finding.deployed': '{name} was deployed inside this window, and it is not healthy.',
-  'map.finding.deployed.fix':
-    'Check whether the failures start after the deploy. If they do, roll it back first and diagnose afterwards.',
-  'map.finding.link.traces': 'Failing traces',
-  'map.finding.link.slowTraces': 'Slowest traces',
-  'map.finding.link.changes': 'What changed',
 
-  'map.diagnosis.title': 'What is wrong, and what to do',
-  'map.diagnosis.hint':
-    'Each line on the left is arithmetic over numbers already on this screen. Each line on the right is what that measurement means you should do next.',
-  'map.diagnosis.problem': 'What was measured',
-  'map.diagnosis.solution': 'What to do about it',
-  'map.diagnosis.investigator': 'What the investigator found',
-  'map.diagnosis.candidate': 'Leading candidate: {component} — {score} {label}.',
-  'map.diagnosis.playbook': 'Playbook: {title}',
-  'map.diagnosis.diagnostics': 'How to confirm it',
 
-  'map.hotspots.endpoints': 'Where this service’s own time goes',
-  'map.hotspots.endpoints.hint':
-    'Its own endpoints. Anything failing comes first, then whatever costs the most time across the window — calls × median, not the worst single request.',
-  'map.hotspots.endpoints.none': 'No endpoints reported in this window.',
-  'map.hotspots.dependencies': 'What it is waiting on',
-  'map.hotspots.dependencies.hint':
-    'The databases, brokers and services it calls. A slow row here is somebody else’s slowness arriving as this service’s latency.',
-  'map.hotspots.dependencies.none': 'It called nothing in this window.',
 
-  'map.tx.title': 'What the system was asked to do',
-  'map.tx.hint':
-    'One row per entry point, measured end to end across every service the request crossed. Point at a row to light its path on the map; click to keep it lit.',
-  'map.tx.sort': 'Order by',
-  'map.tx.sort.busiest': 'Most requests',
-  'map.tx.sort.failing': 'Most failures',
-  'map.tx.sort.slowest': 'Slowest',
-  'map.tx.loading': 'Reading the trace index',
-  'map.tx.none': 'No completed transactions in this window',
-  'map.tx.none.hint':
-    'A transaction is a trace with a root span. A window holding only the middle of traces has none of them.',
-  'map.tx.column.name': 'Transaction',
-  'map.tx.column.requests': 'Requests',
-  'map.tx.column.failing': 'Failing',
-  'map.tx.column.p95': 'p95',
-  'map.tx.column.path': 'Path',
   /* --- the processes behind a service --- */
   'inv.action.send': 'Send',
   'inv.action.sendNamed': 'Send “{what}” to the runbook',
@@ -610,7 +497,6 @@ export const en: Catalog = {
   'errors.openTrace': 'Open a trace',
 
   /* --- backends --- */
-  'nav.backends': 'Backends',
   'nav.report': 'Weekly report',
   'report.title': 'Weekly report',
   'report.scheduled': 'Sent to the report channels on schedule. This is exactly what they receive.',
@@ -630,7 +516,6 @@ export const en: Catalog = {
   'backends.subtitle':
     'Databases, caches, brokers and third-party APIs: everything the estate calls but does not run.',
   'backends.loading': 'Reading what is being called',
-  'backends.error': 'The backends could not be read.',
   'backends.none': 'Nothing outside the estate was called in this window',
   'backends.none.hint':
     'A database appears here as soon as one instrumented service calls it. Set peer.service on those calls, or every PostgreSQL in the estate arrives as one node called postgresql.',
@@ -645,14 +530,12 @@ export const en: Catalog = {
   'backends.calls': '{count} calls',
   'backends.detail.hint': 'Who calls it, and what they ask it to do',
   'backends.detail.loading': 'Reading the backend',
-  'backends.detail.error': 'The backend could not be read.',
   'backends.callers.title': 'Who calls it',
   'backends.statements.title': 'What they ask it to do',
   'backends.statements.none': 'Nothing was recorded about the calls themselves.',
   'backends.statements.since': 'From the spans still kept, which start {date}.',
   'backends.statement.each': '{count} × {avg}',
   'backends.statement.failed': '{count} failed',
-  'map.txdetail.hint': 'Where this transaction spends its time',
   'map.txdetail.sampled': 'Over a sample of {count} traces',
   'map.txdetail.loading': 'Reading the transaction',
   'map.txdetail.none': 'No traces of this transaction in the window',
@@ -661,11 +544,8 @@ export const en: Catalog = {
   'map.txdetail.hotspots': 'Where the time goes',
   'map.txdetail.snapshots': 'Traces worth opening',
   'map.txdetail.snapshots.none': 'Nothing failed and nothing crawled in this window.',
-  'map.txdetail.perTransaction': '{count}×',
-  'map.txdetail.errors': '{count} failed',
   'map.txdetail.reason.failed': 'failed',
   'map.txdetail.reason.slowest': 'slowest',
-  'map.tx.column.health': 'How it went',
   'map.tx.health.none': 'not graded yet',
   'map.tx.health.baseline': 'normally {duration}',
   'map.tx.health.estimated': 'graded against this window, not against its history',
@@ -675,45 +555,15 @@ export const en: Catalog = {
   'tx.state.very_slow': 'very slow',
   'tx.state.stalled': 'stalled',
   'tx.state.failed': 'failed',
-  'map.tx.path': '{services} services · {spans} spans',
-  'map.tx.path.unknown': 'older than the traces',
 
-  'map.timeline.title.service': '{service}, over the window',
-  'map.timeline.title.all': 'Every service, over the window',
-  'map.timeline.hint.service':
-    'The numbers above are one average over the whole window. This is when they happened.',
-  'map.timeline.hint.all':
-    'Every service you can see, summed. Select a node above to narrow this to one of them.',
-  'map.timeline.metric': 'Measure',
-  'map.timeline.deploy': '{service} deployed {when}, version {version}',
 
-  'map.guide.title': 'How to read this',
-  'map.guide.shape':
-    'Every node is drawn as what it is. A cylinder stores, a stack of bars queues, a rounded square runs code — and the two letters inside say which product.',
-  'map.guide.numbers':
-    'On each card: how much it is being asked to do, how much of that is failing, and its p99. The left edge is its health and the bar along the bottom is its share of the busiest node’s traffic.',
-  'map.guide.band':
-    'Below the map: what the system was asked to do, measured end to end, and when it happened. Pick a node and every panel follows it.',
-  'map.identity.unknown': 'The instrumentation did not say what this is written in.',
-  'map.identity.unknown.infra': 'Known only through the calls made to it.',
-  'map.kind.service': 'Service',
-  'map.kind.infra': 'Infrastructure',
 
-  'map.legend.shapes': 'What the shapes mean',
-  'map.legend.shape.service': 'Service',
-  'map.legend.shape.database': 'Database',
-  'map.legend.shape.cache': 'Cache',
-  'map.legend.shape.queue': 'Queue or broker',
-  'map.legend.shape.external': 'Outside this estate',
   'delta.new': 'new',
   'delta.flat': 'Unchanged since the window before',
   'delta.since': 'against the window before',
   'delta.label': '{change} {metric}, {verdict}',
   'delta.worse': 'worse',
   'delta.better': 'better',
-  'metric.calls': 'Calls',
-  'metric.rate': 'Rate',
-  'metric.errors': 'Errors',
 
   /* --- the log page --- */
   'logs.title': 'Logs',
@@ -908,7 +758,6 @@ export const en: Catalog = {
   'changes.count.other': '{count} changes',
   'changes.live': 'live',
   'changes.allServices': 'All services',
-  'changes.filter': 'Filter',
   'changes.filter.hint': 'What kind of change to show',
   'changes.everything': 'Everything',
   'changes.timeline': 'Timeline',
@@ -1764,8 +1613,6 @@ export const en: Catalog = {
     'The cell holds spans whose traces have already aged out of the retention window.',
   'latency.nothingSeparates':
     'Nothing separates these spans from the faster ones: no attribute is more common here than it is below this band.',
-  'map.noWebgl': 'This browser has no WebGL2 context, so the service map cannot be drawn.',
-  'map.noWebgl.hint': 'The service list and the trace list do not need it.',
   'shell.home': 'HELIOS home',
   'shell.rail.collapse': 'Fold the rail',
   'shell.rail.expand': 'Unfold the rail',
@@ -1826,11 +1673,7 @@ export const en: Catalog = {
   'shell.live.off.title': 'Not live: falling back to the refresh interval',
 
   /* --- business transactions --- */
-  'nav.transactions': 'Transactions',
   'txs.title': 'Business transactions',
-  'txs.count': '{count} transactions',
-  'txs.onMap': 'See them on the map',
-  'txs.limited': 'Showing the busiest {count}. Narrow by service to see the rest.',
   'txs.column.name': 'Transaction',
   'txs.column.rate': 'Load',
   'txs.column.errors': 'Errors',
@@ -1843,12 +1686,6 @@ export const en: Catalog = {
   'txs.stat.failed': '{count} failed',
   'txs.stat.experience': 'Normal experience',
   'txs.stat.experience.hint': 'calls that finished within three times their usual time',
-  'txs.stat.attention': 'Need attention',
-  'txs.stat.attention.hint': '{critical} critical · {warning} warning',
-  'txs.filter.level': 'Filter by verdict',
-  'txs.filter.search': 'Find a transaction or service',
-  'txs.filter.anyService': 'Any entry service',
-  'txs.filter.none': 'No transaction matches these filters',
   'txs.level.all': 'All',
   'txs.level.critical': 'Critical',
   'txs.level.warning': 'Warning',
@@ -1944,7 +1781,6 @@ export const en: Catalog = {
   'txv.slo.create': 'Make an objective',
   'txv.slo.window': '{days}-day window',
   'txv.slo.left': '{share} of the budget left',
-  'map.txdetail.open': 'Open the transaction',
 
   /* --- applications --- */
   'nav.applications': 'Applications',
@@ -2072,7 +1908,6 @@ export const en: Catalog = {
   'dbs.changed': 'Changed statements',
   'dbs.changed.hint': '{slower} slower · {amplified} amplified · {failing} failing',
   'dbs.statements': 'Statements',
-  'dbs.statements.hint': 'the costliest fifty shapes',
   'dbs.statements.subtitle': 'Literals collapsed, so a thousand lookups by a thousand ids are one row; ranked by total time',
   'dbs.statements.none': 'No statement matches',
   'dbs.statements.none.hint': 'Statements need db.statement on the client span; many drivers leave it off by default.',

@@ -10,6 +10,7 @@ export const ru: Catalog = {
   'nav.changes': 'Изменения',
   'nav.alerts': 'Оповещения',
   'nav.incidents': 'Инциденты',
+  'incidents.title': 'Инциденты',
   'nav.slos': 'SLO',
   'nav.setup': 'Быстрая настройка',
   'nav.admin': 'Администрирование',
@@ -23,7 +24,6 @@ export const ru: Catalog = {
   'shell.language': 'Язык',
   'shell.live.connected': 'Живые обновления подключены',
   'shell.live.disconnected': 'Живые обновления отключены',
-  'shell.api.reachable': 'API доступен',
   'shell.api.unreachable': 'API недоступен',
   'shell.updated': 'Время последней успешной загрузки',
   'shell.signOut': 'Выйти',
@@ -91,7 +91,6 @@ export const ru: Catalog = {
   'common.loading': 'Загрузка',
   'common.close': 'Закрыть',
   'common.cancel': 'Отмена',
-  'common.search': 'Поиск',
   'common.learnMore': 'Что это значит?',
 
   'palette.title': 'Командная палитра',
@@ -100,11 +99,7 @@ export const ru: Catalog = {
   'palette.section.pages': 'Страницы',
   'palette.section.services': 'Сервисы',
   'palette.section.actions': 'Действия',
-  'palette.hint': 'Нажмите {key}, чтобы открыть из любого места',
 
-  'empty.services.title': 'Ни один сервис ещё не прислал телеметрию',
-  'empty.services.hint':
-    'Направьте экспортер OpenTelemetry на этот коллектор — первый сервис появится здесь в течение минуты.',
   'empty.traces.title': 'В этом окне нет подходящих трейсов',
   'empty.traces.hint':
     'Расширьте временной диапазон или снимите фильтр по сервису. Трейс хранится семь дней.',
@@ -112,9 +107,6 @@ export const ru: Catalog = {
   'empty.incidents.hint':
     'Инцидент открывается правилом оповещения или вручную по сервису, который ведёт себя неправильно.',
   'empty.incidents.none': 'Здесь ещё ни разу не открывали инцидент',
-  'empty.slos.title': 'Цель ещё не задана',
-  'empty.slos.hint':
-    'Цель превращает сервис в обещание: как часто он должен отвечать успешно и на каком горизонте.',
 
   'nav.guide': 'Руководство',
   'guide.title': 'Как работает HELIOS',
@@ -411,122 +403,16 @@ export const ru: Catalog = {
   'map.empty.hint':
     'Рёбра выводятся из совпавших клиентских и серверных спанов. Расширьте окно или проверьте, что сервисы отправляют спаны.',
   'map.legend': 'Легенда',
-  'map.legend.health': 'Здоровье',
-  'map.legend.note':
-    'Карточка — это сервис или зависимость: иконка говорит, что это, левый край и свечение — как оно себя чувствует, полоса внизу — доля трафика самого нагруженного узла. Толщина ребра — вызовы между парой.',
   'map.fit': 'Вписать в экран',
-  'map.hint': 'Тяните, чтобы сдвинуть · колесо — масштаб · перетащите узел, чтобы закрепить',
-  'map.keyboardHint':
-    'Карта сервисов, сервисов: {count}. Стрелки перемещают между ними, Escape снимает выбор, F вмещает весь граф.',
-  'map.selection': '{name}, {health}, вызовов: {calls}, сбоит: {errors}',
-  'map.noSelection': 'Сервис не выбран',
-  'map.detail.empty': 'Ничего не выбрано',
-  'map.detail.hint': 'Выберите узел, чтобы увидеть его сводку и вызовы по обе стороны от него.',
-  'map.detail.size': 'В этом окне {nodes} узлов и {edges} рёбер.',
-  'map.detail.lastSpan': 'Последний спан {when}',
-  'map.edges.none': 'В этом окне нет.',
-  'map.timeouts': 'таймауты',
-  'map.detail.versions': 'Версии',
-  'map.detail.infra': 'Измеряются только обращения к нему; сам он ничего не отправляет.',
-  'map.overlay.alerts': 'Открытые оповещения',
-  'map.overlay.alerts.none': 'На этом сервисе ничего не сработало.',
-  'map.overlay.budget': 'Бюджет ошибок',
-  'map.overlay.budget.left': 'осталось {percent} от {name}',
-  'map.overlay.budget.spent': 'бюджет {name} превышен на {percent}',
-  'map.overlay.burn': 'расходуется в {rate}× быстрее допустимого',
-  'map.overlay.deploys.one': '{count} развёртывание в этом окне',
-  'map.overlay.deploys.few': '{count} развёртывания в этом окне',
-  'map.overlay.deploys.other': '{count} развёртываний в этом окне',
-  'map.overlay.deploy.last': 'последнее {when}{version}',
-  'map.overlay.deploy.version': ', версия {version}',
-  'map.legend.marks': 'Кольцо — на сервисе что-то сработало; ▲ — он был развёрнут в этом окне.',
   'map.filter.search': 'Фильтр по имени',
   'map.filter.unhealthy': 'Только не в порядке',
-  'map.filter.colour': 'Цвет по',
-  'map.filter.colour.health': 'Здоровью',
-  'map.filter.colour.change': 'Изменению с прошлого окна',
-  'map.filter.hidden': '{shown} из {total} узлов',
   'map.filter.none': 'На карте нет совпадений.',
-  'map.roster.title': 'Сначала худшие',
   'map.roster.hint': 'Или выберите узел на карте.',
-  'map.trend.throughput': 'Пропускная способность',
-  'map.trend.errors': 'Доля ошибок',
-  'map.trend.latency': 'p99',
-  'map.trend.unavailable': 'Для этого окна нет ряда.',
 
   /* То, что карта вычислила сама: слева измерение, справа действие. */
-  'map.finding.failing': '{rate} вызовов к {name} завершаются ошибкой — {errors} из {calls}.',
-  'map.finding.failing.fix':
-    'Откройте один из сбойных трейсов и прочитайте ошибку на спане, который покраснел первым. Если этот спан принадлежит другому сервису, идите туда, а не правьте {name}.',
-  'map.finding.failing.infra': '{rate} вызовов к {name} возвращаются ошибкой — {errors} из {calls}.',
-  'map.finding.failing.infra.fix':
-    '{name} ничего не сообщает о себе, поэтому улики на стороне вызывающих: их пулы соединений, учётные данные и отправляемые запросы.',
-  'map.finding.errorsRose':
-    '{name} раньше отказывал в {before} случаев, теперь — в {now}: на {points} пункта хуже, чем в предыдущем окне.',
-  'map.finding.errorsRose.fix':
-    'Сначала посмотрите, что изменилось в этом окне. Такой резкий рост — это деплой, изменение конфигурации или зависимость, начавшая отказывать, а не медленно гниющий код.',
-  'map.finding.slower': 'p99 у {name} равен {now} — это {factor}× от {before} в предыдущем окне.',
-  'map.finding.slower.fix':
-    'Сравните медленный трейс из этого окна с трейсом до него. Выросший спан и есть ответ; если это вызов чего-то ещё, проблема не внутри {name}.',
-  'map.finding.waiting': '{name} тратит {share} своего p99 на ожидание {peer} — {peerLatency} из собственных {own}.',
-  'map.finding.waiting.fix':
-    'Работайте над {peer}, а не над {name}. Всё, что сделано с кодом {name}, затрагивает лишь оставшееся время.',
-  'map.finding.waiting.db': '{name} тратит {share} своего p99 внутри {peer} — {peerLatency} из собственных {own}.',
-  'map.finding.waiting.fix.db':
-    'Это запрос, а не сервис: посмотрите самые медленные запросы к {peer}, индексы под ними и сколько обращений делает один запрос.',
-  'map.finding.waiting.queue': '{name} тратит {share} своего p99 на {peer} — {peerLatency} из собственных {own}.',
-  'map.finding.waiting.fix.queue':
-    'Проверьте отставание потребителей {peer} и размер пакета. Брокер, медленно принимающий записи, — это обычно отставший потребитель.',
-  'map.finding.timeouts':
-    '{caller} отказывается от {rate} своих вызовов к {name}, который отвечает за {latency} в хвосте.',
-  'map.finding.timeouts.fix':
-    'Два числа не сходятся: таймаут {caller} и {latency} у {name}. Либо {name} становится быстрее, либо меняется бюджет {caller} — и повторы в медленный сервис делают его ещё медленнее, так что решите это до того, как их добавлять.',
-  'map.finding.endpoint':
-    '{endpoint} отказывает в {endpointRate} случаев, тогда как {name} в целом — {serviceRate}.',
-  'map.finding.endpoint.fix':
-    '{name} не сломан; сломан один его эндпоинт. Начните с {endpoint}, а не с отката всего сервиса.',
-  'map.finding.deployed': '{name} был задеплоен внутри этого окна и нездоров.',
-  'map.finding.deployed.fix':
-    'Проверьте, начинаются ли отказы после деплоя. Если да — сначала откатите, диагностируйте потом.',
-  'map.finding.link.traces': 'Сбойные трейсы',
-  'map.finding.link.slowTraces': 'Самые медленные трейсы',
-  'map.finding.link.changes': 'Что изменилось',
 
-  'map.diagnosis.title': 'Что не так и что делать',
-  'map.diagnosis.hint':
-    'Каждая строка слева — арифметика по числам, уже показанным на этом экране. Каждая строка справа — что это измерение означает для следующего шага.',
-  'map.diagnosis.problem': 'Что измерено',
-  'map.diagnosis.solution': 'Что с этим делать',
-  'map.diagnosis.investigator': 'Что нашёл анализатор',
-  'map.diagnosis.candidate': 'Ведущий кандидат: {component} — {score} {label}.',
-  'map.diagnosis.playbook': 'Playbook: {title}',
-  'map.diagnosis.diagnostics': 'Как это подтвердить',
 
-  'map.hotspots.endpoints': 'Куда уходит собственное время сервиса',
-  'map.hotspots.endpoints.hint':
-    'Его собственные эндпоинты. Сначала те, что отказывают, затем те, что стоят больше всего времени за окно — вызовы × медиана, а не худший одиночный запрос.',
-  'map.hotspots.endpoints.none': 'В этом окне ни один эндпоинт ничего не сообщил.',
-  'map.hotspots.dependencies': 'Чего он ждёт',
-  'map.hotspots.dependencies.hint':
-    'Базы данных, брокеры и сервисы, которые он вызывает. Медленная строка здесь — это чужая медлительность, приходящая как задержка этого сервиса.',
-  'map.hotspots.dependencies.none': 'В этом окне он ничего не вызывал.',
 
-  'map.tx.title': 'О чём систему просили',
-  'map.tx.hint':
-    'Одна строка на точку входа, измеренная от начала до конца по всем сервисам, через которые прошёл запрос. Наведите на строку — её путь загорится на карте; нажмите — останется гореть.',
-  'map.tx.sort': 'Сортировка',
-  'map.tx.sort.busiest': 'Больше запросов',
-  'map.tx.sort.failing': 'Больше отказов',
-  'map.tx.sort.slowest': 'Самые медленные',
-  'map.tx.loading': 'Читается индекс трейсов',
-  'map.tx.none': 'В этом окне нет завершённых транзакций',
-  'map.tx.none.hint':
-    'Транзакция — это трейс с корневым спаном. В окне, содержащем только середину трейсов, их нет.',
-  'map.tx.column.name': 'Транзакция',
-  'map.tx.column.requests': 'Запросы',
-  'map.tx.column.failing': 'Отказы',
-  'map.tx.column.p95': 'p95',
-  'map.tx.column.path': 'Путь',
   /* --- процессы за сервисом --- */
   'inv.action.send': 'Отправить',
   'inv.action.sendNamed': 'Отправить «{what}» в runbook',
@@ -609,7 +495,6 @@ export const ru: Catalog = {
   'errors.openTrace': 'Открыть трассу',
 
   /* --- бэкенды --- */
-  'nav.backends': 'Бэкенды',
   'nav.report': 'Недельный отчёт',
   'report.title': 'Недельный отчёт',
   'report.scheduled': 'Отправляется в каналы отчёта по расписанию. Они получают ровно этот текст.',
@@ -629,7 +514,6 @@ export const ru: Catalog = {
   'backends.subtitle':
     'Базы, кеши, брокеры и внешние API: всё, что система вызывает, но не запускает сама.',
   'backends.loading': 'Читаем, что вызывается',
-  'backends.error': 'Не удалось прочитать бэкенды.',
   'backends.none': 'В этом окне ничего внешнего не вызывалось',
   'backends.none.hint':
     'База появится здесь, как только её вызовет хотя бы один инструментированный сервис. Задайте peer.service на этих вызовах, иначе все PostgreSQL сольются в один узел postgresql.',
@@ -644,14 +528,12 @@ export const ru: Catalog = {
   'backends.calls': '{count} вызовов',
   'backends.detail.hint': 'Кто его вызывает и о чём просит',
   'backends.detail.loading': 'Читаем бэкенд',
-  'backends.detail.error': 'Не удалось прочитать бэкенд.',
   'backends.callers.title': 'Кто его вызывает',
   'backends.statements.title': 'О чём его просят',
   'backends.statements.none': 'О самих вызовах ничего не записано.',
   'backends.statements.since': 'По сохранённым спанам, они начинаются {date}.',
   'backends.statement.each': '{count} × {avg}',
   'backends.statement.failed': '{count} с ошибкой',
-  'map.txdetail.hint': 'Где эта транзакция проводит своё время',
   'map.txdetail.sampled': 'По выборке из {count} трасс',
   'map.txdetail.loading': 'Читаем транзакцию',
   'map.txdetail.none': 'В этом окне нет трасс этой транзакции',
@@ -660,11 +542,8 @@ export const ru: Catalog = {
   'map.txdetail.hotspots': 'Куда уходит время',
   'map.txdetail.snapshots': 'Трассы, которые стоит открыть',
   'map.txdetail.snapshots.none': 'В этом окне ничего не упало и ничего не зависло.',
-  'map.txdetail.perTransaction': '{count}×',
-  'map.txdetail.errors': '{count} с ошибкой',
   'map.txdetail.reason.failed': 'ошибка',
   'map.txdetail.reason.slowest': 'самая медленная',
-  'map.tx.column.health': 'Как прошло',
   'map.tx.health.none': 'ещё не оценено',
   'map.tx.health.baseline': 'обычно {duration}',
   'map.tx.health.estimated': 'оценено по самому окну, а не по его истории',
@@ -674,45 +553,15 @@ export const ru: Catalog = {
   'tx.state.very_slow': 'очень медленно',
   'tx.state.stalled': 'зависло',
   'tx.state.failed': 'ошибка',
-  'map.tx.path': '{services} сервисов · {spans} спанов',
-  'map.tx.path.unknown': 'старше срока хранения трасс',
 
-  'map.timeline.title.service': '{service} на протяжении окна',
-  'map.timeline.title.all': 'Все сервисы на протяжении окна',
-  'map.timeline.hint.service':
-    'Числа выше — одно среднее за всё окно. Здесь видно, когда это происходило.',
-  'map.timeline.hint.all':
-    'Сумма по всем сервисам, которые вам видны. Выберите узел выше, чтобы сузить до одного.',
-  'map.timeline.metric': 'Показатель',
-  'map.timeline.deploy': '{service} задеплоен {when}, версия {version}',
 
-  'map.guide.title': 'Как это читать',
-  'map.guide.shape':
-    'Каждый узел нарисован тем, чем он является. Цилиндр хранит, стопка полос — очередь, скруглённый квадрат выполняет код, а две буквы внутри говорят, какой это продукт.',
-  'map.guide.numbers':
-    'На каждой карточке: сколько его просят сделать, сколько из этого отказывает, и его p99. Левый край — здоровье, полоса внизу — доля трафика самого нагруженного узла.',
-  'map.guide.band':
-    'Под картой: о чём просили систему, измеренное от начала до конца, и когда это происходило. Выберите узел — и все панели последуют за ним.',
-  'map.identity.unknown': 'Инструментация не сообщила, на чём это написано.',
-  'map.identity.unknown.infra': 'Известен только по вызовам к нему.',
-  'map.kind.service': 'Сервис',
-  'map.kind.infra': 'Инфраструктура',
 
-  'map.legend.shapes': 'Что означают фигуры',
-  'map.legend.shape.service': 'Сервис',
-  'map.legend.shape.database': 'База данных',
-  'map.legend.shape.cache': 'Кэш',
-  'map.legend.shape.queue': 'Очередь или брокер',
-  'map.legend.shape.external': 'Вне этой системы',
   'delta.new': 'новый',
   'delta.flat': 'Без изменений с предыдущего окна',
   'delta.since': 'по сравнению с предыдущим окном',
   'delta.label': '{metric}: {change}, {verdict}',
   'delta.worse': 'хуже',
   'delta.better': 'лучше',
-  'metric.calls': 'Вызовы',
-  'metric.rate': 'Нагрузка',
-  'metric.errors': 'Ошибки',
 
   /* --- the log page --- */
   'logs.title': 'Логи',
@@ -908,7 +757,6 @@ export const ru: Catalog = {
   'changes.count.many': '{count} изменений',
   'changes.live': 'живо',
   'changes.allServices': 'Все сервисы',
-  'changes.filter': 'Фильтр',
   'changes.filter.hint': 'Какие изменения показывать',
   'changes.everything': 'Всё',
   'changes.timeline': 'Хронология',
@@ -1763,8 +1611,6 @@ export const ru: Catalog = {
   'latency.aged': 'В ячейке спаны, чьи трассировки уже вышли за окно хранения.',
   'latency.nothingSeparates':
     'Ничто не отличает эти спаны от более быстрых: ни один атрибут здесь не встречается чаще, чем ниже этой полосы.',
-  'map.noWebgl': 'В этом браузере нет контекста WebGL2, поэтому карту сервисов нарисовать нельзя.',
-  'map.noWebgl.hint': 'Списку сервисов и списку трассировок он не нужен.',
   'shell.home': 'Главная HELIOS',
   'shell.rail.collapse': 'Свернуть панель',
   'shell.rail.expand': 'Развернуть панель',
@@ -1825,11 +1671,7 @@ export const ru: Catalog = {
   'shell.live.off.title': 'Не в реальном времени: используется интервал обновления',
 
   /* --- business transactions --- */
-  'nav.transactions': 'Транзакции',
   'txs.title': 'Бизнес-транзакции',
-  'txs.count': 'транзакций: {count}',
-  'txs.onMap': 'Показать на карте',
-  'txs.limited': 'Показаны {count} самых нагруженных. Выберите сервис, чтобы увидеть остальные.',
   'txs.column.name': 'Транзакция',
   'txs.column.rate': 'Нагрузка',
   'txs.column.errors': 'Ошибки',
@@ -1842,12 +1684,6 @@ export const ru: Catalog = {
   'txs.stat.failed': '{count} с ошибкой',
   'txs.stat.experience': 'Нормальный опыт',
   'txs.stat.experience.hint': 'вызовы, уложившиеся в тройное обычное время',
-  'txs.stat.attention': 'Требуют внимания',
-  'txs.stat.attention.hint': '{critical} критических · {warning} предупреждений',
-  'txs.filter.level': 'Фильтр по вердикту',
-  'txs.filter.search': 'Найти транзакцию или сервис',
-  'txs.filter.anyService': 'Любой входной сервис',
-  'txs.filter.none': 'Ни одна транзакция не подходит под фильтры',
   'txs.level.all': 'Все',
   'txs.level.critical': 'Критично',
   'txs.level.warning': 'Предупреждение',
@@ -1943,7 +1779,6 @@ export const ru: Catalog = {
   'txv.slo.create': 'Создать цель',
   'txv.slo.window': 'окно {days} дн.',
   'txv.slo.left': 'осталось {share} бюджета',
-  'map.txdetail.open': 'Открыть транзакцию',
 
   /* --- applications --- */
   'nav.applications': 'Приложения',
@@ -2071,7 +1906,6 @@ export const ru: Catalog = {
   'dbs.changed': 'Изменившиеся запросы',
   'dbs.changed.hint': '{slower} медленнее · {amplified} чаще · {failing} с ошибками',
   'dbs.statements': 'Запросы',
-  'dbs.statements.hint': 'пятьдесят самых затратных форм',
   'dbs.statements.subtitle': 'Литералы свёрнуты: тысяча поисков по тысяче id — одна строка; по суммарному времени',
   'dbs.statements.none': 'Нет подходящих запросов',
   'dbs.statements.none.hint': 'Запросам нужен db.statement на клиентском спане; многие драйверы по умолчанию его не пишут.',
