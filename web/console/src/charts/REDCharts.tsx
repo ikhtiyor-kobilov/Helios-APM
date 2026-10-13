@@ -6,6 +6,7 @@ import type { REDSeries } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
+import { fillBuckets } from './buckets'
 import { TimeSeriesChart } from './TimeSeriesChart'
 import type { ChartMarker } from './TimeSeriesChart'
 import { EmptyState, ErrorState, Panel, Spinner } from '../ui/primitives'
@@ -85,7 +86,7 @@ export function REDCharts({
   // A bucket with no calls has no error rate and no latency to report. Zero
   // would be a measurement; null is the truth, and the chart leaves a gap.
   const chart = useMemo(() => {
-    const points = series.data?.points ?? []
+    const points = series.data ? fillBuckets(series.data) : []
     const measured = <T,>(pick: (index: number) => T) =>
       points.map((point, index) => (point.calls > 0 ? pick(index) : null))
 
