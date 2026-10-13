@@ -49,9 +49,6 @@ export function CommandPalette() {
       ...(!pillars || pillars.metrics
         ? [{ id: 'page:/metrics', group: 'pages' as const, label: t('nav.metrics'), to: '/metrics', keywords: ['/metrics'] }]
         : []),
-      ...(!pillars || pillars.profiles
-        ? [{ id: 'page:/profiles', group: 'pages' as const, label: t('nav.profiles'), to: '/profiles', keywords: ['/profiles'] }]
-        : []),
       { id: 'page:/changes', group: 'pages', label: t('nav.changes'), to: '/changes' },
       ...(can('telemetry:read')
         ? [{ id: 'page:/events', group: 'pages' as const, label: t('nav.events'), to: '/events', keywords: ['/events', 'timeline'] }]

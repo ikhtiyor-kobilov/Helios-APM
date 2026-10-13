@@ -17,13 +17,12 @@ describe('the navigation rail', () => {
    * a service is slow belong together, and what shipped belongs with them
    * rather than eight links away from the traces it explains.
    */
-  it('puts the four readings of one system in one group, with the change log', () => {
+  it('puts the three readings of one system in one group, with the change log', () => {
     const investigate = NAV_GROUPS.find((group) => group.labelKey === 'nav.group.investigate')
     expect(investigate?.items.map((item) => item.to)).toEqual([
       '/traces',
       '/logs',
       '/metrics',
-      '/profiles',
       '/changes',
     ])
   })
@@ -46,7 +45,6 @@ describe('the navigation rail', () => {
         '/logs',
         '/map',
         '/metrics',
-        '/profiles',
         '/report',
         '/setup',
         '/slos',
@@ -85,11 +83,10 @@ describe('the navigation rail', () => {
 
   it('offers no pillar this instance does not store', () => {
     const shown = links(
-      visibleGroups(NAV_GROUPS, all, { logs: true, metrics: false, profiles: false }),
+      visibleGroups(NAV_GROUPS, all, { logs: true, metrics: false }),
     )
     expect(shown).toContain('/logs')
     expect(shown).not.toContain('/metrics')
-    expect(shown).not.toContain('/profiles')
   })
 
   // An older API does not report them at all, and hiding a working view is
@@ -98,6 +95,5 @@ describe('the navigation rail', () => {
     const shown = links(visibleGroups(NAV_GROUPS, all, undefined))
     expect(shown).toContain('/logs')
     expect(shown).toContain('/metrics')
-    expect(shown).toContain('/profiles')
   })
 })

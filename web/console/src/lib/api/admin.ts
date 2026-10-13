@@ -83,7 +83,7 @@ export interface PillarRetentions {
   profiles: PillarRetention
 }
 
-export const RETENTION_PILLARS = ['traces', 'logs', 'metrics', 'profiles'] as const
+export const RETENTION_PILLARS = ['traces', 'logs', 'metrics'] as const
 
 export type RetentionPillar = (typeof RETENTION_PILLARS)[number]
 

@@ -38,7 +38,6 @@ const WeeklyReport = lazy(() => import('./routes/WeeklyReport').then((m) => ({ d
 const Traces = lazy(() => import('./routes/Traces').then((m) => ({ default: m.Traces })))
 const Logs = lazy(() => import('./routes/Logs').then((m) => ({ default: m.Logs })))
 const Metrics = lazy(() => import('./routes/Metrics').then((m) => ({ default: m.Metrics })))
-const Profiles = lazy(() => import('./routes/Profiles').then((m) => ({ default: m.Profiles })))
 const Changes = lazy(() => import('./routes/Changes').then((m) => ({ default: m.Changes })))
 const Alerts = lazy(() => import('./routes/Alerts').then((m) => ({ default: m.Alerts })))
 const Events = lazy(() => import('./routes/Events').then((m) => ({ default: m.Events })))
@@ -118,7 +117,6 @@ export function App() {
               <Route path="traces" element={<Traces />} />
               <Route path="logs" element={<Logs />} />
               <Route path="metrics" element={<Metrics />} />
-              <Route path="profiles" element={<Profiles />} />
               <Route path="changes" element={<Changes />} />
               <Route path="events" element={<Events />} />
               <Route path="alerts" element={<Alerts />} />
