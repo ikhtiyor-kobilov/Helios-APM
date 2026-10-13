@@ -330,7 +330,7 @@
   align-items: center;
   justify-content: center;
   padding: var(--sp-4);
-  background: rgba(8, 7, 6, 0.7);
+  background: rgba(5, 6, 16, 0.7);
   backdrop-filter: blur(6px);
 }
 

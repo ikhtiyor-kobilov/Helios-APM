@@ -24,7 +24,7 @@
   height: 30px;
   padding: 0 12px;
   border-radius: 999px;
-  background: rgba(255, 236, 214, 0.035);
+  background: rgba(214, 222, 255, 0.035);
   box-shadow: 0 0 0 1px var(--line-soft) inset;
   color: var(--fg-muted);
   font-size: var(--text-sm);
@@ -36,7 +36,7 @@
 
 .events-chip:hover:not(:disabled) {
   color: var(--fg);
-  background: rgba(255, 236, 214, 0.07);
+  background: rgba(214, 222, 255, 0.07);
 }
 
 .events-chip.is-active {
@@ -95,7 +95,7 @@
   display: flex;
   align-items: flex-end;
   border-radius: 2px;
-  background: rgba(255, 236, 214, 0.025);
+  background: rgba(214, 222, 255, 0.025);
 }
 
 .events-bin-stack {
@@ -151,7 +151,7 @@
 }
 
 .events-row:hover {
-  background: linear-gradient(90deg, rgba(255, 236, 214, 0.035), transparent 70%);
+  background: linear-gradient(90deg, rgba(214, 222, 255, 0.035), transparent 70%);
 }
 
 /* The rail running through the markers. */
