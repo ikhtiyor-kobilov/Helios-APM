@@ -61,6 +61,8 @@ func (f SLIFilter) spanKind() string {
 // names and in nothing else.
 type sliSource struct {
 	table string
+	// base is the table without its grain, for the tier planner.
+	base string
 	// service and name are the columns the subject is identified by.
 	service string
 	name    string
@@ -74,9 +76,9 @@ type sliSource struct {
 
 func sourceFor(f SLIFilter) sliSource {
 	if f.Subject.OrDefault() == slo.SubjectTransaction {
-		return sliSource{table: "transactions_1m", service: "service", name: "name", total: "calls"}
+		return sliSource{table: "transactions_1m", base: "transactions", service: "service", name: "name", total: "calls"}
 	}
-	return sliSource{table: "slo_events_1m", service: "service_name", name: "span_name", total: "total", byKind: true}
+	return sliSource{table: "slo_events_1m", base: "slo_events", service: "service_name", name: "span_name", total: "total", byKind: true}
 }
 
 // predicatesFor is everything both reads filter on, which is everything except
@@ -118,12 +120,13 @@ func buildSLICountsQuery(db string, f SLIFilter) (string, []any) {
 	// The alias may not be the count column's own name: ClickHouse would then
 	// read the column inside the good expression as the alias, and refuse the
 	// query as an aggregate inside an aggregate.
+	src, srcArgs := tieredSource(db, source.base, f.Range, 0)
 	sql := fmt.Sprintf(`SELECT
 	sum(%s) AS events,
 	%s AS good
-FROM %s.%s%s`, source.total, goodExpression(f), db, source.table, p.where())
+FROM %s%s`, source.total, goodExpression(f), src, p.where())
 
-	return sql, p.args
+	return sql, append(srcArgs, p.args...)
 }
 
 // SLICounts totals one window.
@@ -153,15 +156,17 @@ func buildSLISeriesQuery(db string, f SLIFilter) (string, []any) {
 	source := sourceFor(f)
 	p := predicatesFor(f)
 
+	src, srcArgs := tieredSource(db, source.base, f.Range, boundedStep(f.Step))
 	sql := fmt.Sprintf(`SELECT
 	toDateTime(intDiv(toUnixTimestamp(ts), ?) * ?) AS bucket,
 	sum(%s) AS events,
 	%s AS good
-FROM %s.%s%s
+FROM %s%s
 GROUP BY bucket
-ORDER BY bucket`, source.total, goodExpression(f), db, source.table, p.where())
+ORDER BY bucket`, source.total, goodExpression(f), src, p.where())
 
-	return sql, append([]any{stepSeconds, stepSeconds}, p.args...)
+	args := append([]any{stepSeconds, stepSeconds}, srcArgs...)
+	return sql, append(args, p.args...)
 }
 
 // SLISeries returns the counts bucketed over time.
@@ -277,12 +282,22 @@ func buildSLIWindowsQuery(db string, f SLIFilter, now time.Time, windows []time.
 	}
 	fmt.Fprintf(&band, "%d)", len(windows)-1)
 
+	// Whole hours from the hour tier, but only below the second-longest
+	// window's edge: every band boundary but the oldest must fall among
+	// minute rows, or an hour row straddling it would land in one band.
+	var minuteFrom time.Time
+	if len(windows) > 1 {
+		minuteFrom = now.Add(-windows[len(windows)-2])
+	}
+	src, srcArgs := tieredSourceFrom(db, source.base, f.Range, 0, minuteFrom)
+	args = append(args, srcArgs...)
+
 	sql := fmt.Sprintf(`SELECT
 	%s AS band,
 	sum(%s) AS events,
 	%s AS good
-FROM %s.%s%s
-GROUP BY band`, band.String(), source.total, goodExpression(f), db, source.table, p.where())
+FROM %s%s
+GROUP BY band`, band.String(), source.total, goodExpression(f), src, p.where())
 
 	return sql, append(args, p.args...)
 }

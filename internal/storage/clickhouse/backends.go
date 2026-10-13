@@ -140,6 +140,7 @@ func buildBackendsQuery(db string, f model.BackendFilter) (string, []any) {
 	// send it.
 	p.addScope("client_service", f.AllowedServices)
 
+	src, srcArgs := tieredSource(db, "service_edges", f.Range, 0)
 	sql := fmt.Sprintf(`SELECT
 	server_service,
 	toString(argMax(connection_type, calls)) AS connection_type,
@@ -152,12 +153,12 @@ func buildBackendsQuery(db string, f model.BackendFilter) (string, []any) {
 	%s AS latency,
 	sum(duration_sum) AS total_ns,
 	groupUniqArray(toString(client_service)) AS callers
-FROM %s.service_edges_1m%s
+FROM %s%s
 GROUP BY server_service
 ORDER BY total_ns DESC
-LIMIT %d`, latencyLevels, db, p.where(), boundedBackendLimit(f.Limit))
+LIMIT %d`, latencyLevels, src, p.where(), boundedBackendLimit(f.Limit))
 
-	return sql, p.args
+	return sql, append(srcArgs, p.args...)
 }
 
 func boundedBackendLimit(n int) int {
@@ -229,18 +230,19 @@ func buildBackendCallersQuery(db string, f model.BackendFilter) (string, []any) 
 	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
 	p.addScope("client_service", f.AllowedServices)
 
+	src, srcArgs := tieredSource(db, "service_edges", f.Range, 0)
 	sql := fmt.Sprintf(`SELECT
 	client_service,
 	sum(calls)  AS calls,
 	sum(errors) AS errors,
 	%s AS latency,
 	sum(duration_sum) AS total_ns
-FROM %s.service_edges_1m%s
+FROM %s%s
 GROUP BY client_service
 ORDER BY total_ns DESC
-LIMIT %d`, latencyLevels, db, p.where(), maxStatements)
+LIMIT %d`, latencyLevels, src, p.where(), maxStatements)
 
-	return sql, p.args
+	return sql, append(srcArgs, p.args...)
 }
 
 func (q *Queries) backendCallers(ctx context.Context, f model.BackendFilter) ([]model.BackendCaller, error) {

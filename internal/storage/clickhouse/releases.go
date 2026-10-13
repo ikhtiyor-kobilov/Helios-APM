@@ -17,6 +17,9 @@ const maxReleaseOperations = 200
 //
 // Server and consumer spans only, like every other service rollup: the build
 // is judged on what it was asked to do, not on what it called.
+// Releases stay on the minute tier on purpose: first_seen and last_seen are
+// when a build appeared and left, and read from the hour tier they would be
+// rounded to the hour. One service's rows are few enough not to need it.
 func buildReleasesQuery(db string, f model.ReleaseFilter) (string, []any) {
 	p := &predicates{}
 	p.add("service_name = ?", f.Service)
