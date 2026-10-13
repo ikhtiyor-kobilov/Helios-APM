@@ -384,3 +384,12 @@
 .flowgl-edge.is-bad {
   color: var(--error);
 }
+
+.flow-edge-hit {
+  cursor: pointer;
+  pointer-events: stroke;
+}
+
+.flow-edge.is-picked path:first-child {
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--solar-500) 60%, transparent));
+}

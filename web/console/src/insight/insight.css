@@ -552,3 +552,83 @@
   color: var(--fg-muted);
   font-size: var(--text-xs);
 }
+
+/* --- a picked line -------------------------------------------------------- */
+
+.edge-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-2);
+  margin: 0;
+}
+
+.edge-stats div {
+  padding: var(--sp-2);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+}
+
+.edge-stats dt {
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+}
+
+.edge-stats dd {
+  margin: 2px 0 0;
+  font-size: var(--text-md);
+}
+
+.edge-before {
+  margin: var(--sp-2) 0 0;
+  font-size: var(--text-sm);
+}
+
+.edge-charts {
+  display: grid;
+  gap: var(--sp-3);
+  margin-top: var(--sp-3);
+}
+
+/* --- why a node is red ---------------------------------------------------- */
+
+.diagnosis {
+  display: grid;
+  gap: var(--sp-2);
+  font-size: var(--text-sm);
+}
+
+.diagnosis p {
+  margin: 0;
+}
+
+.diagnosis-summary {
+  color: var(--fg);
+}
+
+.diagnosis-label {
+  margin-right: var(--sp-2);
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.diagnosis-cause strong {
+  margin-right: var(--sp-2);
+  color: var(--solar-300);
+}
+
+.diagnosis-reasons,
+.diagnosis-book ol {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 1.2em;
+  color: var(--fg-muted);
+}
+
+.diagnosis-book {
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+}

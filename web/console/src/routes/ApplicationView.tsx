@@ -19,7 +19,7 @@ import { RequestScorecard } from '../insight/RequestScorecard'
 import { RequestCharts } from '../insight/RequestCharts'
 import { ProblemList } from '../insight/ProblemList'
 import { TransactionTable } from '../transactions/TransactionTable'
-import { TX_LEVEL_HEALTH } from '../transactions/status'
+import { TX_LEVEL_HEALTH, txKey } from '../transactions/status'
 import '../transactions/transactions.css'
 import './routes.css'
 
@@ -92,6 +92,10 @@ export function ApplicationView() {
 
   const level = app.status.level
   const focus = params.get('service')
+  // A business transaction held up on the map: its services lit, the rest
+  // dimmed — the path a customer's request takes through the application.
+  const traced = params.get('tx')
+  const tracedTx = traced ? app.business_transactions.find((tx) => txKey(tx) === traced) : undefined
   const focusNode = focus ? app.nodes.find((node) => node.name === focus) : undefined
   // The tier picked on the map, or the application's own entry requests.
   const scope = focusNode && focusNode.kind === 'service' ? { services: [focusNode.name] } : { services: app.services, entry: true }
@@ -149,6 +153,7 @@ export function ApplicationView() {
                 topology={{ nodes: app.nodes, edges: app.edges }}
                 selected={focus}
                 onSelect={(name) => setParam('service', name ?? '')}
+                highlight={tracedTx?.services ?? null}
                 height={440}
               />
             )}
@@ -166,7 +171,12 @@ export function ApplicationView() {
             {app.business_transactions.length === 0 ? (
               <EmptyState title={t('apps.transactions.none')} hint={t('apps.transactions.none.hint')} />
             ) : (
-              <TransactionTable rows={app.business_transactions} search={search} />
+              <TransactionTable
+                rows={app.business_transactions}
+                search={search}
+                traced={traced}
+                onTrace={(tx) => setParam('tx', tx ? txKey(tx) : '')}
+              />
             )}
           </Panel>
 

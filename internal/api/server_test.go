@@ -28,6 +28,7 @@ type fakeStore struct {
 	topologyFilter    model.TopologyFilter
 	traceFilter       model.TraceFilter
 	redFilter         model.REDFilter
+	edgeFilter        model.EdgeREDFilter
 	transactionFilter model.TransactionFilter
 	requestedTrace    model.TraceID
 	requestedName     string
@@ -60,6 +61,11 @@ type fakeStore struct {
 	releases      []model.Release
 
 	err error
+}
+
+func (f *fakeStore) EdgeRED(_ context.Context, filter model.EdgeREDFilter) (model.REDSeries, error) {
+	f.edgeFilter = filter
+	return f.series, f.err
 }
 
 func (f *fakeStore) Services(_ context.Context, filter model.ServiceFilter) ([]model.ServiceSummary, error) {

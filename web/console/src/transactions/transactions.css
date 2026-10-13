@@ -843,3 +843,14 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.tx-trace {
+  padding: 2px 10px;
+  font-size: var(--text-xs);
+}
+
+.tx-trace[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--solar-500) 18%, transparent);
+  color: var(--solar-100);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--solar-500) 55%, transparent) inset;
+}

@@ -264,3 +264,28 @@ export interface Playbook {
   related_traces?: string[] | null
 }
 
+
+/** Why a service looks the way it does over the window: the reasons, the
+ *  most likely cause and the evidence behind it. */
+export function getServiceExplanation(
+  service: string,
+  query: { env?: string } & Partial<WindowParams> = {},
+  signal?: AbortSignal,
+): Promise<Explanation> {
+  return apiGet<Explanation>(`/services/${encodeURIComponent(service)}/explain`, {
+    params: { ...query },
+    ...(signal ? { signal } : {}),
+  })
+}
+
+/** The playbooks whose conditions the service matches now, best first. */
+export function getServicePlaybooks(
+  service: string,
+  query: { env?: string } & Partial<WindowParams> = {},
+  signal?: AbortSignal,
+): Promise<{ service: string; playbooks: Playbook[] | null }> {
+  return apiGet<{ service: string; playbooks: Playbook[] | null }>(`/services/${encodeURIComponent(service)}/playbook`, {
+    params: { ...query },
+    ...(signal ? { signal } : {}),
+  })
+}

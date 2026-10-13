@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
@@ -77,7 +77,15 @@ function stub() {
     vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
       requested.push(url)
-      const body = url.includes('/topology')
+      const body = url.includes('/edges/red')
+        ? { service: 'checkout', operation: '-> payment', range: topology.range, step_seconds: 60, points: [] }
+        : url.includes('/explain')
+        ? { subject: 'checkout', reasons: ['error rate 12% against 0.1% before'], summary: 'checkout started failing after a deploy',
+            candidate: { component: 'payment', score_label: 'strong', summary: '', kind: 'service', score: 80, terms: [], evidence: [] } }
+        : url.includes('/playbook')
+          ? { service: 'checkout', playbooks: [{ id: 'p', title: 'Roll back the last deploy', condition: '', confidence: 0.8, matched: [],
+              diagnostics: [{ order: 1, action: 'Compare the versions' }], remediation: [] }] }
+          : url.includes('/topology')
         ? current
         : url.includes('/requests/summary')
           ? { range: topology.range, totals: breakdown, previous: { ...breakdown, slow: 2 }, series: [], problems: [] }
@@ -163,6 +171,24 @@ describe('the service map page', () => {
     expect(await screen.findByRole('heading', { name: 'checkout' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Service page' })).toHaveAttribute('href', expect.stringContaining('/services/checkout'))
     await waitFor(() => expect(requested.some((u) => u.includes('/requests/summary') && u.includes('services=checkout'))).toBe(true))
+    // checkout is failing, so the panel says why, and what to do first.
+    expect(await screen.findByText('checkout started failing after a deploy')).toBeInTheDocument()
+    expect(await screen.findByText('Roll back the last deploy')).toBeInTheDocument()
+  })
+
+  it('picks a line into the URL and turns the panel to the calls along it', async () => {
+    const { container } = show()
+    await card('checkout')
+    const hit = container.querySelector('.flow-edge-hit')!
+    fireEvent.pointerUp(hit)
+    await waitFor(() => expect(screen.getByTestId('here').textContent).toContain('edge=checkout%3Epayment'))
+    expect(await screen.findByRole('heading', { name: 'checkout → payment' })).toBeInTheDocument()
+    await waitFor(() => expect(requested.some((u) => u.includes('/edges/red') && u.includes('client=checkout'))).toBe(true))
+
+    // Picking a node from the panel replaces the line, rather than adding to it.
+    await userEvent.click(screen.getByRole('button', { name: 'payment' }))
+    await waitFor(() => expect(screen.getByTestId('here').textContent).toContain('service=payment'))
+    expect(screen.getByTestId('here').textContent).not.toContain('edge=')
   })
 
   it('opens the slow requests behind the scorecard\'s count', async () => {

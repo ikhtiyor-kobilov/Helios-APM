@@ -240,3 +240,50 @@ export function nodeAt(layout: Pick<FlowLayout, 'nodes'>, x: number, y: number):
   }
   return null
 }
+
+/** The line nearest a point, within `tolerance` layout units, if any. Each
+ *  curve is checked as sixteen straight segments, which is closer than a
+ *  pointer can aim. Only on a click, never on a hover: a thousand lines are a
+ *  few thousand segment tests. */
+export function edgeAt(layout: Pick<FlowLayout, 'edges'>, x: number, y: number, tolerance = 6): PlacedEdge | null {
+  let best: PlacedEdge | null = null
+  let bestDistance = tolerance
+  for (const placed of layout.edges) {
+    const c = placed.curve
+    // Cheap reject: outside the curve's control-point box plus the tolerance.
+    const minX = Math.min(c[0], c[2], c[4], c[6]) - tolerance
+    const maxX = Math.max(c[0], c[2], c[4], c[6]) + tolerance
+    const minY = Math.min(c[1], c[3], c[5], c[7]) - tolerance
+    const maxY = Math.max(c[1], c[3], c[5], c[7]) + tolerance
+    if (x < minX || x > maxX || y < minY || y > maxY) continue
+    let px = c[0]
+    let py = c[1]
+    for (let i = 1; i <= 16; i++) {
+      const t = i / 16
+      const u = 1 - t
+      const qx = u * u * u * c[0] + 3 * u * u * t * c[2] + 3 * u * t * t * c[4] + t * t * t * c[6]
+      const qy = u * u * u * c[1] + 3 * u * u * t * c[3] + 3 * u * t * t * c[5] + t * t * t * c[7]
+      const d = segmentDistance(x, y, px, py, qx, qy)
+      if (d < bestDistance) {
+        bestDistance = d
+        best = placed
+      }
+      px = qx
+      py = qy
+    }
+  }
+  return best
+}
+
+function segmentDistance(x: number, y: number, ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax
+  const dy = by - ay
+  const length = dx * dx + dy * dy
+  const t = length > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / length)) : 0
+  return Math.hypot(x - (ax + t * dx), y - (ay + t * dy))
+}
+
+/** The key a selected line is known by, in the URL and in props. */
+export function edgeKey(client: string, server: string): string {
+  return `${client}>${server}`
+}
