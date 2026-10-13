@@ -308,7 +308,10 @@ func Load(lookup LookupFunc) (Config, error) {
 		},
 		Profiling: ProfilingConfig{
 			Addr:         l.str("HELIOS_PPROF_ADDR", ""),
-			SelfInterval: l.dur("HELIOS_SELF_PROFILE_INTERVAL", time.Minute),
+			// Off by default since the console's Profiles page was removed:
+			// ten seconds of CPU profiling every minute, written to ClickHouse
+			// for a page nobody can open, is cost with no reader.
+			SelfInterval: l.dur("HELIOS_SELF_PROFILE_INTERVAL", 0),
 			SelfDuration: l.dur("HELIOS_SELF_PROFILE_DURATION", 10*time.Second),
 			SelfService:  l.str("HELIOS_SELF_PROFILE_SERVICE", "helios-api"),
 		},

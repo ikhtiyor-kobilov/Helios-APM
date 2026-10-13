@@ -18,7 +18,7 @@ import { BrandMark } from './BrandMark'
  *
  * Fourteen links in one flat column is a rail somebody who already knows this
  * console can use and nobody else can: nothing on the screen said that traces,
- * logs, metrics and profiles are four ways of asking one question, or that
+ * logs and metrics are three ways of asking one question, or that
  * alerts and incidents are what happens when the answer is bad. The groups are
  * those questions — what is running, why is it doing that, what is wrong — so
  * a link can be found by what it is for rather than by having been seen
@@ -38,7 +38,7 @@ interface Item {
   permission?: string
   /** Hidden when the instance does not store this pillar. Its routes are not
    *  registered at all, so the link would only ever reach a 404. */
-  pillar?: 'logs' | 'metrics' | 'profiles'
+  pillar?: 'logs' | 'metrics'
 }
 
 interface Group {
@@ -180,18 +180,6 @@ const INVESTIGATE: Item[] = [
     ),
   },
   {
-    to: '/profiles',
-    labelKey: 'nav.profiles',
-    pillar: 'profiles',
-    icon: (
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <rect x="1.8" y="2.6" width="12.4" height="2.6" rx="1" />
-        <rect x="1.8" y="6.7" width="8.4" height="2.6" rx="1" />
-        <rect x="1.8" y="10.8" width="4.6" height="2.6" rx="1" />
-      </svg>
-    ),
-  },
-  {
     to: '/changes',
     labelKey: 'nav.changes',
     icon: (
@@ -323,7 +311,7 @@ export function visibleGroups(
   // An API that does not report its pillars is an older one, and every pillar
   // is assumed on: hiding a working view is worse than offering one that turns
   // out to be empty.
-  pillars: Partial<Record<'logs' | 'metrics' | 'profiles', boolean>> | undefined,
+  pillars: Partial<Record<'logs' | 'metrics', boolean>> | undefined,
 ): Group[] {
   return groups
     .map((group) => ({

@@ -21,7 +21,7 @@ import './views.css'
 
 /** Pages where filters exist and are worth keeping. A view on the glossary or
  *  the admin screens would be a menu with nothing behind it. */
-const ROUTES_WITH_FILTERS = ['/', '/traces', '/logs', '/metrics', '/profiles', '/incidents', '/alerts', '/slos']
+const ROUTES_WITH_FILTERS = ['/', '/traces', '/logs', '/metrics', '/incidents', '/alerts', '/slos']
 
 export function SavedViews() {
   const { t } = useI18n()
