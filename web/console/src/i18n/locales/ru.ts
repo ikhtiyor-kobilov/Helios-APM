@@ -2235,6 +2235,8 @@ export const ru: Catalog = {
   'map.why.playbook': 'Плейбук',
   'apps.tx.onMap': 'На карте',
   'apps.tx.onMap.hint': 'Подсветить путь этой транзакции на карте выше',
+  'map.edge.everyCaller': 'все вызывающие',
+  'backends.series.title': 'За окно',
   'map.group.aria': 'Группа {name}, узлов: {count} — открыть',
   'map.groups.hint': 'Узлов: {nodes}, сгруппированы в {shown} по приложениям и технологиям. Нажмите на группу, чтобы открыть её.',
   'map.groups.close.one': 'Закрыть {count} группу',

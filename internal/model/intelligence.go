@@ -133,12 +133,17 @@ func (s REDSeries) Metric(m MetricKind) Series {
 // emits no spans of its own, so the only series that exists for it is the one
 // measured by its callers.
 type EdgeREDFilter struct {
-	Range          TimeRange
+	Range TimeRange
+	// Client is the caller. Empty is every caller of Server summed — a
+	// database's own series, which is the only one a database has.
 	Client         string
 	Server         string
 	ConnectionType string
 	Environment    string
 	Step           time.Duration
+	// AllowedClients scopes an every-caller series to the callers a scoped
+	// reader may see; nil is unscoped.
+	AllowedClients []string
 }
 
 // ChangePoint is the bucket at which a series changed regime.

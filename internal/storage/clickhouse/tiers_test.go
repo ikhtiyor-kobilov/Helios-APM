@@ -118,4 +118,9 @@ func TestBuilders_TieredWindowsBindEveryPlaceholder(t *testing.T) {
 	check("red", sql, args)
 	sql, args = buildEdgeREDQuery("helios", model.EdgeREDFilter{Range: week, Client: "a", Server: "b", Step: 2 * time.Hour})
 	check("edge red", sql, args)
+	sql, args = buildEdgeREDQuery("helios", model.EdgeREDFilter{Range: week, Server: "pg", AllowedClients: []string{"a"}, Step: time.Hour})
+	check("every caller", sql, args)
+	if strings.Contains(sql, "client_service = ?") {
+		t.Errorf("an every-caller series must not pin one client:\n%s", sql)
+	}
 }

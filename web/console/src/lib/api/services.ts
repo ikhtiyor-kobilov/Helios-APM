@@ -85,7 +85,8 @@ export function getRED(query: REDQuery, signal?: AbortSignal): Promise<REDSeries
 }
 
 export interface EdgeREDQuery extends WindowParams {
-  client: string
+  /** Omitted is every caller of `server` summed: a database's own series. */
+  client?: string
   server: string
   connection_type?: string
   step?: string

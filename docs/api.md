@@ -858,14 +858,17 @@ latency. It is absent, not zero.
 ### `GET /api/v1/edges/red` — `telemetry:read`
 
 The same series for one line on the map: the calls `client` made to `server`.
+Without `client` it is every call into `server`, summed — a database's own
+series, since a database never reports one.
 
 | Parameter | Meaning |
 |---|---|
-| `client`, `server` | Required. The two ends, as the topology names them. |
+| `server` | Required. The callee, as the topology names it. |
+| `client` | The caller. Omitted: every caller (for a scoped caller, every caller they may see). |
 | `connection_type` | Narrow it to one kind of call (`http`, `grpc`, `db`, `messaging`). |
 | `from`, `to`, `range`, `env`, `step` | As for `/metrics/red`. |
 
-A scoped caller must be allowed to see `client`, and `server` must be a
+A scoped caller must be allowed to see `client` when one is named, and `server` must be a
 service they may see or not a service at all (a database, a broker). Anything
 else is a 404: an edge into a hidden service would say the service exists.
 

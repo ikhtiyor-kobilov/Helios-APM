@@ -1000,7 +1000,8 @@ func buildEdgeREDQuery(db string, f model.EdgeREDFilter) (string, []any) {
 	src, srcArgs := tieredSource(db, "service_edges", f.Range, boundedStep(f.Step))
 
 	p := &predicates{}
-	p.add("client_service = ?", f.Client)
+	p.addIf(f.Client != "", "client_service = ?", f.Client)
+	p.addScope("client_service", f.AllowedClients)
 	p.add("server_service = ?", f.Server)
 	p.add("ts >= ? AND ts < ?", f.Range.From, f.Range.To)
 	p.addIf(f.ConnectionType != "", "connection_type = ?", f.ConnectionType)

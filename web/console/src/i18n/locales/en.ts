@@ -2235,6 +2235,8 @@ export const en: Catalog = {
   'map.why.playbook': 'Playbook',
   'apps.tx.onMap': 'On map',
   'apps.tx.onMap.hint': 'Light this transaction’s path on the map above',
+  'map.edge.everyCaller': 'every caller',
+  'backends.series.title': 'Over the window',
   'map.group.aria': 'Group {name}, {count} nodes — open it',
   'map.groups.hint': '{nodes} nodes, grouped into {shown} by application and technology. Click a group to open it.',
   'map.groups.close.one': 'Close {count} group',
