@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router'
+import { NameSearch, matchesName, useNameQuery } from '../ui/NameSearch'
 
 import { getDatabases } from '../lib/api'
 import type { Database, DatabaseStatement, StatementVerdict } from '../lib/api'
@@ -39,6 +40,7 @@ const LOOP_CALLS = 10
 export function Databases() {
   const t = useT()
   const { search } = useLocation()
+  const [query] = useNameQuery()
   const resolveWindow = useWindowResolver()
   const { range, env, refresh } = useQueryState()
   const [verdict, setVerdict] = useState<StatementVerdict | ''>('')
@@ -138,11 +140,19 @@ export function Databases() {
             </Panel>
           )}
 
-          <Panel title={t('dbs.databases')} subtitle={t('dbs.databases.subtitle')} flush>
+          <Panel
+            title={t('dbs.databases')}
+            subtitle={t('dbs.databases.subtitle')}
+            actions={databases.length > 0 ? <NameSearch label={t('list.filter.search')} /> : undefined}
+            flush
+          >
             {databases.length === 0 ? (
               <EmptyState title={t('dbs.databases.none')} />
             ) : (
-              <DatabaseTable rows={databases} search={search} />
+              <DatabaseTable
+                rows={databases.filter((db) => matchesName(query, db.name, db.technology ?? '', db.connection_type ?? ''))}
+                search={search}
+              />
             )}
           </Panel>
 

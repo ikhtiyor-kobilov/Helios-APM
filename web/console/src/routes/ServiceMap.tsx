@@ -17,7 +17,7 @@ import { RequestInsight } from '../insight/RequestInsight'
 import { RequestScorecard } from '../insight/RequestScorecard'
 import { RequestCharts } from '../insight/RequestCharts'
 import { ProblemList } from '../insight/ProblemList'
-import { useT } from '../i18n/I18nProvider'
+import { useI18n } from '../i18n/I18nProvider'
 import { SelectField } from '../ui/Field'
 import { EmptyState, ErrorState, HealthBadge, Spinner } from '../ui/primitives'
 import { formatCount, formatDurationNs, formatPercent } from '../lib/format'
@@ -43,7 +43,7 @@ import './map.css'
  */
 
 export function ServiceMap() {
-  const t = useT()
+  const { t, tn } = useI18n()
   const resolveWindow = useWindowResolver()
   const { range, env, refresh } = useQueryState()
   const [params, setParams] = useSearchParams()
@@ -166,7 +166,7 @@ export function ServiceMap() {
           </label>
           {open.size > 0 && (
             <button type="button" className="button" onClick={() => setParam('open', '')}>
-              {t('map.groups.close', { count: open.size })}
+              {tn('map.groups.close', open.size)}
             </button>
           )}
           <button type="button" className="button" aria-pressed={wide} onClick={() => setParam('wide', wide ? '' : '1')}>

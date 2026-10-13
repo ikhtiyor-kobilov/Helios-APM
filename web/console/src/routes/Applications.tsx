@@ -1,4 +1,5 @@
 import { Link, useLocation } from 'react-router'
+import { NameSearch, matchesName, useNameQuery } from '../ui/NameSearch'
 
 import { getApplications, getTransactionRules } from '../lib/api'
 import type { Application } from '../lib/api'
@@ -35,8 +36,13 @@ export function Applications() {
   const { range, env, refresh } = useQueryState()
 
   const loaded = useResource((signal) => getApplications(resolveWindow(), signal), [range.id, env], refresh.ms)
-  const apps = loaded.data?.applications ?? []
-  const unassigned = loaded.data?.unassigned ?? []
+  const [query] = useNameQuery()
+  const allApps = loaded.data?.applications ?? []
+  const allUnassigned = loaded.data?.unassigned ?? []
+  // An application matches by its own name or by any service in it: the
+  // name an operator remembers during an incident is usually the service's.
+  const apps = allApps.filter((app) => matchesName(query, app.name, ...app.services))
+  const unassigned = allUnassigned.filter((service) => matchesName(query, service))
 
   // Transaction detection rules moved here with the transactions: what is
   // left out of every application's list is decided once, for all of them.
@@ -45,7 +51,7 @@ export function Applications() {
     (signal) => (mayReadRules ? getTransactionRules(signal) : Promise.resolve({ rules: [] })),
     [mayReadRules],
   )
-  const serviceNames = [...new Set([...apps.flatMap((app) => app.services), ...unassigned])].sort()
+  const serviceNames = [...new Set([...allApps.flatMap((app) => app.services), ...allUnassigned])].sort()
 
   return (
     <>
@@ -54,15 +60,18 @@ export function Applications() {
         meta={
           <>
             <span>{range.label.toLowerCase()}</span>
-            <span>{t('apps.count', { count: apps.length })}</span>
+            <span>{t('apps.count', { count: allApps.length })}</span>
           </>
         }
         actions={
-          can('services:write') && (
-            <Link className="button" to="/admin/registry">
-              {t('apps.assign')}
-            </Link>
-          )
+          <>
+            {allApps.length > 0 && <NameSearch label={t('list.filter.search')} />}
+            {can('services:write') && (
+              <Link className="button" to="/admin/registry">
+                {t('apps.assign')}
+              </Link>
+            )}
+          </>
         }
       />
 
@@ -74,9 +83,13 @@ export function Applications() {
         <Panel>
           <ErrorState error={loaded.error} onRetry={loaded.reload} />
         </Panel>
-      ) : apps.length === 0 ? (
+      ) : allApps.length === 0 ? (
         <Panel>
           <EmptyState title={t('apps.none')} hint={t('apps.none.hint')} />
+        </Panel>
+      ) : apps.length === 0 ? (
+        <Panel>
+          <EmptyState title={t('list.filter.none')} />
         </Panel>
       ) : (
         <ul className="app-grid">

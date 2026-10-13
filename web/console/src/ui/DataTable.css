@@ -123,3 +123,16 @@
   text-align: center;
   color: var(--fg-faint);
 }
+
+.table-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-3) var(--sp-2);
+  font-size: var(--text-sm);
+}
+
+.table-more .cell-sub {
+  margin-right: auto;
+}
