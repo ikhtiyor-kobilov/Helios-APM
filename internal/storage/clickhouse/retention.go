@@ -34,6 +34,8 @@ var retentionPillars = []pillarTargets{
 		aggregated: []retentionTarget{
 			{table: "service_ops_1m", expression: "ts"},
 			{table: "service_edges_1m", expression: "ts"},
+			{table: "service_ops_1h", expression: "ts"},
+			{table: "service_edges_1h", expression: "ts"},
 		},
 	},
 	{
