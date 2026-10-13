@@ -7,9 +7,11 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/helios-io/helios/internal/model"
+	"github.com/helios-io/helios/internal/parallel"
 )
 
 // ErrNotFound means the store holds nothing for the identifier asked about.
@@ -188,6 +190,7 @@ func buildServicesQuery(db string, f model.ServiceFilter) (string, []any) {
 	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
 	p.addScope("service_name", f.AllowedServices)
 
+	src, srcArgs := tieredSource(db, "service_ops", f.Range, 0)
 	sql := fmt.Sprintf(`SELECT
 	service_name,
 	groupUniqArray(toString(deployment_env))  AS environments,
@@ -196,11 +199,11 @@ func buildServicesQuery(db string, f model.ServiceFilter) (string, []any) {
 	sum(calls)  AS calls,
 	sum(errors) AS errors,
 	%s AS latency
-FROM %s.service_ops_1m%s
+FROM %s%s
 GROUP BY service_name
-ORDER BY calls DESC`, latencyLevels, db, p.where())
+ORDER BY calls DESC`, latencyLevels, src, p.where())
 
-	return sql, p.args
+	return sql, append(srcArgs, p.args...)
 }
 
 // Services lists every service seen in the window with its RED rollup.
@@ -236,18 +239,19 @@ func buildOperationsQuery(db, service string, f model.ServiceFilter) (string, []
 	p.add("ts >= ? AND ts < ?", f.Range.From, f.Range.To)
 	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
 
+	src, srcArgs := tieredSource(db, "service_ops", f.Range, 0)
 	sql := fmt.Sprintf(`SELECT
 	span_name,
 	toString(span_kind) AS kind,
 	sum(calls)  AS calls,
 	sum(errors) AS errors,
 	%s AS latency
-FROM %s.service_ops_1m%s
+FROM %s%s
 GROUP BY span_name, kind
 ORDER BY calls DESC
-LIMIT %d`, latencyLevels, db, p.where(), maxOperations)
+LIMIT %d`, latencyLevels, src, p.where(), maxOperations)
 
-	return sql, p.args
+	return sql, append(srcArgs, p.args...)
 }
 
 // Operations lists what a service was asked to do, and what it asked of others.
@@ -301,17 +305,18 @@ func buildDependenciesQuery(db, service string, f model.ServiceFilter, dir direc
 	// that service tells them it exists.
 	p.addScope(peer, f.AllowedServices)
 
+	src, srcArgs := tieredSource(db, "service_edges", f.Range, 0)
 	sql := fmt.Sprintf(`SELECT
 	%s AS peer,
 	connection_type,
 	sum(calls)  AS calls,
 	sum(errors) AS errors,
 	%s AS latency
-FROM %s.service_edges_1m%s
+FROM %s%s
 GROUP BY peer, connection_type
-ORDER BY calls DESC`, peer, latencyLevels, db, p.where())
+ORDER BY calls DESC`, peer, latencyLevels, src, p.where())
 
-	return sql, p.args
+	return sql, append(srcArgs, p.args...)
 }
 
 func (q *Queries) dependencies(ctx context.Context, service string, f model.ServiceFilter, dir direction) ([]model.Dependency, error) {
@@ -395,6 +400,7 @@ func buildTopologyEdgesQuery(db string, f model.TopologyFilter) (string, []any) 
 	// which knows which names are services and which are databases.
 	p.addScopeEither("client_service", "server_service", f.AllowedServices)
 
+	src, srcArgs := tieredSource(db, "service_edges", f.Range, 0)
 	sql := fmt.Sprintf(`SELECT
 	client_service,
 	server_service,
@@ -403,11 +409,11 @@ func buildTopologyEdgesQuery(db string, f model.TopologyFilter) (string, []any) 
 	sum(errors)   AS errors,
 	sum(timeouts) AS timeouts,
 	%s AS latency
-FROM %s.service_edges_1m%s
+FROM %s%s
 GROUP BY client_service, server_service, connection_type
-ORDER BY calls DESC`, latencyLevels, db, p.where())
+ORDER BY calls DESC`, latencyLevels, src, p.where())
 
-	return sql, p.args
+	return sql, append(srcArgs, p.args...)
 }
 
 // buildServiceNamesQuery lists the services that reported in the window,
@@ -420,7 +426,8 @@ func buildServiceNamesQuery(db string, f model.TopologyFilter) (string, []any) {
 	p.add("ts >= ? AND ts < ?", f.Range.From, f.Range.To)
 	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
 
-	return fmt.Sprintf(`SELECT DISTINCT service_name FROM %s.service_ops_1m%s`, db, p.where()), p.args
+	src, srcArgs := tieredSource(db, "service_ops", f.Range, 0)
+	return fmt.Sprintf(`SELECT DISTINCT service_name FROM %s%s`, src, p.where()), append(srcArgs, p.args...)
 }
 
 // visibleEdges drops the edges whose far end is a service the caller may not
@@ -563,17 +570,71 @@ func attachPreviousEdges(edges []model.TopologyEdge, previous []model.TopologyEd
 // last step is what puts PostgreSQL and Redis on the map: they never emit a
 // span, so the only evidence they exist is that something called them.
 func (q *Queries) Topology(ctx context.Context, f model.TopologyFilter) (model.Topology, error) {
-	services, err := q.Services(ctx, topologyServiceFilter(f))
-	if err != nil {
-		return model.Topology{}, err
+	// Up to six reads, none of which needs another's answer: the nodes and
+	// edges of this window and the one before, the unscoped roster, and the
+	// facets. They run side by side — at a thousand services each is a scan
+	// of its own, and the map waited for the sum of them when it ran them in
+	// a row.
+	before := f
+	before.Range = f.Range.Previous()
+	compare := before.Range.Duration() > 0
+
+	var (
+		wg                          sync.WaitGroup
+		services, wasServices       []model.ServiceSummary
+		edges, wasEdges             []model.TopologyEdge
+		all                         map[string]struct{}
+		facets                      map[string]model.EntityFacet
+		errServices, errEdges       error
+		errWasServices, errWasEdges error
+		errAll, errFacets           error
+	)
+	// At most parallel.Reads at once, the same share of the connection pool
+	// every other read-path fan-out takes.
+	slots := make(chan struct{}, parallel.Reads)
+	run := func(fn func()) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			fn()
+		}()
+	}
+	run(func() { services, errServices = q.Services(ctx, topologyServiceFilter(f)) })
+	run(func() { edges, errEdges = q.topologyEdges(ctx, f, f.Range) })
+	// A scoped caller's edge query asked for either end, so the far end may be
+	// a service they must not learn exists. Telling that apart from a database
+	// needs the unscoped roster of service names, which is why this query runs
+	// only for a scoped caller and its answer never leaves this function.
+	if f.AllowedServices != nil {
+		run(func() { all, errAll = q.serviceNames(ctx, f) })
+	}
+	// The window before, read the same way. Two queries rather than one scan
+	// with conditional aggregates: the rollups are small, and the alternative
+	// is a second copy of the service query that could drift out of step with
+	// the one the service list uses.
+	if compare {
+		run(func() { wasServices, errWasServices = q.Services(ctx, topologyServiceFilter(before)) })
+		run(func() { wasEdges, errWasEdges = q.topologyEdges(ctx, before, before.Range) })
+	}
+	// What each node is, as opposed to how it is doing. A failure here costs
+	// the map its icons rather than its numbers, so it is the only error
+	// deliberately swallowed in this function.
+	run(func() { facets, errFacets = q.Facets(ctx, f) })
+	wg.Wait()
+
+	for _, err := range []error{errServices, errEdges, errAll, errWasServices, errWasEdges} {
+		if err != nil {
+			return model.Topology{}, err
+		}
 	}
 
 	topo := model.Topology{
 		Range: f.Range,
 		Nodes: make([]model.TopologyNode, 0, len(services)),
-		Edges: make([]model.TopologyEdge, 0, 16),
+		Edges: edges,
 	}
-
 	known := make(map[string]struct{}, len(services))
 	for _, s := range services {
 		known[s.Name] = struct{}{}
@@ -586,40 +647,11 @@ func (q *Queries) Topology(ctx context.Context, f model.TopologyFilter) (model.T
 			RED:          s.RED,
 		})
 	}
-
-	if topo.Edges, err = q.topologyEdges(ctx, f, f.Range); err != nil {
-		return model.Topology{}, err
-	}
-
-	// A scoped caller's edge query asked for either end, so the far end may be
-	// a service they must not learn exists. Telling that apart from a database
-	// needs the unscoped roster of service names, which is why this query runs
-	// only for a scoped caller and its answer never leaves this function.
 	if f.AllowedServices != nil {
-		all, err := q.serviceNames(ctx, f)
-		if err != nil {
-			return model.Topology{}, err
-		}
 		topo.Edges = visibleEdges(topo.Edges, setOf(f.AllowedServices), all)
 	}
-
-	// The window before, read the same way. Two queries rather than one scan
-	// with conditional aggregates: the rollups are small, and the alternative
-	// is a second copy of the service query that could drift out of step with
-	// the one the service list uses.
-	before := f
-	before.Range = f.Range.Previous()
-	if before.Range.Duration() > 0 {
-		wasServices, err := q.Services(ctx, topologyServiceFilter(before))
-		if err != nil {
-			return model.Topology{}, err
-		}
+	if compare {
 		attachPreviousNodes(topo.Nodes, wasServices)
-
-		wasEdges, err := q.topologyEdges(ctx, before, before.Range)
-		if err != nil {
-			return model.Topology{}, err
-		}
 		attachPreviousEdges(topo.Edges, wasEdges)
 	}
 
@@ -629,11 +661,7 @@ func (q *Queries) Topology(ctx context.Context, f model.TopologyFilter) (model.T
 	// comparison, so its own history is the sum of its edges' histories.
 	topo.Nodes = append(topo.Nodes, infrastructureNodes(topo.Edges, known, f.Range.Duration())...)
 
-	// What each node is, as opposed to how it is doing. One small read for the
-	// whole graph, and a failure here would cost the map its icons rather than
-	// its numbers — so it is the last thing done and the only error deliberately
-	// swallowed in this function.
-	if facets, err := q.Facets(ctx, f); err == nil {
+	if errFacets == nil {
 		attachFacets(topo.Nodes, facets)
 	}
 	return topo, nil
@@ -883,6 +911,7 @@ func buildREDQuery(db string, f model.REDFilter) (string, []any) {
 		kind = model.KindServer.String()
 	}
 	stepSeconds := int64(boundedStep(f.Step).Seconds())
+	src, srcArgs := tieredSource(db, "service_ops", f.Range, boundedStep(f.Step))
 
 	p := &predicates{}
 	// Optional. No service named is "all of them together", which is the
@@ -901,11 +930,12 @@ func buildREDQuery(db string, f model.REDFilter) (string, []any) {
 	sum(calls)  AS calls,
 	sum(errors) AS errors,
 	%s AS latency
-FROM %s.service_ops_1m%s
+FROM %s%s
 GROUP BY bucket
-ORDER BY bucket`, latencyLevels, db, p.where())
+ORDER BY bucket`, latencyLevels, src, p.where())
 
-	return sql, append([]any{stepSeconds, stepSeconds}, p.args...)
+	args := append([]any{stepSeconds, stepSeconds}, srcArgs...)
+	return sql, append(args, p.args...)
 }
 
 // RED returns the time series behind a rate/error/duration chart.
@@ -967,6 +997,7 @@ func quantilesFrom(values []float64) model.Quantiles {
 
 func buildEdgeREDQuery(db string, f model.EdgeREDFilter) (string, []any) {
 	stepSeconds := int64(boundedStep(f.Step).Seconds())
+	src, srcArgs := tieredSource(db, "service_edges", f.Range, boundedStep(f.Step))
 
 	p := &predicates{}
 	p.add("client_service = ?", f.Client)
@@ -980,11 +1011,12 @@ func buildEdgeREDQuery(db string, f model.EdgeREDFilter) (string, []any) {
 	sum(calls)  AS calls,
 	sum(errors) AS errors,
 	%s AS latency
-FROM %s.service_edges_1m%s
+FROM %s%s
 GROUP BY bucket
-ORDER BY bucket`, latencyLevels, db, p.where())
+ORDER BY bucket`, latencyLevels, src, p.where())
 
-	return sql, append([]any{stepSeconds, stepSeconds}, p.args...)
+	args := append([]any{stepSeconds, stepSeconds}, srcArgs...)
+	return sql, append(args, p.args...)
 }
 
 // EdgeRED returns the RED series of one call relationship.
