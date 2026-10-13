@@ -665,6 +665,43 @@ the window's calls; regressions are ratios against the window before.
 | `error_regression` — error rate against the window before, above 1% | 3× | — |
 | `low_traffic` — fewer than ten calls, which makes the level `unknown` | | |
 
+### `GET /api/v1/requests/summary` — `telemetry:read`
+
+A window's requests — server and consumer spans — counted one by one. Every
+request is in exactly one grade (`normal`, `slow`, `very_slow`, `stalled`,
+`errors`); `http_4xx`, `http_5xx` and `suspicious` (answered without an error
+but recorded an exception) overlap them. Slow, very slow and stalled are 3×,
+5× and 10× the operation's median over the week before the window, or an
+operator's static thresholds for the transaction.
+
+| Parameter | Meaning |
+|---|---|
+| `services` | Comma-separated services; each must be in the caller's scope. Empty is every service. |
+| `operation` | One operation (span name) of those services. |
+| `entry` | `1` counts trace roots only, so a request is counted once however many tiers it crossed. |
+| `from`, `to`, `env`, `step` | As for `/metrics/red`. Without `step` there is no `series`. |
+
+```json
+{
+  "range": { "from": "…", "to": "…" }, "step": "5m0s",
+  "totals": { "calls": 1475, "normal": 1228, "slow": 20, "very_slow": 1, "stalled": 0,
+              "errors": 9, "http_4xx": 3, "http_5xx": 4, "suspicious": 2,
+              "duration_sum_ns": 57426633309, "p50_ns": 32921699, "p95_ns": 82639669, "p99_ns": 116570122 },
+  "previous": { "calls": 1400, "…": "…" },
+  "series": [ { "ts": "2026-10-13T18:00:00Z", "calls": 120, "…": "…" } ],
+  "problems": [ { "category": "5xx", "service": "payments", "operation": "POST /charge",
+                  "http_status": 503, "message": "upstream timeout", "count": 59,
+                  "last_seen": "…", "sample_trace_id": "…" } ]
+}
+```
+
+### `GET /api/v1/requests` — `telemetry:read`
+
+The requests of one `category` (`normal`, `slow`, `very_slow`, `stalled`,
+`error`, `4xx`, `5xx`, `suspicious`), the slow grades longest first and the rest
+newest first. Takes the same parameters as the summary plus `limit` (default
+50). A chart's bucket is asked for by passing it as `from`/`to`.
+
 ### `GET /api/v1/transactions/series` — `telemetry:read`
 
 One transaction over time. Each bucket carries its RED numbers and its calls
