@@ -10,6 +10,7 @@ export const uz: Catalog = {
   'nav.changes': 'O‘zgarishlar',
   'nav.alerts': 'Ogohlantirishlar',
   'nav.incidents': 'Insidentlar',
+  'incidents.title': 'Insidentlar',
   'nav.slos': 'SLO’lar',
   'nav.setup': 'Tez sozlash',
   'nav.admin': 'Boshqaruv',
@@ -23,7 +24,6 @@ export const uz: Catalog = {
   'shell.language': 'Til',
   'shell.live.connected': 'Jonli yangilanish ulangan',
   'shell.live.disconnected': 'Jonli yangilanish uzilgan',
-  'shell.api.reachable': 'API mavjud',
   'shell.api.unreachable': 'API javob bermayapti',
   'shell.updated': 'Oxirgi muvaffaqiyatli yuklanish vaqti',
   'shell.signOut': 'Chiqish',
@@ -91,7 +91,6 @@ export const uz: Catalog = {
   'common.loading': 'Yuklanmoqda',
   'common.close': 'Yopish',
   'common.cancel': 'Bekor qilish',
-  'common.search': 'Qidirish',
   'common.learnMore': 'Bu nimani anglatadi?',
 
   'palette.title': 'Buyruqlar paneli',
@@ -100,11 +99,7 @@ export const uz: Catalog = {
   'palette.section.pages': 'Sahifalar',
   'palette.section.services': 'Xizmatlar',
   'palette.section.actions': 'Amallar',
-  'palette.hint': 'Istalgan joydan ochish uchun {key} bosing',
 
-  'empty.services.title': 'Hali birorta xizmat telemetriya yubormagan',
-  'empty.services.hint':
-    'OpenTelemetry eksportyorini shu kollektorga yo‘naltiring — birinchi xizmat bir daqiqa ichida shu yerda paydo bo‘ladi.',
   'empty.traces.title': 'Bu oynada mos trace yo‘q',
   'empty.traces.hint':
     'Vaqt oralig‘ini kengaytiring yoki xizmat filtrini olib tashlang. Trace yetti kun saqlanadi.',
@@ -112,9 +107,6 @@ export const uz: Catalog = {
   'empty.incidents.hint':
     'Insident ogohlantirish qoidasi orqali yoki xizmat noto‘g‘ri ishlayotganda qo‘lda ochiladi.',
   'empty.incidents.none': 'Bu yerda hali birorta insident ochilmagan',
-  'empty.slos.title': 'Hali maqsad belgilanmagan',
-  'empty.slos.hint':
-    'Maqsad xizmatni va’daga aylantiradi: qanchalik tez-tez va qancha muddat davomida muvaffaqiyatli ishlashi kerak.',
 
   'nav.guide': 'Qo‘llanma',
   'guide.title': 'HELIOS qanday ishlaydi',
@@ -407,121 +399,16 @@ export const uz: Catalog = {
   'map.empty.hint':
     'Bog‘lanishlar mos kelgan mijoz va server span’laridan chiqariladi. Oynani kengaytiring yoki xizmatlaringiz span yuborayotganini tekshiring.',
   'map.legend': 'Izoh',
-  'map.legend.health': 'Sog‘lik',
-  'map.legend.note':
-    'Karta — bu xizmat yoki bog‘liqlik: ikonka nimaligini, chap chekka va nur qanday ahvoldaligini, pastdagi chiziq esa eng band tugun trafigidagi ulushini bildiradi. Bog‘lanish qalinligi — juftlik orasidagi chaqiruvlar.',
   'map.fit': 'Ekranga moslash',
-  'map.hint':
-    'Surish uchun torting · masshtab uchun aylantiring · tugunni mahkamlash uchun uni torting',
-  'map.keyboardHint':
-    'Xizmatlar xaritasi, {count} ta xizmat. Ular orasida yo‘naltiruvchi tugmalar bilan yuring, Escape tanlovni bekor qiladi, F butun grafni moslaydi.',
-  'map.selection': '{name}, {health}, {calls} ta chaqiruv, {errors} nosoz',
-  'map.noSelection': 'Xizmat tanlanmagan',
-  'map.detail.empty': 'Hech narsa tanlanmagan',
-  'map.detail.hint': 'Yig‘indisini va ikki tomonidagi chaqiruvlarni ko‘rish uchun tugunni tanlang.',
-  'map.detail.size': 'Bu oynada {nodes} ta tugun va {edges} ta bog‘lanish bor.',
-  'map.detail.lastSpan': 'Oxirgi span {when}',
-  'map.edges.none': 'Bu oynada yo‘q.',
-  'map.timeouts': 'taymautlar',
-  'map.detail.versions': 'Versiyalar',
-  'map.detail.infra': 'Faqat unga qilingan chaqiruvlar o‘lchanadi; o‘zi hech narsa yubormaydi.',
-  'map.overlay.alerts': 'Ochiq ogohlantirishlar',
-  'map.overlay.alerts.none': 'Bu xizmatda hech narsa ishga tushmagan.',
-  'map.overlay.budget': 'Xato byudjeti',
-  'map.overlay.budget.left': '{name}dan {percent} qolgan',
-  'map.overlay.budget.spent': '{name} byudjetidan {percent} oshib ketgan',
-  'map.overlay.burn': 'barqaror tezlikdan {rate}× tez sarflanmoqda',
-  'map.overlay.deploys.other': 'Bu oynada {count} ta joylashtirish',
-  'map.overlay.deploy.last': 'oxirgisi {when}{version}',
-  'map.overlay.deploy.version': ', versiya {version}',
-  'map.legend.marks': 'Halqa — xizmatda ishga tushgan ogohlantirish bor; ▲ — bu oynada joylashtirilgan.',
   'map.filter.search': 'Nom bo‘yicha filtr',
   'map.filter.unhealthy': 'Faqat nosoz bo‘lganlar',
-  'map.filter.colour': 'Rang mezoni',
-  'map.filter.colour.health': 'Sog‘lik',
-  'map.filter.colour.change': 'Oldingi oynadan o‘zgarish',
-  'map.filter.hidden': '{total} tugundan {shown} tasi',
   'map.filter.none': 'Xaritada mos keladigani yo‘q.',
-  'map.roster.title': 'Eng yomoni birinchi',
   'map.roster.hint': 'Yoki xaritadan birini tanlang.',
-  'map.trend.throughput': 'O‘tkazuvchanlik',
-  'map.trend.errors': 'Xatolar ulushi',
-  'map.trend.latency': 'p99',
-  'map.trend.unavailable': 'Bu oyna uchun qator yo‘q.',
 
   /* Xarita o‘zi hisoblab chiqqan xulosalar: chapda o‘lchov, o‘ngda amal. */
-  'map.finding.failing': '{name}ga qilingan chaqiruvlarning {rate} qismi nosoz — {calls} tadan {errors} tasi.',
-  'map.finding.failing.fix':
-    'Nosoz trace’lardan birini oching va birinchi bo‘lib qizargan span’dagi xatoni o‘qing. Agar o‘sha span boshqa xizmatga tegishli bo‘lsa, {name}ni o‘zgartirish o‘rniga o‘sha yoqqa boring.',
-  'map.finding.failing.infra': '{name}ga qilingan chaqiruvlarning {rate} qismi xato qaytaradi — {calls} tadan {errors} tasi.',
-  'map.finding.failing.infra.fix':
-    '{name} o‘zi hech narsa yubormaydi, shuning uchun dalil chaqiruvchilar tomonida: ularning ulanish pullari, ma’lumotlari va yuborgan so‘rovlari.',
-  'map.finding.errorsRose':
-    '{name} ilgari {before} nosoz edi, endi {now} — oldingi oynaga nisbatan {points} punkt yomonlashgan.',
-  'map.finding.errorsRose.fix':
-    'Avval shu oynada nima o‘zgarganiga qarang. Bunday keskin o‘sish — joylashtirish, konfiguratsiya o‘zgarishi yoki rad eta boshlagan bog‘liqlik; asta-sekin buzilgan kod emas.',
-  'map.finding.slower': '{name}ning p99 ko‘rsatkichi {now}, bu oldingi oynadagi {before}dan {factor}× ko‘p.',
-  'map.finding.slower.fix':
-    'Shu oynadagi sekin trace’ni undan oldingisi bilan solishtiring. O‘sgan span — javob; agar u boshqa narsaga qilingan chaqiruv bo‘lsa, muammo {name} ichida emas.',
-  'map.finding.waiting': '{name} o‘z p99 vaqtining {share} qismini {peer}ni kutish bilan o‘tkazadi — o‘zining {own} vaqtidan {peerLatency}.',
-  'map.finding.waiting.fix':
-    '{name}ni emas, {peer}ni yaxshilang. {name} kodiga qilingan ish faqat qolgan vaqtga ta’sir qiladi.',
-  'map.finding.waiting.db': '{name} o‘z p99 vaqtining {share} qismini {peer} ichida o‘tkazadi — o‘zining {own} vaqtidan {peerLatency}.',
-  'map.finding.waiting.fix.db':
-    'Bu xizmat emas, so‘rov muammosi: {peer}ga yuborilgan eng sekin so‘rovlarni, ularning indekslarini va bitta so‘rov nechta murojaat qilishini ko‘ring.',
-  'map.finding.waiting.queue': '{name} o‘z p99 vaqtining {share} qismini {peer}ga sarflaydi — o‘zining {own} vaqtidan {peerLatency}.',
-  'map.finding.waiting.fix.queue':
-    '{peer}ning iste’molchi kechikishi va to‘plam o‘lchamini tekshiring. Sekin qabul qiladigan broker odatda orqada qolgan iste’molchi demakdir.',
-  'map.finding.timeouts':
-    '{caller} {name}ga qilgan chaqiruvlarining {rate} qismidan voz kechadi, {name} esa dumida {latency}da javob beradi.',
-  'map.finding.timeouts.fix':
-    'Ikki raqam kelishmayapti: {caller}ning taymauti va {name}ning {latency} vaqti. Yo {name} tezlashadi, yo {caller}ning byudjeti o‘zgaradi — sekin xizmatga qayta urinish uni yanada sekinlashtiradi, shuning uchun qayta urinish qo‘shishdan oldin hal qiling.',
-  'map.finding.endpoint':
-    '{endpoint} {endpointRate} nosoz ishlayapti, {name} esa umuman olganda {serviceRate}da.',
-  'map.finding.endpoint.fix':
-    '{name} buzilmagan; uning bitta endpointi buzilgan. Butun xizmatni orqaga qaytarish o‘rniga {endpoint}dan boshlang.',
-  'map.finding.deployed': '{name} shu oyna ichida joylashtirilgan va sog‘lom emas.',
-  'map.finding.deployed.fix':
-    'Nosozliklar joylashtirishdan keyin boshlanganini tekshiring. Shunday bo‘lsa, avval orqaga qaytaring, tahlilni keyin qiling.',
-  'map.finding.link.traces': 'Nosoz trace’lar',
-  'map.finding.link.slowTraces': 'Eng sekin trace’lar',
-  'map.finding.link.changes': 'Nima o‘zgardi',
 
-  'map.diagnosis.title': 'Nima noto‘g‘ri va nima qilish kerak',
-  'map.diagnosis.hint':
-    'Chapdagi har bir satr — shu ekrandagi raqamlar ustidagi hisob. O‘ngdagi har bir satr — o‘sha o‘lchov sizga keyin nima qilish kerakligini aytadi.',
-  'map.diagnosis.problem': 'Nima o‘lchandi',
-  'map.diagnosis.solution': 'Nima qilish kerak',
-  'map.diagnosis.investigator': 'Tekshiruvchi nimani topdi',
-  'map.diagnosis.candidate': 'Yetakchi nomzod: {component} — {score} {label}.',
-  'map.diagnosis.playbook': 'Playbook: {title}',
-  'map.diagnosis.diagnostics': 'Buni qanday tasdiqlash mumkin',
 
-  'map.hotspots.endpoints': 'Bu xizmatning o‘z vaqti qayerga ketadi',
-  'map.hotspots.endpoints.hint':
-    'Uning o‘z endpointlari. Avval nosoz bo‘lganlari, so‘ng oyna davomida eng ko‘p vaqt olganlari — chaqiruvlar × mediana, eng yomon bitta so‘rov emas.',
-  'map.hotspots.endpoints.none': 'Bu oynada hech qanday endpoint xabar bermadi.',
-  'map.hotspots.dependencies': 'U nimani kutmoqda',
-  'map.hotspots.dependencies.hint':
-    'U chaqiradigan ma’lumotlar bazalari, brokerlar va xizmatlar. Bu yerdagi sekin satr — boshqa birovning sekinligi shu xizmatning kechikishi sifatida ko‘rinmoqda.',
-  'map.hotspots.dependencies.none': 'Bu oynada u hech narsani chaqirmadi.',
 
-  'map.tx.title': 'Tizimdan nima so‘ralgan',
-  'map.tx.hint':
-    'Har bir kirish nuqtasi uchun bitta satr, so‘rov o‘tgan barcha xizmatlar bo‘ylab boshidan oxirigacha o‘lchangan. Satrga kursorni olib boring — uning yo‘li xaritada yonadi; bosing — yonib qoladi.',
-  'map.tx.sort': 'Tartib',
-  'map.tx.sort.busiest': 'Eng ko‘p so‘rov',
-  'map.tx.sort.failing': 'Eng ko‘p nosozlik',
-  'map.tx.sort.slowest': 'Eng sekin',
-  'map.tx.loading': 'Trace indeksi o‘qilmoqda',
-  'map.tx.none': 'Bu oynada tugallangan tranzaksiya yo‘q',
-  'map.tx.none.hint':
-    'Tranzaksiya — ildiz span’i bor trace. Faqat trace’larning o‘rtasini tutgan oynada ular bo‘lmaydi.',
-  'map.tx.column.name': 'Tranzaksiya',
-  'map.tx.column.requests': 'So‘rovlar',
-  'map.tx.column.failing': 'Nosoz',
-  'map.tx.column.p95': 'p95',
-  'map.tx.column.path': 'Yo‘l',
   /* --- xizmat ortidagi jarayonlar --- */
   'inv.action.send': 'Yuborish',
   'inv.action.sendNamed': '“{what}” qadamini runbook’ka yuborish',
@@ -604,7 +491,6 @@ export const uz: Catalog = {
   'errors.openTrace': 'Trace’ni ochish',
 
   /* --- backendlar --- */
-  'nav.backends': 'Backendlar',
   'nav.report': 'Haftalik hisobot',
   'report.title': 'Haftalik hisobot',
   'report.scheduled': 'Jadval bo‘yicha hisobot kanallariga yuboriladi. Ular aynan shuni oladi.',
@@ -624,7 +510,6 @@ export const uz: Catalog = {
   'backends.subtitle':
     'Bazalar, keshlar, brokerlar va tashqi API’lar: tizim chaqiradigan, lekin o‘zi ishlatmaydigan hamma narsa.',
   'backends.loading': 'Nima chaqirilayotgani o‘qilmoqda',
-  'backends.error': 'Backendlarni o‘qib bo‘lmadi.',
   'backends.none': 'Bu oynada tashqaridagi hech narsa chaqirilmagan',
   'backends.none.hint':
     'Baza bu yerda instrumentatsiyalangan bitta xizmat uni chaqirishi bilanoq paydo bo‘ladi. O‘sha chaqiruvlarga peer.service qo‘ying, aks holda hamma PostgreSQL bitta postgresql tuguniga yopishadi.',
@@ -639,14 +524,12 @@ export const uz: Catalog = {
   'backends.calls': '{count} ta chaqiruv',
   'backends.detail.hint': 'Uni kim chaqiradi va nima so‘raydi',
   'backends.detail.loading': 'Backend o‘qilmoqda',
-  'backends.detail.error': 'Backendni o‘qib bo‘lmadi.',
   'backends.callers.title': 'Uni kim chaqiradi',
   'backends.statements.title': 'Undan nima so‘raladi',
   'backends.statements.none': 'Chaqiruvlarning o‘zi haqida hech narsa yozilmagan.',
   'backends.statements.since': 'Hali saqlanayotgan span’lardan, ular {date} dan boshlanadi.',
   'backends.statement.each': '{count} × {avg}',
   'backends.statement.failed': '{count} tasi xato',
-  'map.txdetail.hint': 'Bu tranzaksiya vaqtini qayerda sarflaydi',
   'map.txdetail.sampled': '{count} ta trace namunasi bo‘yicha',
   'map.txdetail.loading': 'Tranzaksiya o‘qilmoqda',
   'map.txdetail.none': 'Bu oynada bu tranzaksiyaning trace’lari yo‘q',
@@ -655,11 +538,8 @@ export const uz: Catalog = {
   'map.txdetail.hotspots': 'Vaqt qayerga ketadi',
   'map.txdetail.snapshots': 'Ochishga arziydigan trace’lar',
   'map.txdetail.snapshots.none': 'Bu oynada hech narsa yiqilmadi va hech narsa qotib qolmadi.',
-  'map.txdetail.perTransaction': '{count}×',
-  'map.txdetail.errors': '{count} tasi xato',
   'map.txdetail.reason.failed': 'xato',
   'map.txdetail.reason.slowest': 'eng sekin',
-  'map.tx.column.health': 'Qanday o‘tdi',
   'map.tx.health.none': 'hali baholanmagan',
   'map.tx.health.baseline': 'odatda {duration}',
   'map.tx.health.estimated': 'tarixiga emas, shu oynaning o‘ziga nisbatan baholandi',
@@ -669,45 +549,15 @@ export const uz: Catalog = {
   'tx.state.very_slow': 'juda sekin',
   'tx.state.stalled': 'qotib qolgan',
   'tx.state.failed': 'xato',
-  'map.tx.path': '{services} ta xizmat · {spans} ta span',
-  'map.tx.path.unknown': 'trace saqlash muddatidan eski',
 
-  'map.timeline.title.service': '{service}, oyna davomida',
-  'map.timeline.title.all': 'Barcha xizmatlar, oyna davomida',
-  'map.timeline.hint.service':
-    'Yuqoridagi raqamlar — butun oyna bo‘yicha bitta o‘rtacha qiymat. Bu esa ular qachon sodir bo‘lganini ko‘rsatadi.',
-  'map.timeline.hint.all':
-    'Siz ko‘ra oladigan barcha xizmatlar yig‘indisi. Bittasiga toraytirish uchun yuqoridan tugunni tanlang.',
-  'map.timeline.metric': 'O‘lchov',
-  'map.timeline.deploy': '{service} {when} joylashtirilgan, versiya {version}',
 
-  'map.guide.title': 'Buni qanday o‘qish kerak',
-  'map.guide.shape':
-    'Har bir tugun o‘zi nima bo‘lsa, shunday chiziladi. Silindr — saqlaydi, ustunchalar — navbatga qo‘yadi, yumaloq kvadrat — kod ishlatadi; ichidagi ikki harf esa qaysi mahsulot ekanini aytadi.',
-  'map.guide.numbers':
-    'Har bir kartada: undan nima so‘ralayotgani, shundan qanchasi nosozligi va p99 ko‘rsatkichi. Chap chekka — sog‘ligi, pastdagi chiziq — eng band tugun trafigidagi ulushi.',
-  'map.guide.band':
-    'Xarita ostida: tizimdan nima so‘ralgani — boshidan oxirigacha o‘lchangan — va bu qachon sodir bo‘lgani. Tugunni tanlang, barcha panellar unga ergashadi.',
-  'map.identity.unknown': 'Instrumentatsiya bu nimada yozilganini aytmadi.',
-  'map.identity.unknown.infra': 'Faqat unga qilingan chaqiruvlar orqali ma’lum.',
-  'map.kind.service': 'Xizmat',
-  'map.kind.infra': 'Infratuzilma',
 
-  'map.legend.shapes': 'Shakllar nimani bildiradi',
-  'map.legend.shape.service': 'Xizmat',
-  'map.legend.shape.database': 'Ma’lumotlar bazasi',
-  'map.legend.shape.cache': 'Kesh',
-  'map.legend.shape.queue': 'Navbat yoki broker',
-  'map.legend.shape.external': 'Bu tizimdan tashqarida',
   'delta.new': 'yangi',
   'delta.flat': 'Oldingi oynadan beri o‘zgarmagan',
   'delta.since': 'oldingi oynaga nisbatan',
   'delta.label': '{metric}: {change}, {verdict}',
   'delta.worse': 'yomonlashgan',
   'delta.better': 'yaxshilangan',
-  'metric.calls': 'Chaqiruvlar',
-  'metric.rate': 'Tezlik',
-  'metric.errors': 'Xatoliklar',
 
   /* --- the log page --- */
   'logs.title': 'Loglar',
@@ -902,7 +752,6 @@ export const uz: Catalog = {
   'changes.count.other': '{count} ta o‘zgarish',
   'changes.live': 'jonli',
   'changes.allServices': 'Barcha xizmatlar',
-  'changes.filter': 'Filtr',
   'changes.filter.hint': 'Qaysi turdagi o‘zgarish ko‘rsatilsin',
   'changes.everything': 'Hammasi',
   'changes.timeline': 'Vaqt chizig‘i',
@@ -1760,9 +1609,6 @@ export const uz: Catalog = {
   'latency.aged': 'Katakda trace’lari saqlash oynasidan chiqib ketgan span’lar bor.',
   'latency.nothingSeparates':
     'Bu span’larni tezroqlaridan ajratadigan hech narsa yo‘q: birorta atribut bu yerda shu tasmadan pastdagidan ko‘proq uchramaydi.',
-  'map.noWebgl':
-    'Bu brauzerda WebGL2 konteksti yo‘q, shuning uchun xizmatlar xaritasini chizib bo‘lmaydi.',
-  'map.noWebgl.hint': 'Xizmatlar ro‘yxati va trace’lar ro‘yxati unga muhtoj emas.',
   'shell.home': 'HELIOS bosh sahifasi',
   'shell.rail.collapse': 'Panelni yig‘ish',
   'shell.rail.expand': 'Panelni yoyish',
@@ -1823,11 +1669,7 @@ export const uz: Catalog = {
   'shell.live.off.title': 'Jonli emas: yangilanish oralig‘iga qaytilmoqda',
 
   /* --- business transactions --- */
-  'nav.transactions': 'Tranzaksiyalar',
   'txs.title': 'Biznes tranzaksiyalar',
-  'txs.count': '{count} ta tranzaksiya',
-  'txs.onMap': 'Xaritada ko‘rish',
-  'txs.limited': 'Eng band {count} tasi ko‘rsatilmoqda. Qolganini ko‘rish uchun xizmat tanlang.',
   'txs.column.name': 'Tranzaksiya',
   'txs.column.rate': 'Yuklama',
   'txs.column.errors': 'Xatolar',
@@ -1840,12 +1682,6 @@ export const uz: Catalog = {
   'txs.stat.failed': '{count} tasi muvaffaqiyatsiz',
   'txs.stat.experience': 'Normal tajriba',
   'txs.stat.experience.hint': 'odatiy vaqtining uch baravari ichida tugagan chaqiruvlar',
-  'txs.stat.attention': 'E’tibor talab qiladi',
-  'txs.stat.attention.hint': '{critical} ta kritik · {warning} ta ogohlantirish',
-  'txs.filter.level': 'Xulosa bo‘yicha saralash',
-  'txs.filter.search': 'Tranzaksiya yoki xizmatni topish',
-  'txs.filter.anyService': 'Istalgan kirish xizmati',
-  'txs.filter.none': 'Bu filtrlarga mos tranzaksiya yo‘q',
   'txs.level.all': 'Hammasi',
   'txs.level.critical': 'Kritik',
   'txs.level.warning': 'Ogohlantirish',
@@ -1941,7 +1777,6 @@ export const uz: Catalog = {
   'txv.slo.create': 'Maqsad yaratish',
   'txv.slo.window': '{days} kunlik oyna',
   'txv.slo.left': 'byudjetning {share} qismi qoldi',
-  'map.txdetail.open': 'Tranzaksiyani ochish',
 
   /* --- applications --- */
   'nav.applications': 'Ilovalar',
@@ -2069,7 +1904,6 @@ export const uz: Catalog = {
   'dbs.changed': 'O‘zgargan so‘rovlar',
   'dbs.changed.hint': '{slower} sekinroq · {amplified} ko‘paygan · {failing} xatoli',
   'dbs.statements': 'So‘rovlar',
-  'dbs.statements.hint': 'eng qimmat ellikta shakl',
   'dbs.statements.subtitle': 'Literallar yig‘ilgan: mingta id bo‘yicha mingta qidiruv bitta qator; umumiy vaqt bo‘yicha',
   'dbs.statements.none': 'Mos so‘rov yo‘q',
   'dbs.statements.none.hint': 'So‘rovlar uchun client span’da db.statement kerak; ko‘p drayverlar uni sukut bo‘yicha yozmaydi.',
