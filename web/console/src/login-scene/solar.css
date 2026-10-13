@@ -21,15 +21,15 @@
   background:
     radial-gradient(
       circle var(--sun-r) at var(--sun-x) var(--sun-y),
-      var(--solar-300) 0%,
-      var(--solar-500) 82%,
-      color-mix(in srgb, var(--solar-700) 75%, var(--sky-dusk)) 98%,
-      var(--solar-100) 99.75%,
+      var(--sun-300) 0%,
+      var(--sun-500) 82%,
+      color-mix(in srgb, var(--sun-700) 75%, var(--sun-limb)) 98%,
+      var(--sun-100) 99.75%,
       transparent 100%
     ),
     radial-gradient(
       circle calc(var(--sun-r) * 1.45) at var(--sun-x) var(--sun-y),
-      var(--solar-glow) 68%,
+      var(--sun-glow) 68%,
       transparent 100%
     ),
     var(--bg-void);

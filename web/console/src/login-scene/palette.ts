@@ -17,14 +17,13 @@ export const SOLAR_TOKENS = {
   void: '--bg-void',
   sky: '--bg-base',
   /** The surface, hottest to coolest: granule centres are near white, the
-   *  lanes between them are the deep amber the button's shadow is. */
-  core: '--solar-100',
-  inner: '--solar-300',
-  surface: '--solar-500',
-  deep: '--solar-700',
-  /** Limb darkening: the surface seen edge-on is cooler and redder, and the
-   *  palette's dusk is exactly that colour. */
-  limb: '--sky-dusk',
+   *  lanes between them deep amber. */
+  core: '--sun-100',
+  inner: '--sun-300',
+  surface: '--sun-500',
+  deep: '--sun-700',
+  /** Limb darkening: the surface seen edge-on is cooler and redder. */
+  limb: '--sun-limb',
   /** A few far stars, so the dark half of the page has depth. */
   star: '--lunar-300',
   error: '--error',
