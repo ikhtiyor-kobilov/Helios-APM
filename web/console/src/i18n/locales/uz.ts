@@ -2209,4 +2209,6 @@ export const uz: Catalog = {
   'dashboard.choice.agg.min': 'Minimum',
   'dashboard.choice.agg.max': 'Maksimum',
   'dashboard.choice.agg.quantile': 'Kvantil',
+  'map.wide': 'Kengroq xarita',
+  'map.narrow': 'Xarita va tafsilotlar yonma-yon',
 }

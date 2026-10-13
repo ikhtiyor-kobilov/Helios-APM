@@ -52,6 +52,7 @@ export function ServiceMap() {
   const unhealthyOnly = params.get('unhealthy') === '1'
   const selected = params.get('service')
   const app = params.get('app') ?? ''
+  const wide = params.get('wide') === '1'
 
   const setParam = useCallback(
     (key: string, value: string) => {
@@ -145,10 +146,13 @@ export function ServiceMap() {
             />
             {t('map.filter.unhealthy')}
           </label>
+          <button type="button" className="button" aria-pressed={wide} onClick={() => setParam('wide', wide ? '' : '1')}>
+            {wide ? t('map.narrow') : t('map.wide')}
+          </button>
         </div>
       </header>
 
-      <div className="map-body">
+      <div className={wide ? 'map-body is-wide' : 'map-body'}>
         <div className="map-stage">
           {topology.loading && !topology.data ? (
             <Spinner label={t('map.loading')} />

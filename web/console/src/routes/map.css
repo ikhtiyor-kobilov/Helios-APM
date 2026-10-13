@@ -200,6 +200,15 @@
   font-size: var(--text-xs);
 }
 
+.map-body.is-wide {
+  grid-template-columns: 1fr;
+}
+
+.map-body.is-wide .map-side {
+  position: static;
+  max-height: none;
+}
+
 @media (max-width: 1200px) {
   .map-body {
     grid-template-columns: 1fr;

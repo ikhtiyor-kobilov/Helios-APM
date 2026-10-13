@@ -2211,4 +2211,6 @@ export const en: Catalog = {
   'dashboard.choice.agg.min': 'Minimum',
   'dashboard.choice.agg.max': 'Maximum',
   'dashboard.choice.agg.quantile': 'Quantile',
+  'map.wide': 'Wide map',
+  'map.narrow': 'Map beside details',
 }

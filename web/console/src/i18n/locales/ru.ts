@@ -2209,4 +2209,6 @@ export const ru: Catalog = {
   'dashboard.choice.agg.min': 'Минимум',
   'dashboard.choice.agg.max': 'Максимум',
   'dashboard.choice.agg.quantile': 'Квантиль',
+  'map.wide': 'Широкая карта',
+  'map.narrow': 'Карта рядом с деталями',
 }

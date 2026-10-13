@@ -20,10 +20,10 @@ import type { Topology, TopologyEdge, TopologyNode } from '../lib/api'
  * Pure, so it is tested without a DOM and the component only paints.
  */
 
-export const NODE_W = 208
+export const NODE_W = 184
 export const NODE_H = 64
-const COL_GAP = 120
-const ROW_GAP = 24
+const COL_GAP = 76
+const ROW_GAP = 22
 const PAD = 24
 
 export interface PlacedNode {

@@ -25,9 +25,12 @@
    middle. No card — the page is the
    surface, and a box on it would put the form back in a dialog. */
 .login-column {
-  display: grid;
-  grid-template-rows: auto 1fr;
-  gap: 40px;
+  /* The brand sits on the form rather than in the far corner: one block,
+     centred on the dark half, read top to bottom — name, fields, way in. */
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 44px;
   width: min(27rem, 100%);
   min-height: calc(100dvh - 2 * clamp(24px, 4.5vh, 56px));
   transition:
@@ -92,13 +95,26 @@
 
 .login-brand .brand-name {
   font-family: var(--font-label);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.32em;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  /* The one warm thing on the dark half: the name takes the light of the
+     sun beside it, so the page reads as one picture rather than a form
+     placed next to an image. */
+  background: linear-gradient(100deg, var(--sun-100), var(--sun-300) 55%, var(--sun-500));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.login-brand .brand-mark,
+.login-brand svg {
+  width: 26px;
+  height: 26px;
 }
 
 .login-body {
-  align-self: center;
+  align-self: stretch;
 }
 
 .login-form {
