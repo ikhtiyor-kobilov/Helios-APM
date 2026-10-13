@@ -16,6 +16,7 @@
 export * from './api/types'
 export * from './api/client'
 export * from './api/services'
+export * from './api/requests'
 export * from './api/auth'
 export * from './api/admin'
 export * from './api/setup'

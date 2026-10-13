@@ -79,6 +79,19 @@
   --crit: #ef5266;
   --idle: #7d82a6;
 
+  /* --- request grades -------------------------------------------------
+     The five grades a request is sorted into, from fine to failed, as a
+     ramp that a reader can order without a legend: green, yellow, amber,
+     ember, red. 4xx and "suspicious" are a second view of the same requests
+     and get hues off the ramp so they are never read as a grade. */
+  --grade-normal: #4fd1a1;
+  --grade-slow: #f2c14e;
+  --grade-very-slow: #f5974a;
+  --grade-stalled: #e8633f;
+  --grade-error: #f2667a;
+  --grade-4xx: #8fa0ff;
+  --grade-suspicious: #e486c4;
+
   --ok-glow: rgba(79, 209, 161, 0.14);
   --warn-glow: rgba(242, 193, 78, 0.14);
   --error-glow: rgba(242, 102, 122, 0.14);
