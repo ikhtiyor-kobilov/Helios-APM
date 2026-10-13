@@ -180,6 +180,7 @@ describe('the service map page', () => {
     show()
     const group = await screen.findByRole('button', { name: /^Group orders, 65 nodes/ })
     expect(screen.getByText(/130 nodes, grouped into 2/)).toBeInTheDocument()
+    expect(screen.getAllByText(/65 nodes/).length).toBeGreaterThan(0)
     group.focus()
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(screen.getByTestId('here').textContent).toContain('open=group%3Astem%3Aorders'))

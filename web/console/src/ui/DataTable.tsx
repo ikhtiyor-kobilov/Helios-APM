@@ -2,16 +2,21 @@ import { useMemo, useState } from 'react'
 import type { MouseEvent, ReactNode } from 'react'
 import { Link } from 'react-router'
 
-import { useT } from '../i18n/I18nProvider'
+import { useI18n } from '../i18n/I18nProvider'
 
 import './DataTable.css'
 
 /*
  * A sortable table.
  *
- * Sorting is client-side on purpose: the rollups this console shows are tens
- * to hundreds of rows, and a round trip to reorder a list already in memory
- * would make the console feel slower than the API it is reading.
+ * Sorting is client-side on purpose: a round trip to reorder a list already
+ * in memory would make the console feel slower than the API it is reading.
+ *
+ * Rendering is not. An estate of a thousand services is a thousand rows of
+ * links, dots and numbers, and mounting all of them costs the first paint
+ * more than the request did. The table sorts every row and renders the first
+ * `pageSize`, with the rest a click away — the order is always the order of
+ * the whole list, so the worst row is on the first page whatever the size.
  */
 
 export interface Column<T> {
@@ -55,7 +60,11 @@ export interface DataTableProps<T> {
   isRowActive?: (row: T) => boolean
   empty?: ReactNode
   caption?: string
+  /** Rows rendered before "show more". */
+  pageSize?: number
 }
+
+const PAGE = 100
 
 export function DataTable<T>({
   columns,
@@ -68,8 +77,10 @@ export function DataTable<T>({
   isRowActive,
   empty,
   caption,
+  pageSize = PAGE,
 }: DataTableProps<T>) {
-  const t = useT()
+  const { t, tn } = useI18n()
+  const [shown, setShown] = useState(pageSize)
   const [sort, setSort] = useState<{ key: string; direction: SortDirection } | null>(
     initialSort ?? null,
   )
@@ -81,6 +92,7 @@ export function DataTable<T>({
     const factor = sort.direction === 'asc' ? 1 : -1
     return [...rows].sort((a, b) => factor * column.compare!(a, b))
   }, [rows, sort, columns])
+  const visible = sorted.length > shown ? sorted.slice(0, shown) : sorted
 
   function toggle(column: Column<T>) {
     if (!column.compare) return
@@ -139,7 +151,7 @@ export function DataTable<T>({
               </td>
             </tr>
           ) : (
-            sorted.map((row) => {
+            visible.map((row) => {
               const href = rowHref?.(row)
               return (
                 <tr
@@ -208,6 +220,17 @@ export function DataTable<T>({
           )}
         </tbody>
       </table>
+      {sorted.length > visible.length && (
+        <div className="table-more">
+          <span className="cell-sub">{t('table.showing', { shown: visible.length, total: sorted.length })}</span>
+          <button type="button" className="button" onClick={() => setShown((n) => n + pageSize)}>
+            {tn('table.more', Math.min(pageSize, sorted.length - visible.length))}
+          </button>
+          <button type="button" className="button" onClick={() => setShown(sorted.length)}>
+            {t('table.all', { count: sorted.length })}
+          </button>
+        </div>
+      )}
     </div>
   )
 }

@@ -5,7 +5,7 @@ import { formatCount, formatDurationNs, formatPercent } from '../lib/format'
 import { HEALTH_VAR } from '../lib/health'
 import { identify } from '../map/technology'
 import { TechBadge } from '../map/TechBadge'
-import { useT } from '../i18n/I18nProvider'
+import { useI18n, useT } from '../i18n/I18nProvider'
 import type { ClusterGroup } from './cluster'
 import type { NodeMark } from './FlowMap'
 import type { FlowScene, SceneEdge, SceneNode } from './glscene'
@@ -125,7 +125,7 @@ export function GLStage({
 
   // Particle plans depend on the numbers only, not on what is lit.
   const plans = useMemo(() => planAll(layout.edges.map((p) => p.edge)), [layout])
-  const maxCalls = useMemo(() => Math.max(1, ...layout.edges.map((p) => p.edge.calls)), [layout])
+  const maxCalls = useMemo(() => layout.edges.reduce((max, p) => Math.max(max, p.edge.calls), 1), [layout])
 
   useEffect(() => {
     if (!ready) return
@@ -257,7 +257,7 @@ function Card({
   dim: boolean
   onActivate: (name: string) => void
 }) {
-  const t = useT()
+  const { t, tn } = useI18n()
   const { node } = placed
   const health = nodeHealth(node)
   const sx = view.x + placed.x * view.k
@@ -295,7 +295,7 @@ function Card({
           <span className="flowgl-text">
             <span className="flowgl-name">
               {shortName(name, group ? 16 : 22)}
-              {group && <span className="flowgl-count">{t('map.group.count', { count: group.members.length })}</span>}
+              {group && <span className="flowgl-count">{tn('map.group.count', group.members.length)}</span>}
             </span>
             <span className="flowgl-stats">
               {node.calls > 0 ? (

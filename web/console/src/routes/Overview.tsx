@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { Link, useLocation } from 'react-router'
 
 import { DataTable } from '../ui/DataTable'
+import { NameSearch, matchesName, useNameQuery } from '../ui/NameSearch'
 import type { Column } from '../ui/DataTable'
 import {
   EmptyState,
@@ -51,6 +52,7 @@ export function Overview() {
   const { t, tx } = useI18n()
   const { services, range, env } = useQueryState()
   const { search } = useLocation()
+  const [query] = useNameQuery()
 
   const rows = useMemo<Row[]>(
     () => (services.data?.services ?? []).map((service) => ({ ...service, health: healthOf(service) })),
@@ -76,6 +78,8 @@ export function Overview() {
       unhealthy,
     }
   }, [rows])
+
+  const listed = useMemo(() => rows.filter((row) => matchesName(query, row.name)), [rows, query])
 
   const columns: Column<Row>[] = [
     {
@@ -230,7 +234,12 @@ export function Overview() {
           everything and the list of what is being handled follows. */}
       <NowBand />
 
-      <Panel title={t('overview.registry')} subtitle={t('overview.registry.hint')} flush>
+      <Panel
+        title={t('overview.registry')}
+        subtitle={t('overview.registry.hint')}
+        actions={rows.length > 0 ? <NameSearch label={t('list.filter.search')} /> : undefined}
+        flush
+      >
         {services.loading ? (
           <Spinner label={t('overview.loading')} />
         ) : services.error ? (
@@ -248,9 +257,10 @@ export function Overview() {
           <DataTable
             caption={t('overview.caption')}
             columns={columns}
-            rows={rows}
+            rows={listed}
             rowKey={(row) => row.name}
             initialSort={{ key: 'health', direction: 'desc' }}
+            empty={t('list.filter.none')}
             // A link, not a click handler: the service list is how an
             // operator reaches everything else, and opening three services
             // side by side needs ctrl-click to mean what it means everywhere.

@@ -399,3 +399,8 @@
   align-items: center;
   gap: var(--sp-2);
 }
+
+.name-search {
+  width: 220px;
+  max-width: 100%;
+}

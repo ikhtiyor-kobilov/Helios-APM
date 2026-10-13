@@ -5,7 +5,7 @@ import { HEALTH_VAR } from '../lib/health'
 import { formatCount, formatDurationNs, formatPercent } from '../lib/format'
 import { identify } from '../map/technology'
 import { TechBadge } from '../map/TechBadge'
-import { useT } from '../i18n/I18nProvider'
+import { useI18n, useT } from '../i18n/I18nProvider'
 import type { ClusterGroup } from './cluster'
 import { GLStage } from './GLStage'
 import { NODE_H, NODE_W, layoutTopology } from './layout'
@@ -349,12 +349,12 @@ function Node({
   onSelect: (name: string) => void
   onHover: (name: string | null) => void
 }) {
-  const t = useT()
+  const { t, tn } = useI18n()
   const { node, x, y } = placed
   const health = nodeHealth(node)
   const tech = identify(node)
   const backend = node.kind !== 'service'
-  const name = group ? `${shortName(group.label, 14)} · ${t('map.group.count', { count: group.members.length })}` : shortName(node.name)
+  const name = group ? `${shortName(group.label, 14)} · ${tn('map.group.count', group.members.length)}` : shortName(node.name)
   const perMin = node.calls_per_sec * 60
   const classes = ['flow-node', selected ? 'is-selected' : '', dim ? 'is-dim' : '', backend ? 'is-backend' : '', group ? 'is-group' : '']
     .filter(Boolean)

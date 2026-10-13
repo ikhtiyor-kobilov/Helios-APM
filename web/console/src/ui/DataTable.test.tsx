@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
 import { DataTable } from './DataTable'
+import { I18nProvider } from '../i18n/I18nProvider'
 import type { Column } from './DataTable'
 
 interface Row {
@@ -173,5 +174,29 @@ describe('DataTable', () => {
 
     await user.click(screen.getByText('checkout'))
     expect(onRowClick).toHaveBeenCalledWith(rows[1])
+  })
+
+  it('renders a page of a long list, sorted as a whole, with the rest a click away', async () => {
+    const many: Row[] = Array.from({ length: 250 }, (_, i) => ({ name: `svc-${i}`, calls: i }))
+    render(
+      <I18nProvider initial="en">
+        <DataTable
+          columns={columns}
+          rows={many}
+          rowKey={(row) => row.name}
+          initialSort={{ key: 'calls', direction: 'desc' }}
+        />
+      </I18nProvider>,
+    )
+    // The busiest of all 250 is first, not the busiest of the first page.
+    expect(names()).toHaveLength(100)
+    expect(names()[0]).toBe('svc-249')
+    expect(screen.getByText('Showing 100 of 250')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show 100 more' }))
+    expect(names()).toHaveLength(200)
+    await userEvent.click(screen.getByRole('button', { name: 'Show all 250' }))
+    expect(names()).toHaveLength(250)
+    expect(screen.queryByText(/Showing/)).toBeNull()
   })
 })
