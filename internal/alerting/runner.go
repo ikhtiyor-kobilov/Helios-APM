@@ -13,6 +13,7 @@ import (
 	"github.com/helios-io/helios/internal/intelligence/baseline"
 	"github.com/helios-io/helios/internal/model"
 	"github.com/helios-io/helios/internal/notify"
+	"github.com/helios-io/helios/internal/parallel"
 	"github.com/helios-io/helios/internal/slo"
 )
 
@@ -412,59 +413,67 @@ func (r *Runner) burnStates(ctx context.Context, rules []Rule, now time.Time) ma
 		return nil
 	}
 
-	states := make(map[int64]*BurnState, len(wanted))
+	ids := make([]int64, 0, len(wanted))
 	for id := range wanted {
-		objective, err := r.opts.Objectives.SLO(ctx, id)
-		if err != nil {
-			r.logger.Warn("objective could not be read", "slo", id, "error", err)
-			continue
+		ids = append(ids, id)
+	}
+	// Side by side, and each objective in one read of all its windows: with
+	// an objective on every discovered service this loop is the busiest
+	// reader of the SLI rollups, and a tick must finish inside its interval.
+	evaluated := parallel.Map(ctx, ids, parallel.Reads, func(ctx context.Context, id int64) *BurnState {
+		return r.burnState(ctx, id, now)
+	})
+	states := make(map[int64]*BurnState, len(ids))
+	for i, id := range ids {
+		if evaluated[i] != nil {
+			states[id] = evaluated[i]
 		}
-		counts := make(map[time.Duration]slo.Counts, len(slo.Durations()))
-		failed := false
-		for _, window := range slo.Durations() {
-			window := window
-			got, err := r.opts.SLI.SLIWindow(ctx, objective, now.Add(-window), now)
-			if err != nil {
-				r.logger.Warn("sli window could not be read", "slo", id, "window", window, "error", err)
-				failed = true
-				break
-			}
-			counts[window] = got
-		}
-		if failed {
-			continue
-		}
-
-		full, err := r.opts.SLI.SLIWindow(ctx, objective, now.Add(-objective.Window()), now)
-		if err != nil {
-			r.logger.Warn("slo window could not be read", "slo", id, "error", err)
-			continue
-		}
-		budget := slo.Compute(objective, full)
-
-		results := slo.Evaluate(objective, counts)
-		state := &BurnState{
-			Objective:   objective.Name,
-			service:     objective.Service,
-			environment: objective.Environment,
-			operation:   objective.Operation,
-		}
-		if worst, ok := slo.Worst(results); ok {
-			state.Breached = true
-			state.Rate = worst.LongRate
-			state.Summary = slo.Describe(objective, worst, budget)
-			state.Pair = fmt.Sprintf("%s %.1fx", worst.Window.Severity, worst.Window.Factor)
-		} else {
-			for _, result := range results {
-				if result.LongRate > state.Rate {
-					state.Rate = result.LongRate
-				}
-			}
-			state.Summary = slo.FormatBudget(budget, state.Rate)
-		}
-		states[id] = state
 	}
 	return states
+}
+
+// burnState evaluates one objective: its burn-rate pairs and its budget to
+// date, all read in one query.
+func (r *Runner) burnState(ctx context.Context, id int64, now time.Time) *BurnState {
+	objective, err := r.opts.Objectives.SLO(ctx, id)
+	if err != nil {
+		r.logger.Warn("objective could not be read", "slo", id, "error", err)
+		return nil
+	}
+	windows := append(slo.Durations(), objective.Window())
+	read, err := slo.ReadWindows(ctx, r.opts.SLI, objective, now, windows)
+	if err != nil {
+		r.logger.Warn("sli windows could not be read", "slo", id, "error", err)
+		return nil
+	}
+	counts := make(map[time.Duration]slo.Counts, len(slo.Durations()))
+	for _, window := range slo.Durations() {
+		counts[window] = read[window]
+	}
+	full := read[objective.Window()]
+	budget := slo.Compute(objective, full)
+
+	results := slo.Evaluate(objective, counts)
+	state := &BurnState{
+		Objective:   objective.Name,
+		service:     objective.Service,
+		environment: objective.Environment,
+		operation:   objective.Operation,
+	}
+	if worst, ok := slo.Worst(results); ok {
+		state.Breached = true
+		state.Rate = worst.LongRate
+		state.Summary = slo.Describe(objective, worst, budget)
+		state.Pair = fmt.Sprintf("%s %.1fx", worst.Window.Severity, worst.Window.Factor)
+	} else {
+		for _, result := range results {
+			if result.LongRate > state.Rate {
+				state.Rate = result.LongRate
+			}
+		}
+		state.Summary = slo.FormatBudget(budget, state.Rate)
+	}
+	return state
 }
 
 // sightings reads the registry when a heartbeat rule needs it, keyed by service
