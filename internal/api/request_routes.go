@@ -2,7 +2,9 @@ package api
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/helios-io/helios/internal/model"
 )
@@ -28,6 +30,19 @@ func (s *Server) handleRequestSummary(w http.ResponseWriter, r *http.Request) er
 			return err
 		}
 		f.Step = step
+	}
+	// compare is how far back the comparison window is, in seconds; 0 turns
+	// it off. Absent is the window before.
+	if raw := r.URL.Query().Get("compare"); raw != "" {
+		seconds, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || seconds < 0 {
+			return badRequest("compare: %q is not a number of seconds", raw)
+		}
+		if seconds == 0 {
+			f.CompareOffset = -1
+		} else {
+			f.CompareOffset = time.Duration(seconds) * time.Second
+		}
 	}
 
 	summary, err := s.store.RequestSummary(r.Context(), f)

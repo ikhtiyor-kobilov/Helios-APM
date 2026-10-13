@@ -51,6 +51,10 @@ export interface RequestSummary {
   totals: RequestBreakdown
   previous?: RequestBreakdown
   series: RequestBucket[]
+  /** The comparison window's series, bucket for bucket. */
+  previous_series?: RequestBucket[]
+  /** The comparison window, when there is one. */
+  compare?: TimeRangeJSON
   problems: RequestProblem[]
 }
 
@@ -81,6 +85,8 @@ export interface RequestQuery extends WindowParams {
   operation?: string
   entry?: string
   step?: string
+  /** Seconds back to the comparison window; 0 is none, absent the window before. */
+  compare?: number
   category?: RequestCategory
   limit?: number
 }

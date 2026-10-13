@@ -44,15 +44,16 @@ export function RequestCharts({
   markers?: ChartMarker[]
 }) {
   const t = useT()
-  const { summary, baseline, open, stepSeconds, compare, setCompare } = useInsight()
+  const { summary, open, stepSeconds, compare, setCompare } = useInsight()
 
   const view = useMemo(() => {
     const data = summary.data
     if (!data?.series || !data.range) return null
     const points = fillRequestBuckets(data.series, data.range.from, data.range.to, stepSeconds)
-    const before = baseline.data
-      ? fillRequestBuckets(baseline.data.series, baseline.data.range.from, baseline.data.range.to, stepSeconds)
-      : null
+    const before =
+      compare !== 'none' && data.compare && data.previous_series
+        ? fillRequestBuckets(data.previous_series, data.compare.from, data.compare.to, stepSeconds)
+        : null
     const perMin = (count: number) => (count / stepSeconds) * 60
     // Aligned by position: the comparison window is the same width, so its
     // nth bucket is the same moment of its own day or week.
@@ -70,7 +71,7 @@ export function RequestCharts({
       client: points.map((p) => perMin(p.http_4xx)),
       errorsBefore: align((b) => perMin(b.errors)),
     }
-  }, [summary.data, baseline.data, stepSeconds])
+  }, [summary.data, compare, stepSeconds])
 
   if (summary.loading && !summary.data) return <Spinner label={t('insight.loading')} />
   if (summary.error && !summary.data) return <ErrorState error={summary.error} onRetry={summary.reload} />
