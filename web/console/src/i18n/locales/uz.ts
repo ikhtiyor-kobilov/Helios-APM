@@ -2186,4 +2186,6 @@ export const uz: Catalog = {
   'dbs.stat.errors.hint': '{count} ta xatoli so‘rov',
   'dbs.share': 'Vaqt qayerga ketyapti',
   'dbs.share.hint': 'Har bir bazaning umumiy kutish vaqtidagi ulushi.',
+  'overview.requests': 'So‘rovlar',
+  'overview.requests.hint': 'Tizimga kirayotgan so‘rovlar, har bir operatsiyaning o‘z baseline’iga nisbatan baholangan.',
 }

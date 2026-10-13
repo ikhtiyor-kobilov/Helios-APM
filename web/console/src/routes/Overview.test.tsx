@@ -41,6 +41,17 @@ const series = {
   })),
 }
 
+const summary = {
+  range: { from: '2026-10-13T10:00:00Z', to: '2026-10-13T11:00:00Z' },
+  step: '30s',
+  totals: {
+    calls: 100, normal: 90, slow: 4, very_slow: 1, stalled: 0, errors: 5, http_4xx: 1, http_5xx: 3, suspicious: 0,
+    duration_sum_ns: 100 * 4e7, p50_ns: 3e7, p95_ns: 9e7, p99_ns: 2e8,
+  },
+  series: [],
+  problems: [],
+}
+
 function stubApi() {
   const calls: string[] = []
   vi.stubGlobal(
@@ -53,7 +64,9 @@ function stubApi() {
         ? { status: 'ok', version: 'v2.4.1' }
         : url.startsWith('/api/v1/metrics/red')
           ? series
-          : { range: { from: '', to: '' }, services }
+          : url.startsWith('/api/v1/requests/summary')
+            ? summary
+            : { range: { from: '', to: '' }, services }
 
       return new Response(JSON.stringify(body), {
         status: 200,
@@ -102,17 +115,19 @@ describe('the console shell', () => {
     expect(screen.getByText('16k')).toBeInTheDocument() // total calls
   })
 
-  it('charts load, errors and response time for the whole system, as AppDynamics does', async () => {
+  it('grades and charts the requests entering the system, as AppDynamics does', async () => {
     const calls = stubApi()
     renderApp('/?range=1h')
 
-    expect(await screen.findByRole('img', { name: 'Calls per second for all services' })).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Error rate for all services' })).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Latency percentiles for all services' })).toBeInTheDocument()
+    expect(await screen.findByRole('img', { name: 'Requests' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Load' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Response time' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Slow\s*4/ })).toBeInTheDocument()
 
-    // No service named: the API sums every service the caller may see.
-    const red = new URL(calls.find((url) => url.startsWith('/api/v1/metrics/red'))!, 'http://x')
-    expect(red.searchParams.has('service')).toBe(false)
+    // The whole system's requests are the ones that entered it, each once.
+    const summary = new URL(calls.find((url) => url.startsWith('/api/v1/requests/summary'))!, 'http://x')
+    expect(summary.searchParams.get('entry')).toBe('1')
+    expect(summary.searchParams.has('services')).toBe(false)
   })
 
   it('asks for the window named in the URL', async () => {

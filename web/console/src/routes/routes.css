@@ -274,3 +274,18 @@
   color: var(--fg-muted);
   font-size: var(--text-sm);
 }
+
+/* --- the overview: the system's requests beside its problems --------------- */
+
+.overview-insight {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-4);
+}
+
+@media (max-width: 1100px) {
+  .overview-insight {
+    grid-template-columns: 1fr;
+  }
+}

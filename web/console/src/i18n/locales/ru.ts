@@ -2186,4 +2186,6 @@ export const ru: Catalog = {
   'dbs.stat.errors.hint': '{count} запросов с ошибкой',
   'dbs.share': 'Куда уходит время',
   'dbs.share.hint': 'Доля каждой базы во времени ожидания.',
+  'overview.requests': 'Запросы',
+  'overview.requests.hint': 'Запросы на входе в систему, оценённые относительно базовой линии каждой операции.',
 }
