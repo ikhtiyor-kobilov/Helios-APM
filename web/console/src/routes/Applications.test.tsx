@@ -1,9 +1,10 @@
 import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router'
 
 import { Applications } from './Applications'
-import { ApplicationView, applicationFlow } from './ApplicationView'
+import { ApplicationView } from './ApplicationView'
 import { AuthProvider } from '../auth/AuthProvider'
 import { I18nProvider } from '../i18n/I18nProvider'
 import { QueryProvider } from '../state/query'
@@ -33,7 +34,7 @@ function stub(bodies: { match: string; body: unknown; status?: number }[]) {
         }
       }
       const hit = [...bodies].sort((a, b) => b.match.length - a.match.length).find((b) => url.includes(b.match))
-      const status = hit?.status ?? 200
+      const status = hit ? (hit.status ?? 200) : 404
       return {
         ok: status < 400,
         status,
@@ -124,32 +125,21 @@ const detail: ApplicationDetail = {
 }
 
 describe('one application', () => {
-  it('lists its transactions, its tiers and draws its map', async () => {
+  it('draws its map, its transactions and its tiers', async () => {
     stub([{ match: '/applications/shop', body: detail }])
     render_('/applications/shop?range=1h')
 
     await waitFor(() => expect(screen.getByText('POST /checkout')).toBeInTheDocument())
-    expect(screen.getByRole('img', { name: /Flow map of 4/ })).toBeInTheDocument()
-    // A neighbour from another application is drawn, and said to be one.
-    expect(screen.getByText('other application')).toBeInTheDocument()
+    // Every node of its part of the map is a card, neighbours and databases too.
+    for (const name of ['gateway', 'checkout', 'cart', 'postgres']) {
+      expect(screen.getByRole('button', { name: new RegExp(`^${name}:`) })).toBeInTheDocument()
+    }
     expect(screen.getAllByRole('link', { name: 'checkout' }).length).toBeGreaterThan(0)
   })
 
-  it('charts the application as the sum of its tiers', async () => {
+  it('reads the requests entering it, and a tier’s own once one is picked', async () => {
     const urls: string[] = []
-    stub([
-      { match: '/applications/shop', body: detail },
-      {
-        match: '/metrics/red',
-        body: {
-          range: detail.range,
-          points: [0, 1].map((index) => ({
-            timestamp: `2026-10-11T10:0${index}:00Z`,
-            ...red(600, 6),
-          })),
-        },
-      },
-    ])
+    stub([{ match: '/applications/shop', body: detail }])
     const fetcher = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
     const inner = fetcher.getMockImplementation()!
     fetcher.mockImplementation(async (input: RequestInfo | URL) => {
@@ -158,27 +148,26 @@ describe('one application', () => {
     })
     render_('/applications/shop?range=1h')
 
-    expect(await screen.findByRole('img', { name: 'Calls per second for shop' })).toBeInTheDocument()
-    const query = new URL(urls.find((url) => url.includes('/metrics/red'))!, 'http://x').searchParams
-    // The same members the application's own numbers add up.
-    expect(query.get('services')).toBe('cart,checkout')
-    expect(query.has('service')).toBe(false)
+    await waitFor(() => expect(urls.some((url) => url.includes('/requests/summary'))).toBe(true))
+    const first = new URL(urls.find((url) => url.includes('/requests/summary'))!, 'http://x').searchParams
+    // The same members the application's own numbers add up, counted once.
+    expect(first.get('services')).toBe('cart,checkout')
+    expect(first.get('entry')).toBe('1')
+
+    await userEvent.click(screen.getByRole('button', { name: /^cart:/ }))
+    await waitFor(() =>
+      expect(
+        urls.some((url) => {
+          const q = new URL(url, 'http://x').searchParams
+          return url.includes('/requests/summary') && q.get('services') === 'cart' && !q.has('entry')
+        }),
+      ).toBe(true),
+    )
   })
 
   it('says so when the application does not exist', async () => {
     stub([{ match: '/applications/ghost', status: 404, body: { error: { code: 'not_found', message: 'no application ghost' } } }])
     render_('/applications/ghost')
     await waitFor(() => expect(screen.getByText('There is no application called ghost')).toBeInTheDocument())
-  })
-})
-
-describe('the application flow', () => {
-  it('starts where traffic comes in and marks databases and neighbours', () => {
-    const flow = applicationFlow(detail)
-    // checkout is busiest and nothing inside the shop calls it.
-    expect(flow.entry).toBe('checkout')
-    expect(flow.external.has('gateway')).toBe(true)
-    expect(flow.edges.find((edge) => edge.to === 'postgres')?.backend).toBe(true)
-    expect(flow.edges.find((edge) => edge.to === 'cart')?.backend).toBe(false)
   })
 })

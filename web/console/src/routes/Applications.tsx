@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router'
 
-import { getApplications } from '../lib/api'
+import { getApplications, getTransactionRules } from '../lib/api'
 import type { Application } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useAuth } from '../auth/AuthProvider'
@@ -9,6 +9,7 @@ import { useT } from '../i18n/I18nProvider'
 import { EmptyState, ErrorState, PageHeader, Panel, Spinner, StatusDot } from '../ui/primitives'
 import { formatPercent, formatRate } from '../lib/format'
 import { TX_LEVEL_HEALTH } from '../transactions/status'
+import { ExcludedTransactions } from '../transactions/ExcludedTransactions'
 import '../transactions/transactions.css'
 import './routes.css'
 
@@ -36,6 +37,15 @@ export function Applications() {
   const loaded = useResource((signal) => getApplications(resolveWindow(), signal), [range.id, env], refresh.ms)
   const apps = loaded.data?.applications ?? []
   const unassigned = loaded.data?.unassigned ?? []
+
+  // Transaction detection rules moved here with the transactions: what is
+  // left out of every application's list is decided once, for all of them.
+  const mayReadRules = can('services:read')
+  const rules = useResource(
+    (signal) => (mayReadRules ? getTransactionRules(signal) : Promise.resolve({ rules: [] })),
+    [mayReadRules],
+  )
+  const serviceNames = [...new Set([...apps.flatMap((app) => app.services), ...unassigned])].sort()
 
   return (
     <>
@@ -91,6 +101,18 @@ export function Applications() {
           </ul>
         </Panel>
       )}
+
+      {mayReadRules && rules.data && (
+        <ExcludedTransactions
+          rules={rules.data.rules ?? []}
+          services={serviceNames}
+          mayEdit={can('services:write')}
+          onChange={() => {
+            rules.reload()
+            loaded.reload()
+          }}
+        />
+      )}
     </>
   )
 }
@@ -99,14 +121,23 @@ function AppCard({ app, search }: { app: Application; search: string }) {
   const t = useT()
   const level = app.status.level
   const counts = app.transactions
-  const shown = app.services.slice(0, 6)
+  const shown = app.services.slice(0, 8)
+  const totalTx = counts.critical + counts.warning + counts.normal + counts.unknown
 
   return (
     <Link className={`app-card app-card-${level}`} to={{ pathname: `/applications/${encodeURIComponent(app.name)}`, search }}>
       <header className="app-card-head">
-        <StatusDot health={TX_LEVEL_HEALTH[level]} />
-        <h2 className="app-card-name">{app.name}</h2>
-        <span className={`tx-verdict tx-verdict-${level}`}>{t(`txs.level.${level}`)}</span>
+        <span className="app-card-mark" aria-hidden="true">
+          {app.name.slice(0, 2).toUpperCase()}
+        </span>
+        <div className="app-card-titles">
+          <h2 className="app-card-name">{app.name}</h2>
+          <span className="app-card-sub">{t('apps.tierCount', { count: app.services.length })}</span>
+        </div>
+        <span className={`tx-verdict tx-verdict-${level}`}>
+          <StatusDot health={TX_LEVEL_HEALTH[level]} />
+          {t(`txs.level.${level}`)}
+        </span>
       </header>
 
       <dl className="app-card-numbers">
@@ -119,22 +150,37 @@ function AppCard({ app, search }: { app: Application; search: string }) {
           <dd className={app.errors > 0 ? 'num cell-bad' : 'num'}>{formatPercent(app.error_rate)}</dd>
         </div>
         <div>
-          <dt>{t('apps.tiers')}</dt>
-          <dd className="num">{app.services.length}</dd>
+          <dt>{t('apps.transactions')}</dt>
+          <dd className="num">{totalTx}</dd>
         </div>
       </dl>
 
+      {/* The business transactions' verdicts as one bar: how much of what
+          customers do here is in trouble, before reading a single number. */}
+      <div className="app-card-txbar" aria-hidden="true">
+        {totalTx > 0 ? (
+          <>
+            <i style={{ flexGrow: counts.critical, background: 'var(--crit)' }} />
+            <i style={{ flexGrow: counts.warning, background: 'var(--warn)' }} />
+            <i style={{ flexGrow: counts.normal, background: 'var(--ok)' }} />
+            <i style={{ flexGrow: counts.unknown, background: 'var(--idle)' }} />
+          </>
+        ) : (
+          <i style={{ flexGrow: 1, background: 'var(--bg-hover)' }} />
+        )}
+      </div>
       <p className="app-card-tx">
-        <span>{t('apps.transactions')}</span>
         {counts.critical > 0 && <span className="tx-reason-critical">{t('apps.tx.critical', { count: counts.critical })}</span>}
         {counts.warning > 0 && <span className="tx-reason-warning">{t('apps.tx.warning', { count: counts.warning })}</span>}
         <span className="cell-sub">{t('apps.tx.normal', { count: counts.normal })}</span>
       </p>
 
-      <p className="app-card-services" title={app.services.join(' · ')}>
-        {shown.join(' · ')}
-        {app.services.length > shown.length && ` +${app.services.length - shown.length}`}
-      </p>
+      <ul className="app-card-services" title={app.services.join(' · ')}>
+        {shown.map((service) => (
+          <li key={service}>{service}</li>
+        ))}
+        {app.services.length > shown.length && <li className="more">+{app.services.length - shown.length}</li>}
+      </ul>
     </Link>
   )
 }

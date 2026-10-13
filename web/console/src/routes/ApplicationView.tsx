@@ -1,8 +1,8 @@
-import { useMemo } from 'react'
-import { Link, useLocation, useParams } from 'react-router'
+import { useCallback } from 'react'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 
 import { getApplication } from '../lib/api'
-import type { ApplicationDetail, ServiceSummary, TransactionEdge } from '../lib/api'
+import type { ServiceSummary } from '../lib/api'
 import { ApiError } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useAuth } from '../auth/AuthProvider'
@@ -10,23 +10,28 @@ import { useQueryState, useWindowResolver } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
 import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
-import { EmptyState, ErrorState, PageHeader, Panel, Spinner, Stat, StatusDot } from '../ui/primitives'
-import { formatCount, formatDurationNs, formatPercent, formatRate } from '../lib/format'
+import { EmptyState, ErrorState, PageHeader, Panel, Spinner, StatusDot } from '../ui/primitives'
+import { formatDurationNs, formatPercent, formatRate } from '../lib/format'
 import { healthOf } from '../lib/health'
-import { REDCharts } from '../charts/REDCharts'
-import { TransactionFlow } from '../transactions/TransactionFlow'
+import { FlowMap } from '../flowmap/FlowMap'
+import { RequestInsight } from '../insight/RequestInsight'
+import { RequestScorecard } from '../insight/RequestScorecard'
+import { RequestCharts } from '../insight/RequestCharts'
+import { ProblemList } from '../insight/ProblemList'
 import { TransactionTable } from '../transactions/TransactionTable'
 import { TX_LEVEL_HEALTH } from '../transactions/status'
 import '../transactions/transactions.css'
 import './routes.css'
 
 /*
- * One application: what its customers are doing in it, what it is made of,
- * and how its parts talk to each other and to their neighbours.
+ * One application: its map, its requests, its business transactions.
  *
- * The order is the order of the questions. Is it working (the verdict and the
- * numbers), for whom is it not (its transactions, worst first), where (its
- * map), and which tier (its services).
+ * The order is the order of the questions. Where is it (its flow map, with
+ * the scorecard of its requests beside it), since when (load, response time
+ * and errors against a baseline), for whom (its business transactions, worst
+ * first) and what exactly (the problems behind its failures). Picking a tier
+ * on the map turns the scorecard, the charts and the problems to that tier;
+ * clearing it turns them back to the requests entering the application.
  */
 
 export function ApplicationView() {
@@ -37,10 +42,23 @@ export function ApplicationView() {
   const resolveWindow = useWindowResolver()
   const { range, env, refresh } = useQueryState()
 
+  const [params, setParams] = useSearchParams()
+  const setParam = useCallback(
+    (key: string, value: string) =>
+      setParams(
+        (previous) => {
+          const next = new URLSearchParams(previous)
+          if (value) next.set(key, value)
+          else next.delete(key)
+          return next
+        },
+        { replace: true },
+      ),
+    [setParams],
+  )
+
   const loaded = useResource((signal) => getApplication(name, resolveWindow(), signal), [name, range.id, env], refresh.ms)
   const app = loaded.data
-
-  const flow = useMemo(() => (app ? applicationFlow(app) : null), [app])
 
   if (loaded.error) {
     const missing = loaded.error instanceof ApiError && loaded.error.status === 404
@@ -73,7 +91,10 @@ export function ApplicationView() {
   }
 
   const level = app.status.level
-  const attention = app.transactions.critical + app.transactions.warning
+  const focus = params.get('service')
+  const focusNode = focus ? app.nodes.find((node) => node.name === focus) : undefined
+  // The tier picked on the map, or the application's own entry requests.
+  const scope = focusNode && focusNode.kind === 'service' ? { services: [focusNode.name] } : { services: app.services, entry: true }
 
   return (
     <>
@@ -85,14 +106,17 @@ export function ApplicationView() {
               <StatusDot health={TX_LEVEL_HEALTH[level]} />
               {t(`txs.level.${level}`)}
             </span>
-            <span>{range.label.toLowerCase()}</span>
+            <span>{range.label}</span>
             <span>{t('apps.tierCount', { count: app.services.length })}</span>
           </>
         }
         actions={
           <>
-            <Link className="button" to={{ pathname: '/applications', search }}>
+            <Link className="button" to={{ pathname: '/applications', search: withoutParam(search, 'service') }}>
               {t('apps.all')}
+            </Link>
+            <Link className="button" to={{ pathname: '/map', search: withParam(search, 'app', app.name) }}>
+              {t('apps.openMap')}
             </Link>
             {can('services:write') && (
               <Link className="button" to="/admin/registry">
@@ -103,48 +127,54 @@ export function ApplicationView() {
         }
       />
 
-      <div className="stat-row">
-        <Stat label={t('txs.stat.load')} value={formatRate(app.calls_per_sec)} hint={t('txs.stat.calls', { count: formatCount(app.calls) })} />
-        <Stat
-          label={t('txs.stat.errors')}
-          value={formatPercent(app.error_rate)}
-          hint={t('txs.stat.failed', { count: formatCount(app.errors) })}
-          tone={healthOf(app)}
-        />
-        <Stat
-          label={t('txs.stat.attention')}
-          value={formatCount(attention)}
-          hint={t('txs.stat.attention.hint', { critical: app.transactions.critical, warning: app.transactions.warning })}
-          tone={app.transactions.critical > 0 ? 'critical' : app.transactions.warning > 0 ? 'warn' : 'ok'}
-        />
-        <Stat label={t('apps.tiers')} value={formatCount(app.services.length)} hint={t('apps.tiers.hint')} />
-      </div>
+      <RequestInsight scope={scope} title={focusNode?.name ?? app.name}>
+        <div className="app-overview">
+          <Panel
+            title={t('apps.flow')}
+            subtitle={focusNode ? t('apps.flow.focused', { name: focusNode.name }) : t('apps.flow.hint')}
+            actions={
+              focusNode && (
+                <button type="button" className="button" onClick={() => setParam('service', '')}>
+                  {t('apps.flow.clear')}
+                </button>
+              )
+            }
+            flush
+            className="app-map-panel"
+          >
+            {app.nodes.length === 0 ? (
+              <EmptyState title={t('apps.flow.none')} />
+            ) : (
+              <FlowMap
+                topology={{ nodes: app.nodes, edges: app.edges }}
+                selected={focus}
+                onSelect={(name) => setParam('service', name ?? '')}
+                height={440}
+              />
+            )}
+          </Panel>
 
-      {/* The same sum as the numbers above, over the window: its tiers'
-          load, errors and response time, with deploys marked. */}
-      <REDCharts services={app.services} subject={app.name} />
+          <Panel title={focusNode ? focusNode.name : t('apps.performance')} subtitle={t('apps.performance.hint')} className="app-score-panel">
+            <RequestScorecard compact />
+          </Panel>
+        </div>
 
-      <Panel title={t('apps.transactions')} subtitle={t('apps.transactions.hint')} flush>
-        {app.business_transactions.length === 0 ? (
-          <EmptyState title={t('apps.transactions.none')} hint={t('apps.transactions.none.hint')} />
-        ) : (
-          <TransactionTable rows={app.business_transactions} search={search} />
-        )}
-      </Panel>
+        <RequestCharts />
 
-      <Panel title={t('apps.flow')} subtitle={t('apps.flow.hint')}>
-        {!flow || flow.edges.length === 0 ? (
-          <EmptyState title={t('apps.flow.none')} />
-        ) : (
-          <TransactionFlow
-            mode="application"
-            entry={flow.entry}
-            entryErrorRate={flow.entryErrorRate}
-            edges={flow.edges}
-            external={flow.external}
-          />
-        )}
-      </Panel>
+        <div className="app-lower">
+          <Panel title={t('apps.transactions')} subtitle={t('apps.transactions.hint')} flush>
+            {app.business_transactions.length === 0 ? (
+              <EmptyState title={t('apps.transactions.none')} hint={t('apps.transactions.none.hint')} />
+            ) : (
+              <TransactionTable rows={app.business_transactions} search={search} />
+            )}
+          </Panel>
+
+          <Panel title={t('insight.problems')} subtitle={t('insight.problems.hint')} flush>
+            <ProblemList limit={10} />
+          </Panel>
+        </div>
+      </RequestInsight>
 
       <Panel title={t('apps.tiers')} subtitle={t('apps.tiers.hint')} flush>
         <TierTable rows={app.tiers} search={search} />
@@ -153,42 +183,17 @@ export function ApplicationView() {
   )
 }
 
-/** The application's part of the service map, in the flow map's terms.
- *
- *  Its edges carry calls per second where a transaction's carry calls per
- *  transaction, and p50 where a transaction's carry a sampled average: the
- *  rollup keeps percentiles, not means. The column the map starts from is the
- *  busiest member nothing else in the application calls — where its traffic
- *  comes in. */
-export function applicationFlow(app: ApplicationDetail): {
-  entry: string
-  entryErrorRate: number
-  edges: TransactionEdge[]
-  external: Set<string>
-} {
-  const members = new Set(app.services)
-  const infrastructure = new Set(app.nodes.filter((node) => node.kind === 'infrastructure').map((node) => node.name))
+function withParam(search: string, key: string, value: string): string {
+  const next = new URLSearchParams(search)
+  next.set(key, value)
+  return `?${next.toString()}`
+}
 
-  const edges: TransactionEdge[] = app.edges.map((edge) => ({
-    from: edge.client,
-    to: edge.server,
-    backend: infrastructure.has(edge.server),
-    calls: edge.calls,
-    per_transaction: edge.calls_per_sec,
-    errors: edge.errors,
-    avg_ns: edge.latency.p50_ns,
-  }))
-
-  const calledFromInside = new Set(app.edges.filter((edge) => members.has(edge.client)).map((edge) => edge.server))
-  const byLoad = [...app.tiers].sort((a, b) => b.calls - a.calls)
-  const entryTier = byLoad.find((tier) => !calledFromInside.has(tier.name)) ?? byLoad[0]
-  const entry = entryTier?.name ?? app.services[0] ?? ''
-
-  const external = new Set<string>()
-  for (const node of app.nodes) {
-    if (!members.has(node.name) && node.kind !== 'infrastructure') external.add(node.name)
-  }
-  return { entry, entryErrorRate: entryTier?.error_rate ?? 0, edges, external }
+function withoutParam(search: string, key: string): string {
+  const next = new URLSearchParams(search)
+  next.delete(key)
+  const out = next.toString()
+  return out ? `?${out}` : ''
 }
 
 function TierTable({ rows, search }: { rows: ServiceSummary[]; search: string }) {

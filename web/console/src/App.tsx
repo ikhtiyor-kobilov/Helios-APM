@@ -30,7 +30,6 @@ import { NotFound } from './routes/NotFound'
 const ServiceMap = lazy(() => import('./routes/ServiceMap').then((m) => ({ default: m.ServiceMap })))
 const Applications = lazy(() => import('./routes/Applications').then((m) => ({ default: m.Applications })))
 const ApplicationView = lazy(() => import('./routes/ApplicationView').then((m) => ({ default: m.ApplicationView })))
-const Transactions = lazy(() => import('./routes/Transactions').then((m) => ({ default: m.Transactions })))
 const TransactionView = lazy(() => import('./routes/TransactionView').then((m) => ({ default: m.TransactionView })))
 const Infrastructure = lazy(() => import('./routes/Infrastructure').then((m) => ({ default: m.Infrastructure })))
 const Databases = lazy(() => import('./routes/Databases').then((m) => ({ default: m.Databases })))
@@ -108,7 +107,9 @@ export function App() {
               <Route path="map" element={<ServiceMap />} />
               <Route path="applications" element={<Applications />} />
               <Route path="applications/:name" element={<ApplicationView />} />
-              <Route path="transactions" element={<Transactions />} />
+              {/* Business transactions live inside their application now; the
+                  old list's links land on the applications. */}
+              <Route path="transactions" element={<Navigate to="/applications" replace />} />
               <Route path="transactions/view" element={<TransactionView />} />
               <Route path="backends" element={<Backends />} />
               <Route path="databases" element={<Databases />} />
