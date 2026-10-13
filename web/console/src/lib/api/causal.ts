@@ -264,24 +264,3 @@ export interface Playbook {
   related_traces?: string[] | null
 }
 
-export function explainService(
-  name: string,
-  query: Partial<WindowParams> & { env?: string } = {},
-  signal?: AbortSignal,
-): Promise<Explanation> {
-  return apiGet<Explanation>(`/services/${encodeURIComponent(name)}/explain`, {
-    params: { ...query },
-    ...(signal ? { signal } : {}),
-  })
-}
-
-export function getServicePlaybook(
-  name: string,
-  query: Partial<WindowParams> & { env?: string } = {},
-  signal?: AbortSignal,
-): Promise<{ service: string; playbooks: Playbook[] | null }> {
-  return apiGet<{ service: string; playbooks: Playbook[] | null }>(
-    `/services/${encodeURIComponent(name)}/playbook`,
-    { params: { ...query }, ...(signal ? { signal } : {}) },
-  )
-}

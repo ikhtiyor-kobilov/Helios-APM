@@ -1,6 +1,4 @@
 import type { Technology } from './technology'
-import { identify } from './technology'
-import type { TopologyNode } from '../lib/api'
 
 /*
  * The same five silhouettes the canvas draws, as SVG, for the panels beside it.
@@ -94,27 +92,4 @@ function Shape({ tech, fill }: { tech: Technology; fill: string }) {
         </g>
       )
   }
-}
-
-/**
- * The icon and the product's name, for a header.
- *
- * The name is the product's own and is not translated: PostgreSQL is
- * PostgreSQL in every locale, and a catalogue entry for it would be a
- * translation nobody should make.
- */
-export function TechChip({
-  node,
-  size = 16,
-}: {
-  node: Pick<TopologyNode, 'kind' | 'facet' | 'connection_type'>
-  size?: number
-}) {
-  const tech = identify(node)
-  return (
-    <span className="tech-chip" style={{ borderColor: `${tech.accent}55` }}>
-      <TechBadge tech={tech} size={size} />
-      <span className="tech-chip-mono">{tech.label}</span>
-    </span>
-  )
 }

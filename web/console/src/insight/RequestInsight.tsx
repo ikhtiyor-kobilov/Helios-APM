@@ -59,7 +59,7 @@ export function useInsight(): InsightValue {
   return value
 }
 
-export function compareOffsetSeconds(compare: Compare, windowSeconds: number): number {
+function compareOffsetSeconds(compare: Compare, windowSeconds: number): number {
   switch (compare) {
     case 'previous':
       return windowSeconds
@@ -73,7 +73,7 @@ export function compareOffsetSeconds(compare: Compare, windowSeconds: number): n
 }
 
 /** Go's duration strings as the API returns and takes them, to seconds. */
-export function stepSeconds(step: string): number {
+function stepSeconds(step: string): number {
   const match = /^(\d+)(s|m|h)$/.exec(step)
   if (!match) return 60
   const n = Number(match[1])

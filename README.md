@@ -260,7 +260,7 @@ make landing        # the bundle, into web/landing/dist
 ```
 
 It is plain TypeScript and Vite — no framework, no animation library, no
-3D engine. The console already hand-writes its WebGL2 and its charts, and a
+3D engine. The console already hand-writes its maps and its charts, and a
 page advertising a tool that talks about resource cost should not ship a
 heavier runtime than the product it advertises. The whole thing is about 5 kB
 of JavaScript over the wire.

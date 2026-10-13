@@ -16,7 +16,7 @@ import type { ChangeEvent, RCAResult, TimeRangeJSON } from './types'
 
 /* --- incidents, timelines and annotations ---------------------------------- */
 
-export const INCIDENT_STATUSES = ['open', 'acknowledged', 'mitigated', 'resolved'] as const
+const INCIDENT_STATUSES = ['open', 'acknowledged', 'mitigated', 'resolved'] as const
 
 export type IncidentStatus = (typeof INCIDENT_STATUSES)[number]
 
