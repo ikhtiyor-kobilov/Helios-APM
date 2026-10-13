@@ -1,0 +1,136 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { I18nProvider } from '../i18n/I18nProvider'
+import type { Topology, TopologyNode } from '../lib/api'
+import { FlowMap } from './FlowMap'
+import type { SceneEdge, SceneNode } from './glscene'
+
+/*
+ * The WebGL painter's wiring, with the GPU taken out: the scene is a recorder,
+ * so what is checked is what FlowMap hands it and how a pointer on the canvas
+ * becomes a selection. The shaders themselves are seen in a browser.
+ */
+
+const calls = vi.hoisted(() => ({
+  graphs: [] as { nodes: readonly SceneNode[]; edges: readonly SceneEdge[] }[],
+  views: [] as number[][],
+  motion: [] as boolean[],
+  disposed: 0,
+}))
+
+vi.mock('./palette', () => ({
+  mapPalette: () => {
+    const c: [number, number, number] = [0.5, 0.5, 0.5]
+    return { panel: c, raised: c, faint: c, accent: c, flow: c, ok: c, warn: c, error: c, critical: c, idle: c }
+  },
+}))
+
+vi.mock('./glscene', () => ({
+  createFlowScene: () => ({
+    setGraph: (nodes: readonly SceneNode[], edges: readonly SceneEdge[]) => calls.graphs.push({ nodes, edges }),
+    setView: (x: number, y: number, k: number) => calls.views.push([x, y, k]),
+    resize: () => {},
+    setMotion: (on: boolean) => calls.motion.push(on),
+    dispose: () => {
+      calls.disposed++
+    },
+  }),
+}))
+
+const node = (name: string, error_rate = 0): TopologyNode => ({
+  name,
+  kind: 'service',
+  environments: null,
+  versions: null,
+  last_seen: '',
+  calls: 100,
+  errors: 100 * error_rate,
+  error_rate,
+  calls_per_sec: 2,
+  latency: { p50_ns: 1e6, p95_ns: 2e6, p99_ns: 3e6 },
+})
+
+const topology: Pick<Topology, 'nodes' | 'edges'> = {
+  nodes: [node('checkout', 0.3), node('payment')],
+  edges: [
+    {
+      client: 'checkout',
+      server: 'payment',
+      connection_type: 'http',
+      timeout_rate: 0,
+      calls: 100,
+      errors: 10,
+      error_rate: 0.1,
+      calls_per_sec: 2,
+      latency: { p50_ns: 1e6, p95_ns: 2e6, p99_ns: 3e6 },
+    },
+  ],
+}
+
+beforeEach(() => {
+  calls.graphs = []
+  calls.views = []
+  calls.motion = []
+  calls.disposed = 0
+  vi.stubGlobal('WebGL2RenderingContext', function WebGL2RenderingContext() {})
+  // jsdom has no PointerEvent, and without one fireEvent sends a bare Event
+  // with no button and no coordinates.
+  vi.stubGlobal('PointerEvent', class PointerEvent extends MouseEvent {})
+})
+afterEach(() => vi.unstubAllGlobals())
+
+function draw(onSelect = vi.fn()) {
+  const view = render(
+    <I18nProvider initial="en">
+      <FlowMap topology={topology} selected={null} onSelect={onSelect} />
+    </I18nProvider>,
+  )
+  return { ...view, onSelect }
+}
+
+describe('the WebGL flow map', () => {
+  it('hands the scene every card and every line, with the requests planned', async () => {
+    draw()
+    await waitFor(() => expect(calls.graphs.length).toBeGreaterThan(0))
+    const { nodes, edges } = calls.graphs.at(-1)!
+    expect(nodes).toHaveLength(2)
+    expect(nodes.find((n) => n.health === 'critical')).toBeDefined()
+    expect(edges).toHaveLength(1)
+    expect(edges[0]!.plan.count).toBeGreaterThan(0)
+    expect(edges[0]!.plan.errorShare).toBeCloseTo(0.1)
+    expect(calls.views.length).toBeGreaterThan(0)
+  })
+
+  it('selects the card under a click on the canvas, and clears on empty ground', async () => {
+    const { container, onSelect } = draw()
+    await waitFor(() => expect(calls.graphs.length).toBeGreaterThan(0))
+    const stage = container.querySelector('.flowgl') as HTMLElement
+    const canvas = container.querySelector('canvas') as HTMLCanvasElement
+    canvas.getBoundingClientRect = () => ({ left: 0, top: 0, right: 900, bottom: 560, width: 900, height: 560, x: 0, y: 0, toJSON: () => {} })
+    const [x, y, k] = calls.views.at(-1)!
+    // The first column's first card sits at the layout's padding.
+    const at = { clientX: x! + (24 + 20) * k!, clientY: y! + (24 + 20) * k! }
+    fireEvent.pointerDown(stage, { button: 0, ...at })
+    fireEvent.pointerUp(stage, at)
+    expect(onSelect).toHaveBeenCalledWith('checkout')
+
+    fireEvent.pointerDown(stage, { button: 0, clientX: 2, clientY: 2 })
+    fireEvent.pointerUp(stage, { clientX: 2, clientY: 2 })
+    expect(onSelect).toHaveBeenLastCalledWith(null)
+  })
+
+  it('keeps every card reachable from the keyboard', async () => {
+    const { onSelect } = draw()
+    const payment = await screen.findByRole('button', { name: /^payment:/ })
+    fireEvent.click(payment)
+    expect(onSelect).toHaveBeenCalledWith('payment')
+  })
+
+  it('lets the GPU go when the map does', async () => {
+    const { unmount } = draw()
+    await waitFor(() => expect(calls.graphs.length).toBeGreaterThan(0))
+    unmount()
+    expect(calls.disposed).toBe(1)
+  })
+})

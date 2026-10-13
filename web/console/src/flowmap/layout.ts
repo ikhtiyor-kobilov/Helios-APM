@@ -41,9 +41,14 @@ export interface PlacedEdge {
    *  under the boxes rather than through them. */
   back: boolean
   path: string
+  /** The same cubic Bézier as `path`, as numbers: x1 y1, two control
+   *  points, x2 y2. The WebGL map moves requests along it. */
+  curve: Curve
   /** Where a label sits: the middle of the curve. */
   mid: { x: number; y: number }
 }
+
+export type Curve = [number, number, number, number, number, number, number, number]
 
 export interface FlowLayout {
   nodes: PlacedNode[]
@@ -93,8 +98,10 @@ export function layoutTopology(topology: Pick<Topology, 'nodes' | 'edges'>): Flo
   }
   const layer = new Map(names.map((n) => [n, 0]))
   const queue = names.filter((n) => indegree.get(n) === 0)
-  while (queue.length > 0) {
-    const name = queue.shift()!
+  // An index rather than shift(): shift is linear, and an opened estate
+  // can put a thousand nodes through this queue.
+  for (let head = 0; head < queue.length; head++) {
+    const name = queue[head]!
     for (const next of out.get(name)!) {
       if (backEdges.has(`${name}>${next}`)) continue
       layer.set(next, Math.max(layer.get(next)!, layer.get(name)! + 1))
@@ -111,9 +118,10 @@ export function layoutTopology(topology: Pick<Topology, 'nodes' | 'edges'>): Flo
   for (const name of names) if (isBackend(name)) layer.set(name, deepestService + 1)
 
   const isolated = names.filter((n) => out.get(n)!.length === 0 && into.get(n)!.length === 0)
+  const isolatedSet = new Set(isolated)
   const columns: string[][] = []
   for (const name of names) {
-    if (isolated.includes(name)) continue
+    if (isolatedSet.has(name)) continue
     const l = layer.get(name)!
     ;(columns[l] ??= []).push(name)
   }
@@ -180,6 +188,7 @@ export function layoutTopology(topology: Pick<Topology, 'nodes' | 'edges'>): Flo
       return {
         edge, from, to, back,
         path: `M${x1},${y1} C${x1 + bend},${y1} ${x2 - bend},${y2} ${x2},${y2}`,
+        curve: [x1, y1, x1 + bend, y1, x2 - bend, y2, x2, y2],
         mid: { x: (x1 + x2) / 2, y: (y1 + y2) / 2 },
       }
     }
@@ -194,6 +203,7 @@ export function layoutTopology(topology: Pick<Topology, 'nodes' | 'edges'>): Flo
     return {
       edge, from, to, back,
       path: `M${x1},${y1} C${x1},${dip} ${x2},${dip} ${x2},${y2}`,
+      curve: [x1, y1, x1, dip, x2, dip, x2, y2],
       mid: { x: (x1 + x2) / 2, y: dip - 6 },
     }
   })
@@ -218,4 +228,15 @@ export function neighbourhood(topology: Topology, services: readonly string[]): 
     keep.add(edge.server)
   }
   return { ...topology, nodes: topology.nodes.filter((n) => keep.has(n.name)), edges }
+}
+
+/** The node under a point in layout coordinates, if any. Topmost last, as
+ *  drawn. A linear scan: a thousand rectangles is a few microseconds, less
+ *  than keeping an index in step with the layout would cost. */
+export function nodeAt(layout: Pick<FlowLayout, 'nodes'>, x: number, y: number): PlacedNode | null {
+  for (let i = layout.nodes.length - 1; i >= 0; i--) {
+    const p = layout.nodes[i]!
+    if (x >= p.x && x <= p.x + NODE_W && y >= p.y && y <= p.y + NODE_H) return p
+  }
+  return null
 }

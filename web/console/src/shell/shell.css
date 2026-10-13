@@ -341,7 +341,7 @@
 
 .topbar-status.is-down {
   color: var(--error);
-  box-shadow: 0 0 0 1px rgba(242, 102, 122, 0.4) inset;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--error) 40%, transparent) inset;
 }
 
 .topbar-status-word {

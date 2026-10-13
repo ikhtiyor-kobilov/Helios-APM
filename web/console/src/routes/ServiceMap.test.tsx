@@ -52,6 +52,23 @@ const breakdown = {
 }
 
 let requested: string[] = []
+let current: Topology = topology
+
+/** An estate past the clustering threshold: two families of 65 services. */
+const estate: Topology = {
+  range: topology.range,
+  nodes: ['orders', 'billing'].flatMap((family) =>
+    Array.from({ length: 65 }, (_, i) => ({
+      name: `${family}-${i + 1}`,
+      kind: 'service' as const,
+      environments: ['production'],
+      versions: null,
+      last_seen: '2026-09-14T10:00:00Z',
+      ...red(),
+    })),
+  ),
+  edges: [{ client: 'orders-1', server: 'billing-1', connection_type: 'http', timeout_rate: 0, ...red() }],
+}
 
 function stub() {
   requested = []
@@ -61,7 +78,7 @@ function stub() {
       const url = String(input)
       requested.push(url)
       const body = url.includes('/topology')
-        ? topology
+        ? current
         : url.includes('/requests/summary')
           ? { range: topology.range, totals: breakdown, previous: { ...breakdown, slow: 2 }, series: [], problems: [] }
           : url.includes('/requests')
@@ -107,7 +124,10 @@ function show(path = '/map') {
   )
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  current = topology
+})
 
 const card = (name: string) => screen.findByRole('button', { name: new RegExp(`^${name}:`) })
 
@@ -153,5 +173,18 @@ describe('the service map page', () => {
     expect(await within(drawer).findByText('POST /pay')).toBeInTheDocument()
     expect(within(drawer).getByRole('link', { name: /POST \/pay/ })).toHaveAttribute('href', expect.stringContaining('/traces/abc123'))
     expect(requested.some((u) => u.includes('/requests?') && u.includes('category=slow'))).toBe(true)
+  })
+
+  it('groups an estate too big to draw node by node, and opens a group into the URL', async () => {
+    current = estate
+    show()
+    const group = await screen.findByRole('button', { name: /^Group orders, 65 nodes/ })
+    expect(screen.getByText(/130 nodes, grouped into 2/)).toBeInTheDocument()
+    group.focus()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(screen.getByTestId('here').textContent).toContain('open=group%3Astem%3Aorders'))
+    expect(await card('orders-17')).toBeInTheDocument()
+    // The other family stays closed.
+    expect(screen.getByRole('button', { name: /^Group billing/ })).toBeInTheDocument()
   })
 })

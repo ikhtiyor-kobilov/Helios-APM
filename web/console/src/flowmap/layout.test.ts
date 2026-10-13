@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { layoutTopology, neighbourhood, NODE_W } from './layout'
+import { layoutTopology, neighbourhood, nodeAt, NODE_H, NODE_W } from './layout'
 import type { Topology, TopologyEdge, TopologyNode } from '../lib/api'
 
 const red = { calls: 10, errors: 0, error_rate: 0, calls_per_sec: 1, latency: { p50_ns: 1, p95_ns: 2, p99_ns: 3 } }
@@ -63,5 +63,46 @@ describe('neighbourhood', () => {
     const near = neighbourhood(t, ['gateway', 'orders'])
     expect(near.nodes.map((n) => n.name).sort()).toEqual(['billing', 'gateway', 'orders', 'pg'])
     expect(near.edges).toHaveLength(3)
+  })
+})
+
+describe('layoutTopology at estate scale', () => {
+  it('lays out a thousand nodes in well under a frame budget of a second', () => {
+    const nodes = Array.from({ length: 1000 }, (_, i) => ({
+      name: `s${i}`,
+      kind: 'service' as const,
+      environments: null,
+      versions: null,
+      last_seen: '',
+      calls: 1,
+      errors: 0,
+      error_rate: 0,
+      calls_per_sec: 1,
+      latency: { p50_ns: 1, p95_ns: 1, p99_ns: 1 },
+    }))
+    const edges = nodes.slice(1).map((n, i) => ({
+      client: `s${Math.floor(i / 3)}`,
+      server: n.name,
+      connection_type: 'http',
+      timeout_rate: 0,
+      calls: 1,
+      errors: 0,
+      error_rate: 0,
+      calls_per_sec: 1,
+      latency: { p50_ns: 1, p95_ns: 1, p99_ns: 1 },
+    }))
+    const started = performance.now()
+    const layout = layoutTopology({ nodes, edges })
+    expect(performance.now() - started).toBeLessThan(1000)
+    expect(layout.nodes).toHaveLength(1000)
+  })
+})
+
+describe('nodeAt', () => {
+  it('finds the card under a point and nothing between cards', () => {
+    const layout = { nodes: [{ node: { name: 'a' }, layer: 0, x: 10, y: 10 }, { node: { name: 'b' }, layer: 1, x: 300, y: 10 }] } as never
+    expect(nodeAt(layout, 12, 12)?.node.name).toBe('a')
+    expect(nodeAt(layout, 300 + NODE_W - 1, 10 + NODE_H - 1)?.node.name).toBe('b')
+    expect(nodeAt(layout, 250, 20)).toBeNull()
   })
 })
