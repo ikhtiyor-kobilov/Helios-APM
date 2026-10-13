@@ -83,6 +83,10 @@ describe('the backends page', () => {
     stub([
       { match: '/backends?', body: { backends: [backend] } },
       {
+        match: '/edges/red',
+        body: { service: '', operation: '-> orders-db', range: { from: '2026-09-16T03:00:00Z', to: '2026-09-16T04:00:00Z' }, step_seconds: 60, points: [] },
+      },
+      {
         match: '/backends/orders-db',
         body: {
           ...backend,
@@ -129,6 +133,10 @@ describe('the backends page', () => {
     // And the page says where the statements start, because a month-long
     // window over a week of spans is honest only if it says so.
     expect(screen.getByText(/From the spans still kept/)).toBeInTheDocument()
+    // Its own series: every caller's calls into it, with no client named.
+    const series = calls.find((c) => c.url.includes('/edges/red'))
+    expect(series?.url).toContain('server=orders-db')
+    expect(series?.url).not.toContain('client=')
   })
 
   it('explains an empty estate rather than showing an empty table', async () => {

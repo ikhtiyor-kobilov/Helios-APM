@@ -2231,6 +2231,8 @@ export const uz: Catalog = {
   'map.why.playbook': 'Playbook',
   'apps.tx.onMap': 'Xaritada',
   'apps.tx.onMap.hint': 'Bu tranzaksiya yo‘lini yuqoridagi xaritada yoritish',
+  'map.edge.everyCaller': 'barcha chaqiruvchilar',
+  'backends.series.title': 'Oyna davomida',
   'map.group.aria': '{name} guruhi, {count} ta tugun — ochish',
   'map.groups.hint': '{nodes} ta tugun ilova va texnologiya bo‘yicha {shown} ta guruhga jamlangan. Guruhni ochish uchun ustiga bosing.',
   'map.groups.close.other': '{count} ta guruhni yopish',

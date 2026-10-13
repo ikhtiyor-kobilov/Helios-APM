@@ -1,4 +1,5 @@
 import { Link, useSearchParams } from 'react-router'
+import { EdgeCharts } from '../insight/EdgePanel'
 
 import { getBackend, getBackends } from '../lib/api'
 import type { Backend, BackendStatement } from '../lib/api'
@@ -191,6 +192,9 @@ function BackendDetailPanel({ name, refreshMs }: { name: string; refreshMs: numb
         <Spinner label={t('backends.detail.loading')} />
       ) : (
         <>
+          <h3 className="backends-heading">{t('backends.series.title')}</h3>
+          <EdgeCharts server={name} />
+
           <h3 className="backends-heading">{t('backends.callers.title')}</h3>
           <ul className="backends-callers-list">
             {(detail.caller_detail ?? []).map((caller) => (

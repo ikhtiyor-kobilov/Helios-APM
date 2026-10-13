@@ -21,37 +21,6 @@ import { formatCount, formatDurationNs, formatPercent, formatRate } from '../lib
 
 export function EdgePanel({ edge }: { edge: TopologyEdge }) {
   const t = useT()
-  const resolveWindow = useWindowResolver()
-  const { range, env, refresh } = useQueryState()
-
-  const series = useResource<REDSeries>(
-    (signal) =>
-      getEdgeRED(
-        {
-          ...resolveWindow(),
-          client: edge.client,
-          server: edge.server,
-          ...(edge.connection_type ? { connection_type: edge.connection_type } : {}),
-          step: range.step,
-        },
-        signal,
-      ),
-    [edge.client, edge.server, edge.connection_type, range.id, env],
-    refresh.ms,
-  )
-
-  const chart = useMemo(() => {
-    const points = series.data ? fillBuckets(series.data) : []
-    const measured = <T,>(pick: (index: number) => T) => points.map((p, i) => (p.calls > 0 ? pick(i) : null))
-    return {
-      timestamps: points.map((p) => p.timestamp),
-      rate: points.map((p) => p.calls_per_sec),
-      errorRate: measured((i) => points[i]!.error_rate),
-      p50: measured((i) => points[i]!.latency.p50_ns),
-      p95: measured((i) => points[i]!.latency.p95_ns),
-    }
-  }, [series.data])
-
   const stats: [string, string, boolean][] = [
     [t('map.edge.load'), `${formatCount(edge.calls_per_sec * 60)}/min`, false],
     [t('map.edge.errors'), formatPercent(edge.error_rate), edge.error_rate > 0],
@@ -80,41 +49,77 @@ export function EdgePanel({ edge }: { edge: TopologyEdge }) {
           })}
         </p>
       )}
+      <EdgeCharts client={edge.client} server={edge.server} connectionType={edge.connection_type} />
+    </div>
+  )
+}
 
-      {series.loading && !series.data ? (
-        <Spinner label={t('series.loading')} />
-      ) : series.error ? (
-        <ErrorState error={series.error} onRetry={series.reload} />
-      ) : chart.timestamps.length === 0 ? (
-        <EmptyState title={t('series.empty.title')} hint={t('series.empty.hint')} />
-      ) : (
-        <div className="edge-charts">
-          <TimeSeriesChart
-            label={t('map.edge.chart.load', { client: edge.client, server: edge.server })}
-            height={110}
-            timestamps={chart.timestamps}
-            format={formatRate}
-            series={[{ id: 'rate', label: t('service.chart.rate'), values: chart.rate, color: 'var(--plasma-500)', kind: 'area' }]}
-          />
-          <TimeSeriesChart
-            label={t('map.edge.chart.errors', { client: edge.client, server: edge.server })}
-            height={110}
-            timestamps={chart.timestamps}
-            format={formatPercent}
-            series={[{ id: 'errors', label: t('service.stat.errorRate'), values: chart.errorRate, color: 'var(--error)', kind: 'area' }]}
-          />
-          <TimeSeriesChart
-            label={t('map.edge.chart.latency', { client: edge.client, server: edge.server })}
-            height={110}
-            timestamps={chart.timestamps}
-            format={formatDurationNs}
-            series={[
-              { id: 'p95', label: 'p95', values: chart.p95, color: 'var(--solar-500)' },
-              { id: 'p50', label: 'p50', values: chart.p50, color: 'var(--solar-500)', weight: 'soft' },
-            ]}
-          />
-        </div>
-      )}
+/** Load, error rate and response time of the calls into `server` — from one
+ *  `client`, or with none from every caller the reader may see, which is the
+ *  only series a database has. */
+export function EdgeCharts({ client, server, connectionType }: { client?: string; server: string; connectionType?: string }) {
+  const t = useT()
+  const resolveWindow = useWindowResolver()
+  const { range, env, refresh } = useQueryState()
+
+  const series = useResource<REDSeries>(
+    (signal) =>
+      getEdgeRED(
+        {
+          ...resolveWindow(),
+          ...(client ? { client } : {}),
+          server,
+          ...(connectionType ? { connection_type: connectionType } : {}),
+          step: range.step,
+        },
+        signal,
+      ),
+    [client, server, connectionType, range.id, env],
+    refresh.ms,
+  )
+
+  const chart = useMemo(() => {
+    const points = series.data ? fillBuckets(series.data) : []
+    const measured = <T,>(pick: (index: number) => T) => points.map((p, i) => (p.calls > 0 ? pick(i) : null))
+    return {
+      timestamps: points.map((p) => p.timestamp),
+      rate: points.map((p) => p.calls_per_sec),
+      errorRate: measured((i) => points[i]!.error_rate),
+      p50: measured((i) => points[i]!.latency.p50_ns),
+      p95: measured((i) => points[i]!.latency.p95_ns),
+    }
+  }, [series.data])
+
+  const names = { client: client ?? t('map.edge.everyCaller'), server }
+  if (series.loading && !series.data) return <Spinner label={t('series.loading')} />
+  if (series.error) return <ErrorState error={series.error} onRetry={series.reload} />
+  if (chart.timestamps.length === 0) return <EmptyState title={t('series.empty.title')} hint={t('series.empty.hint')} />
+  return (
+    <div className="edge-charts">
+      <TimeSeriesChart
+        label={t('map.edge.chart.load', names)}
+        height={110}
+        timestamps={chart.timestamps}
+        format={formatRate}
+        series={[{ id: 'rate', label: t('service.chart.rate'), values: chart.rate, color: 'var(--plasma-500)', kind: 'area' }]}
+      />
+      <TimeSeriesChart
+        label={t('map.edge.chart.errors', names)}
+        height={110}
+        timestamps={chart.timestamps}
+        format={formatPercent}
+        series={[{ id: 'errors', label: t('service.stat.errorRate'), values: chart.errorRate, color: 'var(--error)', kind: 'area' }]}
+      />
+      <TimeSeriesChart
+        label={t('map.edge.chart.latency', names)}
+        height={110}
+        timestamps={chart.timestamps}
+        format={formatDurationNs}
+        series={[
+          { id: 'p95', label: 'p95', values: chart.p95, color: 'var(--solar-500)' },
+          { id: 'p50', label: 'p50', values: chart.p50, color: 'var(--solar-500)', weight: 'soft' },
+        ]}
+      />
     </div>
   )
 }

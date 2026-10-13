@@ -14,7 +14,8 @@ type EdgeSeries interface {
 }
 
 // handleEdgeRED is the load, errors and latency of the calls from one node to
-// another over the window — what the map shows when a line is picked.
+// another over the window — what the map shows when a line is picked — or,
+// with no client, of every call into one node: a database's own series.
 //
 // Scope: the caller must be allowed to see the caller of the edge, and the
 // callee must be either a service they may see or something that is not a
@@ -28,11 +29,15 @@ func (s *Server) handleEdgeRED(w http.ResponseWriter, r *http.Request) error {
 	}
 	q := r.URL.Query()
 	client, server := q.Get("client"), q.Get("server")
-	if client == "" || server == "" {
-		return badRequest("client and server are required")
+	if server == "" {
+		return badRequest("server is required")
 	}
-	if err := requireServiceInScope(r, client); err != nil {
-		return err
+	// Without a client this is every caller of server summed: a database's
+	// own series. A scoped reader gets only their callers' share of it.
+	if client != "" {
+		if err := requireServiceInScope(r, client); err != nil {
+			return err
+		}
 	}
 
 	window, err := parseTimeRange(q, s.now())
@@ -57,14 +62,18 @@ func (s *Server) handleEdgeRED(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	series, err := edges.EdgeRED(r.Context(), model.EdgeREDFilter{
+	filter := model.EdgeREDFilter{
 		Range:          window,
 		Client:         client,
 		Server:         server,
 		ConnectionType: q.Get("connection_type"),
 		Environment:    q.Get("env"),
 		Step:           step,
-	})
+	}
+	if client == "" {
+		filter.AllowedClients = principal(r).AllowedServices()
+	}
+	series, err := edges.EdgeRED(r.Context(), filter)
 	if err != nil {
 		return err
 	}
