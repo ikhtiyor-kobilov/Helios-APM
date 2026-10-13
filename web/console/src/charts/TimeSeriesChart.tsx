@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { formatClock } from '../lib/format'
+import { useOptionalQueryState } from '../state/query'
 import type { Geometry, Series } from './scale'
 import {
   areaPath,
@@ -22,12 +23,18 @@ import { useT } from '../i18n/I18nProvider'
  *
  * Deliberately one y axis. A chart with throughput on the left and latency on
  * the right invites the reader to see a relationship in what is really two
- * arbitrary scalings, so the service page stacks separate charts instead —
- * they share an x axis, and comparing them is honest.
+ * arbitrary scalings, so pages stack separate charts instead — they share an
+ * x axis, and comparing them is honest.
  *
- * The hover layer is not an extra: a chart in a console is asked "what was the
- * value at 14:32", and a picture that cannot answer that sends the operator to
- * a query console instead.
+ * Three things a reader does with a chart in a console, and all three are
+ * here:
+ *
+ *   hover   — "what was the value at 14:32": a cursor and a tooltip;
+ *   click   — "show me the requests behind that spike": `onPick` hands the
+ *             bucket under the pointer to the page, which opens them;
+ *   drag    — "zoom into that": the stretch dragged across becomes the
+ *             console's window, so every other chart and table on the page
+ *             follows it. Back undoes it.
  */
 
 export interface ChartSeries {
@@ -37,9 +44,12 @@ export interface ChartSeries {
   /** CSS colour for the mark. Text stays in the ink tokens; the swatch beside
    *  it carries the identity. */
   color: string
-  kind?: 'line' | 'area'
+  /** `bar` series are stacked, in the order given, bottom first. */
+  kind?: 'line' | 'area' | 'bar'
   /** Soft is the thin edge of a band, strong the line being read. */
   weight?: 'strong' | 'soft'
+  /** Dashed: a comparison — the same window yesterday, the baseline. */
+  dashed?: boolean
 }
 
 export interface ChartBand {
@@ -51,12 +61,7 @@ export interface ChartBand {
 
 /*
  * A marker on the time axis: a deploy, a maintenance, the moment an incident
- * started.
- *
- * The chart draws them and knows nothing else about them. Which markers to
- * show — annotations, change events, or both — is the page's decision, and
- * putting that decision here would make the chart a second place that has to
- * agree with the console about what a deploy is.
+ * started. The chart draws them and knows nothing else about them.
  */
 export interface ChartMarker {
   id: string
@@ -72,6 +77,13 @@ export interface ChartReference {
   label: string
 }
 
+/** One bucket of the chart, as the page is handed it on a click. */
+export interface ChartPick {
+  index: number
+  from: string
+  to: string
+}
+
 export interface TimeSeriesChartProps {
   timestamps: readonly string[]
   series: ChartSeries[]
@@ -83,12 +95,21 @@ export interface TimeSeriesChartProps {
   height?: number
   /** What the chart shows, for a reader who cannot see it. */
   label: string
+  /** A click on a bucket. Without it a click does nothing. */
+  onPick?: (pick: ChartPick) => void
+  /** The bucket the page has picked, highlighted until it is cleared. */
+  picked?: number | null
+  /** A drag across the plot. Defaults to the console's window; `false` turns
+   *  zooming off (a chart of something other than the window). */
+  onRange?: ((from: string, to: string) => void) | false
 }
 
 /* The width drawn before the plot has been measured, and wherever it cannot be
    (jsdom has no layout). */
 const VIEW_WIDTH = 720
 const PADDING = { top: 10, right: 14, bottom: 20, left: 52 }
+/* Below this many pixels a drag is a click that wobbled. */
+const DRAG_THRESHOLD = 6
 
 export function TimeSeriesChart({
   timestamps,
@@ -99,40 +120,136 @@ export function TimeSeriesChart({
   markers,
   height = 168,
   label,
+  onPick,
+  picked,
+  onRange,
 }: TimeSeriesChartProps) {
   const t = useT()
+  const query = useOptionalQueryState()
+  const zoom = onRange === false ? null : (onRange ?? query?.setAbsolute ?? null)
+
   const [hover, setHover] = useState<number | null>(null)
+  const [drag, setDrag] = useState<{ start: number; end: number } | null>(null)
   const plotRef = useRef<SVGSVGElement | null>(null)
   const width = usePlotWidth(plotRef)
 
-  const geometry: Geometry = { width, height, ...PADDING }
+  const geometry: Geometry = useMemo(() => ({ width, height, ...PADDING }), [width, height])
+  const count = timestamps.length
+  const bars = useMemo(() => series.filter((s) => s.kind === 'bar'), [series])
+  const lines = useMemo(() => series.filter((s) => s.kind !== 'bar'), [series])
+
+  /* With bars on the chart every point sits in the middle of its slot, so a
+     line drawn over the bars passes through their centres rather than their
+     left edges. Moving the plot's edges in by half a slot does exactly that
+     with the same xAt. */
+  const slot = count > 0 ? (width - PADDING.left - PADDING.right) / count : 0
+  const lineGeometry: Geometry = useMemo(
+    () =>
+      bars.length > 0
+        ? { ...geometry, left: geometry.left + slot / 2, right: geometry.right + slot / 2 }
+        : geometry,
+    [bars.length, geometry, slot],
+  )
+
+  const stacked = useMemo(() => {
+    const tops: number[] = new Array(count).fill(0)
+    return bars.map((bar) =>
+      bar.values.map((value, index) => {
+        const base = tops[index] ?? 0
+        const top = base + (value ?? 0)
+        tops[index] = top
+        return { base, top }
+      }),
+    )
+  }, [bars, count])
 
   const max = useMemo(() => {
-    const fromSeries = maxOf(...series.map((s) => s.values))
+    const fromLines = maxOf(...lines.map((s) => s.values))
+    const fromBars = stacked.length
+      ? Math.max(0, ...stacked[stacked.length - 1]!.map((cell) => cell.top))
+      : 0
     const fromBand = band ? maxOf(band.upper) : 0
     // The reference line is part of the picture: a 1% threshold on a chart
     // that peaks at 0.2% must still be visible, or the rule is a claim the
     // chart quietly hides.
-    return niceCeiling(Math.max(fromSeries, fromBand, reference?.value ?? 0))
-  }, [series, band, reference])
+    return niceCeiling(Math.max(fromLines, fromBars, fromBand, reference?.value ?? 0))
+  }, [lines, stacked, band, reference])
 
-  const count = timestamps.length
   const ticks = useMemo(() => ticksTo(max, 4), [max])
 
-  const onPointer = useCallback(
-    (event: React.PointerEvent<SVGSVGElement>) => {
+  const indexAt = useCallback(
+    (clientX: number): number | null => {
       const svg = plotRef.current
-      if (!svg || count === 0) return
+      if (!svg || count === 0) return null
       const box = svg.getBoundingClientRect()
-      // The plot is inset by the axis padding, in viewBox units; convert once
-      // rather than trying to read pixel positions off a scaled SVG.
       const scale = box.width / width
+      if (bars.length > 0) {
+        const left = box.left + PADDING.left * scale
+        const inner = (width - PADDING.left - PADDING.right) * scale
+        const fraction = (clientX - left) / inner
+        return Math.min(count - 1, Math.max(0, Math.floor(fraction * count)))
+      }
       const left = box.left + PADDING.left * scale
       const inner = (width - PADDING.left - PADDING.right) * scale
-      setHover(indexAtFraction((event.clientX - left) / inner, count))
+      return indexAtFraction((clientX - left) / inner, count)
     },
-    [count, width],
+    [count, width, bars.length],
   )
+
+  const pointerX = (clientX: number) => {
+    const svg = plotRef.current
+    if (!svg) return 0
+    const box = svg.getBoundingClientRect()
+    return (clientX - box.left) * (width / box.width)
+  }
+
+  const bucketBounds = useCallback(
+    (index: number): { from: string; to: string } => {
+      const from = timestamps[index]!
+      const next = timestamps[index + 1]
+      if (next) return { from, to: next }
+      const previous = timestamps[index - 1]
+      const step = previous ? Date.parse(from) - Date.parse(previous) : 60_000
+      return { from, to: new Date(Date.parse(from) + step).toISOString() }
+    },
+    [timestamps],
+  )
+
+  const onPointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
+    if (event.button !== 0 || count === 0) return
+    const x = pointerX(event.clientX)
+    setDrag({ start: x, end: x })
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+  }
+
+  const onPointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
+    setHover(indexAt(event.clientX))
+    if (drag) setDrag({ ...drag, end: pointerX(event.clientX) })
+  }
+
+  const onPointerUp = (event: React.PointerEvent<SVGSVGElement>) => {
+    const current = drag
+    setDrag(null)
+    if (!current) return
+    const moved = Math.abs(current.end - current.start)
+    if (moved >= DRAG_THRESHOLD && zoom && count > 1) {
+      const svg = plotRef.current!
+      const box = svg.getBoundingClientRect()
+      const toClient = (x: number) => box.left + x * (box.width / width)
+      const a = indexAt(toClient(Math.min(current.start, current.end)))
+      const b = indexAt(toClient(Math.max(current.start, current.end)))
+      if (a !== null && b !== null) {
+        const from = bucketBounds(a).from
+        const to = bucketBounds(b).to
+        if (Date.parse(to) - Date.parse(from) >= 60_000) zoom(from, to)
+      }
+      return
+    }
+    if (onPick) {
+      const index = indexAt(event.clientX)
+      if (index !== null) onPick({ index, ...bucketBounds(index) })
+    }
+  }
 
   const onKey = useCallback(
     (event: React.KeyboardEvent<SVGSVGElement>) => {
@@ -144,11 +261,13 @@ export function TimeSeriesChart({
           const next = (current ?? (step > 0 ? -1 : count)) + step
           return Math.min(count - 1, Math.max(0, next))
         })
+      } else if (event.key === 'Enter' && onPick && hover !== null) {
+        onPick({ index: hover, ...bucketBounds(hover) })
       } else if (event.key === 'Escape') {
         setHover(null)
       }
     },
-    [count],
+    [count, onPick, hover, bucketBounds],
   )
 
   // Markers are placed by their own clock, not by bucket index: a deploy did
@@ -159,29 +278,33 @@ export function TimeSeriesChart({
     const to = Date.parse(timestamps[count - 1] ?? '')
     return markers
       .map((marker) => {
-        const x = xAtTime(Date.parse(marker.at), from, to, geometry)
+        const x = xAtTime(Date.parse(marker.at), from, to, lineGeometry)
         if (x === null) return null
-        const endX = marker.until ? xAtTime(Date.parse(marker.until), from, to, geometry) : null
+        const endX = marker.until ? xAtTime(Date.parse(marker.until), from, to, lineGeometry) : null
         return { marker, x, endX }
       })
       .filter((placed): placed is { marker: ChartMarker; x: number; endX: number | null } => placed !== null)
-  }, [markers, timestamps, count, geometry])
+  }, [markers, timestamps, count, lineGeometry])
 
-  const hoverX = hover === null ? 0 : xAt(hover, count, geometry)
+  const hoverX = hover === null ? 0 : xAt(hover, count, lineGeometry)
   const legendItems = band ? [{ id: band.label, label: band.label, color: band.color }, ...series] : series
+  const plotBottom = height - PADDING.bottom
+  const barWidth = Math.max(1, slot - Math.min(4, slot * 0.25))
 
   return (
     <div className="chart">
       <div className="chart-plot">
         <svg
           ref={plotRef}
-          className="chart-svg"
+          className={onPick ? 'chart-svg chart-svg-pickable' : 'chart-svg'}
           viewBox={`0 0 ${width} ${height}`}
           style={{ height }}
           role="img"
           aria-label={label}
           tabIndex={0}
-          onPointerMove={onPointer}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
           onPointerLeave={() => setHover(null)}
           onKeyDown={onKey}
         >
@@ -189,13 +312,7 @@ export function TimeSeriesChart({
             const y = yAt(tick, max, geometry)
             return (
               <g key={tick}>
-                <line
-                  className="chart-grid"
-                  x1={PADDING.left}
-                  x2={width - PADDING.right}
-                  y1={y}
-                  y2={y}
-                />
+                <line className="chart-grid" x1={PADDING.left} x2={width - PADDING.right} y1={y} y2={y} />
                 <text className="chart-axis-label" x={PADDING.left - 8} y={y + 3} textAnchor="end">
                   {format(tick)}
                 </text>
@@ -211,49 +328,64 @@ export function TimeSeriesChart({
                   x={x}
                   y={PADDING.top}
                   width={endX - x}
-                  height={height - PADDING.top - PADDING.bottom}
+                  height={plotBottom - PADDING.top}
                 />
               )}
-              <line
-                className="chart-marker-line"
-                x1={x}
-                x2={x}
-                y1={PADDING.top}
-                y2={height - PADDING.bottom}
-              />
+              <line className="chart-marker-line" x1={x} x2={x} y1={PADDING.top} y2={plotBottom} />
               {/* A native title: the marker is a hairline, and a hover layer of
                   its own would fight the one that reads values off the chart. */}
               <title>{marker.label}</title>
             </g>
           ))}
 
-          {band && (
-            <path
-              className="chart-band"
-              d={bandPath(band.lower, band.upper, max, geometry)}
-              fill={band.color}
+          {picked !== null && picked !== undefined && picked < count && (
+            <rect
+              className="chart-picked"
+              x={bars.length > 0 ? PADDING.left + picked * slot : xAt(picked, count, lineGeometry) - Math.max(6, slot) / 2}
+              y={PADDING.top}
+              width={bars.length > 0 ? slot : Math.max(6, slot)}
+              height={plotBottom - PADDING.top}
             />
           )}
 
-          {series.map((line) =>
-            line.kind === 'area' ? (
+          {stacked.map((cells, s) => (
+            <g key={bars[s]!.id} fill={bars[s]!.color} className="chart-bars">
+              {cells.map((cell, index) =>
+                cell.top > cell.base ? (
+                  <rect
+                    key={index}
+                    x={PADDING.left + index * slot + (slot - barWidth) / 2}
+                    y={yAt(cell.top, max, geometry)}
+                    width={barWidth}
+                    height={Math.max(1, yAt(cell.base, max, geometry) - yAt(cell.top, max, geometry))}
+                    opacity={hover === null || hover === index ? 1 : 0.55}
+                  />
+                ) : null,
+              )}
+            </g>
+          ))}
+
+          {band && (
+            <path className="chart-band" d={bandPath(band.lower, band.upper, max, lineGeometry)} fill={band.color} />
+          )}
+
+          {lines.map((line) => {
+            const className = [
+              'chart-line',
+              line.weight === 'soft' ? 'chart-line-soft' : '',
+              line.dashed ? 'chart-line-dashed' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')
+            return line.kind === 'area' ? (
               <g key={line.id}>
-                <path className="chart-area" d={areaPath(line.values, max, geometry)} fill={line.color} />
-                <path
-                  className="chart-line"
-                  d={linePath(line.values, max, geometry)}
-                  stroke={line.color}
-                />
+                <path className="chart-area" d={areaPath(line.values, max, lineGeometry)} fill={line.color} />
+                <path className={className} d={linePath(line.values, max, lineGeometry)} stroke={line.color} />
               </g>
             ) : (
-              <path
-                key={line.id}
-                className={line.weight === 'soft' ? 'chart-line chart-line-soft' : 'chart-line'}
-                d={linePath(line.values, max, geometry)}
-                stroke={line.color}
-              />
-            ),
-          )}
+              <path key={line.id} className={className} d={linePath(line.values, max, lineGeometry)} stroke={line.color} />
+            )
+          })}
 
           {reference && reference.value <= max && (
             <g>
@@ -277,74 +409,38 @@ export function TimeSeriesChart({
 
           {hover !== null && (
             <g className="chart-cursor">
-              <line x1={hoverX} x2={hoverX} y1={PADDING.top} y2={height - PADDING.bottom} />
-              {series.map((line) => {
+              <line x1={hoverX} x2={hoverX} y1={PADDING.top} y2={plotBottom} />
+              {lines.map((line) => {
                 const value = line.values[hover]
                 if (value === null || value === undefined) return null
-                return (
-                  <circle
-                    key={line.id}
-                    cx={hoverX}
-                    cy={yAt(value, max, geometry)}
-                    r={3.5}
-                    fill={line.color}
-                  />
-                )
+                return <circle key={line.id} cx={hoverX} cy={yAt(value, max, lineGeometry)} r={3.5} fill={line.color} />
               })}
             </g>
           )}
 
-          {count > 1 && (
-            <>
-              <text className="chart-axis-label" x={PADDING.left} y={height - 6}>
-                {formatClock(timestamps[0]!)}
-              </text>
-              <text
-                className="chart-axis-label"
-                x={width - PADDING.right}
-                y={height - 6}
-                textAnchor="end"
-              >
-                {formatClock(timestamps[count - 1]!)}
-              </text>
-            </>
+          {drag && Math.abs(drag.end - drag.start) >= DRAG_THRESHOLD && (
+            <rect
+              className="chart-brush"
+              x={Math.max(PADDING.left, Math.min(drag.start, drag.end))}
+              y={PADDING.top}
+              width={Math.abs(drag.end - drag.start)}
+              height={plotBottom - PADDING.top}
+            />
           )}
+
+          {count > 1 && <TimeAxis timestamps={timestamps} geometry={lineGeometry} height={height} />}
         </svg>
 
-        {hover !== null && timestamps[hover] && (
+        {hover !== null && timestamps[hover] && !drag && (
           <div
             className="chart-tooltip"
             style={{
-              left: `${(hover / Math.max(1, count - 1)) * 100}%`,
-              transform: hover > count / 2 ? 'translate(-100%, 0)' : 'none',
+              left: `${(hoverX / width) * 100}%`,
+              transform: hover > count / 2 ? 'translate(calc(-100% - 10px), 0)' : 'translate(10px, 0)',
             }}
           >
             <div className="chart-tooltip-time">{formatClock(timestamps[hover]!)}</div>
-            {placedMarkers.map(({ marker, x, endX }) => (
-            <g key={marker.id} className="chart-marker">
-              {endX !== null && endX > x && (
-                <rect
-                  className="chart-marker-band"
-                  x={x}
-                  y={PADDING.top}
-                  width={endX - x}
-                  height={height - PADDING.top - PADDING.bottom}
-                />
-              )}
-              <line
-                className="chart-marker-line"
-                x1={x}
-                x2={x}
-                y1={PADDING.top}
-                y2={height - PADDING.bottom}
-              />
-              {/* A native title: the marker is a hairline, and a hover layer of
-                  its own would fight the one that reads values off the chart. */}
-              <title>{marker.label}</title>
-            </g>
-          ))}
-
-          {band && (
+            {band && (
               <div className="chart-tooltip-row">
                 <i className="chart-swatch" style={{ background: band.color }} />
                 <span>{band.label}</span>
@@ -353,17 +449,16 @@ export function TimeSeriesChart({
                 </span>
               </div>
             )}
-            {series.map((line) => (
+            {[...series].reverse().map((line) => (
               <div className="chart-tooltip-row" key={line.id}>
                 <i className="chart-swatch" style={{ background: line.color }} />
                 <span>{line.label}</span>
                 <span className="num">
-                  {line.values[hover] === null || line.values[hover] === undefined
-                    ? '—'
-                    : format(line.values[hover]!)}
+                  {line.values[hover] === null || line.values[hover] === undefined ? '—' : format(line.values[hover]!)}
                 </span>
               </div>
             ))}
+            {onPick && <div className="chart-tooltip-hint">{t('chart.clickHint')}</div>}
           </div>
         )}
       </div>
@@ -371,7 +466,7 @@ export function TimeSeriesChart({
       {legendItems.length > 1 && (
         <ul className="chart-legend">
           {legendItems.map((item) => (
-            <li key={item.id}>
+            <li key={item.id} className={'dashed' in item && item.dashed ? 'is-dashed' : undefined}>
               <i className="chart-swatch" style={{ background: item.color }} />
               {item.label}
             </li>
@@ -409,6 +504,36 @@ export function TimeSeriesChart({
         </tbody>
       </table>
     </div>
+  )
+}
+
+/** Up to five evenly spaced times under the plot. The two ends alone left a
+ *  reader counting buckets to find 14:30 on a six-hour chart. A window longer
+ *  than a day gets the date too. */
+function TimeAxis({ timestamps, geometry, height }: { timestamps: readonly string[]; geometry: Geometry; height: number }) {
+  const count = timestamps.length
+  const span = Date.parse(timestamps[count - 1]!) - Date.parse(timestamps[0]!)
+  const plot = geometry.width - geometry.left - geometry.right
+  const labels = Math.max(2, Math.min(5, Math.floor(plot / 110)))
+  const picks = new Set<number>()
+  for (let i = 0; i < labels; i++) picks.add(Math.round((i / (labels - 1)) * (count - 1)))
+  const long = span > 20 * 3600 * 1000
+
+  return (
+    <>
+      {[...picks].map((index, position) => {
+        const at = new Date(timestamps[index]!)
+        const text = long
+          ? `${at.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} ${at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false })}`
+          : at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false })
+        const anchor = position === 0 ? 'start' : position === picks.size - 1 ? 'end' : 'middle'
+        return (
+          <text key={index} className="chart-axis-label" x={xAt(index, count, geometry)} y={height - 6} textAnchor={anchor}>
+            {text}
+          </text>
+        )
+      })}
+    </>
   )
 }
 

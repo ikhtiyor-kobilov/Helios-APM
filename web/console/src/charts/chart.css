@@ -159,3 +159,50 @@
 .chart-marker:hover .chart-marker-line {
   stroke: var(--solar-500);
 }
+
+/* --- interaction: pick a bucket, drag to zoom ------------------------------ */
+
+.chart-svg {
+  cursor: crosshair;
+  user-select: none;
+}
+
+.chart-svg-pickable {
+  cursor: pointer;
+}
+
+.chart-brush {
+  fill: var(--solar-glow);
+  stroke: var(--solar-500);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.chart-picked {
+  fill: rgba(214, 222, 255, 0.07);
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.chart-line-dashed {
+  stroke-dasharray: 5 4;
+  stroke-width: 1.5;
+  opacity: 0.7;
+}
+
+.chart-legend li.is-dashed .chart-swatch {
+  background: repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 7px) !important;
+  opacity: 0.7;
+}
+
+.chart-tooltip-hint {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--fg-faint);
+  font-size: 10px;
+}
+
+.chart-bars rect {
+  transition: opacity var(--dur-fast) var(--ease);
+}

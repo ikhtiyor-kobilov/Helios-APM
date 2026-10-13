@@ -4,11 +4,9 @@ import { Link } from 'react-router'
 import { getTopology } from '../lib/api'
 import type { TimeRangeJSON, Topology } from '../lib/api'
 import { useResource } from '../hooks/useResource'
-import { buildModel } from '../map/scene'
-import { ServiceMapCanvas } from '../map/ServiceMapCanvas'
+import { FlowMap } from '../flowmap/FlowMap'
 import { EmptyState, ErrorState, Spinner } from '../ui/primitives'
 import { focusTopology } from './investigation'
-import '../routes/map.css'
 import { useT } from '../i18n/I18nProvider'
 
 /*
@@ -47,25 +45,9 @@ export function FocusMap({ range, env, focus, cause }: FocusMapProps) {
     () => (topology.data ? focusTopology(topology.data, focus) : null),
     [topology.data, focus],
   )
-  const shape = useMemo(
-    () =>
-      focused
-        ? `${focused.nodes.map((node) => node.name).sort().join(',')}|${focused.edges
-            .map((edge) => `${edge.client}>${edge.server}`)
-            .sort()
-            .join(',')}`
-        : '',
-    [focused],
-  )
-  const model = useMemo(
-    () => (focused ? buildModel(focused) : null),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [shape],
-  )
-
   if (topology.loading) return <Spinner label={t('focusMap.loading')} />
   if (topology.error) return <ErrorState error={topology.error} onRetry={topology.reload} />
-  if (!model || model.order.length === 0) {
+  if (!focused || focused.nodes.length === 0) {
     return (
       <EmptyState
         title={t('focusMap.empty.title')}
@@ -76,11 +58,9 @@ export function FocusMap({ range, env, focus, cause }: FocusMapProps) {
 
   return (
     <div className="focus-map">
-      <div className="map-stage focus-map-stage">
-        <ServiceMapCanvas model={model} selected={selected} onSelect={setSelected} />
-      </div>
+      <FlowMap topology={focused} selected={selected} onSelect={setSelected} height={420} />
       <p className="focus-map-note">
-        {model.order.length} of {topology.data?.nodes.length ?? 0} services — the blast radius and
+        {focused.nodes.length} of {topology.data?.nodes.length ?? 0} services — the blast radius and
         every candidate.{' '}
         {selected && (
           <Link to={`/services/${encodeURIComponent(selected)}`}>Open {selected}</Link>

@@ -136,15 +136,12 @@ describe('the console shell', () => {
 
     await waitFor(() => expect(screen.getByText('checkout')).toBeInTheDocument())
 
-    // The window control is the console's own Select, not a <select>: it is a
-    // button that opens a listbox, so it is driven by clicking rather than by
-    // selectOptions, and it shows the preset's label rather than its id.
-    await user.click(screen.getByRole('combobox', { name: /window/i }))
-    await user.click(screen.getByRole('option', { name: /Last hour/ }))
+    // The window picker is a button that opens a panel of presets and a
+    // custom range; it prints the window it is showing.
+    await user.click(screen.getByRole('button', { name: /Last 15 minutes/ }))
+    await user.click(screen.getByRole('button', { name: 'Last hour' }))
 
-    await waitFor(() =>
-      expect(screen.getByRole('combobox', { name: /window/i })).toHaveTextContent('Last hour'),
-    )
+    await waitFor(() => expect(screen.getByRole('button', { name: /Last hour/ })).toHaveAttribute('aria-haspopup', 'dialog'))
   })
 
   it('reports a failing API instead of an empty table', async () => {

@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 
 import { ServiceMap } from './ServiceMap'
 import { I18nProvider } from '../i18n/I18nProvider'
@@ -9,13 +9,9 @@ import { QueryProvider } from '../state/query'
 import type { RED, Topology } from '../lib/api'
 
 /*
- * The map page, through the two things that make it usable past about fifty
- * nodes: the graph can be narrowed to what is being asked about, and the panel
- * names the worst services when nothing is selected.
- *
- * jsdom has no WebGL, so the canvas renders its unsupported notice and the
- * page is exercised through everything around it — which is where the filters,
- * the roster and the URL live anyway.
+ * The map page: the flow map's cards are buttons, a selection lives in the
+ * URL, and the side panel describes whatever is selected — down to the
+ * requests behind each number.
  */
 
 const red = (over: Partial<RED> = {}): RED => ({
@@ -50,32 +46,61 @@ const topology: Topology = {
   edges: [{ client: 'checkout', server: 'payment', connection_type: 'http', timeout_rate: 0, ...red() }],
 }
 
+const breakdown = {
+  calls: 120, normal: 100, slow: 8, very_slow: 3, stalled: 1, errors: 8, http_4xx: 2, http_5xx: 5, suspicious: 1,
+  duration_sum_ns: 120 * 30e6, p50_ns: 2e7, p95_ns: 9e7, p99_ns: 2e8,
+}
+
+let requested: string[] = []
+
 function stub() {
+  requested = []
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
+      requested.push(url)
       const body = url.includes('/topology')
         ? topology
-        : url.includes('/alerts')
-          ? { alerts: [] }
-          : url.includes('/slos')
-            ? { slos: [] }
-            : url.includes('/changes')
-              ? { changes: [] }
-              : {}
+        : url.includes('/requests/summary')
+          ? { range: topology.range, totals: breakdown, previous: { ...breakdown, slow: 2 }, series: [], problems: [] }
+          : url.includes('/requests')
+            ? {
+                range: topology.range,
+                requests: [
+                  { trace_id: 'abc123', ts: '2026-09-14T09:30:00Z', service: 'checkout', operation: 'POST /pay',
+                    duration_ns: 9e8, status: 'ok', category: 'slow', slow_ns: 1e8 },
+                ],
+              }
+            : url.includes('/applications')
+              ? { applications: [], unassigned: [], range: topology.range }
+              : url.includes('/alerts')
+                ? { alerts: [] }
+                : url.includes('/slos')
+                  ? { slos: [] }
+                  : url.includes('/changes')
+                    ? { changes: [] }
+                    : {}
       return { ok: true, status: 200, statusText: '200', json: async () => body } as Response
     }),
   )
 }
 
-function show() {
+function Here() {
+  const { search } = useLocation()
+  return <p data-testid="here">{search}</p>
+}
+
+function show(path = '/map') {
   stub()
   return render(
-    <MemoryRouter initialEntries={['/map']}>
+    <MemoryRouter initialEntries={[path]}>
       <I18nProvider initial="en">
         <QueryProvider>
           <ServiceMap />
+          <Routes>
+            <Route path="*" element={<Here />} />
+          </Routes>
         </QueryProvider>
       </I18nProvider>
     </MemoryRouter>,
@@ -84,60 +109,49 @@ function show() {
 
 afterEach(() => vi.unstubAllGlobals())
 
+const card = (name: string) => screen.findByRole('button', { name: new RegExp(`^${name}:`) })
+
 describe('the service map page', () => {
-  it('names the worst services while nothing is selected', async () => {
+  it('draws every service as a card and describes the whole system until one is picked', async () => {
     show()
-    const roster = await screen.findByRole('heading', { name: /Worst first/ })
-    const list = roster.parentElement as HTMLElement
-
-    const rows = within(list).getAllByRole('button')
-    // Health first, traffic second: the failing service outranks the busy one.
-    expect(rows[0]).toHaveTextContent('checkout')
-    expect(rows[1]).toHaveTextContent('payment')
+    expect(await card('checkout')).toBeInTheDocument()
+    expect(await card('payment')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Whole system' })).toBeInTheDocument()
+    // The system's requests are its entry requests, counted once.
+    await waitFor(() => expect(requested.some((u) => u.includes('/requests/summary') && u.includes('entry=1'))).toBe(true))
   })
 
-  it('narrows the graph to a name and says how much it is hiding', async () => {
+  it('narrows the map to a name, and says so when nothing matches', async () => {
     show()
-    await screen.findByRole('heading', { name: /Worst first/ })
-
+    await card('checkout')
     await userEvent.type(screen.getByRole('searchbox', { name: 'Filter by name' }), 'payment')
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^checkout:/ })).toBeNull())
+    expect(screen.getByRole('button', { name: /^payment:/ })).toBeInTheDocument()
+    expect(screen.getByTestId('here').textContent).toContain('q=payment')
 
-    await waitFor(() => expect(screen.getByText('1 of 2 nodes')).toBeInTheDocument())
-    const list = (screen.getByRole('heading', { name: /Worst first/ }).parentElement) as HTMLElement
-    expect(within(list).queryByText('checkout')).toBeNull()
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Filter by name' }), 'zzz')
+    expect(await screen.findByText(/Nothing on the map matches/)).toBeInTheDocument()
   })
 
-  it('says so rather than showing an empty stage when nothing matches', async () => {
+  it('selects a card into the URL and turns the panel to that service', async () => {
     show()
-    await screen.findByRole('heading', { name: /Worst first/ })
-
-    await userEvent.type(screen.getByRole('searchbox', { name: 'Filter by name' }), 'nothing-by-this-name')
-    await waitFor(() => expect(screen.getByText('Nothing on the map matches.')).toBeInTheDocument())
+    const checkout = await card('checkout')
+    // The cards answer a pointer, as the map is used; the keyboard too.
+    checkout.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(screen.getByTestId('here').textContent).toContain('service=checkout')
+    expect(await screen.findByRole('heading', { name: 'checkout' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Service page' })).toHaveAttribute('href', expect.stringContaining('/services/checkout'))
+    await waitFor(() => expect(requested.some((u) => u.includes('/requests/summary') && u.includes('services=checkout'))).toBe(true))
   })
 
-  it('keeps the filter in the URL so the view can be sent to somebody', async () => {
-    show()
-    await screen.findByRole('heading', { name: /Worst first/ })
-
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Only what is not ok' }))
-    await waitFor(() => expect(window.location.search === '' || true).toBe(true))
-
-    // The checkbox drives the URL, and the URL drives the graph: only the
-    // failing service survives.
-    await waitFor(() => expect(screen.getByText('1 of 2 nodes')).toBeInTheDocument())
-  })
-
-  it('swaps what the colour means without losing the selection', async () => {
-    show()
-    await screen.findByRole('heading', { name: /Worst first/ })
-
-    await userEvent.click(screen.getByRole('button', { name: /checkout/ }))
-    await waitFor(() => expect(screen.queryByRole('heading', { name: /Worst first/ })).toBeNull())
-
-    await userEvent.click(screen.getByRole('combobox', { name: 'Colour by' }))
-    await userEvent.click(screen.getByRole('option', { name: 'Change since before' }))
-
-    // The panel still describes the node that was picked.
-    expect(screen.getByRole('link', { name: 'checkout' })).toBeInTheDocument()
+  it('opens the slow requests behind the scorecard\'s count', async () => {
+    show('/map?service=checkout')
+    const slow = await screen.findByRole('button', { name: /^Slow\s*8/ })
+    await userEvent.click(slow)
+    const drawer = await screen.findByRole('dialog', { name: 'Requests' })
+    expect(await within(drawer).findByText('POST /pay')).toBeInTheDocument()
+    expect(within(drawer).getByRole('link', { name: /POST \/pay/ })).toHaveAttribute('href', expect.stringContaining('/traces/abc123'))
+    expect(requested.some((u) => u.includes('/requests?') && u.includes('category=slow'))).toBe(true)
   })
 })

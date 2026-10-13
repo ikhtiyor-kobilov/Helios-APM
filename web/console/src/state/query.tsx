@@ -196,3 +196,9 @@ export function useWindowResolver(): () => { from: string; to: string; env?: str
   const { range, env } = useQueryState()
   return useCallback(() => ({ ...resolveRange(range), ...(env ? { env } : {}) }), [range, env])
 }
+
+/** The query state when there is one: a chart drawn outside the shell (a test,
+ *  an embedded panel) still draws, it just cannot zoom the console. */
+export function useOptionalQueryState(): QueryContextValue | null {
+  return useContext(QueryContext)
+}
