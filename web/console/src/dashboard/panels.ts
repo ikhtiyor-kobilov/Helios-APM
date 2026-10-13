@@ -1,5 +1,6 @@
 import {
   getBurndown,
+  getRequestSummary,
   getHeatmap,
   getIncidents,
   getLogPatterns,
@@ -57,6 +58,11 @@ export interface PanelData {
   heatmap?: HeatmapData
   /** Formats a series value for the axis and the tooltip. */
   format: (value: number) => string
+  /** Each series' colour, when the series mean something fixed (a grade);
+   *  otherwise the panel's palette is used in order. */
+  colors?: string[]
+  /** Bars stack: every bucket's requests, split by grade. */
+  stacked?: boolean
   /** Set when the panel has an answer but it is empty — the difference
    *  between "nothing matched" and "not loaded yet". */
   empty: boolean
@@ -125,6 +131,8 @@ export async function loadPanel(
       return loadHeatmap(panel, window, signal)
     case 'incident_counts':
       return loadIncidentCounts(panel, signal)
+    case 'requests':
+      return loadRequests(panel, window, signal)
     default:
       // An unknown kind is a dashboard stored by a newer build. Saying so is
       // better than a blank rectangle that reads as a broken query.
@@ -344,4 +352,95 @@ export const FALLBACK_CHARTS: Record<PanelKind, string[]> = {
   metric: ['line', 'area', 'stat'],
   heatmap: ['heatmap'],
   incident_counts: ['stat', 'table'],
+  requests: ['bar', 'line', 'area', 'stat', 'table'],
+}
+
+/* Parameters with a closed set of values, which the editor offers as a pick
+   rather than a text box: a typo in `measure` was a panel that silently drew
+   the default. Values only — the labels are `dashboard.choice.<key>.<value>`. */
+export const PARAM_CHOICES: Record<string, readonly string[]> = {
+  measure: ['grades', 'load', 'response', 'errors', 'latency', 'calls'],
+  entry: ['1'],
+  kind: ['server', 'client', 'consumer', 'producer', 'internal'],
+  agg: ['avg', 'sum', 'min', 'max', 'quantile'],
+}
+
+/** Which of PARAM_CHOICES' measures a kind accepts. */
+export function measuresFor(kind: PanelKind): readonly string[] {
+  return kind === 'requests' ? ['grades', 'load', 'response', 'errors'] : ['latency', 'calls', 'errors']
+}
+
+const GRADE_COLORS: Record<string, string> = {
+  normal: 'var(--grade-normal)',
+  slow: 'var(--grade-slow)',
+  very_slow: 'var(--grade-very-slow)',
+  stalled: 'var(--grade-stalled)',
+  errors: 'var(--grade-error)',
+}
+
+/** Requests graded one by one (see insight/): the stacked grades, or one of
+ *  load, response time and errors, for some services or the whole system. */
+async function loadRequests(panel: DashboardPanel, window: WindowArgs, signal?: AbortSignal): Promise<PanelData> {
+  const step = stepFor(window.from, window.to)
+  const summary = await getRequestSummary(
+    {
+      ...window,
+      ...(panel.params.services ? { services: panel.params.services } : {}),
+      ...(panel.params.operation ? { operation: panel.params.operation } : {}),
+      ...(panel.params.entry === '1' || !panel.params.services ? { entry: '1' } : {}),
+      step,
+    },
+    signal,
+  )
+  const points = summary.series ?? []
+  const totals = summary.totals
+  const seconds = Math.max(1, (Date.parse(window.to) - Date.parse(window.from)) / 1000)
+  const stepSeconds = points.length > 1 ? (Date.parse(points[1]!.ts) - Date.parse(points[0]!.ts)) / 1000 : 60
+  const perMin = (n: number) => (n / stepSeconds) * 60
+  const measure = panel.params.measure || 'grades'
+  const timestamps = points.map((p) => p.ts)
+  const rows: PanelRow[] = (['normal', 'slow', 'very_slow', 'stalled', 'errors', 'http_5xx', 'http_4xx', 'suspicious'] as const).map((key) => ({
+    key,
+    label: key.replace('_', ' '),
+    value: formatCount(totals[key]),
+    detail: totals.calls > 0 ? formatPercent(totals[key] / totals.calls) : undefined,
+  }))
+  const base = { timestamps, rows, empty: totals.calls === 0 }
+
+  if (measure === 'load') {
+    const format = (v: number) => `${formatCount(v)}/min`
+    return { ...base, series: [{ id: 'load', label: 'requests/min', values: points.map((p) => perMin(p.calls)) }], stat: { value: format((totals.calls / seconds) * 60), label: 'requests/min' }, format }
+  }
+  if (measure === 'response') {
+    return {
+      ...base,
+      series: [
+        { id: 'mean', label: 'average', values: points.map((p) => (p.calls > 0 ? p.duration_sum_ns / p.calls : 0)) },
+        { id: 'p95', label: 'p95', values: points.map((p) => p.p95_ns) },
+      ],
+      stat: { value: formatDurationNs(totals.calls > 0 ? totals.duration_sum_ns / totals.calls : 0), label: 'average' },
+      format: formatDurationNs,
+    }
+  }
+  if (measure === 'errors') {
+    return {
+      ...base,
+      series: [
+        { id: 'errors', label: 'failed/min', values: points.map((p) => perMin(p.errors)) },
+        { id: '4xx', label: '4xx/min', values: points.map((p) => perMin(p.http_4xx)) },
+      ],
+      colors: ['var(--grade-error)', 'var(--grade-4xx)'],
+      stat: { value: formatPercent(totals.calls > 0 ? totals.errors / totals.calls : 0), label: 'failed' },
+      format: (v: number) => `${formatCount(v)}/min`,
+    }
+  }
+  const grades = ['normal', 'slow', 'very_slow', 'stalled', 'errors'] as const
+  return {
+    ...base,
+    series: grades.map((grade) => ({ id: grade, label: grade.replace('_', ' '), values: points.map((p) => p[grade]) })),
+    colors: grades.map((grade) => GRADE_COLORS[grade]!),
+    stacked: true,
+    stat: { value: formatCount(totals.slow + totals.very_slow + totals.stalled + totals.errors), label: 'slow or failed' },
+    format: formatCount,
+  }
 }

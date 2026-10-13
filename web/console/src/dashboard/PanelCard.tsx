@@ -70,6 +70,26 @@ export function PanelCard({
       return answer.heatmap ? <Heatmap data={answer.heatmap} /> : <EmptyState title={t('dashboard.panel.empty')} />
     }
 
+    // A bar chart of a time series (requests by grade) is stacked bars over
+    // time; a bar chart of rows (log patterns) is the row list below.
+    if (panel.chart === 'bar' && answer.timestamps.length > 0) {
+      return (
+        <TimeSeriesChart
+          label={title}
+          timestamps={answer.timestamps}
+          format={answer.format}
+          height={180}
+          series={answer.series.map((line, index) => ({
+            id: line.id,
+            label: line.label,
+            values: line.values,
+            color: answer.colors?.[index] ?? LINE_COLORS[index % LINE_COLORS.length]!,
+            kind: 'bar' as const,
+          }))}
+        />
+      )
+    }
+
     if (panel.chart === 'table' || panel.chart === 'bar') {
       const largest = Math.max(1, ...answer.rows.map((row) => Number(row.value.replace(/[^0-9.]/g, '')) || 0))
       return (
@@ -105,8 +125,8 @@ export function PanelCard({
           id: line.id,
           label: line.label,
           values: line.values,
-          color: LINE_COLORS[index % LINE_COLORS.length],
-          kind: panel.chart === 'area' ? 'area' : 'line',
+          color: answer.colors?.[index] ?? LINE_COLORS[index % LINE_COLORS.length]!,
+          kind: answer.stacked ? 'bar' : panel.chart === 'area' ? 'area' : 'line',
         }))}
       />
     )
