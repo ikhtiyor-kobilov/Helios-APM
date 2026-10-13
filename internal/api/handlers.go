@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"strings"
 
 	"github.com/helios-io/helios/internal/model"
 )
@@ -691,6 +692,22 @@ func (s *Server) handleRED(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 	}
+	// A list is one application's tiers, summed — the same sum as the
+	// application's own numbers. Each must be the caller's: one outside the
+	// scope is a 404, as a named service is, rather than a quietly smaller
+	// line that would claim to be the whole application.
+	var members []string
+	if service == "" {
+		for _, name := range strings.Split(q.Get("services"), ",") {
+			if name = strings.TrimSpace(name); name == "" {
+				continue
+			}
+			if err := requireServiceInScope(r, name); err != nil {
+				return err
+			}
+			members = append(members, name)
+		}
+	}
 
 	window, err := parseTimeRange(q, s.now())
 	if err != nil {
@@ -721,6 +738,11 @@ func (s *Server) handleRED(w http.ResponseWriter, r *http.Request) error {
 	// empty chart.
 	if service == "" {
 		filter.AllowedServices = principal(r).AllowedServices()
+	}
+	// Every member was checked against the scope above, so the list replaces
+	// it rather than being intersected with it.
+	if members != nil {
+		filter.AllowedServices = members
 	}
 
 	series, err := s.store.RED(r.Context(), filter)

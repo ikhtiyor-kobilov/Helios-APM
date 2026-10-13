@@ -14,8 +14,9 @@ import { HEALTH_THRESHOLDS } from '../lib/health'
 
 /*
  * Load, errors and response time over the window — the three charts every
- * AppDynamics dashboard opens with, for one service or, with none named, for
- * every service the reader may see summed.
+ * AppDynamics dashboard opens with: for one service, for a list of them summed
+ * (one application's tiers), or, with neither, every service the reader may
+ * see summed.
  *
  * The three share an x axis and each keep their own y axis. Throughput, error
  * rate and latency have nothing in common as numbers, and putting two of them
@@ -26,15 +27,33 @@ const THROUGHPUT = 'var(--solar-500)'
 const LATENCY = 'var(--plasma-500)'
 const ERRORS = 'var(--error)'
 
-export function REDCharts({ service, subject }: { service?: string; subject: string }) {
+export function REDCharts({
+  service,
+  services,
+  subject,
+}: {
+  service?: string
+  services?: string[]
+  subject: string
+}) {
   const t = useT()
   const resolveWindow = useWindowResolver()
   const { range, env, refresh } = useQueryState()
 
+  // Joined once, so a new array with the same members is not a new query.
+  const members = services?.join(',') ?? ''
+
   const series = useResource<REDSeries>(
     (signal) =>
-      getRED({ ...resolveWindow(), ...(service ? { service } : {}), step: range.step }, signal),
-    [service, range.id, env],
+      getRED(
+        {
+          ...resolveWindow(),
+          ...(service ? { service } : members ? { services: members } : {}),
+          step: range.step,
+        },
+        signal,
+      ),
+    [service, members, range.id, env],
     refresh.ms,
   )
 

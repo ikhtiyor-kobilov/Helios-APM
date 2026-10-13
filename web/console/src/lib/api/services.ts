@@ -69,6 +69,9 @@ export interface REDQuery extends WindowParams {
    *  the service map draws under itself. "Is the whole system busier than it
    *  was" is not a question about any one node. */
   service?: string
+  /** Several services summed, comma-separated — one application's tiers.
+   *  Ignored when `service` is set. */
+  services?: string
   operation?: string
   /** Span kind the series covers. The API defaults to `server`: a service's own
    *  throughput is what was asked of it, not what it asked of others. */

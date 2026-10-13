@@ -376,6 +376,20 @@ func TestRED_WithoutAServiceIsEveryServiceAtOnce(t *testing.T) {
 	}
 }
 
+// A list of services is one application's tiers summed: the line under the
+// application's own numbers, which are the same sum.
+func TestRED_AListOfServicesIsThoseServicesSummed(t *testing.T) {
+	store := &fakeStore{}
+	assertStatus(t, get(t, newServer(t, store), "/api/v1/metrics/red?services=checkout,cart"), http.StatusOK)
+
+	if store.redFilter.Service != "" {
+		t.Errorf("Service = %q, want empty", store.redFilter.Service)
+	}
+	if got := store.redFilter.AllowedServices; len(got) != 2 || got[0] != "checkout" || got[1] != "cart" {
+		t.Errorf("AllowedServices = %v, want [checkout cart]", got)
+	}
+}
+
 func TestRED_ParsesStepAndOperation(t *testing.T) {
 	store := &fakeStore{}
 

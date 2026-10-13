@@ -135,6 +135,36 @@ describe('one application', () => {
     expect(screen.getAllByRole('link', { name: 'checkout' }).length).toBeGreaterThan(0)
   })
 
+  it('charts the application as the sum of its tiers', async () => {
+    const urls: string[] = []
+    stub([
+      { match: '/applications/shop', body: detail },
+      {
+        match: '/metrics/red',
+        body: {
+          range: detail.range,
+          points: [0, 1].map((index) => ({
+            timestamp: `2026-10-11T10:0${index}:00Z`,
+            ...red(600, 6),
+          })),
+        },
+      },
+    ])
+    const fetcher = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+    const inner = fetcher.getMockImplementation()!
+    fetcher.mockImplementation(async (input: RequestInfo | URL) => {
+      urls.push(String(input))
+      return inner(input)
+    })
+    render_('/applications/shop?range=1h')
+
+    expect(await screen.findByRole('img', { name: 'Calls per second for shop' })).toBeInTheDocument()
+    const query = new URL(urls.find((url) => url.includes('/metrics/red'))!, 'http://x').searchParams
+    // The same members the application's own numbers add up.
+    expect(query.get('services')).toBe('cart,checkout')
+    expect(query.has('service')).toBe(false)
+  })
+
   it('says so when the application does not exist', async () => {
     stub([{ match: '/applications/ghost', status: 404, body: { error: { code: 'not_found', message: 'no application ghost' } } }])
     render_('/applications/ghost')
