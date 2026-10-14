@@ -45,8 +45,7 @@
 
 .rca-shift dt {
   font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.005em;
   color: var(--fg-faint);
 }
 
@@ -207,8 +206,7 @@
   color: var(--fg-faint);
   font-weight: 500;
   font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.005em;
 }
 
 .rca-terms tbody th {

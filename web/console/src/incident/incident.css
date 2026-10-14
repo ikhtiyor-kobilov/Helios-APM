@@ -110,8 +110,7 @@
 .candidate-label {
   color: var(--fg-faint);
   font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.005em;
 }
 
 .candidate-score {
@@ -233,8 +232,7 @@
 .evidence-kind {
   color: var(--solar-300);
   font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.005em;
 }
 
 /* Evidence against the candidate is drawn in the error colour: it is the part
@@ -283,8 +281,7 @@
 
 .chain-edge {
   font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.005em;
 }
 
 /* Only these two assert causation. The others are context and are drawn as
@@ -344,8 +341,7 @@
 .blast-count-label {
   color: var(--fg-faint);
   font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.005em;
 }
 
 .blast-lists {
@@ -410,8 +406,7 @@
   padding: 1px var(--sp-2);
   border-radius: var(--radius-xs);
   font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.005em;
 }
 
 .sev-critical {
@@ -543,8 +538,7 @@
 .signal-type {
   color: var(--fg-muted);
   font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.005em;
 }
 
 .signal-service {
@@ -604,7 +598,6 @@
 .deploy-kind {
   color: var(--fg-faint);
   font-size: var(--text-xs);
-  text-transform: uppercase;
 }
 
 .deploy-service {
@@ -675,8 +668,7 @@
   margin: var(--sp-3) 0 var(--sp-1);
   color: var(--fg-faint);
   font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.005em;
 }
 
 .playbook-steps ol {
@@ -725,8 +717,7 @@
 
 .command-safety {
   margin-left: auto;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.005em;
 }
 
 .safety-safe {
@@ -828,8 +819,7 @@
   color: var(--fg-muted);
   font-size: var(--text-xs);
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0.005em;
 }
 
 .answer-row dd {
@@ -873,8 +863,7 @@
 
 .statement-table th {
   font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.005em;
   color: var(--fg-muted);
   white-space: nowrap;
 }

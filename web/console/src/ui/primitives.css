@@ -7,9 +7,14 @@
    and a table must never have it showing through the numbers. */
 .panel {
   position: relative;
+  /* Frosted rather than solid: the aurora shows through faintly, which is what
+     makes a page of panels read as one sky and not a grid of boxes. No
+     backdrop blur — the field behind is already soft, and a blur re-run on
+     every panel at every frame of it is the cost the field was built to
+     avoid. */
   background:
-    linear-gradient(180deg, rgba(222, 228, 255, 0.025), transparent 120px),
-    var(--bg-panel);
+    linear-gradient(180deg, rgba(226, 222, 255, 0.035), transparent 120px),
+    color-mix(in srgb, var(--bg-panel) 84%, transparent);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-panel);
   min-width: 0;
@@ -151,8 +156,8 @@
   gap: 4px;
   padding: var(--sp-4) var(--sp-5);
   background:
-    radial-gradient(120% 90% at 0% 120%, color-mix(in srgb, var(--tone, var(--solar-500)) 9%, transparent), transparent 60%),
-    var(--bg-panel);
+    radial-gradient(120% 90% at 0% 120%, color-mix(in srgb, var(--tone, var(--solar-500)) 11%, transparent), transparent 60%),
+    color-mix(in srgb, var(--bg-panel) 84%, transparent);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-panel);
   min-width: 0;
@@ -167,18 +172,16 @@
 .stat-label {
   font-family: var(--font-mono);
   font-size: 10.5px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  letter-spacing: 0.005em;
   color: var(--fg-faint);
 }
 
 .stat-value {
   font-family: var(--font-display);
-  font-variation-settings: 'SHRP' 40;
-  font-size: var(--text-xl);
+  font-size: var(--text-lg);
   line-height: 1.1;
-  font-weight: 560;
-  letter-spacing: -0.025em;
+  font-weight: 500;
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
 
@@ -318,7 +321,7 @@
    destructive action that looks ordinary everywhere else. */
 .button-primary {
   border-color: transparent;
-  background: linear-gradient(180deg, var(--solar-300), var(--solar-500));
+  background: var(--aurora-gradient);
   color: var(--on-accent);
   font-weight: 600;
   box-shadow:
@@ -327,7 +330,8 @@
 }
 
 .button-primary:hover:not(:disabled) {
-  background: linear-gradient(180deg, var(--solar-100), var(--solar-300));
+  background: var(--aurora-gradient);
+  filter: brightness(1.12);
   color: var(--on-accent);
   border-color: transparent;
   box-shadow:
@@ -365,11 +369,10 @@
    sweeping through it once as it arrives. */
 .page-title {
   margin: 0;
-  font-size: clamp(24px, 1.2vw + 16px, 34px);
-  line-height: 1.08;
-  font-weight: 620;
-  letter-spacing: -0.03em;
-  font-variation-settings: 'SHRP' 48;
+  font-size: clamp(21px, 0.9vw + 14px, 28px);
+  line-height: 1.12;
+  font-weight: 560;
+  letter-spacing: -0.025em;
   background: linear-gradient(100deg, var(--fg) 0%, var(--fg) 40%, var(--solar-300) 50%, var(--fg) 60%, var(--fg) 100%);
   background-size: 250% 100%;
   background-position: 100% 0;

@@ -16,8 +16,7 @@
   font-family: var(--font-mono);
   font-size: 10.5px;
   font-weight: 500;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
+  letter-spacing: 0.005em;
   color: var(--fg-faint);
   white-space: nowrap;
 }

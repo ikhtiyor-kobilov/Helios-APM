@@ -1,63 +1,70 @@
 /*
  * The HELIOS design system, as custom properties.
  *
- * "Solar observatory": the console is an instrument in a dark dome. Dark only,
- * deliberately — it is stared at during incidents, in rooms where every other
- * pane is dark. Since 2026-10-14 the dome is the operator's own navy: three
- * near-equal darks (#1A1A2E, #12263A, #0B2545) told apart by hue rather than
- * by lightness — the ink-violet shell, the slate page, and the saturated deep
- * blue of a panel, so a panel reads as a pane of sky set into the page. The
- * one accent is the star the instrument is pointed at: the sun's gold, the
- * complement of that blue, so it reads as light and never as a status. The
- * cyan beside it is the second, cooler light, for selection, links and data.
+ * "Aurora": the sun's wind meeting the night sky. The console is a polar
+ * night — three violet-black inks told apart by a few steps of lightness —
+ * and behind every page the aurora moves slowly (shell/AuroraField), seen
+ * through panels of frosted glass. Dark only, deliberately: it is stared at
+ * during incidents, in rooms where every other pane is dark.
  *
- * Status hues are never the accent and never each other's neighbours: an error
- * must be told from a warning at a glance and at a distance. The warning is a
- * lemon yellow for that reason — a gold warning beside a gold button would ask
- * the operator to read hue to the nearest ten degrees. Every text colour below
- * clears WCAG AA (4.5:1) on every surface it is used on.
+ * The one accent is the aurora's iris violet; the second light is its glacier
+ * cyan, for selection, links and data. Neither is ever a status. Status hues
+ * sit off the aurora's band and off each other: a green that is plainly
+ * "fine", an amber warning that cannot be read as an error, and two reds.
+ * Every text colour below clears WCAG AA (4.5:1) on every surface it is used
+ * on.
  *
  * The names are older than the palette. Components refer to --solar-500 and
- * --plasma-500 by role — accent, secondary — and stylesheets mix tints from the
- * tokens with color-mix() rather than copying them as rgba(), so a new palette
- * is this file and nothing else.
+ * --plasma-500 by role — accent, secondary — and stylesheets mix tints from
+ * the tokens with color-mix() rather than copying them as rgba(), so a new
+ * palette is this file and nothing else.
  */
 
 :root {
   color-scheme: dark;
 
   /* --- surfaces, by elevation ------------------------------------------- */
-  --bg-void: #1a1a2e;
-  --bg-base: #12263a;
-  --bg-panel: #0b2545;
-  --bg-raised: #10305a;
-  --bg-hover: #163c6a;
-  --bg-active: #1d4a7d;
+  --bg-void: #06071a;
+  --bg-base: #0a0c21;
+  --bg-panel: #10132c;
+  --bg-raised: #161a3a;
+  --bg-hover: #1d2248;
+  --bg-active: #272d5c;
   /* Under a modal: darker than anything it covers. */
-  --bg-scrim: #0a0a16;
+  --bg-scrim: #03040f;
 
   /* Translucent, so a line drawn over a raised panel takes the colour of
      what it divides instead of cutting a grey stripe. */
-  --line: rgba(176, 206, 245, 0.1);
-  --line-soft: rgba(176, 206, 245, 0.06);
-  --line-strong: rgba(176, 206, 245, 0.18);
+  --line: rgba(190, 194, 255, 0.1);
+  --line-soft: rgba(190, 194, 255, 0.06);
+  --line-strong: rgba(190, 194, 255, 0.18);
   /* Only the scrollbar thumb's hover uses this, and only because a thumb that
      does not lift on hover reads as a decoration rather than a handle. */
-  --line-bright: rgba(176, 206, 245, 0.3);
+  --line-bright: rgba(190, 194, 255, 0.32);
 
   /* --- text ------------------------------------------------------------- */
-  --fg: #ecf2fb;
-  --fg-muted: #b0c3db;
-  --fg-faint: #9aafca;
+  --fg: #eef0ff;
+  --fg-muted: #b6badb;
+  --fg-faint: #959abf;
 
-  /* --- accent: the sun's gold ------------------------------------------ */
-  --solar-100: #fff3d6;
-  --solar-300: #ffd47e;
-  --solar-500: #f4b740;
-  --solar-700: #9c6914;
-  --solar-glow: rgba(244, 183, 64, 0.18);
+  /* --- accent: the aurora's iris ---------------------------------------- */
+  --solar-100: #ede9ff;
+  --solar-300: #c7bcff;
+  --solar-500: #9d8aff;
+  --solar-700: #5a45d4;
+  --solar-glow: rgba(157, 138, 255, 0.22);
   /* Text on a filled accent: the primary button. */
-  --on-accent: #1b1204;
+  --on-accent: #0c0727;
+
+  /* --- the aurora itself -----------------------------------------------
+     The four lights the background field (shell/AuroraField) is painted
+     with, and the gradient a primary action or a selected rail item may
+     borrow. Nothing else: an aurora hue on a status would be read as one. */
+  --aurora-1: #5b3cff;
+  --aurora-2: #18c4e8;
+  --aurora-3: #d94cc0;
+  --aurora-4: #2f6bff;
+  --aurora-gradient: linear-gradient(115deg, #9580ff 0%, #5cc3ff 52%, #4ee6dc 100%);
 
   /* --- the sun on the sign-in page -------------------------------------
      A real star's colours. The accent is drawn from the same gold, but the
@@ -88,38 +95,38 @@
   /* --- secondary, for selection, links and the first chart series ------
      A bright cyan against the gold accent: the one colour on the screen that
      is plainly not the accent and not a status. */
-  --plasma-300: #a6e4fa;
-  --plasma-500: #5ec8f2;
-  --plasma-glow: rgba(94, 200, 242, 0.16);
+  --plasma-300: #a8f0fb;
+  --plasma-500: #4fd8ec;
+  --plasma-glow: rgba(79, 216, 236, 0.16);
 
   /* --- the fourth service hue ------------------------------------------- */
-  --hue-4: #e486c4;
+  --hue-4: #ff8fcf;
 
   /* --- status ----------------------------------------------------------- */
-  --ok: #4fd1a1;
-  --warn: #e6dc5c;
-  --error: #f77c8d;
-  --crit: #ef5266;
-  --idle: #7f93ae;
+  --ok: #3ddc97;
+  --warn: #f5c84c;
+  --error: #ff6b81;
+  --crit: #ff3d5a;
+  --idle: #7c82aa;
 
   /* --- request grades -------------------------------------------------
      The five grades a request is sorted into, from fine to failed, as a
      ramp that a reader can order without a legend: green, yellow, amber,
      ember, red. 4xx and "suspicious" are a second view of the same requests
      and get hues off the ramp so they are never read as a grade. */
-  --grade-normal: #4fd1a1;
-  --grade-slow: #e6dc5c;
-  --grade-very-slow: #f5974a;
-  --grade-stalled: #e8633f;
-  --grade-error: #f77c8d;
-  --grade-4xx: #8fa0ff;
-  --grade-suspicious: #e486c4;
+  --grade-normal: #3ddc97;
+  --grade-slow: #f5c84c;
+  --grade-very-slow: #ff9f45;
+  --grade-stalled: #ff7140;
+  --grade-error: #ff6b81;
+  --grade-4xx: #82a8ff;
+  --grade-suspicious: #ff8fcf;
 
-  --ok-glow: rgba(79, 209, 161, 0.14);
-  --warn-glow: rgba(230, 220, 92, 0.14);
-  --error-glow: rgba(247, 124, 141, 0.14);
-  --crit-glow: rgba(239, 82, 102, 0.2);
-  --idle-glow: rgba(127, 147, 174, 0.14);
+  --ok-glow: rgba(61, 220, 151, 0.14);
+  --warn-glow: rgba(245, 200, 76, 0.14);
+  --error-glow: rgba(255, 107, 129, 0.14);
+  --crit-glow: rgba(255, 61, 90, 0.2);
+  --idle-glow: rgba(124, 130, 170, 0.14);
 
   /* --- geometry ---------------------------------------------------------
      Radii grow with the size of the thing: a chip is tight, a panel is soft,
@@ -149,12 +156,12 @@
   /* One light source, above and slightly behind the reader: every panel has
      a lit top edge and a shadow that falls straight down, tinted with the
      surface's own blue rather than a neutral black. */
-  --shadow-panel: 0 1px 0 rgba(196, 222, 255, 0.05) inset,
+  --shadow-panel: 0 1px 0 rgba(214, 210, 255, 0.06) inset,
     0 0 0 1px var(--line),
-    0 22px 44px -30px rgba(3, 9, 22, 0.95);
-  --shadow-pop: 0 24px 60px -20px rgba(3, 9, 22, 0.9),
+    0 22px 44px -30px rgba(2, 2, 14, 0.95);
+  --shadow-pop: 0 24px 60px -20px rgba(2, 2, 14, 0.9),
     0 0 0 1px var(--line-strong),
-    0 1px 0 rgba(196, 222, 255, 0.06) inset;
+    0 1px 0 rgba(214, 210, 255, 0.07) inset;
   --shadow-glow: 0 0 0 1px color-mix(in srgb, var(--solar-500) 40%, transparent),
     0 10px 40px -12px color-mix(in srgb, var(--solar-500) 45%, transparent);
 
@@ -169,19 +176,23 @@
   --z-skip: 100;
 
   /* --- type --------------------------------------------------------------
-     Three faces, each with one job. Onest for reading — a grotesk drawn for
-     Latin and Cyrillic alike, so a Russian console is not set in a fallback.
-     Geologica for the few things that are titles, with its sharpness axis
-     turned up a little so a heading has an edge. JetBrains Mono for every
-     number and identifier, because in this console a number is always being
-     compared with the one above it. All three are bundled with the console
-     (woff2 via @fontsource): it is often installed where no font CDN is
-     reachable. */
-  --font-sans: "Onest Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+     Three faces, each with one job, all drawn for Latin and Cyrillic alike so
+     an Uzbek or a Russian console is never set in a fallback. Golos Text for
+     reading: a warm, open grotesk that stays legible at 12px in a dense
+     table. Unbounded for the few things that are titles — wide and round,
+     the one face on the screen with a voice, used sparingly enough to keep
+     it. Martian Mono, narrowed on its width axis, for every number and
+     identifier: in this console a number is always being compared with the
+     one above it. All three are bundled (woff2 via @fontsource): the console
+     is often installed where no font CDN is reachable. */
+  --font-sans: "Golos Text Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
-  --font-display: "Geologica Variable", var(--font-sans);
-  --font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", "Cascadia Mono", Menlo,
+  --font-display: "Unbounded Variable", var(--font-sans);
+  --font-mono: "Martian Mono Variable", ui-monospace, "SF Mono", "Cascadia Mono", Menlo,
     Consolas, monospace;
+  /* Martian Mono at its full width is a display face; at 87.5% it sets a
+     column of figures as tightly as a table needs. */
+  --mono-stretch: 87.5%;
 
   /* The login screen's names for the same faces. */
   --font-ui: var(--font-sans);

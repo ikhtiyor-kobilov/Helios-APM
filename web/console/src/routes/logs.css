@@ -137,9 +137,8 @@
 
 .log-badge {
   color: var(--fg-faint);
-  text-transform: uppercase;
   font-size: 10px;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.005em;
 }
 
 .log-level-error .log-badge,
@@ -477,8 +476,7 @@
   margin: 0 0 var(--sp-2);
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0.005em;
   color: var(--fg-faint);
 }
 

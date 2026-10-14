@@ -170,8 +170,7 @@
   margin: var(--sp-3) 0 var(--sp-2);
   font-family: var(--font-mono);
   font-size: 10.5px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  letter-spacing: 0.005em;
   color: var(--fg-faint);
 }
 

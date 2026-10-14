@@ -97,8 +97,7 @@
 .alert-sev {
   color: var(--tone, var(--fg-muted));
   font-size: var(--text-xs);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.005em;
 }
 
 .alert-phase {

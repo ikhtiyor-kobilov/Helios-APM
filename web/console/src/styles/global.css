@@ -28,6 +28,10 @@ body {
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
   font-optical-sizing: auto;
+  /* Inherited by every element, and only Martian Mono has a width axis to
+     take it: every monospaced number in the console is set narrowed without
+     each of the sixty rules that ask for the mono face having to say so. */
+  font-stretch: var(--mono-stretch);
 }
 
 /* Titles in the display face, with a little of its sharpness axis: enough
@@ -39,7 +43,8 @@ h2,
 h3,
 .display {
   font-family: var(--font-display);
-  font-variation-settings: "SHRP" 24;
+  font-weight: 560;
+  letter-spacing: -0.015em;
   text-wrap: balance;
 }
 
@@ -69,6 +74,8 @@ body::after {
 td.num,
 th.num {
   font-family: var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  font-size: 0.94em;
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
 }
@@ -77,6 +84,7 @@ th.num {
    Monospaced for the same reason, without the tabular figures. */
 .mono {
   font-family: var(--font-mono);
+  font-stretch: var(--mono-stretch);
   font-size: var(--text-sm);
   word-break: break-all;
 }

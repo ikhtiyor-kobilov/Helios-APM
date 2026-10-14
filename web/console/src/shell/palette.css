@@ -66,8 +66,7 @@
   margin: var(--sp-2) var(--sp-4) var(--sp-1);
   color: var(--fg-faint);
   font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.005em;
 }
 
 .palette__item {
