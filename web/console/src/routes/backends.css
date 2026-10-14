@@ -95,8 +95,7 @@
   font-size: var(--text-xs);
   font-weight: 500;
   color: var(--fg-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.005em;
 }
 
 .backends-heading:first-child {

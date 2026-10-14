@@ -5,9 +5,9 @@
 import './styles/global.css'
 // The three faces, bundled (woff2, no font CDN). Before any component, so a
 // first paint never measures text in the fallback and reflows when they land.
-import '@fontsource-variable/onest/wght.css'
-import '@fontsource-variable/geologica/shrp.css'
-import '@fontsource-variable/jetbrains-mono/wght.css'
+import '@fontsource-variable/golos-text/wght.css'
+import '@fontsource-variable/unbounded/wght.css'
+import '@fontsource-variable/martian-mono/wdth.css'
 
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'

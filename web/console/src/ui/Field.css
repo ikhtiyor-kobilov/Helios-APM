@@ -14,8 +14,7 @@
 .field-inline > .field-label {
   flex: none;
   font-size: var(--text-xs);
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  letter-spacing: 0.005em;
   color: var(--fg-faint);
 }
 

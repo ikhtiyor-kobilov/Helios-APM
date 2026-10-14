@@ -1,6 +1,7 @@
 import { Suspense, useRef } from 'react'
 import { Outlet, useLocation } from 'react-router'
 
+import { AuroraField } from './AuroraField'
 import { CommandPalette } from './CommandPalette'
 import { Sidebar } from './Sidebar'
 import { Tour } from './Tour'
@@ -18,10 +19,13 @@ export function AppShell() {
 
   return (
     <div className="shell">
-      {/* A still gradient, not the WebGL corona it used to be: an animated
-          full-screen shader behind every page cost a core on a modest laptop
-          and made every chart under it stutter. */}
+      {/* The still gradient first, and the aurora over it: the gradient is
+          what is left wherever WebGL2 is not (AuroraField removes itself).
+          The aurora is budgeted — a fraction of the screen's pixels, thirty
+          frames a second, stopped in a hidden tab — because the full-screen
+          shader it replaces cost a core on a modest laptop. */}
       <div className="ambient" aria-hidden="true" />
+      <AuroraField />
       {/* First in the document, because that is the only place a skip link is
           any use. */}
       <SkipLink />
