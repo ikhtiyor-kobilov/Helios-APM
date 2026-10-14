@@ -554,7 +554,7 @@ func buildSignalCountsQuery(db string, f model.SignalFilter) (string, []any) {
 	p := signalPredicates(f)
 	sql := fmt.Sprintf(`SELECT
 	uniqCombined(trace_id)                                 AS traces,
-	countIf(span_kind = 'server')                          AS requests,
+	countIf(span_kind IN ('server', 'consumer'))           AS requests,
 	countIf(status_code = 'error')                         AS errors,
 	countIf(status_code = 'error' AND %s)                  AS timeouts,
 	uniqExact(service_name)                                AS services,

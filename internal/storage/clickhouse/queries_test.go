@@ -228,18 +228,41 @@ func TestREDStep_SnapsToTheRollupGrain(t *testing.T) {
 	}
 }
 
-func TestBuildREDQuery_DefaultsToServerSpans(t *testing.T) {
+func TestBuildREDQuery_DefaultsToEntryPointSpans(t *testing.T) {
 	sql, args := buildREDQuery("helios", model.REDFilter{Range: window, Service: "checkout"})
 	assertBindable(t, sql, args)
 
-	found := false
+	// A queue worker's throughput is the messages it consumed: with server
+	// spans alone, its latency baseline would read an empty series.
+	if !strings.Contains(sql, "span_kind IN ('server', 'consumer')") {
+		t.Errorf("a service's throughput is its inbound calls and consumed messages\n%s", sql)
+	}
 	for _, a := range args {
 		if a == "server" {
-			found = true
+			t.Errorf("no kind was asked for, yet one was bound\n%v", args)
 		}
 	}
-	if !found {
-		t.Errorf("no span kind bound; a service's throughput is its inbound calls\n%v", args)
+}
+
+func TestBuildREDQuery_AnExplicitKindIsExact(t *testing.T) {
+	sql, args := buildREDQuery("helios", model.REDFilter{Range: window, Service: "checkout", Kind: "client"})
+	assertBindable(t, sql, args)
+
+	if !strings.Contains(sql, "span_kind = ?") || strings.Contains(sql, "'consumer'") {
+		t.Errorf("an explicit kind must filter on that kind alone\n%s", sql)
+	}
+}
+
+// TestServiceListsCountConsumers: a service whose only work is consuming
+// messages (a queue worker, a scheduler's job) must be listed, or neither the
+// console nor the alert evaluator, which reads the same list, ever sees it.
+func TestServiceListsCountConsumers(t *testing.T) {
+	services, _ := buildServicesQuery("helios", model.ServiceFilter{Range: window})
+	names, _ := buildServiceNamesQuery("helios", model.TopologyFilter{Range: window})
+	for name, sql := range map[string]string{"services": services, "service names": names} {
+		if !strings.Contains(sql, "span_kind IN ('server', 'consumer')") {
+			t.Errorf("%s query leaves consumer-only services out\n%s", name, sql)
+		}
 	}
 }
 

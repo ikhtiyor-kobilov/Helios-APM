@@ -262,3 +262,12 @@ func TestBoundedLimits(t *testing.T) {
 		t.Fatal("the event limit is not bounded")
 	}
 }
+
+// A blast radius's request count is what was asked of the services in it,
+// consumed messages included, as everywhere else that counts a service's work.
+func TestSignalCountsCountConsumedMessagesAsRequests(t *testing.T) {
+	sql := mustSQL(buildSignalCountsQuery("helios", model.SignalFilter{Range: window}))
+	if !strings.Contains(sql, "countIf(span_kind IN ('server', 'consumer'))") {
+		t.Errorf("requests leave consumed messages out\n%s", sql)
+	}
+}
