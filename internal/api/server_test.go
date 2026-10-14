@@ -29,6 +29,8 @@ type fakeStore struct {
 	traceFilter       model.TraceFilter
 	redFilter         model.REDFilter
 	edgeFilter        model.EdgeREDFilter
+	tierFilter        model.TierNodesFilter
+	tiers             map[string]model.TierNodes
 	transactionFilter model.TransactionFilter
 	requestedTrace    model.TraceID
 	requestedName     string
@@ -61,6 +63,11 @@ type fakeStore struct {
 	releases      []model.Release
 
 	err error
+}
+
+func (f *fakeStore) TierNodes(_ context.Context, filter model.TierNodesFilter) (map[string]model.TierNodes, error) {
+	f.tierFilter = filter
+	return f.tiers, f.err
 }
 
 func (f *fakeStore) EdgeRED(_ context.Context, filter model.EdgeREDFilter) (model.REDSeries, error) {

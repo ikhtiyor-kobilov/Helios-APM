@@ -872,6 +872,32 @@ A scoped caller must be allowed to see `client` when one is named, and `server` 
 service they may see or not a service at all (a database, a broker). Anything
 else is a 404: an edge into a hidden service would say the service exists.
 
+### `GET /api/v1/topology/nodes` — `telemetry:read`
+
+Every service's instances — its nodes, on the flow map — by state over the
+window: the health ring drawn around each tier. Each instance is graded on its
+own error rate with the same boundaries the console grades a service with
+(1%, 5%, 20%); an instance that reported but answered nothing is `idle`.
+
+| Parameter | Meaning |
+|---|---|
+| `from`, `to`, `range`, `env` | As for `/topology`. |
+
+```json
+{
+  "range": { "from": "…", "to": "…" },
+  "services": {
+    "checkout": { "total": 3, "ok": 2, "warn": 0, "error": 0, "critical": 1, "idle": 0 }
+  }
+}
+```
+
+One read of `instances_1m` for the whole estate, so a thousand-tier map is one
+query per refresh. Scoped like the topology: a scoped caller gets only the
+services they may see. A service whose spans carry no `service.instance.id`
+has no nodes to count and is absent; the map then draws its ring as one arc in
+the tier's own health.
+
 ### `POST /api/v1/rca` — `rca:run`
 
 Why one metric moved. Takes a JSON body or a query string, so it can be asked
