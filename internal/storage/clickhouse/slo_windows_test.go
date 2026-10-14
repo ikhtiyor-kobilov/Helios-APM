@@ -14,8 +14,11 @@ func TestSLIWindowsQuery_OneScanWithABandPerWindow(t *testing.T) {
 	sql, args := buildSLIWindowsQuery("helios", SLIFilter{Service: "checkout", Kind: slo.KindLatency, LadderIndex: 2}, now, windows)
 	assertBindable(t, sql, args)
 
-	if strings.Count(sql, "FROM helios.") != 1 {
-		t.Errorf("expected one scan:\n%s", sql)
+	// One grouped read over the whole range. Since the hour tiers the range
+	// is two tables — whole hours from slo_events_1h, the ragged edge from
+	// slo_events_1m — under that one read, never one query per window.
+	if strings.Count(sql, "GROUP BY band") != 1 || strings.Count(sql, "SELECT") != 3 {
+		t.Errorf("expected one grouped read over the tiered source:\n%s", sql)
 	}
 	if !strings.Contains(sql, "multiIf(ts >= ?, 0, ts >= ?, 1, ts >= ?, 2, 3)") {
 		t.Errorf("bands are not shortest first, one per distinct window:\n%s", sql)

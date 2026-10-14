@@ -536,6 +536,7 @@ func (s *Server) routes() http.Handler {
 	s.route(mux, http.MethodGet, "/api/v1/services/{name}", auth.PermTelemetryRead, s.handleService)
 	s.route(mux, http.MethodGet, "/api/v1/topology", auth.PermTelemetryRead, s.handleTopology)
 	s.route(mux, http.MethodGet, "/api/v1/edges/red", auth.PermTelemetryRead, s.handleEdgeRED)
+	s.route(mux, http.MethodGet, "/api/v1/topology/nodes", auth.PermTelemetryRead, s.handleTierNodes)
 	s.route(mux, http.MethodGet, "/api/v1/transactions", auth.PermTelemetryRead, s.handleTransactions)
 	s.route(mux, http.MethodGet, "/api/v1/transactions/detail", auth.PermTelemetryRead, s.handleTransactionDetail)
 	s.route(mux, http.MethodGet, "/api/v1/transactions/series", auth.PermTelemetryRead, s.handleTransactionSeries)
