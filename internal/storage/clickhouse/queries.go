@@ -181,11 +181,18 @@ func boundedStep(step time.Duration) time.Duration {
 
 // --- services ---------------------------------------------------------------
 
+// entryPointKinds selects the spans that are work asked of a service: a
+// request it served or a message it consumed. The entry-point, instance and
+// release rollups count the same two kinds.
+const entryPointKinds = "span_kind IN ('server', 'consumer')"
+
 func buildServicesQuery(db string, f model.ServiceFilter) (string, []any) {
 	p := &predicates{}
-	// A service's own throughput is what was asked of it. Counting its client
-	// spans too would double every call in the system.
-	p.add("span_kind = 'server'")
+	// A service's own throughput is what was asked of it: the requests it
+	// served and the messages it consumed. Counting its client spans too would
+	// double every call in the system; leaving consumers out would leave a
+	// queue worker off the list, and so out of reach of every alert rule.
+	p.add(entryPointKinds)
 	p.add("ts >= ? AND ts < ?", f.Range.From, f.Range.To)
 	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
 	p.addScope("service_name", f.AllowedServices)
@@ -422,7 +429,7 @@ ORDER BY calls DESC`, latencyLevels, src, p.where())
 // The names never leave the process.
 func buildServiceNamesQuery(db string, f model.TopologyFilter) (string, []any) {
 	p := &predicates{}
-	p.add("span_kind = 'server'")
+	p.add(entryPointKinds)
 	p.add("ts >= ? AND ts < ?", f.Range.From, f.Range.To)
 	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
 
@@ -906,10 +913,6 @@ func (q *Queries) Trace(ctx context.Context, id model.TraceID) (model.Trace, err
 // --- RED series -------------------------------------------------------------
 
 func buildREDQuery(db string, f model.REDFilter) (string, []any) {
-	kind := f.Kind
-	if kind == "" {
-		kind = model.KindServer.String()
-	}
 	stepSeconds := int64(boundedStep(f.Step).Seconds())
 	src, srcArgs := tieredSource(db, "service_ops", f.Range, boundedStep(f.Step))
 
@@ -918,7 +921,13 @@ func buildREDQuery(db string, f model.REDFilter) (string, []any) {
 	// throughput of the whole map rather than of one node on it.
 	p.addIf(f.Service != "", "service_name = ?", f.Service)
 	p.addScope("service_name", f.AllowedServices)
-	p.add("span_kind = ?", kind)
+	// No kind asked for is the service's own work, as in the service list,
+	// which is what a latency baseline is fitted to.
+	if f.Kind == "" {
+		p.add(entryPointKinds)
+	} else {
+		p.add("span_kind = ?", f.Kind)
+	}
 	p.add("ts >= ? AND ts < ?", f.Range.From, f.Range.To)
 	p.addIf(f.Operation != "", "span_name = ?", f.Operation)
 	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)

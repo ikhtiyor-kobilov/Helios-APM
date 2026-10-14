@@ -235,7 +235,8 @@ services in no application are listed under `unassigned` rather than hidden.
 }
 ```
 
-The load and failures are summed over the services' own server spans. There is
+The load and failures are summed over the services' own server and consumer
+spans: the requests they served and the messages they consumed. There is
 no application latency: a percentile averaged across a cache and a report
 describes neither, and the transactions carry real ones. The verdict is the
 worse of the application's worst business transaction — a transaction belongs
