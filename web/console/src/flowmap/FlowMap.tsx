@@ -1,51 +1,72 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-import type { Topology, TopologyEdge } from '../lib/api'
+import type { TierNodes, Topology, TopologyEdge } from '../lib/api'
 import { HEALTH_VAR } from '../lib/health'
-import { formatCount, formatDurationNs, formatPercent } from '../lib/format'
-import { identify } from '../map/technology'
-import { TechBadge } from '../map/TechBadge'
 import { useI18n, useT } from '../i18n/I18nProvider'
 import type { ClusterGroup } from './cluster'
 import { GLStage } from './GLStage'
-import { NODE_H, NODE_W, edgeKey, layoutTopology } from './layout'
+import { EdgeLabel, HoverCard, NodeLabel, edgeLabelSize } from './labels'
+import { placeEdgeLabels } from './placement'
+import type { EdgeLabels, NodeMark, View } from './labels'
+import { CENTER_Y, NODE_W, centerOf, edgeKey, layoutTopology, radiusOf } from './layout'
 import type { PlacedEdge, PlacedNode } from './layout'
-import { edgeHealth, edgeText, edgeWidth, nodeHealth, shortName } from './text'
+import { edgeHealth, edgeWidth, isAsync, nodeHealth, ringOf } from './text'
 import './flowmap.css'
 
+export type { EdgeLabels, NodeMark } from './labels'
+/** A tier's nodes by state: the ring drawn around it. */
+export type TierRing = TierNodes
+
 /*
- * The flow map: services and what they call, left to right, as cards.
+ * The flow map: a classic APM's application flow map, drawn for an estate of any
+ * size.
  *
- * Laid out once per shape (layout.ts), so every card stays where it was on a
- * refresh: every card says what it is, how much it is asked, how often it
- * fails and how long it takes — the classic APM flow map, readable at a
- * glance. Where WebGL is available it is painted on the GPU (GLStage) with
- * the requests themselves moving along the lines, which is what lets a
+ * Tiers are circles ringed by the health of their nodes, backends are smaller
+ * discs drawn as what they are (a database, a queue, a cache), and every line
+ * says how many calls a minute it carries and how long they take. Laid out
+ * once per shape (layout.ts), left to right in the direction requests travel,
+ * so every tier stays where it was on a refresh and the eye learns the map.
+ *
+ * Where WebGL is available it is painted on the GPU (GLStage) with the
+ * requests themselves moving along the lines, which is what lets a
  * thousand-node estate stay smooth; elsewhere — no WebGL, a lost GPU, the
  * tests — the same layout is painted as SVG, so the map never draws nothing.
+ * The words on it are DOM in both cases (labels.tsx), so the two can never
+ * disagree about a number.
  *
- * Interaction is what an operator does with a map: point at a node to light
- * its neighbours, click to select it (the page's side panel follows) or to
- * open a group, drag to pan, wheel or the buttons to zoom, and "fit" to see
- * all of it.
+ * Interaction is what an operator does with a map: point at a tier for its
+ * popup and to light its neighbours, click to select it (the page's side
+ * panel follows) or to open a group, drag to pan, wheel or the buttons to
+ * zoom, "fit" to see all of it, and full screen for the wall.
  */
 
-export interface NodeMark {
-  severity: 'critical' | 'warning' | 'info' | null
-  deployed: boolean
-}
-
 const MAX_SCALE = 2.5
-const READABLE_SCALE = 0.68
-/** How far out each painter may zoom. The WebGL map draws a card too small to
- *  read as a coloured shape with its name beside it (GLStage), so it can show
- *  a whole estate at once; the SVG map has no such level of detail and stops
- *  where its cards stop being readable. */
+const READABLE_SCALE = 0.62
+/** How far out each painter may zoom. The WebGL map draws a tier too small to
+ *  read as a coloured disc with its name beside it, so it can show a whole
+ *  estate at once; the SVG map stops where its labels stop being readable. */
 const MIN_SCALE = { gl: 0.06, svg: 0.25 } as const
 const FIT_FLOOR = { gl: 0.1, svg: READABLE_SCALE } as const
 
+const LABELS_KEY = 'helios.map.labels'
+/** The hover card's width, as flowmap.css sets it. */
+const HOVER_W = 244
+
 function canUseWebGL(): boolean {
   return typeof window !== 'undefined' && 'WebGL2RenderingContext' in window
+}
+
+function storedLabels(): EdgeLabels {
+  try {
+    const raw = window.localStorage.getItem(LABELS_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<EdgeLabels>
+      return { calls: parsed.calls !== false, time: parsed.time !== false, errors: parsed.errors !== false }
+    }
+  } catch {
+    // A private window, or storage switched off: the default is fine.
+  }
+  return { calls: true, time: true, errors: true }
 }
 
 export function FlowMap({
@@ -59,6 +80,8 @@ export function FlowMap({
   onOpenGroup,
   selectedEdge,
   onSelectEdge,
+  tiers,
+  fitHeight = false,
 }: {
   topology: Pick<Topology, 'nodes' | 'edges'>
   selected: string | null
@@ -75,18 +98,34 @@ export function FlowMap({
   selectedEdge?: string | null
   /** Given, lines between two real nodes can be picked. */
   onSelectEdge?: (edge: TopologyEdge | null) => void
+  /** Each tier's nodes by state, for its ring. */
+  tiers?: Map<string, TierRing>
+  /** Shrink to the drawing when it is shorter than `height`, so a small
+   *  estate is not a band of empty field above and below it. */
+  fitHeight?: boolean
 }) {
   const t = useT()
   const box = useRef<HTMLDivElement>(null)
   const [hover, setHover] = useState<string | null>(null)
-  const [view, setView] = useState({ x: 0, y: 0, k: 1 })
+  const [view, setView] = useState<View>({ x: 0, y: 0, k: 1 })
   const drag = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null)
   const [painter, setPainter] = useState<'gl' | 'svg'>(() => (canUseWebGL() ? 'gl' : 'svg'))
   const [size, setSize] = useState({ width: 0, height })
+  const [labels, setLabelsState] = useState<EdgeLabels>(storedLabels)
+  const [menu, setMenu] = useState<'show' | 'legend' | null>(null)
+  const [full, setFull] = useState(false)
+
+  const setLabels = (next: EdgeLabels) => {
+    setLabelsState(next)
+    try {
+      window.localStorage.setItem(LABELS_KEY, JSON.stringify(next))
+    } catch {
+      // Not remembered, still applied.
+    }
+  }
 
   // Measured before the first paint, and again whenever the stage changes
-  // size (the side panel opening, the wide toggle). An element with no
-  // layout reads 0, as fit() assumes, so the same fallback applies.
+  // size (the side panel opening, the wide toggle, full screen).
   useLayoutEffect(() => {
     const el = box.current
     if (!el) return
@@ -97,6 +136,19 @@ export function FlowMap({
     observer.observe(el)
     return () => observer.disconnect()
   }, [height])
+
+  // Full screen follows the browser's own state, so Esc leaves it cleanly.
+  useEffect(() => {
+    const onChange = () => setFull(document.fullscreenElement === box.current)
+    document.addEventListener('fullscreenchange', onChange)
+    return () => document.removeEventListener('fullscreenchange', onChange)
+  }, [])
+  const toggleFull = () => {
+    const el = box.current
+    if (!el) return
+    if (document.fullscreenElement) void document.exitFullscreen?.()
+    else void el.requestFullscreen?.()
+  }
 
   // The wheel handler is attached once; it reads the floor through a ref.
   const minScale = useRef<number>(MIN_SCALE[painter])
@@ -118,7 +170,7 @@ export function FlowMap({
   }
 
   // The layout depends on the shape only; a refresh with new numbers keeps
-  // every card where it was.
+  // every tier where it was.
   const shape = useMemo(
     () =>
       `${topology.nodes.map((n) => n.name).sort().join(',')}|${topology.edges
@@ -132,7 +184,6 @@ export function FlowMap({
   // Fresh numbers onto the stable positions.
   const layout = useMemo(() => {
     const byName = new Map(topology.nodes.map((n) => [n.name, n]))
-    const edgeKey = (c: string, s: string) => `${c}>${s}`
     const byEdge = new Map(topology.edges.map((e) => [edgeKey(e.client, e.server), e]))
     return {
       ...skeleton,
@@ -141,23 +192,29 @@ export function FlowMap({
     }
   }, [skeleton, topology])
 
+  // The height the drawing needs at the zoom its width allows, with room for
+  // the toolbar: a small estate gets a short map, a big one the full height.
+  const stageHeight = fitHeight
+    ? Math.round(Math.min(height, Math.max(360, layout.height * Math.min(1.15, ((size.width || 900) - 48) / layout.width) + 110)))
+    : height
+
   const fit = useCallback(() => {
     const el = box.current
     if (!el) return
     const width = el.clientWidth || 900
-    const tall = el.clientHeight || height
-    const fits = Math.min(1.15, (width - 32) / layout.width, (tall - 32) / layout.height)
-    // Below about two-thirds the cards stop being readable, which defeats a
-    // map whose point is that every card can be read. A graph too wide for
+    const tall = el.clientHeight || stageHeight
+    const fits = Math.min(1.15, (width - 48) / layout.width, (tall - 72) / layout.height)
+    // Below about two-thirds the labels stop being readable, which defeats a
+    // map whose point is that every tier can be read. A graph too wide for
     // that is shown readable from its front doors, and the rest is a drag
     // away.
     const floor = FIT_FLOOR[painter]
     const k = Math.max(floor, fits)
     const x = fits >= floor ? (width - layout.width * k) / 2 : 16
-    setView({ k, x, y: Math.max(16, (tall - layout.height * k) / 2) })
-  }, [layout.width, layout.height, height, painter])
+    setView({ k, x, y: Math.max(52, (tall - layout.height * k) / 2 + 20) })
+  }, [layout.width, layout.height, stageHeight, painter])
 
-  useLayoutEffect(fit, [shape]) // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(fit, [shape, full, stageHeight]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Wheel zoom is attached by hand: React's onWheel is passive, and a map
   // that scrolls the page while it zooms is a map nobody can use.
@@ -207,13 +264,10 @@ export function FlowMap({
     return near
   }, [focus, hover, selectedEdge, highlight, topology.edges])
 
-  const maxCalls = layout.edges.reduce((max, p) => Math.max(max, p.edge.calls), 1)
-  // Labels on every line only for a small map: on a big one they pile up
-  // between the columns, and the lit neighbourhood shows its own anyway.
-  const showAllLabels = layout.edges.length <= 8
+  const hovered = hover && !groups?.has(hover) ? layout.nodes.find((p) => p.node.name === hover) : undefined
 
   return (
-    <div className="flowmap" ref={box} style={{ height }}>
+    <div className={full ? 'flowmap is-full' : 'flowmap'} ref={box} style={{ height: full ? undefined : stageHeight }}>
       {painter === 'gl' ? (
         <GLStage
           layout={layout}
@@ -226,6 +280,8 @@ export function FlowMap({
           setHover={setHover}
           marks={marks}
           groups={groups}
+          tiers={tiers}
+          labels={labels}
           onActivate={activate}
           onPickEdge={pickEdge}
           selectedEdge={selectedEdge ?? null}
@@ -236,10 +292,183 @@ export function FlowMap({
           onFail={() => setPainter('svg')}
         />
       ) : (
+        <SVGStage
+          layout={layout}
+          view={view}
+          setView={setView}
+          drag={drag}
+          lit={lit}
+          selected={selected}
+          selectedEdge={selectedEdge ?? null}
+          marks={marks}
+          groups={groups}
+          tiers={tiers}
+          labels={labels}
+          onActivate={activate}
+          onPickEdge={pickEdge}
+          onHover={setHover}
+          onClear={() => onSelect(null)}
+        />
+      )}
+
+      {hovered &&
+        (() => {
+          // Beside the tier, on whichever side has room for the card.
+          const cx = view.x + (hovered.x + NODE_W / 2) * view.k
+          const reach = (radiusOf(hovered.node) + 14) * view.k
+          const flip = cx + reach + HOVER_W + 12 > size.width
+          return (
+            <HoverCard
+              node={hovered.node}
+              tier={tiers?.get(hovered.node.name)}
+              x={flip ? cx - reach - HOVER_W : cx + reach}
+              y={view.y + (hovered.y + CENTER_Y) * view.k - 40}
+            />
+          )
+        })()}
+
+      <div className="flowmap-bar" role="toolbar" aria-label={t('map.toolbar')}>
+        <div className="flowmap-bar-group">
+          <button type="button" onClick={() => zoomBy(1.25)} aria-label={t('map.zoomIn')} title={t('map.zoomIn')}>
+            +
+          </button>
+          <button type="button" onClick={() => zoomBy(0.8)} aria-label={t('map.zoomOut')} title={t('map.zoomOut')}>
+            −
+          </button>
+          <button type="button" onClick={fit} aria-label={t('map.fit')} title={t('map.fit')}>
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" />
+            </svg>
+          </button>
+        </div>
+        <div className="flowmap-bar-group">
+          <button
+            type="button"
+            className="flowmap-bar-text"
+            aria-expanded={menu === 'show'}
+            onClick={() => setMenu(menu === 'show' ? null : 'show')}
+          >
+            {t('map.show.label')}
+          </button>
+          <button
+            type="button"
+            className="flowmap-bar-text"
+            aria-expanded={menu === 'legend'}
+            onClick={() => setMenu(menu === 'legend' ? null : 'legend')}
+          >
+            {t('map.legend')}
+          </button>
+          <button type="button" onClick={toggleFull} aria-label={full ? t('map.fullscreen.exit') : t('map.fullscreen')} title={full ? t('map.fullscreen.exit') : t('map.fullscreen')}>
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              {full ? <path d="M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4" /> : <path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4M5.5 5.5l5 5M10.5 5.5l-5 5" />}
+            </svg>
+          </button>
+        </div>
+        {menu === 'show' && (
+          <div className="flowmap-menu" role="group" aria-label={t('map.show.label')}>
+            {(['calls', 'time', 'errors'] as const).map((key) => (
+              <label key={key}>
+                <input type="checkbox" checked={labels[key]} onChange={(event) => setLabels({ ...labels, [key]: event.target.checked })} />
+                {t(`map.show.${key}`)}
+              </label>
+            ))}
+          </div>
+        )}
+        {menu === 'legend' && <Legend />}
+      </div>
+    </div>
+  )
+}
+
+function Legend() {
+  const t = useT()
+  return (
+    <div className="flowmap-menu flowmap-legend" aria-label={t('map.legend')}>
+      <p>{t('map.legend.ring')}</p>
+      <ul>
+        {(['ok', 'warn', 'error', 'critical', 'idle'] as const).map((h) => (
+          <li key={h}>
+            <i style={{ background: HEALTH_VAR[h] }} />
+            {t(`health.${h}`)}
+          </li>
+        ))}
+      </ul>
+      <p>{t('map.legend.lines')}</p>
+      <ul>
+        <li>
+          <svg viewBox="0 0 28 8" aria-hidden="true">
+            <path d="M1 4h24" />
+          </svg>
+          {t('map.legend.sync')}
+        </li>
+        <li>
+          <svg viewBox="0 0 28 8" aria-hidden="true">
+            <path d="M1 4h24" strokeDasharray="4 3" />
+          </svg>
+          {t('map.legend.async')}
+        </li>
+        <li>
+          <span className="flowmap-legend-dot" />
+          {t('map.legend.flow')}
+        </li>
+      </ul>
+    </div>
+  )
+}
+
+/* --- the SVG painter --------------------------------------------------------
+   The same map with no GPU: the circles, rings and lines as SVG, the words
+   from labels.tsx exactly as the WebGL map draws them. */
+
+function SVGStage({
+  layout,
+  view,
+  setView,
+  drag,
+  lit,
+  selected,
+  selectedEdge,
+  marks,
+  groups,
+  tiers,
+  labels,
+  onActivate,
+  onPickEdge,
+  onHover,
+  onClear,
+}: {
+  layout: { nodes: PlacedNode[]; edges: PlacedEdge[] }
+  view: View
+  setView: (update: (v: View) => View) => void
+  drag: React.MutableRefObject<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>
+  lit: Set<string> | null
+  selected: string | null
+  selectedEdge: string | null
+  marks?: Map<string, NodeMark>
+  groups?: Map<string, ClusterGroup>
+  tiers?: Map<string, TierRing>
+  labels: EdgeLabels
+  onActivate: (name: string) => void
+  onPickEdge?: (edge: TopologyEdge) => boolean
+  onHover: (name: string | null) => void
+  onClear: () => void
+}) {
+  const t = useT()
+  const maxCalls = layout.edges.reduce((max, p) => Math.max(max, p.edge.calls), 1)
+  const readable = view.k >= 0.5
+  const showEdgeLabels = readable && (labels.calls || labels.time || labels.errors)
+  const crowded = layout.edges.length > 48
+  const labelledEdges = showEdgeLabels
+    ? layout.edges.filter((p) => p.edge.calls > 0 && (!crowded || (lit !== null && lit.has(p.edge.client) && lit.has(p.edge.server))))
+    : []
+  const unit = t('map.unit.callsMin')
+  const spots = placeEdgeLabels(labelledEdges, layout.nodes, view, (edge) => edgeLabelSize(edge, labels, unit))
+
+  return (
+    <div className="flowsvg">
       <svg
         className="flowmap-svg"
-        role="group"
-        aria-label={t('map.aria')}
+        aria-hidden="true"
         onPointerDown={(event) => {
           if (event.button !== 0) return
           drag.current = { x: event.clientX, y: event.clientY, vx: view.x, vy: view.y, moved: false }
@@ -257,7 +486,7 @@ export function FlowMap({
           const d = drag.current
           drag.current = null
           // A click on the empty canvas clears the selection; a drag does not.
-          if (d && !d.moved && event.target === event.currentTarget) onSelect(null)
+          if (d && !d.moved && event.target === event.currentTarget) onClear()
         }}
         onPointerLeave={() => {
           drag.current = null
@@ -265,229 +494,175 @@ export function FlowMap({
       >
         <defs>
           {(['ok', 'warn', 'error', 'critical', 'idle'] as const).map((h) => (
-            <marker
-              key={h}
-              id={`flow-arrow-${h}`}
-              viewBox="0 0 10 10"
-              refX="9"
-              refY="5"
-              markerWidth="7"
-              markerHeight="7"
-              orient="auto-start-reverse"
-            >
-              <path d="M0,1 L9,5 L0,9 z" fill={h === 'ok' || h === 'idle' ? 'var(--fg-faint)' : HEALTH_VAR[h]} />
+            <marker key={h} id={`flow-arrow-${h}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,1 L9,5 L0,9 z" fill={h === 'ok' || h === 'idle' ? 'var(--flow-edge)' : HEALTH_VAR[h]} />
             </marker>
           ))}
         </defs>
         <g transform={`translate(${view.x},${view.y}) scale(${view.k})`}>
-          {layout.edges.map((placed) => (
-            <Edge
-              key={`${placed.edge.client}>${placed.edge.server}`}
-              placed={placed}
-              picked={selectedEdge === edgeKey(placed.edge.client, placed.edge.server)}
-              onPick={pickEdge}
-              maxCalls={maxCalls}
-              dim={lit !== null && !(lit.has(placed.edge.client) && lit.has(placed.edge.server))}
-              label={showAllLabels || (lit !== null && lit.has(placed.edge.client) && lit.has(placed.edge.server))}
-            />
-          ))}
+          {layout.edges.map((placed) => {
+            const { edge } = placed
+            const health = edgeHealth(edge)
+            const picked = selectedEdge === edgeKey(edge.client, edge.server)
+            const width = edgeWidth(edge, maxCalls)
+            const dim = lit !== null && !(lit.has(edge.client) && lit.has(edge.server))
+            return (
+              <g
+                key={`${edge.client}>${edge.server}`}
+                className={['flow-edge', dim ? 'is-dim' : '', picked ? 'is-picked' : '', onPickEdge ? 'is-pickable' : ''].filter(Boolean).join(' ')}
+              >
+                <path
+                  d={placed.path}
+                  fill="none"
+                  stroke={health === 'ok' || health === 'idle' ? 'var(--flow-edge)' : HEALTH_VAR[health]}
+                  strokeWidth={picked ? width + 2 : width}
+                  strokeDasharray={isAsync(edge) ? '6 5' : undefined}
+                  markerEnd={`url(#flow-arrow-${health})`}
+                />
+                {onPickEdge && (
+                  // A wide invisible stroke to aim at: a two-pixel line is not a target.
+                  <path
+                    className="flow-edge-hit"
+                    d={placed.path}
+                    fill="none"
+                    stroke="transparent"
+                    strokeWidth={14}
+                    onPointerUp={(event) => {
+                      event.stopPropagation()
+                      onPickEdge(edge)
+                    }}
+                  />
+                )}
+              </g>
+            )
+          })}
           {layout.nodes.map((placed) => (
-            <Node
+            <SVGNode
               key={placed.node.name}
               placed={placed}
+              tier={tiers?.get(placed.node.name)}
+              stack={groups?.has(placed.node.name) ?? false}
               selected={placed.node.name === selected}
               dim={lit !== null && !lit.has(placed.node.name)}
-              mark={marks?.get(placed.node.name)}
-              group={groups?.get(placed.node.name)}
-              // A pan that started on a card is a pan, not a click on it.
+              onHover={onHover}
               onSelect={(name) => {
-                if (!drag.current?.moved) activate(name)
+                if (!drag.current?.moved) onActivate(name)
               }}
-              onHover={setHover}
             />
           ))}
         </g>
       </svg>
-      )}
-
-      <div className="flowmap-zoom">
-        <button type="button" onClick={() => zoomBy(1.25)} aria-label={t('map.zoomIn')} title={t('map.zoomIn')}>
-          +
-        </button>
-        <button type="button" onClick={() => zoomBy(0.8)} aria-label={t('map.zoomOut')} title={t('map.zoomOut')}>
-          −
-        </button>
-        <button type="button" onClick={fit} aria-label={t('map.fit')} title={t('map.fit')}>
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" />
-          </svg>
-        </button>
-      </div>
-
-      <ul className="flowmap-legend" aria-label={t('map.legend')}>
-        {(['ok', 'warn', 'error', 'idle'] as const).map((h) => (
-          <li key={h}>
-            <i style={{ background: HEALTH_VAR[h] }} />
-            {t(`health.${h}`)}
-          </li>
+      <div className="flowgl-labels" role="group" aria-label={t('map.aria')}>
+        {labelledEdges.map((p) => (
+          <EdgeLabel
+            key={`${p.edge.client}>${p.edge.server}`}
+            edge={p.edge}
+            show={labels}
+            dim={lit !== null && !(lit.has(p.edge.client) && lit.has(p.edge.server))}
+            x={spots.get(p)?.x ?? view.x + p.mid.x * view.k}
+            y={spots.get(p)?.y ?? view.y + p.mid.y * view.k}
+          />
         ))}
-      </ul>
+        {layout.nodes.map((p) => (
+          <NodeLabel
+            key={p.node.name}
+            placed={p}
+            view={view}
+            compact={!readable}
+            group={groups?.get(p.node.name)}
+            tier={tiers?.get(p.node.name)}
+            mark={marks?.get(p.node.name)}
+            dim={lit !== null && !lit.has(p.node.name)}
+            selected={p.node.name === selected}
+            onActivate={onActivate}
+          />
+        ))}
+      </div>
     </div>
   )
 }
 
-function Edge({
+/** One tier as SVG: the disc, and the ring as arcs drawn with a dash pattern
+ *  each, clockwise from twelve o'clock like the WebGL ring. */
+function SVGNode({
   placed,
-  maxCalls,
-  dim,
-  label,
-  picked,
-  onPick,
-}: {
-  placed: PlacedEdge
-  maxCalls: number
-  dim: boolean
-  label: boolean
-  picked: boolean
-  onPick?: (edge: TopologyEdge) => boolean
-}) {
-  const { edge } = placed
-  const health = edgeHealth(edge)
-  const width = edgeWidth(edge, maxCalls)
-  const stroke = health === 'ok' || health === 'idle' ? 'var(--flow-edge)' : HEALTH_VAR[health]
-  const text = edgeText(edge)
-  const textWidth = text.length * 6.1 + 14
-
-  return (
-    <g className={['flow-edge', dim ? 'is-dim' : '', picked ? 'is-picked' : '', onPick ? 'is-pickable' : ''].filter(Boolean).join(' ')}>
-      <path d={placed.path} fill="none" stroke={stroke} strokeWidth={picked ? width + 2 : width} markerEnd={`url(#flow-arrow-${health})`} />
-      {onPick && (
-        // A wide invisible stroke to aim at: a two-pixel line is not a target.
-        <path
-          className="flow-edge-hit"
-          d={placed.path}
-          fill="none"
-          stroke="transparent"
-          strokeWidth={14}
-          onPointerUp={(event) => {
-            event.stopPropagation()
-            onPick(edge)
-          }}
-        />
-      )}
-      {label && edge.calls > 0 && (
-        <g transform={`translate(${placed.mid.x - textWidth / 2},${placed.mid.y - 9})`} className="flow-edge-label">
-          <rect width={textWidth} height={18} rx={9} />
-          <text x={textWidth / 2} y={12.5} textAnchor="middle" className={health === 'error' || health === 'critical' ? 'is-bad' : undefined}>
-            {text}
-          </text>
-        </g>
-      )}
-      <title>{`${edge.client} → ${edge.server}\n${text}`}</title>
-    </g>
-  )
-}
-
-function Node({
-  placed,
+  tier,
+  stack,
   selected,
   dim,
-  mark,
-  group,
-  onSelect,
   onHover,
+  onSelect,
 }: {
   placed: PlacedNode
+  tier?: TierRing
+  stack: boolean
   selected: boolean
   dim: boolean
-  mark?: NodeMark
-  group?: ClusterGroup
-  onSelect: (name: string) => void
   onHover: (name: string | null) => void
+  onSelect: (name: string) => void
 }) {
-  const { t, tn } = useI18n()
-  const { node, x, y } = placed
+  const { t } = useI18n()
+  const { node } = placed
+  const { x, y } = centerOf(placed)
+  const r = radiusOf(node)
   const health = nodeHealth(node)
-  const tech = identify(node)
   const backend = node.kind !== 'service'
-  const name = group ? `${shortName(group.label, 14)} · ${tn('map.group.count', group.members.length)}` : shortName(node.name)
-  const perMin = node.calls_per_sec * 60
-  const classes = ['flow-node', selected ? 'is-selected' : '', dim ? 'is-dim' : '', backend ? 'is-backend' : '', group ? 'is-group' : '']
-    .filter(Boolean)
-    .join(' ')
+  const ring = backend ? null : ringOf(tier)
+  const width = Math.max(4, r * 0.2)
+  const mid = r - width / 2
+  const circumference = 2 * Math.PI * mid
+  const segments: { colour: string; from: number; share: number }[] = []
+  if (ring) {
+    let from = 0
+    const colours = [HEALTH_VAR.ok, HEALTH_VAR.warn, HEALTH_VAR.error, HEALTH_VAR.critical]
+    ring.forEach((share, i) => {
+      if (share > 0) segments.push({ colour: colours[i]!, from, share })
+      from += share
+    })
+    if (from < 0.999) segments.push({ colour: 'var(--flow-ring-idle)', from, share: 1 - from })
+  }
 
   return (
     <g
-      className={classes}
-      transform={`translate(${x},${y})`}
-      tabIndex={0}
-      role="button"
-      aria-pressed={selected}
-      aria-label={
-        group
-          ? `${t('map.group.aria', { name: group.label, count: group.members.length })}: ${t(`health.${health}`)}`
-          : `${node.name}: ${t(`health.${health}`)}`
-      }
+      className={['flow-node', selected ? 'is-selected' : '', dim ? 'is-dim' : '', backend ? 'is-backend' : ''].filter(Boolean).join(' ')}
       onPointerEnter={() => onHover(node.name)}
       onPointerLeave={() => onHover(null)}
       onPointerUp={(event) => {
         event.stopPropagation()
         onSelect(node.name)
       }}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault()
-          onSelect(node.name)
-        }
-      }}
       style={{ ['--health' as string]: HEALTH_VAR[health] }}
     >
-      {group && (
-        // A closed group is a pile of the cards in it.
+      {stack && (
         <>
-          <rect className="flow-node-stack" x={8} y={8} width={NODE_W} height={NODE_H} rx={backend ? 18 : 12} />
-          <rect className="flow-node-stack" x={4} y={4} width={NODE_W} height={NODE_H} rx={backend ? 18 : 12} />
+          <circle className="flow-node-stack" cx={x + 9} cy={y + 5.4} r={r} />
+          <circle className="flow-node-stack" cx={x + 4.5} cy={y + 2.7} r={r} />
         </>
       )}
-      <rect className="flow-node-card" width={NODE_W} height={NODE_H} rx={backend ? 18 : 12} />
-      <rect className="flow-node-stripe" x={0} y={10} width={3} height={NODE_H - 20} rx={1.5} />
-      <g transform="translate(14,16)">
-        <circle className="flow-node-icon-ring" cx={16} cy={16} r={16} />
-        <g transform="translate(5,5)">
-          <TechBadge tech={tech} size={22} />
+      {selected && <circle className="flow-node-select" cx={x} cy={y} r={r + 4.5} />}
+      <circle className="flow-node-disc" cx={x} cy={y} r={r} />
+      {backend ? (
+        <circle className="flow-node-rim" cx={x} cy={y} r={r - 1.2} />
+      ) : segments.length > 0 ? (
+        <g transform={`rotate(-90 ${x} ${y})`}>
+          {segments.map((s) => (
+            <circle
+              key={s.from}
+              cx={x}
+              cy={y}
+              r={mid}
+              fill="none"
+              stroke={s.colour}
+              strokeWidth={width}
+              strokeDasharray={`${Math.max(0, s.share * circumference - 1.2)} ${circumference}`}
+              strokeDashoffset={-s.from * circumference}
+            />
+          ))}
         </g>
-      </g>
-      <text className="flow-node-name" x={56} y={27}>
-        {name}
-      </text>
-      <text className="flow-node-stats" x={56} y={46}>
-        {node.calls > 0 ? (
-          <>
-            <tspan>{formatCount(perMin)}/min</tspan>
-            <tspan className={node.error_rate > 0 ? 'is-bad' : undefined}>{` · ${formatPercent(node.error_rate)}`}</tspan>
-            <tspan>{` · ${formatDurationNs(node.latency.p95_ns)}`}</tspan>
-          </>
-        ) : (
-          t('map.node.quiet')
-        )}
-      </text>
-      {mark?.severity && (
-        <g transform={`translate(${NODE_W - 14},-6)`} className={`flow-node-alert flow-node-alert-${mark.severity}`}>
-          <circle r={9} cx={0} cy={6} />
-          <text x={0} y={10} textAnchor="middle">
-            !
-          </text>
-          <title>{t('map.node.alerting')}</title>
-        </g>
+      ) : (
+        <circle cx={x} cy={y} r={mid} fill="none" stroke={HEALTH_VAR[health]} strokeWidth={width} />
       )}
-      {mark?.deployed && (
-        <g transform={`translate(${NODE_W - (mark.severity ? 36 : 14)},-6)`} className="flow-node-deploy">
-          <circle r={9} cx={0} cy={6} />
-          <path d="M-3.5,8 L0,2 L3.5,8 z" />
-          <title>{t('map.node.deployed')}</title>
-        </g>
-      )}
-      <title>{node.name}</title>
+      <title>{`${node.name}: ${t(`health.${health}`)}`}</title>
     </g>
   )
 }

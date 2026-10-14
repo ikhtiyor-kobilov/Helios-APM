@@ -93,6 +93,22 @@ export interface TopologyEdge extends RED {
   previous?: RED
 }
 
+/** How many of a service's instances — its nodes — are in each state over the
+ *  window (GET /topology/nodes). The ring around a tier on the map. */
+export interface TierNodes {
+  total: number
+  ok: number
+  warn: number
+  error: number
+  critical: number
+  idle: number
+}
+
+export interface TierNodesResponse {
+  range: TimeRangeJSON
+  services: Record<string, TierNodes>
+}
+
 export interface Topology {
   range: TimeRangeJSON
   nodes: TopologyNode[]

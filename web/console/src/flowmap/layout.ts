@@ -20,11 +20,33 @@ import type { Topology, TopologyEdge, TopologyNode } from '../lib/api'
  * Pure, so it is tested without a DOM and the component only paints.
  */
 
-export const NODE_W = 184
-export const NODE_H = 64
-const COL_GAP = 76
-const ROW_GAP = 22
-const PAD = 24
+/*
+ * Each node owns a slot: the tier's circle at the top, centred, and its name
+ * and node count under it — the classic APM flow map's anatomy. The slot is
+ * what is laid out and hit-tested; the circle is what lines attach to.
+ */
+export const NODE_W = 144
+export const NODE_H = 112
+/** The circle's centre, from the slot's top edge. */
+export const CENTER_Y = 38
+/** A tier is drawn larger than a backend: it is the thing with nodes, a
+ *  health ring and code of its own. */
+const TIER_R = 27
+const BACKEND_R = 21
+/** The columns are wide apart because a line between two of them carries a
+ *  two-line label (calls a minute over response time), as on a classic APM. */
+export const COL_GAP = 112
+const ROW_GAP = 14
+const PAD = 28
+
+export function radiusOf(node: Pick<TopologyNode, 'kind'>): number {
+  return node.kind === 'service' ? TIER_R : BACKEND_R
+}
+
+/** The circle's centre in layout coordinates. */
+export function centerOf(p: Pick<PlacedNode, 'x' | 'y'>): { x: number; y: number } {
+  return { x: p.x + NODE_W / 2, y: p.y + CENTER_Y }
+}
 
 export interface PlacedNode {
   node: TopologyNode
@@ -174,39 +196,50 @@ export function layoutTopology(topology: Pick<Topology, 'nodes' | 'edges'>): Flo
     })
   })
 
-  let lowest = PAD + span
+  // Forward lines run circle to circle, leaving and arriving level so that a
+  // column of them fans rather than crosses. Lines back to an earlier column
+  // arc over the top of the slots — under them are the names.
+  let highest = PAD
   const placedEdges: PlacedEdge[] = edges.map((edge) => {
     const from = placed.get(edge.client)!
     const to = placed.get(edge.server)!
+    const a = centerOf(from)
+    const b = centerOf(to)
+    const r1 = radiusOf(from.node)
+    // The arrowhead's tip stops two pixels short of the circle it points at.
+    const r2 = radiusOf(to.node) + 2
     const back = to.layer <= from.layer
     if (!back) {
-      const x1 = from.x + NODE_W
-      const y1 = from.y + NODE_H / 2
-      const x2 = to.x
-      const y2 = to.y + NODE_H / 2
-      const bend = Math.max(40, (x2 - x1) / 2)
-      return {
-        edge, from, to, back,
-        path: `M${x1},${y1} C${x1 + bend},${y1} ${x2 - bend},${y2} ${x2},${y2}`,
-        curve: [x1, y1, x1 + bend, y1, x2 - bend, y2, x2, y2],
-        mid: { x: (x1 + x2) / 2, y: (y1 + y2) / 2 },
-      }
+      const x1 = a.x + r1
+      const y1 = a.y
+      const x2 = b.x - r2
+      const y2 = b.y
+      const bend = Math.max(36, (x2 - x1) * 0.42)
+      const curve: Curve = [x1, y1, x1 + bend, y1, x2 - bend, y2, x2, y2]
+      return { edge, from, to, back, path: pathOf(curve), curve, mid: midOf(curve) }
     }
-    // Under the boxes: out of the bottom of the caller, round, and into the
-    // bottom of the callee.
-    const x1 = from.x + NODE_W / 2
-    const y1 = from.y + NODE_H
-    const x2 = to.x + NODE_W / 2
-    const y2 = to.y + NODE_H
-    const dip = Math.max(y1, y2) + 36 + Math.abs(x2 - x1) * 0.08
-    lowest = Math.max(lowest, dip)
-    return {
-      edge, from, to, back,
-      path: `M${x1},${y1} C${x1},${dip} ${x2},${dip} ${x2},${y2}`,
-      curve: [x1, y1, x1, dip, x2, dip, x2, y2],
-      mid: { x: (x1 + x2) / 2, y: dip - 6 },
-    }
+    const x1 = a.x
+    const y1 = a.y - r1
+    const x2 = b.x
+    const y2 = b.y - r2
+    const crest = Math.min(y1, y2) - 34 - Math.abs(x2 - x1) * 0.07
+    highest = Math.min(highest, crest - 14)
+    const curve: Curve = [x1, y1, x1, crest, x2, crest, x2, y2]
+    return { edge, from, to, back, path: pathOf(curve), curve, mid: midOf(curve) }
   })
+
+  // An arc over the top row would leave the drawing: move everything down by
+  // as much as it rose.
+  const lift = Math.max(0, PAD - highest)
+  if (lift > 0) {
+    for (const p of placed.values()) p.y += lift
+    for (const e of placedEdges) {
+      for (let i = 1; i < 8; i += 2) e.curve[i]! += lift
+      e.path = pathOf(e.curve)
+      e.mid = { x: e.mid.x, y: e.mid.y + lift }
+    }
+  }
+  const lowest = PAD + span + lift
 
   return {
     nodes: [...placed.values()],
@@ -219,6 +252,18 @@ export function layoutTopology(topology: Pick<Topology, 'nodes' | 'edges'>): Flo
 /** The nodes and edges one set of services touches: those services, and
  *  everything they call or are called by directly. An application's map is
  *  its own tiers plus the databases and neighbours they talk to. */
+function pathOf(c: Curve): string {
+  return `M${c[0]},${c[1]} C${c[2]},${c[3]} ${c[4]},${c[5]} ${c[6]},${c[7]}`
+}
+
+/** The curve at t = ½: where a line's label sits. */
+function midOf(c: Curve): { x: number; y: number } {
+  return {
+    x: 0.125 * c[0] + 0.375 * c[2] + 0.375 * c[4] + 0.125 * c[6],
+    y: 0.125 * c[1] + 0.375 * c[3] + 0.375 * c[5] + 0.125 * c[7],
+  }
+}
+
 export function neighbourhood(topology: Topology, services: readonly string[]): Topology {
   const members = new Set(services)
   const edges = topology.edges.filter((e) => members.has(e.client) || members.has(e.server))

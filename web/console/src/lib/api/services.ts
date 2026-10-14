@@ -9,6 +9,7 @@ import type {
   ServiceDetail,
   ServicesResponse,
   ServiceSummary,
+  TierNodesResponse,
   TimeRangeJSON,
   Topology,
   TopologyEdge,
@@ -46,6 +47,13 @@ export function getService(
 
 export function getTopology(window: WindowParams, signal?: AbortSignal): Promise<Topology> {
   return apiGet<Topology>('/topology', { params: { ...window }, ...(signal ? { signal } : {}) })
+}
+
+/** Every service's instances by state, for the health rings on the map. A
+ *  store without the instance rollup answers 404, and the map draws each ring
+ *  as one arc in the tier's own health instead. */
+export function getTierNodes(window: WindowParams, signal?: AbortSignal): Promise<TierNodesResponse> {
+  return apiGet<TierNodesResponse>('/topology/nodes', { params: { ...window }, ...(signal ? { signal } : {}) })
 }
 
 export interface TraceQuery extends WindowParams {

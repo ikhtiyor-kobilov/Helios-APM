@@ -14,9 +14,12 @@
  *   requests   one point cloud; each dot carries its line's four control
  *              points and walks the curve in the vertex shader, so moving
  *              twenty thousand of them costs one uniform per frame;
- *   nodes      one instanced quad per card, a rounded box drawn as a signed
- *              distance field, with a pulsing halo on a failing node and a
- *              stack of cards behind a closed group.
+ *   nodes      one instanced quad per tier, drawn as a signed distance
+ *              field: a disc, and around it the classic APM health ring —
+ *              the share of the tier's nodes that are fine, warning, failing
+ *              and critical, clockwise from the top — with a pulsing halo on
+ *              a failing tier and two discs behind a closed group. A backend
+ *              is a disc with a thin rim in its health colour.
  *
  * The camera is in CSS pixels with y down, like the SVG it sits beside; the
  * pan and zoom are a transform on one group, so a pan re-uploads nothing.
@@ -60,13 +63,17 @@ export interface MapPalette {
 }
 
 export interface SceneNode {
+  /** The circle's centre and radius, in layout units. */
   x: number
   y: number
-  w: number
-  h: number
+  r: number
   health: Health
-  radius: number
-  /** A closed group: drawn as a stack of cards. */
+  /** Shares of the tier's nodes, 0..1: fine, warning, failing, critical.
+   *  What is left of the ring is idle. Null for a backend, or a tier whose
+   *  instances are unknown: then the ring is one arc in its health colour. */
+  ring: [number, number, number, number] | null
+  backend: boolean
+  /** A closed group: drawn as a pile of discs. */
   stack: boolean
   dim: boolean
   selected: boolean
@@ -78,6 +85,9 @@ export interface SceneEdge {
   width: number
   health: Health
   dim: boolean
+  /** Asynchronous — a message onto a queue — drawn dashed, as a classic APM
+   *  draws it: nobody waits at the far end of it. */
+  dashed: boolean
   plan: ParticlePlan
 }
 
@@ -94,58 +104,101 @@ const SEGMENTS = 22
 
 const NODE_VERTEX = /* glsl */ `
   uniform float uPad;
-  attribute vec4 aRect;
+  attribute vec3 aCircle;
+  attribute vec4 aRing;
   attribute vec3 aFill;
-  attribute vec3 aStroke;
+  attribute vec3 aRim;
   attribute vec4 aMeta;
   varying vec2 vLocal;
-  varying vec2 vHalf;
+  varying float vR;
+  varying vec4 vRing;
   varying vec3 vFill;
-  varying vec3 vStroke;
+  varying vec3 vRim;
   varying vec4 vMeta;
   void main() {
-    vec2 size = aRect.zw + 2.0 * uPad;
-    vec2 unit = position.xy + 0.5;
-    vec2 p = aRect.xy - uPad + unit * size;
-    vLocal = unit * size - size * 0.5;
-    vHalf = aRect.zw * 0.5;
+    float extent = aCircle.z + uPad;
+    vLocal = position.xy * 2.0 * extent;
+    vR = aCircle.z;
+    vRing = aRing;
     vFill = aFill;
-    vStroke = aStroke;
+    vRim = aRim;
     vMeta = aMeta;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 0.0, 1.0);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(aCircle.xy + vLocal, 0.0, 1.0);
   }
 `
 
 const NODE_FRAGMENT = /* glsl */ `
   uniform float uTime;
   uniform float uPx;
+  uniform vec3 uOk;
+  uniform vec3 uWarn;
+  uniform vec3 uError;
+  uniform vec3 uCrit;
+  uniform vec3 uIdle;
+  uniform vec3 uAccent;
   varying vec2 vLocal;
-  varying vec2 vHalf;
+  varying float vR;
+  varying vec4 vRing;
   varying vec3 vFill;
-  varying vec3 vStroke;
+  varying vec3 vRim;
   varying vec4 vMeta;
-  float box(vec2 p, vec2 b, float r) {
-    vec2 q = abs(p) - b + r;
-    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
-  }
+  const float TAU = 6.2831853;
   void main() {
-    float radius = vMeta.x;
-    float stroke = vMeta.y;
-    float alpha = vMeta.z;
-    float halo = vMeta.w;
-    float d = box(vLocal, vHalf, radius);
-    float inside = 1.0 - smoothstep(-uPx, uPx, d);
-    float ring = 1.0 - smoothstep(stroke * 0.5 - uPx, stroke * 0.5 + uPx, abs(d + stroke * 0.5));
-    // The health stripe down the left edge, as on the SVG card.
-    float stripe = step(vLocal.x, -vHalf.x + 3.5) * step(abs(vLocal.y), vHalf.y - 10.0);
-    vec3 colour = mix(vFill, vStroke, clamp(max(ring, stripe), 0.0, 1.0));
-    // A failing node breathes: a halo outside the card, slow enough to be
-    // read as a state and not as an alarm going off.
+    // meta: x = ring width (0 = a backend's rim), y = alpha,
+    //       z = halo (failing), w = 1 selected, 0.5 hovered
+    float ringW = vMeta.x;
+    float alpha = vMeta.y;
+    float halo = vMeta.z;
+    float d = length(vLocal) - vR;
+    float aa = uPx * 1.2;
+    float body = 1.0 - smoothstep(-aa, aa, d);
+
+    vec3 colour = vFill;
+    if (ringW > 0.0) {
+      // The health ring, clockwise from twelve o'clock, with a hairline gap
+      // between segments so two of the same colour still read as two.
+      float inner = vR - ringW;
+      float band = smoothstep(inner - aa, inner + aa, length(vLocal)) * body;
+      float a = fract(atan(vLocal.x, -vLocal.y) / TAU);
+      vec3 seg = uIdle;
+      float edge = 1.0;
+      if (vRing.w > 0.0) {
+        if (a < vRing.x) { seg = uOk; edge = min(a, vRing.x - a); }
+        else if (a < vRing.y) { seg = uWarn; edge = min(a - vRing.x, vRing.y - a); }
+        else if (a < vRing.z) { seg = uError; edge = min(a - vRing.y, vRing.z - a); }
+        else if (a < vRing.w) { seg = uCrit; edge = min(a - vRing.z, vRing.w - a); }
+        else { seg = uIdle; edge = min(a - vRing.w, 1.0 - a); }
+      } else {
+        seg = vRim;
+      }
+      // Gap in layout units, turned into a share of the circumference.
+      float gap = smoothstep(0.0, uPx * 1.5 / (TAU * vR), edge - 0.9 / (TAU * vR));
+      if (vRing.w <= 0.0) gap = 1.0;
+      colour = mix(colour, seg, band * gap);
+      // A dark hairline between the ring and the disc.
+      float seam = 1.0 - smoothstep(0.0, aa * 1.5, abs(length(vLocal) - inner));
+      colour = mix(colour, vFill * 0.6, seam * 0.8);
+    } else {
+      float rim = 1.0 - smoothstep(1.2 - aa, 1.2 + aa, abs(d + 1.2));
+      colour = mix(colour, vRim, rim);
+    }
+
+    // Selection: an accent ring standing off the circle; hover: a soft one.
+    float off = d - 4.5;
+    float sel = (1.0 - smoothstep(1.1 - aa, 1.1 + aa, abs(off))) * step(0.75, vMeta.w);
+    float hov = (1.0 - smoothstep(0.8 - aa, 0.8 + aa, abs(off))) * step(0.25, vMeta.w) * (1.0 - step(0.75, vMeta.w));
+
+    // A failing tier breathes: a halo outside it, slow enough to read as a
+    // state and not as an alarm going off.
     float pulse = 0.55 + 0.45 * sin(uTime * 2.6);
-    float glow = halo * exp(-max(d, 0.0) / 7.0) * pulse * (1.0 - inside);
-    float a = max(inside, glow * 0.55);
-    if (a < 0.003) discard;
-    gl_FragColor = vec4(mix(vStroke, colour, inside), a * alpha);
+    float glow = halo * exp(-max(d, 0.0) / 8.0) * pulse * (1.0 - body);
+
+    vec3 outside = mix(vRim, uAccent, max(sel, hov * 0.7));
+    float ringA = max(sel, hov * 0.55);
+    float a2 = max(body, max(ringA, glow * 0.5));
+    if (a2 < 0.003) discard;
+    vec3 c = body > 0.0 ? mix(outside, colour, body) : outside;
+    gl_FragColor = vec4(c, a2 * alpha);
   }
 `
 
@@ -241,7 +294,17 @@ export function createFlowScene(
     depthTest: false,
     depthWrite: false,
     side: DoubleSide,
-    uniforms: { uTime: time, uPad: { value: HALO }, uPx: { value: 1 } },
+    uniforms: {
+      uTime: time,
+      uPad: { value: HALO },
+      uPx: { value: 1 },
+      uOk: { value: palette.ok },
+      uWarn: { value: palette.warn },
+      uError: { value: palette.error },
+      uCrit: { value: palette.critical },
+      uIdle: { value: mix(palette.raised, palette.idle, 0.55) },
+      uAccent: { value: palette.accent },
+    },
   })
   const edgeMaterial = new ShaderMaterial({
     vertexShader: EDGE_VERTEX,
@@ -314,8 +377,8 @@ export function createFlowScene(
     }
     for (const edge of edges) {
       const quiet = edge.health === 'ok' || edge.health === 'idle'
-      const colour = quiet ? palette.faint : healthColour(palette, edge.health)
-      const alpha = edge.dim ? 0.1 : quiet ? 0.42 : 0.85
+      const colour = quiet ? mix(palette.faint, palette.flow, 0.35) : healthColour(palette, edge.health)
+      const alpha = edge.dim ? 0.1 : quiet ? 0.5 : 0.88
       const half = edge.width / 2
       // Stop the ribbon short of the arrowhead so the two do not overlap
       // into a brighter knot at the tip.
@@ -326,10 +389,14 @@ export function createFlowScene(
         const t = (i / SEGMENTS) * end
         const point = bezier(edge.curve, t)
         const n = normal(edge.curve, t)
-        const a1: [number, number] = [previous[0] + previousNormal[0] * half, previous[1] + previousNormal[1] * half]
-        const b1: [number, number] = [previous[0] - previousNormal[0] * half, previous[1] - previousNormal[1] * half]
-        const a2: [number, number] = [point[0] + n[0] * half, point[1] + n[1] * half]
-        const b2: [number, number] = [point[0] - n[0] * half, point[1] - n[1] * half]
+        // Dashed: every other segment is drawn with no area, which keeps the
+        // buffer's stride the same for every line.
+        const gap = edge.dashed && i % 2 === 0
+        const w = gap ? 0 : half
+        const a1: [number, number] = [previous[0] + previousNormal[0] * w, previous[1] + previousNormal[1] * w]
+        const b1: [number, number] = [previous[0] - previousNormal[0] * w, previous[1] - previousNormal[1] * w]
+        const a2: [number, number] = [point[0] + n[0] * w, point[1] + n[1] * w]
+        const b2: [number, number] = [point[0] - n[0] * w, point[1] - n[1] * w]
         put(a1[0], a1[1], colour, alpha)
         put(b1[0], b1[1], colour, alpha)
         put(a2[0], a2[1], colour, alpha)
@@ -397,49 +464,61 @@ export function createFlowScene(
 
   function buildNodes(nodes: readonly SceneNode[]) {
     drop(nodeMesh)
-    const cards: { rect: [number, number, number, number]; fill: RGB; stroke: RGB; meta: [number, number, number, number] }[] = []
+    const discs: { circle: [number, number, number]; ring: [number, number, number, number]; fill: RGB; rim: RGB; meta: [number, number, number, number] }[] = []
     for (const node of nodes) {
       const health = healthColour(palette, node.health)
-      const alpha = node.dim ? 0.25 : 1
+      const alpha = node.dim ? 0.22 : 1
+      const fill = node.selected || node.hovered ? palette.raised : mix(palette.panel, palette.raised, 0.4)
       if (node.stack) {
-        // Two cards behind, offset down and right: a closed group reads as
-        // a pile of the things in it before a word of its label is read.
-        for (const step of [8, 4]) {
-          cards.push({
-            rect: [node.x + step, node.y + step, node.w, node.h],
-            fill: mix(palette.panel, palette.faint, 0.08),
-            stroke: mix(palette.panel, health, 0.35),
-            meta: [node.radius, 1.1, alpha * 0.9, 0],
+        // Two discs behind, down and to the right: a closed group reads as a
+        // pile of the things in it before a word of its label is read.
+        for (const step of [9, 4.5]) {
+          discs.push({
+            circle: [node.x + step, node.y + step * 0.6, node.r],
+            ring: [0, 0, 0, 0],
+            fill: mix(palette.panel, palette.faint, 0.06),
+            rim: mix(palette.panel, health, 0.45),
+            meta: [0, alpha * 0.9, 0, 0],
           })
         }
       }
-      const stroke = node.selected ? palette.accent : node.hovered ? health : mix(palette.raised, health, 0.5)
+      // Cumulative shares, so the shader walks them with four compares.
+      const ring: [number, number, number, number] = node.ring
+        ? (() => {
+            const [ok, warn, error, critical] = node.ring
+            return [ok, ok + warn, ok + warn + error, Math.max(1e-4, ok + warn + error + critical)]
+          })()
+        : [0, 0, 0, 0]
       const failing = node.health === 'error' || node.health === 'critical'
-      cards.push({
-        rect: [node.x, node.y, node.w, node.h],
-        fill: node.selected || node.hovered ? palette.raised : palette.panel,
-        stroke,
-        meta: [node.radius, node.selected ? 2.2 : 1.3, alpha, failing && !node.dim ? 1 : 0],
+      discs.push({
+        circle: [node.x, node.y, node.r],
+        ring,
+        fill,
+        rim: health,
+        meta: [node.backend ? 0 : Math.max(4, node.r * 0.2), alpha, failing && !node.dim ? 1 : 0, node.selected ? 1 : node.hovered ? 0.5 : 0],
       })
     }
     const geometry = new InstancedBufferGeometry()
     geometry.index = plane.index
     geometry.setAttribute('position', plane.getAttribute('position'))
-    const rect = new Float32Array(cards.length * 4)
-    const fill = new Float32Array(cards.length * 3)
-    const stroke = new Float32Array(cards.length * 3)
-    const meta = new Float32Array(cards.length * 4)
-    cards.forEach((card, i) => {
-      rect.set(card.rect, i * 4)
-      fill.set(card.fill, i * 3)
-      stroke.set(card.stroke, i * 3)
-      meta.set(card.meta, i * 4)
+    const circle = new Float32Array(discs.length * 3)
+    const ring = new Float32Array(discs.length * 4)
+    const fill = new Float32Array(discs.length * 3)
+    const rim = new Float32Array(discs.length * 3)
+    const meta = new Float32Array(discs.length * 4)
+    discs.forEach((disc, i) => {
+      circle.set(disc.circle, i * 3)
+      ring.set(disc.ring, i * 4)
+      fill.set(disc.fill, i * 3)
+      rim.set(disc.rim, i * 3)
+      meta.set(disc.meta, i * 4)
     })
-    geometry.setAttribute('aRect', new InstancedBufferAttribute(rect, 4))
+    geometry.setAttribute('aCircle', new InstancedBufferAttribute(circle, 3))
+    geometry.setAttribute('aRing', new InstancedBufferAttribute(ring, 4))
     geometry.setAttribute('aFill', new InstancedBufferAttribute(fill, 3))
-    geometry.setAttribute('aStroke', new InstancedBufferAttribute(stroke, 3))
+    geometry.setAttribute('aRim', new InstancedBufferAttribute(rim, 3))
     geometry.setAttribute('aMeta', new InstancedBufferAttribute(meta, 4))
-    geometry.instanceCount = cards.length
+    geometry.instanceCount = discs.length
     nodeMesh = new Mesh(geometry, nodeMaterial)
     nodeMesh.frustumCulled = false
     world.add(nodeMesh)

@@ -14,6 +14,7 @@ import { EmptyState, ErrorState, PageHeader, Panel, Spinner, StatusDot } from '.
 import { formatDurationNs, formatPercent, formatRate } from '../lib/format'
 import { healthOf } from '../lib/health'
 import { FlowMap } from '../flowmap/FlowMap'
+import { useTierNodes } from '../map/useTierNodes'
 import { RequestInsight } from '../insight/RequestInsight'
 import { RequestScorecard } from '../insight/RequestScorecard'
 import { RequestCharts } from '../insight/RequestCharts'
@@ -58,6 +59,7 @@ export function ApplicationView() {
   )
 
   const loaded = useResource((signal) => getApplication(name, resolveWindow(), signal), [name, range.id, env], refresh.ms)
+  const tiers = useTierNodes(refresh.ms)
   const app = loaded.data
 
   if (loaded.error) {
@@ -154,7 +156,8 @@ export function ApplicationView() {
                 selected={focus}
                 onSelect={(name) => setParam('service', name ?? '')}
                 highlight={tracedTx?.services ?? null}
-                height={440}
+                tiers={tiers}
+                height={460}
               />
             )}
           </Panel>
