@@ -1,29 +1,67 @@
-/* --- the flow map ----------------------------------------------------------- */
+/* --- the flow map -----------------------------------------------------------
+
+   AppDynamics' anatomy, in the aurora's palette: a dark field with a faint
+   dot grid, tiers as ringed discs, lines that say what they carry. The field
+   is darker than the panels around it so the coloured rings are the
+   brightest thing on the page. */
 
 .flowmap {
-  --flow-edge: color-mix(in srgb, var(--fg-faint) 42%, transparent);
+  --flow-edge: color-mix(in srgb, var(--plasma-500) 26%, var(--fg-faint) 30%);
+  --flow-ring-idle: color-mix(in srgb, var(--idle) 55%, var(--bg-raised));
   position: relative;
   min-height: 320px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background:
-    radial-gradient(circle at 1px 1px, var(--line) 1px, transparent 0) 0 0 / 22px 22px,
-    var(--bg-base);
+    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--fg-faint) 16%, transparent) 1px, transparent 0) 0 0 / 24px 24px,
+    radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--aurora-1) 10%, transparent), transparent 70%),
+    color-mix(in srgb, var(--bg-void) 88%, transparent);
   box-shadow: 0 0 0 1px var(--line) inset;
   overflow: hidden;
 }
 
-.flowmap-svg {
-  display: block;
-  width: 100%;
-  height: 100%;
+.flowmap.is-full {
+  border-radius: 0;
+  height: 100vh;
+}
+
+/* --- the painters ------------------------------------------------------- */
+
+.flowgl,
+.flowsvg {
+  position: absolute;
+  inset: 0;
   cursor: grab;
   touch-action: none;
   user-select: none;
 }
 
-.flowmap-svg:active {
+.flowgl:active,
+.flowsvg:active {
   cursor: grabbing;
 }
+
+.flowgl.is-pointing {
+  cursor: pointer;
+}
+
+.flowgl-canvas,
+.flowmap-svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The words: over the canvas, never in the way of a drag on it. */
+.flowgl-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* --- SVG shapes --------------------------------------------------------- */
 
 .flow-edge {
   transition: opacity var(--dur-fast) var(--ease);
@@ -38,360 +76,474 @@
   opacity: 0.22;
 }
 
-.flow-edge-label rect {
-  fill: var(--bg-raised);
-  stroke: var(--line);
+.flow-edge-hit {
+  cursor: pointer;
 }
 
-.flow-edge-label text {
-  fill: var(--fg-muted);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-}
-
-.flow-edge-label text.is-bad {
-  fill: var(--error);
+.flow-edge.is-picked path:first-child {
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--solar-500) 70%, transparent));
 }
 
 .flow-node {
   cursor: pointer;
-  outline: none;
   transition: opacity var(--dur-fast) var(--ease);
 }
 
-.flow-node-card {
-  fill: var(--bg-panel);
-  stroke: color-mix(in srgb, var(--health) 45%, var(--line-strong));
+.flow-node-disc {
+  fill: color-mix(in srgb, var(--bg-panel) 60%, var(--bg-raised));
+}
+
+.flow-node:hover .flow-node-disc,
+.flow-node.is-selected .flow-node-disc {
+  fill: var(--bg-raised);
+}
+
+.flow-node-rim {
+  fill: none;
+  stroke: var(--health);
+  stroke-width: 2.4;
+}
+
+.flow-node-select {
+  fill: none;
+  stroke: var(--solar-500);
+  stroke-width: 2.2;
+}
+
+.flow-node-stack {
+  fill: color-mix(in srgb, var(--bg-panel) 80%, var(--fg-faint) 6%);
+  stroke: color-mix(in srgb, var(--health) 45%, transparent);
   stroke-width: 1.2;
 }
 
-.flow-node:hover .flow-node-card,
-.flow-node:focus-visible .flow-node-card {
-  fill: var(--bg-raised);
-  stroke: var(--health);
+/* --- a tier's label ------------------------------------------------------
+   A zero-size box at the circle's centre: the icon is centred on it and the
+   text hangs under it, so the label lands on the circle whatever the zoom. */
+
+.flow-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  padding: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+  color: var(--fg);
+  transition: opacity var(--dur-fast) var(--ease);
 }
 
-.flow-node.is-selected .flow-node-card {
-  fill: var(--bg-raised);
-  stroke: var(--solar-300);
-  stroke-width: 2;
+.flow-label:focus-visible {
+  outline: none;
 }
 
-.flow-node-stripe {
-  fill: var(--health);
+.flow-label:focus-visible .flow-label-icon {
+  box-shadow: 0 0 0 2px var(--solar-500);
 }
 
-.flow-node-icon-ring {
-  fill: var(--bg-hover);
-  stroke: color-mix(in srgb, var(--health) 60%, transparent);
-  stroke-width: 1.5;
+.flow-label.is-dim {
+  opacity: 0.28;
 }
 
-.flow-node-name {
-  fill: var(--fg);
+.flow-label-icon {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.flow-label-icon .tech-badge {
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.45));
+}
+
+.flow-label-text {
+  position: absolute;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  width: 168px;
+  transform: translateX(-50%);
+  text-align: center;
+}
+
+.flow-label-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 6px var(--bg-void), 0 0 2px var(--bg-void);
+}
+
+.flow-label-sub {
+  font-size: 11px;
+  color: var(--fg-faint);
+  line-height: 1.25;
+  white-space: nowrap;
+  text-shadow: 0 1px 6px var(--bg-void);
+}
+
+.flow-label.is-selected .flow-label-name {
+  color: var(--solar-300);
+}
+
+.flow-label.is-compact {
+  width: auto;
+  height: auto;
+}
+
+.flow-label.is-compact .flow-label-name {
+  display: block;
+  padding: 1px 7px;
+  font-size: 11px;
+  font-weight: 560;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-void) 78%, transparent);
+  text-shadow: none;
+}
+
+.flow-label.is-group.is-compact .flow-label-name {
+  color: var(--solar-300);
+}
+
+.flow-label-badge {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--bg-void);
+  box-shadow: 0 0 0 2px var(--bg-void);
+}
+
+.flow-alert-critical {
+  background: var(--crit);
+}
+
+.flow-alert-warning {
+  background: var(--warn);
+}
+
+.flow-alert-info {
+  background: var(--plasma-500);
+}
+
+.flow-deploy {
+  font-size: 8px;
+  background: var(--solar-300);
+}
+
+/* --- a line's label: calls a minute over the response time ------------- */
+
+.flow-edge-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2px 7px 3px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--bg-void) 82%, transparent);
+  box-shadow: 0 0 0 1px var(--line);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.35;
+  white-space: nowrap;
+  color: var(--fg-muted);
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+.flow-edge-label small {
+  font-family: var(--font-sans);
+  font-size: 9.5px;
+  color: var(--fg-faint);
+}
+
+.flow-edge-calls {
+  color: var(--fg);
+}
+
+.flow-edge-time {
+  color: var(--plasma-300);
+}
+
+.flow-edge-errors {
+  color: var(--error);
+}
+
+.flow-edge-label.is-bad {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--error) 55%, transparent);
+}
+
+.flow-edge-label.is-dim {
+  opacity: 0.25;
+}
+
+/* --- the hover card ----------------------------------------------------- */
+
+.flow-hover {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  width: 244px;
+  padding: 10px 12px 11px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--bg-raised) 94%, transparent);
+  box-shadow: var(--shadow-pop);
+  pointer-events: none;
+  animation: flow-hover-in var(--dur-fast) var(--ease-out) both;
+}
+
+@keyframes flow-hover-in {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+
+.flow-hover header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 8px;
+}
+
+.flow-hover header strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
   font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flow-hover-health {
+  font-size: 11px;
   font-weight: 600;
 }
 
-.flow-node-stats {
-  fill: var(--fg-muted);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
+.flow-hover dl {
+  display: grid;
+  gap: 4px;
+  margin: 0;
 }
 
-.flow-node-stats .is-bad {
-  fill: var(--error);
-}
-
-.flow-node-alert circle {
-  fill: var(--error);
-  stroke: var(--bg-base);
-  stroke-width: 2;
-}
-
-.flow-node-alert-warning circle {
-  fill: var(--warn);
-}
-
-.flow-node-alert-info circle {
-  fill: var(--plasma-500);
-}
-
-.flow-node-alert text {
-  fill: var(--on-accent);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.flow-node-deploy circle {
-  fill: var(--bg-raised);
-  stroke: var(--plasma-500);
-  stroke-width: 1.5;
-}
-
-.flow-node-deploy path {
-  fill: var(--plasma-300);
-}
-
-.flowmap-zoom {
-  position: absolute;
-  right: 12px;
-  bottom: 12px;
+.flow-hover dl > div {
   display: flex;
-  flex-direction: column;
-  border-radius: 10px;
-  background: var(--bg-raised);
-  box-shadow: 0 0 0 1px var(--line-strong) inset;
-  overflow: hidden;
+  justify-content: space-between;
+  gap: 8px;
 }
 
-.flowmap-zoom button {
+.flow-hover dt {
+  font-size: 11.5px;
+  color: var(--fg-faint);
+}
+
+.flow-hover dd {
+  margin: 0;
+  font-size: 12px;
+  color: var(--fg);
+}
+
+.flow-hover dd small {
+  color: var(--fg-faint);
+}
+
+.flow-hover dd.is-bad {
+  color: var(--error);
+}
+
+.flow-hover-nodes {
+  display: grid;
+  gap: 4px;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 11.5px;
+  color: var(--fg-faint);
+}
+
+/* The ring as a bar: for the hover card and the dashboard's node health. */
+.ring-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ring-bar-track {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+  height: 6px;
+  min-width: 60px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--line-soft);
+}
+
+.ring-bar-track i {
+  display: block;
+  min-width: 3px;
+}
+
+.ring-bar-counts {
+  display: flex;
+  gap: 6px;
+  font-size: 11px;
+}
+
+/* --- the toolbar -------------------------------------------------------- */
+
+.flowmap-bar {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  z-index: 4;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.flowmap-bar-group {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--bg-raised) 86%, transparent);
+  box-shadow: 0 0 0 1px var(--line), 0 8px 22px -12px rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  pointer-events: auto;
+}
+
+.flowmap-bar-group button {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 30px;
-  border: 0;
-  background: transparent;
+  min-width: 30px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
   color: var(--fg-muted);
-  font-size: 16px;
-  cursor: pointer;
+  font-size: 15px;
+  line-height: 1;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 
-.flowmap-zoom button + button {
-  border-top: 1px solid var(--line-soft);
-}
-
-.flowmap-zoom button:hover {
+.flowmap-bar-group button:hover,
+.flowmap-bar-group button[aria-expanded='true'] {
   background: var(--bg-hover);
   color: var(--fg);
 }
 
-.flowmap-zoom svg {
+.flowmap-bar-group button svg {
   width: 14px;
   height: 14px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.flowmap-legend {
+.flowmap-bar-text {
+  font-size: 12px !important;
+  font-weight: 560;
+}
+
+.flowmap-menu {
   position: absolute;
-  left: 12px;
-  bottom: 10px;
+  top: 40px;
+  right: 0;
+  display: grid;
+  gap: 6px;
+  min-width: 200px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--bg-raised) 96%, transparent);
+  box-shadow: var(--shadow-pop);
+  font-size: 12.5px;
+  pointer-events: auto;
+}
+
+.flowmap-menu label {
   display: flex;
-  gap: var(--sp-3);
-  margin: 0;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--bg-panel) 85%, transparent);
-  list-style: none;
-  font-size: var(--text-xs);
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.flowmap-legend p {
+  margin: 2px 0 0;
+  font-size: 11px;
   color: var(--fg-faint);
+}
+
+.flowmap-legend ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .flowmap-legend li {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 8px;
+  color: var(--fg-muted);
 }
 
 .flowmap-legend i {
-  width: 8px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.flowmap-legend svg {
+  width: 28px;
   height: 8px;
-  border-radius: 2px;
+  stroke: var(--fg-muted);
+  stroke-width: 2;
+  fill: none;
 }
 
-.flow-node-stack {
-  fill: var(--bg-panel);
-  stroke: color-mix(in srgb, var(--health) 30%, var(--line));
-  stroke-width: 1;
-}
-
-/* --- the WebGL painter ------------------------------------------------------
-   The canvas draws the shapes; everything here is the words over them. The
-   labels let the pointer through to the stage, which hit-tests the layout
-   itself, and stay focusable for the keyboard. */
-
-.flowgl {
-  position: absolute;
-  inset: 0;
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
-}
-
-.flowgl:active {
-  cursor: grabbing;
-}
-
-.flowgl.is-pointing {
-  cursor: pointer;
-}
-
-.flowgl-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-.flowgl-labels {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.flowgl-card {
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 12px 0 14px;
-  border: 0;
-  border-radius: 12px;
-  background: transparent;
-  color: var(--fg);
-  font: inherit;
-  text-align: left;
-  transform-origin: 0 0;
-  pointer-events: none;
-  transition: opacity var(--dur-fast) var(--ease);
-}
-
-.flowgl-card:focus-visible {
-  outline: 2px solid var(--solar-300);
-  outline-offset: 2px;
-}
-
-.flowgl-card.is-dim {
-  opacity: 0.3;
-}
-
-.flowgl-icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 32px;
-  height: 32px;
+.flowmap-legend-dot {
+  width: 6px;
+  height: 6px;
+  margin: 0 11px;
   border-radius: 50%;
-  background: var(--bg-hover);
-  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--health) 60%, transparent) inset;
-}
-
-.flowgl-text {
-  display: grid;
-  min-width: 0;
-  gap: 3px;
-}
-
-.flowgl-name {
-  overflow: hidden;
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.flowgl-count {
-  margin-left: 6px;
-  color: var(--solar-300);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 500;
-}
-
-.flowgl-stats {
-  color: var(--fg-muted);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  white-space: nowrap;
-}
-
-.flowgl-stats .is-bad {
-  color: var(--error);
-}
-
-.flowgl-card.is-compact {
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--bg-panel) 82%, transparent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--health) 45%, var(--line));
-  font-size: 11px;
-}
-
-.flowgl-card.is-compact .flowgl-name {
-  overflow: hidden;
-  font-size: 11px;
-  text-overflow: ellipsis;
-}
-
-.flowgl-card.is-group.is-compact {
-  color: var(--solar-100);
-}
-
-.flowgl-badge {
-  position: absolute;
-  top: -8px;
-  right: 6px;
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  font-size: 10px;
-  font-weight: 700;
-}
-
-.flowgl-alert-critical {
-  background: var(--error);
-  color: var(--on-accent);
-}
-
-.flowgl-alert-warning {
-  background: var(--warn);
-  color: var(--on-accent);
-}
-
-.flowgl-alert-info {
   background: var(--plasma-500);
-  color: var(--on-accent);
+  box-shadow: 0 0 8px var(--plasma-500);
 }
 
-.flowgl-deploy {
-  right: 28px;
-  background: var(--bg-raised);
-  box-shadow: 0 0 0 1.5px var(--plasma-500) inset;
-  color: var(--plasma-300);
-  font-size: 8px;
+@media (prefers-reduced-motion: reduce) {
+  .flow-hover {
+    animation: none;
+  }
 }
 
-.flowgl-edge {
-  position: absolute;
-  top: 0;
-  left: 0;
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: var(--bg-raised);
-  box-shadow: 0 0 0 1px var(--line);
-  color: var(--fg-muted);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  white-space: nowrap;
+.tier-glyph {
+  fill: none;
+  stroke: var(--fg-muted);
+  stroke-width: 1.4;
 }
 
-.flowgl-edge.is-bad {
-  color: var(--error);
-}
-
-.flow-edge-hit {
-  cursor: pointer;
-  pointer-events: stroke;
-}
-
-.flow-edge.is-picked path:first-child {
-  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--solar-500) 60%, transparent));
+.tier-glyph circle {
+  fill: var(--plasma-300);
+  stroke: none;
 }

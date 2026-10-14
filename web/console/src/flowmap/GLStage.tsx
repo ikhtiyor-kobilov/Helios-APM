@@ -2,33 +2,35 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 
 import type { TopologyEdge } from '../lib/api'
-import { formatCount, formatDurationNs, formatPercent } from '../lib/format'
-import { HEALTH_VAR } from '../lib/health'
-import { identify } from '../map/technology'
-import { TechBadge } from '../map/TechBadge'
-import { useI18n, useT } from '../i18n/I18nProvider'
+import { useT } from '../i18n/I18nProvider'
 import type { ClusterGroup } from './cluster'
-import type { NodeMark } from './FlowMap'
+import type { EdgeLabels, NodeMark, TierRing } from './FlowMap'
+import { EdgeLabel, NodeLabel, edgeLabelSize } from './labels'
+import { placeEdgeLabels } from './placement'
 import type { FlowScene, SceneEdge, SceneNode } from './glscene'
-import { NODE_H, NODE_W, edgeAt, edgeKey, nodeAt } from './layout'
+import { COL_GAP, NODE_H, NODE_W, centerOf, edgeAt, edgeKey, nodeAt, radiusOf } from './layout'
 import type { FlowLayout, PlacedNode } from './layout'
 import { mapPalette } from './palette'
 import { planAll } from './particles'
-import { edgeHealth, edgeText, edgeWidth, nodeHealth, shortName } from './text'
+import { edgeHealth, edgeWidth, isAsync, nodeHealth, ringOf } from './text'
 
 /*
- * The flow map drawn by WebGL: cards, lines and the requests moving along
+ * The flow map drawn by WebGL: tiers, lines and the requests moving along
  * them on the GPU (glscene.ts), with every word drawn as DOM on top.
  *
- * Words are drawn only where they can be read. Below LABEL_SCALE a card is
+ * Words are drawn only where they can be read. Below LABEL_SCALE a tier is
  * too small for its name, so the map shows shapes and colour — the estate at
  * a glance — and names only the groups, the selection and what the pointer is
- * on. And only cards inside the viewport get a label at all, so a thousand
- * nodes cost a thousand rectangles to the GPU and a few dozen elements to the
- * page.
+ * on. And only tiers inside the viewport get a label at all, so a thousand
+ * nodes cost a thousand discs to the GPU and a few dozen elements to the
+ * page. Line labels follow the same rule, and on a crowded screen only the
+ * lines around the focus carry one.
  */
 
-const LABEL_SCALE = 0.42
+const LABEL_SCALE = 0.5
+/** More line labels than this in view and they are drawn only around the
+ *  focus: past it they cover the lines they describe. */
+const MAX_EDGE_LABELS = 48
 
 export interface View {
   x: number
@@ -47,6 +49,8 @@ export function GLStage({
   setHover,
   marks,
   groups,
+  tiers,
+  labels,
   onActivate,
   onPickEdge,
   selectedEdge,
@@ -63,6 +67,8 @@ export function GLStage({
   setHover: (name: string | null) => void
   marks?: Map<string, NodeMark>
   groups?: Map<string, ClusterGroup>
+  tiers?: Map<string, TierRing>
+  labels: EdgeLabels
   onActivate: (name: string) => void
   onPickEdge?: (edge: TopologyEdge) => boolean
   selectedEdge: string | null
@@ -134,34 +140,39 @@ export function GLStage({
 
   useEffect(() => {
     if (!ready) return
-    const nodes: SceneNode[] = layout.nodes.map((p) => ({
-      x: p.x,
-      y: p.y,
-      w: NODE_W,
-      h: NODE_H,
-      health: nodeHealth(p.node),
-      radius: p.node.kind !== 'service' ? 18 : 12,
-      stack: groups?.has(p.node.name) ?? false,
-      dim: lit !== null && !lit.has(p.node.name),
-      selected: p.node.name === selected,
-      hovered: p.node.name === hover,
-    }))
+    const nodes: SceneNode[] = layout.nodes.map((p) => {
+      const c = centerOf(p)
+      const backend = p.node.kind !== 'service'
+      return {
+        x: c.x,
+        y: c.y,
+        r: radiusOf(p.node),
+        health: nodeHealth(p.node),
+        ring: backend ? null : ringOf(tiers?.get(p.node.name)),
+        backend,
+        stack: groups?.has(p.node.name) ?? false,
+        dim: lit !== null && !lit.has(p.node.name),
+        selected: p.node.name === selected,
+        hovered: p.node.name === hover,
+      }
+    })
     const edges: SceneEdge[] = layout.edges.map((p, i) => ({
       curve: p.curve,
       width: edgeWidth(p.edge, maxCalls) + (selectedEdge === edgeKey(p.edge.client, p.edge.server) ? 2.5 : 0),
       health: edgeHealth(p.edge),
       dim: lit !== null && !(lit.has(p.edge.client) && lit.has(p.edge.server)),
+      dashed: isAsync(p.edge),
       plan: plans[i]!,
     }))
     scene.current?.setGraph(nodes, edges)
-  }, [ready, layout, plans, maxCalls, lit, selected, hover, groups, selectedEdge])
+  }, [ready, layout, plans, maxCalls, lit, selected, hover, groups, tiers, selectedEdge])
 
   const toWorld = (event: { clientX: number; clientY: number }) => {
     const rect = canvas.current!.getBoundingClientRect()
     return { x: (event.clientX - rect.left - view.x) / view.k, y: (event.clientY - rect.top - view.y) / view.k }
   }
 
-  // Labels: the cards in view, all of them when they can be read, otherwise
+  // Labels: the tiers in view, all of them when they can be read, otherwise
   // only the ones that matter now.
   const margin = 40
   const inView = (p: PlacedNode) => {
@@ -170,22 +181,42 @@ export function GLStage({
     return sx + NODE_W * view.k > -margin && sx < size.width + margin && sy + NODE_H * view.k > -margin && sy < size.height + margin
   }
   const readable = view.k >= LABEL_SCALE
-  // Below LABEL_SCALE a group still gets its name, but only while a card is
-  // tall enough to hold a line of text: further out the names of a hundred
-  // groups pile on each other and say nothing, and the selection, the
-  // pointer and what is lit are named instead.
-  const roomy = view.k * NODE_H >= 15
+  // Below LABEL_SCALE a group still gets its name, but only while a tier is
+  // big enough to hold a line of text under it.
+  const roomy = view.k * NODE_H >= 34
+  // Far enough out that a full label no longer fits but a row still has room
+  // for one line: every tier gets its name as a pill, cut to its column.
+  const pills = view.k * NODE_H >= 28
+  const pillChars = Math.max(5, Math.floor(((NODE_W + COL_GAP) * view.k - 10) / 6.4))
   const labelled = layout.nodes.filter(
     (p) =>
       inView(p) &&
       (readable ||
+        pills ||
         (roomy && groups?.has(p.node.name)) ||
         p.node.name === selected ||
         p.node.name === hover ||
         (lit !== null && lit.size <= 12 && lit.has(p.node.name))),
   )
-  const litEdges =
-    lit && readable ? layout.edges.filter((p) => p.edge.calls > 0 && lit.has(p.edge.client) && lit.has(p.edge.server)) : []
+
+  const anyLabel = labels.calls || labels.time || labels.errors
+  const edgesInView = readable && anyLabel
+    ? layout.edges.filter((p) => {
+        if (p.edge.calls === 0) return false
+        const sx = view.x + p.mid.x * view.k
+        const sy = view.y + p.mid.y * view.k
+        return sx > -margin && sx < size.width + margin && sy > -margin && sy < size.height + margin
+      })
+    : []
+  const labelledEdges =
+    edgesInView.length <= MAX_EDGE_LABELS
+      ? edgesInView
+      : lit
+        ? edgesInView.filter((p) => lit.has(p.edge.client) && lit.has(p.edge.server))
+        : []
+
+  const unit = t('map.unit.callsMin')
+  const spots = placeEdgeLabels(labelledEdges, layout.nodes.filter(inView), view, (edge) => edgeLabelSize(edge, labels, unit))
 
   return (
     <div
@@ -231,121 +262,32 @@ export function GLStage({
     >
       <canvas ref={canvas} className="flowgl-canvas" aria-hidden="true" />
       <div className="flowgl-labels" role="group" aria-label={t('map.aria')}>
-        {litEdges.map((p) => {
-          const text = edgeText(p.edge)
-          const health = edgeHealth(p.edge)
-          return (
-            <span
-              key={`${p.edge.client}>${p.edge.server}`}
-              className={health === 'error' || health === 'critical' ? 'flowgl-edge is-bad' : 'flowgl-edge'}
-              style={{ transform: `translate(${view.x + p.mid.x * view.k}px, ${view.y + p.mid.y * view.k}px) translate(-50%, -50%)` }}
-            >
-              {text}
-            </span>
-          )
-        })}
+        {labelledEdges.map((p) => (
+          <EdgeLabel
+            key={`${p.edge.client}>${p.edge.server}`}
+            edge={p.edge}
+            show={labels}
+            dim={lit !== null && !(lit.has(p.edge.client) && lit.has(p.edge.server))}
+            x={spots.get(p)?.x ?? view.x + p.mid.x * view.k}
+            y={spots.get(p)?.y ?? view.y + p.mid.y * view.k}
+          />
+        ))}
         {labelled.map((p) => (
-          <Card
+          <NodeLabel
             key={p.node.name}
             placed={p}
             view={view}
             compact={!readable}
+            maxChars={pillChars}
             group={groups?.get(p.node.name)}
+            tier={tiers?.get(p.node.name)}
             mark={marks?.get(p.node.name)}
             dim={lit !== null && !lit.has(p.node.name)}
+            selected={p.node.name === selected}
             onActivate={onActivate}
           />
         ))}
       </div>
     </div>
-  )
-}
-
-function Card({
-  placed,
-  view,
-  compact,
-  group,
-  mark,
-  dim,
-  onActivate,
-}: {
-  placed: PlacedNode
-  view: View
-  compact: boolean
-  group?: ClusterGroup
-  mark?: NodeMark
-  dim: boolean
-  onActivate: (name: string) => void
-}) {
-  const { t, tn } = useI18n()
-  const { node } = placed
-  const health = nodeHealth(node)
-  const sx = view.x + placed.x * view.k
-  const sy = view.y + placed.y * view.k
-  const perMin = node.calls_per_sec * 60
-  const name = group ? group.label : node.name
-  const style = compact
-    ? // Too small to hold a card's text: the name alone, at a size that can
-      // be read, centred on the card.
-      {
-        transform: `translate(${sx + (NODE_W * view.k) / 2}px, ${sy + (NODE_H * view.k) / 2}px) translate(-50%, -50%)`,
-        // No wider than its column, so neighbours' names cannot overlap.
-        maxWidth: Math.max(48, (NODE_W + 40) * view.k),
-      }
-    : { transform: `translate(${sx}px, ${sy}px) scale(${view.k})`, width: NODE_W, height: NODE_H }
-
-  return (
-    <button
-      type="button"
-      className={['flowgl-card', compact ? 'is-compact' : '', dim ? 'is-dim' : '', group ? 'is-group' : ''].filter(Boolean).join(' ')}
-      style={{ ...style, ['--health' as string]: HEALTH_VAR[health] }}
-      aria-label={
-        group
-          ? `${t('map.group.aria', { name: group.label, count: group.members.length })}: ${t(`health.${health}`)}`
-          : `${node.name}: ${t(`health.${health}`)}`
-      }
-      // The canvas below does the pointing; the button is here for the
-      // keyboard and the screen reader.
-      tabIndex={0}
-      onClick={() => onActivate(node.name)}
-    >
-      {compact ? (
-        <span className="flowgl-name">{shortName(name, 18)}</span>
-      ) : (
-        <>
-          <span className="flowgl-icon">
-            <TechBadge tech={identify(node)} size={22} />
-          </span>
-          <span className="flowgl-text">
-            <span className="flowgl-name">
-              {shortName(name, group ? 16 : 22)}
-              {group && <span className="flowgl-count">{tn('map.group.count', group.members.length)}</span>}
-            </span>
-            <span className="flowgl-stats">
-              {node.calls > 0 ? (
-                <>
-                  {formatCount(perMin)}/min
-                  <span className={node.error_rate > 0 ? 'is-bad' : undefined}>{` · ${formatPercent(node.error_rate)}`}</span>
-                  {` · ${formatDurationNs(node.latency.p95_ns)}`}
-                </>
-              ) : (
-                t('map.node.quiet')
-              )}
-            </span>
-          </span>
-          {mark?.severity && (
-            <span className={`flowgl-badge flowgl-alert-${mark.severity}`} title={t('map.node.alerting')}>
-              !
-            </span>
-          )}
-          {mark?.deployed && (
-            <span className="flowgl-badge flowgl-deploy" title={t('map.node.deployed')}>
-              ▲
-            </span>
-          )}
-        </>
-      )}
-    </button>
   )
 }

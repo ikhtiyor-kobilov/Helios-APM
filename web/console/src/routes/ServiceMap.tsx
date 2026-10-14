@@ -1,12 +1,16 @@
 import { useCallback, useMemo } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 
-import { getApplications, getTopology } from '../lib/api'
+import { getApplications, getTopology, getTransactions } from '../lib/api'
 import type { Topology, TopologyEdge } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { applyFilters } from '../map/filters'
 import { useOverlays } from '../map/useOverlays'
+import { useTierNodes } from '../map/useTierNodes'
+import { AppHealth } from '../map/AppHealth'
+import { TransactionTable } from '../transactions/TransactionTable'
+import '../transactions/transactions.css'
 import { identify } from '../map/technology'
 import { TechBadge } from '../map/TechBadge'
 import { FlowMap } from '../flowmap/FlowMap'
@@ -58,6 +62,7 @@ export function ServiceMap() {
   const pickedEdge = params.get('edge')
   const app = params.get('app') ?? ''
   const wide = params.get('wide') === '1'
+  const tab = (params.get('tab') ?? 'dashboard') as 'dashboard' | 'transactions' | 'errors'
   // Opened groups, by id, in the URL like everything else on this page: a
   // link to an opened application opens it for whoever follows the link.
   const openParam = params.get('open') ?? ''
@@ -105,6 +110,15 @@ export function ServiceMap() {
   const openGroup = (id: string) => setParam('open', [...open, id].join(','))
 
   const { byService: overlays } = useOverlays(refresh.ms)
+  const tiers = useTierNodes(refresh.ms)
+  const txs = useResource((signal) => getTransactions({ ...resolveWindow(), limit: 500 }, signal), [range.id, env], refresh.ms)
+  const scopedTxs = useMemo(() => {
+    const rows = txs.data?.transactions ?? []
+    if (selected) return rows.filter((tx) => tx.service === selected || tx.services?.includes(selected))
+    if (!appServices) return rows
+    const members = new Set(appServices)
+    return rows.filter((tx) => members.has(tx.service))
+  }, [txs.data, appServices, selected])
   const marks = useMemo(() => {
     const out = new Map<string, NodeMark>()
     for (const [service, overlay] of overlays) {
@@ -205,144 +219,191 @@ export function ServiceMap() {
         </div>
       </header>
 
-      <div className={wide ? 'map-body is-wide' : 'map-body'}>
-        <div className="map-stage">
-          {topology.loading && !topology.data ? (
-            <Spinner label={t('map.loading')} />
-          ) : topology.error && !topology.data ? (
-            <ErrorState error={topology.error} onRetry={topology.reload} />
-          ) : !visible || visible.nodes.length === 0 ? (
-            <EmptyState
-              title={query || unhealthyOnly ? t('map.filter.none') : t('map.empty.title')}
-              hint={query || unhealthyOnly ? t('map.roster.hint') : t('map.empty.hint')}
-            />
-          ) : (
-            <>
-              {clustered && clustered.groups.size > 0 && (
-                <p className="map-grouped cell-sub">
-                  {t('map.groups.hint', { nodes: visible.nodes.length, shown: clustered.topology.nodes.length })}
-                </p>
-              )}
-              <FlowMap
-                topology={clustered?.topology ?? visible}
-                selected={selected}
-                onSelect={selectNode}
-                marks={marks}
-                groups={clustered?.groups}
-                onOpenGroup={openGroup}
-                selectedEdge={edge ? pickedEdge : null}
-                onSelectEdge={selectEdge}
-                height={680}
-              />
-            </>
-          )}
-        </div>
+      <nav className="map-tabs" aria-label={t('map.tabs')}>
+        {(['dashboard', 'transactions', 'errors'] as const).map((key) => (
+          <button
+            key={key}
+            type="button"
+            className={tab === key ? 'map-tab is-active' : 'map-tab'}
+            aria-current={tab === key ? 'page' : undefined}
+            onClick={() => setParam('tab', key === 'dashboard' ? '' : key)}
+          >
+            {t(`map.tab.${key}`)}
+            {key === 'transactions' && scopedTxs.length > 0 && <span className="map-tab-count num">{scopedTxs.length}</span>}
+          </button>
+        ))}
+        <Link className="map-tab" to={{ pathname: '/traces', search: selected && isService ? withParam(search, 'service', selected) : search }}>
+          {t('map.tab.snapshots')}
+        </Link>
+      </nav>
 
-        <aside className="map-side" aria-label={t('map.side.label')}>
-          {edge ? (
-            <>
-              <header className="map-side-head">
-                <div className="map-side-titles">
-                  <h2>
-                    {edge.client} → {edge.server}
-                  </h2>
-                  <div className="map-side-meta">
-                    <HealthBadge health={edge.calls > 0 ? edgeHealthOf(edge) : 'idle'} />
-                    <span className="cell-sub">{edge.connection_type}</span>
-                  </div>
-                </div>
-                <button type="button" className="map-side-close" onClick={() => selectEdge(null)} aria-label={t('common.close')}>
-                  ×
-                </button>
-              </header>
-              <nav className="map-side-links">
-                <button type="button" className="button" onClick={() => selectNode(edge.client)}>
-                  {edge.client}
-                </button>
-                <button type="button" className="button" onClick={() => selectNode(edge.server)}>
-                  {edge.server}
-                </button>
-                <Link className="button" to={{ pathname: '/traces', search: withParam(search, 'service', edge.client) }}>
-                  {t('nav.traces')}
-                </Link>
-              </nav>
-              <section className="map-side-section">
-                <EdgePanel edge={edge} />
-              </section>
-            </>
-          ) : (
-          <>
-          <header className="map-side-head">
-            {node ? (
-              <>
-                <span className="map-side-icon">
-                  <TechBadge tech={identify(node)} size={22} />
-                </span>
-                <div className="map-side-titles">
-                  <h2>{node.name}</h2>
-                  <div className="map-side-meta">
-                    <HealthBadge health={node.calls > 0 ? healthOf(node) : 'idle'} />
-                    {!isService && <span className="cell-sub">{t('map.side.backendNote')}</span>}
-                  </div>
-                </div>
-                <button type="button" className="map-side-close" onClick={() => selectNode(null)} aria-label={t('common.close')}>
-                  ×
-                </button>
-              </>
+      <RequestInsight scope={scope} title={title}>
+        {tab === 'transactions' ? (
+          <section className="panel map-tab-panel">
+            {scopedTxs.length === 0 ? (
+              <EmptyState title={t('apps.transactions.none')} hint={t('apps.transactions.none.hint')} />
             ) : (
-              <div className="map-side-titles">
-                <h2>{title}</h2>
-                <div className="map-side-meta cell-sub">
-                  {t('map.side.systemHint', { count: visible?.nodes.length ?? 0 })}
-                </div>
-              </div>
+              <TransactionTable rows={scopedTxs} search={search} />
             )}
-          </header>
+          </section>
+        ) : tab === 'errors' ? (
+          <section className="panel map-tab-panel">
+            <ProblemList limit={50} />
+          </section>
+        ) : (
+          <>
+            <div className={wide ? 'map-body is-wide' : 'map-body'}>
+              <div className="map-stage">
+                {topology.loading && !topology.data ? (
+                  <Spinner label={t('map.loading')} />
+                ) : topology.error && !topology.data ? (
+                  <ErrorState error={topology.error} onRetry={topology.reload} />
+                ) : !visible || visible.nodes.length === 0 ? (
+                  <EmptyState
+                    title={query || unhealthyOnly ? t('map.filter.none') : t('map.empty.title')}
+                    hint={query || unhealthyOnly ? t('map.roster.hint') : t('map.empty.hint')}
+                  />
+                ) : (
+                  <>
+                    {clustered && clustered.groups.size > 0 && (
+                      <p className="map-grouped cell-sub">
+                        {t('map.groups.hint', { nodes: visible.nodes.length, shown: clustered.topology.nodes.length })}
+                      </p>
+                    )}
+                    <FlowMap
+                      topology={clustered?.topology ?? visible}
+                      selected={selected}
+                      onSelect={selectNode}
+                      marks={marks}
+                      groups={clustered?.groups}
+                      onOpenGroup={openGroup}
+                      selectedEdge={edge ? pickedEdge : null}
+                      onSelectEdge={selectEdge}
+                      tiers={tiers}
+                      height={680}
+                      fitHeight
+                    />
+                  </>
+                )}
+              </div>
 
-          {node && isService && (
-            <nav className="map-side-links">
-              <Link className="button" to={{ pathname: `/services/${encodeURIComponent(node.name)}`, search }}>
-                {t('map.side.open')}
-              </Link>
-              <Link className="button" to={{ pathname: '/traces', search: withParam(search, 'service', node.name) }}>
-                {t('nav.traces')}
-              </Link>
-              <Link className="button" to={{ pathname: '/logs', search: withParam(search, 'service', node.name) }}>
-                {t('nav.logs')}
-              </Link>
-            </nav>
-          )}
+              <aside className="map-side" aria-label={t('map.side.label')}>
+                {edge ? (
+                  <>
+                    <header className="map-side-head">
+                      <div className="map-side-titles">
+                        <h2>
+                          {edge.client} → {edge.server}
+                        </h2>
+                        <div className="map-side-meta">
+                          <HealthBadge health={edge.calls > 0 ? edgeHealthOf(edge) : 'idle'} />
+                          <span className="cell-sub">{edge.connection_type}</span>
+                        </div>
+                      </div>
+                      <button type="button" className="map-side-close" onClick={() => selectEdge(null)} aria-label={t('common.close')}>
+                        ×
+                      </button>
+                    </header>
+                    <nav className="map-side-links">
+                      <button type="button" className="button" onClick={() => selectNode(edge.client)}>
+                        {edge.client}
+                      </button>
+                      <button type="button" className="button" onClick={() => selectNode(edge.server)}>
+                        {edge.server}
+                      </button>
+                      <Link className="button" to={{ pathname: '/traces', search: withParam(search, 'service', edge.client) }}>
+                        {t('nav.traces')}
+                      </Link>
+                    </nav>
+                    <section className="map-side-section">
+                      <EdgePanel edge={edge} />
+                    </section>
+                  </>
+                ) : (
+                  <>
+                    <header className="map-side-head">
+                      {node ? (
+                        <>
+                          <span className="map-side-icon">
+                            <TechBadge tech={identify(node)} size={22} />
+                          </span>
+                          <div className="map-side-titles">
+                            <h2>{node.name}</h2>
+                            <div className="map-side-meta">
+                              <HealthBadge health={node.calls > 0 ? healthOf(node) : 'idle'} />
+                              {!isService && <span className="cell-sub">{t('map.side.backendNote')}</span>}
+                            </div>
+                          </div>
+                          <button type="button" className="map-side-close" onClick={() => selectNode(null)} aria-label={t('common.close')}>
+                            ×
+                          </button>
+                        </>
+                      ) : (
+                        <div className="map-side-titles">
+                          <h2>{title}</h2>
+                          <div className="map-side-meta cell-sub">{t('map.side.systemHint', { count: visible?.nodes.length ?? 0 })}</div>
+                        </div>
+                      )}
+                    </header>
 
-          {node && isService && node.calls > 0 && healthOf(node) !== 'ok' && (
-            <section className="map-side-section">
-              <h3 className="map-side-h">{t('map.why')}</h3>
-              <Diagnosis service={node.name} />
-            </section>
-          )}
+                    {node && isService && (
+                      <nav className="map-side-links">
+                        <Link className="button" to={{ pathname: `/services/${encodeURIComponent(node.name)}`, search }}>
+                          {t('map.side.open')}
+                        </Link>
+                        <Link className="button" to={{ pathname: '/traces', search: withParam(search, 'service', node.name) }}>
+                          {t('nav.traces')}
+                        </Link>
+                        <Link className="button" to={{ pathname: '/logs', search: withParam(search, 'service', node.name) }}>
+                          {t('nav.logs')}
+                        </Link>
+                      </nav>
+                    )}
 
-          <RequestInsight scope={scope} title={title}>
-            <section className="map-side-section">
-              <RequestScorecard compact />
-            </section>
-            <section className="map-side-section">
-              <RequestCharts compact charts={['grades', 'load', 'response', 'errors']} />
-            </section>
-            <section className="map-side-section">
-              <h3 className="map-side-h">{t('insight.problems')}</h3>
-              <ProblemList compact limit={6} />
-            </section>
-          </RequestInsight>
+                    <section className="map-side-section">
+                      <AppHealth
+                        services={selected ? [selected] : appServices}
+                        tiers={tiers}
+                        transactions={scopedTxs}
+                        onTransactions={() => setParam('tab', 'transactions')}
+                      />
+                    </section>
 
-          {node && (inbound.length > 0 || outbound.length > 0) && (
-            <section className="map-side-section">
-              <Calls title={t('map.side.inbound')} edges={inbound} far="client" onSelect={selectNode} />
-              <Calls title={t('map.side.outbound')} edges={outbound} far="server" onSelect={selectNode} />
-            </section>
-          )}
+                    {node && isService && node.calls > 0 && healthOf(node) !== 'ok' && (
+                      <section className="map-side-section">
+                        <h3 className="map-side-h">{t('map.why')}</h3>
+                        <Diagnosis service={node.name} />
+                      </section>
+                    )}
+
+                    <section className="map-side-section">
+                      <h3 className="map-side-h">{t('map.dash.scorecard')}</h3>
+                      <RequestScorecard compact />
+                    </section>
+                    <section className="map-side-section">
+                      <h3 className="map-side-h">{t('insight.problems')}</h3>
+                      <ProblemList compact limit={6} />
+                    </section>
+
+                    {node && (inbound.length > 0 || outbound.length > 0) && (
+                      <section className="map-side-section">
+                        <Calls title={t('map.side.inbound')} edges={inbound} far="client" onSelect={selectNode} />
+                        <Calls title={t('map.side.outbound')} edges={outbound} far="server" onSelect={selectNode} />
+                      </section>
+                    )}
+                  </>
+                )}
+              </aside>
+            </div>
+
+            {/* AppDynamics' strip under the flow map: load, response time and
+                errors over the window, for whatever the map has selected. */}
+            <div className="map-strip">
+              <RequestCharts charts={['load', 'response', 'errors']} />
+            </div>
           </>
-          )}
-        </aside>
-      </div>
+        )}
+      </RequestInsight>
     </div>
   )
 }

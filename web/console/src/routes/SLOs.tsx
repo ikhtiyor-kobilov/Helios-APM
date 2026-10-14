@@ -10,7 +10,7 @@ import {
   getBurndown,
   getSLOs,
 } from '../lib/api'
-import type { Burndown, SLO, SLOInput, SLOKind, SLOSubject } from '../lib/api'
+import type { Burndown, SLO, SLOBudget, SLOInput, SLOKind, SLOSubject } from '../lib/api'
 import { useAuth } from '../auth/AuthProvider'
 import { useResource } from '../hooks/useResource'
 import { useI18n, useT } from '../i18n/I18nProvider'
@@ -263,7 +263,7 @@ function SLORow({
       <BudgetBar remaining={remaining} />
 
       <div className="slo-sub">
-        <span>{budget?.summary ?? t('slo.noData')}</span>
+        <span>{budget ? budgetSummary(budget, t) : t('slo.noData')}</span>
         {budget?.exhausted_in && (
           // The projection, not a forecast: it holds only while the rate does.
           <span className="slo-projection">
@@ -512,4 +512,17 @@ export function formatObjective(
 export function formatPercent(fraction: number, decimals: number): string {
   const value = (fraction * 100).toFixed(decimals)
   return `${value.replace(/\.?0+$/, '')}%`
+}
+
+/* The budget in a sentence, in the reader's language. The API sends the same
+   sentence in English for alert messages (slo.FormatBudget); a console row is
+   built from the numbers beside it so it can be translated, and says the same
+   thing: past the allowance, how much was spent rather than "-200% left". */
+function budgetSummary(budget: SLOBudget, t: (key: string, params?: Record<string, string | number>) => string): string {
+  if (budget.total === 0) return t('slo.summary.none')
+  const rate = budget.current_burn_rate.toFixed(1)
+  if (budget.remaining_fraction < 0) {
+    return t('slo.summary.exhausted', { spent: ((1 - budget.remaining_fraction) * 100).toFixed(2), rate })
+  }
+  return t('slo.summary.left', { left: (budget.remaining_fraction * 100).toFixed(2), rate })
 }
