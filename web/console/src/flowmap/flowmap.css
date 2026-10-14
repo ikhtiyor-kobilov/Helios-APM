@@ -324,7 +324,9 @@
 }
 
 .flowgl-card.is-compact .flowgl-name {
+  overflow: hidden;
   font-size: 11px;
+  text-overflow: ellipsis;
 }
 
 .flowgl-card.is-group.is-compact {

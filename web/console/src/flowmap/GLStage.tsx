@@ -170,8 +170,19 @@ export function GLStage({
     return sx + NODE_W * view.k > -margin && sx < size.width + margin && sy + NODE_H * view.k > -margin && sy < size.height + margin
   }
   const readable = view.k >= LABEL_SCALE
+  // Below LABEL_SCALE a group still gets its name, but only while a card is
+  // tall enough to hold a line of text: further out the names of a hundred
+  // groups pile on each other and say nothing, and the selection, the
+  // pointer and what is lit are named instead.
+  const roomy = view.k * NODE_H >= 15
   const labelled = layout.nodes.filter(
-    (p) => inView(p) && (readable || groups?.has(p.node.name) || p.node.name === selected || p.node.name === hover),
+    (p) =>
+      inView(p) &&
+      (readable ||
+        (roomy && groups?.has(p.node.name)) ||
+        p.node.name === selected ||
+        p.node.name === hover ||
+        (lit !== null && lit.size <= 12 && lit.has(p.node.name))),
   )
   const litEdges =
     lit && readable ? layout.edges.filter((p) => p.edge.calls > 0 && lit.has(p.edge.client) && lit.has(p.edge.server)) : []
@@ -277,7 +288,11 @@ function Card({
   const style = compact
     ? // Too small to hold a card's text: the name alone, at a size that can
       // be read, centred on the card.
-      { transform: `translate(${sx + (NODE_W * view.k) / 2}px, ${sy + (NODE_H * view.k) / 2}px) translate(-50%, -50%)` }
+      {
+        transform: `translate(${sx + (NODE_W * view.k) / 2}px, ${sy + (NODE_H * view.k) / 2}px) translate(-50%, -50%)`,
+        // No wider than its column, so neighbours' names cannot overlap.
+        maxWidth: Math.max(48, (NODE_W + 40) * view.k),
+      }
     : { transform: `translate(${sx}px, ${sy}px) scale(${view.k})`, width: NODE_W, height: NODE_H }
 
   return (
