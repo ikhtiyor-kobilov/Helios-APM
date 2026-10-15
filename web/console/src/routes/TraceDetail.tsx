@@ -289,6 +289,12 @@ function Row({
   // has a floor. It is drawn in the same place either way, so the floor
   // changes what can be hit, not where the span appears to start.
   const width = Math.max(row.width * 100, 0.4)
+  // The duration sits just past the bar's end, off the colour. A bar that runs
+  // into the right edge puts it before the bar instead, and one that spans the
+  // whole track (the root, usually) leaves it on the bar, on its own backing.
+  const start = row.offset * 100
+  const end = start + width
+  const placement = end <= 82 ? 'after' : start >= 18 ? 'before' : 'inside'
 
   return (
     <li
@@ -338,7 +344,10 @@ function Row({
           className="wf-bar"
           style={{ left: `${row.offset * 100}%`, width: `${width}%`, background: color }}
         />
-        <span className="wf-bar-label" style={{ left: `${row.offset * 100}%` }}>
+        <span
+          className={`wf-bar-label wf-bar-label-${placement}`}
+          style={{ left: `${placement === 'after' ? end : start}%` }}
+        >
           {formatDurationNs(span.duration_ns)}
         </span>
       </button>
