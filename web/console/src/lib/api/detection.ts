@@ -82,3 +82,32 @@ export function createErrorRule(rule: { service: string; kind: ErrorRuleKind; ma
 export function deleteErrorRule(id: number): Promise<void> {
   return apiDelete<void>(`/error-rules/${id}`)
 }
+
+/* --- diagnostic sessions --------------------------------------------------- */
+
+/** Every trace of one transaction, kept by the tail sampler until `ends_at`
+ *  whatever its budget says. */
+export interface DiagnosticSession {
+  id: number
+  service: string
+  /** The normalized name the transaction list shows. */
+  transaction: string
+  note: string
+  starts_at: string
+  ends_at: string
+  created_by?: number
+}
+
+/** `sampling` is false when the collector keeps every trace anyway, and a
+ *  session would change nothing. */
+export function getDiagnosticSessions(signal?: AbortSignal): Promise<{ sessions: DiagnosticSession[] | null; sampling: boolean }> {
+  return apiGet('/diagnostic-sessions', signal ? { signal } : {})
+}
+
+export function startDiagnosticSession(session: { service: string; transaction: string; minutes: number }): Promise<DiagnosticSession> {
+  return apiPost<DiagnosticSession>('/diagnostic-sessions', session)
+}
+
+export function stopDiagnosticSession(id: number): Promise<void> {
+  return apiDelete<void>(`/diagnostic-sessions/${id}`)
+}

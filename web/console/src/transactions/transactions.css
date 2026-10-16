@@ -852,3 +852,26 @@
   color: var(--solar-100);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--solar-500) 55%, transparent) inset;
 }
+
+/* A diagnostic session: one line under the transaction's header, quiet until
+   it runs, then marked with the live dot every running thing here wears. */
+.tx-diag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  margin: 0 0 var(--sp-4);
+  font-size: var(--text-sm);
+}
+
+.tx-diag.is-running {
+  color: var(--fg);
+}
+
+.tx-diag-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 0 4px var(--ok-glow);
+}

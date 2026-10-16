@@ -437,3 +437,50 @@ func TestDrainDecidesEverythingStillHeld(t *testing.T) {
 		t.Errorf("buffered = %d after a drain", s.Stats().Buffered)
 	}
 }
+
+// A diagnostic session keeps every trace of its transaction, at a probability
+// of zero and against a spent budget, until it ends — and names the trace's
+// entry point the way the transaction list does.
+func TestADiagnosticSessionKeepsEveryTraceOfItsTransactionUntilItEnds(t *testing.T) {
+	next := &fakeConsumer{}
+	c := &clock{now: base}
+	s := newSampler(t, next, c, Options{Probability: 0, Rand: func() float64 { return 0.99 }})
+	warm(t, s, c, next, "checkout", "GET /orders/1", minObservations)
+	// A second operation past the rare counter, so it is the coin that drops
+	// it and not the session that fails to.
+	for i := range rareThreshold {
+		_ = s.Push(trace(3000+i, "checkout", "GET /cart", 10*time.Millisecond, false))
+	}
+	c.step(2 * time.Second)
+	_ = s.Tick()
+	next.spans = nil
+
+	s.SetDiagnosticSessions([]model.DiagnosticSession{
+		{Service: "checkout", Transaction: "GET /orders/{id}", StartsAt: c.now, EndsAt: c.now.Add(time.Minute)},
+		// Another service's transaction of the same name is not this one.
+		{Service: "billing", Transaction: "GET /cart", StartsAt: c.now, EndsAt: c.now.Add(time.Minute)},
+	})
+
+	_ = s.Push(trace(1, "checkout", "GET /orders/8412", 10*time.Millisecond, false))
+	_ = s.Push(trace(2, "checkout", "GET /cart", 10*time.Millisecond, false))
+	c.step(2 * time.Second)
+	_ = s.Tick()
+
+	kept := next.traces()
+	if kept[traceID(1)] != 2 || kept[traceID(2)] != 0 {
+		t.Fatalf("kept %v, want only the session's trace, whole", kept)
+	}
+	if policy := next.spans[0].Attributes[PolicyAttribute]; policy != PolicyDiagnostic {
+		t.Errorf("policy = %q, want %q", policy, PolicyDiagnostic)
+	}
+
+	// Past its end the coin decides again.
+	next.spans = nil
+	c.step(time.Minute)
+	_ = s.Push(trace(3, "checkout", "GET /orders/1", 10*time.Millisecond, false))
+	c.step(2 * time.Second)
+	_ = s.Tick()
+	if len(next.spans) != 0 {
+		t.Fatalf("an ended session still kept %d spans", len(next.spans))
+	}
+}

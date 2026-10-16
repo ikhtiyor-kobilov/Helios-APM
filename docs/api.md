@@ -545,6 +545,31 @@ every 30 seconds and keeps the last ones it read while the control plane is
 unreachable. A rule works forward only — spans already stored keep their
 status. Saving the same rule twice returns the first; at most 200 rules.
 
+### `GET|POST /api/v1/diagnostic-sessions` — `services:read` / `services:write`, `DELETE /api/v1/diagnostic-sessions/{id}` — `services:write`
+
+A diagnostic session keeps every trace of one business transaction for a while,
+whatever the tail sampler's budget says — for the hour somebody is chasing a
+complaint and the trace they need is an ordinary-looking one the coin dropped.
+
+```json
+{ "service": "checkout", "transaction": "POST /checkout/{id}", "minutes": 15 }
+```
+
+`transaction` is the normalized name the transaction list shows; `minutes` is 1
+to 60. The window is the server's — a body cannot backdate a session or make
+one that never ends. Starting a session for a transaction that already has one
+running extends it rather than adding a second; at most 20 run at once.
+`DELETE` ends a running session now; the row stays, so the list still shows it.
+
+`GET` lists what ran in the last 24 hours, newest first, with `sampling`: false
+when the collector keeps every trace anyway (`HELIOS_SAMPLING_ENABLED` off), in
+which case a session changes nothing. A scoped caller sees, starts and stops
+sessions for their own services only.
+
+The collector reads the running sessions every 15 seconds; a kept trace carries
+`helios.sampling.policy = diagnostic`. Errors are still kept first, by the
+`error` policy.
+
 ### `GET /api/v1/backends` — `telemetry:read`
 
 What the estate calls but does not run: databases, caches, brokers, third-party
