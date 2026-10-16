@@ -76,29 +76,3 @@ func TestLogRootCause_RequiresAService(t *testing.T) {
 		t.Fatalf("status = %d", rec.Code)
 	}
 }
-
-func TestPyroscopeIngest_ReadsFoldedStacksAsCPUTime(t *testing.T) {
-	writer := &fakeProfileWriter{}
-	srv := newAnalysisServer(t, nil, writer, nil)
-
-	rec := post(t, srv, "/api/v1/ingest/pyroscope/ingest?name=web.cpu%7Benv%3Dprod%7D&format=folded&sampleRate=100",
-		"main;handle 2\nmain;idle 1\n")
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
-	}
-	if len(writer.samples) != 2 {
-		t.Fatalf("samples = %d", len(writer.samples))
-	}
-	first := writer.samples[0]
-	if first.ServiceName != "web" || first.DeploymentEnv != "prod" || first.ProfileType != "cpu" ||
-		first.SampleType != "cpu" || first.SampleUnit != "nanoseconds" || first.Value != 2*int64(10*time.Millisecond) {
-		t.Fatalf("sample = %+v", first)
-	}
-}
-
-func TestPyroscopeIngest_RequiresAName(t *testing.T) {
-	srv := newAnalysisServer(t, nil, &fakeProfileWriter{}, nil)
-	if rec := post(t, srv, "/api/v1/ingest/pyroscope/ingest?format=folded", "a 1\n"); rec.Code != http.StatusBadRequest {
-		t.Fatalf("status = %d", rec.Code)
-	}
-}

@@ -14,8 +14,8 @@ around the why:
 
 ## Status
 
-Every phase is built. All three pillars are stored, correlated and queryable,
-profiles are the fourth, and the deterministic RCA layer — root cause, causal
+Every phase is built. All three pillars are stored, correlated and queryable, and
+the deterministic RCA layer — root cause, causal
 graph, blast radius, playbooks and autopsies, with no model anywhere in it —
 sits on top of them. Phase 19 was built out of order and on purpose: it
 depended on neither of the two roadmap phases that were still ahead of it at
@@ -55,7 +55,7 @@ store, no RAG. Every diagnosis is deterministic and explainable.
 | 13 | SLOs, error budgets, burn-rate alerting | done |
 | 14 | Logs and metrics: the other two pillars, trace↔log correlation, patterns | done |
 | 15 | Incidents, timelines, postmortems, chart annotations | done |
-| 16 | Continuous profiling, latency heatmap, attribute diffing, tail sampling | done |
+| 16 | Latency heatmap, attribute diffing, tail sampling (continuous profiling removed 2026-10-16) | done |
 | 17 | New-user experience: translation, glossary, command palette, saved views, dashboards | done |
 | 18 | Hardening: tiered retention, per-key quotas, self-monitoring, Helm chart | done |
 | 19 | Deterministic RCA, incident engineering, playbooks, autopsies | done |

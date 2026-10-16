@@ -731,7 +731,6 @@ export const en: Catalog = {
   'metrics.chart.empty.title': 'Nothing reported in this window',
   'metrics.chart.empty.hint': 'Widen the range, or check that the exporter is still running.',
 
-  /* --- the profile explorer --- */
   'incidents.open.hint': 'Incidents that are not resolved',
   'incidents.open': '{count} open',
   'incidents.unowned.hint': 'Open and nobody is named',

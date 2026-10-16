@@ -146,17 +146,6 @@ type ProfilingConfig struct {
 	// command line, so it is opt-in and belongs on a loopback or an internal
 	// address, never beside the public API.
 	Addr string
-
-	// SelfInterval is how often the API profiles itself into its own
-	// profile store: a CPU profile of SelfDuration, then a heap and a
-	// goroutine snapshot. Zero turns it off. It is on by default because the
-	// profiling page is otherwise empty until somebody wires a profiler into
-	// an application, and the API is the one process HELIOS can always
-	// profile without asking anybody.
-	SelfInterval time.Duration
-	SelfDuration time.Duration
-	// SelfService is the service name the API's own profiles are filed under.
-	SelfService string
 }
 
 // Enabled reports whether a profiling listener was asked for.
@@ -320,12 +309,6 @@ func Load(lookup LookupFunc) (Config, error) {
 		},
 		Profiling: ProfilingConfig{
 			Addr: l.str("HELIOS_PPROF_ADDR", ""),
-			// Off by default since the console's Profiles page was removed:
-			// ten seconds of CPU profiling every minute, written to ClickHouse
-			// for a page nobody can open, is cost with no reader.
-			SelfInterval: l.dur("HELIOS_SELF_PROFILE_INTERVAL", 0),
-			SelfDuration: l.dur("HELIOS_SELF_PROFILE_DURATION", 10*time.Second),
-			SelfService:  l.str("HELIOS_SELF_PROFILE_SERVICE", "helios-api"),
 		},
 		Collector: CollectorConfig{
 			OTLPGRPCAddr:        l.str("HELIOS_OTLP_GRPC_ADDR", ":4317"),

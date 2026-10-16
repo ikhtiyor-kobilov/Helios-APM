@@ -21,10 +21,6 @@ func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) error {
 			"traces":  true,
 			"logs":    s.logs != nil,
 			"metrics": s.metrics != nil,
-			// Profiling is the fourth: its routes are registered only when a
-			// profile store is configured, so the console must be able to hide
-			// the nav item for the same reason it hides logs and metrics.
-			"profiles": s.profiles != nil,
 		},
 	})
 	return nil

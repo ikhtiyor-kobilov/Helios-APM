@@ -1,45 +1,15 @@
 package api_test
 
 import (
-	"bytes"
 	"context"
 	"log/slog"
 	"net/http"
-	"net/http/httptest"
-	"runtime/pprof"
 	"testing"
 	"time"
 
 	"github.com/helios-io/helios/internal/api"
 	"github.com/helios-io/helios/internal/model"
 )
-
-type fakeProfiles struct {
-	filter model.ProfileFilter
-	graph  model.Flamegraph
-	types  []model.ProfileTypeSummary
-	err    error
-}
-
-func (f *fakeProfiles) Flamegraph(_ context.Context, filter model.ProfileFilter) (model.Flamegraph, error) {
-	f.filter = filter
-	return f.graph, f.err
-}
-
-func (f *fakeProfiles) ProfileTypes(_ context.Context, filter model.ProfileFilter) ([]model.ProfileTypeSummary, error) {
-	f.filter = filter
-	return f.types, f.err
-}
-
-type fakeProfileWriter struct {
-	samples []model.ProfileSample
-	err     error
-}
-
-func (f *fakeProfileWriter) WriteProfiles(_ context.Context, samples []model.ProfileSample) error {
-	f.samples = append(f.samples, samples...)
-	return f.err
-}
 
 type fakeAnalysis struct {
 	heatmapFilter model.HeatmapFilter
@@ -60,113 +30,19 @@ func (f *fakeAnalysis) AttributeDiff(_ context.Context, filter model.AttributeDi
 	return f.diff, f.err
 }
 
-func newAnalysisServer(t *testing.T, profiles api.ProfileStore, writer api.ProfileIngest, analysis api.Analysis) http.Handler {
+func newAnalysisServer(t *testing.T, analysis api.Analysis) http.Handler {
 	t.Helper()
 	srv, err := api.NewServer(api.Options{
-		Store:         &fakeStore{},
-		Profiles:      profiles,
-		ProfileWriter: writer,
-		Analysis:      analysis,
-		Logger:        slog.New(slog.DiscardHandler),
-		Version:       "test",
-		Now:           func() time.Time { return now },
+		Store:    &fakeStore{},
+		Analysis: analysis,
+		Logger:   slog.New(slog.DiscardHandler),
+		Version:  "test",
+		Now:      func() time.Time { return now },
 	})
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)
 	}
 	return srv
-}
-
-func TestFlamegraph_RequiresAService(t *testing.T) {
-	// Every service's stacks in one picture is a picture of nothing, and the
-	// query behind it reads the whole window.
-	srv := newAnalysisServer(t, &fakeProfiles{}, nil, nil)
-
-	rec := get(t, srv, "/api/v1/profiles/flamegraph")
-
-	assertStatus(t, rec, http.StatusBadRequest)
-}
-
-func TestFlamegraph_PassesTheProfileAndSampleType(t *testing.T) {
-	profiles := &fakeProfiles{graph: model.Flamegraph{
-		Service: "checkout", ProfileType: "heap", SampleType: "inuse_space", Unit: "bytes",
-		Total: 900, Shown: 900,
-		Rows: []model.FlameRow{{Stack: []string{"main.run", "main.parse"}, Value: 900}},
-	}}
-	srv := newAnalysisServer(t, profiles, nil, nil)
-
-	rec := get(t, srv, "/api/v1/profiles/flamegraph?service=checkout&type=heap&sample_type=inuse_space&limit=50")
-
-	assertStatus(t, rec, http.StatusOK)
-	if profiles.filter.ProfileType != "heap" || profiles.filter.SampleType != "inuse_space" {
-		t.Errorf("filter = %+v", profiles.filter)
-	}
-	if profiles.filter.Limit != 50 {
-		t.Errorf("Limit = %d, want 50", profiles.filter.Limit)
-	}
-
-	body := decode[model.Flamegraph](t, rec)
-	if len(body.Rows) != 1 || body.Rows[0].Value != 900 {
-		t.Errorf("rows = %+v", body.Rows)
-	}
-}
-
-func TestProfileRoutes_AreAbsentWithoutAProfileStore(t *testing.T) {
-	srv := newAnalysisServer(t, nil, nil, nil)
-
-	assertStatus(t, get(t, srv, "/api/v1/profiles/types"), http.StatusNotFound)
-	assertStatus(t, post(t, srv, "/api/v1/ingest/profiles?service=checkout", ""), http.StatusNotFound)
-}
-
-// The ingest path is exercised with a real profile rather than a fixture: the
-// point of the endpoint is that what runtime/pprof writes is accepted.
-func TestIngestProfile_StoresWhatAProfilerWrote(t *testing.T) {
-	writer := &fakeProfileWriter{}
-	srv := newAnalysisServer(t, &fakeProfiles{}, writer, nil)
-
-	var buf bytes.Buffer
-	if err := pprof.Lookup("goroutine").WriteTo(&buf, 0); err != nil {
-		t.Fatalf("write goroutine profile: %v", err)
-	}
-
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost,
-		"/api/v1/ingest/profiles?service=checkout&env=prod&type=goroutine&version=1.4.0", &buf)
-	srv.ServeHTTP(rec, req)
-
-	assertStatus(t, rec, http.StatusAccepted)
-	if len(writer.samples) == 0 {
-		t.Fatal("nothing was written")
-	}
-
-	got := writer.samples[0]
-	if got.ServiceName != "checkout" || got.DeploymentEnv != "prod" || got.ProfileType != "goroutine" {
-		t.Errorf("sample = %+v", got)
-	}
-	if got.ServiceVersion != "1.4.0" {
-		t.Errorf("version = %q", got.ServiceVersion)
-	}
-	if len(got.Stack) == 0 || got.Value == 0 {
-		t.Errorf("sample carries no stack or no weight: %+v", got)
-	}
-	// A snapshot profile has no time of its own, so the server's clock is
-	// what keeps the rows out of ClickHouse's epoch partition.
-	if got.Timestamp.IsZero() {
-		t.Error("sample has no timestamp")
-	}
-}
-
-func TestIngestProfile_RejectsMissingServiceAndBrokenPayloads(t *testing.T) {
-	writer := &fakeProfileWriter{}
-	srv := newAnalysisServer(t, &fakeProfiles{}, writer, nil)
-
-	assertStatus(t, post(t, srv, "/api/v1/ingest/profiles", "anything"), http.StatusBadRequest)
-	assertStatus(t, post(t, srv, "/api/v1/ingest/profiles?service=checkout", ""), http.StatusBadRequest)
-	assertStatus(t, post(t, srv, "/api/v1/ingest/profiles?service=checkout", "not a profile"), http.StatusBadRequest)
-
-	if len(writer.samples) != 0 {
-		t.Errorf("a rejected upload still wrote %d samples", len(writer.samples))
-	}
 }
 
 func TestHeatmap_PassesTheWindowStepAndExemplars(t *testing.T) {
@@ -178,7 +54,7 @@ func TestHeatmap_PassesTheWindowStepAndExemplars(t *testing.T) {
 			Exemplars: []model.Exemplar{{TraceID: "abc", DurationNS: 1_500_000}},
 		}},
 	}}
-	srv := newAnalysisServer(t, nil, nil, analysis)
+	srv := newAnalysisServer(t, analysis)
 
 	rec := get(t, srv, "/api/v1/analysis/heatmap?service=checkout&operation=GET+%2Fcart&step=60&exemplars=5&status=error")
 
@@ -203,7 +79,7 @@ func TestHeatmap_PassesTheWindowStepAndExemplars(t *testing.T) {
 // a query the caller made.
 func TestHeatmap_StepIsOptional(t *testing.T) {
 	analysis := &fakeAnalysis{}
-	srv := newAnalysisServer(t, nil, nil, analysis)
+	srv := newAnalysisServer(t, analysis)
 
 	assertStatus(t, get(t, srv, "/api/v1/analysis/heatmap?service=checkout"), http.StatusOK)
 	if analysis.heatmapFilter.Step != 0 {
@@ -214,7 +90,7 @@ func TestHeatmap_StepIsOptional(t *testing.T) {
 }
 
 func TestHeatmap_EmptyResultIsAnEmptyArray(t *testing.T) {
-	srv := newAnalysisServer(t, nil, nil, &fakeAnalysis{})
+	srv := newAnalysisServer(t, &fakeAnalysis{})
 
 	rec := get(t, srv, "/api/v1/analysis/heatmap?service=checkout")
 
@@ -229,7 +105,7 @@ func TestAttributeDiff_SplitsOnePopulationByDuration(t *testing.T) {
 		SelectionTotal: 1000, BaselineTotal: 10000,
 		Attributes: []model.AttributeDiff{{Key: "tenant", Value: "acme", Score: 0.6, Summary: "tenant=acme covers 80%"}},
 	}}
-	srv := newAnalysisServer(t, nil, nil, analysis)
+	srv := newAnalysisServer(t, analysis)
 
 	rec := post(t, srv, "/api/v1/analysis/attributes", `{
 		"service": "checkout",
@@ -260,7 +136,7 @@ func TestAttributeDiff_SplitsOnePopulationByDuration(t *testing.T) {
 }
 
 func TestAttributeDiff_RefusesInputThatCannotExplainAnything(t *testing.T) {
-	srv := newAnalysisServer(t, nil, nil, &fakeAnalysis{})
+	srv := newAnalysisServer(t, &fakeAnalysis{})
 
 	cases := map[string]string{
 		"identical populations": `{"service":"checkout","selection":{},"baseline":{}}`,
@@ -277,7 +153,7 @@ func TestAttributeDiff_RefusesInputThatCannotExplainAnything(t *testing.T) {
 }
 
 func TestAnalysisRoutes_AreAbsentWithoutAnAnalyzer(t *testing.T) {
-	srv := newAnalysisServer(t, nil, nil, nil)
+	srv := newAnalysisServer(t, nil)
 
 	assertStatus(t, get(t, srv, "/api/v1/analysis/heatmap"), http.StatusNotFound)
 	assertStatus(t, post(t, srv, "/api/v1/analysis/attributes", "{}"), http.StatusNotFound)
