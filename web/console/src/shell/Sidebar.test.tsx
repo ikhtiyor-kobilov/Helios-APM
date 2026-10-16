@@ -41,7 +41,6 @@ describe('the navigation rail', () => {
         '/guide',
         '/incidents',
         '/infrastructure',
-        '/journeys',
         '/logs',
         '/map',
         '/metrics',

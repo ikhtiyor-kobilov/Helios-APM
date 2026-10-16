@@ -570,54 +570,6 @@ The collector reads the running sessions every 15 seconds; a kept trace carries
 `helios.sampling.policy = diagnostic`. Errors are still kept first, by the
 `error` policy.
 
-### `GET|POST /api/v1/journeys` — `telemetry:read` / `services:write`, `DELETE /api/v1/journeys/{id}` — `services:write`
-
-Business journeys: business transactions in the order a customer goes through
-them, read as a funnel.
-
-```json
-{
-  "name": "Buy",
-  "window_minutes": 30,
-  "steps": [
-    { "service": "web", "transaction": "GET /cart" },
-    { "service": "api", "transaction": "POST /checkout/{id}" },
-    { "service": "api", "transaction": "POST /pay" }
-  ]
-}
-```
-
-Two to ten steps, each a service's entry point named as the transaction list
-names it; `window_minutes` (1 to 1440, 30 by default) is how long a user has
-from the first step to the last. Names are unique. A journey is visible only to
-a caller who may see every service it names, since a step is a count of that
-service's customers.
-
-### `GET /api/v1/journeys/{id}/funnel` — `telemetry:read`
-
-The journey over a window (`from`, `to`, `range`, `env`):
-
-```json
-{
-  "journey": { "id": 1, "name": "Buy" },
-  "steps": [
-    { "service": "web", "transaction": "GET /cart", "users": 400, "conversion": 1, "overall": 1 },
-    { "service": "api", "transaction": "POST /checkout/{id}", "users": 100, "conversion": 0.25, "overall": 0.25 },
-    { "service": "api", "transaction": "POST /pay", "users": 80, "conversion": 0.8, "overall": 0.2 }
-  ],
-  "identified": 400,
-  "calls": 410
-}
-```
-
-A user counts at a step when they did it after every earlier step, inside the
-window (ClickHouse's `windowFunnel` over entry spans). The user is the first
-non-empty of the business user attributes (`enduser.id`, `user.id`,
-`customer.id`, `app.user.id`, or `HELIOS_BUSINESS_USER_ATTRIBUTES`).
-`identified` of `calls` says how many of the first step's entry spans named a
-user: none of many is a funnel that cannot be read, not one nobody walked
-through. Read from spans, so it reaches back as far as spans are kept.
-
 ### `GET /api/v1/databases/{name}/activity` — `telemetry:read`
 
 A database's own account of itself: what its active sessions waited on and its

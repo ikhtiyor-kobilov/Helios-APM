@@ -79,16 +79,6 @@ const WATCH: Item[] = [
     ),
   },
   {
-    /* A funnel: what customers go through, narrowing step by step. */
-    to: '/journeys',
-    labelKey: 'nav.journeys',
-    icon: (
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <path d="M1.8 2.6h12.4L9.4 8.4v4.4l-2.8 1.4V8.4z" />
-      </svg>
-    ),
-  },
-  {
     to: '/map',
     labelKey: 'nav.map',
     icon: (
