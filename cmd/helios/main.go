@@ -186,8 +186,6 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		transactionRules *postgres.TransactionRuleStore
 		// Error detection rules: kept here, applied by the collector.
 		errorRules *postgres.ErrorRuleStore
-		// Diagnostic sessions too; the collector's sampler applies them.
-		diagnosticSessions *postgres.DiagnosticSessionStore
 		// changeStore is the concrete change log, for the deploy watcher's
 		// verdicts, which the API's ChangeLog interface does not carry.
 		changeStore *postgres.ChangeStore
@@ -217,7 +215,6 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		dashboards = postgres.NewDashboardStore(pgClient)
 		transactionRules = postgres.NewTransactionRuleStore(pgClient)
 		errorRules = postgres.NewErrorRuleStore(pgClient)
-		diagnosticSessions = postgres.NewDiagnosticSessionStore(pgClient)
 		sloStore = postgres.NewSLOStore(pgClient)
 		sloObjectives = sloStore
 
@@ -406,8 +403,6 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		Dashboards:            dashboardStore(dashboards),
 		TransactionRules:      transactionRuleStore(transactionRules),
 		ErrorRules:            errorRuleStore(errorRules),
-		DiagnosticSessions:    diagnosticSessionStore(diagnosticSessions),
-		SamplingEnabled:       cfg.Collector.SamplingEnabled,
 		DatabaseActivity:      queries,
 		TransactionThresholds: transactionThresholdStore(transactionRules),
 	})
@@ -813,13 +808,6 @@ func transactionRuleStore(store *postgres.TransactionRuleStore) api.TransactionR
 // errorRuleStore keeps a nil store a nil interface, so the API leaves the
 // endpoints out rather than offering ones that panic.
 func errorRuleStore(store *postgres.ErrorRuleStore) api.ErrorRules {
-	if store == nil {
-		return nil
-	}
-	return store
-}
-
-func diagnosticSessionStore(store *postgres.DiagnosticSessionStore) api.DiagnosticSessions {
 	if store == nil {
 		return nil
 	}

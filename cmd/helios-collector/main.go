@@ -230,9 +230,8 @@ func run(logger *slog.Logger) error {
 	samplerCtx, stopSampler := context.WithCancel(context.WithoutCancel(ctx))
 	defer stopSampler()
 	var samplerDone sync.WaitGroup
-	var tail *sampler.Sampler
 	if cfg.Collector.SamplingEnabled {
-		tail, err = sampler.New(sampler.Options{
+		tail, err := sampler.New(sampler.Options{
 			Next:                spans.ingress,
 			Window:              cfg.Collector.TraceAssemblyWindow,
 			Probability:         cfg.Collector.SamplingProbability,
@@ -289,11 +288,6 @@ func run(logger *slog.Logger) error {
 		}
 		resolver = authenticator
 		errorRules = postgres.NewErrorRuleStore(pgClient)
-		// Diagnostic sessions only mean something to a sampler: with
-		// sampling off every trace is kept already.
-		if tail != nil {
-			go runDiagnosticSessionLoop(ctx, tail, postgres.NewDiagnosticSessionStore(pgClient), logger)
-		}
 		// The registry's discovered half is written here and nowhere else: the
 		// collector is the only process that sees a service's first span, and
 		// a registry fed by hand is a registry that disagrees with reality.
@@ -476,35 +470,6 @@ func runGraphExpiryLoop(ctx context.Context, graph *servicegraph.Recorder) {
 			return
 		case now := <-ticker.C:
 			graph.Expire(ctx, now)
-		}
-	}
-}
-
-// diagnosticSessionInterval is how often the sampler's diagnostic sessions are
-// read again: a session started in the console keeps its first traces within
-// this, and a stopped one ends within it (a session's own end is applied by
-// the sampler's clock, not by this read).
-const diagnosticSessionInterval = 15 * time.Second
-
-// runDiagnosticSessionLoop hands the sampler the sessions in force until ctx
-// is done. A failed read leaves the last ones in place: each carries its own
-// end, so stale sessions still stop on time.
-func runDiagnosticSessionLoop(ctx context.Context, tail *sampler.Sampler, store *postgres.DiagnosticSessionStore, logger *slog.Logger) {
-	ticker := time.NewTicker(diagnosticSessionInterval)
-	defer ticker.Stop()
-	for {
-		readCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-		sessions, err := store.ActiveDiagnosticSessions(readCtx)
-		cancel()
-		if err == nil {
-			tail.SetDiagnosticSessions(sessions)
-		} else if ctx.Err() == nil {
-			logger.Warn("diagnostic sessions not refreshed; the last ones read stay in force", "error", err)
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
 		}
 	}
 }

@@ -331,12 +331,6 @@ type Options struct {
 	// ErrorRules is error detection: which failures are not errors. The
 	// collector applies them; absent, the endpoints are not offered.
 	ErrorRules ErrorRules
-	// DiagnosticSessions keep every trace of one transaction for a while; the
-	// collector's sampler applies them. SamplingEnabled is the collector's
-	// HELIOS_SAMPLING_ENABLED, so the console can say when a session would
-	// change nothing.
-	DiagnosticSessions DiagnosticSessions
-	SamplingEnabled    bool
 	// DatabaseActivity is a database's own wait states and top statements.
 	DatabaseActivity DatabaseActivity
 	// TransactionThresholds are the static slow/very slow/stall thresholds
@@ -403,8 +397,6 @@ type Server struct {
 	dashboards            Dashboards
 	transactionRules      TransactionRules
 	errorRules            ErrorRules
-	diagnosticSessions    DiagnosticSessions
-	samplingEnabled       bool
 	databaseActivity      DatabaseActivity
 	transactionThresholds TransactionThresholdStore
 
@@ -461,8 +453,6 @@ func NewServer(opts Options) (*Server, error) {
 		dashboards:            opts.Dashboards,
 		transactionRules:      opts.TransactionRules,
 		errorRules:            opts.ErrorRules,
-		diagnosticSessions:    opts.DiagnosticSessions,
-		samplingEnabled:       opts.SamplingEnabled,
 		databaseActivity:      opts.DatabaseActivity,
 		transactionThresholds: opts.TransactionThresholds,
 
@@ -557,7 +547,6 @@ func (s *Server) routes() http.Handler {
 	s.dashboardRoutes(mux)
 	s.transactionRuleRoutes(mux)
 	s.errorRuleRoutes(mux)
-	s.diagnosticSessionRoutes(mux)
 	s.databaseActivityRoutes(mux)
 	s.transactionThresholdRoutes(mux)
 
