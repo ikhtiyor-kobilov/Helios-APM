@@ -7,15 +7,15 @@ import { AuthProvider } from '../auth/AuthProvider'
 import { Login } from './Login'
 
 /*
- * The sun is replaced by a stand-in that shows what it was told and
+ * The tunnel is replaced by a stand-in that shows what it was told and
  * holds the success sequence until the test lets it go — the timing itself is
- * SolarBackdrop's and is tested there. What is tested here is the contract:
+ * WarpBackdrop's and is tested there. What is tested here is the contract:
  * the form reports its phase, keystrokes, and waits for the backdrop before
  * leaving, without ever depending on it.
  */
-vi.mock('../login-scene/SolarBackdrop', () => ({
-  SolarBackdrop: (props: { phase: string; pulse: number; onSettled: () => void }) => (
-    <div data-testid="sun" data-phase={props.phase} data-pulse={props.pulse}>
+vi.mock('../login-warp/WarpBackdrop', () => ({
+  WarpBackdrop: (props: { phase: string; pulse: number; onSettled: () => void }) => (
+    <div data-testid="tunnel" data-phase={props.phase} data-pulse={props.pulse}>
       <button type="button" onClick={props.onSettled}>
         settle
       </button>
@@ -66,7 +66,7 @@ async function openLogin() {
   await screen.findByLabelText('Email')
 }
 
-const phase = () => screen.getByTestId('sun').getAttribute('data-phase')
+const phase = () => screen.getByTestId('tunnel').getAttribute('data-phase')
 
 async function signIn() {
   await userEvent.type(screen.getByLabelText('Email'), 'editor@example.com')
@@ -74,14 +74,14 @@ async function signIn() {
   await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
 }
 
-describe('Login and its sun', () => {
-  it('tells the sun whether somebody is typing, and counts their keystrokes', async () => {
+describe('Login and its tunnel', () => {
+  it('tells the tunnel whether somebody is typing, and counts their keystrokes', async () => {
     await openLogin()
     expect(phase()).toBe('idle')
 
     await userEvent.type(screen.getByLabelText('Email'), 'abc')
     expect(phase()).toBe('focus')
-    expect(Number(screen.getByTestId('sun').getAttribute('data-pulse'))).toBe(3)
+    expect(Number(screen.getByTestId('tunnel').getAttribute('data-pulse'))).toBe(3)
 
     // Tabbing between the two fields is still typing; leaving the form is not.
     await userEvent.tab()
@@ -99,7 +99,7 @@ describe('Login and its sun', () => {
     expect(phase()).toBe('error')
   })
 
-  it('stays on the sun until it has played, then goes where the visitor was going', async () => {
+  it('stays on the tunnel until it has played, then goes where the visitor was going', async () => {
     await openLogin()
     fetchMock.mockResolvedValueOnce(jsonResponse(200, editor))
     await signIn()

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 
-import { parseHex } from '../login-scene/palette'
-import type { RGB } from '../login-scene/palette'
+import { parseHex } from '../login-warp/palette'
+import type { RGB } from '../login-warp/palette'
 import { useTheme } from './ThemeProvider'
 import { skyBufferSize, skyHour, starField, sunElevation, sunPosition } from './skyclock'
 import type { ThemeChoice } from './skyclock'
