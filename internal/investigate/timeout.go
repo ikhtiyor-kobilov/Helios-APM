@@ -1,7 +1,6 @@
 package investigate
 
 import (
-	"context"
 	"fmt"
 	"sort"
 	"strconv"
@@ -20,28 +19,14 @@ import (
 // populated the number, so that condition was permanently unevaluable and the
 // rule matched on its weaker halves alone.
 //
-// The budget is read, never assumed. Two sources, in this order:
+// The budget is read, never assumed: from the span, when the instrumentation
+// exported it as an attribute. That is what the running process was actually
+// using.
 //
-//  1. the span, when the instrumentation exported the budget as an attribute.
-//     That is what the running process was actually using, whatever the source
-//     at head now says, so it wins.
-//  2. the caller's own source, through the optional code-intelligence port.
-//     The indexer records a budget only where the source states its unit.
-//
-// Neither available leaves TimeoutNS at zero, which the rule reads as "nobody
+// None exported leaves TimeoutNS at zero, which the rule reads as "nobody
 // measured this" and drops from its denominator. A default here would accuse a
 // batch job that legitimately waits a minute of blowing a budget invented for
 // it.
-
-// CodeIntel is the code-intelligence read the pipeline needs: what timeout the
-// service's own source configures for a kind of outbound call.
-//
-// Optional, like the change log and the registry. Most of an estate has no
-// repository connected, and an engine without this port loses one condition
-// rather than an answer.
-type CodeIntel interface {
-	TimeoutBudgetMS(ctx context.Context, service, connectionType string) (float64, bool, error)
-}
 
 // attributeUnits are the suffixes that declare a numeric attribute's unit.
 // Longest first: `_milliseconds` also ends in `s`.
@@ -120,51 +105,12 @@ func budgetFromEvents(events []model.SignalEvent, component string) (float64, bo
 	return best, found
 }
 
-// callerOf is the service whose budget is the one in question.
-//
-// The timeout that matters belongs to the caller, not to the component being
-// blamed: when payment is slow, the budget that decides whether order fails is
-// configured in order. The timeline knows the pair — an event on the failing
-// edge names the caller as its service and the blamed component as its
-// dependency — and the blamed component itself is the fallback for an
-// incident with no edge in it.
-func callerOf(result Investigation, fallback string) string {
-	component := result.RootComponent()
-	for _, event := range result.Timeline {
-		if event.Dependency == component && event.Service != "" {
-			return event.Service
-		}
-	}
-	return fallback
-}
-
 // applyTimeoutBudget fills in Signals.TimeoutNS from whichever source measured
-// it, and leaves it at zero when neither did.
-func (e *Engine) applyTimeoutBudget(ctx context.Context, signals *playbook.Signals, result Investigation) {
+// it, and leaves it at zero when nothing did.
+func (e *Engine) applyTimeoutBudget(signals *playbook.Signals, result Investigation) {
 	if ms, ok := budgetFromEvents(result.Timeline, result.RootComponent()); ok {
 		signals.TimeoutNS = millisToNS(ms)
-		return
 	}
-	if e.code == nil {
-		return
-	}
-	caller := callerOf(result, signals.Service)
-	if caller == "" {
-		return
-	}
-	ms, ok, err := e.code.TimeoutBudgetMS(ctx, caller, signals.ConnectionType)
-	if err != nil {
-		// A code layer that cannot answer is a measurement that is missing,
-		// not an investigation that failed. It is logged rather than returned
-		// so the incident still gets its answer.
-		e.logger.Warn("timeout budget unavailable from the code index",
-			"service", caller, "error", err)
-		return
-	}
-	if !ok {
-		return
-	}
-	signals.TimeoutNS = millisToNS(ms)
 }
 
 func millisToNS(ms float64) uint64 {

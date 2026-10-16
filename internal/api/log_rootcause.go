@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/helios-io/helios/internal/code"
 	"github.com/helios-io/helios/internal/logs"
 	"github.com/helios-io/helios/internal/model"
 )
@@ -93,12 +92,7 @@ type originSpan struct {
 type codePointer struct {
 	logs.Frame
 	// Source says where the frame came from: "log", "span" or "code_attrs".
-	Source     string     `json:"source"`
-	Repository string     `json:"repository,omitempty"`
-	Links      code.Links `json:"links,omitzero"`
-	// Guessed is true when the repository path was inferred by trimming the
-	// runtime's own path rather than resolved against an index.
-	Guessed bool `json:"guessed,omitempty"`
+	Source string `json:"source"`
 }
 
 type patternHistory struct {
@@ -246,13 +240,7 @@ func (s *Server) handleLogRootCause(w http.ResponseWriter, r *http.Request) erro
 		}
 	}
 	if found {
-		pointer := codePointer{Frame: culprit, Source: source}
-		frameService := req.Service
-		if source != "log" && out.Origin != nil {
-			frameService = out.Origin.Service
-		}
-		s.linkFrame(r, frameService, &pointer, req.Body)
-		out.Code = &pointer
+		out.Code = &codePointer{Frame: culprit, Source: source}
 	} else {
 		out.Missing["code"] = "no stack trace or code location on the line or its trace"
 	}
@@ -328,59 +316,6 @@ func (s *Server) handleLogRootCause(w http.ResponseWriter, r *http.Request) erro
 	}
 	writeJSON(w, http.StatusOK, out)
 	return nil
-}
-
-// linkFrame resolves a frame to a file in a connected repository. An index
-// lookup is the precise answer; without one the runtime path is trimmed to
-// the part that is likely to be repository-relative, and said to be a guess.
-func (s *Server) linkFrame(r *http.Request, service string, pointer *codePointer, stack string) {
-	if s.codeIntel == nil || pointer.File == "" {
-		return
-	}
-	ctx := r.Context()
-	if located, err := s.codeIntel.Locate(ctx, code.LocateRequest{
-		Service: service, CodeFile: pointer.File, CodeLine: pointer.Line,
-		CodeFunction: pointer.Function, Stack: stack,
-	}); err == nil && len(located.Locations) > 0 {
-		best := located.Locations[0]
-		pointer.Repository = located.Repository.Name
-		pointer.Links = located.Repository.LinksFor("", best.File, best.Line, best.Commit)
-		return
-	}
-	repositories, err := s.codeIntel.ListRepositories(ctx)
-	if err != nil {
-		return
-	}
-	for _, repo := range repositories {
-		if !repo.Serves(service) {
-			continue
-		}
-		pointer.Repository = repo.Name
-		pointer.Links = repo.LinksFor("", repoRelative(pointer.File), pointer.Line, "")
-		pointer.Guessed = true
-		return
-	}
-}
-
-// repoRelative trims a runtime path to where a repository usually starts:
-// the container's work directory and anything before a conventional source
-// root. "/usr/src/app/src/orders.ts" becomes "src/orders.ts".
-func repoRelative(file string) string {
-	file = strings.ReplaceAll(file, "\\", "/")
-	for _, prefix := range []string{"webpack://", "file://", "webpack-internal:///"} {
-		file = strings.TrimPrefix(file, prefix)
-	}
-	for _, root := range []string{"/src/", "/app/", "/lib/", "/internal/", "/cmd/", "/pkg/"} {
-		if i := strings.Index(file, root); i >= 0 {
-			candidate := file[i+1:]
-			// "/app/src/x" should keep "src/x", not "app/src/x".
-			if root == "/app/" {
-				candidate = file[i+len(root):]
-			}
-			return strings.TrimPrefix(candidate, "./")
-		}
-	}
-	return strings.TrimLeft(file, "./")
 }
 
 // stackText gathers every place a stack trace is conventionally put.

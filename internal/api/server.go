@@ -321,11 +321,6 @@ type Options struct {
 	Investigator       Investigator
 	Investigations     Investigations
 	InvestigationQueue InvestigationQueue
-	// CodeIntel is phase 20. Absent, the repository and code endpoints are not
-	// registered at all: an installation with no repository connected should
-	// say so with a 404 on the route, not with an empty list that reads like
-	// "your code has no symbols in it".
-	CodeIntel CodeIntelligence
 	// Views is phase 17's saved filter sets. Absent — an instance with no
 	// control plane — the endpoints are not registered, because a view that
 	// cannot be stored is worse than one that was never offered.
@@ -415,7 +410,6 @@ type Server struct {
 	investigator          Investigator
 	investigations        Investigations
 	investigationQueue    InvestigationQueue
-	codeIntel             CodeIntelligence
 	views                 Views
 	dashboards            Dashboards
 	transactionRules      TransactionRules
@@ -477,7 +471,6 @@ func NewServer(opts Options) (*Server, error) {
 		investigator:          opts.Investigator,
 		investigations:        opts.Investigations,
 		investigationQueue:    opts.InvestigationQueue,
-		codeIntel:             opts.CodeIntel,
 		views:                 opts.Views,
 		dashboards:            opts.Dashboards,
 		transactionRules:      opts.TransactionRules,
@@ -579,7 +572,6 @@ func (s *Server) routes() http.Handler {
 	s.actionRoutes(mux)
 	s.businessRoutes(mux)
 	s.reportRoutes(mux)
-	s.codeRoutes(mux)
 	s.viewRoutes(mux)
 	s.dashboardRoutes(mux)
 	s.transactionRuleRoutes(mux)
