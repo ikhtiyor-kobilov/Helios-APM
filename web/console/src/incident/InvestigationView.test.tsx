@@ -175,10 +175,6 @@ const INVESTIGATION = {
       matched: ['pool utilisation 0.99'],
       diagnostics: [{ order: 1, action: 'Check the pool size against concurrency' }],
       remediation: [{ order: 1, action: 'Raise the pool size, then find the slow query' }],
-      commands: [
-        { label: 'Show the pool', platform: 'postgres', command: 'SELECT * FROM pg_stat_activity', safety: 'safe' },
-        { label: 'Restart', platform: 'kubernetes', command: 'kubectl rollout restart deploy/payments', safety: 'destructive' },
-      ],
     },
   ],
 }
@@ -265,15 +261,6 @@ describe('InvestigationView', () => {
       expect(screen.getByText('20.0 / 20')).toBeInTheDocument()
     })
 
-    it('marks a destructive command and offers no way to run it', async () => {
-      renderView()
-      await screen.findByText('Connection pool exhausted')
-
-      expect(screen.getByText('destructive')).toBeInTheDocument()
-      expect(screen.getByText('kubectl rollout restart deploy/payments')).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: /run/i })).toBeNull()
-    })
-
     it('dims the timeline past the cursor when the time machine moves back', async () => {
       renderView()
       await screen.findByRole('group', { name: 'Time machine' })
@@ -293,52 +280,9 @@ describe('InvestigationView', () => {
     })
   })
 
-  describe('when the instance has a runbook endpoint', () => {
-    beforeEach(() => {
-      stub([
-        { match: '/incidents/7/investigation', body: INVESTIGATION },
-        { match: '/incidents/7/playbook', body: { playbooks: INVESTIGATION.playbooks, actions_enabled: true } },
-        { match: '/incidents/7/actions', body: { id: 'act_1', accepted: true, result: { status: 202 } } },
-      ])
-    })
-
-    it('offers to send a remediation step and a safe command, never a destructive one', async () => {
-      renderView()
-      await screen.findByRole('button', { name: /Send “Raise the pool size/ })
-
-      expect(screen.getByRole('button', { name: 'Send “Show the pool” to the runbook' })).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: /Send “Restart/ })).toBeNull()
-    })
-
-    it('sends only which step, after the reader confirms', async () => {
-      const confirmSpy = vi.fn(() => true)
-      vi.stubGlobal('confirm', confirmSpy)
-      renderView()
-
-      await userEvent.click(await screen.findByRole('button', { name: /Send “Raise the pool size/ }))
-
-      await waitFor(() => expect(calls.some((call) => call.url.includes('/incidents/7/actions'))).toBe(true))
-      expect(confirmSpy).toHaveBeenCalled()
-      const sent = calls.find((call) => call.url.includes('/incidents/7/actions'))
-      expect(sent?.method).toBe('POST')
-    })
-
-    it('sends nothing when the reader declines', async () => {
-      vi.stubGlobal('confirm', vi.fn(() => false))
-      renderView()
-
-      await userEvent.click(await screen.findByRole('button', { name: /Send “Raise the pool size/ }))
-
-      expect(calls.some((call) => call.url.includes('/incidents/7/actions'))).toBe(false)
-    })
-  })
-
-  describe('without a runbook endpoint', () => {
-    it('shows the steps as text only', async () => {
-      stub([
-        { match: '/incidents/7/investigation', body: INVESTIGATION },
-        { match: '/incidents/7/playbook', body: { playbooks: INVESTIGATION.playbooks, actions_enabled: false } },
-      ])
+  describe('recommended actions', () => {
+    it('shows the steps as text, with nothing to send', async () => {
+      stub([{ match: '/incidents/7/investigation', body: INVESTIGATION }])
       renderView()
       await screen.findAllByText('Raise the pool size, then find the slow query')
 

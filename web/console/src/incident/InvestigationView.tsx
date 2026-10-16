@@ -1,18 +1,14 @@
 import { useMemo, useState } from 'react'
-import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import {
   ApiError,
   getAutopsy,
-  getIncidentPlaybook,
   getInvestigation,
   requestInvestigation,
-  sendIncidentAction,
 } from '../lib/api'
 import type {
   Autopsy,
-  IncidentActionRequest,
   Evidence,
   Investigation,
   Playbook,
@@ -26,8 +22,6 @@ import { useResource } from '../hooks/useResource'
 import { useT } from '../i18n/I18nProvider'
 import { EmptyState, ErrorState, Panel, Pill, Spinner } from '../ui/primitives'
 import { Explain } from '../ui/Explain'
-import { useConfirm } from '../ui/Confirm'
-import { useToast } from '../ui/Toast'
 import { formatClock, formatCount, formatDurationNs, formatRelative, isSetTime, shortId } from '../lib/format'
 import { chainSteps, cursorAt, focusServices, sectionsFor, splitAtCursor } from './investigation'
 import { FocusMap } from './FocusMap'
@@ -213,7 +207,7 @@ export function InvestigationView({ incidentID, startedAt, endedAt, service, env
           )}
           {section.id === 'deployments' && <DeploymentSection investigation={data} />}
           {section.id === 'traces' && <TraceSection investigation={data} />}
-          {section.id === 'actions' && <ActionSection incidentID={incidentID} playbooks={data.playbooks ?? []} />}
+          {section.id === 'actions' && <ActionSection playbooks={data.playbooks ?? []} />}
           {section.id === 'autopsy' && <AutopsySection incidentID={incidentID} />}
         </section>
       ))}
@@ -766,57 +760,8 @@ function TraceSection({ investigation }: { investigation: Investigation }) {
 
 /* --- recommended actions and the autopsy ------------------------------------- */
 
-/*
- * A step can be sent, not run. When the instance has a runbook endpoint and
- * the reader may act on incidents, each remediation step and each safe command
- * gets a button that hands it — after a confirmation that names it — to the
- * operator's own automation. The server looks the step up itself; what this
- * page sends is only which one.
- */
-function ActionSection({ incidentID, playbooks }: { incidentID: number; playbooks: Playbook[] }) {
+function ActionSection({ playbooks }: { playbooks: Playbook[] }) {
   const t = useT()
-  const { can } = useAuth()
-  const confirm = useConfirm()
-  const toast = useToast()
-  const [sending, setSending] = useState<string | null>(null)
-
-  const capability = useResource((signal) => getIncidentPlaybook(incidentID, signal), [incidentID])
-  const enabled = Boolean(capability.data?.actions_enabled) && can('incidents:write')
-
-  async function send(key: string, what: string, request: IncidentActionRequest) {
-    const yes = await confirm({
-      title: t('inv.action.confirm.title'),
-      body: t('inv.action.confirm.body', { what }),
-      confirmLabel: t('inv.action.send'),
-    })
-    if (!yes) return
-    setSending(key)
-    try {
-      const response = await sendIncidentAction(incidentID, request)
-      if (response.accepted) {
-        toast.ok(t('inv.action.accepted', { what }))
-      } else {
-        toast.error(t('inv.action.refused', { status: String(response.result.status) }))
-      }
-    } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : t('inv.action.failed'))
-    } finally {
-      setSending(null)
-    }
-  }
-
-  const sendButton = (key: string, what: string, request: IncidentActionRequest) =>
-    enabled ? (
-      <button
-        type="button"
-        className="button playbook-send"
-        disabled={sending !== null}
-        aria-label={t('inv.action.sendNamed', { what })}
-        onClick={() => void send(key, what, request)}
-      >
-        {sending === key ? t('inv.action.sending') : t('inv.action.send')}
-      </button>
-    ) : null
 
   return (
     <Panel
@@ -841,61 +786,14 @@ function ActionSection({ incidentID, playbooks }: { incidentID: number; playbook
           )}
 
           <StepList title={t('inv.playbook.diagnose')} steps={book.diagnostics} />
-          <StepList
-            title={t('inv.playbook.remediate')}
-            steps={book.remediation}
-            action={(step) =>
-              sendButton(`${book.id}-step-${step.order}`, step.action, { playbook_id: book.id, step: step.order })
-            }
-          />
-
-          {(book.commands ?? []).length > 0 && (
-            <div className="playbook-commands">
-              <h5>{t('inv.playbook.commands')}</h5>
-              {(book.commands ?? []).map((command) => (
-                <div
-                  key={`${command.platform}-${command.command}`}
-                  className={
-                    command.safety === 'safe' ? 'command' : 'command command-destructive'
-                  }
-                >
-                  <div className="command-head">
-                    <span className="command-label">{command.label}</span>
-                    <span className="command-platform">{command.platform}</span>
-                    {/* A destructive command is written down and graded so the
-                        list is reviewable. Nothing on this page runs anything: a
-                        safe command can be handed to the runbook endpoint, a
-                        destructive one never. */}
-                    <span className={`command-safety safety-${command.safety}`}>
-                      {command.safety}
-                    </span>
-                  </div>
-                  <pre className="command-line">{command.command}</pre>
-                  {command.safety === 'safe' &&
-                    sendButton(`${book.id}-cmd-${command.label}`, command.label, {
-                      playbook_id: book.id,
-                      command: command.label,
-                    })}
-                  {command.explanation && <p className="command-why">{command.explanation}</p>}
-                </div>
-              ))}
-            </div>
-          )}
+          <StepList title={t('inv.playbook.remediate')} steps={book.remediation} />
         </article>
       ))}
     </Panel>
   )
 }
 
-function StepList({
-  title,
-  steps,
-  action,
-}: {
-  title: string
-  steps: Playbook['diagnostics']
-  action?: (step: Playbook['diagnostics'][number]) => ReactNode
-}) {
+function StepList({ title, steps }: { title: string; steps: Playbook['diagnostics'] }) {
   if (steps.length === 0) return null
   return (
     <div className="playbook-steps">
@@ -907,7 +805,6 @@ function StepList({
             <li key={`${step.order}-${step.action}`}>
               {step.action}
               {step.why && <span className="playbook-why">{step.why}</span>}
-              {action?.(step)}
             </li>
           ))}
       </ol>

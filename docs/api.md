@@ -1768,14 +1768,9 @@ the engine says so, and the evidence behind each clause.
 
 ### `GET /api/v1/services/{name}/playbook` — `telemetry:read`
 
-The rules whose conditions match what this service is doing, with generated
-diagnostic and remediation steps and the commands to run them.
-
-Commands are generated to be *read*. Destructive ones are dropped at the
-package boundary unless they are explicitly asked for, and even then they are
-labelled and explained. There is no endpoint that runs one, deliberately.
-`HELIOS_DIAGNOSTICS_PLATFORM` and its siblings decide which shell they are
-written for.
+The rules whose conditions match what this service is doing, with their
+diagnostic and remediation steps. No commands are generated, and there is no
+endpoint that runs anything, deliberately.
 
 ### `GET /api/v1/incidents/{id}/investigation` — `incidents:read`
 

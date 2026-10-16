@@ -28,14 +28,6 @@ type Config struct {
 	Collector  CollectorConfig
 	Profiling  ProfilingConfig
 	Auth       AuthConfig
-	// Diagnostics is where the generated incident commands should run. It is
-	// configuration rather than discovery: an instance cannot tell from
-	// telemetry whether the operator has a kubectl, and offering a `docker
-	// compose logs` to a Kubernetes deployment is worse than offering nothing.
-	Diagnostics DiagnosticsConfig
-	// Actions is where an approved playbook step is sent. Empty turns the
-	// feature off and the console shows the steps as text only.
-	Actions ActionsConfig
 	// Business names the span attributes read as money and as the person
 	// behind a request. Empty uses the built-in lists.
 	Business BusinessConfig
@@ -69,16 +61,6 @@ type ReportConfig struct {
 type BusinessConfig struct {
 	ValueAttributes []string
 	UserAttributes  []string
-}
-
-// ActionsConfig is the operator's runbook endpoint. HELIOS posts to it and
-// runs nothing itself.
-type ActionsConfig struct {
-	WebhookURL string
-	// WebhookSecret signs every request (HMAC-SHA256). Optional, and
-	// strongly advised: without it the endpoint cannot tell HELIOS from
-	// anybody else who found its address.
-	WebhookSecret string
 }
 
 // AuthConfig controls identity: how a password is hashed, how long a session
@@ -124,22 +106,6 @@ type AuthConfig struct {
 }
 
 // ProfilingConfig controls the runtime profiles both binaries can expose.
-// DiagnosticsConfig shapes the commands the playbook engine generates. It
-// never causes anything to be executed: HELIOS renders the text and an
-// operator decides.
-type DiagnosticsConfig struct {
-	// Platform is docker, kubernetes, or empty for the platform-independent
-	// commands only.
-	Platform string
-	// Namespace and Project are substituted into the generated commands so a
-	// paste works without editing.
-	Namespace string
-	Project   string
-	// Broker and Group are what the messaging diagnostics need.
-	Broker string
-	Group  string
-}
-
 type ProfilingConfig struct {
 	// Addr is the pprof listener. Empty — the default — means no profiling
 	// listener at all: /debug/pprof hands out heap dumps and the process
@@ -346,20 +312,6 @@ func Load(lookup LookupFunc) (Config, error) {
 			ValueAttributes: l.list("HELIOS_BUSINESS_VALUE_ATTRIBUTES", nil),
 			UserAttributes:  l.list("HELIOS_BUSINESS_USER_ATTRIBUTES", nil),
 		},
-		Actions: ActionsConfig{
-			WebhookURL:    l.str("HELIOS_ACTIONS_WEBHOOK_URL", ""),
-			WebhookSecret: l.str("HELIOS_ACTIONS_WEBHOOK_SECRET", ""),
-		},
-		Diagnostics: DiagnosticsConfig{
-			// Docker by default because that is what `make up` produces, and a
-			// wrong-platform command is a paste that fails rather than a paste
-			// that does damage.
-			Platform:  l.str("HELIOS_DIAGNOSTICS_PLATFORM", "docker"),
-			Namespace: l.str("HELIOS_DIAGNOSTICS_NAMESPACE", ""),
-			Project:   l.str("HELIOS_DIAGNOSTICS_PROJECT", ""),
-			Broker:    l.str("HELIOS_DIAGNOSTICS_BROKER", ""),
-			Group:     l.str("HELIOS_DIAGNOSTICS_CONSUMER_GROUP", ""),
-		},
 		Auth: AuthConfig{
 			Enabled:            l.boolean("HELIOS_AUTH_ENABLED", true),
 			SessionTTL:         l.dur("HELIOS_SESSION_TTL", 720*time.Hour),
@@ -399,17 +351,6 @@ func (c Config) validate() error {
 	}
 	if c.Postgres.Port <= 0 || c.Postgres.Port > 65535 {
 		problems = append(problems, "HELIOS_POSTGRES_PORT must be a valid port")
-	}
-	if c.Actions.WebhookURL != "" {
-		if u, err := url.Parse(c.Actions.WebhookURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			problems = append(problems, "HELIOS_ACTIONS_WEBHOOK_URL must be an http or https URL")
-		}
-	}
-	switch c.Diagnostics.Platform {
-	case "", "docker", "kubernetes":
-	default:
-		problems = append(problems,
-			"HELIOS_DIAGNOSTICS_PLATFORM must be docker, kubernetes, or empty")
 	}
 	if c.Console.Enabled() && c.Console.Addr == c.API.Addr {
 		problems = append(problems,

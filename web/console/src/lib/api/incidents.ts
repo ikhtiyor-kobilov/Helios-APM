@@ -350,32 +350,6 @@ export function getInvestigation(id: number, signal?: AbortSignal): Promise<Inve
   return apiGet<Investigation>(`/incidents/${id}/investigation`, signal ? { signal } : {})
 }
 
-export function getIncidentPlaybook(
-  id: number,
-  signal?: AbortSignal,
-): Promise<{ playbooks: Playbook[] | null; actions_enabled?: boolean }> {
-  return apiGet(`/incidents/${id}/playbook`, signal ? { signal } : {})
-}
-
-/** Names one recommended step or command; the server looks up the text itself,
- *  so nothing a client writes reaches the runbook endpoint. */
-export interface IncidentActionRequest {
-  playbook_id: string
-  step?: number
-  command?: string
-  note?: string
-}
-
-export interface IncidentActionResponse {
-  id: string
-  accepted: boolean
-  result: { status: number; body?: string }
-}
-
-export function sendIncidentAction(id: number, request: IncidentActionRequest): Promise<IncidentActionResponse> {
-  return apiPost<IncidentActionResponse>(`/incidents/${id}/actions`, request)
-}
-
 export function getAutopsy(id: number, signal?: AbortSignal): Promise<Autopsy> {
   return apiGet<Autopsy>(`/incidents/${id}/autopsy`, signal ? { signal } : {})
 }

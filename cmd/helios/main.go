@@ -18,7 +18,6 @@ import (
 	// image, on a host with no zoneinfo, must still know what Asia/Tashkent is.
 	_ "time/tzdata"
 
-	"github.com/helios-io/helios/internal/action"
 	"github.com/helios-io/helios/internal/alerting"
 	"github.com/helios-io/helios/internal/api"
 	"github.com/helios-io/helios/internal/auth"
@@ -29,7 +28,6 @@ import (
 	"github.com/helios-io/helios/internal/intelligence/rca"
 	"github.com/helios-io/helios/internal/investigate"
 	"github.com/helios-io/helios/internal/notify"
-	"github.com/helios-io/helios/internal/playbook"
 	"github.com/helios-io/helios/internal/report"
 	"github.com/helios-io/helios/internal/storage/clickhouse"
 	"github.com/helios-io/helios/internal/storage/migrate"
@@ -58,12 +56,6 @@ environment:
   HELIOS_AUTH_ENABLED          default true; false serves every route openly
   HELIOS_BOOTSTRAP_EMAIL       the first owner's address
   HELIOS_BOOTSTRAP_PASSWORD    the first owner's password
-  HELIOS_DIAGNOSTICS_PLATFORM  docker|kubernetes, for the commands the
-                               playbooks generate (default docker)
-  HELIOS_DIAGNOSTICS_NAMESPACE the Kubernetes namespace those commands name
-  HELIOS_DIAGNOSTICS_PROJECT   the Compose project those commands name
-  HELIOS_DIAGNOSTICS_BROKER    the broker a queue-lag playbook points at
-  HELIOS_DIAGNOSTICS_CONSUMER_GROUP  the consumer group it names
   HELIOS_LOG_LEVEL             debug|info|warn|error   (default info)
   HELIOS_LOG_FORMAT            text|json               (default text)
 `
@@ -284,16 +276,6 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		Registry:   investigateRegistry(registry),
 		History:    investigateHistory(investigationStore),
 		Logger:     logger,
-		// Where the generated diagnostic commands should run. It is
-		// configuration rather than discovery: an instance cannot tell from
-		// telemetry whether the operator has a kubectl.
-		Target: playbook.Target{
-			Platform:  cfg.Diagnostics.Platform,
-			Namespace: cfg.Diagnostics.Namespace,
-			Project:   cfg.Diagnostics.Project,
-			Broker:    cfg.Diagnostics.Broker,
-			Group:     cfg.Diagnostics.Group,
-		},
 	})
 	if err != nil {
 		return err
@@ -388,16 +370,12 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 
 		BusinessValueAttributes: cfg.Business.ValueAttributes,
 		BusinessUserAttributes:  cfg.Business.UserAttributes,
-		Actions: &action.Dispatcher{
-			URL:    cfg.Actions.WebhookURL,
-			Secret: cfg.Actions.WebhookSecret,
-		},
-		Version:   version,
-		Auth:      authenticator,
-		Directory: directory,
-		Audit:     auditSink,
-		Registry:  registry,
-		Settings:  settings,
+		Version:                 version,
+		Auth:                    authenticator,
+		Directory:               directory,
+		Audit:                   auditSink,
+		Registry:                registry,
+		Settings:                settings,
 		// Retention and Purge are the two writes the API makes to the span
 		// store, so both are handed the same Queries the reads go through
 		// rather than a second connection nobody would think to configure.

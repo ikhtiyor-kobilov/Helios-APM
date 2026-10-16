@@ -663,8 +663,7 @@
   font-size: var(--text-sm);
 }
 
-.playbook-steps h5,
-.playbook-commands h5 {
+.playbook-steps h5 {
   margin: var(--sp-3) 0 var(--sp-1);
   color: var(--fg-faint);
   font-size: var(--text-xs);
@@ -681,63 +680,6 @@
 
 .playbook-why {
   display: block;
-  color: var(--fg-faint);
-  font-size: var(--text-xs);
-}
-
-.command {
-  margin-top: var(--sp-2);
-  padding: var(--sp-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--bg-base);
-}
-
-/* A destructive command is shown so it can be reviewed, and marked so it
-   cannot be skimmed past. There is no run button anywhere on this page. */
-.command-destructive {
-  border-color: var(--error);
-}
-
-.command-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--sp-2);
-  font-size: var(--text-xs);
-}
-
-.command-label {
-  color: var(--fg);
-}
-
-.command-platform {
-  color: var(--fg-faint);
-}
-
-.command-safety {
-  margin-left: auto;
-  letter-spacing: 0.005em;
-}
-
-.safety-safe {
-  color: var(--ok);
-}
-
-.safety-destructive {
-  color: var(--error);
-}
-
-.command-line {
-  margin: var(--sp-1) 0 0;
-  overflow-x: auto;
-  color: var(--plasma-300);
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-}
-
-.command-why {
-  margin: var(--sp-1) 0 0;
   color: var(--fg-faint);
   font-size: var(--text-xs);
 }
@@ -782,13 +724,6 @@
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   white-space: pre-wrap;
-}
-
-/* The button that hands a step to the runbook endpoint. It sits after the step
-   rather than before it: the step is read first, then sent. */
-.playbook-send {
-  margin-left: var(--sp-2);
-  vertical-align: baseline;
 }
 
 /* The four answers, above everything else: what, why, who, what now. */

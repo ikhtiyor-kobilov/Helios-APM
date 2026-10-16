@@ -240,16 +240,6 @@ export interface PlaybookStep {
   why?: string
 }
 
-export interface PlaybookCommand {
-  label: string
-  platform: string
-  command: string
-  /** "safe" or "destructive". A destructive command is written down and graded
-   *  so the list is reviewable; there is deliberately no run button. */
-  safety: string
-  explanation?: string
-}
-
 export interface Playbook {
   id: string
   title: string
@@ -258,7 +248,6 @@ export interface Playbook {
   matched: string[]
   diagnostics: PlaybookStep[]
   remediation: PlaybookStep[]
-  commands?: PlaybookCommand[] | null
   related_metrics?: string[] | null
   related_logs?: string[] | null
   related_traces?: string[] | null
