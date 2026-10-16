@@ -17,6 +17,7 @@ NetBird peer ─► apm.example.com:443  /       ─► gateway nginx   ─► s
 | `../../.gitlab-ci.yml` | test → docker-image → trivy → deploy (manual, `swarm-deploy` runner) |
 | `data.yml` | `helios-data` stack: ClickHouse, PostgreSQL (node label'ga pin) |
 | `app.yml` | `helios` stack: collector (1 ta, pin), api (2 ta, start-first, auto-rollback) |
+| `agent.yml` | `helios-agent` stack: har node'da bitta otel-agent (host + konteyner metrikalari → `/infrastructure`) |
 | `production.env` | prod'dagi sir bo'lmagan farqlar |
 | `deploy.sh` | env → network → data stack → `helios migrate` → app stack |
 | `../gateway/apm.example.com.conf` | gateway nginx site (192.0.2.1:443 va :4317) |
@@ -64,8 +65,27 @@ yeta olmaydi (522). Sertifikat Let's Encrypt DNS-01 orqali
 
 ## Agentlar
 
-OTLP ham VPN ichida: yuboradigan server NetBird peer yoki 192.0.2.0/24 da
-bo'lishi kerak.
+**Swarm node'larining o'zi** — `agent.yml` (`HELIOS_AGENT_ENABLED=true`,
+`production.env`da yoqilgan): deploy'ning 7-qadami har node'ga bitta
+`otel-agent`ni global service qilib qo'yadi. U `deploy/agent/otel-agent.yaml`ni
+o'qiydi (swarm config, nomida hash), Docker socket va `/`ni **read-only**
+mount qiladi, overlay orqali to'g'ridan-to'g'ri `helios_collector:4318`ga
+yuboradi — gateway ham, published port ham kerak emas. Konteynerlar
+`com.docker.swarm.service.name` bo'yicha nomlanadi (`helios_api.1.xyz` emas).
+Root bo'lib ishlaydi: swarm stack'da `group_add` yo'q, socket esa
+`root:docker`.
+
+Trading node'ga tegmaslik uchun **birinchi deploy'dan oldin**:
+
+```sh
+docker node update --label-add helios.agent=false swarm-3
+```
+
+`HELIOS_INGEST_REQUIRE_KEY=true` bo'lsa, `HELIOS_AGENT_API_KEY` CI/CD
+variable'i (masked) kerak.
+
+**Boshqa serverlar** (`deploy/agent`) — OTLP ham VPN ichida: yuboradigan
+server NetBird peer yoki 192.0.2.0/24 da bo'lishi kerak.
 
 ```sh
 HELIOS_OTLP_ENDPOINT=https://apm.example.com        # OTLP/HTTP

@@ -13,6 +13,7 @@
 #   4. deploy the storage stack and wait for it
 #   5. run `helios migrate` with the new image, on that network
 #   6. deploy the application stack and wait for it to converge
+#   7. deploy the host agent stack, when HELIOS_AGENT_ENABLED is true
 #
 # The migration runs before the new binaries start and after storage is up,
 # which is the order docker-compose.yml expresses with depends_on and a swarm
@@ -62,6 +63,9 @@ HELIOS_CH_CONFIG_REV=$(cat deploy/clickhouse/config.d/helios.xml \
     deploy/clickhouse/config.d/backups.xml \
     deploy/clickhouse/users.d/helios.xml | sha256sum | cut -c1-12)
 export HELIOS_CH_CONFIG_REV
+HELIOS_AGENT_CONFIG_REV=$(sha256sum deploy/agent/otel-agent.yaml | cut -c1-12)
+export HELIOS_AGENT_CONFIG_REV
+export OTEL_AGENT_IMAGE=${OTEL_AGENT_IMAGE:-otel/opentelemetry-collector-contrib:0.120.0}
 
 # --- 2. secrets ----------------------------------------------------------------
 
@@ -209,3 +213,13 @@ if [ "$failed" -ne 0 ]; then
 fi
 
 docker stack services "$app_stack"
+
+# --- 7. host agent -----------------------------------------------------------------
+
+# After the application, so the collector it sends to is already there. A
+# failure here does not undo the deploy above: HELIOS runs without it, and
+# /infrastructure says no host reports.
+if [ "${HELIOS_AGENT_ENABLED:-false}" = true ]; then
+    stack_deploy deploy/swarm/agent.yml "${HELIOS_STACK}-agent" --prune
+    docker stack services "${HELIOS_STACK}-agent"
+fi

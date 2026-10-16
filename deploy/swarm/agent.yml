@@ -1,0 +1,80 @@
+# HELIOS on Docker Swarm — the host agent stack: one OpenTelemetry Collector
+# per node, so /infrastructure shows every node and every container on it.
+#
+# Deployed by deploy/swarm/deploy.sh as `${HELIOS_STACK}-agent`, after the
+# application stack, when HELIOS_AGENT_ENABLED is true. It is the swarm form of
+# deploy/agent (the same otel-agent.yaml, shipped as a swarm config): every
+# container's CPU against its limit, throttling and memory from the Docker
+# socket, and the node's own CPU, memory and disks from its /proc.
+#
+# It reads and changes nothing: the socket and the host's root are mounted
+# read-only. It runs as root because a swarm service cannot join the docker
+# group (stack files have no group_add), and the socket is root:docker.
+#
+# A node is left out with a label, which is how the trading node stays
+# untouched:
+#
+#   docker node update --label-add helios.agent=false swarm-3
+
+x-logging: &logging
+  driver: ${DOCKER_LOG_DRIVER}
+  options:
+    max-size: ${DOCKER_LOG_MAX_SIZE}
+    max-file: "${DOCKER_LOG_MAX_FILE}"
+
+services:
+  agent:
+    image: ${OTEL_AGENT_IMAGE}
+    command: ["--config=/etc/otel/config.yaml"]
+    user: "0"
+    # The node's name, not a task id: hostmetrics reports it as host.name,
+    # and that is what /infrastructure lists.
+    hostname: "{{.Node.Hostname}}"
+    # HELIOS's own containers carry this label and the agent drops them; the
+    # agent is one of them.
+    labels:
+      io.helios.role: self
+    logging: *logging
+    environment:
+      # Over the overlay network, straight to the collector's service name:
+      # the agent never leaves the swarm, and needs neither the gateway nor
+      # a published port.
+      HELIOS_OTLP_ENDPOINT: "http://${HELIOS_STACK}_collector:${HELIOS_OTLP_HTTP_PORT}"
+      HELIOS_API_KEY: "${HELIOS_AGENT_API_KEY:-}"
+    configs:
+      - source: agent
+        target: /etc/otel/config.yaml
+    volumes:
+      - type: bind
+        source: /var/run/docker.sock
+        target: /var/run/docker.sock
+        read_only: true
+      - type: bind
+        source: /
+        target: /hostfs
+        read_only: true
+    networks: [backend]
+    deploy:
+      mode: global
+      placement:
+        constraints:
+          - node.labels.helios.agent != false
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
+      restart_policy:
+        condition: any
+        delay: 10s
+
+configs:
+  agent:
+    # Swarm configs are immutable; the name carries the file's hash so an
+    # edit is a new config rather than a refused update.
+    name: helios-agent-${HELIOS_AGENT_CONFIG_REV}
+    file: ../agent/otel-agent.yaml
+
+networks:
+  backend:
+    external: true
+    name: ${HELIOS_SWARM_NETWORK}
