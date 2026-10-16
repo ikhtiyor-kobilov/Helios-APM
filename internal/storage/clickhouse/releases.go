@@ -28,7 +28,7 @@ func buildReleasesQuery(db string, f model.ReleaseFilter) (string, []any) {
 	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
 
 	sql := fmt.Sprintf(`SELECT
-	toString(service_version) AS version,
+	%s AS version,
 	toString(span_name) AS operation,
 	min(ts) AS first_seen,
 	max(ts) AS last_seen,
@@ -38,7 +38,7 @@ func buildReleasesQuery(db string, f model.ReleaseFilter) (string, []any) {
 FROM %s.service_ops_1m%s
 GROUP BY version, operation
 ORDER BY version, calls DESC
-LIMIT %d BY version`, latencyLevels, db, p.where(), maxReleaseOperations)
+LIMIT %d BY version`, releaseSide(f), latencyLevels, db, p.where(), maxReleaseOperations)
 	return sql, p.args
 }
 
@@ -52,15 +52,26 @@ func buildReleaseTotalsQuery(db string, f model.ReleaseFilter) (string, []any) {
 	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
 
 	sql := fmt.Sprintf(`SELECT
-	toString(service_version) AS version,
+	%s AS version,
 	min(ts) AS first_seen,
 	max(ts) AS last_seen,
 	sum(calls) AS calls,
 	sum(errors) AS errors,
 	%s AS latency
 FROM %s.service_ops_1m%s
-GROUP BY version`, latencyLevels, db, p.where())
+GROUP BY version`, releaseSide(f), latencyLevels, db, p.where())
 	return sql, p.args
+}
+
+// releaseSide is what a row is grouped under: its build, or — with SplitAt —
+// which side of a deploy it fell on. The instant is written into the SQL as a
+// number rather than bound, because it sits in the SELECT list ahead of the
+// WHERE clause's placeholders and an integer cannot inject anything.
+func releaseSide(f model.ReleaseFilter) string {
+	if f.SplitAt.IsZero() {
+		return "toString(service_version)"
+	}
+	return fmt.Sprintf("if(ts < toDateTime(%d), '%s', '%s')", f.SplitAt.Unix(), model.DeployBefore, model.DeployAfter)
 }
 
 // Releases lists a service's builds in the window, newest first.

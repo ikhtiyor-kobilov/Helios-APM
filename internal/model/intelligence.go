@@ -215,6 +215,9 @@ type ChangeEvent struct {
 	Metadata        map[string]string `json:"metadata,omitempty"`
 	OccurredAt      time.Time         `json:"occurred_at"`
 	CreatedAt       time.Time         `json:"created_at,omitempty"`
+	// Verdict is how a deploy went, once the deploy watcher has judged it;
+	// nil before then and for every other kind of change.
+	Verdict *DeployVerdict `json:"verdict,omitempty"`
 }
 
 // Label is how a change is named in a sentence: `payment@v2.4.1`, or the title

@@ -623,6 +623,14 @@ func (s *AlertStore) ReportLock() *AdvisoryLock {
 	return NewAdvisoryLock(s.client, ReportLockKey)
 }
 
+// DeployLockKey is the deploy watcher's lock: one replica judges each deploy.
+const DeployLockKey int64 = 0x48454C494F5305
+
+// DeployLock is the lock the deploy watcher should hold.
+func (s *AlertStore) DeployLock() *AdvisoryLock {
+	return NewAdvisoryLock(s.client, DeployLockKey)
+}
+
 // Acquire takes the lock, or reports that somebody else holds it. Calling it
 // while already holding it verifies the connection is still alive, so a process
 // that lost its connection stops evaluating instead of assuming.

@@ -224,6 +224,30 @@ export interface ChangeEvent {
   metadata?: Record<string, string> | null
   occurred_at: string
   created_at?: string
+  /** How a deploy went, once the deploy watcher has judged it. */
+  verdict?: DeployVerdict | null
+}
+
+/** One operation of a deploy verdict: both builds' numbers behind its word. */
+export interface DeployVerdictOperation {
+  name: string
+  verdict: string
+  reasons?: string[] | null
+}
+
+/** A deploy, judged a fixed time after it shipped. `method` is `version`
+ *  (new build against the one it replaced) or `time` (the minutes after
+ *  against the half hour before, for a service that sends no version). */
+export interface DeployVerdict {
+  change_id: number
+  service: string
+  environment: string
+  verdict: 'regressed' | 'improved' | 'unchanged' | 'insufficient' | string
+  method: 'version' | 'time' | string
+  base: string
+  target: string
+  operations?: DeployVerdictOperation[] | null
+  judged_at: string
 }
 
 /** Each weighted term of a score. They sum to the score exactly, which is what

@@ -451,6 +451,12 @@ curl -XPOST http://HELIOS-HOST:8080/api/v1/ingest/changes \
 Noma'lum maydon jimgina tashlanmaydi, xato qaytadi: deploy job'i nazoratsiz
 ishlaydi, xato birinchi ishga tushishda ko'rinishi kerak.
 
+Deploy'dan 15 daqiqa o'tib HELIOS uni o'zi baholaydi: yangi build eskisi bilan
+(`version`/`previous_version` va `service.version` atributi bo'yicha), versiya
+yuborilmasa — deploy'dan keyingi daqiqalar oldingi yarim soat bilan
+solishtiriladi. Natija Changes sahifasida deploy yonida ko'rinadi; yomonlashgan
+bo'lsa `HELIOS_DEPLOY_CHANNELS` dagi kanallarga xabar boradi.
+
 ### Deploy'dan oldin: error budget darvozasi
 
 Deploy job'idan oldin bitta qadam — servisning error budget'i deploy'ga ruxsat

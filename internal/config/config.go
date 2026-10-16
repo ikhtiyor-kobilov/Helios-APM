@@ -41,6 +41,18 @@ type Config struct {
 	Business BusinessConfig
 	// Report is the weekly summary: where it goes and when.
 	Report ReportConfig
+	// Deploy is the deploy watcher: when a deploy is judged, and where a
+	// regression is announced.
+	Deploy DeployConfig
+}
+
+// DeployConfig configures the deploy watcher.
+type DeployConfig struct {
+	// Channels are notification channel names a regressed deploy is
+	// announced on. Empty: verdicts are only shown on the change timeline.
+	Channels []string
+	// VerdictDelay is how long a new build serves before it is judged.
+	VerdictDelay time.Duration
 }
 
 // ReportConfig schedules the weekly report.
@@ -342,6 +354,10 @@ func Load(lookup LookupFunc) (Config, error) {
 			Channels: l.list("HELIOS_REPORT_CHANNELS", nil),
 			Schedule: l.str("HELIOS_REPORT_SCHEDULE", "mon 09:00"),
 			Timezone: l.str("HELIOS_REPORT_TIMEZONE", "UTC"),
+		},
+		Deploy: DeployConfig{
+			Channels:     l.list("HELIOS_DEPLOY_CHANNELS", nil),
+			VerdictDelay: l.dur("HELIOS_DEPLOY_VERDICT_DELAY", 15*time.Minute),
 		},
 		Business: BusinessConfig{
 			ValueAttributes: l.list("HELIOS_BUSINESS_VALUE_ATTRIBUTES", nil),

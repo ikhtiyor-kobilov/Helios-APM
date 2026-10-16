@@ -34,6 +34,10 @@ type ReleaseFilter struct {
 	Range       TimeRange
 	Service     string
 	Environment string
+	// SplitAt, when set, groups by the side of this instant a minute fell on
+	// instead of by build: "before" and "after" a deploy, for a service that
+	// sends no service.version.
+	SplitAt time.Time
 }
 
 // ReleaseVerdict is the comparison's answer in one word.

@@ -517,3 +517,50 @@
   font-size: 12px;
   padding: 3px 10px;
 }
+
+/* How a judged deploy went. Colour carries the word's weight, the dot keeps
+   it legible for a reader who does not see the hue. */
+.deploy-verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--fg-muted);
+}
+
+.deploy-verdict-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.deploy-verdict-regressed {
+  color: var(--crit);
+}
+
+.deploy-verdict-improved,
+.deploy-verdict-unchanged {
+  color: var(--ok);
+}
+
+.deploy-verdict-reasons ul {
+  margin: 4px 0 8px;
+  padding-left: 18px;
+}
+
+.deploy-verdict-reasons li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.deploy-verdict-op {
+  font-weight: 500;
+}
+
+.deploy-verdict-reason {
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}

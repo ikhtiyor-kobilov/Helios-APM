@@ -25,6 +25,7 @@ import (
 	"github.com/helios-io/helios/internal/code"
 	"github.com/helios-io/helios/internal/config"
 	"github.com/helios-io/helios/internal/console"
+	"github.com/helios-io/helios/internal/deploywatch"
 	"github.com/helios-io/helios/internal/incident"
 	"github.com/helios-io/helios/internal/intelligence/rca"
 	"github.com/helios-io/helios/internal/investigate"
@@ -203,6 +204,9 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		diagnosticSessions *postgres.DiagnosticSessionStore
 		// Business journeys: defined here, read as funnels from ClickHouse.
 		journeys *postgres.JourneyStore
+		// changeStore is the concrete change log, for the deploy watcher's
+		// verdicts, which the API's ChangeLog interface does not carry.
+		changeStore *postgres.ChangeStore
 	)
 	if pgClient, err := postgres.Connect(connectCtx, cfg.Postgres); err != nil {
 		if cfg.Auth.Enabled {
@@ -214,6 +218,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		defer pgClient.Close()
 		store := postgres.NewChangeStore(pgClient)
 		changeLog, rcaChanges = store, store
+		changeStore = store
 
 		identity := postgres.NewIdentityStore(pgClient)
 		directory = identity
@@ -536,6 +541,34 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 
 	if investigationWorker != nil {
 		go investigationWorker.Run(ctx)
+	}
+	// Every deploy is judged a fixed time after it ships, whether or not
+	// anybody opens its releases page; the verdict lands on the timeline and,
+	// for a regression, on the deploy channels.
+	if changeStore != nil {
+		options := deploywatch.Options{
+			Changes: changeStore, Releases: queries, Logger: logger,
+			Delay: cfg.Deploy.VerdictDelay, ChannelNames: cfg.Deploy.Channels,
+		}
+		if alertStore != nil {
+			settingsStore, _ := settings.(*postgres.SettingsStore)
+			options.Lock = alertStore.DeployLock()
+			options.Channels = alertStore
+			if dispatcher != nil {
+				options.Dispatch = dispatcher
+			}
+			options.ConsoleURL = func(ctx context.Context) string {
+				if settingsStore == nil {
+					return ""
+				}
+				current, err := settingsStore.Settings(ctx)
+				if err != nil {
+					return ""
+				}
+				return current.ConsoleURL
+			}
+		}
+		go deploywatch.New(options).Run(ctx)
 	}
 	// The API profiles itself into its own store, so the profiling page has
 	// something true to show before any application sends a profile — and
