@@ -17,13 +17,12 @@ describe('the navigation rail', () => {
    * a service is slow belong together, and what shipped belongs with them
    * rather than eight links away from the traces it explains.
    */
-  it('puts the three readings of one system in one group, with the open question and the change log', () => {
+  it('puts the three readings of one system in one group, with the change log', () => {
     const investigate = NAV_GROUPS.find((group) => group.labelKey === 'nav.group.investigate')
     expect(investigate?.items.map((item) => item.to)).toEqual([
       '/traces',
       '/logs',
       '/metrics',
-      '/analytics',
       '/changes',
     ])
   })
@@ -35,7 +34,6 @@ describe('the navigation rail', () => {
         '/admin',
         '/applications',
         '/alerts',
-        '/analytics',
         '/changes',
         '/dashboards',
         '/databases',

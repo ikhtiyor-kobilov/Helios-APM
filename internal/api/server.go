@@ -341,8 +341,6 @@ type Options struct {
 	// funnels from the spans (JourneyFunnels). Both or neither.
 	Journeys       Journeys
 	JourneyFunnels JourneyFunnels
-	// Analytics runs the analytics query language over transactions.
-	Analytics Analytics
 	// DatabaseActivity is a database's own wait states and top statements.
 	DatabaseActivity DatabaseActivity
 	// TransactionThresholds are the static slow/very slow/stall thresholds
@@ -413,7 +411,6 @@ type Server struct {
 	samplingEnabled       bool
 	journeys              Journeys
 	journeyFunnels        JourneyFunnels
-	analytics             Analytics
 	databaseActivity      DatabaseActivity
 	transactionThresholds TransactionThresholdStore
 
@@ -474,7 +471,6 @@ func NewServer(opts Options) (*Server, error) {
 		samplingEnabled:       opts.SamplingEnabled,
 		journeys:              opts.Journeys,
 		journeyFunnels:        opts.JourneyFunnels,
-		analytics:             opts.Analytics,
 		databaseActivity:      opts.DatabaseActivity,
 		transactionThresholds: opts.TransactionThresholds,
 
@@ -571,7 +567,6 @@ func (s *Server) routes() http.Handler {
 	s.errorRuleRoutes(mux)
 	s.diagnosticSessionRoutes(mux)
 	s.journeyRoutes(mux)
-	s.analyticsRoutes(mux)
 	s.databaseActivityRoutes(mux)
 	s.transactionThresholdRoutes(mux)
 
