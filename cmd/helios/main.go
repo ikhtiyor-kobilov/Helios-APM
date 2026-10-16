@@ -199,6 +199,8 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		transactionRules *postgres.TransactionRuleStore
 		// Error detection rules: kept here, applied by the collector.
 		errorRules *postgres.ErrorRuleStore
+		// Diagnostic sessions too; the collector's sampler applies them.
+		diagnosticSessions *postgres.DiagnosticSessionStore
 	)
 	if pgClient, err := postgres.Connect(connectCtx, cfg.Postgres); err != nil {
 		if cfg.Auth.Enabled {
@@ -247,6 +249,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		dashboards = postgres.NewDashboardStore(pgClient)
 		transactionRules = postgres.NewTransactionRuleStore(pgClient)
 		errorRules = postgres.NewErrorRuleStore(pgClient)
+		diagnosticSessions = postgres.NewDiagnosticSessionStore(pgClient)
 		sloStore = postgres.NewSLOStore(pgClient)
 		sloObjectives = sloStore
 
@@ -463,6 +466,8 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		Dashboards:            dashboardStore(dashboards),
 		TransactionRules:      transactionRuleStore(transactionRules),
 		ErrorRules:            errorRuleStore(errorRules),
+		DiagnosticSessions:    diagnosticSessionStore(diagnosticSessions),
+		SamplingEnabled:       cfg.Collector.SamplingEnabled,
 		TransactionThresholds: transactionThresholdStore(transactionRules),
 	})
 	if err != nil {
@@ -865,6 +870,13 @@ func transactionRuleStore(store *postgres.TransactionRuleStore) api.TransactionR
 // errorRuleStore keeps a nil store a nil interface, so the API leaves the
 // endpoints out rather than offering ones that panic.
 func errorRuleStore(store *postgres.ErrorRuleStore) api.ErrorRules {
+	if store == nil {
+		return nil
+	}
+	return store
+}
+
+func diagnosticSessionStore(store *postgres.DiagnosticSessionStore) api.DiagnosticSessions {
 	if store == nil {
 		return nil
 	}
