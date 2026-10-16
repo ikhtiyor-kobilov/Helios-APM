@@ -1,70 +1,94 @@
 /*
  * The HELIOS design system, as custom properties.
  *
- * "Aurora": the sun's wind meeting the night sky. The console is a polar
- * night — three violet-black inks told apart by a few steps of lightness —
- * and behind every page the aurora moves slowly (shell/AuroraField), seen
- * through panels of frosted glass. Dark only, deliberately: it is stared at
- * during incidents, in rooms where every other pane is dark.
+ * HELIOS is the sun, so the console keeps the reader's day (shell/
+ * ThemeProvider): a light sky while it is light out, and the darkest night it
+ * can draw while it is not. Both are the same design — glass panels over a
+ * living sky (shell/SkyField), one accent, the sun's gold — lit two ways.
  *
- * The one accent is the aurora's iris violet; the second light is its glacier
- * cyan, for selection, links and data. Neither is ever a status. Status hues
- * sit off the aurora's band and off each other: a green that is plainly
- * "fine", an amber warning that cannot be read as an error, and two reds.
- * Every text colour below clears WCAG AA (4.5:1) on every surface it is used
- * on.
+ * Night is the default, written on bare :root, because it is what the sign-in
+ * page and anything outside the shell is drawn in; [data-theme="day"] swaps
+ * only the colours. Night surfaces are near-black inks told apart by a few
+ * steps of lightness: at three in the morning the darkest screen in the room
+ * is the one that can be stared at. Day surfaces are white glass over a pale
+ * blue sky.
+ *
+ * The accent is the sun's gold in both; the secondary is the sky's blue, for
+ * selection, links and data. Neither is ever a status. Status hues sit off
+ * them and off each other, and each theme has its own: a green that is fine on
+ * near-black is unreadable on white. Every text colour clears WCAG AA (4.5:1)
+ * on every surface it is used on, in both themes (tokens.test.ts).
  *
  * The names are older than the palette. Components refer to --solar-500 and
  * --plasma-500 by role — accent, secondary — and stylesheets mix tints from
  * the tokens with color-mix() rather than copying them as rgba(), so a new
- * palette is this file and nothing else.
+ * palette is this file and nothing else. A tint that lightens on night and
+ * darkens on day is a mix of --wash; a shadow is a mix of --shadow-ink.
  */
 
 :root {
   color-scheme: dark;
 
   /* --- surfaces, by elevation ------------------------------------------- */
-  --bg-void: #06071a;
-  --bg-base: #0a0c21;
-  --bg-panel: #10132c;
-  --bg-raised: #161a3a;
-  --bg-hover: #1d2248;
-  --bg-active: #272d5c;
+  --bg-void: #010205;
+  --bg-base: #03040a;
+  --bg-panel: #090b14;
+  --bg-raised: #0f121e;
+  --bg-hover: #161a29;
+  --bg-active: #1f2538;
   /* Under a modal: darker than anything it covers. */
-  --bg-scrim: #03040f;
+  --bg-scrim: #000000;
+
+  /* How much of a panel is panel and how little is sky. Denser by night: a
+     star seen through a table reads as a speck of dirt on it. */
+  --glass: 94%;
+
+  /* The ink a tint is mixed from: lightens a surface by night, darkens it by
+     day. And the ink of every shadow. */
+  --wash: #d4dcf5;
+  --shadow-ink: #000000;
 
   /* Translucent, so a line drawn over a raised panel takes the colour of
      what it divides instead of cutting a grey stripe. */
-  --line: rgba(190, 194, 255, 0.1);
-  --line-soft: rgba(190, 194, 255, 0.06);
-  --line-strong: rgba(190, 194, 255, 0.18);
+  --line: rgba(200, 210, 240, 0.1);
+  --line-soft: rgba(200, 210, 240, 0.06);
+  --line-strong: rgba(200, 210, 240, 0.18);
   /* Only the scrollbar thumb's hover uses this, and only because a thumb that
      does not lift on hover reads as a decoration rather than a handle. */
-  --line-bright: rgba(190, 194, 255, 0.32);
+  --line-bright: rgba(200, 210, 240, 0.32);
 
   /* --- text ------------------------------------------------------------- */
-  --fg: #eef0ff;
-  --fg-muted: #b6badb;
-  --fg-faint: #959abf;
+  --fg: #eceff7;
+  --fg-muted: #a9b0c4;
+  --fg-faint: #8b92a9;
 
-  /* --- accent: the aurora's iris ---------------------------------------- */
-  --solar-100: #ede9ff;
-  --solar-300: #c7bcff;
-  --solar-500: #9d8aff;
-  --solar-700: #5a45d4;
-  --solar-glow: rgba(157, 138, 255, 0.22);
-  /* Text on a filled accent: the primary button. */
-  --on-accent: #0c0727;
+  /* --- accent: the sun -------------------------------------------------
+     100 and 300 are the accent as text (lightest is strongest on night),
+     500 is the accent as a mark or a fill, 700 its shadow side. */
+  --solar-100: #fff1d0;
+  --solar-300: #ffcf70;
+  --solar-500: #f5ad35;
+  --solar-700: #b9660f;
+  --solar-glow: rgba(245, 173, 53, 0.22);
+  /* Text on a filled accent: the primary button. Dark in both themes, because
+     the fill is the sun's gold in both. */
+  --on-accent: #1a0f00;
+  --accent-gradient: linear-gradient(115deg, #ffdc8f 0%, #f5ad35 55%, #ee8a2c 100%);
 
-  /* --- the aurora itself -----------------------------------------------
-     The four lights the background field (shell/AuroraField) is painted
-     with, and the gradient a primary action or a selected rail item may
-     borrow. Nothing else: an aurora hue on a status would be read as one. */
-  --aurora-1: #5b3cff;
-  --aurora-2: #18c4e8;
-  --aurora-3: #d94cc0;
-  --aurora-4: #2f6bff;
-  --aurora-gradient: linear-gradient(115deg, #9580ff 0%, #5cc3ff 52%, #4ee6dc 100%);
+  /* --- the sky behind every page (shell/SkyField) ----------------------
+     Read by the shader, so both days are always defined, whichever theme is
+     on: the sky crosses from one to the other at dusk while the console is
+     still dark. Nothing else may use them — a sky hue on a status would be
+     read as one. */
+  --sky-night-zenith: #010207;
+  --sky-night-horizon: #070b1a;
+  --sky-day-zenith: #6fb0ea;
+  --sky-day-horizon: #e4f0fa;
+  --sky-twilight: #ff8a4c;
+  --sky-afterglow: #8a4fb8;
+  --sky-sunlight: #fff0c4;
+  --sky-cloud: #ffffff;
+  --sky-star: #e9efff;
 
   /* --- the sun on the sign-in page -------------------------------------
      A real star's colours. The accent is drawn from the same gold, but the
@@ -80,7 +104,7 @@
   --sun-limb: #9c2f12;
   --sun-glow: rgba(255, 170, 60, 0.2);
 
-  /* --- the rest of the sky ----------------------------------------------
+  /* --- the mark's sky ----------------------------------------------------
      The mark beside the wordmark follows the reader's own clock, so it needs
      the three hues the solar accent is not: the two soft ones on either side
      of the day, and the moon that replaces the sun at night. They are the
@@ -93,21 +117,21 @@
   --lunar-glow: rgba(169, 182, 236, 0.18);
 
   /* --- secondary, for selection, links and the first chart series ------
-     A bright cyan against the gold accent: the one colour on the screen that
+     The sky's blue against the gold accent: the one colour on the screen that
      is plainly not the accent and not a status. */
-  --plasma-300: #a8f0fb;
-  --plasma-500: #4fd8ec;
-  --plasma-glow: rgba(79, 216, 236, 0.16);
+  --plasma-300: #a6e3fb;
+  --plasma-500: #4cc3ef;
+  --plasma-glow: rgba(76, 195, 239, 0.16);
 
   /* --- the fourth service hue ------------------------------------------- */
   --hue-4: #ff8fcf;
 
   /* --- status ----------------------------------------------------------- */
   --ok: #3ddc97;
-  --warn: #f5c84c;
+  --warn: #f5d04c;
   --error: #ff6b81;
-  --crit: #ff3d5a;
-  --idle: #7c82aa;
+  --crit: #ff4d68;
+  --idle: #878ea8;
 
   /* --- request grades -------------------------------------------------
      The five grades a request is sorted into, from fine to failed, as a
@@ -115,7 +139,7 @@
      ember, red. 4xx and "suspicious" are a second view of the same requests
      and get hues off the ramp so they are never read as a grade. */
   --grade-normal: #3ddc97;
-  --grade-slow: #f5c84c;
+  --grade-slow: #f5d04c;
   --grade-very-slow: #ff9f45;
   --grade-stalled: #ff7140;
   --grade-error: #ff6b81;
@@ -123,10 +147,21 @@
   --grade-suspicious: #ff8fcf;
 
   --ok-glow: rgba(61, 220, 151, 0.14);
-  --warn-glow: rgba(245, 200, 76, 0.14);
+  --warn-glow: rgba(245, 208, 76, 0.14);
   --error-glow: rgba(255, 107, 129, 0.14);
   --crit-glow: rgba(255, 61, 90, 0.2);
-  --idle-glow: rgba(124, 130, 170, 0.14);
+  --idle-glow: rgba(125, 132, 158, 0.14);
+
+  /* One light source, above and slightly behind the reader: every panel has
+     a lit top edge and a shadow that falls straight down. */
+  --shadow-panel: 0 1px 0 rgba(220, 226, 255, 0.05) inset,
+    0 0 0 1px var(--line),
+    0 22px 44px -30px rgba(0, 0, 0, 0.95);
+  --shadow-pop: 0 24px 60px -20px rgba(0, 0, 0, 0.9),
+    0 0 0 1px var(--line-strong),
+    0 1px 0 rgba(220, 226, 255, 0.06) inset;
+  --shadow-glow: 0 0 0 1px color-mix(in srgb, var(--solar-500) 40%, transparent),
+    0 10px 40px -12px color-mix(in srgb, var(--solar-500) 45%, transparent);
 
   /* --- geometry ---------------------------------------------------------
      Radii grow with the size of the thing: a chip is tight, a panel is soft,
@@ -220,4 +255,75 @@
   --dur-fast: 140ms;
   --dur: 240ms;
   --dur-slow: 520ms;
+}
+
+/* --- day ------------------------------------------------------------------
+   White glass over a pale sky. Only colours change; every value above that is
+   not a colour holds for both. The status hues are darkened until they read on
+   white, and the accent as text is a deep amber: the gold itself is a fill
+   here (buttons, marks), never words. */
+:root[data-theme='day'] {
+  color-scheme: light;
+
+  --bg-void: #e6edf6;
+  --bg-base: #edf3fa;
+  --bg-panel: #ffffff;
+  --bg-raised: #f5f8fc;
+  --bg-hover: #ebf1f8;
+  --bg-active: #dde6f2;
+  --bg-scrim: #0b1626;
+
+  --glass: 86%;
+  --wash: #0f2747;
+  --shadow-ink: #1a2c4a;
+
+  --line: rgba(15, 39, 71, 0.12);
+  --line-soft: rgba(15, 39, 71, 0.07);
+  --line-strong: rgba(15, 39, 71, 0.2);
+  --line-bright: rgba(15, 39, 71, 0.34);
+
+  --fg: #0c1828;
+  --fg-muted: #3d4b61;
+  --fg-faint: #56637a;
+
+  --solar-100: #6b2d05;
+  --solar-300: #8f4307;
+  --solar-500: #e0900f;
+  --solar-700: #fde3b4;
+  --solar-glow: rgba(224, 144, 15, 0.2);
+  --on-accent: #1c1102;
+  --accent-gradient: linear-gradient(115deg, #ffd36b 0%, #f7b130 55%, #f29224 100%);
+
+  --plasma-300: #075985;
+  --plasma-500: #0868a3;
+  --plasma-glow: rgba(10, 118, 184, 0.14);
+
+  --hue-4: #a91f6c;
+
+  --ok: #077a4f;
+  --warn: #855b00;
+  --error: #c21d39;
+  --crit: #a8102a;
+  --idle: #5a6580;
+
+  --grade-normal: #077a4f;
+  --grade-slow: #855b00;
+  --grade-very-slow: #a34b00;
+  --grade-stalled: #b23a0a;
+  --grade-error: #c21d39;
+  --grade-4xx: #3559c7;
+  --grade-suspicious: #b8247a;
+
+  --ok-glow: rgba(11, 138, 90, 0.12);
+  --warn-glow: rgba(154, 106, 0, 0.12);
+  --error-glow: rgba(209, 36, 63, 0.1);
+  --crit-glow: rgba(168, 16, 42, 0.14);
+  --idle-glow: rgba(102, 112, 138, 0.12);
+
+  --shadow-panel: 0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    0 0 0 1px var(--line),
+    0 18px 40px -28px rgba(26, 44, 74, 0.45);
+  --shadow-pop: 0 24px 56px -22px rgba(26, 44, 74, 0.45),
+    0 0 0 1px var(--line-strong),
+    0 1px 0 rgba(255, 255, 255, 0.9) inset;
 }

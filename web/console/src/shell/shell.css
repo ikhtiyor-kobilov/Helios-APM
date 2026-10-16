@@ -22,7 +22,11 @@
   grid-template-columns: var(--shell-sidebar-collapsed) minmax(0, 1fr);
 }
 
-/* --- the backdrop: a still gradient behind everything. */
+/* --- the backdrop: the sky (shell/SkyField) over a still gradient. ------
+
+   The gradient is the same sky without motion, and what is left wherever
+   WebGL2 is not. Each theme has its own: a dark dome by night, pale blue with
+   the sun's light at the top by day. */
 
 .ambient {
   position: fixed;
@@ -30,28 +34,65 @@
   z-index: var(--z-backdrop);
   pointer-events: none;
   background:
-    radial-gradient(80% 45% at 70% 8%, color-mix(in srgb, var(--aurora-1) 22%, transparent), transparent 70%),
-    radial-gradient(60% 40% at 15% 20%, color-mix(in srgb, var(--aurora-2) 10%, transparent), transparent 70%),
-    radial-gradient(50% 45% at 95% 90%, color-mix(in srgb, var(--aurora-3) 7%, transparent), transparent 70%),
-    var(--bg-base);
+    radial-gradient(70% 40% at 50% 100%, color-mix(in srgb, var(--sky-night-horizon) 90%, transparent), transparent 75%),
+    linear-gradient(180deg, var(--sky-night-zenith), var(--sky-night-horizon));
 }
 
-/* The live aurora over the still one (AuroraField). Drawn at a fraction of
-   the screen and stretched: it has no edges for the upscale to soften. It
-   fades in, so a first paint never flashes from the gradient to the sky. */
-.aurora {
+:root[data-theme='day'] .ambient {
+  background:
+    radial-gradient(60% 45% at 60% 0%, color-mix(in srgb, var(--sky-sunlight) 55%, transparent), transparent 70%),
+    linear-gradient(180deg, var(--sky-day-zenith), var(--sky-day-horizon));
+}
+
+/* The live sky over the still one. It fades in, so a first paint never
+   flashes from the gradient to the sky. */
+.sky {
   position: fixed;
   inset: 0;
   z-index: var(--z-backdrop);
-  width: 100%;
-  height: 100%;
   pointer-events: none;
   opacity: 0;
   transition: opacity 1.6s var(--ease);
 }
 
-.aurora.is-live {
+.sky.is-live {
   opacity: 1;
+}
+
+.sky > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Drawn at the device's own resolution and never per frame. --starlight is
+   set by SkyField from the sun's elevation, so the stars come out at dusk. */
+.sky-stars {
+  opacity: var(--starlight, 0);
+}
+
+.sky-stars-bright {
+  animation: sky-twinkle 5.5s ease-in-out infinite alternate;
+}
+
+@keyframes sky-twinkle {
+  from {
+    opacity: var(--starlight, 0);
+  }
+  to {
+    opacity: calc(var(--starlight, 0) * 0.45);
+  }
+}
+
+/* The dither, at one texel per device pixel. Barely there: enough to break a
+   dark gradient's bands, too little to see as grain. */
+.sky-grain {
+  opacity: 0.022;
+}
+
+:root[data-theme='day'] .sky-grain {
+  opacity: 0.016;
 }
 
 /* --- top bar --------------------------------------------------------------
@@ -245,7 +286,7 @@
   gap: 0;
   border-radius: 14px;
   background: var(--bg-raised);
-  box-shadow: 0 0 0 1px var(--line-strong) inset, 0 24px 48px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 0 0 1px var(--line-strong) inset, 0 24px 48px color-mix(in srgb, var(--shadow-ink) 50%, transparent);
   overflow: hidden;
 }
 
@@ -507,7 +548,7 @@
 }
 
 .nav-item:hover {
-  background: rgba(214, 222, 255, 0.05);
+  background: color-mix(in srgb, var(--wash) 5%, transparent);
   color: var(--fg);
   text-decoration: none;
 }
@@ -523,7 +564,7 @@
   color: var(--fg);
   background:
     linear-gradient(90deg, color-mix(in srgb, var(--solar-500) 16%, transparent), color-mix(in srgb, var(--solar-500) 3%, transparent) 70%),
-    rgba(214, 222, 255, 0.04);
+    color-mix(in srgb, var(--wash) 4%, transparent);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--solar-500) 18%, transparent) inset;
 }
 
@@ -536,7 +577,7 @@
   height: 18px;
   margin-top: -9px;
   border-radius: 0 4px 4px 0;
-  background: var(--aurora-gradient);
+  background: var(--accent-gradient);
   box-shadow: 0 0 14px 2px color-mix(in srgb, var(--solar-500) 60%, transparent);
   animation: rail-mark var(--dur-slow) var(--ease-spring) both;
 }
@@ -628,7 +669,7 @@
 }
 
 .rail-toggle:hover {
-  background: rgba(214, 222, 255, 0.05);
+  background: color-mix(in srgb, var(--wash) 5%, transparent);
   color: var(--fg);
 }
 
@@ -830,7 +871,7 @@
 
 @keyframes live-breathe {
   50% {
-    box-shadow: 0 0 0 5px rgba(79, 209, 161, 0.06);
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--ok) 6%, transparent);
   }
 }
 

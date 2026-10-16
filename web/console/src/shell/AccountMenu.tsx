@@ -6,6 +6,9 @@ import { LOCALE_NAMES } from '../i18n/i18n'
 import type { Locale } from '../i18n/i18n'
 import { Select } from '../ui/Select'
 import type { Principal } from '../lib/api'
+import { useTheme } from './ThemeProvider'
+import { THEME_CHOICES } from './skyclock'
+import type { ThemeChoice } from './skyclock'
 import './account.css'
 
 /*
@@ -42,6 +45,8 @@ export function AccountMenu({
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuID = useId()
   const localeLabelID = `${menuID}-locale`
+  const themeLabelID = `${menuID}-theme`
+  const sky = useTheme()
 
   const signedIn = principal !== null && principal.auth_enabled
   const user = principal?.user
@@ -144,6 +149,23 @@ export function AccountMenu({
               options={locales.map((code) => ({ value: code, label: LOCALE_NAMES[code] }))}
             />
           </div>
+
+          {sky.available && (
+            /* Beside the language, for the same reason: it is how this
+               reader's room is lit, not a property of their account. */
+            <div className="account-row">
+              <span className="account-row-label" id={themeLabelID}>
+                {t('shell.theme')}
+              </span>
+              <Select
+                label={t('shell.theme')}
+                labelledBy={themeLabelID}
+                value={sky.choice}
+                onChange={(next) => sky.setChoice(next as ThemeChoice)}
+                options={THEME_CHOICES.map((choice) => ({ value: choice, label: t(`shell.theme.${choice}`) }))}
+              />
+            </div>
+          )}
 
           {version && (
             /* The same two-column row as the language above it: a label and

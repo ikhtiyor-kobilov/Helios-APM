@@ -7,14 +7,14 @@
    and a table must never have it showing through the numbers. */
 .panel {
   position: relative;
-  /* Frosted rather than solid: the aurora shows through faintly, which is what
-     makes a page of panels read as one sky and not a grid of boxes. No
+  /* Frosted rather than solid: the sky shows through faintly (--glass), which
+     is what makes a page of panels read as one sky and not a grid of boxes. No
      backdrop blur — the field behind is already soft, and a blur re-run on
      every panel at every frame of it is the cost the field was built to
      avoid. */
   background:
-    linear-gradient(180deg, rgba(226, 222, 255, 0.035), transparent 120px),
-    color-mix(in srgb, var(--bg-panel) 84%, transparent);
+    linear-gradient(180deg, color-mix(in srgb, var(--wash) 3.5%, transparent), transparent 120px),
+    color-mix(in srgb, var(--bg-panel) var(--glass), transparent);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-panel);
   min-width: 0;
@@ -137,7 +137,7 @@
   align-items: center;
   padding: 1px 8px;
   border-radius: var(--radius-xs);
-  background: rgba(214, 222, 255, 0.05);
+  background: color-mix(in srgb, var(--wash) 5%, transparent);
   box-shadow: 0 0 0 1px var(--line) inset;
   color: var(--fg-muted);
   font-family: var(--font-mono);
@@ -157,7 +157,7 @@
   padding: var(--sp-4) var(--sp-5);
   background:
     radial-gradient(120% 90% at 0% 120%, color-mix(in srgb, var(--tone, var(--solar-500)) 11%, transparent), transparent 60%),
-    color-mix(in srgb, var(--bg-panel) 84%, transparent);
+    color-mix(in srgb, var(--bg-panel) var(--glass), transparent);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-panel);
   min-width: 0;
@@ -271,12 +271,12 @@
   padding: 0 13px;
   border-radius: 9px;
   border: 1px solid var(--line);
-  background: linear-gradient(180deg, rgba(222, 228, 255, 0.06), rgba(222, 228, 255, 0.02));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--wash) 6%, transparent), color-mix(in srgb, var(--wash) 2%, transparent));
   color: var(--fg-muted);
   font-size: var(--text-sm);
   font-weight: 500;
   white-space: nowrap;
-  box-shadow: 0 1px 0 rgba(222, 228, 255, 0.05) inset;
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--wash) 5%, transparent) inset;
   transition:
     background var(--dur-fast) var(--ease),
     color var(--dur-fast) var(--ease),
@@ -286,7 +286,7 @@
 }
 
 .button:hover:not(:disabled) {
-  background: linear-gradient(180deg, rgba(222, 228, 255, 0.1), rgba(222, 228, 255, 0.04));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--wash) 10%, transparent), color-mix(in srgb, var(--wash) 4%, transparent));
   color: var(--fg);
   border-color: var(--line-strong);
   transform: translateY(-1px);
@@ -321,7 +321,7 @@
    destructive action that looks ordinary everywhere else. */
 .button-primary {
   border-color: transparent;
-  background: var(--aurora-gradient);
+  background: var(--accent-gradient);
   color: var(--on-accent);
   font-weight: 600;
   box-shadow:
@@ -330,7 +330,7 @@
 }
 
 .button-primary:hover:not(:disabled) {
-  background: var(--aurora-gradient);
+  background: var(--accent-gradient);
   filter: brightness(1.12);
   color: var(--on-accent);
   border-color: transparent;

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { TierNodes, Topology, TopologyEdge } from '../lib/api'
 import { HEALTH_VAR } from '../lib/health'
 import { useI18n, useT } from '../i18n/I18nProvider'
+import { useTheme } from '../shell/ThemeProvider'
 import type { ClusterGroup } from './cluster'
 import { GLStage } from './GLStage'
 import { EdgeLabel, HoverCard, NodeLabel, edgeLabelSize } from './labels'
@@ -105,6 +106,7 @@ export function FlowMap({
   fitHeight?: boolean
 }) {
   const t = useT()
+  const { theme } = useTheme()
   const box = useRef<HTMLDivElement>(null)
   const [hover, setHover] = useState<string | null>(null)
   const [view, setView] = useState<View>({ x: 0, y: 0, k: 1 })
@@ -270,6 +272,9 @@ export function FlowMap({
     <div className={full ? 'flowmap is-full' : 'flowmap'} ref={box} style={{ height: full ? undefined : stageHeight }}>
       {painter === 'gl' ? (
         <GLStage
+          // The painter reads the palette once, at mount: a new theme is a
+          // new painter, not a shader re-fed every colour.
+          key={theme}
           layout={layout}
           view={view}
           setView={setView}
