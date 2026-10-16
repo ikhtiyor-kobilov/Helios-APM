@@ -1,11 +1,10 @@
 import { act, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { sunFor } from './geometry'
-import type { SolarPalette } from './palette'
-import { SUCCESS_MS } from './phase'
-import type { SolarScene } from './scene'
-import { SolarBackdrop } from './SolarBackdrop'
+import type { WarpPalette } from './palette'
+import { SUCCESS_MS } from './motion'
+import type { WarpScene } from './scene'
+import { WarpBackdrop } from './WarpBackdrop'
 
 /*
  * jsdom has no WebGL, which is the fallback path for free. The live path is
@@ -19,24 +18,23 @@ const scene = {
   pulse: vi.fn(),
   setPointer: vi.fn(),
   dispose: vi.fn(),
-} satisfies SolarScene
+} satisfies WarpScene
 
-const createSolarScene = vi.fn((..._args: unknown[]): SolarScene => scene)
-vi.mock('./scene', () => ({ createSolarScene: (...args: unknown[]) => createSolarScene(...args) }))
+const createWarpScene = vi.fn((..._args: unknown[]): WarpScene => scene)
+vi.mock('./scene', () => ({ createWarpScene: (...args: unknown[]) => createWarpScene(...args) }))
 
 const black: [number, number, number] = [0, 0, 0]
-const palette = vi.fn((): SolarPalette | null => ({
+const palette = vi.fn((): WarpPalette | null => ({
   void: black,
-  sky: black,
-  core: black,
-  inner: black,
-  surface: black,
   deep: black,
-  limb: black,
-  star: black,
+  cyan: black,
+  violet: black,
+  magenta: black,
+  gold: black,
+  core: black,
   error: black,
 }))
-vi.mock('./palette', () => ({ solarPalette: () => palette() }))
+vi.mock('./palette', () => ({ warpPalette: () => palette() }))
 
 function withWebGL2() {
   vi.stubGlobal('WebGL2RenderingContext', function WebGL2RenderingContext() {})
@@ -51,20 +49,20 @@ function withReducedMotion() {
   }))
 }
 
-type Props = Parameters<typeof SolarBackdrop>[0]
+type Props = Parameters<typeof WarpBackdrop>[0]
 
 function mount(props: Partial<Props> = {}) {
   const onSettled = vi.fn()
-  const result = render(<SolarBackdrop phase="idle" pulse={0} onSettled={onSettled} {...props} />)
+  const result = render(<WarpBackdrop phase="idle" pulse={0} onSettled={onSettled} {...props} />)
   const rerender = (next: Partial<Props>) =>
-    result.rerender(<SolarBackdrop phase="idle" pulse={0} onSettled={onSettled} {...props} {...next} />)
+    result.rerender(<WarpBackdrop phase="idle" pulse={0} onSettled={onSettled} {...props} {...next} />)
   return { ...result, onSettled, rerender }
 }
 
-const backdrop = (container: HTMLElement) => container.querySelector('.solar') as HTMLElement
+const backdrop = (container: HTMLElement) => container.querySelector('.warp') as HTMLElement
 
 beforeEach(() => {
-  createSolarScene.mockClear()
+  createWarpScene.mockClear()
   Object.values(scene).forEach((fn) => fn.mockClear())
 })
 
@@ -73,32 +71,13 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('SolarBackdrop without WebGL', () => {
-  it('draws the CSS sun, stays out of the accessibility tree, and never loads three.js', () => {
+describe('WarpBackdrop without WebGL', () => {
+  it('draws the CSS tunnel, stays out of the accessibility tree, and never loads the scene', () => {
     const { container } = mount()
     expect(backdrop(container)).toHaveAttribute('data-mode', 'still')
     expect(backdrop(container)).toHaveAttribute('aria-hidden', 'true')
     expect(container.querySelector('canvas')).toBeNull()
-    expect(createSolarScene).not.toHaveBeenCalled()
-  })
-
-  it('places the CSS sun by the same rule as the shader, so the crossfade does not jump', () => {
-    const { container } = mount()
-    const sun = sunFor(window.innerWidth, window.innerHeight)
-    const style = backdrop(container).style
-    expect(style.getPropertyValue('--sun-x')).toBe(`${sun.x}px`)
-    expect(style.getPropertyValue('--sun-y')).toBe(`${sun.y}px`)
-    expect(style.getPropertyValue('--sun-r')).toBe(`${sun.r}px`)
-  })
-
-  it('moves the CSS sun when the window changes shape', () => {
-    const { container } = mount()
-    act(() => {
-      window.innerWidth = 390
-      window.innerHeight = 844
-      window.dispatchEvent(new Event('resize'))
-    })
-    expect(backdrop(container).style.getPropertyValue('--sun-r')).toBe(`${sunFor(390, 844).r}px`)
+    expect(createWarpScene).not.toHaveBeenCalled()
   })
 
   it('lets a successful sign-in through at once: there is no animation to wait for', () => {
@@ -108,14 +87,14 @@ describe('SolarBackdrop without WebGL', () => {
   })
 })
 
-describe('SolarBackdrop with WebGL', () => {
+describe('WarpBackdrop with WebGL', () => {
   it('starts the scene, animated, and hands it the phase it mounted in', async () => {
     withWebGL2()
     const { container } = mount({ phase: 'focus' })
 
     await waitFor(() => expect(backdrop(container)).toHaveAttribute('data-mode', 'live'))
-    expect(createSolarScene).toHaveBeenCalledTimes(1)
-    expect(createSolarScene.mock.calls[0][2]).toMatchObject({ animate: true })
+    expect(createWarpScene).toHaveBeenCalledTimes(1)
+    expect(createWarpScene.mock.calls[0][2]).toMatchObject({ animate: true })
     expect(scene.setPhase).toHaveBeenCalledWith('focus')
   })
 
@@ -151,15 +130,15 @@ describe('SolarBackdrop with WebGL', () => {
     withReducedMotion()
     const { container, onSettled, rerender } = mount()
     await waitFor(() => expect(backdrop(container)).toHaveAttribute('data-mode', 'live'))
-    expect(createSolarScene.mock.calls[0][2]).toMatchObject({ animate: false })
+    expect(createWarpScene.mock.calls[0][2]).toMatchObject({ animate: false })
 
     rerender({ phase: 'success' })
     expect(onSettled).toHaveBeenCalledTimes(1)
   })
 
-  it('falls back to the CSS sun when the renderer cannot start', async () => {
+  it('falls back to the CSS tunnel when the renderer cannot start', async () => {
     withWebGL2()
-    createSolarScene.mockImplementationOnce(() => {
+    createWarpScene.mockImplementationOnce(() => {
       throw new Error('Error creating WebGL context.')
     })
     const { container } = mount()
@@ -172,7 +151,7 @@ describe('SolarBackdrop with WebGL', () => {
     palette.mockReturnValueOnce(null)
     const { container } = mount()
     await waitFor(() => expect(backdrop(container)).toHaveAttribute('data-mode', 'still'))
-    expect(createSolarScene).not.toHaveBeenCalled()
+    expect(createWarpScene).not.toHaveBeenCalled()
   })
 
   it('falls back when the GPU takes the context away', async () => {
@@ -180,7 +159,7 @@ describe('SolarBackdrop with WebGL', () => {
     const { container } = mount()
     await waitFor(() => expect(backdrop(container)).toHaveAttribute('data-mode', 'live'))
 
-    const { onLost } = createSolarScene.mock.calls[0][2] as { onLost: () => void }
+    const { onLost } = createWarpScene.mock.calls[0][2] as { onLost: () => void }
     act(() => onLost())
     expect(backdrop(container)).toHaveAttribute('data-mode', 'still')
     expect(scene.dispose).toHaveBeenCalled()

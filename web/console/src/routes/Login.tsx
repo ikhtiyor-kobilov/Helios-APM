@@ -6,8 +6,8 @@ import { ApiError } from '../lib/api'
 import { useAuth } from '../auth/AuthProvider'
 import { BrandMark } from '../shell/BrandMark'
 import { useI18n } from '../i18n/I18nProvider'
-import type { SolarPhase } from '../login-scene/phase'
-import { SolarBackdrop } from '../login-scene/SolarBackdrop'
+import type { WarpPhase } from '../login-warp/motion'
+import { WarpBackdrop } from '../login-warp/WarpBackdrop'
 // The login screen's faces (see --font-ui in tokens.css). Imported here
 // rather than globally so the rest of the console never asks for them.
 import './login.css'
@@ -71,11 +71,11 @@ export function Login() {
 
   // Somebody already signed in has no business on this page, and bouncing them
   // is what makes the "next" round trip end where it started. Not somebody who
-  // has just signed in here, though: their principal arrives while the sun
-  // is still playing, and it is the dive into the sun that says when to go.
+  // has just signed in here, though: their principal arrives while the tunnel
+  // is still playing, and it is the jump to warp that says when to go.
   if (ready && principal && !submitting && !succeeded) return <Navigate to={next} replace />
 
-  const phase: SolarPhase = succeeded
+  const phase: WarpPhase = succeeded
     ? 'success'
     : submitting
       ? 'submitting'
@@ -119,10 +119,10 @@ export function Login() {
 
   return (
     <main className="login" data-phase={phase}>
-      <SolarBackdrop phase={phase} pulse={pulse} onSettled={leave} />
+      <WarpBackdrop phase={phase} pulse={pulse} onSettled={leave} />
 
       <div className="login-column">
-        {/* The brand is the page's one heading: the sun and the form say the
+        {/* The brand is the page's one heading: the tunnel and the form say the
             rest, and a tagline over the fields was words nobody reads twice. */}
         <h1 className="login-brand login-enter" style={step(0)}>
           <BrandMark />

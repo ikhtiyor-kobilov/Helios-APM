@@ -90,19 +90,18 @@
   --sky-cloud: #ffffff;
   --sky-star: #e9efff;
 
-  /* --- the sun on the sign-in page -------------------------------------
-     A real star's colours. The accent is drawn from the same gold, but the
-     photosphere needs the whole ramp of a G-type star, which no button
-     does. Hottest to
-     coolest: the white of a granule's centre, the gold of the face, the
-     amber of the lanes, the ember of the limb. Used by the login scene and
-     its still fallback only. */
-  --sun-100: #fff6dc;
-  --sun-300: #ffd27a;
-  --sun-500: #f7a531;
-  --sun-700: #c4581a;
-  --sun-limb: #9c2f12;
-  --sun-glow: rgba(255, 170, 60, 0.2);
+  /* --- the warp tunnel on the sign-in page -----------------------------
+     The one page that is a first impression gets colours the console keeps
+     off its status screens: cyan, violet and magenta light down a dark
+     indigo tunnel, with the accent's gold for the odd ring so the brand is
+     in the picture. Used by login-warp and its still fallback only — on a
+     dashboard any of these would be read as a status. */
+  --warp-deep: #070425;
+  --warp-cyan: #36e2ff;
+  --warp-violet: #8d6bff;
+  --warp-magenta: #ff4fd2;
+  --warp-gold: #ffcf70;
+  --warp-core: #f6f2ff;
 
   /* --- the mark's sky ----------------------------------------------------
      The mark beside the wordmark follows the reader's own clock, so it needs

@@ -1,0 +1,71 @@
+/* The login tunnel. Everything here is behind the form and ignores the
+   pointer; see WarpBackdrop.tsx for how it degrades. */
+
+.warp {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--bg-void);
+  overflow: hidden;
+}
+
+/* The CSS tunnel: what somebody without WebGL sees, and what everybody sees
+   for the moment the scene's chunk takes to arrive. The shader's picture
+   with the life taken out — rings round the same centre, the same bright far
+   end, the same indigo walls — not a different picture, so the crossfade
+   does not change the page. */
+.warp-still {
+  position: absolute;
+  inset: -10%;
+  background:
+    radial-gradient(
+      circle at 50% 50%,
+      var(--warp-core) 0%,
+      color-mix(in srgb, var(--warp-violet) 70%, transparent) 4%,
+      transparent 22%
+    ),
+    repeating-radial-gradient(
+      circle at 50% 50%,
+      transparent 0 5.5%,
+      color-mix(in srgb, var(--warp-cyan) 38%, transparent) 6%,
+      transparent 6.6% 11.5%,
+      color-mix(in srgb, var(--warp-magenta) 30%, transparent) 12%,
+      transparent 12.6% 17%
+    ),
+    repeating-conic-gradient(
+      from 0deg at 50% 50%,
+      color-mix(in srgb, var(--warp-violet) 10%, transparent) 0deg 0.6deg,
+      transparent 0.6deg 20deg
+    ),
+    radial-gradient(circle at 50% 50%, var(--warp-deep) 0%, var(--bg-void) 75%);
+  /* The rings fade out towards the corners as the shader's vignette does. */
+  mask-image: radial-gradient(circle at 50% 50%, black 30%, transparent 85%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .warp-still {
+    animation: warp-open 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+}
+
+@keyframes warp-open {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+
+.warp-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0;
+  transition: opacity 900ms ease;
+}
+
+.warp[data-mode='live'] .warp-canvas {
+  opacity: 1;
+}
