@@ -261,7 +261,7 @@
 
 .map-tab.is-active {
   color: var(--on-accent);
-  background: var(--aurora-gradient);
+  background: var(--accent-gradient);
   box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--solar-500) 80%, transparent);
 }
 

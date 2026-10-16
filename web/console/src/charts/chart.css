@@ -179,7 +179,7 @@
 }
 
 .chart-picked {
-  fill: rgba(214, 222, 255, 0.07);
+  fill: color-mix(in srgb, var(--wash) 7%, transparent);
   stroke: var(--line-strong);
   stroke-width: 1;
 }

@@ -13,7 +13,7 @@
   border-radius: var(--radius-lg);
   background:
     radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--fg-faint) 16%, transparent) 1px, transparent 0) 0 0 / 24px 24px,
-    radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--aurora-1) 10%, transparent), transparent 70%),
+    radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--plasma-500) 7%, transparent), transparent 70%),
     color-mix(in srgb, var(--bg-void) 88%, transparent);
   box-shadow: 0 0 0 1px var(--line) inset;
   overflow: hidden;
@@ -156,7 +156,7 @@
 }
 
 .flow-label-icon .tech-badge {
-  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.45));
+  filter: drop-shadow(0 1px 4px color-mix(in srgb, var(--shadow-ink) 45%, transparent));
 }
 
 .flow-label-text {
@@ -425,7 +425,7 @@
   padding: 3px;
   border-radius: 11px;
   background: color-mix(in srgb, var(--bg-raised) 86%, transparent);
-  box-shadow: 0 0 0 1px var(--line), 0 8px 22px -12px rgba(0, 0, 0, 0.8);
+  box-shadow: 0 0 0 1px var(--line), 0 8px 22px -12px color-mix(in srgb, var(--shadow-ink) 80%, transparent);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   pointer-events: auto;

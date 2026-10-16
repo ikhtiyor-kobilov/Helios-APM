@@ -70,7 +70,7 @@
 }
 
 .data-table tbody tr:hover {
-  background: linear-gradient(90deg, color-mix(in srgb, var(--solar-500) 6%, transparent), rgba(214, 222, 255, 0.025) 40%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--solar-500) 6%, transparent), color-mix(in srgb, var(--wash) 2.5%, transparent) 40%, transparent);
 }
 
 .data-table tbody tr:last-child td {
@@ -82,7 +82,7 @@
 }
 
 .data-table tbody tr.clickable:hover {
-  background: linear-gradient(90deg, color-mix(in srgb, var(--solar-500) 10%, transparent), rgba(214, 222, 255, 0.04) 45%, rgba(214, 222, 255, 0.02));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--solar-500) 10%, transparent), color-mix(in srgb, var(--wash) 4%, transparent) 45%, color-mix(in srgb, var(--wash) 2%, transparent));
   box-shadow: inset 2px 0 0 color-mix(in srgb, var(--solar-500) 70%, transparent);
 }
 
