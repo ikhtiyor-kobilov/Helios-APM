@@ -1278,6 +1278,9 @@ export const uz: Catalog = {
   'invitations.note':
     'Taklif — bir marta ishlatiladigan, bir haftada muddati tugaydigan havola. Bu odamga chatda parol bermay qo‘shishning yo‘li.',
   'invitations.sendTo': 'Buni {email} ga yuboring:',
+  'copy.label': 'Nusxalash',
+  'copy.done': 'Nusxalandi',
+  'copy.failed': 'Belgilab, qo‘lda nusxalang',
   'invitations.copy': 'Nusxalash',
   'invitations.dismiss': 'Yopish',
   'invitations.emailToInvite': 'Taklif qilinadigan email',
@@ -1578,28 +1581,28 @@ export const uz: Catalog = {
   'latency.different': 'Ularda nima farqli',
   'latency.comparing': 'Taqqoslanmoqda',
   'latency.caption': 'Sekin tasmaning qancha qismini tushuntirishiga qarab tartiblangan atributlar',
+  'setup.lede': 'Xizmatni nomlang va qanday ishlashini tanlang. Pastdagi kodda bu serverning manzili va yangi kalit allaqachon bor — joylashtiring va ulanishini kuzating.',
+  'setup.progress': 'Sozlash jarayoni',
+  'setup.rail.name': 'Nom',
+  'setup.rail.runtime': 'Muhit turi',
+  'setup.rail.run': 'Ishga tushirish',
+  'setup.rail.data': 'Birinchi ma’lumot',
+  'setup.pickRuntime': 'U qanday ishlaydi?',
+  'setup.nameFirst': 'Avval xizmatni nomlang, keyin qanday ishlashini tanlang',
+  'setup.auto': 'avto',
+  'setup.copyRun': 'Joylashtiring va ishga tushiring',
+  'setup.copyAll': 'Hammasini nusxalash',
+  'setup.keyInside': 'Qabul kaliti (kodda allaqachon bor, faqat bir marta ko‘rsatiladi):',
+  'setup.more': 'Izohlar va hujjatlar',
   'setup.title': 'Tezkor sozlash',
   'setup.serviceName': 'Xizmat nomi',
   'setup.serviceName.placeholder': 'xizmat nomi, masalan checkout',
   'setup.environment': 'Muhit',
   'setup.environment.placeholder': 'muhit (production)',
-  'setup.copyKey': 'Bu kalitni hozir nusxalang — u boshqa ko‘rsatilmaydi:',
-  'setup.inTheApp': 'Ilovada',
 
   /* --- the rest of quick setup --- */
-  'setup.lede':
-    'Xizmatga nom bering, qanday ishlashini tanlang va qismni nusxalang. Unda allaqachon shu nusxaning endpoint’i va mavjud kalit bor.',
-  'setup.step1': '1 · Nimani ulayapsiz?',
-  'setup.step2': '2 · U qanday ishlaydi?',
-  'setup.step3': '3 · Buni nusxalang',
-  'setup.step4': '4 · Ishlayaptimi?',
-  'setup.createKey': 'Qabul kalitini yaratish',
-  'setup.useService': 'Shu xizmatdan foydalanish',
-  'setup.working': 'Bajarilmoqda…',
   'setup.noMint':
     'Hisobingiz kalit yarata olmaydi. Ko‘rsatmalarni ko‘rish uchun quyidan maqsadni tanlang va administratordan ularga qo‘yish uchun kalit so‘rang.',
-  'setup.noCodeChange':
-    'Kodga o‘zgartirish yo‘q — kollektor hammadan qabul qiladi va bir marta uzatadi',
   'setup.docsFor': '{target} uchun OpenTelemetry hujjatlari',
   'setup.arrivingAs': 'Quyidagi nom bilan kelmoqda: {names}',
   'setup.noCodeBadge': 'kod o‘zgarmaydi',
@@ -1611,7 +1614,6 @@ export const uz: Catalog = {
   /* --- quick setup’s own failures --- */
   'setup.error.targets': 'Sozlash maqsadlarini o‘qib bo‘lmadi.',
   'setup.error.render': 'Ko‘rsatmalarni tayyorlab bo‘lmadi.',
-  'setup.error.key': 'Kalitni yaratib bo‘lmadi.',
 
   /* --- the last few --- */
   'settings.saved': 'Saqlandi.',

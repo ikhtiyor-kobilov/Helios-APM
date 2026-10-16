@@ -1,28 +1,29 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { CSSProperties, FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { Link } from 'react-router'
 
-import {
-  ApiError,
-  getSetupSnippet,
-  getSetupStatus,
-  getSetupTargets,
-  mintSetupKey,
-} from '../lib/api'
+import { ApiError, getSetupSnippet, getSetupStatus, getSetupTargets, mintSetupKey } from '../lib/api'
 import type { SetupInstructions, SetupState, SetupStatus, SetupTarget } from '../lib/api'
 import { useAuth } from '../auth/AuthProvider'
+import { CopyButton } from '../ui/CopyButton'
 import './setup.css'
 import { useT } from '../i18n/I18nProvider'
 
 /*
- * Quick setup: name a service, pick a runtime, get a snippet that already has
- * this instance's endpoint and a real key in it, and watch a panel that says
- * whether it worked.
+ * Quick setup: type a name, pick how the service runs, paste one block, watch
+ * it connect.
  *
- * The panel is the point. "Waiting for data" is true of success and of every
- * failure, so it tells a newcomer nothing; the server distinguishes the three
- * usual causes from what the collector actually recorded, and this renders the
- * answer rather than a spinner.
+ * It used to be four steps with a "Create ingest key" button between the name
+ * and the runtime, twelve cards with a paragraph each, and a copy button per
+ * snippet. The button was the step people missed — they picked a runtime
+ * first and got a snippet without a key in it. Now picking the runtime *is*
+ * the commit: the key is minted then, once per service name, and reused if
+ * the reader switches runtimes, so trying Docker and then Node does not leave
+ * two keys behind.
+ *
+ * The status panel is still the point. "Waiting for data" is true of success
+ * and of every failure, so the server distinguishes the usual causes from what
+ * the collector actually recorded, and the rail at the top shows the answer.
  */
 
 /** How often the status panel asks. Two seconds is fast enough to feel live
@@ -39,6 +40,16 @@ const TONE: Record<SetupState, string> = {
   wrong_service: 'var(--warn)',
 }
 
+/** The minted key belongs to the name it was minted for. Remembered together
+ *  so a renamed service never reuses the previous name's key — a key reused
+ *  across services reports under the first one's name, the single most common
+ *  way quick setup went wrong. */
+interface Minted {
+  service: string
+  secret: string
+  prefix: string
+}
+
 export function Setup() {
   const t = useT()
   const { can } = useAuth()
@@ -49,11 +60,14 @@ export function Setup() {
   const [environment, setEnvironment] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
   const [instructions, setInstructions] = useState<SetupInstructions | null>(null)
-  const [secret, setSecret] = useState<string | null>(null)
-  const [keyPrefix, setKeyPrefix] = useState<string | null>(null)
+  const [minted, setMinted] = useState<Minted | null>(null)
   const [status, setStatus] = useState<SetupStatus | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const nameRef = useRef<HTMLInputElement>(null)
+
+  const name = service.trim()
+  const key = minted && minted.service === name ? minted : null
 
   useEffect(() => {
     const controller = new AbortController()
@@ -66,28 +80,37 @@ export function Setup() {
     return () => controller.abort()
   }, [])
 
-  const groups = useMemo(
-    () => ({
-      platform: targets.filter((target) => target.kind === 'platform'),
-      language: targets.filter((target) => target.kind === 'language'),
-    }),
+  // Platforms first (no code change), then languages: the server's order,
+  // kept, but in one row of chips rather than two headed grids.
+  const ordered = useMemo(
+    () => [...targets].sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'platform' ? -1 : 1)),
     [targets],
   )
+
+  // Instructions rendered for another name are stale the moment the name
+  // changes: they carry the old OTEL_SERVICE_NAME and possibly the old key.
+  useEffect(() => {
+    if (instructions && minted && minted.service !== name) {
+      setInstructions(null)
+      setSelected(null)
+      setStatus(null)
+    }
+  }, [name])
 
   // The status panel runs only once there is something to watch, and stops
   // once the service is connected: a poll that keeps going after the answer is
   // known is a request per two seconds for as long as the tab is open.
   useEffect(() => {
-    if (!service || !instructions) return
+    if (!name || !instructions) return
     if (status?.state === 'connected') return
 
     let cancelled = false
     const ask = async () => {
       try {
         const next = await getSetupStatus({
-          service,
+          service: name,
           env: environment || undefined,
-          key_prefix: keyPrefix ?? undefined,
+          key_prefix: key?.prefix,
         })
         if (!cancelled) setStatus(next)
       } catch {
@@ -101,66 +124,71 @@ export function Setup() {
       cancelled = true
       window.clearInterval(timer)
     }
-  }, [service, environment, instructions, keyPrefix, status?.state])
+  }, [name, environment, instructions, key?.prefix, status?.state])
 
-  const render = useCallback(
-    async (target: string) => {
-      setSelected(target)
-      setBusy(true)
-      try {
-        const rendered = await getSetupSnippet({
-          target,
-          service,
-          environment: environment || undefined,
-          api_key: secret ?? undefined,
-        })
-        setInstructions(rendered)
-        setError(null)
-      } catch (failure) {
-        setError(failure instanceof ApiError ? failure.message : t('setup.error.render'))
-      } finally {
-        setBusy(false)
+  async function pick(target: string) {
+    if (!name) {
+      nameRef.current?.focus()
+      return
+    }
+    setSelected(target)
+    setBusy(true)
+    try {
+      if (mayMint && !key) {
+        const fresh = await mintSetupKey({ service: name, environment: environment || undefined, target })
+        setMinted({ service: name, secret: fresh.key_shown_once, prefix: fresh.key_prefix })
+        setInstructions(
+          fresh.instructions ??
+            (await getSetupSnippet({
+              target,
+              service: name,
+              environment: environment || undefined,
+              api_key: fresh.key_shown_once,
+            })),
+        )
+      } else {
+        setInstructions(
+          await getSetupSnippet({
+            target,
+            service: name,
+            environment: environment || undefined,
+            api_key: key?.secret,
+          }),
+        )
       }
-    },
-    [service, environment, secret],
-  )
+      setError(null)
+    } catch (failure) {
+      setError(failure instanceof ApiError ? failure.message : t('setup.error.render'))
+    } finally {
+      setBusy(false)
+    }
+  }
 
-  // Clears everything the last service left behind, including the key: a
-  // second service reusing the first one's key would report under the first
-  // one's name, which is the single most common way quick setup goes wrong.
+  // Clears everything the last service left behind, including the key.
   function connectAnother() {
     setService('')
     setEnvironment('')
     setSelected(null)
     setInstructions(null)
-    setSecret(null)
-    setKeyPrefix(null)
+    setMinted(null)
     setStatus(null)
     setError(null)
+    nameRef.current?.focus()
   }
 
-  async function onStart(event: FormEvent) {
-    event.preventDefault()
-    if (!service) return
-    setBusy(true)
-    try {
-      if (mayMint) {
-        const minted = await mintSetupKey({
-          service,
-          environment: environment || undefined,
-          target: selected ?? undefined,
-        })
-        setSecret(minted.key_shown_once)
-        setKeyPrefix(minted.key_prefix)
-        if (minted.instructions) setInstructions(minted.instructions)
-      }
-      setError(null)
-    } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : t('setup.error.key'))
-    } finally {
-      setBusy(false)
-    }
-  }
+  const connected = status?.state === 'connected'
+  const rail = [
+    { key: 'name', done: !!name },
+    { key: 'runtime', done: !!instructions },
+    { key: 'run', done: !!status && status.state !== 'waiting' },
+    { key: 'data', done: connected },
+  ]
+  const current = rail.findIndex((step) => !step.done)
+
+  // One "copy all" only when every block is a shell command: concatenating a
+  // compose file and an env file into one paste would be wrong for both.
+  const allShell = instructions?.snippets.every((snippet) => !snippet.filename) ?? false
+  const chosen = ordered.find((target) => target.id === selected) ?? null
 
   return (
     <section className="setup">
@@ -169,146 +197,160 @@ export function Setup() {
         <p className="setup-lede">{t('setup.lede')}</p>
       </header>
 
+      <ol className="setup-rail" aria-label={t('setup.progress')}>
+        {rail.map((step, index) => (
+          <li
+            key={step.key}
+            data-state={step.done ? 'done' : index === current ? 'current' : 'todo'}
+            aria-current={index === current ? 'step' : undefined}
+          >
+            <span className="setup-rail-dot" aria-hidden="true">
+              {step.done ? '✓' : index + 1}
+            </span>
+            {t(`setup.rail.${step.key}`)}
+          </li>
+        ))}
+      </ol>
+
       {error && (
         <p className="setup-error" role="alert">
           {error}
         </p>
       )}
 
-      <div className="setup-step">
-        <h2>{t('setup.step1')}</h2>
-        <form className="setup-form" onSubmit={onStart}>
-          <input
-            type="text"
-            required
-            placeholder={t('setup.serviceName.placeholder')}
-            aria-label={t('setup.serviceName')}
-            value={service}
-            onChange={(event) => setService(event.target.value)}
-          />
-          <input
-            type="text"
-            placeholder={t('setup.environment.placeholder')}
-            aria-label={t('setup.environment')}
-            value={environment}
-            onChange={(event) => setEnvironment(event.target.value)}
-          />
-          <button className="button button-primary" type="submit" disabled={busy || !service}>
-            {mayMint
-              ? busy
-                ? t('setup.working')
-                : t('setup.createKey')
-              : t('setup.useService')}
-          </button>
-        </form>
-        {!mayMint && (
-          <p className="setup-lede">{t('setup.noMint')}</p>
-        )}
-      </div>
-
-      {secret && (
-        <div className="admin-secret">
-          <strong>{t('setup.copyKey')}</strong>
-          <code>{secret}</code>
-          <button
-            type="button"
-            className="button"
-            onClick={() => void navigator.clipboard?.writeText(secret)}
-          >
-            {t('invitations.copy')}
-          </button>
-        </div>
-      )}
-
-      <div className="setup-step">
-        <h2>{t('setup.step2')}</h2>
-        <p className="setup-group-title">{t('setup.noCodeChange')}</p>
-        <div className="setup-targets">
-          {groups.platform.map((target) => (
-            <TargetCard
-              key={target.id}
-              target={target}
-              active={selected === target.id}
-              onSelect={() => void render(target.id)}
+      <div className="setup-card">
+        <div className="setup-form">
+          <label className="setup-field">
+            <span>{t('setup.serviceName')}</span>
+            <input
+              ref={nameRef}
+              type="text"
+              autoFocus
+              placeholder={t('setup.serviceName.placeholder')}
+              value={service}
+              onChange={(event) => setService(event.target.value)}
             />
-          ))}
-        </div>
-        <p className="setup-group-title">{t('setup.inTheApp')}</p>
-        <div className="setup-targets">
-          {groups.language.map((target) => (
-            <TargetCard
-              key={target.id}
-              target={target}
-              active={selected === target.id}
-              onSelect={() => void render(target.id)}
+          </label>
+          <label className="setup-field setup-field-small">
+            <span>{t('setup.environment')}</span>
+            <input
+              type="text"
+              placeholder={t('setup.environment.placeholder')}
+              value={environment}
+              onChange={(event) => setEnvironment(event.target.value)}
             />
-          ))}
+          </label>
+        </div>
+
+        <div className="setup-runtime">
+          <p className="setup-group-title">{name ? t('setup.pickRuntime') : t('setup.nameFirst')}</p>
+          <div className="setup-chips" role="group" aria-label={t('setup.pickRuntime')}>
+            {ordered.map((target) => (
+              <button
+                key={target.id}
+                type="button"
+                className="setup-chip"
+                aria-pressed={selected === target.id}
+                disabled={busy || !name}
+                title={target.summary}
+                onClick={() => void pick(target.id)}
+              >
+                {target.label}
+                {target.auto_instrumented && (
+                  <span className="setup-chip-badge" title={t('setup.noCodeBadge')}>
+                    {t('setup.auto')}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+          {chosen && <p className="setup-lede setup-chosen">{chosen.summary}</p>}
+          {!mayMint && <p className="setup-lede">{t('setup.noMint')}</p>}
         </div>
       </div>
 
       {instructions && (
-        <div className="setup-step">
-          <h2>{t('setup.step3')}</h2>
-          {instructions.snippets.map((snippet) => (
+        <div className="setup-card setup-reveal">
+          <div className="setup-card-head">
+            <h2>{t('setup.copyRun')}</h2>
+            {allShell && instructions.snippets.length > 1 && (
+              <CopyButton
+                className="button-primary"
+                label={t('setup.copyAll')}
+                text={instructions.snippets.map((snippet) => snippet.body).join('\n\n')}
+              />
+            )}
+          </div>
+
+          {key && (
+            // The key is already inside the snippets; it is shown on its own
+            // too, once, for whoever keeps keys in a secret store instead.
+            <p className="setup-key">
+              <span>{t('setup.keyInside')}</span>
+              <code>{key.secret}</code>
+              <CopyButton text={key.secret} />
+            </p>
+          )}
+
+          {instructions.snippets.map((snippet, index) => (
             <div className="setup-snippet" key={snippet.title}>
               <div className="setup-snippet-head">
                 <span>
-                  {snippet.title}
+                  <b>{index + 1}</b> {snippet.title}
                   {snippet.filename ? ` · ${snippet.filename}` : ''}
                 </span>
-                <button
-                  type="button"
-                  className="button"
-                  onClick={() => void navigator.clipboard?.writeText(snippet.body)}
-                >
-                  {t('invitations.copy')}
-                </button>
+                <CopyButton text={snippet.body} />
               </div>
               <pre>
                 <code>{snippet.body}</code>
               </pre>
             </div>
           ))}
-          {instructions.notes && instructions.notes.length > 0 && (
-            <ul className="setup-notes">
-              {instructions.notes.map((note) => (
-                <li key={note}>{note}</li>
-              ))}
-            </ul>
-          )}
-          {instructions.target.docs_url && (
-            <p className="setup-lede">
-              <a href={instructions.target.docs_url} target="_blank" rel="noreferrer">
-                {t('setup.docsFor', { target: instructions.target.label })}
-              </a>
-            </p>
+
+          {((instructions.notes && instructions.notes.length > 0) || instructions.target.docs_url) && (
+            <details className="setup-more">
+              <summary>{t('setup.more')}</summary>
+              {instructions.notes && (
+                <ul className="setup-notes">
+                  {instructions.notes.map((note) => (
+                    <li key={note}>{note}</li>
+                  ))}
+                </ul>
+              )}
+              {instructions.target.docs_url && (
+                <a href={instructions.target.docs_url} target="_blank" rel="noreferrer">
+                  {t('setup.docsFor', { target: instructions.target.label })}
+                </a>
+              )}
+            </details>
           )}
         </div>
       )}
 
       {instructions && status && (
-        <div className="setup-step">
-          <h2>{t('setup.step4')}</h2>
-          <div className="setup-status" style={{ '--tone': TONE[status.state] } as CSSProperties} role="status">
-            <p className="setup-status-headline">{status.headline}</p>
-            {status.hint && <p className="setup-status-hint">{status.hint}</p>}
-            {status.detail && <p className="setup-status-detail">{status.detail}</p>}
-            {status.other_services && status.other_services.length > 0 && (
-              <p className="setup-status-hint">
-                {t('setup.arrivingAs', { names: status.other_services.join(', ') })}
-              </p>
-            )}
-          </div>
+        <div
+          className="setup-status setup-reveal"
+          data-state={status.state}
+          style={{ '--tone': TONE[status.state] } as CSSProperties}
+          role="status"
+        >
+          <p className="setup-status-headline">
+            <span className="setup-status-dot" aria-hidden="true" />
+            {status.headline}
+          </p>
+          {status.hint && <p className="setup-status-hint">{status.hint}</p>}
+          {status.detail && <p className="setup-status-detail">{status.detail}</p>}
+          {status.other_services && status.other_services.length > 0 && (
+            <p className="setup-status-hint">{t('setup.arrivingAs', { names: status.other_services.join(', ') })}</p>
+          )}
 
-          {/* Connecting used to end here, with a green panel and nothing to do
-              next. The three things somebody actually does after their first
-              service are: look at it, describe it so an alert can name an
-              owner, and connect the second one — which is the same form,
-              emptied, rather than a page reload. */}
-          {status.state === 'connected' && (
+          {/* The three things somebody does after their first service: look
+              at it, describe it so an alert can name an owner, and connect
+              the second one — the same form, emptied. */}
+          {connected && (
             <ul className="setup-next">
               <li>
-                <Link to={`/services/${encodeURIComponent(status.service)}`}>
+                <Link className="button button-primary" to={`/services/${encodeURIComponent(status.service)}`}>
                   {t('setup.open', { service: status.service })}
                 </Link>
               </li>
@@ -325,35 +367,11 @@ export function Setup() {
         </div>
       )}
 
-      {secret && mayMint && (
+      {key && (
         <p className="setup-lede">
           <Link to="/admin/keys">{t('setup.keysLive')}</Link>
         </p>
       )}
     </section>
-  )
-}
-
-function TargetCard({
-  target,
-  active,
-  onSelect,
-}: {
-  target: SetupTarget
-  active: boolean
-  onSelect: () => void
-}) {
-  const t = useT()
-  return (
-    <button
-      type="button"
-      className={active ? 'setup-target setup-target-active' : 'setup-target'}
-      onClick={onSelect}
-      aria-pressed={active}
-    >
-      <span className="setup-target-label">{target.label}</span>
-      <p className="setup-target-summary">{target.summary}</p>
-      {target.auto_instrumented && <span className="setup-target-badge">{t('setup.noCodeBadge')}</span>}
-    </button>
   )
 }

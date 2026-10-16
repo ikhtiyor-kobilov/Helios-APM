@@ -12,7 +12,6 @@ import { useT } from '../i18n/I18nProvider'
 import { SelectField } from '../ui/Field'
 import { LogRootCause } from '../logs/LogRootCause'
 import {
-  copyText,
   download,
   highlight,
   lineKey,
@@ -22,6 +21,7 @@ import {
   toggleSelection,
 } from '../logs/selection'
 import './logs.css'
+import { copyText } from '../lib/clipboard'
 
 /*
  * The log stream.

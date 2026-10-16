@@ -8,6 +8,7 @@ import { useT } from '../../i18n/I18nProvider'
 import { useConfirm } from '../../ui/Confirm'
 import { useToast } from '../../ui/Toast'
 import { Select } from '../../ui/Select'
+import { CopyButton } from '../../ui/CopyButton'
 
 /*
  * API keys.
@@ -115,13 +116,7 @@ export function ApiKeys() {
         <div className="admin-secret">
           <strong>{t('keys.copyNow')}</strong>
           <code>{secret}</code>
-          <button
-            type="button"
-            className="button"
-            onClick={() => void navigator.clipboard?.writeText(secret)}
-          >
-            {t('invitations.copy')}
-          </button>
+          <CopyButton text={secret} />
           <button type="button" className="button" onClick={() => setSecret(null)}>
             {t('invitations.dismiss')}
           </button>

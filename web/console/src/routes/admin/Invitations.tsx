@@ -11,6 +11,7 @@ import type { Invitation, Role } from '../../lib/api'
 import './admin.css'
 import { useT } from '../../i18n/I18nProvider'
 import { Select } from '../../ui/Select'
+import { CopyButton } from '../../ui/CopyButton'
 
 /*
  * Invitations.
@@ -87,13 +88,7 @@ export function Invitations() {
         <div className="admin-secret">
           <strong>{t('invitations.sendTo', { email: link.email })}</strong>
           <code>{link.url}</code>
-          <button
-            type="button"
-            className="button"
-            onClick={() => void navigator.clipboard?.writeText(link.url)}
-          >
-            {t('invitations.copy')}
-          </button>
+          <CopyButton text={link.url} />
           <button type="button" className="button" onClick={() => setLink(null)}>
             {t('invitations.dismiss')}
           </button>

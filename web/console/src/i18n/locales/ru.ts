@@ -1283,6 +1283,9 @@ export const ru: Catalog = {
   'invitations.note':
     'Приглашение — одноразовая ссылка, действующая неделю. Это способ добавить человека, не передавая пароль в чате.',
   'invitations.sendTo': 'Отправьте это на {email}:',
+  'copy.label': 'Копировать',
+  'copy.done': 'Скопировано',
+  'copy.failed': 'Выделите и скопируйте вручную',
   'invitations.copy': 'Копировать',
   'invitations.dismiss': 'Закрыть',
   'invitations.emailToInvite': 'Email для приглашения',
@@ -1581,27 +1584,28 @@ export const ru: Catalog = {
   'latency.different': 'Чем они отличаются',
   'latency.comparing': 'Сравнение',
   'latency.caption': 'Атрибуты, упорядоченные по тому, какую долю медленной полосы они объясняют',
+  'setup.lede': 'Назовите сервис и выберите, как он запускается. Сниппет ниже уже содержит адрес этого сервера и новый ключ — вставьте его и смотрите, как сервис подключается.',
+  'setup.progress': 'Ход настройки',
+  'setup.rail.name': 'Имя',
+  'setup.rail.runtime': 'Среда',
+  'setup.rail.run': 'Запуск',
+  'setup.rail.data': 'Первые данные',
+  'setup.pickRuntime': 'Как он запускается?',
+  'setup.nameFirst': 'Сначала назовите сервис, затем выберите, как он запускается',
+  'setup.auto': 'авто',
+  'setup.copyRun': 'Вставьте и запустите',
+  'setup.copyAll': 'Копировать всё',
+  'setup.keyInside': 'Ключ приёма (уже в сниппете, показывается один раз):',
+  'setup.more': 'Заметки и документация',
   'setup.title': 'Быстрая настройка',
   'setup.serviceName': 'Название сервиса',
   'setup.serviceName.placeholder': 'название сервиса, например checkout',
   'setup.environment': 'Среда',
   'setup.environment.placeholder': 'среда (production)',
-  'setup.copyKey': 'Скопируйте этот ключ сейчас — он больше не покажется:',
-  'setup.inTheApp': 'В приложении',
 
   /* --- the rest of quick setup --- */
-  'setup.lede':
-    'Назовите сервис, выберите, как он работает, и скопируйте сниппет. В нём уже есть эндпоинт этого инстанса и существующий ключ.',
-  'setup.step1': '1 · Что вы подключаете?',
-  'setup.step2': '2 · Как он работает?',
-  'setup.step3': '3 · Скопируйте это',
-  'setup.step4': '4 · Работает ли?',
-  'setup.createKey': 'Создать ключ приёма',
-  'setup.useService': 'Использовать этот сервис',
-  'setup.working': 'Выполняется…',
   'setup.noMint':
     'Ваша учётная запись не может создавать ключи. Выберите цель ниже, чтобы увидеть инструкции, и попросите у администратора ключ, чтобы вставить его в них.',
-  'setup.noCodeChange': 'Без изменений в коде — коллектор принимает от всего и пересылает один раз',
   'setup.docsFor': 'Документация OpenTelemetry для {target}',
   'setup.arrivingAs': 'Приходит как: {names}',
   'setup.noCodeBadge': 'без изменений в коде',
@@ -1613,7 +1617,6 @@ export const ru: Catalog = {
   /* --- quick setup’s own failures --- */
   'setup.error.targets': 'Не удалось прочитать цели настройки.',
   'setup.error.render': 'Не удалось сформировать инструкции.',
-  'setup.error.key': 'Не удалось создать ключ.',
 
   /* --- the last few --- */
   'settings.saved': 'Сохранено.',

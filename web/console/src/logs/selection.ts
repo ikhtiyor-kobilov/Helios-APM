@@ -77,15 +77,6 @@ export function download(name: string, content: string, type: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text)
-    return true
-  } catch {
-    return false
-  }
-}
-
 /** Splits a body around every case-insensitive occurrence of `term`, so the
  *  search the stream was filtered by can be seen in each line. */
 export function highlight(body: string, term: string): { text: string; hit: boolean }[] {

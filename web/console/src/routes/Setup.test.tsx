@@ -123,18 +123,56 @@ describe('quick setup', () => {
 
     await screen.findByText('Docker Compose')
     await user.type(screen.getByLabelText('Service name'), 'checkout')
-    await user.click(screen.getByRole('button', { name: /create ingest key/i }))
+    await user.click(screen.getByRole('button', { name: 'Go' }))
 
-    // The plaintext appears exactly once, and the page says so.
+    // The plaintext appears on its own exactly once, and the page says so.
     expect(await screen.findByText('hlsk_0011aabb_secret')).toBeInTheDocument()
-    expect(screen.getByText(/not shown again/i)).toBeInTheDocument()
+    expect(screen.getByText(/shown once/i)).toBeInTheDocument()
 
     // The snippet already carries the key: nothing has to be pasted into it.
     expect(await screen.findByText(/Authorization=Bearer hlsk_0011aabb_secret/)).toBeInTheDocument()
 
     const mint = calls.find((call) => call.url.includes('/setup/keys'))
     expect(mint?.method).toBe('POST')
-    expect(mint?.body).toMatchObject({ service: 'checkout' })
+    expect(mint?.body).toMatchObject({ service: 'checkout', target: 'go' })
+  })
+
+  // Picking the runtime is the commit, so switching runtimes must not mint a
+  // second key for the same service.
+  it('mints one key per service, however many runtimes are tried', async () => {
+    stub({
+      '/setup/targets': targets,
+      '/setup/keys': {
+        api_key: { id: 1, name: 'k', prefix: '0011aabb', scopes: ['ingest'], created_by: 1, created_at: '' },
+        key_shown_once: 'hlsk_0011aabb_secret',
+        key_prefix: '0011aabb',
+        instructions,
+      },
+      '/setup/snippet': instructions,
+      '/setup/status': { state: 'waiting', service: 'checkout', headline: 'Nothing has arrived yet.', spans: 0 },
+    })
+
+    const user = userEvent.setup()
+    renderSetup()
+
+    await screen.findByText('Go')
+    await user.type(screen.getByLabelText('Service name'), 'checkout')
+    await user.click(screen.getByRole('button', { name: 'Go' }))
+    await screen.findByText('Nothing has arrived yet.')
+    await user.click(screen.getByRole('button', { name: /Docker Compose/ }))
+
+    await waitFor(() => {
+      const snippet = calls.find((call) => call.url.includes('/setup/snippet'))
+      expect(snippet?.body).toMatchObject({ target: 'docker-compose', api_key: 'hlsk_0011aabb_secret' })
+    })
+    expect(calls.filter((call) => call.url.includes('/setup/keys'))).toHaveLength(1)
+  })
+
+  it('keeps the runtimes shut until the service has a name', async () => {
+    stub({ '/setup/targets': targets })
+    renderSetup()
+    expect(await screen.findByRole('button', { name: 'Go' })).toBeDisabled()
+    expect(screen.getByText(/name the service first/i)).toBeInTheDocument()
   })
 
   it('names the cause when the collector is refusing the key', async () => {
@@ -161,7 +199,7 @@ describe('quick setup', () => {
 
     await screen.findByText('Go')
     await user.type(screen.getByLabelText('Service name'), 'checkout')
-    await user.click(screen.getByRole('button', { name: /create ingest key/i }))
+    await user.click(screen.getByRole('button', { name: 'Go' }))
 
     expect(
       await screen.findByText('Requests are arriving and the key is being refused.'),
@@ -194,7 +232,7 @@ describe('quick setup', () => {
 
     await screen.findByText('Go')
     await user.type(screen.getByLabelText('Service name'), 'checkout')
-    await user.click(screen.getByRole('button', { name: /create ingest key/i }))
+    await user.click(screen.getByRole('button', { name: 'Go' }))
 
     expect(await screen.findByText(/Arriving as: unknown_service:node/)).toBeInTheDocument()
   })
@@ -216,7 +254,7 @@ describe('quick setup', () => {
     expect(screen.getByText(/cannot create keys/i)).toBeInTheDocument()
 
     await user.type(screen.getByLabelText('Service name'), 'checkout')
-    await user.click(screen.getByRole('button', { name: /OpenTelemetry Go SDK/ }))
+    await user.click(screen.getByRole('button', { name: 'Go' }))
 
     await waitFor(() =>
       expect(calls.some((call) => call.url.includes('/setup/snippet'))).toBe(true),
