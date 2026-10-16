@@ -113,7 +113,10 @@
   box-shadow: inset 2px 0 0 var(--solar-500);
 }
 
-.align-right {
+.align-right,
+/* The header rule above names th, which outweighs a bare class: a numeric
+   column's heading stayed on the left while its numbers sat on the right. */
+.data-table thead th.align-right {
   text-align: right;
 }
 
