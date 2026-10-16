@@ -161,6 +161,18 @@ describe('the service map page', () => {
     expect(await screen.findByText(/Nothing on the map matches/)).toBeInTheDocument()
   })
 
+  it('names the layout toggle once and shows its state by being pressed', async () => {
+    show()
+    await card('checkout')
+    // A toggle whose label flips reads as the action on one side and the
+    // state on the other; one name and a pressed state cannot be misread.
+    const toggle = screen.getByRole('button', { name: 'Full-width map' })
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(toggle)
+    expect(screen.getByRole('button', { name: 'Full-width map' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByTestId('here').textContent).toContain('wide=1')
+  })
+
   it('selects a card into the URL and turns the panel to that service', async () => {
     show()
     const checkout = await card('checkout')

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { I18nProvider } from '../i18n/I18nProvider'
@@ -132,5 +132,34 @@ describe('the WebGL flow map', () => {
     await waitFor(() => expect(calls.graphs.length).toBeGreaterThan(0))
     unmount()
     expect(calls.disposed).toBe(1)
+  })
+
+  it('fits again when the stage narrows, so the last column stays on screen', async () => {
+    // The side panel and the wide toggle change the stage's width and nothing
+    // else; at estate scale the height is already at its cap, so a fit keyed
+    // on the height alone kept the wide view and pushed the databases column
+    // past the right edge.
+    let width = 1400
+    const observers: (() => void)[] = []
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => width)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => 560)
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly callback: () => void) {}
+        observe() {
+          observers.push(this.callback)
+        }
+        disconnect() {}
+      },
+    )
+    draw()
+    await waitFor(() => expect(calls.views.length).toBeGreaterThan(0))
+    const wide = calls.views.at(-1)!
+
+    width = 900
+    act(() => observers.forEach((notify) => notify()))
+    await waitFor(() => expect(calls.views.at(-1)![0]).toBeLessThan(wide[0]!))
+    vi.restoreAllMocks()
   })
 })

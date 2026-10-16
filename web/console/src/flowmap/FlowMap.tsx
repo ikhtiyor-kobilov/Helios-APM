@@ -216,7 +216,12 @@ export function FlowMap({
     setView({ k, x, y: Math.max(52, (tall - layout.height * k) / 2 + 20) })
   }, [layout.width, layout.height, stageHeight, painter])
 
-  useLayoutEffect(fit, [shape, full, stageHeight]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Again whenever the stage's width changes, not only its height: the side
+  // panel and the wide toggle change the width alone, and at estate scale the
+  // height is already at its cap, so the old view would push the last column
+  // (the databases) past the right edge. A resize resets a hand-made pan —
+  // the drawing the reader panned no longer has the same edges.
+  useLayoutEffect(fit, [shape, full, stageHeight, size.width]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Wheel zoom is attached by hand: React's onWheel is passive, and a map
   // that scrolls the page while it zooms is a map nobody can use.
