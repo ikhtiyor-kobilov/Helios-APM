@@ -1147,7 +1147,7 @@ All off unless noted, because each needs something the cluster may not have:
   to their own ports; `apiFrom` and `collectorFrom` narrow who may reach them.
   `networkPolicy.egress.restrict` also holds every HELIOS pod, the migration
   Job included, to DNS and the two storage ports. That silences the alert
-  channels and repository fetches until their destinations are listed in
+  channels until their destinations are listed in
   `networkPolicy.egress.extra`. Only a CNI that enforces NetworkPolicy does
   anything with these, which is why they are off.
 

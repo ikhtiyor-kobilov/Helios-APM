@@ -11,7 +11,6 @@ import { serviceColors } from '../trace/colors'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner, Stat } from '../ui/primitives'
 import { TraceLogs } from '../trace/TraceLogs'
 import { TraceReplay } from '../trace/TraceReplay'
-import { SpanCode } from '../code/SpanCode'
 import { phaseAt } from '../trace/replay'
 import { formatClock, formatCount, formatDurationNs, formatPercent } from '../lib/format'
 import './trace.css'
@@ -452,11 +451,6 @@ function SpanDetail({
           <Field label={t('common.service')} value={span.peer_service} />
         </Section>
       )}
-
-      {/* The source panel renders nothing when the span carries no code
-          attributes, no stack and no route, so it costs an uninstrumented
-          trace neither a heading nor a request. */}
-      <SpanCode span={span} />
 
       {attributes.length > 0 && (
         <Section title={t('trace.section.attributes')}>

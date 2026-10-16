@@ -231,24 +231,6 @@ function CodeBlock({ data }: { data: RootCause }) {
         </code>
         {pointer.function && <span className="lrc-muted"> — {pointer.function}</span>}
       </p>
-      {pointer.links?.file ? (
-        <p>
-          <a className="lrc-link" href={pointer.links.file} target="_blank" rel="noreferrer noopener">
-            {t('logs.rc.code.open', { repository: pointer.repository ?? '' })}
-          </a>
-          {pointer.links.blame && (
-            <>
-              {' · '}
-              <a className="lrc-link" href={pointer.links.blame} target="_blank" rel="noreferrer noopener">
-                {t('logs.rc.code.blame')}
-              </a>
-            </>
-          )}
-          {pointer.guessed && <span className="lrc-muted"> · {t('logs.rc.code.guessed')}</span>}
-        </p>
-      ) : (
-        <p className="lrc-muted">{t('logs.rc.code.noRepo')}</p>
-      )}
       {frames.length > 0 && (
         <>
           <ol className="lrc-frames">

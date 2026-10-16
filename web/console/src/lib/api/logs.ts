@@ -123,9 +123,6 @@ export interface OriginSpan {
 
 export interface CodePointer extends StackFrame {
   source: 'log' | 'span' | 'code_attrs'
-  repository?: string
-  links?: { file?: string; blame?: string; commit?: string; diff?: string }
-  guessed?: boolean
 }
 
 export type RootCauseKind = 'span' | 'frame' | 'change' | 'neighbour' | 'unknown'
