@@ -32,9 +32,6 @@ const (
 	PolicySlow          = "slow"
 	PolicyRare          = "rare"
 	PolicyProbabilistic = "probabilistic"
-	// PolicyDiagnostic is a trace kept because somebody asked for every
-	// trace of its transaction for a while (model.DiagnosticSession).
-	PolicyDiagnostic = "diagnostic"
 
 	// PolicyAttribute records why a trace survived. Without it a kept trace
 	// looks like every other trace, and "why am I seeing this one" has no
@@ -157,9 +154,6 @@ type Sampler struct {
 	decided    map[model.TraceID]bool
 	decayOrder []model.TraceID
 	stats      Stats
-	// sessions are the diagnostic sessions in force, by service and
-	// normalized transaction name, each with its window.
-	sessions map[string][]model.DiagnosticSession
 }
 
 // New validates the configuration and returns a sampler.
@@ -409,46 +403,11 @@ func (s *Sampler) decide(id model.TraceID, p *pending) []model.Span {
 	return p.spans
 }
 
-// SetDiagnosticSessions replaces the diagnostic sessions in force. The
-// collector calls it on a timer with what the control plane holds; a session
-// that has not started or has ended is kept here and simply does not match,
-// so the clock, not the refresh, decides when one stops.
-func (s *Sampler) SetDiagnosticSessions(sessions []model.DiagnosticSession) {
-	byKey := make(map[string][]model.DiagnosticSession, len(sessions))
-	for _, session := range sessions {
-		key := session.Service + "\x00" + session.Transaction
-		byKey[key] = append(byKey[key], session)
-	}
-	s.mu.Lock()
-	s.sessions = byKey
-	s.mu.Unlock()
-}
-
-// inSession reports whether a diagnostic session is running for the trace's
-// entry point. Callers hold the lock.
-func (s *Sampler) inSession(p *pending) bool {
-	if len(s.sessions) == 0 {
-		return false
-	}
-	now := s.now()
-	for _, session := range s.sessions[p.service+"\x00"+model.TransactionName(p.operation)] {
-		if session.ActiveAt(now) {
-			return true
-		}
-	}
-	return false
-}
-
 // policyFor is the whole decision, in order. First match wins, and the order
-// is the priority: an error is worth keeping even if the budget is spent, and
-// so is a trace somebody asked for by name — a diagnostic session overrides
-// the budget, which is why it always has an end.
+// is the priority: an error is worth keeping even if the budget is spent.
 func (s *Sampler) policyFor(p *pending, stats *opStats) (string, bool) {
 	if p.hasError {
 		return PolicyError, true
-	}
-	if s.inSession(p) {
-		return PolicyDiagnostic, true
 	}
 	if stats.threshold > 0 && p.rootDuration > stats.threshold {
 		return PolicySlow, true

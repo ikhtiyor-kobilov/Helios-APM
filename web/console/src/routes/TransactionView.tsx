@@ -18,7 +18,6 @@ import { formatClock, formatCount, formatDurationNs, formatPercent, formatRate, 
 import { TransactionFlow } from '../transactions/TransactionFlow'
 import { ScorecardChart } from '../transactions/ScorecardChart'
 import { ThresholdsEditor } from '../transactions/ThresholdsEditor'
-import { DiagnosticSession } from '../transactions/DiagnosticSession'
 import { TxHealthBar } from '../transactions/TxHealthBar'
 import { TX_LEVEL_HEALTH, backendHref, levelOf, reasonParams } from '../transactions/status'
 import { txSegments } from '../map/txHealth'
@@ -202,8 +201,6 @@ export function TransactionView() {
           </>
         }
       />
-
-      <DiagnosticSession service={service} transaction={name} mayEdit={can('services:write')} />
 
       {summary.error ? (
         <Panel>
