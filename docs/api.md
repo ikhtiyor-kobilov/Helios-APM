@@ -1659,8 +1659,8 @@ endpoint that runs anything, deliberately.
 Everything the worker computed about one incident: the ranked candidates and
 their score terms, the first bad event, the causal graph, the blast radius, the
 computed severity, the normalised timeline, the issues, the anomalies, the
-deployments in the window, the matched playbooks, similar past incidents and
-the trace samples that show the chain.
+deployments in the window, the matched playbooks and the trace samples that
+show the chain.
 
 `statements` lists the database statements that moved against their own
 history — the same shape, from the same service to the same database, in the

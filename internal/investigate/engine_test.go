@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/causal"
 	"github.com/helios-io/helios/internal/model"
 )
 
@@ -215,32 +214,6 @@ func TestInvestigateAttachesDeploymentsAndLinks(t *testing.T) {
 	}
 	if rootWeight <= otherWeight {
 		t.Fatalf("the root component's link weighs %v against a bystander's %v", rootWeight, otherWeight)
-	}
-}
-
-func TestInvestigateFindsSimilarIncidents(t *testing.T) {
-	store := cascadeStore()
-	store.issues = []model.Issue{{Fingerprint: "abc123", Service: "payment", OccurrenceCount: 100}}
-	history := &fakeHistory{features: []causal.IncidentFeatures{{
-		IncidentID: 102, Title: "INC-102 payment latency",
-		RootComponent: "postgres", Dependency: "postgres",
-		Fingerprints: []string{"abc123"},
-		Services:     []string{"payment", "gateway"},
-		ChainLabels:  []string{"postgres", "payment"},
-		RootCause:    "connection leak in the payment service",
-		StartedAt:    origin.AddDate(0, 0, -30),
-	}}}
-
-	engine := newEngine(t, store, func(o *Options) { o.History = history })
-	result, err := engine.Investigate(context.Background(), Request{Range: window(), IncidentID: 5})
-	if err != nil {
-		t.Fatalf("Investigate: %v", err)
-	}
-	if len(result.Similar) == 0 {
-		t.Fatal("the same incident thirty days earlier was not matched")
-	}
-	if result.Similar[0].RootCause == "" {
-		t.Fatal("the previous root cause is the whole reason to show the match")
 	}
 }
 

@@ -72,14 +72,13 @@ type Autopsy struct {
 	RootCause     string `json:"root_cause"`
 	FirstBadEvent string `json:"first_bad_event"`
 
-	Timeline          []AutopsyEntry          `json:"timeline"`
-	AffectedServices  []string                `json:"affected_services"`
-	AffectedEndpoints []string                `json:"affected_endpoints"`
-	BlastRadius       model.BlastRadius       `json:"blast_radius"`
-	CausalChain       []string                `json:"causal_chain"`
-	Deployment        string                  `json:"deployment_relation,omitempty"`
-	Evidence          []model.Evidence        `json:"evidence"`
-	Similar           []model.SimilarIncident `json:"similar_incidents,omitempty"`
+	Timeline          []AutopsyEntry    `json:"timeline"`
+	AffectedServices  []string          `json:"affected_services"`
+	AffectedEndpoints []string          `json:"affected_endpoints"`
+	BlastRadius       model.BlastRadius `json:"blast_radius"`
+	CausalChain       []string          `json:"causal_chain"`
+	Deployment        string            `json:"deployment_relation,omitempty"`
+	Evidence          []model.Evidence  `json:"evidence"`
 
 	// DetectionSeconds is how long it took to notice, and RecoverySeconds how
 	// long it took to end. They are separate because they are fixed by
@@ -109,7 +108,6 @@ func GenerateAutopsy(in AutopsyInput) Autopsy {
 		AffectedEndpoints: inv.Blast.Endpoints,
 		BlastRadius:       inv.Blast,
 		CausalChain:       inv.Graph.ChainLabels,
-		Similar:           inv.Similar,
 	}
 
 	report.WhatHappened = whatHappened(in)
@@ -428,15 +426,6 @@ func render(report Autopsy, in AutopsyInput) string {
 	list(&b, "13. Missing alerts", report.MissingAlerts)
 	list(&b, "14. Missing SLOs", report.MissingSLOs)
 	list(&b, "15. Missing resilience", report.MissingResilience)
-
-	if len(report.Similar) > 0 {
-		b.WriteString("## Similar past incidents\n\n")
-		for _, similar := range report.Similar {
-			fmt.Fprintf(&b, "- **#%d %s** (%.0f/100 similar): %s\n",
-				similar.IncidentID, similar.Title, similar.Similarity, similar.RootCause)
-		}
-		b.WriteString("\n")
-	}
 
 	if strings.TrimSpace(in.Lessons) != "" {
 		section(&b, "Lessons", strings.TrimSpace(in.Lessons))

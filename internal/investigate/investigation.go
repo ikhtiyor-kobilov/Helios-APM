@@ -81,7 +81,6 @@ type Investigation struct {
 	DNA         []model.ServiceDNA       `json:"service_dna,omitempty"`
 	Predictions []model.Prediction       `json:"predictions,omitempty"`
 	Playbooks   []playbook.Playbook      `json:"playbooks"`
-	Similar     []model.SimilarIncident  `json:"similar_incidents,omitempty"`
 
 	// TraceSamples are representative failing traces, so the page can offer
 	// "open one of these" rather than a search the operator has to compose.
@@ -150,9 +149,9 @@ const (
 // Links extracts the references worth indexing.
 //
 // The weights are the point: the root component's link is worth more than a
-// service that appeared once in the blast radius, and similarity ranking reads
-// them. Without the weight, every incident that touched the gateway would look
-// like every other incident that touched the gateway.
+// service that appeared once in the blast radius. Without the weight, every
+// incident that touched the gateway would look like every other incident that
+// touched the gateway.
 func (i Investigation) Links() []Link {
 	links := make([]Link, 0, 16)
 	seen := map[string]bool{}
@@ -196,37 +195,4 @@ func (i Investigation) Links() []Link {
 		add(LinkPlaybook, id, 2)
 	}
 	return links
-}
-
-// Features reduces the investigation to what similarity compares.
-func (i Investigation) Features(title, rootCause, resolution string, startedAt time.Time, resolvedAt *time.Time) causal.IncidentFeatures {
-	features := causal.IncidentFeatures{
-		IncidentID:    i.IncidentID,
-		Title:         title,
-		RootComponent: i.RootComponent(),
-		Services:      i.Blast.Services,
-		ChainLabels:   i.Graph.ChainLabels,
-		RootCause:     rootCause,
-		Resolution:    resolution,
-		StartedAt:     startedAt,
-		ResolvedAt:    resolvedAt,
-	}
-	if i.RootCause != nil && i.RootCause.Kind == model.NodeInfrastructure {
-		features.Dependency = i.RootCause.Component
-	}
-	for _, issue := range i.Issues {
-		features.Fingerprints = append(features.Fingerprints, issue.Fingerprint)
-	}
-	for _, anomaly := range i.Anomalies {
-		features.MetricSignature = append(features.MetricSignature, anomaly.Metric+":"+directionOf(anomaly))
-	}
-	features.DeploymentRelated = len(i.Deployments) > 0
-	return features
-}
-
-func directionOf(a model.Anomaly) string {
-	if a.Current >= a.Baseline {
-		return "up"
-	}
-	return "down"
 }

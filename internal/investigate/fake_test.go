@@ -6,7 +6,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/helios-io/helios/internal/causal"
 	"github.com/helios-io/helios/internal/incident"
 	"github.com/helios-io/helios/internal/model"
 )
@@ -131,13 +130,6 @@ type stringError string
 func (e stringError) Error() string { return string(e) }
 
 const errUnavailable = stringError("the store is unavailable")
-
-// fakeHistory serves past incidents for the similarity step.
-type fakeHistory struct{ features []causal.IncidentFeatures }
-
-func (h *fakeHistory) IncidentFeatures(context.Context, int) ([]causal.IncidentFeatures, error) {
-	return h.features, nil
-}
 
 // fakeRegistry supplies criticality tiers.
 type fakeRegistry struct{ entries []model.ServiceRegistryEntry }

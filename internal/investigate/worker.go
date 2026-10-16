@@ -226,9 +226,6 @@ func (w *Worker) Investigate(ctx context.Context, one incident.Incident, source 
 		Environment: one.Environment,
 		Service:     one.Service,
 		Source:      source,
-		Title:       one.Title,
-		RootCause:   one.RootCause,
-		Resolution:  one.Lessons,
 		StartedAt:   one.StartedAt,
 		ResolvedAt:  one.ResolvedAt,
 	})
