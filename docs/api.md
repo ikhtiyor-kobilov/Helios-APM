@@ -1429,6 +1429,38 @@ before that bucket. A clean bucket does not refill it — a budget is spent, not
 borrowed — which is what makes the line's shape say whether an incident was
 survived or is still being paid for.
 
+### `GET /api/v1/deploy-gate` — `slo:read`
+
+The error budget policy, asked by a pipeline before it deploys. `service` is
+required; `env` narrows to one environment (empty: every environment the
+service has objectives in); `kind` is a change kind and defaults to `deploy`.
+
+```json
+{
+  "service": "checkout", "environment": "production", "kind": "deploy",
+  "at": "2026-10-16T12:00:00Z",
+  "decision": "block",
+  "reasons": ["checkout availability: burning error budget at 20.0x over 1h (20.0x over 5m)"],
+  "objectives": [
+    { "id": 3, "name": "checkout availability", "decision": "block",
+      "remaining_fraction": -19, "burn_rate": 20,
+      "reasons": ["the 30-day error budget is spent (-1900% left)", "burning error budget at 20.0x over 1h (20.0x over 5m)"] }
+  ]
+}
+```
+
+Each enabled objective is judged on its own: **block** when its budget is spent
+or a critical burn pair (14.4x over 1h/5m, 6x over 6h/30m) is breached;
+**warn** when under 25% is left or a warning pair (3x, 1x) is breached. The
+service's decision is the worst objective's, and objectives are listed worst
+first. A service no objective covers is `allow`, with a reason saying so.
+
+`kind=rollback` is always `allow`; the reasons still say what the gate would
+otherwise have answered. The answer is 200 whatever the decision — the caller
+decides what a block costs. `scripts/deploy-gate.sh` turns it into exit codes
+(0 allow/warn, 1 block, 2 warn with `HELIOS_GATE_STRICT=1`) and takes
+`HELIOS_GATE_OVERRIDE="<why>"` to ship through a block.
+
 ### `slo_burn` alert rules
 
 A `slo_burn` rule takes `slo_id` instead of a service and a definition, and

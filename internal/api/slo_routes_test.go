@@ -311,3 +311,79 @@ func TestSLOs_OutOfScopeIsNotFoundRatherThanForbidden(t *testing.T) {
 		t.Fatalf("listed %d objectives, want none in this scope", len(body.SLOs))
 	}
 }
+
+// --- the deploy gate ----------------------------------------------------------
+
+type gateBody struct {
+	Service    string   `json:"service"`
+	Decision   string   `json:"decision"`
+	Reasons    []string `json:"reasons"`
+	Objectives []struct {
+		Name     string `json:"name"`
+		Decision string `json:"decision"`
+	} `json:"objectives"`
+}
+
+func askGate(t *testing.T, h *authHarness, token, csrf, query string) (int, gateBody) {
+	t.Helper()
+	rec := request(t, h.handler, http.MethodGet, "/api/v1/deploy-gate?"+query, "", withSession(token, csrf))
+	var body gateBody
+	if rec.Code == http.StatusOK {
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+	}
+	return rec.Code, body
+}
+
+func TestDeployGate_BlocksAServiceThatIsBurning(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "ci@example.com", auth.RoleEditor)
+	h.slos.seed(availabilityObjective())
+	// 2% errors against 99.9%: 20x in every window, the budget long gone.
+	h.sli.counts = slo.Counts{Total: 1_000_000, Good: 980_000}
+
+	code, body := askGate(t, h, token, csrf, "service=checkout&env=production")
+	if code != http.StatusOK {
+		t.Fatalf("status = %d", code)
+	}
+	if body.Decision != "block" || len(body.Reasons) == 0 || body.Service != "checkout" {
+		t.Fatalf("gate = %+v, want block with reasons", body)
+	}
+
+	// The same question for a rollback is answered yes: it is the fix.
+	_, rollback := askGate(t, h, token, csrf, "service=checkout&env=production&kind=rollback")
+	if rollback.Decision != "allow" {
+		t.Fatalf("rollback decision = %s, want allow", rollback.Decision)
+	}
+}
+
+func TestDeployGate_OnlyJudgesTheServiceAndEnvironmentAsked(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "ci@example.com", auth.RoleEditor)
+	h.slos.seed(availabilityObjective())
+	staging := availabilityObjective()
+	staging.Environment = "staging"
+	h.slos.seed(staging)
+	h.sli.counts = slo.Counts{Total: 1_000_000, Good: 999_900}
+
+	_, body := askGate(t, h, token, csrf, "service=checkout&env=staging")
+	if body.Decision != "allow" || len(body.Objectives) != 1 {
+		t.Fatalf("gate = %+v, want the one staging objective", body)
+	}
+	_, other := askGate(t, h, token, csrf, "service=cart")
+	if len(other.Objectives) != 0 || other.Decision != "allow" {
+		t.Fatalf("gate for an uncovered service = %+v, want allow with nothing judged", other)
+	}
+}
+
+func TestDeployGate_NeedsAService(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "ci@example.com", auth.RoleEditor)
+	if code, _ := askGate(t, h, token, csrf, "env=production"); code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", code)
+	}
+	if code, _ := askGate(t, h, token, csrf, "service=checkout&kind=nonsense"); code != http.StatusBadRequest {
+		t.Fatalf("status = %d for an unknown kind, want 400", code)
+	}
+}
