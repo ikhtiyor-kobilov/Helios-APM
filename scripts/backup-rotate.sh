@@ -25,12 +25,14 @@ env_value() {
 OUT="${1:-$(env_value HELIOS_BACKUP_DIR)}"
 KEEP="${HELIOS_BACKUP_KEEP:-7}"
 
-export COMPOSE="docker compose --env-file .env -f docker-compose.yml"
-export POSTGRES_DB="$(env_value POSTGRES_DB)"
-export POSTGRES_USER="$(env_value POSTGRES_USER)"
-export CLICKHOUSE_DB="$(env_value CLICKHOUSE_DB)"
-export CLICKHOUSE_USER="$(env_value CLICKHOUSE_USER)"
-export CLICKHOUSE_PASSWORD="$(env_value CLICKHOUSE_PASSWORD)"
+# Whatever the caller already set wins: backup-cluster.sh sets every one of
+# these from the cluster's service specs, and .env holds the compose values.
+export COMPOSE="${COMPOSE:-docker compose --env-file .env -f docker-compose.yml}"
+export POSTGRES_DB="${POSTGRES_DB:-$(env_value POSTGRES_DB)}"
+export POSTGRES_USER="${POSTGRES_USER:-$(env_value POSTGRES_USER)}"
+export CLICKHOUSE_DB="${CLICKHOUSE_DB:-$(env_value CLICKHOUSE_DB)}"
+export CLICKHOUSE_USER="${CLICKHOUSE_USER:-$(env_value CLICKHOUSE_USER)}"
+export CLICKHOUSE_PASSWORD="${CLICKHOUSE_PASSWORD:-$(env_value CLICKHOUSE_PASSWORD)}"
 
 scripts/backup.sh "$OUT"
 
