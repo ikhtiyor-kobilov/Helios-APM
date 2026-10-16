@@ -94,6 +94,19 @@ describe('the applications page', () => {
     expect(screen.getByRole('link', { name: /shop/ })).toHaveAttribute('href', expect.stringContaining('/applications/shop'))
   })
 
+  it('pages the cards, worst first on page one, and remembers the page in the URL', async () => {
+    const many = Array.from({ length: 30 }, (_, i) => ({ ...shop, name: `app-${String(i + 1).padStart(2, '0')}` }))
+    stub([{ match: '/applications', body: { applications: many, unassigned: [] } }])
+    render_('/applications?range=1h')
+
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'app-01' })).toBeInTheDocument())
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(12)
+    await userEvent.click(screen.getByRole('button', { name: 'Page 3' }))
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(6)
+    expect(screen.getByRole('heading', { name: 'app-30' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /app-30/ })).toHaveAttribute('href', expect.stringContaining('page=3'))
+  })
+
   it('says how to make one when there are none', async () => {
     stub([{ match: '/applications', body: { applications: [], unassigned: [] } }])
     render_('/applications')
