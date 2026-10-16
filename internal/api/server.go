@@ -365,6 +365,10 @@ type Options struct {
 	// change nothing.
 	DiagnosticSessions DiagnosticSessions
 	SamplingEnabled    bool
+	// Journeys are business journeys, kept in the control plane and read as
+	// funnels from the spans (JourneyFunnels). Both or neither.
+	Journeys       Journeys
+	JourneyFunnels JourneyFunnels
 	// TransactionThresholds are the static slow/very slow/stall thresholds
 	// operators set per transaction. Absent, every transaction is graded
 	// against its baseline.
@@ -435,6 +439,8 @@ type Server struct {
 	errorRules            ErrorRules
 	diagnosticSessions    DiagnosticSessions
 	samplingEnabled       bool
+	journeys              Journeys
+	journeyFunnels        JourneyFunnels
 	transactionThresholds TransactionThresholdStore
 
 	audit       auth.AuditSink
@@ -495,6 +501,8 @@ func NewServer(opts Options) (*Server, error) {
 		errorRules:            opts.ErrorRules,
 		diagnosticSessions:    opts.DiagnosticSessions,
 		samplingEnabled:       opts.SamplingEnabled,
+		journeys:              opts.Journeys,
+		journeyFunnels:        opts.JourneyFunnels,
 		transactionThresholds: opts.TransactionThresholds,
 
 		loginLimiter: newRateLimiter(loginRateLimit, loginRateWindow),
@@ -592,6 +600,7 @@ func (s *Server) routes() http.Handler {
 	s.transactionRuleRoutes(mux)
 	s.errorRuleRoutes(mux)
 	s.diagnosticSessionRoutes(mux)
+	s.journeyRoutes(mux)
 	s.transactionThresholdRoutes(mux)
 
 	s.registerMethodFallbacks(mux)

@@ -1,0 +1,122 @@
+/* The funnel: one row per step, the bar's width the share of the first step's
+   users still here, the drop above each row the share lost on the way in. */
+.funnel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.funnel-row {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 16rem) minmax(0, 1fr) 5rem 3.5rem;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.funnel-index {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: var(--bg-hover);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.funnel-names {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.funnel-names code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.funnel-bar {
+  height: 0.9rem;
+  border-radius: var(--radius-xs);
+  background: var(--bg-hover);
+  overflow: hidden;
+}
+
+.funnel-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--solar-500);
+}
+
+.funnel-users,
+.funnel-share {
+  text-align: right;
+}
+
+.funnel-drop {
+  margin: 0 0 var(--sp-1) calc(1.75rem + var(--sp-3));
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+}
+
+.funnel-step.is-worst .funnel-drop {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.funnel-coverage {
+  margin: var(--sp-3) 0 0;
+}
+
+.journey-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.journey-form-head,
+.journey-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.journey-form-actions {
+  justify-content: flex-end;
+}
+
+.journey-form-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.journey-form-steps li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+/* On a phone the names take the row and the numbers wrap under the bar. */
+@media (max-width: 640px) {
+  .funnel-row {
+    grid-template-columns: 1.75rem minmax(0, 1fr) auto;
+  }
+
+  .funnel-bar {
+    grid-column: 2 / -1;
+  }
+
+  .funnel-share {
+    display: none;
+  }
+}
