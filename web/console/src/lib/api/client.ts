@@ -25,16 +25,12 @@ export function csrfToken(): string {
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
-  /** Where in the request's text the refusal points, when the API says: an
-   *  analytics query that does not parse carries a byte offset. */
-  readonly pos: number | undefined
 
-  constructor(status: number, code: string, message: string, pos?: number) {
+  constructor(status: number, code: string, message: string) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
-    this.pos = pos
   }
 }
 
@@ -68,7 +64,7 @@ async function send<T>(url: string, init: RequestInit): Promise<T> {
     response.status === 204 ? null : await response.json().catch(() => null)
 
   if (!response.ok) {
-    const envelope = body as { error?: { code?: string; message?: string; pos?: number } } | null
+    const envelope = body as { error?: { code?: string; message?: string } } | null
     if (response.status === 401) {
       // The credential is gone, whichever call happened to find out.
       window.dispatchEvent(new CustomEvent(SESSION_ENDED_EVENT))
@@ -77,7 +73,6 @@ async function send<T>(url: string, init: RequestInit): Promise<T> {
       response.status,
       envelope?.error?.code ?? 'unknown',
       envelope?.error?.message ?? `${response.status} ${response.statusText}`,
-      envelope?.error?.pos,
     )
   }
   return body as T
