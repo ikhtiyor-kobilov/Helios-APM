@@ -124,11 +124,17 @@ func (s *Server) handleDeleteTransactionRule(w http.ResponseWriter, r *http.Requ
 // mayWriteRule holds a scoped caller to their own services. A rule for every
 // service would change the list for teams they are not on.
 func (s *Server) mayWriteRule(r *http.Request, rule model.TransactionRule) error {
+	return mayWriteServiceRule(r, rule.Service)
+}
+
+// mayWriteServiceRule is mayWriteRule for any rule that names one service or,
+// empty, every service: transaction detection and error detection alike.
+func mayWriteServiceRule(r *http.Request, service string) error {
 	if principal(r).AllowedServices() == nil {
 		return nil
 	}
-	if rule.Service == "" {
+	if service == "" {
 		return badRequest("a rule for every service changes what other teams see; name one of your services")
 	}
-	return requireServiceInScope(r, rule.Service)
+	return requireServiceInScope(r, service)
 }

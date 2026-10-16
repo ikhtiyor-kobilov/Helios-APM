@@ -252,6 +252,10 @@ func buildGradedRequests(db string, f model.RequestFilter, window model.TimeRang
 		}
 	}
 
+	// `cleared` is a span an error rule took out of the errors. The collector
+	// rewrote its status; the HTTP code it cannot, so a 5xx is a failure
+	// unless it carries that mark. An exception the rules call expected is not
+	// "suspicious" either: that is what expected means.
 	sql := fmt.Sprintf(`SELECT
 		ts, service, operation, duration, method, http, status, message, trace_id, failed, threw,
 		multiIf(failed, 'error',
@@ -273,19 +277,21 @@ func buildGradedRequests(db string, f model.RequestFilter, window model.TimeRang
 				arrayElement(s.event_attrs, indexOf(s.event_name, 'exception'))['exception.message'],
 				s.status_message) AS message,
 			s.trace_id AS trace_id,
-			(s.status_code = 'error' OR s.http_status_code >= 500) AS failed,
-			has(s.event_name, 'exception') AS threw,
+			mapContains(s.span_attrs, '%[1]s') AS cleared,
+			(s.status_code = 'error' OR (s.http_status_code >= 500 AND NOT cleared)) AS failed,
+			(has(s.event_name, 'exception') AND NOT cleared) AS threw,
 			if(b.median > 0, b.median, c.median) AS baseline,
-			%s AS static_slow,
-			%s AS static_very_slow,
-			%s AS static_stalled,
-			if(static_slow > 0, static_slow, baseline * %d) AS slow_at,
-			if(static_very_slow > 0, static_very_slow, baseline * %d) AS very_slow_at,
-			if(static_stalled > 0, static_stalled, baseline * %d) AS stalled_at
-		FROM %s.spans AS s
-		LEFT JOIN (%s) AS b ON b.service_name = s.service_name AND b.span_name = s.span_name
-		LEFT JOIN (%s) AS c ON c.service_name = s.service_name AND c.span_name = s.span_name%s
+			%[2]s AS static_slow,
+			%[3]s AS static_very_slow,
+			%[4]s AS static_stalled,
+			if(static_slow > 0, static_slow, baseline * %[5]d) AS slow_at,
+			if(static_very_slow > 0, static_very_slow, baseline * %[6]d) AS very_slow_at,
+			if(static_stalled > 0, static_stalled, baseline * %[7]d) AS stalled_at
+		FROM %[8]s.spans AS s
+		LEFT JOIN (%[9]s) AS b ON b.service_name = s.service_name AND b.span_name = s.span_name
+		LEFT JOIN (%[10]s) AS c ON c.service_name = s.service_name AND c.span_name = s.span_name%[11]s
 	)`,
+		model.ErrorRuleAttribute,
 		staticSlow, staticVerySlow, staticStalled,
 		model.SlowMultiple, model.VerySlowMultiple, model.StalledMultiple,
 		db, baseSQL, nowSQL, p.where())

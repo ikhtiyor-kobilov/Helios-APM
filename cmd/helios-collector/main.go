@@ -265,6 +265,9 @@ func run(logger *slog.Logger) error {
 	var (
 		resolver ingest.Resolver
 		recorder *ingest.Recorder
+		// errorRules stays nil without a control plane: with no rules to
+		// read, every span keeps the status its SDK gave it.
+		errorRules ingest.ErrorRuleSource
 	)
 	if pgClient, err := postgres.Connect(connectCtx, cfg.Postgres); err != nil {
 		if cfg.Auth.IngestRequireKey {
@@ -284,6 +287,7 @@ func run(logger *slog.Logger) error {
 			return err
 		}
 		resolver = authenticator
+		errorRules = postgres.NewErrorRuleStore(pgClient)
 		// The registry's discovered half is written here and nowhere else: the
 		// collector is the only process that sees a service's first span, and
 		// a registry fed by hand is a registry that disagrees with reality.
@@ -309,6 +313,20 @@ func run(logger *slog.Logger) error {
 			logger.Warn("ingest counters did not drain cleanly", "error", err)
 		}
 	}()
+
+	// --- error detection ----------------------------------------------------
+	//
+	// In front of the sampler and the pipeline both, so a failure a rule says
+	// is not an error is neither kept by the sampler for being one nor drawn
+	// red by the service graph. Its refresh loop stops with the receivers'
+	// context; the rules it last read stay in force for the shutdown drain.
+	if errorRules != nil {
+		filter := ingest.NewErrorRuleFilter(ingest.ErrorRuleFilterOptions{
+			Next: spanConsumer, Source: errorRules, Logger: logger,
+		})
+		spanConsumer = filter
+		go filter.Run(ctx)
+	}
 
 	// --- receivers ----------------------------------------------------------
 

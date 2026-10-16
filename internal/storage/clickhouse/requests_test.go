@@ -53,6 +53,16 @@ func TestBuildGradedRequests_ReadsEntrySpansOnly(t *testing.T) {
 	}
 }
 
+func TestBuildGradedRequests_A5xxAnErrorRuleClearedIsNotAFailure(t *testing.T) {
+	sql, _ := buildGradedRequests("helios", model.RequestFilter{Range: window}, window)
+	// The status is what the collector rewrites; the HTTP code it cannot. A
+	// 5xx a rule took out of the errors carries the rule's mark instead.
+	if !strings.Contains(sql, "mapContains(s.span_attrs, '"+model.ErrorRuleAttribute+"') AS cleared") ||
+		!strings.Contains(sql, "s.http_status_code >= 500 AND NOT cleared") {
+		t.Errorf("a 5xx counts as failed whatever the error rules say:\n%s", sql)
+	}
+}
+
 func TestBuildGradedRequests_GradesAgainstTheWeekBefore(t *testing.T) {
 	sql, args := buildGradedRequests("helios", model.RequestFilter{Range: window}, window)
 	if !strings.Contains(sql, "service_ops_1m") {

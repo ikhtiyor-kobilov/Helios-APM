@@ -197,6 +197,8 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		dashboards *postgres.DashboardStore
 		// Transaction detection rules live in the control plane too.
 		transactionRules *postgres.TransactionRuleStore
+		// Error detection rules: kept here, applied by the collector.
+		errorRules *postgres.ErrorRuleStore
 	)
 	if pgClient, err := postgres.Connect(connectCtx, cfg.Postgres); err != nil {
 		if cfg.Auth.Enabled {
@@ -244,6 +246,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		views = postgres.NewViewStore(pgClient)
 		dashboards = postgres.NewDashboardStore(pgClient)
 		transactionRules = postgres.NewTransactionRuleStore(pgClient)
+		errorRules = postgres.NewErrorRuleStore(pgClient)
 		sloStore = postgres.NewSLOStore(pgClient)
 		sloObjectives = sloStore
 
@@ -459,6 +462,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		Views:                 viewStore(views),
 		Dashboards:            dashboardStore(dashboards),
 		TransactionRules:      transactionRuleStore(transactionRules),
+		ErrorRules:            errorRuleStore(errorRules),
 		TransactionThresholds: transactionThresholdStore(transactionRules),
 	})
 	if err != nil {
@@ -852,6 +856,15 @@ func viewStore(store *postgres.ViewStore) api.Views {
 }
 
 func transactionRuleStore(store *postgres.TransactionRuleStore) api.TransactionRules {
+	if store == nil {
+		return nil
+	}
+	return store
+}
+
+// errorRuleStore keeps a nil store a nil interface, so the API leaves the
+// endpoints out rather than offering ones that panic.
+func errorRuleStore(store *postgres.ErrorRuleStore) api.ErrorRules {
 	if store == nil {
 		return nil
 	}

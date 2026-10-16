@@ -119,6 +119,15 @@ func TestFindOrigin_NoFailureIsNoOrigin(t *testing.T) {
 	}
 }
 
+func TestFindOrigin_A5xxAnErrorRuleClearedIsNoFailure(t *testing.T) {
+	cleared := span(1, 0, "gateway", "unset", 0)
+	cleared.HTTPStatusCode = 503
+	cleared.Attributes = map[string]string{model.ErrorRuleAttribute: "3"}
+	if _, ok := FindOrigin([]model.TraceSpan{cleared}, model.SpanID{}); ok {
+		t.Fatal("a 503 the error rules cleared was taken for the failure")
+	}
+}
+
 func TestFirstBad(t *testing.T) {
 	at := func(i int) time.Time { return time.Unix(int64(i*900), 0) }
 	points := []model.LogVolumePoint{
