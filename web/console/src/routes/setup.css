@@ -26,6 +26,19 @@
 
 
 
+.setup-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  align-items: flex-end;
+}
+
+.setup-form input {
+  font-size: var(--text-base);
+  min-height: 34px;
+  width: 100%;
+}
+
 .setup-group-title {
   margin: 0;
   font-size: var(--text-sm);
