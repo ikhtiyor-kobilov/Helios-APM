@@ -389,6 +389,69 @@ input:-webkit-autofill:focus {
   }
 }
 
+@supports (animation-timeline: view()) {
+  /* Cards inside a grid settle one by one as they are scrolled to — a page of
+     a hundred application cards used to be one block that was simply there.
+     The range is short, so a card is in place well before it is read; and a
+     card already on screen at load has finished, since it starts in view. */
+  .app-grid > li,
+  .stat-row > *,
+  .chart-grid-2 > *,
+  .center-grid > *,
+  .report-stats > * {
+    animation: settle-in linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 55%;
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  /* How far down the page you are: a hairline of the accent along the top
+     bar's foot, driven by the scroll itself, so it costs no script and never
+     lags the page. Absent on a page that does not scroll — the timeline is
+     inactive there and the line stays at zero. */
+  .topbar::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    background: var(--accent-gradient);
+    transform: scaleX(0);
+    transform-origin: left;
+    pointer-events: none;
+    animation: scroll-progress linear both;
+    animation-timeline: scroll(nearest block);
+  }
+
+  /* The bar lifts off the page once something is under it: flat at the top,
+     a shadow from the first 80 px of scroll. */
+  .topbar {
+    animation: topbar-lift linear both;
+    animation-timeline: scroll(nearest block);
+    animation-range: 0 80px;
+  }
+}
+
+@keyframes scroll-progress {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes topbar-lift {
+  to {
+    box-shadow: var(--shadow-pop);
+  }
+}
+
+/* A card under the pointer catches the accent's light on its rim. */
+.app-card:hover,
+.app-card:focus-visible {
+  box-shadow: var(--shadow-glow);
+}
+
 /* A stat's number counts up from nothing when it first appears: the eye goes
    to what moved, and on an overview that should be the numbers. */
 .stat-value {
@@ -398,6 +461,13 @@ input:-webkit-autofill:focus {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  /* The rule below turns every animation into an instant one that has
+     finished — for the scroll progress line that is a full-width bar on
+     every page, so it goes instead. */
+  .topbar::after {
+    display: none;
   }
 
   *,

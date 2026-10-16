@@ -1602,7 +1602,7 @@ export const uz: Catalog = {
 
   /* --- the rest of quick setup --- */
   'setup.noMint':
-    'Hisobingiz kalit yarata olmaydi. Ko‘rsatmalarni ko‘rish uchun quyidan maqsadni tanlang va administratordan ularga qo‘yish uchun kalit so‘rang.',
+    'Hisobingiz kalit yarata olmaydi. Ko‘rsatmalarni ko‘rish uchun qanday ishlashini tanlang va ularga qo‘yish uchun administratordan kalit so‘rang.',
   'setup.docsFor': '{target} uchun OpenTelemetry hujjatlari',
   'setup.arrivingAs': 'Quyidagi nom bilan kelmoqda: {names}',
   'setup.noCodeBadge': 'kod o‘zgarmaydi',

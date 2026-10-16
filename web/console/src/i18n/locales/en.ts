@@ -1606,7 +1606,7 @@ export const en: Catalog = {
 
   /* --- the rest of quick setup --- */
   'setup.noMint':
-    'Your account cannot create keys. Pick a target below to see the instructions, and ask an admin for a key to paste into them.',
+    'Your account cannot create keys. Pick how it runs to see the instructions, and ask an admin for a key to paste into them.',
   'setup.docsFor': 'OpenTelemetry documentation for {target}',
   'setup.arrivingAs': 'Arriving as: {names}',
   'setup.noCodeBadge': 'no code change',
