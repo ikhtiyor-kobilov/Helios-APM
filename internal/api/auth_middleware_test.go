@@ -55,7 +55,6 @@ type authHarness struct {
 	investigator   *memoryInvestigator
 	investigations *memoryInvestigations
 	queue          *memoryQueue
-	codeIntel      *memoryCodeIntel
 	views          *memoryViews
 	dashboards     *memoryDashboards
 }
@@ -90,7 +89,6 @@ func newAuthServerWith(t *testing.T, cfg config.AuthConfig, adjust func(*api.Opt
 	slos, sli := newMemorySLOs(), newMemorySLI()
 	incidents := newMemoryIncidents()
 	investigator, investigations, queue := newMemoryInvestigator(), newMemoryInvestigations(), &memoryQueue{}
-	codeIntel := newMemoryCodeIntel()
 	views := newMemoryViews()
 	dashboards := newMemoryDashboards()
 
@@ -119,7 +117,6 @@ func newAuthServerWith(t *testing.T, cfg config.AuthConfig, adjust func(*api.Opt
 		Investigator:       investigator,
 		Investigations:     investigations,
 		InvestigationQueue: queue,
-		CodeIntel:          codeIntel,
 		Views:              views,
 		Dashboards:         dashboards,
 	}
@@ -136,7 +133,6 @@ func newAuthServerWith(t *testing.T, cfg config.AuthConfig, adjust func(*api.Opt
 		settings: settings, ingest: events, retention: retention,
 		alerts: alerts, notifier: notifier, slos: slos, sli: sli, incidents: incidents,
 		investigator: investigator, investigations: investigations, queue: queue,
-		codeIntel:  codeIntel,
 		views:      views,
 		dashboards: dashboards,
 	}

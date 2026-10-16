@@ -399,7 +399,7 @@ func (e *Engine) Playbooks(ctx context.Context, service, environment string, win
 		baselineErrorRate = meanOf(series.Metric(model.MetricErrorRate).Values())
 	}
 	signals := e.playbookSignals(result, resources, counts, baselineErrorRate)
-	e.applyTimeoutBudget(ctx, &signals, result)
+	e.applyTimeoutBudget(&signals, result)
 	return playbook.Match(signals, e.target), nil
 }
 

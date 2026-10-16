@@ -22,7 +22,6 @@ import (
 	"github.com/helios-io/helios/internal/alerting"
 	"github.com/helios-io/helios/internal/api"
 	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/code"
 	"github.com/helios-io/helios/internal/config"
 	"github.com/helios-io/helios/internal/console"
 	"github.com/helios-io/helios/internal/deploywatch"
@@ -185,10 +184,6 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		// control-plane dependency is: a typed nil in an interface is not nil,
 		// and the API's absent-dependency checks are what remove routes.
 		investigationStore *postgres.InvestigationStore
-		// The phase 20 service, for the same reason: with no control plane
-		// there is no repository to index, and the code endpoints are not
-		// registered rather than registered and broken.
-		codeIntel api.CodeIntelligence
 		// The same reasoning for phase 17's saved views: no control plane, no
 		// place to put them, so the endpoints do not exist.
 		views *postgres.ViewStore
@@ -228,29 +223,6 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		alertStore = postgres.NewAlertStore(pgClient)
 		incidentStore = postgres.NewIncidentStore(pgClient)
 		investigationStore = postgres.NewInvestigationStore(pgClient)
-		// The telemetry store is what makes the code endpoints measured rather
-		// than merely indexed: without it there are symbols and no numbers
-		// beneath them, and the measured endpoints say so instead of
-		// answering zero.
-		codeService := code.NewService(postgres.NewCodeStore(pgClient)).WithRuntime(queries)
-		// Indexing runs off the request thread. A full run of a monorepo is
-		// minutes of parsing, which is longer than any proxy between the
-		// console and this process will hold a connection open, and one
-		// repository at a time is what keeps a re-index from starving the API
-		// it shares a process with.
-		indexPool, err := code.NewPool(code.PoolOptions{
-			Run: func(ctx context.Context, job code.IndexJob) error {
-				_, err := codeService.Index(ctx, job.RepositoryID, job.Full)
-				return err
-			},
-			Logger: logger,
-		})
-		if err != nil {
-			return err
-		}
-		indexPool.Start(ctx)
-		defer indexPool.Close()
-		codeIntel = codeService.WithQueue(indexPool)
 		views = postgres.NewViewStore(pgClient)
 		dashboards = postgres.NewDashboardStore(pgClient)
 		transactionRules = postgres.NewTransactionRuleStore(pgClient)
@@ -311,12 +283,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		Changes:    investigateChanges(rcaChanges),
 		Registry:   investigateRegistry(registry),
 		History:    investigateHistory(investigationStore),
-		// The caller's configured timeout budget, when a repository is
-		// connected. Without it the dependency-timeout playbook's strongest
-		// condition stays unevaluable, which is the honest answer for a
-		// service whose source nobody has pointed the platform at.
-		Code:   investigateCode(codeIntel),
-		Logger: logger,
+		Logger:     logger,
 		// Where the generated diagnostic commands should run. It is
 		// configuration rather than discovery: an instance cannot tell from
 		// telemetry whether the operator has a kubectl.
@@ -457,14 +424,9 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		// request thread because each is two or three bounded queries; the
 		// incident-level answers are read from what the worker computed, and
 		// the queue is the only way the API can ask for more.
-		Investigator:       engine,
-		Investigations:     investigateStore(investigationStore),
-		InvestigationQueue: investigationQueue(investigationWorker),
-		// Phase 20. Indexing runs on the request that asks for it: it is
-		// minutes of work only on the first full run of a large repository,
-		// and a background indexer would need a second lock, a second queue
-		// and a second thing to explain when it stalls.
-		CodeIntel:             codeIntel,
+		Investigator:          engine,
+		Investigations:        investigateStore(investigationStore),
+		InvestigationQueue:    investigationQueue(investigationWorker),
 		Views:                 viewStore(views),
 		Dashboards:            dashboardStore(dashboards),
 		TransactionRules:      transactionRuleStore(transactionRules),
@@ -837,18 +799,6 @@ func investigateChanges(store investigateChangeLog) investigate.ChangeLog {
 // investigateChangeLog is the shape rcaChanges already has, named here so the
 // nil guard above can take it without the caller asserting a type.
 type investigateChangeLog = rca.ChangeLog
-
-// investigateCode passes the code service in as the timeout-budget port, and
-// nothing at all when no control plane is configured. A typed nil behind an
-// interface is not nil, and an engine that thought it had a code layer would
-// query one on every investigation.
-func investigateCode(service api.CodeIntelligence) investigate.CodeIntel {
-	port, ok := service.(investigate.CodeIntel)
-	if !ok || port == nil {
-		return nil
-	}
-	return port
-}
 
 func investigateRegistry(store api.Registry) investigate.Registry {
 	if store == nil {

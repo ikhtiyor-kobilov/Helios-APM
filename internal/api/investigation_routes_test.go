@@ -5,12 +5,10 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"strings"
 	"testing"
 
 	"github.com/helios-io/helios/internal/api"
 	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/model"
 )
 
 // The incident-engineering endpoints, tested for what an API can get wrong:
@@ -307,44 +305,3 @@ func newServerWithoutInvestigation(t *testing.T) http.Handler {
 	return srv
 }
 
-// The evidence list is where the spec's categories are answered, and one of
-// them is the source location the failing traffic executed. It is served
-// beside the runtime evidence rather than only on the code tab: an operator
-// reading "why this component" should not have to go and find the line.
-func TestIncidentEvidence_IncludesTheCodeHotspot(t *testing.T) {
-	h := newAuthServer(t, authTestConfig())
-	token, csrf := h.seed(t, "viewer@example.com", auth.RoleViewer)
-	id := seedInvestigatedIncident(t, h)
-
-	rec := request(t, h.handler, http.MethodGet, path(id, "/evidence"), "", withSession(token, csrf))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("evidence = %d, body = %s", rec.Code, rec.Body)
-	}
-
-	var body struct {
-		Evidence []model.Evidence `json:"evidence"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-
-	var hotspot *model.Evidence
-	for i := range body.Evidence {
-		if body.Evidence[i].Kind == model.EvidenceCodeHotspot {
-			hotspot = &body.Evidence[i]
-		}
-	}
-	if hotspot == nil {
-		t.Fatalf("no code_hotspot evidence: %s", rec.Body)
-	}
-	// It has to name the line, or it is a category with nothing in it.
-	if !strings.Contains(hotspot.Source, "internal/pay/client.go:184") {
-		t.Errorf("code evidence names %q, want the file and line", hotspot.Source)
-	}
-	if hotspot.Summary == "" {
-		t.Error("code evidence carries no explanation")
-	}
-	if hotspot.Relation != model.RelationSupports {
-		t.Errorf("relation = %q", hotspot.Relation)
-	}
-}
