@@ -180,7 +180,7 @@ export interface Health {
   /** Which pillars this instance stores. Absent from an older API, which is
    *  read as "all of them" rather than "none": hiding a working view is worse
    *  than offering one that turns out to be empty. */
-  pillars?: { traces: boolean; logs: boolean; metrics: boolean; profiles?: boolean }
+  pillars?: { traces: boolean; logs: boolean; metrics: boolean }
 }
 
 /* --- intelligence plane --------------------------------------------------- */

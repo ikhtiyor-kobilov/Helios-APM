@@ -31,7 +31,6 @@ import (
 	"github.com/helios-io/helios/internal/investigate"
 	"github.com/helios-io/helios/internal/notify"
 	"github.com/helios-io/helios/internal/playbook"
-	"github.com/helios-io/helios/internal/profile"
 	"github.com/helios-io/helios/internal/report"
 	"github.com/helios-io/helios/internal/storage/clickhouse"
 	"github.com/helios-io/helios/internal/storage/migrate"
@@ -451,13 +450,9 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		// where the honest answer is "logs are turned off".
 		Logs:    logStore,
 		Metrics: metricStore,
-		// Profiling and the analysis endpoints need no switch of their own:
-		// their tables ship with the schema and cost nothing until something
-		// writes to them, unlike the log and metric pillars, which a collector
-		// can be configured to refuse at the door.
-		Profiles:      queries,
-		ProfileWriter: clickhouse.NewProfileWriter(chClient),
-		Analysis:      queries,
+		// The analysis endpoints need no switch of their own: they read the
+		// spans every instance stores.
+		Analysis: queries,
 		// Phase 19. The engine answers the per-service questions from a
 		// request thread because each is two or three bounded queries; the
 		// incident-level answers are read from what the worker computed, and
@@ -569,20 +564,6 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 			}
 		}
 		go deploywatch.New(options).Run(ctx)
-	}
-	// The API profiles itself into its own store, so the profiling page has
-	// something true to show before any application sends a profile — and
-	// the process that answers every console request is the one most worth
-	// watching anyway. HELIOS_SELF_PROFILE_INTERVAL=0 turns it off.
-	if cfg.Profiling.SelfInterval > 0 {
-		go (&profile.SelfProfiler{
-			Writer:   clickhouse.NewProfileWriter(chClient),
-			Service:  cfg.Profiling.SelfService,
-			Version:  version,
-			Interval: cfg.Profiling.SelfInterval,
-			Duration: cfg.Profiling.SelfDuration,
-			Logger:   logger,
-		}).Run(ctx)
 	}
 	if reportRunner != nil {
 		go reportRunner.Run(ctx)

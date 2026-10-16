@@ -729,7 +729,6 @@ export const ru: Catalog = {
   'metrics.chart.empty.title': 'В этом окне ничего не сообщалось',
   'metrics.chart.empty.hint': 'Расширьте диапазон или проверьте, что экспортёр ещё работает.',
 
-  /* --- the profile explorer --- */
   'incidents.open.hint': 'Неразрешённые инциденты',
   'incidents.open': 'открыто: {count}',
   'incidents.unowned.hint': 'Открыт, и никто не назначен',

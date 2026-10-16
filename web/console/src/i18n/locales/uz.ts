@@ -726,7 +726,6 @@ export const uz: Catalog = {
   'metrics.chart.empty.hint':
     'Oraliqni kengaytiring yoki eksportyor hali ishlayotganini tekshiring.',
 
-  /* --- the profile explorer --- */
   'incidents.open.hint': 'Hal qilinmagan insidentlar',
   'incidents.open': '{count} tasi ochiq',
   'incidents.unowned.hint': 'Ochiq va hech kim tayinlanmagan',

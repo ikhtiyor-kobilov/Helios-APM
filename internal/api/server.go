@@ -189,22 +189,6 @@ type MetricStore interface {
 	Metric(ctx context.Context, q model.MetricQuery) (model.MetricResult, error)
 }
 
-// ProfileStore reads the profiling pillar, and ProfileIngest writes it.
-//
-// They are two interfaces because they are two objects: reads are Queries and
-// the write is a straight-through batch insert. Splitting them also means an
-// API can be configured to serve profiles it cannot be made to accept — the
-// shape a read-only replica wants.
-type ProfileStore interface {
-	Flamegraph(ctx context.Context, f model.ProfileFilter) (model.Flamegraph, error)
-	ProfileTypes(ctx context.Context, f model.ProfileFilter) ([]model.ProfileTypeSummary, error)
-}
-
-// ProfileIngest accepts a decoded profile.
-type ProfileIngest interface {
-	WriteProfiles(ctx context.Context, samples []model.ProfileSample) error
-}
-
 // Analysis answers the two questions asked of a distribution: what does it
 // look like, and what is different about the slow part of it.
 type Analysis interface {
@@ -326,14 +310,11 @@ type Options struct {
 	SLI          SLI
 	Logs         LogStore
 	Metrics      MetricStore
-	// Profiles, ProfileWriter and Analysis are phase 16. Each absent one
-	// removes its routes rather than answering an empty result: "this
-	// instance does not store profiles" and "your service sent none" are
-	// different facts, and a 404 is the only one of the two an operator can
-	// act on.
-	Profiles      ProfileStore
-	ProfileWriter ProfileIngest
-	Analysis      Analysis
+	// Analysis is phase 16. Absent, it removes its routes rather than
+	// answering an empty result: "this instance does not analyse" and "there
+	// was nothing to analyse" are different facts, and a 404 is the only one
+	// of the two an operator can act on.
+	Analysis Analysis
 	// Investigator, Investigations and InvestigationQueue are phase 19. Each
 	// absent one removes its routes, for the same reason every other analysis
 	// dependency does.
@@ -414,24 +395,22 @@ type Server struct {
 	reportSources *report.Sources
 	reportSender  ReportSender
 
-	auth          *auth.Authenticator
-	directory     auth.Directory
-	registry      Registry
-	purge         Purger
-	provisioned   Provisioned
-	settings      Settings
-	ingestEvents  IngestEvents
-	retention     Retention
-	alerts        Alerts
-	notifier      Notifier
-	incidents     Incidents
-	slos          SLOs
-	sli           SLI
-	logs          LogStore
-	metrics       MetricStore
-	profiles      ProfileStore
-	profileWriter ProfileIngest
-	analysis      Analysis
+	auth         *auth.Authenticator
+	directory    auth.Directory
+	registry     Registry
+	purge        Purger
+	provisioned  Provisioned
+	settings     Settings
+	ingestEvents IngestEvents
+	retention    Retention
+	alerts       Alerts
+	notifier     Notifier
+	incidents    Incidents
+	slos         SLOs
+	sli          SLI
+	logs         LogStore
+	metrics      MetricStore
+	analysis     Analysis
 
 	investigator          Investigator
 	investigations        Investigations
@@ -478,24 +457,22 @@ func NewServer(opts Options) (*Server, error) {
 	}
 
 	s := &Server{
-		auth:          opts.Auth,
-		directory:     opts.Directory,
-		registry:      opts.Registry,
-		purge:         opts.Purge,
-		provisioned:   opts.Provisioned,
-		settings:      opts.Settings,
-		ingestEvents:  opts.IngestEvents,
-		retention:     opts.Retention,
-		alerts:        opts.Alerts,
-		notifier:      opts.Notifier,
-		incidents:     opts.Incidents,
-		slos:          opts.SLOs,
-		sli:           opts.SLI,
-		logs:          opts.Logs,
-		metrics:       opts.Metrics,
-		profiles:      opts.Profiles,
-		profileWriter: opts.ProfileWriter,
-		analysis:      opts.Analysis,
+		auth:         opts.Auth,
+		directory:    opts.Directory,
+		registry:     opts.Registry,
+		purge:        opts.Purge,
+		provisioned:  opts.Provisioned,
+		settings:     opts.Settings,
+		ingestEvents: opts.IngestEvents,
+		retention:    opts.Retention,
+		alerts:       opts.Alerts,
+		notifier:     opts.Notifier,
+		incidents:    opts.Incidents,
+		slos:         opts.SLOs,
+		sli:          opts.SLI,
+		logs:         opts.Logs,
+		metrics:      opts.Metrics,
+		analysis:     opts.Analysis,
 
 		investigator:          opts.Investigator,
 		investigations:        opts.Investigations,
