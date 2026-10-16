@@ -1286,6 +1286,9 @@ export const en: Catalog = {
   'invitations.note':
     'An invitation is a single-use link that expires in a week. It is the way to add somebody without handing them a password over chat.',
   'invitations.sendTo': 'Send this to {email}:',
+  'copy.label': 'Copy',
+  'copy.done': 'Copied',
+  'copy.failed': 'Select and copy by hand',
   'invitations.copy': 'Copy',
   'invitations.dismiss': 'Dismiss',
   'invitations.emailToInvite': 'Email to invite',
@@ -1582,27 +1585,28 @@ export const en: Catalog = {
   'latency.different': 'What is different about them',
   'latency.comparing': 'Comparing',
   'latency.caption': 'Attributes ranked by how much of the slow band they explain',
+  'setup.lede': "Name the service and pick how it runs. The snippet below already carries this server's address and a fresh key — paste it and watch it connect.",
+  'setup.progress': 'Setup progress',
+  'setup.rail.name': 'Name',
+  'setup.rail.runtime': 'Runtime',
+  'setup.rail.run': 'Run it',
+  'setup.rail.data': 'First data',
+  'setup.pickRuntime': 'How does it run?',
+  'setup.nameFirst': 'Name the service first, then pick how it runs',
+  'setup.auto': 'auto',
+  'setup.copyRun': 'Paste and run',
+  'setup.copyAll': 'Copy all',
+  'setup.keyInside': 'Ingest key (already in the snippet, shown once):',
+  'setup.more': 'Notes and documentation',
   'setup.title': 'Quick setup',
   'setup.serviceName': 'Service name',
   'setup.serviceName.placeholder': 'service name, e.g. checkout',
   'setup.environment': 'Environment',
   'setup.environment.placeholder': 'environment (production)',
-  'setup.copyKey': 'Copy this key now — it is not shown again:',
-  'setup.inTheApp': 'In the application',
 
   /* --- the rest of quick setup --- */
-  'setup.lede':
-    "Name the service, choose how it runs, and copy the snippet. It already carries this instance's endpoint and a key that exists.",
-  'setup.step1': '1 · What are you connecting?',
-  'setup.step2': '2 · How does it run?',
-  'setup.step3': '3 · Copy this',
-  'setup.step4': '4 · Is it working?',
-  'setup.createKey': 'Create ingest key',
-  'setup.useService': 'Use this service',
-  'setup.working': 'Working…',
   'setup.noMint':
     'Your account cannot create keys. Pick a target below to see the instructions, and ask an admin for a key to paste into them.',
-  'setup.noCodeChange': 'No code change — a collector receives from everything and forwards once',
   'setup.docsFor': 'OpenTelemetry documentation for {target}',
   'setup.arrivingAs': 'Arriving as: {names}',
   'setup.noCodeBadge': 'no code change',
@@ -1614,7 +1618,6 @@ export const en: Catalog = {
   /* --- quick setup’s own failures --- */
   'setup.error.targets': 'The setup targets could not be read.',
   'setup.error.render': 'The instructions could not be rendered.',
-  'setup.error.key': 'A key could not be created.',
 
   /* --- the last few --- */
   'settings.saved': 'Saved.',

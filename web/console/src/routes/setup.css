@@ -1,6 +1,6 @@
-/* Quick setup. Three steps down the page rather than a modal per step: the
-   reader is switching to a terminal between them, and a wizard that loses its
-   place when the window loses focus is one people abandon. */
+/* Quick setup. One page rather than a modal per step: the reader is
+   switching to a terminal between them, and a wizard that loses its place
+   when the window loses focus is one people abandon. */
 
 .setup {
   display: flex;
@@ -24,89 +24,10 @@
   font-size: var(--text-base);
 }
 
-.setup-step {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-3);
-}
 
-.setup-step h2 {
-  margin: 0;
-  font-size: var(--text-sm);
-  letter-spacing: 0.005em;
-  color: var(--fg-muted);
-}
-
-.setup-form {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-2);
-  align-items: center;
-}
-
-.setup-form input,
-.setup-form .sel-trigger {
-  font-size: var(--text-base);
-  min-height: 32px;
-}
-
-/* See the same rule in routes/admin/admin.css. */
-.setup-form .button {
-  height: 32px;
-}
-
-.setup-targets {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-  gap: var(--sp-2);
-}
-
-.setup-target {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-  padding: var(--sp-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--bg-panel);
-  color: var(--fg);
-  text-align: left;
-  cursor: pointer;
-  font: inherit;
-}
-
-.setup-target:hover {
-  border-color: var(--line-strong);
-  background: var(--bg-hover);
-}
-
-.setup-target-active {
-  border-color: var(--solar-500);
-  box-shadow: 0 0 0 1px var(--solar-700) inset;
-}
-
-.setup-target-label {
-  font-weight: 600;
-  font-size: var(--text-md);
-}
-
-.setup-target-summary {
-  margin: 0;
-  color: var(--fg-muted);
-  font-size: var(--text-sm);
-}
-
-.setup-target-badge {
-  align-self: flex-start;
-  padding: 1px var(--sp-2);
-  border-radius: var(--radius-xs);
-  background: var(--ok-glow);
-  color: var(--ok);
-  font-size: var(--text-xs);
-}
 
 .setup-group-title {
-  margin: var(--sp-3) 0 0;
+  margin: 0;
   font-size: var(--text-sm);
   color: var(--fg-faint);
 }
@@ -197,4 +118,240 @@
   padding: 0;
   list-style: none;
   font-size: var(--text-base);
+}
+
+/* The rail: where the reader is, at a glance, and what the server has seen. */
+.setup-rail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: none;
+}
+
+.setup-rail li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-3) var(--sp-1) var(--sp-1);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+  transition: color 240ms ease, border-color 240ms ease, background-color 240ms ease;
+}
+
+.setup-rail-dot {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--bg-raised);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.setup-rail li[data-state='current'] {
+  border-color: var(--solar-500);
+  color: var(--fg);
+}
+
+.setup-rail li[data-state='current'] .setup-rail-dot {
+  background: var(--solar-500);
+  color: var(--on-accent);
+  animation: setup-breathe 1.8s ease-in-out infinite;
+}
+
+.setup-rail li[data-state='done'] {
+  color: var(--fg-muted);
+}
+
+.setup-rail li[data-state='done'] .setup-rail-dot {
+  background: var(--ok-glow);
+  color: var(--ok);
+}
+
+.setup-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+}
+
+.setup-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.setup-card-head h2 {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.setup-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  flex: 2 1 16rem;
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.setup-field-small {
+  flex: 1 1 10rem;
+}
+
+.setup-runtime {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.setup-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.setup-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: 32px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg-raised);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease, transform 160ms ease;
+}
+
+.setup-chip:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  background: var(--bg-hover);
+  transform: translateY(-1px);
+}
+
+.setup-chip[aria-pressed='true'] {
+  border-color: var(--solar-500);
+  background: var(--bg-hover);
+  box-shadow: 0 0 0 1px var(--solar-700) inset;
+}
+
+.setup-chip:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.setup-chip-badge {
+  padding: 0 var(--sp-1);
+  border-radius: var(--radius-xs);
+  background: var(--ok-glow);
+  color: var(--ok);
+  font-size: var(--text-xs);
+}
+
+.setup-chosen {
+  font-size: var(--text-sm);
+}
+
+.setup-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-sm);
+  background: var(--warn-glow);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.setup-key code {
+  font-family: var(--font-mono);
+  color: var(--fg);
+  word-break: break-all;
+}
+
+.setup-snippet-head b {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-right: var(--sp-1);
+  border-radius: 50%;
+  background: var(--bg-hover);
+  color: var(--fg);
+  font-size: var(--text-xs);
+}
+
+.setup-more summary {
+  cursor: pointer;
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.setup-more[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.setup-status-headline {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.setup-status-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--tone, var(--idle));
+}
+
+.setup-status[data-state='waiting'] .setup-status-dot {
+  animation: setup-breathe 1.4s ease-in-out infinite;
+}
+
+/* New sections slide up into place rather than appearing all at once, so
+   the eye follows the page down to the next thing to do. */
+.setup-reveal {
+  animation: setup-rise 360ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes setup-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes setup-breathe {
+  50% {
+    opacity: 0.45;
+    transform: scale(0.88);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .setup-reveal,
+  .setup-rail-dot,
+  .setup-status-dot {
+    animation: none !important;
+  }
 }
