@@ -213,8 +213,11 @@ export function ServiceMap() {
               {tn('map.groups.close', open.size)}
             </button>
           )}
+          {/* One name, and the pressed look for the state: a label that flipped
+              between "Wide map" and "Show details beside the map" named the
+              action on one side and was read as the state on the other. */}
           <button type="button" className="button" aria-pressed={wide} onClick={() => setParam('wide', wide ? '' : '1')}>
-            {wide ? t('map.narrow') : t('map.wide')}
+            {t('map.wide')}
           </button>
         </div>
       </header>
