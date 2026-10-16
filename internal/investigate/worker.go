@@ -74,6 +74,13 @@ const (
 	// maxOpenIncidents bounds one tick. An instance with two hundred open
 	// incidents has a bigger problem than a stale investigation.
 	maxOpenIncidents = 50
+	// maxInvestigationsPerTick is how many of those one tick recomputes.
+	// Incidents opened together go stale together, and fifty investigations
+	// in one tick was a burst of a few hundred ClickHouse reads every
+	// Stale; the rest follow on the next ticks, a minute apart.
+	maxInvestigationsPerTick = 10
+	// maxStale is the longest an open incident's investigation may wait.
+	maxStale = 6 * time.Hour
 )
 
 // Worker recomputes investigations in the background.
@@ -164,10 +171,15 @@ func (w *Worker) Tick(ctx context.Context) error {
 		return err
 	}
 
+	done := 0
 	for _, one := range incidents {
-		if !w.stale(ctx, one.ID) {
+		if done == maxInvestigationsPerTick {
+			break
+		}
+		if !w.stale(ctx, one) {
 			continue
 		}
+		done++
 		if _, err := w.Investigate(ctx, one, SourceWorker); err != nil {
 			// One incident that cannot be investigated must not stop the
 			// others: a partial answer during an outage beats no answer.
@@ -261,16 +273,27 @@ func (w *Worker) windowFor(one incident.Incident) model.TimeRange {
 
 // stale reports whether an incident's stored investigation is old enough to
 // redo.
-func (w *Worker) stale(ctx context.Context, incidentID int64) bool {
-	stored, err := w.opts.Store.LatestInvestigation(ctx, incidentID)
+func (w *Worker) stale(ctx context.Context, one incident.Incident) bool {
+	stored, err := w.opts.Store.LatestInvestigation(ctx, one.ID)
 	switch {
 	case errors.Is(err, model.ErrNotFound):
 		return true
 	case err != nil:
-		w.logger.Warn("investigate: stored investigation unreadable", "incident", incidentID, "error", err)
+		w.logger.Warn("investigate: stored investigation unreadable", "incident", one.ID, "error", err)
 		return true
 	}
-	return w.now().Sub(stored.ComputedAt) >= w.opts.Stale
+	return w.now().Sub(stored.ComputedAt) >= w.staleAfter(one)
+}
+
+// staleAfter is how long an incident's investigation stays current: Stale for
+// a new one, and a twelfth of its age for an old one, up to maxStale. An
+// incident opened ten minutes ago is changing by the minute; one open for a
+// day is not, and its window — from its start until now — is a day of
+// telemetry, which re-reading every five minutes is what kept ClickHouse busy
+// on an instance nobody was looking at.
+func (w *Worker) staleAfter(one incident.Incident) time.Duration {
+	limit := max(w.opts.Stale, maxStale)
+	return min(max(w.opts.Stale, w.now().Sub(one.StartedAt)/12), limit)
 }
 
 // claim takes the lock, or reports that another replica holds it.
