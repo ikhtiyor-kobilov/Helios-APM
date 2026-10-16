@@ -201,6 +201,8 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		errorRules *postgres.ErrorRuleStore
 		// Diagnostic sessions too; the collector's sampler applies them.
 		diagnosticSessions *postgres.DiagnosticSessionStore
+		// Business journeys: defined here, read as funnels from ClickHouse.
+		journeys *postgres.JourneyStore
 	)
 	if pgClient, err := postgres.Connect(connectCtx, cfg.Postgres); err != nil {
 		if cfg.Auth.Enabled {
@@ -250,6 +252,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		transactionRules = postgres.NewTransactionRuleStore(pgClient)
 		errorRules = postgres.NewErrorRuleStore(pgClient)
 		diagnosticSessions = postgres.NewDiagnosticSessionStore(pgClient)
+		journeys = postgres.NewJourneyStore(pgClient)
 		sloStore = postgres.NewSLOStore(pgClient)
 		sloObjectives = sloStore
 
@@ -468,6 +471,8 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		ErrorRules:            errorRuleStore(errorRules),
 		DiagnosticSessions:    diagnosticSessionStore(diagnosticSessions),
 		SamplingEnabled:       cfg.Collector.SamplingEnabled,
+		Journeys:              journeyStore(journeys),
+		JourneyFunnels:        queries,
 		TransactionThresholds: transactionThresholdStore(transactionRules),
 	})
 	if err != nil {
@@ -877,6 +882,13 @@ func errorRuleStore(store *postgres.ErrorRuleStore) api.ErrorRules {
 }
 
 func diagnosticSessionStore(store *postgres.DiagnosticSessionStore) api.DiagnosticSessions {
+	if store == nil {
+		return nil
+	}
+	return store
+}
+
+func journeyStore(store *postgres.JourneyStore) api.Journeys {
 	if store == nil {
 		return nil
 	}
