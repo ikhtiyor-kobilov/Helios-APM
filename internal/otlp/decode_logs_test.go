@@ -139,3 +139,32 @@ func TestDecodeLogsSkipsNilsAndStructuredBodies(t *testing.T) {
 		t.Errorf("service = %q", structured[0].ServiceName)
 	}
 }
+
+// An event is a log record with a name and usually no body: the PostgreSQL
+// receiver's query samples carry everything in attributes. The name is kept
+// as event.name, and stands in for the empty body so the line still reads.
+func TestDecodeLogsKeepsTheEventName(t *testing.T) {
+	records := DecodeLogs(resourceLogs(&logsv1.LogRecord{
+		TimeUnixNano: uint64(1_700_000_000_000_000_000),
+		EventName:    "db.server.query_sample",
+		Attributes: []*commonv1.KeyValue{
+			{Key: "postgresql.wait_event_type", Value: stringValue("Lock")},
+		},
+	}, &logsv1.LogRecord{
+		TimeUnixNano: uint64(1_700_000_000_000_000_000),
+		EventName:    "app.checkout",
+		Body:         stringValue("checked out"),
+	}))
+	if len(records) != 2 {
+		t.Fatalf("decoded %d records", len(records))
+	}
+	if got := records[0].Attributes[model.EventNameAttribute]; got != "db.server.query_sample" {
+		t.Errorf("event.name = %q", got)
+	}
+	if records[0].Body != "db.server.query_sample" || records[0].Attributes["postgresql.wait_event_type"] != "Lock" {
+		t.Errorf("record = %+v", records[0])
+	}
+	if records[1].Body != "checked out" {
+		t.Errorf("a body was replaced by the event name: %q", records[1].Body)
+	}
+}

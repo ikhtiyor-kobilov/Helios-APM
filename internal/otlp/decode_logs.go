@@ -54,6 +54,13 @@ func decodeLogRecord(
 	}
 
 	body := attributeValue(lr.Body)
+	// An event (OTLP's event_name) is a record whose meaning is its name and
+	// attributes — the PostgreSQL receiver's query samples have no body at
+	// all. The name stands in for a missing body so the line still reads as
+	// something in the log view, and is kept as event.name to be selected on.
+	if body == "" && lr.EventName != "" {
+		body = lr.EventName
+	}
 
 	record := model.LogRecord{
 		Timestamp:         unixNano(lr.TimeUnixNano),
@@ -87,12 +94,15 @@ func decodeLogRecord(
 		copy(record.SpanID[:], lr.SpanId)
 	}
 
-	record.Attributes = make(map[string]string, len(lr.Attributes))
+	record.Attributes = make(map[string]string, len(lr.Attributes)+1)
 	for _, kv := range lr.Attributes {
 		if kv == nil {
 			continue
 		}
 		record.Attributes[kv.Key] = attributeValue(kv.Value)
+	}
+	if lr.EventName != "" {
+		record.Attributes[model.EventNameAttribute] = lr.EventName
 	}
 
 	// An SDK that sends only a level name (Python's logging bridge does) leaves

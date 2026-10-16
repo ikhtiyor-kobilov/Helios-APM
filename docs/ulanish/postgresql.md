@@ -68,3 +68,61 @@ baza `peer.service` bo'yicha, u bo'lmasa `db.system` bo'yicha nomlanadi
 Nom boshqacha bo'lsa, metrikalar alohida "servis" bo'lib qoladi va RCA ularni
 bazaga bog'lay olmaydi.
 
+
+## 4. Wait state'lar va so'rov planlari
+
+Metrikalar bazaning *qanchalik* band ekanini aytadi; **nimaga** band ekanini
+receiver'ning ikki hodisasi aytadi (contrib `0.130.0` bilan tekshirilgan):
+
+- `db.server.query_sample` — har `collection_interval`da `pg_stat_activity`
+  surati: har bir sessiya, uning holati (`postgresql.state`) va nimani
+  kutayotgani (`postgresql.wait_event_type` / `postgresql.wait_event`);
+- `db.server.top_query` — `pg_stat_statements`'dagi eng qimmat so'rovlar,
+  receiver o'zi olgan `EXPLAIN (FORMAT JSON)` plani bilan
+  (`postgresql.query_plan`).
+
+Ikkalasi ham standart holatda **o'chiq** va **log** sifatida keladi:
+
+```yaml
+receivers:
+  postgresql:
+    # ... yuqoridagi sozlamalar ...
+    query_sample_collection:
+      enabled: true
+    top_query_collection:
+      enabled: true
+
+service:
+  pipelines:
+    metrics:
+      receivers: [postgresql]
+      processors: [resource, batch]
+      exporters: [otlphttp]
+    logs:                         # hodisalar shu yerdan ketadi
+      receivers: [postgresql]
+      processors: [resource, batch]
+      exporters: [otlphttp]
+```
+
+`top_query` uchun bazada `pg_stat_statements` kerak —
+`shared_preload_libraries = 'pg_stat_statements'` va **`postgres` bazasida
+ham** `CREATE EXTENSION pg_stat_statements;` (receiver uni o'sha yerdan
+o'qiydi; bo'lmasa logda `relation "pg_stat_statements" does not exist`).
+Plan olish uchun foydalanuvchiga so'rov qilinadigan jadvallarni o'qish huquqi
+kerak — aks holda logda `failed to explain statement` chiqadi va so'rov
+plansiz ko'rsatiladi. HELIOS logs pillar'i yoqilgan bo'lishi kerak
+(`HELIOS_LOGS_ENABLED`).
+
+Console'da **Databases → baza** panelida:
+
+- *What its sessions waited on* — oynadagi **faol** sessiyalar nimani
+  kutgani (Lock, IO, LWLock…), ulush bilan. Kutmayotgan faol sessiya — `CPU`.
+  Idle (`ClientRead`) sessiyalar va receiver'ning o'z so'rovlari sanalmaydi.
+- *Its costliest statements* — jami vaqt bo'yicha, har biri chaqiruvlar
+  soni, o'rtacha vaqti, eng ko'p kutgan narsasi va plan daraxti (`Seq Scan`
+  ajratib ko'rsatiladi). Bu raqamlar `pg_stat_statements`'ning statistika
+  oxirgi reset'dan beri **jami**, oyna uchun emas.
+
+Bu panel bazaning boshqa jamoalar so'rovlarini ham ko'rsatgani uchun,
+servislar bo'yicha cheklangan foydalanuvchi uni faqat registry'da o'z
+servislari ostiga qo'yilgan baza uchun ko'radi.
