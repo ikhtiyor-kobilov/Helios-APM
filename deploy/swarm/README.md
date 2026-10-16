@@ -112,8 +112,31 @@ hech qayerda ko'rinmaydi.
 **rollback:production** (`docker service rollback` api + collector) yoki eski
 pipeline'ning deploy'ini qayta ishga tushirish. Schema qaytarilmaydi.
 
+## Backup
+
+`scripts/backup-swarm.sh` — `backup-rotate.sh` (backup → throwaway bazalarga
+restore qilib tekshirish → eng yangi 7 tasini saqlash) swarm'da. **swarm-1'da**
+(ClickHouse shu yerda, manager ham shu) repo checkout'idan ishlaydi:
+
+```sh
+sudo mkdir -p /var/backups/helios && sudo chown "$USER" /var/backups/helios
+crontab -e
+17 3 * * *  cd /opt/helios && scripts/backup-swarm.sh /var/backups/helios >>/var/log/helios-backup.log 2>&1
+```
+
+- Parollar diskka yozilmaydi: skript ularni ishlab turgan servislarning
+  spec'idan (`docker service inspect`) oladi — deploy job ularni CI/CD
+  variable'laridan qo'ygan.
+- `scripts/swarm-compose` backup skriptlari ishlatadigan `docker compose exec`
+  / `cp`ni swarm uchun bajaradi: ClickHouse — shu node'dagi task (label
+  bo'yicha), PostgreSQL — overlay tarmoqdagi bir martalik `pg_dump`/`psql`
+  konteyneri (serverning o'z image'i bilan).
+- `data.yml`dagi `clickhouse-backups` volume root'ga tegishli bo'lib
+  yaratiladi va ClickHouse unga yoza olmaydi (`Permission denied ….zip.lock`);
+  skript har safar `/backups`ni `clickhouse` foydalanuvchisiga beradi.
+- Backup swarm-1 diskida qoladi — boshqa joyga (masalan gateway yoki S3)
+  nusxa ko'chirish hali sizning tanlovingiz.
+
 ## Hali qilinmagan
 
-- `make backup` / `scripts/*.sh` `docker exec <container_name>` ishlatadi;
-  swarm'da nom tasodifiy — swarm-1'da cron + label filter bilan moslash kerak.
 - ClickHouse swarm-1 diskida (29G, ~10G bo'sh) — TTL'ni kuzating.

@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# The two `docker compose` verbs the backup scripts use, for a Docker Swarm.
+#
+#   COMPOSE=scripts/swarm-compose scripts/backup.sh /var/backups/helios
+#
+# backup.sh, backup-verify.sh and restore.sh talk to the stores through
+# `$COMPOSE exec -T <clickhouse|postgres> …` and `$COMPOSE cp`, which on a
+# swarm have nothing to address: tasks have generated names and live on
+# different nodes (ClickHouse on swarm-1, PostgreSQL on swarm-2). This answers
+# the same calls, so the scripts and their checks stay one copy:
+#
+#   clickhouse  the stack's ClickHouse task, found by its swarm label on THIS
+#               node. BACKUP writes to the server's own /backups volume, and
+#               only a process on the same node can copy the file out — so
+#               this runs on the ClickHouse node, and says so if it is not.
+#   postgres    a one-shot client container on the stack's overlay network,
+#               reaching the server by its alias. psql, pg_dump and pg_restore
+#               read PGHOST and PGPASSWORD, so the commands run unchanged, and
+#               the password goes in by name (-e PGPASSWORD), never on a
+#               command line.
+#
+# Environment: HELIOS_STACK (helios), HELIOS_SWARM_NETWORK (helios-backend),
+# POSTGRES_SERVICE_HOST (postgres), POSTGRES_PASSWORD, POSTGRES_IMAGE.
+set -euo pipefail
+
+STACK="${HELIOS_STACK:-helios}"
+NETWORK="${HELIOS_SWARM_NETWORK:-helios-backend}"
+
+clickhouse_container() {
+  local id
+  id=$(docker ps -q --filter "label=com.docker.swarm.service.name=${STACK}-data_clickhouse" | head -n1)
+  if [ -z "$id" ]; then
+    echo "swarm-compose: no ${STACK}-data_clickhouse task runs on this node ($(hostname));" >&2
+    echo "run the backup on the node ClickHouse is pinned to (node.labels.helios.clickhouse)." >&2
+    exit 1
+  fi
+  printf '%s' "$id"
+}
+
+postgres_client() {
+  : "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required for the postgres client}"
+  : "${POSTGRES_IMAGE:?POSTGRES_IMAGE is required: the same image the stack runs, so pg_dump matches the server}"
+  export PGPASSWORD="$POSTGRES_PASSWORD" PGHOST="${POSTGRES_SERVICE_HOST:-postgres}"
+  # Interactive stdin, because pg_restore reads the dump from it.
+  exec docker run --rm -i --network "$NETWORK" --label io.helios.role=self \
+    -e PGPASSWORD -e PGHOST "$POSTGRES_IMAGE" "$@"
+}
+
+verb="${1:-}"
+shift || true
+case "$verb" in
+  exec)
+    [ "${1:-}" = -T ] && shift
+    service="${1:?swarm-compose exec: a service is required}"
+    shift
+    case "$service" in
+      clickhouse) exec docker exec -i "$(clickhouse_container)" "$@" ;;
+      postgres) postgres_client "$@" ;;
+      *) echo "swarm-compose: unknown service $service" >&2; exit 2 ;;
+    esac
+    ;;
+  cp)
+    src="${1:?}" dst="${2:?}"
+    # Only ClickHouse is ever copied to or from; postgres goes over the wire.
+    case "$src" in clickhouse:*) src="$(clickhouse_container):${src#clickhouse:}" ;; esac
+    case "$dst" in clickhouse:*) dst="$(clickhouse_container):${dst#clickhouse:}" ;; esac
+    exec docker cp "$src" "$dst"
+    ;;
+  *)
+    echo "swarm-compose: only exec and cp are implemented, not '$verb'" >&2
+    exit 2
+    ;;
+esac
