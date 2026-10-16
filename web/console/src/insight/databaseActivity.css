@@ -1,0 +1,79 @@
+/* What active sessions waited on, as one bar and its legend. */
+.dbact-bar {
+  display: flex;
+  height: 0.6rem;
+  margin: var(--sp-1) 0 var(--sp-2);
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+  background: var(--bg-hover);
+}
+
+.dbact-bar i {
+  display: block;
+  min-width: 2px;
+}
+
+.dbact-waits {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 2px var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.dbact-waits li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.dbact-waits .num {
+  margin-left: auto;
+}
+
+.dbact-swatch {
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 2px;
+}
+
+.dbact-wait {
+  color: var(--warn);
+  font-size: var(--text-xs);
+}
+
+.dbact-query {
+  flex-wrap: wrap;
+}
+
+.dbact-plan {
+  flex-basis: 100%;
+  font-size: var(--text-xs);
+}
+
+.dbact-plan summary {
+  cursor: pointer;
+  color: var(--fg-muted);
+}
+
+.dbact-plan ol {
+  margin: var(--sp-1) 0 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-mono);
+}
+
+.dbact-plan li {
+  display: flex;
+  gap: var(--sp-3);
+  justify-content: space-between;
+}
+
+/* A sequential scan is the line a slow plan is usually explained by. */
+.dbact-plan li.is-seq > span:first-child {
+  color: var(--warn);
+  font-weight: 600;
+}

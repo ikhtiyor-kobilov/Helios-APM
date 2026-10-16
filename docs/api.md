@@ -663,6 +663,46 @@ the message refers to. Every value and attribute key is a bound parameter,
 every field and function an expression the server wrote; a query runs for at
 most 30 seconds.
 
+### `GET /api/v1/databases/{name}/activity` — `telemetry:read`
+
+A database's own account of itself: what its active sessions waited on and its
+costliest statements with their plans, from the OpenTelemetry Collector
+PostgreSQL receiver's `db.server.query_sample` and `db.server.top_query` events
+(stored as log records under the database's `service.name`; see
+`docs/ulanish/postgresql.md`).
+
+```json
+{
+  "collected": true,
+  "samples": 10,
+  "wait_states": [
+    { "type": "Lock", "event": "transactionid", "samples": 6, "share": 0.6 },
+    { "type": "CPU", "event": "", "samples": 4, "share": 0.4 }
+  ],
+  "queries": [
+    {
+      "query_id": "773906989925393725",
+      "query": "UPDATE orders SET state = ? WHERE id = ?",
+      "calls": 4, "total_ms": 75.97, "mean_ms": 18.99, "rows": 4,
+      "blocks_read": 0, "blocks_hit": 38,
+      "plan": "[{\"Plan\":{\"Node Type\":\"ModifyTable\", …}}]",
+      "wait": { "type": "Lock", "event": "transactionid", "samples": 4 },
+      "last_seen": "…"
+    }
+  ]
+}
+```
+
+Wait states count the window's **active** samples (an idle session waits on
+its client by definition); an active session waiting on nothing is `CPU`. The
+receiver's own reads of `pg_stat_*` are left out. Statement counters are
+pg_stat_statements totals since its last reset, not the window's — the receiver
+reports them that way, and one statement can have several alternating entries,
+so each statement's largest report is taken. `plan` is the latest the receiver
+could take. `collected: false` means no such event arrived. A scoped reader
+gets this only for a database filed under their services (a 404 otherwise):
+other teams' statements are in it.
+
 ### `GET /api/v1/backends` — `telemetry:read`
 
 What the estate calls but does not run: databases, caches, brokers, third-party

@@ -74,6 +74,10 @@ func (s Severity) IsError() bool { return s >= SeverityError }
 // It carries the same resource fields as Span on purpose: a log and a span from
 // the same process must agree on which service emitted them, or the correlation
 // that makes logs worth storing next to traces cannot be made.
+// EventNameAttribute carries an OTLP event's name on its log record, as the
+// semantic conventions spelled it before the field existed.
+const EventNameAttribute = "event.name"
+
 type LogRecord struct {
 	Timestamp time.Time
 	// ObservedTimestamp is when the collector saw the line. Kept because an

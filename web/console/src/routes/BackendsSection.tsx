@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from 'react-router'
 import { EdgeCharts } from '../insight/EdgePanel'
+import { DatabaseActivity } from '../insight/DatabaseActivity'
 
 import { getBackend, getBackends } from '../lib/api'
 import type { Backend, BackendStatement } from '../lib/api'
@@ -224,6 +225,8 @@ function BackendDetailPanel({ name, refreshMs }: { name: string; refreshMs: numb
               ))}
             </ol>
           )}
+
+          <DatabaseActivity name={name} refreshMs={refreshMs} />
         </>
       )}
     </Panel>
