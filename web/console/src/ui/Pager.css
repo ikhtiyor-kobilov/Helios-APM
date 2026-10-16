@@ -1,0 +1,32 @@
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  padding: var(--sp-3) 0;
+  font-size: var(--text-sm);
+}
+
+/* The range reads first on the left; the numbers sit together on the right. */
+.pager-range {
+  margin-right: auto;
+}
+
+.pager .button {
+  min-width: 2.25rem;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The current page wears the pressed-button look, the console's one "this is
+   on" state, rather than a colour of its own. */
+.pager .pager-number[aria-current='page'] {
+  color: var(--solar-300);
+  border-color: color-mix(in srgb, var(--solar-500) 45%, transparent);
+  background: var(--solar-glow);
+}
+
+.pager-gap {
+  color: var(--fg-faint);
+}

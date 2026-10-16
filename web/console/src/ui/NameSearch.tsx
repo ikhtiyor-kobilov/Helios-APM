@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { useT } from '../i18n/I18nProvider'
+import { isPageParam } from './Pager'
 
 /*
  * The name filter every estate-sized list shares.
@@ -11,7 +12,8 @@ import { useT } from '../i18n/I18nProvider'
  * filter typed on one page carries to the next with the rest of the query
  * (window, environment), so "payments" on the map is still "payments" on the
  * service list. Replaced rather than pushed, so typing does not fill the
- * history with one entry per key.
+ * history with one entry per key. A new filter is a new list, so it starts on
+ * its first page: every page parameter is dropped with the old query.
  */
 
 export function useNameQuery(): [string, (value: string) => void] {
@@ -24,6 +26,7 @@ export function useNameQuery(): [string, (value: string) => void] {
           const next = new URLSearchParams(previous)
           if (value) next.set('q', value)
           else next.delete('q')
+          for (const key of [...next.keys()]) if (isPageParam(key)) next.delete(key)
           return next
         },
         { replace: true },

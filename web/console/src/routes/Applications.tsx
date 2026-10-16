@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router'
 import { NameSearch, matchesName, useNameQuery } from '../ui/NameSearch'
+import { Pager, usePage } from '../ui/Pager'
 
 import { getApplications, getTransactionRules } from '../lib/api'
 import type { Application } from '../lib/api'
@@ -26,7 +27,15 @@ import './routes.css'
  * Applications come from service.namespace, and an operator can file a service
  * elsewhere in the registry. Services filed nowhere are listed at the bottom
  * rather than hidden, so the page never claims to cover more than it does.
+ *
+ * Both lists are paged. Twelve cards is a screenful at 1440 px (three or four
+ * rows), and the order is the server's — worst first — so page one is still
+ * where the trouble is; the unassigned names are small chips, so many more of
+ * them fit on a page.
  */
+
+const APPS_PER_PAGE = 12
+const UNASSIGNED_PER_PAGE = 60
 
 export function Applications() {
   const t = useT()
@@ -43,6 +52,8 @@ export function Applications() {
   // name an operator remembers during an incident is usually the service's.
   const apps = allApps.filter((app) => matchesName(query, app.name, ...app.services))
   const unassigned = allUnassigned.filter((service) => matchesName(query, service))
+  const appPage = usePage(apps.length, APPS_PER_PAGE)
+  const unassignedPage = usePage(unassigned.length, UNASSIGNED_PER_PAGE, 'page-unassigned')
 
   // Transaction detection rules moved here with the transactions: what is
   // left out of every application's list is decided once, for all of them.
@@ -92,19 +103,22 @@ export function Applications() {
           <EmptyState title={t('list.filter.none')} />
         </Panel>
       ) : (
-        <ul className="app-grid">
-          {apps.map((app) => (
-            <li key={app.name}>
-              <AppCard app={app} search={search} />
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="app-grid">
+            {apps.slice(appPage.start, appPage.end).map((app) => (
+              <li key={app.name}>
+                <AppCard app={app} search={search} />
+              </li>
+            ))}
+          </ul>
+          <Pager page={appPage} label={t('apps.pages')} />
+        </>
       )}
 
       {unassigned.length > 0 && (
         <Panel title={t('apps.unassigned')} subtitle={t('apps.unassigned.hint')}>
           <ul className="app-unassigned">
-            {unassigned.map((service) => (
+            {unassigned.slice(unassignedPage.start, unassignedPage.end).map((service) => (
               <li key={service}>
                 <Link className="cell-link" to={{ pathname: `/services/${encodeURIComponent(service)}`, search }}>
                   {service}
@@ -112,6 +126,7 @@ export function Applications() {
               </li>
             ))}
           </ul>
+          <Pager page={unassignedPage} label={t('apps.unassigned.pages')} />
         </Panel>
       )}
 
