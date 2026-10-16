@@ -30,7 +30,6 @@ import { useConfirm } from '../ui/Confirm'
 import { useToast } from '../ui/Toast'
 import { formatClock, formatCount, formatDurationNs, formatRelative, isSetTime, shortId } from '../lib/format'
 import { chainSteps, cursorAt, focusServices, sectionsFor, splitAtCursor } from './investigation'
-import { CodePanel } from '../code/CodePanel'
 import { FocusMap } from './FocusMap'
 import { AnswerCard } from './AnswerCard'
 import { ImpactLine } from '../analysis/BusinessImpact'
@@ -213,7 +212,6 @@ export function InvestigationView({ incidentID, startedAt, endedAt, service, env
             />
           )}
           {section.id === 'deployments' && <DeploymentSection investigation={data} />}
-          {section.id === 'code' && <CodePanel incidentID={incidentID} />}
           {section.id === 'traces' && <TraceSection investigation={data} />}
           {section.id === 'actions' && <ActionSection incidentID={incidentID} playbooks={data.playbooks ?? []} />}
           {section.id === 'autopsy' && <AutopsySection incidentID={incidentID} />}

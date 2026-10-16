@@ -113,7 +113,6 @@ describe('sectionsFor', () => {
       'causal-chain',
       'blast-radius',
       'timeline',
-      'code',
       'traces',
       'autopsy',
     ])
@@ -124,7 +123,7 @@ describe('sectionsFor', () => {
     // engine; a missing section reads as a quiet window, which is the truth.
     const sections = sectionsFor(investigation()).map((section) => section.id)
 
-    expect(sections).toEqual(['code', 'autopsy'])
+    expect(sections).toEqual(['autopsy'])
   })
 
   it('has nothing to show when nothing has been computed', () => {

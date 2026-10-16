@@ -28,7 +28,6 @@ const tabs: Tab[] = [
   { to: '/admin/registry', labelKey: 'admin.tab.registry', permission: 'services:read' },
   // Behind the same permission as the service registry: a repository is part
   // of a service's registration, not a separate kind of thing to govern.
-  { to: '/admin/repositories', labelKey: 'admin.tab.repositories', permission: 'services:read' },
   { to: '/admin/rules', labelKey: 'admin.tab.rules', permission: 'alerts:read' },
   { to: '/admin/channels', labelKey: 'admin.tab.channels', permission: 'channels:read' },
   { to: '/admin/settings', labelKey: 'admin.tab.settings', permission: 'settings:read' },

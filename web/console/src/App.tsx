@@ -61,7 +61,6 @@ const Invitations = lazy(() => import('./routes/admin/Invitations').then((m) => 
 const Teams = lazy(() => import('./routes/admin/Teams').then((m) => ({ default: m.Teams })))
 const ApiKeys = lazy(() => import('./routes/admin/ApiKeys').then((m) => ({ default: m.ApiKeys })))
 const Registry = lazy(() => import('./routes/admin/Registry').then((m) => ({ default: m.Registry })))
-const Repositories = lazy(() => import('./routes/admin/Repositories').then((m) => ({ default: m.Repositories })))
 const Settings = lazy(() => import('./routes/admin/Settings').then((m) => ({ default: m.Settings })))
 const Audit = lazy(() => import('./routes/admin/Audit').then((m) => ({ default: m.Audit })))
 const AlertRules = lazy(() => import('./routes/admin/AlertRules').then((m) => ({ default: m.AlertRules })))
@@ -153,7 +152,6 @@ export function App() {
                 <Route path="teams" element={<Teams />} />
                 <Route path="keys" element={<ApiKeys />} />
                 <Route path="registry" element={<Registry />} />
-                <Route path="repositories" element={<Repositories />} />
                 <Route path="settings" element={<Settings />} />
                 <Route path="rules" element={<AlertRules />} />
                 <Route path="channels" element={<Channels />} />

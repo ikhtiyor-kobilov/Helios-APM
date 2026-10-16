@@ -28,11 +28,6 @@ pointing an application at it.
 What is deliberately not built is listed in `APM.md` —
 Kafka-backed ingest durability, ML anomaly detection and storage-level
 multi-tenancy each have a seam in the code, and none of them is half-finished.
-One more sits with them: repository indexing is single-node. The throughput
-half is done — parallel parsing, incremental re-index, an indexing queue and an
-async index endpoint — and what is left is distributing the working trees,
-which is a dispatcher plus either shared storage or a clone per worker. The
-interface above it does not change, so it waits for an estate that needs it.
 
 And, across the whole RCA layer: no LLM, no ML model, no embeddings, no vector
 store, no RAG. Every diagnosis is deterministic and explainable.
@@ -59,10 +54,10 @@ store, no RAG. Every diagnosis is deterministic and explainable.
 | 17 | New-user experience: translation, glossary, command palette, saved views, dashboards | done |
 | 18 | Hardening: tiered retention, per-key quotas, self-monitoring, Helm chart | done |
 | 19 | Deterministic RCA, incident engineering, playbooks, autopsies | done |
-| 20 | Code intelligence: repository indexing, runtime-to-source mapping, blame | done |
+| 20 | Code intelligence: repository indexing, runtime-to-source mapping, blame | removed 2026-10-16 |
 | 21 | Default protection: a discovered service is given an SLO and three rules | done |
-| 21 | Measured hotspots, proofs, the incident code panel, the repositories screen | done |
-| 22 | Trace replay and span → source | done |
+| 21 | Measured hotspots, proofs, the incident code panel, the repositories screen | removed 2026-10-16 |
+| 22 | Trace replay (span → source removed 2026-10-16) | done |
 
 Every phase is built. Phase 2's demo topology was dropped: it existed to give
 the analysis engine something to look at before there was anything real, and
