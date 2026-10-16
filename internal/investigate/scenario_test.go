@@ -444,23 +444,6 @@ func TestScenarioCodeRegressionAfterDeployment(t *testing.T) {
 		t.Fatalf("no regression playbook was offered: %v", playbookIDs(result))
 	}
 
-	// The revision has to reach the commands, or "compare it with the previous
-	// version" is an instruction with no arguments.
-	var commands string
-	for _, book := range result.Playbooks {
-		if book.ID != playbook.DeployRegression {
-			continue
-		}
-		for _, c := range book.Commands {
-			commands += c.Command + "\n"
-		}
-	}
-	for _, want := range []string{"9f8e7d6c5b4a3210", "v4.1.9"} {
-		if !strings.Contains(commands, want) {
-			t.Errorf("the generated commands do not mention %q:\n%s", want, commands)
-		}
-	}
-
 	// And the deploy has to have counted for something in the scoring, or the
 	// correlation is decoration.
 	var counted bool

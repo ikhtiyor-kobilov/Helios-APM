@@ -78,11 +78,7 @@ type Options struct {
 	// Weights overrides the scoring weights. The zero value uses the design's,
 	// and whichever is in force is served with every result.
 	Weights causal.Weights
-	// Target is where the generated diagnostic commands should run. It is
-	// configuration rather than discovery because an instance cannot tell from
-	// telemetry whether the operator has a kubectl.
-	Target playbook.Target
-	Now    func() time.Time
+	Now     func() time.Time
 }
 
 // Engine runs the pipeline.
@@ -96,7 +92,6 @@ type Engine struct {
 	history    History
 	logger     *slog.Logger
 	weights    causal.Weights
-	target     playbook.Target
 	now        func() time.Time
 }
 
@@ -174,7 +169,6 @@ func New(opts Options) (*Engine, error) {
 		history:    opts.History,
 		logger:     opts.Logger,
 		weights:    weights,
-		target:     opts.Target,
 		now:        func() time.Time { return opts.Now().UTC() },
 	}, nil
 }
@@ -367,7 +361,7 @@ func (e *Engine) Investigate(ctx context.Context, req Request) (Investigation, e
 	result.Severity = e.grade(ctx, req, result, counts)
 	signals := e.playbookSignals(result, resources, counts, e.baselineErrorRate(ctx, req, result))
 	e.applyTimeoutBudget(&signals, result)
-	result.Playbooks = playbook.Match(signals, e.target)
+	result.Playbooks = playbook.Match(signals)
 	result.Explanation = e.explain(ctx, req, result)
 	result.TraceSamples = traceSamples(result.Issues, events)
 	result.Similar = e.similar(ctx, req, result)

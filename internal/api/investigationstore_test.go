@@ -204,10 +204,6 @@ func sampleInvestigation() investigate.Investigation {
 		Playbooks: []playbook.Playbook{{
 			ID: playbook.DBPoolExhaustion, Title: "Database connection pool exhaustion", Confidence: 1,
 			Diagnostics: []playbook.Step{{Order: 1, Action: "Inspect the active database connections"}},
-			Commands: []playbook.Command{{
-				Label: "Connections by state", Platform: playbook.PlatformPostgres,
-				Command: "SELECT state, count(*) FROM pg_stat_activity GROUP BY state;", Safety: playbook.SafetySafe,
-			}},
 		}},
 		Similar: []model.SimilarIncident{{IncidentID: 102, Title: "INC-102", Similarity: 93, RootCause: "connection leak"}},
 	}

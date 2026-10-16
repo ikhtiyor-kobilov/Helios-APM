@@ -14,7 +14,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/helios-io/helios/internal/action"
 	"github.com/helios-io/helios/internal/alerting"
 	"github.com/helios-io/helios/internal/auth"
 	"github.com/helios-io/helios/internal/incident"
@@ -264,9 +263,6 @@ type Options struct {
 	// TrustedProxies are the peers whose X-Forwarded-For is believed. Empty
 	// means the peer address is the client, whatever the header says.
 	TrustedProxies []netip.Prefix
-	// Actions posts approved playbook steps to the operator's runbook
-	// endpoint. Nil or unconfigured leaves the route unregistered.
-	Actions *action.Dispatcher
 	// Business reads customers and money from span attributes; the two
 	// lists name the attributes, empty meaning the defaults.
 	Business Business
@@ -379,7 +375,6 @@ type Server struct {
 	anyOrigin bool
 
 	trustedProxies []netip.Prefix
-	actions        *action.Dispatcher
 
 	business           Business
 	infrastructure     Infrastructure
@@ -496,7 +491,6 @@ func NewServer(opts Options) (*Server, error) {
 		origins:      make(map[string]struct{}, len(opts.CORSOrigins)),
 
 		trustedProxies: opts.TrustedProxies,
-		actions:        opts.Actions,
 
 		business:           opts.Business,
 		infrastructure:     opts.Infrastructure,
@@ -569,7 +563,6 @@ func (s *Server) routes() http.Handler {
 	s.signalRoutes(mux)
 	s.analysisRoutes(mux)
 	s.investigationRoutes(mux)
-	s.actionRoutes(mux)
 	s.businessRoutes(mux)
 	s.reportRoutes(mux)
 	s.viewRoutes(mux)

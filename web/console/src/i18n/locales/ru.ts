@@ -418,14 +418,6 @@ export const ru: Catalog = {
 
 
   /* --- процессы за сервисом --- */
-  'inv.action.send': 'Отправить',
-  'inv.action.sendNamed': 'Отправить «{what}» в runbook',
-  'inv.action.sending': 'Отправляем…',
-  'inv.action.confirm.title': 'Отправить этот шаг в runbook?',
-  'inv.action.confirm.body': '«{what}» уйдёт в вашу автоматизацию, она решает, что запускать. Действие записывается в хронологию инцидента от вашего имени.',
-  'inv.action.accepted': 'Отправлено: {what}. Runbook принял запрос.',
-  'inv.action.refused': 'Runbook отклонил запрос ({status}). Это записано в хронологию.',
-  'inv.action.failed': 'Не удалось отправить шаг.',
   'answer.label': 'Ответ в четырёх строках',
   'answer.what': 'Что случилось',
   'answer.what.none': 'Анализ пока этого не описал.',
@@ -1169,7 +1161,6 @@ export const ru: Catalog = {
   'inv.playbook.matched': 'совпало на {percent}%',
   'inv.playbook.diagnose': 'Диагностика',
   'inv.playbook.remediate': 'Устранение',
-  'inv.playbook.commands': 'Команды',
   'inv.autopsy.subtitle':
     'Документ, составленный по анализу выше: что произошло, чего не хватало, что изменить.',
   'inv.autopsy.generate': 'Составить разбор',

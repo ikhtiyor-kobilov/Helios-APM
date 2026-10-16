@@ -400,7 +400,7 @@ func (e *Engine) Playbooks(ctx context.Context, service, environment string, win
 	}
 	signals := e.playbookSignals(result, resources, counts, baselineErrorRate)
 	e.applyTimeoutBudget(&signals, result)
-	return playbook.Match(signals, e.target), nil
+	return playbook.Match(signals), nil
 }
 
 // Anomalies runs the detectors over one service, or over the busiest few when

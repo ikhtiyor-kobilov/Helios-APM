@@ -420,14 +420,6 @@ export const en: Catalog = {
 
 
   /* --- the processes behind a service --- */
-  'inv.action.send': 'Send',
-  'inv.action.sendNamed': 'Send “{what}” to the runbook',
-  'inv.action.sending': 'Sending…',
-  'inv.action.confirm.title': 'Send this step to the runbook endpoint?',
-  'inv.action.confirm.body': '“{what}” goes to your automation, which decides what to run. It is recorded on this incident’s timeline under your name.',
-  'inv.action.accepted': 'Sent: {what}. The runbook endpoint accepted it.',
-  'inv.action.refused': 'The runbook endpoint refused it ({status}). It is on the timeline.',
-  'inv.action.failed': 'The step could not be sent.',
   'answer.label': 'The answer, in four lines',
   'answer.what': 'What happened',
   'answer.what.none': 'The analysis has not described it yet.',
@@ -1172,7 +1164,6 @@ export const en: Catalog = {
   'inv.playbook.matched': '{percent}% matched',
   'inv.playbook.diagnose': 'Diagnose',
   'inv.playbook.remediate': 'Remediate',
-  'inv.playbook.commands': 'Commands',
   'inv.autopsy.subtitle':
     'The write-up, generated from the analysis above: what happened, what was missing, what to change.',
   'inv.autopsy.generate': 'Generate autopsy',

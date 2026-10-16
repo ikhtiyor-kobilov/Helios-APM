@@ -1,17 +1,14 @@
-// Package playbook turns evidence into the next five things to type.
+// Package playbook turns evidence into the next things to check.
 //
 // It is a rules engine and nothing else: each playbook has a predicate over
 // measurements, and a predicate that matches produces a fixed list of
-// diagnostic steps and a set of generated commands. No text is invented, so
-// the same evidence always produces the same advice, and advice that is wrong
-// is a rule with a line number rather than a sampling artefact.
+// diagnostic and remediation steps. No text is invented, so the same evidence
+// always produces the same advice, and advice that is wrong is a rule with a
+// line number rather than a sampling artefact.
 //
-// The commands are generated and never executed. Every one carries a safety
-// grade, the engine refuses to emit the destructive ones at all, and there is
-// no code path here that runs anything. An observability platform that can run
-// shell commands on the hosts it monitors is a far more interesting target
-// than one that cannot, and nothing in incident response needs it: an operator
-// with a terminal open is one paste away either way.
+// It generates no commands and runs nothing. An observability platform that
+// can run shell commands on the hosts it monitors is a far more interesting
+// target than one that cannot.
 package playbook
 
 import (
@@ -48,27 +45,6 @@ const (
 	CPUThrottling = "CPU_THROTTLING"
 )
 
-// Safety grades. A command that changes the state of production is not a
-// diagnostic, and this engine does not emit one.
-const (
-	SafetySafe        = "safe"
-	SafetyCaution     = "caution"
-	SafetyDestructive = "destructive"
-)
-
-// Platforms a command can be generated for.
-const (
-	PlatformDocker     = "docker"
-	PlatformKubernetes = "kubernetes"
-	PlatformPostgres   = "postgres"
-	PlatformMySQL      = "mysql"
-	PlatformRedis      = "redis"
-	PlatformKafka      = "kafka"
-	PlatformRabbitMQ   = "rabbitmq"
-	PlatformGit        = "git"
-	PlatformShell      = "shell"
-)
-
 // Signals is the flattened evidence a rule reads.
 //
 // Every field is a measurement somebody could check by hand. There is
@@ -83,10 +59,9 @@ type Signals struct {
 	// grpc — which is what separates a slow database from a slow cache when
 	// both look like a slow dependency.
 	ConnectionType string
-	// DBSystem, when known, picks the dialect of the generated SQL.
+	// DBSystem is the database's db.system, when known.
 	DBSystem string
-	// MessagingSystem, when known, picks the broker's CLI. Kafka and RabbitMQ
-	// are both "a broker is lagging" and share not one diagnostic command.
+	// MessagingSystem is the broker's messaging.system, when known.
 	MessagingSystem string
 	// Counts of the event types seen in the incident window.
 	EventCounts map[model.EventType]int
@@ -128,8 +103,7 @@ type Signals struct {
 	// ordering that can support a regression; zero means unknown, and negative
 	// means the deploy followed the failure and cannot have caused it.
 	DeploymentLeadSeconds float64
-	// DeploymentVersion and DeploymentPrevious are what to compare, and are
-	// substituted into the generated rollback and diff commands.
+	// DeploymentVersion and DeploymentPrevious are what to compare.
 	DeploymentVersion  string
 	DeploymentPrevious string
 	// DeploymentCommit is the revision the version was built from, when the
@@ -147,38 +121,12 @@ type Signals struct {
 
 func (s Signals) count(kind model.EventType) int { return s.EventCounts[kind] }
 
-// Target is where the commands should run.
-//
-// It is discovered from the deployment rather than configured: an instance in
-// Kubernetes should not offer `docker compose logs`. Unknown is a valid answer
-// and produces the platform-independent commands only.
-type Target struct {
-	Platform  string
-	Namespace string
-	// Project is the compose project name, for the docker commands.
-	Project string
-	// Broker and Group are what the Kafka diagnostics need.
-	Broker string
-	Group  string
-}
-
 // Step is one diagnostic or remediation action.
 type Step struct {
 	Order  int    `json:"order"`
 	Action string `json:"action"`
 	// Why is what the step would tell you. A checklist without it is a ritual.
 	Why string `json:"why,omitempty"`
-}
-
-// Command is a generated diagnostic. It is never run by HELIOS.
-type Command struct {
-	Label    string `json:"label"`
-	Platform string `json:"platform"`
-	Command  string `json:"command"`
-	Safety   string `json:"safety"`
-	// Explanation says what it does, because a command nobody understands is
-	// one nobody should paste into a production shell.
-	Explanation string `json:"explanation,omitempty"`
 }
 
 // Playbook is one matched rule and everything it recommends.
@@ -192,9 +140,8 @@ type Playbook struct {
 	Confidence float64  `json:"confidence"`
 	Matched    []string `json:"matched"`
 
-	Diagnostics []Step    `json:"diagnostics"`
-	Remediation []Step    `json:"remediation"`
-	Commands    []Command `json:"commands,omitempty"`
+	Diagnostics []Step `json:"diagnostics"`
+	Remediation []Step `json:"remediation"`
 
 	// RelatedMetrics, RelatedLogs and RelatedTraces are queries the console
 	// turns into links, so a step that says "inspect the pool" is one click
@@ -271,7 +218,6 @@ type rule struct {
 	metrics     []string
 	logs        []string
 	traces      []string
-	commands    func(Signals, Target) []Command
 }
 
 // minimumConfidence is how much of a pattern must be present before it is
@@ -280,11 +226,7 @@ type rule struct {
 const minimumConfidence = 0.5
 
 // Match returns the playbooks the evidence supports, best first.
-//
-// SafeOnly is not a parameter: destructive commands are never emitted. The
-// filter is in Commands rather than at the call site so that no future caller
-// can opt out of it by forgetting a flag.
-func Match(signals Signals, target Target) []Playbook {
+func Match(signals Signals) []Playbook {
 	out := make([]Playbook, 0, 4)
 	symptom := map[string]bool{}
 	for _, r := range registry {
@@ -307,9 +249,6 @@ func Match(signals Signals, target Target) []Playbook {
 			RelatedLogs:    r.logs,
 			RelatedTraces:  r.traces,
 		}
-		if r.commands != nil {
-			book.Commands = safeOnly(r.commands(signals, target))
-		}
 		symptom[r.id] = r.symptom
 		out = append(out, book)
 	}
@@ -329,19 +268,6 @@ func Match(signals Signals, target Target) []Playbook {
 		// places between one refresh and the next.
 		return out[i].ID < out[j].ID
 	})
-	return out
-}
-
-// safeOnly drops the destructive commands. Nothing else in this package can
-// produce one, and this is the guarantee rather than the convention.
-func safeOnly(commands []Command) []Command {
-	out := make([]Command, 0, len(commands))
-	for _, c := range commands {
-		if c.Safety == SafetyDestructive {
-			continue
-		}
-		out = append(out, c)
-	}
 	return out
 }
 

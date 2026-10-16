@@ -414,14 +414,6 @@ export const uz: Catalog = {
 
 
   /* --- xizmat ortidagi jarayonlar --- */
-  'inv.action.send': 'Yuborish',
-  'inv.action.sendNamed': '“{what}” qadamini runbook’ka yuborish',
-  'inv.action.sending': 'Yuborilmoqda…',
-  'inv.action.confirm.title': 'Bu qadam runbook endpoint’iga yuborilsinmi?',
-  'inv.action.confirm.body': '“{what}” sizning avtomatlashtirishingizga boradi, nima bajarishni u hal qiladi. Bu incident timeline’ida sizning nomingiz bilan yoziladi.',
-  'inv.action.accepted': 'Yuborildi: {what}. Runbook endpoint qabul qildi.',
-  'inv.action.refused': 'Runbook endpoint rad etdi ({status}). Timeline’ga yozildi.',
-  'inv.action.failed': 'Qadamni yuborib bo‘lmadi.',
   'answer.label': 'Javob, to‘rt qatorda',
   'answer.what': 'Nima bo‘ldi',
   'answer.what.none': 'Tahlil buni hali tasvirlamadi.',
@@ -1164,7 +1156,6 @@ export const uz: Catalog = {
   'inv.playbook.matched': '{percent}% mos keldi',
   'inv.playbook.diagnose': 'Tashxis',
   'inv.playbook.remediate': 'Bartaraf etish',
-  'inv.playbook.commands': 'Buyruqlar',
   'inv.autopsy.subtitle':
     'Yuqoridagi tahlildan tuzilgan hujjat: nima bo‘ldi, nima yetishmadi, nimani o‘zgartirish kerak.',
   'inv.autopsy.generate': 'Hujjatni tuzish',
