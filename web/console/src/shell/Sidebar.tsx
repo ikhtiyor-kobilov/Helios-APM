@@ -178,6 +178,17 @@ const INVESTIGATE: Item[] = [
     ),
   },
   {
+    /* A question mark over rows: the question no page asks, as a query. */
+    to: '/analytics',
+    labelKey: 'nav.analytics',
+    icon: (
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M2 13.5h12M2 10.5h12M2 7.5h5.5" />
+        <path d="M10 4.2a2 2 0 1 1 2.4 1.95c-.4.1-.4.45-.4.85M12 8.6h.01" />
+      </svg>
+    ),
+  },
+  {
     to: '/changes',
     labelKey: 'nav.changes',
     icon: (

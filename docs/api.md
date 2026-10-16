@@ -618,6 +618,51 @@ non-empty of the business user attributes (`enduser.id`, `user.id`,
 user: none of many is a funnel that cannot be read, not one nobody walked
 through. Read from spans, so it reaches back as far as spans are kept.
 
+### `POST /api/v1/analytics/query` — `telemetry:read`
+
+The analytics query language: an SQL-shaped question over the window's
+business transactions (entry spans), answered as a table. The window and
+environment are the URL's (`from`, `to`, `range`, `env`), the scope is the
+caller's — no query text can widen either.
+
+```json
+{ "query": "SELECT transaction, count(*), p95(duration) WHERE attributes['customer.tier'] = 'gold' GROUP BY transaction ORDER BY p95(duration) DESC LIMIT 20" }
+```
+
+```
+SELECT * | item [, item…]   [FROM transactions]
+[WHERE condition]  [GROUP BY field [, field…]]  [ORDER BY item [ASC|DESC]]  [LIMIT 1..1000]
+```
+
+| | |
+|---|---|
+| Text fields | `service`, `transaction` (the normalized name), `env`, `status`, `method`, `user` (the business user attribute), `version`, `instance`, `trace_id`, `timestamp`, `attributes['key']` |
+| Number fields | `duration` (milliseconds), `http_status` |
+| Functions | `count(*)`, `uniq(field)`, and over a number `avg`, `min`, `max`, `sum`, `p50`, `p90`, `p95`, `p99` |
+| Conditions | `=`, `!=` on any field; `<`, `<=`, `>`, `>=` on numbers; `IN (…)`; `LIKE 'GET /orders/*'` (`*` is any run of characters); `AND`, `OR`, `NOT`, parentheses |
+
+With an aggregate in `SELECT`, every plain field there must be in `GROUP BY`.
+`SELECT *` returns `timestamp, service, transaction, duration, status,
+http_status, trace_id`, newest first; an aggregating query without `ORDER BY`
+is ordered by its first aggregate, largest first. 100 rows by default.
+
+```json
+{
+  "range": { "from": "…", "to": "…" },
+  "result": {
+    "columns": [{ "name": "transaction", "kind": "text" }, { "name": "p95(duration)", "kind": "number" }],
+    "rows": [["POST /checkout/{id}", 412.5]],
+    "truncated": false
+  }
+}
+```
+
+`truncated` is true when more rows matched than the `LIMIT`. A query that does
+not parse is a `400` with `code: "invalid_query"` and `pos`, the byte offset
+the message refers to. Every value and attribute key is a bound parameter,
+every field and function an expression the server wrote; a query runs for at
+most 30 seconds.
+
 ### `GET /api/v1/backends` — `telemetry:read`
 
 What the estate calls but does not run: databases, caches, brokers, third-party
