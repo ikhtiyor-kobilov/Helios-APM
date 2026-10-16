@@ -451,6 +451,25 @@ curl -XPOST http://HELIOS-HOST:8080/api/v1/ingest/changes \
 Noma'lum maydon jimgina tashlanmaydi, xato qaytadi: deploy job'i nazoratsiz
 ishlaydi, xato birinchi ishga tushishda ko'rinishi kerak.
 
+### Deploy'dan oldin: error budget darvozasi
+
+Deploy job'idan oldin bitta qadam — servisning error budget'i deploy'ga ruxsat
+beradimi:
+
+```yaml
+deploy-gate:
+  stage: deploy
+  script:
+    - HELIOS_URL=https://HELIOS-HOST HELIOS_TOKEN=$HELIOS_TOKEN
+      scripts/deploy-gate.sh checkout production
+```
+
+Javob `allow`, `warn` yoki `block`. Budget tugagan yoki kritik tezlikda
+yonayotgan bo'lsa — `block` (exit 1). Rollback har doim o'tadi. Shoshilinch
+holatda `HELIOS_GATE_OVERRIDE="sabab"` bilan blokdan o'tiladi, sabab job
+log'ida qoladi. HELIOS javob bermasa darvoza ochiq qoladi
+(`HELIOS_GATE_FAIL_CLOSED=1` buni teskari qiladi).
+
 ## Tez-tez uchraydigan xatolar
 
 | Alomat | Sabab |

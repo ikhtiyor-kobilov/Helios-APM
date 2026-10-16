@@ -301,6 +301,7 @@ GET /api/v1/metrics/red               a rate/error/duration time series
 POST /api/v1/rca                      ranked causes, with the evidence for each
 GET /api/v1/changes                   the deploy and config timeline
 POST /api/v1/ingest/changes           record what a pipeline just did
+GET /api/v1/deploy-gate               may this service ship now? (error budget policy)
 GET /api/v1/stream                    live updates, as server-sent events
 
 GET  /api/v1/alerts                   firing and recent alerts
@@ -482,6 +483,16 @@ cannot absorb, when the budget runs out at it. Opening one draws the burndown:
 budget consumed across the window, with a line at the point it is exhausted.
 That shape is what says whether an incident was survived or is still being paid
 for.
+
+The **deploy gate** makes the budget a policy rather than a chart. A pipeline
+asks `GET /api/v1/deploy-gate?service=checkout&env=production` before it ships
+(`scripts/deploy-gate.sh` is that step, POSIX sh and curl only) and gets
+`allow`, `warn` or `block` with the numbers behind it: a spent budget or a
+critical burn pair blocks, less than a quarter left or a warning pair warns. A
+rollback is always let through — it is how a burning service gets fixed — and
+`HELIOS_GATE_OVERRIDE="<why>"` ships through a block with the reason in the
+job log. If HELIOS cannot be reached the gate opens, so an observability outage
+never becomes a deploy freeze.
 
 Alerting on a budget is **multi-window, multi-burn-rate**: four pairs, each a
 long window that says the burn is real and a short one that says it is still

@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -35,6 +36,9 @@ func (s *Server) sloRoutes(mux *http.ServeMux) {
 	s.route(mux, http.MethodPut, "/api/v1/slos/{id}", auth.PermSLOWrite, s.handleUpdateSLO)
 	s.route(mux, http.MethodDelete, "/api/v1/slos/{id}", auth.PermSLOWrite, s.handleDeleteSLO)
 	s.route(mux, http.MethodGet, "/api/v1/slos/{id}/burndown", auth.PermSLORead, s.handleSLOBurndown)
+	// slo:read rather than a permission of its own: the pipeline key that posts
+	// change events is an editor's, and asking before shipping is reading.
+	s.route(mux, http.MethodGet, "/api/v1/deploy-gate", auth.PermSLORead, s.handleDeployGate)
 }
 
 // --- payloads ----------------------------------------------------------------
@@ -317,6 +321,70 @@ func (s *Server) handleSLOBurndown(w http.ResponseWriter, r *http.Request) error
 
 // sloInScope reads the objective named in the path, or answers 404 — both for
 // one that does not exist and for one about a service the caller may not see.
+// handleDeployGate answers a pipeline's "may I ship this service now?" from
+// the error budgets of its objectives in one environment. The answer is
+// always 200 with a decision in the body: a 4xx would read to a CI job as
+// HELIOS being broken, and the job, not the server, decides what a block
+// costs (fail, or carry on with an override).
+func (s *Server) handleDeployGate(w http.ResponseWriter, r *http.Request) error {
+	q := r.URL.Query()
+	service := strings.TrimSpace(q.Get("service"))
+	if service == "" {
+		return badRequest("service is required")
+	}
+	kind := q.Get("kind")
+	if kind == "" {
+		kind = model.ChangeDeploy
+	}
+	if !model.ValidChangeKind(kind) {
+		return badRequest("kind: %q is not one of %s", kind, strings.Join(model.ChangeKinds(), ", "))
+	}
+	if err := requireServiceInScope(r, service); err != nil {
+		return err
+	}
+	env := q.Get("env")
+
+	objectives, err := s.slos.SLOs(r.Context())
+	if err != nil {
+		return err
+	}
+	covering := make([]slo.Objective, 0, 4)
+	for _, objective := range objectives {
+		// A disabled objective is a promise somebody withdrew; it does not get
+		// to stop a deploy.
+		if objective.Enabled && objective.Service == service && (env == "" || objective.Environment == env) {
+			covering = append(covering, objective)
+		}
+	}
+
+	now := s.now()
+	counts := slo.ReadWindowsMany(r.Context(), s.sli, covering, now, slo.Durations())
+	readings := make([]slo.GateReading, 0, len(covering))
+	for _, objective := range covering {
+		read, ok := counts[objective.ID]
+		if !ok {
+			// Failing closed on a read error would let a flaky ClickHouse stop
+			// every deploy; failing open silently would hide it. Say so.
+			s.logger.Warn("deploy gate could not read a budget", "slo", objective.ID)
+			continue
+		}
+		readings = append(readings, slo.GateReading{Objective: objective, Counts: read})
+	}
+	result := slo.Gate(readings, kind == model.ChangeRollback)
+	if unread := len(covering) - len(readings); unread > 0 {
+		result.Reasons = append(result.Reasons, fmt.Sprintf("%d objective(s) could not be read and were not judged", unread))
+	}
+
+	writeJSON(w, http.StatusOK, struct {
+		Service     string    `json:"service"`
+		Environment string    `json:"environment,omitempty"`
+		Kind        string    `json:"kind"`
+		At          time.Time `json:"at"`
+		slo.GateResult
+	}{service, env, kind, now, result})
+	return nil
+}
+
 func (s *Server) sloInScope(r *http.Request) (slo.Objective, error) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
