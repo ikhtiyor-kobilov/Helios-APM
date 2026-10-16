@@ -473,6 +473,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		SamplingEnabled:       cfg.Collector.SamplingEnabled,
 		Journeys:              journeyStore(journeys),
 		JourneyFunnels:        queries,
+		Analytics:             queries,
 		TransactionThresholds: transactionThresholdStore(transactionRules),
 	})
 	if err != nil {

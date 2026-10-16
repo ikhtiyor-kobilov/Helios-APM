@@ -369,6 +369,8 @@ type Options struct {
 	// funnels from the spans (JourneyFunnels). Both or neither.
 	Journeys       Journeys
 	JourneyFunnels JourneyFunnels
+	// Analytics runs the analytics query language over transactions.
+	Analytics Analytics
 	// TransactionThresholds are the static slow/very slow/stall thresholds
 	// operators set per transaction. Absent, every transaction is graded
 	// against its baseline.
@@ -441,6 +443,7 @@ type Server struct {
 	samplingEnabled       bool
 	journeys              Journeys
 	journeyFunnels        JourneyFunnels
+	analytics             Analytics
 	transactionThresholds TransactionThresholdStore
 
 	audit       auth.AuditSink
@@ -503,6 +506,7 @@ func NewServer(opts Options) (*Server, error) {
 		samplingEnabled:       opts.SamplingEnabled,
 		journeys:              opts.Journeys,
 		journeyFunnels:        opts.JourneyFunnels,
+		analytics:             opts.Analytics,
 		transactionThresholds: opts.TransactionThresholds,
 
 		loginLimiter: newRateLimiter(loginRateLimit, loginRateWindow),
@@ -601,6 +605,7 @@ func (s *Server) routes() http.Handler {
 	s.errorRuleRoutes(mux)
 	s.diagnosticSessionRoutes(mux)
 	s.journeyRoutes(mux)
+	s.analyticsRoutes(mux)
 	s.transactionThresholdRoutes(mux)
 
 	s.registerMethodFallbacks(mux)

@@ -1,0 +1,79 @@
+.an-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+/* The query box reads as code: a monospace face, and room for a query laid
+   out one clause a line, the way the examples are. */
+.an-query {
+  width: 100%;
+  min-height: 7.5rem;
+  resize: vertical;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+}
+
+.an-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.an-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.an-examples .button code {
+  font-size: var(--text-xs);
+}
+
+.an-reference summary {
+  cursor: pointer;
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.an-reference dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--sp-1) var(--sp-3);
+  margin: var(--sp-2) 0 0;
+  font-size: var(--text-sm);
+}
+
+.an-reference dt {
+  color: var(--fg-muted);
+}
+
+.an-reference dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.an-error-text {
+  margin: var(--sp-2) 0 0;
+  padding: var(--sp-3);
+  overflow-x: auto;
+  border-radius: var(--radius-sm);
+  background: var(--bg-hover);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+}
+
+.an-error-text mark {
+  border-radius: 3px;
+  background: var(--error-glow);
+  color: var(--error);
+  outline: 1px solid var(--error);
+}
+
+.an-count {
+  margin: var(--sp-3) 0 0;
+}
