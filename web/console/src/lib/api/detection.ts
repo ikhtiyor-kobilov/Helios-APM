@@ -49,3 +49,36 @@ export function deleteTransactionThresholds(service: string, name: string): Prom
   const query = new URLSearchParams({ service, name })
   return apiDelete<void>(`/transaction-thresholds?${query.toString()}`)
 }
+
+/* --- error detection ------------------------------------------------------- */
+
+/** A failure that is not an error: an HTTP status or class, or an exception
+ *  type. The collector applies it to spans as they arrive — the matching ones
+ *  are stored as not failed, marked with the rule's id — so it works forward
+ *  only; what is already stored keeps its status. */
+export interface ErrorRule {
+  id: number
+  /** Empty applies the rule to every service. */
+  service: string
+  kind: ErrorRuleKind
+  /** `404` or `4xx` for a status; an exception type, `*` for any run of
+   *  characters, for an exception. */
+  match: string
+  note: string
+  created_by?: number
+  created_at: string
+}
+
+export type ErrorRuleKind = 'http_status' | 'exception'
+
+export function getErrorRules(signal?: AbortSignal): Promise<{ rules: ErrorRule[] | null }> {
+  return apiGet('/error-rules', signal ? { signal } : {})
+}
+
+export function createErrorRule(rule: { service: string; kind: ErrorRuleKind; match: string; note?: string }): Promise<ErrorRule> {
+  return apiPost<ErrorRule>('/error-rules', rule)
+}
+
+export function deleteErrorRule(id: number): Promise<void> {
+  return apiDelete<void>(`/error-rules/${id}`)
+}

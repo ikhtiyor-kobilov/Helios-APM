@@ -285,8 +285,14 @@ func FindOrigin(spans []model.TraceSpan, near model.SpanID) (Origin, bool) {
 	return Origin{Span: spans[pick], Chain: chain, Depth: depth(pick)}, true
 }
 
+// isFailed is the request grading's definition (clickhouse requests.go): an
+// error status, or a 5xx no error rule cleared.
 func isFailed(span model.TraceSpan) bool {
-	return span.Status == model.StatusError.String() || span.HTTPStatusCode >= 500
+	if span.Status == model.StatusError.String() {
+		return true
+	}
+	_, cleared := span.Attributes[model.ErrorRuleAttribute]
+	return span.HTTPStatusCode >= 500 && !cleared
 }
 
 // FirstBad finds the first bucket of a volume series that carries the

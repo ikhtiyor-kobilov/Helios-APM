@@ -2,7 +2,7 @@ import { Link, useLocation } from 'react-router'
 import { NameSearch, matchesName, useNameQuery } from '../ui/NameSearch'
 import { Pager, usePage } from '../ui/Pager'
 
-import { getApplications, getTransactionRules } from '../lib/api'
+import { getApplications, getErrorRules, getTransactionRules } from '../lib/api'
 import type { Application } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useAuth } from '../auth/AuthProvider'
@@ -12,6 +12,7 @@ import { EmptyState, ErrorState, PageHeader, Panel, Spinner, StatusDot } from '.
 import { formatPercent, formatRate } from '../lib/format'
 import { TX_LEVEL_HEALTH } from '../transactions/status'
 import { ExcludedTransactions } from '../transactions/ExcludedTransactions'
+import { ErrorRules } from '../transactions/ErrorRules'
 import '../transactions/transactions.css'
 import './routes.css'
 
@@ -60,6 +61,11 @@ export function Applications() {
   const mayReadRules = can('services:read')
   const rules = useResource(
     (signal) => (mayReadRules ? getTransactionRules(signal) : Promise.resolve({ rules: [] })),
+    [mayReadRules],
+  )
+  // Error detection lives beside it: both decide how the estate is judged.
+  const errorRules = useResource(
+    (signal) => (mayReadRules ? getErrorRules(signal) : Promise.resolve({ rules: [] })),
     [mayReadRules],
   )
   const serviceNames = [...new Set([...allApps.flatMap((app) => app.services), ...allUnassigned])].sort()
@@ -139,6 +145,15 @@ export function Applications() {
             rules.reload()
             loaded.reload()
           }}
+        />
+      )}
+
+      {mayReadRules && errorRules.data && (
+        <ErrorRules
+          rules={errorRules.data.rules ?? []}
+          services={serviceNames}
+          mayEdit={can('services:write')}
+          onChange={errorRules.reload}
         />
       )}
     </>

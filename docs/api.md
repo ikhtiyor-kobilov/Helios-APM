@@ -520,6 +520,31 @@ Read from spans rather than from a rollup, because no rollup can keep an
 exception type — there is no bounded set of them. The list therefore reaches
 back as far as spans are kept, which is the same limit the trace list has.
 
+### `GET|POST /api/v1/error-rules` — `services:read` / `services:write`, `DELETE /api/v1/error-rules/{id}` — `services:write`
+
+Error detection: the failures that are not errors. The SDK sets a span's status
+by convention — an HTTP client marks every 404 it receives as an error — and a
+rule says once that a status, a status class or an exception type is expected.
+
+```json
+{ "service": "", "kind": "http_status", "match": "404", "note": "lookups that find no one" }
+```
+
+| Field | Meaning |
+|---|---|
+| `service` | One service's spans. Empty is every service; a caller scoped to some services must name one of theirs. |
+| `kind` | `http_status` or `exception`. |
+| `match` | For `http_status`, a code from 200 to 599 or a class (`4xx`, `5xx`). For `exception`, the `exception.type` of the span's exception events, `*` for any run of characters; every exception the span recorded must match. |
+| `note` | Why, for whoever reads the list next. |
+
+The collector applies the rules as spans arrive, before the tail sampler and
+the pipeline: a matching span is stored with status `unset` and the span
+attribute `helios.error.rule` set to the rule's id, so every rollup, the
+service graph, the sampler and the request grading agree. It reads the rules
+every 30 seconds and keeps the last ones it read while the control plane is
+unreachable. A rule works forward only — spans already stored keep their
+status. Saving the same rule twice returns the first; at most 200 rules.
+
 ### `GET /api/v1/backends` — `telemetry:read`
 
 What the estate calls but does not run: databases, caches, brokers, third-party

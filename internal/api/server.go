@@ -356,6 +356,9 @@ type Options struct {
 	// TransactionRules is transaction detection: what the transaction list
 	// leaves out. Absent, every entry point is listed.
 	TransactionRules TransactionRules
+	// ErrorRules is error detection: which failures are not errors. The
+	// collector applies them; absent, the endpoints are not offered.
+	ErrorRules ErrorRules
 	// TransactionThresholds are the static slow/very slow/stall thresholds
 	// operators set per transaction. Absent, every transaction is graded
 	// against its baseline.
@@ -423,6 +426,7 @@ type Server struct {
 	views                 Views
 	dashboards            Dashboards
 	transactionRules      TransactionRules
+	errorRules            ErrorRules
 	transactionThresholds TransactionThresholdStore
 
 	audit       auth.AuditSink
@@ -480,6 +484,7 @@ func NewServer(opts Options) (*Server, error) {
 		views:                 opts.Views,
 		dashboards:            opts.Dashboards,
 		transactionRules:      opts.TransactionRules,
+		errorRules:            opts.ErrorRules,
 		transactionThresholds: opts.TransactionThresholds,
 
 		loginLimiter: newRateLimiter(loginRateLimit, loginRateWindow),
@@ -575,6 +580,7 @@ func (s *Server) routes() http.Handler {
 	s.viewRoutes(mux)
 	s.dashboardRoutes(mux)
 	s.transactionRuleRoutes(mux)
+	s.errorRuleRoutes(mux)
 	s.transactionThresholdRoutes(mux)
 
 	s.registerMethodFallbacks(mux)
