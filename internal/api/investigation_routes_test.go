@@ -304,4 +304,3 @@ func newServerWithoutInvestigation(t *testing.T) http.Handler {
 	}
 	return srv
 }
-
