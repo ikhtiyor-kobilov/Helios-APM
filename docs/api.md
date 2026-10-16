@@ -1122,6 +1122,28 @@ The deploy and config timeline.
 | `kind` | Comma-separated: `deploy`, `rollback`, `config`, `feature_flag`, `scale`, `infrastructure`, `manual`. |
 | `limit` | At most 1000. |
 
+A deploy carries a `verdict` once the deploy watcher has judged it
+(`HELIOS_DEPLOY_VERDICT_DELAY`, 15m, after it happened):
+
+```json
+"verdict": {
+  "change_id": 12, "service": "checkout", "environment": "production",
+  "verdict": "regressed", "method": "version", "base": "v2.4.0", "target": "v2.4.1",
+  "operations": [
+    { "name": "POST /pay", "verdict": "regressed",
+      "base": { "calls": 1000, "...": "…" }, "target": { "calls": 980, "...": "…" },
+      "reasons": ["p95 900ms, was 200ms"] }
+  ],
+  "judged_at": "2026-10-16T12:15:00Z"
+}
+```
+
+`method` is `version` (the new build against the one it replaced, by
+`service.version`) or `time` (the minutes after the deploy against the half
+hour before, with `base` `before` and `target` `after`, for a service that sends
+no version). `operations` keeps the ten worst. Other kinds of change, and a
+deploy not yet judged, have no `verdict`.
+
 ### `POST /api/v1/ingest/changes` — `ingest:write`
 
 What a pipeline just did. This is the endpoint that makes RCA's change term

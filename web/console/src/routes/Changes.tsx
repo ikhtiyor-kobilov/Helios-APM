@@ -11,6 +11,7 @@ import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/
 import { formatClock, formatRelative } from '../lib/format'
 import { Commits } from '../changes/Commits'
 import { CommitDiff } from '../changes/CommitDiff'
+import { DeployVerdictMark, DeployVerdictReasons } from '../changes/DeployVerdict'
 import './logs.css'
 import './changes.css'
 
@@ -262,13 +263,14 @@ function ChangeRow({
               {change.previous_version ? `${change.previous_version} → ${change.version}` : change.version}
             </span>
           )}
+          {change.verdict && <DeployVerdictMark verdict={change.verdict} />}
           <span className="timeline-ago">{formatRelative(change.occurred_at)}</span>
         </div>
 
         {change.title && <p className="timeline-title">{change.title}</p>}
         {detail && <p className="timeline-detail">{detail}</p>}
 
-        {(change.description || change.commit_sha || hasLinks(change)) && (
+        {(change.description || change.commit_sha || hasLinks(change) || hasReasons(change)) && (
           <>
             <button
               type="button"
@@ -280,6 +282,7 @@ function ChangeRow({
             </button>
             {open && (
               <div className="timeline-extra">
+                {change.verdict && <DeployVerdictReasons verdict={change.verdict} />}
                 {change.description && <p className="timeline-description">{change.description}</p>}
                 {change.commit_sha && (
                   <p className="timeline-detail num">
@@ -359,6 +362,10 @@ function dayHeading(t: (key: string) => string, label: string): string {
     return t(`changes.day.${label}`)
   }
   return label
+}
+
+function hasReasons(change: ChangeEvent): boolean {
+  return (change.verdict?.operations ?? []).some((op) => op.verdict === 'regressed')
 }
 
 function hasLinks(change: ChangeEvent): boolean {

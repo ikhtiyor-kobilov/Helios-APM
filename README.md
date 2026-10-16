@@ -351,6 +351,19 @@ run, not lose the field for a year. Both endpoints need the control-plane
 database; without PostgreSQL they answer 503, because "nothing was deployed"
 and "nobody told us what was deployed" are different claims.
 
+Every deploy is **judged on its own**, `HELIOS_DEPLOY_VERDICT_DELAY` (15m) after
+it ships, whether or not anybody opens its releases page — the deploy that
+needed the question is the one nobody asked it for. The new build is compared
+with the one it replaced, operation by operation, through the same comparison
+as `/services/{name}/releases`; a service that sends no `service.version` is
+compared by time instead (the minutes after the deploy against the half hour
+before), and the verdict says which it was, because that one is weaker. The
+verdict — `regressed`, `improved`, `unchanged` or `insufficient` — rides on the
+event in `/changes` and as a mark on the console's timeline; a regression is
+also sent, as a warning, to the channels named in `HELIOS_DEPLOY_CHANNELS`. A
+deploy is judged once: the minutes after it do not change, and a deploy still
+unjudged six hours later is left alone.
+
 `/stream` is server-sent events, not a socket: everything flows one way, the
 browser reconnects on its own, and `curl -N` reads it during an incident. It
 sends a `hello` frame naming what the server has behind it, a `services` frame

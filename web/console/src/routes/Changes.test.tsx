@@ -153,6 +153,41 @@ describe('the deploy timeline', () => {
     expect(within(events[1]!).getByText('Raise the connection pool to 64')).toBeInTheDocument()
   })
 
+  it('says how a judged deploy went, and why, without being opened first', async () => {
+    const user = userEvent.setup()
+    stubApi({
+      body: {
+        range: { from: '', to: '' },
+        changes: [
+          {
+            ...deploy,
+            verdict: {
+              change_id: 12, service: 'checkout', environment: 'production',
+              verdict: 'regressed', method: 'version', base: 'v2.4.0', target: 'v2.4.1',
+              operations: [
+                { name: 'POST /pay', verdict: 'regressed', reasons: ['p95 900ms, was 200ms'] },
+                { name: 'GET /cart', verdict: 'unchanged' },
+              ],
+              judged_at: earlier.toISOString(),
+            },
+          },
+          configChange,
+        ],
+      },
+    })
+    renderChanges()
+
+    const mark = await screen.findByText('Made it worse')
+    expect(mark.closest('.deploy-verdict')).toHaveClass('deploy-verdict-regressed')
+    // The config change has nothing to judge, so it carries no mark.
+    expect(screen.getAllByText(/Made it worse|No change|Better|Too little traffic/)).toHaveLength(1)
+
+    await user.click(screen.getByRole('button', { name: 'More' }))
+    expect(screen.getByText('POST /pay')).toBeInTheDocument()
+    expect(screen.getByText('p95 900ms, was 200ms')).toBeInTheDocument()
+    expect(screen.queryByText('GET /cart')).not.toBeInTheDocument()
+  })
+
   it('shows what a deploy replaced, and who shipped it', async () => {
     stubApi()
     renderChanges()

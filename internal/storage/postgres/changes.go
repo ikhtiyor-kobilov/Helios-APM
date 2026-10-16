@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/helios-io/helios/internal/model"
 )
@@ -84,7 +85,9 @@ func (s *ChangeStore) Changes(ctx context.Context, f model.ChangeFilter) ([]mode
 		limit = maxChangeLimit
 	}
 
-	sql := fmt.Sprintf("SELECT %s\nFROM change_events%s\nORDER BY occurred_at DESC\nLIMIT %s",
+	// The verdict rides along: the timeline is where "how did that deploy go"
+	// is asked, and a second request per row would be the N+1 it reads as.
+	sql := fmt.Sprintf("SELECT %s, v.body\nFROM change_events\nLEFT JOIN deploy_verdicts v ON v.change_id = change_events.id%s\nORDER BY occurred_at DESC\nLIMIT %s",
 		changeColumns, b.where(), b.next(limit))
 
 	rows, err := s.client.Pool.Query(ctx, sql, b.args...)
@@ -95,13 +98,74 @@ func (s *ChangeStore) Changes(ctx context.Context, f model.ChangeFilter) ([]mode
 
 	events := make([]model.ChangeEvent, 0, 32)
 	for rows.Next() {
-		event, err := scanChange(rows)
+		var verdict []byte
+		event, err := scanChange(withExtra{rows, []any{&verdict}})
 		if err != nil {
 			return nil, err
+		}
+		if len(verdict) > 0 {
+			var v model.DeployVerdict
+			if err := json.Unmarshal(verdict, &v); err != nil {
+				return nil, fmt.Errorf("change event %d verdict: %w", event.ID, err)
+			}
+			event.Verdict = &v
 		}
 		events = append(events, event)
 	}
 	return events, rows.Err()
+}
+
+// withExtra scans a change row followed by more columns, so scanChange stays
+// the one place the change columns are read.
+type withExtra struct {
+	row
+	extra []any
+}
+
+func (w withExtra) Scan(dest ...any) error {
+	return w.row.Scan(append(dest, w.extra...)...)
+}
+
+// PendingDeploys are deploys that happened in [from, to) and have no verdict
+// yet, oldest first so a backlog is worked through in order.
+func (s *ChangeStore) PendingDeploys(ctx context.Context, from, to time.Time, limit int) ([]model.ChangeEvent, error) {
+	sql := fmt.Sprintf(`SELECT %s
+FROM change_events
+WHERE kind = 'deploy' AND occurred_at >= $1 AND occurred_at < $2
+  AND NOT EXISTS (SELECT 1 FROM deploy_verdicts v WHERE v.change_id = change_events.id)
+ORDER BY occurred_at
+LIMIT $3`, changeColumns)
+	rows, err := s.client.Pool.Query(ctx, sql, from.UTC(), to.UTC(), limit)
+	if err != nil {
+		return nil, fmt.Errorf("query pending deploys: %w", err)
+	}
+	defer rows.Close()
+	out := make([]model.ChangeEvent, 0, limit)
+	for rows.Next() {
+		event, err := scanChange(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, event)
+	}
+	return out, rows.Err()
+}
+
+// SaveDeployVerdict keeps a verdict. A second verdict for the same change is
+// ignored rather than an error: two replicas racing past the lock judge the
+// same minutes the same way, and the first one written stands.
+func (s *ChangeStore) SaveDeployVerdict(ctx context.Context, v model.DeployVerdict) error {
+	body, err := json.Marshal(v)
+	if err != nil {
+		return fmt.Errorf("encode verdict: %w", err)
+	}
+	_, err = s.client.Pool.Exec(ctx, `INSERT INTO deploy_verdicts (change_id, verdict, body, judged_at)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (change_id) DO NOTHING`, v.ChangeID, string(v.Verdict), body, v.JudgedAt.UTC())
+	if err != nil {
+		return fmt.Errorf("save deploy verdict: %w", err)
+	}
+	return nil
 }
 
 // Insert records one change and returns it as stored, with the identifier the
