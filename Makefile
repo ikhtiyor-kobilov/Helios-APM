@@ -221,21 +221,6 @@ graph: ## Show the service graph the collector has inferred
 		FROM service_edges_1m WHERE ts > now() - INTERVAL 15 MINUTE \
 		GROUP BY 1, 2, 3 ORDER BY calls DESC FORMAT PrettyCompact"
 
-# A synthetic estate (cmd/helios-estate): 1000 services, 100 applications,
-# 100 databases by default, sent to the local collector under env=estate.
-# Built and run in the Go image the module needs, on the host network so the
-# collector's published port is reachable. ESTATE_ARGS passes flags through:
-#   make estate ESTATE_ARGS="-rate 20 -duration 10m"
-ESTATE_ARGS ?=
-GO_IMAGE ?= golang:1.26-alpine
-
-.PHONY: estate
-estate: ## Send a synthetic 1000-service estate to the local collector (env=estate)
-	docker run --rm --network host -v $(CURDIR):/src -w /src \
-		-v helios-gocache:/root/.cache -v helios-gomod:/go/pkg/mod -e CGO_ENABLED=0 \
-		$(GO_IMAGE) go run ./cmd/helios-estate \
-		-endpoint http://127.0.0.1:$(HELIOS_OTLP_HTTP_HOST_PORT)/v1/traces $(ESTATE_ARGS)
-
 ## -------------------------------------------------------------- console ----
 
 .PHONY: console-deps
@@ -298,7 +283,6 @@ build: ## Build all binaries into bin/ (run `make console` first to embed the UI
 	@mkdir -p bin
 	go build -ldflags "$(LDFLAGS)" -o bin/helios ./cmd/helios
 	go build -ldflags "$(LDFLAGS)" -o bin/helios-collector ./cmd/helios-collector
-	go build -ldflags "$(LDFLAGS)" -o bin/helios-estate ./cmd/helios-estate
 	@ls -1 bin/
 
 .PHONY: test

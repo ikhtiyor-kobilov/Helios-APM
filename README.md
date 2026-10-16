@@ -110,7 +110,6 @@ The Makefile is a set of conveniences on top, not a requirement:
 make up                # docker compose up -d, then wait until every service answers
 make traffic           # what has arrived in ClickHouse in the last five minutes
 make graph             # the service graph inferred from those traces
-make estate            # a synthetic 1000-service, 100-application estate (env=estate)
 make backup            # dump both stores to HELIOS_BACKUP_DIR, outside the tree
 make backup-verify FROM=<dir>   # restore that backup into throwaway databases and diff it
 ```
