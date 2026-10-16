@@ -314,19 +314,3 @@ type Explanation struct {
 	Evidence  []Evidence          `json:"evidence,omitempty"`
 	Summary   string              `json:"summary"`
 }
-
-// SimilarIncident is a past incident that looks like this one, and the
-// features that made it look that way.
-type SimilarIncident struct {
-	IncidentID int64  `json:"incident_id"`
-	Title      string `json:"title"`
-	// Similarity is 0..100 over a hand-written feature vector. There is no
-	// embedding and no learned distance: the features are listed in Matched so
-	// a reader can see exactly what "93" was counting.
-	Similarity float64    `json:"similarity"`
-	Matched    []string   `json:"matched_features"`
-	RootCause  string     `json:"root_cause,omitempty"`
-	Resolution string     `json:"resolution,omitempty"`
-	StartedAt  time.Time  `json:"started_at"`
-	ResolvedAt *time.Time `json:"resolved_at,omitempty"`
-}

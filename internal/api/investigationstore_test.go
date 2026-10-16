@@ -205,6 +205,5 @@ func sampleInvestigation() investigate.Investigation {
 			ID: playbook.DBPoolExhaustion, Title: "Database connection pool exhaustion", Confidence: 1,
 			Diagnostics: []playbook.Step{{Order: 1, Action: "Inspect the active database connections"}},
 		}},
-		Similar: []model.SimilarIncident{{IncidentID: 102, Title: "INC-102", Similarity: 93, RootCause: "connection leak"}},
 	}
 }

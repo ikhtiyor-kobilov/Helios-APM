@@ -268,7 +268,6 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		Hosts:      queries,
 		Changes:    investigateChanges(rcaChanges),
 		Registry:   investigateRegistry(registry),
-		History:    investigateHistory(investigationStore),
 		Logger:     logger,
 	})
 	if err != nil {
@@ -743,13 +742,6 @@ func apiIncidents(store *postgres.IncidentStore) api.Incidents {
 // genuine nil interface rather than as a pointer that panics on first use.
 
 func investigateStore(store *postgres.InvestigationStore) api.Investigations {
-	if store == nil {
-		return nil
-	}
-	return store
-}
-
-func investigateHistory(store *postgres.InvestigationStore) investigate.History {
 	if store == nil {
 		return nil
 	}

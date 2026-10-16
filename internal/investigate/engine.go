@@ -58,11 +58,6 @@ type Registry interface {
 	Registry(ctx context.Context, environment string) ([]model.ServiceRegistryEntry, error)
 }
 
-// History supplies past incidents to compare against. Optional.
-type History interface {
-	IncidentFeatures(ctx context.Context, limit int) ([]causal.IncidentFeatures, error)
-}
-
 // Options configures an Engine.
 type Options struct {
 	Telemetry Telemetry
@@ -73,7 +68,6 @@ type Options struct {
 	// Hosts is optional; see HostStore.
 	Hosts    HostStore
 	Registry Registry
-	History  History
 	Logger   *slog.Logger
 	// Weights overrides the scoring weights. The zero value uses the design's,
 	// and whichever is in force is served with every result.
@@ -89,7 +83,6 @@ type Engine struct {
 	statements StatementStore
 	hosts      HostStore
 	registry   Registry
-	history    History
 	logger     *slog.Logger
 	weights    causal.Weights
 	now        func() time.Time
@@ -166,7 +159,6 @@ func New(opts Options) (*Engine, error) {
 		statements: opts.Statements,
 		hosts:      opts.Hosts,
 		registry:   opts.Registry,
-		history:    opts.History,
 		logger:     opts.Logger,
 		weights:    weights,
 		now:        func() time.Time { return opts.Now().UTC() },
@@ -180,15 +172,9 @@ type Request struct {
 	Environment string
 	// Service and Services narrow the window. Both empty investigates the
 	// whole estate, which is what the incident centre's overview wants.
-	Service  string
-	Services []string
-	Source   string
-	// Title, RootCause and Resolution come from the incident row and are used
-	// for the similarity features. They are passed in rather than read here so
-	// the engine does not need the incident store.
-	Title      string
-	RootCause  string
-	Resolution string
+	Service    string
+	Services   []string
+	Source     string
 	StartedAt  time.Time
 	ResolvedAt *time.Time
 
@@ -364,7 +350,6 @@ func (e *Engine) Investigate(ctx context.Context, req Request) (Investigation, e
 	result.Playbooks = playbook.Match(signals)
 	result.Explanation = e.explain(ctx, req, result)
 	result.TraceSamples = traceSamples(result.Issues, events)
-	result.Similar = e.similar(ctx, req, result)
 	result.Predictions = e.predictions(ctx, req, affected)
 
 	return result, nil
@@ -1034,19 +1019,6 @@ func traceSamples(issues []model.Issue, events []model.SignalEvent) []string {
 		}
 	}
 	return out
-}
-
-func (e *Engine) similar(ctx context.Context, req Request, result Investigation) []model.SimilarIncident {
-	if e.history == nil {
-		return nil
-	}
-	past, err := e.history.IncidentFeatures(ctx, 200)
-	if err != nil {
-		e.logger.Warn("investigate: incident history unavailable", "error", err)
-		return nil
-	}
-	current := result.Features(req.Title, req.RootCause, req.Resolution, req.StartedAt, req.ResolvedAt)
-	return causal.MostSimilar(current, past, causal.DefaultSimilarityWeights(), 3)
 }
 
 // predictions extrapolates the error rate of each affected service towards

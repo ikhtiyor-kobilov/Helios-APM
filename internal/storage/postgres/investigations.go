@@ -9,7 +9,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/helios-io/helios/internal/causal"
 	"github.com/helios-io/helios/internal/investigate"
 	"github.com/helios-io/helios/internal/model"
 )
@@ -96,62 +95,6 @@ func (s *InvestigationStore) LatestInvestigation(ctx context.Context, incidentID
 		return investigate.Investigation{}, fmt.Errorf("%w: no investigation for incident %d", model.ErrNotFound, incidentID)
 	}
 	return inv, err
-}
-
-// IncidentFeatures reads the past investigations similarity compares against.
-//
-// It reads the stored documents rather than recomputing: an incident from
-// three months ago cannot be re-investigated at all, because the spans it was
-// computed from aged out weeks earlier. This is the only copy that still
-// exists, which is the whole reason the document is stored.
-func (s *InvestigationStore) IncidentFeatures(ctx context.Context, limit int) ([]causal.IncidentFeatures, error) {
-	if limit <= 0 || limit > 500 {
-		limit = 200
-	}
-
-	// One row per incident: its most recent investigation, joined to the
-	// incident's own writing, which is the half a human contributed and the
-	// half worth showing when a match is found.
-	rows, err := s.client.Pool.Query(ctx, `
-		SELECT DISTINCT ON (i.incident_id)
-			i.incident_id, i.document, inc.title, inc.root_cause, inc.lessons,
-			inc.started_at, inc.resolved_at
-		FROM investigations i
-		JOIN incidents inc ON inc.id = i.incident_id
-		ORDER BY i.incident_id, i.computed_at DESC
-		LIMIT $1`, limit)
-	if err != nil {
-		return nil, fmt.Errorf("query incident features: %w", err)
-	}
-	defer rows.Close()
-
-	out := make([]causal.IncidentFeatures, 0, limit)
-	for rows.Next() {
-		var (
-			incidentID                int64
-			document                  []byte
-			title, rootCause, lessons string
-			startedAt                 time.Time
-			resolvedAt                *time.Time
-		)
-		if err := rows.Scan(&incidentID, &document, &title, &rootCause, &lessons, &startedAt, &resolvedAt); err != nil {
-			return nil, fmt.Errorf("scan incident features: %w", err)
-		}
-
-		var stored investigate.Investigation
-		if err := json.Unmarshal(document, &stored); err != nil {
-			// A document this build cannot read is a document from a build
-			// that wrote it differently. Skipping it loses one comparison;
-			// failing here would lose the whole feature.
-			continue
-		}
-		stored.IncidentID = incidentID
-		out = append(out, stored.Features(title, rootCause, lessons, startedAt.UTC(), resolvedAt))
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate incident features: %w", err)
-	}
-	return out, nil
 }
 
 // IncidentsByReference answers the cross-incident questions from the links
