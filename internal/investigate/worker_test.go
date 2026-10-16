@@ -244,3 +244,56 @@ func TestLatestInvestigationIsNotFoundBeforeOneExists(t *testing.T) {
 		t.Fatalf("error = %v, want a not-found", err)
 	}
 }
+
+// An incident that has been open for a day changes slowly, and re-reading a
+// day of telemetry for it every five minutes was what kept ClickHouse busy
+// on an instance nobody was looking at. Its investigation goes stale in
+// proportion to its age.
+func TestWorkerRevisitsAnOldIncidentLessOften(t *testing.T) {
+	now := origin.Add(24 * time.Hour)
+	old := openIncident(1) // started at origin: a day ago
+	store := newFakeInvestigationStore()
+	store.latest[1] = Investigation{IncidentID: 1, ComputedAt: now.Add(-30 * time.Minute)}
+	incidents := &fakeIncidents{incidents: []incident.Incident{old}}
+	worker := newWorker(t, store, incidents, func(o *WorkerOptions) { o.Now = func() time.Time { return now } })
+
+	if err := worker.Tick(context.Background()); err != nil {
+		t.Fatalf("Tick: %v", err)
+	}
+	if len(store.saved) != 0 {
+		t.Fatalf("a day-old incident investigated half an hour ago was redone")
+	}
+
+	store.latest[1] = Investigation{IncidentID: 1, ComputedAt: now.Add(-3 * time.Hour)}
+	if err := worker.Tick(context.Background()); err != nil {
+		t.Fatalf("Tick: %v", err)
+	}
+	if len(store.saved) != 1 {
+		t.Fatalf("a day-old incident last investigated three hours ago was not redone")
+	}
+}
+
+// Fifty incidents going stale together were fifty investigations in one
+// tick — a burst every five minutes. A tick does a bounded share, and the
+// rest follow on the next ones.
+func TestWorkerBoundsTheWorkOfOneTick(t *testing.T) {
+	store := newFakeInvestigationStore()
+	var open []incident.Incident
+	for id := int64(1); id <= 25; id++ {
+		open = append(open, openIncident(id))
+	}
+	worker := newWorker(t, store, &fakeIncidents{incidents: open})
+
+	if err := worker.Tick(context.Background()); err != nil {
+		t.Fatalf("Tick: %v", err)
+	}
+	if len(store.saved) != maxInvestigationsPerTick {
+		t.Fatalf("one tick investigated %d incidents, want %d", len(store.saved), maxInvestigationsPerTick)
+	}
+	if err := worker.Tick(context.Background()); err != nil {
+		t.Fatalf("Tick: %v", err)
+	}
+	if len(store.saved) != 2*maxInvestigationsPerTick {
+		t.Fatalf("the second tick did not pick up where the first stopped: %d", len(store.saved))
+	}
+}
