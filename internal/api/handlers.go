@@ -140,6 +140,9 @@ func (s *Server) handleTopology(w http.ResponseWriter, r *http.Request) error {
 	}
 	if view.name != "" {
 		topo = applicationMap(topo, view)
+		if err := s.labelDatabases(r.Context(), &topo, window, q.Get("env"), view.members); err != nil {
+			return err
+		}
 	}
 	if topo.Nodes == nil {
 		topo.Nodes = []model.TopologyNode{}

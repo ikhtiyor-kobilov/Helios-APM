@@ -26,6 +26,9 @@ type fakeStore struct {
 	requests          []model.RequestSample
 	serviceFilter     model.ServiceFilter
 	topologyFilter    model.TopologyFilter
+
+	databaseNames       map[string][]string
+	databaseNamesFilter model.DatabaseNamesFilter
 	traceFilter       model.TraceFilter
 	redFilter         model.REDFilter
 	edgeFilter        model.EdgeREDFilter
@@ -83,6 +86,13 @@ func (f *fakeStore) Services(_ context.Context, filter model.ServiceFilter) ([]m
 func (f *fakeStore) Service(_ context.Context, name string, filter model.ServiceFilter) (model.ServiceDetail, error) {
 	f.requestedName, f.serviceFilter = name, filter
 	return f.detail, f.err
+}
+
+// DatabaseNames makes the fake a databaseNamer, the optional reader of the
+// names an application's map labels its databases with.
+func (f *fakeStore) DatabaseNames(_ context.Context, filter model.DatabaseNamesFilter) (map[string][]string, error) {
+	f.databaseNamesFilter = filter
+	return f.databaseNames, nil
 }
 
 func (f *fakeStore) Topology(_ context.Context, filter model.TopologyFilter) (model.Topology, error) {

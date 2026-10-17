@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/helios-io/helios/internal/model"
@@ -99,4 +100,32 @@ func applicationMap(topo model.Topology, view appView) model.Topology {
 		node.Boundary = !inside
 	}
 	return topo
+}
+
+// databaseNamer is what a store offers when it can say which databases an
+// application calls. Optional, so a store without it still draws the map —
+// the nodes keep their engine's name.
+type databaseNamer interface {
+	DatabaseNames(ctx context.Context, f model.DatabaseNamesFilter) (map[string][]string, error)
+}
+
+// labelDatabases puts the application's database names on its map's
+// infrastructure nodes. Names are labels only: the node's Name, which
+// investigations and issue fingerprints join on, is left as it is.
+func (s *Server) labelDatabases(ctx context.Context, topo *model.Topology, window model.TimeRange, env string, members []string) error {
+	namer, ok := s.store.(databaseNamer)
+	if !ok {
+		return nil
+	}
+	names, err := namer.DatabaseNames(ctx, model.DatabaseNamesFilter{Range: window, Environment: env, Services: members})
+	if err != nil {
+		return err
+	}
+	for i := range topo.Nodes {
+		node := &topo.Nodes[i]
+		if node.Kind == model.NodeInfrastructure {
+			node.Databases = names[node.Name]
+		}
+	}
+	return nil
 }
