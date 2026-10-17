@@ -17,6 +17,9 @@ export const uz: Catalog = {
   'nav.note':
     'Ildiz sabab tahlili har bir xizmat sahifasida. Tez sozlash ingest kalitini beradi va birinchi span kelgan-kelmaganini aytadi.',
 
+  'shell.app': 'Ilova',
+  'shell.app.none': 'Tanlanmagan',
+  'shell.app.unassigned': 'Biriktirilmagan',
   'shell.environment': 'Muhit',
   'shell.environment.all': 'Barchasi',
   'shell.window': 'Oyna',

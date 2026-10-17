@@ -20,7 +20,8 @@ import {
 import type { RangePreset, RefreshOption } from '../lib/timeRange'
 
 /*
- * The window, the environment and the refresh rate live in the URL.
+ * The window, the environment, the selected application and the refresh rate
+ * live in the URL.
  *
  * That is not a routing nicety: the first thing anyone does with a screen that
  * shows a problem is paste its address into a channel, and a console whose
@@ -30,12 +31,16 @@ import type { RangePreset, RefreshOption } from '../lib/timeRange'
 interface QueryContextValue {
   range: RangePreset
   env: string
+  /** The selected application (?app=), or empty for the whole estate. Every
+   *  list a page fetches through useWindowResolver narrows to it. */
+  app: string
   refresh: RefreshOption
   setRangeId: (id: string) => void
   /** Fixes the window to two instants: a custom range picked in the top bar,
    *  or a stretch dragged across on any chart. Every page follows it. */
   setAbsolute: (from: string, to: string) => void
   setEnv: (env: string) => void
+  setApp: (app: string) => void
   setRefreshId: (id: string) => void
 
   /** The service rollup, loaded once for the whole shell: the overview table,
@@ -88,6 +93,7 @@ export function QueryProvider({ children }: { children: ReactNode }) {
     return { ...preset, label: t(`range.${preset.id}`) }
   }, [rangeParam, fromParam, toParam, t])
   const env = params.get('env') ?? ''
+  const app = params.get('app') ?? ''
   const refresh = refreshById(params.get('refresh') ?? DEFAULT_REFRESH_ID)
 
   const setParam = useCallback(
@@ -144,6 +150,7 @@ export function QueryProvider({ children }: { children: ReactNode }) {
     () => ({
       range,
       env,
+      app,
       refresh,
       setRangeId: (id) =>
         setParams(
@@ -167,6 +174,7 @@ export function QueryProvider({ children }: { children: ReactNode }) {
           return next
         }),
       setEnv: (next) => setParam('env', next),
+      setApp: (next) => setParam('app', next),
       setRefreshId: (id) => setParam('refresh', id),
       services,
       environments,
@@ -174,7 +182,7 @@ export function QueryProvider({ children }: { children: ReactNode }) {
       live,
       liveChanges,
     }),
-    [range, env, refresh, setParam, setParams, services, environments, health, live, liveChanges],
+    [range, env, app, refresh, setParam, setParams, services, environments, health, live, liveChanges],
   )
 
   return <QueryContext.Provider value={value}>{children}</QueryContext.Provider>
@@ -192,9 +200,12 @@ export function useQueryState(): QueryContextValue {
  * so a window captured at render time would keep asking about the same
  * minutes while the clock moved on. Resolving inside the request is what makes
  * "last 15 minutes" mean the last fifteen minutes at each refresh. */
-export function useWindowResolver(): () => { from: string; to: string; env?: string } {
-  const { range, env } = useQueryState()
-  return useCallback(() => ({ ...resolveRange(range), ...(env ? { env } : {}) }), [range, env])
+export function useWindowResolver(): () => { from: string; to: string; env?: string; app?: string } {
+  const { range, env, app } = useQueryState()
+  return useCallback(
+    () => ({ ...resolveRange(range), ...(env ? { env } : {}), ...(app ? { app } : {}) }),
+    [range, env, app],
+  )
 }
 
 /** The query state when there is one: a chart drawn outside the shell (a test,
