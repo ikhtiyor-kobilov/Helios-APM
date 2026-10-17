@@ -19,7 +19,7 @@ export OTEL_EXPORTER_OTLP_ENDPOINT="http://HELIOS-HOST:4318"
 export OTEL_EXPORTER_OTLP_PROTOCOL="http/protobuf"
 export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer <kalit>"
 export OTEL_SERVICE_NAME="checkout"
-export OTEL_RESOURCE_ATTRIBUTES="deployment.environment=production,service.version=v2.4.1"
+export OTEL_RESOURCE_ATTRIBUTES="service.namespace=shop,deployment.environment=production,service.version=v2.4.1"
 ```
 
 Ruby eksporteri `OTEL_EXPORTER_OTLP_ENDPOINT` ga yo'lni o'zi qo'shadi

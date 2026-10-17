@@ -42,7 +42,7 @@ services:
     environment:
       DATABASE_URL: postgres://db/orders
       OTEL_SERVICE_NAME: checkout
-      OTEL_RESOURCE_ATTRIBUTES: deployment.environment=production,service.version=${APP_VERSION:-dev}
+      OTEL_RESOURCE_ATTRIBUTES: service.namespace=shop,deployment.environment=production,service.version=${APP_VERSION:-dev}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
       OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
     networks: [default, helios]
@@ -336,16 +336,22 @@ kalit repozitoriyga tushmaydi.
 
 ## 3-qadam. Servisni nomlang
 
-Konsolda ko'rinadigan hamma narsa — xarita, SLO, qoidalar, RCA — shu ikki
-atributga bog'lanadi:
+Konsolda ko'rinadigan hamma narsa — xarita, SLO, qoidalar, RCA — shu
+atributlarga bog'lanadi:
 
 ```bash
 export OTEL_SERVICE_NAME="checkout"
-export OTEL_RESOURCE_ATTRIBUTES="deployment.environment=production,service.version=v2.4.1"
+export OTEL_RESOURCE_ATTRIBUTES="service.namespace=shop,deployment.environment=production,service.version=v2.4.1"
 ```
 
 - `service.name` — majburiy. Bu nom bo'yicha servis reyestrda o'zi paydo
   bo'ladi, birinchi flush'dayoq.
+- `service.namespace` — servis qaysi **ilovaga** (application) tegishli. Konsol
+  ilova tanlashdan boshlanadi: xarita, servislar, trace'lar, loglar va alertlar
+  tanlangan ilova doirasida ko'rinadi. Bu atributsiz servis hech qaysi ilovaga
+  tushmaydi — "Biriktirilmagan" ro'yxatida qoladi va uning xaritasi alohida
+  chizilmaydi. Bitta mahsulotning hamma servisiga bir xil qiymat bering
+  (`shop`), konsolda keyin qo'lda ham o'zgartirsa bo'ladi.
 - `deployment.environment` — yozilmasa `production` deb hisoblanadi.
 - `service.version` — ixtiyoriy, lekin **change intelligence** shu bilan
   ishlaydi: regressiya qaysi reliz bilan kelganini u ko'rsatadi.
@@ -362,12 +368,22 @@ estate'dagi har bir PostgreSQL bitta `postgresql` degan tugunga yopishadi:
 bitta doira, bitta latency, aslida bir-biriga aloqasi yo'q bazalar uchun.
 
 ```bash
-# Java agent, .NET, Node — hammasida bitta o'zgaruvchi:
+# Java agent'da bitta o'zgaruvchi:
 export OTEL_INSTRUMENTATION_COMMON_PEER_SERVICE_MAPPING="10.0.3.11=orders-db,redis-prod.internal=cart-cache"
 ```
 
 Mapping kalitlari — `net.peer.name` qiymatlari (host yoki IP). SDK mapping'ni
 qo'llab-quvvatlamasa, span'ga `peer.service` atributini o'zingiz qo'ying.
+
+Node'da bu o'zgaruvchi ishlamaydi (2026-10-17, `@opentelemetry/auto-instrumentations-node`
+0.81.2 bilan tekshirildi: span'larda `peer.service` paydo bo'lmadi). Node'da
+`instrumentation-pg` / `instrumentation-redis` `requestHook` orqali span'ga
+`peer.service` qo'yiladi — [node.md](node.md).
+
+Ilova tanlangan xaritada `peer.service` siz baza ham o'qiladigan nom oladi:
+`postgresql · orders` (ilova chaqirgan `db.name` lar). Lekin bir ilova bitta
+motorning bir nechta bazasiga ulansa, ular baribir bitta tugun bo'ladi —
+ajratish yo'li faqat `peer.service`.
 
 ## 4-qadam. Tekshiring
 

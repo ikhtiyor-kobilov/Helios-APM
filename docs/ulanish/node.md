@@ -19,7 +19,7 @@ export OTEL_EXPORTER_OTLP_ENDPOINT="http://HELIOS-HOST:4318"
 export OTEL_EXPORTER_OTLP_PROTOCOL="http/protobuf"
 export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer <kalit>"
 export OTEL_SERVICE_NAME="checkout"
-export OTEL_RESOURCE_ATTRIBUTES="deployment.environment=production,service.version=v2.4.1"
+export OTEL_RESOURCE_ATTRIBUTES="service.namespace=shop,deployment.environment=production,service.version=v2.4.1"
 ```
 
 ## 3. Ishga tushirish
@@ -84,6 +84,36 @@ await tracer.startActiveSpan('to\'lovni hisoblash', async (span) => {
 
 `span.end()` `finally` da: chaqirilmagan span eksport qilinmaydi va trace
 tugamagan bo'lib qoladi.
+
+## 8. Bazaga nom berish (`peer.service`)
+
+Java agent'dagi `OTEL_INSTRUMENTATION_COMMON_PEER_SERVICE_MAPPING` Node'da
+**ishlamaydi** — 2026-10-17 da `@opentelemetry/auto-instrumentations-node`
+0.81.2 bilan tekshirildi. Bazaning xaritadagi nomini instrumentatsiya hook'i
+bilan qo'yasiz. Buning uchun `register` o'rniga o'zingizning kichik faylingiz
+yuklanadi:
+
+```js
+// otel.js — ishga tushirish: node --require ./otel.js server.js
+const { NodeSDK } = require('@opentelemetry/sdk-node')
+const { getNodeAutoInstrumentations } = require('@opentelemetry/auto-instrumentations-node')
+
+new NodeSDK({
+  // Manzil, servis nomi va resurs atributlari avvalgidek OTEL_* env'dan o'qiladi.
+  instrumentations: [
+    getNodeAutoInstrumentations({
+      '@opentelemetry/instrumentation-pg': {
+        requestHook: (span) => span.setAttribute('peer.service', 'orders-db'),
+      },
+      '@opentelemetry/instrumentation-redis': {
+        responseHook: (span) => span.setAttribute('peer.service', 'cart-cache'),
+      },
+    }),
+  ],
+}).start()
+```
+
+Shundan keyin xaritada `postgresql` emas, `orders-db` tuguni chiqadi.
 
 ## Tuzoqlar
 
