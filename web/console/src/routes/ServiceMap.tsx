@@ -5,7 +5,7 @@ import { getApplications, getTopology, getTransactions } from '../lib/api'
 import { UNASSIGNED_APP } from '../lib/app'
 import type { Topology, TopologyEdge } from '../lib/api'
 import { useResource } from '../hooks/useResource'
-import { useQueryState, useWindowResolver } from '../state/query'
+import { useAppWindowResolver, useQueryState, useWindowResolver } from '../state/query'
 import { applyFilters } from '../map/filters'
 import { useOverlays } from '../map/useOverlays'
 import { useTierNodes } from '../map/useTierNodes'
@@ -52,6 +52,7 @@ import './map.css'
 export function ServiceMap() {
   const { t, tn } = useI18n()
   const resolveWindow = useWindowResolver()
+  const resolveAppWindow = useAppWindowResolver()
   const { range, env, app, refresh } = useQueryState()
   const [params, setParams] = useSearchParams()
   const { search } = useLocation()
@@ -86,7 +87,7 @@ export function ServiceMap() {
   // page from opening without one): its services, what they call, and the
   // other applications' services at its edge.
   const topology = useResource<Topology>(
-    (signal) => getTopology(resolveWindow(), signal),
+    (signal) => getTopology(resolveAppWindow(), signal),
     [range.id, env, app],
     refresh.ms,
   )
@@ -118,7 +119,7 @@ export function ServiceMap() {
   const { byService: overlays } = useOverlays(refresh.ms)
   const tiers = useTierNodes(refresh.ms)
   const txs = useResource(
-    (signal) => getTransactions({ ...resolveWindow(), limit: 500 }, signal),
+    (signal) => getTransactions({ ...resolveAppWindow(), limit: 500 }, signal),
     [range.id, env, app],
     refresh.ms,
   )

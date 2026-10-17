@@ -423,8 +423,8 @@ export interface Burndown {
   points: BurndownPoint[]
 }
 
-export function getSLOs(signal?: AbortSignal): Promise<{ slos: SLO[] | null }> {
-  return apiGet<{ slos: SLO[] | null }>('/slos', signal ? { signal } : {})
+export function getSLOs(signal?: AbortSignal, app?: string): Promise<{ slos: SLO[] | null }> {
+  return apiGet<{ slos: SLO[] | null }>('/slos', { ...(app ? { params: { app } } : {}), ...(signal ? { signal } : {}) })
 }
 
 export type SLOInput = Omit<SLO, 'id' | 'budget'>

@@ -14,6 +14,7 @@ import {
 import type { Burndown, SLO, SLOBudget, SLOInput, SLOKind, SLOSubject } from '../lib/api'
 import { useAuth } from '../auth/AuthProvider'
 import { useResource } from '../hooks/useResource'
+import { useOptionalQueryState } from '../state/query'
 import { useI18n, useT } from '../i18n/I18nProvider'
 import { TimeSeriesChart } from '../charts/TimeSeriesChart'
 import { EmptyState, ErrorState, PageHeader, Panel, Spinner } from '../ui/primitives'
@@ -88,7 +89,9 @@ export function SLOs() {
     )
   }, [setParams])
 
-  const slos = useResource((signal) => getSLOs(signal), [], 60_000)
+  // Optional: the page is also drawn outside the shell, where nothing is selected.
+  const app = useOptionalQueryState()?.app ?? ''
+  const slos = useResource((signal) => getSLOs(signal, app), [app], 60_000)
 
   const rows = useMemo(() => {
     const list = [...(slos.data?.slos ?? [])]

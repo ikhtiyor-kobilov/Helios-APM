@@ -5,7 +5,7 @@ import { getMetricNames, getMetricSeries, queryMetric } from '../lib/api'
 import type { MetricResult, MetricSeriesInfo } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useT } from '../i18n/I18nProvider'
-import { useQueryState, useWindowResolver } from '../state/query'
+import { useAppWindowResolver, useQueryState } from '../state/query'
 import { TimeSeriesChart } from '../charts/TimeSeriesChart'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { SelectField } from '../ui/Field'
@@ -47,8 +47,8 @@ const QUANTILES = ['0.5', '0.9', '0.95', '0.99']
 
 export function Metrics() {
   const t = useT()
-  const resolveWindow = useWindowResolver()
-  const { range, env, refresh } = useQueryState()
+  const resolveWindow = useAppWindowResolver()
+  const { range, env, app, refresh } = useQueryState()
   const [params, setParams] = useSearchParams()
   const [search, setSearch] = useState('')
 
@@ -76,13 +76,16 @@ export function Metrics() {
   }
 
   const names = useResource<{ names: string[] | null }>(
-    (signal) => getMetricNames({ ...(search ? { q: search } : {}), limit: 300 }, signal),
-    [search],
+    // The pickers narrow with the chart: a name only another application
+    // reports would draw an empty chart here.
+    (signal) => getMetricNames({ ...(search ? { q: search } : {}), ...(app ? { app } : {}), limit: 300 }, signal),
+    [search, app],
   )
 
   const series = useResource<{ series: MetricSeriesInfo[] | null }>(
-    (signal) => (name ? getMetricSeries({ name, limit: 300 }, signal) : Promise.resolve({ series: [] })),
-    [name],
+    (signal) =>
+      name ? getMetricSeries({ name, ...(app ? { app } : {}), limit: 300 }, signal) : Promise.resolve({ series: [] }),
+    [name, app],
   )
 
   const chart = useResource<MetricResult | null>(
@@ -100,7 +103,7 @@ export function Metrics() {
             signal,
           )
         : Promise.resolve(null),
-    [name, service, agg, groupBy, quantile, range.id, env],
+    [name, service, agg, groupBy, quantile, range.id, env, app],
     refresh.ms,
   )
 

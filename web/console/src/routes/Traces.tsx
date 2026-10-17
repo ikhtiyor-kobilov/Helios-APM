@@ -4,7 +4,7 @@ import { useLocation, useSearchParams } from 'react-router'
 import { getTraces } from '../lib/api'
 import type { TracesResponse, TraceSummary } from '../lib/api'
 import { useResource } from '../hooks/useResource'
-import { useQueryState, useWindowResolver } from '../state/query'
+import { useAppWindowResolver, useQueryState } from '../state/query'
 import { DataTable } from '../ui/DataTable'
 import { SelectField } from '../ui/Field'
 import type { Column } from '../ui/DataTable'
@@ -25,8 +25,8 @@ const LIMITS = [50, 100, 200, 500]
 
 export function Traces() {
   const t = useT()
-  const resolveWindow = useWindowResolver()
-  const { range, env, refresh, services } = useQueryState()
+  const resolveWindow = useAppWindowResolver()
+  const { range, env, app, refresh, services } = useQueryState()
   const [params, setParams] = useSearchParams()
   const { search } = useLocation()
 
@@ -45,7 +45,7 @@ export function Traces() {
         },
         signal,
       ),
-    [range.id, env, service, status, limit],
+    [range.id, env, app, service, status, limit],
     refresh.ms,
   )
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { UNASSIGNED_APP, appTarget, withoutApp } from './app'
+import { UNASSIGNED_APP, appTarget, isStaleApp, serviceMapTarget, withoutApp } from './app'
 
 describe('appTarget', () => {
   it('opens an application on its overview and keeps the rest of the question', () => {
@@ -32,5 +32,42 @@ describe('withoutApp', () => {
 
   it('answers an empty search when nothing else is left', () => {
     expect(withoutApp('?app=x')).toBe('')
+  })
+})
+
+describe('serviceMapTarget', () => {
+  it("opens a service on its own application's map, whatever was selected", () => {
+    expect(serviceMapTarget('checkout', 'shop', '?app=other&range=1h')).toEqual({
+      pathname: '/map',
+      search: '?app=shop&range=1h&service=checkout',
+    })
+  })
+
+  it('drops a selection it cannot vouch for while the owner is unknown', () => {
+    expect(serviceMapTarget('checkout', null, '?app=other&range=1h')).toEqual({
+      pathname: '/map',
+      search: '?range=1h&service=checkout',
+    })
+  })
+})
+
+describe('isStaleApp', () => {
+  const known = { applications: [{ name: 'shop' }], unassigned: ['batch'] }
+
+  it('keeps an application that exists', () => {
+    expect(isStaleApp('shop', known)).toBe(false)
+  })
+
+  it('drops one nobody reports any more — a retired app, another environment, an old link', () => {
+    expect(isStaleApp('gone', known)).toBe(true)
+  })
+
+  it('keeps the unassigned services while there are any', () => {
+    expect(isStaleApp(UNASSIGNED_APP, known)).toBe(false)
+    expect(isStaleApp(UNASSIGNED_APP, { applications: [], unassigned: [] })).toBe(true)
+  })
+
+  it('has nothing to drop without a selection', () => {
+    expect(isStaleApp('', known)).toBe(false)
   })
 })

@@ -7,7 +7,8 @@ import type { ChangeEvent, ChangesResponse } from '../lib/api'
 import { ApiError } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useI18n, useT } from '../i18n/I18nProvider'
-import { useQueryState, useWindowResolver } from '../state/query'
+import { useAppWindowResolver, useQueryState } from '../state/query'
+import { useAppMembers } from '../hooks/useAppMembers'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { formatClock, formatRelative } from '../lib/format'
 import { DeployVerdictMark, DeployVerdictReasons } from '../changes/DeployVerdict'
@@ -36,8 +37,8 @@ export function Changes() {
   const { t, tn } = useI18n()
   const { search } = useLocation()
   const [params, setParams] = useSearchParams()
-  const resolveWindow = useWindowResolver()
-  const { range, env, refresh, liveChanges, live } = useQueryState()
+  const resolveWindow = useAppWindowResolver()
+  const { range, env, app, refresh, liveChanges, live } = useQueryState()
 
   const service = params.get('service') ?? ''
   const kind = params.get('kind') ?? ''
@@ -45,18 +46,22 @@ export function Changes() {
   const timeline = useResource<ChangesResponse>(
     (signal) =>
       getChanges({ ...resolveWindow(), ...(service ? { service } : {}), ...(kind ? { kind } : {}) }, signal),
-    [range.id, env, service, kind],
+    [range.id, env, app, service, kind],
     live.connected ? 0 : refresh.ms,
   )
 
   // What the window returned, plus what has landed since, without duplicates.
   // A change delivered on the stream is inside the window by definition: it
   // happened now, and every window here ends now.
+  const { members } = useAppMembers()
   const changes = useMemo(() => {
     const byId = new Map<number, ChangeEvent>()
     for (const change of timeline.data?.changes ?? []) byId.set(change.id, change)
     for (const change of liveChanges) {
       if (service && change.service !== service) continue
+      // The stream is the estate's; inside an application only its own and
+      // the service-less changes join the timeline, as the server returns.
+      if (app && change.service && !(members ?? []).includes(change.service)) continue
       if (kind && !kind.split(',').includes(change.kind)) continue
       if (env && change.environment !== env) continue
       byId.set(change.id, change)
@@ -64,7 +69,7 @@ export function Changes() {
     return [...byId.values()].sort(
       (a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at) || b.id - a.id,
     )
-  }, [timeline.data, liveChanges, service, kind, env])
+  }, [timeline.data, liveChanges, service, kind, env, app, members])
 
   const days = useMemo(() => groupByDay(changes), [changes])
 

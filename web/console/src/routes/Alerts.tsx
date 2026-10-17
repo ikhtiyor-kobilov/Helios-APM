@@ -15,6 +15,7 @@ import {
 import type { Alert, RCAResult, Severity, Silence } from '../lib/api'
 import { useAuth } from '../auth/AuthProvider'
 import { useResource } from '../hooks/useResource'
+import { useOptionalQueryState } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { Select } from '../ui/Select'
@@ -57,9 +58,11 @@ export function Alerts() {
   const [includeResolved, setIncludeResolved] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // Optional: the page is also drawn outside the shell, where nothing is selected.
+  const app = useOptionalQueryState()?.app ?? ''
   const alerts = useResource(
-    (signal) => getAlerts(includeResolved, signal),
-    [includeResolved],
+    (signal) => getAlerts(includeResolved, signal, app),
+    [includeResolved, app],
     30_000,
   )
   const silences = useResource((signal) => getSilences(signal), [], 60_000)

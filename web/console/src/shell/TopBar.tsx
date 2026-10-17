@@ -1,10 +1,10 @@
-import { useId } from 'react'
+import { useEffect, useId } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
 import { useQueryState } from '../state/query'
 import { useAuth } from '../auth/AuthProvider'
 import { getApplications } from '../lib/api'
-import { UNASSIGNED_APP, appTarget } from '../lib/app'
+import { UNASSIGNED_APP, appTarget, isStaleApp } from '../lib/app'
 import { useResource } from '../hooks/useResource'
 import { REFRESH_OPTIONS, isAbsolute, resolveRange } from '../lib/timeRange'
 import { formatClock } from '../lib/format'
@@ -32,7 +32,7 @@ export function TopBar() {
   const labelID = useId()
   const navigate = useNavigate()
   const { principal, logout } = useAuth()
-  const { env, app, refresh, setEnv, setRefreshId, environments, services, health, live, range } = useQueryState()
+  const { env, app, refresh, setEnv, setApp, setRefreshId, environments, services, health, live, range } = useQueryState()
   const { search } = useLocation()
 
   // The picker lists every application whatever is selected, so it asks
@@ -41,6 +41,15 @@ export function TopBar() {
     (signal) => getApplications({ ...resolveRange(range), ...(env ? { env } : {}) }, signal),
     [range.id, env],
   )
+  // A selection nothing answers to would turn every page into a 404 with a
+  // picker that cannot show it; drop it once the current list is in.
+  const settled = applications.data && !applications.loading && !applications.refreshing
+  useEffect(() => {
+    const known = applications.data
+    if (!settled || !known) return
+    if (isStaleApp(app, { applications: known.applications ?? [], unassigned: known.unassigned ?? [] })) setApp('')
+  }, [settled, applications.data, app, setApp])
+
   const appOptions = [
     { value: '', label: t('shell.app.none') },
     ...(applications.data?.applications ?? []).map((a) => ({ value: a.name, label: a.name })),

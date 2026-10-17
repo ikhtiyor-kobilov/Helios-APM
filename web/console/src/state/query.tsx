@@ -200,12 +200,23 @@ export function useQueryState(): QueryContextValue {
  * so a window captured at render time would keep asking about the same
  * minutes while the clock moved on. Resolving inside the request is what makes
  * "last 15 minutes" mean the last fifteen minutes at each refresh. */
-export function useWindowResolver(): () => { from: string; to: string; env?: string; app?: string } {
-  const { range, env, app } = useQueryState()
-  return useCallback(
-    () => ({ ...resolveRange(range), ...(env ? { env } : {}), ...(app ? { app } : {}) }),
-    [range, env, app],
-  )
+export function useWindowResolver(): () => { from: string; to: string; env?: string } {
+  const { range, env } = useQueryState()
+  return useCallback(() => ({ ...resolveRange(range), ...(env ? { env } : {}) }), [range, env])
+}
+
+/**
+ * The window plus the selected application, for the lists of an application's
+ * own sections — its map, its traces, logs, metrics, databases, changes.
+ *
+ * Opt-in on purpose. A service page, a dashboard or the event log opened while
+ * an application is selected asks about what it names; carrying ?app= into
+ * those would empty them for any service outside the selection.
+ */
+export function useAppWindowResolver(): () => { from: string; to: string; env?: string; app?: string } {
+  const { app } = useQueryState()
+  const resolveWindow = useWindowResolver()
+  return useCallback(() => ({ ...resolveWindow(), ...(app ? { app } : {}) }), [resolveWindow, app])
 }
 
 /** The query state when there is one: a chart drawn outside the shell (a test,
