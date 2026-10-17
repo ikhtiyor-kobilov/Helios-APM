@@ -184,6 +184,10 @@ func (s *Server) handleTransactions(w http.ResponseWriter, r *http.Request) erro
 	if err != nil {
 		return err
 	}
+	view, err := s.viewServices(r)
+	if err != nil {
+		return err
+	}
 	transactions, err := s.store.Transactions(r.Context(), model.TransactionFilter{
 		Range:       window,
 		Environment: q.Get("env"),
@@ -192,7 +196,7 @@ func (s *Server) handleTransactions(w http.ResponseWriter, r *http.Request) erro
 		Limit:       limit,
 		// A transaction names its entry point and lists the services it
 		// crossed, so an unscoped answer is an inventory of the whole estate.
-		AllowedServices: principal(r).AllowedServices(),
+		AllowedServices: view,
 		Exclude:         excluded,
 		Thresholds:      thresholds,
 	})
@@ -346,12 +350,16 @@ func (s *Server) handleErrors(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
+	view, err := s.viewServices(r)
+	if err != nil {
+		return err
+	}
 	classes, err := s.store.Errors(r.Context(), model.ErrorFilter{
 		Range:           window,
 		Service:         service,
 		Environment:     q.Get("env"),
 		Limit:           limit,
-		AllowedServices: principal(r).AllowedServices(),
+		AllowedServices: view,
 	})
 	if err != nil {
 		return err
@@ -385,13 +393,17 @@ func (s *Server) handleBackends(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
+	view, err := s.viewServices(r)
+	if err != nil {
+		return err
+	}
 	backends, err := s.store.Backends(r.Context(), model.BackendFilter{
 		Range:       window,
 		Environment: q.Get("env"),
 		Limit:       limit,
 		// The scope is on the caller: a backend has no team, and what a scoped
 		// caller may see of it is the traffic their own services send it.
-		AllowedServices: principal(r).AllowedServices(),
+		AllowedServices: view,
 	})
 	if err != nil {
 		return err
@@ -630,6 +642,10 @@ func (s *Server) handleTraces(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
+	view, err := s.viewServices(r)
+	if err != nil {
+		return err
+	}
 	traces, err := s.store.Traces(r.Context(), model.TraceFilter{
 		Range:           window,
 		Service:         q.Get("service"),
@@ -638,7 +654,7 @@ func (s *Server) handleTraces(w http.ResponseWriter, r *http.Request) error {
 		MinDurationNS:   minDuration,
 		Status:          status,
 		Limit:           limit,
-		AllowedServices: principal(r).AllowedServices(),
+		AllowedServices: view,
 	})
 	if err != nil {
 		return err

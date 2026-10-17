@@ -63,6 +63,15 @@ func (s *Server) handleChanges(w http.ResponseWriter, r *http.Request) error {
 	}
 	if service := q.Get("service"); service != "" {
 		filter.Services = []string{service}
+	} else if q.Get("app") != "" {
+		// The change log carries no team scope of its own, so the view here
+		// is the application alone; changes that name no service apply to
+		// every application and stay on the page.
+		view, err := s.viewServices(r)
+		if err != nil {
+			return err
+		}
+		filter.Services, filter.KeepServiceless = view, true
 	}
 
 	changes, err := s.changes.Changes(r.Context(), filter)

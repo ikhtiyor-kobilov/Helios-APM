@@ -62,14 +62,28 @@ func (b *binder) where() string {
 	return "\nWHERE " + strings.Join(b.clauses, "\n  AND ")
 }
 
+// addChangeServices restricts the log to the filter's services. With
+// KeepServiceless the changes that name no service stay too, and an empty
+// list then means only those: it is an application the caller can see none
+// of, and leaving the clause out would hand them the whole log.
+func addChangeServices(b *binder, f model.ChangeFilter) {
+	switch {
+	case f.KeepServiceless && len(f.Services) > 0:
+		b.add("(service_name = ANY(?) OR service_name = '')", f.Services)
+	case f.KeepServiceless:
+		// No placeholder, so no argument: add would bind one.
+		b.clauses = append(b.clauses, "service_name = ''")
+	case len(f.Services) > 0:
+		b.add("service_name = ANY(?)", f.Services)
+	}
+}
+
 // Changes returns the log entries in a window, newest first.
 func (s *ChangeStore) Changes(ctx context.Context, f model.ChangeFilter) ([]model.ChangeEvent, error) {
 	b := &binder{}
 	b.add("occurred_at >= ?", f.Range.From)
 	b.add("occurred_at < ?", f.Range.To)
-	if len(f.Services) > 0 {
-		b.add("service_name = ANY(?)", f.Services)
-	}
+	addChangeServices(b, f)
 	if f.Environment != "" {
 		b.add("deployment_env = ?", f.Environment)
 	}

@@ -183,7 +183,10 @@ func (s *Server) handleListAlerts(w http.ResponseWriter, r *http.Request) error 
 	}
 
 	now := s.now()
-	allowed := principal(r).AllowedServices()
+	allowed, err := s.viewServices(r)
+	if err != nil {
+		return err
+	}
 	out := make([]alertResponse, 0, len(states))
 	for _, state := range states {
 		if !serviceVisible(allowed, state.Service) {
@@ -267,6 +270,13 @@ func (s *Server) handleListRules(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	allowed := principal(r).AllowedServices()
+	// The application narrows the rules that name a service. It does not
+	// touch the rules that name none: whether those are readable is a
+	// question about the caller's team, answered by allowed alone.
+	view, err := s.viewServices(r)
+	if err != nil {
+		return err
+	}
 	out := make([]ruleResponse, 0, len(rules))
 	for _, rule := range rules {
 		// A rule with no service watches everything, which only somebody who
@@ -274,7 +284,7 @@ func (s *Server) handleListRules(w http.ResponseWriter, r *http.Request) error {
 		if rule.Service == "" && allowed != nil {
 			continue
 		}
-		if !serviceVisible(allowed, rule.Service) {
+		if !serviceVisible(view, rule.Service) {
 			continue
 		}
 		out = append(out, toRuleResponse(rule))

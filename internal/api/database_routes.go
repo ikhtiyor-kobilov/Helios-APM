@@ -36,7 +36,10 @@ func (s *Server) handleDatabases(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	env := q.Get("env")
-	allowed := principal(r).AllowedServices()
+	allowed, err := s.viewServices(r)
+	if err != nil {
+		return err
+	}
 	baseline := window.Previous()
 
 	backends, err := s.store.Backends(r.Context(), model.BackendFilter{

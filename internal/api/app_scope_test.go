@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/helios-io/helios/internal/api"
 	"github.com/helios-io/helios/internal/auth"
 	"github.com/helios-io/helios/internal/model"
 )
@@ -149,5 +150,150 @@ func TestApplication_MapMarksItsBoundary(t *testing.T) {
 		if node.Name == "ledger" && (!node.Boundary || node.Application != "billing") {
 			t.Fatalf("ledger = %+v, want the overview map to mark billing's service as the boundary", node)
 		}
+	}
+}
+
+// appHarness is the auth harness with the optional stores the list pages read
+// from wired in, so each one's filter can be read back.
+func appHarness(t *testing.T) (*authHarness, *fakeLogs, *fakeMetrics) {
+	t.Helper()
+	logs, metrics := &fakeLogs{}, &fakeMetrics{}
+	h := newAuthServerWith(t, authTestConfig(), func(o *api.Options) {
+		o.Logs, o.Metrics, o.Databases = logs, metrics, &fakeDatabaseReads{}
+	})
+	seedApplications(t, h)
+	return h, logs, metrics
+}
+
+func TestAppScope_ListEndpointsPassTheApplicationToTheStore(t *testing.T) {
+	h, logs, metrics := appHarness(t)
+	token, csrf := h.seed(t, "viewer@example.com", auth.RoleViewer)
+	want := []string{"cart", "checkout"}
+
+	for _, tc := range []struct {
+		path string
+		got  func() []string
+	}{
+		{"/api/v1/traces", func() []string { return h.testStore.traceFilter.AllowedServices }},
+		{"/api/v1/transactions", func() []string { return h.testStore.transactionFilter.AllowedServices }},
+		{"/api/v1/errors", func() []string { return h.testStore.errorFilter.AllowedServices }},
+		{"/api/v1/backends", func() []string { return h.testStore.backendFilter.AllowedServices }},
+		{"/api/v1/databases", func() []string { return h.testStore.backendFilter.AllowedServices }},
+		{"/api/v1/logs", func() []string { return logs.filter.AllowedServices }},
+		{"/api/v1/logs/patterns", func() []string { return logs.patternFilter.AllowedServices }},
+		{"/api/v1/metrics/names", func() []string { return metrics.seriesFilter.AllowedServices }},
+		{"/api/v1/metrics/series?name=x", func() []string { return metrics.seriesFilter.AllowedServices }},
+		{"/api/v1/metrics/query?name=x", func() []string { return metrics.query.AllowedServices }},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			h.testStore.traceFilter, h.testStore.transactionFilter = model.TraceFilter{}, model.TransactionFilter{}
+			h.testStore.errorFilter, h.testStore.backendFilter = model.ErrorFilter{}, model.BackendFilter{}
+			logs.filter, logs.patternFilter = model.LogFilter{}, model.LogPatternFilter{}
+			metrics.seriesFilter, metrics.query = model.MetricSeriesFilter{}, model.MetricQuery{}
+
+			sep := "?"
+			if strings.Contains(tc.path, "?") {
+				sep = "&"
+			}
+			rec := request(t, h.handler, http.MethodGet, tc.path+sep+"app=shop", "", withSession(token, csrf))
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+			}
+			if got := tc.got(); !slices.Equal(got, want) {
+				t.Fatalf("the store was asked about %v, want shop's services %v", got, want)
+			}
+		})
+	}
+}
+
+func TestAppScope_UnknownAppOnAListIsNotFound(t *testing.T) {
+	h, _, _ := appHarness(t)
+	token, csrf := h.seed(t, "viewer@example.com", auth.RoleViewer)
+
+	if rec := request(t, h.handler, http.MethodGet, "/api/v1/traces?app=nope", "", withSession(token, csrf)); rec.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", rec.Code)
+	}
+}
+
+func TestAppScope_DisjointTeamGetsEmptyNotEverything(t *testing.T) {
+	h, _, _ := appHarness(t)
+	token, csrf := h.scopedSession(t, "guest@example.com", "ledger")
+
+	if rec := request(t, h.handler, http.MethodGet, "/api/v1/traces?app=shop", "", withSession(token, csrf)); rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+	if got := h.testStore.traceFilter.AllowedServices; got == nil || len(got) != 0 {
+		t.Fatalf("AllowedServices = %#v, want an empty non-nil list: nil would mean the whole estate", got)
+	}
+}
+
+func TestAppScope_TraceDetailIgnoresTheApp(t *testing.T) {
+	h, _, _ := appHarness(t)
+	token, csrf := h.seed(t, "viewer@example.com", auth.RoleViewer)
+	h.testStore.trace = model.Trace{
+		TraceSummary: model.TraceSummary{TraceID: model.TraceID{1}, SpanCount: 2, Services: []string{"checkout", "ledger"}},
+		Spans: []model.TraceSpan{
+			{SpanID: model.SpanID{1}, Service: "checkout", Operation: "POST /checkout", Status: "ok"},
+			{SpanID: model.SpanID{2}, Service: "ledger", Operation: "POST /post", Status: "ok"},
+		},
+	}
+
+	rec := request(t, h.handler, http.MethodGet, "/api/v1/traces/01000000000000000000000000000000?app=shop", "", withSession(token, csrf))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+	if !strings.Contains(rec.Body.String(), `"ledger"`) {
+		t.Fatalf("a trace opened inside shop lost billing's span: %s", rec.Body)
+	}
+}
+
+func TestAppScope_AdminKeepsServicelessRules(t *testing.T) {
+	h, _, _ := appHarness(t)
+	token, csrf := h.seed(t, "editor@example.com", auth.RoleEditor)
+	for _, body := range []string{`{
+		"name":"every tier","kind":"health",
+		"definition":{"scope":"service","min_calls":10,
+			"critical":{"match":"any","conditions":[{"metric":"error_rate","comparator":">","threshold":0.1}]}},
+		"channel_ids":[1]
+	}`, `{
+		"name":"ledger p99","kind":"threshold","service":"ledger","environment":"production",
+		"severity":"critical","for_seconds":300,
+		"definition":{"metric":"latency_p99","comparator":">","threshold":500000000},
+		"channel_ids":[1]
+	}`} {
+		if rec := request(t, h.handler, http.MethodPost, "/api/v1/alert-rules", body, withSession(token, csrf)); rec.Code != http.StatusCreated {
+			t.Fatalf("create: status = %d, body = %s", rec.Code, rec.Body)
+		}
+	}
+
+	rec := request(t, h.handler, http.MethodGet, "/api/v1/alert-rules?app=shop", "", withSession(token, csrf))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "every tier") {
+		t.Errorf("a rule that watches everything vanished inside an application: %s", body)
+	}
+	if strings.Contains(body, "ledger p99") {
+		t.Errorf("billing's rule is listed inside shop: %s", body)
+	}
+}
+
+func TestAppScope_ChangesKeepServiceless(t *testing.T) {
+	changes := &fakeChangeLog{}
+	h := newAuthServerWith(t, authTestConfig(), func(o *api.Options) { o.Changes = changes })
+	seedApplications(t, h)
+	token, csrf := h.seed(t, "viewer@example.com", auth.RoleViewer)
+
+	if rec := request(t, h.handler, http.MethodGet, "/api/v1/changes?app=shop", "", withSession(token, csrf)); rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+	if !slices.Equal(changes.filter.Services, []string{"cart", "checkout"}) || !changes.filter.KeepServiceless {
+		t.Fatalf("filter = %+v, want shop's services and the service-less changes", changes.filter)
+	}
+
+	request(t, h.handler, http.MethodGet, "/api/v1/changes", "", withSession(token, csrf))
+	if changes.filter.Services != nil || changes.filter.KeepServiceless {
+		t.Fatalf("without an application the change log must be asked exactly as before, got %+v", changes.filter)
 	}
 }
