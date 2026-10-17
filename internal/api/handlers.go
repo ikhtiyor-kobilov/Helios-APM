@@ -120,15 +120,26 @@ func (s *Server) handleTopology(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
+	view, err := s.readAppView(r)
+	if err != nil {
+		return err
+	}
+
 	topo, err := s.store.Topology(r.Context(), model.TopologyFilter{
 		Range:       window,
 		Environment: q.Get("env"),
 		// The map names every service at once, so it is the one answer where a
 		// dropped scope hands a scoped viewer the whole estate's inventory.
+		// The application is not part of this filter: the store drops an edge
+		// whose far end is outside the list, and the application's boundary
+		// is exactly those edges.
 		AllowedServices: principal(r).AllowedServices(),
 	})
 	if err != nil {
 		return err
+	}
+	if view.name != "" {
+		topo = applicationMap(topo, view)
 	}
 	if topo.Nodes == nil {
 		topo.Nodes = []model.TopologyNode{}

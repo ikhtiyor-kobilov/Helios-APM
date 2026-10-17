@@ -151,6 +151,14 @@ type TopologyNode struct {
 	// that did not exist an hour ago has no error rate to be compared against,
 	// and a zero there would read as a service that was perfectly healthy.
 	Previous *RED `json:"previous,omitempty"`
+
+	// Application and Boundary are set only on a map drawn for one
+	// application (?app=). Application is the service's own application, or
+	// UnassignedApplication when it has none; infrastructure carries none.
+	// Boundary marks a service that is drawn because it talks to the
+	// application without being part of it.
+	Application string `json:"application,omitempty"`
+	Boundary    bool   `json:"boundary,omitempty"`
 }
 
 // TopologyEdge is one directed call relationship.

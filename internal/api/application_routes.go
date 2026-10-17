@@ -159,7 +159,8 @@ func (s *Server) handleApplication(w http.ResponseWriter, r *http.Request) error
 	if err != nil {
 		return err
 	}
-	detail.Nodes, detail.Edges = model.ApplicationTopology(topology, app.Services)
+	part := applicationMap(topology, appView{name: app.Name, members: app.Services, entries: entries})
+	detail.Nodes, detail.Edges = part.Nodes, part.Edges
 
 	writeJSON(w, http.StatusOK, detail)
 	return nil
