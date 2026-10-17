@@ -159,6 +159,19 @@ type TopologyNode struct {
 	// application without being part of it.
 	Application string `json:"application,omitempty"`
 	Boundary    bool   `json:"boundary,omitempty"`
+	// Databases names what an infrastructure node holds, on an application's
+	// map: the db.name of the application's calls to it. A node without
+	// peer.service is named after its engine, and "postgresql" alone does not
+	// say which of an estate's PostgreSQLs this is.
+	Databases []string `json:"databases,omitempty"`
+}
+
+// DatabaseNamesFilter reads the database names an application's services
+// call, for the labels on its map.
+type DatabaseNamesFilter struct {
+	Range       TimeRange
+	Environment string
+	Services    []string
 }
 
 // TopologyEdge is one directed call relationship.

@@ -297,3 +297,28 @@ func TestAppScope_ChangesKeepServiceless(t *testing.T) {
 		t.Fatalf("without an application the change log must be asked exactly as before, got %+v", changes.filter)
 	}
 }
+
+func TestTopology_AppNamesItsDatabases(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "viewer@example.com", auth.RoleViewer)
+	seedApplications(t, h)
+	h.testStore.databaseNames = map[string][]string{"postgres": {"orders", "users"}}
+
+	rec := request(t, h.handler, http.MethodGet, "/api/v1/topology?app=shop", "", withSession(token, csrf))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+	if got := decodeTopology(t, rec.Body.Bytes())["postgres"].Databases; !slices.Equal(got, []string{"orders", "users"}) {
+		t.Fatalf("postgres databases = %v, want the names shop calls", got)
+	}
+	if got := h.testStore.databaseNamesFilter.Services; !slices.Equal(got, []string{"cart", "checkout"}) {
+		t.Fatalf("names were read for %v, want shop's services", got)
+	}
+
+	// The estate-wide map does not pay for the extra read.
+	h.testStore.databaseNamesFilter = model.DatabaseNamesFilter{}
+	request(t, h.handler, http.MethodGet, "/api/v1/topology", "", withSession(token, csrf))
+	if h.testStore.databaseNamesFilter.Services != nil {
+		t.Fatal("database names were read for a map drawn without an application")
+	}
+}
