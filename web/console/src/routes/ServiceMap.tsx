@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 
 import { getApplications, getTopology, getTransactions } from '../lib/api'
+import { UNASSIGNED_APP } from '../lib/app'
 import type { Topology, TopologyEdge } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useQueryState, useWindowResolver } from '../state/query'
@@ -15,7 +16,6 @@ import { identify } from '../map/technology'
 import { TechBadge } from '../map/TechBadge'
 import { FlowMap } from '../flowmap/FlowMap'
 import type { NodeMark } from '../flowmap/FlowMap'
-import { neighbourhood } from '../flowmap/layout'
 import { clusterTopology } from '../flowmap/cluster'
 import { RequestInsight } from '../insight/RequestInsight'
 import { RequestScorecard } from '../insight/RequestScorecard'
@@ -25,7 +25,6 @@ import { EdgePanel } from '../insight/EdgePanel'
 import { Diagnosis } from '../insight/Diagnosis'
 import { edgeKey } from '../flowmap/layout'
 import { useI18n } from '../i18n/I18nProvider'
-import { SelectField } from '../ui/Field'
 import { EmptyState, ErrorState, HealthBadge, Spinner } from '../ui/primitives'
 import { formatCount, formatDurationNs, formatPercent } from '../lib/format'
 import { edgeHealthOf, healthOf, HEALTH_VAR } from '../lib/health'
@@ -52,7 +51,7 @@ import './map.css'
 export function ServiceMap() {
   const { t, tn } = useI18n()
   const resolveWindow = useWindowResolver()
-  const { range, env, refresh } = useQueryState()
+  const { range, env, app, refresh } = useQueryState()
   const [params, setParams] = useSearchParams()
   const { search } = useLocation()
 
@@ -60,7 +59,6 @@ export function ServiceMap() {
   const unhealthyOnly = params.get('unhealthy') === '1'
   const selected = params.get('service')
   const pickedEdge = params.get('edge')
-  const app = params.get('app') ?? ''
   const wide = params.get('wide') === '1'
   const tab = (params.get('tab') ?? 'dashboard') as 'dashboard' | 'transactions' | 'errors'
   // Opened groups, by id, in the URL like everything else on this page: a
@@ -83,18 +81,25 @@ export function ServiceMap() {
     [setParams],
   )
 
-  const topology = useResource<Topology>((signal) => getTopology(resolveWindow(), signal), [range.id, env], refresh.ms)
-  const apps = useResource((signal) => getApplications(resolveWindow(), signal), [range.id, env])
-  const appServices = useMemo(
-    () => apps.data?.applications.find((a) => a.name === app)?.services ?? null,
-    [apps.data, app],
+  // The server draws the application's part of the map (MapGate keeps this
+  // page from opening without one): its services, what they call, and the
+  // other applications' services at its edge.
+  const topology = useResource<Topology>(
+    (signal) => getTopology(resolveWindow(), signal),
+    [range.id, env, app],
+    refresh.ms,
   )
+  const apps = useResource((signal) => getApplications(resolveWindow(), signal), [range.id, env])
+  const appServices = useMemo(() => {
+    if (!apps.data) return null
+    if (app === UNASSIGNED_APP) return apps.data.unassigned
+    return apps.data.applications.find((a) => a.name === app)?.services ?? null
+  }, [apps.data, app])
 
   const visible = useMemo(() => {
     if (!topology.data) return null
-    const scoped = appServices ? neighbourhood(topology.data, appServices) : topology.data
-    return applyFilters(scoped, { query, unhealthyOnly, keep: selected })
-  }, [topology.data, appServices, query, unhealthyOnly, selected])
+    return applyFilters(topology.data, { query, unhealthyOnly, keep: selected })
+  }, [topology.data, query, unhealthyOnly, selected])
 
   // Every service's application, for grouping an estate too big to draw
   // node by node.
@@ -111,7 +116,11 @@ export function ServiceMap() {
 
   const { byService: overlays } = useOverlays(refresh.ms)
   const tiers = useTierNodes(refresh.ms)
-  const txs = useResource((signal) => getTransactions({ ...resolveWindow(), limit: 500 }, signal), [range.id, env], refresh.ms)
+  const txs = useResource(
+    (signal) => getTransactions({ ...resolveWindow(), limit: 500 }, signal),
+    [range.id, env, app],
+    refresh.ms,
+  )
   const scopedTxs = useMemo(() => {
     const rows = txs.data?.transactions ?? []
     if (selected) return rows.filter((tx) => tx.service === selected || tx.services?.includes(selected))
@@ -189,16 +198,6 @@ export function ServiceMap() {
             placeholder={t('map.filter.search')}
             aria-label={t('map.filter.search')}
             onChange={(event) => setParam('q', event.target.value)}
-          />
-          <SelectField
-            className="map-app"
-            label={t('map.filter.app')}
-            value={app}
-            onChange={(value) => setParam('app', value)}
-            options={[
-              { value: '', label: t('map.filter.app.all') },
-              ...(apps.data?.applications ?? []).map((a) => ({ value: a.name, label: a.name })),
-            ]}
           />
           <label className="map-toggle">
             <input

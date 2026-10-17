@@ -11,6 +11,8 @@ import { ConfirmProvider } from './ui/Confirm'
 import { Login } from './routes/Login'
 import { Overview } from './routes/Overview'
 import { NotFound } from './routes/NotFound'
+// Small and on the first screen of every visit, so not split off like the pages.
+import { Home, MapGate } from './routes/AppGate'
 
 
 /*
@@ -105,8 +107,18 @@ export function App() {
                 </RequireAuth>
               }
             >
-              <Route index element={<Overview />} />
-              <Route path="map" element={<ServiceMap />} />
+              {/* The console opens on an application, or on the list of them. */}
+              <Route index element={<Home />} />
+              {/* The map is always one application's; without one it is the
+                  list of applications. */}
+              <Route
+                path="map"
+                element={
+                  <MapGate>
+                    <ServiceMap />
+                  </MapGate>
+                }
+              />
               <Route path="applications" element={<Applications />} />
               <Route path="applications/:name" element={<ApplicationView />} />
               {/* Business transactions live inside their application now; the
@@ -129,8 +141,8 @@ export function App() {
               <Route path="incidents" element={<Incidents />} />
               <Route path="incidents/:id" element={<IncidentDetail />} />
               <Route path="traces/:traceId" element={<TraceDetail />} />
-              {/* The list of services is the index; a named one is its own page. */}
-              <Route path="services" element={<Navigate to="/" replace />} />
+              {/* The list of services, narrowed to the selected application. */}
+              <Route path="services" element={<Overview />} />
               <Route path="services/:name" element={<ServiceDetail />} />
               <Route path="dashboards" element={<Dashboards />} />
               {/* The editor is its own route rather than a mode flag: a half-built
