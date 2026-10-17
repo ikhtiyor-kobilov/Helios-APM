@@ -9,6 +9,8 @@ export const ru: Catalog = {
   'nav.group.unassigned': 'Без приложения',
   'map.dbCount': 'баз данных: {count}',
   'map.unassigned': 'без приложения',
+  'app.general': 'Общее',
+  'app.general.hint': 'Относится ко всем приложениям, не только к этому',
   'nav.map': 'Карта сервисов',
   'nav.traces': 'Трейсы',
   'nav.logs': 'Логи',

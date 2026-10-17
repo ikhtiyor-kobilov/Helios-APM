@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { GeneralBadge } from '../ui/GeneralBadge'
 import { Link, useLocation, useSearchParams } from 'react-router'
 
 import { getChanges } from '../lib/api'
@@ -198,6 +199,7 @@ function ChangeRow({ change, search }: { change: ChangeEvent; search: string }) 
           >
             {change.service}
           </Link>
+          <GeneralBadge service={change.service} />
           {change.version && (
             <span className="timeline-version num">
               {change.previous_version ? `${change.previous_version} → ${change.version}` : change.version}

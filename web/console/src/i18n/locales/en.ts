@@ -9,6 +9,8 @@ export const en: Catalog = {
   'nav.group.unassigned': 'Unassigned',
   'map.dbCount': '{count} databases',
   'map.unassigned': 'unassigned',
+  'app.general': 'General',
+  'app.general.hint': 'Applies to every application, not only this one',
   'nav.map': 'Service map',
   'nav.traces': 'Traces',
   'nav.logs': 'Logs',
