@@ -56,18 +56,35 @@ func (s *Server) readAppView(r *http.Request) (appView, error) {
 	}, nil
 }
 
+// appServices is the selected application's services the caller may see, or
+// nil when the request selects none. A request that names a service asks
+// about that service, whatever is selected: a service page reached from inside
+// one application can be about a service of another, and narrowing it to the
+// selection would answer with nothing.
+func (s *Server) appServices(r *http.Request) ([]string, error) {
+	if r.URL.Query().Get("service") != "" {
+		return nil, nil
+	}
+	view, err := s.readAppView(r)
+	if err != nil || view.name == "" {
+		return nil, err
+	}
+	return view.members, nil
+}
+
 // viewServices is the service list a list or aggregate endpoint filters by:
 // the caller's team scope, narrowed to the selected application when there is
-// one. Nil still means unrestricted, exactly as AllowedServices does.
+// one. Nil still means unrestricted, exactly as AllowedServices does; an
+// application none of whose services the caller may see is an empty list.
 func (s *Server) viewServices(r *http.Request) ([]string, error) {
-	view, err := s.readAppView(r)
+	members, err := s.appServices(r)
 	if err != nil {
 		return nil, err
 	}
-	if view.name == "" {
+	if members == nil {
 		return principal(r).AllowedServices(), nil
 	}
-	return view.members, nil
+	return members, nil
 }
 
 // applicationMap cuts an estate-wide map down to one application: its
@@ -111,15 +128,18 @@ type databaseNamer interface {
 
 // labelDatabases puts the application's database names on its map's
 // infrastructure nodes. Names are labels only: the node's Name, which
-// investigations and issue fingerprints join on, is left as it is.
-func (s *Server) labelDatabases(ctx context.Context, topo *model.Topology, window model.TimeRange, env string, members []string) error {
+// investigations and issue fingerprints join on, is left as it is. Best
+// effort for the same reason — the read scans spans, the slowest thing a map
+// asks for over a long window, and a map without labels beats no map.
+func (s *Server) labelDatabases(ctx context.Context, topo *model.Topology, window model.TimeRange, env string, members []string) {
 	namer, ok := s.store.(databaseNamer)
 	if !ok {
-		return nil
+		return
 	}
 	names, err := namer.DatabaseNames(ctx, model.DatabaseNamesFilter{Range: window, Environment: env, Services: members})
 	if err != nil {
-		return err
+		s.logger.Warn("could not read an application's database names; drawing its map without them", "error", err)
+		return
 	}
 	for i := range topo.Nodes {
 		node := &topo.Nodes[i]
@@ -127,5 +147,4 @@ func (s *Server) labelDatabases(ctx context.Context, topo *model.Topology, windo
 			node.Databases = names[node.Name]
 		}
 	}
-	return nil
 }

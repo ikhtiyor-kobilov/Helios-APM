@@ -80,19 +80,7 @@ type ApplicationDetail struct {
 // A service registered in several environments is filed by the first entry
 // that names an application.
 func BuildApplications(entries []ServiceRegistryEntry, services []ServiceSummary, transactions []BusinessTransaction) ([]Application, []string) {
-	appOf := make(map[string]string, len(entries))
-	known := make(map[string]struct{}, len(entries))
-	for _, entry := range entries {
-		if entry.RetiredAt != nil {
-			continue
-		}
-		known[entry.Service] = struct{}{}
-		if name := entry.AppName(); name != "" {
-			if _, set := appOf[entry.Service]; !set {
-				appOf[entry.Service] = name
-			}
-		}
-	}
+	appOf, known := fileServices(entries)
 
 	apps := map[string]*Application{}
 	get := func(name string) *Application {
@@ -171,25 +159,44 @@ func BuildApplications(entries []ServiceRegistryEntry, services []ServiceSummary
 	return out, unassigned
 }
 
+// fileServices files each service under one application. The registry keeps a
+// row per (service, environment): a service is filed under the first
+// application any of its live rows names, and is unassigned only when none
+// does. known is every service with a live row.
+func fileServices(entries []ServiceRegistryEntry) (appOf map[string]string, known map[string]struct{}) {
+	appOf = make(map[string]string, len(entries))
+	known = make(map[string]struct{}, len(entries))
+	for _, entry := range entries {
+		if entry.RetiredAt != nil {
+			continue
+		}
+		known[entry.Service] = struct{}{}
+		if name := entry.AppName(); name != "" {
+			if _, set := appOf[entry.Service]; !set {
+				appOf[entry.Service] = name
+			}
+		}
+	}
+	return appOf, known
+}
+
 // UnassignedApplication names, in a URL, the services that belong to no
 // application. It cannot collide with a real one: an application name is a
 // service.namespace or an operator's word, and neither starts with a tilde.
 const UnassignedApplication = "~unassigned"
 
-// ApplicationMembers is the services an application holds, sorted, with the
-// retired ones left out as BuildApplications leaves them out. ok is false when
-// no service names that application, so a mistyped link is a 404 rather than
-// an empty page that looks like an idle application. The unassigned group is
-// always there, even when it is empty.
+// ApplicationMembers is the services an application holds, sorted, filed
+// exactly as BuildApplications files them — the picker and the overview come
+// from that, and a list must not disagree with them. ok is false when no
+// service is filed under that application, so a mistyped link is a 404 rather
+// than an empty page that looks like an idle application. The unassigned
+// group is always there, even when it is empty.
 func ApplicationMembers(entries []ServiceRegistryEntry, app string) ([]string, bool) {
-	want := app
-	if app == UnassignedApplication {
-		want = ""
-	}
+	appOf, known := fileServices(entries)
 	members := []string{}
-	for _, entry := range entries {
-		if entry.RetiredAt == nil && entry.AppName() == want {
-			members = append(members, entry.Service)
+	for service := range known {
+		if appOf[service] == app || (app == UnassignedApplication && appOf[service] == "") {
+			members = append(members, service)
 		}
 	}
 	sort.Strings(members)

@@ -431,3 +431,17 @@ func TestBuildTransactionBaselinesQuery_ReadsATypeTheScanCanTake(t *testing.T) {
 func detailFilter2() model.TransactionFilter {
 	return model.TransactionFilter{Range: window, Environment: "production"}
 }
+
+func TestBuildTransactionsQuery_NarrowsToAnApplicationWithoutRedacting(t *testing.T) {
+	// Services picks the rows — the application's entry points — and leaves
+	// AllowedServices, which also redacts each path, to the team scope.
+	sql, args := buildTransactionsQuery("helios", model.TransactionFilter{Range: window, Services: []string{"checkout"}})
+	assertBindable(t, sql, args)
+	if !strings.Contains(sql, "service IN (?)") {
+		t.Errorf("an application's transactions are not narrowed to its services:\n%s", sql)
+	}
+	sql, _ = buildTransactionsQuery("helios", model.TransactionFilter{Range: window, Services: []string{}})
+	if !strings.Contains(sql, "1 = 0") {
+		t.Errorf("an application with no visible services matched everything:\n%s", sql)
+	}
+}

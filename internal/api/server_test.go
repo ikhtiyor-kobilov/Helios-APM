@@ -29,6 +29,7 @@ type fakeStore struct {
 
 	databaseNames       map[string][]string
 	databaseNamesFilter model.DatabaseNamesFilter
+	databaseNamesErr    error
 	traceFilter         model.TraceFilter
 	redFilter           model.REDFilter
 	edgeFilter          model.EdgeREDFilter
@@ -92,7 +93,7 @@ func (f *fakeStore) Service(_ context.Context, name string, filter model.Service
 // names an application's map labels its databases with.
 func (f *fakeStore) DatabaseNames(_ context.Context, filter model.DatabaseNamesFilter) (map[string][]string, error) {
 	f.databaseNamesFilter = filter
-	return f.databaseNames, nil
+	return f.databaseNames, f.databaseNamesErr
 }
 
 func (f *fakeStore) Topology(_ context.Context, filter model.TopologyFilter) (model.Topology, error) {

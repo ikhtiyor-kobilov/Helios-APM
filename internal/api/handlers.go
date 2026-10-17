@@ -140,9 +140,7 @@ func (s *Server) handleTopology(w http.ResponseWriter, r *http.Request) error {
 	}
 	if view.name != "" {
 		topo = applicationMap(topo, view)
-		if err := s.labelDatabases(r.Context(), &topo, window, q.Get("env"), view.members); err != nil {
-			return err
-		}
+		s.labelDatabases(r.Context(), &topo, window, q.Get("env"), view.members)
 	}
 	if topo.Nodes == nil {
 		topo.Nodes = []model.TopologyNode{}
@@ -187,7 +185,7 @@ func (s *Server) handleTransactions(w http.ResponseWriter, r *http.Request) erro
 	if err != nil {
 		return err
 	}
-	view, err := s.viewServices(r)
+	members, err := s.appServices(r)
 	if err != nil {
 		return err
 	}
@@ -199,9 +197,11 @@ func (s *Server) handleTransactions(w http.ResponseWriter, r *http.Request) erro
 		Limit:       limit,
 		// A transaction names its entry point and lists the services it
 		// crossed, so an unscoped answer is an inventory of the whole estate.
-		AllowedServices: view,
-		Exclude:         excluded,
-		Thresholds:      thresholds,
+		AllowedServices: principal(r).AllowedServices(),
+		// The application picks rows only; redaction stays the team's.
+		Services:   members,
+		Exclude:    excluded,
+		Thresholds: thresholds,
 	})
 	if err != nil {
 		return err

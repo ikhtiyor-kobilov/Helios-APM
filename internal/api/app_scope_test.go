@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -175,7 +176,7 @@ func TestAppScope_ListEndpointsPassTheApplicationToTheStore(t *testing.T) {
 		got  func() []string
 	}{
 		{"/api/v1/traces", func() []string { return h.testStore.traceFilter.AllowedServices }},
-		{"/api/v1/transactions", func() []string { return h.testStore.transactionFilter.AllowedServices }},
+		{"/api/v1/transactions", func() []string { return h.testStore.transactionFilter.Services }},
 		{"/api/v1/errors", func() []string { return h.testStore.errorFilter.AllowedServices }},
 		{"/api/v1/backends", func() []string { return h.testStore.backendFilter.AllowedServices }},
 		{"/api/v1/databases", func() []string { return h.testStore.backendFilter.AllowedServices }},
@@ -320,5 +321,51 @@ func TestTopology_AppNamesItsDatabases(t *testing.T) {
 	request(t, h.handler, http.MethodGet, "/api/v1/topology", "", withSession(token, csrf))
 	if h.testStore.databaseNamesFilter.Services != nil {
 		t.Fatal("database names were read for a map drawn without an application")
+	}
+}
+
+func TestAppScope_TransactionPathsAreRedactedByTheTeamOnly(t *testing.T) {
+	h, _, _ := appHarness(t)
+	token, csrf := h.seed(t, "viewer@example.com", auth.RoleViewer)
+
+	if rec := request(t, h.handler, http.MethodGet, "/api/v1/transactions?app=shop", "", withSession(token, csrf)); rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+	// AllowedServices also redacts each transaction's path. A transaction that
+	// crosses into billing must keep billing's services for a viewer who may
+	// see them: the application chooses rows, it does not hide.
+	if got := h.testStore.transactionFilter.AllowedServices; got != nil {
+		t.Fatalf("AllowedServices = %v, want the unscoped viewer's nil", got)
+	}
+}
+
+func TestAppScope_AnExplicitServiceIsAskedAboutWhole(t *testing.T) {
+	h, _, _ := appHarness(t)
+	token, csrf := h.seed(t, "viewer@example.com", auth.RoleViewer)
+
+	// A service page reached from inside shop can be about billing's ledger;
+	// naming it is the question, and the selection must not empty the answer.
+	if rec := request(t, h.handler, http.MethodGet, "/api/v1/traces?app=shop&service=ledger", "", withSession(token, csrf)); rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+	if got := h.testStore.traceFilter.AllowedServices; got != nil {
+		t.Fatalf("AllowedServices = %v, want the team scope (nil) once a service is named", got)
+	}
+}
+
+func TestTopology_DatabaseNamesAreBestEffort(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "viewer@example.com", auth.RoleViewer)
+	seedApplications(t, h)
+	h.testStore.databaseNamesErr = errors.New("spans scan timed out")
+
+	// The names are labels. A slow scan over a week of spans must cost the
+	// map its labels, not the map itself.
+	rec := request(t, h.handler, http.MethodGet, "/api/v1/topology?app=shop", "", withSession(token, csrf))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+	if nodes := decodeTopology(t, rec.Body.Bytes()); len(nodes) == 0 {
+		t.Fatal("the map came back empty")
 	}
 }
