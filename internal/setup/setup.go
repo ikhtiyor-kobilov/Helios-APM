@@ -176,5 +176,11 @@ var sharedNotes = []string{
 	// numbers, for databases that have nothing to do with each other. Setting
 	// peer.service is the difference between a map of the estate and a map of
 	// the technologies it uses.
-	"Set peer.service on calls that leave the process — OTEL_INSTRUMENTATION_COMMON_PEER_SERVICE_MAPPING, or the attribute itself. Without it a database is drawn as `postgresql`; with it, as `orders-db`.",
+	// The mapping variable is the Java agent's; the Node SDK ignores it
+	// (checked 2026-10-17 against auto-instrumentations-node 0.81.2), which
+	// is why the note names the hook route too.
+	"Set peer.service on calls that leave the process — OTEL_INSTRUMENTATION_COMMON_PEER_SERVICE_MAPPING on the Java agent, an instrumentation hook in Node, or the attribute itself. Without it a database is drawn as `postgresql`; with it, as `orders-db`.",
+	// The console opens on an application, and a service without one sits in
+	// "unassigned" with no map of its own.
+	"Set service.namespace to the application the service belongs to (OTEL_RESOURCE_ATTRIBUTES=service.namespace=shop,...). The console is organised by application; without it the service is listed as unassigned.",
 }

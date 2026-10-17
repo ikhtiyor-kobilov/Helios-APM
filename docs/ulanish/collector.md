@@ -119,7 +119,7 @@ bo'lgan, lekin ClickHouse'ga hali yozmagan narsa — bu HELIOS tomonida
 ```bash
 export OTEL_EXPORTER_OTLP_ENDPOINT="http://localhost:4318"
 export OTEL_SERVICE_NAME="checkout"
-export OTEL_RESOURCE_ATTRIBUTES="deployment.environment=production"
+export OTEL_RESOURCE_ATTRIBUTES="service.namespace=shop,deployment.environment=production"
 # Kalit collector'da qoladi: ichki servislar unga hisob ma'lumotisiz eksport qiladi.
 ```
 
@@ -168,7 +168,7 @@ Va servisni unga qarating:
       # localhost — o'sha konteynerning o'zi.
       OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"
       OTEL_SERVICE_NAME: "checkout"
-      OTEL_RESOURCE_ATTRIBUTES: "deployment.environment=production"
+      OTEL_RESOURCE_ATTRIBUTES: "service.namespace=shop,deployment.environment=production"
     depends_on:
       - otel-collector
 ```
