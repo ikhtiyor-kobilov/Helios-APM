@@ -9,6 +9,7 @@ import { useQueryState, useWindowResolver } from '../state/query'
 import { applyFilters } from '../map/filters'
 import { useOverlays } from '../map/useOverlays'
 import { useTierNodes } from '../map/useTierNodes'
+import { appDecor } from '../map/appDecor'
 import { AppHealth } from '../map/AppHealth'
 import { TransactionTable } from '../transactions/TransactionTable'
 import '../transactions/transactions.css'
@@ -150,6 +151,23 @@ export function ServiceMap() {
       },
       { replace: true },
     )
+  // Another application's service is where this map ends: picking it goes to
+  // that application's map rather than opening a panel about it here.
+  const decor = useMemo(() => appDecor(topology.data?.nodes ?? [], t), [topology.data, t])
+  const pick = (name: string | null) => {
+    const node = name ? topology.data?.nodes.find((candidate) => candidate.name === name) : undefined
+    const owner = node?.boundary ? node.application : undefined
+    if (!owner) {
+      selectNode(name)
+      return
+    }
+    setParams((previous) => {
+      const next = new URLSearchParams(previous)
+      next.set('app', owner)
+      for (const key of ['service', 'edge', 'open']) next.delete(key)
+      return next
+    })
+  }
   const selectEdge = (picked: TopologyEdge | null) =>
     setParams(
       (previous) => {
@@ -275,8 +293,10 @@ export function ServiceMap() {
                     <FlowMap
                       topology={clustered?.topology ?? visible}
                       selected={selected}
-                      onSelect={selectNode}
+                      onSelect={pick}
                       marks={marks}
+                      nodeLabels={decor.labels}
+                      muted={decor.muted}
                       groups={clustered?.groups}
                       onOpenGroup={openGroup}
                       selectedEdge={edge ? pickedEdge : null}
@@ -389,8 +409,8 @@ export function ServiceMap() {
 
                     {node && (inbound.length > 0 || outbound.length > 0) && (
                       <section className="map-side-section">
-                        <Calls title={t('map.side.inbound')} edges={inbound} far="client" onSelect={selectNode} />
-                        <Calls title={t('map.side.outbound')} edges={outbound} far="server" onSelect={selectNode} />
+                        <Calls title={t('map.side.inbound')} edges={inbound} far="client" onSelect={pick} />
+                        <Calls title={t('map.side.outbound')} edges={outbound} far="server" onSelect={pick} />
                       </section>
                     )}
                   </>

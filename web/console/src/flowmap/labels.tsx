@@ -50,6 +50,7 @@ export function NodeLabel({
   dim,
   selected,
   onActivate,
+  label,
 }: {
   placed: PlacedNode
   view: View
@@ -62,11 +63,14 @@ export function NodeLabel({
   dim: boolean
   selected: boolean
   onActivate: (name: string) => void
+  /** Printed instead of the node's name: an application map's label for its
+   *  boundary or its databases (appDecor). */
+  label?: string
 }) {
   const { t, tn } = useI18n()
   const { node } = placed
   const health = nodeHealth(node)
-  const name = group ? group.label : node.name
+  const name = group ? group.label : (label ?? node.name)
   const r = radiusOf(node)
   const cx = view.x + (placed.x + NODE_W / 2) * view.k
   const cy = view.y + (placed.y + CENTER_Y) * view.k
@@ -214,11 +218,13 @@ export function HoverCard({
   tier,
   x,
   y,
+  label,
 }: {
   node: TopologyNode
   tier?: TierNodes
   x: number
   y: number
+  label?: string
 }) {
   const { t } = useI18n()
   const health = nodeHealth(node)
@@ -233,7 +239,7 @@ export function HoverCard({
     >
       <header>
         <TechBadge tech={tech} size={18} />
-        <strong>{node.name}</strong>
+        <strong>{label ?? node.name}</strong>
         <span className="flow-hover-health" style={{ color: HEALTH_VAR[health] }}>
           {t(`health.${health}`)}
         </span>

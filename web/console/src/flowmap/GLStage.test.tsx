@@ -120,6 +120,38 @@ describe('the WebGL flow map', () => {
     expect(onSelect).toHaveBeenLastCalledWith(null)
   })
 
+  it("prints an application map's label but keeps the node's name for selection", async () => {
+    const onSelect = vi.fn()
+    render(
+      <I18nProvider initial="en">
+        <FlowMap
+          topology={topology}
+          selected={null}
+          onSelect={onSelect}
+          nodeLabels={new Map([['payment', 'payment · billing']])}
+        />
+      </I18nProvider>,
+    )
+    const card = await screen.findByRole('button', { name: /^payment:/ })
+    expect(card.textContent).toContain('payment · billing')
+    fireEvent.click(card)
+    expect(onSelect).toHaveBeenCalledWith('payment')
+  })
+
+  it("dims another application's service without taking hover away", async () => {
+    render(
+      <I18nProvider initial="en">
+        <FlowMap topology={topology} selected={null} onSelect={vi.fn()} muted={['payment']} />
+      </I18nProvider>,
+    )
+    await waitFor(() => expect(calls.graphs.length).toBeGreaterThan(0))
+    // Scene nodes carry no names; with nothing hovered or selected, the one
+    // dimmed card can only be the muted one.
+    const { nodes } = calls.graphs.at(-1)!
+    expect(nodes.filter((n) => n.dim)).toHaveLength(1)
+    expect(nodes.filter((n) => !n.dim)).toHaveLength(1)
+  })
+
   it('keeps every card reachable from the keyboard', async () => {
     const { onSelect } = draw()
     const payment = await screen.findByRole('button', { name: /^payment:/ })

@@ -79,6 +79,14 @@ export interface TopologyNode extends RED {
    *  Absent, never zeroed, when nothing was reported then: a service that did
    *  not exist an hour ago has no error rate to be compared against. */
   previous?: RED
+  /** On an application's map only: the service's own application (or
+   *  `~unassigned`), and whether it is drawn because it talks to the
+   *  application without being part of it. */
+  application?: string
+  boundary?: boolean
+  /** On an application's map only: the database names the application calls
+   *  on this engine-named node, at most three. */
+  databases?: string[]
 }
 
 export interface TopologyEdge extends RED {

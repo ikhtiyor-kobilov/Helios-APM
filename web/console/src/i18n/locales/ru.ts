@@ -7,6 +7,8 @@ export const ru: Catalog = {
   'nav.appMap': 'Карта',
   'nav.group.general': 'Общее',
   'nav.group.unassigned': 'Без приложения',
+  'map.dbCount': 'баз данных: {count}',
+  'map.unassigned': 'без приложения',
   'nav.map': 'Карта сервисов',
   'nav.traces': 'Трейсы',
   'nav.logs': 'Логи',

@@ -1,5 +1,5 @@
-import { useCallback } from 'react'
-import { Link, useLocation, useParams, useSearchParams } from 'react-router'
+import { useCallback, useMemo } from 'react'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { getApplication } from '../lib/api'
 import type { ServiceSummary } from '../lib/api'
@@ -22,6 +22,8 @@ import { ProblemList } from '../insight/ProblemList'
 import { TransactionTable } from '../transactions/TransactionTable'
 import { TX_LEVEL_HEALTH, txKey } from '../transactions/status'
 import { AppPathSync } from './AppGate'
+import { appDecor } from '../map/appDecor'
+import { appTarget } from '../lib/app'
 import '../transactions/transactions.css'
 import './routes.css'
 
@@ -62,6 +64,8 @@ export function ApplicationView() {
   const loaded = useResource((signal) => getApplication(name, resolveWindow(), signal), [name, range.id, env], refresh.ms)
   const tiers = useTierNodes(refresh.ms)
   const app = loaded.data
+  const navigate = useNavigate()
+  const decor = useMemo(() => appDecor(app?.nodes ?? [], t), [app, t])
 
   if (loaded.error) {
     const missing = loaded.error instanceof ApiError && loaded.error.status === 404
@@ -156,7 +160,14 @@ export function ApplicationView() {
               <FlowMap
                 topology={{ nodes: app.nodes, edges: app.edges }}
                 selected={focus}
-                onSelect={(name) => setParam('service', name ?? '')}
+                onSelect={(picked) => {
+                  // Another application's service opens that application.
+                  const owner = app.nodes.find((node) => node.name === picked && node.boundary)?.application
+                  if (owner) navigate(appTarget(owner, search))
+                  else setParam('service', picked ?? '')
+                }}
+                nodeLabels={decor.labels}
+                muted={decor.muted}
                 highlight={tracedTx?.services ?? null}
                 tiers={tiers}
                 height={460}
