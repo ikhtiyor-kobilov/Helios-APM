@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { NAV_GROUPS, visibleGroups } from './Sidebar'
+import { UNASSIGNED_APP } from '../lib/app'
+import { NAV_GROUPS, itemSearch, navGroups, visibleGroups } from './Sidebar'
 
 const all = () => true
 const none = () => false
@@ -30,7 +31,6 @@ describe('the navigation rail', () => {
   it('keeps every link it had', () => {
     expect(links(visibleGroups(NAV_GROUPS, all, undefined)).sort()).toEqual(
       [
-        '/',
         '/admin',
         '/applications',
         '/alerts',
@@ -42,9 +42,9 @@ describe('the navigation rail', () => {
         '/incidents',
         '/infrastructure',
         '/logs',
-        '/map',
         '/metrics',
         '/report',
+        '/services',
         '/setup',
         '/slos',
         '/traces',
@@ -66,7 +66,7 @@ describe('the navigation rail', () => {
     expect(shown).not.toContain('/incidents')
     expect(shown).not.toContain('/slos')
     // And what needs no permission is still there.
-    expect(shown).toContain('/')
+    expect(shown).toContain('/services')
     expect(shown).toContain('/traces')
   })
 
@@ -94,5 +94,43 @@ describe('the navigation rail', () => {
     const shown = links(visibleGroups(NAV_GROUPS, all, undefined))
     expect(shown).toContain('/logs')
     expect(shown).toContain('/metrics')
+  })
+
+  /*
+   * There is no estate-wide map: it drew every application into one picture,
+   * and "postgresql" became one node for every PostgreSQL in the estate. A
+   * map is only ever an application's.
+   */
+  it('offers no map until an application is picked', () => {
+    expect(links(navGroups(''))).not.toContain('/map')
+    expect(navGroups('')[0]?.items[0]?.to).toBe('/applications')
+  })
+
+  it("turns into the application's own sections once one is picked", () => {
+    const [own, general] = navGroups('shop')
+    expect(own?.label).toBe('shop')
+    expect(own?.items.map((item) => item.to).slice(0, 5)).toEqual([
+      '/applications/shop',
+      '/map',
+      '/services',
+      '/databases',
+      '/traces',
+    ])
+    expect(general?.labelKey).toBe('nav.group.general')
+    expect(general?.items[0]).toMatchObject({ to: '/applications', clearApp: true })
+  })
+
+  it('gives the unassigned services no overview, which they do not have', () => {
+    const [own] = navGroups(UNASSIGNED_APP)
+    expect(own?.items.some((item) => item.to.startsWith('/applications/'))).toBe(false)
+    expect(own?.labelKey).toBe('nav.group.unassigned')
+  })
+
+  it('leaves the application behind on the way back to the list of them', () => {
+    const [, general] = navGroups('shop')
+    const applications = general!.items[0]!
+    expect(itemSearch(applications, '?range=1h&app=shop')).toBe('?range=1h')
+    const traces = navGroups('shop')[0]!.items.find((item) => item.to === '/traces')!
+    expect(itemSearch(traces, '?range=1h&app=shop')).toBe('?range=1h&app=shop')
   })
 })
