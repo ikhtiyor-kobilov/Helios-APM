@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
+import { GeneralBadge } from '../ui/GeneralBadge'
 import type { FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
 
@@ -225,6 +226,7 @@ function SLORow({
           <span className="slo-target">
             {t('slo.over', { objective: formatObjective(t, slo), days: slo.window_days })}
           </span>
+          <GeneralBadge service={slo.service} />
           <span className="slo-faint">
             {slo.service}
             {slo.environment ? ` · ${slo.environment}` : ''}

@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
+import { GeneralBadge } from '../ui/GeneralBadge'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router'
 
@@ -221,6 +222,7 @@ function AlertCard({
           >
             {target}
           </Link>
+          <GeneralBadge service={alert.service} />
         </div>
         <div className="alert-age" title={formatClock(alert.since)}>
           {alert.phase === 'firing' && alert.firing_since

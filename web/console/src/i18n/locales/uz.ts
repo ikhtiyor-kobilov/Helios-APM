@@ -9,6 +9,8 @@ export const uz: Catalog = {
   'nav.group.unassigned': 'Biriktirilmagan',
   'map.dbCount': '{count} ta baza',
   'map.unassigned': 'biriktirilmagan',
+  'app.general': 'Umumiy',
+  'app.general.hint': 'Faqat shu ilovaga emas, barcha ilovalarga tegishli',
   'nav.map': 'Xizmatlar xaritasi',
   'nav.traces': 'Trace’lar',
   'nav.logs': 'Loglar',
