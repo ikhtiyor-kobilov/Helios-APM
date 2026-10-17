@@ -59,6 +59,8 @@ function renderPalette() {
             <CommandPalette />
             <Routes>
               <Route path="/" element={<p>services page</p>} />
+              <Route path="/services" element={<p>services list</p>} />
+              <Route path="/applications" element={<p>applications page</p>} />
               <Route path="/services/:name" element={<p>service page</p>} />
               <Route path="/glossary" element={<p>glossary page</p>} />
             </Routes>
@@ -92,6 +94,17 @@ describe('CommandPalette', () => {
     await userEvent.keyboard('{Enter}')
 
     expect(await screen.findByText('service page')).toBeInTheDocument()
+  })
+
+  it('goes to the services list where it now lives, and offers no estate-wide map', async () => {
+    renderPalette()
+    await userEvent.keyboard('{Control>}k{/Control}')
+    await screen.findByRole('dialog')
+    expect(screen.queryByRole('option', { name: 'Service map' })).not.toBeInTheDocument()
+
+    await userEvent.type(screen.getByRole('combobox'), 'Services')
+    await userEvent.keyboard('{Enter}')
+    expect(await screen.findByText('services list')).toBeInTheDocument()
   })
 
   it('says so rather than listing everything when nothing matches', async () => {

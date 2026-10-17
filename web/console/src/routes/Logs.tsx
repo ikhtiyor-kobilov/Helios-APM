@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router'
 import { API_BASE, LOG_LEVELS, buildQuery, getLogPatterns, getLogVolume, getLogs } from '../lib/api'
 import type { LogLine, LogPatternsResponse, LogVolume, LogsResponse } from '../lib/api'
 import { useResource } from '../hooks/useResource'
-import { useQueryState, useWindowResolver } from '../state/query'
+import { useAppWindowResolver, useQueryState } from '../state/query'
 import { TimeSeriesChart } from '../charts/TimeSeriesChart'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { formatClock, formatCount } from '../lib/format'
@@ -52,8 +52,8 @@ const PAGE = 200
 
 export function Logs() {
   const t = useT()
-  const resolveWindow = useWindowResolver()
-  const { range, env, refresh, services } = useQueryState()
+  const resolveWindow = useAppWindowResolver()
+  const { range, env, app, refresh, services } = useQueryState()
   const [params, setParams] = useSearchParams()
 
   const service = params.get('service') ?? ''
@@ -119,24 +119,26 @@ export function Logs() {
 
   const logs = useResource<LogsResponse>(
     (signal) => getLogs({ ...resolveWindow(), ...filter, limit: PAGE }, signal),
-    [range.id, env, filter, tab],
+    [range.id, env, app, filter, tab],
     tab === 'stream' ? pollMs : 0,
   )
 
   const volume = useResource<LogVolume>(
     (signal) => getLogVolume({ ...resolveWindow(), ...filter }, signal),
-    [range.id, env, filter, tab],
+    [range.id, env, app, filter, tab],
     tab === 'stream' ? pollMs : 0,
   )
 
   const patterns = useResource<LogPatternsResponse>(
     (signal) =>
       getLogPatterns({ ...resolveWindow(), ...(service ? { service } : {}), limit: 100 }, signal),
-    [range.id, env, service, tab],
+    [range.id, env, app, service, tab],
     tab === 'patterns' ? refresh.ms : 0,
   )
 
-  const tailed = useLiveTail(live && tab === 'stream', filter)
+  // The tail is a list of the application's like the page it streams into.
+  const tailFilter = useMemo(() => ({ ...filter, ...(app ? { app } : {}), ...(env ? { env } : {}) }), [filter, app, env])
+  const tailed = useLiveTail(live && tab === 'stream', tailFilter)
 
   const lines = useMemo(() => {
     const base = [...(logs.data?.lines ?? []), ...older]

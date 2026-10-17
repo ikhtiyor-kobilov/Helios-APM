@@ -5,7 +5,7 @@ import { DatabaseActivity } from '../insight/DatabaseActivity'
 import { getBackend, getBackends } from '../lib/api'
 import type { Backend, BackendStatement } from '../lib/api'
 import { useResource } from '../hooks/useResource'
-import { useQueryState, useWindowResolver } from '../state/query'
+import { useAppWindowResolver, useQueryState, useWindowResolver } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
 import { Delta } from '../ui/Delta'
 import { EmptyState, ErrorState, Panel, Spinner } from '../ui/primitives'
@@ -32,7 +32,7 @@ import './backends.css'
 export function BackendsSection() {
   const t = useT()
   const { refresh } = useQueryState()
-  const resolveWindow = useWindowResolver()
+  const resolveWindow = useAppWindowResolver()
   const [params, setParams] = useSearchParams()
   const selected = params.get('backend')
 

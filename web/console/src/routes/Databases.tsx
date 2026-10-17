@@ -5,7 +5,7 @@ import { NameSearch, matchesName, useNameQuery } from '../ui/NameSearch'
 import { getDatabases } from '../lib/api'
 import type { Database, DatabaseStatement, StatementVerdict } from '../lib/api'
 import { useResource } from '../hooks/useResource'
-import { useQueryState, useWindowResolver } from '../state/query'
+import { useAppWindowResolver, useQueryState } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
 import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
@@ -41,11 +41,11 @@ export function Databases() {
   const t = useT()
   const { search } = useLocation()
   const [query] = useNameQuery()
-  const resolveWindow = useWindowResolver()
-  const { range, env, refresh } = useQueryState()
+  const resolveWindow = useAppWindowResolver()
+  const { range, env, app, refresh } = useQueryState()
   const [verdict, setVerdict] = useState<StatementVerdict | ''>('')
 
-  const loaded = useResource((signal) => getDatabases(resolveWindow(), signal), [range.id, env], refresh.ms)
+  const loaded = useResource((signal) => getDatabases(resolveWindow(), signal), [range.id, env, app], refresh.ms)
   const databases = loaded.data?.databases ?? []
   const statements = loaded.data?.statements ?? []
 

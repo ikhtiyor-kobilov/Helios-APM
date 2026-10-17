@@ -1,4 +1,6 @@
 import { Link, useLocation, useParams } from 'react-router'
+import { useApplicationOf } from '../hooks/useAppMembers'
+import { serviceMapTarget } from '../lib/app'
 
 import { getService } from '../lib/api'
 import type { Dependency, OperationSummary, ServiceDetail as ServiceDetailData } from '../lib/api'
@@ -38,6 +40,8 @@ export function ServiceDetail() {
   const t = useT()
   const { name = '' } = useParams()
   const { search } = useLocation()
+  // The map is its application's, which need not be the one selected.
+  const owner = useApplicationOf(name)
   const resolveWindow = useWindowResolver()
   const { range, env, refresh } = useQueryState()
 
@@ -94,7 +98,10 @@ export function ServiceDetail() {
         }
         actions={
           <>
-            <Link className="button" to={{ pathname: '/map', search: withParam(search, 'service', name) }}>
+            <Link
+              className="button"
+              to={serviceMapTarget(name, owner, search)}
+            >
               {t('service.onMap')}
             </Link>
             <Link className="button" to={{ pathname: '/traces', search: withParam(search, 'service', name) }}>

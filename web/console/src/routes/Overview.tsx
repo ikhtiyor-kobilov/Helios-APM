@@ -16,10 +16,8 @@ import {
   StatusDot,
 } from '../ui/primitives'
 import { useQueryState } from '../state/query'
-import { getApplications } from '../lib/api'
 import { UNASSIGNED_APP } from '../lib/app'
-import { useResource } from '../hooks/useResource'
-import { resolveRange } from '../lib/timeRange'
+import { useAppMembers } from '../hooks/useAppMembers'
 import { useI18n } from '../i18n/I18nProvider'
 import { formatCount, formatDurationNs, formatPercent, formatRate, formatRelative } from '../lib/format'
 import { HEALTH_RANK, healthOf } from '../lib/health'
@@ -54,24 +52,13 @@ interface Row extends ServiceSummary {
 
 export function Overview() {
   const { t, tx } = useI18n()
-  const { services, range, env, app } = useQueryState()
+  const { services, range, env } = useQueryState()
   const { search } = useLocation()
   const [query] = useNameQuery()
 
   // The shell already holds every service, so an application's list is that
-  // one narrowed to its members rather than a second request for the same
-  // rows. The members come from the applications, read only when one is
-  // selected.
-  const applications = useResource(
-    (signal) =>
-      app ? getApplications({ ...resolveRange(range), ...(env ? { env } : {}) }, signal) : Promise.resolve(null),
-    [range.id, env, app],
-  )
-  const members = useMemo(() => {
-    if (!app || !applications.data) return null
-    if (app === UNASSIGNED_APP) return applications.data.unassigned
-    return applications.data.applications.find((a) => a.name === app)?.services ?? []
-  }, [app, applications.data])
+  // one narrowed to its members rather than a second request for the same rows.
+  const { app, members } = useAppMembers()
 
   // Memoised: the insight panels refetch when their scope changes identity.
   const insightScope = useMemo(() => (members ? { services: members, entry: true } : SYSTEM), [members])

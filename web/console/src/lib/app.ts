@@ -28,3 +28,27 @@ export function appTarget(app: string, search: string): { pathname: string; sear
   const pathname = app === UNASSIGNED_APP ? '/services' : `/applications/${encodeURIComponent(app)}`
   return { pathname, search: `?${params.toString()}` }
 }
+
+/** A service on its own application's map. The application is the service's,
+ *  not the selection's: a service page opened inside one application can be
+ *  about a service of another. Unknown yet, the selection is dropped rather
+ *  than trusted. */
+export function serviceMapTarget(service: string, owner: string | null, search: string): { pathname: string; search: string } {
+  const params = new URLSearchParams(search)
+  if (owner) params.set('app', owner)
+  else params.delete('app')
+  params.set('service', service)
+  return { pathname: '/map', search: `?${params.toString()}` }
+}
+
+/** Whether ?app= names something that is no longer there: an application
+ *  retired, absent from the environment just picked, or from an old link.
+ *  Every list under it would answer 404, so the selection is dropped. */
+export function isStaleApp(
+  app: string,
+  known: { applications: readonly { name: string }[]; unassigned: readonly string[] },
+): boolean {
+  if (!app) return false
+  if (app === UNASSIGNED_APP) return known.unassigned.length === 0
+  return !known.applications.some((a) => a.name === app)
+}

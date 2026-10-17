@@ -128,9 +128,10 @@ export interface DeliveryReceipt {
 export function getAlerts(
   includeResolved = false,
   signal?: AbortSignal,
+  app?: string,
 ): Promise<{ alerts: Alert[] | null }> {
   return apiGet<{ alerts: Alert[] | null }>('/alerts', {
-    params: includeResolved ? { include: 'all' } : {},
+    params: { ...(includeResolved ? { include: 'all' } : {}), ...(app ? { app } : {}) },
     ...(signal ? { signal } : {}),
   })
 }

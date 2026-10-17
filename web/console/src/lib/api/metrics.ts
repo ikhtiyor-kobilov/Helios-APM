@@ -49,7 +49,7 @@ export interface MetricQueryParams extends WindowParams {
 }
 
 export function getMetricNames(
-  query: { q?: string; service?: string; limit?: number },
+  query: { q?: string; service?: string; app?: string; limit?: number },
   signal?: AbortSignal,
 ): Promise<{ names: string[] | null }> {
   return apiGet<{ names: string[] | null }>('/metrics/names', {
@@ -59,7 +59,7 @@ export function getMetricNames(
 }
 
 export function getMetricSeries(
-  query: { name?: string; q?: string; service?: string; limit?: number },
+  query: { name?: string; q?: string; service?: string; app?: string; limit?: number },
   signal?: AbortSignal,
 ): Promise<{ series: MetricSeriesInfo[] | null }> {
   return apiGet<{ series: MetricSeriesInfo[] | null }>('/metrics/series', {
