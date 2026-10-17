@@ -171,6 +171,53 @@ func BuildApplications(entries []ServiceRegistryEntry, services []ServiceSummary
 	return out, unassigned
 }
 
+// UnassignedApplication names, in a URL, the services that belong to no
+// application. It cannot collide with a real one: an application name is a
+// service.namespace or an operator's word, and neither starts with a tilde.
+const UnassignedApplication = "~unassigned"
+
+// ApplicationMembers is the services an application holds, sorted, with the
+// retired ones left out as BuildApplications leaves them out. ok is false when
+// no service names that application, so a mistyped link is a 404 rather than
+// an empty page that looks like an idle application. The unassigned group is
+// always there, even when it is empty.
+func ApplicationMembers(entries []ServiceRegistryEntry, app string) ([]string, bool) {
+	want := app
+	if app == UnassignedApplication {
+		want = ""
+	}
+	members := []string{}
+	for _, entry := range entries {
+		if entry.RetiredAt == nil && entry.AppName() == want {
+			members = append(members, entry.Service)
+		}
+	}
+	sort.Strings(members)
+	return members, len(members) > 0 || app == UnassignedApplication
+}
+
+// IntersectServices narrows an application's members to what a caller may
+// see. A nil allowed list means an unscoped caller and keeps every member;
+// otherwise the answer is never nil, because a nil service list means "no
+// restriction" everywhere it travels and a team that holds none of this
+// application must see nothing of it, not everything.
+func IntersectServices(allowed, members []string) []string {
+	if allowed == nil {
+		return members
+	}
+	permitted := make(map[string]struct{}, len(allowed))
+	for _, name := range allowed {
+		permitted[name] = struct{}{}
+	}
+	kept := []string{}
+	for _, name := range members {
+		if _, ok := permitted[name]; ok {
+			kept = append(kept, name)
+		}
+	}
+	return kept
+}
+
 // ApplicationTopology cuts an application's part out of the service map: every
 // edge with one of its services at either end, and the nodes those edges name.
 func ApplicationTopology(topology Topology, services []string) ([]TopologyNode, []TopologyEdge) {
