@@ -1,6 +1,7 @@
 package model
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
@@ -54,5 +55,38 @@ func TestApplicationTopology_KeepsEdgesTouchingTheApplication(t *testing.T) {
 	nodes, edges := ApplicationTopology(topology, []string{"a"})
 	if len(edges) != 2 || len(nodes) != 3 {
 		t.Errorf("nodes = %d, edges = %d", len(nodes), len(edges))
+	}
+}
+
+func TestApplicationMembers(t *testing.T) {
+	retired := time.Now()
+	entries := []ServiceRegistryEntry{
+		{Service: "checkout", Namespace: "shop"},
+		{Service: "cart", Application: "shop"},
+		{Service: "ledger", Namespace: "billing"},
+		{Service: "batch"},
+		{Service: "old", Namespace: "shop", RetiredAt: &retired},
+	}
+	if got, ok := ApplicationMembers(entries, "shop"); !ok || !slices.Equal(got, []string{"cart", "checkout"}) {
+		t.Fatalf("shop = %v, %v", got, ok)
+	}
+	if got, ok := ApplicationMembers(entries, UnassignedApplication); !ok || !slices.Equal(got, []string{"batch"}) {
+		t.Fatalf("unassigned = %v, %v", got, ok)
+	}
+	if _, ok := ApplicationMembers(entries, "nope"); ok {
+		t.Fatal("unknown application reported ok")
+	}
+}
+
+func TestIntersectServices(t *testing.T) {
+	if got := IntersectServices(nil, []string{"a", "b"}); !slices.Equal(got, []string{"a", "b"}) {
+		t.Fatalf("unscoped = %v", got)
+	}
+	got := IntersectServices([]string{"x"}, []string{"a", "b"})
+	if got == nil || len(got) != 0 {
+		t.Fatalf("disjoint must be empty and non-nil, got %#v", got)
+	}
+	if got := IntersectServices([]string{"b", "z"}, []string{"a", "b"}); !slices.Equal(got, []string{"b"}) {
+		t.Fatalf("overlap = %v", got)
 	}
 }
