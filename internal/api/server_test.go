@@ -21,22 +21,22 @@ var now = time.Date(2026, 8, 30, 12, 0, 0, 0, time.UTC)
 // fakeStore records what the handlers asked for and returns what a test told
 // it to. Handlers are HTTP logic; they are tested without a database.
 type fakeStore struct {
-	requestFilter     model.RequestFilter
-	requestSummary    model.RequestSummary
-	requests          []model.RequestSample
-	serviceFilter     model.ServiceFilter
-	topologyFilter    model.TopologyFilter
+	requestFilter  model.RequestFilter
+	requestSummary model.RequestSummary
+	requests       []model.RequestSample
+	serviceFilter  model.ServiceFilter
+	topologyFilter model.TopologyFilter
 
 	databaseNames       map[string][]string
 	databaseNamesFilter model.DatabaseNamesFilter
-	traceFilter       model.TraceFilter
-	redFilter         model.REDFilter
-	edgeFilter        model.EdgeREDFilter
-	tierFilter        model.TierNodesFilter
-	tiers             map[string]model.TierNodes
-	transactionFilter model.TransactionFilter
-	requestedTrace    model.TraceID
-	requestedName     string
+	traceFilter         model.TraceFilter
+	redFilter           model.REDFilter
+	edgeFilter          model.EdgeREDFilter
+	tierFilter          model.TierNodesFilter
+	tiers               map[string]model.TierNodes
+	transactionFilter   model.TransactionFilter
+	requestedTrace      model.TraceID
+	requestedName       string
 
 	services     []model.ServiceSummary
 	detail       model.ServiceDetail
