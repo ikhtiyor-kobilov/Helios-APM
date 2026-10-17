@@ -3,6 +3,10 @@ import type { Catalog } from '../i18n'
 // Uzbek. A key missing here falls back to English. See ../catalogs.ts.
 export const uz: Catalog = {
   'nav.services': 'Xizmatlar',
+  'nav.overview': "Umumiy ko'rinish",
+  'nav.appMap': 'Xarita',
+  'nav.group.general': 'Umumiy',
+  'nav.group.unassigned': 'Biriktirilmagan',
   'nav.map': 'Xizmatlar xaritasi',
   'nav.traces': 'Trace’lar',
   'nav.logs': 'Loglar',

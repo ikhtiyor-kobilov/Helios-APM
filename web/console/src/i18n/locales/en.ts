@@ -3,6 +3,10 @@ import type { Catalog } from '../i18n'
 // English: the base catalogue, complete by definition. See ../catalogs.ts.
 export const en: Catalog = {
   'nav.services': 'Services',
+  'nav.overview': 'Overview',
+  'nav.appMap': 'Map',
+  'nav.group.general': 'General',
+  'nav.group.unassigned': 'Unassigned',
   'nav.map': 'Service map',
   'nav.traces': 'Traces',
   'nav.logs': 'Logs',

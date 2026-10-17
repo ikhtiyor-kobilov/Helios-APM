@@ -3,6 +3,10 @@ import type { Catalog } from '../i18n'
 // Russian. A key missing here falls back to English. See ../catalogs.ts.
 export const ru: Catalog = {
   'nav.services': 'Сервисы',
+  'nav.overview': 'Обзор',
+  'nav.appMap': 'Карта',
+  'nav.group.general': 'Общее',
+  'nav.group.unassigned': 'Без приложения',
   'nav.map': 'Карта сервисов',
   'nav.traces': 'Трейсы',
   'nav.logs': 'Логи',

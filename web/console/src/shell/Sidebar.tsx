@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
 
 import { useAuth } from '../auth/AuthProvider'
+import { UNASSIGNED_APP, withoutApp } from '../lib/app'
 import { useQueryState } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
 import { BrandMark } from './BrandMark'
@@ -39,6 +40,10 @@ interface Item {
   /** Hidden when the instance does not store this pillar. Its routes are not
    *  registered at all, so the link would only ever reach a 404. */
   pillar?: 'logs' | 'metrics'
+  /** The link leaves the selected application: it goes to the list of
+   *  applications, and arriving there still holding one would be a page
+   *  that says "none chosen" with a picker that says otherwise. */
+  clearApp?: boolean
 }
 
 interface Group {
@@ -46,25 +51,16 @@ interface Group {
    *  screens are not a question about the system but the console's own
    *  furniture, and a heading over them would say less than the gap does. */
   labelKey?: string
+  /** A title that is not a catalogue word: the selected application's name. */
+  label?: string
   items: Item[]
 }
 
-/* What is running. The service list is the front door, the map is the same
-   fleet drawn as it actually talks to itself, and a dashboard is either of
-   those with the questions already chosen. */
+/* What is running. The applications are the front door; the service list is
+   the same fleet one service at a time, and a dashboard is either of those
+   with the questions already chosen. The map is not here: it is always one
+   application's, so it lives in that application's group (navGroups). */
 const WATCH: Item[] = [
-  {
-    to: '/',
-    labelKey: 'nav.services',
-    end: true,
-    icon: (
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <rect x="1.5" y="2.5" width="13" height="3" rx="1.2" />
-        <rect x="1.5" y="6.5" width="13" height="3" rx="1.2" />
-        <rect x="1.5" y="10.5" width="13" height="3" rx="1.2" />
-      </svg>
-    ),
-  },
   {
     /* Services grouped into what a team ships: boxes inside a frame. */
     to: '/applications',
@@ -79,15 +75,13 @@ const WATCH: Item[] = [
     ),
   },
   {
-    to: '/map',
-    labelKey: 'nav.map',
+    to: '/services',
+    labelKey: 'nav.services',
     icon: (
       <svg viewBox="0 0 16 16" aria-hidden="true">
-        <path d="M4.6 5.6L11 3.4M4.9 8.6l6.1 3.2M12 5.4v5" />
-        <circle cx="3.2" cy="4.6" r="2" />
-        <circle cx="12.6" cy="3.2" r="1.7" />
-        <circle cx="12.6" cy="12.6" r="1.7" />
-        <circle cx="3.2" cy="9.6" r="2" />
+        <rect x="1.5" y="2.5" width="13" height="3" rx="1.2" />
+        <rect x="1.5" y="6.5" width="13" height="3" rx="1.2" />
+        <rect x="1.5" y="10.5" width="13" height="3" rx="1.2" />
       </svg>
     ),
   },
@@ -278,12 +272,76 @@ const MANAGE: Item[] = [
   },
 ]
 
-const GROUPS: Group[] = [
-  { labelKey: 'nav.group.watch', items: WATCH },
-  { labelKey: 'nav.group.investigate', items: INVESTIGATE },
-  { labelKey: 'nav.group.respond', items: RESPOND },
-  { items: MANAGE },
-]
+/* An application's own map, drawn as the old estate-wide one was. */
+const APP_MAP: Item = {
+  to: '/map',
+  labelKey: 'nav.appMap',
+    icon: (
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M4.6 5.6L11 3.4M4.9 8.6l6.1 3.2M12 5.4v5" />
+        <circle cx="3.2" cy="4.6" r="2" />
+        <circle cx="12.6" cy="3.2" r="1.7" />
+        <circle cx="12.6" cy="12.6" r="1.7" />
+        <circle cx="3.2" cy="9.6" r="2" />
+      </svg>
+    ),
+}
+
+const ALL_ITEMS = [...WATCH, ...INVESTIGATE, ...RESPOND, ...MANAGE]
+function navItem(to: string): Item {
+  const found = ALL_ITEMS.find((candidate) => candidate.to === to)
+  if (!found) throw new Error(`no navigation item for ${to}`)
+  return found
+}
+
+/**
+ * The rail for the selected application, or for the whole estate when there
+ * is none.
+ *
+ * With an application, the rail is two groups: what is that application's —
+ * its overview, its map, and every list narrowed to it — and what is nobody's
+ * in particular. That is the classic APM shape: pick the application first,
+ * then everything on the left is about it.
+ */
+export function navGroups(app: string): Group[] {
+  if (!app) {
+    return [
+      { labelKey: 'nav.group.watch', items: WATCH },
+      { labelKey: 'nav.group.investigate', items: INVESTIGATE },
+      { labelKey: 'nav.group.respond', items: RESPOND },
+      { items: MANAGE },
+    ]
+  }
+
+  const unassigned = app === UNASSIGNED_APP
+  const overview: Item = {
+    ...navItem('/applications'),
+    to: `/applications/${encodeURIComponent(app)}`,
+    labelKey: 'nav.overview',
+    end: true,
+  }
+  const own = [
+    // The unassigned services are a selection, not an application: there is
+    // no overview page for them to open.
+    ...(unassigned ? [] : [overview]),
+    APP_MAP,
+    ...['/services', '/databases', '/traces', '/logs', '/metrics', '/changes', '/alerts', '/slos'].map(navItem),
+  ]
+  const general = [
+    { ...navItem('/applications'), clearApp: true },
+    ...['/infrastructure', '/incidents', '/dashboards', '/report', '/events', '/setup', '/guide', '/admin'].map(navItem),
+  ]
+  return [
+    unassigned ? { labelKey: 'nav.group.unassigned', items: own } : { label: app, items: own },
+    { labelKey: 'nav.group.general', items: general },
+  ]
+}
+
+/** The query string a link carries: all of it, minus the application for the
+ *  links that leave it. */
+export function itemSearch(target: Item, search: string): string {
+  return target.clearApp ? withoutApp(search) : search
+}
 
 /**
  * The groups this principal can actually reach: the links they cannot are
@@ -315,7 +373,7 @@ export function visibleGroups(
 
 /** Exported for the test, which asserts against the real rail rather than a
  *  fixture that can drift away from it. */
-export const NAV_GROUPS = GROUPS
+export const NAV_GROUPS = navGroups('')
 
 const RAIL_KEY = 'helios.rail'
 
@@ -361,10 +419,10 @@ export function Sidebar() {
   const t = useT()
   const { search } = useLocation()
   const { can } = useAuth()
-  const { health } = useQueryState()
+  const { health, app } = useQueryState()
   const [collapsed, toggle] = useRailCollapsed()
 
-  const groups = visibleGroups(GROUPS, can, health.data?.pillars)
+  const groups = visibleGroups(navGroups(app), can, health.data?.pillars)
 
   return (
     <nav className={collapsed ? 'sidebar is-collapsed' : 'sidebar'} aria-label={t('shell.primaryNav')}>
@@ -375,16 +433,18 @@ export function Sidebar() {
 
       <div className="nav-groups">
         {groups.map((group, index) => (
-          <section className="nav-group" key={group.labelKey ?? `group-${index}`}>
-            {group.labelKey && <h2 className="nav-group-title">{t(group.labelKey)}</h2>}
+          <section className="nav-group" key={group.labelKey ?? group.label ?? `group-${index}`}>
+            {(group.labelKey || group.label) && (
+              <h2 className="nav-group-title">{group.labelKey ? t(group.labelKey) : group.label}</h2>
+            )}
             {/* The list carries the heading's words as its own name too: a
                 reader asked for what is in this rail should hear named lists
                 rather than one list and three decorative words above it. */}
-            <ul className="nav-list" aria-label={group.labelKey ? t(group.labelKey) : undefined}>
+            <ul className="nav-list" aria-label={group.labelKey ? t(group.labelKey) : group.label}>
               {group.items.map((item) => (
                 <li key={item.to}>
                   <NavLink
-                    to={{ pathname: item.to, search }}
+                    to={{ pathname: item.to, search: itemSearch(item, search) }}
                     end={item.end}
                     // Folded, the label is gone from the screen; the title is
                     // what a pointer gets, and the accessible name stays the
