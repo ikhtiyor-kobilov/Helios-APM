@@ -1,9 +1,12 @@
 import { useId } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 
 import { useQueryState } from '../state/query'
 import { useAuth } from '../auth/AuthProvider'
-import { REFRESH_OPTIONS, isAbsolute } from '../lib/timeRange'
+import { getApplications } from '../lib/api'
+import { UNASSIGNED_APP, appTarget } from '../lib/app'
+import { useResource } from '../hooks/useResource'
+import { REFRESH_OPTIONS, isAbsolute, resolveRange } from '../lib/timeRange'
 import { formatClock } from '../lib/format'
 import { useI18n } from '../i18n/I18nProvider'
 import { Select } from '../ui/Select'
@@ -29,7 +32,22 @@ export function TopBar() {
   const labelID = useId()
   const navigate = useNavigate()
   const { principal, logout } = useAuth()
-  const { env, refresh, setEnv, setRefreshId, environments, services, health, live, range } = useQueryState()
+  const { env, app, refresh, setEnv, setRefreshId, environments, services, health, live, range } = useQueryState()
+  const { search } = useLocation()
+
+  // The picker lists every application whatever is selected, so it asks
+  // without ?app=: the window and the environment decide what exists.
+  const applications = useResource(
+    (signal) => getApplications({ ...resolveRange(range), ...(env ? { env } : {}) }, signal),
+    [range.id, env],
+  )
+  const appOptions = [
+    { value: '', label: t('shell.app.none') },
+    ...(applications.data?.applications ?? []).map((a) => ({ value: a.name, label: a.name })),
+    ...((applications.data?.unassigned.length ?? 0) > 0 || app === UNASSIGNED_APP
+      ? [{ value: UNASSIGNED_APP, label: t('shell.app.unassigned') }]
+      : []),
+  ]
 
   const version = health.data?.version
   const reachable = health.error === null
@@ -59,6 +77,23 @@ export function TopBar() {
               { value: '', label: t('shell.environment.all') },
               ...environments.map((name) => ({ value: name, label: name })),
             ]}
+          />
+        </div>
+
+        {/* The application is a place, not only a filter: picking one opens it,
+            and picking none goes back to the list of them. */}
+        <div className="control">
+          <span className="control-label" id={`${labelID}-app`}>
+            {t('shell.app')}
+          </span>
+          <Select
+            label={t('shell.app')}
+            labelledBy={`${labelID}-app`}
+            value={app}
+            onChange={(next) => navigate(appTarget(next, search))}
+            disabled={applications.data === null && !app}
+            empty={t('shell.app.none')}
+            options={appOptions}
           />
         </div>
 

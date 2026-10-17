@@ -17,6 +17,9 @@ export const ru: Catalog = {
   'nav.note':
     'Анализ первопричины находится на странице каждого сервиса. Быстрая настройка выдаёт ключ приёма и говорит, пришёл ли первый спан.',
 
+  'shell.app': 'Приложение',
+  'shell.app.none': 'Не выбрано',
+  'shell.app.unassigned': 'Без приложения',
   'shell.environment': 'Окружение',
   'shell.environment.all': 'Все',
   'shell.window': 'Окно',

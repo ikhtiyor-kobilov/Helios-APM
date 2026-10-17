@@ -24,6 +24,9 @@ export interface WindowParams {
   from: string
   to: string
   env?: string
+  /** The selected application. List endpoints narrow to it; detail endpoints
+   *  ignore it. */
+  app?: string
 }
 
 export function getHealth(signal?: AbortSignal): Promise<Health> {

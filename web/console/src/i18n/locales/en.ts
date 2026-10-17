@@ -17,6 +17,9 @@ export const en: Catalog = {
   'nav.note':
     'Root cause analysis sits on each service page. Quick setup issues an ingest key and says whether the first span arrived.',
 
+  'shell.app': 'Application',
+  'shell.app.none': 'None',
+  'shell.app.unassigned': 'Unassigned',
   'shell.environment': 'Environment',
   'shell.environment.all': 'All',
   'shell.window': 'Window',
