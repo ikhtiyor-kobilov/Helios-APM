@@ -83,6 +83,8 @@ export function FlowMap({
   onSelectEdge,
   tiers,
   fitHeight = false,
+  nodeLabels,
+  muted,
 }: {
   topology: Pick<Topology, 'nodes' | 'edges'>
   selected: string | null
@@ -104,6 +106,12 @@ export function FlowMap({
   /** Shrink to the drawing when it is shorter than `height`, so a small
    *  estate is not a band of empty field above and below it. */
   fitHeight?: boolean
+  /** Names printed instead of a node's own, by node name (appDecor). The
+   *  node's name stays what selection and links use. */
+  nodeLabels?: ReadonlyMap<string, string>
+  /** Names always drawn dimmed, whatever is hovered or picked: another
+   *  application's services at the edge of this one's map. */
+  muted?: readonly string[] | null
 }) {
   const t = useT()
   const { theme } = useTheme()
@@ -256,20 +264,28 @@ export function FlowMap({
   // neighbours, or the highlighted path.
   const focus = hover ?? selected
   const lit = useMemo(() => {
-    if (highlight && highlight.length > 0) return new Set(highlight)
-    // A picked line lights its two ends, unless the pointer is on a node.
-    if (!hover && selectedEdge) {
-      const [client, server] = selectedEdge.split('>')
-      if (client && server) return new Set([client, server])
-    }
-    if (!focus) return null
-    const near = new Set([focus])
-    for (const e of topology.edges) {
-      if (e.client === focus) near.add(e.server)
-      if (e.server === focus) near.add(e.client)
-    }
-    return near
-  }, [focus, hover, selectedEdge, highlight, topology.edges])
+    const base = (() => {
+      if (highlight && highlight.length > 0) return new Set(highlight)
+      // A picked line lights its two ends, unless the pointer is on a node.
+      if (!hover && selectedEdge) {
+        const [client, server] = selectedEdge.split('>')
+        if (client && server) return new Set([client, server])
+      }
+      if (!focus) return null
+      const near = new Set([focus])
+      for (const e of topology.edges) {
+        if (e.client === focus) near.add(e.server)
+        if (e.server === focus) near.add(e.client)
+      }
+      return near
+    })()
+    if (!muted || muted.length === 0) return base
+    // The muted stay dark inside whatever else is lit, and everything else
+    // is lit when nothing is.
+    const off = new Set(muted)
+    const from = base ?? new Set(topology.nodes.map((node) => node.name))
+    return new Set([...from].filter((name) => !off.has(name)))
+  }, [focus, hover, selectedEdge, highlight, muted, topology.edges, topology.nodes])
 
   const hovered = hover && !groups?.has(hover) ? layout.nodes.find((p) => p.node.name === hover) : undefined
 
@@ -289,6 +305,7 @@ export function FlowMap({
           hover={hover}
           setHover={setHover}
           marks={marks}
+          nodeLabels={nodeLabels}
           groups={groups}
           tiers={tiers}
           labels={labels}
@@ -311,6 +328,7 @@ export function FlowMap({
           selected={selected}
           selectedEdge={selectedEdge ?? null}
           marks={marks}
+          nodeLabels={nodeLabels}
           groups={groups}
           tiers={tiers}
           labels={labels}
@@ -330,6 +348,7 @@ export function FlowMap({
           return (
             <HoverCard
               node={hovered.node}
+              label={nodeLabels?.get(hovered.node.name)}
               tier={tiers?.get(hovered.node.name)}
               x={flip ? cx - reach - HOVER_W : cx + reach}
               y={view.y + (hovered.y + CENTER_Y) * view.k - 40}
@@ -446,6 +465,7 @@ function SVGStage({
   onPickEdge,
   onHover,
   onClear,
+  nodeLabels,
 }: {
   layout: { nodes: PlacedNode[]; edges: PlacedEdge[] }
   view: View
@@ -462,6 +482,7 @@ function SVGStage({
   onPickEdge?: (edge: TopologyEdge) => boolean
   onHover: (name: string | null) => void
   onClear: () => void
+  nodeLabels?: ReadonlyMap<string, string>
 }) {
   const t = useT()
   const maxCalls = layout.edges.reduce((max, p) => Math.max(max, p.edge.calls), 1)
@@ -585,6 +606,7 @@ function SVGStage({
             dim={lit !== null && !lit.has(p.node.name)}
             selected={p.node.name === selected}
             onActivate={onActivate}
+            label={nodeLabels?.get(p.node.name)}
           />
         ))}
       </div>

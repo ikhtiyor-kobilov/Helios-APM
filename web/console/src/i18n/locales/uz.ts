@@ -7,6 +7,8 @@ export const uz: Catalog = {
   'nav.appMap': 'Xarita',
   'nav.group.general': 'Umumiy',
   'nav.group.unassigned': 'Biriktirilmagan',
+  'map.dbCount': '{count} ta baza',
+  'map.unassigned': 'biriktirilmagan',
   'nav.map': 'Xizmatlar xaritasi',
   'nav.traces': 'Trace’lar',
   'nav.logs': 'Loglar',

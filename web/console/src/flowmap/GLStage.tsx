@@ -56,6 +56,7 @@ export function GLStage({
   selectedEdge,
   onClear,
   onFail,
+  nodeLabels,
 }: {
   layout: FlowLayout
   view: View
@@ -74,6 +75,7 @@ export function GLStage({
   selectedEdge: string | null
   onClear: () => void
   onFail: () => void
+  nodeLabels?: ReadonlyMap<string, string>
 }) {
   const t = useT()
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -285,6 +287,7 @@ export function GLStage({
             dim={lit !== null && !lit.has(p.node.name)}
             selected={p.node.name === selected}
             onActivate={onActivate}
+            label={nodeLabels?.get(p.node.name)}
           />
         ))}
       </div>
