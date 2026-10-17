@@ -44,7 +44,7 @@ export function TopBar() {
   const appOptions = [
     { value: '', label: t('shell.app.none') },
     ...(applications.data?.applications ?? []).map((a) => ({ value: a.name, label: a.name })),
-    ...((applications.data?.unassigned.length ?? 0) > 0 || app === UNASSIGNED_APP
+    ...((applications.data?.unassigned ?? []).length > 0 || app === UNASSIGNED_APP
       ? [{ value: UNASSIGNED_APP, label: t('shell.app.unassigned') }]
       : []),
   ]

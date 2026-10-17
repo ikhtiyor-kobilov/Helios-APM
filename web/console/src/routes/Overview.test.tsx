@@ -66,7 +66,9 @@ function stubApi() {
           ? series
           : url.startsWith('/api/v1/requests/summary')
             ? summary
-            : { range: { from: '', to: '' }, services }
+            : url.startsWith('/api/v1/applications')
+              ? { range: { from: '', to: '' }, applications: [{ name: 'shop', services: ['checkout'] }], unassigned: ['auth'] }
+              : { range: { from: '', to: '' }, services }
 
       return new Response(JSON.stringify(body), {
         status: 200,
@@ -77,7 +79,8 @@ function stubApi() {
   return calls
 }
 
-function renderApp(path = '/') {
+// The services list lives at /services; / opens on the applications.
+function renderApp(path = '/services') {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <App />
@@ -117,7 +120,7 @@ describe('the console shell', () => {
 
   it('grades and charts the requests entering the system, as AppDynamics does', async () => {
     const calls = stubApi()
-    renderApp('/?range=1h')
+    renderApp('/services?range=1h')
 
     expect(await screen.findByRole('img', { name: 'Requests' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Load' })).toBeInTheDocument()
@@ -132,7 +135,7 @@ describe('the console shell', () => {
 
   it('asks for the window named in the URL', async () => {
     const calls = stubApi()
-    renderApp('/?range=1h&env=production')
+    renderApp('/services?range=1h&env=production')
 
     await waitFor(() => expect(calls.some((url) => url.startsWith('/api/v1/services'))).toBe(true))
 
@@ -180,5 +183,23 @@ describe('the console shell', () => {
     renderApp('/nope')
 
     expect(await screen.findByText('No such view')).toBeInTheDocument()
+  })
+
+  it("lists only the selected application's services", async () => {
+    stubApi()
+    renderApp('/services?app=shop')
+
+    await waitFor(() => expect(screen.getByText('checkout')).toBeInTheDocument())
+    const registry = screen.getByRole('table', { name: 'Services with their rate, error and duration rollup' })
+    expect(within(registry).queryByText('auth')).not.toBeInTheDocument()
+  })
+
+  it('lists the unassigned services when they are the selection', async () => {
+    stubApi()
+    renderApp('/services?app=%7Eunassigned')
+
+    const registry = await screen.findByRole('table', { name: 'Services with their rate, error and duration rollup' })
+    await waitFor(() => expect(within(registry).getByText('auth')).toBeInTheDocument())
+    expect(within(registry).queryByText('checkout')).not.toBeInTheDocument()
   })
 })

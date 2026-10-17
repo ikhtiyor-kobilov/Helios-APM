@@ -21,6 +21,7 @@ import { RequestCharts } from '../insight/RequestCharts'
 import { ProblemList } from '../insight/ProblemList'
 import { TransactionTable } from '../transactions/TransactionTable'
 import { TX_LEVEL_HEALTH, txKey } from '../transactions/status'
+import { AppPathSync } from './AppGate'
 import '../transactions/transactions.css'
 import './routes.css'
 
@@ -104,6 +105,7 @@ export function ApplicationView() {
 
   return (
     <>
+      <AppPathSync />
       <PageHeader
         title={app.name}
         meta={
