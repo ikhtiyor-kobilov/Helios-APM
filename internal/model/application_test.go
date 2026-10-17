@@ -90,3 +90,26 @@ func TestIntersectServices(t *testing.T) {
 		t.Fatalf("overlap = %v", got)
 	}
 }
+
+func TestApplicationMembers_AgreesWithBuildApplicationsAcrossEnvironments(t *testing.T) {
+	// The registry keeps a row per (service, environment). The picker and the
+	// overview come from BuildApplications, which files a service once, under
+	// the first application any of its rows names; membership has to match it.
+	entries := []ServiceRegistryEntry{
+		{Service: "checkout", Environment: "production", Namespace: "shop"},
+		{Service: "checkout", Environment: "staging"},
+		{Service: "cart", Environment: "production", Namespace: "shop"},
+		{Service: "cart", Environment: "staging", Namespace: "shop"},
+		{Service: "batch", Environment: "production"},
+	}
+	if got, _ := ApplicationMembers(entries, "shop"); !slices.Equal(got, []string{"cart", "checkout"}) {
+		t.Fatalf("shop = %v, want each service once", got)
+	}
+	if got, _ := ApplicationMembers(entries, UnassignedApplication); !slices.Equal(got, []string{"batch"}) {
+		t.Fatalf("unassigned = %v, want only what no row files anywhere", got)
+	}
+	apps, unassigned := BuildApplications(entries, nil, nil)
+	if len(apps) != 1 || !slices.Equal(apps[0].Services, []string{"cart", "checkout"}) || !slices.Equal(unassigned, []string{"batch"}) {
+		t.Fatalf("BuildApplications = %+v, %v; the two must agree", apps, unassigned)
+	}
+}

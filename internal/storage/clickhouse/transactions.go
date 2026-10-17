@@ -178,6 +178,7 @@ func buildTransactionsQuery(db string, f model.TransactionFilter) (string, []any
 	p.addIf(f.Service != "", "service = ?", f.Service)
 	p.addIf(f.Name != "", "name = ?", f.Name)
 	p.addScope("service", f.AllowedServices)
+	p.addScope("service", f.Services)
 	if f.Name == "" {
 		addTransactionExclusions(p, f.Exclude)
 	}
@@ -268,6 +269,7 @@ func buildTransactionBaselinesQuery(db string, f model.TransactionFilter) (strin
 	p.addIf(f.Service != "", "service = ?", f.Service)
 	p.addIf(f.Name != "", "name = ?", f.Name)
 	p.addScope("service", f.AllowedServices)
+	p.addScope("service", f.Services)
 
 	// A week before the window: the hour tier carries all but its edges.
 	src, srcArgs := tieredSource(db, "transactions", model.TimeRange{

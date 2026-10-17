@@ -286,6 +286,12 @@ type TransactionFilter struct {
 	// lists inside them. Nil is unrestricted; see ServiceFilter for why empty
 	// is not.
 	AllowedServices []string
+	// Services restricts only which transactions are returned — those entering
+	// one of these services, the selected application's. Unlike
+	// AllowedServices it does not redact the paths: a transaction that crosses
+	// into another application keeps that application's services for a
+	// caller allowed to see them. Nil is unrestricted.
+	Services []string
 
 	// Exclude are the detection rules a list leaves out. A lookup by Name
 	// ignores them: an excluded transaction's own page still answers.
