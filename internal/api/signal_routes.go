@@ -56,7 +56,11 @@ func (s *Server) signalRoutes(mux *http.ServeMux) {
 // --- logs -------------------------------------------------------------------
 
 func (s *Server) handleLogs(w http.ResponseWriter, r *http.Request) error {
-	filter, err := logFilter(r, s.now())
+	view, err := s.viewServices(r)
+	if err != nil {
+		return err
+	}
+	filter, err := logFilter(r, s.now(), view)
 	if err != nil {
 		return err
 	}
@@ -74,7 +78,11 @@ func (s *Server) handleLogs(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *Server) handleLogVolume(w http.ResponseWriter, r *http.Request) error {
-	filter, err := logFilter(r, s.now())
+	view, err := s.viewServices(r)
+	if err != nil {
+		return err
+	}
+	filter, err := logFilter(r, s.now(), view)
 	if err != nil {
 		return err
 	}
@@ -111,12 +119,16 @@ func (s *Server) handleLogPatterns(w http.ResponseWriter, r *http.Request) error
 		}
 	}
 
+	view, err := s.viewServices(r)
+	if err != nil {
+		return err
+	}
 	patterns, err := s.logs.LogPatterns(r.Context(), model.LogPatternFilter{
 		Range:           window,
 		Service:         q.Get("service"),
 		Environment:     q.Get("env"),
 		Limit:           limit,
-		AllowedServices: principal(r).AllowedServices(),
+		AllowedServices: view,
 	})
 	if err != nil {
 		return err
@@ -142,7 +154,11 @@ func (s *Server) handleLogTail(w http.ResponseWriter, r *http.Request) error {
 	}
 	control := http.NewResponseController(w)
 
-	filter, err := logFilter(r, s.now())
+	view, err := s.viewServices(r)
+	if err != nil {
+		return err
+	}
+	filter, err := logFilter(r, s.now(), view)
 	if err != nil {
 		return err
 	}
@@ -217,7 +233,7 @@ func (s *Server) handleLogTail(w http.ResponseWriter, r *http.Request) error {
 }
 
 // logFilter reads the query string every log endpoint shares.
-func logFilter(r *http.Request, now time.Time) (model.LogFilter, error) {
+func logFilter(r *http.Request, now time.Time, allowed []string) (model.LogFilter, error) {
 	q := r.URL.Query()
 
 	window, err := parseTimeRange(q, now)
@@ -235,7 +251,7 @@ func logFilter(r *http.Request, now time.Time) (model.LogFilter, error) {
 		Environment:     q.Get("env"),
 		Search:          q.Get("q"),
 		Limit:           limit,
-		AllowedServices: principal(r).AllowedServices(),
+		AllowedServices: allowed,
 	}
 
 	if filter.Service != "" {
@@ -325,11 +341,15 @@ func (s *Server) handleMetricNames(w http.ResponseWriter, r *http.Request) error
 		}
 	}
 
+	view, err := s.viewServices(r)
+	if err != nil {
+		return err
+	}
 	names, err := s.metrics.MetricNames(r.Context(), model.MetricSeriesFilter{
 		Search:          q.Get("q"),
 		Service:         q.Get("service"),
 		Limit:           limit,
-		AllowedServices: principal(r).AllowedServices(),
+		AllowedServices: view,
 	})
 	if err != nil {
 		return err
@@ -351,12 +371,16 @@ func (s *Server) handleMetricSeries(w http.ResponseWriter, r *http.Request) erro
 		}
 	}
 
+	view, err := s.viewServices(r)
+	if err != nil {
+		return err
+	}
 	series, err := s.metrics.MetricSeries(r.Context(), model.MetricSeriesFilter{
 		Name:            q.Get("name"),
 		Search:          q.Get("q"),
 		Service:         q.Get("service"),
 		Limit:           limit,
-		AllowedServices: principal(r).AllowedServices(),
+		AllowedServices: view,
 	})
 	if err != nil {
 		return err
@@ -422,6 +446,10 @@ func (s *Server) handleMetricQuery(w http.ResponseWriter, r *http.Request) error
 		}
 	}
 
+	view, err := s.viewServices(r)
+	if err != nil {
+		return err
+	}
 	result, err := s.metrics.Metric(r.Context(), model.MetricQuery{
 		Range:           window,
 		Name:            name,
@@ -433,7 +461,7 @@ func (s *Server) handleMetricQuery(w http.ResponseWriter, r *http.Request) error
 		Quantile:        quantile,
 		Step:            step,
 		MaxSeries:       maxSeries,
-		AllowedServices: principal(r).AllowedServices(),
+		AllowedServices: view,
 	})
 	if err != nil {
 		return err

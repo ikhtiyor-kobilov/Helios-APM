@@ -144,7 +144,10 @@ func (s *Server) handleListSLOs(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	allowed := principal(r).AllowedServices()
+	allowed, err := s.viewServices(r)
+	if err != nil {
+		return err
+	}
 	visible := make([]slo.Objective, 0, len(objectives))
 	for _, objective := range objectives {
 		if serviceVisible(allowed, objective.Service) {

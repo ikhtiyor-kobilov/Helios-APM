@@ -157,3 +157,33 @@ func TestChangeStore_InsertRejectsWhatTheSchemaWouldReject(t *testing.T) {
 		t.Error("a change event without a time was accepted")
 	}
 }
+
+func TestChangeServiceClause(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		filter model.ChangeFilter
+		want   string
+		absent string
+	}{
+		{"named services", model.ChangeFilter{Services: []string{"cart"}}, "service_name = ANY($1)", "service_name = ''"},
+		{"an application keeps the service-less", model.ChangeFilter{Services: []string{"cart"}, KeepServiceless: true},
+			"(service_name = ANY($1) OR service_name = '')", ""},
+		// An application none of whose services the caller may see still has
+		// the changes that apply to everything, and nothing else.
+		{"an empty application is not the whole log", model.ChangeFilter{Services: []string{}, KeepServiceless: true},
+			"service_name = ''", "ANY"},
+		{"no services is no clause", model.ChangeFilter{}, "", "service_name"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b := &binder{}
+			addChangeServices(b, tc.filter)
+			where := b.where()
+			if tc.want != "" && !strings.Contains(where, tc.want) {
+				t.Errorf("where = %q, want %q", where, tc.want)
+			}
+			if tc.absent != "" && strings.Contains(where, tc.absent) {
+				t.Errorf("where = %q, must not contain %q", where, tc.absent)
+			}
+		})
+	}
+}

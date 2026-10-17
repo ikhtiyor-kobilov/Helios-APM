@@ -242,6 +242,11 @@ type ChangeFilter struct {
 	Environment string
 	Kinds       []string
 	Limit       int
+	// KeepServiceless keeps the changes that name no service — a config push,
+	// a feature flag flipped for everyone — alongside those of Services. A
+	// page narrowed to one application still has to show what changed for
+	// all of them.
+	KeepServiceless bool
 }
 
 // RCASymptom is what is wrong: one metric of one service, optionally narrowed
