@@ -66,7 +66,9 @@ ORDER BY sum(bytes_on_disk) DESC`, q.client.Database)
 		return out, fmt.Errorf("query merges: %w", err)
 	}
 
-	if pipeline, err := q.pipelineStreams(ctx); err == nil {
+	// Only a non-empty answer replaces the empty list: nil would encode as
+	// null, and "no collector reported" is an empty list, not a missing one.
+	if pipeline, err := q.pipelineStreams(ctx); err == nil && len(pipeline) > 0 {
 		out.Pipeline = pipeline
 	}
 	return out, nil

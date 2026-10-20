@@ -115,17 +115,17 @@ export function System() {
       </div>
 
       <Panel title={t('system.workers')} subtitle={t('system.workers.hint')} flush>
-        {data.workers.length === 0 ? (
+        {(data.workers ?? []).length === 0 ? (
           <EmptyState title={t('system.workers.none')} />
         ) : (
-          <DataTable caption={t('system.workers')} columns={workerColumns} rows={data.workers} rowKey={(w) => w.name} />
+          <DataTable caption={t('system.workers')} columns={workerColumns} rows={data.workers ?? []} rowKey={(w) => w.name} />
         )}
       </Panel>
 
       <Panel title={t('system.pipeline')} subtitle={t('system.pipeline.hint')} flush>
         {data.storage_error ? (
           <EmptyState title={data.storage_error} />
-        ) : !data.storage || data.storage.pipeline.length === 0 ? (
+        ) : !data.storage || (data.storage.pipeline ?? []).length === 0 ? (
           <EmptyState title={t('system.pipeline.none')} hint={t('system.pipeline.none.hint')} />
         ) : (
           <div className="table-scroll">
@@ -148,7 +148,7 @@ export function System() {
                 </tr>
               </thead>
               <tbody>
-                {data.storage.pipeline.map((s) => (
+                {(data.storage.pipeline ?? []).map((s) => (
                   <tr key={`${s.instance}|${s.stream}`}>
                     <th scope="row">
                       <span className="tx-row-name">
@@ -180,7 +180,7 @@ export function System() {
           ) : data.storage ? (
             <>
               <div className="stat-row">
-                {data.storage.disks.map((d) => (
+                {(data.storage.disks ?? []).map((d) => (
                   <Stat
                     key={d.name}
                     label={t('system.storage.disk', { name: d.name })}
@@ -208,7 +208,7 @@ export function System() {
                     </tr>
                   </thead>
                   <tbody>
-                    {data.storage.tables.slice(0, 15).map((table) => (
+                    {(data.storage.tables ?? []).slice(0, 15).map((table) => (
                       <tr key={table.name}>
                         <th scope="row">
                           <code>{table.name}</code>
@@ -257,13 +257,13 @@ export function System() {
       </div>
 
       <Panel title={t('system.api')} subtitle={t('system.api.hint')} flush>
-        {data.api.routes.length === 0 ? (
+        {(data.api.routes ?? []).length === 0 ? (
           <EmptyState title={t('system.api.none')} />
         ) : (
           <DataTable
             caption={t('system.api')}
             columns={routeColumns}
-            rows={data.api.routes}
+            rows={data.api.routes ?? []}
             rowKey={(r) => r.route}
             initialSort={{ key: 'mean', direction: 'desc' }}
             pageSize={20}
