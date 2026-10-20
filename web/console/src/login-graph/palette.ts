@@ -1,32 +1,33 @@
 /*
- * The tunnel's colours, read out of tokens.css.
+ * The service graph's colours, read out of tokens.css.
  *
  * A shader takes numbers, not custom properties, so the palette is resolved
  * once when the scene mounts. There is deliberately no fallback colour here:
  * a fallback is how a screen drifts off-palette unnoticed. If a token is
- * missing the scene does not start and the CSS tunnel is shown instead —
+ * missing the scene does not start and the CSS picture is shown instead —
  * which is itself drawn from the tokens.
  */
 
 export type RGB = [number, number, number]
 
-/** Role → token. The roles are what the shader means; the tokens are what the
+/** Role → token. The roles are what the shaders mean; the tokens are what the
  *  design system calls them. */
-export const WARP_TOKENS = {
-  /** Space past the tunnel's mouth, and the page's own ground. */
-  void: '--bg-void',
-  /** The tunnel's walls between the lights. */
-  deep: '--warp-deep',
-  cyan: '--warp-cyan',
-  violet: '--warp-violet',
-  magenta: '--warp-magenta',
-  gold: '--warp-gold',
-  /** The far end: near white, faintly violet. */
-  core: '--warp-core',
-  error: '--error',
+export const GRAPH_TOKENS = {
+  /** Normal traffic, gateways, the lines between services. */
+  blue: '--graph-blue',
+  /** Services and the particles on them. */
+  cyan: '--graph-cyan',
+  /** The hot centre of a node, databases' cores. */
+  ice: '--graph-ice',
+  /** Golden routes: traced requests, causal paths. */
+  gold: '--graph-gold',
+  /** A failing service and the wave it sends to its callers. */
+  red: '--graph-red',
+  /** Third parties, far behind. */
+  haze: '--graph-haze',
 } as const
 
-export type WarpPalette = Record<keyof typeof WARP_TOKENS, RGB>
+export type GraphPalette = Record<keyof typeof GRAPH_TOKENS, RGB>
 
 /** `#rgb` or `#rrggbb` → 0..1 channels. tokens.css writes its solid colours in
  *  hex, so that one form is all this needs to read. */
@@ -37,13 +38,13 @@ export function parseHex(value: string): RGB | null {
   return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as RGB
 }
 
-export function warpPalette(): WarpPalette | null {
+export function graphPalette(): GraphPalette | null {
   const style = getComputedStyle(document.documentElement)
-  const out: Partial<WarpPalette> = {}
-  for (const [role, token] of Object.entries(WARP_TOKENS) as [keyof WarpPalette, string][]) {
+  const out: Partial<GraphPalette> = {}
+  for (const [role, token] of Object.entries(GRAPH_TOKENS) as [keyof GraphPalette, string][]) {
     const rgb = parseHex(style.getPropertyValue(token))
     if (!rgb) return null
     out[role] = rgb
   }
-  return out as WarpPalette
+  return out as GraphPalette
 }

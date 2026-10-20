@@ -11,7 +11,7 @@ import type { Theme, ThemeChoice } from './skyclock'
  * HELIOS is the sun, so the console keeps the reader's day: a light sky while
  * it is light out and the darkest theme it has while it is not. The theme is
  * an attribute on <html> (tokens.css swaps the palette on it), and it is set
- * by the signed-in shell only: the sign-in page is a warp tunnel in black
+ * by the signed-in shell only: the sign-in page is a service graph in black
  * space and stays a night page whatever the hour.
  *
  * The choice is per browser, like the language: it is how this reader's room

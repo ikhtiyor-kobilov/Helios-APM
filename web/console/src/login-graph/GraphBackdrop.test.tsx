@@ -1,10 +1,10 @@
 import { act, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { WarpPalette } from './palette'
+import type { GraphPalette } from './palette'
 import { SUCCESS_MS } from './motion'
-import type { WarpScene } from './scene'
-import { WarpBackdrop } from './WarpBackdrop'
+import type { GraphScene } from './scene'
+import { GraphBackdrop } from './GraphBackdrop'
 
 /*
  * jsdom has no WebGL, which is the fallback path for free. The live path is
@@ -15,29 +15,32 @@ import { WarpBackdrop } from './WarpBackdrop'
 
 const scene = {
   setPhase: vi.fn(),
-  pulse: vi.fn(),
   setPointer: vi.fn(),
+  select: vi.fn(),
   dispose: vi.fn(),
-} satisfies WarpScene
+} satisfies GraphScene
 
-const createWarpScene = vi.fn((..._args: unknown[]): WarpScene => scene)
-vi.mock('./scene', () => ({ createWarpScene: (...args: unknown[]) => createWarpScene(...args) }))
+const createGraphScene = vi.fn((..._args: unknown[]): GraphScene => scene)
+vi.mock('./scene', () => ({ createGraphScene: (...args: unknown[]) => createGraphScene(...args) }))
 
 const black: [number, number, number] = [0, 0, 0]
-const palette = vi.fn((): WarpPalette | null => ({
-  void: black,
-  deep: black,
+const palette = vi.fn((): GraphPalette | null => ({
+  blue: black,
   cyan: black,
-  violet: black,
-  magenta: black,
+  ice: black,
   gold: black,
-  core: black,
-  error: black,
+  red: black,
+  haze: black,
 }))
-vi.mock('./palette', () => ({ warpPalette: () => palette() }))
+vi.mock('./palette', () => ({ graphPalette: () => palette() }))
+
+function withCores(cores: number) {
+  Object.defineProperty(navigator, 'hardwareConcurrency', { value: cores, configurable: true })
+}
 
 function withWebGL2() {
   vi.stubGlobal('WebGL2RenderingContext', function WebGL2RenderingContext() {})
+  withCores(8)
 }
 
 function withReducedMotion() {
@@ -49,20 +52,20 @@ function withReducedMotion() {
   }))
 }
 
-type Props = Parameters<typeof WarpBackdrop>[0]
+type Props = Parameters<typeof GraphBackdrop>[0]
 
 function mount(props: Partial<Props> = {}) {
   const onSettled = vi.fn()
-  const result = render(<WarpBackdrop phase="idle" pulse={0} onSettled={onSettled} {...props} />)
+  const result = render(<GraphBackdrop phase="idle" onSettled={onSettled} {...props} />)
   const rerender = (next: Partial<Props>) =>
-    result.rerender(<WarpBackdrop phase="idle" pulse={0} onSettled={onSettled} {...props} {...next} />)
+    result.rerender(<GraphBackdrop phase="idle" onSettled={onSettled} {...props} {...next} />)
   return { ...result, onSettled, rerender }
 }
 
-const backdrop = (container: HTMLElement) => container.querySelector('.warp') as HTMLElement
+const backdrop = (container: HTMLElement) => container.querySelector('.graph') as HTMLElement
 
 beforeEach(() => {
-  createWarpScene.mockClear()
+  createGraphScene.mockClear()
   Object.values(scene).forEach((fn) => fn.mockClear())
 })
 
@@ -71,13 +74,13 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('WarpBackdrop without WebGL', () => {
-  it('draws the CSS tunnel, stays out of the accessibility tree, and never loads the scene', () => {
+describe('GraphBackdrop without WebGL', () => {
+  it('draws the CSS picture, stays out of the accessibility tree, and never loads the scene', () => {
     const { container } = mount()
     expect(backdrop(container)).toHaveAttribute('data-mode', 'still')
     expect(backdrop(container)).toHaveAttribute('aria-hidden', 'true')
     expect(container.querySelector('canvas')).toBeNull()
-    expect(createWarpScene).not.toHaveBeenCalled()
+    expect(createGraphScene).not.toHaveBeenCalled()
   })
 
   it('lets a successful sign-in through at once: there is no animation to wait for', () => {
@@ -87,28 +90,24 @@ describe('WarpBackdrop without WebGL', () => {
   })
 })
 
-describe('WarpBackdrop with WebGL', () => {
+describe('GraphBackdrop with WebGL', () => {
   it('starts the scene, animated, and hands it the phase it mounted in', async () => {
     withWebGL2()
     const { container } = mount({ phase: 'focus' })
 
     await waitFor(() => expect(backdrop(container)).toHaveAttribute('data-mode', 'live'))
-    expect(createWarpScene).toHaveBeenCalledTimes(1)
-    expect(createWarpScene.mock.calls[0][2]).toMatchObject({ animate: true })
+    expect(createGraphScene).toHaveBeenCalledTimes(1)
+    expect(createGraphScene.mock.calls[0][2]).toMatchObject({ animate: true })
     expect(scene.setPhase).toHaveBeenCalledWith('focus')
   })
 
-  it('forwards phases and keystrokes', async () => {
+  it('forwards phases', async () => {
     withWebGL2()
     const { container, rerender } = mount()
     await waitFor(() => expect(backdrop(container)).toHaveAttribute('data-mode', 'live'))
 
     rerender({ phase: 'submitting' })
     expect(scene.setPhase).toHaveBeenLastCalledWith('submitting')
-
-    rerender({ pulse: 1 })
-    rerender({ pulse: 2 })
-    expect(scene.pulse).toHaveBeenCalledTimes(2)
   })
 
   it('holds the navigation until the success sequence has played', async () => {
@@ -130,15 +129,15 @@ describe('WarpBackdrop with WebGL', () => {
     withReducedMotion()
     const { container, onSettled, rerender } = mount()
     await waitFor(() => expect(backdrop(container)).toHaveAttribute('data-mode', 'live'))
-    expect(createWarpScene.mock.calls[0][2]).toMatchObject({ animate: false })
+    expect(createGraphScene.mock.calls[0][2]).toMatchObject({ animate: false })
 
     rerender({ phase: 'success' })
     expect(onSettled).toHaveBeenCalledTimes(1)
   })
 
-  it('falls back to the CSS tunnel when the renderer cannot start', async () => {
+  it('falls back to the CSS picture when the renderer cannot start', async () => {
     withWebGL2()
-    createWarpScene.mockImplementationOnce(() => {
+    createGraphScene.mockImplementationOnce(() => {
       throw new Error('Error creating WebGL context.')
     })
     const { container } = mount()
@@ -151,7 +150,7 @@ describe('WarpBackdrop with WebGL', () => {
     palette.mockReturnValueOnce(null)
     const { container } = mount()
     await waitFor(() => expect(backdrop(container)).toHaveAttribute('data-mode', 'still'))
-    expect(createWarpScene).not.toHaveBeenCalled()
+    expect(createGraphScene).not.toHaveBeenCalled()
   })
 
   it('falls back when the GPU takes the context away', async () => {
@@ -159,10 +158,51 @@ describe('WarpBackdrop with WebGL', () => {
     const { container } = mount()
     await waitFor(() => expect(backdrop(container)).toHaveAttribute('data-mode', 'live'))
 
-    const { onLost } = createWarpScene.mock.calls[0][2] as { onLost: () => void }
+    const { onLost } = createGraphScene.mock.calls[0][2] as { onLost: () => void }
     act(() => onLost())
     expect(backdrop(container)).toHaveAttribute('data-mode', 'still')
     expect(scene.dispose).toHaveBeenCalled()
+  })
+
+  it('gives a two-core machine the CSS picture without trying WebGL', () => {
+    withWebGL2()
+    withCores(2)
+    const { container } = mount()
+    expect(backdrop(container)).toHaveAttribute('data-mode', 'still')
+    expect(createGraphScene).not.toHaveBeenCalled()
+  })
+
+  it('reads the mouse over the picture, and ignores it over the form', async () => {
+    withWebGL2()
+    const { container } = render(
+      <>
+        <GraphBackdrop phase="idle" onSettled={() => {}} />
+        <div data-graph-ignore="">
+          <button type="button">form</button>
+        </div>
+      </>,
+    )
+    await waitFor(() => expect(backdrop(container)).toHaveAttribute('data-mode', 'live'))
+
+    const move = (target: EventTarget, x: number) => {
+      const event = new MouseEvent('pointermove', { bubbles: true, clientX: x, clientY: 20 })
+      Object.defineProperty(event, 'pointerType', { value: 'mouse' })
+      target.dispatchEvent(event)
+    }
+    move(document.body, 600)
+    expect(scene.setPointer).toHaveBeenLastCalledWith(600, 20)
+    move(container.querySelector('button')!, 100)
+    expect(scene.setPointer).toHaveBeenLastCalledWith(null, 0)
+
+    container.querySelector('button')!.click()
+    expect(scene.select).not.toHaveBeenCalled()
+    document.body.click()
+    expect(scene.select).toHaveBeenCalledTimes(1)
+  })
+
+  it('says the picture is an illustration, not the estate', () => {
+    const { container } = mount()
+    expect(container).toHaveTextContent('Illustration — not live data')
   })
 
   it('releases the GPU when the page goes', async () => {

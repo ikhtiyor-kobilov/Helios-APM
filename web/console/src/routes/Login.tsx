@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useId, useState } from 'react'
-import type { CSSProperties, FocusEvent, FormEvent, KeyboardEvent } from 'react'
+import type { CSSProperties, FocusEvent, FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 
 import { ApiError } from '../lib/api'
 import { useAuth } from '../auth/AuthProvider'
 import { BrandMark } from '../shell/BrandMark'
 import { useI18n } from '../i18n/I18nProvider'
-import type { WarpPhase } from '../login-warp/motion'
-import { WarpBackdrop } from '../login-warp/WarpBackdrop'
+import type { GraphPhase } from '../login-graph/motion'
+import { GraphBackdrop, IGNORE_ATTR } from '../login-graph/GraphBackdrop'
 // The login screen's faces (see --font-ui in tokens.css). Imported here
 // rather than globally so the rest of the console never asks for them.
 import './login.css'
@@ -50,8 +50,8 @@ export function Login() {
   const [submitting, setSubmitting] = useState(false)
   const [succeeded, setSucceeded] = useState(false)
   const [focused, setFocused] = useState(false)
-  const [pulse, setPulse] = useState(0)
   const [reveal, setReveal] = useState(false)
+  const [forgot, setForgot] = useState(false)
   const ids = useId()
 
   const next = new URLSearchParams(search).get('next') || '/'
@@ -71,11 +71,11 @@ export function Login() {
 
   // Somebody already signed in has no business on this page, and bouncing them
   // is what makes the "next" round trip end where it started. Not somebody who
-  // has just signed in here, though: their principal arrives while the tunnel
-  // is still playing, and it is the jump to warp that says when to go.
+  // has just signed in here, though: their principal arrives while the graph
+  // is still playing its success, and it is that which says when to go.
   if (ready && principal && !submitting && !succeeded) return <Navigate to={next} replace />
 
-  const phase: WarpPhase = succeeded
+  const phase: GraphPhase = succeeded
     ? 'success'
     : submitting
       ? 'submitting'
@@ -88,13 +88,6 @@ export function Login() {
   // Moving between the two fields is still typing; only leaving the form is not.
   function onBlur(event: FocusEvent<HTMLFormElement>) {
     if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false)
-  }
-
-  // Keys that change a field, not the ones that move between them.
-  function onKeyDown(event: KeyboardEvent<HTMLFormElement>) {
-    if (event.key.length === 1 || event.key === 'Backspace' || event.key === 'Delete') {
-      setPulse((count) => count + 1)
-    }
   }
 
   async function onSubmit(event: FormEvent) {
@@ -119,69 +112,85 @@ export function Login() {
 
   return (
     <main className="login" data-phase={phase}>
-      <WarpBackdrop phase={phase} pulse={pulse} onSettled={leave} />
+      <GraphBackdrop phase={phase} onSettled={leave} />
 
-      <div className="login-column">
-        {/* The brand is the page's one heading: the tunnel and the form say the
-            rest, and a tagline over the fields was words nobody reads twice. */}
-        <h1 className="login-brand login-enter" style={step(0)}>
+      <section className="login-panel" {...{ [IGNORE_ATTR]: '' }}>
+        <div className="login-brand login-enter" style={step(0)}>
           <BrandMark />
           <span className="brand-name">HELIOS</span>
-        </h1>
+        </div>
 
         <div className="login-body">
+          <h1 className="login-headline login-enter" style={step(0.5)}>
+            {t('login.headline')}
+          </h1>
+          <p className="login-lede login-enter" style={step(1)}>
+            {t('login.lede')}
+          </p>
+
           <form
             className="login-form"
-            // Named for screen readers only: on screen the button already
-            // says "Sign in", and a heading saying it again above the fields
-            // was the same words twice.
             aria-label={t('login.title')}
             data-invalid={error ? '' : undefined}
             onSubmit={onSubmit}
             onFocus={() => setFocused(true)}
             onBlur={onBlur}
-            onKeyDown={onKeyDown}
           >
-            {/* The input comes before its label so CSS can float the label
-                off a focused or filled field; the placeholder is one space so
-                :placeholder-shown can tell "empty" without any JS, which is
-                what keeps a browser's autofill from printing under it. */}
-            <div className="login-field login-enter" style={step(1)}>
+            <div className="login-field login-enter" style={step(1.5)}>
+              <div className="login-field-head">
+                <label htmlFor={`${ids}-email`}>{t('login.email')}</label>
+              </div>
               <input
                 id={`${ids}-email`}
                 type="email"
                 name="email"
                 autoComplete="email"
-                placeholder=" "
+                inputMode="email"
+                spellCheck={false}
                 required
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
               />
-              <label htmlFor={`${ids}-email`}>{t('login.email')}</label>
-              <span className="login-field-line" aria-hidden="true" />
             </div>
 
-            <div className="login-field login-enter" style={step(1.5)}>
-              <input
-                id={`${ids}-password`}
-                type={reveal ? 'text' : 'password'}
-                name="password"
-                autoComplete="current-password"
-                placeholder=" "
-                required
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-              />
-              <label htmlFor={`${ids}-password`}>{t('login.password')}</label>
-              <span className="login-field-line" aria-hidden="true" />
-              <button
-                type="button"
-                className="login-reveal"
-                aria-label={reveal ? t('login.hidePassword') : t('login.showPassword')}
-                onClick={() => setReveal((shown) => !shown)}
-              >
-                {reveal ? t('login.hide') : t('login.show')}
-              </button>
+            <div className="login-field login-enter" style={step(2)}>
+              <div className="login-field-head">
+                <label htmlFor={`${ids}-password`}>{t('login.password')}</label>
+                {/* HELIOS sends no reset emails, so this does not pretend to:
+                    it says who can let somebody back in. */}
+                <button
+                  type="button"
+                  className="login-link"
+                  aria-expanded={forgot}
+                  aria-controls={`${ids}-forgot`}
+                  onClick={() => setForgot((open) => !open)}
+                >
+                  {t('login.forgot')}
+                </button>
+              </div>
+              <div className="login-input">
+                <input
+                  id={`${ids}-password`}
+                  type={reveal ? 'text' : 'password'}
+                  name="password"
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                />
+                <button
+                  type="button"
+                  className="login-reveal"
+                  aria-label={reveal ? t('login.hidePassword') : t('login.showPassword')}
+                  aria-pressed={reveal}
+                  onClick={() => setReveal((shown) => !shown)}
+                >
+                  {reveal ? t('login.hide') : t('login.show')}
+                </button>
+              </div>
+              <p id={`${ids}-forgot`} className="login-help" hidden={!forgot}>
+                {t('login.forgotHelp')}
+              </p>
             </div>
 
             {error && (
@@ -192,7 +201,7 @@ export function Login() {
 
             <button
               className="login-submit login-enter"
-              style={step(2)}
+              style={step(2.5)}
               type="submit"
               disabled={submitting || succeeded}
             >
@@ -202,8 +211,14 @@ export function Login() {
               </svg>
             </button>
           </form>
+
+          {/* Accounts are created by an administrator or by invitation;
+              there is no sign-up to link to, so the page says how in. */}
+          <p className="login-note login-enter" style={step(3)}>
+            {t('login.noAccount')}
+          </p>
         </div>
-      </div>
+      </section>
     </main>
   )
 }

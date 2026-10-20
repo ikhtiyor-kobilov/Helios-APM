@@ -1,0 +1,231 @@
+/* The login graph. Everything here is behind the form and ignores the
+   pointer; see GraphBackdrop.tsx for how it degrades and how hover works
+   without the canvas taking a single event. */
+
+.graph {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 70% 60% at 70% 45%, color-mix(in srgb, var(--graph-deep) 85%, transparent), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 92% 95%, color-mix(in srgb, var(--graph-blue) 7%, transparent), transparent 70%),
+    var(--graph-void);
+}
+
+/* The CSS picture: what somebody without WebGL sees, and what everybody
+   sees for the moment the scene's chunk takes to arrive. A few nodes and
+   the haze around them from the same tokens, in the same place the graph
+   will be — not a different picture, so the crossfade does not change the
+   page. */
+.graph-still {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 63% 42%, var(--graph-ice) 0 2px, color-mix(in srgb, var(--graph-blue) 45%, transparent) 3px, transparent 22px),
+    radial-gradient(circle at 74% 30%, var(--graph-cyan) 0 1.5px, color-mix(in srgb, var(--graph-cyan) 35%, transparent) 2.5px, transparent 16px),
+    radial-gradient(circle at 81% 52%, var(--graph-ice) 0 2px, color-mix(in srgb, var(--graph-blue) 40%, transparent) 3px, transparent 26px),
+    radial-gradient(circle at 70% 64%, var(--graph-cyan) 0 1.5px, color-mix(in srgb, var(--graph-cyan) 30%, transparent) 2.5px, transparent 14px),
+    radial-gradient(circle at 88% 36%, var(--graph-gold) 0 1.5px, color-mix(in srgb, var(--graph-gold) 30%, transparent) 2.5px, transparent 14px),
+    radial-gradient(circle at 57% 70%, var(--graph-cyan) 0 1px, transparent 10px),
+    radial-gradient(circle at 93% 70%, var(--graph-blue) 0 1px, transparent 10px),
+    radial-gradient(ellipse 40% 35% at 72% 48%, color-mix(in srgb, var(--graph-blue) 12%, transparent), transparent 70%);
+}
+
+@media (max-width: 1023px) {
+  .graph-still {
+    background-position: -20vw -12vh;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .graph-still {
+    animation: graph-breathe 7s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes graph-breathe {
+  to {
+    opacity: 0.6;
+  }
+}
+
+.graph-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0;
+  transition: opacity 900ms ease;
+}
+
+.graph[data-mode='live'] .graph-canvas {
+  opacity: 1;
+}
+
+/* --- annotations ------------------------------------------------------------
+   Set in the label face, small and quiet: notes in the margin of the scene,
+   not widgets on it. Each is positioned by the scene at its node and offset
+   up and to the right of it, with a hairline back to the node. */
+
+.graph-labels {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 900ms ease 1.4s;
+}
+
+.graph[data-mode='live'] .graph-labels {
+  opacity: 1;
+}
+
+.graph-label,
+.graph-focus {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+
+.graph-label {
+  /* The label sits beside the node; the transform from the scene puts its
+     origin on the node itself. */
+  padding: 0 0 0 26px;
+  margin-top: -26px;
+  font-family: var(--font-label);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--graph-haze);
+}
+
+.graph-label::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 100%;
+  width: 20px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--graph-haze) 60%, transparent));
+  transform: rotate(-38deg);
+  transform-origin: left center;
+}
+
+.graph-label[data-anchor='orders'] {
+  color: var(--graph-gold);
+}
+
+.graph-label[data-anchor='orders']::after {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-left: 8px;
+  border-radius: 50%;
+  background: var(--graph-gold);
+  box-shadow: 0 0 8px var(--graph-gold);
+  vertical-align: 1px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .graph-label[data-anchor='orders']::after {
+    animation: graph-blink 1.8s ease-in-out infinite;
+  }
+}
+
+@keyframes graph-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* The hovered or clicked service: its name, and what kind of thing it is. */
+.graph-focus {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 18px 0 0 18px;
+  padding: 7px 10px 8px;
+  border: 1px solid color-mix(in srgb, var(--graph-cyan) 30%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--graph-void) 78%, transparent);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  opacity: 0;
+}
+
+.graph-focus:empty {
+  display: none;
+}
+
+.graph-focus-name {
+  font-family: var(--font-label);
+  font-size: 11px;
+  color: var(--fg);
+}
+
+.graph-focus-kind {
+  font-family: var(--font-label);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--graph-cyan);
+}
+
+/* On a narrow screen the graph is behind the form, and names on it would
+   be words competing with the form's. */
+@media (max-width: 1023px) {
+  .graph-labels {
+    display: none;
+  }
+}
+
+/* --- status ------------------------------------------------------------------ */
+
+.graph-status {
+  position: absolute;
+  right: clamp(16px, 3vw, 40px);
+  bottom: clamp(16px, 3.5vh, 36px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-family: var(--font-label);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+.graph-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--graph-cyan);
+  box-shadow: 0 0 10px var(--graph-cyan);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .graph-status-dot {
+    animation: graph-blink 2.6s ease-in-out infinite;
+  }
+}
+
+.graph-status-note {
+  padding-left: 10px;
+  border-left: 1px solid var(--line-strong);
+  letter-spacing: 0.06em;
+  text-transform: none;
+  color: var(--graph-haze);
+}
+
+@media (max-width: 1023px) {
+  .graph-status {
+    display: none;
+  }
+}

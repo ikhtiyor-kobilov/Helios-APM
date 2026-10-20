@@ -1,273 +1,199 @@
 /* The login screen is the one page with no shell around it, so it carries its
    own layout rather than borrowing the grid it is not inside.
 
-   It is also the one page that is a first impression, so it is set in its own
-   type (--font-ui / --font-label, see tokens.css) and its
-   controls are drawn here rather than by the element rules in global.css:
-   those are built for a filter bar used a hundred times a shift, this form
-   for being typed into once. Colour still comes only from the tokens. */
+   It is also the one page that is a first impression: a panel on the left
+   with the brand, one line about what HELIOS is for and the form, and the
+   living service graph beside it (login-graph/). Its controls are drawn here
+   rather than by the element rules in global.css: those are built for a
+   filter bar used a hundred times a shift, this form for being typed into
+   once. Colour still comes only from the tokens. */
 
 .login {
-  /* isolation gives the tunnel (z-index -1) a stacking context to sit at
-     the bottom of, instead of falling behind the page's own ground. */
+  /* isolation gives the graph (z-index -1) a stacking context to sit at the
+     bottom of, instead of falling behind the page's own ground. */
   position: relative;
   isolation: isolate;
   display: grid;
   place-items: center;
+  padding: 16px;
   min-height: 100vh;
   min-height: 100dvh;
-  padding: clamp(16px, 4vh, 48px) 16px;
-  background: var(--bg-void);
+  background: var(--graph-void);
   color: var(--fg);
   font-family: var(--font-ui);
   -webkit-font-smoothing: antialiased;
 }
 
-/* The form floats at the tunnel's far end, on a pane of dark glass: over a
-   moving, bright picture the fields need a ground of their own, and glass
-   keeps the light visible through it instead of cutting a hole. Its rim is
-   a ring of the tunnel's own colours, turning slowly. */
-@property --login-rim {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
+/* The sign-in page proper (the invitation page shares the ground and the
+   centring above, not the split). */
+.login:has(> .login-panel) {
+  grid-template-columns: minmax(400px, 40%) 1fr;
+  place-items: stretch;
+  padding: 0;
 }
 
-.login-column {
+/* The panel is the void the graph floats out of: solid where the fields are,
+   so nothing moving ever sits under text, and fading into the scene along
+   its right edge so the page reads as one picture, not a form beside one. */
+.login-panel {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 36px;
-  width: min(26rem, 100%);
-  padding: clamp(28px, 5vh, 44px) clamp(22px, 5vw, 40px);
-  border-radius: 24px;
-  background: color-mix(in srgb, var(--bg-void) 70%, transparent);
-  backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--warp-violet) 22%, transparent),
-    0 30px 80px -20px color-mix(in srgb, var(--warp-violet) 45%, transparent),
-    0 0 120px -30px color-mix(in srgb, var(--warp-cyan) 40%, transparent);
+  justify-content: space-between;
+  gap: 40px;
+  padding: clamp(28px, 5vh, 56px) clamp(32px, 4.5vw, 72px);
+  background: color-mix(in srgb, var(--graph-void) 94%, transparent);
   transition:
-    opacity 520ms var(--ease),
-    transform 620ms cubic-bezier(0.5, 0, 0.2, 1),
-    filter 520ms var(--ease);
+    opacity 600ms var(--ease),
+    transform 700ms cubic-bezier(0.5, 0, 0.2, 1);
 }
 
-.login-column::before {
+.login-panel::after {
   content: '';
   position: absolute;
-  inset: 0;
-  padding: 1px;
-  border-radius: inherit;
-  background: conic-gradient(
-    from var(--login-rim),
-    var(--warp-cyan),
-    var(--warp-violet) 30%,
-    transparent 45%,
-    var(--warp-magenta) 70%,
-    transparent 85%,
-    var(--warp-cyan)
-  );
-  /* Only the 1px rim shows: the content box is cut out of the gradient. */
-  mask:
-    linear-gradient(black, black) content-box,
-    linear-gradient(black, black);
-  mask-composite: exclude;
-  -webkit-mask-composite: xor;
+  top: 0;
+  bottom: 0;
+  left: 100%;
+  width: clamp(80px, 10vw, 180px);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--graph-void) 94%, transparent), transparent);
   pointer-events: none;
-  opacity: 0.85;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .login-column::before {
-    animation: login-rim 9s linear infinite;
-  }
-  /* Waiting on the server, the rim runs faster: the same signal as the
-     tunnel spooling up, at the place somebody is looking. */
-  .login[data-phase='submitting'] .login-column::before {
-    animation-duration: 1.4s;
-  }
-}
-
-@keyframes login-rim {
-  to {
-    --login-rim: 360deg;
-  }
-}
-
-/* A short window keeps the whole form on one screen: the rhythm tightens
-   before anything has to scroll. */
-@media (max-height: 720px) {
-  .login-column {
-    gap: 16px;
-    padding-block: 22px;
-  }
-  .login-field input {
-    padding-block: 7px 8px;
-  }
-  .login-field label {
-    top: 25px;
-  }
-  .login-submit {
-    height: 50px;
-    margin-top: 2px;
-  }
-  .login-form {
-    gap: 18px;
-  }
 }
 
 .login-brand {
-  justify-content: center;
-  /* An h1 (the page's one heading) that must not look like one. */
-  margin: 0;
-  font: inherit;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .login-brand .brand-name {
   font-family: var(--font-label);
-  font-size: 26px;
+  font-size: 15px;
   font-weight: 600;
-  letter-spacing: 0.3em;
-  /* The name takes the tunnel's light, so the page reads as one picture
-     rather than a form placed over an image. */
-  background: linear-gradient(100deg, var(--warp-core), var(--warp-cyan) 45%, var(--warp-violet) 75%, var(--warp-magenta));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  letter-spacing: 0.34em;
+  color: var(--fg);
 }
 
 .login-brand .brand-mark,
 .login-brand svg {
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
 }
 
 .login-body {
-  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 400px;
+  margin-block: auto;
+}
+
+.login-headline {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(26px, 2.3vw, 34px);
+  font-weight: 500;
+  line-height: 1.18;
+  letter-spacing: -0.015em;
+  color: var(--fg);
+  text-wrap: balance;
+}
+
+.login-lede {
+  margin: 14px 0 36px;
+  max-width: 38ch;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--fg-muted);
+  text-wrap: pretty;
 }
 
 .login-form {
   display: flex;
   flex-direction: column;
-  gap: 26px;
+  gap: 18px;
 }
 
-/* --- fields ----------------------------------------------------------------
-   A line, not a box. The label lies where the text will go and lifts off
-   when the field is focused or filled; the line lights from the left. */
+/* --- fields -------------------------------------------------------------------
+   A label above a box: on the one form somebody types into before anything
+   else, what each field is should never be in doubt, and a label that
+   floats away into the border is one more thing to read. */
 
 .login-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.login-field-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.login-field label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fg-muted);
+}
+
+.login-input {
   position: relative;
-  padding-top: 18px;
 }
 
 .login-field input {
   display: block;
   width: 100%;
+  height: 46px;
   min-height: 0;
   margin: 0;
-  padding: 10px 0 11px;
-  border: 0;
-  border-bottom: 1px solid var(--line-strong);
-  border-radius: 0;
-  background: transparent;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--graph-deep) 45%, transparent);
   box-shadow: none;
   outline: none;
   appearance: none;
   font-family: var(--font-ui);
-  font-size: 17px;
-  font-weight: 400;
-  letter-spacing: 0.005em;
+  font-size: 15px;
   color: var(--fg);
-  caret-color: var(--warp-cyan);
-  transition: border-color 240ms var(--ease);
+  caret-color: var(--graph-cyan);
+  transition:
+    border-color 200ms var(--ease),
+    box-shadow 200ms var(--ease),
+    background-color 200ms var(--ease);
 }
 
 .login-field input:hover {
-  border-bottom-color: var(--line-bright);
+  border-color: var(--line-bright);
 }
 
-.login-field input[type='password'] {
-  letter-spacing: 0.18em;
+.login-input input {
+  padding-right: 76px;
 }
 
-/* Room for the show/hide control, on the password field only. */
-.login-field:has(.login-reveal) input {
-  padding-right: 88px;
-}
-
-.login-field label {
-  position: absolute;
-  left: 0;
-  top: 28px;
-  font-size: 17px;
-  color: var(--fg-muted);
-  pointer-events: none;
-  transform-origin: left top;
-  transition:
-    transform 380ms var(--ease),
-    color 380ms var(--ease),
-    letter-spacing 380ms var(--ease);
-}
-
-.login-field input:focus + label,
-.login-field input:not(:placeholder-shown) + label,
-.login-field input:autofill + label,
-.login-field input:-webkit-autofill + label {
-  transform: translateY(-26px) scale(0.72);
-  letter-spacing: 0.04em;
-  color: var(--fg-faint);
-}
-
-.login-field input:focus + label {
-  color: var(--warp-cyan);
-}
-
-.login-field-line {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 1px;
-  background: linear-gradient(90deg, var(--warp-cyan), var(--warp-violet) 60%, var(--warp-magenta));
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 650ms var(--ease);
-}
-
-/* The lit line is the focus indicator: two pixels of the tunnel's light across
-   the whole field, which is more than a browser ring shows. */
-.login-field input:focus ~ .login-field-line {
-  transform: scaleX(1);
-  height: 2px;
-}
-
-/* global.css rings a focused invalid field with a glow. Its selector keeps
-   :user-invalid:focus-visible outside its :where(), so it weighs (0,2,0) and
-   beats the plain rule above; this matches it. The line is this form's
-   indicator, invalid or not: here it only turns the error colour. */
-.login-field input:user-invalid,
+/* global.css rings a focused invalid field with its own glow. Its selector
+   keeps :user-invalid:focus-visible outside its :where(), so it weighs
+   (0,2,0); these weigh (0,2,1) and win. */
+.login-field input:focus,
 .login-field input:focus-visible {
-  box-shadow: none;
+  border-color: var(--graph-cyan);
+  background: color-mix(in srgb, var(--graph-deep) 70%, transparent);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--graph-cyan) 20%, transparent),
+    0 0 28px -8px color-mix(in srgb, var(--graph-cyan) 55%, transparent);
   outline: none;
 }
 
-.login-field input:user-invalid {
-  border-bottom-color: color-mix(in srgb, var(--error) 60%, transparent);
-}
-
-.login-field input:user-invalid ~ .login-field-line {
-  background: var(--error);
-}
-
-/* A refusal marks both fields, quietly: the message says which is wrong. */
+.login-field input:user-invalid,
 .login-form[data-invalid] .login-field input {
-  border-bottom-color: color-mix(in srgb, var(--error) 60%, transparent);
+  border-color: color-mix(in srgb, var(--error) 70%, transparent);
+}
+
+.login-field input:user-invalid:focus-visible,
+.login-form[data-invalid] .login-field input:focus-visible {
+  border-color: var(--error);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--error) 22%, transparent);
 }
 
 /* Autofill paints its own pale background and dark text over any field it
@@ -276,7 +202,7 @@
 .login-field input:-webkit-autofill,
 .login-field input:autofill {
   -webkit-text-fill-color: var(--fg);
-  caret-color: var(--warp-cyan);
+  caret-color: var(--graph-cyan);
   box-shadow: 0 0 0 100px var(--bg-base) inset;
   transition:
     background-color 600000s 0s,
@@ -285,20 +211,51 @@
 
 .login-reveal {
   position: absolute;
-  right: 0;
-  bottom: 9px;
-  padding: 6px 0 6px 12px;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 7px;
   font-family: var(--font-label);
   font-size: 10px;
   font-weight: 500;
-  letter-spacing: 0.005em;
+  letter-spacing: 0.06em;
   color: var(--fg-faint);
-  transition: color 200ms var(--ease);
+  transition:
+    color 200ms var(--ease),
+    background-color 200ms var(--ease);
 }
 
 .login-reveal:hover,
 .login-reveal:focus-visible {
-  color: var(--warp-cyan);
+  color: var(--graph-cyan);
+  background: color-mix(in srgb, var(--graph-cyan) 8%, transparent);
+}
+
+.login-link {
+  padding: 2px 0;
+  font-size: 13px;
+  color: var(--graph-blue);
+  transition: color 200ms var(--ease);
+}
+
+.login-link:hover,
+.login-link:focus-visible {
+  color: var(--graph-cyan);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.login-help {
+  margin: 2px 0 0;
+  padding: 10px 12px;
+  border-left: 2px solid var(--graph-blue);
+  border-radius: 0 6px 6px 0;
+  background: color-mix(in srgb, var(--graph-blue) 7%, transparent);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--fg-muted);
 }
 
 /* role="alert" already announces this; the colour is for everyone else. */
@@ -306,7 +263,7 @@
   display: flex;
   align-items: baseline;
   gap: 10px;
-  margin: -8px 0 0;
+  margin: 0;
   font-size: 13px;
   line-height: 1.5;
   color: var(--error);
@@ -322,144 +279,187 @@
   transform: translateY(-1px);
 }
 
-/* --- the button --------------------------------------------------------------
-   A pill outlined in the tunnel's light that fills with it from below on
-   hover, and runs a thin light along its foot while the server decides. */
+/* --- the button ------------------------------------------------------------------
+   Blue into cyan, the colours of the traffic on the graph; on hover it lifts
+   a little light around itself and a sheen crosses it once. */
 
 .login-submit {
   position: relative;
-  isolation: isolate;
   overflow: hidden;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
+  gap: 10px;
   width: 100%;
-  height: 58px;
-  margin-top: 10px;
-  padding: 0 24px 0 28px;
-  border: 1px solid color-mix(in srgb, var(--warp-cyan) 50%, transparent);
-  border-radius: 999px;
+  height: 48px;
+  margin-top: 8px;
+  border-radius: 10px;
+  background: linear-gradient(100deg, var(--graph-blue), var(--graph-cyan));
   font-family: var(--font-ui);
   font-size: 15px;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: 0.01em;
-  color: var(--warp-core);
+  color: var(--graph-void);
+  box-shadow: 0 10px 30px -14px color-mix(in srgb, var(--graph-cyan) 70%, transparent);
   transition:
-    color 450ms var(--ease),
-    border-color 450ms var(--ease);
+    box-shadow 300ms var(--ease),
+    transform 300ms var(--ease),
+    filter 300ms var(--ease);
 }
 
-.login-submit::before {
+.login-submit::after {
   content: '';
   position: absolute;
   inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: linear-gradient(100deg, var(--warp-cyan), var(--warp-violet) 55%, var(--warp-magenta));
-  transform: translateY(101%);
-  transition: transform 550ms cubic-bezier(0.7, 0, 0.2, 1);
+  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--graph-ice) 45%, transparent) 50%, transparent 70%);
+  transform: translateX(-110%);
+  transition: transform 800ms var(--ease);
 }
 
-.login-submit:hover:not(:disabled),
-.login-submit:focus-visible {
-  color: var(--bg-void);
-  border-color: var(--warp-cyan);
+.login-submit:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow:
+    0 14px 36px -12px color-mix(in srgb, var(--graph-cyan) 80%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--graph-cyan) 50%, transparent);
 }
 
-.login-submit:hover:not(:disabled)::before,
-.login-submit:focus-visible::before {
+.login-submit:hover:not(:disabled)::after {
+  transform: translateX(110%);
+}
+
+.login-submit:active:not(:disabled) {
   transform: translateY(0);
 }
 
 .login-submit:focus-visible {
-  outline: 2px solid var(--warp-cyan);
-  outline-offset: 4px;
+  outline: 2px solid var(--graph-cyan);
+  outline-offset: 3px;
 }
 
 .login-submit-arrow {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.5;
+  stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transition: transform 450ms var(--ease);
+  transition: transform 300ms var(--ease);
 }
 
 .login-submit:hover:not(:disabled) .login-submit-arrow {
-  transform: translateX(4px);
+  transform: translateX(3px);
 }
 
 .login-submit:disabled {
   cursor: progress;
 }
 
-.login[data-phase='submitting'] .login-submit::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 40%;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--warp-cyan), transparent);
-  animation: login-wait 1.1s var(--ease) infinite;
+/* Waiting on the server: the sheen runs on a loop — the same signal as the
+   golden routes lighting up on the graph, at the place somebody is looking. */
+@media (prefers-reduced-motion: no-preference) {
+  .login[data-phase='submitting'] .login-submit::after {
+    animation: login-wait 1.2s var(--ease) infinite;
+  }
 }
 
 @keyframes login-wait {
   from {
-    transform: translateX(-100%);
+    transform: translateX(-110%);
   }
   to {
-    transform: translateX(250%);
+    transform: translateX(110%);
   }
 }
 
 .login-note {
-  margin: 0;
-  max-width: 36ch;
-  font-size: 12px;
+  margin: 24px 0 0;
+  font-size: 13px;
   line-height: 1.55;
   color: var(--fg-faint);
 }
 
-.login-note code {
-  font-family: var(--font-label);
-  font-size: 11px;
-  color: var(--fg-muted);
-}
+/* --- narrow screens ----------------------------------------------------------------
+   One column: the graph is behind the form, its centre composed into the
+   top of the screen, and a dark wash rises over it from the form's side so
+   the fields always stand on near-black. */
 
-/* --- entrance, success ----------------------------------------------------- */
-
-@media (prefers-reduced-motion: no-preference) {
-  /* Everything arrives top to bottom while the tunnel opens, a beat apart
-     (--step, set per element in Login.tsx). `backwards` holds the first
-     frame through the delay, so nothing is seen before its turn. */
-  .login-enter {
-    animation: login-enter 900ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
-    animation-delay: calc(250ms + var(--step, 0) * 110ms);
+@media (max-width: 1023px) {
+  .login:has(> .login-panel) {
+    grid-template-columns: 1fr;
   }
 
+  .login::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--graph-void) 10%, transparent) 0%,
+      color-mix(in srgb, var(--graph-void) 70%, transparent) 34%,
+      color-mix(in srgb, var(--graph-void) 96%, transparent) 52%
+    );
+    pointer-events: none;
+  }
+
+  .login-panel {
+    background: none;
+    padding: 24px 20px 32px;
+    align-items: center;
+  }
+
+  .login-panel::after {
+    display: none;
+  }
+
+  .login-brand {
+    align-self: flex-start;
+  }
+
+  .login-body {
+    max-width: 440px;
+    margin-top: max(22vh, 120px);
+    margin-bottom: 0;
+  }
+}
+
+@media (max-width: 1023px) and (max-height: 700px) {
+  .login-body {
+    margin-top: 40px;
+  }
+}
+
+/* --- entrance, success ---------------------------------------------------------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Everything arrives top to bottom while the graph lights up, a beat apart
+     (--step, set per element in Login.tsx). `backwards` holds the first frame
+     through the delay, so nothing is seen before its turn. */
+  .login-enter {
+    animation: login-enter 800ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+    animation-delay: calc(150ms + var(--step, 0) * 90ms);
+  }
 
   .login-error {
-    animation: login-enter 420ms var(--ease);
+    animation: login-enter 360ms var(--ease);
   }
 }
 
 @keyframes login-enter {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(12px);
   }
 }
 
-/* On success the pane falls away down the tunnel so the jump is what is
+/* On success the panel steps aside so the graph's golden flood is what is
    seen. Not motion-gated: under reduced motion the navigation is immediate
    anyway. */
-.login[data-phase='success'] .login-column {
+.login[data-phase='success'] .login-panel {
   opacity: 0;
-  transform: scale(0.82);
-  filter: blur(8px);
+  transform: translateX(-24px);
 }
 
 .auth-pending {
