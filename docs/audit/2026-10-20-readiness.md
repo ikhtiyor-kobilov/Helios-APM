@@ -4,7 +4,7 @@
 [`2026-10-20-baseline.md`](2026-10-20-baseline.md). Bu hujjatda faqat
 tekshirilgan narsa "bajarildi" deb yozilgan; dalil yo'q joyda **Not verified**.
 
-Kod: `4fdea8e` → `9f9ac48`, 14 commit. Go: barcha paketlar `go vet` va
+Kod: `4fdea8e` dan keyin 17 commit (oxirgi ikkitasi — shu hujjat). Go: barcha paketlar `go vet` va
 `go test` dan o'tadi (`-race`siz — bu hostda gcc yo'q, CI'da `-race` bilan).
 Konsol: 122 fayl, 1013 test, `tsc` va `knip` toza.
 
@@ -103,7 +103,22 @@ Eskilari o'zgarmagan.
 | HELIOS self-monitoring | **Bajarildi** | `/system`, `/ready`; drill stack'da ko'rildi |
 | Asosiy runbook'lar | **Bajarildi** | `operations.md` (restore drill, delivery semantics, sampling, gate siyosati), `failure-matrix.md` |
 
-## 4. Qolgan risklar va qilinmagan ishlar
+## 4. Lokal deploy (2026-10-20)
+
+- Oldin: `make backup` → `/var/backups/helios/20261020T090612Z` (ClickHouse
+  20,9 MB, PostgreSQL 2,2 MB), `make backup-verify` 65 jadvalda o'tdi.
+- Image `helios:local` HEAD'dan qurildi; avvalgisi `helios:pre-20261020` deb
+  saqlangan (rollback: shu tag'ni `helios:local` qilib `docker compose up -d`;
+  migratsiya 017/018 eski binary bilan ham mos — ular faqat jadval va
+  sozlama qo'shadi).
+- Migratsiyalar 17 va 18 qo'llandi; span soni (132 427) va rollup soni
+  o'zgarmadi. `/ready` ok, owner login, `/system`, `/applications`,
+  `/transactions`, `/services`, `/errors`, `/anomalies` — 200.
+- Deploy qilingan konsolda yana bitta xato topildi va tuzatildi (`6e79888`):
+  self-metrics o'chiq bo'lganda `pipeline: null` System health sahifasini
+  yiqitardi. Qayta deploy qilindi, telefon kengligida ham tekshirildi.
+
+## 5. Qolgan risklar va qilinmagan ishlar
 
 - **Production deploy qilinmagan.** Push va GitLab pipeline kerak (PAT).
   Migratsiya 017/018 production ClickHouse'da birinchi marta ishlaydi; ular
