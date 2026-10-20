@@ -21,6 +21,7 @@ export function TransactionTable({
   search,
   traced,
   onTrace,
+  pageSize,
 }: {
   rows: BusinessTransaction[]
   search: string
@@ -28,6 +29,8 @@ export function TransactionTable({
   traced?: string | null
   /** Given, each row can hold its path up on the map. */
   onTrace?: (tx: BusinessTransaction | null) => void
+  /** Rows per page; unpaged when absent, as an overview's short list is. */
+  pageSize?: number
 }) {
   const t = useT()
 
@@ -169,6 +172,7 @@ export function TransactionTable({
       rowHref={(tx) => txHref(tx, search)}
       linkLabel={(tx) => `${tx.name} — ${tx.service} — ${t(`txs.level.${levelOf(tx)}`)}`}
       initialSort={{ key: 'name', direction: 'desc' }}
+      {...(pageSize ? { pageSize } : {})}
     />
   )
 }

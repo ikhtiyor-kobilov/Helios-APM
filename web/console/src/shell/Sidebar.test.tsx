@@ -48,6 +48,7 @@ describe('the navigation rail', () => {
         '/setup',
         '/slos',
         '/traces',
+        '/transactions',
       ].sort(),
     )
   })
@@ -112,8 +113,8 @@ describe('the navigation rail', () => {
     expect(own?.items.map((item) => item.to).slice(0, 5)).toEqual([
       '/applications/shop',
       '/map',
-      '/services',
-      '/databases',
+      '/tiers',
+      '/transactions',
       '/traces',
     ])
     expect(general?.labelKey).toBe('nav.group.general')
