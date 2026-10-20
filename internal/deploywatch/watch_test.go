@@ -15,6 +15,7 @@ var now = time.Date(2026, 10, 16, 12, 0, 0, 0, time.UTC)
 
 type fakeLog struct {
 	pending []model.ChangeEvent
+	readErr error
 	saved   []model.DeployVerdict
 	from    time.Time
 	to      time.Time
@@ -22,6 +23,9 @@ type fakeLog struct {
 
 func (f *fakeLog) PendingDeploys(_ context.Context, from, to time.Time, limit int) ([]model.ChangeEvent, error) {
 	f.from, f.to = from, to
+	if f.readErr != nil {
+		return nil, f.readErr
+	}
 	if len(f.pending) > limit {
 		return f.pending[:limit], nil
 	}
@@ -169,5 +173,17 @@ func TestWatcherWithoutChannelsStillJudges(t *testing.T) {
 	w.Tick(context.Background())
 	if len(log.saved) != 1 || log.saved[0].Verdict != model.ReleaseRegressed {
 		t.Fatalf("saved = %+v", log.saved)
+	}
+}
+
+// A tick that cannot read what is pending is a failed tick, which is what
+// the system health page counts; a deploy that cannot be judged is not.
+func TestWatcherTickFailsOnlyWhenThePendingReadDoes(t *testing.T) {
+	log := &fakeLog{readErr: errors.New("postgres: connection refused")}
+	if err := newWatcher(log, &fakeReleases{}, &fakeDispatch{}).Tick(context.Background()); err == nil {
+		t.Fatal("a failed read of pending deploys must fail the tick")
+	}
+	if err := newWatcher(&fakeLog{}, &fakeReleases{}, &fakeDispatch{}).Tick(context.Background()); err != nil {
+		t.Fatalf("nothing pending is a successful tick, got %v", err)
 	}
 }

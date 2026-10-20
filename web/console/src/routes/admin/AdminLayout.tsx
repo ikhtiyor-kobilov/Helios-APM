@@ -26,12 +26,11 @@ const tabs: Tab[] = [
   { to: '/admin/teams', labelKey: 'admin.tab.teams', permission: 'teams:read' },
   { to: '/admin/keys', labelKey: 'admin.tab.keys', permission: 'apikeys:read' },
   { to: '/admin/registry', labelKey: 'admin.tab.registry', permission: 'services:read' },
-  // Behind the same permission as the service registry: a repository is part
-  // of a service's registration, not a separate kind of thing to govern.
   { to: '/admin/rules', labelKey: 'admin.tab.rules', permission: 'alerts:read' },
   { to: '/admin/channels', labelKey: 'admin.tab.channels', permission: 'channels:read' },
   { to: '/admin/settings', labelKey: 'admin.tab.settings', permission: 'settings:read' },
   { to: '/admin/audit', labelKey: 'admin.tab.audit', permission: 'audit:read' },
+  { to: '/admin/system', labelKey: 'admin.tab.system', permission: 'settings:read' },
 ]
 
 export function AdminLayout() {

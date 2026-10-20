@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 
+import { ApiError } from '../lib/api/client'
 import { HEALTH_KEY, HEALTH_VAR } from '../lib/health'
 import { useT } from '../i18n/I18nProvider'
 import type { Health } from '../lib/health'
@@ -125,6 +126,9 @@ export function ErrorState({ error, onRetry }: { error: Error; onRetry?: () => v
       <p className="state-title">{t('state.error.title')}</p>
       {/* The server's own words, left as it wrote them. */}
       <p className="state-hint">{error.message}</p>
+      {error instanceof ApiError && error.requestId && (
+        <p className="state-hint state-ref">{t('state.error.ref', { id: error.requestId })}</p>
+      )}
       {onRetry && (
         <button type="button" className="button" onClick={onRetry}>
           {t('common.retry')}

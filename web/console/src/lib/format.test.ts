@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  formatBudget,
   formatCount,
   formatDurationNs,
   formatPercent,
@@ -101,5 +102,14 @@ describe('formatRelative in the reader language', () => {
     expect(formatRelative('2026-09-27T12:00:00Z', now, 'ru')).toBe('14 д назад')
     expect(formatRelative('2026-10-11T11:37:00Z', now, 'en')).toBe('23m ago')
     expect(formatRelative('2026-10-11T11:37:00Z', now, 'xx')).toBe('23m ago')
+  })
+})
+
+describe('formatBudget', () => {
+  it('keeps an overspent budget negative instead of turning it into a dash', () => {
+    expect(formatBudget(0.25)).toBe('25%')
+    expect(formatBudget(-0.2)).toBe('−20%')
+    expect(formatBudget(0)).toBe('0%')
+    expect(formatBudget(Number.NaN)).toBe('—')
   })
 })

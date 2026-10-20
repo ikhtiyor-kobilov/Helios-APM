@@ -27,6 +27,7 @@ import (
 	"github.com/helios-io/helios/internal/incident"
 	"github.com/helios-io/helios/internal/intelligence/rca"
 	"github.com/helios-io/helios/internal/investigate"
+	"github.com/helios-io/helios/internal/model"
 	"github.com/helios-io/helios/internal/notify"
 	"github.com/helios-io/helios/internal/report"
 	"github.com/helios-io/helios/internal/storage/clickhouse"
@@ -144,6 +145,12 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 	defer chClient.Close()
 
 	queries := clickhouse.NewQueries(chClient)
+	// What /api/v1/ready asks. Not /health: that is liveness, and a container
+	// restarted every time ClickHouse blinked would make the outage longer.
+	readiness := []api.ReadinessCheck{{Name: "clickhouse", Check: chClient.Conn.Ping}}
+	// The background loops report each tick here, for /api/v1/system.
+	workers := telemetry.NewWorkers()
+	var controlPlaneStats func(context.Context) (model.ControlPlaneStats, error)
 
 	// The change log is optional. When it is missing every RCA response carries
 	// a note saying deploy proximity did not contribute, and the timeline and
@@ -198,6 +205,8 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 			"error", err, "postgres", fmt.Sprintf("%s:%d", cfg.Postgres.Host, cfg.Postgres.Port))
 	} else {
 		defer pgClient.Close()
+		readiness = append(readiness, api.ReadinessCheck{Name: "postgres", Check: pgClient.Pool.Ping})
+		controlPlaneStats = pgClient.ControlPlaneStats
 		store := postgres.NewChangeStore(pgClient)
 		changeLog, rcaChanges = store, store
 		changeStore = store
@@ -289,6 +298,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 			Incidents: incidentStore,
 			Lock:      investigationStore.InvestigatorLock(),
 			Logger:    logger,
+			Observe:   workers.Observer("investigation"),
 		}); err != nil {
 			return err
 		}
@@ -334,6 +344,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 			Dispatch:     dispatcher,
 			Lock:         alertStore.ReportLock(),
 			Logger:       logger,
+			Observe:      workers.Observer("weekly-report"),
 			ConsoleURL: func(ctx context.Context) string {
 				if settingsStore == nil {
 					return ""
@@ -404,6 +415,10 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		ErrorRules:            errorRuleStore(errorRules),
 		DatabaseActivity:      queries,
 		TransactionThresholds: transactionThresholdStore(transactionRules),
+		Readiness:             readiness,
+		Workers:               workers,
+		StorageStats:          queries.StorageStats,
+		ControlPlaneStats:     controlPlaneStats,
 	})
 	if err != nil {
 		return err
@@ -435,6 +450,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 			Sightings: registryStore,
 			Lock:      alertStore.EvaluatorLock(),
 			Logger:    logger,
+			Observe:   workers.Observer("alert-evaluator"),
 			// The two halves of a burn rule: the promise from the control
 			// plane, and the counts that judge it from the span store.
 			Objectives: sloStore,
@@ -472,6 +488,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		options := deploywatch.Options{
 			Changes: changeStore, Releases: queries, Logger: logger,
 			Delay: cfg.Deploy.VerdictDelay, ChannelNames: cfg.Deploy.Channels,
+			Observe: workers.Observer("deploy-verdict"),
 		}
 		if alertStore != nil {
 			settingsStore, _ := settings.(*postgres.SettingsStore)

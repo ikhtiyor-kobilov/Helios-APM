@@ -25,12 +25,16 @@ export function csrfToken(): string {
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
+  /** The server's id for the request, so a reported error can be found in
+   *  its log. Empty from a server that does not send one. */
+  readonly requestId: string
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, requestId = '') {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
+    this.requestId = requestId
   }
 }
 
@@ -64,7 +68,7 @@ async function send<T>(url: string, init: RequestInit): Promise<T> {
     response.status === 204 ? null : await response.json().catch(() => null)
 
   if (!response.ok) {
-    const envelope = body as { error?: { code?: string; message?: string } } | null
+    const envelope = body as { error?: { code?: string; message?: string; request_id?: string } } | null
     if (response.status === 401) {
       // The credential is gone, whichever call happened to find out.
       window.dispatchEvent(new CustomEvent(SESSION_ENDED_EVENT))
@@ -73,6 +77,7 @@ async function send<T>(url: string, init: RequestInit): Promise<T> {
       response.status,
       envelope?.error?.code ?? 'unknown',
       envelope?.error?.message ?? `${response.status} ${response.statusText}`,
+      envelope?.error?.request_id ?? response.headers?.get?.('X-Request-ID') ?? '',
     )
   }
   return body as T

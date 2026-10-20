@@ -142,6 +142,10 @@ type RunnerOptions struct {
 	Incidents Incidents
 	Lock      Lock
 	Logger    *slog.Logger
+	// Observe, when set, is told how each tick went: when it started,
+	// whether this process held the lock, and its error. It is how the
+	// system health page knows a loop has stopped succeeding.
+	Observe func(started time.Time, held bool, err error)
 	// ConsoleURL resolves the address the Open button points at. It is a
 	// function because the setting behind it is editable at runtime, and a
 	// value captured at start-up would send people to the old address until
@@ -219,8 +223,13 @@ func (r *Runner) Run(ctx context.Context) {
 			}
 			return
 		case <-ticker.C:
-			if err := r.Tick(ctx); err != nil {
+			started := time.Now()
+			err := r.Tick(ctx)
+			if err != nil {
 				r.logger.Error("alert evaluation failed", "error", err)
+			}
+			if r.opts.Observe != nil {
+				r.opts.Observe(started, r.opts.Lock == nil || r.heldLock(), err)
 			}
 		}
 	}
