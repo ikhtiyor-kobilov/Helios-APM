@@ -65,7 +65,8 @@ describe('the system health page', () => {
     stub({
       version: '1', started_at: now, now, ready: [], workers: [],
       api: { routes: [], active_streams: 0, opened_streams: 0 },
-      storage: { disks: [{ name: 'default', path: '/var/lib/clickhouse', free_bytes: 5, total_bytes: 100 }], active_parts: 12, merges: 0, mutations: 0, tables: [], pipeline: [] },
+      // An older API sent null for an empty pipeline; the page must not fall over on it.
+      storage: { disks: [{ name: 'default', path: '/var/lib/clickhouse', free_bytes: 5, total_bytes: 100 }], active_parts: 12, merges: 0, mutations: 0, tables: [], pipeline: null },
     })
     show()
     expect(await screen.findByText(/HELIOS_SELF_METRICS_ENABLED=true/)).toBeInTheDocument()
