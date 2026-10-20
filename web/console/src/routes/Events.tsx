@@ -4,13 +4,14 @@ import { Link, useSearchParams } from 'react-router'
 import { getAlerts, getAnomalies, getChanges, getIncidents } from '../lib/api'
 import { useAuth } from '../auth/AuthProvider'
 import { useResource } from '../hooks/useResource'
+import { useAppMembers } from '../hooks/useAppMembers'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
 import { formatClock } from '../lib/format'
 import type { MetricKind } from '../lib/api'
 import { formatMetricValue } from '../rca/evidence'
 import { EmptyState, ErrorState, PageHeader, Panel, Spinner } from '../ui/primitives'
-import { EVENT_TYPES, buildEvents, countByType, density } from '../events/events'
+import { EVENT_TYPES, buildEvents, countByType, density, inApplication } from '../events/events'
 import type { EventSources, EventType, StreamEvent } from '../events/events'
 import '../events/events.css'
 
@@ -39,6 +40,9 @@ export function Events() {
   const { can } = useAuth()
   const resolveWindow = useWindowResolver()
   const { range, env, refresh } = useQueryState()
+  // Inside an application the stream is its events, and the ones that name
+  // no service; nothing at all until its members are known.
+  const { app, members } = useAppMembers()
   const [params, setParams] = useSearchParams()
   const only = (params.get('type') ?? '') as EventType | ''
   const service = params.get('service') ?? ''
@@ -81,8 +85,11 @@ export function Events() {
   )
 
   const all = useMemo(
-    () => (loaded.data ? buildEvents(loaded.data.sources, loaded.data.from, loaded.data.to) : []),
-    [loaded.data],
+    () =>
+      loaded.data && (!app || members)
+        ? inApplication(buildEvents(loaded.data.sources, loaded.data.from, loaded.data.to), app ? members : null)
+        : [],
+    [loaded.data, app, members],
   )
   const counts = useMemo(() => countByType(all), [all])
   const shown = useMemo(
@@ -149,7 +156,7 @@ export function Events() {
           )}
         </div>
 
-        {loaded.loading && !loaded.data ? (
+        {(loaded.loading && !loaded.data) || (app && !members) ? (
           <Spinner label={t('events.loading')} />
         ) : loaded.error ? (
           <ErrorState error={loaded.error} onRetry={loaded.reload} />

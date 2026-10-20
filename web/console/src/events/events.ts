@@ -163,3 +163,12 @@ export function density(events: StreamEvent[], from: number, to: number, buckets
   }
   return out
 }
+
+/** The events an application owns: its services', and the ones naming no
+ *  service at all — a global change, an incident not pinned to one tier —
+ *  which belong to every application as much as to none. Null members is no
+ *  application selected: the whole stream. */
+export function inApplication(events: StreamEvent[], members: readonly string[] | null): StreamEvent[] {
+  if (!members) return events
+  return events.filter((event) => !event.service || members.includes(event.service))
+}

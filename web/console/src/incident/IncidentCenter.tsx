@@ -220,7 +220,9 @@ function CriticalRow({ service }: { service: ServiceSummary }) {
   )
 }
 
-function AnomalyRow({ anomaly }: { anomaly: Anomaly }) {
+/** One anomaly as a list row; the performance page lists them too. */
+export function AnomalyRow({ anomaly }: { anomaly: Anomaly }) {
+  const t = useT()
   const confirmations = anomaly.confirmations ?? []
   return (
     <li className="center-row">
@@ -238,7 +240,7 @@ function AnomalyRow({ anomaly }: { anomaly: Anomaly }) {
           stops the grade from reading as arbitrary. */}
       {confirmations.length > 0 && (
         <span className="center-confirm" title={confirmations.join(', ')}>
-          +{confirmations.length} confirming
+          {t('center.confirming', { count: confirmations.length })}
         </span>
       )}
       <span className="center-time">{formatRelative(anomaly.timestamp)}</span>
@@ -246,7 +248,8 @@ function AnomalyRow({ anomaly }: { anomaly: Anomaly }) {
   )
 }
 
-function PredictionRow({ prediction }: { prediction: Prediction }) {
+/** One prediction as a list row; shared with the performance page. */
+export function PredictionRow({ prediction }: { prediction: Prediction }) {
   const t = useT()
   return (
     <li className="center-row">

@@ -120,7 +120,14 @@ func (s *Server) handleAnomalies(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	anomalies, err := s.investigator.Anomalies(r.Context(), service, q.Get("env"), window, principal(r).AllowedServices())
+	// The application narrows which services are candidates: unnamed, the
+	// engine takes the busiest few of what it is allowed, and a quiet
+	// application's services would otherwise never be among them.
+	view, err := s.viewServices(r)
+	if err != nil {
+		return err
+	}
+	anomalies, err := s.investigator.Anomalies(r.Context(), service, q.Get("env"), window, view)
 	if err != nil {
 		return err
 	}
@@ -134,7 +141,11 @@ func (s *Server) handlePredictions(w http.ResponseWriter, r *http.Request) error
 	if err != nil {
 		return err
 	}
-	predictions, err := s.investigator.Predictions(r.Context(), q.Get("env"), window, principal(r).AllowedServices())
+	view, err := s.viewServices(r)
+	if err != nil {
+		return err
+	}
+	predictions, err := s.investigator.Predictions(r.Context(), q.Get("env"), window, view)
 	if err != nil {
 		return err
 	}

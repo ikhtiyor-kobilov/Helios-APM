@@ -56,6 +56,20 @@ interface Group {
   items: Item[]
 }
 
+/* What the services call but do not run: a node with lines leaving it. */
+const REMOTE: Item = {
+  to: '/backends',
+  labelKey: 'nav.remote',
+  icon: (
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="4" cy="8" r="2.2" />
+      <path d="M6.2 8h3.6M8.6 4.4l3 0M8.6 11.6h3" />
+      <circle cx="13" cy="4.4" r="1.4" />
+      <circle cx="13" cy="11.6" r="1.4" />
+    </svg>
+  ),
+}
+
 /* What is running. The applications are the front door; the service list is
    the same fleet one service at a time, and a dashboard is either of those
    with the questions already chosen. The map is not here: it is always one
@@ -109,6 +123,7 @@ const WATCH: Item[] = [
       </svg>
     ),
   },
+  REMOTE,
   {
     /* A rack of two machines: what the services run on. */
     to: '/infrastructure',
@@ -295,6 +310,29 @@ const APP_TIERS: Item = {
   ),
 }
 
+/* An application's sections that have no estate-wide entry of their own. */
+const APP_ERRORS: Item = {
+  to: '/errors',
+  labelKey: 'nav.errors',
+  icon: (
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M8 1.8 14.6 13.6H1.4z" />
+      <path d="M8 6.2v3.6M8 11.6h.01" />
+    </svg>
+  ),
+}
+
+const APP_PERFORMANCE: Item = {
+  to: '/performance',
+  labelKey: 'nav.performance',
+  icon: (
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M1.8 12.6 5.4 8l3 2.6 5.8-6.8" />
+      <path d="M1.8 14.2h12.4" />
+    </svg>
+  ),
+}
+
 /* An application's own map, drawn as the old estate-wide one was. */
 const APP_MAP: Item = {
   to: '/map',
@@ -351,11 +389,18 @@ export function navGroups(app: string): Group[] {
     // Its tiers stand in for the service list: the same services, with their
     // nodes beneath them.
     APP_TIERS,
-    ...['/transactions', '/traces', '/databases', '/logs', '/metrics', '/changes', '/alerts', '/slos'].map(navItem),
+    ...['/transactions', '/traces', '/databases'].map(navItem),
+    REMOTE,
+    APP_ERRORS,
+    APP_PERFORMANCE,
+    // The estate's event stream, narrowed to the application: deploys,
+    // alerts, incidents and anomalies on one list.
+    { ...navItem('/events'), labelKey: 'nav.problems' },
+    ...['/slos', '/alerts', '/changes', '/logs', '/metrics'].map(navItem),
   ]
   const general = [
     { ...navItem('/applications'), clearApp: true },
-    ...['/infrastructure', '/incidents', '/dashboards', '/report', '/events', '/setup', '/guide', '/admin'].map(navItem),
+    ...['/infrastructure', '/incidents', '/dashboards', '/report', '/setup', '/guide', '/admin'].map(navItem),
   ]
   return [
     unassigned ? { labelKey: 'nav.group.unassigned', items: own } : { label: app, items: own },

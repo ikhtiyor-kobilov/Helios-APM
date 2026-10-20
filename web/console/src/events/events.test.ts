@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildEvents, countByType, density } from './events'
+import { buildEvents, countByType, density, inApplication } from './events'
+import type { StreamEvent } from './events'
 import type { Alert, Anomaly, ChangeEvent, Incident } from '../lib/api'
 
 const from = Date.parse('2026-10-11T10:00:00Z')
@@ -66,5 +67,18 @@ describe('the event stream', () => {
     // 10:12 and 10:15 fall in the second ten minutes, 10:21 and 10:22 in the third.
     expect(bins[1]).toMatchObject({ critical: 1, info: 1 })
     expect(bins[2]).toMatchObject({ critical: 1, warning: 1 })
+  })
+})
+
+describe('inApplication', () => {
+  const at = (service: string) => ({ id: service, at: 0, type: 'deploy', level: 'info', service, title: '', detail: '', href: '' }) as StreamEvent
+
+  it('keeps its services’ events and the ones naming no service', () => {
+    const events = [at('orders'), at('billing'), at('')]
+    expect(inApplication(events, ['orders']).map((e) => e.id)).toEqual(['orders', ''])
+  })
+
+  it('keeps everything with no application selected', () => {
+    expect(inApplication([at('orders'), at('billing')], null)).toHaveLength(2)
   })
 })

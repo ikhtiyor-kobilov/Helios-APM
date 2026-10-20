@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { Navigate, Route, Routes, useLocation } from 'react-router'
+import { Navigate, Route, Routes } from 'react-router'
 
 import { AppShell } from './shell/AppShell'
 import { QueryProvider } from './state/query'
@@ -33,6 +33,9 @@ const ServiceMap = lazy(() => import('./routes/ServiceMap').then((m) => ({ defau
 const Applications = lazy(() => import('./routes/Applications').then((m) => ({ default: m.Applications })))
 const ApplicationView = lazy(() => import('./routes/ApplicationView').then((m) => ({ default: m.ApplicationView })))
 const Transactions = lazy(() => import('./routes/Transactions').then((m) => ({ default: m.Transactions })))
+const Errors = lazy(() => import('./routes/Errors').then((m) => ({ default: m.Errors })))
+const Performance = lazy(() => import('./routes/Performance').then((m) => ({ default: m.Performance })))
+const RemoteServices = lazy(() => import('./routes/RemoteServices').then((m) => ({ default: m.RemoteServices })))
 const Tiers = lazy(() => import('./routes/Tiers').then((m) => ({ default: m.Tiers })))
 const TransactionView = lazy(() => import('./routes/TransactionView').then((m) => ({ default: m.TransactionView })))
 const Infrastructure = lazy(() => import('./routes/Infrastructure').then((m) => ({ default: m.Infrastructure })))
@@ -67,11 +70,6 @@ const Settings = lazy(() => import('./routes/admin/Settings').then((m) => ({ def
 const Audit = lazy(() => import('./routes/admin/Audit').then((m) => ({ default: m.Audit })))
 const AlertRules = lazy(() => import('./routes/admin/AlertRules').then((m) => ({ default: m.AlertRules })))
 const Channels = lazy(() => import('./routes/admin/Channels').then((m) => ({ default: m.Channels })))
-
-function KeepQuery({ to }: { to: string }) {
-  const { search } = useLocation()
-  return <Navigate to={{ pathname: to, search }} replace />
-}
 
 export function App() {
   return (
@@ -127,9 +125,11 @@ export function App() {
               <Route path="transactions" element={<Transactions />} />
               <Route path="tiers" element={<Tiers />} />
               <Route path="transactions/view" element={<TransactionView />} />
-              {/* Backends are a section of the databases page now; an old link keeps
-                  its ?backend= and lands on the same detail. */}
-              <Route path="backends" element={<KeepQuery to="/databases" />} />
+              {/* Everything called but not run, on its own page; the databases
+                  page still ends with the same section. */}
+              <Route path="backends" element={<RemoteServices />} />
+              <Route path="errors" element={<Errors />} />
+              <Route path="performance" element={<Performance />} />
               <Route path="databases" element={<Databases />} />
               <Route path="infrastructure" element={<Infrastructure />} />
               <Route path="report" element={<WeeklyReport />} />
