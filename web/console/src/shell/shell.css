@@ -110,6 +110,10 @@
   align-items: center;
   gap: var(--sp-3);
   min-height: var(--shell-topbar);
+  /* Never shrunk: .shell-main is a flex column, and on a long page at phone
+     width the bar — three rows there — was squeezed to its minimum while its
+     controls overflowed onto the page title. */
+  flex: none;
   margin: 0 calc(var(--sp-5) * -1);
   padding: var(--sp-2) var(--sp-5);
   background: color-mix(in srgb, var(--bg-base) 66%, transparent);
@@ -898,6 +902,10 @@
 }
 
 /* --- breadcrumbs: where the page is, above its title ---------------------- */
+
+.crumbs {
+  flex: none;
+}
 
 .crumbs ol {
   display: flex;
