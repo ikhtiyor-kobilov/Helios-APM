@@ -714,6 +714,39 @@ Kafka between the two, which is deliberately not built. A collector that is
 OOM-killed is the thing to alert on instead — its container restarting, or,
 with self-metrics on, `helios.pipeline.*` going quiet.
 
+## Tail sampling and what it counts
+
+`HELIOS_SAMPLING_ENABLED=true` keeps every failed, slow and rare trace and
+`HELIOS_SAMPLING_PROBABILITY` of the rest (lowered per service when it
+exceeds `HELIOS_PER_SERVICE_RATE_LIMIT` kept spans a second). It is off by
+default.
+
+What it saves is disk, not counting. A dropped trace is still written — to
+`spans_unsampled`, a `Null` table that stores no rows — and the views on that
+table (migration 017) feed the same minute rollups the kept spans reach. So
+with sampling on:
+
+| Counted from every span | Counted from kept spans only |
+|---|---|
+| service and endpoint rates, error rates and latency (`service_ops_*`) | the traces list and trace detail |
+| business transactions (`transactions_*`) | the request grades (normal/slow/failed counts) and the requests drawer |
+| SLOs and error budgets (`slo_events_*`) | error classes, the latency heatmap, statement and snapshot views |
+| instances (`instances_1m`) and the service map edges | |
+
+The right-hand column leans towards failure, because failures are always
+kept: the console says so under those views while sampling is on (it reads
+`sampling` from `/api/v1/health`). The trace index has no twin on purpose: a
+trace that was not kept cannot be opened, so it is not listed.
+
+The collector still receives, buffers and writes every span, so sampling does
+not lower its CPU; it lowers what ClickHouse stores. Writes are at-least-once,
+as every WAL retry is: the dropped spans are inserted before the kept ones, so
+a failure between the two inserts is retried as a rollup count twice, never as
+a duplicated raw span.
+
+`TestEveryRollupFromSpansHasAnUnsampledTwin` fails when a migration changes a
+view on `helios.spans` without changing its `_unsampled` twin.
+
 ## Backup and restore
 
 There was none until phase 18, it was removed with the drill scaffolding on

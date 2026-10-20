@@ -237,7 +237,10 @@ func run(logger *slog.Logger) error {
 			Probability:         cfg.Collector.SamplingProbability,
 			PerServiceRateLimit: cfg.Collector.PerServiceRateLimit,
 			MaxTraces:           cfg.Collector.SamplingMaxTraces,
-			Logger:              logger,
+			// Dropped traces still reach the rollups (migration 017), so
+			// sampling saves disk without bending error rates and SLOs.
+			CountDropped: true,
+			Logger:       logger,
 		})
 		if err != nil {
 			return fmt.Errorf("tail sampler: %w", err)

@@ -18,7 +18,7 @@ func NewSpanWriter(c *Client) *SpanWriter { return &SpanWriter{client: c} }
 // insertSpans lists columns explicitly rather than relying on table order, so
 // adding a column in a later migration cannot silently shift every value one
 // position to the left.
-const insertSpans = `INSERT INTO %s.spans (
+const insertSpans = `INSERT INTO %s.%s (
 	timestamp, trace_id, span_id, parent_span_id, trace_flags,
 	service_name, service_version, service_instance_id, deployment_env,
 	scope_name, scope_version,
@@ -35,15 +35,49 @@ const insertSpans = `INSERT INTO %s.spans (
 
 // WriteSpans inserts a batch.
 //
-// The whole batch succeeds or fails together. A partial insert would leave the
-// pipeline unable to say what to retry, and the WAL retry path assumes batches
-// are atomic.
+// Each table's insert succeeds or fails together. A partial insert would
+// leave the pipeline unable to say what to retry, and the WAL retry path
+// assumes batches are atomic.
+//
+// Spans the tail sampler did not keep go to spans_unsampled, a Null table
+// whose views feed the same rollups (migration 017): stored nowhere, counted
+// everywhere. They are written first. The two inserts are not one
+// transaction, so a failure between them is retried whole and something is
+// counted twice — at-least-once, like every WAL retry — and with this order
+// that something is a rollup count, never a duplicate raw span.
 func (w *SpanWriter) WriteSpans(ctx context.Context, spans []model.Span) error {
+	kept := spans
+	var dropped []model.Span
+	for i := range spans {
+		if spans[i].SampledOut {
+			kept, dropped = splitSampled(spans)
+			break
+		}
+	}
+	if err := w.insert(ctx, "spans_unsampled", dropped); err != nil {
+		return err
+	}
+	return w.insert(ctx, "spans", kept)
+}
+
+// splitSampled separates the kept spans from the sampled-out ones, in order.
+func splitSampled(spans []model.Span) (kept, dropped []model.Span) {
+	for _, span := range spans {
+		if span.SampledOut {
+			dropped = append(dropped, span)
+		} else {
+			kept = append(kept, span)
+		}
+	}
+	return kept, dropped
+}
+
+func (w *SpanWriter) insert(ctx context.Context, table string, spans []model.Span) error {
 	if len(spans) == 0 {
 		return nil
 	}
 
-	batch, err := w.client.Conn.PrepareBatch(batchedInsert(ctx), fmt.Sprintf(insertSpans, quoteIdent(w.client.Database)))
+	batch, err := w.client.Conn.PrepareBatch(batchedInsert(ctx), fmt.Sprintf(insertSpans, quoteIdent(w.client.Database), table))
 	if err != nil {
 		return fmt.Errorf("prepare span batch: %w", err)
 	}
@@ -111,7 +145,7 @@ func (w *SpanWriter) WriteSpans(ctx context.Context, spans []model.Span) error {
 	}
 
 	if err := batch.Send(); err != nil {
-		return fmt.Errorf("send span batch of %d: %w", len(spans), err)
+		return fmt.Errorf("send %s batch of %d: %w", table, len(spans), err)
 	}
 	return nil
 }

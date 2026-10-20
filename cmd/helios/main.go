@@ -416,6 +416,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		DatabaseActivity:      queries,
 		TransactionThresholds: transactionThresholdStore(transactionRules),
 		Readiness:             readiness,
+		Sampling:              api.Sampling{Enabled: cfg.Collector.SamplingEnabled, Probability: cfg.Collector.SamplingProbability},
 		Workers:               workers,
 		StorageStats:          queries.StorageStats,
 		ControlPlaneStats:     controlPlaneStats,

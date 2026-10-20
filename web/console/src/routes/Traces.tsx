@@ -10,6 +10,7 @@ import { SelectField } from '../ui/Field'
 import type { Column } from '../ui/DataTable'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { formatClock, formatCount, formatDurationNs, shortId } from '../lib/format'
+import { SamplingNote } from '../ui/SamplingNote'
 import { useT } from '../i18n/I18nProvider'
 import './routes.css'
 
@@ -154,6 +155,7 @@ export function Traces() {
           </>
         }
       />
+      <SamplingNote />
 
       <Panel
         title={t('common.filters')}

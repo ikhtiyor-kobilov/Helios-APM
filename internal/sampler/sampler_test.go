@@ -437,3 +437,50 @@ func TestDrainDecidesEverythingStillHeld(t *testing.T) {
 		t.Errorf("buffered = %d after a drain", s.Stats().Buffered)
 	}
 }
+
+// With CountDropped a dropped trace is still forwarded, every span marked
+// SampledOut, so the rollups count it; a kept trace is not marked, and the
+// kept-span counter counts only the kept ones. A late span of a dropped trace
+// is carried the same way.
+func TestCountDroppedForwardsDroppedTracesMarked(t *testing.T) {
+	next := &fakeConsumer{}
+	c := &clock{now: base}
+	s := newSampler(t, next, c, Options{Probability: 0, CountDropped: true, Rand: func() float64 { return 0.99 }})
+	warm(t, s, c, next, "checkout", "GET /cart", minObservations)
+	keptBefore := s.Stats().SpansKept
+
+	dropped := trace(1, "checkout", "GET /cart", 10*time.Millisecond, false)
+	failed := trace(2, "checkout", "GET /cart", 10*time.Millisecond, true)
+	if err := s.Push(append(dropped, failed...)); err != nil {
+		t.Fatal(err)
+	}
+	c.step(2 * time.Second)
+	if err := s.Tick(); err != nil {
+		t.Fatal(err)
+	}
+
+	byTrace := map[model.TraceID][]bool{}
+	for _, span := range next.spans {
+		byTrace[span.TraceID] = append(byTrace[span.TraceID], span.SampledOut)
+	}
+	if got := byTrace[traceID(1)]; len(got) != 2 || !got[0] || !got[1] {
+		t.Fatalf("dropped trace forwarded as %v, want both spans marked sampled out", got)
+	}
+	if got := byTrace[traceID(2)]; len(got) != 2 || got[0] || got[1] {
+		t.Fatalf("kept trace forwarded as %v, want both spans unmarked", got)
+	}
+	if kept := s.Stats().SpansKept - keptBefore; kept != 2 {
+		t.Fatalf("SpansKept grew by %d, want only the failed trace's 2", kept)
+	}
+
+	// A straggler of the dropped trace.
+	next.spans = nil
+	late := dropped[1]
+	late.SpanID = model.SpanID{9, 9}
+	if err := s.Push([]model.Span{late}); err != nil {
+		t.Fatal(err)
+	}
+	if len(next.spans) != 1 || !next.spans[0].SampledOut {
+		t.Fatalf("late span forwarded as %+v, want one sampled-out span", next.spans)
+	}
+}

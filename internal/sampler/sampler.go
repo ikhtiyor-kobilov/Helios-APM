@@ -86,6 +86,13 @@ type Options struct {
 	PerServiceRateLimit int
 	// MaxTraces bounds the buffer.
 	MaxTraces int
+	// CountDropped forwards the spans of a dropped trace too, marked
+	// SampledOut, instead of discarding them. The writer sends those to a
+	// table that keeps no rows but feeds the rollups, so sampling saves the
+	// disk without bending the error rate: a sampler that kept every error
+	// and a tenth of the successes would otherwise report ten times the real
+	// failure rate.
+	CountDropped bool
 
 	Logger *slog.Logger
 	Now    func() time.Time
@@ -143,6 +150,7 @@ type Sampler struct {
 	probability float64
 	rateLimit   int
 	maxTraces   int
+	countDrops  bool
 	logger      *slog.Logger
 	now         func() time.Time
 	random      func() float64
@@ -186,6 +194,7 @@ func New(opts Options) (*Sampler, error) {
 		probability: opts.Probability,
 		rateLimit:   opts.PerServiceRateLimit,
 		maxTraces:   opts.MaxTraces,
+		countDrops:  opts.CountDropped,
 		logger:      opts.Logger,
 		now:         opts.Now,
 		random:      opts.Rand,
@@ -217,6 +226,10 @@ func (s *Sampler) Push(spans []model.Span) error {
 				late = append(late, span)
 			} else {
 				s.stats.SpansDropped++
+				if s.countDrops {
+					span.SampledOut = true
+					late = append(late, span)
+				}
 			}
 			continue
 		}
@@ -231,7 +244,7 @@ func (s *Sampler) Push(spans []model.Span) error {
 			return fmt.Errorf("sampler: forward late spans: %w", err)
 		}
 		s.mu.Lock()
-		s.stats.SpansKept += uint64(len(late))
+		s.stats.SpansKept += keptCount(late)
 		s.mu.Unlock()
 	}
 
@@ -355,9 +368,21 @@ func (s *Sampler) flush(spans []model.Span) error {
 		return fmt.Errorf("sampler: forward kept spans: %w", err)
 	}
 	s.mu.Lock()
-	s.stats.SpansKept += uint64(len(spans))
+	s.stats.SpansKept += keptCount(spans)
 	s.mu.Unlock()
 	return nil
+}
+
+// keptCount is the spans of a forwarded batch that were kept; the rest are
+// carried for the rollups only.
+func keptCount(spans []model.Span) uint64 {
+	var n uint64
+	for i := range spans {
+		if !spans[i].SampledOut {
+			n++
+		}
+	}
+	return n
 }
 
 // decide resolves one trace and removes it from the buffer. Callers hold the
@@ -385,7 +410,13 @@ func (s *Sampler) decide(id model.TraceID, p *pending) []model.Span {
 	if !keep {
 		s.stats.TracesDropped++
 		s.stats.SpansDropped += uint64(len(p.spans))
-		return nil
+		if !s.countDrops {
+			return nil
+		}
+		for i := range p.spans {
+			p.spans[i].SampledOut = true
+		}
+		return p.spans
 	}
 
 	s.stats.TracesKept++

@@ -809,6 +809,7 @@ export const en: Catalog = {
   'invite.submitting': 'Creating…',
   'state.error.title': 'Could not load this view',
   'state.error.ref': 'Reference: {id}',
+  'sampling.note': 'Tail sampling is on: these are the kept traces — every failed, slow and rare one, and {share} of the rest — so counts here lean towards failures. Service rates, transactions and SLOs count every span.',
   'admin.tab.system': 'System health',
   'system.loading': 'Reading HELIOS’s own health…',
   'system.note': 'HELIOS {version}; this replica started {since}. Worker and API numbers are this replica’s; a standby replica’s loops tick but leave the work to the lock holder.',

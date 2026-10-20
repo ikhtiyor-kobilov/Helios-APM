@@ -2,6 +2,7 @@ import { useInsight } from './RequestInsight'
 import { GRADE_VAR } from './grades'
 import { countOf } from '../lib/api'
 import type { RequestBreakdown, RequestCategory } from '../lib/api'
+import { SamplingNote } from '../ui/SamplingNote'
 import { useT } from '../i18n/I18nProvider'
 import { ErrorState, Spinner } from '../ui/primitives'
 import { formatCount, formatDurationNs, formatPercent } from '../lib/format'
@@ -114,6 +115,7 @@ export function RequestScorecard({ compact = false }: { compact?: boolean }) {
           )
         })}
       </ul>
+      <SamplingNote />
     </div>
   )
 }
