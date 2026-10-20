@@ -81,9 +81,13 @@ type Options struct {
 	Lock         Lock
 	ConsoleURL   func(ctx context.Context) string
 	Logger       *slog.Logger
-	Now          func() time.Time
-	Tick         time.Duration
-	Delay        time.Duration
+	// Observe, when set, is told how each tick went: when it started,
+	// whether this process held the lock, and its error. It is how the
+	// system health page knows a loop has stopped succeeding.
+	Observe func(started time.Time, held bool, err error)
+	Now     func() time.Time
+	Tick    time.Duration
+	Delay   time.Duration
 }
 
 // Watcher is the loop.
@@ -119,23 +123,33 @@ func (w *Watcher) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+			started := time.Now()
 			if w.opts.Lock != nil {
 				if held, err := w.opts.Lock.Acquire(ctx); err != nil || !held {
+					w.observe(started, false, nil)
 					continue
 				}
 			}
-			w.Tick(ctx)
+			w.observe(started, true, w.Tick(ctx))
 		}
 	}
 }
 
-// Tick judges the deploys that have served long enough.
-func (w *Watcher) Tick(ctx context.Context) {
+func (w *Watcher) observe(started time.Time, held bool, err error) {
+	if w.opts.Observe != nil {
+		w.opts.Observe(started, held, err)
+	}
+}
+
+// Tick judges the deploys that have served long enough. Its error is the
+// read of what is pending; a deploy that cannot be judged is left for the
+// next tick and logged, not a failed tick.
+func (w *Watcher) Tick(ctx context.Context) error {
 	now := w.opts.Now()
 	pending, err := w.opts.Changes.PendingDeploys(ctx, now.Add(-DefaultHorizon), now.Add(-w.opts.Delay), batch)
 	if err != nil {
 		w.opts.Logger.Warn("deploy watcher could not read pending deploys", "error", err)
-		return
+		return err
 	}
 	for _, change := range pending {
 		verdict, err := w.judge(ctx, change, now)
@@ -152,6 +166,7 @@ func (w *Watcher) Tick(ctx context.Context) {
 			w.announce(ctx, change, verdict)
 		}
 	}
+	return nil
 }
 
 func (w *Watcher) judge(ctx context.Context, change model.ChangeEvent, now time.Time) (model.DeployVerdict, error) {

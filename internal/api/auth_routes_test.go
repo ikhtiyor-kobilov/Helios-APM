@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"testing"
 
 	"github.com/helios-io/helios/internal/auth"
@@ -115,7 +116,9 @@ func TestLogin_UnknownEmailIsIndistinguishableFromAWrongPassword(t *testing.T) {
 	unknown := request(t, h.handler, http.MethodPost, "/api/v1/auth/login",
 		`{"email":"nobody@example.com","password":"wrong password"}`)
 
-	if wrong.Code != unknown.Code || wrong.Body.String() != unknown.Body.String() {
+	// The request id differs by design and says nothing about the account.
+	strip := func(body string) string { return regexp.MustCompile(`"request_id":"[^"]*"`).ReplaceAllString(body, "") }
+	if wrong.Code != unknown.Code || strip(wrong.Body.String()) != strip(unknown.Body.String()) {
 		t.Fatalf("the two answers differ, which turns the login form into an account enumerator:\n%d %s\n%d %s",
 			wrong.Code, wrong.Body, unknown.Code, unknown.Body)
 	}

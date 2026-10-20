@@ -85,8 +85,12 @@ type RunnerOptions struct {
 	Lock         Lock
 	ConsoleURL   func(ctx context.Context) string
 	Logger       *slog.Logger
-	Now          func() time.Time
-	Tick         time.Duration
+	// Observe, when set, is told how each tick went: when it started,
+	// whether this process held the lock, and its error. It is how the
+	// system health page knows a loop has stopped succeeding.
+	Observe func(started time.Time, held bool, err error)
+	Now     func() time.Time
+	Tick    time.Duration
 }
 
 // Runner sends the report once per scheduled slot.
@@ -149,8 +153,13 @@ func (r *Runner) tick(ctx context.Context) {
 		}
 	}
 	r.lastSent = slot
-	if err := r.Send(ctx); err != nil {
+	started := time.Now()
+	err := r.Send(ctx)
+	if err != nil {
 		r.opts.Logger.Warn("the weekly report was not sent", "error", err)
+	}
+	if r.opts.Observe != nil {
+		r.opts.Observe(started, true, err)
 	}
 }
 

@@ -12,7 +12,7 @@ import { useT } from '../i18n/I18nProvider'
 import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
 import { EmptyState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
-import { formatPercent } from '../lib/format'
+import { formatBudget, formatPercent } from '../lib/format'
 import { RequestInsight } from '../insight/RequestInsight'
 import { RequestScorecard } from '../insight/RequestScorecard'
 import { RequestCharts } from '../insight/RequestCharts'
@@ -102,7 +102,7 @@ export function Performance() {
       render: (slo) =>
         slo.budget ? (
           <span className={slo.budget.remaining_fraction <= 0 ? 'cell-bad' : undefined}>
-            {formatPercent(slo.budget.remaining_fraction)}
+            {formatBudget(slo.budget.remaining_fraction)}
           </span>
         ) : (
           <span className="cell-sub" title={t('perf.slo.noBudget')}>

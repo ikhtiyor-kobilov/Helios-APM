@@ -69,6 +69,7 @@ const Registry = lazy(() => import('./routes/admin/Registry').then((m) => ({ def
 const Settings = lazy(() => import('./routes/admin/Settings').then((m) => ({ default: m.Settings })))
 const Audit = lazy(() => import('./routes/admin/Audit').then((m) => ({ default: m.Audit })))
 const AlertRules = lazy(() => import('./routes/admin/AlertRules').then((m) => ({ default: m.AlertRules })))
+const SystemHealth = lazy(() => import('./routes/admin/System').then((m) => ({ default: m.System })))
 const Channels = lazy(() => import('./routes/admin/Channels').then((m) => ({ default: m.Channels })))
 
 export function App() {
@@ -166,6 +167,7 @@ export function App() {
                 <Route path="rules" element={<AlertRules />} />
                 <Route path="channels" element={<Channels />} />
                 <Route path="audit" element={<Audit />} />
+                <Route path="system" element={<SystemHealth />} />
               </Route>
               <Route path="*" element={<NotFound />} />
             </Route>

@@ -407,3 +407,10 @@
   width: 220px;
   max-width: 100%;
 }
+
+/* The request id under an error: something to paste, not to read. */
+.state-ref {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  user-select: all;
+}

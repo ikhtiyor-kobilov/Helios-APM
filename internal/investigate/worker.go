@@ -49,6 +49,10 @@ type WorkerOptions struct {
 	Incidents Incidents
 	Lock      Lock
 	Logger    *slog.Logger
+	// Observe, when set, is told how each tick went: when it started,
+	// whether this process held the lock, and its error. It is how the
+	// system health page knows a loop has stopped succeeding.
+	Observe func(started time.Time, held bool, err error)
 
 	// Interval is how often open incidents are re-investigated. A minute: an
 	// incident's blast radius changes while it is happening, and a page that
@@ -150,8 +154,13 @@ func (w *Worker) Run(ctx context.Context) {
 				w.logger.Warn("investigate: on-demand investigation failed", "incident", id, "error", err)
 			}
 		case <-ticker.C:
-			if err := w.Tick(ctx); err != nil {
+			started := time.Now()
+			err := w.Tick(ctx)
+			if err != nil {
 				w.logger.Warn("investigate: tick failed", "error", err)
+			}
+			if w.opts.Observe != nil {
+				w.opts.Observe(started, w.Held(), err)
 			}
 		}
 	}

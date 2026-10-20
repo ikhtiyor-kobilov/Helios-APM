@@ -24,6 +24,7 @@ import (
 	"github.com/helios-io/helios/internal/playbook"
 	"github.com/helios-io/helios/internal/report"
 	"github.com/helios-io/helios/internal/slo"
+	"github.com/helios-io/helios/internal/telemetry"
 )
 
 // Store is the read side the API depends on.
@@ -343,6 +344,14 @@ type Options struct {
 	// StreamInterval is how often the live stream polls the store. Zero uses
 	// the default; a test sets it to milliseconds.
 	StreamInterval time.Duration
+	// Readiness are the dependencies /api/v1/ready checks. None means the
+	// process is ready whenever it is up.
+	Readiness []ReadinessCheck
+	// Workers, StorageStats and ControlPlaneStats feed /api/v1/system. Each
+	// absent one leaves its section out.
+	Workers           *telemetry.Workers
+	StorageStats      func(context.Context) (model.StorageStats, error)
+	ControlPlaneStats func(context.Context) (model.ControlPlaneStats, error)
 }
 
 // Server routes and serves the API.
@@ -409,6 +418,13 @@ type Server struct {
 	// allowed records which methods each pattern answers, so the 405 fallback
 	// can be registered once per path with a complete Allow header.
 	allowed map[string][]string
+
+	readyChecks       []ReadinessCheck
+	workers           *telemetry.Workers
+	storageStats      func(context.Context) (model.StorageStats, error)
+	controlPlaneStats func(context.Context) (model.ControlPlaneStats, error)
+	routeStats        *routeStats
+	startedAt         time.Time
 
 	handler http.Handler
 }
@@ -478,6 +494,13 @@ func NewServer(opts Options) (*Server, error) {
 
 		reportSources: opts.ReportSources,
 		reportSender:  opts.ReportSender,
+		readyChecks:   opts.Readiness,
+
+		workers:           opts.Workers,
+		storageStats:      opts.StorageStats,
+		controlPlaneStats: opts.ControlPlaneStats,
+		routeStats:        newRouteStats(),
+		startedAt:         opts.Now().UTC(),
 	}
 	for _, origin := range opts.CORSOrigins {
 		if origin == originWildcard {
@@ -491,7 +514,7 @@ func NewServer(opts Options) (*Server, error) {
 		s.logger.Warn("authentication is disabled: every endpoint is served to anyone who can reach it")
 	}
 
-	s.handler = s.recover(s.logRequests(secureHeaders(s.cors(s.authenticate(s.routes())))))
+	s.handler = requestID(s.recover(s.logRequests(secureHeaders(s.cors(s.authenticate(s.routes()))))))
 	return s, nil
 }
 
@@ -504,6 +527,7 @@ func (s *Server) routes() http.Handler {
 	// A health check that needs a credential is a health check that pages when
 	// the credential expires, so it is the one public route.
 	s.route(mux, http.MethodGet, "/api/v1/health", "", s.handleHealth)
+	s.route(mux, http.MethodGet, "/api/v1/ready", "", s.handleReady)
 
 	s.route(mux, http.MethodGet, "/api/v1/services", auth.PermTelemetryRead, s.handleServices)
 	s.route(mux, http.MethodGet, "/api/v1/services/{name}", auth.PermTelemetryRead, s.handleService)
@@ -549,6 +573,7 @@ func (s *Server) routes() http.Handler {
 	s.errorRuleRoutes(mux)
 	s.databaseActivityRoutes(mux)
 	s.transactionThresholdRoutes(mux)
+	s.systemRoutes(mux)
 
 	s.registerMethodFallbacks(mux)
 
@@ -566,7 +591,7 @@ func (s *Server) routes() http.Handler {
 // route added without one is an argument the compiler asks for, not an open
 // endpoint nobody noticed.
 func (s *Server) route(mux *http.ServeMux, method, pattern string, perm auth.Permission, h handlerFunc) {
-	mux.Handle(method+" "+pattern, s.audited(method, pattern, s.require(perm, s.handle(h))))
+	mux.Handle(method+" "+pattern, s.routeStats.measure(method+" "+pattern, s.audited(method, pattern, s.require(perm, s.handle(h)))))
 	s.allowed[pattern] = append(s.allowed[pattern], method)
 }
 
@@ -621,11 +646,12 @@ func (s *Server) cors(next http.Handler) http.Handler {
 			// API on another origin, which is exactly the development setup.
 			w.Header().Set("Access-Control-Allow-Credentials", "true")
 			w.Header().Add("Vary", "Origin")
+			w.Header().Set("Access-Control-Expose-Headers", requestIDHeader)
 		}
 
 		if r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != "" {
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, "+auth.CSRFHeader)
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, "+auth.CSRFHeader+", "+requestIDHeader)
 			w.Header().Set("Access-Control-Max-Age", "600")
 			w.WriteHeader(http.StatusNoContent)
 			return
@@ -672,6 +698,7 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 			"path", r.URL.Path,
 			"query", r.URL.RawQuery,
 			"status", rec.status,
+			"request_id", w.Header().Get(requestIDHeader),
 			"duration", time.Since(started))
 	})
 }
@@ -684,7 +711,7 @@ func (s *Server) recover(next http.Handler) http.Handler {
 		defer func() {
 			if p := recover(); p != nil {
 				s.logger.Error("handler panicked",
-					"method", r.Method, "path", r.URL.Path, "panic", p)
+					"method", r.Method, "path", r.URL.Path, "request_id", w.Header().Get(requestIDHeader), "panic", p)
 				writeError(w, http.StatusInternalServerError, codeInternal,
 					"the request could not be completed")
 			}

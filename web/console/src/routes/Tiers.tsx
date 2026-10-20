@@ -11,7 +11,7 @@ import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner, StatusDot } from '../ui/primitives'
 import { NameSearch, matchesName, useNameQuery } from '../ui/NameSearch'
-import { formatCount, formatDurationNs, formatPercent, formatRate } from '../lib/format'
+import { formatBudget, formatCount, formatDurationNs, formatPercent, formatRate } from '../lib/format'
 import { healthOf } from '../lib/health'
 import { useTierNodes } from '../map/useTierNodes'
 import { Instances } from '../analysis/Instances'
@@ -162,7 +162,7 @@ export function Tiers() {
         row.budget === null ? (
           <span className="cell-sub">—</span>
         ) : (
-          <span className={row.budget <= 0 ? 'cell-bad' : undefined}>{formatPercent(row.budget)}</span>
+          <span className={row.budget <= 0 ? 'cell-bad' : undefined}>{formatBudget(row.budget)}</span>
         ),
     },
     {

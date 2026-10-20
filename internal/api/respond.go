@@ -19,6 +19,9 @@ type errorBody struct {
 type errorDetail struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
+	// RequestID is the response's X-Request-ID, repeated here because an
+	// error body is what gets pasted into a chat and a header is not.
+	RequestID string `json:"request_id,omitempty"`
 }
 
 // Error codes returned by the API.
@@ -67,7 +70,7 @@ func writeJSON(w http.ResponseWriter, status int, payload any) {
 }
 
 func writeError(w http.ResponseWriter, status int, code, message string) {
-	writeJSON(w, status, errorBody{Error: errorDetail{Code: code, Message: message}})
+	writeJSON(w, status, errorBody{Error: errorDetail{Code: code, Message: message, RequestID: w.Header().Get(requestIDHeader)}})
 }
 
 // respondError maps an error to a status.
@@ -93,7 +96,7 @@ func (s *Server) respondError(w http.ResponseWriter, r *http.Request, err error)
 			"the request was cancelled")
 	default:
 		s.logger.Error("request failed",
-			"method", r.Method, "path", r.URL.Path, "error", err)
+			"method", r.Method, "path", r.URL.Path, "request_id", w.Header().Get(requestIDHeader), "error", err)
 		writeError(w, http.StatusInternalServerError, codeInternal,
 			"the request could not be completed")
 	}
