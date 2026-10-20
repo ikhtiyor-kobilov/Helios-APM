@@ -144,7 +144,16 @@ func TestIngress_DrainMovesWALSpansBackIntoTheBuffer(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { done <- in.Drain(ctx) }()
 
-	take(t, in, 6, 3*time.Second)
+	// The six that overflowed come back as the one batch they were stored
+	// as, on the replay queue rather than through the ring.
+	select {
+	case batch := <-in.Replays():
+		if len(batch) != 6 {
+			t.Fatalf("replayed a batch of %d, want the stored 6 whole", len(batch))
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("nothing was replayed")
+	}
 	if err := <-done; err != nil {
 		t.Fatalf("Drain: %v", err)
 	}
@@ -154,12 +163,14 @@ func TestIngress_DrainMovesWALSpansBackIntoTheBuffer(t *testing.T) {
 }
 
 func TestIngress_DrainGivesUpWhenTheBufferStaysFull(t *testing.T) {
-	// Nobody is consuming, so the drain cannot make progress. It must return
-	// rather than block forever holding the WAL lock, or the receiver would
-	// stall behind it.
+	// Nobody is consuming, so the drain cannot make progress once the replay
+	// queue is full. It must return rather than block forever holding the WAL
+	// lock, or the receiver would stall behind it.
 	in := newIngress(t, 2, 1<<20)
-	if err := in.Push(testSpans(10, "checkout")); err != nil {
-		t.Fatalf("Push: %v", err)
+	for range replayQueue + 2 {
+		if err := in.Push(testSpans(10, "checkout")); err != nil {
+			t.Fatalf("Push: %v", err)
+		}
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)

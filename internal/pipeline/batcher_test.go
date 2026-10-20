@@ -241,3 +241,68 @@ func TestBatcher_StatsCountFlushedSpans(t *testing.T) {
 		t.Errorf("Batches = %d, want 3", got)
 	}
 }
+
+// A batch that failed and came back from the WAL reaches the sink exactly as
+// it left — the same records, in the same order, alone — even though new
+// records arrived meanwhile. That is what lets the sink recognise the retry by
+// its content (ClickHouse's insert_deduplication_token): a replay merged into
+// whatever else was in the ring would be a new batch, stored a second time.
+func TestBatcher_AReplayedBatchIsFlushedAsItWasWritten(t *testing.T) {
+	in := newIngress(t, 64, 1<<20)
+	sink := &recordingSink{}
+	sink.setErr(errors.New("timeout: the insert may have landed"))
+
+	b := NewBatcher(BatcherOptions[model.Span]{
+		Ingress: in, Sink: sink, MaxRecords: 3, MaxDelay: time.Hour,
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan struct{})
+	go func() { b.Run(ctx); close(done) }()
+
+	failed := testSpans(3, "checkout")
+	if err := in.Push(failed); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, func() bool { return in.WAL().Size() > 0 }, "the failed batch to reach the WAL")
+
+	sink.setErr(nil)
+	// Something new is waiting in the ring when the replay arrives.
+	if err := in.Push(testSpans(2, "cart")); err != nil {
+		t.Fatal(err)
+	}
+	if err := in.Drain(ctx); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, func() bool { return in.WAL().Size() == 0 }, "the WAL to drain")
+	// Shutdown flushes whatever is still accumulating.
+	cancel()
+	<-done
+	if got := sink.total(); got != 5 {
+		t.Fatalf("flushed %d spans, want 5", got)
+	}
+
+	batches, _ := sink.snapshot()
+	var replay []model.Span
+	for _, batch := range batches {
+		if len(batch) > 0 && batch[0].ServiceName == "checkout" {
+			replay = batch
+		}
+	}
+	if len(replay) != len(failed) {
+		t.Fatalf("the replay was flushed as %d spans in batches %v, want the original 3 alone", len(replay), batchSizes(batches))
+	}
+	for i := range failed {
+		if replay[i].SpanID != failed[i].SpanID || replay[i].ServiceName != "checkout" {
+			t.Fatalf("replay[%d] = %v, want the original batch in its order", i, replay[i].SpanID)
+		}
+	}
+}
+
+func batchSizes(batches [][]model.Span) []int {
+	out := make([]int, len(batches))
+	for i, b := range batches {
+		out[i] = len(b)
+	}
+	return out
+}

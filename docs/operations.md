@@ -714,6 +714,35 @@ Kafka between the two, which is deliberately not built. A collector that is
 OOM-killed is the thing to alert on instead — its container restarting, or,
 with self-metrics on, `helios.pipeline.*` going quiet.
 
+### Delivery semantics: at-least-once, stored once
+
+From the collector to ClickHouse delivery is **at-least-once**: a batch is
+deleted from the WAL only after ClickHouse accepted it, so one whose
+acknowledgement was lost (a timeout, a cut connection) is inserted again. That
+second insert is **dropped by ClickHouse**, in the table and in every rollup
+fed from it:
+
+- every insert carries an `insert_deduplication_token` computed from what is
+  in it — span and trace ids for spans, the content for logs, points and
+  edges (`internal/storage/clickhouse/dedup.go`);
+- every table keeps the last 1,000 tokens (`non_replicated_deduplication_window`,
+  migration 018), and `deduplicate_blocks_in_dependent_materialized_views`
+  carries the decision into the views;
+- a batch that failed is replayed from the WAL whole, on its own, never merged
+  with newer records — a merged batch would be a new insert with a new token.
+
+So the guarantee is: **a record the collector acknowledged is stored once,
+unless the collector is killed with it only in memory** (the table above).
+Exactly-once from the SDK is not claimed: an SDK that retries a request HELIOS
+did answer sends the same spans again, and those are deduplicated only when
+the retry arrives in the same batch shape, which is not guaranteed.
+
+A WAL record whose checksum fails on replay ends that segment — everything
+after it came from the same untrustworthy length prefix — and is counted:
+`wal_corrupt` in the collector's `pipeline stats` line and
+`helios.pipeline.wal_corrupt` with self-metrics on, shown on Admin → System
+health as a critical stream.
+
 ## Tail sampling and what it counts
 
 `HELIOS_SAMPLING_ENABLED=true` keeps every failed, slow and rare trace and

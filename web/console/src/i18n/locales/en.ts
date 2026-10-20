@@ -857,6 +857,7 @@ export const en: Catalog = {
   'system.pipeline.dropped': 'Dropped',
   'system.pipeline.flushFailures': 'Flush failures',
   'system.pipeline.lost': 'Lost',
+  'system.pipeline.walCorrupt': 'Corrupt WAL segments',
   'system.pipeline.wal': 'WAL on disk',
   'system.pipeline.reported': 'Reported',
   'system.storage': 'ClickHouse',

@@ -20,6 +20,7 @@ import (
 	"path/filepath"
 	"sort"
 	"sync"
+	"sync/atomic"
 )
 
 // ErrWALFull is returned when the log has reached its configured size limit.
@@ -70,7 +71,17 @@ type WAL[T any] struct {
 	segSize int64
 	total   int64
 	closed  bool
+
+	// corrupt counts the segments replay found a bad checksum in. What
+	// followed the bad record was discarded with it, and an operator must be
+	// able to see that it happened: a WAL that silently truncates is a data
+	// loss with no trace.
+	corrupt atomic.Uint64
 }
+
+// Corruptions is how many segments replay has cut short at a bad checksum
+// since the log was opened.
+func (w *WAL[T]) Corruptions() uint64 { return w.corrupt.Load() }
 
 // OpenWAL opens or creates a log in dir, adopting any segments already there.
 func OpenWAL[T any](opts WALOptions) (*WAL[T], error) {
@@ -169,8 +180,10 @@ func (w *WAL[T]) Append(batch []T) error {
 //
 // If fn returns an error, replay stops and every remaining segment is kept, so
 // a sink outage does not destroy the buffered records. fn may therefore see a
-// batch twice: the pipeline downstream must tolerate duplicates, which
-// ClickHouse's ReplacingMergeTree-backed rollups already do.
+// batch twice. The batcher flushes a replayed batch unchanged, and the
+// ClickHouse writers name each insert by its content
+// (insert_deduplication_token, storage/clickhouse/dedup.go), so a batch
+// inserted twice is stored and counted once.
 func (w *WAL[T]) Replay(fn func([]T) error) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -190,8 +203,12 @@ func (w *WAL[T]) Replay(fn func([]T) error) error {
 	}
 
 	for _, path := range segments {
-		if err := replaySegment(path, fn); err != nil {
+		corrupt, err := replaySegment(path, fn)
+		if err != nil {
 			return err
+		}
+		if corrupt {
+			w.corrupt.Add(1)
 		}
 
 		info, statErr := os.Stat(path)
@@ -269,10 +286,11 @@ func (w *WAL[T]) segments() ([]string, error) {
 	return matches, nil
 }
 
-func replaySegment[T any](path string, fn func([]T) error) error {
+// replaySegment reports whether it stopped at a corrupt record.
+func replaySegment[T any](path string, fn func([]T) error) (bool, error) {
 	file, err := os.Open(path)
 	if err != nil {
-		return fmt.Errorf("wal: open %s: %w", path, err)
+		return false, fmt.Errorf("wal: open %s: %w", path, err)
 	}
 	defer file.Close()
 
@@ -284,9 +302,9 @@ func replaySegment[T any](path string, fn func([]T) error) error {
 			// A short or absent header is the normal end of a segment, and
 			// also what a crash mid-write leaves behind. Both mean "stop".
 			if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
-				return nil
+				return false, nil
 			}
-			return fmt.Errorf("wal: read %s: %w", path, err)
+			return false, fmt.Errorf("wal: read %s: %w", path, err)
 		}
 
 		length := binary.LittleEndian.Uint32(header[0:4])
@@ -295,23 +313,23 @@ func replaySegment[T any](path string, fn func([]T) error) error {
 		payload := make([]byte, length)
 		if _, err := io.ReadFull(reader, payload); err != nil {
 			if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
-				return nil // torn tail
+				return false, nil // torn tail
 			}
-			return fmt.Errorf("wal: read %s: %w", path, err)
+			return false, fmt.Errorf("wal: read %s: %w", path, err)
 		}
 
 		if crc32.Checksum(payload, crcTable) != want {
 			// Everything after a corrupt record is untrustworthy: the length
 			// prefix that positions the next header came from the same bytes.
-			return nil
+			return true, nil
 		}
 
 		batch, err := decodeBatch[T](payload)
 		if err != nil {
-			return fmt.Errorf("wal: decode record in %s: %w", path, err)
+			return false, fmt.Errorf("wal: decode record in %s: %w", path, err)
 		}
 		if err := fn(batch); err != nil {
-			return err
+			return false, err
 		}
 	}
 }

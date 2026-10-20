@@ -47,11 +47,11 @@ func TestSelfReporter_EmitsOnePointPerCounterPerStream(t *testing.T) {
 		t.Fatalf("Report: %v", err)
 	}
 
-	// Eight series per stream, and the streams are labelled rather than summed:
+	// Nine series per stream, and the streams are labelled rather than summed:
 	// one number across three signals would hide the case this exists to make
 	// visible, which is logs flowing while spans are being refused.
-	if len(sink.points) != 16 {
-		t.Fatalf("%d points, want 8 per stream", len(sink.points))
+	if len(sink.points) != 18 {
+		t.Fatalf("%d points, want 9 per stream", len(sink.points))
 	}
 
 	dropped, ok := reported(sink.points, telemetry.MetricDropped, "spans")

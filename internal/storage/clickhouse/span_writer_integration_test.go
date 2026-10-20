@@ -402,3 +402,59 @@ func TestQueries_ReadBudgetStopsAWideRead(t *testing.T) {
 		t.Fatalf("a read inside the budget failed: %v", err)
 	}
 }
+
+// A retried batch — the same spans, logs or points inserted a second time,
+// as a WAL replay after a lost acknowledgement does — is stored once and
+// counted once in the rollups.
+func TestWriters_ARetriedBatchIsStoredOnce(t *testing.T) {
+	client := connect(t)
+	service := uniqueService(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	at := time.Now().UTC().Truncate(time.Minute).Add(-2 * time.Minute)
+
+	var spans []model.Span
+	for i := 0; i < 3; i++ {
+		var sid model.SpanID
+		_, _ = rand.Read(sid[:])
+		spans = append(spans, model.Span{Timestamp: at, TraceID: uniqueTraceID(t), SpanID: sid, ServiceName: service,
+			Name: "GET /x", Kind: model.KindServer, DurationNS: 1e6, SampledOut: i == 2})
+	}
+	writer := chstore.NewSpanWriter(client)
+	for range 2 {
+		if err := writer.WriteSpans(ctx, spans); err != nil {
+			t.Fatalf("WriteSpans: %v", err)
+		}
+	}
+	logs := []model.LogRecord{{Timestamp: at, ServiceName: service, Body: "retried"}}
+	points := []model.MetricPoint{{Timestamp: at, Name: "dedup.check", Kind: model.PointGauge, ServiceName: service, Value: 7}}
+	for range 2 {
+		if err := chstore.NewLogWriter(client).WriteLogs(ctx, logs); err != nil {
+			t.Fatalf("WriteLogs: %v", err)
+		}
+		if err := chstore.NewMetricWriter(client).WriteMetrics(ctx, points); err != nil {
+			t.Fatalf("WriteMetrics: %v", err)
+		}
+	}
+
+	count := func(query string) uint64 {
+		var n uint64
+		if err := client.Conn.QueryRow(ctx, query, service).Scan(&n); err != nil {
+			t.Fatalf("%s: %v", query, err)
+		}
+		return n
+	}
+	db := client.Database
+	if got := count("SELECT count() FROM " + db + ".spans WHERE service_name = ?"); got != 2 {
+		t.Errorf("spans stored %d times, want the 2 kept ones once", got)
+	}
+	if got := count("SELECT sum(calls) FROM " + db + ".service_ops_1m WHERE service_name = ?"); got != 3 {
+		t.Errorf("rollup counted %d calls, want 3 (kept and sampled out, each once)", got)
+	}
+	if got := count("SELECT count() FROM " + db + ".logs WHERE service_name = ?"); got != 1 {
+		t.Errorf("log stored %d times, want once", got)
+	}
+	if got := count("SELECT count() FROM " + db + ".metrics WHERE service_name = ?"); got != 1 {
+		t.Errorf("point stored %d times, want once", got)
+	}
+}

@@ -52,7 +52,12 @@ type IngressStats struct {
 // at 43% of the collector's CPU at 2,000 spans a second: a channel lock, a
 // futex wake and a 512-byte copy for every span.
 type Ingress[T any] struct {
-	batches          chan []T
+	batches chan []T
+	// replays carries batches read back from the WAL, whole. They bypass the
+	// ring's merging so the batcher can flush each exactly as it was written:
+	// a spilled batch is one whose insert may have landed, and only the same
+	// batch, unchanged, is recognised by the sink as a retry.
+	replays          chan []T
 	capacity         int64
 	queued           atomic.Int64
 	freed            chan struct{}
@@ -66,6 +71,11 @@ type Ingress[T any] struct {
 }
 
 const defaultDrainSendTimeout = 2 * time.Second
+
+// replayQueue is how many WAL batches may wait for the batcher at once. Each
+// is at most a flush's worth of records, so this bounds the memory a drain
+// can hold outside the ring.
+const replayQueue = 4
 
 func NewIngress[T any](opts IngressOptions[T]) (*Ingress[T], error) {
 	if opts.WAL == nil {
@@ -82,6 +92,7 @@ func NewIngress[T any](opts IngressOptions[T]) (*Ingress[T], error) {
 		// One slot per record is the worst case — every batch a single
 		// record — so a send that holds a reservation can never block.
 		batches:          make(chan []T, opts.Capacity),
+		replays:          make(chan []T, replayQueue),
 		capacity:         int64(opts.Capacity),
 		freed:            make(chan struct{}, 1),
 		wal:              opts.WAL,
@@ -93,6 +104,10 @@ func NewIngress[T any](opts IngressOptions[T]) (*Ingress[T], error) {
 // be handed back with Release once it has left the buffer, or its slots stay
 // taken.
 func (i *Ingress[T]) Batches() <-chan []T { return i.batches }
+
+// Replays is the consumer side of the WAL drain: whole batches, each to be
+// flushed on its own. They hold no ring slots, so there is nothing to Release.
+func (i *Ingress[T]) Replays() <-chan []T { return i.replays }
 
 // Release returns n records' worth of slots to the ring.
 func (i *Ingress[T]) Release(n int) {
@@ -155,46 +170,29 @@ func (i *Ingress[T]) Push(batch []T) error {
 	return nil
 }
 
-// Drain moves WAL records back into the ring buffer.
+// Drain hands WAL records back to the batcher, one stored batch at a time.
 //
-// It stops as soon as the buffer stays full past DrainSendTimeout and reports
-// an error; the WAL keeps everything it has not delivered, and the caller
-// retries later. Blocking indefinitely here would hold the WAL lock and stall
-// Push, turning a slow sink into a receiver outage.
+// Each batch goes whole to the replay queue rather than into the ring: the
+// ring merges and splits what passes through it, and a batch that failed is
+// only recognisable as the same insert if it is flushed unchanged. It stops as
+// soon as the queue stays full past DrainSendTimeout and reports an error; the
+// WAL keeps everything it has not delivered, and the caller retries later.
+// Blocking indefinitely here would hold the WAL lock and stall Push, turning a
+// slow sink into a receiver outage.
 func (i *Ingress[T]) Drain(ctx context.Context) error {
 	return i.wal.Replay(func(batch []T) error {
-		delivered := 0
-		for delivered < len(batch) {
-			n, err := i.send(ctx, batch[delivered:])
-			if err != nil {
-				return fmt.Errorf("delivered %d of %d records: %w", delivered, len(batch), err)
-			}
-			delivered += n
-			i.drained.Add(uint64(n))
-		}
-		return nil
-	})
-}
-
-// send puts as much of records into the ring as there is room for, waiting up
-// to drainSendTimeout for the consumer to free a slot.
-func (i *Ingress[T]) send(ctx context.Context, records []T) (int, error) {
-	timer := time.NewTimer(i.drainSendTimeout)
-	defer timer.Stop()
-
-	for {
-		if n := i.reserve(len(records)); n > 0 {
-			i.batches <- records[:n:n]
-			return n, nil
-		}
+		timer := time.NewTimer(i.drainSendTimeout)
+		defer timer.Stop()
 		select {
-		case <-i.freed:
+		case i.replays <- batch:
+			i.drained.Add(uint64(len(batch)))
+			return nil
 		case <-timer.C:
-			return 0, errors.New("ring buffer stayed full")
+			return errors.New("the batcher did not take the replayed batch in time")
 		case <-ctx.Done():
-			return 0, ctx.Err()
+			return ctx.Err()
 		}
-	}
+	})
 }
 
 // Spill writes records back to the WAL. The batcher uses it when a sink flush
