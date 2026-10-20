@@ -896,3 +896,48 @@
   letter-spacing: 0.005em;
   color: var(--fg-muted);
 }
+
+/* --- breadcrumbs: where the page is, above its title ---------------------- */
+
+.crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 0;
+  margin: 0 0 var(--sp-2);
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-xs);
+  color: var(--fg-faint);
+}
+
+.crumbs li {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.crumbs li + li::before {
+  content: '›';
+  margin: 0 6px;
+  color: var(--fg-faint);
+}
+
+.crumbs a {
+  color: var(--fg-muted);
+  text-decoration: none;
+}
+
+.crumbs a:hover,
+.crumbs a:focus-visible {
+  color: var(--fg);
+  text-decoration: underline;
+}
+
+.crumbs [aria-current='page'] {
+  max-width: 48ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-muted);
+}

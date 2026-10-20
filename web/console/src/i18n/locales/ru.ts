@@ -112,6 +112,7 @@ export const ru: Catalog = {
   'palette.placeholder': 'Перейти к странице, сервису или инциденту',
   'palette.empty': 'Ничего не найдено',
   'palette.section.pages': 'Страницы',
+  'palette.section.recent': 'Недавние',
   'palette.section.services': 'Сервисы',
   'palette.section.actions': 'Действия',
 
@@ -808,6 +809,7 @@ export const ru: Catalog = {
   'invite.submitting': 'Создаётся…',
   'state.error.title': 'Не удалось загрузить этот раздел',
   'state.error.ref': 'Номер обращения: {id}',
+  'shell.crumbs': 'Вы здесь',
   'inv.certainty.ambiguous': 'Однозначного ответа нет.',
   'inv.certainty.insufficient': 'Слишком мало данных, чтобы назвать причину.',
   'trace.gaps.orphans.one': '{count} спан пришёл без родителя (отброшен сэмплингом, опоздал или потерян экспортёром); он показан на верхнем уровне.',

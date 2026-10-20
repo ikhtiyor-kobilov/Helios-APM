@@ -7,6 +7,7 @@ import { useI18n } from '../i18n/I18nProvider'
 import { LOCALE_NAMES } from '../i18n/i18n'
 import { useDialog } from '../ui/useDialog'
 import { groupPalette, moveHighlight, rankPalette } from './palette'
+import { readRecent } from './recent'
 import type { PaletteItem } from './palette'
 import './palette.css'
 
@@ -100,8 +101,19 @@ export function CommandPalette() {
         action: () => setLocale(code),
       }))
 
-    return [...pages, ...serviceItems, ...actions]
-  }, [t, can, services.data, health.data, locale, locales, setLocale])
+    // Read when the palette opens, so the list is the pages visited up to now.
+    const recent: PaletteItem[] = open
+      ? readRecent().map((page) => ({
+          id: `recent:${page.path}`,
+          group: 'recent',
+          label: page.literal ? page.label : t(page.label),
+          keywords: [page.path],
+          to: page.path,
+        }))
+      : []
+
+    return [...recent, ...pages, ...serviceItems, ...actions]
+  }, [t, can, services.data, health.data, locale, locales, setLocale, open])
 
   const ranked = useMemo(() => rankPalette(items, query), [items, query])
   const sections = useMemo(() => groupPalette(ranked), [ranked])
