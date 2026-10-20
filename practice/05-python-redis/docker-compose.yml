@@ -1,0 +1,21 @@
+services:
+  catalog:
+    build: .
+    environment:
+      REDIS_URL: redis://cache:6379/0
+      CACHE_TTL: "30"
+    ports:
+      - "127.0.0.1:8105:8000"
+    depends_on: [cache]
+
+  cache:
+    image: redis:7-alpine
+
+  loadgen:
+    image: alpine:3.20
+    depends_on: [catalog]
+    command: >
+      sh -c 'n=0; while true; do
+        wget -qO- http://catalog:8000/products/$$((RANDOM % 20)) >/dev/null 2>&1;
+        n=$$((n+1)); [ $$((n % 120)) -eq 0 ] && wget -qO- --post-data "" http://catalog:8000/cache/flush >/dev/null 2>&1;
+        sleep 0.5; done'

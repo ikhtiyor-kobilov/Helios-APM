@@ -1,0 +1,7 @@
+{
+  "name": "notifier",
+  "version": "1.0.0",
+  "private": true,
+  "main": "worker.js",
+  "dependencies": { "amqplib": "0.10.4" }
+}

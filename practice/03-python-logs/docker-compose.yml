@@ -1,0 +1,16 @@
+services:
+  auth:
+    build: .
+    ports:
+      - "127.0.0.1:8103:8000"
+
+  loadgen:
+    image: alpine:3.20
+    depends_on: [auth]
+    command: >
+      sh -c 'while true; do
+        for u in ali vali hacker; do
+          p=$$( [ $$((RANDOM % 3)) -eq 0 ] && echo wrong || ( [ $$u = ali ] && echo 1234 || echo qwerty ) );
+          wget -qO- --header "Content-Type: application/json" --post-data "{\"username\":\"$$u\",\"password\":\"$$p\"}" http://auth:8000/login >/dev/null 2>&1;
+          wget -qO- http://auth:8000/profile/$$u >/dev/null 2>&1;
+        done; sleep 2; done'

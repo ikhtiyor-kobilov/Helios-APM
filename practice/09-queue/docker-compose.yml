@@ -1,0 +1,35 @@
+services:
+  signup:
+    build: ./api
+    environment:
+      AMQP_URL: amqp://guest:guest@rabbitmq:5672/%2F
+    ports:
+      - "127.0.0.1:8109:8000"
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+
+  mailer:
+    build: ./worker
+    environment:
+      AMQP_URL: amqp://guest:guest@rabbitmq:5672
+      FAIL_RATE: ${MAILER_FAIL_RATE:-0.1}
+    restart: on-failure
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    ports:
+      - "127.0.0.1:15672:15672"   # boshqaruv paneli, guest/guest
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      retries: 20
+
+  loadgen:
+    image: alpine:3.20
+    depends_on: [signup]
+    command: >
+      sh -c 'while true; do
+        wget -qO- --header "Content-Type: application/json" --post-data "{\"email\":\"user$$RANDOM@example.com\"}" http://signup:8000/signup >/dev/null 2>&1;
+        sleep 1; done'

@@ -1,0 +1,35 @@
+services:
+  library:
+    build: .
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/library
+      DATABASE_USER: library
+      DATABASE_PASSWORD: library
+    ports:
+      - "127.0.0.1:8108:8080"
+    depends_on:
+      db: { condition: service_healthy }
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: library
+      POSTGRES_PASSWORD: library
+      POSTGRES_DB: library
+    volumes:
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U library"]
+      interval: 3s
+      retries: 20
+
+  loadgen:
+    image: alpine:3.20
+    depends_on: [library]
+    command: >
+      sh -c 'sleep 20; while true; do
+        wget -qO- http://library:8080/books >/dev/null 2>&1;
+        wget -qO- http://library:8080/books/$$((RANDOM % 220 + 1)) >/dev/null 2>&1;
+        wget -qO- --post-data "" http://library:8080/books/$$((RANDOM % 200 + 1))/borrow >/dev/null 2>&1;
+        [ $$((RANDOM % 4)) -eq 0 ] && wget -qO- http://library:8080/books/report >/dev/null 2>&1;
+        sleep 1; done'

@@ -5,7 +5,8 @@
 #  - test fixtures, which mint fake keys to check that the API never echoes
 #    them;
 #  - helios_dev, the development and CI password for throwaway databases
-#    (.env and the integration jobs), which is public on purpose.
+#    (.env and the integration jobs), which is public on purpose;
+#  - practice/README.md, whose `PRICING_DELAY_MS=700 docker ...` reads as a key.
 # Anything else that matches is a real finding.
 [extend]
 useDefault = true
@@ -16,6 +17,7 @@ paths = [
   '''_test\.go$''',
   '''\.test\.tsx?$''',
   '''testdata/''',
+  '''practice/README\.md$''',
 ]
 regexes = [
   '''helios_dev''',

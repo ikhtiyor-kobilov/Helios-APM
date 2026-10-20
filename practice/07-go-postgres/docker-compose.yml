@@ -1,0 +1,32 @@
+services:
+  bank:
+    build: .
+    environment:
+      DATABASE_URL: postgres://bank:bank@db:5432/bank?sslmode=disable
+    ports:
+      - "127.0.0.1:8107:8080"
+    depends_on:
+      db: { condition: service_healthy }
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: bank
+      POSTGRES_PASSWORD: bank
+      POSTGRES_DB: bank
+    volumes:
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bank"]
+      interval: 3s
+      retries: 20
+
+  loadgen:
+    image: alpine:3.20
+    depends_on: [bank]
+    command: >
+      sh -c 'while true; do
+        wget -qO- http://bank:8080/accounts/$$((RANDOM % 60 + 1)) >/dev/null 2>&1;
+        wget -qO- --header "Content-Type: application/json" --post-data "{\"From\":$$((RANDOM % 50 + 1)),\"To\":$$((RANDOM % 50 + 1)),\"Amount\":$$((RANDOM % 30000 + 1))}" http://bank:8080/transfer >/dev/null 2>&1;
+        [ $$((RANDOM % 5)) -eq 0 ] && wget -qO- http://bank:8080/audit >/dev/null 2>&1;
+        sleep 0.7; done'
