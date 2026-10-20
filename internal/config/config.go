@@ -191,6 +191,8 @@ type CollectorConfig struct {
 
 	BatchMaxSpans int
 	BatchMaxDelay time.Duration
+	// BatchFlushTimeout bounds one insert; past it the batch goes to the WAL.
+	BatchFlushTimeout time.Duration
 
 	// LogsEnabled and MetricsEnabled turn the other two pillars on. Each gets
 	// its own ring buffer, WAL and batcher, so the three are switches and not
@@ -289,6 +291,7 @@ func Load(lookup LookupFunc) (Config, error) {
 			WALMaxBytes:         l.int64("HELIOS_WAL_MAX_BYTES", 2<<30),
 			BatchMaxSpans:       l.int("HELIOS_BATCH_MAX_SPANS", 10000),
 			BatchMaxDelay:       l.dur("HELIOS_BATCH_MAX_DELAY", time.Second),
+			BatchFlushTimeout:   l.dur("HELIOS_BATCH_FLUSH_TIMEOUT", 30*time.Second),
 			LogsEnabled:         l.boolean("HELIOS_LOGS_ENABLED", true),
 			MetricsEnabled:      l.boolean("HELIOS_METRICS_ENABLED", true),
 			TraceAssemblyWindow: l.dur("HELIOS_TRACE_ASSEMBLY_WINDOW", 10*time.Second),

@@ -707,6 +707,19 @@ first or it refuses to start with `mkdir ...: permission denied`. And
 `retry_on_failure.max_elapsed_time` defaults to five minutes, after which a
 queue on disk is discarded anyway; it is `0` in the documented config.
 
+`HELIOS_BATCH_FLUSH_TIMEOUT` (30 s) bounds one insert. An insert into a
+ClickHouse that stopped answering used to hold its batch — up to
+`HELIOS_BATCH_MAX_SPANS` records — in memory for as long as the outage lasted,
+where a SIGKILL would take it; past the timeout the batch goes to the WAL. The
+drill below measured it: 2,000 spans sent during an outage and a SIGKILL kept
+650 before the timeout and 1,900 after it (everything but a 100-span ring).
+
+`make failure-drill` runs those scenarios — ClickHouse paused mid-ingest, a
+SIGKILL during an outage, PostgreSQL down, malformed and oversized payloads,
+a graceful stop — on throwaway containers and counts what was stored.
+[`failure-matrix.md`](failure-matrix.md) lists every failure scenario, what
+proves it and what is not proven.
+
 What it does not close is the second row: a record HELIOS has acknowledged is
 HELIOS's to lose. Making that zero means writing every batch to the WAL before
 answering, which costs a disk write on the hot path of every request, and a

@@ -306,3 +306,25 @@ func batchSizes(batches [][]model.Span) []int {
 	}
 	return out
 }
+
+// A flush that hangs gives its batch back to the WAL after FlushTimeout. A
+// batch held in memory by a write that never returns is lost to the next
+// SIGKILL; on disk it survives it, and a retry of an insert that did land
+// is dropped by the sink's deduplication.
+func TestBatcher_AHungFlushSpillsAfterItsTimeout(t *testing.T) {
+	in := newIngress(t, 64, 1<<20)
+	b := NewBatcher(BatcherOptions[model.Span]{
+		Ingress: in, Sink: hangingSink{}, MaxRecords: 3, MaxDelay: time.Hour, FlushTimeout: 50 * time.Millisecond,
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go b.Run(ctx)
+
+	if err := in.Push(testSpans(3, "checkout")); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, func() bool { return in.WAL().Size() > 0 }, "the hung batch to reach the WAL")
+	if b.Stats().FlushFailures != 1 {
+		t.Errorf("FlushFailures = %d, want the one timed-out flush", b.Stats().FlushFailures)
+	}
+}

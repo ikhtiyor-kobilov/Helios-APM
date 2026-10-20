@@ -17,6 +17,12 @@ type BatcherOptions[T any] struct {
 	Kind       string
 	MaxRecords int
 	MaxDelay   time.Duration
+	// FlushTimeout bounds one write to the sink. A write that does not return
+	// in time is treated as failed and its batch goes to the WAL: held in
+	// memory behind a hung insert it would be lost to the next SIGKILL, and
+	// on disk it survives. The sink deduplicates the retry if the insert did
+	// land after all. Zero uses the default.
+	FlushTimeout time.Duration
 	// ShutdownBudget bounds the whole drain after Run's context ends. What
 	// cannot be written to the sink inside it goes to the WAL instead, so a
 	// hung ClickHouse costs latency on the next start rather than the records
@@ -44,6 +50,7 @@ type Batcher[T any] struct {
 	kind           string
 	maxRecords     int
 	maxDelay       time.Duration
+	flushTimeout   time.Duration
 	shutdownBudget time.Duration
 	logger         *slog.Logger
 
@@ -57,6 +64,10 @@ type Batcher[T any] struct {
 const (
 	defaultMaxRecords = 10000
 	defaultMaxDelay   = time.Second
+	// defaultFlushTimeout is long enough for a 10,000-span insert into a busy
+	// ClickHouse (seconds, measured) and short enough that an outage moves
+	// the in-flight batch to disk within half a minute.
+	defaultFlushTimeout = 30 * time.Second
 	// defaultShutdownBudget sits well inside the 45 seconds of grace the
 	// Compose file and the chart give the collector after SIGTERM.
 	defaultShutdownBudget = 20 * time.Second
@@ -68,6 +79,9 @@ func NewBatcher[T any](opts BatcherOptions[T]) *Batcher[T] {
 	}
 	if opts.MaxDelay <= 0 {
 		opts.MaxDelay = defaultMaxDelay
+	}
+	if opts.FlushTimeout <= 0 {
+		opts.FlushTimeout = defaultFlushTimeout
 	}
 	if opts.ShutdownBudget <= 0 {
 		opts.ShutdownBudget = defaultShutdownBudget
@@ -85,6 +99,7 @@ func NewBatcher[T any](opts BatcherOptions[T]) *Batcher[T] {
 		kind:           opts.Kind,
 		maxRecords:     opts.MaxRecords,
 		maxDelay:       opts.MaxDelay,
+		flushTimeout:   opts.FlushTimeout,
 		shutdownBudget: opts.ShutdownBudget,
 		logger:         opts.Logger,
 	}
@@ -168,6 +183,8 @@ func (b *Batcher[T]) Run(ctx context.Context) {
 }
 
 func (b *Batcher[T]) flush(ctx context.Context, batch []T) {
+	ctx, cancel := context.WithTimeout(ctx, b.flushTimeout)
+	defer cancel()
 	if err := b.sink.Write(ctx, batch); err != nil {
 		b.handleFlushFailure(batch, err)
 		return
