@@ -1,0 +1,37 @@
+services:
+  notes:
+    build: .
+    environment:
+      DATABASE_URL: postgres://notes:notes@db:5432/notes
+    ports:
+      - "127.0.0.1:8104:3000"
+    depends_on:
+      db: { condition: service_healthy }
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: notes
+      POSTGRES_PASSWORD: notes
+      POSTGRES_DB: notes
+    volumes:
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U notes"]
+      interval: 3s
+      retries: 20
+
+  loadgen:
+    image: alpine:3.20
+    depends_on: [notes]
+    command: >
+      sh -c 'while true; do
+        wget -qO- http://notes:3000/notes >/dev/null 2>&1;
+        wget -qO- --header "Content-Type: application/json" --post-data "{\"text\":\"yangi $$RANDOM\"}" http://notes:3000/notes >/dev/null 2>&1;
+        [ $$((RANDOM % 3)) -eq 0 ] && wget -qO- "http://notes:3000/report?q=1" >/dev/null 2>&1;
+        [ $$((RANDOM % 15)) -eq 0 ] && wget -qO- http://notes:3000/broken >/dev/null 2>&1;
+        sleep 1; done'
+
+volumes:
+  pgdata:

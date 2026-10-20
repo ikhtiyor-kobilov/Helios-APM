@@ -1,0 +1,32 @@
+services:
+  hello:
+    build: .
+    ports:
+      - "127.0.0.1:8101:8000"
+    environment:
+      OTEL_SERVICE_NAME: hello
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment=practice,service.version=1.0.0
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: otlp
+      OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED: "true"
+      OTEL_METRIC_EXPORT_INTERVAL: "15000"
+    networks: [default, helios]
+
+
+  loadgen:
+    image: alpine:3.20
+    depends_on: [hello]
+    command: >
+      sh -c 'while true; do
+        wget -qO- http://hello:8000/ >/dev/null 2>&1;
+        wget -qO- http://hello:8000/users/$$((RANDOM % 120)) >/dev/null 2>&1;
+        [ $$((RANDOM % 5)) -eq 0 ] && wget -qO- http://hello:8000/slow >/dev/null 2>&1;
+        [ $$((RANDOM % 10)) -eq 0 ] && wget -qO- http://hello:8000/error >/dev/null 2>&1;
+        sleep 1; done'
+networks:
+  helios:
+    external: true
+    name: helios_default

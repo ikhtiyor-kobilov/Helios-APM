@@ -1,0 +1,16 @@
+services:
+  fragile:
+    build: .
+    ports:
+      - "127.0.0.1:8110:8000"
+    mem_limit: 256m        # leak bilan OOM kill'ni ko'rish uchun
+    restart: unless-stopped
+
+  loadgen:
+    image: alpine:3.20
+    depends_on: [fragile]
+    command: >
+      sh -c 'while true; do
+        wget -qO- http://fragile:8000/work >/dev/null 2>&1;
+        wget -qO- http://fragile:8000/work >/dev/null 2>&1;
+        sleep 0.3; done'

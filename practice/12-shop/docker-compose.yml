@@ -1,0 +1,74 @@
+services:
+  gateway:
+    build: ./gateway
+    environment:
+      CATALOG_URL: http://catalog:8000
+      ORDERS_URL: http://orders:8080
+    ports:
+      - "127.0.0.1:8112:3000"
+    depends_on: [catalog, orders]
+
+  catalog:
+    build: ./catalog
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    depends_on: [redis]
+
+  orders:
+    build: ./orders
+    environment:
+      DATABASE_URL: postgres://shop:shop@postgres:5432/shop?sslmode=disable
+      AMQP_URL: amqp://guest:guest@rabbitmq:5672/
+      CATALOG_URL: http://catalog:8000
+      PAYMENTS_URL: http://payments:8000
+    restart: on-failure
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+
+  payments:
+    build: ./payments
+    environment:
+      DELAY_MS: ${PAYMENTS_DELAY_MS:-0}
+      ERROR_RATE: ${PAYMENTS_ERROR_RATE:-0}
+
+  notifier:
+    build: ./notifier
+    environment:
+      AMQP_URL: amqp://guest:guest@rabbitmq:5672
+    restart: on-failure
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: shop
+      POSTGRES_PASSWORD: shop
+      POSTGRES_DB: shop
+    volumes:
+      - ./orders/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shop"]
+      interval: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      retries: 20
+
+  loadgen:
+    image: alpine:3.20
+    depends_on: [gateway]
+    command: >
+      sh -c 'sleep 10; while true; do
+        wget -qO- http://gateway:3000/api/products >/dev/null 2>&1;
+        wget -qO- http://gateway:3000/api/products/$$((RANDOM % 22 + 1)) >/dev/null 2>&1;
+        wget -qO- --header "Content-Type: application/json" --post-data "{\"product_id\":$$((RANDOM % 20 + 1)),\"qty\":$$((RANDOM % 4 + 1))}" http://gateway:3000/api/orders >/dev/null 2>&1;
+        sleep 0.7; done'
