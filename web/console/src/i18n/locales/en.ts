@@ -1175,6 +1175,7 @@ export const en: Catalog = {
   'center.confirming': '+{count} confirming',
   'perf.title': 'Performance',
   'perf.loading': 'Reading performance…',
+  'perf.score': 'Graded requests',
   'perf.score.hint': 'Every call graded against its own normal, with the comparison window',
   'perf.anomalies.hint': 'Holt-Winters band and change-point findings for these services',
   'perf.anomalies.none': 'No deviation from baseline in this window',

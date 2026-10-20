@@ -12,6 +12,7 @@ import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner, Stat } from '
 import { SelectField } from '../ui/Field'
 import { NameSearch, matchesName, useNameQuery } from '../ui/NameSearch'
 import { formatCount, formatRelative } from '../lib/format'
+import '../transactions/transactions.css'
 import './routes.css'
 
 /*
