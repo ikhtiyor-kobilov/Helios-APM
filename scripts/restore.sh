@@ -97,19 +97,23 @@ ch() {
 }
 
 # ------------------------------------------------------------- empty check --
-# "Empty" is judged by the control plane's users table and by ClickHouse holding
-# the database at all. A stack that has never been bootstrapped has neither, and
-# that is the only state a restore is unambiguously safe in.
+# "Empty" is what `make reset && make up` leaves: the migrations have created
+# every table and the bootstrap has created the one owner, and nothing has
+# arrived yet. So it is judged by what a live instance has and a fresh one does
+# not — more than the bootstrap owner in PostgreSQL, or any span, log or metric
+# row in ClickHouse — rather than by tables existing. Counting tables made the
+# documented drill (reset, up, restore) refuse every time without --force,
+# which trained the --force habit the check exists to prevent.
 users=$($COMPOSE exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
   -tAc "SELECT count(*) FROM users" 2>/dev/null || echo 0)
-tables=$(ch --query "SELECT count(*) FROM system.tables WHERE database = '${CLICKHOUSE_DB}'" 2>/dev/null || echo 0)
-users=$(echo "$users" | tr -dc '0-9'); tables=$(echo "$tables" | tr -dc '0-9')
+rows=$(ch --query "SELECT sum(total_rows) FROM system.tables WHERE database = '${CLICKHOUSE_DB}' AND name IN ('spans', 'logs', 'metrics')" 2>/dev/null || echo 0)
+users=$(echo "$users" | tr -dc '0-9'); rows=$(echo "$rows" | tr -dc '0-9')
 
-if { [ "${users:-0}" -gt 0 ] || [ "${tables:-0}" -gt 0 ]; } && [ "$FORCE" != "--force" ]; then
+if { [ "${users:-0}" -gt 1 ] || [ "${rows:-0}" -gt 0 ]; } && [ "$FORCE" != "--force" ]; then
   cat >&2 <<MSG
 refusing to restore over an instance that already has data
-  postgres users:     $users
-  clickhouse tables:  $tables
+  postgres users:      $users (a fresh stack has its one bootstrap owner)
+  clickhouse rows:     $rows (spans, logs and metrics)
 
 Restore into an empty stack (make reset, then make up), or pass FORCE=--force to
 overwrite what is there. --force is not reversible.
