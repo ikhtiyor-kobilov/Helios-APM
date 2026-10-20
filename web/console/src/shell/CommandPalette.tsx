@@ -47,6 +47,9 @@ export function CommandPalette() {
       { id: 'page:/transactions', group: 'pages', label: t('nav.transactions'), to: '/transactions', keywords: ['/transactions', 'business transactions', 'bt'] },
       { id: 'page:/tiers', group: 'pages', label: t('nav.tiers'), to: '/tiers', keywords: ['/tiers', 'nodes', 'instances', 'pods'] },
       { id: 'page:/databases', group: 'pages', label: t('nav.databases'), to: '/databases', keywords: ['/databases', 'sql', 'queries'] },
+      { id: 'page:/backends', group: 'pages', label: t('nav.remote'), to: '/backends', keywords: ['/backends', 'remote', 'cache', 'broker', 'http'] },
+      { id: 'page:/errors', group: 'pages', label: t('nav.errors'), to: '/errors', keywords: ['/errors', 'exceptions'] },
+      { id: 'page:/performance', group: 'pages', label: t('nav.performance'), to: '/performance', keywords: ['/performance', 'baseline', 'anomalies'] },
       { id: 'page:/traces', group: 'pages', label: t('nav.traces'), to: '/traces', keywords: ['/traces'] },
       ...(!pillars || pillars.logs
         ? [{ id: 'page:/logs', group: 'pages' as const, label: t('nav.logs'), to: '/logs', keywords: ['/logs'] }]

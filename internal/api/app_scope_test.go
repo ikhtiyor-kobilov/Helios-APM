@@ -369,3 +369,25 @@ func TestTopology_DatabaseNamesAreBestEffort(t *testing.T) {
 		t.Fatal("the map came back empty")
 	}
 }
+
+// The detectors analyse the busiest few services when none is named. Without
+// the application, a quiet application's services are never among them, and
+// its performance page would say "no deviation" about services nobody looked
+// at. With it, the candidates are the application's.
+func TestAnomaliesAndPredictions_AnalyseTheApplicationsServices(t *testing.T) {
+	for _, path := range []string{"/api/v1/anomalies?app=shop", "/api/v1/predictions?app=shop"} {
+		h := newAuthServer(t, authTestConfig())
+		token, csrf := h.seed(t, "viewer@example.com", auth.RoleViewer)
+		seedApplications(t, h)
+
+		rec := request(t, h.handler, http.MethodGet, path, "", withSession(token, csrf))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: status = %d, body = %s", path, rec.Code, rec.Body)
+		}
+		got := slices.Clone(h.investigator.scope())
+		slices.Sort(got)
+		if !slices.Equal(got, []string{"cart", "checkout"}) {
+			t.Errorf("%s: analysed %v, want shop's services", path, got)
+		}
+	}
+}
