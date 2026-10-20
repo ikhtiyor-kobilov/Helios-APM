@@ -8,8 +8,9 @@
 #   HELIOS_URL=https://apm.example HELIOS_TOKEN=... \
 #     scripts/deploy-gate.sh checkout production [deploy|rollback]
 #
-# Exit codes: 0 allow (and warn, unless HELIOS_GATE_STRICT=1), 1 block,
-# 2 warn under HELIOS_GATE_STRICT=1, 3 HELIOS unreachable under
+# Exit codes: 0 allow (and warn, unless HELIOS_GATE_STRICT=1), 1 block or a
+# mistake in the job itself (400, or 401/403 from a bad HELIOS_TOKEN), 2 warn
+# under HELIOS_GATE_STRICT=1, 3 HELIOS unreachable under
 # HELIOS_GATE_FAIL_CLOSED=1.
 #
 # HELIOS_GATE_OVERRIDE="<why>" ships through a block and says so in the job
@@ -42,9 +43,10 @@ body=$(printf '%s' "$response" | sed '$d')
 
 if [ "$status" != 200 ]; then
   echo "deploy-gate: HELIOS answered $status: $body" >&2
-  # 400 is this job's own mistake (a typo in the kind, no service), and a
+  # 400 is this job's own mistake (a typo in the kind, no service), and so are
+  # 401 and 403 (a missing, revoked or under-privileged HELIOS_TOKEN): a
   # mistake should fail the first run rather than open the gate forever.
-  [ "$status" = 400 ] && exit 1
+  case "$status" in 400 | 401 | 403) exit 1 ;; esac
   [ "${HELIOS_GATE_FAIL_CLOSED:-0}" = 1 ] && exit 3
   exit 0
 fi

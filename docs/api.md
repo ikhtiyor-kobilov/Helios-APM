@@ -1415,6 +1415,20 @@ decides what a block costs. `scripts/deploy-gate.sh` turns it into exit codes
 (0 allow/warn, 1 block, 2 warn with `HELIOS_GATE_STRICT=1`) and takes
 `HELIOS_GATE_OVERRIDE="<why>"` to ship through a block.
 
+When HELIOS does not answer, the script lets the deploy through by default
+and says so in the job log; `HELIOS_GATE_FAIL_CLOSED=1` makes it stop (exit
+3) instead. Which one is a decision about risk, not a default to leave alone:
+
+| Service | Setting | Why |
+|---|---|---|
+| Most services | fail open (default) | An observability outage must not become a deploy freeze, least of all when the deploy is the fix. A rollback is never gated either way. |
+| Money, auth, data migrations | `HELIOS_GATE_FAIL_CLOSED=1` | Shipping blind is the larger risk; an operator can still ship with `HELIOS_GATE_OVERRIDE`, which leaves a reason in the log. |
+
+A 400, 401 or 403 is the job's own mistake — a typo, a dead or
+under-privileged `HELIOS_TOKEN` — and fails the job either way rather than
+opening the gate for every run after it. `make test-scripts` covers each of
+these exits.
+
 ### `slo_burn` alert rules
 
 A `slo_burn` rule takes `slo_id` instead of a service and a definition, and

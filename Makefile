@@ -39,6 +39,8 @@ LDFLAGS     := -s -w -X main.version=$(VERSION)
 GO_PACKAGES := ./...
 # Pinned so a new release cannot fail a build that changed nothing.
 DEADCODE_VERSION := v0.51.0
+GOVULNCHECK_VERSION := v1.1.4
+GITLEAKS_VERSION := v8.21.2
 
 CH_EXEC := docker exec $(CLICKHOUSE_CONTAINER_NAME) clickhouse-client \
 	--user $(CLICKHOUSE_USER) --password $(CLICKHOUSE_PASSWORD) --database $(CLICKHOUSE_DB)
@@ -324,6 +326,24 @@ deadcode: ## Fail if a Go function is reachable from nothing, not even a test
 	@# the helpers only tests call (rbac's lists, a receiver's Verify).
 	@out=$$(go run golang.org/x/tools/cmd/deadcode@$(DEADCODE_VERSION) -test $(GO_PACKAGES)); 	if [ -n "$$out" ]; then echo "$$out"; exit 1; fi
 
+.PHONY: vulncheck
+vulncheck: ## Fail if the code calls a Go module with a known vulnerability
+	@# Reachability, not presence: govulncheck fails only when a vulnerable
+	@# function is actually called, so it is a gate rather than a nag.
+	go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./...
+
+.PHONY: secrets-scan
+secrets-scan: ## Fail if a credential is in the git history (gitleaks, rules in .gitleaks.toml)
+	docker run --rm -v "$(CURDIR):/repo" zricethezav/gitleaks:$(GITLEAKS_VERSION) git /repo --config /repo/.gitleaks.toml --redact --no-banner
+
+.PHONY: fuzz
+fuzz: ## Run each fuzz target for FUZZTIME (default 30s); a finding is a failing test case
+	@for target in otlp:FuzzHTTPReceiver causal:FuzzRedactValue causal:FuzzNormalizeMessage; do \
+		pkg=$${target%%:*}; name=$${target##*:}; \
+		echo "fuzz $$name"; \
+		go test ./internal/$$pkg -run '^$$' -fuzz "^$$name$$" -fuzztime $(or $(FUZZTIME),30s) || exit 1; \
+	done
+
 .PHONY: tidy
 tidy: ## Tidy go.mod
 	go mod tidy
@@ -331,8 +351,12 @@ tidy: ## Tidy go.mod
 .PHONY: check
 check: fmt-check vet deadcode test ## Everything the Go CI job runs
 
+.PHONY: test-scripts
+test-scripts: ## Test the shell scripts a pipeline runs (needs python3)
+	sh scripts/deploy-gate.test.sh
+
 .PHONY: check-all
-check-all: check console-check landing-check ## The Go checks and both web checks
+check-all: check console-check landing-check test-scripts ## The Go checks, both web checks and the scripts
 
 ## ------------------------------------------------- run without docker ------
 # The stack is the supported way to run HELIOS; these exist for step-debugging
