@@ -1,10 +1,10 @@
-import { parseHex } from '../login-warp/palette'
+import { parseHex } from '../login-graph/palette'
 import type { MapPalette } from './glscene'
 
 /*
  * The map's colours, read out of tokens.css once when the WebGL map mounts.
  * A shader takes numbers, not custom properties. No fallbacks, for the reason
- * login-warp/palette.ts gives: if a token is missing the WebGL map does not
+ * login-graph/palette.ts gives: if a token is missing the WebGL map does not
  * start, and the SVG map — drawn from the same tokens by CSS — is shown.
  */
 

@@ -7,15 +7,16 @@ import { AuthProvider } from '../auth/AuthProvider'
 import { Login } from './Login'
 
 /*
- * The tunnel is replaced by a stand-in that shows what it was told and
+ * The graph is replaced by a stand-in that shows what it was told and
  * holds the success sequence until the test lets it go — the timing itself is
- * WarpBackdrop's and is tested there. What is tested here is the contract:
- * the form reports its phase, keystrokes, and waits for the backdrop before
+ * GraphBackdrop's and is tested there. What is tested here is the contract:
+ * the form reports its phase and waits for the backdrop before
  * leaving, without ever depending on it.
  */
-vi.mock('../login-warp/WarpBackdrop', () => ({
-  WarpBackdrop: (props: { phase: string; pulse: number; onSettled: () => void }) => (
-    <div data-testid="tunnel" data-phase={props.phase} data-pulse={props.pulse}>
+vi.mock('../login-graph/GraphBackdrop', () => ({
+  IGNORE_ATTR: 'data-graph-ignore',
+  GraphBackdrop: (props: { phase: string; onSettled: () => void }) => (
+    <div data-testid="tunnel" data-phase={props.phase}>
       <button type="button" onClick={props.onSettled}>
         settle
       </button>
@@ -63,25 +64,24 @@ async function openLogin() {
       </AuthProvider>
     </MemoryRouter>,
   )
-  await screen.findByLabelText('Email')
+  await screen.findByLabelText('Work email')
 }
 
 const phase = () => screen.getByTestId('tunnel').getAttribute('data-phase')
 
 async function signIn() {
-  await userEvent.type(screen.getByLabelText('Email'), 'editor@example.com')
+  await userEvent.type(screen.getByLabelText('Work email'), 'editor@example.com')
   await userEvent.type(screen.getByLabelText('Password'), 'a fine passphrase')
   await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
 }
 
-describe('Login and its tunnel', () => {
-  it('tells the tunnel whether somebody is typing, and counts their keystrokes', async () => {
+describe('Login and its graph', () => {
+  it('tells the graph whether somebody is typing', async () => {
     await openLogin()
     expect(phase()).toBe('idle')
 
-    await userEvent.type(screen.getByLabelText('Email'), 'abc')
+    await userEvent.type(screen.getByLabelText('Work email'), 'abc')
     expect(phase()).toBe('focus')
-    expect(Number(screen.getByTestId('tunnel').getAttribute('data-pulse'))).toBe(3)
 
     // Tabbing between the two fields is still typing; leaving the form is not.
     await userEvent.tab()
@@ -99,7 +99,7 @@ describe('Login and its tunnel', () => {
     expect(phase()).toBe('error')
   })
 
-  it('stays on the tunnel until it has played, then goes where the visitor was going', async () => {
+  it('stays on the graph until it has played, then goes where the visitor was going', async () => {
     await openLogin()
     fetchMock.mockResolvedValueOnce(jsonResponse(200, editor))
     await signIn()
@@ -149,15 +149,23 @@ describe('Login form', () => {
 
   it('reads as one heading and one form to a screen reader', async () => {
     await openLogin()
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('HELIOS')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('See the system. Understand the cause.')
     expect(screen.getByRole('form', { name: 'Sign in' })).toBeInTheDocument()
   })
 
-  it('carries no copy beyond the brand and the form', async () => {
+  it('answers "forgot password" with who can help, not a reset it cannot send', async () => {
     await openLogin()
-    expect(screen.queryByText(/Observability console/)).toBeNull()
-    expect(screen.queryByText(/Every signal/)).toBeNull()
-    expect(screen.queryByText(/Photosphere/)).toBeNull()
-    expect(screen.queryByText(/No account\?/)).toBeNull()
+    const toggle = screen.getByRole('button', { name: 'Forgot password?' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText(/does not send reset emails/)).not.toBeVisible()
+
+    await userEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText(/does not send reset emails/)).toBeVisible()
+  })
+
+  it('keeps the form out of the graph: the pointer over it is not the picture', async () => {
+    await openLogin()
+    expect(screen.getByRole('form').closest('[data-graph-ignore]')).not.toBeNull()
   })
 })

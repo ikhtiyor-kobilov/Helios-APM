@@ -90,18 +90,20 @@
   --sky-cloud: #ffffff;
   --sky-star: #e9efff;
 
-  /* --- the warp tunnel on the sign-in page -----------------------------
-     The one page that is a first impression gets colours the console keeps
-     off its status screens: cyan, violet and magenta light down a dark
-     indigo tunnel, with the accent's gold for the odd ring so the brand is
-     in the picture. Used by login-warp and its still fallback only — on a
-     dashboard any of these would be read as a status. */
-  --warp-deep: #070425;
-  --warp-cyan: #36e2ff;
-  --warp-violet: #8d6bff;
-  --warp-magenta: #ff4fd2;
-  --warp-gold: #ffcf70;
-  --warp-core: #f6f2ff;
+  /* --- the service graph on the sign-in page ----------------------------
+     The one page that is a first impression draws an illustration of a
+     running system: blue and cyan for ordinary traffic, gold for a traced
+     request, red for a failure and the wave it sends to its callers. Used by
+     login-graph and its still fallback only — on a dashboard these would be
+     read as statuses, and the console has its own for that. */
+  --graph-void: #05070b;
+  --graph-deep: #0a1730;
+  --graph-blue: #4da3ff;
+  --graph-cyan: #62e8ff;
+  --graph-ice: #dff4ff;
+  --graph-gold: #ffc66d;
+  --graph-red: #ff435a;
+  --graph-haze: #8995a7;
 
   /* --- the mark's sky ----------------------------------------------------
      The mark beside the wordmark follows the reader's own clock, so it needs
