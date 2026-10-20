@@ -162,3 +162,13 @@ func TestLuhn(t *testing.T) {
 		}
 	}
 }
+
+// Found by FuzzRedactValue: the key pattern demanded a word boundary, so an
+// environment-style key with a prefix kept its value.
+func TestRedactValue_PrefixedCredentialKeys(t *testing.T) {
+	for _, in := range []string{"DB_PASSWORD=hunter2xyz", "export AWS_SECRET=hunter2xyz", "0password=hunter2xyz", "x_api_key: hunter2xyz"} {
+		if out := RedactValue(in); strings.Contains(out, "hunter2xyz") {
+			t.Errorf("RedactValue(%q) = %q, the value survived", in, out)
+		}
+	}
+}

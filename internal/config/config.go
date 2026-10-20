@@ -124,6 +124,8 @@ type ClickHouseConfig struct {
 	Password     string
 	DialTimeout  time.Duration
 	MaxOpenConns int
+	// MaxRowsToRead is the API's read budget per query (HELIOS_CLICKHOUSE_MAX_ROWS_TO_READ).
+	MaxRowsToRead uint64
 }
 
 type PostgresConfig struct {
@@ -251,6 +253,9 @@ func Load(lookup LookupFunc) (Config, error) {
 			Password:     l.str("HELIOS_CLICKHOUSE_PASSWORD", "helios_dev"),
 			DialTimeout:  l.dur("HELIOS_CLICKHOUSE_DIAL_TIMEOUT", 10*time.Second),
 			MaxOpenConns: l.int("HELIOS_CLICKHOUSE_MAX_CONNS", 16),
+			// Rows one API read may scan before ClickHouse stops it; 0 is
+			// unbounded. Two billion is a week of spans at ~3,000 a second.
+			MaxRowsToRead: uint64(l.int64("HELIOS_CLICKHOUSE_MAX_ROWS_TO_READ", 2_000_000_000)),
 		},
 		Postgres: PostgresConfig{
 			Host: l.str("HELIOS_POSTGRES_HOST", "127.0.0.1"),

@@ -159,7 +159,7 @@ func pointAttributes(attrs []*commonv1.KeyValue) map[string]string {
 		if kv == nil {
 			continue
 		}
-		out[kv.Key] = attributeValue(kv.Value)
+		out[kv.Key] = storedValue(kv.Key, kv.Value)
 	}
 	return out
 }

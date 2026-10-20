@@ -422,6 +422,16 @@ var ErrNotFound = errors.New("not found")
 // caller can act on it, which is a 409 rather than a 400.
 var ErrConflict = errors.New("already exists")
 
+// ErrQueryBudget means the store refused a read for reading more than one
+// request may. The question was valid and too wide: a 422 that says to
+// narrow it, not a 500 that says something broke.
+var ErrQueryBudget = errors.New("query read budget exceeded")
+
+// ErrQueryTimeout means the store stopped a read at its time limit. Unlike
+// the budget it depends on load, so it is a 503: the same question may pass
+// on a quieter minute, and a narrower one more likely.
+var ErrQueryTimeout = errors.New("query time limit exceeded")
+
 // ErrInvalid means the request was understood and refused: a team name with no
 // letters in it, a tier outside the range the schema allows. It is a 400, and
 // it exists so a store can refuse without every caller having to know which of

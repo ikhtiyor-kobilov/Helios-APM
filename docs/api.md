@@ -8,6 +8,11 @@ no headers beyond `Accept`.
 Durations are nanoseconds and carry an `_ns` suffix. Timestamps are RFC 3339 in
 UTC. Nothing is converted on the way out: the API sends what it stored.
 
+The machine-readable contract — every path, method, path parameter and
+permission — is [`openapi.json`](openapi.json), generated from the route table
+and checked against it by `TestOpenAPI_DescribesExactlyTheRegisteredRoutes`.
+This file is where the bodies and the reasons are.
+
 The API listens on `:8080` (`HELIOS_API_HOST_PORT`). The same handler is mounted
 under `/api/` on the console listener (`:8081`), so the console calls its own
 origin and needs no CORS entry per address it is published on.
@@ -26,8 +31,13 @@ it. `from` must be before `to`.
 ## The shape of every failure
 
 ```json
-{ "error": { "code": "bad_request", "message": "step must be positive" } }
+{ "error": { "code": "bad_request", "message": "step must be positive", "request_id": "3bc93e6da3c45460c9f432e2" } }
 ```
+
+Every response carries `X-Request-ID`, and every error repeats it as
+`request_id`; the access log and the error log line carry the same id. A
+caller's own `X-Request-ID` is kept when it is a plain token of at most 64
+characters (letters, digits, `-`, `_`, `.`), and replaced otherwise.
 
 | Code | Status | When |
 |---|---|---|
@@ -38,6 +48,8 @@ it. `from` must be before `to`.
 | `rate_limited` | 429 | Too many login attempts from one address. |
 | `not_found` | 404 | The trace aged out, or the service emitted no spans in the window. |
 | `method_not_allowed` | 405 | Right path, wrong verb. |
+| `query_budget` | 422 | The question reads more rows than one request may (`HELIOS_CLICKHOUSE_MAX_ROWS_TO_READ`, two billion by default). Narrow the window, the service or the filters. |
+| `query_timeout` | 503 | ClickHouse stopped the read at `CH_MAX_EXECUTION_TIME`. Depends on load: the same question may pass a minute later. |
 | `unavailable` | 503 | The endpoint needs a component this deployment does not have — the change log without PostgreSQL, RCA without an analyzer. |
 | `internal` | 500 | Anything else. The detail is in the process log, not the response: a store error carries connection strings and table names. |
 
@@ -74,6 +86,44 @@ exists but is not theirs still says it exists. Admins and owners are never
 scoped.
 
 ## Endpoints
+
+### `GET /api/v1/health` and `GET /api/v1/ready`
+
+Both public. `/health` is liveness — the process is up — and always `200`
+while it is; it also reports the stored pillars and the collector's
+`sampling` setting (`{"enabled": true, "probability": 0.1}`), which the
+console uses to say that trace lists and request grades are a sample.
+
+`/ready` is readiness, dependency by dependency, each under a two-second
+timeout, and `503` while one is down:
+
+```json
+{ "status": "unavailable", "version": "…",
+  "checks": [ { "name": "clickhouse", "ok": false, "latency_ms": 2000, "error": "did not answer" },
+              { "name": "postgres", "ok": true, "latency_ms": 0.8 } ] }
+```
+
+Point a load balancer and an outside monitor at `/ready`; keep the container
+healthcheck on `/health`, or a ClickHouse restart becomes an API restart loop.
+
+### `GET /api/v1/system`
+
+`settings:read`. HELIOS's own health, each section read on its own so one
+failing costs only that section (`storage_error`, `control_plane_error` and
+`notifications_error` replace a section that could not be read):
+
+- `ready` — the `/ready` checks;
+- `workers` — the alert evaluator, investigation worker, deploy verdict and
+  weekly report: `leader` (this replica held the lock on its last tick),
+  `runs`, `failures`, `last_success`, `last_duration_ms`, `last_error`;
+- `api` — per registered route since this replica started: `count`, `errors`
+  (5xx), `client_errors`, `mean_ms`, `max_ms`; `active_streams`;
+- `storage` — ClickHouse disks, active parts, merges, mutations, table sizes,
+  and the collector's last `helios.pipeline.*` report per stream (only with
+  `HELIOS_SELF_METRICS_ENABLED=true`);
+- `control_plane` — PostgreSQL pool use, waits for a connection, the oldest
+  open transaction and requests waiting on a lock;
+- `notifications` — failed deliveries among the last 200.
 
 ### `POST /api/v1/auth/login`
 

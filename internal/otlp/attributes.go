@@ -4,10 +4,77 @@ import (
 	"encoding/hex"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	commonv1 "go.opentelemetry.io/proto/otlp/common/v1"
+
+	"github.com/helios-io/helios/internal/causal"
 )
+
+// storedValue is attributeValue as it is allowed to be stored.
+//
+// A credential sent as an attribute — an Authorization header an
+// instrumentation recorded, a `db.password` in the resource — is replaced
+// here, before the WAL, ClickHouse, a trace page or a Telegram message ever
+// holds it: redaction after storage is redaction somebody can forget. The key
+// test is the same one the investigation's evidence uses (causal.SensitiveKey).
+// A typed number or boolean is kept whatever its key: a token count is not a
+// token, and no secret is sent as an int.
+func storedValue(key string, v *commonv1.AnyValue) string {
+	value := attributeValue(v)
+	if value == "" || !textValue(v) || !sensitive(key) {
+		return value
+	}
+	return causal.Redact(key, value)
+}
+
+// sensitiveKeys remembers SensitiveKey's answer per attribute key. The same
+// few hundred keys arrive on every span, and folding each one again cost a
+// third of decode time. Bounded, because the keys are caller input: past the
+// cap a key is simply checked every time.
+var sensitiveKeys = struct {
+	sync.RWMutex
+	known map[string]bool
+}{known: make(map[string]bool, 512)}
+
+const sensitiveKeysCap = 8192
+
+func sensitive(key string) bool {
+	sensitiveKeys.RLock()
+	answer, ok := sensitiveKeys.known[key]
+	sensitiveKeys.RUnlock()
+	if ok {
+		return answer
+	}
+	answer = causal.SensitiveKey(key)
+	sensitiveKeys.Lock()
+	if len(sensitiveKeys.known) < sensitiveKeysCap {
+		sensitiveKeys.known[key] = answer
+	}
+	sensitiveKeys.Unlock()
+	return answer
+}
+
+func textValue(v *commonv1.AnyValue) bool {
+	switch v.GetValue().(type) {
+	case *commonv1.AnyValue_IntValue, *commonv1.AnyValue_DoubleValue, *commonv1.AnyValue_BoolValue:
+		return false
+	}
+	return true
+}
+
+// redactText removes credentials written inside a free-text value — a
+// connection string in a statement, a token in a query string. The patterns
+// are regular expressions, so a value with no '=' or ':' (where every one of
+// them needs a separator or a scheme) skips them: the hot path is a statement
+// per span.
+func redactText(value string) string {
+	if !strings.ContainsAny(value, "=:") && !strings.Contains(value, "eyJ") && !strings.Contains(value, "-----BEGIN") {
+		return value
+	}
+	return causal.RedactText(value)
+}
 
 // attributeValue renders an OTLP attribute as a string.
 //
