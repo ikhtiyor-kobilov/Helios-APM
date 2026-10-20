@@ -338,3 +338,34 @@ func TestSpanWriter_EmptyBatchDoesNothing(t *testing.T) {
 		t.Errorf("WriteSpans(nil) = %v, want no error", err)
 	}
 }
+
+// A span the sampler did not keep is stored nowhere and counted everywhere:
+// the raw table has only the kept one, the minute rollup has both.
+func TestSpanWriter_SampledOutSpansReachTheRollupsOnly(t *testing.T) {
+	client := connect(t)
+	service := uniqueService(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+
+	at := time.Now().UTC().Truncate(time.Minute).Add(-2 * time.Minute)
+	span := func(sampledOut bool) model.Span {
+		var sid model.SpanID
+		_, _ = rand.Read(sid[:])
+		return model.Span{Timestamp: at, TraceID: uniqueTraceID(t), SpanID: sid, ServiceName: service,
+			Name: "GET /x", Kind: model.KindServer, DurationNS: 1e6, StatusCode: model.StatusOK, SampledOut: sampledOut}
+	}
+	if err := chstore.NewSpanWriter(client).WriteSpans(ctx, []model.Span{span(false), span(true), span(true)}); err != nil {
+		t.Fatalf("WriteSpans: %v", err)
+	}
+
+	var raw, rolled uint64
+	if err := client.Conn.QueryRow(ctx, "SELECT count() FROM "+client.Database+".spans WHERE service_name = ?", service).Scan(&raw); err != nil {
+		t.Fatal(err)
+	}
+	if err := client.Conn.QueryRow(ctx, "SELECT sum(calls) FROM "+client.Database+".service_ops_1m WHERE service_name = ?", service).Scan(&rolled); err != nil {
+		t.Fatal(err)
+	}
+	if raw != 1 || rolled != 3 {
+		t.Fatalf("raw = %d, rolled up = %d; want the one kept span stored and all three counted", raw, rolled)
+	}
+}

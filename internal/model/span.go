@@ -132,6 +132,12 @@ type Span struct {
 
 	Events []Event
 	Links  []Link
+
+	// SampledOut marks a span the tail sampler did not keep. It is still
+	// written, to a table that stores nothing and feeds the rollups, so the
+	// counts an error rate or an SLO is computed from are every span's and not
+	// only the kept ones'. Never set on a span read back from storage.
+	SampledOut bool `json:"-"`
 }
 
 // IsRoot reports whether this span starts its trace.

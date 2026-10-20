@@ -347,6 +347,10 @@ type Options struct {
 	// Readiness are the dependencies /api/v1/ready checks. None means the
 	// process is ready whenever it is up.
 	Readiness []ReadinessCheck
+	// Sampling is the collector's tail-sampling setting, as this instance is
+	// configured. /health reports it: with sampling on, the raw-span views
+	// (traces, request counts by grade) are a sample, and the console says so.
+	Sampling Sampling
 	// Workers, StorageStats and ControlPlaneStats feed /api/v1/system. Each
 	// absent one leaves its section out.
 	Workers           *telemetry.Workers
@@ -420,6 +424,7 @@ type Server struct {
 	allowed map[string][]string
 
 	readyChecks       []ReadinessCheck
+	sampling          Sampling
 	workers           *telemetry.Workers
 	storageStats      func(context.Context) (model.StorageStats, error)
 	controlPlaneStats func(context.Context) (model.ControlPlaneStats, error)
@@ -495,6 +500,7 @@ func NewServer(opts Options) (*Server, error) {
 		reportSources: opts.ReportSources,
 		reportSender:  opts.ReportSender,
 		readyChecks:   opts.Readiness,
+		sampling:      opts.Sampling,
 
 		workers:           opts.Workers,
 		storageStats:      opts.StorageStats,

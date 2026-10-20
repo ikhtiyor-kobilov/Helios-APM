@@ -803,6 +803,7 @@ export const uz: Catalog = {
   'invite.submitting': 'Yaratilmoqda…',
   'state.error.title': 'Bu ko‘rinishni yuklab bo‘lmadi',
   'state.error.ref': 'Murojaat raqami: {id}',
+  'sampling.note': 'Tail sampling yoqilgan: bular saqlangan trace\'lar — barcha xatoli, sekin va kam uchraydiganlari hamda qolganining {share} qismi — shuning uchun bu yerdagi sonlar xatolar tomonga og‘adi. Servis ko‘rsatkichlari, tranzaksiyalar va SLO\'lar har bir span\'ni sanaydi.',
   'admin.tab.system': 'Tizim holati',
   'system.loading': 'HELIOS’ning o‘z holati o‘qilmoqda…',
   'system.note': 'HELIOS {version}; bu replika {since} ishga tushgan. Worker va API raqamlari shu replikaniki; zaxira replikaning sikllari aylanadi, lekin ishni lock egasiga qoldiradi.',

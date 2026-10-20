@@ -9,6 +9,14 @@ import (
 	"time"
 )
 
+// Sampling is whether the collector thins traces, and how much of what no
+// policy claims it keeps. Rollups count every span either way (migration
+// 017); what it changes is how many raw traces there are to open.
+type Sampling struct {
+	Enabled     bool    `json:"enabled"`
+	Probability float64 `json:"probability,omitempty"`
+}
+
 // ReadinessCheck is one dependency the API cannot serve without.
 type ReadinessCheck struct {
 	Name  string

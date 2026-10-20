@@ -189,6 +189,8 @@ export interface Health {
    *  read as "all of them" rather than "none": hiding a working view is worse
    *  than offering one that turns out to be empty. */
   pillars?: { traces: boolean; logs: boolean; metrics: boolean }
+  /** The collector's tail sampling. When on, raw-span views are a sample. */
+  sampling?: { enabled: boolean; probability?: number }
 }
 
 /* --- intelligence plane --------------------------------------------------- */

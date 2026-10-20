@@ -22,6 +22,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) error {
 			"logs":    s.logs != nil,
 			"metrics": s.metrics != nil,
 		},
+		"sampling": s.sampling,
 	})
 	return nil
 }

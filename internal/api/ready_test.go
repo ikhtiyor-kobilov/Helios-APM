@@ -128,3 +128,21 @@ func TestRequestID_OnEveryResponseAndInErrors(t *testing.T) {
 		t.Fatalf("X-Request-ID = %q, an unsafe id must be replaced", got)
 	}
 }
+
+// The console reads the sampling setting from /health to say, beside a
+// count of traces or graded requests, that it is a count of kept traces.
+func TestHealth_ReportsSampling(t *testing.T) {
+	srv, err := api.NewServer(api.Options{
+		Store: &fakeStore{}, Logger: slog.New(slog.DiscardHandler), Version: "test", Now: func() time.Time { return now },
+		Sampling: api.Sampling{Enabled: true, Probability: 0.1},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := decode[struct {
+		Sampling api.Sampling `json:"sampling"`
+	}](t, get(t, srv, "/api/v1/health"))
+	if !body.Sampling.Enabled || body.Sampling.Probability != 0.1 {
+		t.Fatalf("sampling = %+v", body.Sampling)
+	}
+}
