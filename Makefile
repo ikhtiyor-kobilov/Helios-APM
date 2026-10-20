@@ -351,6 +351,10 @@ tidy: ## Tidy go.mod
 .PHONY: check
 check: fmt-check vet deadcode test ## Everything the Go CI job runs
 
+.PHONY: failure-drill
+failure-drill: ## Kill and pause throwaway stores and a collector mid-ingest, and count what was stored
+	bash scripts/failure-drill.sh
+
 .PHONY: test-scripts
 test-scripts: ## Test the shell scripts a pipeline runs (needs python3)
 	sh scripts/deploy-gate.test.sh

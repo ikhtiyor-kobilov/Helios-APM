@@ -70,7 +70,10 @@ func newStream[T any](opts streamOptions[T]) (*stream[T], error) {
 			Kind:       opts.Kind,
 			MaxRecords: opts.Config.BatchMaxSpans,
 			MaxDelay:   opts.Config.BatchMaxDelay,
-			Logger:     opts.Logger,
+			// A hung insert hands its batch to the WAL instead of holding it
+			// in memory for the next SIGKILL to take.
+			FlushTimeout: opts.Config.BatchFlushTimeout,
+			Logger:       opts.Logger,
 		}),
 		logger: opts.Logger,
 	}, nil
