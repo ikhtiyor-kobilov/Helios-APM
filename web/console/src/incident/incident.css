@@ -857,3 +857,17 @@
   border: 1px dashed currentColor;
   color: var(--fg-muted);
 }
+
+/* Said before the candidate when the ranking is not a clear answer. */
+.certainty {
+  margin: 0 0 var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border-left: 3px solid var(--warn);
+  background: color-mix(in srgb, var(--warn) 8%, transparent);
+  font-size: var(--text-sm);
+}
+
+.certainty-insufficient {
+  border-left-color: var(--idle);
+  background: color-mix(in srgb, var(--idle) 10%, transparent);
+}

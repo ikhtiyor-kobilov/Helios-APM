@@ -349,7 +349,14 @@ func (c RCACause) Subject() string {
 }
 
 // RCAResult is the ranked answer to one question.
+// RCAAlgorithm is the version every RCAResult carries.
+const RCAAlgorithm = "rca/1"
+
 type RCAResult struct {
+	// Algorithm names the arithmetic that produced the ranking, so a stored or
+	// pasted answer says which rules it was computed by. Bump RCAAlgorithm
+	// whenever a weight or a rule in internal/intelligence/rca changes.
+	Algorithm   string        `json:"algorithm"`
 	Symptom     RCASymptom    `json:"symptom"`
 	Range       TimeRange     `json:"range"`
 	StepSeconds int           `json:"step_seconds"`

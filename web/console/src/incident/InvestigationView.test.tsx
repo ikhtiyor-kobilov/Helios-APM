@@ -221,6 +221,18 @@ describe('InvestigationView', () => {
       ])
     })
 
+    it('says when the ranking is not a clear answer, before the candidate', async () => {
+      stub([
+        {
+          match: '/incidents/7/investigation',
+          body: { ...INVESTIGATION, certainty: { level: 'ambiguous', reason: 'postgres (46) and elastic (36) may be two causes' } },
+        },
+      ])
+      renderView()
+      const note = await screen.findByText(/may be two causes/)
+      expect(note.closest('[role="note"]')).toHaveTextContent('Not a clear answer.')
+    })
+
     it('answers the four questions before any section', async () => {
       renderView()
       const card = await screen.findByRole('region', { name: 'The answer, in four lines' })

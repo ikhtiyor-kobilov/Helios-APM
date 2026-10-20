@@ -340,6 +340,7 @@ func (e *Engine) Investigate(ctx context.Context, req Request) (Investigation, e
 		top := result.Candidates[0]
 		result.RootCause = &top
 	}
+	result.Certainty = certainty(result.Candidates)
 
 	noteUniformLatency(&result, resources, e.hostResources(ctx, filter), counts)
 

@@ -596,6 +596,11 @@ func TestScenarioMultipleSimultaneousIncidents(t *testing.T) {
 	if !penalised {
 		t.Error("two unrelated simultaneous failures produced no competing-evidence penalty")
 	}
+	// And the investigation says so in words, rather than naming one of them
+	// with the confidence of a single cause.
+	if result.Certainty.Level != CertaintyAmbiguous {
+		t.Errorf("certainty = %+v, want ambiguous for two concurrent roots", result.Certainty)
+	}
 }
 
 func describeCandidates(result Investigation) string {

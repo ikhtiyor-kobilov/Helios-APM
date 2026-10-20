@@ -809,6 +809,8 @@ export const en: Catalog = {
   'invite.submitting': 'Creating…',
   'state.error.title': 'Could not load this view',
   'state.error.ref': 'Reference: {id}',
+  'inv.certainty.ambiguous': 'Not a clear answer.',
+  'inv.certainty.insufficient': 'Too little evidence to name a cause.',
   'trace.gaps.orphans.one': '{count} span arrived without its parent (sampled away, late, or dropped by an exporter); it is shown at the top level.',
   'trace.gaps.orphans.other': '{count} spans arrived without their parent (sampled away, late, or dropped by an exporter); they are shown at the top level.',
   'trace.gaps.skewed.one': '{count} span starts before its own parent did — the hosts\' clocks disagree, so offsets between those services are off by as much.',

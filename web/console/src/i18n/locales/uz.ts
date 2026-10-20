@@ -803,6 +803,8 @@ export const uz: Catalog = {
   'invite.submitting': 'Yaratilmoqda…',
   'state.error.title': 'Bu ko‘rinishni yuklab bo‘lmadi',
   'state.error.ref': 'Murojaat raqami: {id}',
+  'inv.certainty.ambiguous': 'Aniq javob emas.',
+  'inv.certainty.insufficient': 'Sababni aytish uchun dalil yetarli emas.',
   'trace.gaps.orphans.other': '{count} ta span ota span\'isiz keldi (sampling, kechikish yoki exporter tashlab yuborgan); ular yuqori darajada ko‘rsatilgan.',
   'trace.gaps.skewed.other': '{count} ta span o‘z ota span\'idan oldin boshlangan — host soatlari mos emas, shu servislar orasidagi siljishlar shuncha noto‘g‘ri.',
   'trace.more': 'Keyingi {count} ta span\'ni ko‘rsatish ({hidden} tasi chizilmagan)',
