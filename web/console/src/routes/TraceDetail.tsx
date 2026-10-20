@@ -4,8 +4,8 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { ApiError, getTrace } from '../lib/api'
 import type { Trace } from '../lib/api'
 import { useResource } from '../hooks/useResource'
-import { useT } from '../i18n/I18nProvider'
-import { buildWaterfall, visibleRows } from '../trace/waterfall'
+import { useI18n, useT } from '../i18n/I18nProvider'
+import { buildWaterfall, completeness, visibleRows } from '../trace/waterfall'
 import type { WaterfallRow } from '../trace/waterfall'
 import { serviceColors } from '../trace/colors'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner, Stat } from '../ui/primitives'
@@ -29,8 +29,11 @@ import './trace.css'
 
 const RULER_TICKS = 4
 
+const ROW_BATCH = 300
+
 export function TraceDetail() {
   const t = useT()
+  const { tn } = useI18n()
   const { traceId = '' } = useParams()
   const { search } = useLocation()
   const [params, setParams] = useSearchParams()
@@ -47,6 +50,11 @@ export function TraceDetail() {
   const waterfall = useMemo(() => buildWaterfall(trace.data?.spans ?? []), [trace.data])
   const colors = useMemo(() => serviceColors(waterfall.services), [waterfall.services])
   const rows = useMemo(() => visibleRows(waterfall.rows, collapsed), [waterfall.rows, collapsed])
+  const gaps = useMemo(() => completeness(waterfall.rows), [waterfall.rows])
+  // Rows are drawn a batch at a time: a ten-thousand-span trace is a page
+  // that takes seconds to lay out, and the first few hundred rows are what is
+  // read first. A selected span past the batch is always drawn.
+  const [limit, setLimit] = useState(ROW_BATCH)
 
   const selectedId = params.get('span')
   const selected = useMemo(
@@ -88,6 +96,8 @@ export function TraceDetail() {
   }, [selectedId, rows])
 
   const firstError = waterfall.rows.find((row) => row.hasError)
+  const selectedIndex = selectedId ? rows.findIndex((row) => row.span.span_id === selectedId) : -1
+  const drawn = Math.max(limit, selectedIndex + 1)
 
   if (trace.loading) {
     return (
@@ -205,8 +215,18 @@ export function TraceDetail() {
                 onSelect={select}
               />
               <Ruler durationNs={waterfall.durationNs} />
+              {(gaps.orphans > 0 || gaps.skewed > 0) && (
+                <p className="section-hint wf-gaps" role="note">
+                  {[
+                    gaps.orphans > 0 && tn('trace.gaps.orphans', gaps.orphans),
+                    gaps.skewed > 0 && tn('trace.gaps.skewed', gaps.skewed),
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                </p>
+              )}
               <ul className="wf-rows" aria-label={t('trace.rows.label')}>
-                {rows.map((row) => (
+                {rows.slice(0, drawn).map((row) => (
                   <Row
                     key={row.span.span_id}
                     row={row}
@@ -219,6 +239,11 @@ export function TraceDetail() {
                   />
                 ))}
               </ul>
+              {rows.length > drawn && (
+                <button type="button" className="button wf-more" onClick={() => setLimit(drawn + ROW_BATCH)}>
+                  {t('trace.more', { count: Math.min(ROW_BATCH, rows.length - drawn), hidden: rows.length - drawn })}
+                </button>
+              )}
             </div>
           )}
         </Panel>

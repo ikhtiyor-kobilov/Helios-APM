@@ -852,3 +852,13 @@
   color: var(--solar-100);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--solar-500) 55%, transparent) inset;
 }
+
+/* What other pages know about the application, in one line under its bar. */
+.app-card-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px var(--sp-3);
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--fg-muted);
+}

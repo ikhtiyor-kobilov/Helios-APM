@@ -192,3 +192,25 @@ describe('the trace waterfall', () => {
     expect(screen.getByText(/seven days/)).toBeInTheDocument()
   })
 })
+
+describe('a large or incomplete trace', () => {
+  it('draws the first batch of rows, says how many are left, and says what is missing', async () => {
+    const many = Array.from({ length: 350 }, (_, i) => ({
+      ...spans[2],
+      span_id: `1${String(i).padStart(15, '0')}`,
+      // The first one's parent was never stored.
+      parent_span_id: i === 0 ? 'ffffffffffffffff' : spans[0].span_id,
+      operation: `SELECT ${i}`,
+    }))
+    stubApi({ body: { ...trace, spans: [spans[0], ...many], span_count: 351 } })
+    renderTrace()
+
+    const more = await screen.findByRole('button', { name: /Show the next 51 spans \(51 not drawn\)/ })
+    expect(within(screen.getByRole('list', { name: /^Spans/ })).getAllByRole('listitem')).toHaveLength(300)
+    expect(screen.getByRole('note')).toHaveTextContent('1 span arrived without its parent')
+
+    await userEvent.click(more)
+    expect(within(screen.getByRole('list', { name: /^Spans/ })).getAllByRole('listitem')).toHaveLength(351)
+    expect(screen.queryByRole('button', { name: /Show the next/ })).not.toBeInTheDocument()
+  })
+})

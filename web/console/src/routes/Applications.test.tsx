@@ -15,7 +15,7 @@ import type { ApplicationDetail } from '../lib/api'
  * thing its customers are doing in it.
  */
 
-function stub(bodies: { match: string; body: unknown; status?: number }[]) {
+function stub(bodies: { match: string; body: unknown; status?: number }[], permissions = ['telemetry:read', 'services:write']) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
@@ -27,7 +27,7 @@ function stub(bodies: { match: string; body: unknown; status?: number }[]) {
           statusText: '200',
           json: async () => ({
             user: { id: 1, email: 'sre@example.com', display_name: 'sre', role: 'admin', kind: 'user' },
-            permissions: ['telemetry:read', 'services:write'],
+            permissions,
             scope: { mode: 'all', services: [] },
             auth_enabled: true,
           }),
@@ -105,6 +105,28 @@ describe('the applications page', () => {
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(6)
     expect(screen.getByRole('heading', { name: 'app-30' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /app-30/ })).toHaveAttribute('href', expect.stringContaining('page=3'))
+  })
+
+  it('carries budget, incidents and the last deploy, and reads as a table', async () => {
+    stub(
+      [
+        { match: '/applications', body: { applications: [shop], unassigned: [] } },
+        { match: '/slos', body: { slos: [{ id: 1, service: 'cart', budget: { remaining_fraction: -0.2 } }] } },
+        { match: '/incidents', body: { incidents: [{ id: 9, service: 'checkout', status: 'open' }] } },
+        { match: '/changes', body: { changes: [{ id: 4, kind: 'deploy', service: 'cart', occurred_at: new Date().toISOString(), verdict: { verdict: 'regressed' } }] } },
+      ],
+      ['telemetry:read', 'slo:read', 'incidents:read'],
+    )
+    render_('/applications?range=1h')
+
+    await waitFor(() => expect(screen.getByText('SLO budget −20%')).toBeInTheDocument())
+    expect(screen.getByText('1 open incident')).toBeInTheDocument()
+    expect(screen.getByText(/deployed .* \(cart\)/)).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Table' }))
+    const table = await screen.findByRole('table', { name: 'Applications' })
+    expect(table).toHaveTextContent('−20%')
+    expect(screen.getByRole('button', { name: 'Table' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('says how to make one when there are none', async () => {

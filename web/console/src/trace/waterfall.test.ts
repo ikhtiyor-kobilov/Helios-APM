@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { TraceSpan } from '../lib/api'
-import { buildWaterfall, parseInstant, relativeNs, visibleRows } from './waterfall'
+import { buildWaterfall, completeness, parseInstant, relativeNs, visibleRows } from './waterfall'
 
 /*
  * The waterfall is where a trace stops being a list and becomes an
@@ -220,5 +220,27 @@ describe('retries and timeouts', () => {
     expect(byId.get('a')?.isTimeout).toBe(true)
     expect(byId.get('b')?.isTimeout).toBe(true)
     expect(byId.get('c')?.isTimeout).toBe(false)
+  })
+})
+
+describe('completeness', () => {
+  it('counts spans without their parent and children that start before it', () => {
+    const { rows } = buildWaterfall([
+      at('root', '', 10, 100),
+      at('ok', 'root', 20, 10),
+      // Starts 5 ms before its parent: the hosts' clocks disagree.
+      at('early', 'root', 5, 10),
+      // Its parent was never stored.
+      at('lost', 'missing', 30, 10),
+    ])
+    expect(completeness(rows)).toEqual({ orphans: 1, skewed: 1 })
+  })
+
+  it('forgives under a millisecond, which is rounding rather than skew', () => {
+    const { rows } = buildWaterfall([
+      span({ span_id: 'root', start: '2026-09-02T10:00:00.001000000Z' }),
+      span({ span_id: 'kid', parent_span_id: 'root', start: '2026-09-02T10:00:00.000500000Z' }),
+    ])
+    expect(completeness(rows).skewed).toBe(0)
   })
 })
