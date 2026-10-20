@@ -886,8 +886,10 @@ outage into an unrecoverable one:
    the manifest are compared against `internal/storage/*/migrations/`; a backup
    from a later schema cannot be served by this binary. A backup from an
    *earlier* one is fine and is restored, with a reminder to `make migrate`.
-3. **The instance already has data** — any user in PostgreSQL, any table in the
-   ClickHouse database — unless `FORCE=--force` is added. A restore is the one
+3. **The instance already has data** — more users than the one bootstrap owner,
+   or any span, log or metric row — unless `FORCE=--force` is added. (Until
+   2026-10-20 any *table* counted, so the drill below, which migrates before it
+   restores, could only pass with `--force`.) A restore is the one
    operation that destroys data on purpose, and the difference between the
    disaster and the recovery is whether the operator meant it.
 
@@ -904,7 +906,9 @@ afford to empty:
 2. `make reset` — this deletes every volume. That is the point: the drill is
    worthless against a database that still has its data.
 3. `make up`, and wait for `make ps` to show everything healthy. The migrations
-   run and create empty tables.
+   run and create empty tables. Then `docker compose stop collector`, so nothing
+   arrives before the restore (with `HELIOS_SELF_METRICS_ENABLED=true` the
+   collector writes its own counters within seconds, and the restore refuses).
 4. `make restore FROM=<the directory from step 1>`.
 5. `make down && make up`.
 6. Log in as the owner. The drill passes when the incident list, the service
@@ -914,6 +918,22 @@ afford to empty:
 
 If step 6 fails, the backup is not a backup, and finding that out during a drill
 is the entire reason to run one.
+
+**Run on 2026-10-20**, on an isolated compose project (`COMPOSE_PROJECT_NAME`,
+container names and ports overridden, its own volumes) with the image built
+from `cf0039b`, 17,108 spans and the schema at ClickHouse 18 / PostgreSQL 24:
+backup 30 s (1.1 MB ClickHouse, 0.15 MB PostgreSQL), `backup-verify` passed on
+all 66 tables, then `down -v`, `up`, restore in 17 s, `down && up` in 38 s.
+After it: 17,108 spans and 17,108 calls in `service_ops_1m`, as before. The
+whole recovery took 6.5 minutes, 5.5 of them the first boot of an empty stack
+on this 4-core host — the number to plan an RTO with is the boot, not the
+restore. The drill also found the first-boot race below.
+
+On a first boot the stores report healthy before they take a schema (the
+PostgreSQL image answers `pg_isready` from the temporary server it runs its
+init scripts on, then restarts), and `helios migrate` used to fail once and
+leave the API waiting for it. It now retries for up to about a minute and a
+half (2, 5, 10, 20, 30 s) before it gives up.
 
 ### Why there is one ClickHouse
 

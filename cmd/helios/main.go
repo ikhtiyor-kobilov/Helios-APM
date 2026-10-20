@@ -99,7 +99,7 @@ func run() error {
 		if err != nil {
 			return err
 		}
-		return runMigrate(ctx, cfg, logger)
+		return withRetries(ctx, logger, "migrate", migrateBackoff, func() error { return runMigrate(ctx, cfg, logger) })
 	case "bootstrap":
 		cfg, err := config.Load(os.LookupEnv)
 		if err != nil {
