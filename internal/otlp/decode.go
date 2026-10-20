@@ -79,7 +79,7 @@ func decodeResource(attrs []*commonv1.KeyValue) resource {
 		if kv == nil {
 			continue
 		}
-		value := attributeValue(kv.Value)
+		value := storedValue(kv.Key, kv.Value)
 		res.attributes[kv.Key] = value
 
 		switch kv.Key {
@@ -149,7 +149,7 @@ func decodeSpan(s *tracev1.Span, res resource, scopeName, scopeVersion string) (
 		if promote(&span, kv.Key, kv.Value) {
 			continue
 		}
-		span.Attributes[kv.Key] = attributeValue(kv.Value)
+		span.Attributes[kv.Key] = storedValue(kv.Key, kv.Value)
 	}
 
 	span.Events = decodeEvents(s.Events)
@@ -176,7 +176,7 @@ func promote(span *model.Span, key string, value *commonv1.AnyValue) bool {
 	case "http.route":
 		span.HTTPRoute = attributeValue(value)
 	case "http.url", "url.full":
-		span.HTTPURL = attributeValue(value)
+		span.HTTPURL = redactText(attributeValue(value))
 	case "http.status_code", "http.response.status_code":
 		span.HTTPStatusCode = uint16(attributeInt(value))
 	case "rpc.system":
@@ -192,7 +192,7 @@ func promote(span *model.Span, key string, value *commonv1.AnyValue) bool {
 	case "db.operation", "db.operation.name":
 		span.DBOperation = attributeValue(value)
 	case "db.statement", "db.query.text":
-		span.DBStatement = attributeValue(value)
+		span.DBStatement = redactText(attributeValue(value))
 	case "messaging.system":
 		span.MessagingSystem = attributeValue(value)
 	case "messaging.operation", "messaging.operation.type":
@@ -219,7 +219,7 @@ func decodeEvents(events []*tracev1.Span_Event) []model.Event {
 		attrs := make(map[string]string, len(e.Attributes))
 		for _, kv := range e.Attributes {
 			if kv != nil {
-				attrs[kv.Key] = attributeValue(kv.Value)
+				attrs[kv.Key] = storedValue(kv.Key, kv.Value)
 			}
 		}
 		out = append(out, model.Event{

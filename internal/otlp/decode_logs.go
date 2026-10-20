@@ -99,7 +99,7 @@ func decodeLogRecord(
 		if kv == nil {
 			continue
 		}
-		record.Attributes[kv.Key] = attributeValue(kv.Value)
+		record.Attributes[kv.Key] = storedValue(kv.Key, kv.Value)
 	}
 	if lr.EventName != "" {
 		record.Attributes[model.EventNameAttribute] = lr.EventName

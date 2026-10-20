@@ -32,6 +32,8 @@ const (
 	codeMethodNotAllowed = "method_not_allowed"
 	codeUnavailable      = "unavailable"
 	codeInternal         = "internal"
+	codeQueryBudget      = "query_budget"
+	codeQueryTimeout     = "query_timeout"
 )
 
 // httpError is a failure the caller can act on, so its message is safe to
@@ -85,6 +87,18 @@ func (s *Server) respondError(w http.ResponseWriter, r *http.Request, err error)
 		writeError(w, apiErr.status, apiErr.code, apiErr.message)
 	case errors.Is(err, model.ErrNotFound):
 		writeError(w, http.StatusNotFound, codeNotFound, "not found")
+	case errors.Is(err, model.ErrQueryBudget):
+		// A valid question that reads more than one request may. The
+		// sentence says what to do; the store's words go to the log.
+		s.logger.Warn("query over the read budget",
+			"method", r.Method, "path", r.URL.Path, "request_id", w.Header().Get(requestIDHeader), "error", err)
+		writeError(w, http.StatusUnprocessableEntity, codeQueryBudget,
+			"this question reads more data than one request may; narrow the time window, the service or the filters")
+	case errors.Is(err, model.ErrQueryTimeout):
+		s.logger.Warn("query over the time limit",
+			"method", r.Method, "path", r.URL.Path, "request_id", w.Header().Get(requestIDHeader), "error", err)
+		writeError(w, http.StatusServiceUnavailable, codeQueryTimeout,
+			"the query took longer than allowed; try again, or narrow the time window")
 	case r.Context().Err() != nil:
 		// The client went away — a page navigated off, a tab closed — and the
 		// query was cancelled under it. Nothing failed that anybody can fix,

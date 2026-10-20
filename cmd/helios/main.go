@@ -144,7 +144,8 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 	}
 	defer chClient.Close()
 
-	queries := clickhouse.NewQueries(chClient)
+	// Every API read carries the row budget; the collector's inserts do not.
+	queries := clickhouse.NewQueries(chClient).WithReadBudget(cfg.ClickHouse.MaxRowsToRead)
 	// What /api/v1/ready asks. Not /health: that is liveness, and a container
 	// restarted every time ClickHouse blinked would make the outage longer.
 	readiness := []api.ReadinessCheck{{Name: "clickhouse", Check: chClient.Conn.Ping}}

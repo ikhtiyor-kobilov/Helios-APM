@@ -104,8 +104,10 @@ var valuePatterns = []struct {
 	{regexp.MustCompile(`\bgh[pousr]_[A-Za-z0-9]{20,}\b`), placeholder("token")},
 	{regexp.MustCompile(`\bxox[baprs]-[A-Za-z0-9-]{10,}\b`), placeholder("token")},
 	// `password=hunter2`, `token: abc`, `api-key=…`, in a log body or a query
-	// string. The key is kept and the value goes.
-	{regexp.MustCompile(`(?i)\b(password|passwd|pwd|passphrase|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|authorization|credential)s?\s*[=:]\s*"?[^"\s,;&)}\]]+"?`),
+	// string. The key is kept and the value goes. No word boundary before the
+	// key: `DB_PASSWORD=…` and `x-api-key: …` are the common spellings, and an
+	// underscore or a letter in front is still a credential.
+	{regexp.MustCompile(`(?i)(password|passwd|pwd|passphrase|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|authorization|credential)s?\s*[=:]\s*"?[^"\s,;&)}\]]+"?`),
 		"${1}=" + placeholder("value")},
 }
 

@@ -1,6 +1,7 @@
 package otlp
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -427,5 +428,36 @@ func TestDecode_HandlesNilInputsWithoutPanicking(t *testing.T) {
 	}
 	if got := Decode(resourceSpans(nil, nil)); len(got) != 0 {
 		t.Errorf("Decode of a nil span returned %d spans", len(got))
+	}
+}
+
+// Credentials are replaced before anything stores them: by key in every
+// attribute map, and inside the statement and the URL. A typed number under a
+// credential-looking key is not a credential.
+func TestDecode_RedactsCredentialsBeforeStorage(t *testing.T) {
+	span := basicSpan()
+	span.Attributes = []*commonv1.KeyValue{
+		strAttr("http.request.header.authorization", "Bearer abcdefghijklmnop"),
+		strAttr("db.statement", "SELECT * FROM users WHERE password = 'hunter2xyz'"),
+		strAttr("url.full", "https://api.example.com/v1?api_key=hunter2xyz&page=2"),
+		intAttr("gen_ai.usage.input_tokens", 812),
+		strAttr("http.route", "/login"),
+	}
+	span.Events = []*tracev1.Span_Event{{Name: "exception", Attributes: []*commonv1.KeyValue{strAttr("session.token", "hunter2xyz")}}}
+
+	got := decodeOne(t, []*commonv1.KeyValue{strAttr("service.name", "auth"), strAttr("db.password", "hunter2xyz")}, span)
+
+	all := []string{got.DBStatement, got.HTTPURL, got.Attributes["http.request.header.authorization"],
+		got.ResourceAttributes["db.password"], got.Events[0].Attributes["session.token"]}
+	for _, value := range all {
+		if strings.Contains(value, "hunter2xyz") || strings.Contains(value, "abcdefghijklmnop") {
+			t.Errorf("a credential survived decoding: %q", value)
+		}
+	}
+	if !strings.Contains(got.HTTPURL, "page=2") || got.HTTPRoute != "/login" {
+		t.Errorf("redaction took more than the secret: url %q route %q", got.HTTPURL, got.HTTPRoute)
+	}
+	if got.Attributes["gen_ai.usage.input_tokens"] != "812" {
+		t.Errorf("a token count was redacted: %q", got.Attributes["gen_ai.usage.input_tokens"])
 	}
 }

@@ -5,6 +5,7 @@ package clickhouse_test
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"os"
 	"testing"
@@ -367,5 +368,37 @@ func TestSpanWriter_SampledOutSpansReachTheRollupsOnly(t *testing.T) {
 	}
 	if raw != 1 || rolled != 3 {
 		t.Fatalf("raw = %d, rolled up = %d; want the one kept span stored and all three counted", raw, rolled)
+	}
+}
+
+// The read budget, against a real server: a read over it fails as a budget,
+// which the API answers with a 422, not as an anonymous driver error.
+func TestQueries_ReadBudgetStopsAWideRead(t *testing.T) {
+	client := connect(t)
+	service := uniqueService(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	at := time.Now().UTC().Add(-time.Minute)
+	var spans []model.Span
+	for range 50 {
+		var sid model.SpanID
+		_, _ = rand.Read(sid[:])
+		spans = append(spans, model.Span{Timestamp: at, TraceID: uniqueTraceID(t), SpanID: sid, ServiceName: service,
+			Name: "GET /x", Kind: model.KindServer, DurationNS: 1e6})
+	}
+	if err := chstore.NewSpanWriter(client).WriteSpans(ctx, spans); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := chstore.NewQueries(client).WithReadBudget(5).Traces(ctx, model.TraceFilter{
+		Range: model.TimeRange{From: at.Add(-time.Hour), To: at.Add(time.Hour)}, Service: service, Limit: 10,
+	})
+	if !errors.Is(err, model.ErrQueryBudget) {
+		t.Fatalf("err = %v, want ErrQueryBudget", err)
+	}
+	if _, err := chstore.NewQueries(client).WithReadBudget(1_000_000).Traces(ctx, model.TraceFilter{
+		Range: model.TimeRange{From: at.Add(-time.Hour), To: at.Add(time.Hour)}, Service: service, Limit: 10,
+	}); err != nil {
+		t.Fatalf("a read inside the budget failed: %v", err)
 	}
 }

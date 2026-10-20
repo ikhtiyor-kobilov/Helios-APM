@@ -3,6 +3,7 @@ package api_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/helios-io/helios/internal/api"
+	"github.com/helios-io/helios/internal/model"
 )
 
 func readyServer(t *testing.T, checks ...api.ReadinessCheck) http.Handler {
@@ -144,5 +146,26 @@ func TestHealth_ReportsSampling(t *testing.T) {
 	}](t, get(t, srv, "/api/v1/health"))
 	if !body.Sampling.Enabled || body.Sampling.Probability != 0.1 {
 		t.Fatalf("sampling = %+v", body.Sampling)
+	}
+}
+
+// A read over the store's budget is the caller's question being too wide,
+// said as such; a read stopped at the time limit is load, and may pass later.
+func TestStoreBudgetsAreAnsweredAsBudgets(t *testing.T) {
+	for _, tc := range []struct {
+		err    error
+		status int
+		code   string
+	}{
+		{fmt.Errorf("query: %w: code 158", model.ErrQueryBudget), http.StatusUnprocessableEntity, "query_budget"},
+		{fmt.Errorf("query: %w: code 159", model.ErrQueryTimeout), http.StatusServiceUnavailable, "query_timeout"},
+	} {
+		rec := get(t, newServer(t, &fakeStore{err: tc.err}), "/api/v1/services")
+		if rec.Code != tc.status || !strings.Contains(rec.Body.String(), `"code":"`+tc.code+`"`) {
+			t.Errorf("%v: %d %s, want %d %s", tc.err, rec.Code, rec.Body, tc.status, tc.code)
+		}
+		if strings.Contains(rec.Body.String(), "code 15") {
+			t.Errorf("the store's words reached the caller: %s", rec.Body)
+		}
 	}
 }

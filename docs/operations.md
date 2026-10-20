@@ -1198,8 +1198,12 @@ them again with every optional object switched on.
 
 ## Security posture
 
-- Every endpoint but `/api/v1/health` requires a session or an API key, and
-  each route names the permission it needs. See **Identity** above.
+- Every endpoint but `/api/v1/health`, `/api/v1/ready`, login and the
+  invitation pages requires a session or an API key, and each route names the
+  permission it needs. See **Identity** above.
+  `TestEveryProtectedRouteRefusesWhoMayNotCallIt` calls every route in the
+  table without a credential (401) and as a viewer (403 where a viewer lacks
+  the permission).
 - Passwords are Argon2id with the cost parameters stored beside each hash, so
   raising them re-hashes on next login rather than invalidating the table.
   Session tokens and API keys are stored only as SHA-256 digests.
@@ -1217,6 +1221,18 @@ them again with every optional object switched on.
   credentials.
 - List endpoints cap `limit` at 1000 and series at 5000 buckets, so no single
   URL can ask ClickHouse for the whole retention window.
+- Every API read also carries a row budget, `HELIOS_CLICKHOUSE_MAX_ROWS_TO_READ`
+  (two billion rows by default, about a week of spans at 3,000 a second; `0`
+  is unbounded). A read over it fails as `422 query_budget` with a sentence
+  saying to narrow it. Only the API's reads carry it, never the collector's
+  inserts.
+- Credentials are removed at ingest, before the WAL or ClickHouse sees them:
+  a span, resource, event, log or metric attribute whose key reads as a
+  credential (`authorization`, `*_password`, `*token*`, `cookie`, `api_key`, …)
+  is stored as `<redacted:key>`, and `password=…` / `token: …` / bearer and
+  JWT values are cut out of `db.statement` and `url.full`. A typed number is
+  kept whatever its key (a token count is not a token). It is not reversible,
+  which is the point.
 - Every response carries `nosniff`, `no-referrer` and `DENY`; the console
   document adds a content security policy that allows its own bundle and
   nothing else.
