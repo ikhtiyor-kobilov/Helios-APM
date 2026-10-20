@@ -1174,6 +1174,7 @@ export const ru: Catalog = {
   'center.confirming': '+{count} подтверждений',
   'perf.title': 'Производительность',
   'perf.loading': 'Читаем производительность…',
+  'perf.score': 'Оценённые запросы',
   'perf.score.hint': 'Каждый вызов оценён относительно своей нормы, с окном сравнения',
   'perf.anomalies.hint': 'Полоса Holt-Winters и точки смены режима для этих сервисов',
   'perf.anomalies.none': 'В этом окне нет отклонений от базовой линии',

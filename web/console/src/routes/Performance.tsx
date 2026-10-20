@@ -17,6 +17,7 @@ import { RequestInsight } from '../insight/RequestInsight'
 import { RequestScorecard } from '../insight/RequestScorecard'
 import { RequestCharts } from '../insight/RequestCharts'
 import { AnomalyRow, PredictionRow } from '../incident/IncidentCenter'
+import '../transactions/transactions.css'
 import '../incident/center.css'
 import './routes.css'
 
@@ -143,7 +144,7 @@ export function Performance() {
         </Panel>
       ) : (
         <RequestInsight scope={scope} title={app || t('overview.allServices')}>
-          <Panel title={t('apps.performance')} subtitle={t('perf.score.hint')}>
+          <Panel title={t('perf.score')} subtitle={t('perf.score.hint')}>
             <RequestScorecard />
           </Panel>
           <RequestCharts markers={markers} />

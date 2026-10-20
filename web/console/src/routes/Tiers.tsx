@@ -17,6 +17,7 @@ import { useTierNodes } from '../map/useTierNodes'
 import { Instances } from '../analysis/Instances'
 import { tierRows } from './tiers'
 import type { TierRow } from './tiers'
+import '../transactions/transactions.css'
 import './routes.css'
 
 /*

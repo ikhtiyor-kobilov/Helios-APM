@@ -1166,6 +1166,7 @@ export const uz: Catalog = {
   'center.confirming': '+{count} ta tasdiq',
   'perf.title': 'Unumdorlik',
   'perf.loading': 'Unumdorlik o‘qilmoqda…',
+  'perf.score': 'Baholangan so‘rovlar',
   'perf.score.hint': 'Har bir chaqiruv o‘z odatiy vaqtiga nisbatan baholangan, solishtirish oynasi bilan',
   'perf.anomalies.hint': 'Bu servislar uchun Holt-Winters bandi va change-point topilmalari',
   'perf.anomalies.none': 'Bu oynada baseline\'dan og‘ish yo‘q',
