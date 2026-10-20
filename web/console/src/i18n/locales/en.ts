@@ -112,6 +112,7 @@ export const en: Catalog = {
   'palette.placeholder': 'Jump to a page, a service, or an incident',
   'palette.empty': 'Nothing matches that',
   'palette.section.pages': 'Pages',
+  'palette.section.recent': 'Recent',
   'palette.section.services': 'Services',
   'palette.section.actions': 'Actions',
 
@@ -809,6 +810,7 @@ export const en: Catalog = {
   'invite.submitting': 'Creating…',
   'state.error.title': 'Could not load this view',
   'state.error.ref': 'Reference: {id}',
+  'shell.crumbs': 'You are here',
   'inv.certainty.ambiguous': 'Not a clear answer.',
   'inv.certainty.insufficient': 'Too little evidence to name a cause.',
   'trace.gaps.orphans.one': '{count} span arrived without its parent (sampled away, late, or dropped by an exporter); it is shown at the top level.',

@@ -9,7 +9,7 @@
  * matters.
  */
 
-export type PaletteGroup = 'pages' | 'services' | 'actions'
+export type PaletteGroup = 'recent' | 'pages' | 'services' | 'actions'
 
 export interface PaletteItem {
   id: string
@@ -72,7 +72,7 @@ export function rankPalette(items: readonly PaletteItem[], query: string): Ranke
 
 /** Groups ranked results while keeping their order inside each group. */
 export function groupPalette(items: readonly RankedItem[]): { group: PaletteGroup; items: RankedItem[] }[] {
-  const order: PaletteGroup[] = ['pages', 'services', 'actions']
+  const order: PaletteGroup[] = ['recent', 'pages', 'services', 'actions']
   return order
     .map((group) => ({ group, items: items.filter((item) => item.group === group) }))
     .filter((section) => section.items.length > 0)

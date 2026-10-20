@@ -112,6 +112,7 @@ export const uz: Catalog = {
   'palette.placeholder': 'Sahifa, xizmat yoki insidentga o‘tish',
   'palette.empty': 'Mos keladigani yo‘q',
   'palette.section.pages': 'Sahifalar',
+  'palette.section.recent': 'Yaqinda ochilgan',
   'palette.section.services': 'Xizmatlar',
   'palette.section.actions': 'Amallar',
 
@@ -803,6 +804,7 @@ export const uz: Catalog = {
   'invite.submitting': 'Yaratilmoqda…',
   'state.error.title': 'Bu ko‘rinishni yuklab bo‘lmadi',
   'state.error.ref': 'Murojaat raqami: {id}',
+  'shell.crumbs': 'Siz shu yerdasiz',
   'inv.certainty.ambiguous': 'Aniq javob emas.',
   'inv.certainty.insufficient': 'Sababni aytish uchun dalil yetarli emas.',
   'trace.gaps.orphans.other': '{count} ta span ota span\'isiz keldi (sampling, kechikish yoki exporter tashlab yuborgan); ular yuqori darajada ko‘rsatilgan.',

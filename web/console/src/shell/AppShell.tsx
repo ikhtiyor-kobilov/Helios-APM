@@ -1,4 +1,4 @@
-import { Suspense, useRef } from 'react'
+import { Suspense, useEffect, useRef } from 'react'
 import { Outlet, useLocation } from 'react-router'
 
 import { SkyField } from './SkyField'
@@ -8,15 +8,28 @@ import { Tour } from './Tour'
 import { SkipLink } from './SkipLink'
 import { ThemeProvider } from './ThemeProvider'
 import { TopBar } from './TopBar'
+import { Breadcrumbs } from './Breadcrumbs'
+import { crumbs } from './crumbs'
+import { rememberRecent } from './recent'
 import { useSpotlight } from './useSpotlight'
 import { ErrorBoundary } from '../ui/ErrorBoundary'
 import { Spinner } from '../ui/primitives'
 import './shell.css'
 
 export function AppShell() {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const main = useRef<HTMLElement>(null)
   useSpotlight(main)
+
+  // Each page opened goes to the palette's recent list, named by the last
+  // crumb of its trail; a page with no trail is not one worth going back to.
+  useEffect(() => {
+    const here = crumbs(pathname, search).at(-1)
+    if (here) rememberRecent({ path: pathname, label: here.label, literal: Boolean(here.literal) })
+    // The search is read, not followed: a filter typed on a page is not a
+    // new page to remember.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname])
 
   return (
     <ThemeProvider>
@@ -44,6 +57,7 @@ export function AppShell() {
           {/* Inside the scrolling column and sticky in it, so the content slides
               under the glass instead of stopping at a ruled edge. */}
           <TopBar />
+          <Breadcrumbs />
           {/* Around the routed page rather than around the shell: a page that
               throws must leave the rail and the top bar standing, so the way out
               of a broken view is a click rather than a reload. The pathname
