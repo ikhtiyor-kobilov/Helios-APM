@@ -44,6 +44,9 @@ export function CommandPalette() {
       // applications; the services list lives at /services.
       { id: 'page:/applications', group: 'pages', label: t('nav.applications'), to: '/applications', keywords: ['/applications', 'map', 'topology'] },
       { id: 'page:/services', group: 'pages', label: t('nav.services'), to: '/services', keywords: ['/services'] },
+      { id: 'page:/transactions', group: 'pages', label: t('nav.transactions'), to: '/transactions', keywords: ['/transactions', 'business transactions', 'bt'] },
+      { id: 'page:/tiers', group: 'pages', label: t('nav.tiers'), to: '/tiers', keywords: ['/tiers', 'nodes', 'instances', 'pods'] },
+      { id: 'page:/databases', group: 'pages', label: t('nav.databases'), to: '/databases', keywords: ['/databases', 'sql', 'queries'] },
       { id: 'page:/traces', group: 'pages', label: t('nav.traces'), to: '/traces', keywords: ['/traces'] },
       ...(!pillars || pillars.logs
         ? [{ id: 'page:/logs', group: 'pages' as const, label: t('nav.logs'), to: '/logs', keywords: ['/logs'] }]

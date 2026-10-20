@@ -86,6 +86,17 @@ const WATCH: Item[] = [
     ),
   },
   {
+    /* A request entering and crossing: what a customer asked for, end to end. */
+    to: '/transactions',
+    labelKey: 'nav.transactions',
+    icon: (
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M1.8 8h9.4M8.6 4.6 12 8l-3.4 3.4" />
+        <circle cx="13.6" cy="8" r="1.2" />
+      </svg>
+    ),
+  },
+  {
     /* A cylinder: the one shape every operator reads as "the database". The
        page holds every other backend too — caches, brokers, outside APIs. */
     to: '/databases',
@@ -272,6 +283,18 @@ const MANAGE: Item[] = [
   },
 ]
 
+/* An application's services and the processes behind them: stacked layers. */
+const APP_TIERS: Item = {
+  to: '/tiers',
+  labelKey: 'nav.tiers',
+  icon: (
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M8 1.8 14.2 5 8 8.2 1.8 5z" />
+      <path d="M1.8 8 8 11.2 14.2 8M1.8 11 8 14.2 14.2 11" />
+    </svg>
+  ),
+}
+
 /* An application's own map, drawn as the old estate-wide one was. */
 const APP_MAP: Item = {
   to: '/map',
@@ -325,7 +348,10 @@ export function navGroups(app: string): Group[] {
     // no overview page for them to open.
     ...(unassigned ? [] : [overview]),
     APP_MAP,
-    ...['/services', '/databases', '/traces', '/logs', '/metrics', '/changes', '/alerts', '/slos'].map(navItem),
+    // Its tiers stand in for the service list: the same services, with their
+    // nodes beneath them.
+    APP_TIERS,
+    ...['/transactions', '/traces', '/databases', '/logs', '/metrics', '/changes', '/alerts', '/slos'].map(navItem),
   ]
   const general = [
     { ...navItem('/applications'), clearApp: true },

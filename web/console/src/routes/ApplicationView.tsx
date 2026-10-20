@@ -183,7 +183,16 @@ export function ApplicationView() {
         <RequestCharts />
 
         <div className="app-lower">
-          <Panel title={t('apps.transactions')} subtitle={t('apps.transactions.hint')} flush>
+          <Panel
+            title={t('apps.transactions')}
+            subtitle={t('apps.transactions.hint')}
+            actions={
+              <Link className="button" to={{ pathname: '/transactions', search: withParam(search, 'app', app.name) }}>
+                {t('apps.transactions.all')}
+              </Link>
+            }
+            flush
+          >
             {app.business_transactions.length === 0 ? (
               <EmptyState title={t('apps.transactions.none')} hint={t('apps.transactions.none.hint')} />
             ) : (
@@ -202,7 +211,16 @@ export function ApplicationView() {
         </div>
       </RequestInsight>
 
-      <Panel title={t('apps.tiers')} subtitle={t('apps.tiers.hint')} flush>
+      <Panel
+        title={t('apps.tiers')}
+        subtitle={t('apps.tiers.hint')}
+        actions={
+          <Link className="button" to={{ pathname: '/tiers', search: withParam(search, 'app', app.name) }}>
+            {t('apps.tiers.nodes')}
+          </Link>
+        }
+        flush
+      >
         <TierTable rows={app.tiers} search={search} />
       </Panel>
     </>
