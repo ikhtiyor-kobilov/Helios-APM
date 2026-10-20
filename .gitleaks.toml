@@ -1,0 +1,22 @@
+# Secret scanning (make secrets-scan, and the `secrets` job in both CIs).
+#
+# The default rules, plus the few places a credential-looking string is
+# deliberately in the repository:
+#  - test fixtures, which mint fake keys to check that the API never echoes
+#    them;
+#  - helios_dev, the development and CI password for throwaway databases
+#    (.env and the integration jobs), which is public on purpose.
+# Anything else that matches is a real finding.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "test fixtures and the public development password"
+paths = [
+  '''_test\.go$''',
+  '''\.test\.tsx?$''',
+  '''testdata/''',
+]
+regexes = [
+  '''helios_dev''',
+]

@@ -1,9 +1,10 @@
 # HELIOS — GitLab CI/CD (gitlab.example.com; runners on swarm-1/2/3, deploy runner on swarm-1).
 #
-#   test     go (fmt, vet, unit), console (typecheck, unit), integration
+#   test     go (fmt, vet, unit), console (typecheck, unit, npm audit),
+#            integration, vulncheck (govulncheck), secrets (gitleaks)
 #   build    the one image every binary ships in, pushed to this project's
 #            registry as :<short sha>, plus :main or :<tag>
-#   scan     Trivy over that image (advisory)
+#   scan     Trivy over that image (advisory), and its SBOM (CycloneDX)
 #   deploy   deploy/swarm/deploy.sh on swarm-1's `swarm-deploy` runner (host
 #            Docker socket, protected refs only); manual
 #
@@ -93,6 +94,27 @@ console:
     - make console-check
     # Proves the bundle builds and lands where //go:embed expects it.
     - make console
+    # Runtime dependencies only: a dev tool's advisory does not ship.
+    - cd web/console && npm audit --omit=dev --audit-level=high
+
+# Reachability, not presence: fails only when vulnerable code is called.
+vulncheck:
+  extends: .go
+  stage: test
+  script:
+    - make vulncheck
+
+# A credential committed by mistake fails the pipeline before anything is
+# built from it. Rules and the deliberate exceptions are in .gitleaks.toml.
+secrets:
+  stage: test
+  image:
+    name: zricethezav/gitleaks:v8.21.2
+    entrypoint: [""]
+  variables:
+    GIT_DEPTH: 0
+  script:
+    - gitleaks git . --config .gitleaks.toml --redact --no-banner
 
 integration:
   extends: .go
@@ -126,7 +148,7 @@ docker-image:
   variables:
     DOCKER_TLS_CERTDIR: /certs
   rules: *release-rules
-  needs: [go, console, integration]
+  needs: [go, console, integration, vulncheck, secrets]
   before_script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login --username "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
     # The docker-container driver, because the default one cannot export a
@@ -148,8 +170,17 @@ docker-image:
       --label org.opencontainers.image.source=$CI_PROJECT_URL
       --tag "$HELIOS_IMAGE"
       --tag "$CI_REGISTRY_IMAGE:$MOVING_TAG"
+      --metadata-file build-metadata.json
       --push
       .
+    # The digest is what was built; a tag is only a name for it. Kept with the
+    # pipeline so a deploy can be traced to the exact image.
+    - |
+      grep -o '"containerimage.digest": *"[^"]*"' build-metadata.json | sed 's/.*"\(sha256:[^"]*\)"/\1/' > image-digest.txt
+    - echo "built $HELIOS_IMAGE@$(cat image-digest.txt)"
+  artifacts:
+    paths: [image-digest.txt, build-metadata.json]
+    expire_in: 90 days
 
 # --- scan -------------------------------------------------------------------
 
@@ -170,8 +201,15 @@ trivy:
     paths: [.cache/trivy]
   script:
     - trivy image --severity HIGH,CRITICAL --format table "$HELIOS_IMAGE"
+    # The bill of materials, kept with the pipeline: what is in this image, for
+    # the day a new CVE is published against something in it.
+    - trivy image --format cyclonedx --output sbom.cdx.json "$HELIOS_IMAGE"
     # The gate: a CRITICAL that already has a fix fails the job.
     - trivy image --severity CRITICAL --ignore-unfixed --exit-code 1 "$HELIOS_IMAGE"
+  artifacts:
+    when: always
+    paths: [sbom.cdx.json]
+    expire_in: 1 year
   # Advisory until the first clean report; then delete this line.
   allow_failure: true
 
@@ -202,13 +240,14 @@ deploy:production:
   script:
     - bash deploy/swarm/deploy.sh
     # The ingress port answers on every node; the job container is on a bridge
-    # network, so not 127.0.0.1. Fail the job if the new API is not serving.
+    # network, so not 127.0.0.1. Fail the job unless the new API is ready —
+    # /ready, not /health: up but unable to reach its stores is a failed deploy.
     - |
       for i in $(seq 1 30); do
-        wget -q -O /dev/null "${HELIOS_HEALTH_URL:-http://192.0.2.108:8081/api/v1/health}" && echo "health ok" && exit 0
+        wget -q -O /dev/null "${HELIOS_READY_URL:-http://192.0.2.108:8081/api/v1/ready}" && echo "ready" && exit 0
         sleep 4
       done
-      echo "HELIOS did not become healthy"; exit 1
+      echo "HELIOS did not become ready"; exit 1
 
 # Puts the application services back on the image they ran before the last
 # deploy. The schema is not rolled back: if the release being undone shipped a

@@ -60,6 +60,37 @@ jobs:
       - name: build
         run: make console
 
+      # Runtime dependencies only: a dev tool's advisory does not ship.
+      - name: npm audit
+        run: cd web/console && npm audit --omit=dev --audit-level=high
+
+  vulncheck:
+    name: vulncheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # Fails only when vulnerable code is actually called.
+      - name: govulncheck
+        run: make vulncheck
+
+  secrets:
+    name: secrets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Rules and the deliberate exceptions are in .gitleaks.toml.
+      - name: gitleaks
+        run: make secrets-scan
+
   integration:
     name: integration
     runs-on: ubuntu-latest
