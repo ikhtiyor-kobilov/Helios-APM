@@ -137,6 +137,7 @@ func (a *Analyzer) Analyze(ctx context.Context, req model.RCARequest) (model.RCA
 	}
 
 	result := model.RCAResult{
+		Algorithm:   model.RCAAlgorithm,
 		Symptom:     req.Symptom,
 		Range:       req.Range,
 		StepSeconds: int(req.Step.Seconds()),

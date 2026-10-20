@@ -32,7 +32,7 @@ import (
 // computed by different arithmetic is a different conclusion and one that
 // cannot say which arithmetic produced it is not auditable. Bump it whenever a
 // weight, a threshold or a rule changes.
-const EngineVersion = "phase19.1"
+const EngineVersion = "phase19.2"
 
 // Sources an investigation can come from.
 const (
@@ -59,7 +59,11 @@ type Investigation struct {
 	// RootCause is the leading candidate, and Candidates is the ranked list it
 	// leads. Both are served: an operator who disagrees with the first needs
 	// the second without asking again.
-	RootCause  *model.RootCauseCandidate  `json:"root_cause,omitempty"`
+	RootCause *model.RootCauseCandidate `json:"root_cause,omitempty"`
+	// Certainty is how far the ranking can be trusted, said in words: a
+	// clear lead, a near tie or two weak causes at once, or too little
+	// evidence to name one. The console shows it before the candidate.
+	Certainty  Certainty                  `json:"certainty"`
 	Candidates []model.RootCauseCandidate `json:"candidates"`
 	Weights    causal.Weights             `json:"weights"`
 

@@ -1737,6 +1737,16 @@ the baseline, against a database that was). The slower, amplified and slow new
 ones are also events on the timeline against the database, which is what lets
 a database that got slower without failing be the root cause.
 
+`certainty` says how far the ranking can be trusted, in words:
+`conclusive` (the leader scores at least 55 and is more than 5 points ahead),
+`ambiguous` (a near tie, or a leader under 55 — two weak causes at once is
+the usual shape) or `insufficient` (nothing, or nothing above 35), with a
+`reason`. The thresholds are judgments on the 0–100 evidence score, not
+probabilities. `engine` is the version of the arithmetic (`phase19.2`);
+`TestAccuracy_TopOneTopThreeAndUncertainty` measures top-1 and top-3 over the
+recorded failure scenarios (11/11 and 11/11 at this version) and fails on a
+confident wrong answer.
+
 An incident nothing has analysed yet is a **404**, and that is not the same as
 an empty investigation: "nobody has looked at this" is a state with a button,
 "the analysis found nothing" is a conclusion. The other sub-resources below are

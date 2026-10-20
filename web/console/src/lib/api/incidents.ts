@@ -264,6 +264,9 @@ export interface Investigation {
   source: string
   computed_at: string
   root_cause?: RootCauseCandidate
+  /** How far the ranking can be trusted. Absent from investigations stored
+   *  before engine phase19.2. */
+  certainty?: { level: 'conclusive' | 'ambiguous' | 'insufficient'; reason: string }
   candidates: RootCauseCandidate[] | null
   weights: ScoreWeights
   explanation: Explanation

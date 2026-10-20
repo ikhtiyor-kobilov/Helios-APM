@@ -159,6 +159,9 @@ func TestAnalyze_RanksTheServiceThatMovedFirstAndExplainsMost(t *testing.T) {
 		t.Fatalf("Analyze: %v", err)
 	}
 
+	if result.Algorithm != model.RCAAlgorithm {
+		t.Errorf("algorithm = %q, want %q: an answer must say which rules made it", result.Algorithm, model.RCAAlgorithm)
+	}
 	if result.ChangePoint == nil {
 		t.Fatal("no change point found for the symptom")
 	}

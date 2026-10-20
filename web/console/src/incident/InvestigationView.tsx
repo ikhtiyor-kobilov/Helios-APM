@@ -229,6 +229,11 @@ function RootCauseSection({ investigation }: { investigation: Investigation }) {
       title={t('inv.section.rootCause')}
       subtitle={t('inv.rootCause.subtitle')}
     >
+      {investigation.certainty && investigation.certainty.level !== 'conclusive' && (
+        <p className={`certainty certainty-${investigation.certainty.level}`} role="note">
+          <strong>{t(`inv.certainty.${investigation.certainty.level}`)}</strong> {investigation.certainty.reason}
+        </p>
+      )}
       {root ? <CandidateCard candidate={root} primary /> : (
         <EmptyState
           title={t('inv.rootCause.empty.title')}
