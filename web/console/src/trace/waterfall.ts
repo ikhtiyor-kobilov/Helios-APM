@@ -294,3 +294,25 @@ export function visibleRows(
   }
   return visible
 }
+
+/** What the waterfall cannot show, counted so the page can say so.
+ *
+ * `orphans` are spans whose parent is not in the trace — sampled away, still
+ * on its way, or dropped by an exporter. `skewed` are spans that start more
+ * than a millisecond before their own parent did, which no call can do: the
+ * two services' clocks disagree, and every offset between them is off by
+ * that much. A trace with either is drawn as it is, and the page says why it
+ * may look wrong rather than letting a reader trust it as complete.
+ */
+export function completeness(rows: readonly WaterfallRow[]): { orphans: number; skewed: number } {
+  const start = new Map<string, number>()
+  for (const row of rows) start.set(row.span.span_id, row.startNs)
+  let orphans = 0
+  let skewed = 0
+  for (const row of rows) {
+    if (row.orphan) orphans += 1
+    const parent = row.span.parent_span_id ? start.get(row.span.parent_span_id) : undefined
+    if (parent !== undefined && row.startNs < parent - NS_PER_MS) skewed += 1
+  }
+  return { orphans, skewed }
+}

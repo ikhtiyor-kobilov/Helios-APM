@@ -346,3 +346,11 @@
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+.wf-gaps {
+  margin: var(--sp-2) var(--sp-3);
+}
+
+.wf-more {
+  margin: var(--sp-3);
+}

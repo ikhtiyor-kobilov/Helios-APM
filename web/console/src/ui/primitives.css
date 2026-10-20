@@ -414,3 +414,20 @@
   font-size: var(--text-xs);
   user-select: all;
 }
+
+/* Two or three buttons that choose one view: joined, so they read as one
+   control with a choice rather than as separate actions. */
+.segmented {
+  display: inline-flex;
+}
+
+.segmented .button:not(:first-child) {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  margin-left: -1px;
+}
+
+.segmented .button:not(:last-child) {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
