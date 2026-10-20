@@ -102,7 +102,9 @@ func TestEverySpansAlterIsRepeatedOnTheUnsampledTable(t *testing.T) {
 	}
 	names, _ := fs.Glob(files, "*.sql")
 	sort.Strings(names)
-	alterSpans := regexp.MustCompile(`(?is)^ALTER TABLE helios\.spans\s`)
+	// Columns only: a setting such as the deduplication window has no
+	// meaning on a Null table, which stores nothing.
+	alterSpans := regexp.MustCompile(`(?is)^ALTER TABLE helios\.spans\s+(ADD|DROP|MODIFY|RENAME|CLEAR|COMMENT) COLUMN`)
 	var alters, twins []string
 	for _, name := range names {
 		if name < "017" {

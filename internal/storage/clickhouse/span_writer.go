@@ -77,7 +77,7 @@ func (w *SpanWriter) insert(ctx context.Context, table string, spans []model.Spa
 		return nil
 	}
 
-	batch, err := w.client.Conn.PrepareBatch(batchedInsert(ctx), fmt.Sprintf(insertSpans, quoteIdent(w.client.Database), table))
+	batch, err := w.client.Conn.PrepareBatch(batchedInsert(ctx, spanToken(table, spans)), fmt.Sprintf(insertSpans, quoteIdent(w.client.Database), table))
 	if err != nil {
 		return fmt.Errorf("prepare span batch: %w", err)
 	}
@@ -167,7 +167,7 @@ func (w *EdgeWriter) WriteEdges(ctx context.Context, edges []model.Edge) error {
 		return nil
 	}
 
-	batch, err := w.client.Conn.PrepareBatch(batchedInsert(ctx), fmt.Sprintf(insertEdges, quoteIdent(w.client.Database)))
+	batch, err := w.client.Conn.PrepareBatch(batchedInsert(ctx, edgeToken(edges)), fmt.Sprintf(insertEdges, quoteIdent(w.client.Database)))
 	if err != nil {
 		return fmt.Errorf("prepare edge batch: %w", err)
 	}

@@ -849,6 +849,7 @@ export const uz: Catalog = {
   'system.pipeline.dropped': 'Tashlangan',
   'system.pipeline.flushFailures': 'Yozish xatolari',
   'system.pipeline.lost': 'Yo‘qolgan',
+  'system.pipeline.walCorrupt': 'Buzilgan WAL segmentlari',
   'system.pipeline.wal': 'Diskdagi WAL',
   'system.pipeline.reported': 'Yuborilgan',
   'system.storage': 'ClickHouse',

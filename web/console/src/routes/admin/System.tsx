@@ -29,6 +29,7 @@ const PIPELINE_COUNTERS = [
   ['helios.pipeline.dropped', 'system.pipeline.dropped'],
   ['helios.pipeline.flush_failures', 'system.pipeline.flushFailures'],
   ['helios.pipeline.lost', 'system.pipeline.lost'],
+  ['helios.pipeline.wal_corrupt', 'system.pipeline.walCorrupt'],
 ] as const
 
 export function System() {

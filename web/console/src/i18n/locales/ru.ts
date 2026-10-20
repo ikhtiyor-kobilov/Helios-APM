@@ -858,6 +858,7 @@ export const ru: Catalog = {
   'system.pipeline.dropped': 'Отброшено',
   'system.pipeline.flushFailures': 'Ошибки записи',
   'system.pipeline.lost': 'Потеряно',
+  'system.pipeline.walCorrupt': 'Повреждённые сегменты WAL',
   'system.pipeline.wal': 'WAL на диске',
   'system.pipeline.reported': 'Отчёт',
   'system.storage': 'ClickHouse',

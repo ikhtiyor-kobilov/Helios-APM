@@ -122,6 +122,12 @@ func (b *Batcher[T]) Run(ctx context.Context) {
 			}
 			b.buffered.Store(uint64(len(batch)))
 
+		case replay := <-b.ingress.Replays():
+			// What is accumulating goes first, so the replay is flushed alone
+			// and exactly as it was written.
+			flush()
+			b.flush(ctx, replay)
+
 		case <-ticker.C:
 			flush()
 
@@ -144,6 +150,9 @@ func (b *Batcher[T]) Run(ctx context.Context) {
 							batch = batch[:0]
 						}
 					}
+					continue
+				case replay := <-b.ingress.Replays():
+					b.flushDetached(replay, deadline)
 					continue
 				default:
 				}

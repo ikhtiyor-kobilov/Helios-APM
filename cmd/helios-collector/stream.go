@@ -130,6 +130,7 @@ func (s *stream[T]) report(logger *slog.Logger) {
 		"batches", out.Batches,
 		"flush_failures", out.FlushFailures,
 		"lost", out.Lost,
+		"wal_corrupt", s.wal.Corruptions(),
 		"wal_bytes", s.wal.Size())
 }
 
@@ -150,6 +151,7 @@ func (s *stream[T]) stats() telemetry.PipelineStats {
 		Flushed:       out.Flushed,
 		FlushFailures: out.FlushFailures,
 		Lost:          out.Lost,
+		WALCorrupt:    s.wal.Corruptions(),
 		WALBytes:      s.wal.Size(),
 	}
 }

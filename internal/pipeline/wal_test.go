@@ -249,6 +249,10 @@ func TestWAL_CorruptedRecordStopsThatSegment(t *testing.T) {
 	if got := len(drain(t, reopened)); got != 0 {
 		t.Errorf("replayed %d spans past a checksum failure, want 0", got)
 	}
+	// And it is counted, so the loss is visible rather than silent.
+	if n := reopened.Corruptions(); n != 1 {
+		t.Errorf("Corruptions = %d, want 1", n)
+	}
 }
 
 func TestWAL_RejectsAppendPastTheSizeLimit(t *testing.T) {

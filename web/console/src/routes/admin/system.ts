@@ -34,12 +34,13 @@ export function streamStale(stream: PipelineStream, now: number): boolean {
   return now - Date.parse(stream.at) > STREAM_STALE_MS
 }
 
-/** Lost records are gone; dropped and flush failures are the pipeline under
- *  pressure; anything else is a pipeline doing its job. */
+/** Lost records and a WAL segment cut short at a bad checksum are gone;
+ *  dropped and flush failures are the pipeline under pressure; anything else
+ *  is a pipeline doing its job. */
 export function streamHealth(stream: PipelineStream, now: number): Health {
   if (streamStale(stream, now)) return 'idle'
   const v = stream.values
-  if ((v['helios.pipeline.lost'] ?? 0) > 0) return 'critical'
+  if ((v['helios.pipeline.lost'] ?? 0) > 0 || (v['helios.pipeline.wal_corrupt'] ?? 0) > 0) return 'critical'
   if ((v['helios.pipeline.dropped'] ?? 0) > 0 || (v['helios.pipeline.flush_failures'] ?? 0) > 0) return 'warn'
   return 'ok'
 }

@@ -31,7 +31,7 @@ func (w *MetricWriter) WriteMetrics(ctx context.Context, points []model.MetricPo
 		return nil
 	}
 
-	batch, err := w.client.Conn.PrepareBatch(batchedInsert(ctx), fmt.Sprintf(insertMetrics, quoteIdent(w.client.Database)))
+	batch, err := w.client.Conn.PrepareBatch(batchedInsert(ctx, metricToken(points)), fmt.Sprintf(insertMetrics, quoteIdent(w.client.Database)))
 	if err != nil {
 		return fmt.Errorf("prepare metric batch: %w", err)
 	}

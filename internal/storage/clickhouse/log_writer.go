@@ -35,7 +35,7 @@ func (w *LogWriter) WriteLogs(ctx context.Context, records []model.LogRecord) er
 		return nil
 	}
 
-	batch, err := w.client.Conn.PrepareBatch(batchedInsert(ctx), fmt.Sprintf(insertLogs, quoteIdent(w.client.Database)))
+	batch, err := w.client.Conn.PrepareBatch(batchedInsert(ctx, logToken(records)), fmt.Sprintf(insertLogs, quoteIdent(w.client.Database)))
 	if err != nil {
 		return fmt.Errorf("prepare log batch: %w", err)
 	}

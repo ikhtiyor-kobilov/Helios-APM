@@ -44,6 +44,8 @@ type PipelineStats struct {
 	Flushed       uint64
 	FlushFailures uint64
 	Lost          uint64
+	// WALCorrupt is segments the WAL cut short at a bad checksum on replay.
+	WALCorrupt uint64
 
 	// WALBytes is what is currently on disk for this stream — the one gauge
 	// here, and the number that says whether a sink outage is being survived
@@ -69,6 +71,7 @@ const (
 	MetricFlushFailures = "helios.pipeline.flush_failures"
 	MetricLost          = "helios.pipeline.lost"
 	MetricWALBytes      = "helios.pipeline.wal_bytes"
+	MetricWALCorrupt    = "helios.pipeline.wal_corrupt"
 )
 
 // SelfReporter turns pipeline counters into metric points.
@@ -104,6 +107,7 @@ func (r *SelfReporter) Report(at time.Time, streams ...PipelineStats) error {
 			MetricFlushed:       stream.Flushed,
 			MetricFlushFailures: stream.FlushFailures,
 			MetricLost:          stream.Lost,
+			MetricWALCorrupt:    stream.WALCorrupt,
 		} {
 			points = append(points, r.point(at, stream.Kind, name, float64(value), true))
 		}

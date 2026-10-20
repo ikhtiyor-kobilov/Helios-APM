@@ -25,6 +25,7 @@ describe('streamHealth', () => {
     expect(streamHealth(stream({ 'helios.pipeline.accepted': 9 }), now)).toBe('ok')
     expect(streamHealth(stream({ 'helios.pipeline.dropped': 1 }), now)).toBe('warn')
     expect(streamHealth(stream({ 'helios.pipeline.lost': 1, 'helios.pipeline.dropped': 1 }), now)).toBe('critical')
+    expect(streamHealth(stream({ 'helios.pipeline.wal_corrupt': 1 }), now)).toBe('critical')
     expect(streamHealth(stream({ 'helios.pipeline.lost': 1 }, '2026-10-20T11:50:00Z'), now)).toBe('idle')
   })
 })
