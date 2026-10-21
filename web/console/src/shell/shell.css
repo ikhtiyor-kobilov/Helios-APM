@@ -12,8 +12,10 @@
   position: relative;
   display: grid;
   grid-template-columns: var(--shell-sidebar) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-  grid-template-areas: 'sidebar main';
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas:
+    'header header'
+    'sidebar main';
   height: 100%;
   transition: grid-template-columns var(--dur-slow) var(--ease-out);
 }
@@ -445,6 +447,89 @@
   outline: none;
 }
 
+/* --- the header: brand, section tabs, the console's own controls ---------- */
+
+.appbar {
+  grid-area: header;
+  position: relative;
+  z-index: var(--z-topbar);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  min-height: 52px;
+  padding: var(--sp-1) var(--shell-gutter);
+  background: color-mix(in srgb, var(--bg-panel) 82%, transparent);
+  backdrop-filter: blur(22px) saturate(1.4);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  border-bottom: 1px solid var(--line);
+}
+
+.appbar .brand {
+  padding: 0 var(--sp-2) 0 0;
+  border-bottom: none;
+}
+
+/* Tabs as the Controller draws them: plain words, the open one underlined. */
+.appbar-tabs {
+  display: flex;
+  align-self: stretch;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.appbar-tab {
+  display: flex;
+  align-items: center;
+  flex: none;
+  padding: 0 var(--sp-3);
+  border-bottom: 2px solid transparent;
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.appbar-tab:hover {
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.appbar-tab.is-active {
+  color: var(--fg);
+  border-bottom-color: var(--solar-500);
+}
+
+.appbar-tab:focus-visible {
+  outline-offset: -2px;
+}
+
+.appbar-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--fg-muted);
+}
+
+.appbar-icon:hover,
+.appbar-icon.is-active {
+  color: var(--fg);
+  background: var(--bg-panel);
+}
+
+.appbar-icon svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
 /* --- the rail ------------------------------------------------------------- */
 
 .sidebar {
@@ -750,8 +835,9 @@
   .shell,
   :root[data-rail='collapsed'] .shell {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
     grid-template-areas:
+      'header'
       'sidebar'
       'main';
   }
@@ -766,6 +852,17 @@
   .topbar-controls {
     order: 3;
     flex-basis: 100%;
+  }
+
+  .appbar {
+    flex-wrap: wrap;
+    padding-inline: var(--sp-4);
+  }
+
+  .appbar-tabs {
+    order: 3;
+    flex-basis: 100%;
+    min-height: 40px;
   }
 
   .topbar-controls {
