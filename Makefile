@@ -355,6 +355,10 @@ check: fmt-check vet deadcode test ## Everything the Go CI job runs
 failure-drill: ## Kill and pause throwaway stores and a collector mid-ingest, and count what was stored
 	bash scripts/failure-drill.sh
 
+.PHONY: e2e
+e2e: ## Drive the console in Chromium against a running stack: E2E_EMAIL=.. E2E_PASSWORD=.. make e2e [E2E_ARGS=--write]
+	python3 scripts/e2e.py $(E2E_ARGS)
+
 .PHONY: test-scripts
 test-scripts: ## Test the shell scripts a pipeline runs (needs python3)
 	sh scripts/deploy-gate.test.sh
