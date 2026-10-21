@@ -212,10 +212,10 @@ describe('Login', () => {
       </MemoryRouter>,
     )
 
-    await screen.findByLabelText('Email')
+    await screen.findByLabelText('Work email')
     fetchMock.mockResolvedValueOnce(jsonResponse(200, principal('editor')))
 
-    await userEvent.type(screen.getByLabelText('Email'), 'editor@example.com')
+    await userEvent.type(screen.getByLabelText('Work email'), 'editor@example.com')
     await userEvent.type(screen.getByLabelText('Password'), 'a fine passphrase')
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
 
@@ -233,10 +233,10 @@ describe('Login', () => {
       </MemoryRouter>,
     )
 
-    await screen.findByLabelText('Email')
+    await screen.findByLabelText('Work email')
     fetchMock.mockResolvedValueOnce(jsonResponse(429, { error: { code: 'rate_limited' } }))
 
-    await userEvent.type(screen.getByLabelText('Email'), 'someone@example.com')
+    await userEvent.type(screen.getByLabelText('Work email'), 'someone@example.com')
     await userEvent.type(screen.getByLabelText('Password'), 'a fine passphrase')
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
 
