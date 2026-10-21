@@ -1029,6 +1029,43 @@ ORDER BY bucket`, latencyLevels, src, p.where())
 	return sql, append(args, p.args...)
 }
 
+// buildEdgeGradesQuery sorts one edge's calls in the window into the
+// transaction grades, against the edge's own median over the week before.
+//
+// The median comes from the rollup, which keeps a month; the calls from the
+// raw table, which keeps a week and is ordered by both ends, so the read is
+// one edge's rows and no more. A merge over no rows is NaN, and NaN is "no
+// baseline": nothing is graded rather than everything being slow.
+func buildEdgeGradesQuery(db string, f model.EdgeREDFilter) (string, []any) {
+	edge := func(column string, from, to time.Time) *predicates {
+		p := &predicates{}
+		p.add("client_service = ?", f.Client)
+		p.add("server_service = ?", f.Server)
+		p.add(column+" >= ? AND "+column+" < ?", from, to)
+		p.addIf(f.ConnectionType != "", "connection_type = ?", f.ConnectionType)
+		p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
+		return p
+	}
+	base := edge("ts", f.Range.From.Add(-requestBaselineWindow), f.Range.From)
+	calls := edge("timestamp", f.Range.From, f.Range.To)
+
+	sql := fmt.Sprintf(`WITH (
+	SELECT toUInt64(ifNotFinite(quantilesTDigestMerge(0.5, 0.9, 0.95, 0.99)(duration_quantiles)[1], 0))
+	FROM %[1]s.service_edges_1m%[2]s
+) AS baseline
+SELECT
+	baseline,
+	countIf(is_error) AS failed,
+	countIf(NOT is_error AND (baseline = 0 OR duration_ns <= %[4]d * baseline)) AS normal,
+	countIf(NOT is_error AND baseline > 0 AND duration_ns > %[4]d * baseline AND duration_ns <= %[5]d * baseline) AS slow,
+	countIf(NOT is_error AND baseline > 0 AND duration_ns > %[5]d * baseline AND duration_ns <= %[6]d * baseline) AS very_slow,
+	countIf(NOT is_error AND baseline > 0 AND duration_ns > %[6]d * baseline) AS stalled
+FROM %[1]s.service_edges_raw%[3]s`, db, base.where(), calls.where(),
+		model.SlowMultiple, model.VerySlowMultiple, model.StalledMultiple)
+
+	return sql, append(base.args, calls.args...)
+}
+
 // EdgeRED returns the RED series of one call relationship.
 //
 // It is what makes an uninstrumented dependency analysable at all: PostgreSQL
@@ -1064,5 +1101,27 @@ func (q *Queries) EdgeRED(ctx context.Context, f model.EdgeREDFilter) (model.RED
 		point.RED = model.NewRED(calls, errs, quantilesFrom(latency), step)
 		series.Points = append(series.Points, point)
 	}
-	return series, rows.Err()
+	if err := rows.Err(); err != nil {
+		return model.REDSeries{}, err
+	}
+
+	// shortcut: an every-caller series (a database's own) is not graded — the
+	// raw table is keyed by caller first, so it would be a scan of every edge;
+	// grade it per caller if a database panel ever needs it.
+	if f.Client == "" {
+		return series, nil
+	}
+	sql, args = buildEdgeGradesQuery(q.db(), f)
+	var g model.TransactionHealth
+	if err := q.client.Conn.QueryRow(ctx, sql, args...).Scan(
+		&g.BaselineNs, &g.Failed, &g.Normal, &g.Slow, &g.VerySlow, &g.Stalled); err != nil {
+		return model.REDSeries{}, fmt.Errorf("grade edge %s -> %s: %w", f.Client, f.Server, err)
+	}
+	if g.BaselineNs > 0 {
+		g.SlowNs = g.BaselineNs * model.SlowMultiple
+		g.VerySlowNs = g.BaselineNs * model.VerySlowMultiple
+		g.StalledNs = g.BaselineNs * model.StalledMultiple
+	}
+	series.Grades = &g
+	return series, nil
 }

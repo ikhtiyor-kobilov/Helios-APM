@@ -469,3 +469,39 @@ func TestInfrastructureNodes_NoHistoryIsNotZeroHistory(t *testing.T) {
 		t.Errorf("Previous = %+v; no edge to it reported before, so it has no baseline", nodes[0].Previous)
 	}
 }
+
+// An edge's calls are graded the way a transaction's are: each call against
+// the edge's own median over the week before, read from the rollup, and the
+// calls themselves from the raw table, keyed by both ends.
+func TestBuildEdgeGradesQuery_GradesEachCallAgainstTheEdgesWeek(t *testing.T) {
+	sql, args := buildEdgeGradesQuery("helios", model.EdgeREDFilter{
+		Range: window, Client: "payment", Server: "postgres", Environment: "production",
+	})
+	assertBindable(t, sql, args)
+
+	for _, want := range []string{
+		"FROM helios.service_edges_1m",
+		"FROM helios.service_edges_raw",
+		"quantilesTDigestMerge(0.5, 0.9, 0.95, 0.99)(duration_quantiles)[1]",
+		"ifNotFinite",
+		"countIf(is_error)",
+		"countIf(NOT is_error AND baseline > 0 AND duration_ns > 10 * baseline)",
+	} {
+		if !strings.Contains(sql, want) {
+			t.Errorf("query is missing %q\n%s", want, sql)
+		}
+	}
+	// Both halves are bound to both ends of the call.
+	if n := strings.Count(sql, "client_service = ?"); n != 2 {
+		t.Errorf("client bound %d times, want 2\n%s", n, sql)
+	}
+	weekBefore := false
+	for _, arg := range args {
+		if at, ok := arg.(time.Time); ok && at.Equal(window.From.Add(-requestBaselineWindow)) {
+			weekBefore = true
+		}
+	}
+	if !weekBefore {
+		t.Errorf("the baseline is not the week before the window: %v", args)
+	}
+}
