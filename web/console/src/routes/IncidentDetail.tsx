@@ -111,7 +111,17 @@ export function IncidentDetail() {
                 ? t('incidents.lasted', { duration: formatDuration(one.duration_seconds) })
                 : t('incidents.soFar', { duration: formatDuration(one.duration_seconds) })}
             </Pill>
-            {target && <span className="incident-target">{target}</span>}
+            {/* The affected service is the first piece of evidence: one click to
+                its dashboard, which carries the traces, logs and metrics. */}
+            {target && (
+              <span className="incident-target">
+                {one.service ? (
+                  <Link to={`/services/${encodeURIComponent(one.service)}`}>{target}</Link>
+                ) : (
+                  target
+                )}
+              </span>
+            )}
           </div>
         }
         actions={

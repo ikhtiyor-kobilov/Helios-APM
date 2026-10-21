@@ -187,6 +187,17 @@ describe('one incident', () => {
     })
   })
 
+  it('links the affected service to its dashboard', async () => {
+    stub([
+      { match: '/incidents/1/timeline', body: { events: [] } },
+      { match: '/incidents/1', body: incident(1) },
+    ])
+    renderDetail()
+
+    const link = await screen.findByRole('link', { name: 'checkout · production' })
+    expect(link.getAttribute('href')).toBe('/services/checkout')
+  })
+
   it('offers to reopen a resolved incident, because a problem that returns is the same problem', async () => {
     stub([
       { match: '/incidents/1/timeline', body: { events: [] } },
