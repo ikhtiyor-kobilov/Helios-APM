@@ -5,8 +5,8 @@ services:
       - "127.0.0.1:8102:3000"
     environment:
       NODE_OPTIONS: --require @opentelemetry/auto-instrumentations-node/register
-      OTEL_SERVICE_NAME: shop
-      OTEL_RESOURCE_ATTRIBUTES: deployment.environment=practice,service.version=1.0.0
+      OTEL_SERVICE_NAME: shop02
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment=practice,service.namespace=02-shop-app,service.version=1.0.0
       OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
       OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
       OTEL_TRACES_EXPORTER: otlp

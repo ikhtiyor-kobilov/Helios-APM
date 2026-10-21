@@ -4,5 +4,5 @@
   "private": true,
   "main": "server.js",
   "scripts": { "start": "node server.js" },
-  "dependencies": { "express": "4.19.2" }
+  "dependencies": { "express": "4.19.2", "pino": "9.5.0" }
 }

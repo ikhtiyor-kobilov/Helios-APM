@@ -2,7 +2,18 @@ services:
   auth:
     build: .
     ports:
-      - "127.0.0.1:8103:8000"
+      - "0.0.0.0:8103:8000"
+    environment:
+      OTEL_SERVICE_NAME: auth
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment=practice,service.namespace=python-logs03,service.version=1.0.0
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: otlp
+      OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED: "true"
+      OTEL_METRIC_EXPORT_INTERVAL: "15000"
+    networks: [default, helios]
 
   loadgen:
     image: alpine:3.20
@@ -14,3 +25,8 @@ services:
           wget -qO- --header "Content-Type: application/json" --post-data "{\"username\":\"$$u\",\"password\":\"$$p\"}" http://auth:8000/login >/dev/null 2>&1;
           wget -qO- http://auth:8000/profile/$$u >/dev/null 2>&1;
         done; sleep 2; done'
+
+networks:
+  helios:
+    external: true
+    name: helios_default

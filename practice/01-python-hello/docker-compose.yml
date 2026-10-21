@@ -5,7 +5,7 @@ services:
       - "127.0.0.1:8101:8000"
     environment:
       OTEL_SERVICE_NAME: hello
-      OTEL_RESOURCE_ATTRIBUTES: deployment.environment=practice,service.version=1.0.0
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment=practice,service.namespace=python-hello01,service.version=1.0.0
       OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
       OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
       OTEL_TRACES_EXPORTER: otlp
