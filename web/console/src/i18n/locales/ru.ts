@@ -2060,6 +2060,7 @@ export const ru: Catalog = {
   'dbs.column.statement': 'Запрос',
   'dbs.column.perRequest': 'На запрос',
   'dbs.column.calls': 'Вызовы',
+  'dbs.column.graded': 'Медленные вызовы',
   'dbs.column.trace': 'Трасса',
   'dbs.slowest': 'самая медленная',
   'dbs.before': '{value} в предыдущем окне',

@@ -4,6 +4,8 @@ import { NameSearch, matchesName, useNameQuery } from '../ui/NameSearch'
 
 import { getDatabases } from '../lib/api'
 import type { Database, DatabaseStatement, StatementVerdict } from '../lib/api'
+import { GRADE_VAR } from '../insight/grades'
+import { CopyButton } from '../ui/CopyButton'
 import { useResource } from '../hooks/useResource'
 import { useAppWindowResolver, useQueryState } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
@@ -30,6 +32,8 @@ import './routes.css'
  * The verdicts are the investigation's own — a statement this page calls
  * amplified is the statement an incident's root cause names.
  */
+
+const GRADED = ['stalled', 'very_slow', 'slow'] as const
 
 const VERDICTS: StatementVerdict[] = ['amplified', 'slower', 'failing', 'new']
 
@@ -325,7 +329,12 @@ function StatementTable({ rows, search }: { rows: DatabaseStatement[]; search: s
       compare: (a, b) => a.statement.localeCompare(b.statement),
       render: (row) => (
         <span className="db-statement">
-          <code title={row.statement}>{row.statement}</code>
+          <span className="db-statement-text">
+            <code title={row.statement}>{row.statement}</code>
+            {/* The shape, literals already collapsed to `?`: what a DBA needs to
+                find it in pg_stat_statements, and no customer's data. */}
+            <CopyButton text={row.statement} className="db-statement-copy" />
+          </span>
           <span className="cell-sub">
             <Link className="cell-link" to={{ pathname: `/services/${encodeURIComponent(row.service)}`, search }}>
               {row.service}
@@ -384,6 +393,46 @@ function StatementTable({ rows, search }: { rows: DatabaseStatement[]; search: s
           ) : null}
         </span>
       ),
+    },
+    {
+      key: 'graded',
+      header: t('dbs.column.graded'),
+      numeric: true,
+      align: 'right',
+      // Worst first: one stalled call outranks any number of merely slow ones.
+      compare: (a, b) => a.stalled - b.stalled || a.very_slow - b.very_slow || a.slow - b.slow,
+      render: (row) =>
+        row.slow + row.very_slow + row.stalled === 0 ? (
+          <span className="cell-sub">—</span>
+        ) : (
+          <span className="db-grades">
+            {GRADED.filter((grade) => row[grade] > 0).map((grade) => (
+              <span key={grade} className="db-grade" style={{ color: GRADE_VAR[grade] }} title={t(`insight.category.${grade}`)}>
+                {formatCount(row[grade])} {t(`insight.category.${grade}`).toLowerCase()}
+              </span>
+            ))}
+          </span>
+        ),
+    },
+    {
+      key: 'graded',
+      header: t('dbs.column.graded'),
+      numeric: true,
+      align: 'right',
+      // Worst first: one stalled call outranks any number of merely slow ones.
+      compare: (a, b) => a.stalled - b.stalled || a.very_slow - b.very_slow || a.slow - b.slow,
+      render: (row) =>
+        row.slow + row.very_slow + row.stalled === 0 ? (
+          <span className="cell-sub">—</span>
+        ) : (
+          <span className="db-grades">
+            {GRADED.filter((grade) => row[grade] > 0).map((grade) => (
+              <span key={grade} className="db-grade" style={{ color: GRADE_VAR[grade] }} title={t(`insight.category.${grade}`)}>
+                {formatCount(row[grade])} {t(`insight.category.${grade}`).toLowerCase()}
+              </span>
+            ))}
+          </span>
+        ),
     },
     {
       key: 'errors',

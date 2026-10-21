@@ -2051,6 +2051,7 @@ export const uz: Catalog = {
   'dbs.column.statement': 'So‘rov',
   'dbs.column.perRequest': 'Har so‘rovda',
   'dbs.column.calls': 'Chaqiruvlar',
+  'dbs.column.graded': 'Sekin chaqiruvlar',
   'dbs.column.trace': 'Trace',
   'dbs.slowest': 'eng sekini',
   'dbs.before': 'oldingi oynada {value}',
