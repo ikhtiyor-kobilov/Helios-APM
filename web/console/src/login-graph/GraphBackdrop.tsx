@@ -95,7 +95,6 @@ export function GraphBackdrop({ phase, onSettled }: Props) {
     if (!quality) return
     const palette = graphPalette()
     if (!palette) {
-      console.error('DBG palette')
       setMode('still')
       return
     }
@@ -116,7 +115,6 @@ export function GraphBackdrop({ phase, onSettled }: Props) {
           focusLabel: focusRef.current,
           onFocus: setFocus,
           onLost: () => {
-            console.error('DBG lost')
             stop()
             setMode('still')
           },
@@ -127,8 +125,7 @@ export function GraphBackdrop({ phase, onSettled }: Props) {
       })
       // A failed chunk download, a refused context and a shader the driver
       // will not compile all end the same way: the CSS picture stays.
-      .catch((e) => {
-        console.error('DBG catch', e?.stack ?? e)
+      .catch(() => {
         if (!cancelled) setMode('still')
       })
     return () => {

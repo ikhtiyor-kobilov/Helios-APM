@@ -521,7 +521,6 @@ export function createGraphScene(canvas: HTMLCanvasElement, palette: GraphPalett
           resize()
           stepsDown = 1
         } else if (mean > 1 / 16) {
-          console.error('DBG slow', mean, dpr)
           stepsDown = 2
           options.onLost()
         } else stepsDown = 2
@@ -550,7 +549,6 @@ export function createGraphScene(canvas: HTMLCanvasElement, palette: GraphPalett
   }
 
   function onLost(event: Event) {
-    console.error('DBG ctxlost')
     event.preventDefault()
     options.onLost()
   }
