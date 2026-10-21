@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { getApplication } from '../lib/api'
-import type { ServiceSummary } from '../lib/api'
+import type { BusinessTransaction, ServiceSummary } from '../lib/api'
 import { ApiError } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useAuth } from '../auth/AuthProvider'
@@ -23,17 +23,19 @@ import { TransactionTable } from '../transactions/TransactionTable'
 import { TX_LEVEL_HEALTH, txKey } from '../transactions/status'
 import { AppPathSync } from './AppGate'
 import { appDecor } from '../map/appDecor'
-import { appTarget } from '../lib/app'
+import { appTarget, withoutApp } from '../lib/app'
+import { Sections } from '../ui/Sections'
 import '../transactions/transactions.css'
 import './routes.css'
 
 /*
  * One application: its map, its requests, its business transactions.
  *
- * The order is the order of the questions. Where is it (its flow map, with
- * the scorecard of its requests beside it), since when (load, response time
- * and errors against a baseline), for whom (its business transactions, worst
- * first) and what exactly (the problems behind its failures). Picking a tier
+ * Each question is its own tab, in the order they are asked. Where is it
+ * (the dashboard: its flow map, with the scorecard of its requests beside it),
+ * since when (load, response time and errors against a baseline), for whom
+ * (its business transactions, worst first), what exactly (the problems behind
+ * its failures) and on what (its tiers). Picking a tier
  * on the map turns the scorecard, the charts and the problems to that tier;
  * clearing it turns them back to the requests entering the application.
  */
@@ -54,6 +56,23 @@ export function ApplicationView() {
           const next = new URLSearchParams(previous)
           if (value) next.set(key, value)
           else next.delete(key)
+          return next
+        },
+        { replace: true },
+      ),
+    [setParams],
+  )
+
+  // The path is drawn on the dashboard's map, so tracing one opens it there.
+  const traceOnMap = useCallback(
+    (tx: BusinessTransaction | null) =>
+      setParams(
+        (previous) => {
+          const next = new URLSearchParams(previous)
+          if (tx) {
+            next.set('tx', txKey(tx))
+            next.delete('tab')
+          } else next.delete('tx')
           return next
         },
         { replace: true },
@@ -124,7 +143,7 @@ export function ApplicationView() {
         }
         actions={
           <>
-            <Link className="button" to={{ pathname: '/applications', search: withoutParam(search, 'service') }}>
+            <Link className="button" to={{ pathname: '/applications', search: withoutApp(withoutParam(search, 'service')) }}>
               {t('apps.all')}
             </Link>
             <Link className="button" to={{ pathname: '/map', search: withParam(search, 'app', app.name) }}>
@@ -139,90 +158,117 @@ export function ApplicationView() {
         }
       />
 
+      {/* a classic APM's shape: a dashboard that fits the window, and every
+          other question one tab away rather than one screen further down. */}
       <RequestInsight scope={scope} title={focusNode?.name ?? app.name}>
-        <div className="app-overview">
-          <Panel
-            title={t('apps.flow')}
-            subtitle={focusNode ? t('apps.flow.focused', { name: focusNode.name }) : t('apps.flow.hint')}
-            actions={
-              focusNode && (
-                <button type="button" className="button" onClick={() => setParam('service', '')}>
-                  {t('apps.flow.clear')}
-                </button>
-              )
-            }
-            flush
-            className="app-map-panel"
-          >
-            {app.nodes.length === 0 ? (
-              <EmptyState title={t('apps.flow.none')} />
-            ) : (
-              <FlowMap
-                topology={{ nodes: app.nodes, edges: app.edges }}
-                selected={focus}
-                onSelect={(picked) => {
-                  // Another application's service opens that application.
-                  const owner = app.nodes.find((node) => node.name === picked && node.boundary)?.application
-                  if (owner) navigate(appTarget(owner, search))
-                  else setParam('service', picked ?? '')
-                }}
-                nodeLabels={decor.labels}
-                muted={decor.muted}
-                highlight={tracedTx?.services ?? null}
-                tiers={tiers}
-                height={460}
-              />
-            )}
-          </Panel>
+        <Sections
+          label={app.name}
+          sections={[
+            {
+              id: 'dashboard',
+              label: t('map.tab.dashboard'),
+              content: (
+                <div className="app-overview">
+                  <Panel
+                    title={t('apps.flow')}
+                    subtitle={focusNode ? t('apps.flow.focused', { name: focusNode.name }) : t('apps.flow.hint')}
+                    actions={
+                      focusNode && (
+                        <button type="button" className="button" onClick={() => setParam('service', '')}>
+                          {t('apps.flow.clear')}
+                        </button>
+                      )
+                    }
+                    flush
+                    className="app-map-panel"
+                  >
+                    {app.nodes.length === 0 ? (
+                      <EmptyState title={t('apps.flow.none')} />
+                    ) : (
+                      <FlowMap
+                        topology={{ nodes: app.nodes, edges: app.edges }}
+                        selected={focus}
+                        onSelect={(picked) => {
+                          // Another application's service opens that application.
+                          const owner = app.nodes.find((node) => node.name === picked && node.boundary)?.application
+                          if (owner) navigate(appTarget(owner, search))
+                          else setParam('service', picked ?? '')
+                        }}
+                        nodeLabels={decor.labels}
+                        muted={decor.muted}
+                        highlight={tracedTx?.services ?? null}
+                        tiers={tiers}
+                        height={460}
+                      />
+                    )}
+                  </Panel>
 
-          <Panel title={focusNode ? focusNode.name : t('apps.performance')} subtitle={t('apps.performance.hint')} className="app-score-panel">
-            <RequestScorecard compact />
-          </Panel>
-        </div>
-
-        <RequestCharts />
-
-        <div className="app-lower">
-          <Panel
-            title={t('apps.transactions')}
-            subtitle={t('apps.transactions.hint')}
-            actions={
-              <Link className="button" to={{ pathname: '/transactions', search: withParam(search, 'app', app.name) }}>
-                {t('apps.transactions.all')}
-              </Link>
-            }
-            flush
-          >
-            {app.business_transactions.length === 0 ? (
-              <EmptyState title={t('apps.transactions.none')} hint={t('apps.transactions.none.hint')} />
-            ) : (
-              <TransactionTable
-                rows={app.business_transactions}
-                search={search}
-                traced={traced}
-                onTrace={(tx) => setParam('tx', tx ? txKey(tx) : '')}
-              />
-            )}
-          </Panel>
-
-          <Panel title={t('insight.problems')} subtitle={t('insight.problems.hint')} flush>
-            <ProblemList limit={10} />
-          </Panel>
-        </div>
+                  <Panel title={focusNode ? focusNode.name : t('apps.performance')} subtitle={t('apps.performance.hint')} className="app-score-panel">
+                    <RequestScorecard compact />
+                  </Panel>
+                </div>
+              ),
+            },
+            { id: 'trends', label: t('section.trends'), content: <RequestCharts /> },
+            {
+              id: 'transactions',
+              label: t('apps.transactions'),
+              count: app.business_transactions.length,
+              content: (
+                <Panel
+                  title={t('apps.transactions')}
+                  subtitle={t('apps.transactions.hint')}
+                  actions={
+                    <Link className="button" to={{ pathname: '/transactions', search: withParam(search, 'app', app.name) }}>
+                      {t('apps.transactions.all')}
+                    </Link>
+                  }
+                  flush
+                >
+                  {app.business_transactions.length === 0 ? (
+                    <EmptyState title={t('apps.transactions.none')} hint={t('apps.transactions.none.hint')} />
+                  ) : (
+                    <TransactionTable
+                      rows={app.business_transactions}
+                      search={search}
+                      traced={traced}
+                      onTrace={traceOnMap}
+                    />
+                  )}
+                </Panel>
+              ),
+            },
+            {
+              id: 'problems',
+              label: t('insight.problems'),
+              content: (
+                <Panel title={t('insight.problems')} subtitle={t('insight.problems.hint')} flush>
+                  <ProblemList limit={10} />
+                </Panel>
+              ),
+            },
+            {
+              id: 'tiers',
+              label: t('apps.tiers'),
+              count: app.tiers.length,
+              content: (
+                <Panel
+                  title={t('apps.tiers')}
+                  subtitle={t('apps.tiers.hint')}
+                  actions={
+                    <Link className="button" to={{ pathname: '/tiers', search: withParam(search, 'app', app.name) }}>
+                      {t('apps.tiers.nodes')}
+                    </Link>
+                  }
+                  flush
+                >
+                  <TierTable rows={app.tiers} search={search} />
+                </Panel>
+              ),
+            },
+          ]}
+        />
       </RequestInsight>
-
-      <Panel
-        title={t('apps.tiers')}
-        subtitle={t('apps.tiers.hint')}
-        actions={
-          <Link className="button" to={{ pathname: '/tiers', search: withParam(search, 'app', app.name) }}>
-            {t('apps.tiers.nodes')}
-          </Link>
-        }
-        flush
-      >
-        <TierTable rows={app.tiers} search={search} />
-      </Panel>
     </>
   )
 }

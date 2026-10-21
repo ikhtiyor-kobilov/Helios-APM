@@ -225,52 +225,9 @@
 }
 
 /* --- a classic APM's application dashboard ------------------------------------
-   Tabs over the map (the dashboard, its business transactions, its errors,
+   Tabs over the map (ui/Sections.css; the dashboard, its business transactions, its errors,
    its snapshots), the health counts at the top of the side panel, and the
    load / response / errors strip under the map. */
-
-.map-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  padding: 3px;
-  align-self: flex-start;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--bg-panel) 80%, transparent);
-  box-shadow: 0 0 0 1px var(--line);
-}
-
-.map-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 6px 14px;
-  border-radius: 9px;
-  color: var(--fg-muted);
-  font-size: var(--text-sm);
-  font-weight: 560;
-  text-decoration: none;
-  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
-}
-
-.map-tab:hover {
-  color: var(--fg);
-  background: var(--bg-hover);
-  text-decoration: none;
-}
-
-.map-tab.is-active {
-  color: var(--on-accent);
-  background: var(--accent-gradient);
-  box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--solar-500) 80%, transparent);
-}
-
-.map-tab-count {
-  padding: 0 6px;
-  border-radius: 999px;
-  font-size: 10.5px;
-  background: color-mix(in srgb, currentColor 16%, transparent);
-}
 
 .map-tab-panel {
   overflow: hidden;

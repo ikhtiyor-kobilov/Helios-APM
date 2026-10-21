@@ -2021,7 +2021,6 @@ export const uz: Catalog = {
   'nav.databases': 'Ma’lumotlar bazalari',
   'dbs.title': 'Ma’lumotlar bazalari va backend’lar',
   'dbs.vsBefore': 'oldingi oyna bilan solishtirilgan',
-  'dbs.allBackends': 'Barcha backend’lar ↓',
   'dbs.loading': 'So‘rovlar o‘qilmoqda',
   'dbs.none': 'Bu oynada ma’lumotlar bazasiga chaqiruv yo‘q',
   'dbs.none.hint': 'Ma’lumotlar bazasi client span’lari db.system va db.statement olib keladi; drayverni instrument qiling, ular shu yerda paydo bo‘ladi.',
@@ -2232,4 +2231,7 @@ export const uz: Catalog = {
   'slo.summary.none': 'bu oynada so‘rov yo‘q',
   'slo.summary.exhausted': 'byudjet tugagan: {spent}% sarflangan, yonish tezligi {rate}x',
   'slo.summary.left': 'byudjetning {left}% qoldi, yonish tezligi {rate}x',
+  'section.trends': 'Trendlar',
+  'section.dependencies': 'Chaqiruvchilar va bog‘liqliklar',
+  'section.rules': 'Chegaralar va maqsadlar',
 }

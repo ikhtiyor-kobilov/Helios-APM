@@ -12,6 +12,7 @@ import { EmptyState, ErrorState, PageHeader, Panel, Spinner, Stat, StatusDot } f
 import { formatCount, formatPercent, formatRelative } from '../lib/format'
 import type { Health } from '../lib/health'
 import '../transactions/transactions.css'
+import { Sections } from '../ui/Sections'
 import './routes.css'
 
 /*
@@ -106,21 +107,39 @@ export function Infrastructure() {
             />
           </div>
 
-          <Panel title={t('infra.hosts')} subtitle={t('infra.hosts.subtitle')} flush>
-            {hosts.length === 0 ? (
-              <EmptyState title={t('infra.hosts.none')} hint={t('infra.hosts.none.hint')} />
-            ) : (
-              <HostTable rows={hosts} search={search} />
-            )}
-          </Panel>
-
-          <Panel title={t('infra.containers')} subtitle={t('infra.containers.subtitle')} flush>
-            {containers.length === 0 ? (
-              <EmptyState title={t('infra.containers.none')} hint={t('infra.containers.none.hint')} />
-            ) : (
-              <ContainerTable rows={containers} search={search} />
-            )}
-          </Panel>
+          <Sections
+            label={t('infra.title')}
+            sections={[
+              {
+                id: 'hosts',
+                label: t('infra.hosts'),
+                count: hosts.length,
+                content: (
+                  <Panel title={t('infra.hosts')} subtitle={t('infra.hosts.subtitle')} flush>
+                    {hosts.length === 0 ? (
+                      <EmptyState title={t('infra.hosts.none')} hint={t('infra.hosts.none.hint')} />
+                    ) : (
+                      <HostTable rows={hosts} search={search} />
+                    )}
+                  </Panel>
+                ),
+              },
+              {
+                id: 'containers',
+                label: t('infra.containers'),
+                count: containers.length,
+                content: (
+                  <Panel title={t('infra.containers')} subtitle={t('infra.containers.subtitle')} flush>
+                    {containers.length === 0 ? (
+                      <EmptyState title={t('infra.containers.none')} hint={t('infra.containers.none.hint')} />
+                    ) : (
+                      <ContainerTable rows={containers} search={search} />
+                    )}
+                  </Panel>
+                ),
+              },
+            ]}
+          />
         </>
       )}
     </>

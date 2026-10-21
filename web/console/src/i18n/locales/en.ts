@@ -2029,7 +2029,6 @@ export const en: Catalog = {
   'nav.databases': 'Databases',
   'dbs.title': 'Databases & backends',
   'dbs.vsBefore': 'compared with the window before',
-  'dbs.allBackends': 'Every backend ↓',
   'dbs.loading': 'Reading the statements',
   'dbs.none': 'No database calls in this window',
   'dbs.none.hint': 'Database client spans carry db.system and db.statement; instrument the driver and they arrive here.',
@@ -2243,4 +2242,7 @@ export const en: Catalog = {
   'slo.summary.none': 'no requests in the window',
   'slo.summary.exhausted': 'budget exhausted: {spent}% of it spent, burning at {rate}x',
   'slo.summary.left': '{left}% of the budget left, burning at {rate}x',
+  'section.trends': 'Trends',
+  'section.dependencies': 'Callers & dependencies',
+  'section.rules': 'Thresholds & objectives',
 }

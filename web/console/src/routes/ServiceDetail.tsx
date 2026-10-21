@@ -15,6 +15,7 @@ import { ErrorClasses } from '../analysis/ErrorClasses'
 import { Instances } from '../analysis/Instances'
 import { Releases } from '../analysis/Releases'
 import { BusinessPanel } from '../analysis/BusinessImpact'
+import { Sections } from '../ui/Sections'
 import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
 import {
@@ -32,8 +33,9 @@ import { healthOf } from '../lib/health'
 import './routes.css'
 
 /*
- * One service, in the order the questions are asked: is it healthy, what is it
- * doing, which of its endpoints is doing it, and who is on either side of it.
+ * One service: its numbers on every tab, and one tab per question after them —
+ * why is it unhealthy, how slow, what fails, for whom, on which instance and
+ * build, through which endpoints, and who is on either side of it.
  */
 
 export function ServiceDetail() {
@@ -144,71 +146,73 @@ export function ServiceDetail() {
             />
           </div>
 
-          {/* Why comes before what: during an incident the rollup above says
-              something is wrong, and this says what to look at next. */}
-          <RootCausePanel service={name} />
-
-          <REDCharts service={name} subject={name} />
-
-          {/* The distribution sits under the percentiles on purpose: p99 says
-              that something is slow, and the heatmap under it is where the
-              reader finds out which spans and what they have in common. */}
-          <LatencyPanel service={name} />
-
-          {/* Under the error rate, because the chart above says how much is
-              failing and this says what the failure is — which is the next
-              question every time, and the one that used to need the trace
-              list and a guess at a filter. */}
-          <ErrorClasses service={name} refreshMs={refresh.ms} />
-
-          {/* Who that touched and what it was worth — only when the spans say
-              who and how much. */}
-          <BusinessPanel service={name} refreshMs={refresh.ms} />
-
-          {/* And who was serving it. Every number above this is the pool's,
-              which is exactly what hides one bad pod among nineteen good
-              ones. */}
-          <Instances service={name} refreshMs={refresh.ms} />
-
-          {/* And which build. A deploy moves traffic between two versions over
-              minutes, so every chart above is a blend of both; this separates
-              them and says, per operation, whether the new one is worse. */}
-          <Releases key={name} service={name} refreshMs={refresh.ms} />
-
-          <Panel title={t('service.operations')} subtitle={t('service.operations.hint')} flush>
-            {operations.length === 0 ? (
-              <EmptyState title={t('service.operations.empty')} />
-            ) : (
-              <DataTable
-                caption={t('service.operations.caption', { name })}
-                columns={operationColumns(t)}
-                rows={operations}
-                rowKey={(row) => `${row.kind}:${row.name}`}
-                initialSort={{ key: 'calls', direction: 'desc' }}
-              />
-            )}
-          </Panel>
-
-          <div className="chart-grid-2">
-            <Panel title={t('service.callers')} subtitle={t('service.callers.hint')} flush>
-              <DependencyTable
-                rows={upstreams}
-                search={search}
-                empty={t('service.callers.empty')}
-              />
-            </Panel>
-            <Panel
-              title={t('service.dependencies')}
-              subtitle={t('service.dependencies.hint')}
-              flush
-            >
-              <DependencyTable
-                rows={downstreams}
-                search={search}
-                empty={t('service.dependencies.empty')}
-              />
-            </Panel>
-          </div>
+          {/* Only the summary above stays on every tab; each question below
+              it is a tab of its own, so none of them waits under the fold. */}
+          <Sections
+            label={name}
+            sections={[
+              {
+                id: 'dashboard',
+                label: t('map.tab.dashboard'),
+                content: (
+                  <>
+                    {/* Why comes before what: during an incident the rollup
+                        above says something is wrong, and this says what to
+                        look at next. */}
+                    <RootCausePanel service={name} />
+                    <REDCharts service={name} subject={name} />
+                  </>
+                ),
+              },
+              // p99 says that something is slow; the heatmap is where the
+              // reader finds out which spans and what they have in common.
+              { id: 'latency', label: t('latency.title'), content: <LatencyPanel service={name} /> },
+              // What the failure is — the question after "how much is failing".
+              { id: 'errors', label: t('nav.errors'), content: <ErrorClasses service={name} refreshMs={refresh.ms} /> },
+              // Who that touched and what it was worth.
+              { id: 'business', label: t('business.title'), content: <BusinessPanel service={name} refreshMs={refresh.ms} /> },
+              // Every number elsewhere is the pool's, which hides one bad pod
+              // among nineteen good ones.
+              { id: 'instances', label: t('instances.title'), content: <Instances service={name} refreshMs={refresh.ms} /> },
+              // A deploy blends two versions for minutes; this separates them.
+              { id: 'releases', label: t('releases.title'), content: <Releases key={name} service={name} refreshMs={refresh.ms} /> },
+              {
+                id: 'operations',
+                label: t('service.operations'),
+                count: operations.length,
+                content: (
+                  <Panel title={t('service.operations')} subtitle={t('service.operations.hint')} flush>
+                    {operations.length === 0 ? (
+                      <EmptyState title={t('service.operations.empty')} />
+                    ) : (
+                      <DataTable
+                        caption={t('service.operations.caption', { name })}
+                        columns={operationColumns(t)}
+                        rows={operations}
+                        rowKey={(row) => `${row.kind}:${row.name}`}
+                        initialSort={{ key: 'calls', direction: 'desc' }}
+                      />
+                    )}
+                  </Panel>
+                ),
+              },
+              {
+                id: 'dependencies',
+                label: t('section.dependencies'),
+                count: upstreams.length + downstreams.length,
+                content: (
+                  <div className="chart-grid-2">
+                    <Panel title={t('service.callers')} subtitle={t('service.callers.hint')} flush>
+                      <DependencyTable rows={upstreams} search={search} empty={t('service.callers.empty')} />
+                    </Panel>
+                    <Panel title={t('service.dependencies')} subtitle={t('service.dependencies.hint')} flush>
+                      <DependencyTable rows={downstreams} search={search} empty={t('service.dependencies.empty')} />
+                    </Panel>
+                  </div>
+                ),
+              },
+            ]}
+          />
         </>
       )}
     </>

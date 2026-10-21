@@ -32,9 +32,9 @@ const statement = (text: string, extra: Record<string, unknown>) => ({
   ...extra,
 })
 
-function show() {
+function show(path = '/databases?range=1h') {
   return render(
-    <MemoryRouter initialEntries={['/databases?range=1h']}>
+    <MemoryRouter initialEntries={[path]}>
       <I18nProvider initial="en">
         <QueryProvider>
           <Databases />
@@ -59,16 +59,18 @@ describe('the databases page', () => {
       ],
     })
     const user = userEvent.setup()
-    show()
+    show('/databases?range=1h&tab=statements')
 
     await waitFor(() => expect(screen.getByText('SELECT * FROM items WHERE order_id = ?')).toBeInTheDocument())
     // Forty per request is flagged as a loop.
     expect(screen.getByTitle(/N\+1/)).toHaveTextContent('40.0×')
-    // The pool is full, and the database table says so.
+    // The pool is full, and the database table on the dashboard says so.
+    await user.click(screen.getByRole('tab', { name: /Dashboard/ }))
     const dbs = screen.getByRole('table', { name: 'Databases' })
     expect(within(dbs).getByText('90%')).toHaveClass('cell-bad')
     expect(within(dbs).getByRole('link', { name: 'orders-db' })).toHaveAttribute('href', expect.stringContaining('backend=orders-db'))
 
+    await user.click(screen.getByRole('tab', { name: /Statements/ }))
     await user.click(screen.getByRole('button', { name: /more calls per request/ }))
     expect(screen.queryByText('INSERT INTO audit VALUES (?)')).not.toBeInTheDocument()
   })
@@ -87,7 +89,7 @@ describe('the databases page', () => {
         statement('SELECT 1', {}),
       ],
     })
-    show()
+    show('/databases?range=1h&tab=statements')
     const table = await screen.findByRole('table', { name: 'Statements' })
     expect(within(table).getAllByRole('columnheader', { name: /Slow calls/ })).toHaveLength(1)
     expect(within(table).getAllByText('120 slow').length).toBeGreaterThan(0)

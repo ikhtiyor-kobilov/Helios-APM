@@ -1,4 +1,5 @@
 import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router'
 
@@ -42,7 +43,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 function show() {
   return render(
-    <MemoryRouter initialEntries={['/performance?range=1h&app=shop']}>
+    <MemoryRouter initialEntries={['/performance?range=1h&app=shop&tab=anomalies']}>
       <I18nProvider initial="en">
         <AuthProvider>
           <QueryProvider>
@@ -66,7 +67,8 @@ describe('the performance page', () => {
     await waitFor(() => expect(screen.getByText('p95 3× its band')).toBeInTheDocument())
     expect(calls.some((url) => url.includes('/anomalies') && url.includes('app=shop'))).toBe(true)
     expect(calls.some((url) => url.includes('/predictions') && url.includes('app=shop'))).toBe(true)
-    expect(screen.getByText('No objective covers these services')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: /Error budget/ }))
+    expect(await screen.findByText('No objective covers these services')).toBeInTheDocument()
   })
 
   it('says no deviation when the detectors found none, and why a young series is not judged', async () => {

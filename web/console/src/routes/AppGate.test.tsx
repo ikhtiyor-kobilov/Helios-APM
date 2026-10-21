@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 
-import { AppPathSync, Home, MapGate } from './AppGate'
+import { AppPathSync, Home, ListGate, MapGate } from './AppGate'
 import { I18nProvider } from '../i18n/I18nProvider'
 import { QueryProvider } from '../state/query'
 
@@ -18,7 +18,14 @@ function mount(entry: string) {
         <QueryProvider>
           <Routes>
             <Route path="/" element={<Home />} />
-            <Route path="/applications" element={<Where />} />
+            <Route
+              path="/applications"
+              element={
+                <ListGate>
+                  <Where />
+                </ListGate>
+              }
+            />
             <Route
               path="/applications/:name"
               element={
@@ -66,6 +73,11 @@ describe('the application decides where the console opens', () => {
 
   it('sends an old link to the estate-wide map to the applications', async () => {
     mount('/map?range=1h')
+    expect((await screen.findByTestId('where')).textContent).toBe('/applications?range=1h')
+  })
+
+  it('leaves the application behind on the list of them', async () => {
+    mount('/applications?app=shop&range=1h')
     expect((await screen.findByTestId('where')).textContent).toBe('/applications?range=1h')
   })
 

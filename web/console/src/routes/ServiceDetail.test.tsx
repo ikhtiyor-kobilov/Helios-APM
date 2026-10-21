@@ -1,4 +1,5 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -175,11 +176,13 @@ describe('the service page', () => {
     expect(within(table).getAllByText('no data').length).toBeGreaterThan(0)
   })
 
-  it('lists the operations and the services on either side', async () => {
+  it('lists the operations and the services on either side, each on its own tab', async () => {
     stubApi()
     renderService()
 
+    await userEvent.click(await screen.findByRole('tab', { name: /Operations/ }))
     await waitFor(() => expect(screen.getByText('POST /checkout')).toBeInTheDocument())
+    await userEvent.click(screen.getByRole('tab', { name: /Callers & dependencies/ }))
     expect(screen.getByRole('link', { name: 'edge-gateway' })).toHaveAttribute(
       'href',
       expect.stringContaining('/services/edge-gateway'),

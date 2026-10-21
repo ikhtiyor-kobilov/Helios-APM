@@ -29,6 +29,7 @@ import { useI18n } from '../i18n/I18nProvider'
 import { EmptyState, ErrorState, HealthBadge, Spinner } from '../ui/primitives'
 import { formatCount, formatDurationNs, formatPercent } from '../lib/format'
 import { edgeHealthOf, healthOf, HEALTH_VAR } from '../lib/health'
+import '../ui/Sections.css'
 import './map.css'
 
 /*
@@ -240,20 +241,20 @@ export function ServiceMap() {
         </div>
       </header>
 
-      <nav className="map-tabs" aria-label={t('map.tabs')}>
+      <nav className="section-tabs" aria-label={t('map.tabs')}>
         {(['dashboard', 'transactions', 'errors'] as const).map((key) => (
           <button
             key={key}
             type="button"
-            className={tab === key ? 'map-tab is-active' : 'map-tab'}
+            className={tab === key ? 'section-tab is-active' : 'section-tab'}
             aria-current={tab === key ? 'page' : undefined}
             onClick={() => setParam('tab', key === 'dashboard' ? '' : key)}
           >
             {t(`map.tab.${key}`)}
-            {key === 'transactions' && scopedTxs.length > 0 && <span className="map-tab-count num">{scopedTxs.length}</span>}
+            {key === 'transactions' && scopedTxs.length > 0 && <span className="section-tab-count num">{scopedTxs.length}</span>}
           </button>
         ))}
-        <Link className="map-tab" to={{ pathname: '/traces', search: selected && isService ? withParam(search, 'service', selected) : search }}>
+        <Link className="section-tab" to={{ pathname: '/traces', search: selected && isService ? withParam(search, 'service', selected) : search }}>
           {t('map.tab.snapshots')}
         </Link>
       </nav>
