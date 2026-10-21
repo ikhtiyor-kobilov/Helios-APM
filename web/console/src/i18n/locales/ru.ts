@@ -519,6 +519,8 @@ export const ru: Catalog = {
   'errors.occurrences': '{count}×',
   'errors.lastSeen': 'последняя {when}',
   'errors.openTrace': 'Открыть трассу',
+  'errors.location': 'Где в коде брошено исключение',
+  'errors.stack': 'Стек вызовов',
 
   /* --- бэкенды --- */
   'nav.report': 'Недельный отчёт',

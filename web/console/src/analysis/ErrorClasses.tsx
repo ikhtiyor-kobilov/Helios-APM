@@ -7,6 +7,7 @@ import { useWindowResolver } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
 import { EmptyState, Panel, Spinner } from '../ui/primitives'
 import { formatCount, formatRelative } from '../lib/format'
+import { ErrorLocation } from './ErrorLocation'
 
 /*
  * What is failing, as opposed to how much is failing.
@@ -83,6 +84,7 @@ function ErrorRow({ failure }: { failure: ErrorClass }) {
           {failure.message}
         </span>
       )}
+      <ErrorLocation failure={failure} />
       <span className="error-class-meta">
         <span>{failure.operation}</span>
         <span>{t('errors.lastSeen', { when: formatRelative(failure.last_seen) })}</span>

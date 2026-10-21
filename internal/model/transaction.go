@@ -432,6 +432,13 @@ type ErrorClass struct {
 	// click from the thing itself rather than from a search that might not
 	// find it.
 	SampleTrace TraceID `json:"sample_trace"`
+	// Location is where in the application's own code it was thrown —
+	// `OrderService.java:142 · place` — read from the most recent stack, or
+	// from the span's code attributes when it carried no stack. Empty when
+	// the telemetry said neither.
+	Location string `json:"location,omitempty"`
+	// Stack is the most recent occurrence's stack trace, as it was recorded.
+	Stack string `json:"stack,omitempty"`
 }
 
 // ErrorFilter selects the failures a window contains.

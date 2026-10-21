@@ -289,3 +289,36 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Where a failure was thrown, and its stack one click away. */
+.error-location {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.error-location-line {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--text-xs);
+  color: var(--error);
+  word-break: break-all;
+}
+
+.error-location-stack summary {
+  cursor: pointer;
+  font-size: var(--text-xs);
+  color: var(--fg-muted);
+}
+
+.error-location-stack pre {
+  max-height: 20rem;
+  overflow: auto;
+  margin: var(--sp-2) 0;
+  padding: var(--sp-2);
+  font-size: 11px;
+  background: var(--bg-base);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  white-space: pre;
+}
