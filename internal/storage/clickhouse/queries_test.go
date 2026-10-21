@@ -484,6 +484,7 @@ func TestBuildEdgeGradesQuery_GradesEachCallAgainstTheEdgesWeek(t *testing.T) {
 		"FROM helios.service_edges_raw",
 		"quantilesTDigestMerge(0.5, 0.9, 0.95, 0.99)(duration_quantiles)[1]",
 		"ifNotFinite",
+		"WITH ifNull((",
 		"countIf(is_error)",
 		"countIf(NOT is_error AND baseline > 0 AND duration_ns > 10 * baseline)",
 	} {
