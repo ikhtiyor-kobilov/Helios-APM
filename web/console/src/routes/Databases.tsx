@@ -415,26 +415,6 @@ function StatementTable({ rows, search }: { rows: DatabaseStatement[]; search: s
         ),
     },
     {
-      key: 'graded',
-      header: t('dbs.column.graded'),
-      numeric: true,
-      align: 'right',
-      // Worst first: one stalled call outranks any number of merely slow ones.
-      compare: (a, b) => a.stalled - b.stalled || a.very_slow - b.very_slow || a.slow - b.slow,
-      render: (row) =>
-        row.slow + row.very_slow + row.stalled === 0 ? (
-          <span className="cell-sub">—</span>
-        ) : (
-          <span className="db-grades">
-            {GRADED.filter((grade) => row[grade] > 0).map((grade) => (
-              <span key={grade} className="db-grade" style={{ color: GRADE_VAR[grade] }} title={t(`insight.category.${grade}`)}>
-                {formatCount(row[grade])} {t(`insight.category.${grade}`).toLowerCase()}
-              </span>
-            ))}
-          </span>
-        ),
-    },
-    {
       key: 'errors',
       header: t('txs.column.errors'),
       numeric: true,

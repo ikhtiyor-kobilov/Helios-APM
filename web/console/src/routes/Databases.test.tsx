@@ -89,6 +89,7 @@ describe('the databases page', () => {
     })
     show()
     const table = await screen.findByRole('table', { name: 'Statements' })
+    expect(within(table).getAllByRole('columnheader', { name: /Slow calls/ })).toHaveLength(1)
     expect(within(table).getAllByText('120 slow').length).toBeGreaterThan(0)
     expect(within(table).getAllByText('8 very slow').length).toBeGreaterThan(0)
     expect(within(table).getAllByText('1 stalled').length).toBeGreaterThan(0)
