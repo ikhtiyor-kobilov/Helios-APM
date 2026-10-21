@@ -35,6 +35,16 @@ func statementScope(f model.StatementFilter, window model.TimeRange) *predicates
 	return p
 }
 
+// statementGrades sorts each call into the grades a transaction's calls are
+// sorted into, against the statement's own baseline median: a fixed
+// millisecond line cannot be right for both a primary-key lookup and a
+// monthly report. A failed call is a failure and nothing else, and a
+// statement with no baseline is not graded — the LEFT JOIN's p50 is then 0.
+var statementGrades = fmt.Sprintf(`countIf(NOT w.is_error AND b.p50 > 0 AND w.duration_ns > %[1]d * b.p50 AND w.duration_ns <= %[2]d * b.p50) AS slow,
+	countIf(NOT w.is_error AND b.p50 > 0 AND w.duration_ns > %[2]d * b.p50 AND w.duration_ns <= %[3]d * b.p50) AS very_slow,
+	countIf(NOT w.is_error AND b.p50 > 0 AND w.duration_ns > %[3]d * b.p50) AS stalled`,
+	model.SlowMultiple, model.VerySlowMultiple, model.StalledMultiple)
+
 func buildStatementShiftsQuery(db string, f model.StatementFilter) (string, []any) {
 	base := statementScope(f, f.Baseline)
 	window := statementScope(f, f.Range)
@@ -53,7 +63,8 @@ func buildStatementShiftsQuery(db string, f model.StatementFilter) (string, []an
 		count()                          AS calls,
 		countIf(status_code = 'error')   AS errors,
 		uniqExact(trace_id)              AS traces,
-		toUInt64(quantile(0.95)(duration_ns)) AS p95
+		toUInt64(quantile(0.95)(duration_ns)) AS p95,
+		toUInt64(quantile(0.5)(duration_ns)) AS p50
 	FROM %[2]s.spans%[3]s
 	GROUP BY service, dependency, statement
 )
@@ -72,7 +83,8 @@ SELECT
 	any(b.p95)                              AS baseline_p95,
 	min(w.timestamp)                        AS first_at,
 	minIf(w.timestamp, b.calls > 0 AND w.duration_ns >= ? * b.p95) AS first_slow_at,
-	lower(hex(argMax(w.trace_id, w.duration_ns))) AS sample_trace
+	lower(hex(argMax(w.trace_id, w.duration_ns))) AS sample_trace,
+	%[6]s
 FROM (
 	SELECT
 		%[1]s,
@@ -87,7 +99,7 @@ LEFT JOIN base AS b
 	ON w.service = b.service AND w.dependency = b.dependency AND w.statement = b.statement
 GROUP BY w.service, w.dependency, w.statement
 ORDER BY sum(w.duration_ns) DESC
-LIMIT %[5]d`, statementKeys, db, base.where(), window.where(), limit)
+LIMIT %[5]d`, statementKeys, db, base.where(), window.where(), limit, statementGrades)
 
 	args := make([]any, 0, len(base.args)+len(window.args)+1)
 	args = append(args, base.args...)
@@ -116,7 +128,8 @@ func (q *Queries) StatementShifts(ctx context.Context, f model.StatementFilter) 
 		if err := rows.Scan(&s.Service, &s.Dependency, &s.DBSystem, &s.Statement,
 			&s.Calls, &s.Errors, &s.Traces, &s.P95NS,
 			&s.BaselineCalls, &s.BaselineErrors, &s.BaselineTraces, &s.BaselineP95NS,
-			&s.FirstAt, &s.FirstSlowAt, &s.SampleTrace); err != nil {
+			&s.FirstAt, &s.FirstSlowAt, &s.SampleTrace,
+			&s.Slow, &s.VerySlow, &s.Stalled); err != nil {
 			return nil, fmt.Errorf("scan statement shift: %w", err)
 		}
 		s.FirstAt = s.FirstAt.UTC()

@@ -468,6 +468,11 @@ export interface DatabaseStatement {
   first_at: string
   first_slow_at?: string
   sample_trace?: string
+  /** Calls graded 3×, 5× and 10× the statement's own baseline median,
+   *  failures excluded; all zero without a baseline. */
+  slow: number
+  very_slow: number
+  stalled: number
   calls_per_request: number
   error_rate: number
   verdicts?: StatementVerdict[]

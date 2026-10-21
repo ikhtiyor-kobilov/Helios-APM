@@ -2059,6 +2059,7 @@ export const en: Catalog = {
   'dbs.column.statement': 'Statement',
   'dbs.column.perRequest': 'Per request',
   'dbs.column.calls': 'Calls',
+  'dbs.column.graded': 'Slow calls',
   'dbs.column.trace': 'Trace',
   'dbs.slowest': 'slowest',
   'dbs.before': '{value} in the window before',

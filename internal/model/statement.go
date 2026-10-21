@@ -53,6 +53,13 @@ type StatementShift struct {
 	FirstAt     time.Time `json:"first_at"`
 	FirstSlowAt time.Time `json:"first_slow_at,omitempty"`
 	SampleTrace string    `json:"sample_trace,omitempty"`
+
+	// Slow, VerySlow and Stalled count the window's calls by the transaction
+	// grades — 3×, 5× and 10× the statement's own baseline median — failures
+	// excluded. All zero when there was no baseline to grade against.
+	Slow     uint64 `json:"slow"`
+	VerySlow uint64 `json:"very_slow"`
+	Stalled  uint64 `json:"stalled"`
 }
 
 // StatementVerdict is what changed about a statement, when anything did.

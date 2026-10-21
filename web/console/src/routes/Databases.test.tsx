@@ -28,6 +28,7 @@ const statement = (text: string, extra: Record<string, unknown>) => ({
   service: 'checkout', dependency: 'orders-db', statement: text, calls: 4000, errors: 0, traces: 100,
   p95_ns: 3e6, baseline_calls: 200, baseline_errors: 0, baseline_traces: 100, baseline_p95_ns: 3e6,
   first_at: '2026-10-11T10:00:00Z', calls_per_request: 40, error_rate: 0, sample_trace: 'abc',
+  slow: 0, very_slow: 0, stalled: 0,
   ...extra,
 })
 
@@ -76,5 +77,23 @@ describe('the databases page', () => {
     stub({ range: { from: '', to: '' }, baseline: { from: '', to: '' }, databases: [], statements: [] })
     show()
     await waitFor(() => expect(screen.getByText('No database calls in this window')).toBeInTheDocument())
+  })
+
+  it('grades each statement’s calls and copies its text for the DBA', async () => {
+    stub({
+      range: { from: '', to: '' }, baseline: { from: '', to: '' }, databases: [],
+      statements: [
+        statement('SELECT * FROM stock WHERE sku = ?', { slow: 120, very_slow: 8, stalled: 1 }),
+        statement('SELECT 1', {}),
+      ],
+    })
+    show()
+    const table = await screen.findByRole('table', { name: 'Statements' })
+    expect(within(table).getAllByText('120 slow').length).toBeGreaterThan(0)
+    expect(within(table).getAllByText('8 very slow').length).toBeGreaterThan(0)
+    expect(within(table).getAllByText('1 stalled').length).toBeGreaterThan(0)
+    // One per statement; the ungraded one says so with a dash, not zeros.
+    expect(within(table).getAllByRole('button', { name: 'Copy' }).length).toBeGreaterThanOrEqual(2)
+    expect(within(table).queryByText('0 slow')).not.toBeInTheDocument()
   })
 })

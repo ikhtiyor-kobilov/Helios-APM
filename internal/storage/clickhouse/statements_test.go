@@ -53,3 +53,27 @@ func TestResourcesNeedBothCountsForAUtilisation(t *testing.T) {
 		t.Errorf("pool utilisation = %v from a count with no limit, want 0", u)
 	}
 }
+
+// A statement is graded the way a transaction is: each call against the
+// statement's own baseline median, failures counted only as failures, and no
+// grade at all without a baseline to grade against.
+func TestStatementShiftsQueryGradesEachCallAgainstItsOwnMedian(t *testing.T) {
+	f := model.StatementFilter{
+		Range:      window,
+		Baseline:   model.TimeRange{From: window.From.Add(-time.Hour), To: window.From},
+		SlowFactor: 3,
+	}
+	sql, args := buildStatementShiftsQuery("helios", f)
+	assertBindable(t, sql, args)
+	for _, want := range []string{
+		"toUInt64(quantile(0.5)(duration_ns)) AS p50",
+		"NOT w.is_error AND b.p50 > 0",
+		"w.duration_ns > 3 * b.p50 AND w.duration_ns <= 5 * b.p50) AS slow",
+		"w.duration_ns > 5 * b.p50 AND w.duration_ns <= 10 * b.p50) AS very_slow",
+		"w.duration_ns > 10 * b.p50) AS stalled",
+	} {
+		if !strings.Contains(sql, want) {
+			t.Errorf("missing %q:\n%s", want, sql)
+		}
+	}
+}
