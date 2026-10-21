@@ -1,3 +1,5 @@
+import type { TransactionHealth } from './services'
+
 /* --- wire types ----------------------------------------------------------- */
 
 export interface Quantiles {
@@ -180,6 +182,9 @@ export interface REDSeries {
   range: TimeRangeJSON
   step_seconds: number
   points: REDPoint[]
+  /** One edge's calls graded against its own median over the week before;
+   *  only an edge's series with a named caller carries it. */
+  grades?: TransactionHealth
 }
 
 export interface Health {

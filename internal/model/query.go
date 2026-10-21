@@ -408,6 +408,10 @@ type REDSeries struct {
 	Range       TimeRange  `json:"range"`
 	StepSeconds int        `json:"step_seconds"`
 	Points      []REDPoint `json:"points"`
+	// Grades sorts one edge's calls the way a transaction's are sorted, so a
+	// picked line on the map says how many of its calls were slow, very
+	// slow or stalled. Only an edge's series carries it.
+	Grades *TransactionHealth `json:"grades,omitempty"`
 }
 
 // ErrNotFound means a query found nothing for the identifier it was given.

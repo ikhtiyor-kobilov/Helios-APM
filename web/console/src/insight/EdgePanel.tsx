@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 
 import { getEdgeRED } from '../lib/api'
-import type { REDSeries, TopologyEdge } from '../lib/api'
+import type { REDSeries, TopologyEdge, TransactionHealth } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
@@ -9,6 +9,8 @@ import { fillBuckets } from '../charts/buckets'
 import { TimeSeriesChart } from '../charts/TimeSeriesChart'
 import { EmptyState, ErrorState, Spinner } from '../ui/primitives'
 import { formatCount, formatDurationNs, formatPercent, formatRate } from '../lib/format'
+import { TxHealthBar } from '../transactions/TxHealthBar'
+import { TX_STATE_VAR } from '../map/txHealth'
 
 /*
  * One line of the map, picked: the calls one node made to another.
@@ -96,6 +98,7 @@ export function EdgeCharts({ client, server, connectionType }: { client?: string
   if (chart.timestamps.length === 0) return <EmptyState title={t('series.empty.title')} hint={t('series.empty.hint')} />
   return (
     <div className="edge-charts">
+      {series.data?.grades && <EdgeGrades grades={series.data.grades} />}
       <TimeSeriesChart
         label={t('map.edge.chart.load', names)}
         height={110}
@@ -120,6 +123,31 @@ export function EdgeCharts({ client, server, connectionType }: { client?: string
           { id: 'p50', label: 'p50', values: chart.p50, color: 'var(--solar-500)', weight: 'soft' },
         ]}
       />
+    </div>
+  )
+}
+
+const GRADED = ['slow', 'very_slow', 'stalled', 'failed'] as const
+
+/** The line's calls sorted the way a transaction's are — 3×, 5× and 10× this
+ *  line's own median over the week before — so "is the slowness on this hop"
+ *  is a count, not a reading of two percentiles. With no history there is
+ *  nothing to grade against, and every call reading "normal" would be a lie. */
+function EdgeGrades({ grades }: { grades: TransactionHealth }) {
+  const t = useT()
+  if (!grades.baseline_ns) return <p className="cell-sub edge-grades">{t('map.tx.health.none')}</p>
+  const calls = grades.normal + grades.slow + grades.very_slow + grades.stalled + grades.failed
+  return (
+    <div className="edge-grades">
+      <TxHealthBar tx={{ calls, health: grades }} />
+      <p className="edge-grades-counts">
+        {GRADED.filter((state) => grades[state] > 0).map((state) => (
+          <span key={state} style={{ color: TX_STATE_VAR[state] }}>
+            {formatCount(grades[state])} {t(`tx.state.${state}`)}
+          </span>
+        ))}
+        <span className="cell-sub">{t('map.tx.health.baseline', { duration: formatDurationNs(grades.baseline_ns) })}</span>
+      </p>
     </div>
   )
 }
