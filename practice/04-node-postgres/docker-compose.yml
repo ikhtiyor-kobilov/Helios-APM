@@ -3,10 +3,22 @@ services:
     build: .
     environment:
       DATABASE_URL: postgres://notes:notes@db:5432/notes
+      NODE_OPTIONS: --require @opentelemetry/auto-instrumentations-node/register
+      OTEL_SERVICE_NAME: notes
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment=practice,service.namespace=node-postgres04,service.version=1.0.0
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: otlp
+      OTEL_METRIC_EXPORT_INTERVAL: "15000"
+      OTEL_NODE_DISABLED_INSTRUMENTATIONS: fs,dns
     ports:
       - "127.0.0.1:8104:3000"
+    networks: [default, helios]
     depends_on:
       db: { condition: service_healthy }
+
 
   db:
     image: postgres:16-alpine
@@ -35,3 +47,8 @@ services:
 
 volumes:
   pgdata:
+
+networks:
+  helios:
+    external: true
+    name: helios_default

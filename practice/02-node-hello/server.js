@@ -1,4 +1,5 @@
 const express = require("express");
+const logger = require("pino")();
 
 const app = express();
 app.use(express.json());
@@ -30,8 +31,14 @@ app.get("/slow", async (req, res) => {
   res.json({ status: "sekin" });
 });
 
+
 app.get("/error", () => {
   throw new Error("ataylab qilingan xato");
 });
 
-app.listen(3000, () => console.log("node-hello :3000 da"));
+app.use((err, req, res, next) => {
+  logger.error({ err, path: req.path }, "so'rov yiqildi");
+  res.status(500).json({ error: "ichki xato" });
+});
+
+app.listen(3000, () => logger.info("node-hello :3000 da"));
