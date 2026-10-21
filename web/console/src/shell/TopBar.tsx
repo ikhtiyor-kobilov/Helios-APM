@@ -2,26 +2,18 @@ import { useEffect, useId } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
 import { useQueryState } from '../state/query'
-import { useAuth } from '../auth/AuthProvider'
 import { getApplications } from '../lib/api'
 import { UNASSIGNED_APP, appTarget, isStaleApp } from '../lib/app'
 import { useResource } from '../hooks/useResource'
 import { REFRESH_OPTIONS, isAbsolute, resolveRange } from '../lib/timeRange'
-import { formatClock } from '../lib/format'
 import { useI18n } from '../i18n/I18nProvider'
 import { Select } from '../ui/Select'
-import { SavedViews } from './SavedViews'
-import { AccountMenu } from './AccountMenu'
 import { TimeRangePicker } from './TimeRangePicker'
 
 /*
- * What is on the screen, and nothing else.
- *
- * This bar carried thirteen things and at 1440 the refresh button was already
- * wrapping onto a second line. The five that are not about the current view —
- * the language, the build, the email, the role and the way out — moved into
- * the account menu at the end of it. What is left answers one question: what
- * am I looking at, and are the numbers still arriving.
+ * What is on the screen: the window, the environment, the application and the
+ * refresh — the four things every number on the page depends on. Everything
+ * about the console rather than the page lives in the header (shell/Header).
  */
 
 export function TopBar() {
@@ -31,8 +23,7 @@ export function TopBar() {
      given both reads "Environment" and then "Environment combobox". */
   const labelID = useId()
   const navigate = useNavigate()
-  const { principal, logout } = useAuth()
-  const { env, app, refresh, setEnv, setApp, setRefreshId, environments, services, health, live, range } = useQueryState()
+  const { env, app, refresh, setEnv, setApp, setRefreshId, environments, services, range } = useQueryState()
   const { search } = useLocation()
 
   // The picker lists every application whatever is selected, so it asks
@@ -58,8 +49,6 @@ export function TopBar() {
       : []),
   ]
 
-  const version = health.data?.version
-  const reachable = health.error === null
   // A fixed window in the past does not move, so polling it is a request a
   // minute for an answer that cannot change; the interval is shown as off.
   const fixed = isAbsolute(range)
@@ -137,45 +126,6 @@ export function TopBar() {
         </div>
       </div>
 
-      <div className="topbar-right">
-        {/* A wall display is only trustworthy if it can say it has stopped
-            being live: one capsule holds the stream, the last load and the
-            API, so "are these numbers current" is answered in one glance. */}
-        <div
-          className={reachable ? 'topbar-status' : 'topbar-status is-down'}
-          title={
-            reachable
-              ? `${live.connected ? t('shell.live.title') : t('shell.live.off.title')}${version ? ` — ${version}` : ''}`
-              : t('shell.api.unreachable')
-          }
-        >
-          <span
-            className={!reachable ? 'live-dot live-down' : live.connected ? 'live-dot live-on' : 'live-dot live-off'}
-            role="img"
-            aria-label={
-              !reachable ? t('shell.api.unreachable') : live.connected ? t('shell.live.connected') : t('shell.live.disconnected')
-            }
-          />
-          <span className="topbar-status-word">
-            {!reachable ? t('shell.status.down') : fixed ? t('shell.status.fixed') : live.connected ? t('shell.status.live') : t('shell.status.polling')}
-          </span>
-          {services.updatedAt && (
-            <span className="topbar-updated num" title={t('shell.updated')}>
-              {formatClock(services.updatedAt)}
-            </span>
-          )}
-        </div>
-
-        <SavedViews />
-
-        <AccountMenu
-          principal={principal}
-          version={version}
-          onSignOut={() => {
-            void logout().then(() => navigate('/login', { replace: true }))
-          }}
-        />
-      </div>
     </header>
   )
 }

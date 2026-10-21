@@ -8,6 +8,7 @@ import { Tour } from './Tour'
 import { SkipLink } from './SkipLink'
 import { ThemeProvider } from './ThemeProvider'
 import { TopBar } from './TopBar'
+import { Header } from './Header'
 import { Breadcrumbs } from './Breadcrumbs'
 import { crumbs } from './crumbs'
 import { rememberRecent } from './recent'
@@ -50,6 +51,7 @@ export function AppShell() {
         {/* Shown once per browser, and never on the login screen: it is mounted
             inside the shell, which only renders for somebody already signed in. */}
         <Tour />
+        <Header />
         <Sidebar />
         {/* tabIndex -1 so the skip link has something to move the focus to: a
             <main> is not focusable on its own. */}
