@@ -34,7 +34,7 @@ import './routes.css'
 
 /*
  * One service: its numbers on every tab, and one tab per question after them —
- * why is it unhealthy, how slow, what fails, for whom, on which instance and
+ * how is it doing, why, how slow, what fails, for whom, on which instance and
  * build, through which endpoints, and who is on either side of it.
  */
 
@@ -154,16 +154,11 @@ export function ServiceDetail() {
               {
                 id: 'dashboard',
                 label: t('map.tab.dashboard'),
-                content: (
-                  <>
-                    {/* Why comes before what: during an incident the rollup
-                        above says something is wrong, and this says what to
-                        look at next. */}
-                    <RootCausePanel service={name} />
-                    <REDCharts service={name} subject={name} />
-                  </>
-                ),
+                content: <REDCharts service={name} subject={name} />,
               },
+              // Why, one tab from what: the rollup above says something is
+              // wrong, and this says what to look at next.
+              { id: 'why', label: t('rca.title'), content: <RootCausePanel service={name} /> },
               // p99 says that something is slow; the heatmap is where the
               // reader finds out which spans and what they have in common.
               { id: 'latency', label: t('latency.title'), content: <LatencyPanel service={name} /> },

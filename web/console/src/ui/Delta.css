@@ -1,0 +1,19 @@
+/* The change under a number: a second, smaller line, red when worse and green
+   when better. It lived in the old map's stylesheet and went with it, which
+   left every delta in the console unstyled and glued to its number. */
+
+.delta {
+  display: block;
+  margin-top: 1px;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-faint);
+}
+
+.delta[data-verdict='bad'] {
+  color: var(--error);
+}
+
+.delta[data-verdict='good'] {
+  color: var(--ok);
+}
