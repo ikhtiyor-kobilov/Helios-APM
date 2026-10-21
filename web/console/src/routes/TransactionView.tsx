@@ -22,18 +22,19 @@ import { ThresholdsEditor } from '../transactions/ThresholdsEditor'
 import { TxHealthBar } from '../transactions/TxHealthBar'
 import { TX_LEVEL_HEALTH, backendHref, levelOf, reasonParams } from '../transactions/status'
 import { txSegments } from '../map/txHealth'
+import { Sections } from '../ui/Sections'
 import '../transactions/transactions.css'
 import './routes.css'
 
 /*
- * One business transaction, top to bottom in the order it is investigated.
+ * One business transaction: the verdict and its numbers on top, and a tab per
+ * question under them, in the order it is investigated.
  *
- *   1. The verdict, and the rules and numbers that reached it.
- *   2. Load, errors and response time against what it normally costs.
- *   3. The scorecard over time: when the slow calls started.
- *   4. Its own flow map: which tiers it crossed and how often per call.
- *   5. Where the time goes, what failed, and the traces worth opening.
- *   6. What has been promised about it.
+ *   1. Dashboard: the scorecard over time, load and errors.
+ *   2. Response time against what it normally costs.
+ *   3. Its own flow map: which tiers it crossed, and where the time goes.
+ *   4. The traces worth opening, and what failed inside it.
+ *   5. Its thresholds, and what has been promised about it.
  *
  * Everything below the verdict is read from the same window, so a spike on a
  * chart, a red box on the flow and a row in the errors table are the same
@@ -114,7 +115,7 @@ export function TransactionView() {
       <>
         <PageHeader title={t('txs.title')} />
         <Panel>
-          <EmptyState title={t('txv.missing')} hint={<Link to={{ pathname: '/applications', search }}>{t('txv.back')}</Link>} />
+          <EmptyState title={t('txv.missing')} hint={<Link to={{ pathname: '/transactions', search }}>{t('txv.back')}</Link>} />
         </Panel>
       </>
     )
@@ -156,7 +157,7 @@ export function TransactionView() {
     try {
       await createTransactionRule({ service, pattern: name })
       toast.ok(t('txrules.added', { pattern: name }))
-      void navigate({ pathname: '/applications', search: serviceSearch })
+      void navigate({ pathname: '/transactions', search: serviceSearch })
     } catch (failure) {
       toast.error(failure instanceof ApiError ? failure.message : t('txrules.error'))
     }
@@ -183,7 +184,7 @@ export function TransactionView() {
         }
         actions={
           <>
-            <Link className="button" to={{ pathname: '/applications', search: serviceSearch }}>
+            <Link className="button" to={{ pathname: '/transactions', search: serviceSearch }}>
               {t('txv.all')}
             </Link>
             <Link className="button" to={{ pathname: '/map', search: mapSearch }}>
@@ -262,140 +263,180 @@ export function TransactionView() {
             />
           </div>
 
-          <Panel title={t('txv.score')} subtitle={t('txv.score.hint')} actions={<TxHealthBar tx={tx} />}>
-            <SeriesBody resource={series}>
-              <ScorecardChart points={series.data?.points ?? []} />
-            </SeriesBody>
-          </Panel>
-
-          <ThresholdsEditor
-            service={service}
-            name={name}
-            health={series.data?.health}
-            mayEdit={can('services:write')}
-            onChange={() => {
-              series.reload()
-              summary.reload()
-            }}
+          {/* AppDynamics' business transaction dashboard: the verdict and the
+              numbers above stay, and each question is a tab under them. */}
+          <Sections
+            label={name}
+            sections={[
+              {
+                id: 'dashboard',
+                label: t('map.tab.dashboard'),
+                content: (
+                  <>
+                    <Panel title={t('txv.score')} subtitle={t('txv.score.hint')} actions={<TxHealthBar tx={tx} />}>
+                      <SeriesBody resource={series}>
+                        <ScorecardChart points={series.data?.points ?? []} />
+                      </SeriesBody>
+                    </Panel>
+                    <div className="chart-grid-2">
+                      <Panel title={t('txv.load')} subtitle={t('txv.load.hint')}>
+                        <SeriesBody resource={series}>
+                          <TimeSeriesChart
+                            label={t('txv.load.label', { name })}
+                            timestamps={chart.timestamps}
+                            format={formatRate}
+                            series={[{ id: 'rate', label: t('txs.stat.load'), values: chart.rate, color: LOAD, kind: 'area' }]}
+                          />
+                        </SeriesBody>
+                      </Panel>
+                      <Panel title={t('txv.errors')} subtitle={t('txv.errors.hint')}>
+                        <SeriesBody resource={series}>
+                          <TimeSeriesChart
+                            label={t('txv.errors.label', { name })}
+                            timestamps={chart.timestamps}
+                            format={formatPercent}
+                            reference={{ value: 0.02, label: t('txv.errors.reference') }}
+                            series={[{ id: 'errors', label: t('txs.stat.errors'), values: chart.errorRate, color: ERRORS, kind: 'area' }]}
+                          />
+                        </SeriesBody>
+                      </Panel>
+                    </div>
+                  </>
+                ),
+              },
+              {
+                id: 'latency',
+                label: t('txv.latency'),
+                content: (
+                  <Panel title={t('txv.latency')} subtitle={t('txv.latency.hint')}>
+                    <SeriesBody resource={series}>
+                      <TimeSeriesChart
+                        label={t('txv.latency.label', { name })}
+                        height={200}
+                        timestamps={chart.timestamps}
+                        format={formatDurationNs}
+                        // The slow threshold, not an arbitrary SLA: three times what
+                        // this transaction normally costs, which is where the
+                        // scorecard above starts counting a call as slow.
+                        {...(thresholds?.slow_ns
+                          ? { reference: { value: thresholds.slow_ns, label: t('txv.latency.slow', { duration: formatDurationNs(thresholds.slow_ns) }) } }
+                          : {})}
+                        band={{ label: 'p50–p99', lower: chart.p50, upper: chart.p99, color: LATENCY }}
+                        series={[
+                          { id: 'p95', label: 'p95', values: chart.p95, color: LATENCY },
+                          { id: 'p50', label: 'p50', values: chart.p50, color: LATENCY, weight: 'soft' },
+                          { id: 'p99', label: 'p99', values: chart.p99, color: LATENCY, weight: 'soft' },
+                        ]}
+                      />
+                    </SeriesBody>
+                  </Panel>
+                ),
+              },
+              {
+                id: 'flow',
+                label: t('txs.flow.title'),
+                content: (
+                  <>
+                    <Panel
+                      title={t('txs.flow.title')}
+                      subtitle={detail.data ? t('map.txdetail.sampled', { count: formatCount(detail.data.sampled) }) : t('txs.flow.hint')}
+                    >
+                      {detail.loading && !detail.data ? (
+                        <Spinner label={t('map.txdetail.loading')} />
+                      ) : detail.error ? (
+                        <ErrorState error={detail.error} onRetry={detail.reload} />
+                      ) : !detail.data || detail.data.sampled === 0 ? (
+                        <EmptyState title={t('map.txdetail.none')} hint={t('map.txdetail.none.hint')} />
+                      ) : detail.data.flow.length === 0 ? (
+                        <EmptyState title={t('txs.flow.single', { service })} hint={t('txs.flow.single.hint')} />
+                      ) : (
+                        <TransactionFlow
+                          entry={service}
+                          entryErrorRate={tx.error_rate}
+                          edges={detail.data.flow}
+                          hotspots={detail.data.hotspots}
+                        />
+                      )}
+                    </Panel>
+                    {detail.data && detail.data.sampled > 0 && (
+                      <Panel title={t('map.txdetail.hotspots')} subtitle={t('txv.hotspots.hint')} flush>
+                        <HotspotTable rows={detail.data.hotspots} search={serviceSearch} />
+                      </Panel>
+                    )}
+                  </>
+                ),
+              },
+              {
+                id: 'snapshots',
+                label: t('map.tab.snapshots'),
+                count: detail.data?.snapshots.length,
+                content: (
+                  <Panel title={t('map.txdetail.snapshots')} subtitle={t('txv.snapshots.hint')} flush>
+                    {detail.data && detail.data.sampled > 0 ? <SnapshotTable rows={detail.data.snapshots} /> : <EmptyState title={t('map.txdetail.snapshots.none')} />}
+                  </Panel>
+                ),
+              },
+              {
+                id: 'errors',
+                label: t('map.tab.errors'),
+                count: detail.data?.errors.length,
+                content: (
+                  <Panel title={t('txv.errorClasses')} subtitle={t('txv.errorClasses.hint')} flush>
+                    {detail.data && detail.data.sampled > 0 ? <ErrorTable rows={detail.data.errors} /> : <EmptyState title={t('txv.errorClasses.none')} />}
+                  </Panel>
+                ),
+              },
+              {
+                id: 'rules',
+                label: t('section.rules'),
+                content: (
+                  <>
+                    <ThresholdsEditor
+                      service={service}
+                      name={name}
+                      health={series.data?.health}
+                      mayEdit={can('services:write')}
+                      onChange={() => {
+                        series.reload()
+                        summary.reload()
+                      }}
+                    />
+                    <Panel title={t('txv.slo')} subtitle={t('txv.slo.hint')}>
+                      {objectives.length === 0 ? (
+                        <EmptyState
+                          title={t('txv.slo.none')}
+                          hint={
+                            can('slo:write') ? (
+                              <Link to={{ pathname: '/slos', search: sloSearch }}>{t('txv.slo.create')}</Link>
+                            ) : undefined
+                          }
+                        />
+                      ) : (
+                        <ul className="tx-slos">
+                          {objectives.map((slo) => {
+                            const left = slo.budget?.remaining_fraction
+                            return (
+                              <li key={slo.id}>
+                                <Link to={{ pathname: '/slos', search: serviceSearch }} className="cell-link">
+                                  {slo.name}
+                                </Link>
+                                <span className="cell-sub">
+                                  {t(`slo.kind.${slo.kind}`)} · {formatPercent(slo.objective)} · {t('txv.slo.window', { days: slo.window_days })}
+                                </span>
+                                <span className={left !== undefined && left <= 0 ? 'num cell-bad' : 'num'}>
+                                  {left === undefined ? '—' : t('txv.slo.left', { share: formatPercent(Math.max(left, 0)) })}
+                                </span>
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      )}
+                    </Panel>
+                  </>
+                ),
+              },
+            ]}
           />
-
-          <div className="chart-grid-2">
-            <Panel title={t('txv.load')} subtitle={t('txv.load.hint')}>
-              <SeriesBody resource={series}>
-                <TimeSeriesChart
-                  label={t('txv.load.label', { name })}
-                  timestamps={chart.timestamps}
-                  format={formatRate}
-                  series={[{ id: 'rate', label: t('txs.stat.load'), values: chart.rate, color: LOAD, kind: 'area' }]}
-                />
-              </SeriesBody>
-            </Panel>
-            <Panel title={t('txv.errors')} subtitle={t('txv.errors.hint')}>
-              <SeriesBody resource={series}>
-                <TimeSeriesChart
-                  label={t('txv.errors.label', { name })}
-                  timestamps={chart.timestamps}
-                  format={formatPercent}
-                  reference={{ value: 0.02, label: t('txv.errors.reference') }}
-                  series={[{ id: 'errors', label: t('txs.stat.errors'), values: chart.errorRate, color: ERRORS, kind: 'area' }]}
-                />
-              </SeriesBody>
-            </Panel>
-          </div>
-
-          <Panel title={t('txv.latency')} subtitle={t('txv.latency.hint')}>
-            <SeriesBody resource={series}>
-              <TimeSeriesChart
-                label={t('txv.latency.label', { name })}
-                height={200}
-                timestamps={chart.timestamps}
-                format={formatDurationNs}
-                // The slow threshold, not an arbitrary SLA: three times what
-                // this transaction normally costs, which is where the
-                // scorecard above starts counting a call as slow.
-                {...(thresholds?.slow_ns
-                  ? { reference: { value: thresholds.slow_ns, label: t('txv.latency.slow', { duration: formatDurationNs(thresholds.slow_ns) }) } }
-                  : {})}
-                band={{ label: 'p50–p99', lower: chart.p50, upper: chart.p99, color: LATENCY }}
-                series={[
-                  { id: 'p95', label: 'p95', values: chart.p95, color: LATENCY },
-                  { id: 'p50', label: 'p50', values: chart.p50, color: LATENCY, weight: 'soft' },
-                  { id: 'p99', label: 'p99', values: chart.p99, color: LATENCY, weight: 'soft' },
-                ]}
-              />
-            </SeriesBody>
-          </Panel>
-
-          <Panel
-            title={t('txs.flow.title')}
-            subtitle={detail.data ? t('map.txdetail.sampled', { count: formatCount(detail.data.sampled) }) : t('txs.flow.hint')}
-          >
-            {detail.loading && !detail.data ? (
-              <Spinner label={t('map.txdetail.loading')} />
-            ) : detail.error ? (
-              <ErrorState error={detail.error} onRetry={detail.reload} />
-            ) : !detail.data || detail.data.sampled === 0 ? (
-              <EmptyState title={t('map.txdetail.none')} hint={t('map.txdetail.none.hint')} />
-            ) : detail.data.flow.length === 0 ? (
-              <EmptyState title={t('txs.flow.single', { service })} hint={t('txs.flow.single.hint')} />
-            ) : (
-              <TransactionFlow
-                entry={service}
-                entryErrorRate={tx.error_rate}
-                edges={detail.data.flow}
-                hotspots={detail.data.hotspots}
-              />
-            )}
-          </Panel>
-
-          {detail.data && detail.data.sampled > 0 && (
-            <>
-              <div className="chart-grid-2">
-                <Panel title={t('map.txdetail.hotspots')} subtitle={t('txv.hotspots.hint')} flush>
-                  <HotspotTable rows={detail.data.hotspots} search={serviceSearch} />
-                </Panel>
-                <Panel title={t('map.txdetail.snapshots')} subtitle={t('txv.snapshots.hint')} flush>
-                  <SnapshotTable rows={detail.data.snapshots} />
-                </Panel>
-              </div>
-
-              <Panel title={t('txv.errorClasses')} subtitle={t('txv.errorClasses.hint')} flush>
-                <ErrorTable rows={detail.data.errors} />
-              </Panel>
-            </>
-          )}
-
-          <Panel title={t('txv.slo')} subtitle={t('txv.slo.hint')}>
-            {objectives.length === 0 ? (
-              <EmptyState
-                title={t('txv.slo.none')}
-                hint={
-                  can('slo:write') ? (
-                    <Link to={{ pathname: '/slos', search: sloSearch }}>{t('txv.slo.create')}</Link>
-                  ) : undefined
-                }
-              />
-            ) : (
-              <ul className="tx-slos">
-                {objectives.map((slo) => {
-                  const left = slo.budget?.remaining_fraction
-                  return (
-                    <li key={slo.id}>
-                      <Link to={{ pathname: '/slos', search: serviceSearch }} className="cell-link">
-                        {slo.name}
-                      </Link>
-                      <span className="cell-sub">
-                        {t(`slo.kind.${slo.kind}`)} · {formatPercent(slo.objective)} · {t('txv.slo.window', { days: slo.window_days })}
-                      </span>
-                      <span className={left !== undefined && left <= 0 ? 'num cell-bad' : 'num'}>
-                        {left === undefined ? '—' : t('txv.slo.left', { share: formatPercent(Math.max(left, 0)) })}
-                      </span>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-          </Panel>
         </>
       )}
     </>

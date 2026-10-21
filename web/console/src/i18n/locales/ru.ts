@@ -2030,7 +2030,6 @@ export const ru: Catalog = {
   'nav.databases': 'Базы данных',
   'dbs.title': 'Базы данных и бэкенды',
   'dbs.vsBefore': 'в сравнении с предыдущим окном',
-  'dbs.allBackends': 'Все бэкенды ↓',
   'dbs.loading': 'Чтение запросов',
   'dbs.none': 'В этом окне нет обращений к базам данных',
   'dbs.none.hint': 'Клиентские спаны базы несут db.system и db.statement; инструментируйте драйвер, и они появятся здесь.',
@@ -2247,4 +2246,7 @@ export const ru: Catalog = {
   'slo.summary.none': 'нет запросов за этот период',
   'slo.summary.exhausted': 'бюджет исчерпан: израсходовано {spent}%, скорость сгорания {rate}x',
   'slo.summary.left': 'осталось {left}% бюджета, скорость сгорания {rate}x',
+  'section.trends': 'Динамика',
+  'section.dependencies': 'Вызывающие и зависимости',
+  'section.rules': 'Пороги и цели',
 }

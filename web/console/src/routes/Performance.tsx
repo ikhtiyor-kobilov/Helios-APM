@@ -18,17 +18,18 @@ import { RequestScorecard } from '../insight/RequestScorecard'
 import { RequestCharts } from '../insight/RequestCharts'
 import { AnomalyRow, PredictionRow } from '../incident/IncidentCenter'
 import '../transactions/transactions.css'
+import { Sections } from '../ui/Sections'
 import '../incident/center.css'
 import './routes.css'
 
 /*
  * Performance: the selected application's requests against their baseline,
- * and every detector's opinion of them, on one page.
+ * and every detector's opinion of them, one tab each.
  *
  * The charts are the request grading's (each call against its own normal)
  * with the comparison window dashed beneath; deploys are marked on them,
  * because the first question about a step in a chart is what shipped there.
- * Beside them: what the Holt-Winters and change-point detectors flagged,
+ * On their own tabs: what the Holt-Winters and change-point detectors flagged,
  * what is trending into a ceiling, and how much error budget is left. Each
  * says plainly when it has nothing to say — "no deviation" is a finding,
  * a baseline too young to judge is a different one.
@@ -144,70 +145,95 @@ export function Performance() {
         </Panel>
       ) : (
         <RequestInsight scope={scope} title={app || t('overview.allServices')}>
-          <Panel title={t('perf.score')} subtitle={t('perf.score.hint')}>
-            <RequestScorecard />
-          </Panel>
-          <RequestCharts markers={markers} />
+          <Sections
+            label={t('perf.title')}
+            sections={[
+              {
+                id: 'dashboard',
+                label: t('map.tab.dashboard'),
+                content: (
+                  <Panel title={t('perf.score')} subtitle={t('perf.score.hint')}>
+                    <RequestScorecard />
+                  </Panel>
+                ),
+              },
+              { id: 'trends', label: t('section.trends'), content: <RequestCharts markers={markers} /> },
+              {
+                id: 'anomalies',
+                label: t('center.anomalies'),
+                count: flagged.length,
+                content: (
+                  <div className="app-lower">
+                    <Panel title={t('center.anomalies')} subtitle={t('perf.anomalies.hint')}>
+                      {anomalies.loading && !anomalies.data ? (
+                        <Spinner label={t('perf.loading')} />
+                      ) : anomalies.error ? (
+                        <EmptyState title={t('perf.anomalies.unavailable')} />
+                      ) : flagged.length === 0 ? (
+                        <EmptyState title={t('perf.anomalies.none')} hint={t('perf.anomalies.none.hint')} />
+                      ) : (
+                        <ul className="center-list">
+                          {flagged.map((anomaly) => (
+                            <AnomalyRow key={`${anomaly.subject}-${anomaly.metric}-${anomaly.timestamp}`} anomaly={anomaly} />
+                          ))}
+                        </ul>
+                      )}
+                    </Panel>
+
+                    <Panel title={t('center.projections')} subtitle={t('perf.predictions.hint')}>
+                      {predictions.loading && !predictions.data ? (
+                        <Spinner label={t('perf.loading')} />
+                      ) : trending.length === 0 ? (
+                        <EmptyState title={t('center.projections.empty')} />
+                      ) : (
+                        <ul className="center-list">
+                          {trending.map((prediction) => (
+                            <PredictionRow key={`${prediction.subject}-${prediction.metric}`} prediction={prediction} />
+                          ))}
+                        </ul>
+                      )}
+                    </Panel>
+                  </div>
+                ),
+              },
+              ...(readSLOs
+                ? [
+                    {
+                      id: 'slos',
+                      label: t('perf.slo.title'),
+                      count: objectives.length,
+                      content: (
+                        <Panel
+                          title={t('perf.slo.title')}
+                          subtitle={t('perf.slo.hint')}
+                          actions={
+                            <Link className="button" to={{ pathname: '/slos', search }}>
+                              {t('nav.slos')}
+                            </Link>
+                          }
+                          flush
+                        >
+                          {slos.loading && !slos.data ? (
+                            <Spinner label={t('perf.loading')} />
+                          ) : objectives.length === 0 ? (
+                            <EmptyState title={t('perf.slo.none')} />
+                          ) : (
+                            <DataTable
+                              caption={t('perf.slo.title')}
+                              columns={sloColumns}
+                              rows={objectives}
+                              rowKey={(slo) => String(slo.id)}
+                              initialSort={{ key: 'left', direction: 'asc' }}
+                            />
+                          )}
+                        </Panel>
+                      ),
+                    },
+                  ]
+                : []),
+            ]}
+          />
         </RequestInsight>
-      )}
-
-      <div className="app-lower">
-        <Panel title={t('center.anomalies')} subtitle={t('perf.anomalies.hint')}>
-          {anomalies.loading && !anomalies.data ? (
-            <Spinner label={t('perf.loading')} />
-          ) : anomalies.error ? (
-            <EmptyState title={t('perf.anomalies.unavailable')} />
-          ) : flagged.length === 0 ? (
-            <EmptyState title={t('perf.anomalies.none')} hint={t('perf.anomalies.none.hint')} />
-          ) : (
-            <ul className="center-list">
-              {flagged.map((anomaly) => (
-                <AnomalyRow key={`${anomaly.subject}-${anomaly.metric}-${anomaly.timestamp}`} anomaly={anomaly} />
-              ))}
-            </ul>
-          )}
-        </Panel>
-
-        <Panel title={t('center.projections')} subtitle={t('perf.predictions.hint')}>
-          {predictions.loading && !predictions.data ? (
-            <Spinner label={t('perf.loading')} />
-          ) : trending.length === 0 ? (
-            <EmptyState title={t('center.projections.empty')} />
-          ) : (
-            <ul className="center-list">
-              {trending.map((prediction) => (
-                <PredictionRow key={`${prediction.subject}-${prediction.metric}`} prediction={prediction} />
-              ))}
-            </ul>
-          )}
-        </Panel>
-      </div>
-
-      {readSLOs && (
-        <Panel
-          title={t('perf.slo.title')}
-          subtitle={t('perf.slo.hint')}
-          actions={
-            <Link className="button" to={{ pathname: '/slos', search }}>
-              {t('nav.slos')}
-            </Link>
-          }
-          flush
-        >
-          {slos.loading && !slos.data ? (
-            <Spinner label={t('perf.loading')} />
-          ) : objectives.length === 0 ? (
-            <EmptyState title={t('perf.slo.none')} />
-          ) : (
-            <DataTable
-              caption={t('perf.slo.title')}
-              columns={sloColumns}
-              rows={objectives}
-              rowKey={(slo) => String(slo.id)}
-              initialSort={{ key: 'left', direction: 'asc' }}
-            />
-          )}
-        </Panel>
       )}
     </>
   )

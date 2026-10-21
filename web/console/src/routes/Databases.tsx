@@ -16,6 +16,7 @@ import { formatCount, formatDurationNs, formatPercent, formatRate } from '../lib
 import { HEALTH_VAR, healthOf } from '../lib/health'
 import { BackendsSection } from './BackendsSection'
 import { backendHref } from '../transactions/status'
+import { Sections } from '../ui/Sections'
 import '../transactions/transactions.css'
 import './routes.css'
 
@@ -85,11 +86,6 @@ export function Databases() {
             <span>{t('dbs.vsBefore')}</span>
           </>
         }
-        actions={
-          <a className="button" href="#backends">
-            {t('dbs.allBackends')}
-          </a>
-        }
       />
 
       {loaded.loading && !loaded.data ? (
@@ -101,9 +97,13 @@ export function Databases() {
           <ErrorState error={loaded.error} onRetry={loaded.reload} />
         </Panel>
       ) : databases.length === 0 && statements.length === 0 ? (
-        <Panel>
-          <EmptyState title={t('dbs.none')} hint={t('dbs.none.hint')} />
-        </Panel>
+        <>
+          <Panel>
+            <EmptyState title={t('dbs.none')} hint={t('dbs.none.hint')} />
+          </Panel>
+          {/* No database is no reason to hide the caches and brokers. */}
+          <BackendsSection />
+        </>
       ) : (
         <>
           <div className="stat-row">
@@ -138,63 +138,83 @@ export function Databases() {
             />
           </div>
 
-          {databases.length > 0 && (
-            <Panel title={t('dbs.share')} subtitle={t('dbs.share.hint')}>
-              <TimeShare rows={databases} search={search} />
-            </Panel>
-          )}
+          <Sections
+            label={t('dbs.title')}
+            sections={[
+              {
+                id: 'dashboard',
+                label: t('map.tab.dashboard'),
+                count: databases.length,
+                content: (
+                  <>
+                    {databases.length > 0 && (
+                      <Panel title={t('dbs.share')} subtitle={t('dbs.share.hint')}>
+                        <TimeShare rows={databases} search={search} />
+                      </Panel>
+                    )}
 
-          <Panel
-            title={t('dbs.databases')}
-            subtitle={t('dbs.databases.subtitle')}
-            actions={databases.length > 0 ? <NameSearch label={t('list.filter.search')} /> : undefined}
-            flush
-          >
-            {databases.length === 0 ? (
-              <EmptyState title={t('dbs.databases.none')} />
-            ) : (
-              <DatabaseTable
-                rows={databases.filter((db) => matchesName(query, db.name, db.technology ?? '', db.connection_type ?? ''))}
-                search={search}
-              />
-            )}
-          </Panel>
-
-          <Panel title={t('dbs.statements')} subtitle={t('dbs.statements.subtitle')} flush>
-            <div className="tx-toolbar">
-              <div className="tx-levels" role="group" aria-label={t('dbs.filter')}>
-                <button
-                  type="button"
-                  className={verdict === '' ? 'tx-level is-active' : 'tx-level'}
-                  aria-pressed={verdict === ''}
-                  onClick={() => setVerdict('')}
-                >
-                  {t('txs.level.all')} <span className="num">{statements.length}</span>
-                </button>
-                {VERDICTS.map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    className={verdict === value ? 'tx-level is-active' : 'tx-level'}
-                    aria-pressed={verdict === value}
-                    disabled={counts[value] === 0 && verdict !== value}
-                    onClick={() => setVerdict(verdict === value ? '' : value)}
-                  >
-                    {t(`dbs.verdict.${value}`)} <span className="num">{counts[value]}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-            {shown.length === 0 ? (
-              <EmptyState title={t('dbs.statements.none')} hint={t('dbs.statements.none.hint')} />
-            ) : (
-              <StatementTable rows={shown} search={search} />
-            )}
-          </Panel>
+                    <Panel
+                      title={t('dbs.databases')}
+                      subtitle={t('dbs.databases.subtitle')}
+                      actions={databases.length > 0 ? <NameSearch label={t('list.filter.search')} /> : undefined}
+                      flush
+                    >
+                      {databases.length === 0 ? (
+                        <EmptyState title={t('dbs.databases.none')} />
+                      ) : (
+                        <DatabaseTable
+                          rows={databases.filter((db) => matchesName(query, db.name, db.technology ?? '', db.connection_type ?? ''))}
+                          search={search}
+                        />
+                      )}
+                    </Panel>
+                  </>
+                ),
+              },
+              {
+                id: 'statements',
+                label: t('dbs.statements'),
+                count: statements.length,
+                content: (
+                  <Panel title={t('dbs.statements')} subtitle={t('dbs.statements.subtitle')} flush>
+                    <div className="tx-toolbar">
+                      <div className="tx-levels" role="group" aria-label={t('dbs.filter')}>
+                        <button
+                          type="button"
+                          className={verdict === '' ? 'tx-level is-active' : 'tx-level'}
+                          aria-pressed={verdict === ''}
+                          onClick={() => setVerdict('')}
+                        >
+                          {t('txs.level.all')} <span className="num">{statements.length}</span>
+                        </button>
+                        {VERDICTS.map((value) => (
+                          <button
+                            key={value}
+                            type="button"
+                            className={verdict === value ? 'tx-level is-active' : 'tx-level'}
+                            aria-pressed={verdict === value}
+                            disabled={counts[value] === 0 && verdict !== value}
+                            onClick={() => setVerdict(verdict === value ? '' : value)}
+                          >
+                            {t(`dbs.verdict.${value}`)} <span className="num">{counts[value]}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    {shown.length === 0 ? (
+                      <EmptyState title={t('dbs.statements.none')} hint={t('dbs.statements.none.hint')} />
+                    ) : (
+                      <StatementTable rows={shown} search={search} />
+                    )}
+                  </Panel>
+                ),
+              },
+              // What else the services call: caches, brokers, outside APIs.
+              { id: 'backends', label: t('nav.remote'), content: <BackendsSection /> },
+            ]}
+          />
         </>
       )}
-
-      <BackendsSection />
     </>
   )
 }

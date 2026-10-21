@@ -160,15 +160,18 @@ const detail: ApplicationDetail = {
 }
 
 describe('one application', () => {
-  it('draws its map, its transactions and its tiers', async () => {
+  it('draws its map, its transactions and its tiers, each on its own tab', async () => {
     stub([{ match: '/applications/shop', body: detail }])
     render_('/applications/shop?range=1h')
 
-    await waitFor(() => expect(screen.getByText('POST /checkout')).toBeInTheDocument())
     // Every node of its part of the map is a card, neighbours and databases too.
+    await waitFor(() => expect(screen.getByRole('button', { name: /^checkout:/ })).toBeInTheDocument())
     for (const name of ['gateway', 'checkout', 'cart', 'postgres']) {
       expect(screen.getByRole('button', { name: new RegExp(`^${name}:`) })).toBeInTheDocument()
     }
+    await userEvent.click(screen.getByRole('tab', { name: /Business transactions/ }))
+    expect(await screen.findByText('POST /checkout')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: /Tiers/ }))
     expect(screen.getAllByRole('link', { name: 'checkout' }).length).toBeGreaterThan(0)
   })
 

@@ -1,4 +1,5 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router'
 
@@ -59,10 +60,11 @@ describe('the infrastructure page', () => {
     await waitFor(() => expect(screen.getByText('swarm-1', { selector: '.cell-name' })).toBeInTheDocument())
     expect(screen.getByText('1 hosts · 1 containers')).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'onatili' })[0]).toHaveAttribute('href', expect.stringContaining('/services/onatili'))
+    expect(screen.getByRole('img', { name: 'CPU of swarm-1 over the window' })).toBeInTheDocument()
     // A quarter of periods at the quota is saturation, and the cell says so.
+    await userEvent.click(screen.getByRole('tab', { name: /Containers/ }))
     const containers = screen.getByRole('table', { name: 'Containers' })
     expect(within(containers).getByText('40%')).toHaveClass('cell-bad')
-    expect(screen.getByRole('img', { name: 'CPU of swarm-1 over the window' })).toBeInTheDocument()
   })
 
   it('says what to run when nothing reports', async () => {

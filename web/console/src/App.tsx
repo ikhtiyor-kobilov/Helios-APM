@@ -12,7 +12,7 @@ import { Login } from './routes/Login'
 import { Overview } from './routes/Overview'
 import { NotFound } from './routes/NotFound'
 // Small and on the first screen of every visit, so not split off like the pages.
-import { Home, MapGate } from './routes/AppGate'
+import { Home, ListGate, MapGate } from './routes/AppGate'
 
 
 /*
@@ -120,7 +120,14 @@ export function App() {
                   </MapGate>
                 }
               />
-              <Route path="applications" element={<Applications />} />
+              <Route
+                path="applications"
+                element={
+                  <ListGate>
+                    <Applications />
+                  </ListGate>
+                }
+              />
               <Route path="applications/:name" element={<ApplicationView />} />
               {/* Every entry point, narrowed to the selected application. */}
               <Route path="transactions" element={<Transactions />} />
