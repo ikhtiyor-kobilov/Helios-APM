@@ -3,7 +3,10 @@ package clickhouse
 import (
 	"context"
 	"fmt"
+	"path"
+	"strconv"
 
+	"github.com/helios-io/helios/internal/logs"
 	"github.com/helios-io/helios/internal/model"
 )
 
@@ -48,17 +51,47 @@ func scanErrorClasses(rows errorRows) ([]model.ErrorClass, error) {
 	classes := make([]model.ErrorClass, 0, 32)
 	for rows.Next() {
 		var (
-			class model.ErrorClass
-			trace []byte
+			class                          model.ErrorClass
+			trace                          []byte
+			codeFile, codeFunction, codeLn string
 		)
 		if err := rows.Scan(&class.Service, &class.Operation, &class.Type, &class.Message,
-			&class.Occurrences, &class.FirstSeen, &class.LastSeen, &trace); err != nil {
+			&class.Occurrences, &class.FirstSeen, &class.LastSeen, &trace,
+			&class.Stack, &codeFile, &codeFunction, &codeLn); err != nil {
 			return nil, fmt.Errorf("scan error class: %w", err)
 		}
 		copy(class.SampleTrace[:], trace)
+		class.Location = errorLocation(class.Stack, codeFile, codeFunction, codeLn)
 		classes = append(classes, class)
 	}
 	return classes, rows.Err()
+}
+
+// errorLocation names the line somebody opens first. A parsed stack is
+// preferred to the span's code attributes: the attributes say where the span
+// was started, the stack says where the exception was thrown, and those are
+// different lines whenever the failure is a call or two deep.
+func errorLocation(stack, file, function, line string) string {
+	if frame, ok := logs.Culprit(logs.ParseFrames(stack)); ok {
+		file, function, line = frame.File, frame.Function, ""
+		if frame.Line > 0 {
+			line = strconv.Itoa(frame.Line)
+		}
+	}
+	where := ""
+	if file != "" {
+		where = path.Base(file)
+		if line != "" && line != "0" {
+			where += ":" + line
+		}
+	}
+	switch {
+	case where != "" && function != "":
+		return where + " · " + function
+	case where != "":
+		return where
+	}
+	return function
 }
 
 func buildErrorsQuery(db string, f model.ErrorFilter) (string, []any) {
@@ -108,6 +141,14 @@ func errorClassColumns() string {
 	at := fmt.Sprintf("greatest(%s, 1)", first)
 	exceptionType := fmt.Sprintf("if(%s > 0, event_attrs[%s]['exception.type'], '')", first, at)
 	message := fmt.Sprintf(`if(%s > 0, event_attrs[%s]['exception.message'], status_message)`, first, at)
+	// OTel SDKs put the stack on the exception event; a hand-rolled span may
+	// carry it as a span attribute instead.
+	stack := fmt.Sprintf(`if(%s > 0, event_attrs[%s]['exception.stacktrace'], span_attrs['exception.stacktrace'])`, first, at)
+	// The current semantic-convention name first, then the deprecated one:
+	// agents in the field send either.
+	attr := func(current, deprecated string) string {
+		return fmt.Sprintf("if(span_attrs['%[1]s'] != '', span_attrs['%[1]s'], span_attrs['%[2]s'])", current, deprecated)
+	}
 
 	// The operation is named the way a transaction is: `GET /orders/8412`
 	// and `GET /orders/8413` failing the same way are one kind of failure, and
@@ -119,5 +160,10 @@ func errorClassColumns() string {
 	count()        AS occurrences,
 	min(timestamp) AS first_seen,
 	max(timestamp) AS last_seen,
-	argMax(trace_id, timestamp) AS sample_trace`, fmt.Sprintf(transactionNameExpr, "toString(span_name)"), exceptionType, shapeExpr(message))
+	argMax(trace_id, timestamp) AS sample_trace,
+	argMax(%s, timestamp) AS stack,
+	argMax(%s, timestamp) AS code_file,
+	argMax(%s, timestamp) AS code_function,
+	argMax(%s, timestamp) AS code_line`, fmt.Sprintf(transactionNameExpr, "toString(span_name)"), exceptionType, shapeExpr(message),
+		stack, attr("code.file.path", "code.filepath"), attr("code.function.name", "code.function"), attr("code.line.number", "code.lineno"))
 }

@@ -47,11 +47,16 @@ function show(path: string) {
 
 describe('the errors page', () => {
   it('lists failures for the selected application, with a trace only where one was kept', async () => {
-    stub([failure({}), failure({ service: 'cart', type: '', operation: 'GET /cart', occurrences: 2, sample_trace: '00000000' })])
+    stub([
+      failure({ location: 'orders.py:12 · place' }),
+      failure({ service: 'cart', type: '', operation: 'GET /cart', occurrences: 2, sample_trace: '00000000' }),
+    ])
     show('/errors?range=1h&app=shop')
 
     const table = await screen.findByRole('table', { name: 'Errors & exceptions' })
     expect(within(table).getByText('TimeoutError')).toBeInTheDocument()
+    // Where in the code it was thrown, beside what was thrown.
+    expect(within(table).getByText('orders.py:12 · place')).toBeInTheDocument()
     // No exception type: the row names the operation instead of a blank.
     expect(within(table).getAllByText('GET /cart').length).toBeGreaterThan(0)
     expect(within(table).getAllByRole('link', { name: 'Open a trace' })).toHaveLength(1)

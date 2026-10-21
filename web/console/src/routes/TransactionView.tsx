@@ -8,6 +8,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
 import { TimeSeriesChart } from '../charts/TimeSeriesChart'
+import { ErrorLocation } from '../analysis/ErrorLocation'
 import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
 import { Delta } from '../ui/Delta'
@@ -597,6 +598,7 @@ function ErrorTable({ rows }: { rows: ErrorClass[] }) {
               {row.message}
             </span>
           )}
+          <ErrorLocation failure={row} withStack={false} />
         </span>
       ),
     },

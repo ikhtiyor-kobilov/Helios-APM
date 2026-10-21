@@ -256,6 +256,11 @@ export interface ErrorClass {
   /** The most recent trace it happened in, so the row is one click from the
    *  thing itself. */
   sample_trace: string
+  /** Where in the application's own code it was thrown, `File.java:142 ·
+   *  method`, from the most recent stack or the span's code attributes. */
+  location?: string
+  /** The most recent occurrence's stack trace, as recorded. */
+  stack?: string
 }
 
 export interface ErrorsResponse {

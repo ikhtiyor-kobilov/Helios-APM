@@ -521,6 +521,8 @@ export const en: Catalog = {
   'errors.occurrences': '{count}×',
   'errors.lastSeen': 'last {when}',
   'errors.openTrace': 'Open a trace',
+  'errors.location': 'Where in the code it was thrown',
+  'errors.stack': 'Stack trace',
 
   /* --- backends --- */
   'nav.report': 'Weekly report',

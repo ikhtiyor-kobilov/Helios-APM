@@ -515,6 +515,8 @@ export const uz: Catalog = {
   'errors.occurrences': '{count}×',
   'errors.lastSeen': 'oxirgisi {when}',
   'errors.openTrace': 'Trace’ni ochish',
+  'errors.location': 'Kodning qaysi joyida yuz bergan',
+  'errors.stack': 'Stack trace',
 
   /* --- backendlar --- */
   'nav.report': 'Haftalik hisobot',

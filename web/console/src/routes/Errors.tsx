@@ -6,6 +6,7 @@ import type { ErrorClass } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useAppWindowResolver, useQueryState } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
+import { ErrorLocation } from '../analysis/ErrorLocation'
 import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner, Stat } from '../ui/primitives'
@@ -87,6 +88,7 @@ export function Errors() {
               {row.message}
             </span>
           )}
+          <ErrorLocation failure={row} />
         </span>
       ),
     },
