@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Link, NavLink, useLocation } from 'react-router'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 
 import { useAuth } from '../auth/AuthProvider'
-import { UNASSIGNED_APP, withoutApp } from '../lib/app'
+import { UNASSIGNED_APP, appTarget, withoutApp } from '../lib/app'
 import { useQueryState } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
 import { BrandMark } from './BrandMark'
@@ -44,6 +44,10 @@ interface Item {
    *  applications, and arriving there still holding one would be a page
    *  that says "none chosen" with a picker that says otherwise. */
   clearApp?: boolean
+  /** Clicked again while already open, the link leaves the application for
+   *  the list of them: with a hundred applications, switching should not mean
+   *  hunting for "none" in the picker first. */
+  leaveOnRepeat?: boolean
 }
 
 interface Group {
@@ -380,6 +384,7 @@ export function navGroups(app: string): Group[] {
     to: `/applications/${encodeURIComponent(app)}`,
     labelKey: 'nav.overview',
     end: true,
+    leaveOnRepeat: true,
   }
   const own = [
     // The unassigned services are a selection, not an application: there is
@@ -412,6 +417,11 @@ export function navGroups(app: string): Group[] {
  *  links that leave it. */
 export function itemSearch(target: Item, search: string): string {
   return target.clearApp ? withoutApp(search) : search
+}
+
+/** Where a click on an already-open link goes instead, or null to follow it. */
+export function repeatTarget(target: Item, pathname: string, search: string): { pathname: string; search: string } | null {
+  return target.leaveOnRepeat && pathname === target.to ? appTarget('', search) : null
 }
 
 /**
@@ -488,7 +498,8 @@ function useRailCollapsed(): [boolean, () => void] {
 
 export function Sidebar() {
   const t = useT()
-  const { search } = useLocation()
+  const { pathname, search } = useLocation()
+  const navigate = useNavigate()
   const { can } = useAuth()
   const { health, app } = useQueryState()
   const [collapsed, toggle] = useRailCollapsed()
@@ -517,6 +528,12 @@ export function Sidebar() {
                   <NavLink
                     to={{ pathname: item.to, search: itemSearch(item, search) }}
                     end={item.end}
+                    onClick={(event) => {
+                      const back = repeatTarget(item, pathname, search)
+                      if (!back) return
+                      event.preventDefault()
+                      navigate(back)
+                    }}
                     // Folded, the label is gone from the screen; the title is
                     // what a pointer gets, and the accessible name stays the
                     // text inside, which is only visually hidden.

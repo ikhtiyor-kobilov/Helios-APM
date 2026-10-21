@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { UNASSIGNED_APP } from '../lib/app'
-import { NAV_GROUPS, itemSearch, navGroups, visibleGroups } from './Sidebar'
+import { NAV_GROUPS, itemSearch, navGroups, repeatTarget, visibleGroups } from './Sidebar'
 
 const all = () => true
 const none = () => false
@@ -134,5 +134,11 @@ describe('the navigation rail', () => {
     expect(itemSearch(applications, '?range=1h&app=shop')).toBe('?range=1h')
     const traces = navGroups('shop')[0]!.items.find((item) => item.to === '/traces')!
     expect(itemSearch(traces, '?range=1h&app=shop')).toBe('?range=1h&app=shop')
+  })
+
+  it("goes back to every application when the open application's overview is clicked again", () => {
+    const overview = navGroups('my shop')[0]!.items[0]!
+    expect(repeatTarget(overview, '/applications/my%20shop', '?range=1h&app=my+shop')).toEqual({ pathname: '/applications', search: '?range=1h' })
+    expect(repeatTarget(overview, '/traces', '?app=my+shop')).toBeNull()
   })
 })
