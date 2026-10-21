@@ -1,6 +1,7 @@
 import { changeOf, formatChange, worseness } from '../lib/delta'
 import type { ChangeUnit, Polarity } from '../lib/delta'
 import { useT } from '../i18n/I18nProvider'
+import './Delta.css'
 
 /*
  * One metric's change since the window before.
