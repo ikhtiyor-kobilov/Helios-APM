@@ -1049,10 +1049,12 @@ func buildEdgeGradesQuery(db string, f model.EdgeREDFilter) (string, []any) {
 	base := edge("ts", f.Range.From.Add(-requestBaselineWindow), f.Range.From)
 	calls := edge("timestamp", f.Range.From, f.Range.To)
 
-	sql := fmt.Sprintf(`WITH (
+	// A scalar subquery is Nullable whatever it selects, and a Nullable column
+	// does not scan into a uint64: ifNull makes it the plain number it is.
+	sql := fmt.Sprintf(`WITH ifNull((
 	SELECT toUInt64(ifNotFinite(quantilesTDigestMerge(0.5, 0.9, 0.95, 0.99)(duration_quantiles)[1], 0))
 	FROM %[1]s.service_edges_1m%[2]s
-) AS baseline
+), 0) AS baseline
 SELECT
 	baseline,
 	countIf(is_error) AS failed,
