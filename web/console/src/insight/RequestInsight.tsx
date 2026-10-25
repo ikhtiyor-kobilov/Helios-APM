@@ -34,6 +34,8 @@ export interface Drill {
   /** A bucket picked off a chart; absent is the whole window. */
   from?: string
   to?: string
+  /** One data collector's value, `key=value`: only the requests that set it. */
+  attr?: string
 }
 
 interface InsightValue {

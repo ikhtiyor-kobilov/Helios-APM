@@ -70,6 +70,8 @@ export interface RequestSample {
   message?: string
   category: RequestGrade
   slow_ns?: number
+  /** The request's value for each data collector it set. */
+  collected?: Record<string, string>
 }
 
 /** What a set of requests is: some services' (each tier's own), or the
@@ -89,6 +91,8 @@ export interface RequestQuery extends WindowParams {
   compare?: number
   category?: RequestCategory
   limit?: number
+  /** `key=value`: only requests whose span carries that attribute value. */
+  attr?: string
 }
 
 export function requestParams(scope: RequestScope): Pick<RequestQuery, 'services' | 'operation' | 'entry'> {

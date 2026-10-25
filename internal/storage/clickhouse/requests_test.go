@@ -102,6 +102,36 @@ func TestRequestCategoryPredicate_CoversEveryCategory(t *testing.T) {
 	}
 }
 
+func TestBuildRequestListQuery_CollectsAndFiltersByAttribute(t *testing.T) {
+	sql, args := buildRequestListQuery("helios", model.RequestFilter{
+		Range:      window,
+		Collect:    []string{"user.id", "tenant"},
+		Attributes: map[string]string{"tenant": "acme"},
+	})
+	// Keys are bound, never written into the text: they come from settings.
+	if strings.Contains(sql, "'tenant'") || strings.Contains(sql, "'user.id'") {
+		t.Errorf("an attribute key reached the SQL text:\n%s", sql)
+	}
+	if !strings.Contains(sql, "s.span_attrs[?] = ?") {
+		t.Errorf("attribute filter missing:\n%s", sql)
+	}
+	if !strings.Contains(sql, "mapFilter((k, v) -> has(?, k), s.span_attrs) AS collected") {
+		t.Errorf("collected values not projected:\n%s", sql)
+	}
+	var keys, pair bool
+	for i, a := range args {
+		if l, ok := a.([]string); ok && len(l) == 2 && l[0] == "user.id" {
+			keys = true
+		}
+		if a == "tenant" && i+1 < len(args) && args[i+1] == "acme" {
+			pair = true
+		}
+	}
+	if !keys || !pair {
+		t.Errorf("args = %v", args)
+	}
+}
+
 func TestBuildRequestListQuery_OrdersByWhatTheCategoryIsAbout(t *testing.T) {
 	slow, _ := buildRequestListQuery("helios", model.RequestFilter{Range: window, Category: model.RequestVerySlow})
 	if !strings.Contains(slow, "ORDER BY duration DESC") {

@@ -83,6 +83,43 @@ func TestSettings_RefusesValuesThatWouldProduceAnUnusableSnippet(t *testing.T) {
 	}
 }
 
+func TestSettings_DataCollectorsReachTheRequestList(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "admin@example.com", auth.RoleAdmin)
+
+	rec := request(t, h.handler, http.MethodPut, "/api/v1/admin/settings",
+		`{"instance_name":"X","retention":{"raw_days":7,"rollup_days":30},"data_collectors":[" user.id ","tenant","user.id",""]}`,
+		withSession(token, csrf))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("put = %d, body = %s", rec.Code, rec.Body)
+	}
+
+	rec = request(t, h.handler, http.MethodGet, "/api/v1/requests?attr=tenant%3Dacme", "", withSession(token, csrf))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("requests = %d, body = %s", rec.Code, rec.Body)
+	}
+	f := h.testStore.requestFilter
+	// Trimmed and deduplicated on the way in, so the list is the one saved.
+	if len(f.Collect) != 2 || f.Collect[0] != "user.id" || f.Collect[1] != "tenant" {
+		t.Errorf("collect = %q", f.Collect)
+	}
+	if f.Attributes["tenant"] != "acme" {
+		t.Errorf("attributes = %v", f.Attributes)
+	}
+}
+
+func TestSettings_RefusesADataCollectorThatIsNotAnAttributeKey(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "admin@example.com", auth.RoleAdmin)
+
+	rec := request(t, h.handler, http.MethodPut, "/api/v1/admin/settings",
+		`{"instance_name":"X","retention":{"raw_days":7,"rollup_days":30},"data_collectors":["user id'"]}`,
+		withSession(token, csrf))
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("status = %d, want 400: %s", rec.Code, rec.Body)
+	}
+}
+
 func TestSettings_StorageRefusingRetentionIsReported(t *testing.T) {
 	h := newAuthServer(t, authTestConfig())
 	token, csrf := h.seed(t, "admin@example.com", auth.RoleAdmin)

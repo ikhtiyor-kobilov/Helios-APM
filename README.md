@@ -283,7 +283,7 @@ GET /api/v1/services/{name}           operations, upstreams, downstreams
 GET /api/v1/topology                  nodes and edges of the service map
 GET /api/v1/edges/red                 the series of one line on the map, or of every call into a database
 GET /api/v1/requests/summary          requests graded one by one, with a series and the problems
-GET /api/v1/requests                  the requests of one grade or class, worst first
+GET /api/v1/requests                  the requests of one grade or class, worst first; attr=key=value narrows to one data-collector value, and each request carries the configured data collectors (settings.data_collectors)
 GET /api/v1/transactions              what the system was asked to do, end to end
 GET /api/v1/transactions/detail       one transaction: where its time goes, and which traces to open
 GET /api/v1/backends                  what the estate calls but does not run

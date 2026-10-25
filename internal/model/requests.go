@@ -72,6 +72,12 @@ type RequestFilter struct {
 	// Thresholds are the operators' static slow/very slow/stall thresholds,
 	// which win over the baseline multiples for the transactions they name.
 	Thresholds []TransactionThresholds
+	// Attributes keep only requests whose span carries each value exactly:
+	// "every request of tenant acme".
+	Attributes map[string]string
+	// Collect names the span attributes each listed request carries back
+	// (the instance's data collectors).
+	Collect []string
 }
 
 // RequestBreakdown counts a set of requests by category.
@@ -165,4 +171,6 @@ type RequestSample struct {
 	// SlowNs is the threshold the request was graded against, so a list can
 	// say "1.4s, slow above 300ms" rather than leave the reader to guess.
 	SlowNs uint64 `json:"slow_ns,omitempty"`
+	// Collected is the request's value for each data collector it set.
+	Collected map[string]string `json:"collected,omitempty"`
 }

@@ -2,6 +2,7 @@ package model
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 	"unicode"
@@ -116,6 +117,40 @@ type InstanceSettings struct {
 	// deployment.environment is filed under.
 	DefaultEnvironment string          `json:"default_environment"`
 	Retention          RetentionPolicy `json:"retention"`
+	// DataCollectors are the span attributes an operator called business data
+	// (user.id, tenant, order.total): AppDynamics' data collectors. Every
+	// attribute is stored anyway; these are the ones each request in a list
+	// carries beside its timing, and the ones worth searching by.
+	DataCollectors []string `json:"data_collectors"`
+}
+
+// MaxDataCollectors bounds the list. Each is a column on every request row,
+// and a table thirty columns wide is read by nobody.
+const MaxDataCollectors = 20
+
+var dataCollectorKey = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_.\-/]{0,127}$`)
+
+// NormalizeDataCollectors trims, drops blanks and repeats, and refuses a key
+// no instrumentation could have set — a typo saved here would be a column that
+// is empty forever with nothing to say why.
+func NormalizeDataCollectors(keys []string) ([]string, error) {
+	out := make([]string, 0, len(keys))
+	seen := map[string]bool{}
+	for _, k := range keys {
+		k = strings.TrimSpace(k)
+		if k == "" || seen[k] {
+			continue
+		}
+		if !dataCollectorKey.MatchString(k) {
+			return nil, fmt.Errorf("%q is not an attribute key", k)
+		}
+		seen[k] = true
+		out = append(out, k)
+	}
+	if len(out) > MaxDataCollectors {
+		return nil, fmt.Errorf("%d data collectors; at most %d", len(out), MaxDataCollectors)
+	}
+	return out, nil
 }
 
 // RetentionPolicy is how long each shape of telemetry is kept.

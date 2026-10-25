@@ -646,3 +646,47 @@
   border-radius: var(--radius-sm);
   background: var(--bg-raised);
 }
+
+/* --- data collectors -------------------------------------------------------- */
+
+/* A collected value filters the list to itself; it reads as data, not as a
+   control, until the pointer is on it. */
+.attr-value {
+  max-width: 16rem;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.attr-value:hover,
+.attr-value:focus-visible {
+  color: var(--plasma-300);
+  text-decoration: underline;
+}
+
+.attr-chip {
+  font-family: var(--font-mono, monospace);
+  font-size: var(--text-xs);
+}
+
+/* Collected columns widen the drawer rather than squeeze the request and its
+   duration, which are what the list is read for. */
+.drawer.has-collected {
+  width: min(1080px, 100vw);
+}
+
+.drawer.has-collected .request-table th:nth-child(4) {
+  width: 22%;
+}
+
+.request-table th.collected-col {
+  width: 9rem;
+}
