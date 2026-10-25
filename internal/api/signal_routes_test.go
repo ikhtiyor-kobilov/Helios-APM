@@ -188,6 +188,18 @@ func TestMetricQuery_PassesGroupingAndQuantile(t *testing.T) {
 	}
 }
 
+func TestMetricQuery_NarrowsToOneInstance(t *testing.T) {
+	metrics := &fakeMetrics{result: model.MetricResult{Name: "jvm.memory.used"}}
+	srv := newSignalServer(t, nil, metrics)
+
+	rec := get(t, srv, "/api/v1/metrics/query?name=jvm.memory.used&service=orders&instance=orders-7f9")
+
+	assertStatus(t, rec, http.StatusOK)
+	if metrics.query.Instance != "orders-7f9" {
+		t.Errorf("Instance = %q", metrics.query.Instance)
+	}
+}
+
 func TestMetricQuery_RejectsAQuantileOutOfRange(t *testing.T) {
 	srv := newSignalServer(t, nil, &fakeMetrics{})
 

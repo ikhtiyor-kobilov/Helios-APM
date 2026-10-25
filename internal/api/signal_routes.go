@@ -455,6 +455,7 @@ func (s *Server) handleMetricQuery(w http.ResponseWriter, r *http.Request) error
 		Name:            name,
 		Service:         q.Get("service"),
 		Environment:     q.Get("env"),
+		Instance:        q.Get("instance"),
 		Attributes:      attributePairs(q, "attr"),
 		GroupBy:         groupBy,
 		Aggregation:     model.MetricAggregation(aggregation),

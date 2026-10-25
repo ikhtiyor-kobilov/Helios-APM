@@ -62,6 +62,9 @@ type MetricQuery struct {
 	Name        string
 	Service     string
 	Environment string
+	// Instance narrows the chart to one process (service.instance.id), which
+	// is how a node's own heap is read rather than its tier's.
+	Instance string
 	// Attributes are exact matches, which is how a chart is narrowed to one
 	// host, one disk or one queue.
 	Attributes map[string]string

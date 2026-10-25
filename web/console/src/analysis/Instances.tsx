@@ -1,3 +1,5 @@
+import { useState } from 'react'
+
 import { getInstances } from '../lib/api'
 import type { InstanceResources, ServiceInstance } from '../lib/api'
 import { useResource } from '../hooks/useResource'
@@ -7,6 +9,7 @@ import { Delta } from '../ui/Delta'
 import { EmptyState, Panel, Spinner } from '../ui/primitives'
 import { formatBytes, formatCount, formatDurationNs, formatPercent, formatRelative } from '../lib/format'
 import { HEALTH_VAR, healthOf } from '../lib/health'
+import { NodeRuntime } from './NodeRuntime'
 
 /*
  * The processes behind a service.
@@ -25,6 +28,9 @@ import { HEALTH_VAR, healthOf } from '../lib/health'
  * time in garbage collection and threads. The slow pod's row then says
  * whether it is busy, full or collecting — the next question, answered on the
  * same line. The columns only appear when some instance sends runtime metrics.
+ *
+ * Picking a row opens that node's runtime over time beneath the table: the
+ * peak in the row says "96% heap", the chart says leak or burst.
  */
 
 /** Past these a resource is the likely reason a row is slow. 85% is where
@@ -41,6 +47,7 @@ interface Props {
 export function Instances({ service, refreshMs }: Props) {
   const t = useT()
   const resolveWindow = useWindowResolver()
+  const [picked, setPicked] = useState('')
 
   const loaded = useResource(
     (signal) => getInstances(service, { ...resolveWindow() }, signal),
@@ -51,71 +58,105 @@ export function Instances({ service, refreshMs }: Props) {
   const instances = loaded.data?.instances ?? []
   const withResources = instances.some((instance) => instance.resources)
 
+  const node = instances.find((instance) => instance.id === picked)
+
   return (
-    <Panel title={t('instances.title')} subtitle={t('instances.hint')} flush>
-      {loaded.loading && instances.length === 0 ? (
-        <Spinner label={t('instances.loading')} />
-      ) : instances.length === 0 ? (
-        <EmptyState title={t('instances.none')} hint={t('instances.none.hint')} />
+    <>
+      <Panel title={t('instances.title')} subtitle={t('instances.hint')} flush>
+        {loaded.loading && instances.length === 0 ? (
+          <Spinner label={t('instances.loading')} />
+        ) : instances.length === 0 ? (
+          <EmptyState title={t('instances.none')} hint={t('instances.none.hint')} />
+        ) : (
+          <div className="instances-scroll">
+            <table className="instances-table">
+              <caption className="sr-only">{t('instances.caption', { service })}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{t('instances.column.instance')}</th>
+                  <th scope="col" className="num">
+                    {t('instances.column.calls')}
+                  </th>
+                  <th scope="col" className="num">
+                    {t('instances.column.failing')}
+                  </th>
+                  <th scope="col" className="num">
+                    {t('instances.column.p95')}
+                  </th>
+                  {withResources && (
+                    <>
+                      <th scope="col" className="num">
+                        {t('instances.column.cpu')}
+                      </th>
+                      <th scope="col" className="num">
+                        {t('instances.column.memory')}
+                      </th>
+                      <th scope="col" className="num">
+                        {t('instances.column.gc')}
+                      </th>
+                      <th scope="col" className="num">
+                        {t('instances.column.threads')}
+                      </th>
+                    </>
+                  )}
+                  <th scope="col" className="num">
+                    {t('instances.column.lastSeen')}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {instances.map((instance) => (
+                  <InstanceRow
+                    key={instance.id}
+                    instance={instance}
+                    withResources={withResources}
+                    active={instance.id === picked}
+                    onPick={() => setPicked(instance.id === picked ? '' : instance.id)}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Panel>
+      {node ? (
+        <NodeRuntime service={service} instance={node.id} refreshMs={refreshMs} />
       ) : (
-        <div className="instances-scroll">
-          <table className="instances-table">
-            <caption className="sr-only">{t('instances.caption', { service })}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{t('instances.column.instance')}</th>
-                <th scope="col" className="num">
-                  {t('instances.column.calls')}
-                </th>
-                <th scope="col" className="num">
-                  {t('instances.column.failing')}
-                </th>
-                <th scope="col" className="num">
-                  {t('instances.column.p95')}
-                </th>
-                {withResources && (
-                  <>
-                    <th scope="col" className="num">
-                      {t('instances.column.cpu')}
-                    </th>
-                    <th scope="col" className="num">
-                      {t('instances.column.memory')}
-                    </th>
-                    <th scope="col" className="num">
-                      {t('instances.column.gc')}
-                    </th>
-                    <th scope="col" className="num">
-                      {t('instances.column.threads')}
-                    </th>
-                  </>
-                )}
-                <th scope="col" className="num">
-                  {t('instances.column.lastSeen')}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {instances.map((instance) => (
-                <InstanceRow key={instance.id} instance={instance} withResources={withResources} />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        instances.length > 0 && <p className="section-hint">{t('instances.pick')}</p>
       )}
-    </Panel>
+    </>
   )
 }
 
-function InstanceRow({ instance, withResources }: { instance: ServiceInstance; withResources: boolean }) {
+interface RowProps {
+  instance: ServiceInstance
+  withResources: boolean
+  active: boolean
+  onPick: () => void
+}
+
+function InstanceRow({ instance, withResources, active, onPick }: RowProps) {
   const t = useT()
   const health = healthOf(instance)
 
   return (
-    <tr>
+    // The button is the keyboard stop; the row takes the pointer's click too.
+    <tr className={active ? 'active' : undefined} onClick={onPick}>
       <th scope="row">
         <span className="instances-name">
           <i className="instances-dot" style={{ background: HEALTH_VAR[health] }} aria-hidden="true" />
-          <span title={instance.id}>{instance.id}</span>
+          <button
+            type="button"
+            className="instances-pick"
+            title={instance.id}
+            aria-expanded={active}
+            onClick={(e) => {
+              e.stopPropagation()
+              onPick()
+            }}
+          >
+            {instance.id}
+          </button>
           {instance.version && <span className="instances-version">{instance.version}</span>}
         </span>
       </th>
