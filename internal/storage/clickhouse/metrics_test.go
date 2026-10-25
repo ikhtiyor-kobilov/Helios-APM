@@ -60,6 +60,25 @@ func TestBuildMetricQuery_OrdersBySeriesThenBucket(t *testing.T) {
 	}
 }
 
+func TestBuildMetricQuery_NarrowsToOneInstance(t *testing.T) {
+	// The instance is a column, not an attribute: attrs['service.instance.id']
+	// is empty on every row and would chart nothing.
+	mq := model.MetricQuery{Name: "jvm.thread.count", Range: testRange(), Instance: "orders-7f9"}
+
+	sql, args := buildMetricQuery("`helios`", mq, time.Minute, false, false)
+
+	if !strings.Contains(sql, "service_instance_id = ?") {
+		t.Errorf("instance not filtered:\n%s", sql)
+	}
+	found := false
+	for _, a := range args {
+		found = found || a == "orders-7f9"
+	}
+	if !found {
+		t.Errorf("instance not bound: %v", args)
+	}
+}
+
 func TestBuildMetricQuery_HistogramReadsBucketsNotValues(t *testing.T) {
 	mq := model.MetricQuery{Name: "http.server.duration", Range: testRange()}
 
@@ -70,6 +89,9 @@ func TestBuildMetricQuery_HistogramReadsBucketsNotValues(t *testing.T) {
 	}
 	if strings.Contains(sql, "avg(value)") {
 		t.Errorf("histogram averaged the value column, which is zero for it:\n%s", sql)
+	}
+	if !strings.Contains(sql, "sum(hist_sum)") {
+		t.Errorf("histogram mean has no sum to divide:\n%s", sql)
 	}
 }
 

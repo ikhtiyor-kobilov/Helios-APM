@@ -243,6 +243,7 @@ func buildMetricQuery(db string, mq model.MetricQuery, step time.Duration, isRat
 	p.add("timestamp >= ? AND timestamp < ?", mq.Range.From, mq.Range.To)
 	p.addIf(mq.Service != "", "service_name = ?", mq.Service)
 	p.addIf(mq.Environment != "", "deployment_env = ?", mq.Environment)
+	p.addIf(mq.Instance != "", "service_instance_id = ?", mq.Instance)
 	for _, key := range sortedKeys(mq.Attributes) {
 		p.add(fmt.Sprintf("attrs['%s'] = ?", key), mq.Attributes[key])
 	}
@@ -272,7 +273,10 @@ func buildMetricQuery(db string, mq model.MetricQuery, step time.Duration, isRat
 		selects = append(selects,
 			"sumForEach(bucket_counts) AS counts",
 			"any(explicit_bounds)      AS bounds",
-			"sum(hist_count)           AS observations")
+			"sum(hist_count)           AS observations",
+			// Without the sum an average is Sum/Count with Sum left at zero:
+			// every histogram charted as 0 under the default aggregation.
+			"sum(hist_sum)             AS total")
 	case isRate:
 		// The counter's high-water mark in the bucket. Differencing happens
 		// afterwards, where a reset can be recognised.
@@ -320,16 +324,17 @@ func scanMetricRow(rows scannerNext, mq model.MetricQuery, isHistogram bool) (mo
 		counts       []uint64
 		bounds       []float64
 		observations uint64
+		total        float64
 		value        float64
 	)
 
-	dest := make([]any, 0, len(mq.GroupBy)+4)
+	dest := make([]any, 0, len(mq.GroupBy)+5)
 	dest = append(dest, &sample.Timestamp)
 	for i := range labels {
 		dest = append(dest, &labels[i])
 	}
 	if isHistogram {
-		dest = append(dest, &counts, &bounds, &observations)
+		dest = append(dest, &counts, &bounds, &observations, &total)
 	} else {
 		dest = append(dest, &value)
 	}
@@ -340,7 +345,7 @@ func scanMetricRow(rows scannerNext, mq model.MetricQuery, isHistogram bool) (mo
 
 	if isHistogram {
 		point := model.MetricPoint{
-			Kind: model.PointHistogram, Count: observations,
+			Kind: model.PointHistogram, Count: observations, Sum: total,
 			BucketCounts: counts, ExplicitBounds: bounds,
 		}
 		if mq.Aggregation == model.AggQuantile {

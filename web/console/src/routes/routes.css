@@ -166,6 +166,59 @@
   min-width: 0;
 }
 
+/* The node's name opens its runtime charts; the row is the affordance, so the
+   button does not dress up as a second control. */
+.instances-table tbody tr {
+  cursor: pointer;
+}
+
+.instances-table tbody tr:hover,
+.instances-table tbody tr.active {
+  background: color-mix(in srgb, var(--solar-500) 8%, transparent);
+}
+
+.instances-table tbody tr.active {
+  box-shadow: inset 2px 0 0 var(--solar-500);
+}
+
+.instances-pick {
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.instances-pick:focus-visible {
+  outline: 2px solid var(--plasma-500);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
+}
+
+/* A node's runtime: small multiples, two or three abreast, one on a phone. */
+.node-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: var(--sp-4);
+}
+
+.node-chart {
+  margin: 0;
+  min-width: 0;
+}
+
+.node-chart figcaption {
+  margin-bottom: var(--sp-1);
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+}
+
 .instances-dot {
   flex: none;
   width: 7px;

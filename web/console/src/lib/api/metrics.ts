@@ -41,6 +41,8 @@ export interface MetricResult {
 export interface MetricQueryParams extends WindowParams {
   name: string
   service?: string
+  /** One process (service.instance.id): a node's own chart, not its tier's. */
+  instance?: string
   agg?: string
   quantile?: number
   group_by?: string
