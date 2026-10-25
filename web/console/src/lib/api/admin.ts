@@ -101,6 +101,8 @@ export interface InstanceSettings {
   otlp_grpc_endpoint: string
   default_environment: string
   retention: RetentionPolicy
+  /** Span attributes treated as business data: columns on every request list. */
+  data_collectors?: string[] | null
 }
 
 export interface SettingsResponse {

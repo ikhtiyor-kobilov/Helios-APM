@@ -114,6 +114,14 @@ func (s *Server) requestFilter(r *http.Request) (model.RequestFilter, error) {
 	if err != nil {
 		return model.RequestFilter{}, err
 	}
+	var collect []string
+	if s.settings != nil {
+		settings, err := s.settings.Settings(r.Context())
+		if err != nil {
+			return model.RequestFilter{}, err
+		}
+		collect = settings.DataCollectors
+	}
 	return model.RequestFilter{
 		Range:           window,
 		Environment:     q.Get("env"),
@@ -122,5 +130,7 @@ func (s *Server) requestFilter(r *http.Request) (model.RequestFilter, error) {
 		Entry:           q.Get("entry") == "1" || q.Get("entry") == "true",
 		AllowedServices: principal(r).AllowedServices(),
 		Thresholds:      thresholds,
+		Attributes:      attributePairs(q, "attr"),
+		Collect:         collect,
 	}, nil
 }

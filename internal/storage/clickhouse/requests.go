@@ -97,10 +97,14 @@ func (q *Queries) Requests(ctx context.Context, f model.RequestFilter) ([]model.
 			id     []byte
 		)
 		if err := rows.Scan(&id, &sample.Time, &sample.Service, &sample.Operation, &sample.DurationNs,
-			&sample.HTTPMethod, &sample.HTTPStatus, &sample.Status, &sample.Message, &sample.Category, &sample.SlowNs); err != nil {
+			&sample.HTTPMethod, &sample.HTTPStatus, &sample.Status, &sample.Message, &sample.Category, &sample.SlowNs,
+			&sample.Collected); err != nil {
 			return nil, fmt.Errorf("scan request: %w", err)
 		}
 		copy(sample.TraceID[:], id)
+		if len(sample.Collected) == 0 {
+			sample.Collected = nil
+		}
 		out = append(out, sample)
 	}
 	return out, rows.Err()
@@ -223,6 +227,19 @@ func buildGradedRequests(db string, f model.RequestFilter, window model.TimeRang
 	p.addIn("s.service_name", f.Services)
 	p.addIf(f.Operation != "", "s.span_name = ?", f.Operation)
 	p.addScope("s.service_name", f.AllowedServices)
+	for _, key := range sortedKeys(f.Attributes) {
+		p.add("s.span_attrs[?] = ?", key, f.Attributes[key])
+	}
+
+	// The data collectors' values ride along with each request. The keys come
+	// from settings, so they are bound; with none the column is an empty map
+	// of the same type, not has([], k), whose array ClickHouse cannot type.
+	collected := "CAST(map(), 'Map(String, String)')"
+	var collectArgs []any
+	if len(f.Collect) > 0 {
+		collected = "mapFilter((k, v) -> has(?, k), s.span_attrs)"
+		collectArgs = []any{f.Collect}
+	}
 
 	// Static thresholds are keyed by the normalized transaction name, the
 	// one an operator set them on, so the span's name is normalized the same
@@ -257,7 +274,7 @@ func buildGradedRequests(db string, f model.RequestFilter, window model.TimeRang
 	// unless it carries that mark. An exception the rules call expected is not
 	// "suspicious" either: that is what expected means.
 	sql := fmt.Sprintf(`SELECT
-		ts, service, operation, duration, method, http, status, message, trace_id, failed, threw,
+		ts, service, operation, duration, method, http, status, message, trace_id, failed, threw, collected,
 		multiIf(failed, 'error',
 			stalled_at > 0 AND duration > stalled_at, 'stalled',
 			very_slow_at > 0 AND duration > very_slow_at, 'very_slow',
@@ -286,7 +303,8 @@ func buildGradedRequests(db string, f model.RequestFilter, window model.TimeRang
 			%[4]s AS static_stalled,
 			if(static_slow > 0, static_slow, baseline * %[5]d) AS slow_at,
 			if(static_very_slow > 0, static_very_slow, baseline * %[6]d) AS very_slow_at,
-			if(static_stalled > 0, static_stalled, baseline * %[7]d) AS stalled_at
+			if(static_stalled > 0, static_stalled, baseline * %[7]d) AS stalled_at,
+			%[12]s AS collected
 		FROM %[8]s.spans AS s
 		LEFT JOIN (%[9]s) AS b ON b.service_name = s.service_name AND b.span_name = s.span_name
 		LEFT JOIN (%[10]s) AS c ON c.service_name = s.service_name AND c.span_name = s.span_name%[11]s
@@ -294,12 +312,13 @@ func buildGradedRequests(db string, f model.RequestFilter, window model.TimeRang
 		model.ErrorRuleAttribute,
 		staticSlow, staticVerySlow, staticStalled,
 		model.SlowMultiple, model.VerySlowMultiple, model.StalledMultiple,
-		db, baseSQL, nowSQL, p.where())
+		db, baseSQL, nowSQL, p.where(), collected)
 
 	// Placeholders are bound in the order they appear in the text: the
 	// static lookups come first, then the two joined subqueries, then the
 	// span predicates.
 	args := append([]any{}, staticArgs...)
+	args = append(args, collectArgs...)
 	args = append(args, baseArgs...)
 	args = append(args, nowArgs...)
 	args = append(args, p.args...)
@@ -382,7 +401,7 @@ func buildRequestListQuery(db string, f model.RequestFilter) (string, []any) {
 		order = "duration DESC"
 	}
 	return fmt.Sprintf(`SELECT trace_id, ts, service, operation, duration, method, http, status,
-	substring(message, 1, 240), grade, slow_at
+	substring(message, 1, 240), grade, slow_at, collected
 FROM (%s)
 WHERE %s
 ORDER BY %s

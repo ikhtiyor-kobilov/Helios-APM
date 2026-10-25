@@ -140,6 +140,18 @@ export function Settings() {
           onChange={(event) => edit({ default_environment: event.target.value })}
         />
 
+        <label htmlFor="data-collectors">{t('settings.dataCollectors')}</label>
+        <input
+          id="data-collectors"
+          type="text"
+          placeholder="user.id, tenant.id, order.total"
+          // Split and joined on the bare comma so typing round-trips exactly;
+          // the server trims and drops the blanks.
+          value={(settings.data_collectors ?? []).join(',')}
+          onChange={(event) => edit({ data_collectors: event.target.value.split(',') })}
+        />
+        <p className="admin-fields-hint">{t('settings.hint.dataCollectors')}</p>
+
         <label htmlFor="raw-days">{t('settings.rawDays')}</label>
         <input
           id="raw-days"

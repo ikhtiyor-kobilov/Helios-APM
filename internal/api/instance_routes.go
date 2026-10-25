@@ -111,6 +111,10 @@ func (s *Server) handlePutSettings(w http.ResponseWriter, r *http.Request) error
 		}
 	}
 
+	if req.DataCollectors, err = model.NormalizeDataCollectors(req.DataCollectors); err != nil {
+		return badRequest("data_collectors: %s", err)
+	}
+
 	saved, err := s.settings.SaveSettings(r.Context(), req, principal(r).UserID)
 	if err != nil {
 		return err
