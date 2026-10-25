@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { UNASSIGNED_APP } from '../lib/app'
-import { NAV_GROUPS, itemSearch, navGroups, repeatTarget, visibleGroups } from './Sidebar'
+import { NAV_GROUPS, navGroups, repeatTarget, sectionOf, startsOpen, visibleGroups } from './Sidebar'
 
 const all = () => true
 const none = () => false
@@ -19,8 +19,8 @@ describe('the navigation rail', () => {
    * rather than eight links away from the traces it explains.
    */
   it('puts the three readings of one system in one group, with the change log', () => {
-    const investigate = NAV_GROUPS.find((group) => group.labelKey === 'nav.group.investigate')
-    expect(investigate?.items.map((item) => item.to)).toEqual([
+    const analytics = NAV_GROUPS.find((group) => group.id === 'analytics')
+    expect(analytics?.items.map((item) => item.to)).toEqual([
       '/traces',
       '/logs',
       '/metrics',
@@ -79,7 +79,7 @@ describe('the navigation rail', () => {
    */
   it('takes the heading away with the last link under it', () => {
     const groups = visibleGroups(NAV_GROUPS, none, undefined)
-    expect(groups.map((group) => group.labelKey)).not.toContain('nav.group.respond')
+    expect(groups.map((group) => group.labelKey)).not.toContain('nav.alertRespond')
   })
 
   it('offers no pillar this instance does not store', () => {
@@ -108,32 +108,45 @@ describe('the navigation rail', () => {
     expect(navGroups('')[0]?.items[0]?.to).toBe('/applications')
   })
 
+  it("shows the open section's links, classic APM-style", () => {
+    expect(sectionOf('/traces/abc', '').id).toBe('analytics')
+    expect(sectionOf('/services/checkout', '').id).toBe('applications')
+    expect(sectionOf('/traces', 'shop').id).toBe('applications')
+    expect(links(navGroups('', '/alerts'))).toEqual(['/events', '/alerts', '/incidents', '/slos'])
+  })
+
   it("turns into the application's own sections once one is picked", () => {
-    const [own, general] = navGroups('shop')
+    const [own, troubleshoot] = navGroups('shop')
     expect(own?.label).toBe('shop')
-    expect(own?.items.map((item) => item.to).slice(0, 5)).toEqual([
+    expect(own?.items.map((item) => item.to)).toEqual([
       '/applications/shop',
       '/map',
-      '/tiers',
       '/transactions',
-      '/traces',
+      '/tiers',
+      '/backends',
+      '/databases',
     ])
-    expect(general?.labelKey).toBe('nav.group.general')
-    expect(general?.items[0]).toMatchObject({ to: '/applications', clearApp: true })
+    expect(troubleshoot?.labelKey).toBe('nav.group.troubleshoot')
+    expect(troubleshoot?.items.map((item) => item.to)).toEqual(['/performance', '/errors', '/traces'])
+    expect(links(navGroups('shop'))).not.toContain('/applications')
+  })
+
+  it('draws the list of applications full width, with no rail', () => {
+    expect(navGroups('', '/applications')).toEqual([])
+    expect(navGroups('', '/')).toEqual([])
+    expect(navGroups('shop', '/applications')).not.toEqual([])
+  })
+
+  it('starts a folded group open when the page on the screen is in it', () => {
+    const analyze = navGroups('shop').find((group) => group.labelKey === 'nav.group.analyze')!
+    expect(startsOpen(analyze, '/traces')).toBe(false)
+    expect(startsOpen(analyze, '/logs')).toBe(true)
   })
 
   it('gives the unassigned services no overview, which they do not have', () => {
     const [own] = navGroups(UNASSIGNED_APP)
     expect(own?.items.some((item) => item.to.startsWith('/applications/'))).toBe(false)
     expect(own?.labelKey).toBe('nav.group.unassigned')
-  })
-
-  it('leaves the application behind on the way back to the list of them', () => {
-    const [, general] = navGroups('shop')
-    const applications = general!.items[0]!
-    expect(itemSearch(applications, '?range=1h&app=shop')).toBe('?range=1h')
-    const traces = navGroups('shop')[0]!.items.find((item) => item.to === '/traces')!
-    expect(itemSearch(traces, '?range=1h&app=shop')).toBe('?range=1h&app=shop')
   })
 
   it("goes back to every application when the open application's overview is clicked again", () => {
