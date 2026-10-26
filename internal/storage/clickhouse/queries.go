@@ -755,6 +755,18 @@ func buildTracesQuery(db string, f model.TraceFilter) (string, []any) {
 	// and ClickHouse rejects an aggregate in WHERE.
 	where := &predicates{}
 	where.add("t.start_ts >= ? AND t.start_ts < ?", f.Range.From, f.Range.To)
+	if len(f.Attributes) > 0 {
+		// trace_index keeps no attributes, so the spans table answers which
+		// traces have a span carrying all of them. Same window on the span
+		// timestamp, which prunes partitions; shortcut: a matching span that
+		// starts after the window's end is missed, widen if that is reported.
+		spans := &predicates{}
+		spans.add("timestamp >= ? AND timestamp < ?", f.Range.From, f.Range.To)
+		for _, key := range sortedKeys(f.Attributes) {
+			spans.add("span_attrs[?] = ?", key, f.Attributes[key])
+		}
+		where.add(fmt.Sprintf("t.trace_id IN (SELECT trace_id FROM %s.spans%s)", db, spans.where()), spans.args...)
+	}
 
 	// Everything else is a property of the whole trace, so it can only be
 	// tested after the group is formed.

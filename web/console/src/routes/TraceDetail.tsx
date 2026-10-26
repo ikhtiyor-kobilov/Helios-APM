@@ -480,7 +480,14 @@ function SpanDetail({
       {attributes.length > 0 && (
         <Section title={t('trace.section.attributes')}>
           {attributes.map(([key, value]) => (
-            <Field key={key} label={key} value={value} mono />
+            <div key={key} className="trace-field">
+              <dt>{key}</dt>
+              <dd className="mono" title={t('trace.attr.find')}>
+                {/* Every other trace with this value: the way from one bad
+                    request to "is it all of tenant acme, or just this one". */}
+                <Link to={`/traces?${new URLSearchParams({ attr: `${key}=${value}` })}`}>{value}</Link>
+              </dd>
+            </div>
           ))}
         </Section>
       )}

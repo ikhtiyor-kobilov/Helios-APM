@@ -372,6 +372,7 @@ export const uz: Catalog = {
   'traces.title': 'Trace’lar',
   'traces.matching': 'Mos trace’lar',
   'traces.loading': 'Trace’lar yuklanmoqda',
+  'traces.attr': 'Span atributi',
   'traces.caption': 'Joriy filtrlarga mos trace’lar',
   'traces.status.errors': 'Faqat xatoliklar',
   'traces.status.ok': 'Faqat muvaffaqiyatli',
@@ -989,6 +990,7 @@ export const uz: Catalog = {
   'trace.field.system': 'Tizim',
   'trace.field.statement': 'So‘rov',
   'trace.section.peer': 'Qarshi tomon',
+  'trace.attr.find': 'Shu qiymatli barcha trace’larni topish',
   'trace.section.attributes': 'Atributlar',
 
   /* --- the small shared pieces: charts, the flamegraph, replay, the admin tabs --- */

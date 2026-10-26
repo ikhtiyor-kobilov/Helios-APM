@@ -317,7 +317,10 @@ type TraceFilter struct {
 	Environment   string
 	MinDurationNS uint64
 	Status        string
-	Limit         int
+	// Attributes keeps traces with at least one span carrying every one of
+	// these attribute values: "the trace where user 42 got the error".
+	Attributes map[string]string
+	Limit      int
 	// AllowedServices restricts the list. Nil is unrestricted; see
 	// ServiceFilter for why empty is not.
 	AllowedServices []string

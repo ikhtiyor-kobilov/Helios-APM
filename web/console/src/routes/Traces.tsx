@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
 
 import { getTraces } from '../lib/api'
@@ -34,6 +34,11 @@ export function Traces() {
   const service = params.get('service') ?? ''
   const status = (params.get('status') ?? '') as 'error' | 'ok' | ''
   const limit = Number(params.get('limit')) || 100
+  // `key=value`: traces with a span carrying that attribute value.
+  const attr = params.get('attr') ?? ''
+  const [draft, setDraft] = useState(attr)
+  const attrID = useId()
+  useEffect(() => setDraft(attr), [attr])
 
   const traces = useResource<TracesResponse>(
     (signal) =>
@@ -42,11 +47,12 @@ export function Traces() {
           ...resolveWindow(),
           ...(service ? { service } : {}),
           ...(status ? { status } : {}),
+          ...(attr ? { attr } : {}),
           limit,
         },
         signal,
       ),
-    [range.id, env, app, service, status, limit],
+    [range.id, env, app, service, status, attr, limit],
     refresh.ms,
   )
 
@@ -186,6 +192,25 @@ export function Traces() {
               { value: 'ok', label: t('traces.status.ok') },
             ]}
           />
+
+          <form
+            className="field field-inline"
+            onSubmit={(e) => {
+              e.preventDefault()
+              setParam('attr', draft.trim())
+            }}
+          >
+            <label className="field-label" htmlFor={attrID}>
+              {t('traces.attr')}
+            </label>
+            <input
+              id={attrID}
+              type="search"
+              value={draft}
+              placeholder="key=value"
+              onChange={(e) => setDraft(e.target.value)}
+            />
+          </form>
 
           <SelectField
             label={t('common.limit')}
