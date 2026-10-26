@@ -9,6 +9,7 @@ package alerting
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -35,6 +36,11 @@ const (
 	// of conditions, applied to every tier or transaction in its scope. See
 	// health.go.
 	KindHealth Kind = "health"
+	// KindLogMatch counts the log lines that match a search, a level and
+	// attributes over the evaluation window. It is the rule a metric cannot
+	// express: "OutOfMemoryError more than three times" or "the nightly job
+	// stopped logging its success".
+	KindLogMatch Kind = "log_match"
 )
 
 // Severity orders how loudly something is said.
@@ -91,6 +97,12 @@ type Definition struct {
 	MinCalls    int       `json:"min_calls,omitempty"`
 	Critical    *Criteria `json:"critical,omitempty"`
 	Warning     *Criteria `json:"warning,omitempty"`
+
+	// The log_match half: what a line must contain, its lowest level and the
+	// attributes it must carry. Threshold and Comparator are the count's.
+	Search     string            `json:"search,omitempty"`
+	Level      string            `json:"level,omitempty"`
+	Attributes map[string]string `json:"attributes,omitempty"`
 }
 
 // Rule is one thing being watched.
@@ -204,6 +216,8 @@ func (r Rule) Evaluate(s Sample, now time.Time) Breach {
 		return r.evaluateHeartbeat(s, now)
 	case KindSLOBurn:
 		return r.evaluateSLOBurn(s)
+	case KindLogMatch:
+		return r.evaluateLogMatch(s)
 	case KindHealth:
 		// A health rule fans out over its scope and is evaluated by the
 		// runner subject by subject, never through this single-sample path.
@@ -257,6 +271,51 @@ func (r Rule) evaluateThreshold(s Sample) Breach {
 			metricLabel(r.Definition.Metric), FormatMetric(r.Definition.Metric, s.Value),
 			r.comparator(), FormatMetric(r.Definition.Metric, r.Definition.Threshold)),
 	}
+}
+
+func (r Rule) evaluateLogMatch(s Sample) Breach {
+	d := r.Definition
+	// Without any of the three the rule counts every line the service writes,
+	// which is a traffic rule wearing the wrong name.
+	if d.Search == "" && d.Level == "" && len(d.Attributes) == 0 {
+		return Breach{Err: fmt.Errorf("alerting: log rule %q matches every line; give it a search, a level or an attribute", r.Name)}
+	}
+	// Missing here means the count could not be read. Zero matching lines is a
+	// real answer and is not missing; an unread count must neither fire nor
+	// resolve, so it is an error the loop skips.
+	if s.Missing {
+		return Breach{Err: fmt.Errorf("alerting: log rule %q could not count its lines", r.Name)}
+	}
+	firing := s.Value > d.Threshold
+	if d.Comparator == Below {
+		firing = s.Value < d.Threshold
+	}
+	return Breach{
+		Firing: firing,
+		Value:  s.Value,
+		Summary: fmt.Sprintf("%.0f log lines matched %s (threshold %s %.0f)",
+			s.Value, d.logQuery(), r.comparator(), d.Threshold),
+	}
+}
+
+// logQuery is what a log rule searches for, as a person would say it.
+func (d Definition) logQuery() string {
+	var parts []string
+	if d.Search != "" {
+		parts = append(parts, fmt.Sprintf("%q", d.Search))
+	}
+	if d.Level != "" {
+		parts = append(parts, "level "+d.Level+"+")
+	}
+	keys := make([]string, 0, len(d.Attributes))
+	for key := range d.Attributes {
+		keys = append(keys, key)
+	}
+	slices.Sort(keys)
+	for _, key := range keys {
+		parts = append(parts, key+"="+d.Attributes[key])
+	}
+	return strings.Join(parts, ", ")
 }
 
 func (r Rule) evaluateBaseline(s Sample) Breach {
@@ -362,7 +421,7 @@ func roundDuration(d time.Duration) time.Duration {
 // bad value is rejected at the edge rather than stored and skipped forever.
 func ParseKind(raw string) (Kind, error) {
 	switch Kind(raw) {
-	case KindThreshold, KindBaselineDeviation, KindHeartbeat, KindSLOBurn, KindHealth:
+	case KindThreshold, KindBaselineDeviation, KindHeartbeat, KindSLOBurn, KindHealth, KindLogMatch:
 		return Kind(raw), nil
 	default:
 		return "", fmt.Errorf("alerting: unknown rule kind %q", raw)

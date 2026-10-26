@@ -337,7 +337,7 @@ func (s *Server) decodeRule(w http.ResponseWriter, r *http.Request, id int64) (a
 
 	kind, err := alerting.ParseKind(req.Kind)
 	if err != nil {
-		return alerting.Rule{}, badRequest("kind must be one of threshold, baseline_deviation, heartbeat, slo_burn, health")
+		return alerting.Rule{}, badRequest("kind must be one of threshold, baseline_deviation, heartbeat, slo_burn, health, log_match")
 	}
 	severity := alerting.SeverityWarning
 	if req.Severity != "" {
@@ -358,6 +358,15 @@ func (s *Server) decodeRule(w http.ResponseWriter, r *http.Request, id int64) (a
 		// rules about the services they have.
 		if req.Service == "" && principal(r).AllowedServices() != nil {
 			return alerting.Rule{}, badRequest("a health rule over every service needs access to every service; name one of yours")
+		}
+	} else if kind == alerting.KindLogMatch {
+		if err := validateLogRule(req.Definition); err != nil {
+			return alerting.Rule{}, err
+		}
+		// The evaluator counts as the system, so a rule over every service
+		// would count lines from services a scoped caller cannot see.
+		if req.Service == "" && principal(r).AllowedServices() != nil {
+			return alerting.Rule{}, badRequest("a log rule over every service needs access to every service; name one of yours")
 		}
 	} else if req.Service == "" && kind != alerting.KindThreshold {
 		return alerting.Rule{}, badRequest("%s rules watch one service, so this rule needs one", kind)
@@ -390,6 +399,24 @@ func (s *Server) decodeRule(w http.ResponseWriter, r *http.Request, id int64) (a
 		ChannelIDs:           req.ChannelIDs,
 		EscalationChannelIDs: req.EscalationChannelIDs,
 	}, nil
+}
+
+// validateLogRule refuses a log rule that would match every line or count
+// against a level the log store does not know.
+func validateLogRule(d alerting.Definition) error {
+	if strings.TrimSpace(d.Search) == "" && d.Level == "" && len(d.Attributes) == 0 {
+		return badRequest("a log_match rule needs definition.search, definition.level or definition.attributes; otherwise it counts every line")
+	}
+	if _, ok := model.SeverityFromLevel(d.Level); d.Level != "" && !ok {
+		return badRequest("definition.level: %q is not one of trace, debug, info, warn, error, fatal", d.Level)
+	}
+	if d.Threshold < 0 {
+		return badRequest("definition.threshold is a count of lines and cannot be negative")
+	}
+	if d.Comparator != "" && d.Comparator != alerting.Above && d.Comparator != alerting.Below {
+		return badRequest("definition.comparator must be > or <")
+	}
+	return nil
 }
 
 func (s *Server) handleDeleteRule(w http.ResponseWriter, r *http.Request) error {

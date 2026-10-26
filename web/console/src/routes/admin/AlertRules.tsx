@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 
 import {
   ApiError,
+  LOG_LEVELS,
   createAlertRule,
   deleteAlertRule,
   getAlertRules,
@@ -44,7 +45,7 @@ import { Select } from '../../ui/Select'
 
 /* Values only. The label and its hint are looked up at render, because a
    module constant is built before a locale has been resolved. */
-const KINDS: RuleKind[] = ['health', 'threshold', 'baseline_deviation', 'heartbeat', 'slo_burn']
+const KINDS: RuleKind[] = ['health', 'threshold', 'baseline_deviation', 'heartbeat', 'slo_burn', 'log_match']
 
 /** What a new health rule starts as: every tier, critical past 10% errors,
  *  warning past 2% or a p95 three times the hour before. The two most common
@@ -249,6 +250,9 @@ export function AlertRules() {
               // A health rule's definition is a different shape; starting it
               // from the defaults beats an empty builder.
               ...(value === 'health' && !draft.definition.scope ? { definition: healthDefaults() } : {}),
+              // A log rule's threshold is a count of lines; the default one is
+              // a latency in nanoseconds and would never fire.
+              ...(value === 'log_match' ? { definition: { comparator: '>', threshold: 0 } } : {}),
             })
           }
           wide
@@ -378,7 +382,58 @@ export function AlertRules() {
           </>
         )}
 
-        {draft.kind !== 'heartbeat' && draft.kind !== 'slo_burn' && draft.kind !== 'health' && (
+        {draft.kind === 'log_match' && (
+          <>
+            <input
+              aria-label={t('rules.log.search')}
+              placeholder={t('rules.log.search.placeholder')}
+              value={draft.definition.search ?? ''}
+              onChange={(event) => setDefinition({ search: event.target.value })}
+            />
+            <Select
+              label={t('rules.log.level')}
+              value={draft.definition.level ?? ''}
+              onChange={(value) => setDefinition({ level: value })}
+              options={[
+                { value: '', label: t('logs.level.any') },
+                ...LOG_LEVELS.map((name) => ({ value: name, label: t('logs.level.andAbove', { level: name }) })),
+              ]}
+            />
+            {/* Uncontrolled: rebuilding `key=value` from the parsed pair on
+                every keystroke would put the `=` in before it was typed. */}
+            <input
+              key={editing ?? 'new'}
+              aria-label={t('rules.log.attribute')}
+              placeholder="key=value"
+              defaultValue={Object.entries(draft.definition.attributes ?? {})
+                .map(([key, value]) => `${key}=${value}`)
+                .join('')}
+              onChange={(event) => {
+                const [key, ...rest] = event.target.value.split('=')
+                setDefinition({ attributes: key ? { [key]: rest.join('=') } : {} })
+              }}
+            />
+            <Select
+              label={t('rules.comparator')}
+              value={draft.definition.comparator ?? '>'}
+              onChange={(value) => setDefinition({ comparator: value as '>' | '<' })}
+              options={[
+                { value: '>', label: t('rules.comparator.above') },
+                { value: '<', label: t('rules.comparator.below') },
+              ]}
+            />
+            <input
+              type="number"
+              min={0}
+              aria-label={t('rules.log.count')}
+              placeholder={t('rules.log.count')}
+              value={draft.definition.threshold ?? 0}
+              onChange={(event) => setDefinition({ threshold: Number(event.target.value) })}
+            />
+          </>
+        )}
+
+        {draft.kind !== 'heartbeat' && draft.kind !== 'slo_burn' && draft.kind !== 'health' && draft.kind !== 'log_match' && (
           <>
             <Select
               label={t('rules.metric')}
@@ -547,6 +602,8 @@ export function AlertRules() {
                   <td className="admin-faint">
                     {rule.kind === 'health' ? (
                       t('rules.health.noPreview')
+                    ) : rule.kind === 'log_match' ? (
+                      t('rules.log.noPreview')
                     ) : previews[rule.id] === undefined ? (
                       <button type="button" className="button" onClick={() => void preview(rule)}>
                         {t('rules.preview')}
@@ -596,6 +653,18 @@ function describeCondition(
       return t('rules.condition.baseline', { metric: metric ?? 'value', sigma: sigma ?? 3 })
     case 'heartbeat':
       return t('rules.condition.heartbeat', { seconds: stale_after_seconds ?? 300 })
+    case 'log_match':
+      return t('rules.condition.log', {
+        query: [
+          rule.definition.search && `“${rule.definition.search}”`,
+          rule.definition.level && `${rule.definition.level}+`,
+          ...Object.entries(rule.definition.attributes ?? {}).map(([key, value]) => `${key}=${value}`),
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        comparator: comparator ?? '>',
+        threshold: threshold ?? 0,
+      })
     case 'slo_burn':
       // The pairs are fixed and not per rule, so there is nothing to show but
       // the fact that they are being applied.

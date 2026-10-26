@@ -354,6 +354,36 @@ func TestAlertRules_AHealthRuleIsValidatedAndSaved(t *testing.T) {
 	}
 }
 
+func TestAlertRules_ALogRuleIsValidatedAndSaved(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "editor@example.com", auth.RoleEditor)
+
+	rec := request(t, h.handler, http.MethodPost, "/api/v1/alert-rules", `{
+		"name":"oom","kind":"log_match","service":"checkout",
+		"definition":{"search":"OutOfMemory","level":"error","attributes":{"pod":"checkout-7"},"threshold":3},
+		"channel_ids":[1]
+	}`, withSession(token, csrf))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+	if !strings.Contains(rec.Body.String(), `"search":"OutOfMemory"`) || !strings.Contains(rec.Body.String(), `"pod":"checkout-7"`) {
+		t.Errorf("the definition did not round-trip: %s", rec.Body)
+	}
+
+	for name, definition := range map[string]string{
+		"matches every line": `{"threshold":3}`,
+		"unknown level":      `{"level":"loud"}`,
+		"negative count":     `{"search":"x","threshold":-1}`,
+	} {
+		rec := request(t, h.handler, http.MethodPost, "/api/v1/alert-rules",
+			`{"name":"bad","kind":"log_match","service":"checkout","definition":`+definition+`,"channel_ids":[1]}`,
+			withSession(token, csrf))
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("%s: status = %d, want 400", name, rec.Code)
+		}
+	}
+}
+
 func TestAlertRules_AHealthRuleCanWatchADatabase(t *testing.T) {
 	h := newAuthServer(t, authTestConfig())
 	token, csrf := h.seed(t, "editor@example.com", auth.RoleEditor)

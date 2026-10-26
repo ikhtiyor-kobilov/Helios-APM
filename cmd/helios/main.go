@@ -440,6 +440,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 			Series:           queries,
 			Transactions:     queries,
 			Backends:         queries,
+			Logs:             queries,
 			TransactionRules: transactionRuleSource(transactionRules),
 			Thresholds:       transactionThresholdSource(transactionRules),
 			Channels:         alertStore,

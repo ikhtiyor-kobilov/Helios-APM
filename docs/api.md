@@ -1189,6 +1189,7 @@ POST without it, which is every POST, stores `manual`.
 | `heartbeat` | `stale_after_seconds` | a service that was reporting stops |
 | `slo_burn` | — (the rule names `slo_id`) | the objective's multi-window burn rate trips |
 | `health` | `scope`, `critical` and/or `warning`, optionally `application`, `min_calls` | see below |
+| `log_match` | at least one of `search`, `level`, `attributes`; `threshold`, optionally `comparator` | more (or, with `<`, fewer) matching log lines than `threshold` over the last five minutes |
 
 `metric` is one of `latency_p99`, `latency_p50`, `error_rate`, `rate`.
 `for_seconds` is the window the condition has to hold for: one scrape over a
