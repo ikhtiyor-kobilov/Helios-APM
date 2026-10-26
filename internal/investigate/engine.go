@@ -53,6 +53,12 @@ type ChangeLog interface {
 	Changes(ctx context.Context, f model.ChangeFilter) ([]model.ChangeEvent, error)
 }
 
+// LogPatternStore reads the log pattern rollup. Optional: without it an
+// investigation says nothing about logs, which is what it did before.
+type LogPatternStore interface {
+	LogPatterns(ctx context.Context, f model.LogPatternFilter) ([]model.LogPattern, error)
+}
+
 // Registry supplies service criticality. Optional.
 type Registry interface {
 	Registry(ctx context.Context, environment string) ([]model.ServiceRegistryEntry, error)
@@ -68,7 +74,9 @@ type Options struct {
 	// Hosts is optional; see HostStore.
 	Hosts    HostStore
 	Registry Registry
-	Logger   *slog.Logger
+	// Logs is optional; see LogPatternStore.
+	Logs   LogPatternStore
+	Logger *slog.Logger
 	// Weights overrides the scoring weights. The zero value uses the design's,
 	// and whichever is in force is served with every result.
 	Weights causal.Weights
@@ -83,6 +91,7 @@ type Engine struct {
 	statements StatementStore
 	hosts      HostStore
 	registry   Registry
+	logs       LogPatternStore
 	logger     *slog.Logger
 	weights    causal.Weights
 	now        func() time.Time
@@ -159,6 +168,7 @@ func New(opts Options) (*Engine, error) {
 		statements: opts.Statements,
 		hosts:      opts.Hosts,
 		registry:   opts.Registry,
+		logs:       opts.Logs,
 		logger:     opts.Logger,
 		weights:    weights,
 		now:        func() time.Time { return opts.Now().UTC() },
@@ -305,7 +315,12 @@ func (e *Engine) Investigate(ctx context.Context, req Request) (Investigation, e
 		result.Notes = append(result.Notes,
 			"no confirmed failure was found in this window, so there is no first bad event to start from")
 	}
-	result.Timeline = append(append(make([]model.SignalEvent, 0, len(events)+len(chronic)), events...), chronic...)
+	// New log shapes go on the timeline but not into `events`: the first-bad
+	// search and the score were calibrated without logs, and a log line is
+	// shown as evidence until they are recalibrated with it.
+	newLogs := e.newLogShapes(ctx, req, incidentScope(req, topology), &result)
+	result.Timeline = append(append(make([]model.SignalEvent, 0, len(events)+len(chronic)+len(newLogs)), events...), chronic...)
+	result.Timeline = append(result.Timeline, newLogs...)
 	sortEvents(result.Timeline)
 
 	// 7. How it spread, and 8. what it reached.
@@ -336,6 +351,7 @@ func (e *Engine) Investigate(ctx context.Context, req Request) (Investigation, e
 		Weights:            e.weights,
 	})
 	nameStatements(result.Candidates, result.Statements)
+	attachNewLogs(result.Candidates, newLogs)
 	if len(result.Candidates) > 0 {
 		top := result.Candidates[0]
 		result.RootCause = &top
@@ -706,6 +722,87 @@ func (e *Engine) deployments(ctx context.Context, req Request, services []string
 		return nil
 	}
 	return changes
+}
+
+// newLogLookback is how long a log shape must have been absent to count as
+// new. A day covers the nightly jobs and the morning peak, so a line those
+// write every day is not news when an incident happens to follow them.
+const newLogLookback = 24 * time.Hour
+
+// newLogShapes is the warn-and-above log patterns first written inside the
+// window, as timeline events at their first sighting, limited to the
+// services the incident can reach when it names any.
+func (e *Engine) newLogShapes(ctx context.Context, req Request, scope []string, result *Investigation) []model.SignalEvent {
+	if e.logs == nil {
+		return nil
+	}
+	patterns, err := e.logs.LogPatterns(ctx, model.LogPatternFilter{
+		Range:           req.Range,
+		Environment:     req.Environment,
+		MinSeverity:     model.SeverityWarn,
+		Lookback:        newLogLookback,
+		Limit:           newLogLimit,
+		AllowedServices: req.AllowedServices,
+	})
+	if err != nil {
+		e.logger.Warn("investigate: log patterns unavailable", "error", err)
+		result.Notes = append(result.Notes, "the log patterns could not be read, so new log lines are not on the timeline")
+		return nil
+	}
+	inScope := make(map[string]bool, len(scope))
+	for _, service := range scope {
+		inScope[service] = true
+	}
+	events := make([]model.SignalEvent, 0, len(patterns))
+	for _, pattern := range patterns {
+		if scope != nil && !inScope[pattern.Service] {
+			continue
+		}
+		severity := model.SeverityMedium
+		if pattern.Errors > 0 {
+			severity = model.SeverityHigh
+		}
+		event := model.SignalEvent{
+			Timestamp:   pattern.FirstSeen.UTC(),
+			Type:        model.EventLog,
+			Severity:    severity,
+			Service:     pattern.Service,
+			Environment: pattern.Environment,
+			Message:     pattern.Template,
+			Fingerprint: "log:" + pattern.Hash,
+			Value:       float64(pattern.Count),
+			Attributes:  map[string]string{"pattern": pattern.Hash, "new": "true"},
+		}
+		causal.RedactEvent(&event)
+		events = append(events, event.DeriveID())
+	}
+	return events
+}
+
+// newLogLimit bounds how many new shapes one investigation shows. Past a few
+// dozen it is a deploy that changed every log line, which the deploy says.
+const newLogLimit = 25
+
+// attachNewLogs adds a supporting fact to each candidate that wrote a line of
+// a shape it had never written before. It adds no score: see newLogShapes.
+func attachNewLogs(candidates []model.RootCauseCandidate, logs []model.SignalEvent) {
+	for i := range candidates {
+		for _, event := range logs {
+			if event.Service != candidates[i].Component {
+				continue
+			}
+			candidates[i].Evidence = append(candidates[i].Evidence, model.Evidence{
+				Kind:      model.EvidenceNewLogPattern,
+				Source:    "logs",
+				Timestamp: event.Timestamp,
+				Severity:  event.Severity,
+				Relation:  model.RelationSupports,
+				Summary: fmt.Sprintf("%s wrote a log line not seen in the %s before, first at %s, %.0f times: %q",
+					event.Service, newLogLookback, event.Timestamp.Format("15:04:05"), event.Value, event.Message),
+				EventID: event.ID,
+			})
+		}
+	}
 }
 
 func changeEvent(change model.ChangeEvent) model.SignalEvent {

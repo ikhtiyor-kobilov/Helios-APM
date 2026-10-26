@@ -81,6 +81,7 @@ type LogPattern struct {
 	Count       uint64    `json:"count"`
 	Errors      uint64    `json:"errors"`
 	Level       string    `json:"level"`
+	FirstSeen   time.Time `json:"first_seen"`
 	LastSeen    time.Time `json:"last_seen"`
 }
 
@@ -90,6 +91,12 @@ type LogPatternFilter struct {
 	Service     string
 	Environment string
 	Limit       int
+	// MinSeverity keeps patterns whose worst line is at this level or above.
+	MinSeverity Severity
+	// Lookback, when set, keeps only patterns that are new: seen in the range
+	// and not once in this long before it. A line that has never been written
+	// before is the strongest sign in a log that something changed.
+	Lookback time.Duration
 
 	AllowedServices []string
 }

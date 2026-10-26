@@ -55,6 +55,7 @@ export interface LogPattern {
   count: number
   errors: number
   level: string
+  first_seen: string
   last_seen: string
 }
 
@@ -88,7 +89,7 @@ export function getLogVolume(
 }
 
 export function getLogPatterns(
-  query: WindowParams & { service?: string; limit?: number },
+  query: WindowParams & { service?: string; limit?: number; /** only shapes not seen in the day before */ new?: 'true' },
   signal?: AbortSignal,
 ): Promise<LogPatternsResponse> {
   return apiGet<LogPatternsResponse>('/logs/patterns', {

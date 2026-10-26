@@ -1588,7 +1588,10 @@ The shapes a window's lines take, busiest first. Takes `from`, `to`, `env`,
 `service` and `limit` (up to 200).
 
 Each row carries the template, one real line of that shape, the count, how many
-of them were errors, and when the shape was last seen. The template is computed
+of them were errors, and when the shape was first and last seen. With
+`new=true` only shapes not written once in the 24 hours before `from` are
+returned — the same definition an investigation uses when it puts a "new log
+line" on the incident timeline and beside the candidate that wrote it. The template is computed
 at ingest, so this reads a per-minute rollup rather than every body in the
 window — which is the whole reason patterns are affordable. The rollup keeps 30
 days, three weeks longer than the raw lines.

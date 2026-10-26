@@ -63,6 +63,7 @@ export function Logs() {
   const traceId = params.get('trace_id') ?? ''
   // `key=value`, one at a time, the same shape the request lists filter on.
   const attr = params.get('attr') ?? ''
+  const onlyNew = params.get('new') === 'true'
   const tab = (params.get('tab') as Tab) || 'stream'
   const [live, setLive] = useState(false)
   const [draft, setDraft] = useState(search)
@@ -134,8 +135,11 @@ export function Logs() {
 
   const patterns = useResource<LogPatternsResponse>(
     (signal) =>
-      getLogPatterns({ ...resolveWindow(), ...(service ? { service } : {}), limit: 100 }, signal),
-    [range.id, env, app, service, tab],
+      getLogPatterns(
+        { ...resolveWindow(), ...(service ? { service } : {}), ...(onlyNew ? { new: 'true' as const } : {}), limit: 100 },
+        signal,
+      ),
+    [range.id, env, app, service, onlyNew, tab],
     tab === 'patterns' ? refresh.ms : 0,
   )
 
@@ -505,7 +509,23 @@ export function Logs() {
           </Panel>
         </>
       ) : (
-        <Panel title={t('logs.tab.patterns')} subtitle={t('logs.patterns.hint')}>
+        <Panel
+          title={t('logs.tab.patterns')}
+          subtitle={t('logs.patterns.hint')}
+          actions={
+            // A shape the service had never written before is the change a
+            // busiest-first list buries under the lines it always writes.
+            <button
+              type="button"
+              className="button"
+              aria-pressed={onlyNew}
+              title={t('logs.patterns.onlyNew.hint')}
+              onClick={() => setParam('new', onlyNew ? '' : 'true')}
+            >
+              {t('logs.patterns.onlyNew')}
+            </button>
+          }
+        >
           {patterns.error ? (
             <ErrorState error={patterns.error} onRetry={patterns.reload} />
           ) : patterns.loading ? (
@@ -528,6 +548,7 @@ export function Logs() {
                     <th scope="col" className="numeric">
                       {t('logs.series.errors')}
                     </th>
+                    <th scope="col">{t('logs.column.firstSeen')}</th>
                     <th scope="col">{t('logs.column.lastSeen')}</th>
                   </tr>
                 </thead>
@@ -547,6 +568,7 @@ export function Logs() {
                       <td>{row.service}</td>
                       <td className="numeric">{formatCount(row.count)}</td>
                       <td className="numeric">{row.errors > 0 ? formatCount(row.errors) : '—'}</td>
+                      <td>{formatClock(row.first_seen)}</td>
                       <td>{formatClock(row.last_seen)}</td>
                     </tr>
                   ))}

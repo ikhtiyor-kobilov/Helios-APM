@@ -112,6 +112,20 @@ func TestLogs_RejectsAnUnknownLevel(t *testing.T) {
 	assertStatus(t, rec, http.StatusBadRequest)
 }
 
+func TestLogPatterns_NewOnlyAsksForADayOfAbsence(t *testing.T) {
+	logs := &fakeLogs{}
+	srv := newSignalServer(t, logs, nil)
+
+	assertStatus(t, get(t, srv, "/api/v1/logs/patterns?new=true"), http.StatusOK)
+	if logs.patternFilter.Lookback != 24*time.Hour {
+		t.Errorf("Lookback = %s, want a day", logs.patternFilter.Lookback)
+	}
+	assertStatus(t, get(t, srv, "/api/v1/logs/patterns"), http.StatusOK)
+	if logs.patternFilter.Lookback != 0 {
+		t.Errorf("a plain list asked for a lookback of %s", logs.patternFilter.Lookback)
+	}
+}
+
 func TestLogs_RejectsAPatternHashThatIsNotOne(t *testing.T) {
 	srv := newSignalServer(t, &fakeLogs{}, nil)
 
