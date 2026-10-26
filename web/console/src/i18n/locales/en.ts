@@ -679,6 +679,7 @@ export const en: Catalog = {
   'logs.onlyTrace': 'Only this trace',
   'logs.detail.time': 'Time',
   'logs.detail.environment': 'Environment',
+  'logs.attr.filter': 'Show only lines with this value',
   'logs.attr.copy': 'Click to copy',
   'logs.rc.action': 'Find root cause',
   'logs.rc.action.hint': 'Follow the line into its trace, its stack, its history and the changes before it',

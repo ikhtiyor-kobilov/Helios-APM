@@ -70,6 +70,8 @@ export interface LogQuery extends WindowParams {
   trace_id?: string
   span_id?: string
   pattern?: string
+  /** `key=value`: only lines carrying that attribute value. */
+  attr?: string
   before?: string
   limit?: number
 }

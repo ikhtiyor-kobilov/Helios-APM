@@ -341,7 +341,7 @@
   background: none;
   border: 0;
   color: var(--fg);
-  cursor: copy;
+  cursor: pointer;
   font: inherit;
   padding: 0;
   text-align: left;
@@ -349,6 +349,19 @@
 }
 
 .log-attr-value:hover {
+  color: var(--plasma-300);
+}
+
+.log-attr-copy {
+  background: none;
+  border: 0;
+  color: var(--fg-muted);
+  cursor: copy;
+  margin-left: var(--sp-2);
+  padding: 0;
+}
+
+.log-attr-copy:hover {
   color: var(--plasma-300);
 }
 

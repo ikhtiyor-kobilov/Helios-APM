@@ -677,6 +677,7 @@ export const ru: Catalog = {
   'logs.onlyTrace': 'Только этот trace',
   'logs.detail.time': 'Время',
   'logs.detail.environment': 'Окружение',
+  'logs.attr.filter': 'Показать только строки с этим значением',
   'logs.attr.copy': 'Нажмите, чтобы скопировать',
   'logs.rc.action': 'Найти первопричину',
   'logs.rc.action.hint': 'Пройти от строки к её trace, стеку, истории и изменениям перед ней',
