@@ -219,3 +219,31 @@ export function testChannel(id: number): Promise<{ sent: boolean }> {
 export function getDeliveries(signal?: AbortSignal): Promise<{ deliveries: DeliveryReceipt[] | null }> {
   return apiGet<{ deliveries: DeliveryReceipt[] | null }>('/notifications', signal ? { signal } : {})
 }
+
+/** Routes alerts to channels by what they are, on top of each rule's own
+ *  channels. Every list is a filter; an empty one matches anything. */
+export interface AlertPolicy {
+  id: number
+  name: string
+  enabled: boolean
+  severities: Severity[] | null
+  /** Glob patterns: `checkout`, `pay*`. */
+  services: string[] | null
+  environments: string[] | null
+  kinds: RuleKind[] | null
+  channel_ids: number[] | null
+}
+
+export type AlertPolicyInput = Omit<AlertPolicy, 'id'>
+
+export function getPolicies(signal?: AbortSignal): Promise<{ policies: AlertPolicy[] | null }> {
+  return apiGet<{ policies: AlertPolicy[] | null }>('/alert-policies', signal ? { signal } : {})
+}
+
+export function savePolicy(id: number | null, input: AlertPolicyInput): Promise<AlertPolicy> {
+  return id === null ? apiPost<AlertPolicy>('/alert-policies', input) : apiPut<AlertPolicy>(`/alert-policies/${id}`, input)
+}
+
+export function deletePolicy(id: number): Promise<void> {
+  return apiDelete<void>(`/alert-policies/${id}`)
+}

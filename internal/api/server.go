@@ -150,6 +150,10 @@ type Alerts interface {
 	SaveChannel(ctx context.Context, channel notify.Channel) (notify.Channel, error)
 	DeleteChannel(ctx context.Context, id int64) error
 	Deliveries(ctx context.Context, limit int) ([]notify.Delivery, error)
+
+	Policies(ctx context.Context) ([]alerting.Policy, error)
+	SavePolicy(ctx context.Context, policy alerting.Policy) (alerting.Policy, error)
+	DeletePolicy(ctx context.Context, id int64) error
 }
 
 // SLOs is the objective half of the control plane. Optional: without it the

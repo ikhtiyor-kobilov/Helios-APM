@@ -447,6 +447,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 			TransactionRules: transactionRuleSource(transactionRules),
 			Thresholds:       transactionThresholdSource(transactionRules),
 			Channels:         alertStore,
+			Policies:         alertStore,
 			Dispatch:         dispatcher,
 			RCA:              analyzer,
 			Runbooks:         registryStore,

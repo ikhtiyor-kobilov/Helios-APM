@@ -1282,6 +1282,26 @@ marker back keeps what is stored — so renaming a channel cannot silently wipe
 its bot token. The list is deny-by-name rather than allow-by-name, so a new
 channel kind that adds a secret fails closed.
 
+### `/api/v1/alert-policies` — `alerts:read` / `alerts:write`
+
+`GET` lists, `POST` creates, `PUT /{id}` replaces and `DELETE /{id}` removes a
+routing policy:
+
+```json
+{ "name": "critical pages", "enabled": true,
+  "severities": ["critical"], "services": ["checkout", "pay*"],
+  "environments": ["production"], "kinds": ["threshold", "log_match"],
+  "channel_ids": [3] }
+```
+
+Every list is a filter and an empty one matches anything; `services` are glob
+patterns. A firing alert and its resolution go to the channels of every
+enabled policy it matches *in addition to* its rule's own — a policy never
+takes a channel away, so adding one cannot silence anything. Escalation stays
+the rule's. Once an enabled policy exists, a rule may be saved with no
+channels of its own. Writing a policy needs access to every service, because
+it routes all of them.
+
 ### `POST /api/v1/channels/{id}/test` — `channels:write`
 
 Sends a real message through the channel, now, and answers `{"sent": true}` or
