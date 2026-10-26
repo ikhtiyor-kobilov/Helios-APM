@@ -238,6 +238,8 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 				notify.NewWebhookSender(nil),
 				notify.NewSlackSender(nil),
 				notify.NewEmailSender(),
+				notify.NewPagerDutySender(nil),
+				notify.NewOpsgenieSender(nil),
 			},
 			Recorder: alertStore,
 			Logger:   logger,

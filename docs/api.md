@@ -1260,7 +1260,7 @@ unnoticed for a quarter.
 
 `channels:read` to list, `channels:write` to change. `{"name": "oncall chat",
 "kind": "telegram", "config": {…}, "enabled": true}`, where `kind` is
-`telegram`, `webhook`, `slack` or `email`.
+`telegram`, `webhook`, `slack`, `email`, `pagerduty` or `opsgenie`.
 
 | kind | config |
 |---|---|
@@ -1268,6 +1268,13 @@ unnoticed for a quarter.
 | `webhook` | `url`, `secret` |
 | `slack` | `webhook_secret_url` |
 | `email` | `host`, `port`, `from`, `to`, `username`, `password` |
+| `pagerduty` | `routing_key` (an Events API v2 integration key) |
+| `opsgenie` | `api_key`, optionally `region` (`eu` for the EU instance) |
+
+The two on-call kinds keep an incident of their own: a firing alert opens one
+keyed on the alert group, and its resolution closes that same incident instead
+of sending a second message. A test from the button below opens a real
+incident there, which has to be resolved by hand.
 
 **A secret is never returned.** Any config key containing `token`, `password`,
 `secret` or `key` comes back as `•••••` when one is set, and sending that

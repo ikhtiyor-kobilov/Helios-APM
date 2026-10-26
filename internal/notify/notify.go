@@ -21,6 +21,10 @@ const (
 	KindWebhook  = "webhook"
 	KindSlack    = "slack"
 	KindEmail    = "email"
+	// The on-call services: an alert there is an incident that pages and is
+	// closed when this one resolves.
+	KindPagerDuty = "pagerduty"
+	KindOpsgenie  = "opsgenie"
 )
 
 // Channel is one configured destination.
@@ -129,7 +133,14 @@ type Message struct {
 	// to a laptop.
 	URL         string
 	Fingerprint string
-	Buttons     []Button
+	// DedupKey names the notification across its firing and its resolution,
+	// even for a group with no single fingerprint. The on-call services key
+	// their incident on it, so the resolution closes the page it opened.
+	DedupKey string
+	// Resolved says this is the all-clear. Chat channels only show it; the
+	// on-call services close their incident instead of opening another.
+	Resolved bool
+	Buttons  []Button
 }
 
 // Text is the headline and the body as one block, for the channels that have

@@ -110,7 +110,7 @@ export interface Silence {
 export interface NotificationChannel {
   id: number
   name: string
-  kind: 'telegram' | 'webhook' | 'slack' | 'email'
+  kind: 'telegram' | 'webhook' | 'slack' | 'email' | 'pagerduty' | 'opsgenie'
   enabled: boolean
   created_at: string
   /** Secrets arrive as a fixed marker, never as their value. Sending the marker

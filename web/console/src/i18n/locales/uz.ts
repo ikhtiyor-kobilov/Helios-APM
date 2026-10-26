@@ -1596,6 +1596,9 @@ export const uz: Catalog = {
   'channels.field.secret': 'Umumiy sir',
   'channels.field.webhook': 'Kiruvchi webhook URL',
   'channels.field.username': 'Foydalanuvchi nomi',
+  'channels.field.routingKey': 'Routing kaliti',
+  'channels.field.apiKey': 'API kaliti',
+  'channels.field.region': 'Mintaqa',
   'channels.field.password': 'Parol',
 
   /* --- the SMTP fields --- */

@@ -475,6 +475,24 @@ describe('channels', () => {
     expect(screen.getByLabelText('Password')).toBeInTheDocument()
   })
 
+  it('asks an on-call service for its key, and Opsgenie for its region', async () => {
+    stub([
+      { match: '/channels', method: 'GET', body: { channels: [] } },
+      { match: '/notifications', method: 'GET', body: { deliveries: [] } },
+    ])
+
+    const user = userEvent.setup()
+    renderPage(<Channels />)
+    await screen.findByLabelText('Bot token')
+
+    await pickOption('Channel kind', 'pagerduty', user)
+    expect(screen.getByLabelText('Routing key')).toBeInTheDocument()
+
+    await pickOption('Channel kind', 'opsgenie', user)
+    expect(screen.getByLabelText('API key')).toBeInTheDocument()
+    expect(screen.getByLabelText('Region')).toBeInTheDocument()
+  })
+
   it('says a channel has never been tested rather than leaving the cell empty', async () => {
     stub([
       { match: '/channels', method: 'GET', body: { channels: [telegram] } },

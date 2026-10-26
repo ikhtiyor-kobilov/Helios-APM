@@ -70,6 +70,12 @@ const FIELDS: Record<NotificationChannel['kind'], Field[]> = {
     { key: 'username', labelKey: 'channels.field.username' },
     { key: 'password', labelKey: 'channels.field.password', secret: true },
   ],
+  // An Events API v2 integration key on the PagerDuty service.
+  pagerduty: [{ key: 'routing_key', labelKey: 'channels.field.routingKey', placeholder: 'R0123…', secret: true }],
+  opsgenie: [
+    { key: 'api_key', labelKey: 'channels.field.apiKey', secret: true },
+    { key: 'region', labelKey: 'channels.field.region', placeholder: 'us · eu' },
+  ],
 }
 
 const KINDS = Object.keys(FIELDS) as NotificationChannel['kind'][]
@@ -305,6 +311,10 @@ function describeDestination(channel: NotificationChannel): string {
       return value('webhook_secret_url') ? 'webhook set' : 'no webhook'
     case 'email':
       return [value('to'), value('host')].filter(Boolean).join(' via ') || 'no recipient'
+    case 'pagerduty':
+      return value('routing_key') ? 'routing key set' : 'no routing key'
+    case 'opsgenie':
+      return value('api_key') ? `API key set · ${value('region') || 'us'}` : 'no API key'
     default:
       return ''
   }

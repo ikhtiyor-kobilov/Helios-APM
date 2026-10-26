@@ -1603,6 +1603,9 @@ export const ru: Catalog = {
   'channels.field.secret': 'Общий секрет',
   'channels.field.webhook': 'URL входящего вебхука',
   'channels.field.username': 'Имя пользователя',
+  'channels.field.routingKey': 'Ключ маршрутизации',
+  'channels.field.apiKey': 'Ключ API',
+  'channels.field.region': 'Регион',
   'channels.field.password': 'Пароль',
 
   /* --- the SMTP fields --- */
