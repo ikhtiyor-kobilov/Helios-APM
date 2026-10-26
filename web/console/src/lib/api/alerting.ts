@@ -5,7 +5,7 @@ import type { RCAResult } from './types'
 
 export type AlertPhase = 'ok' | 'pending' | 'firing' | 'resolved'
 export type Severity = 'info' | 'warning' | 'critical'
-export type RuleKind = 'threshold' | 'baseline_deviation' | 'heartbeat' | 'slo_burn' | 'health'
+export type RuleKind = 'threshold' | 'baseline_deviation' | 'heartbeat' | 'slo_burn' | 'health' | 'log_match'
 export type AlertMetric = 'latency_p99' | 'latency_p50' | 'error_rate' | 'rate'
 
 export interface Alert {
@@ -44,6 +44,11 @@ export interface AlertRuleDefinition {
   min_calls?: number
   critical?: HealthCriteria
   warning?: HealthCriteria
+  /* The log rule half: what a line contains, its lowest level, the attributes
+     it carries. `threshold` is then a count of lines. */
+  search?: string
+  level?: string
+  attributes?: Record<string, string>
 }
 
 export type HealthScope = 'service' | 'transaction' | 'database'

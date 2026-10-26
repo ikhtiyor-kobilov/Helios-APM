@@ -176,6 +176,11 @@ func headline(rule Rule, notification Notification) string {
 		return "Service stopped sending data"
 	case KindSLOBurn:
 		return "Error budget is burning fast"
+	case KindLogMatch:
+		if below {
+			return "An expected log line stopped"
+		}
+		return "A log line keeps appearing"
 	case KindHealth:
 		// The level is the news: a health rule's two series share a name, and
 		// "critical" is what tells the reader the warning just got worse.

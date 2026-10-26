@@ -95,7 +95,41 @@ describe('alert rules', () => {
       'Baseline deviation',
       'Heartbeat',
       'SLO burn',
+      'Log match',
     ])
+  })
+
+  it('builds a log rule from a search, a level, an attribute and a count', async () => {
+    stub([
+      { match: '/alert-rules', method: 'POST', body: { id: 9 } },
+      { match: '/alert-rules', method: 'GET', body: { rules: [] } },
+      { match: '/channels', method: 'GET', body: { channels: [telegram] } },
+      { match: '/slos', method: 'GET', body: { slos: [] } },
+    ])
+
+    const user = userEvent.setup()
+    renderPage(<AlertRules />)
+
+    await user.type(await screen.findByLabelText('Rule name'), 'oom')
+    await pickOption('Rule kind', /^Log match/, user)
+    await user.type(screen.getByLabelText('Service'), 'checkout')
+    expect(screen.queryByRole('combobox', { name: 'Metric' })).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText('Log text'), 'OutOfMemory')
+    await pickOption('Log level', 'error and above', user)
+    await user.type(screen.getByLabelText('Log attribute'), 'pod=checkout-7')
+    await user.clear(screen.getByLabelText('Line count'))
+    await user.type(screen.getByLabelText('Line count'), '3')
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: 'Add rule' }))
+
+    await waitFor(() => {
+      const post = calls.find((call) => call.method === 'POST' && call.url.includes('/alert-rules'))
+      expect(post?.body).toMatchObject({
+        kind: 'log_match',
+        service: 'checkout',
+        definition: { search: 'OutOfMemory', level: 'error', attributes: { pod: 'checkout-7' }, threshold: 3 },
+      })
+    })
   })
 
   it('asks a burn rule for an objective instead of a service, a metric and a for window', async () => {

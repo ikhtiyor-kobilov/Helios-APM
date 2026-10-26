@@ -72,6 +72,12 @@ type Analyzer interface {
 	Analyze(ctx context.Context, req model.RCARequest) (model.RCAResult, error)
 }
 
+// LogVolumes counts log lines. Optional: without it a log_match rule reports
+// that it cannot be evaluated rather than reading as zero lines.
+type LogVolumes interface {
+	LogVolume(ctx context.Context, f model.LogFilter, step time.Duration) (model.LogVolume, error)
+}
+
 // Channels supplies the delivery destinations.
 type Channels interface {
 	Channels(ctx context.Context) ([]notify.Channel, error)
@@ -138,7 +144,9 @@ type RunnerOptions struct {
 	Thresholds TransactionThresholdSource
 	// Backends is what database-scoped health rules read. Optional, the same
 	// way Transactions is.
-	Backends  HealthBackends
+	Backends HealthBackends
+	// Logs is what log_match rules count.
+	Logs      LogVolumes
 	Incidents Incidents
 	Lock      Lock
 	Logger    *slog.Logger
@@ -296,6 +304,9 @@ func (r *Runner) Tick(ctx context.Context) error {
 			continue
 		}
 		sample := r.sample(ctx, rule, byService, sightings, now)
+		if rule.Kind == KindLogMatch {
+			sample = r.logSample(ctx, rule, now)
+		}
 		if rule.Kind == KindSLOBurn {
 			sample.Burn = burns[rule.SLOID]
 			if state, ok := burns[rule.SLOID]; ok && state != nil {
@@ -585,6 +596,39 @@ func (r *Runner) sample(ctx context.Context, rule Rule, byService map[string]mod
 
 	if rule.Kind == KindBaselineDeviation && !sample.Missing {
 		sample.Baseline = r.fitBaseline(ctx, rule, now)
+	}
+	return sample
+}
+
+// logSample counts the lines a log_match rule matches over the window, as one
+// bucket the width of the window so the store's histogram query answers it.
+func (r *Runner) logSample(ctx context.Context, rule Rule, now time.Time) Sample {
+	sample := Sample{Service: rule.Service, Environment: rule.Environment, At: now}
+	if r.opts.Logs == nil {
+		r.logger.Warn("log rule has no log store to count from", "rule", rule.Name)
+		sample.Missing = true
+		return sample
+	}
+	d := rule.Definition
+	filter := model.LogFilter{
+		Range:       model.TimeRange{From: now.Add(-r.opts.Window), To: now},
+		Service:     rule.Service,
+		Environment: rule.Environment,
+		Search:      d.Search,
+		Attributes:  d.Attributes,
+	}
+	if d.Level != "" {
+		filter.MinSeverity, _ = model.SeverityFromLevel(d.Level)
+	}
+	volume, err := r.opts.Logs.LogVolume(ctx, filter, r.opts.Window)
+	if err != nil {
+		// Not zero: a Below rule would page on a database that is down.
+		r.logger.Warn("log rule could not count lines", "rule", rule.Name, "error", err)
+		sample.Missing = true
+		return sample
+	}
+	for _, point := range volume.Points {
+		sample.Value += float64(point.Total)
 	}
 	return sample
 }
