@@ -160,7 +160,7 @@ export function Synthetics() {
         />
         <input
           type="number"
-          min={10}
+          min={30}
           aria-label={t('synthetics.interval')}
           value={draft.interval_seconds}
           onChange={number('interval_seconds')}

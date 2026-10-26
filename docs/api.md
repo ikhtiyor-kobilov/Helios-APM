@@ -1300,8 +1300,8 @@ time and the latest result); `POST` creates, `PUT /{id}` replaces,
 - `method` is `GET` or `HEAD`: a check that wrote would write every minute.
 - `expect_status` 0 accepts any 2xx or 3xx; `contains` must appear in the
   first megabyte of the body.
-- `interval_seconds` is 10–3600 (default 60); `timeout_ms` 100–30000 (default
-  5000) and shorter than the interval.
+- `interval_seconds` is 30–3600 (default 60); `timeout_ms` 100–30000 (default
+  5000).
 - The prober refuses link-local addresses (the cloud metadata endpoint), checked
   on the address actually dialled.
 - One replica probes, under an advisory lock; results are kept for seven days.

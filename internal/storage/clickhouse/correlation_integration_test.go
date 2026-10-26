@@ -1,0 +1,78 @@
+//go:build integration
+
+package clickhouse_test
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/helios-io/helios/internal/model"
+	chstore "github.com/helios-io/helios/internal/storage/clickhouse"
+)
+
+func TestQueries_TracesFilterBySpanAttribute(t *testing.T) {
+	client := connect(t)
+	service := uniqueService(t)
+	cleanupRollups(t, client, service)
+
+	at := bucketStart()
+	acme, other := uniqueTraceID(t), uniqueTraceID(t)
+	tagged := serverSpanAt(service, at, acme, 1, 10_000_000, model.StatusOK)
+	tagged.Attributes = map[string]string{"tenant": "acme"}
+	writeSpans(t, client, []model.Span{tagged, serverSpanAt(service, at.Add(time.Second), other, 1, 10_000_000, model.StatusOK)})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	traces, err := chstore.NewQueries(client).Traces(ctx, model.TraceFilter{
+		Range: testRange(at), Service: service, Attributes: map[string]string{"tenant": "acme"},
+	})
+	if err != nil {
+		t.Fatalf("Traces: %v", err)
+	}
+	if len(traces) != 1 || traces[0].TraceID != acme {
+		t.Fatalf("got %d traces, want only %s", len(traces), acme)
+	}
+}
+
+func TestQueries_NewLogPatternsLeaveOutShapesSeenBefore(t *testing.T) {
+	client := connect(t)
+	service := uniqueService(t)
+	now := time.Now().UTC().Truncate(time.Minute)
+
+	line := func(at time.Time, body, template string) model.LogRecord {
+		return model.LogRecord{
+			Timestamp: at, ObservedTimestamp: at, SeverityNumber: model.SeverityError, SeverityText: "ERROR",
+			ServiceName: service, DeploymentEnv: "itest", Body: body, PatternTemplate: template,
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	if err := chstore.NewLogWriter(client).WriteLogs(ctx, []model.LogRecord{
+		line(now.Add(-3*time.Hour), "old failure 1", "old failure <num>"),
+		line(now.Add(-5*time.Minute), "old failure 2", "old failure <num>"),
+		line(now.Add(-4*time.Minute), "pool exhausted after 30 ms", "pool exhausted after <num> ms"),
+	}); err != nil {
+		t.Fatalf("WriteLogs: %v", err)
+	}
+
+	q := chstore.NewQueries(client)
+	window := model.TimeRange{From: now.Add(-30 * time.Minute), To: now.Add(time.Minute)}
+	patterns, err := q.LogPatterns(ctx, model.LogPatternFilter{
+		Range: window, Service: service, Lookback: 24 * time.Hour, MinSeverity: model.SeverityWarn,
+	})
+	if err != nil {
+		t.Fatalf("LogPatterns: %v", err)
+	}
+	if len(patterns) != 1 || patterns[0].Template != "pool exhausted after <num> ms" {
+		t.Fatalf("patterns = %+v, want only the shape first written in the window", patterns)
+	}
+	if !patterns[0].FirstSeen.Equal(now.Add(-4 * time.Minute)) {
+		t.Errorf("first seen = %s, want %s", patterns[0].FirstSeen, now.Add(-4*time.Minute))
+	}
+
+	all, err := q.LogPatterns(ctx, model.LogPatternFilter{Range: window, Service: service})
+	if err != nil || len(all) != 2 {
+		t.Fatalf("without a lookback: %d patterns, %v; want both shapes", len(all), err)
+	}
+}

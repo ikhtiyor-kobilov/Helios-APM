@@ -143,14 +143,16 @@ func validateCheck(c *synthetic.Check) error {
 	if c.IntervalSeconds == 0 {
 		c.IntervalSeconds = int(synthetic.DefaultInterval.Seconds())
 	}
-	if c.IntervalSeconds < 10 || c.IntervalSeconds > 3600 {
-		return badRequest("interval_seconds must be between 10 and 3600")
+	// The table's own constraint: more often than every 30 s is load on the
+	// checked service, not monitoring.
+	if c.IntervalSeconds < 30 || c.IntervalSeconds > 3600 {
+		return badRequest("interval_seconds must be between 30 and 3600")
 	}
 	if c.TimeoutMS == 0 {
 		c.TimeoutMS = int(synthetic.DefaultTimeout.Milliseconds())
 	}
-	if c.TimeoutMS < 100 || c.TimeoutMS > 30000 || c.TimeoutMS > c.IntervalSeconds*1000 {
-		return badRequest("timeout_ms must be between 100 and 30000, and shorter than the interval")
+	if c.TimeoutMS < 100 || c.TimeoutMS > 30000 {
+		return badRequest("timeout_ms must be between 100 and 30000")
 	}
 	return nil
 }
