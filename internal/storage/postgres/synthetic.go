@@ -19,15 +19,17 @@ func NewSyntheticStore(c *Client) *SyntheticStore { return &SyntheticStore{clien
 
 var _ synthetic.Store = (*SyntheticStore)(nil)
 
-const checkColumns = `id, name, url, method, expect_status, contains, interval_seconds, timeout_ms,
-	is_enabled, service_name, deployment_env`
+// The table is migration 015's, so its column names are that design's:
+// expect_body is Contains, service and environment are unprefixed.
+const checkColumns = `id, name, url, method, expect_status, expect_body, interval_seconds, timeout_ms,
+	enabled, service, environment`
 
 func (s *SyntheticStore) Checks(ctx context.Context) ([]synthetic.Check, error) {
 	return s.checks(ctx, "SELECT "+checkColumns+" FROM synthetic_checks ORDER BY name")
 }
 
 func (s *SyntheticStore) EnabledChecks(ctx context.Context) ([]synthetic.Check, error) {
-	return s.checks(ctx, "SELECT "+checkColumns+" FROM synthetic_checks WHERE is_enabled ORDER BY id")
+	return s.checks(ctx, "SELECT "+checkColumns+" FROM synthetic_checks WHERE enabled ORDER BY id")
 }
 
 func (s *SyntheticStore) checks(ctx context.Context, sql string) ([]synthetic.Check, error) {
@@ -55,15 +57,15 @@ func (s *SyntheticStore) SaveCheck(ctx context.Context, c synthetic.Check) (synt
 	var row pgx.Row
 	if c.ID > 0 {
 		row = s.client.Pool.QueryRow(ctx, `
-UPDATE synthetic_checks SET name = $2, url = $3, method = $4, expect_status = $5, contains = $6,
-	interval_seconds = $7, timeout_ms = $8, is_enabled = $9, service_name = $10, deployment_env = $11
+UPDATE synthetic_checks SET name = $2, url = $3, method = $4, expect_status = $5, expect_body = $6,
+	interval_seconds = $7, timeout_ms = $8, enabled = $9, service = $10, environment = $11, updated_at = now()
 WHERE id = $1 RETURNING `+checkColumns,
 			c.ID, c.Name, c.URL, c.Method, c.ExpectStatus, c.Contains, c.IntervalSeconds, c.TimeoutMS,
 			c.Enabled, c.Service, c.Environment)
 	} else {
 		row = s.client.Pool.QueryRow(ctx, `
-INSERT INTO synthetic_checks (name, url, method, expect_status, contains, interval_seconds, timeout_ms,
-	is_enabled, service_name, deployment_env)
+INSERT INTO synthetic_checks (name, url, method, expect_status, expect_body, interval_seconds, timeout_ms,
+	enabled, service, environment)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING `+checkColumns,
 			c.Name, c.URL, c.Method, c.ExpectStatus, c.Contains, c.IntervalSeconds, c.TimeoutMS,
 			c.Enabled, c.Service, c.Environment)

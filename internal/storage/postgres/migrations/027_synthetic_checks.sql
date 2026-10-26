@@ -1,23 +1,9 @@
--- Synthetic checks: URLs HELIOS asks on a schedule, and what they answered.
+-- Synthetic check results. The checks themselves use the table migration 015
+-- created and 991a29a left in place when the first synthetics were removed.
 --
 -- Results live here rather than in ClickHouse because there are few of them —
 -- one row per check per interval, trimmed after a week — and they are read
 -- next to the check they belong to.
-CREATE TABLE IF NOT EXISTS synthetic_checks (
-    id               BIGSERIAL PRIMARY KEY,
-    name             TEXT        NOT NULL UNIQUE,
-    url              TEXT        NOT NULL,
-    method           TEXT        NOT NULL DEFAULT 'GET',
-    expect_status    INTEGER     NOT NULL DEFAULT 0,
-    contains         TEXT        NOT NULL DEFAULT '',
-    interval_seconds INTEGER     NOT NULL DEFAULT 60,
-    timeout_ms       INTEGER     NOT NULL DEFAULT 5000,
-    is_enabled       BOOLEAN     NOT NULL DEFAULT TRUE,
-    service_name     TEXT        NOT NULL DEFAULT '',
-    deployment_env   TEXT        NOT NULL DEFAULT '',
-    created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
 CREATE TABLE IF NOT EXISTS synthetic_results (
     check_id    BIGINT           NOT NULL REFERENCES synthetic_checks(id) ON DELETE CASCADE,
     at          TIMESTAMPTZ      NOT NULL,
