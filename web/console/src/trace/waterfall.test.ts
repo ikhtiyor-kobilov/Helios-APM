@@ -244,3 +244,38 @@ describe('completeness', () => {
     expect(completeness(rows).skewed).toBe(0)
   })
 })
+
+describe('critical path', () => {
+  // root 0..100: a (12..30) inside b (10..60), then c (65..95).
+  // b ends after a, so the path is root → c, root → b, and a is off it: making
+  // a faster would not make the request faster.
+  const spans = [
+    at('root', '', 0, 100),
+    at('a', 'root', 12, 18),
+    at('b', 'root', 10, 50),
+    at('b1', 'b', 15, 40),
+    at('c', 'root', 65, 30),
+  ]
+
+  const byId = (id: string) => buildWaterfall(spans).rows.find((row) => row.span.span_id === id)!
+
+  it('follows the child that finished last, and leaves the parallel one off', () => {
+    expect(byId('root').critical).toBe(true)
+    expect(byId('c').critical).toBe(true)
+    expect(byId('b').critical).toBe(true)
+    expect(byId('b1').critical).toBe(true)
+    expect(byId('a').critical).toBe(false)
+  })
+
+  it('charges each span only the time nothing under it was running', () => {
+    // root: 95..100, 60..65, 0..10 → 20 ms; b: 10..15 and 55..60 → 10 ms.
+    expect(byId('root').criticalNs).toBe(20_000_000)
+    expect(byId('b').criticalNs).toBe(10_000_000)
+    expect(byId('b1').criticalNs).toBe(40_000_000)
+    expect(byId('c').criticalNs).toBe(30_000_000)
+    expect(byId('a').criticalNs).toBe(0)
+    // Every nanosecond of the root is charged to exactly one span.
+    const total = buildWaterfall(spans).rows.reduce((sum, row) => sum + row.criticalNs, 0)
+    expect(total).toBe(100_000_000)
+  })
+})

@@ -956,6 +956,10 @@ export const ru: Catalog = {
   'trace.missing.title': 'Трассировки с таким id нет',
   'trace.missing.hint':
     'Хранятся только отобранные трассировки, и они живут семь дней. Ссылка может быть старше окна хранения.',
+  'trace.hotspot': 'Самое долгое ожидание',
+  'trace.stat.critical': 'Узкое место критического пути',
+  'trace.field.critical': 'На критическом пути',
+  'trace.field.critical.off': 'нет — шёл параллельно с более медленным вызовом',
   'trace.firstError': 'Первая ошибка',
   'trace.back': 'Назад к трассировкам',
   'trace.stat.duration': 'Длительность',

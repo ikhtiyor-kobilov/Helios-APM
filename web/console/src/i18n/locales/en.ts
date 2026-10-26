@@ -955,6 +955,10 @@ export const en: Catalog = {
   'trace.missing.title': 'No trace with that id',
   'trace.missing.hint':
     'Only sampled traces are stored, and they are kept for seven days. The link may be older than the retention window.',
+  'trace.hotspot': 'Biggest wait',
+  'trace.stat.critical': 'Critical path hotspot',
+  'trace.field.critical': 'On the critical path',
+  'trace.field.critical.off': 'no — ran in parallel with a slower call',
   'trace.firstError': 'First error',
   'trace.back': 'Back to traces',
   'trace.stat.duration': 'Duration',
