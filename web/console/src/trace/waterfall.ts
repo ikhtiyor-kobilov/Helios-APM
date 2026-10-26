@@ -66,6 +66,13 @@ export interface WaterfallRow {
    *  first retry. Counted from the earlier siblings that made the same call,
    *  because nothing in OTLP marks a retry. */
   attempt: number
+  /** On the critical path: the chain of spans that, made faster, would make
+   *  the whole trace faster. A call running in parallel with a slower sibling
+   *  is not on it, however slow it looks. */
+  critical: boolean
+  /** Nanoseconds of the trace this span is charged on the critical path: the
+   *  time it was the one holding the request up. Sums to the root's duration. */
+  criticalNs: number
 }
 
 /** The vocabulary that makes a failure a timeout. The same list the backend
@@ -180,6 +187,8 @@ export function buildWaterfall(spans: readonly TraceSpan[]): Waterfall {
     }
   }
 
+  const criticalNs = criticalPath(roots, children)
+
   const rows: WaterfallRow[] = []
   const seen = new Set<string>()
   const scale = durationNs > 0 ? 1 / durationNs : 0
@@ -203,6 +212,8 @@ export function buildWaterfall(spans: readonly TraceSpan[]): Waterfall {
       hasError: item.span.status === 'error',
       isTimeout: isTimeoutSpan(item.span),
       attempt: attempts.get(item.span.span_id) ?? 0,
+      critical: criticalNs.has(item.span.span_id),
+      criticalNs: criticalNs.get(item.span.span_id) ?? 0,
     })
 
     for (const child of kids) walk(child, depth + 1, false)
@@ -228,6 +239,48 @@ export function buildWaterfall(spans: readonly TraceSpan[]): Waterfall {
   }
 
   return { rows, start: origin, durationNs, services, maxDepth, errorCount }
+}
+
+/** The critical path, walked backwards from the end of the longest root.
+ *
+ * At each step the child that finished last before the cursor is the one the
+ * parent was waiting for; the gap between that child's end and the cursor is
+ * the parent's own time. Then the cursor moves to that child's start and the
+ * search repeats, so a child running entirely inside a slower sibling is never
+ * reached. Returns each span on the path with the nanoseconds charged to it. */
+function criticalPath(roots: readonly Timed[], children: ReadonlyMap<string, Timed[]>): Map<string, number> {
+  const charged = new Map<string, number>()
+  const root = roots.reduce<Timed | undefined>(
+    (longest, item) => (!longest || item.endNs - item.startNs > longest.endNs - longest.startNs ? item : longest),
+    undefined,
+  )
+  if (!root) return charged
+
+  const charge = (item: Timed, ns: number) =>
+    charged.set(item.span.span_id, (charged.get(item.span.span_id) ?? 0) + Math.max(0, ns))
+
+  const walk = (item: Timed, bound: number, depth: number) => {
+    charge(item, 0)
+    let cursor = Math.min(item.endNs, bound)
+    // The same guard the tree walk has: a parent cycle must not recurse forever.
+    const kids = depth > 256 ? [] : (children.get(item.span.span_id) ?? [])
+    while (cursor > item.startNs) {
+      let next: Timed | undefined
+      for (const kid of kids) {
+        if (kid.startNs >= cursor || charged.has(kid.span.span_id)) continue
+        if (!next || Math.min(kid.endNs, cursor) > Math.min(next.endNs, cursor)) next = kid
+      }
+      if (!next) break
+      const end = Math.min(next.endNs, cursor)
+      charge(item, cursor - end)
+      walk(next, end, depth + 1)
+      cursor = Math.max(next.startNs, item.startNs)
+    }
+    charge(item, cursor - item.startNs)
+  }
+
+  walk(root, root.endNs, 0)
+  return charged
 }
 
 /** Sorts by start, then longest first, then by id so the order never depends on

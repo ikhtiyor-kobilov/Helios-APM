@@ -96,6 +96,12 @@ export function TraceDetail() {
   }, [selectedId, rows])
 
   const firstError = waterfall.rows.find((row) => row.hasError)
+  // The span the request spent longest waiting on: the first place to look
+  // when the question is "why was this slow", which a long bar often is not.
+  const hotspot = waterfall.rows.reduce<WaterfallRow | undefined>(
+    (worst, row) => (row.criticalNs > (worst?.criticalNs ?? 0) ? row : worst),
+    undefined,
+  )
   const selectedIndex = selectedId ? rows.findIndex((row) => row.span.span_id === selectedId) : -1
   const drawn = Math.max(limit, selectedIndex + 1)
 
@@ -154,6 +160,11 @@ export function TraceDetail() {
                 {t('trace.firstError')}
               </button>
             )}
+            {hotspot && (
+              <button type="button" className="button" onClick={() => select(hotspot.span.span_id)}>
+                {t('trace.hotspot')}
+              </button>
+            )}
             <Link
               className="button"
               to={{ pathname: '/traces', search: search || undefined }}
@@ -187,6 +198,13 @@ export function TraceDetail() {
           }
           tone={waterfall.errorCount > 0 ? 'error' : 'ok'}
         />
+        {hotspot && (
+          <Stat
+            label={t('trace.stat.critical')}
+            value={formatDurationNs(hotspot.criticalNs)}
+            hint={`${hotspot.span.service} › ${hotspot.span.operation}`}
+          />
+        )}
         <Stat
           label={t('trace.stat.depth')}
           value={String(waterfall.maxDepth + 1)}
@@ -383,6 +401,7 @@ function rowClass(row: WaterfallRow, selected: boolean, cursorNs: number | null)
   const classes = ['wf-row']
   if (selected) classes.push('wf-row-selected')
   if (row.hasError) classes.push('wf-row-error')
+  if (row.critical) classes.push('wf-row-critical')
   // Dimmed, never removed: the shape of the trace is what an operator orients
   // by, and rows appearing under them as it plays would move everything else.
   if (cursorNs !== null && phaseAt(row, cursorNs) === 'pending') classes.push('wf-row--pending')
@@ -435,6 +454,10 @@ function SpanDetail({
       <dl className="trace-detail-grid">
         <Field label={t('trace.stat.duration')} value={formatDurationNs(span.duration_ns)} />
         <Field label={t('trace.field.selfTime')} value={formatDurationNs(row.selfNs)} />
+        <Field
+          label={t('trace.field.critical')}
+          value={row.critical ? formatDurationNs(row.criticalNs) : t('trace.field.critical.off')}
+        />
         <Field label={t('trace.field.startsAt')} value={`+${formatDurationNs(row.startNs)}`} />
         <Field
           label={t('trace.field.share')}

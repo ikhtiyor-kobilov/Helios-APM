@@ -87,6 +87,12 @@
   border-left-color: var(--error);
 }
 
+/* The critical path is drawn on the bar, not the row edge: the edge already
+   says selected or failed, and a span can be both and critical too. */
+.wf-row-critical .wf-bar {
+  box-shadow: 0 0 0 1px var(--plasma-300);
+}
+
 /* --- the label column ----------------------------------------------------- */
 
 .wf-label {

@@ -946,6 +946,10 @@ export const uz: Catalog = {
   'trace.missing.title': 'Bunday id li trace yo‘q',
   'trace.missing.hint':
     'Faqat namunaga olingan trace’lar saqlanadi va ular yetti kun turadi. Havola saqlash oynasidan eskiroq bo‘lishi mumkin.',
+  'trace.hotspot': 'Eng katta kutish',
+  'trace.stat.critical': 'Critical path’dagi eng sekin joy',
+  'trace.field.critical': 'Critical path’da',
+  'trace.field.critical.off': 'yo‘q — sekinroq chaqiruv bilan parallel ishlagan',
   'trace.firstError': 'Birinchi xatolik',
   'trace.back': 'Trace’larga qaytish',
   'trace.stat.duration': 'Davomiyligi',
