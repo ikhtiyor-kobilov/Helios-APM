@@ -1,0 +1,150 @@
+package synthetic
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+func TestDueRunsANeverRunCheckAndWaitsOutItsInterval(t *testing.T) {
+	now := time.Date(2026, 10, 27, 12, 0, 0, 0, time.UTC)
+	check := Check{IntervalSeconds: 60}
+
+	if !Due(check, time.Time{}, now) {
+		t.Error("a check that has never run is not due")
+	}
+	if Due(check, now.Add(-59*time.Second), now) {
+		t.Error("due a second early")
+	}
+	if !Due(check, now.Add(-60*time.Second), now) {
+		t.Error("not due at its interval")
+	}
+	// No interval falls back to the default rather than running every tick.
+	if Due(Check{}, now.Add(-30*time.Second), now) {
+		t.Error("an unset interval ran every tick")
+	}
+}
+
+func probeOn(t *testing.T, handler http.HandlerFunc) (*Prober, string) {
+	t.Helper()
+	server := httptest.NewServer(handler)
+	t.Cleanup(server.Close)
+	// The test server is on loopback, which the real prober allows; only the
+	// link-local metadata range is refused.
+	return NewProber(), server.URL
+}
+
+func TestProbePassesOnTheExpectedStatusAndBody(t *testing.T) {
+	prober, url := probeOn(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"status":"ok"}`)
+	})
+
+	result := prober.Probe(context.Background(), Check{ID: 3, URL: url, Contains: `"ok"`})
+	if !result.OK || result.Status != 200 || result.CheckID != 3 || result.Error != "" {
+		t.Fatalf("result = %+v, want a pass", result)
+	}
+}
+
+func TestProbeFailsAndSaysWhy(t *testing.T) {
+	prober, url := probeOn(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/slow" {
+			time.Sleep(300 * time.Millisecond)
+		}
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = io.WriteString(w, "down")
+	})
+
+	cases := map[string]struct {
+		check Check
+		want  string
+	}{
+		"bad status":      {Check{URL: url}, "503"},
+		"wrong expected":  {Check{URL: url, ExpectStatus: 200}, "503"},
+		"missing body":    {Check{URL: url, ExpectStatus: 503, Contains: "up"}, `"up"`},
+		"too slow":        {Check{URL: url + "/slow", TimeoutMS: 50}, "timeout"},
+		"nothing listens": {Check{URL: "http://127.0.0.1:1"}, "refused"},
+	}
+	for name, c := range cases {
+		result := prober.Probe(context.Background(), c.check)
+		if result.OK || !strings.Contains(strings.ToLower(result.Error), c.want) {
+			t.Errorf("%s: result = %+v, want a failure mentioning %q", name, result, c.want)
+		}
+	}
+}
+
+func TestProbeExpectingAnErrorStatusPassesOnIt(t *testing.T) {
+	prober, url := probeOn(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNotFound) })
+	if result := prober.Probe(context.Background(), Check{URL: url, ExpectStatus: 404}); !result.OK {
+		t.Fatalf("result = %+v, want a pass when 404 is what was asked for", result)
+	}
+}
+
+func TestProbeRefusesTheCloudMetadataAddress(t *testing.T) {
+	// A check is a URL an editor typed, fetched from inside the deployment:
+	// the instance metadata endpoint would hand its credentials to whoever
+	// can read the result.
+	for _, ip := range []string{"169.254.169.254", "fe80::1"} {
+		if err := refuseLinkLocal(net.ParseIP(ip)); err == nil {
+			t.Errorf("%s was allowed", ip)
+		}
+	}
+	if err := refuseLinkLocal(net.ParseIP("10.0.0.5")); err != nil {
+		t.Errorf("a private address was refused: %v", err)
+	}
+}
+
+type memoryStore struct {
+	mu      sync.Mutex
+	checks  []Check
+	last    map[int64]time.Time
+	results []Result
+	trimmed time.Time
+}
+
+func (m *memoryStore) EnabledChecks(context.Context) ([]Check, error) { return m.checks, nil }
+func (m *memoryStore) LastRuns(context.Context) (map[int64]time.Time, error) {
+	return m.last, nil
+}
+func (m *memoryStore) RecordResult(_ context.Context, r Result) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.results = append(m.results, r)
+	return nil
+}
+func (m *memoryStore) TrimResults(_ context.Context, before time.Time) error {
+	m.trimmed = before
+	return nil
+}
+
+type stubProber struct{}
+
+func (stubProber) Probe(_ context.Context, c Check) Result { return Result{CheckID: c.ID, OK: true} }
+
+func TestTickRunsOnlyWhatIsDueAndTrimsOldResults(t *testing.T) {
+	now := time.Date(2026, 10, 27, 12, 0, 0, 0, time.UTC)
+	store := &memoryStore{
+		checks: []Check{{ID: 1, IntervalSeconds: 60}, {ID: 2, IntervalSeconds: 60}},
+		last:   map[int64]time.Time{2: now.Add(-10 * time.Second)},
+	}
+	runner := NewRunner(Options{
+		Store: store, Prober: stubProber{}, Now: func() time.Time { return now },
+		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+	})
+
+	if err := runner.Tick(context.Background()); err != nil {
+		t.Fatalf("Tick: %v", err)
+	}
+	if len(store.results) != 1 || store.results[0].CheckID != 1 || !store.results[0].At.Equal(now) {
+		t.Fatalf("results = %+v, want check 1 only, stamped now", store.results)
+	}
+	if want := now.Add(-DefaultRetention); !store.trimmed.Equal(want) {
+		t.Errorf("trimmed before %v, want %v", store.trimmed, want)
+	}
+}

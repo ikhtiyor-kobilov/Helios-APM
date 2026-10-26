@@ -85,6 +85,12 @@ type Policies interface {
 	EnabledPolicies(ctx context.Context) ([]Policy, error)
 }
 
+// SyntheticAvailability counts a synthetic check's passing and total runs.
+// Optional: without it a synthetic rule reports it cannot be evaluated.
+type SyntheticAvailability interface {
+	Availability(ctx context.Context, checkID int64, from, to time.Time) (ok, total int, err error)
+}
+
 // Channels supplies the delivery destinations.
 type Channels interface {
 	Channels(ctx context.Context) ([]notify.Channel, error)
@@ -154,10 +160,12 @@ type RunnerOptions struct {
 	// way Transactions is.
 	Backends HealthBackends
 	// Logs is what log_match rules count.
-	Logs      LogVolumes
-	Incidents Incidents
-	Lock      Lock
-	Logger    *slog.Logger
+	Logs LogVolumes
+	// Synthetics is what synthetic rules read.
+	Synthetics SyntheticAvailability
+	Incidents  Incidents
+	Lock       Lock
+	Logger     *slog.Logger
 	// Observe, when set, is told how each tick went: when it started,
 	// whether this process held the lock, and its error. It is how the
 	// system health page knows a loop has stopped succeeding.
@@ -312,8 +320,11 @@ func (r *Runner) Tick(ctx context.Context) error {
 			continue
 		}
 		sample := r.sample(ctx, rule, byService, sightings, now)
-		if rule.Kind == KindLogMatch {
+		switch rule.Kind {
+		case KindLogMatch:
 			sample = r.logSample(ctx, rule, now)
+		case KindSynthetic:
+			sample = r.syntheticSample(ctx, rule, now)
 		}
 		if rule.Kind == KindSLOBurn {
 			sample.Burn = burns[rule.SLOID]
@@ -637,6 +648,24 @@ func (r *Runner) logSample(ctx context.Context, rule Rule, now time.Time) Sample
 	}
 	for _, point := range volume.Points {
 		sample.Value += float64(point.Total)
+	}
+	return sample
+}
+
+// syntheticSample is the share of a check's runs in the window that passed.
+func (r *Runner) syntheticSample(ctx context.Context, rule Rule, now time.Time) Sample {
+	sample := Sample{Service: rule.Service, Environment: rule.Environment, At: now, Missing: true}
+	if r.opts.Synthetics == nil {
+		return sample
+	}
+	ok, total, err := r.opts.Synthetics.Availability(ctx, rule.Definition.CheckID, now.Add(-r.opts.Window), now)
+	if err != nil {
+		r.logger.Warn("synthetic rule could not read its check", "rule", rule.Name, "error", err)
+		return sample
+	}
+	if total > 0 {
+		sample.Missing = false
+		sample.Value = float64(ok) / float64(total)
 	}
 	return sample
 }

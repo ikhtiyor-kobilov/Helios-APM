@@ -344,7 +344,7 @@ func (s *Server) decodeRule(w http.ResponseWriter, r *http.Request, id int64) (a
 
 	kind, err := alerting.ParseKind(req.Kind)
 	if err != nil {
-		return alerting.Rule{}, badRequest("kind must be one of threshold, baseline_deviation, heartbeat, slo_burn, health, log_match")
+		return alerting.Rule{}, badRequest("kind must be one of threshold, baseline_deviation, heartbeat, slo_burn, health, log_match, synthetic")
 	}
 	severity := alerting.SeverityWarning
 	if req.Severity != "" {
@@ -365,6 +365,13 @@ func (s *Server) decodeRule(w http.ResponseWriter, r *http.Request, id int64) (a
 		// rules about the services they have.
 		if req.Service == "" && principal(r).AllowedServices() != nil {
 			return alerting.Rule{}, badRequest("a health rule over every service needs access to every service; name one of yours")
+		}
+	} else if kind == alerting.KindSynthetic {
+		if req.Definition.CheckID <= 0 {
+			return alerting.Rule{}, badRequest("a synthetic rule watches a check, so it needs definition.check_id")
+		}
+		if req.Definition.Threshold < 0 || req.Definition.Threshold > 1 {
+			return alerting.Rule{}, badRequest("definition.threshold is the lowest share of passing runs, between 0 and 1")
 		}
 	} else if kind == alerting.KindLogMatch {
 		if err := validateLogRule(req.Definition); err != nil {

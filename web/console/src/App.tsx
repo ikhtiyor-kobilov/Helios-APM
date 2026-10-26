@@ -70,6 +70,7 @@ const Settings = lazy(() => import('./routes/admin/Settings').then((m) => ({ def
 const Audit = lazy(() => import('./routes/admin/Audit').then((m) => ({ default: m.Audit })))
 const AlertRules = lazy(() => import('./routes/admin/AlertRules').then((m) => ({ default: m.AlertRules })))
 const Policies = lazy(() => import('./routes/admin/Policies').then((m) => ({ default: m.Policies })))
+const Synthetics = lazy(() => import('./routes/admin/Synthetics').then((m) => ({ default: m.Synthetics })))
 const SystemHealth = lazy(() => import('./routes/admin/System').then((m) => ({ default: m.System })))
 const Channels = lazy(() => import('./routes/admin/Channels').then((m) => ({ default: m.Channels })))
 
@@ -174,6 +175,7 @@ export function App() {
                 <Route path="settings" element={<Settings />} />
                 <Route path="rules" element={<AlertRules />} />
                 <Route path="policies" element={<Policies />} />
+                <Route path="synthetics" element={<Synthetics />} />
                 <Route path="channels" element={<Channels />} />
                 <Route path="audit" element={<Audit />} />
                 <Route path="system" element={<SystemHealth />} />

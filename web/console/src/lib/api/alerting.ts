@@ -5,7 +5,7 @@ import type { RCAResult } from './types'
 
 export type AlertPhase = 'ok' | 'pending' | 'firing' | 'resolved'
 export type Severity = 'info' | 'warning' | 'critical'
-export type RuleKind = 'threshold' | 'baseline_deviation' | 'heartbeat' | 'slo_burn' | 'health' | 'log_match'
+export type RuleKind = 'threshold' | 'baseline_deviation' | 'heartbeat' | 'slo_burn' | 'health' | 'log_match' | 'synthetic'
 export type AlertMetric = 'latency_p99' | 'latency_p50' | 'error_rate' | 'rate'
 
 export interface Alert {
@@ -49,6 +49,9 @@ export interface AlertRuleDefinition {
   search?: string
   level?: string
   attributes?: Record<string, string>
+  /** The synthetic check a `synthetic` rule watches; `threshold` is then the
+   *  lowest share of passing runs, 0..1. */
+  check_id?: number
 }
 
 export type HealthScope = 'service' | 'transaction' | 'database'
@@ -246,4 +249,62 @@ export function savePolicy(id: number | null, input: AlertPolicyInput): Promise<
 
 export function deletePolicy(id: number): Promise<void> {
   return apiDelete<void>(`/alert-policies/${id}`)
+}
+
+/** A URL HELIOS asks on a schedule, whether or not real traffic arrives. */
+export interface SyntheticCheck {
+  id: number
+  name: string
+  url: string
+  method: 'GET' | 'HEAD'
+  /** The one status that passes; 0 accepts any 2xx or 3xx. */
+  expect_status: number
+  contains: string
+  interval_seconds: number
+  timeout_ms: number
+  enabled: boolean
+  service: string
+  environment: string
+}
+
+export interface SyntheticSummary {
+  runs: number
+  failures: number
+  avg_ms: number
+  last_at: string
+  last_ok: boolean
+  last_status?: number
+  last_error?: string
+}
+
+export interface SyntheticResult {
+  check_id: number
+  at: string
+  ok: boolean
+  status?: number
+  duration_ms: number
+  error?: string
+}
+
+export type SyntheticCheckInput = Omit<SyntheticCheck, 'id'>
+
+export function getSyntheticChecks(
+  signal?: AbortSignal,
+): Promise<{ checks: (SyntheticCheck & { last_24h: SyntheticSummary | null })[] | null }> {
+  return apiGet('/synthetic-checks', signal ? { signal } : {})
+}
+
+export function saveSyntheticCheck(id: number | null, input: SyntheticCheckInput): Promise<SyntheticCheck> {
+  return id === null
+    ? apiPost<SyntheticCheck>('/synthetic-checks', input)
+    : apiPut<SyntheticCheck>(`/synthetic-checks/${id}`, input)
+}
+
+export function deleteSyntheticCheck(id: number): Promise<void> {
+  return apiDelete<void>(`/synthetic-checks/${id}`)
+}
+
+/** Runs the check now and records it like a scheduled run. */
+export function runSyntheticCheck(id: number): Promise<SyntheticResult> {
+  return apiPost<SyntheticResult>(`/synthetic-checks/${id}/run`, {})
 }

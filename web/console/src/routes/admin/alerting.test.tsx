@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router'
 import { AuthProvider } from '../../auth/AuthProvider'
 import { AlertRules } from './AlertRules'
 import { Policies } from './Policies'
+import { Synthetics } from './Synthetics'
 import { Channels } from './Channels'
 import { ToastProvider } from '../../ui/Toast'
 import { optionLabels, pickOption } from '../../test/select'
@@ -97,6 +98,7 @@ describe('alert rules', () => {
       'Heartbeat',
       'SLO burn',
       'Log match',
+      'Synthetic',
     ])
   })
 
@@ -439,6 +441,44 @@ describe('policies', () => {
 
     expect(await screen.findByText('everything')).toBeInTheDocument()
     expect(screen.getAllByText('any')).toHaveLength(4)
+  })
+})
+
+describe('synthetic checks', () => {
+  it('saves a check and runs it on demand', async () => {
+    stub([
+      { match: '/synthetic-checks/1/run', method: 'POST', body: { check_id: 1, ok: false, duration_ms: 12, error: 'status 503' } },
+      { match: '/synthetic-checks', method: 'POST', body: { id: 1 } },
+      {
+        match: '/synthetic-checks',
+        method: 'GET',
+        body: {
+          checks: [
+            {
+              id: 1, name: 'shop health', url: 'https://shop.example/health', method: 'GET', expect_status: 0,
+              contains: '', interval_seconds: 60, timeout_ms: 5000, enabled: true, service: '', environment: '',
+              last_24h: { runs: 4, failures: 1, avg_ms: 40, last_at: '2026-10-27T10:00:00Z', last_ok: true },
+            },
+          ],
+        },
+      },
+    ])
+
+    const user = userEvent.setup()
+    renderPage(<Synthetics />)
+
+    expect(await screen.findByText('75%')).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Check name'), 'api')
+    await user.type(screen.getByLabelText('URL'), 'https://api.example/ping')
+    await user.click(screen.getByRole('button', { name: 'Add check' }))
+    await waitFor(() => {
+      const post = calls.find((call) => call.method === 'POST' && call.url.endsWith('/synthetic-checks'))
+      expect(post?.body).toMatchObject({ name: 'api', url: 'https://api.example/ping', method: 'GET', interval_seconds: 60 })
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Run now' }))
+    expect(await screen.findByText('shop health failed: status 503')).toBeInTheDocument()
   })
 })
 
