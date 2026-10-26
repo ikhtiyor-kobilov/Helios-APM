@@ -595,9 +595,10 @@ func (s *Server) decodeChannel(w http.ResponseWriter, r *http.Request, id int64)
 		return notify.Channel{}, badRequest("a channel needs a name")
 	}
 	switch req.Kind {
-	case notify.KindTelegram, notify.KindWebhook, notify.KindSlack, notify.KindEmail:
+	case notify.KindTelegram, notify.KindWebhook, notify.KindSlack, notify.KindEmail,
+		notify.KindPagerDuty, notify.KindOpsgenie:
 	default:
-		return notify.Channel{}, badRequest("kind must be telegram, webhook, slack or email")
+		return notify.Channel{}, badRequest("kind must be telegram, webhook, slack, email, pagerduty or opsgenie")
 	}
 
 	enabled := true

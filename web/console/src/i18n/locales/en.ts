@@ -1603,6 +1603,9 @@ export const en: Catalog = {
   'channels.field.secret': 'Shared secret',
   'channels.field.webhook': 'Incoming webhook URL',
   'channels.field.username': 'Username',
+  'channels.field.routingKey': 'Routing key',
+  'channels.field.apiKey': 'API key',
+  'channels.field.region': 'Region',
   'channels.field.password': 'Password',
 
   /* --- the SMTP fields --- */

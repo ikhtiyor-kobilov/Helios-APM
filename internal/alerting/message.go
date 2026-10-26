@@ -29,6 +29,8 @@ func Render(group Group, notification Notification, consoleURL string, onCall []
 	message := notify.Message{
 		Severity: string(group.Severity()),
 		Title:    prefix(notification, group.Severity()) + " · " + subject(group),
+		DedupKey: group.Key,
+		Resolved: notification == NotifyResolved,
 	}
 
 	var b strings.Builder
