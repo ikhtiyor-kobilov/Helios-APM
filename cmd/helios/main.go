@@ -33,6 +33,7 @@ import (
 	"github.com/helios-io/helios/internal/storage/clickhouse"
 	"github.com/helios-io/helios/internal/storage/migrate"
 	"github.com/helios-io/helios/internal/storage/postgres"
+	"github.com/helios-io/helios/internal/synthetic"
 	"github.com/helios-io/helios/internal/telemetry"
 )
 
@@ -194,6 +195,8 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		transactionRules *postgres.TransactionRuleStore
 		// Error detection rules: kept here, applied by the collector.
 		errorRules *postgres.ErrorRuleStore
+		// Synthetic checks and their results; the prober below runs them.
+		synthetics *postgres.SyntheticStore
 		// changeStore is the concrete change log, for the deploy watcher's
 		// verdicts, which the API's ChangeLog interface does not carry.
 		changeStore *postgres.ChangeStore
@@ -225,6 +228,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		dashboards = postgres.NewDashboardStore(pgClient)
 		transactionRules = postgres.NewTransactionRuleStore(pgClient)
 		errorRules = postgres.NewErrorRuleStore(pgClient)
+		synthetics = postgres.NewSyntheticStore(pgClient)
 		sloStore = postgres.NewSLOStore(pgClient)
 		sloObjectives = sloStore
 
@@ -417,6 +421,8 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		Dashboards:            dashboardStore(dashboards),
 		TransactionRules:      transactionRuleStore(transactionRules),
 		ErrorRules:            errorRuleStore(errorRules),
+		Synthetics:            syntheticStore(synthetics),
+		Prober:                synthetic.NewProber(),
 		DatabaseActivity:      queries,
 		TransactionThresholds: transactionThresholdStore(transactionRules),
 		Readiness:             readiness,
@@ -444,6 +450,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 			Transactions:     queries,
 			Backends:         queries,
 			Logs:             queries,
+			Synthetics:       syntheticAvailability(synthetics),
 			TransactionRules: transactionRuleSource(transactionRules),
 			Thresholds:       transactionThresholdSource(transactionRules),
 			Channels:         alertStore,
@@ -519,6 +526,14 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 	}
 	if reportRunner != nil {
 		go reportRunner.Run(ctx)
+	}
+	// Synthetic checks run whether or not anybody opens their page: the
+	// point is a signal at 03:00 when no real request arrives.
+	if synthetics != nil {
+		go synthetic.NewRunner(synthetic.Options{
+			Store: synthetics, Prober: synthetic.NewProber(), Lock: synthetics.Lock(),
+			Logger: logger, Observe: workers.Observer("synthetic-checks"),
+		}).Run(ctx)
 	}
 
 	listeners := []listener{{name: "api", server: newHTTPServer(cfg, cfg.API.Addr, apiHandler)}}
@@ -823,6 +838,22 @@ func transactionRuleStore(store *postgres.TransactionRuleStore) api.TransactionR
 
 // errorRuleStore keeps a nil store a nil interface, so the API leaves the
 // endpoints out rather than offering ones that panic.
+// The two below keep a nil store a nil interface: a typed nil would register
+// the routes and read the rule, and panic on the first call.
+func syntheticStore(store *postgres.SyntheticStore) api.SyntheticChecks {
+	if store == nil {
+		return nil
+	}
+	return store
+}
+
+func syntheticAvailability(store *postgres.SyntheticStore) alerting.SyntheticAvailability {
+	if store == nil {
+		return nil
+	}
+	return store
+}
+
 func errorRuleStore(store *postgres.ErrorRuleStore) api.ErrorRules {
 	if store == nil {
 		return nil

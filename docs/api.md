@@ -1191,6 +1191,7 @@ POST without it, which is every POST, stores `manual`.
 | `slo_burn` | — (the rule names `slo_id`) | the objective's multi-window burn rate trips |
 | `health` | `scope`, `critical` and/or `warning`, optionally `application`, `min_calls` | see below |
 | `log_match` | at least one of `search`, `level`, `attributes`; `threshold`, optionally `comparator` | more (or, with `<`, fewer) matching log lines than `threshold` over the last five minutes |
+| `synthetic` | `check_id`, `threshold` (0..1; 0 means every run must pass) | the share of the check's runs that passed over the last five minutes is below `threshold` |
 
 `metric` is one of `latency_p99`, `latency_p50`, `error_rate`, `rate`.
 `for_seconds` is the window the condition has to hold for: one scrape over a
@@ -1281,6 +1282,29 @@ incident there, which has to be resolved by hand.
 marker back keeps what is stored — so renaming a channel cannot silently wipe
 its bot token. The list is deny-by-name rather than allow-by-name, so a new
 channel kind that adds a secret fails closed.
+
+### `/api/v1/synthetic-checks` — `alerts:read` / `alerts:write`
+
+URLs HELIOS asks on a schedule, so a service nobody is calling is still known
+to be up. `GET` lists every check with `last_24h` (runs, failures, average
+time and the latest result); `POST` creates, `PUT /{id}` replaces,
+`DELETE /{id}` removes, `GET /{id}/results` lists recent runs newest first and
+`POST /{id}/run` runs one now and records it like a scheduled run.
+
+```json
+{ "name": "shop health", "url": "https://shop.example/health", "method": "GET",
+  "expect_status": 0, "contains": "\"ok\"", "interval_seconds": 60,
+  "timeout_ms": 5000, "enabled": true, "service": "checkout", "environment": "production" }
+```
+
+- `method` is `GET` or `HEAD`: a check that wrote would write every minute.
+- `expect_status` 0 accepts any 2xx or 3xx; `contains` must appear in the
+  first megabyte of the body.
+- `interval_seconds` is 10–3600 (default 60); `timeout_ms` 100–30000 (default
+  5000) and shorter than the interval.
+- The prober refuses link-local addresses (the cloud metadata endpoint), checked
+  on the address actually dialled.
+- One replica probes, under an advisory lock; results are kept for seven days.
 
 ### `/api/v1/alert-policies` — `alerts:read` / `alerts:write`
 

@@ -41,6 +41,9 @@ const (
 	// express: "OutOfMemoryError more than three times" or "the nightly job
 	// stopped logging its success".
 	KindLogMatch Kind = "log_match"
+	// KindSynthetic watches the share of a synthetic check's runs that passed
+	// over the window: availability that does not depend on real traffic.
+	KindSynthetic Kind = "synthetic"
 )
 
 // Severity orders how loudly something is said.
@@ -103,6 +106,10 @@ type Definition struct {
 	Search     string            `json:"search,omitempty"`
 	Level      string            `json:"level,omitempty"`
 	Attributes map[string]string `json:"attributes,omitempty"`
+
+	// CheckID is the synthetic check a synthetic rule watches; Threshold is
+	// then the lowest acceptable share of passing runs, 0..1.
+	CheckID int64 `json:"check_id,omitempty"`
 }
 
 // Rule is one thing being watched.
@@ -218,6 +225,8 @@ func (r Rule) Evaluate(s Sample, now time.Time) Breach {
 		return r.evaluateSLOBurn(s)
 	case KindLogMatch:
 		return r.evaluateLogMatch(s)
+	case KindSynthetic:
+		return r.evaluateSynthetic(s)
 	case KindHealth:
 		// A health rule fans out over its scope and is evaluated by the
 		// runner subject by subject, never through this single-sample path.
@@ -295,6 +304,26 @@ func (r Rule) evaluateLogMatch(s Sample) Breach {
 		Value:  s.Value,
 		Summary: fmt.Sprintf("%.0f log lines matched %s (threshold %s %.0f)",
 			s.Value, d.logQuery(), r.comparator(), d.Threshold),
+	}
+}
+
+func (r Rule) evaluateSynthetic(s Sample) Breach {
+	if r.Definition.CheckID <= 0 {
+		return Breach{Err: fmt.Errorf("alerting: rule %q is a synthetic rule with no check", r.Name)}
+	}
+	if s.Missing {
+		return Breach{Err: fmt.Errorf("alerting: synthetic check %d has no runs in the window; is the prober running?", r.Definition.CheckID)}
+	}
+	// Zero is "every run must pass", not "anything goes": a rule written with
+	// no threshold is a rule about any failure.
+	floor := r.Definition.Threshold
+	if floor <= 0 {
+		floor = 1
+	}
+	return Breach{
+		Firing:  s.Value < floor,
+		Value:   s.Value,
+		Summary: fmt.Sprintf("synthetic check passed %.0f%% of runs (at least %.0f%% expected)", s.Value*100, floor*100),
 	}
 }
 
@@ -421,7 +450,7 @@ func roundDuration(d time.Duration) time.Duration {
 // bad value is rejected at the edge rather than stored and skipped forever.
 func ParseKind(raw string) (Kind, error) {
 	switch Kind(raw) {
-	case KindThreshold, KindBaselineDeviation, KindHeartbeat, KindSLOBurn, KindHealth, KindLogMatch:
+	case KindThreshold, KindBaselineDeviation, KindHeartbeat, KindSLOBurn, KindHealth, KindLogMatch, KindSynthetic:
 		return Kind(raw), nil
 	default:
 		return "", fmt.Errorf("alerting: unknown rule kind %q", raw)

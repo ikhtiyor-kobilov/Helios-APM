@@ -24,6 +24,7 @@ import (
 	"github.com/helios-io/helios/internal/playbook"
 	"github.com/helios-io/helios/internal/report"
 	"github.com/helios-io/helios/internal/slo"
+	"github.com/helios-io/helios/internal/synthetic"
 	"github.com/helios-io/helios/internal/telemetry"
 )
 
@@ -338,6 +339,10 @@ type Options struct {
 	ErrorRules ErrorRules
 	// DatabaseActivity is a database's own wait states and top statements.
 	DatabaseActivity DatabaseActivity
+	// Synthetics is the synthetic checks and their results; Prober runs one
+	// on demand. Absent, the endpoints are not offered.
+	Synthetics SyntheticChecks
+	Prober     synthetic.Probe
 	// TransactionThresholds are the static slow/very slow/stall thresholds
 	// operators set per transaction. Absent, every transaction is graded
 	// against its baseline.
@@ -414,6 +419,8 @@ type Server struct {
 	dashboards            Dashboards
 	transactionRules      TransactionRules
 	errorRules            ErrorRules
+	synthetics            SyntheticChecks
+	prober                synthetic.Probe
 	databaseActivity      DatabaseActivity
 	transactionThresholds TransactionThresholdStore
 
@@ -478,6 +485,8 @@ func NewServer(opts Options) (*Server, error) {
 		dashboards:            opts.Dashboards,
 		transactionRules:      opts.TransactionRules,
 		errorRules:            opts.ErrorRules,
+		synthetics:            opts.Synthetics,
+		prober:                opts.Prober,
 		databaseActivity:      opts.DatabaseActivity,
 		transactionThresholds: opts.TransactionThresholds,
 
@@ -581,6 +590,7 @@ func (s *Server) routes() http.Handler {
 	s.dashboardRoutes(mux)
 	s.transactionRuleRoutes(mux)
 	s.errorRuleRoutes(mux)
+	s.syntheticRoutes(mux)
 	s.databaseActivityRoutes(mux)
 	s.transactionThresholdRoutes(mux)
 	s.systemRoutes(mux)

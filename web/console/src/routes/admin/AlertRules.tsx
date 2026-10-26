@@ -10,6 +10,7 @@ import {
   getChannels,
   getRED,
   getSLOs,
+  getSyntheticChecks,
   updateAlertRule,
 } from '../../lib/api'
 import type {
@@ -21,6 +22,7 @@ import type {
   RuleKind,
   Severity,
   SLO,
+  SyntheticCheck,
 } from '../../lib/api'
 import { HealthCriteriaEditor, describeCriteria } from './HealthCriteria'
 import { describePreview, previewRule } from './rulePreview'
@@ -45,7 +47,7 @@ import { Select } from '../../ui/Select'
 
 /* Values only. The label and its hint are looked up at render, because a
    module constant is built before a locale has been resolved. */
-const KINDS: RuleKind[] = ['health', 'threshold', 'baseline_deviation', 'heartbeat', 'slo_burn', 'log_match']
+const KINDS: RuleKind[] = ['health', 'threshold', 'baseline_deviation', 'heartbeat', 'slo_burn', 'log_match', 'synthetic']
 
 /** What a new health rule starts as: every tier, critical past 10% errors,
  *  warning past 2% or a p95 three times the hour before. The two most common
@@ -110,17 +112,21 @@ export function AlertRules() {
   const [editing, setEditing] = useState<number | null>(null)
   const [previews, setPreviews] = useState<Record<number, RulePreview | 'loading'>>({})
   const [slos, setSLOs] = useState<SLO[]>([])
+  const [checks, setChecks] = useState<SyntheticCheck[]>([])
 
   const load = useCallback(async () => {
     try {
-      const [ruleResponse, channelResponse, sloResponse] = await Promise.all([
+      const [ruleResponse, channelResponse, sloResponse, checkResponse] = await Promise.all([
         getAlertRules(),
         getChannels(),
         // A burn rule needs an objective to point at, and a dropdown with
         // nothing in it is how somebody saves a rule that watches nothing.
         getSLOs().catch(() => ({ slos: [] })),
+        // The same for a synthetic rule and its check.
+        getSyntheticChecks().catch(() => ({ checks: [] })),
       ])
       setRules(ruleResponse.rules ?? [])
+      setChecks(checkResponse.checks ?? [])
       setChannels(channelResponse.channels ?? [])
       setSLOs(sloResponse.slos ?? [])
       setError(null)
@@ -253,6 +259,8 @@ export function AlertRules() {
               // A log rule's threshold is a count of lines; the default one is
               // a latency in nanoseconds and would never fire.
               ...(value === 'log_match' ? { definition: { comparator: '>', threshold: 0 } } : {}),
+              // Availability as a share; 99% is a sensible first floor.
+              ...(value === 'synthetic' ? { definition: { threshold: 0.99 } } : {}),
             })
           }
           wide
@@ -382,6 +390,31 @@ export function AlertRules() {
           </>
         )}
 
+        {draft.kind === 'synthetic' && (
+          <>
+            <Select
+              label={t('rules.synthetic.check')}
+              value={String(draft.definition.check_id ?? 0)}
+              onChange={(value) => setDefinition({ check_id: Number(value) })}
+              wide
+              options={[
+                { value: '0', label: t('rules.synthetic.choose') },
+                ...checks.map((check) => ({ value: String(check.id), label: check.name, hint: check.url })),
+              ]}
+            />
+            <input
+              type="number"
+              min={0}
+              max={100}
+              step="any"
+              aria-label={t('rules.synthetic.availability')}
+              placeholder={t('rules.synthetic.availability')}
+              value={Math.round((draft.definition.threshold ?? 0) * 10000) / 100}
+              onChange={(event) => setDefinition({ threshold: Number(event.target.value) / 100 })}
+            />
+          </>
+        )}
+
         {draft.kind === 'log_match' && (
           <>
             <input
@@ -433,7 +466,11 @@ export function AlertRules() {
           </>
         )}
 
-        {draft.kind !== 'heartbeat' && draft.kind !== 'slo_burn' && draft.kind !== 'health' && draft.kind !== 'log_match' && (
+        {draft.kind !== 'heartbeat' &&
+          draft.kind !== 'slo_burn' &&
+          draft.kind !== 'health' &&
+          draft.kind !== 'log_match' &&
+          draft.kind !== 'synthetic' && (
           <>
             <Select
               label={t('rules.metric')}
@@ -604,6 +641,8 @@ export function AlertRules() {
                       t('rules.health.noPreview')
                     ) : rule.kind === 'log_match' ? (
                       t('rules.log.noPreview')
+                    ) : rule.kind === 'synthetic' ? (
+                      t('rules.synthetic.noPreview')
                     ) : previews[rule.id] === undefined ? (
                       <button type="button" className="button" onClick={() => void preview(rule)}>
                         {t('rules.preview')}
@@ -653,6 +692,8 @@ function describeCondition(
       return t('rules.condition.baseline', { metric: metric ?? 'value', sigma: sigma ?? 3 })
     case 'heartbeat':
       return t('rules.condition.heartbeat', { seconds: stale_after_seconds ?? 300 })
+    case 'synthetic':
+      return t('rules.condition.synthetic', { threshold: Math.round((threshold || 1) * 10000) / 100 })
     case 'log_match':
       return t('rules.condition.log', {
         query: [

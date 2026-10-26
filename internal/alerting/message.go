@@ -178,6 +178,8 @@ func headline(rule Rule, notification Notification) string {
 		return "Service stopped sending data"
 	case KindSLOBurn:
 		return "Error budget is burning fast"
+	case KindSynthetic:
+		return "Synthetic check is failing"
 	case KindLogMatch:
 		if below {
 			return "An expected log line stopped"
