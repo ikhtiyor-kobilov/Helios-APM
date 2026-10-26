@@ -233,15 +233,49 @@ describe('InvestigationView', () => {
       expect(note.closest('[role="note"]')).toHaveTextContent('Not a clear answer.')
     })
 
-    it('answers the four questions before any section', async () => {
+    it('answers the questions before any section', async () => {
       renderView()
-      const card = await screen.findByRole('region', { name: 'The answer, in four lines' })
+      const card = await screen.findByRole('region', { name: 'The answer' })
 
       for (const question of ['What happened', 'Why', 'Impact', 'What to do']) {
         expect(card).toHaveTextContent(question)
       }
       expect(card).toHaveTextContent('payments-db exhausted its connection pool')
       expect(card).toHaveTextContent('Raise the pool size, then find the slow query')
+    })
+
+    it('points at the code, the node and the request, and says when it started', async () => {
+      stub([
+        {
+          match: '/incidents/7/investigation',
+          body: {
+            ...INVESTIGATION,
+            explanation: {
+              ...INVESTIGATION.explanation,
+              issue: {
+                fingerprint: 'f1', service: 'payments', exception: 'PoolTimeoutException',
+                location: 'PaymentRepo.java:88 · charge', occurrence_count: 412,
+                first_seen: '2026-09-06T10:02:00Z', last_seen: '2026-09-06T10:20:00Z',
+              },
+              hotspots: [
+                { kind: 'instance', service: 'payments', name: 'payments-7f9c', level: 'critical', calls: 900,
+                  error_rate: 0.3, p95_ns: 2e9, summary: 'node payments-7f9c of payments stands out' },
+                { kind: 'transaction', service: 'payments', name: 'POST /charge', level: 'critical', calls: 500,
+                  error_rate: 0.2, p95_ns: 2e9, summary: 'request POST /charge on payments: 20% of calls fail' },
+              ],
+            },
+          },
+        },
+      ])
+      renderView()
+      const card = await screen.findByRole('region', { name: 'The answer' })
+
+      expect(card).toHaveTextContent('When it started')
+      expect(card).toHaveTextContent('PaymentRepo.java:88 · charge')
+      expect(card).toHaveTextContent('PoolTimeoutException in payments, 412×.')
+      expect(card).toHaveTextContent('node payments-7f9c of payments stands out')
+      expect(card).toHaveTextContent('request POST /charge on payments')
+      expect(card).toHaveTextContent('Which SQL')
     })
 
     it('names the statement that moved, against its own baseline', async () => {

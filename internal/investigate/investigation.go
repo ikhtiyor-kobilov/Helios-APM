@@ -93,7 +93,14 @@ type Investigation struct {
 	// Notes explain a thin answer: no topology observed, no change log, no
 	// resource metrics. Silence would read as "nothing was wrong", which is a
 	// different and much more misleading claim.
-	Notes []string `json:"notes,omitempty"`
+	Notes       []string       `json:"notes,omitempty"`
+	NotePhrases []model.Phrase `json:"note_phrases,omitempty"`
+}
+
+// note records a caveat in both forms, index for index.
+func (i *Investigation) note(english string, phrase *model.Phrase) {
+	i.Notes = append(i.Notes, english)
+	i.NotePhrases = append(i.NotePhrases, *phrase)
 }
 
 // RootComponent is the leading candidate's component, or empty.

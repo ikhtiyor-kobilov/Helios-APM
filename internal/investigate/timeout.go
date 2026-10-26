@@ -2,6 +2,7 @@ package investigate
 
 import (
 	"fmt"
+	"math"
 	"sort"
 	"strconv"
 	"strings"
@@ -229,22 +230,25 @@ func noteUniformLatency(result *Investigation, resources, hosts map[string]model
 
 	switch {
 	case len(saturated) > 0:
-		result.Notes = append(result.Notes, fmt.Sprintf(
+		result.note(fmt.Sprintf(
 			"every measured path slowed by about %.1f× together, with no errors and no service saturated, "+
 				"while %s reached its limit: a shared host is the likeliest common cause. No single service "+
-				"stands out, and %s", factor, strings.Join(saturated, " and "), ranking))
+				"stands out, and %s", factor, strings.Join(saturated, " and "), ranking),
+			model.Say("say.note.uniformHost", "ratio_x", math.Round(factor*10)/10, "hosts", strings.Join(saturated, ", ")))
 	case len(hosts) > 0:
-		result.Notes = append(result.Notes, fmt.Sprintf(
+		result.note(fmt.Sprintf(
 			"every measured path slowed by about %.1f× together, with no errors and nothing saturated — "+
 				"%d %s measured, none at a limit: no component stands out, and %s. Nothing in this "+
 				"telemetry measures the network or DNS, so neither can be named without a signal HELIOS "+
-				"does not ingest", factor, len(hosts), plural(len(hosts), "host", "hosts"), ranking))
+				"does not ingest", factor, len(hosts), plural(len(hosts), "host", "hosts"), ranking),
+			model.Say("say.note.uniformHostsFine", "ratio_x", math.Round(factor*10)/10, "count", len(hosts)))
 	default:
-		result.Notes = append(result.Notes, fmt.Sprintf(
+		result.note(fmt.Sprintf(
 			"every measured path slowed by about %.1f× together, with no errors and nothing saturated: "+
 				"no component stands out, and %s. Nothing in this telemetry measures the network, "+
 				"the hosts or DNS, so none of those can be named without a signal HELIOS does not ingest",
-			factor, ranking))
+			factor, ranking),
+			model.Say("say.note.uniform", "ratio_x", math.Round(factor*10)/10))
 	}
 }
 

@@ -4,6 +4,7 @@ import type {
   Evidence,
   Explanation,
   Issue,
+  Phrase,
   Playbook,
   Prediction,
   RootCauseCandidate,
@@ -204,6 +205,7 @@ export interface BlastRadius {
   infrastructure_count?: number
   latency_impact_ns?: number
   summary: string
+  summary_phrase?: Phrase
 }
 
 export interface SeverityBreakdown {
@@ -212,6 +214,7 @@ export interface SeverityBreakdown {
   value: number
   earned: number
   why?: string
+  why_phrase?: Phrase
 }
 
 /** The engine's own grade for an incident, which is not the declared
@@ -222,11 +225,13 @@ export interface ComputedSeverity {
   score: number
   factors: SeverityBreakdown[]
   summary: string
+  summary_phrase?: Phrase
 }
 
 export interface FirstBadEvent {
   event: SignalEvent
   reason: string
+  reason_phrase?: Phrase
   /** Why the obvious candidates were not it. "Why is the gateway not the
    *  cause" is asked at every incident review. */
   rejected?: string[] | null
@@ -266,7 +271,7 @@ export interface Investigation {
   root_cause?: RootCauseCandidate
   /** How far the ranking can be trusted. Absent from investigations stored
    *  before engine phase19.2. */
-  certainty?: { level: 'conclusive' | 'ambiguous' | 'insufficient'; reason: string }
+  certainty?: { level: 'conclusive' | 'ambiguous' | 'insufficient'; reason: string; reason_phrase?: Phrase }
   candidates: RootCauseCandidate[] | null
   weights: ScoreWeights
   explanation: Explanation
@@ -286,6 +291,7 @@ export interface Investigation {
   /** Database statements that moved against their own history, costliest first. */
   statements?: StatementFinding[] | null
   notes?: string[] | null
+  note_phrases?: Phrase[] | null
 }
 
 export type StatementVerdict = 'slower' | 'amplified' | 'failing' | 'new'
@@ -312,6 +318,7 @@ export interface StatementFinding {
   calls_ratio?: number
   error_rate: number
   summary: string
+  summary_phrase?: Phrase
 }
 
 export interface AutopsyEntry {

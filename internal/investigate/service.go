@@ -359,6 +359,7 @@ func (e *Engine) ExplainService(ctx context.Context, service, environment string
 		}
 	}
 
+	in.Hotspots = e.serviceHotspots(ctx, service, environment, window, allowed)
 	return causal.Explain(in), nil
 }
 

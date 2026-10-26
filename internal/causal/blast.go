@@ -89,6 +89,7 @@ func BlastRadius(events []model.SignalEvent, counts BlastCounts) model.BlastRadi
 		radius.TimeoutCount = timeouts
 	}
 	radius.Summary = summarizeBlast(radius)
+	radius.SummaryPhrase = blastPhrase(radius)
 	return radius
 }
 
@@ -122,4 +123,20 @@ func plural(n int, one, many string) string {
 		return fmt.Sprintf("%d %s", n, one)
 	}
 	return fmt.Sprintf("%d %s", n, many)
+}
+
+// blastPhrase picks the sentence by which counts are non-zero: a template
+// cannot drop its own clause, and "0 timeouts" is noise.
+func blastPhrase(r model.BlastRadius) *model.Phrase {
+	key := "say.blast"
+	switch {
+	case r.ErrorCount > 0 && r.TimeoutCount > 0:
+		key += ".errorsTimeouts"
+	case r.ErrorCount > 0:
+		key += ".errors"
+	case r.TimeoutCount > 0:
+		key += ".timeouts"
+	}
+	return model.Say(key, "services", r.ServiceCount, "endpoints", r.EndpointCount,
+		"errors", r.ErrorCount, "timeouts", r.TimeoutCount)
 }

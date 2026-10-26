@@ -20,6 +20,7 @@ import type {
 import { useAuth } from '../auth/AuthProvider'
 import { useResource } from '../hooks/useResource'
 import { useT } from '../i18n/I18nProvider'
+import { usePlaybookText, useSay, useTerm } from '../i18n/phrase'
 import { EmptyState, ErrorState, Panel, Pill, Spinner } from '../ui/primitives'
 import { Explain } from '../ui/Explain'
 import { formatClock, formatCount, formatDurationNs, formatRelative, isSetTime, shortId } from '../lib/format'
@@ -59,6 +60,7 @@ export interface InvestigationViewProps {
 
 export function InvestigationView({ incidentID, startedAt, endedAt, service, environment }: InvestigationViewProps) {
   const t = useT()
+  const say = useSay()
   const { can } = useAuth()
   const [offset, setOffset] = useState(0)
   const [queued, setQueued] = useState<string | null>(null)
@@ -138,7 +140,7 @@ export function InvestigationView({ incidentID, startedAt, endedAt, service, env
       />
       <Panel
         title={t('inv.title')}
-        subtitle={data.explanation?.summary || t('inv.defaultSummary')}
+        subtitle={say(data.explanation?.summary_phrase, data.explanation?.summary) || t('inv.defaultSummary')}
         actions={
           <div className="investigation-head">
             <Pill title={t('inv.engine.hint')}>{data.engine}</Pill>
@@ -146,7 +148,7 @@ export function InvestigationView({ incidentID, startedAt, endedAt, service, env
               {t('inv.computed', { when: formatRelative(data.computed_at) })}
             </Pill>
             <span className={`severity-badge sev-${data.severity.level}`}>
-              {data.severity.level}
+              {t(`say.severity.${data.severity.level}`)}
             </span>
             {can('incidents:write') && (
               <button type="button" className="button" onClick={() => void investigate()}>
@@ -178,8 +180,8 @@ export function InvestigationView({ incidentID, startedAt, endedAt, service, env
         )}
         {(data.notes ?? []).length > 0 && (
           <ul className="investigation-notes">
-            {(data.notes ?? []).map((note) => (
-              <li key={note}>{note}</li>
+            {(data.notes ?? []).map((note, index) => (
+              <li key={note}>{say(data.note_phrases?.[index], note)}</li>
             ))}
           </ul>
         )}
@@ -219,6 +221,7 @@ export function InvestigationView({ incidentID, startedAt, endedAt, service, env
 
 function RootCauseSection({ investigation }: { investigation: Investigation }) {
   const t = useT()
+  const say = useSay()
   const root = investigation.root_cause
   const others = (investigation.candidates ?? []).filter(
     (candidate) => candidate.component !== root?.component,
@@ -231,7 +234,7 @@ function RootCauseSection({ investigation }: { investigation: Investigation }) {
     >
       {investigation.certainty && investigation.certainty.level !== 'conclusive' && (
         <p className={`certainty certainty-${investigation.certainty.level}`} role="note">
-          <strong>{t(`inv.certainty.${investigation.certainty.level}`)}</strong> {investigation.certainty.reason}
+          <strong>{t(`inv.certainty.${investigation.certainty.level}`)}</strong> {say(investigation.certainty.reason_phrase, investigation.certainty.reason)}
         </p>
       )}
       {root ? <CandidateCard candidate={root} primary /> : (
@@ -261,20 +264,22 @@ function CandidateCard({
   primary?: boolean
 }) {
   const t = useT()
+  const say = useSay()
+  const term = useTerm()
   return (
     <article className={primary ? 'candidate candidate-primary' : 'candidate'}>
       <header className="candidate-head">
         <span className="candidate-name">{candidate.component}</span>
-        <span className="candidate-kind">{candidate.kind}</span>
+        <span className="candidate-kind">{term('say.kind', candidate.kind)}</span>
         {/* The label is the API's word for the score. A percent sign here
             would turn an evidence score into a probability nobody computed. */}
-        <span className="candidate-score num" title={candidate.score_label}>
+        <span className="candidate-score num" title={t('glossary.rootCauseScore.term')}>
           {candidate.score.toFixed(1)}
         </span>
-        <span className="candidate-label">{candidate.score_label}</span>
+        <span className="candidate-label">{t('glossary.rootCauseScore.term')}</span>
         <Explain term="rootCauseScore" />
       </header>
-      <p className="candidate-summary">{candidate.summary}</p>
+      <p className="candidate-summary">{say(candidate.summary_phrase, candidate.summary)}</p>
       {candidate.change && (
         <p className="candidate-change">
           {t('inv.nearestChange', {
@@ -296,6 +301,8 @@ function CandidateCard({
  *  were checked and found innocent. */
 function ScoreTerms({ terms }: { terms: ScoreTerm[] }) {
   const t = useT()
+  const say = useSay()
+  const termName = useTerm()
   if (terms.length === 0) return null
 
   return (
@@ -304,13 +311,13 @@ function ScoreTerms({ terms }: { terms: ScoreTerm[] }) {
       <tbody>
         {terms.map((term) => (
           <tr key={term.name} className={term.evaluable ? undefined : 'score-term-unjudged'}>
-            <th scope="row">{term.name.replace(/_/g, ' ')}</th>
+            <th scope="row">{termName('say.termName', term.name)}</th>
             <td className="num">
               {term.evaluable
                 ? `${term.earned.toFixed(1)} / ${term.weight.toFixed(0)}`
                 : t('inv.notJudged')}
             </td>
-            <td className="score-term-why">{term.why}</td>
+            <td className="score-term-why">{say(term.why_phrase, term.why)}</td>
           </tr>
         ))}
       </tbody>
@@ -322,14 +329,15 @@ function ScoreTerms({ terms }: { terms: ScoreTerm[] }) {
 
 function WhySection({ investigation }: { investigation: Investigation }) {
   const t = useT()
+  const say = useSay()
   const explanation = investigation.explanation
 
   return (
     <Panel title={t('inv.section.why')} subtitle={t('inv.why.subtitle')}>
-      <p className="why-summary">{explanation.summary}</p>
+      <p className="why-summary">{say(explanation.summary_phrase, explanation.summary)}</p>
       <ol className="why-reasons">
         {(explanation.reasons ?? []).map((reason, index) => (
-          <li key={`${index}-${reason}`}>{reason}</li>
+          <li key={`${index}-${reason}`}>{say(explanation.reason_phrases?.[index], reason)}</li>
         ))}
       </ol>
     </Panel>
@@ -338,6 +346,7 @@ function WhySection({ investigation }: { investigation: Investigation }) {
 
 function FirstBadSection({ investigation }: { investigation: Investigation }) {
   const t = useT()
+  const say = useSay()
   const first = investigation.first_bad_event
   if (!first) return null
 
@@ -347,7 +356,7 @@ function FirstBadSection({ investigation }: { investigation: Investigation }) {
       subtitle={t('inv.firstBad.subtitle')}
     >
       <EventLine event={first.event} />
-      <p className="first-bad-reason">{first.reason}</p>
+      <p className="first-bad-reason">{say(first.reason_phrase, first.reason)}</p>
       {(first.rejected ?? []).length > 0 && (
         <details className="first-bad-rejected">
           {/* "Why is the gateway not the cause" is asked at every review, so
@@ -366,16 +375,18 @@ function FirstBadSection({ investigation }: { investigation: Investigation }) {
 
 function EvidenceSection({ evidence }: { evidence: Evidence[] }) {
   const t = useT()
+  const say = useSay()
+  const term = useTerm()
   return (
     <Panel title={t('inv.section.evidence')} subtitle={t('inv.evidence.subtitle')}>
       <ul className="evidence-list">
         {evidence.map((item, index) => (
           <li key={`${item.kind}-${item.source}-${index}`} className="evidence-item">
             <span className={`evidence-kind evidence-${item.relation}`}>
-              {item.kind.replace(/_/g, ' ')}
+              {term('say.evidenceKind', item.kind)}
             </span>
             <span className="evidence-source">{item.source}</span>
-            <span className="evidence-summary">{item.summary}</span>
+            <span className="evidence-summary">{say(item.summary_phrase, item.summary)}</span>
             {item.metric && (
               <span className="evidence-measure num">
                 {item.metric}: {formatMeasure(item.expected_value, item.unit)} →{' '}
@@ -540,6 +551,8 @@ function BlastSection({
   environment?: string
 }) {
   const t = useT()
+  const say = useSay()
+  const term = useTerm()
   const [showMap, setShowMap] = useState(false)
   const blast = investigation.blast_radius
   const severity = investigation.severity
@@ -547,7 +560,7 @@ function BlastSection({
   return (
     <Panel
       title={t('inv.section.blast')}
-      subtitle={blast.summary}
+      subtitle={say(blast.summary_phrase, blast.summary)}
       actions={
         <button type="button" className="button" onClick={() => setShowMap((open) => !open)}>
           {showMap ? t('inv.blast.focusOff') : t('inv.blast.focusOn')}
@@ -580,18 +593,18 @@ function BlastSection({
       <div className="severity-breakdown">
         <h4>
           {t('inv.severity')}{' '}
-          <span className={`severity-badge sev-${severity.level}`}>{severity.level}</span>{' '}
+          <span className={`severity-badge sev-${severity.level}`}>{t(`say.severity.${severity.level}`)}</span>{' '}
           <span className="num">{severity.score.toFixed(0)}</span>
         </h4>
-        <p className="investigation-note">{severity.summary}</p>
+        <p className="investigation-note">{say(severity.summary_phrase, severity.summary)}</p>
         <ul className="severity-factors">
           {severity.factors.map((factor) => (
             <li key={factor.factor}>
-              <span>{factor.factor.replace(/_/g, ' ')}</span>
+              <span>{term('say.factorName', factor.factor)}</span>
               <span className="num">
                 {factor.earned.toFixed(1)} / {factor.weight.toFixed(0)}
               </span>
-              {factor.why && <span className="severity-why">{factor.why}</span>}
+              {factor.why && <span className="severity-why">{say(factor.why_phrase, factor.why)}</span>}
             </li>
           ))}
         </ul>
@@ -778,6 +791,7 @@ function TraceSection({ investigation }: { investigation: Investigation }) {
 
 function ActionSection({ playbooks }: { playbooks: Playbook[] }) {
   const t = useT()
+  const pb = usePlaybookText()
 
   return (
     <Panel
@@ -787,29 +801,30 @@ function ActionSection({ playbooks }: { playbooks: Playbook[] }) {
       {playbooks.map((book) => (
         <article key={book.id} className="playbook">
           <header className="playbook-head">
-            <h4>{book.title}</h4>
+            <h4>{pb(book.id, book.title)}</h4>
             <span className="playbook-confidence num" title={t('inv.playbook.confidence.hint')}>
               {t('inv.playbook.matched', { percent: (book.confidence * 100).toFixed(0) })}
             </span>
           </header>
-          <p className="playbook-condition">{book.condition}</p>
+          <p className="playbook-condition">{pb(book.id, book.condition)}</p>
           {book.matched.length > 0 && (
             <ul className="playbook-matched">
               {book.matched.map((reason) => (
-                <li key={reason}>{reason}</li>
+                <li key={reason}>{pb(book.id, reason)}</li>
               ))}
             </ul>
           )}
 
-          <StepList title={t('inv.playbook.diagnose')} steps={book.diagnostics} />
-          <StepList title={t('inv.playbook.remediate')} steps={book.remediation} />
+          <StepList id={book.id} title={t('inv.playbook.diagnose')} steps={book.diagnostics} />
+          <StepList id={book.id} title={t('inv.playbook.remediate')} steps={book.remediation} />
         </article>
       ))}
     </Panel>
   )
 }
 
-function StepList({ title, steps }: { title: string; steps: Playbook['diagnostics'] }) {
+function StepList({ id, title, steps }: { id: string; title: string; steps: Playbook['diagnostics'] }) {
+  const pb = usePlaybookText()
   if (steps.length === 0) return null
   return (
     <div className="playbook-steps">
@@ -819,8 +834,8 @@ function StepList({ title, steps }: { title: string; steps: Playbook['diagnostic
           .sort((a, b) => a.order - b.order)
           .map((step) => (
             <li key={`${step.order}-${step.action}`}>
-              {step.action}
-              {step.why && <span className="playbook-why">{step.why}</span>}
+              {pb(id, step.action)}
+              {step.why && <span className="playbook-why">{pb(id, step.why)}</span>}
             </li>
           ))}
       </ol>

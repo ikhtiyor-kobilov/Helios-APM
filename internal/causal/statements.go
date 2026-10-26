@@ -2,6 +2,7 @@ package causal
 
 import (
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 	"time"
@@ -105,6 +106,7 @@ func GradeStatements(shifts []model.StatementShift) []model.StatementFinding {
 			continue
 		}
 		f.Summary = statementSummary(f)
+		f.SummaryPhrase = statementPhrase(f)
 		out = append(out, f)
 	}
 
@@ -212,6 +214,28 @@ func statementSummary(f model.StatementFinding) string {
 		}
 	}
 	return fmt.Sprintf("%s → %s: %s — %s", f.Service, f.Dependency, shorten(f.Statement), strings.Join(parts, "; "))
+}
+
+// statementPhrase is statementSummary for the console, one phrase per verdict.
+func statementPhrase(f model.StatementFinding) *model.Phrase {
+	parts := make([]*model.Phrase, 0, len(f.Verdicts))
+	for _, v := range f.Verdicts {
+		switch v {
+		case model.StatementSlower:
+			parts = append(parts, model.Say("say.statement.slower",
+				"from_ns", f.BaselineP95NS, "to_ns", f.P95NS, "ratio_x", math.Round(f.LatencyRatio)))
+		case model.StatementAmplified:
+			parts = append(parts, model.Say("say.statement.amplified",
+				"from", math.Round(float64(f.BaselineCalls)/float64(f.BaselineTraces)*10)/10,
+				"to", math.Round(float64(f.Calls)/float64(f.Traces)*10)/10, "ratio_x", math.Round(f.CallsRatio)))
+		case model.StatementFailing:
+			parts = append(parts, model.Say("say.statement.failing", "rate_ratio", f.ErrorRate))
+		case model.StatementNew:
+			parts = append(parts, model.Say("say.statement.new", "p95_ns", f.P95NS))
+		}
+	}
+	return model.Say("say.statement", "service", f.Service, "dependency", f.Dependency,
+		"statement", shorten(f.Statement), "verdicts", parts)
 }
 
 func shorten(s string) string {

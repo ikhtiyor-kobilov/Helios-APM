@@ -2,6 +2,7 @@ package causal
 
 import (
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 
@@ -42,7 +43,10 @@ type ExplainInput struct {
 	Share    float64
 	Blast    *model.BlastRadius
 	// FirstBad is the first bad event's own sentence.
-	FirstBad string
+	FirstBad       string
+	FirstBadPhrase *model.Phrase
+	// Hotspots are the subject's nodes and requests that stand out.
+	Hotspots []model.Hotspot
 }
 
 // maxReasons is how many sentences an explanation carries. Beyond five nobody
@@ -57,6 +61,11 @@ func Explain(in ExplainInput) model.Explanation {
 	}
 
 	reasons := make([]string, 0, maxReasons)
+	phrases := make([]model.Phrase, 0, maxReasons)
+	say := func(english string, phrase *model.Phrase) {
+		reasons = append(reasons, english)
+		phrases = append(phrases, *phrase)
+	}
 
 	// 1 and 2: what measurably changed, worst first. This is what the question
 	// is actually asking.
@@ -70,8 +79,9 @@ func Explain(in ExplainInput) model.Explanation {
 			} else {
 				said[key] = true
 			}
-			reasons = append(reasons, fmt.Sprintf("%s changed from %s to %s%s.",
-				m.Name, formatMeasure(m.Baseline, m.Unit), formatMeasure(m.Current, m.Unit), ratioSuffix(m)))
+			say(fmt.Sprintf("%s changed from %s to %s%s.",
+				m.Name, formatMeasure(m.Baseline, m.Unit), formatMeasure(m.Current, m.Unit), ratioSuffix(m)),
+				measurePhrase(m))
 			if len(reasons) == 2 {
 				break
 			}
@@ -81,49 +91,65 @@ func Explain(in ExplainInput) model.Explanation {
 	// 3: the dominant error, with the share that makes it dominant.
 	if in.TopIssue != nil {
 		if in.Share > 0 {
-			reasons = append(reasons, fmt.Sprintf("%.0f%% of the failing traces carry %s.",
-				in.Share*100, Describe(*in.TopIssue)))
+			say(fmt.Sprintf("%.0f%% of the failing traces carry %s.", in.Share*100, Describe(*in.TopIssue)),
+				model.Say("say.reason.issueShare", "share_ratio", in.Share, "issue", DescribePhrase(*in.TopIssue)))
 		} else {
-			reasons = append(reasons, Describe(*in.TopIssue)+".")
+			say(Describe(*in.TopIssue)+".", DescribePhrase(*in.TopIssue))
 		}
 	}
 
 	// 4: what moved first, which is the sentence that turns a symptom into a
 	// direction to walk in.
 	if in.FirstBad != "" {
-		reasons = append(reasons, capitalise(in.FirstBad)+".")
+		phrase := in.FirstBadPhrase
+		if phrase == nil {
+			phrase = model.Say("say.reason.raw", "text", in.FirstBad)
+		}
+		say(capitalise(in.FirstBad)+".", phrase)
 	} else if first, ok := earliestAnomaly(in.Anomalies); ok {
-		reasons = append(reasons, fmt.Sprintf("The earliest confirmed anomaly was %s at %s.",
-			first.Subject, first.Timestamp.UTC().Format("15:04:05")))
+		say(fmt.Sprintf("The earliest confirmed anomaly was %s at %s.",
+			first.Subject, first.Timestamp.UTC().Format("15:04:05")),
+			model.Say("say.reason.earliestAnomaly", "subject", first.Subject, "at", first.Timestamp))
 	}
 
 	// 5: how it spread.
 	switch {
 	case len(in.Chain) >= 2:
-		reasons = append(reasons, fmt.Sprintf("The failure propagated %s.", strings.Join(in.Chain, " → ")))
+		say(fmt.Sprintf("The failure propagated %s.", strings.Join(in.Chain, " → ")),
+			model.Say("say.reason.chain", "chain", strings.Join(in.Chain, " → ")))
 	case in.Blast != nil && in.Blast.ServiceCount > 1:
-		reasons = append(reasons, capitalise(in.Blast.Summary)+".")
+		phrase := in.Blast.SummaryPhrase
+		if phrase == nil {
+			phrase = model.Say("say.reason.raw", "text", in.Blast.Summary)
+		}
+		say(capitalise(in.Blast.Summary)+".", model.Say("say.reason.spread", "blast", phrase))
 	}
 
 	if len(reasons) > maxReasons {
-		reasons = reasons[:maxReasons]
+		reasons, phrases = reasons[:maxReasons], phrases[:maxReasons]
 	}
 	if len(reasons) == 0 {
-		reasons = append(reasons,
-			"Nothing measurable changed in this window: no anomaly was confirmed and no error dominates.")
+		say("Nothing measurable changed in this window: no anomaly was confirmed and no error dominates.",
+			model.Say("say.reason.nothing"))
 	}
 
 	explanation := model.Explanation{
-		Subject:   subject,
-		Reasons:   reasons,
-		Candidate: in.Candidate,
+		Subject:       subject,
+		Reasons:       reasons,
+		ReasonPhrases: phrases,
+		Candidate:     in.Candidate,
+		Issue:         in.TopIssue,
+		Hotspots:      in.Hotspots,
 	}
 	if in.Candidate != nil {
 		explanation.Evidence = in.Candidate.Evidence
 		explanation.Summary = fmt.Sprintf("%s: the leading candidate is %s at %.0f out of 100",
 			subject, in.Candidate.Component, in.Candidate.Score)
+		explanation.SummaryPhrase = model.Say("say.explanation.summary", "subject", subject,
+			"component", in.Candidate.Component, "score", math.Round(in.Candidate.Score))
 	} else {
 		explanation.Summary = reasons[0]
+		explanation.SummaryPhrase = &phrases[0]
 	}
 	return explanation
 }
@@ -168,6 +194,30 @@ func ratioSuffix(m model.DNAMeasure) string {
 		return ""
 	}
 	return fmt.Sprintf(" (%.1f×)", m.Current/m.Baseline)
+}
+
+// measurePhrase is "p95 latency changed from 80ms to 1.2s (15×)" for the
+// console, with each value carried in the unit its formatter expects.
+func measurePhrase(m model.DNAMeasure) *model.Phrase {
+	name := model.Term("say.measure." + strings.ReplaceAll(m.Name, " ", "_"))
+	from, to := m.Baseline, m.Current
+	suffix := ""
+	switch m.Unit {
+	case "ns":
+		suffix = "_ns"
+	case "seconds":
+		from, to, suffix = from*1e9, to*1e9, "_ns"
+	case "ratio":
+		suffix = "_ratio"
+	case "per_second":
+		suffix = "_rate"
+	}
+	key := "say.reason.changed"
+	ratio := 0.0
+	if m.Baseline != 0 && m.Current != 0 {
+		key, ratio = "say.reason.changedBy", math.Round(m.Current/m.Baseline*10)/10
+	}
+	return model.Say(key, "measure", name, "from"+suffix, from, "to"+suffix, to, "ratio_x", ratio)
 }
 
 func earliestAnomaly(anomalies []model.Anomaly) (model.Anomaly, bool) {

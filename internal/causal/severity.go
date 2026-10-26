@@ -106,12 +106,44 @@ func GradeSeverity(in SeverityInput) model.IncidentSeverity {
 	}
 	score = math.Round(score*10) / 10
 
+	// The same reasons as phrases for the console, keyed by factor so the
+	// list above stays the one place the arithmetic lives.
+	phrases := map[string]*model.Phrase{
+		"error_rate": model.Say("say.severityWhy.errorRate",
+			"rate_ratio", in.ErrorRate, "baseline_ratio", in.BaselineErrorRate),
+		"affected_services":    model.Say("say.severityWhy.services", "count", in.Blast.ServiceCount, "total", estate),
+		"affected_endpoints":   model.Say("say.severityWhy.endpoints", "count", in.Blast.EndpointCount),
+		"latency_degradation":  model.Say("say.severityWhy.latency", "ratio_x", math.Max(in.LatencyRatio, 0)),
+		"user_impact":          model.Say("say.severityWhy.users", "count", in.Blast.AffectedUsers),
+		"recovery_outstanding": model.Say("say.severityWhy.notRecovered"),
+	}
+	if in.Tier < 0 {
+		phrases["dependency_criticality"] = model.Say("say.severityWhy.noTier")
+	} else {
+		phrases["dependency_criticality"] = model.Say("say.severityWhy.tier", "tier", in.Tier)
+	}
+	if in.Blast.AffectedUsers == 0 {
+		phrases["user_impact"] = model.Say("say.severityWhy.noUsers")
+	}
+	if in.Recovered {
+		phrases["recovery_outstanding"] = model.Say("say.severityWhy.recovered")
+	}
+	lead := factors[0]
+	for i := range factors {
+		factors[i].WhyPhrase = phrases[factors[i].Factor]
+		if factors[i].Earned > lead.Earned {
+			lead = factors[i]
+		}
+	}
+
 	level := bucket(score)
 	return model.IncidentSeverity{
 		Level:   level,
 		Score:   score,
 		Factors: factors,
 		Summary: fmt.Sprintf("%s: %.0f out of 100, led by %s", level, score, leadingFactor(factors)),
+		SummaryPhrase: model.Say("say.severity.summary", "level", model.Term("say.severity."+string(level)),
+			"score", math.Round(score), "factor", model.Term("say.factor."+lead.Factor)),
 	}
 }
 
