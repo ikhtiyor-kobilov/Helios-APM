@@ -657,6 +657,7 @@ func (s *Server) handleTraces(w http.ResponseWriter, r *http.Request) error {
 		Environment:     q.Get("env"),
 		MinDurationNS:   minDuration,
 		Status:          status,
+		Attributes:      attributePairs(q, "attr"),
 		Limit:           limit,
 		AllowedServices: view,
 	})

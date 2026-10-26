@@ -45,6 +45,21 @@ func TestTraceLimitInsideTheCapIsPassedThrough(t *testing.T) {
 	}
 }
 
+func TestTraceAttributeFiltersReachTheStore(t *testing.T) {
+	store := &fakeStore{}
+	srv := newServer(t, store)
+
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/traces?attr=user.id%3D42&attr=tenant%3Dacme", nil))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", rec.Code, rec.Body)
+	}
+	if got := store.traceFilter.Attributes; got["user.id"] != "42" || got["tenant"] != "acme" {
+		t.Fatalf("Attributes = %v, want both pairs", got)
+	}
+}
+
 func TestREDRejectsAStepThatWouldReturnTooManyBuckets(t *testing.T) {
 	store := &fakeStore{}
 	srv := newServer(t, store)

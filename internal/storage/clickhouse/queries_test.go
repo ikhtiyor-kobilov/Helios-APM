@@ -1,6 +1,7 @@
 package clickhouse
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -169,6 +170,25 @@ func TestBuildTracesQuery_OmitsFiltersThatWereNotAsked(t *testing.T) {
 		if strings.Contains(sql, unwanted) {
 			t.Errorf("empty filter still produced %q\n%s", unwanted, sql)
 		}
+	}
+}
+
+func TestBuildTracesQuery_AttributesSelectTracesWithAMatchingSpan(t *testing.T) {
+	f := model.TraceFilter{Range: window, Attributes: map[string]string{"user.id": "42", "tenant": "acme"}}
+	sql, args := buildTracesQuery("helios", f)
+	assertBindable(t, sql, args)
+
+	// One subquery over spans, keys in a fixed order, and before the GROUP BY:
+	// it narrows which trace ids are read rather than filtering the groups.
+	sub := strings.Index(sql, "t.trace_id IN (SELECT trace_id FROM helios.spans")
+	if sub < 0 || sub > strings.Index(sql, "GROUP BY") {
+		t.Fatalf("no span subquery ahead of the grouping\n%s", sql)
+	}
+	if strings.Index(sql, "span_attrs[?] = ?") < 0 || strings.Count(sql, "span_attrs[?] = ?") != 2 {
+		t.Errorf("want one span_attrs predicate per attribute\n%s", sql)
+	}
+	if fmt.Sprint(args[4:8]) != "[tenant acme user.id 42]" {
+		t.Errorf("args = %v, want the attributes sorted by key after both windows", args)
 	}
 }
 

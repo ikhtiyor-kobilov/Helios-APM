@@ -376,6 +376,7 @@ export const ru: Catalog = {
   'traces.title': 'Трассировки',
   'traces.matching': 'Подходящие трассировки',
   'traces.loading': 'Загрузка трассировок',
+  'traces.attr': 'Атрибут спана',
   'traces.caption': 'Трассировки, подходящие под текущие фильтры',
   'traces.status.errors': 'Только с ошибками',
   'traces.status.ok': 'Только успешные',
@@ -999,6 +1000,7 @@ export const ru: Catalog = {
   'trace.field.system': 'Система',
   'trace.field.statement': 'Запрос',
   'trace.section.peer': 'Узел на том конце',
+  'trace.attr.find': 'Найти все трассировки с этим значением',
   'trace.section.attributes': 'Атрибуты',
 
   /* --- the small shared pieces: charts, the flamegraph, replay, the admin tabs --- */

@@ -941,6 +941,7 @@ The trace list.
 | `service`, `operation` | Filter to traces that touched them. |
 | `status` | `error` or `ok`. |
 | `min_duration_ns` | Slowest-first triage. |
+| `attr` | `key=value`, repeatable: traces with a span carrying every one of these span attribute values. |
 | `limit` | Rows, at most 1000. Past that the API answers 400 rather than reading far more of ClickHouse than the answer justifies. |
 
 ```bash

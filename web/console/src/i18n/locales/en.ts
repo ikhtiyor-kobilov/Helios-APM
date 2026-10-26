@@ -375,6 +375,7 @@ export const en: Catalog = {
   'traces.title': 'Traces',
   'traces.matching': 'Matching traces',
   'traces.loading': 'Loading traces',
+  'traces.attr': 'Span attribute',
   'traces.caption': 'Traces matching the current filters',
   'traces.status.errors': 'Errors only',
   'traces.status.ok': 'Successful only',
@@ -997,6 +998,7 @@ export const en: Catalog = {
   'trace.field.system': 'System',
   'trace.field.statement': 'Statement',
   'trace.section.peer': 'Peer',
+  'trace.attr.find': 'Find every trace with this value',
   'trace.section.attributes': 'Attributes',
 
   /* --- the small shared pieces: charts, the flamegraph, replay, the admin tabs --- */
