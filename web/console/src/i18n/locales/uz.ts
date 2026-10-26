@@ -673,6 +673,7 @@ export const uz: Catalog = {
   'logs.onlyTrace': 'Faqat shu trace',
   'logs.detail.time': 'Vaqt',
   'logs.detail.environment': 'Muhit',
+  'logs.attr.filter': 'Faqat shu qiymatli qatorlarni ko‘rsatish',
   'logs.attr.copy': 'Nusxalash uchun bosing',
   'logs.rc.action': 'Ildiz sababni topish',
   'logs.rc.action.hint': 'Qatordan uning trace’i, stack’i, tarixi va undan oldingi o‘zgarishlarga o‘tish',

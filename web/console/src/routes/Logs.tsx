@@ -61,6 +61,8 @@ export function Logs() {
   const search = params.get('q') ?? ''
   const pattern = params.get('pattern') ?? ''
   const traceId = params.get('trace_id') ?? ''
+  // `key=value`, one at a time, the same shape the request lists filter on.
+  const attr = params.get('attr') ?? ''
   const tab = (params.get('tab') as Tab) || 'stream'
   const [live, setLive] = useState(false)
   const [draft, setDraft] = useState(search)
@@ -109,8 +111,9 @@ export function Logs() {
       ...(search ? { q: search } : {}),
       ...(pattern ? { pattern } : {}),
       ...(traceId ? { trace_id: traceId } : {}),
+      ...(attr ? { attr } : {}),
     }),
-    [service, level, search, pattern, traceId],
+    [service, level, search, pattern, traceId, attr],
   )
 
   // Live tail replaces polling rather than adding to it: two sources writing
@@ -296,7 +299,7 @@ export function Logs() {
           </button>
         </div>
 
-        {(pattern || traceId || service || search) && (
+        {(pattern || traceId || service || search || attr) && (
           <div className="log-chips">
             {service && (
               <button type="button" className="log-chip" onClick={() => setParam('service', '')}>
@@ -316,6 +319,11 @@ export function Logs() {
             {traceId && (
               <button type="button" className="log-chip" onClick={() => setParam('trace_id', '')}>
                 {t('logs.chip.trace', { id: traceId.slice(0, 12) })} ✕
+              </button>
+            )}
+            {attr && (
+              <button type="button" className="log-chip" onClick={() => setParam('attr', '')}>
+                {attr.replace('=', ' = ')} ✕
               </button>
             )}
           </div>
@@ -689,10 +697,19 @@ function LogRow({ line, search, selected, onSelect, onPattern, onFilter, onRootC
                   <button
                     type="button"
                     className="log-attr-value"
+                    title={t('logs.attr.filter')}
+                    onClick={() => onFilter({ attr: `${key}=${value}` })}
+                  >
+                    {value}
+                  </button>
+                  <button
+                    type="button"
+                    className="log-attr-copy"
+                    aria-label={t('logs.attr.copy')}
                     title={t('logs.attr.copy')}
                     onClick={() => void copy(value)}
                   >
-                    {value}
+                    ⧉
                   </button>
                 </dd>
               </div>

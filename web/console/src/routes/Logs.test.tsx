@@ -161,4 +161,20 @@ describe('Logs', () => {
     expect(urls.some((url) => url.includes('/logs/root-cause'))).toBe(true)
     expect(screen.getByText('no stack trace or code location on the line or its trace')).toBeInTheDocument()
   })
+
+  it('filters by an attribute value, in the URL, and lets it go again', async () => {
+    renderLogs()
+    await screen.findByText('payment 42 declined')
+
+    await userEvent.click(screen.getByText('payment 42 declined'))
+    await userEvent.click(await screen.findByRole('button', { name: 'checkout-7' }))
+
+    await waitFor(() => {
+      expect(urls.some((url) => url.includes('/logs?') && url.includes('attr=pod%3Dcheckout-7'))).toBe(true)
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'pod = checkout-7 ✕' }))
+    await waitFor(() => {
+      expect(urls.filter((url) => url.includes('/logs?')).at(-1)).not.toContain('attr=')
+    })
+  })
 })
