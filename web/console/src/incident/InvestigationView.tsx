@@ -701,6 +701,17 @@ function EventLine({ event }: { event: SignalEvent }) {
         </Link>
       )}
       {event.first_bad && <span className="signal-badge">{t('inv.firstBadBadge')}</span>}
+      {event.attributes?.new === 'true' && event.attributes.pattern && (
+        // A log shape the service had not written in the day before: the
+        // lines themselves are one click away.
+        <Link
+          className="signal-badge"
+          title={t('inv.newLogHint')}
+          to={`/logs?${new URLSearchParams({ pattern: event.attributes.pattern, ...(event.service ? { service: event.service } : {}) })}`}
+        >
+          {t('inv.newLogBadge')}
+        </Link>
+      )}
       {event.chronic && (
         <span className="signal-badge signal-badge-chronic" title={t('inv.chronicHint')}>
           {t('inv.chronicBadge')}

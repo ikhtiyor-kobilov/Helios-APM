@@ -109,3 +109,29 @@ func containsArg(args []any, want any) bool {
 	}
 	return false
 }
+
+func TestBuildLogPatternsQuery_NewOnlyReadsTheLookbackToProveAbsence(t *testing.T) {
+	from := time.Date(2026, 10, 27, 10, 0, 0, 0, time.UTC)
+	f := model.LogPatternFilter{
+		Range:    model.TimeRange{From: from, To: from.Add(time.Hour)},
+		Lookback: 24 * time.Hour, MinSeverity: model.SeverityWarn,
+	}
+	sql, args := buildLogPatternsQuery("helios", f)
+	assertBindable(t, sql, args)
+
+	if args[0] != from.Add(-24*time.Hour) {
+		t.Errorf("read starts at %v, want a day before the range", args[0])
+	}
+	if !strings.Contains(sql, "HAVING first_seen >= ?") || !strings.Contains(sql, "severity >= ?") {
+		t.Errorf("want the first sighting held to the range and a severity floor\n%s", sql)
+	}
+}
+
+func TestBuildLogPatternsQuery_PlainListHasNoHaving(t *testing.T) {
+	from := time.Date(2026, 10, 27, 10, 0, 0, 0, time.UTC)
+	sql, args := buildLogPatternsQuery("helios", model.LogPatternFilter{Range: model.TimeRange{From: from, To: from.Add(time.Hour)}})
+	assertBindable(t, sql, args)
+	if strings.Contains(sql, "HAVING") || args[0] != from {
+		t.Errorf("a plain list must read only its range\n%s %v", sql, args)
+	}
+}

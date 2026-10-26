@@ -177,4 +177,16 @@ describe('Logs', () => {
       expect(urls.filter((url) => url.includes('/logs?')).at(-1)).not.toContain('attr=')
     })
   })
+
+  it('narrows the pattern list to shapes that are new, and says so in the URL', async () => {
+    renderLogs()
+    await screen.findByText('payment 42 declined')
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Patterns' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Only new' }))
+
+    await waitFor(() => {
+      expect(urls.some((url) => url.includes('/logs/patterns') && url.includes('new=true'))).toBe(true)
+    })
+  })
 })

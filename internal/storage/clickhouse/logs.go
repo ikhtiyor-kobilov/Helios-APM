@@ -161,11 +161,47 @@ ORDER BY bucket`, q.db(), p.where())
 // computing the template at ingest: this question costs a few thousand rows
 // instead of every body in the window.
 func (q *Queries) LogPatterns(ctx context.Context, f model.LogPatternFilter) ([]model.LogPattern, error) {
+	sql, args := buildLogPatternsQuery(q.db(), f)
+
+	rows, err := q.client.Conn.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, fmt.Errorf("query log patterns: %w", err)
+	}
+	defer rows.Close()
+
+	patterns := make([]model.LogPattern, 0, 16)
+	for rows.Next() {
+		var (
+			pattern  model.LogPattern
+			hash     uint64
+			severity uint8
+		)
+		if err := rows.Scan(&hash, &pattern.Template, &pattern.Sample,
+			&pattern.Service, &pattern.Environment,
+			&pattern.Count, &pattern.Errors, &severity, &pattern.FirstSeen, &pattern.LastSeen); err != nil {
+			return nil, fmt.Errorf("scan log pattern: %w", err)
+		}
+		pattern.Hash = strconv.FormatUint(hash, 10)
+		pattern.Level = model.Severity(severity).Level()
+		patterns = append(patterns, pattern)
+	}
+	return patterns, rows.Err()
+}
+
+func buildLogPatternsQuery(db string, f model.LogPatternFilter) (string, []any) {
+	// A new pattern is one whose first minute in the wider read is inside the
+	// range: the lookback is read so its absence can be proven, then the
+	// HAVING throws away everything it contained.
+	from := f.Range.From.Add(-f.Lookback)
 	p := &predicates{}
-	p.add("ts >= ? AND ts < ?", f.Range.From, f.Range.To)
+	p.add("ts >= ? AND ts < ?", from, f.Range.To)
 	p.addIf(f.Service != "", "service_name = ?", f.Service)
 	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
 	p.addScope("service_name", f.AllowedServices)
+
+	having := &predicates{}
+	having.addIf(f.Lookback > 0, "first_seen >= ?", f.Range.From)
+	having.addIf(f.MinSeverity != model.SeverityUnspecified, "severity >= ?", uint8(f.MinSeverity))
 
 	sql := fmt.Sprintf(`SELECT
 	pattern_hash,
@@ -176,40 +212,18 @@ func (q *Queries) LogPatterns(ctx context.Context, f model.LogPatternFilter) ([]
 	sum(lines)         AS lines,
 	sum(errors)        AS errors,
 	max(max_severity)  AS severity,
+	min(ts)            AS first_seen,
 	max(ts)            AS last_seen
 FROM %s.log_patterns_1m%s
-GROUP BY pattern_hash, service_name, deployment_env
+GROUP BY pattern_hash, service_name, deployment_env%s
 ORDER BY lines DESC
-LIMIT ?`, q.db(), p.where())
+LIMIT ?`, db, p.where(), having.join("HAVING"))
 
 	limit := f.Limit
 	if limit <= 0 || limit > maxLogPatterns {
 		limit = maxLogPatterns
 	}
-
-	rows, err := q.client.Conn.Query(ctx, sql, append(p.args, limit)...)
-	if err != nil {
-		return nil, fmt.Errorf("query log patterns: %w", err)
-	}
-	defer rows.Close()
-
-	patterns := make([]model.LogPattern, 0, limit)
-	for rows.Next() {
-		var (
-			pattern  model.LogPattern
-			hash     uint64
-			severity uint8
-		)
-		if err := rows.Scan(&hash, &pattern.Template, &pattern.Sample,
-			&pattern.Service, &pattern.Environment,
-			&pattern.Count, &pattern.Errors, &severity, &pattern.LastSeen); err != nil {
-			return nil, fmt.Errorf("scan log pattern: %w", err)
-		}
-		pattern.Hash = strconv.FormatUint(hash, 10)
-		pattern.Level = model.Severity(severity).Level()
-		patterns = append(patterns, pattern)
-	}
-	return patterns, rows.Err()
+	return sql, append(append(p.args, having.args...), limit)
 }
 
 func boundedLogLimit(n int) int {

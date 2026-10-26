@@ -123,13 +123,19 @@ func (s *Server) handleLogPatterns(w http.ResponseWriter, r *http.Request) error
 	if err != nil {
 		return err
 	}
-	patterns, err := s.logs.LogPatterns(r.Context(), model.LogPatternFilter{
+	filter := model.LogPatternFilter{
 		Range:           window,
 		Service:         q.Get("service"),
 		Environment:     q.Get("env"),
 		Limit:           limit,
 		AllowedServices: view,
-	})
+	}
+	if q.Get("new") == "true" {
+		// The same day the investigation engine calls new, so the list and
+		// the incident timeline agree about which lines are.
+		filter.Lookback = newPatternLookback
+	}
+	patterns, err := s.logs.LogPatterns(r.Context(), filter)
 	if err != nil {
 		return err
 	}
@@ -231,6 +237,9 @@ func (s *Server) handleLogTail(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 }
+
+// newPatternLookback is how long a pattern must have been absent to be new.
+const newPatternLookback = 24 * time.Hour
 
 // logFilter reads the query string every log endpoint shares.
 func logFilter(r *http.Request, now time.Time, allowed []string) (model.LogFilter, error) {

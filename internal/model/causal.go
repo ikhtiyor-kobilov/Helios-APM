@@ -100,6 +100,9 @@ const (
 	// failing traffic actually executed, scored from measurements rather than
 	// from reading the file.
 	EvidenceCodeHotspot EvidenceKind = "code_hotspot"
+	// EvidenceNewLogPattern is a log line of a shape the component had not
+	// written in the day before the incident.
+	EvidenceNewLogPattern EvidenceKind = "new_log_pattern"
 	// EvidenceCompeting is evidence *against*: another component with an
 	// equally good story. It is carried rather than suppressed, because an
 	// incident with two plausible causes is a fact an operator needs.
