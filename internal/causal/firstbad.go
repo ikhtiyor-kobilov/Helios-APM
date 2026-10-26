@@ -54,9 +54,10 @@ func (o FirstBadOptions) withDefaults() FirstBadOptions {
 // during every incident review, and an engine that cannot answer it is one
 // nobody trusts the next time.
 type FirstBadResult struct {
-	Event    model.SignalEvent `json:"event"`
-	Reason   string            `json:"reason"`
-	Rejected []string          `json:"rejected,omitempty"`
+	Event        model.SignalEvent `json:"event"`
+	Reason       string            `json:"reason"`
+	ReasonPhrase *model.Phrase     `json:"reason_phrase,omitempty"`
+	Rejected     []string          `json:"rejected,omitempty"`
 }
 
 // FirstBad returns the earliest event that could have started the incident.
@@ -98,7 +99,8 @@ func FirstBad(events []model.SignalEvent, opts FirstBadOptions) (FirstBadResult,
 		}
 		chosen := c
 		chosen.FirstBad = true
-		return FirstBadResult{Event: chosen, Reason: firstBadReason(chosen, opts), Rejected: rejected}, true
+		reason, phrase := firstBadReason(chosen, opts)
+		return FirstBadResult{Event: chosen, Reason: reason, ReasonPhrase: phrase, Rejected: rejected}, true
 	}
 
 	// Every candidate calls another one, which means the graph has a cycle or
@@ -111,6 +113,8 @@ func FirstBad(events []model.SignalEvent, opts FirstBadOptions) (FirstBadResult,
 		Reason: fmt.Sprintf(
 			"%s at %s is the earliest qualifying event; the dependency graph could not order the candidates",
 			chosen.Subject(), chosen.Timestamp.UTC().Format("15:04:05")),
+		ReasonPhrase: model.Say("say.firstBad.unordered", "subject", chosen.Subject(), "event", EventTerm(chosen.Type),
+			"at", chosen.Timestamp),
 		Rejected: rejected,
 	}, true
 }
@@ -174,17 +178,23 @@ func callsALaterCandidate(
 	return "", "", false
 }
 
-func firstBadReason(e model.SignalEvent, opts FirstBadOptions) string {
+func firstBadReason(e model.SignalEvent, opts FirstBadOptions) (string, *model.Phrase) {
 	when := e.Timestamp.UTC().Format("15:04:05")
 	switch {
 	case e.Type.IsFailure():
 		return fmt.Sprintf("%s at %s is the earliest failure on a component nothing else in this incident depends on it through",
-			e.Subject(), when)
+				e.Subject(), when),
+			model.Say("say.firstBad.failure", "subject", e.Subject(), "event", EventTerm(e.Type), "at", e.Timestamp)
 	default:
 		return fmt.Sprintf("%s at %s is the earliest anomaly confirmed at %s or above, and no earlier candidate is a dependency of it",
-			e.Subject(), when, opts.MinSeverity)
+				e.Subject(), when, opts.MinSeverity),
+			model.Say("say.firstBad.anomaly", "subject", e.Subject(), "event", EventTerm(e.Type), "at", e.Timestamp,
+				"severity", model.Term("say.severity."+string(opts.MinSeverity)))
 	}
 }
+
+// EventTerm names an event type in the reader's language.
+func EventTerm(t model.EventType) string { return model.Term("say.event." + string(t)) }
 
 // callReach is the transitive closure of "calls": reach[a][b] means a request
 // entering a can end up in b.

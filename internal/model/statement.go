@@ -84,10 +84,11 @@ type StatementFinding struct {
 	Verdicts []StatementVerdict `json:"verdicts"`
 	// LatencyRatio is p95 over baseline p95; CallsRatio is calls per trace
 	// over the baseline's. Zero where there was no baseline to divide by.
-	LatencyRatio float64 `json:"latency_ratio,omitempty"`
-	CallsRatio   float64 `json:"calls_ratio,omitempty"`
-	ErrorRate    float64 `json:"error_rate"`
-	Summary      string  `json:"summary"`
+	LatencyRatio  float64 `json:"latency_ratio,omitempty"`
+	CallsRatio    float64 `json:"calls_ratio,omitempty"`
+	ErrorRate     float64 `json:"error_rate"`
+	Summary       string  `json:"summary"`
+	SummaryPhrase *Phrase `json:"summary_phrase,omitempty"`
 }
 
 // Has reports whether v is among the finding's verdicts.

@@ -233,3 +233,24 @@ func Describe(issue model.Issue) string {
 	}
 	return fmt.Sprintf("%s in %s at %s, %d times", subject, issue.Service, where, issue.OccurrenceCount)
 }
+
+// DescribePhrase is Describe for the console. The exception, the code
+// location and the endpoint are names and stay as they were reported.
+func DescribePhrase(issue model.Issue) *model.Phrase {
+	subject := issue.Exception
+	if subject == "" {
+		subject = issue.Message
+	}
+	where := issue.Location
+	if where == "" {
+		where = issue.Endpoint
+	}
+	key := "say.issue"
+	if subject == "" {
+		key += ".anonymous"
+	}
+	if where != "" {
+		key += ".at"
+	}
+	return model.Say(key, "error", subject, "service", issue.Service, "where", where, "count", issue.OccurrenceCount)
+}

@@ -128,7 +128,8 @@ type Evidence struct {
 	Relation string `json:"relation"`
 	// Summary is the fact as one sentence with its numbers in it, so it can be
 	// pasted into a postmortem unedited.
-	Summary string `json:"summary"`
+	Summary       string  `json:"summary"`
+	SummaryPhrase *Phrase `json:"summary_phrase,omitempty"`
 	// EventID links back to the event it came from, when it came from one.
 	EventID string `json:"event_id,omitempty"`
 }
@@ -154,7 +155,8 @@ type ScoreTerm struct {
 	// input does not score every candidate lower than it deserves.
 	Evaluable bool `json:"evaluable"`
 	// Why is the sentence rendered under "WHY THIS WAS SELECTED".
-	Why string `json:"why,omitempty"`
+	Why       string  `json:"why,omitempty"`
+	WhyPhrase *Phrase `json:"why_phrase,omitempty"`
 }
 
 // RootCauseCandidate is one component the evidence points at.
@@ -183,7 +185,8 @@ type RootCauseCandidate struct {
 	// event, when one is close enough to be relevant.
 	Change *ChangeEvent `json:"change,omitempty"`
 	// Summary is the one-sentence verdict.
-	Summary string `json:"summary"`
+	Summary       string  `json:"summary"`
+	SummaryPhrase *Phrase `json:"summary_phrase,omitempty"`
 }
 
 // BlastRadius is everything one incident is touching.
@@ -210,16 +213,18 @@ type BlastRadius struct {
 	// everything else here.
 	LatencyImpactNS int64 `json:"latency_impact_ns,omitempty"`
 	// Summary is the sentence: "8 services, 34 endpoints, 9,823 errors".
-	Summary string `json:"summary"`
+	Summary       string  `json:"summary"`
+	SummaryPhrase *Phrase `json:"summary_phrase,omitempty"`
 }
 
 // SeverityBreakdown is one factor of an incident's computed severity.
 type SeverityBreakdown struct {
-	Factor string  `json:"factor"`
-	Weight float64 `json:"weight"`
-	Value  float64 `json:"value"`
-	Earned float64 `json:"earned"`
-	Why    string  `json:"why,omitempty"`
+	Factor    string  `json:"factor"`
+	Weight    float64 `json:"weight"`
+	Value     float64 `json:"value"`
+	Earned    float64 `json:"earned"`
+	Why       string  `json:"why,omitempty"`
+	WhyPhrase *Phrase `json:"why_phrase,omitempty"`
 }
 
 // IncidentSeverity is the computed grade and the arithmetic behind it.
@@ -228,8 +233,9 @@ type IncidentSeverity struct {
 	Score float64         `json:"score"`
 	// Factors sum to Score. They are served so an operator arguing with a
 	// severity can see which factor they disagree with.
-	Factors []SeverityBreakdown `json:"factors"`
-	Summary string              `json:"summary"`
+	Factors       []SeverityBreakdown `json:"factors"`
+	Summary       string              `json:"summary"`
+	SummaryPhrase *Phrase             `json:"summary_phrase,omitempty"`
 }
 
 // HealthFactor is one weighted input to a service's health score.
@@ -316,4 +322,12 @@ type Explanation struct {
 	Candidate *RootCauseCandidate `json:"candidate,omitempty"`
 	Evidence  []Evidence          `json:"evidence,omitempty"`
 	Summary   string              `json:"summary"`
+	// The same sentences as phrases, index for index, for the console.
+	SummaryPhrase *Phrase  `json:"summary_phrase,omitempty"`
+	ReasonPhrases []Phrase `json:"reason_phrases,omitempty"`
+	// Issue is the dominant error, with where in the code it was thrown, and
+	// Hotspots the nodes and requests of the subject that stand out: the
+	// "where exactly" under the "why".
+	Issue    *Issue    `json:"issue,omitempty"`
+	Hotspots []Hotspot `json:"hotspots,omitempty"`
 }

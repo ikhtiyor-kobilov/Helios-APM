@@ -148,7 +148,7 @@ func Score(in ScoreInput) []model.RootCauseCandidate {
 		candidate.Terms = append(terms, penalty)
 		candidate.Score = normalize(terms, penalty)
 		candidate.Evidence = evidenceFor(component, events, terms, penalty)
-		candidate.Summary = summarizeCandidate(candidate, terms)
+		candidate.Summary, candidate.SummaryPhrase = summarizeCandidate(candidate, terms)
 		candidates = append(candidates, candidate)
 	}
 
@@ -205,6 +205,7 @@ func firstAnomalyTerm(in ScoreInput, component string, firsts map[string]time.Ti
 	if !has {
 		term.Evaluable = false
 		term.Why = "no confirmed first event was found in this window"
+		term.WhyPhrase = model.Say("say.term.firstAnomaly.none")
 		return term
 	}
 
@@ -212,6 +213,7 @@ func firstAnomalyTerm(in ScoreInput, component string, firsts map[string]time.Ti
 	own, ok := firsts[component]
 	if !ok {
 		term.Why = "this component has no event in the window"
+		term.WhyPhrase = model.Say("say.term.firstAnomaly.silent")
 		return term
 	}
 	lead := own.Sub(origin)
@@ -220,14 +222,17 @@ func firstAnomalyTerm(in ScoreInput, component string, firsts map[string]time.Ti
 		term.Earned = term.Weight
 		term.Why = fmt.Sprintf("the first confirmed event of the incident, at %s, is on this component",
 			own.UTC().Format("15:04:05"))
+		term.WhyPhrase = model.Say("say.term.firstAnomaly.first", "at", own)
 	case lead >= scoreLeadPlateau:
 		term.Why = fmt.Sprintf("it first appeared %s after the incident began, too late to have started it",
 			formatGap(lead))
+		term.WhyPhrase = model.Say("say.term.firstAnomaly.late", "gap_ns", lead.Nanoseconds())
 	default:
 		// Fractional credit, capped at 60% of the term: appearing shortly
 		// after the first event is suggestive and is not the same as being it.
 		term.Earned = term.Weight * 0.6 * (1 - float64(lead)/float64(scoreLeadPlateau))
 		term.Why = fmt.Sprintf("it appeared %s after the first confirmed event", formatGap(lead))
+		term.WhyPhrase = model.Say("say.term.firstAnomaly.after", "gap_ns", lead.Nanoseconds())
 	}
 	return term
 }
@@ -238,12 +243,14 @@ func directDependencyTerm(in ScoreInput, component string, hops map[string]int) 
 	if len(in.Topology.Edges) == 0 {
 		term.Evaluable = false
 		term.Why = "no call graph was observed in this window"
+		term.WhyPhrase = model.Say("say.term.dependency.noGraph")
 		return term
 	}
 
 	distance, ok := hops[component]
 	if !ok {
 		term.Why = "nothing affected calls this component, directly or otherwise"
+		term.WhyPhrase = model.Say("say.term.dependency.unreached")
 		return term
 	}
 	switch distance {
@@ -253,17 +260,22 @@ func directDependencyTerm(in ScoreInput, component string, hops map[string]int) 
 		// this earns less than being something they all call.
 		term.Earned = term.Weight * 0.5
 		term.Why = "it is one of the affected services"
+		term.WhyPhrase = model.Say("say.term.dependency.self")
 	case 1:
 		term.Earned = term.Weight
 		term.Why = "it is called directly by an affected service"
+		term.WhyPhrase = model.Say("say.term.dependency.direct")
 	case 2:
 		term.Earned = term.Weight * 0.6
 		term.Why = "it is two calls below an affected service"
+		term.WhyPhrase = model.Say("say.term.dependency.hops", "hops", 2)
 	case 3:
 		term.Earned = term.Weight * 0.3
 		term.Why = "it is three calls below an affected service"
+		term.WhyPhrase = model.Say("say.term.dependency.hops", "hops", 3)
 	default:
 		term.Why = fmt.Sprintf("it is %d calls away, too far for the correlation to be causal", distance)
+		term.WhyPhrase = model.Say("say.term.dependency.far", "hops", distance)
 	}
 	return term
 }
@@ -276,6 +288,7 @@ func temporalTerm(in ScoreInput, component string, firsts map[string]time.Time) 
 	if !ok || len(firsts) < 2 {
 		term.Evaluable = false
 		term.Why = "there is only one component in this incident, so there is no order to judge"
+		term.WhyPhrase = model.Say("say.term.temporal.alone")
 		return term
 	}
 
@@ -292,12 +305,15 @@ func temporalTerm(in ScoreInput, component string, firsts map[string]time.Time) 
 	switch {
 	case lead <= 0:
 		term.Why = "it moved after most of the other components"
+		term.WhyPhrase = model.Say("say.term.temporal.after")
 	case lead >= scoreLeadPlateau:
 		term.Earned = term.Weight
 		term.Why = fmt.Sprintf("it moved %s before the middle of the other components", formatGap(lead))
+		term.WhyPhrase = model.Say("say.term.temporal.before", "gap_ns", lead.Nanoseconds())
 	default:
 		term.Earned = term.Weight * float64(lead) / float64(scoreLeadPlateau)
 		term.Why = fmt.Sprintf("it moved %s before the middle of the other components", formatGap(lead))
+		term.WhyPhrase = model.Say("say.term.temporal.before", "gap_ns", lead.Nanoseconds())
 	}
 	return term
 }
@@ -308,12 +324,14 @@ func traceEvidenceTerm(in ScoreInput, component string) model.ScoreTerm {
 	term := model.ScoreTerm{Name: "trace_evidence", Weight: in.Weights.TraceEvidence}
 	if in.TraceCoverage == nil {
 		term.Why = "no failing traces were sampled for this window"
+		term.WhyPhrase = model.Say("say.term.trace.none")
 		return term
 	}
 	term.Evaluable = true
 	share := in.TraceCoverage[component]
 	term.Earned = term.Weight * math.Max(0, math.Min(1, share))
 	term.Why = fmt.Sprintf("%.0f%% of the failing traces touch it", share*100)
+	term.WhyPhrase = model.Say("say.term.trace.share", "share_ratio", share)
 	return term
 }
 
@@ -323,6 +341,7 @@ func errorPropagationTerm(in ScoreInput, component string, propagation map[strin
 	term := model.ScoreTerm{Name: "error_propagation", Weight: in.Weights.ErrorPropagation}
 	if len(propagation) == 0 {
 		term.Why = "no causal edge was established between components"
+		term.WhyPhrase = model.Say("say.term.propagation.none")
 		return term
 	}
 	term.Evaluable = true
@@ -340,10 +359,13 @@ func errorPropagationTerm(in ScoreInput, component string, propagation map[strin
 	switch own {
 	case 0:
 		term.Why = "no failure was observed spreading out of it"
+		term.WhyPhrase = model.Say("say.term.propagation.zero")
 	case 1:
 		term.Why = "one other component's failure is attributed to it"
+		term.WhyPhrase = model.Say("say.term.propagation.count", "count", 1)
 	default:
 		term.Why = fmt.Sprintf("%d other components' failures are attributed to it", own)
+		term.WhyPhrase = model.Say("say.term.propagation.count", "count", own)
 	}
 	return term
 }
@@ -356,6 +378,7 @@ func deploymentTerm(in ScoreInput, component string, firsts map[string]time.Time
 	term := model.ScoreTerm{Name: "deployment_correlation", Weight: in.Weights.DeploymentCorrelation}
 	if !in.ChangeLogAvailable {
 		term.Why = "the change log was not available, so deploy proximity counted for nothing"
+		term.WhyPhrase = model.Say("say.term.deploy.noLog")
 		return term
 	}
 	term.Evaluable = true
@@ -367,11 +390,13 @@ func deploymentTerm(in ScoreInput, component string, firsts map[string]time.Time
 	nearest, gap, found := nearestChangeTo(changes[component], own)
 	if !found {
 		term.Why = "no change was logged near this component"
+		term.WhyPhrase = model.Say("say.term.deploy.none")
 		return term
 	}
 
 	term.Earned = term.Weight * (1 - float64(gap)/float64(scoreChangeHorizon))
 	term.Why = fmt.Sprintf("%s was deployed %s before it first moved", nearest.Label(), formatGap(gap))
+	term.WhyPhrase = model.Say("say.term.deploy.near", "change", nearest.Label(), "gap_ns", gap.Nanoseconds())
 	event := nearest
 	candidate.Change = &event
 	return term
@@ -383,14 +408,17 @@ func saturationTerm(in ScoreInput, component string) model.ScoreTerm {
 	term := model.ScoreTerm{Name: "resource_saturation", Weight: in.Weights.ResourceSaturation}
 	if in.Saturation == nil {
 		term.Why = "no resource metrics were available for this window"
+		term.WhyPhrase = model.Say("say.term.saturation.noData")
 		return term
 	}
 	term.Evaluable = true
 	if in.Saturation[component] {
 		term.Earned = term.Weight
 		term.Why = "a resource on it reached its limit during the window"
+		term.WhyPhrase = model.Say("say.term.saturation.hit")
 	} else {
 		term.Why = "no resource on it reached its limit"
+		term.WhyPhrase = model.Say("say.term.saturation.none")
 	}
 	return term
 }
@@ -401,6 +429,7 @@ func blastConsistencyTerm(in ScoreInput, component string, reach map[string]map[
 	term := model.ScoreTerm{Name: "blast_radius_consistency", Weight: in.Weights.BlastRadiusConsistency}
 	if len(in.AffectedServices) == 0 || len(in.Topology.Edges) == 0 {
 		term.Why = "the blast radius or the call graph is empty, so consistency could not be judged"
+		term.WhyPhrase = model.Say("say.term.blast.noData")
 		return term
 	}
 	term.Evaluable = true
@@ -418,6 +447,7 @@ func blastConsistencyTerm(in ScoreInput, component string, reach map[string]map[
 	share := float64(consistent) / float64(len(in.AffectedServices))
 	term.Earned = term.Weight * share
 	term.Why = fmt.Sprintf("%d of the %d affected services depend on it", consistent, len(in.AffectedServices))
+	term.WhyPhrase = model.Say("say.term.blast.share", "count", consistent, "total", len(in.AffectedServices))
 	return term
 }
 
@@ -428,6 +458,7 @@ func competingTerm(in ScoreInput, component string, firsts map[string]time.Time,
 	own, ok := firsts[component]
 	if !ok || len(firsts) < 2 {
 		term.Why = "nothing else in this incident competes with it"
+		term.WhyPhrase = model.Say("say.term.competing.alone")
 		return term
 	}
 	term.Evaluable = true
@@ -452,6 +483,7 @@ func competingTerm(in ScoreInput, component string, firsts map[string]time.Time,
 	}
 	if len(competitors) == 0 {
 		term.Why = "no unrelated component moved at the same moment"
+		term.WhyPhrase = model.Say("say.term.competing.none")
 		return term
 	}
 
@@ -460,6 +492,7 @@ func competingTerm(in ScoreInput, component string, firsts map[string]time.Time,
 	// than that says the same thing.
 	term.Earned = term.Weight * math.Min(1, float64(len(competitors))/2)
 	term.Why = fmt.Sprintf("%s moved at the same moment with no dependency relationship", joinNames(competitors))
+	term.WhyPhrase = model.Say("say.term.competing.some", "first", competitors[0], "others", len(competitors)-1)
 	return term
 }
 
@@ -639,18 +672,20 @@ func evidenceFor(component string, events []model.SignalEvent, terms []model.Sco
 			continue
 		}
 		out = append(out, model.Evidence{
-			Kind:     evidenceKindOf(term.Name),
-			Source:   component,
-			Relation: model.RelationSupports,
-			Summary:  term.Why,
+			Kind:          evidenceKindOf(term.Name),
+			Source:        component,
+			Relation:      model.RelationSupports,
+			Summary:       term.Why,
+			SummaryPhrase: term.WhyPhrase,
 		})
 	}
 	if penalty.Evaluable && penalty.Earned > 0 {
 		out = append(out, model.Evidence{
-			Kind:     model.EvidenceCompeting,
-			Source:   component,
-			Relation: model.RelationContradicts,
-			Summary:  penalty.Why,
+			Kind:          model.EvidenceCompeting,
+			Source:        component,
+			Relation:      model.RelationContradicts,
+			Summary:       penalty.Why,
+			SummaryPhrase: penalty.WhyPhrase,
 		})
 	}
 
@@ -670,7 +705,9 @@ func evidenceFor(component string, events []model.SignalEvent, terms []model.Sco
 			Severity:  e.Severity,
 			Relation:  model.RelationSupports,
 			Summary:   e.Message,
-			EventID:   e.ID,
+			SummaryPhrase: model.Say("say.evidence.event", "event", EventTerm(e.Type), "subject", e.Subject(),
+				"at", e.Timestamp),
+			EventID: e.ID,
 		})
 	}
 	return out
@@ -714,15 +751,18 @@ func evidenceKindOfEvent(e model.SignalEvent) model.EvidenceKind {
 	}
 }
 
-func summarizeCandidate(candidate model.RootCauseCandidate, terms []model.ScoreTerm) string {
+func summarizeCandidate(candidate model.RootCauseCandidate, terms []model.ScoreTerm) (string, *model.Phrase) {
 	var strongest model.ScoreTerm
 	for _, t := range terms {
 		if t.Evaluable && t.Earned > strongest.Earned {
 			strongest = t
 		}
 	}
+	score := math.Round(candidate.Score)
 	if strongest.Why == "" {
-		return fmt.Sprintf("%s scores %.0f on the available evidence", candidate.Component, candidate.Score)
+		return fmt.Sprintf("%s scores %.0f on the available evidence", candidate.Component, candidate.Score),
+			model.Say("say.candidate.plain", "component", candidate.Component, "score", score)
 	}
-	return fmt.Sprintf("%s scores %.0f: %s", candidate.Component, candidate.Score, strongest.Why)
+	return fmt.Sprintf("%s scores %.0f: %s", candidate.Component, candidate.Score, strongest.Why),
+		model.Say("say.candidate.because", "component", candidate.Component, "score", score, "why", strongest.WhyPhrase)
 }

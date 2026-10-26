@@ -283,6 +283,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		Statements: queries,
 		Hosts:      queries,
 		Logs:       queries,
+		Hotspots:   queries,
 		Changes:    investigateChanges(rcaChanges),
 		Registry:   investigateRegistry(registry),
 		Logger:     logger,

@@ -59,6 +59,14 @@ type LogPatternStore interface {
 	LogPatterns(ctx context.Context, f model.LogPatternFilter) ([]model.LogPattern, error)
 }
 
+// HotspotStore reads a service's nodes and requests, each already compared
+// with its peers or its own history. Optional: without it the answer names a
+// service and stops there.
+type HotspotStore interface {
+	Instances(ctx context.Context, f model.InstanceFilter) ([]model.ServiceInstance, error)
+	Transactions(ctx context.Context, f model.TransactionFilter) ([]model.BusinessTransaction, error)
+}
+
 // Registry supplies service criticality. Optional.
 type Registry interface {
 	Registry(ctx context.Context, environment string) ([]model.ServiceRegistryEntry, error)
@@ -75,8 +83,10 @@ type Options struct {
 	Hosts    HostStore
 	Registry Registry
 	// Logs is optional; see LogPatternStore.
-	Logs   LogPatternStore
-	Logger *slog.Logger
+	Logs LogPatternStore
+	// Hotspots is optional; see HotspotStore.
+	Hotspots HotspotStore
+	Logger   *slog.Logger
 	// Weights overrides the scoring weights. The zero value uses the design's,
 	// and whichever is in force is served with every result.
 	Weights causal.Weights
@@ -92,6 +102,7 @@ type Engine struct {
 	hosts      HostStore
 	registry   Registry
 	logs       LogPatternStore
+	hotspots   HotspotStore
 	logger     *slog.Logger
 	weights    causal.Weights
 	now        func() time.Time
@@ -169,6 +180,7 @@ func New(opts Options) (*Engine, error) {
 		hosts:      opts.Hosts,
 		registry:   opts.Registry,
 		logs:       opts.Logs,
+		hotspots:   opts.Hotspots,
 		logger:     opts.Logger,
 		weights:    weights,
 		now:        func() time.Time { return opts.Now().UTC() },
@@ -263,8 +275,7 @@ func (e *Engine) Investigate(ctx context.Context, req Request) (Investigation, e
 		return Investigation{}, fmt.Errorf("investigate: topology: %w", err)
 	}
 	if len(topology.Edges) == 0 {
-		result.Notes = append(result.Notes,
-			"no call between services was observed in this window, so causation could not be established structurally")
+		result.note("no call between services was observed in this window, so causation could not be established structurally", model.Say("say.note.noTopology"))
 	}
 
 	// Resources are read for everything the incident's service reaches: a
@@ -312,8 +323,7 @@ func (e *Engine) Investigate(ctx context.Context, req Request) (Investigation, e
 		result.FirstBad = &firstBad
 		events = causal.MarkFirstBad(events, causal.FirstBadOptions{Topology: topology})
 	} else {
-		result.Notes = append(result.Notes,
-			"no confirmed failure was found in this window, so there is no first bad event to start from")
+		result.note("no confirmed failure was found in this window, so there is no first bad event to start from", model.Say("say.note.noFirstBad"))
 	}
 	// New log shapes go on the timeline but not into `events`: the first-bad
 	// search and the score were calibrated without logs, and a log line is
@@ -417,8 +427,7 @@ func (e *Engine) separateChronic(req Request, events []model.SignalEvent, result
 	if len(events) >= failureEventLimit {
 		// The sample is cut at the limit in time order, so the stretch after
 		// the start is the part missing, and every rate there would read low.
-		result.Notes = append(result.Notes,
-			"the failure sample was full, so failures already happening before the incident started could not be told apart from new ones")
+		result.note("the failure sample was full, so failures already happening before the incident started could not be told apart from new ones", model.Say("say.note.chronicSampleFull"))
 		return events, nil
 	}
 	fingerprints := causal.ChronicFingerprints(events, req.Range, req.StartedAt)
@@ -434,9 +443,10 @@ func (e *Engine) separateChronic(req Request, events []model.SignalEvent, result
 		}
 		kept = append(kept, event)
 	}
-	result.Notes = append(result.Notes, fmt.Sprintf(
+	result.note(fmt.Sprintf(
 		"%d failures of %d kinds were already happening before the incident started, at the rate they happen since; they are on the timeline and left out of the ranking",
-		len(chronic), len(fingerprints)))
+		len(chronic), len(fingerprints)),
+		model.Say("say.note.chronic", "count", len(chronic), "kinds", len(fingerprints)))
 	return kept, chronic
 }
 
@@ -491,8 +501,7 @@ func (e *Engine) statementFindings(ctx context.Context, req Request, topology mo
 	})
 	if err != nil {
 		e.logger.Warn("investigate: statements unavailable", "error", err)
-		result.Notes = append(result.Notes,
-			"the database statements could not be read, so a database is only named here if its calls failed or took over a second")
+		result.note("the database statements could not be read, so a database is only named here if its calls failed or took over a second", model.Say("say.note.noStatements"))
 		return nil
 	}
 	findings := causal.GradeStatements(shifts)
@@ -513,7 +522,7 @@ func (e *Engine) issues(ctx context.Context, req Request, result *Investigation)
 	})
 	if err != nil {
 		e.logger.Warn("investigate: issues unavailable", "error", err)
-		result.Notes = append(result.Notes, "the error fingerprints could not be read for this window")
+		result.note("the error fingerprints could not be read for this window", model.Say("say.note.noIssues"))
 		return []model.Issue{}
 	}
 	return issues
@@ -523,8 +532,7 @@ func (e *Engine) coverage(ctx context.Context, filter model.SignalFilter, result
 	coverage, err := e.signals.FailingTraceCoverage(ctx, filter)
 	if err != nil {
 		e.logger.Warn("investigate: trace coverage unavailable", "error", err)
-		result.Notes = append(result.Notes,
-			"no failing traces were sampled, so trace evidence counted for nothing in the ranking")
+		result.note("no failing traces were sampled, so trace evidence counted for nothing in the ranking", model.Say("say.note.noTraces"))
 		return model.TraceCoverage{}
 	}
 	return coverage
@@ -534,8 +542,7 @@ func (e *Engine) resources(ctx context.Context, filter model.SignalFilter, resul
 	resources, err := e.signals.Resources(ctx, filter)
 	if err != nil {
 		e.logger.Warn("investigate: resource metrics unavailable", "error", err)
-		result.Notes = append(result.Notes,
-			"no resource metrics were readable, so saturation counted for nothing in the ranking")
+		result.note("no resource metrics were readable, so saturation counted for nothing in the ranking", model.Say("say.note.noResources"))
 		return nil
 	}
 	return resources
@@ -703,8 +710,7 @@ func baselineWindow(window model.TimeRange) model.TimeRange {
 
 func (e *Engine) deployments(ctx context.Context, req Request, services []string, result *Investigation) []model.ChangeEvent {
 	if e.changes == nil {
-		result.Notes = append(result.Notes,
-			"no change log is configured, so deploy proximity did not contribute to any score")
+		result.note("no change log is configured, so deploy proximity did not contribute to any score", model.Say("say.note.noChangeLog"))
 		return nil
 	}
 	changes, err := e.changes.Changes(ctx, model.ChangeFilter{
@@ -717,8 +723,7 @@ func (e *Engine) deployments(ctx context.Context, req Request, services []string
 	})
 	if err != nil {
 		e.logger.Warn("investigate: change log unavailable", "error", err)
-		result.Notes = append(result.Notes,
-			"the change log could not be read, so deploy proximity did not contribute to any score")
+		result.note("the change log could not be read, so deploy proximity did not contribute to any score", model.Say("say.note.changeLogFailed"))
 		return nil
 	}
 	return changes
@@ -746,7 +751,7 @@ func (e *Engine) newLogShapes(ctx context.Context, req Request, scope []string, 
 	})
 	if err != nil {
 		e.logger.Warn("investigate: log patterns unavailable", "error", err)
-		result.Notes = append(result.Notes, "the log patterns could not be read, so new log lines are not on the timeline")
+		result.note("the log patterns could not be read, so new log lines are not on the timeline", model.Say("say.note.noLogPatterns"))
 		return nil
 	}
 	inScope := make(map[string]bool, len(scope))
@@ -799,6 +804,9 @@ func attachNewLogs(candidates []model.RootCauseCandidate, logs []model.SignalEve
 				Relation:  model.RelationSupports,
 				Summary: fmt.Sprintf("%s wrote a log line not seen in the %s before, first at %s, %.0f times: %q",
 					event.Service, newLogLookback, event.Timestamp.Format("15:04:05"), event.Value, event.Message),
+				SummaryPhrase: model.Say("say.evidence.newLog", "service", event.Service,
+					"lookback_ns", newLogLookback.Nanoseconds(), "at", event.Timestamp, "count", event.Value,
+					"line", event.Message),
 				EventID: event.ID,
 			})
 		}
@@ -1067,6 +1075,7 @@ func (e *Engine) explain(ctx context.Context, req Request, result Investigation)
 	}
 	if result.FirstBad != nil {
 		in.FirstBad = result.FirstBad.Reason
+		in.FirstBadPhrase = result.FirstBad.ReasonPhrase
 	}
 	if len(result.Issues) > 0 {
 		top := result.Issues[0]
@@ -1077,8 +1086,32 @@ func (e *Engine) explain(ctx context.Context, req Request, result Investigation)
 		if dna, err := e.DNA(ctx, service, req.Environment, req.Range, req.AllowedServices); err == nil {
 			in.DNA = &dna
 		}
+		in.Hotspots = e.serviceHotspots(ctx, service, req.Environment, req.Range, req.AllowedServices)
 	}
 	return causal.Explain(in)
+}
+
+// serviceHotspots is which of a service's nodes and requests stand out. A
+// store that fails costs only this part of the answer.
+//
+// shortcut: the transaction list ignores the operators' detection rules and
+// static thresholds (the API reads those from Postgres); move them into the
+// engine if an excluded health check ever shows up here.
+func (e *Engine) serviceHotspots(ctx context.Context, service, environment string, window model.TimeRange, allowed []string) []model.Hotspot {
+	if e.hotspots == nil || service == "" {
+		return nil
+	}
+	instances, err := e.hotspots.Instances(ctx, model.InstanceFilter{Range: window, Service: service, Environment: environment})
+	if err != nil {
+		e.logger.Warn("investigate: instances unavailable", "service", service, "error", err)
+	}
+	transactions, err := e.hotspots.Transactions(ctx, model.TransactionFilter{
+		Range: window, Environment: environment, Service: service, AllowedServices: allowed,
+	})
+	if err != nil {
+		e.logger.Warn("investigate: transactions unavailable", "service", service, "error", err)
+	}
+	return causal.Hotspots(service, instances, transactions)
 }
 
 // explainSubject is the service to profile: the root candidate's own service,

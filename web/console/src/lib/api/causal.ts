@@ -1,4 +1,5 @@
 import { apiGet } from './client'
+import type { Phrase } from '../../i18n/phrase'
 import type { WindowParams } from './services'
 import type { ChangeEvent, TimeRangeJSON } from './types'
 
@@ -55,6 +56,8 @@ export interface SignalEvent {
   chronic?: boolean
   attributes?: Record<string, string> | null
 }
+
+export type { Phrase }
 
 export interface Issue {
   fingerprint: string
@@ -196,6 +199,7 @@ export interface Evidence {
   severity?: AnomalySeverity
   relation: string
   summary: string
+  summary_phrase?: Phrase
   event_id?: string
 }
 
@@ -207,6 +211,7 @@ export interface ScoreTerm {
   earned: number
   evaluable: boolean
   why?: string
+  why_phrase?: Phrase
 }
 
 export interface RootCauseCandidate {
@@ -224,6 +229,7 @@ export interface RootCauseCandidate {
   first_seen?: string
   change?: ChangeEvent
   summary: string
+  summary_phrase?: Phrase
 }
 
 export interface Explanation {
@@ -232,6 +238,30 @@ export interface Explanation {
   candidate?: RootCauseCandidate
   evidence?: Evidence[]
   summary: string
+  /** The same sentences for the reader's language, index for index. */
+  summary_phrase?: Phrase
+  reason_phrases?: Phrase[] | null
+  /** The dominant error, with where in the code it was thrown. */
+  issue?: Issue
+  /** The subject's nodes and requests that stand out. */
+  hotspots?: Hotspot[] | null
+}
+
+/** A node slower or failing more than its peers, or a request worse than its
+ *  own history. */
+export interface Hotspot {
+  kind: 'instance' | 'transaction'
+  service: string
+  name: string
+  level: 'warning' | 'critical'
+  calls: number
+  error_rate: number
+  p95_ns: number
+  reference_p95_ns?: number
+  reference_error_rate?: number
+  cpu_peak?: number
+  summary: string
+  summary_phrase?: Phrase
 }
 
 export interface PlaybookStep {
