@@ -183,6 +183,42 @@ func TestAlertRules_RefuseARuleThatCannotFire(t *testing.T) {
 	}
 }
 
+func TestAlertPolicies_CreateListAndLetARuleGoWithoutAChannel(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "editor@example.com", auth.RoleEditor)
+	session := withSession(token, csrf)
+
+	rule := `{"name":"p99","kind":"threshold","service":"checkout","definition":{"metric":"latency_p99"},"channel_ids":[]}`
+	if rec := request(t, h.handler, http.MethodPost, "/api/v1/alert-rules", rule, session); rec.Code != http.StatusBadRequest {
+		t.Fatalf("a channel-less rule with no policy = %d, want 400", rec.Code)
+	}
+
+	rec := request(t, h.handler, http.MethodPost, "/api/v1/alert-policies",
+		`{"name":"critical pages","severities":["critical"],"services":["check*"],"channel_ids":[1]}`, session)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create policy = %d: %s", rec.Code, rec.Body)
+	}
+	rec = request(t, h.handler, http.MethodGet, "/api/v1/alert-policies", "", session)
+	if !strings.Contains(rec.Body.String(), `"check*"`) {
+		t.Errorf("list = %s", rec.Body)
+	}
+
+	if rec := request(t, h.handler, http.MethodPost, "/api/v1/alert-rules", rule, session); rec.Code != http.StatusCreated {
+		t.Errorf("with a policy in place, a channel-less rule = %d, want 201: %s", rec.Code, rec.Body)
+	}
+
+	for name, body := range map[string]string{
+		"no channel":   `{"name":"x","channel_ids":[]}`,
+		"bad severity": `{"name":"x","severities":["loud"],"channel_ids":[1]}`,
+		"bad kind":     `{"name":"x","kinds":["vibes"],"channel_ids":[1]}`,
+		"bad glob":     `{"name":"x","services":["["],"channel_ids":[1]}`,
+	} {
+		if rec := request(t, h.handler, http.MethodPost, "/api/v1/alert-policies", body, session); rec.Code != http.StatusBadRequest {
+			t.Errorf("%s: status = %d, want 400", name, rec.Code)
+		}
+	}
+}
+
 func TestAlertRules_CreateAndDelete(t *testing.T) {
 	h := newAuthServer(t, authTestConfig())
 	token, csrf := h.seed(t, "editor@example.com", auth.RoleEditor)

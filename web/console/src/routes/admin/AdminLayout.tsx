@@ -27,6 +27,7 @@ const tabs: Tab[] = [
   { to: '/admin/keys', labelKey: 'admin.tab.keys', permission: 'apikeys:read' },
   { to: '/admin/registry', labelKey: 'admin.tab.registry', permission: 'services:read' },
   { to: '/admin/rules', labelKey: 'admin.tab.rules', permission: 'alerts:read' },
+  { to: '/admin/policies', labelKey: 'admin.tab.policies', permission: 'alerts:read' },
   { to: '/admin/channels', labelKey: 'admin.tab.channels', permission: 'channels:read' },
   { to: '/admin/settings', labelKey: 'admin.tab.settings', permission: 'settings:read' },
   { to: '/admin/audit', labelKey: 'admin.tab.audit', permission: 'audit:read' },

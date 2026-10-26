@@ -19,6 +19,7 @@ type memoryAlerts struct {
 	snapshots map[string][]byte
 	silences  map[int64]alerting.Silence
 	channels  map[int64]notify.Channel
+	policies  map[int64]alerting.Policy
 	nextID    int64
 }
 
@@ -26,7 +27,7 @@ func newMemoryAlerts() *memoryAlerts {
 	return &memoryAlerts{
 		rules: map[int64]alerting.Rule{}, states: map[string]alerting.State{},
 		snapshots: map[string][]byte{}, silences: map[int64]alerting.Silence{},
-		channels: map[int64]notify.Channel{}, nextID: 1,
+		channels: map[int64]notify.Channel{}, policies: map[int64]alerting.Policy{}, nextID: 1,
 	}
 }
 
@@ -174,6 +175,38 @@ func (m *memoryAlerts) DeleteChannel(_ context.Context, id int64) error {
 		return model.ErrNotFound
 	}
 	delete(m.channels, id)
+	return nil
+}
+
+func (m *memoryAlerts) Policies(context.Context) ([]alerting.Policy, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make([]alerting.Policy, 0, len(m.policies))
+	for _, policy := range m.policies {
+		out = append(out, policy)
+	}
+	return out, nil
+}
+
+func (m *memoryAlerts) SavePolicy(_ context.Context, policy alerting.Policy) (alerting.Policy, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if policy.ID == 0 {
+		policy.ID = m.id()
+	} else if _, ok := m.policies[policy.ID]; !ok {
+		return alerting.Policy{}, model.ErrNotFound
+	}
+	m.policies[policy.ID] = policy
+	return policy, nil
+}
+
+func (m *memoryAlerts) DeletePolicy(_ context.Context, id int64) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.policies[id]; !ok {
+		return model.ErrNotFound
+	}
+	delete(m.policies, id)
 	return nil
 }
 

@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router'
 
 import { AuthProvider } from '../../auth/AuthProvider'
 import { AlertRules } from './AlertRules'
+import { Policies } from './Policies'
 import { Channels } from './Channels'
 import { ToastProvider } from '../../ui/Toast'
 import { optionLabels, pickOption } from '../../test/select'
@@ -394,6 +395,52 @@ describe('alert rules', () => {
   })
 })
 
+
+describe('policies', () => {
+  it('saves a policy from its filters and channels, the lists split on commas', async () => {
+    stub([
+      { match: '/alert-policies', method: 'POST', body: { id: 3 } },
+      { match: '/alert-policies', method: 'GET', body: { policies: [] } },
+      { match: '/channels', method: 'GET', body: { channels: [telegram] } },
+    ])
+
+    const user = userEvent.setup()
+    renderPage(<Policies />)
+
+    await user.type(await screen.findByLabelText('Policy name'), 'critical pages')
+    await user.type(screen.getByLabelText('Services'), 'checkout, pay*')
+    await user.click(screen.getByRole('checkbox', { name: 'critical' }))
+    await user.click(screen.getByRole('checkbox', { name: /oncall chat/ }))
+    await user.click(screen.getByRole('button', { name: 'Add policy' }))
+
+    await waitFor(() => {
+      const post = calls.find((call) => call.method === 'POST' && call.url.includes('/alert-policies'))
+      expect(post?.body).toMatchObject({
+        name: 'critical pages',
+        severities: ['critical'],
+        services: ['checkout', 'pay*'],
+        environments: [],
+        channel_ids: [5],
+      })
+    })
+  })
+
+  it('reads an empty filter as "any"', async () => {
+    stub([
+      {
+        match: '/alert-policies',
+        method: 'GET',
+        body: { policies: [{ id: 1, name: 'everything', enabled: true, severities: null, services: null, environments: null, kinds: null, channel_ids: [5] }] },
+      },
+      { match: '/channels', method: 'GET', body: { channels: [telegram] } },
+    ])
+
+    renderPage(<Policies />)
+
+    expect(await screen.findByText('everything')).toBeInTheDocument()
+    expect(screen.getAllByText('any')).toHaveLength(4)
+  })
+})
 
 describe('channels', () => {
   it('sends a test and says where it went', async () => {

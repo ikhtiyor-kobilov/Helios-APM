@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -78,6 +79,12 @@ type LogVolumes interface {
 	LogVolume(ctx context.Context, f model.LogFilter, step time.Duration) (model.LogVolume, error)
 }
 
+// Policies supplies the routing policies. Optional: without it alerts go to
+// their rules' channels only, which is how they went before policies existed.
+type Policies interface {
+	EnabledPolicies(ctx context.Context) ([]Policy, error)
+}
+
 // Channels supplies the delivery destinations.
 type Channels interface {
 	Channels(ctx context.Context) ([]notify.Channel, error)
@@ -122,6 +129,7 @@ type RunnerOptions struct {
 	Writer   Writer
 	Series   Series
 	Channels Channels
+	Policies Policies
 	// Sightings answers "when did this service last send anything" without a
 	// window. Heartbeat rules read it; nothing else does.
 	Sightings Sightings
@@ -768,8 +776,17 @@ func (r *Runner) deliver(ctx context.Context, alerts []Alert, notification Notif
 		onCall = names
 	}
 
+	var policies []Policy
+	if r.opts.Policies != nil {
+		// A policy store that cannot be read still leaves the rules' own
+		// channels: losing the routing must not lose the page.
+		if policies, err = r.opts.Policies.EnabledPolicies(ctx); err != nil {
+			r.logger.Error("alert policies could not be read", "error", err)
+		}
+	}
+
 	for _, group := range GroupAlerts(alerts) {
-		targets := r.targets(group, byID, notification)
+		targets := r.targets(group, byID, notification, policies)
 		if len(targets) == 0 {
 			// A rule with no channel is a rule that fires into nothing. It is
 			// worth saying out loud, because the state is stored and the
@@ -788,7 +805,7 @@ func (r *Runner) deliver(ctx context.Context, alerts []Alert, notification Notif
 // targets is the union of the channels every rule in the group names.
 // Escalation goes to the escalation channels instead: escalating to the chat
 // that already ignored the alert is not escalation.
-func (r *Runner) targets(group Group, byID map[int64]notify.Channel, notification Notification) []notify.Channel {
+func (r *Runner) targets(group Group, byID map[int64]notify.Channel, notification Notification, policies []Policy) []notify.Channel {
 	seen := make(map[int64]struct{}, 4)
 	targets := make([]notify.Channel, 0, 4)
 
@@ -796,6 +813,14 @@ func (r *Runner) targets(group Group, byID map[int64]notify.Channel, notificatio
 		ids := alert.Rule.ChannelIDs
 		if notification == NotifyEscalation && len(alert.Rule.EscalationChannelIDs) > 0 {
 			ids = alert.Rule.EscalationChannelIDs
+		} else {
+			// Policies route the firing and the resolution, so whoever was
+			// paged hears the all-clear; escalation stays the rule's own.
+			for _, policy := range policies {
+				if policy.Matches(alert) {
+					ids = append(slices.Clone(ids), policy.ChannelIDs...)
+				}
+			}
 		}
 		for _, id := range ids {
 			if _, ok := seen[id]; ok {

@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -43,6 +45,11 @@ func (s *Server) alertRoutes(mux *http.ServeMux) {
 	s.route(mux, http.MethodGet, "/api/v1/silences", auth.PermAlertsRead, s.handleListSilences)
 	s.route(mux, http.MethodPost, "/api/v1/silences", auth.PermAlertsWrite, s.handleCreateSilence)
 	s.route(mux, http.MethodDelete, "/api/v1/silences/{id}", auth.PermAlertsWrite, s.handleDeleteSilence)
+
+	s.route(mux, http.MethodGet, "/api/v1/alert-policies", auth.PermAlertsRead, s.handleListPolicies)
+	s.route(mux, http.MethodPost, "/api/v1/alert-policies", auth.PermAlertsWrite, s.handleSavePolicy)
+	s.route(mux, http.MethodPut, "/api/v1/alert-policies/{id}", auth.PermAlertsWrite, s.handleSavePolicy)
+	s.route(mux, http.MethodDelete, "/api/v1/alert-policies/{id}", auth.PermAlertsWrite, s.handleDeletePolicy)
 
 	s.route(mux, http.MethodGet, "/api/v1/channels", auth.PermChannelsRead, s.handleListChannels)
 	s.route(mux, http.MethodPost, "/api/v1/channels", auth.PermChannelsWrite, s.handleCreateChannel)
@@ -382,7 +389,15 @@ func (s *Server) decodeRule(w http.ResponseWriter, r *http.Request, id int64) (a
 		}
 	}
 	if len(req.ChannelIDs) == 0 {
-		return alerting.Rule{}, badRequest("a rule with no channel fires into nothing; give it at least one")
+		// A policy may route it instead, but only one that exists now: a rule
+		// saved with no channel and no policy fires into nothing.
+		policies, err := s.alerts.Policies(r.Context())
+		if err != nil {
+			return alerting.Rule{}, err
+		}
+		if !slices.ContainsFunc(policies, func(p alerting.Policy) bool { return p.Enabled }) {
+			return alerting.Rule{}, badRequest("a rule with no channel fires into nothing; give it at least one, or create an alert policy")
+		}
 	}
 
 	enabled := true
@@ -416,6 +431,96 @@ func validateLogRule(d alerting.Definition) error {
 	if d.Comparator != "" && d.Comparator != alerting.Above && d.Comparator != alerting.Below {
 		return badRequest("definition.comparator must be > or <")
 	}
+	return nil
+}
+
+// --- policies ----------------------------------------------------------------
+
+type policyRequest struct {
+	Name         string              `json:"name"`
+	Enabled      *bool               `json:"enabled"`
+	Severities   []alerting.Severity `json:"severities"`
+	Services     []string            `json:"services"`
+	Environments []string            `json:"environments"`
+	Kinds        []alerting.Kind     `json:"kinds"`
+	ChannelIDs   []int64             `json:"channel_ids"`
+}
+
+func (s *Server) handleListPolicies(w http.ResponseWriter, r *http.Request) error {
+	policies, err := s.alerts.Policies(r.Context())
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"policies": policies})
+	return nil
+}
+
+// handleSavePolicy creates (POST) or replaces (PUT) one policy.
+func (s *Server) handleSavePolicy(w http.ResponseWriter, r *http.Request) error {
+	var id int64
+	if r.Method == http.MethodPut {
+		var err error
+		if id, err = pathID(r, "id"); err != nil {
+			return err
+		}
+	}
+	// A policy routes alerts from every service, including ones a scoped
+	// caller cannot see, so writing one is for an unscoped caller only.
+	if principal(r).AllowedServices() != nil {
+		return &httpError{status: http.StatusForbidden, code: "forbidden",
+			message: "alert policies route every service's alerts; they need access to every service"}
+	}
+	var req policyRequest
+	if err := decodeJSON(w, r, &req); err != nil {
+		return err
+	}
+	if strings.TrimSpace(req.Name) == "" {
+		return badRequest("a policy needs a name")
+	}
+	if len(req.ChannelIDs) == 0 {
+		return badRequest("a policy with no channel routes nothing; give it at least one")
+	}
+	for _, severity := range req.Severities {
+		if _, err := alerting.ParseSeverity(string(severity)); err != nil {
+			return badRequest("severities: %q is not info, warning or critical", severity)
+		}
+	}
+	for _, kind := range req.Kinds {
+		if _, err := alerting.ParseKind(string(kind)); err != nil {
+			return badRequest("kinds: %q is not a rule kind", kind)
+		}
+	}
+	for _, pattern := range req.Services {
+		if _, err := path.Match(pattern, ""); err != nil {
+			return badRequest("services: %q is not a valid pattern", pattern)
+		}
+	}
+	enabled := req.Enabled == nil || *req.Enabled
+	saved, err := s.alerts.SavePolicy(r.Context(), alerting.Policy{
+		ID: id, Name: strings.TrimSpace(req.Name), Enabled: enabled,
+		Severities: req.Severities, Services: req.Services, Environments: req.Environments,
+		Kinds: req.Kinds, ChannelIDs: req.ChannelIDs,
+	})
+	if err != nil {
+		return alertError(err)
+	}
+	status := http.StatusOK
+	if id == 0 {
+		status = http.StatusCreated
+	}
+	writeJSON(w, status, saved)
+	return nil
+}
+
+func (s *Server) handleDeletePolicy(w http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return err
+	}
+	if err := s.alerts.DeletePolicy(r.Context(), id); err != nil {
+		return alertError(err)
+	}
+	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
 
@@ -711,7 +816,7 @@ func serviceVisible(allowed []string, service string) bool {
 func alertError(err error) error {
 	switch {
 	case errors.Is(err, model.ErrNotFound):
-		return notFound("no such alert, rule, silence or channel")
+		return notFound("no such alert, rule, silence, channel or policy")
 	case errors.Is(err, model.ErrInvalid):
 		return badRequest("%s", err.Error())
 	case errors.Is(err, model.ErrConflict):
