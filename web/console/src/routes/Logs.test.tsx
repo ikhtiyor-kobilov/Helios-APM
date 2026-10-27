@@ -138,14 +138,27 @@ describe('Logs', () => {
    * same filter row looking identical and was the only one of the three a
    * screen reader could not announce.
    */
-  it('names the substring filter, like the two beside it', async () => {
+  it('names the search box, like the two filters beside it', async () => {
     renderLogs()
     await screen.findByText('payment 42 declined')
 
-    const search = screen.getByLabelText('Contains')
+    const search = screen.getByLabelText('Search')
     await userEvent.type(search, 'declined{Enter}')
 
-    await waitFor(() => expect(urls.some((url) => url.includes('q=declined'))).toBe(true))
+    await waitFor(() => expect(urls.some((url) => url.includes('query=declined'))).toBe(true))
+  })
+
+  // The box is a search language: the API parses it, so the console sends it
+  // whole rather than splitting it into parameters of its own.
+  it('sends a typed search to the API as one query', async () => {
+    renderLogs()
+    await screen.findByText('payment 42 declined')
+
+    await userEvent.type(screen.getByLabelText('Search'), 'service:checkout -healthcheck{Enter}')
+
+    await waitFor(() =>
+      expect(urls.some((url) => url.includes(`query=${encodeURIComponent('service:checkout -healthcheck').replace(/%20/g, '+')}`))).toBe(true),
+    )
   })
 
   it('picks lines and asks where the first one started', async () => {

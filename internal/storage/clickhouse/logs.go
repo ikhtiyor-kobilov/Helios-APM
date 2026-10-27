@@ -106,6 +106,17 @@ func logPredicates(f model.LogFilter) *predicates {
 	for _, key := range sortedKeys(f.Attributes) {
 		p.add("log_attrs[?] = ?", key, f.Attributes[key])
 	}
+	for _, key := range sortedKeys(f.ExcludeAttributes) {
+		p.add("log_attrs[?] != ?", key, f.ExcludeAttributes[key])
+	}
+	// The same function the single search uses, once per word: each is pruned
+	// by the body's token index before the scan.
+	for _, term := range f.Terms {
+		p.add("positionCaseInsensitive(body, ?) > 0", term)
+	}
+	for _, term := range f.Excludes {
+		p.add("positionCaseInsensitive(body, ?) = 0", term)
+	}
 	p.addScope("service_name", f.AllowedServices)
 	return p
 }

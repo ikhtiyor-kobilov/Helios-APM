@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"testing"
 	"time"
 
@@ -100,6 +101,37 @@ func TestLogs_FilterCarriesLevelSearchAndTrace(t *testing.T) {
 	}
 	if logs.filter.Attributes["pod"] != "checkout-7" {
 		t.Errorf("Attributes = %v", logs.filter.Attributes)
+	}
+}
+
+func TestLogs_ATypedSearchBecomesTheFilter(t *testing.T) {
+	logs := &fakeLogs{}
+	srv := newSignalServer(t, logs, nil)
+
+	query := url.QueryEscape(`service:checkout level:error @http.status:500 "connection refused" -healthcheck -@region:eu`)
+	assertStatus(t, get(t, srv, "/api/v1/logs?query="+query), http.StatusOK)
+
+	f := logs.filter
+	if f.Service != "checkout" || f.MinSeverity != model.SeverityError {
+		t.Errorf("service/level = %q/%d", f.Service, f.MinSeverity)
+	}
+	if len(f.Terms) != 1 || f.Terms[0] != "connection refused" || len(f.Excludes) != 1 || f.Excludes[0] != "healthcheck" {
+		t.Errorf("terms = %q, excludes = %q", f.Terms, f.Excludes)
+	}
+	if f.Attributes["http.status"] != "500" || f.ExcludeAttributes["region"] != "eu" {
+		t.Errorf("attributes = %v, excluded = %v", f.Attributes, f.ExcludeAttributes)
+	}
+}
+
+// A search and a parameter that ask for different things have no answer.
+func TestLogs_ATypedSearchThatDisagreesIs400(t *testing.T) {
+	srv := newSignalServer(t, &fakeLogs{}, nil)
+	for _, target := range []string{
+		"/api/v1/logs?service=payment&query=service%3Acheckout",
+		"/api/v1/logs?level=warn&query=level%3Aerror",
+		"/api/v1/logs?query=%22unclosed",
+	} {
+		assertStatus(t, get(t, srv, target), http.StatusBadRequest)
 	}
 }
 

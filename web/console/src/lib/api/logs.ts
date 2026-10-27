@@ -68,6 +68,8 @@ export interface LogQuery extends WindowParams {
   service?: string
   level?: string
   q?: string
+  /** A typed search: `service:a level:error @key:value "phrase" -word`. */
+  query?: string
   trace_id?: string
   span_id?: string
   pattern?: string
