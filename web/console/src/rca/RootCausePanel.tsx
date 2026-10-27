@@ -5,6 +5,7 @@ import { analyzeRootCause, ApiError } from '../lib/api'
 import type { MetricKind, RCACause, RCAResult, RCAWeights, SeriesPoint } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useT } from '../i18n/I18nProvider'
+import { useSay } from '../i18n/phrase'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { TimeSeriesChart } from '../charts/TimeSeriesChart'
 import { EmptyState, ErrorState, Panel, Pill, Spinner } from '../ui/primitives'
@@ -138,6 +139,7 @@ function PanelBody({
 
 function Result({ result }: { result: RCAResult }) {
   const t = useT()
+  const say = useSay()
   const shift = result.change_point
   const metric = result.symptom.metric
   // Go marshals a nil slice as null, so an absent list arrives as null rather
@@ -150,7 +152,7 @@ function Result({ result }: { result: RCAResult }) {
       {/* With no shift the empty state below says so in the reader's own
           language; the server's English sentence beside it only repeated it,
           and in a translated console it was the one line left in English. */}
-      {shift && <p className="rca-narrative">{result.narrative}</p>}
+      {shift && <p className="rca-narrative">{say(result.narrative_phrase, result.narrative)}</p>}
 
       {shift && (
         <dl className="rca-shift" role="group" aria-label={t('rca.shift.group')}>
@@ -198,8 +200,8 @@ function Result({ result }: { result: RCAResult }) {
 
       {(result.notes ?? []).length > 0 && (
         <ul className="rca-notes">
-          {(result.notes ?? []).map((note) => (
-            <li key={note}>{note}</li>
+          {(result.notes ?? []).map((note, index) => (
+            <li key={note}>{say(result.note_phrases?.[index], note)}</li>
           ))}
         </ul>
       )}
@@ -223,6 +225,7 @@ function Cause({
   expanded: boolean
 }) {
   const t = useT()
+  const say = useSay()
   const [open, setOpen] = useState(initiallyExpanded)
   const subject = causeSubject(cause)
   const confidence = confidenceOf(cause.score)
@@ -258,7 +261,7 @@ function Cause({
 
       {open && (
         <div className="rca-body">
-          <p className="rca-summary">{cause.summary}</p>
+          <p className="rca-summary">{say(cause.summary_phrase, cause.summary)}</p>
 
           <table className="rca-terms">
             <caption className="sr-only">{t('rca.table.caption', { subject })}</caption>

@@ -51,6 +51,12 @@ func dynamicKeys() []string {
 	for _, b := range []string{"", ".errors", ".timeouts", ".errorsTimeouts"} {
 		keys = append(keys, "say.blast"+b)
 	}
+	// intelligence/rca/narrative.go: movePhrase's direction and moment, and
+	// the change's side of the shift.
+	for _, k := range []string{"say.rca.rose", "say.rca.rose.at", "say.rca.fell", "say.rca.fell.at",
+		"say.rca.change.earlier", "say.rca.change.later"} {
+		keys = append(keys, k)
+	}
 	return keys
 }
 

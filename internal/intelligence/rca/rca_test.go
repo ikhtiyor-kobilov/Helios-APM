@@ -2,6 +2,7 @@ package rca_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"math"
@@ -502,5 +503,69 @@ func TestAnalyze_NarrativeCarriesTheNumbers(t *testing.T) {
 		if !strings.Contains(result.Narrative, want) {
 			t.Errorf("narrative %q does not mention %q", result.Narrative, want)
 		}
+	}
+}
+
+// The console says the answer in the reader's language from the phrases;
+// they must carry what the English carries, not a reduced version of it.
+func TestAnalyze_PhrasesCarryTheSameAnswer(t *testing.T) {
+	store := &fakeStore{
+		topology: deployTopology(),
+		series: map[string][]model.REDPoint{
+			"checkout":          step(120*ms, 380*ms, 60),
+			"payment":           step(40*ms, 290*ms, 59),
+			"payment->postgres": step(4*ms, 240*ms, 59),
+		},
+	}
+	deploy := model.ChangeEvent{
+		ID: 1, Kind: model.ChangeDeploy, Service: "payment", Version: "v2.4.1",
+		OccurredAt: start.Add(59 * time.Minute).Add(-23 * time.Second),
+	}
+	a := analyzer(t, store, &fakeChangeLog{events: []model.ChangeEvent{deploy}})
+
+	result, err := a.Analyze(context.Background(), request())
+	if err != nil {
+		t.Fatalf("Analyze: %v", err)
+	}
+	if result.NarrativePhrase == nil || result.NarrativePhrase.Key != "say.rca.narrative" {
+		t.Fatalf("narrative phrase = %+v", result.NarrativePhrase)
+	}
+	if result.NarrativePhrase.Args["cause"] != result.Causes[0].Subject() {
+		t.Errorf("phrase names %v, the English names %s", result.NarrativePhrase.Args["cause"], result.Causes[0].Subject())
+	}
+	for i, cause := range result.Causes {
+		if cause.SummaryPhrase == nil {
+			t.Fatalf("cause %d has no summary phrase", i)
+		}
+	}
+
+	encoded, err := json.Marshal(result.Causes[0].SummaryPhrase)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	for _, want := range []string{"say.rca.rose", "say.rca.change.earlier", "@changes.kind.deploy", "payment@v2.4.1", "say.rca.correlation"} {
+		if !strings.Contains(string(encoded), want) {
+			t.Errorf("summary phrase lacks %q: %s", want, encoded)
+		}
+	}
+}
+
+func TestAnalyze_NotesComeWithTheirPhrases(t *testing.T) {
+	store := &fakeStore{
+		topology: deployTopology(),
+		series: map[string][]model.REDPoint{
+			"checkout": step(120*ms, 380*ms, 60),
+			"payment":  step(40*ms, 290*ms, 59),
+		},
+	}
+	result, err := analyzer(t, store, nil).Analyze(context.Background(), request())
+	if err != nil {
+		t.Fatalf("Analyze: %v", err)
+	}
+	if len(result.Notes) == 0 || len(result.NotePhrases) != len(result.Notes) {
+		t.Fatalf("%d notes, %d phrases: they must pair one for one", len(result.Notes), len(result.NotePhrases))
+	}
+	if result.NotePhrases[0].Key != "say.rca.note.noChangeLog" {
+		t.Errorf("first note phrase = %s", result.NotePhrases[0].Key)
 	}
 }

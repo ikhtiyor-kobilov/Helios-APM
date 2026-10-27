@@ -1,3 +1,4 @@
+import type { Phrase } from '../../i18n/phrase'
 import type { TransactionHealth } from './services'
 
 /* --- wire types ----------------------------------------------------------- */
@@ -320,6 +321,8 @@ export interface RCACause {
   evidence: RCAEvidence
   change?: ChangeEvent
   summary: string
+  /** `summary` in catalogue form, for the reader's language. */
+  summary_phrase?: Phrase | null
   series?: SeriesPoint[] | null
   metric: MetricKind
 }
@@ -341,8 +344,12 @@ export interface RCAResult {
   weights: RCAWeights
   causes: RCACause[]
   narrative: string
+  /** `narrative` in catalogue form. Absent from an older API. */
+  narrative_phrase?: Phrase | null
   /** Why an answer is thin: no change log, no downstream, nothing to explain. */
   notes?: string[] | null
+  /** `notes` in catalogue form, one for one. */
+  note_phrases?: (Phrase | null)[] | null
 }
 
 /* --- identity ------------------------------------------------------------- */
