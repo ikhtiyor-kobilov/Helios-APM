@@ -151,10 +151,11 @@ func (a *Analyzer) Analyze(ctx context.Context, req model.RCARequest) (model.RCA
 	if !found {
 		// Nothing to explain. Ranking candidates against a symptom that never
 		// moved would produce a list of innocents with real-looking scores.
-		result.Notes = append(result.Notes,
+		note(&result, "say.rca.note.noShift",
 			"no regime shift was found in the symptom series, so there is nothing to attribute")
 		result.Narrative = fmt.Sprintf("%s %s did not change regime in this window: no cause to find.",
 			subjectOf(req.Symptom), req.Symptom.Metric)
+		result.NarrativePhrase = unchangedPhrase(req.Symptom)
 		return result, nil
 	}
 	result.ChangePoint = &shift
@@ -169,7 +170,7 @@ func (a *Analyzer) Analyze(ctx context.Context, req model.RCARequest) (model.RCA
 
 	candidates := downstream(topology, req.Symptom.Service, req.MaxHops)
 	if len(candidates) == 0 {
-		result.Notes = append(result.Notes,
+		note(&result, "say.rca.note.noDownstream",
 			"no downstream dependency was observed for this service in this window")
 	}
 
@@ -193,6 +194,7 @@ func (a *Analyzer) Analyze(ctx context.Context, req model.RCARequest) (model.RCA
 		result.Causes = result.Causes[:req.MaxCauses]
 	}
 	result.Narrative = narrate(req.Symptom, shift, result.Causes)
+	result.NarrativePhrase = narratePhrase(req.Symptom, shift, result.Causes)
 	return result, nil
 }
 
@@ -350,6 +352,7 @@ func (a *Analyzer) evaluate(
 		cause.Change = &event
 	}
 	cause.Summary = summarize(req.Symptom, shift, cause)
+	cause.SummaryPhrase = summaryPhrase(req.Symptom, shift, cause)
 	return cause, true, nil
 }
 
@@ -363,7 +366,7 @@ func (a *Analyzer) changesNear(
 	result *model.RCAResult,
 ) map[string][]model.ChangeEvent {
 	if a.changes == nil {
-		result.Notes = append(result.Notes,
+		note(result, "say.rca.note.noChangeLog",
 			"no change log is configured, so deploy proximity did not contribute to any score")
 		return nil
 	}
@@ -387,12 +390,12 @@ func (a *Analyzer) changesNear(
 	})
 	if err != nil {
 		a.logger.Warn("rca: change log unavailable", "error", err)
-		result.Notes = append(result.Notes,
+		note(result, "say.rca.note.changeLogDown",
 			"the change log could not be read, so deploy proximity did not contribute to any score")
 		return nil
 	}
 	if len(events) == 0 {
-		result.Notes = append(result.Notes,
+		note(result, "say.rca.note.noChanges",
 			"no change was logged near this window for any candidate")
 		return nil
 	}
@@ -522,4 +525,10 @@ func subjectOf(s model.RCASymptom) string {
 		return s.Service + " " + s.Operation
 	}
 	return s.Service
+}
+
+// note records why an answer is thin, in English and as a phrase, one for one.
+func note(result *model.RCAResult, key, english string) {
+	result.Notes = append(result.Notes, english)
+	result.NotePhrases = append(result.NotePhrases, model.Say(key))
 }

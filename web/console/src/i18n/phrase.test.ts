@@ -60,3 +60,37 @@ describe('sayPhrase', () => {
     expect(sayPhrase('uz', undefined, 'no phrase at all')).toBe('no phrase at all')
   })
 })
+
+/* The root-cause answer as Go sends it: sentences inside sentences, a value
+   whose unit is in its argument's name, and clauses joined in order. */
+describe('the root-cause answer', () => {
+  const value = (name: string, v: number): Phrase => ({ key: 'say.rca.value', args: { [name]: v } })
+  const summary: Phrase = {
+    key: 'say.rca.summary',
+    args: {
+      parts: [
+        {
+          key: 'say.rca.rose',
+          args: { subject: 'payment', metric: '@say.rca.metric.latency_p99', before: value('value_ns', 40e6), after: value('value_ns', 290e6) },
+        },
+        { key: 'say.rca.correlation', args: { correlation: 0.93, buckets: 60 } },
+        { key: 'say.rca.contribution', args: { share_ratio: 0.8, service: 'checkout' } },
+      ],
+    },
+  }
+
+  it('says every clause, with its numbers, in Uzbek', () => {
+    const said = sayPhrase('uz', summary)
+    expect(said).toContain('payment: p99 kechikish')
+    expect(said).toContain('oshdi')
+    expect(said).toContain('290 ms')
+    // Numbers in the reader's own convention: a decimal comma in Uzbek.
+    expect(said).toContain('korrelyatsiya 0,9')
+    expect(said).toContain('80%')
+    expect(said.endsWith('.')).toBe(true)
+  })
+
+  it('picks the Russian form for the number of buckets', () => {
+    expect(sayPhrase('ru', { key: 'say.rca.correlation', args: { correlation: 0.9, buckets: 60 } })).toBe('корреляция 0,9 по 60 интервалам')
+  })
+})

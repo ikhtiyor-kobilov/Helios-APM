@@ -163,3 +163,121 @@ func formatGap(seconds float64) string {
 // formatTime is the wall clock of the incident. Everything is stored in UTC,
 // and the console renders its own local time beside this.
 func formatTime(t time.Time) string { return t.UTC().Format("15:04:05 UTC") }
+
+// The same sentences as catalogue phrases, for the console to say in the
+// reader's language (model.Phrase). The English above stays the API's
+// default and what a webhook reads; these carry the same numbers.
+
+// narratePhrase is narrate's sentence as a phrase.
+func narratePhrase(symptom model.RCASymptom, shift model.ChangePoint, causes []model.RCACause) *model.Phrase {
+	head := movePhrase(subjectOf(symptom), symptom.Metric, shift.Delta(), shift.Before, shift.After, &shift.Timestamp)
+	if len(causes) == 0 {
+		return model.Say("say.rca.narrative.none", "shift", head)
+	}
+	top := causes[0]
+	return model.Say("say.rca.narrative", "shift", head,
+		"cause", top.Subject(), "score", math.Round(top.Score*100)/100, "summary", top.SummaryPhrase)
+}
+
+// unchangedPhrase is the narrative when the symptom never shifted.
+func unchangedPhrase(symptom model.RCASymptom) *model.Phrase {
+	return model.Say("say.rca.unchanged", "subject", subjectOf(symptom), "metric", metricTerm(symptom.Metric))
+}
+
+// summaryPhrase is summarize's sentence as a phrase: its clauses as a list,
+// so a translation orders each clause's own words and the list stays in the
+// order of the evidence.
+func summaryPhrase(symptom model.RCASymptom, shift model.ChangePoint, cause model.RCACause) *model.Phrase {
+	parts := []*model.Phrase{
+		movePhrase(cause.Subject(), cause.MetricLabel, cause.Evidence.Delta, cause.Evidence.Before, cause.Evidence.After, nil),
+	}
+
+	if cp := cause.Evidence.ChangePoint; cp != nil {
+		switch lead := cause.Evidence.LeadSeconds; {
+		case lead > 0:
+			parts = append(parts, model.Say("say.rca.timing.before", "at", cp.Timestamp, "gap_ns", secondsNS(lead), "service", symptom.Service))
+		case lead < 0:
+			parts = append(parts, model.Say("say.rca.timing.after", "at", cp.Timestamp, "gap_ns", secondsNS(-lead), "service", symptom.Service))
+		default:
+			parts = append(parts, model.Say("say.rca.timing.same", "at", cp.Timestamp, "service", symptom.Service))
+		}
+	}
+
+	if c := cause.Change; c != nil && cause.Evidence.ChangeProximitySeconds != nil {
+		key := "say.rca.change.earlier"
+		if c.OccurredAt.After(referenceOf(cause, shift)) {
+			key = "say.rca.change.later"
+		}
+		parts = append(parts, model.Say(key, "kind", changeKindTerm(c.Kind), "change", c.Label(),
+			"gap_ns", secondsNS(*cause.Evidence.ChangeProximitySeconds)))
+	}
+
+	parts = append(parts, model.Say("say.rca.correlation",
+		"correlation", math.Round(cause.Evidence.Correlation*100)/100, "buckets", cause.Evidence.SampleCount))
+
+	if cause.Evidence.Contribution > 0 {
+		parts = append(parts, model.Say("say.rca.contribution",
+			"share_ratio", math.Min(cause.Evidence.Contribution, 1), "service", symptom.Service))
+	}
+	return model.Say("say.rca.summary", "parts", parts)
+}
+
+// movePhrase is "<subject>'s <metric> rose from <before> to <after>", at a
+// moment when one is given.
+func movePhrase(subject string, metric model.MetricKind, delta, before, after float64, at *time.Time) *model.Phrase {
+	key := "say.rca.rose"
+	if delta < 0 {
+		key = "say.rca.fell"
+	}
+	pairs := []any{"subject", subject, "metric", metricTerm(metric),
+		"before", valuePhrase(metric, before), "after", valuePhrase(metric, after)}
+	if at != nil {
+		key += ".at"
+		pairs = append(pairs, "at", *at)
+	}
+	return model.Say(key, pairs...)
+}
+
+// valuePhrase is a measurement in its unit: the argument's suffix tells the
+// console how to format it.
+func valuePhrase(m model.MetricKind, v float64) *model.Phrase {
+	switch m {
+	case model.MetricLatencyP99, model.MetricLatencyP95, model.MetricLatencyP50:
+		return model.Say("say.rca.value", "value_ns", v)
+	case model.MetricErrorRate:
+		return model.Say("say.rca.value", "value_ratio", v)
+	case model.MetricRate:
+		return model.Say("say.rca.value", "value_rate", v)
+	default:
+		return model.Say("say.rca.value", "value", math.Round(v*100)/100)
+	}
+}
+
+func metricTerm(m model.MetricKind) string {
+	switch m {
+	case model.MetricLatencyP99:
+		return model.Term("say.rca.metric.latency_p99")
+	case model.MetricLatencyP95:
+		return model.Term("say.rca.metric.latency_p95")
+	case model.MetricLatencyP50:
+		return model.Term("say.rca.metric.latency_p50")
+	case model.MetricErrorRate:
+		return model.Term("say.rca.metric.error_rate")
+	case model.MetricRate:
+		return model.Term("say.rca.metric.rate")
+	default:
+		return string(m)
+	}
+}
+
+// changeKindTerm names a change kind in the reader's words when it is one the
+// change log defines; a kind a script made up is shown as it was written.
+func changeKindTerm(kind string) string {
+	switch kind {
+	case "deploy", "rollback", "config", "feature_flag", "scale":
+		return model.Term("changes.kind." + kind)
+	}
+	return kind
+}
+
+func secondsNS(seconds float64) float64 { return seconds * float64(time.Second) }

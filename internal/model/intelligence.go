@@ -335,6 +335,9 @@ type RCACause struct {
 	Summary     string        `json:"summary"`
 	Series      []SeriesPoint `json:"series,omitempty"`
 	MetricLabel MetricKind    `json:"metric"`
+	// SummaryPhrase is Summary for the console to say in the reader's
+	// language (see Phrase).
+	SummaryPhrase *Phrase `json:"summary_phrase,omitempty"`
 }
 
 // Subject is how the candidate is named in a sentence.
@@ -369,7 +372,11 @@ type RCAResult struct {
 	// generated here rather than in the console so an alert, a webhook and the
 	// UI all say the same thing.
 	Narrative string `json:"narrative"`
+	// NarrativePhrase is Narrative in catalogue form (see Phrase).
+	NarrativePhrase *Phrase `json:"narrative_phrase,omitempty"`
 	// Notes explain a thin answer: no regime shift found, no downstream
 	// neighbours, no change log configured. Silence would look like a bug.
 	Notes []string `json:"notes,omitempty"`
+	// NotePhrases is Notes in catalogue form, one for one.
+	NotePhrases []*Phrase `json:"note_phrases,omitempty"`
 }
