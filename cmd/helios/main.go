@@ -284,9 +284,12 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		Hosts:      queries,
 		Logs:       queries,
 		Hotspots:   queries,
-		Changes:    investigateChanges(rcaChanges),
-		Registry:   investigateRegistry(registry),
-		Logger:     logger,
+		// The rules the transaction list applies, so a hotspot is never a
+		// request the operators excluded.
+		TransactionRules: investigateTransactionRules(transactionRules),
+		Changes:          investigateChanges(rcaChanges),
+		Registry:         investigateRegistry(registry),
+		Logger:           logger,
 	})
 	if err != nil {
 		return err
@@ -856,6 +859,13 @@ func syntheticAvailability(store *postgres.SyntheticStore) alerting.SyntheticAva
 }
 
 func errorRuleStore(store *postgres.ErrorRuleStore) api.ErrorRules {
+	if store == nil {
+		return nil
+	}
+	return store
+}
+
+func investigateTransactionRules(store *postgres.TransactionRuleStore) investigate.TransactionRules {
 	if store == nil {
 		return nil
 	}
