@@ -3,10 +3,11 @@ import { Link, useLocation, useSearchParams } from 'react-router'
 
 import { getApplications, getTopology, getTransactions } from '../lib/api'
 import { UNASSIGNED_APP } from '../lib/app'
-import type { Topology, TopologyEdge } from '../lib/api'
+import type { Topology, TopologyEdge, TopologyNode } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useAppWindowResolver, useQueryState, useWindowResolver } from '../state/query'
-import { applyFilters } from '../map/filters'
+import { applyFilters, changeHealthOf } from '../map/filters'
+import { MapLensProvider } from '../flowmap/lens'
 import { useOverlays } from '../map/useOverlays'
 import { useTierNodes } from '../map/useTierNodes'
 import { appDecor } from '../map/appDecor'
@@ -63,6 +64,9 @@ export function ServiceMap() {
   const selected = params.get('service')
   const pickedEdge = params.get('edge')
   const wide = params.get('wide') === '1'
+  // What the colours mean: health now, or how much worse than the window
+  // before (flowmap/lens.tsx).
+  const lens = params.get('lens') === 'change' ? 'change' : 'health'
   const tab = (params.get('tab') ?? 'dashboard') as 'dashboard' | 'transactions' | 'errors'
   // Opened groups, by id, in the URL like everything else on this page: a
   // link to an opened application opens it for whoever follows the link.
@@ -238,6 +242,15 @@ export function ServiceMap() {
           <button type="button" className="button" aria-pressed={wide} onClick={() => setParam('wide', wide ? '' : '1')}>
             {t('map.wide')}
           </button>
+          <button
+            type="button"
+            className="button"
+            aria-pressed={lens === 'change'}
+            title={t('map.lens.change.hint', { range: range.label })}
+            onClick={() => setParam('lens', lens === 'change' ? '' : 'change')}
+          >
+            {t('map.lens.change')}
+          </button>
         </div>
       </header>
 
@@ -292,21 +305,24 @@ export function ServiceMap() {
                         {t('map.groups.hint', { nodes: visible.nodes.length, shown: clustered.topology.nodes.length })}
                       </p>
                     )}
-                    <FlowMap
-                      topology={clustered?.topology ?? visible}
-                      selected={selected}
-                      onSelect={pick}
-                      marks={marks}
-                      nodeLabels={decor.labels}
-                      muted={decor.muted}
-                      groups={clustered?.groups}
-                      onOpenGroup={openGroup}
-                      selectedEdge={edge ? pickedEdge : null}
-                      onSelectEdge={selectEdge}
-                      tiers={tiers}
-                      height={680}
-                      fitHeight
-                    />
+                    {lens === 'change' && <ChangeSummary nodes={visible.nodes} range={range.label} onSelect={pick} />}
+                    <MapLensProvider lens={lens}>
+                      <FlowMap
+                        topology={clustered?.topology ?? visible}
+                        selected={selected}
+                        onSelect={pick}
+                        marks={marks}
+                        nodeLabels={decor.labels}
+                        muted={decor.muted}
+                        groups={clustered?.groups}
+                        onOpenGroup={openGroup}
+                        selectedEdge={edge ? pickedEdge : null}
+                        onSelectEdge={selectEdge}
+                        tiers={tiers}
+                        height={680}
+                        fitHeight
+                      />
+                    </MapLensProvider>
                   </>
                 )}
               </div>
@@ -465,6 +481,65 @@ function Calls({
             )
           })}
       </ul>
+    </div>
+  )
+}
+
+/*
+ * The change lens in words: which tiers got worse than in the window before,
+ * and which were not there at all. The colours say it at a glance; this says
+ * it for the reader who needs names, and each name selects its tier.
+ */
+function ChangeSummary({
+  nodes,
+  range,
+  onSelect,
+}: {
+  nodes: readonly TopologyNode[]
+  range: string
+  onSelect: (name: string) => void
+}) {
+  const { t } = useI18n()
+  const ORDER = ['critical', 'error', 'warn'] as const
+  const worse = nodes
+    .filter((node) => node.calls > 0 && node.previous)
+    .map((node) => ({ node, change: changeHealthOf(node) }))
+    .filter(({ change }) => (ORDER as readonly string[]).includes(change))
+    .sort((a, b) => ORDER.indexOf(a.change as (typeof ORDER)[number]) - ORDER.indexOf(b.change as (typeof ORDER)[number]))
+  const fresh = nodes.filter((node) => node.calls > 0 && !node.previous)
+
+  return (
+    <div className="map-change" role="status">
+      <p className="cell-sub">{t('map.lens.change.hint', { range })}</p>
+      {worse.length === 0 ? (
+        <p>{t('map.lens.calm')}</p>
+      ) : (
+        <p>
+          {t('map.lens.worse')}{' '}
+          {worse.map(({ node, change }, index) => (
+            <span key={node.name}>
+              {index > 0 && ', '}
+              <button type="button" className="map-change-name" onClick={() => onSelect(node.name)}>
+                <i style={{ background: HEALTH_VAR[change] }} aria-hidden="true" />
+                {node.name}
+              </button>
+            </span>
+          ))}
+        </p>
+      )}
+      {fresh.length > 0 && (
+        <p className="cell-sub">
+          {t('map.lens.new')}{' '}
+          {fresh.map((node, index) => (
+            <span key={node.name}>
+              {index > 0 && ', '}
+              <button type="button" className="map-change-name" onClick={() => onSelect(node.name)}>
+                {node.name}
+              </button>
+            </span>
+          ))}
+        </p>
+      )}
     </div>
   )
 }

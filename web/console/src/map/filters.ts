@@ -65,7 +65,10 @@ const CHANGE_THRESHOLDS = {
   ratio: { warn: 0.2, error: 0.5, critical: 1 },
 } as const
 
-export function changeHealthOf(node: TopologyNode): Health {
+/** A tier or a line: both carry the window before as `previous`. */
+type Compared = Pick<TopologyNode, 'previous' | 'error_rate' | 'latency'>
+
+export function changeHealthOf(node: Compared): Health {
   const was = node.previous
   // No baseline is not "unchanged": a service that first reported in this
   // window has nothing to be worse than, and colouring it green would claim

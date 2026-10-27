@@ -289,3 +289,38 @@ button.app-health-row:hover {
   font-size: var(--text-sm);
   color: var(--fg-muted);
 }
+
+/* The change lens in words, above the map it recolours. */
+.map-change {
+  display: grid;
+  gap: var(--sp-1);
+  margin: 0 0 var(--sp-2);
+  font-size: var(--text-sm);
+}
+
+.map-change p {
+  margin: 0;
+}
+
+.map-change-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+.map-change-name:hover,
+.map-change-name:focus-visible {
+  text-decoration: underline;
+}
+
+.map-change-name i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
