@@ -8,7 +8,8 @@ import { useI18n } from '../i18n/I18nProvider'
 import type { ClusterGroup } from './cluster'
 import { CENTER_Y, NODE_W, radiusOf } from './layout'
 import type { PlacedNode } from './layout'
-import { edgeFigures, edgeHealth, middleName, nodeHealth } from './text'
+import { edgeFigures, middleName, nodeHealth } from './text'
+import { useMapLens } from './lens'
 
 /*
  * The words on the flow map, drawn as DOM over whichever painter is drawing
@@ -68,8 +69,9 @@ export function NodeLabel({
   label?: string
 }) {
   const { t, tn } = useI18n()
+  const lens = useMapLens()
   const { node } = placed
-  const health = nodeHealth(node)
+  const health = lens.node(node)
   const name = group ? group.label : (label ?? node.name)
   const r = radiusOf(node)
   const cx = view.x + (placed.x + NODE_W / 2) * view.k
@@ -193,8 +195,9 @@ export function EdgeLabel({
   y: number
 }) {
   const { t } = useI18n()
+  const lens = useMapLens()
   const figures = edgeFigures(edge)
-  const health = edgeHealth(edge)
+  const health = lens.edge(edge)
   const bad = health === 'error' || health === 'critical'
   return (
     <span

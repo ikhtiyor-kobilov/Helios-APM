@@ -12,7 +12,8 @@ import { COL_GAP, NODE_H, NODE_W, centerOf, edgeAt, edgeKey, nodeAt, radiusOf } 
 import type { FlowLayout, PlacedNode } from './layout'
 import { mapPalette } from './palette'
 import { planAll } from './particles'
-import { edgeHealth, edgeWidth, isAsync, nodeHealth, ringOf } from './text'
+import { edgeWidth, isAsync, ringOf } from './text'
+import { useMapLens } from './lens'
 
 /*
  * The flow map drawn by WebGL: tiers, lines and the requests moving along
@@ -78,6 +79,7 @@ export function GLStage({
   nodeLabels?: ReadonlyMap<string, string>
 }) {
   const t = useT()
+  const lens = useMapLens()
   const canvas = useRef<HTMLCanvasElement>(null)
   const scene = useRef<FlowScene | null>(null)
   const [ready, setReady] = useState(false)
@@ -149,7 +151,7 @@ export function GLStage({
         x: c.x,
         y: c.y,
         r: radiusOf(p.node),
-        health: nodeHealth(p.node),
+        health: lens.node(p.node),
         ring: backend ? null : ringOf(tiers?.get(p.node.name)),
         backend,
         stack: groups?.has(p.node.name) ?? false,
@@ -161,13 +163,13 @@ export function GLStage({
     const edges: SceneEdge[] = layout.edges.map((p, i) => ({
       curve: p.curve,
       width: edgeWidth(p.edge, maxCalls) + (selectedEdge === edgeKey(p.edge.client, p.edge.server) ? 2.5 : 0),
-      health: edgeHealth(p.edge),
+      health: lens.edge(p.edge),
       dim: lit !== null && !(lit.has(p.edge.client) && lit.has(p.edge.server)),
       dashed: isAsync(p.edge),
       plan: plans[i]!,
     }))
     scene.current?.setGraph(nodes, edges)
-  }, [ready, layout, plans, maxCalls, lit, selected, hover, groups, tiers, selectedEdge])
+  }, [ready, layout, plans, maxCalls, lit, selected, hover, groups, tiers, selectedEdge, lens])
 
   const toWorld = (event: { clientX: number; clientY: number }) => {
     const rect = canvas.current!.getBoundingClientRect()

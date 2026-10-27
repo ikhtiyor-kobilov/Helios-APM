@@ -11,7 +11,8 @@ import { placeEdgeLabels } from './placement'
 import type { EdgeLabels, NodeMark, View } from './labels'
 import { CENTER_Y, NODE_W, centerOf, edgeKey, layoutTopology, radiusOf } from './layout'
 import type { PlacedEdge, PlacedNode } from './layout'
-import { edgeHealth, edgeWidth, isAsync, nodeHealth, ringOf } from './text'
+import { edgeWidth, isAsync, ringOf } from './text'
+import { useMapLens } from './lens'
 import './flowmap.css'
 
 export type { EdgeLabels, NodeMark } from './labels'
@@ -485,6 +486,7 @@ function SVGStage({
   nodeLabels?: ReadonlyMap<string, string>
 }) {
   const t = useT()
+  const lens = useMapLens()
   const maxCalls = layout.edges.reduce((max, p) => Math.max(max, p.edge.calls), 1)
   const readable = view.k >= 0.5
   const showEdgeLabels = readable && (labels.calls || labels.time || labels.errors)
@@ -533,7 +535,7 @@ function SVGStage({
         <g transform={`translate(${view.x},${view.y}) scale(${view.k})`}>
           {layout.edges.map((placed) => {
             const { edge } = placed
-            const health = edgeHealth(edge)
+            const health = lens.edge(edge)
             const picked = selectedEdge === edgeKey(edge.client, edge.server)
             const width = edgeWidth(edge, maxCalls)
             const dim = lit !== null && !(lit.has(edge.client) && lit.has(edge.server))
@@ -634,10 +636,11 @@ function SVGNode({
   onSelect: (name: string) => void
 }) {
   const { t } = useI18n()
+  const lens = useMapLens()
   const { node } = placed
   const { x, y } = centerOf(placed)
   const r = radiusOf(node)
-  const health = nodeHealth(node)
+  const health = lens.node(node)
   const backend = node.kind !== 'service'
   const ring = backend ? null : ringOf(tier)
   const width = Math.max(4, r * 0.2)

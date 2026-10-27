@@ -173,6 +173,35 @@ describe('the service map page', () => {
     expect(screen.getByTestId('here').textContent).toContain('wide=1')
   })
 
+  it('turns the colours to what changed, and names what got worse and what is new', async () => {
+    current = {
+      ...topology,
+      nodes: [
+        // Twelve points worse than the window before: the regression.
+        { ...topology.nodes[0]!, previous: red({ error_rate: 0.001 }) },
+        // Failing at the same rate as before: red on health, not on change.
+        { ...topology.nodes[1]!, ...red({ calls: 900, error_rate: 0.2 }), previous: red({ error_rate: 0.2 }) },
+        { name: 'ledger', kind: 'service', environments: null, versions: null, last_seen: '2026-09-14T10:00:00Z', ...red() },
+      ],
+    }
+    show()
+    await card('checkout')
+
+    const toggle = screen.getByRole('button', { name: 'What changed' })
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(toggle)
+    expect(screen.getByTestId('here').textContent).toContain('lens=change')
+
+    const summary = screen.getByRole('status')
+    expect(within(summary).getByText('Worse than before:')).toBeInTheDocument()
+    expect(within(summary).getByRole('button', { name: 'checkout' })).toBeInTheDocument()
+    expect(within(summary).queryByRole('button', { name: 'payment' })).not.toBeInTheDocument()
+    expect(within(summary).getByRole('button', { name: 'ledger' })).toBeInTheDocument()
+
+    await userEvent.click(within(summary).getByRole('button', { name: 'checkout' }))
+    expect(screen.getByTestId('here').textContent).toContain('service=checkout')
+  })
+
   it('selects a card into the URL and turns the panel to that service', async () => {
     show()
     const checkout = await card('checkout')
