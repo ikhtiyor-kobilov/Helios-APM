@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { NavLink, useLocation, useNavigate } from 'react-router'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 
 import { useAuth } from '../auth/AuthProvider'
-import { UNASSIGNED_APP, appTarget } from '../lib/app'
+import { UNASSIGNED_APP, appTarget, withoutApp } from '../lib/app'
 import { useQueryState } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
+import { BrandMark } from './BrandMark'
 
 /*
  * Navigation keeps the query string.
@@ -39,6 +40,10 @@ interface Item {
   /** Hidden when the instance does not store this pillar. Its routes are not
    *  registered at all, so the link would only ever reach a 404. */
   pillar?: 'logs' | 'metrics'
+  /** The link leaves the selected application: it goes to the list of
+   *  applications, and arriving there still holding one would be a page
+   *  that says "none chosen" with a picker that says otherwise. */
+  clearApp?: boolean
   /** Clicked again while already open, the link leaves the application for
    *  the list of them: with a hundred applications, switching should not mean
    *  hunting for "none" in the picker first. */
@@ -53,13 +58,6 @@ interface Group {
   /** A title that is not a catalogue word: the selected application's name. */
   label?: string
   items: Item[]
-  /** The section's id, for the header tab that opens it. */
-  id?: string
-  /** False for a section reached from the header's icons, not a tab. */
-  tab?: boolean
-  /** The heading folds the group, as AppDynamics' tree does; 'closed' starts
-   *  it folded unless the open page is inside it. */
-  fold?: 'open' | 'closed'
 }
 
 /* What the services call but do not run: a node with lines leaving it. */
@@ -361,93 +359,64 @@ function navItem(to: string): Item {
   return found
 }
 
-/*
- * The sections, in the AppDynamics Controller's order: each is a tab in the
- * header and, while it is open, the rail's one group. Settings has no tab: the
- * header's gear and help icons open it.
- */
-function section(id: string, labelKey: string, paths: string[], tab = true): Group {
-  return { id, labelKey, items: paths.map(navItem), tab }
-}
-
-/** Exported for the test, which asserts against the real rail rather than a
- *  fixture that can drift away from it. */
-export const NAV_GROUPS: Group[] = [
-  section('applications', 'nav.applications', ['/applications', '/services', '/transactions']),
-  section('databases', 'nav.databases', ['/databases', '/backends']),
-  section('servers', 'nav.servers', ['/infrastructure']),
-  section('analytics', 'nav.analytics', ['/traces', '/logs', '/metrics', '/changes']),
-  section('dashboards', 'nav.dashboardsReports', ['/dashboards', '/report']),
-  section('alerts', 'nav.alertRespond', ['/events', '/alerts', '/incidents', '/slos']),
-  section('settings', 'nav.settings', ['/setup', '/admin', '/guide'], false),
-]
-
-/** The section a page belongs to. With an application picked every page is
- *  that application's; a page no section lists (a service, the home page)
- *  is the applications'. */
-export function sectionOf(pathname: string, app: string): Group {
-  const found = app
-    ? undefined
-    : NAV_GROUPS.find((group) => group.items.some((item) => pathname === item.to || pathname.startsWith(`${item.to}/`)))
-  return found ?? NAV_GROUPS[0]!
-}
-
 /**
- * The rail: the open section's links, or the selected application's tree.
+ * The rail for the selected application, or for the whole estate when there
+ * is none.
  *
- * With an application, the rail is its tree as AppDynamics draws it: the
- * application's own views first, then Troubleshooting, Analyze and Alert &
- * Respond, all narrowed to it. Leaving it is a header tab away.
+ * With an application, the rail is two groups: what is that application's —
+ * its overview, its map, and every list narrowed to it — and what is nobody's
+ * in particular. That is the AppDynamics shape: pick the application first,
+ * then everything on the left is about it.
  */
-export function navGroups(app: string, pathname = ''): Group[] {
+export function navGroups(app: string): Group[] {
   if (!app) {
-    // The list of applications is full width in the Controller: it is the
-    // one page with nothing to the left of it yet.
-    if (pathname === '/' || pathname === '/applications') return []
-    return [sectionOf(pathname, app)]
+    return [
+      { labelKey: 'nav.group.watch', items: WATCH },
+      { labelKey: 'nav.group.investigate', items: INVESTIGATE },
+      { labelKey: 'nav.group.respond', items: RESPOND },
+      { items: MANAGE },
+    ]
   }
 
   const unassigned = app === UNASSIGNED_APP
   const overview: Item = {
     ...navItem('/applications'),
     to: `/applications/${encodeURIComponent(app)}`,
-    labelKey: 'nav.appDashboard',
+    labelKey: 'nav.overview',
     end: true,
     leaveOnRepeat: true,
   }
-  // The Controller's order: the dashboard, what the application does, what it
-  // runs on and what it calls; then the folded trees.
   const own = [
     // The unassigned services are a selection, not an application: there is
     // no overview page for them to open.
     ...(unassigned ? [] : [overview]),
     APP_MAP,
-    navItem('/transactions'),
     // Its tiers stand in for the service list: the same services, with their
     // nodes beneath them.
     APP_TIERS,
+    ...['/transactions', '/traces', '/databases'].map(navItem),
     REMOTE,
-    navItem('/databases'),
+    APP_ERRORS,
+    APP_PERFORMANCE,
+    // The estate's event stream, narrowed to the application: deploys,
+    // alerts, incidents and anomalies on one list.
+    { ...navItem('/events'), labelKey: 'nav.problems' },
+    ...['/slos', '/alerts', '/changes', '/logs', '/metrics'].map(navItem),
+  ]
+  const general = [
+    { ...navItem('/applications'), clearApp: true },
+    ...['/infrastructure', '/incidents', '/dashboards', '/report', '/setup', '/guide', '/admin'].map(navItem),
   ]
   return [
     unassigned ? { labelKey: 'nav.group.unassigned', items: own } : { label: app, items: own },
-    {
-      labelKey: 'nav.group.troubleshoot',
-      fold: 'open',
-      items: [{ ...APP_PERFORMANCE, labelKey: 'nav.slowTransactions' }, APP_ERRORS, navItem('/traces')],
-    },
-    // The estate's event stream, narrowed to the application: deploys,
-    // alerts, incidents and anomalies on one list.
-    { items: [navItem('/events')] },
-    { labelKey: 'nav.group.analyze', fold: 'closed', items: ['/logs', '/metrics', '/changes'].map(navItem) },
-    { labelKey: 'nav.alertRespond', fold: 'closed', items: ['/alerts', '/slos'].map(navItem) },
+    { labelKey: 'nav.group.general', items: general },
   ]
 }
 
-/** Whether a folding group starts open: as asked, or because the page on the
- *  screen is one of its links — a folded heading must not hide where you are. */
-export function startsOpen(group: Group, pathname: string): boolean {
-  return group.fold !== 'closed' || group.items.some((item) => pathname === item.to || pathname.startsWith(`${item.to}/`))
+/** The query string a link carries: all of it, minus the application for the
+ *  links that leave it. */
+export function itemSearch(target: Item, search: string): string {
+  return target.clearApp ? withoutApp(search) : search
 }
 
 /** Where a click on an already-open link goes instead, or null to follow it. */
@@ -483,12 +452,16 @@ export function visibleGroups(
     .filter((group) => group.items.length > 0)
 }
 
+/** Exported for the test, which asserts against the real rail rather than a
+ *  fixture that can drift away from it. */
+export const NAV_GROUPS = navGroups('')
+
 const RAIL_KEY = 'helios.rail'
 
 /** Whether the rail is folded down to its icons, remembered per browser. The
  *  storage can be missing or refuse (a private window, a locked-down kiosk),
  *  and the rail then simply opens unfolded. */
-function useRailCollapsed(hidden: boolean): [boolean, () => void] {
+function useRailCollapsed(): [boolean, () => void] {
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return window.localStorage.getItem(RAIL_KEY) === 'collapsed'
@@ -500,13 +473,13 @@ function useRailCollapsed(hidden: boolean): [boolean, () => void] {
   const toggle = useCallback(() => setCollapsed((value) => !value), [])
 
   useEffect(() => {
-    document.documentElement.dataset.rail = hidden ? 'none' : collapsed ? 'collapsed' : 'open'
+    document.documentElement.dataset.rail = collapsed ? 'collapsed' : 'open'
     try {
       window.localStorage.setItem(RAIL_KEY, collapsed ? 'collapsed' : 'open')
     } catch {
       // Remembering is a convenience; the rail works without it.
     }
-  }, [collapsed, hidden])
+  }, [collapsed])
 
   // `[` folds and unfolds it, as in most editors — but never while typing.
   useEffect(() => {
@@ -529,34 +502,21 @@ export function Sidebar() {
   const navigate = useNavigate()
   const { can } = useAuth()
   const { health, app } = useQueryState()
-  const groups = visibleGroups(navGroups(app, pathname), can, health.data?.pillars)
-  const [collapsed, toggle] = useRailCollapsed(groups.length === 0)
-  // What the reader folded or unfolded, by heading; the rest start as startsOpen says.
-  const [folds, setFolds] = useState<Record<string, boolean>>({})
+  const [collapsed, toggle] = useRailCollapsed()
 
-  if (groups.length === 0) return null
+  const groups = visibleGroups(navGroups(app), can, health.data?.pillars)
 
   return (
-    <nav className={collapsed ? 'sidebar is-collapsed' : 'sidebar'} aria-label={t('shell.sectionNav')}>
+    <nav className={collapsed ? 'sidebar is-collapsed' : 'sidebar'} aria-label={t('shell.primaryNav')}>
+      <Link className="brand" to={{ pathname: '/', search }} aria-label={t('shell.home')}>
+        <BrandMark />
+        <span className="brand-name">HELIOS</span>
+      </Link>
+
       <div className="nav-groups">
-        {groups.map((group, index) => {
-          const key = group.labelKey ?? group.label ?? `group-${index}`
-          const open = folds[key] ?? startsOpen(group, pathname)
-          return (
-          <section className={group.fold && !open ? 'nav-group is-folded' : 'nav-group'} key={key}>
-            {group.fold ? (
-              <h2 className="nav-group-title">
-                <button
-                  type="button"
-                  className="nav-fold"
-                  aria-expanded={open}
-                  onClick={() => setFolds((value) => ({ ...value, [key]: !open }))}
-                >
-                  <span className="nav-fold-mark" aria-hidden="true">{open ? '▾' : '▸'}</span>
-                  {t(group.labelKey!)}
-                </button>
-              </h2>
-            ) : (group.labelKey || group.label) && (
+        {groups.map((group, index) => (
+          <section className="nav-group" key={group.labelKey ?? group.label ?? `group-${index}`}>
+            {(group.labelKey || group.label) && (
               <h2 className="nav-group-title">{group.labelKey ? t(group.labelKey) : group.label}</h2>
             )}
             {/* The list carries the heading's words as its own name too: a
@@ -566,7 +526,7 @@ export function Sidebar() {
               {group.items.map((item) => (
                 <li key={item.to}>
                   <NavLink
-                    to={{ pathname: item.to, search }}
+                    to={{ pathname: item.to, search: itemSearch(item, search) }}
                     end={item.end}
                     onClick={(event) => {
                       const back = repeatTarget(item, pathname, search)
@@ -589,8 +549,7 @@ export function Sidebar() {
               ))}
             </ul>
           </section>
-          )
-        })}
+        ))}
       </div>
 
       <div className="nav-footer">
