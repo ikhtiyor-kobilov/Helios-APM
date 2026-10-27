@@ -67,6 +67,16 @@ type HotspotStore interface {
 	Transactions(ctx context.Context, f model.TransactionFilter) ([]model.BusinessTransaction, error)
 }
 
+// TransactionRules is what operators set on the transaction list: the
+// detection rules that leave a transaction out (a health check, a probe) and
+// the static thresholds it is graded by. The API applies the same two to
+// every list; without them here an excluded health check could be named as
+// the request that stands out. Optional.
+type TransactionRules interface {
+	TransactionRules(ctx context.Context) ([]model.TransactionRule, error)
+	TransactionThresholds(ctx context.Context) ([]model.TransactionThresholds, error)
+}
+
 // Registry supplies service criticality. Optional.
 type Registry interface {
 	Registry(ctx context.Context, environment string) ([]model.ServiceRegistryEntry, error)
@@ -86,7 +96,9 @@ type Options struct {
 	Logs LogPatternStore
 	// Hotspots is optional; see HotspotStore.
 	Hotspots HotspotStore
-	Logger   *slog.Logger
+	// TransactionRules is optional; see TransactionRules.
+	TransactionRules TransactionRules
+	Logger           *slog.Logger
 	// Weights overrides the scoring weights. The zero value uses the design's,
 	// and whichever is in force is served with every result.
 	Weights causal.Weights
@@ -103,6 +115,7 @@ type Engine struct {
 	registry   Registry
 	logs       LogPatternStore
 	hotspots   HotspotStore
+	rules      TransactionRules
 	logger     *slog.Logger
 	weights    causal.Weights
 	now        func() time.Time
@@ -181,6 +194,7 @@ func New(opts Options) (*Engine, error) {
 		registry:   opts.Registry,
 		logs:       opts.Logs,
 		hotspots:   opts.Hotspots,
+		rules:      opts.TransactionRules,
 		logger:     opts.Logger,
 		weights:    weights,
 		now:        func() time.Time { return opts.Now().UTC() },
@@ -1094,9 +1108,12 @@ func (e *Engine) explain(ctx context.Context, req Request, result Investigation)
 // serviceHotspots is which of a service's nodes and requests stand out. A
 // store that fails costs only this part of the answer.
 //
-// shortcut: the transaction list ignores the operators' detection rules and
-// static thresholds (the API reads those from Postgres); move them into the
-// engine if an excluded health check ever shows up here.
+// The requests are read as the transaction list reads them: without what the
+// operators excluded, graded by their static thresholds. When those rules
+// cannot be read the requests are left out of the answer rather than read
+// without them — an excluded health check named as the request that stands
+// out is a wrong answer that looks like a right one, as the API says of the
+// list itself.
 func (e *Engine) serviceHotspots(ctx context.Context, service, environment string, window model.TimeRange, allowed []string) []model.Hotspot {
 	if e.hotspots == nil || service == "" {
 		return nil
@@ -1105,11 +1122,25 @@ func (e *Engine) serviceHotspots(ctx context.Context, service, environment strin
 	if err != nil {
 		e.logger.Warn("investigate: instances unavailable", "service", service, "error", err)
 	}
-	transactions, err := e.hotspots.Transactions(ctx, model.TransactionFilter{
-		Range: window, Environment: environment, Service: service, AllowedServices: allowed,
-	})
-	if err != nil {
-		e.logger.Warn("investigate: transactions unavailable", "service", service, "error", err)
+
+	filter := model.TransactionFilter{Range: window, Environment: environment, Service: service, AllowedServices: allowed}
+	readable := true
+	if e.rules != nil {
+		if filter.Exclude, err = e.rules.TransactionRules(ctx); err != nil {
+			e.logger.Warn("investigate: transaction rules unavailable, requests left out of the hotspots", "error", err)
+			readable = false
+		} else if filter.Thresholds, err = e.rules.TransactionThresholds(ctx); err != nil {
+			e.logger.Warn("investigate: transaction thresholds unavailable, requests left out of the hotspots", "error", err)
+			readable = false
+		}
+	}
+
+	var transactions []model.BusinessTransaction
+	if readable {
+		transactions, err = e.hotspots.Transactions(ctx, filter)
+		if err != nil {
+			e.logger.Warn("investigate: transactions unavailable", "service", service, "error", err)
+		}
 	}
 	return causal.Hotspots(service, instances, transactions)
 }
