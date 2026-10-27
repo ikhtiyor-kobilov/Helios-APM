@@ -51,6 +51,7 @@ const SLOs = lazy(() => import('./routes/SLOs').then((m) => ({ default: m.SLOs }
 const Incidents = lazy(() => import('./routes/Incidents').then((m) => ({ default: m.Incidents })))
 const IncidentDetail = lazy(() => import('./routes/IncidentDetail').then((m) => ({ default: m.IncidentDetail })))
 const TraceDetail = lazy(() => import('./routes/TraceDetail').then((m) => ({ default: m.TraceDetail })))
+const TraceCompare = lazy(() => import('./routes/TraceCompare').then((m) => ({ default: m.TraceCompare })))
 const ServiceDetail = lazy(() => import('./routes/ServiceDetail').then((m) => ({ default: m.ServiceDetail })))
 const Setup = lazy(() => import('./routes/Setup').then((m) => ({ default: m.Setup })))
 const Dashboards = lazy(() => import('./dashboard/Dashboards').then((m) => ({ default: m.Dashboards })))
@@ -152,6 +153,7 @@ export function App() {
               <Route path="slos" element={<SLOs />} />
               <Route path="incidents" element={<Incidents />} />
               <Route path="incidents/:id" element={<IncidentDetail />} />
+              <Route path="traces/compare" element={<TraceCompare />} />
               <Route path="traces/:traceId" element={<TraceDetail />} />
               {/* The list of services, narrowed to the selected application. */}
               <Route path="services" element={<Overview />} />

@@ -404,3 +404,37 @@
   background: var(--plasma-glow);
   color: var(--plasma-300);
 }
+
+/* --- two traces of one request, side by side -------------------------------- */
+
+.compare-answer {
+  margin: 0 0 var(--sp-3);
+  color: var(--fg);
+  font-size: var(--text-md, var(--text-sm));
+  line-height: 1.5;
+}
+
+.compare-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.compare-pick-label {
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+}
+
+.compare-pick input {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.compare-table .compare-call {
+  display: inline-block;
+}
+
+.compare-table .cell-ok {
+  color: var(--ok);
+}
