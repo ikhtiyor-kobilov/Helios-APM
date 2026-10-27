@@ -24,14 +24,6 @@
   grid-template-columns: var(--shell-sidebar-collapsed) minmax(0, 1fr);
 }
 
-/* No rail (the list of applications): the page takes the whole width. */
-:root[data-rail='none'] .shell {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas:
-    'header'
-    'main';
-}
-
 /* --- the backdrop: the sky (shell/SkyField) over a still gradient. ------
 
    The gradient is the same sky without motion, and what is left wherever
@@ -616,31 +608,6 @@
   font-variation-settings: normal;
 }
 
-/* A folding heading reads as the heading it replaces, with a caret. */
-.nav-fold {
-  all: unset;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  width: 100%;
-  cursor: pointer;
-}
-
-.nav-fold:focus-visible {
-  outline: 2px solid var(--solar-500);
-  outline-offset: 2px;
-}
-
-.nav-fold-mark {
-  width: 10px;
-}
-
-/* Folded to its icons, or a strip on a phone, the rail has no headings to
-   unfold with: every link stays shown. */
-.sidebar:not(.is-collapsed) .nav-group.is-folded .nav-list {
-  display: none;
-}
-
 .nav-list {
   list-style: none;
   margin: 0;
@@ -866,8 +833,7 @@
 
 @media (max-width: 900px) {
   .shell,
-  :root[data-rail='collapsed'] .shell,
-  :root[data-rail='none'] .shell {
+  :root[data-rail='collapsed'] .shell {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto minmax(0, 1fr);
     grid-template-areas:
@@ -944,9 +910,7 @@
     display: none;
   }
 
-  .nav-list,
-  .sidebar .nav-group.is-folded .nav-list {
-    display: flex;
+  .nav-list {
     flex-direction: row;
   }
 

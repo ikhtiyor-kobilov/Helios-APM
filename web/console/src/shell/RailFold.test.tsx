@@ -37,7 +37,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 function show() {
   return render(
-    <MemoryRouter initialEntries={['/traces']}>
+    <MemoryRouter>
       <I18nProvider initial="en">
         <AuthProvider>
           <QueryProvider>

@@ -6,13 +6,34 @@ import { withoutApp } from '../lib/app'
 import { isAbsolute } from '../lib/timeRange'
 import { formatClock } from '../lib/format'
 import { useT } from '../i18n/I18nProvider'
-import { BrandMark } from './BrandMark'
-import { NAV_GROUPS, sectionOf, visibleGroups } from './Sidebar'
+import { NAV_GROUPS, visibleGroups } from './Sidebar'
 import { SavedViews } from './SavedViews'
 import { AccountMenu } from './AccountMenu'
 
 /*
- * The Controller's header, as a classic APM draws it: the brand, one tab per
+ * The sections, in the classic APM Controller's order. Settings has no tab:
+ * the header's gear and help icons open it.
+ */
+const SECTIONS = [
+  { id: 'applications', labelKey: 'nav.applications', paths: ['/applications', '/services', '/transactions'] },
+  { id: 'databases', labelKey: 'nav.databases', paths: ['/databases', '/backends'] },
+  { id: 'servers', labelKey: 'nav.servers', paths: ['/infrastructure'] },
+  { id: 'analytics', labelKey: 'nav.analytics', paths: ['/traces', '/logs', '/metrics', '/changes'] },
+  { id: 'dashboards', labelKey: 'nav.dashboardsReports', paths: ['/dashboards', '/report'] },
+  { id: 'alerts', labelKey: 'nav.alertRespond', paths: ['/events', '/alerts', '/incidents', '/slos'] },
+  { id: 'settings', labelKey: 'nav.settings', paths: ['/setup', '/admin', '/guide'], tab: false },
+]
+
+/** The section a page belongs to. With an application picked every page is
+ *  that application's; a page no section lists (a service, the home page)
+ *  is the applications'. */
+export function sectionOf(pathname: string, app: string): string {
+  const found = app ? undefined : SECTIONS.find((section) => section.paths.some((to) => pathname === to || pathname.startsWith(`${to}/`)))
+  return (found ?? SECTIONS[0]!).id
+}
+
+/*
+ * The Controller's header, as a classic APM draws it: one tab per
  * section, and on the right what is about the console rather than the page —
  * whether the numbers are live, saved views, help, settings and the account.
  *
@@ -27,30 +48,29 @@ export function Header() {
   const { principal, logout, can } = useAuth()
   const { app, services, health, live, range } = useQueryState()
 
-  const open = sectionOf(pathname, app).id
-  const tabs = visibleGroups(NAV_GROUPS, can, health.data?.pillars).filter((group) => group.tab)
+  const open = sectionOf(pathname, app)
+  // A tab opens its first link this principal can reach, and goes when none.
+  const reachable = new Set(visibleGroups(NAV_GROUPS, can, health.data?.pillars).flatMap((group) => group.items.map((item) => item.to)))
+  const tabs = SECTIONS.filter((section) => section.tab !== false)
+    .map((section) => ({ ...section, to: section.paths.find((to) => reachable.has(to)) }))
+    .filter((section) => section.to)
   const away = withoutApp(search)
 
   const version = health.data?.version
-  const reachable = health.error === null
+  const up = health.error === null
   const fixed = isAbsolute(range)
 
   return (
     <header className="appbar">
-      <Link className="brand" to={{ pathname: '/', search }} aria-label={t('shell.home')}>
-        <BrandMark />
-        <span className="brand-name">HELIOS</span>
-      </Link>
-
-      <nav className="appbar-tabs" aria-label={t('shell.primaryNav')}>
-        {tabs.map((group) => (
+      <nav className="appbar-tabs" aria-label={t('shell.sectionNav')}>
+        {tabs.map((section) => (
           <Link
-            key={group.id}
-            className={group.id === open ? 'appbar-tab is-active' : 'appbar-tab'}
-            aria-current={group.id === open ? 'page' : undefined}
-            to={{ pathname: group.items[0]!.to, search: away }}
+            key={section.id}
+            className={section.id === open ? 'appbar-tab is-active' : 'appbar-tab'}
+            aria-current={section.id === open ? 'page' : undefined}
+            to={{ pathname: section.to, search: away }}
           >
-            {t(group.labelKey!)}
+            {t(section.labelKey)}
           </Link>
         ))}
       </nav>
@@ -60,22 +80,22 @@ export function Header() {
             being live: one capsule holds the stream, the last load and the
             API, so "are these numbers current" is answered in one glance. */}
         <div
-          className={reachable ? 'topbar-status' : 'topbar-status is-down'}
+          className={up ? 'topbar-status' : 'topbar-status is-down'}
           title={
-            reachable
+            up
               ? `${live.connected ? t('shell.live.title') : t('shell.live.off.title')}${version ? ` — ${version}` : ''}`
               : t('shell.api.unreachable')
           }
         >
           <span
-            className={!reachable ? 'live-dot live-down' : live.connected ? 'live-dot live-on' : 'live-dot live-off'}
+            className={!up ? 'live-dot live-down' : live.connected ? 'live-dot live-on' : 'live-dot live-off'}
             role="img"
             aria-label={
-              !reachable ? t('shell.api.unreachable') : live.connected ? t('shell.live.connected') : t('shell.live.disconnected')
+              !up ? t('shell.api.unreachable') : live.connected ? t('shell.live.connected') : t('shell.live.disconnected')
             }
           />
           <span className="topbar-status-word">
-            {!reachable ? t('shell.status.down') : fixed ? t('shell.status.fixed') : live.connected ? t('shell.status.live') : t('shell.status.polling')}
+            {!up ? t('shell.status.down') : fixed ? t('shell.status.fixed') : live.connected ? t('shell.status.live') : t('shell.status.polling')}
           </span>
           {services.updatedAt && (
             <span className="topbar-updated num" title={t('shell.updated')}>
