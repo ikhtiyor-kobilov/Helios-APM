@@ -2,3 +2,10 @@
 # checkout with core.autocrlf would otherwise hand them CRLF line endings,
 # and /bin/sh reads the carriage return as part of the command.
 *.sh text eol=lf
+
+# Everything else that is text is LF in the working tree as well. gofmt and
+# the generated docs/openapi.json are byte-for-byte checks, and a Windows
+# checkout with core.autocrlf (Git for Windows' default) hands both CRLF:
+# `make check` then reports every Go file as unformatted and the OpenAPI test
+# reports the spec out of date, though nothing changed.
+* text=auto eol=lf
