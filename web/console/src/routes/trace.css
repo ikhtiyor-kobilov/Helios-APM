@@ -357,10 +357,6 @@
   margin: var(--sp-2) var(--sp-3);
 }
 
-.wf-more {
-  margin: var(--sp-3);
-}
-
 /* --- traces on either side, joined by span links ---------------------------- */
 
 .trace-links {
@@ -437,4 +433,11 @@
 
 .compare-table .cell-ok {
   color: var(--ok);
+}
+
+/* A windowed list positions rows by arithmetic (trace/rowWindow.ts), so each
+   row is exactly the height that arithmetic assumes. */
+.wf-rows-windowed .wf-row {
+  height: 26px;
+  overflow: hidden;
 }

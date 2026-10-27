@@ -874,7 +874,6 @@ export const en: Catalog = {
   'trace.gaps.orphans.other': '{count} spans arrived without their parent (sampled away, late, or dropped by an exporter); they are shown at the top level.',
   'trace.gaps.skewed.one': '{count} span starts before its own parent did — the hosts\' clocks disagree, so offsets between those services are off by as much.',
   'trace.gaps.skewed.other': '{count} spans start before their own parent did — the hosts\' clocks disagree, so offsets between those services are off by as much.',
-  'trace.more': 'Show the next {count} spans ({hidden} not drawn)',
   'sampling.note': 'Tail sampling is on: these are the kept traces — every failed, slow and rare one, and {share} of the rest — so counts here lean towards failures. Service rates, transactions and SLOs count every span.',
   'admin.tab.system': 'System health',
   'system.loading': 'Reading HELIOS’s own health…',

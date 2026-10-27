@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 
 import { ApiError, getTrace } from '../lib/api'
@@ -15,6 +15,7 @@ import { phaseAt } from '../trace/replay'
 import { linkTarget, linkedTo, traceLinks } from '../trace/links'
 import type { TraceLinks as Links } from '../trace/links'
 import { TraceLinks } from '../trace/TraceLinks'
+import { ROW_HEIGHT, useRowWindow, useScrollToRow } from '../trace/rowWindow'
 import { formatClock, formatCount, formatDurationNs, formatPercent } from '../lib/format'
 import './trace.css'
 
@@ -32,7 +33,8 @@ import './trace.css'
 
 const RULER_TICKS = 4
 
-const ROW_BATCH = 300
+/** Past this many rows only the ones on screen are drawn (trace/rowWindow). */
+const WINDOW_AT = 300
 
 export function TraceDetail() {
   const t = useT()
@@ -58,10 +60,12 @@ export function TraceDetail() {
     () => (trace.data ? traceLinks(trace.data) : { upstream: [], downstream: [], unavailable: false }),
     [trace.data],
   )
-  // Rows are drawn a batch at a time: a ten-thousand-span trace is a page
-  // that takes seconds to lay out, and the first few hundred rows are what is
-  // read first. A selected span past the batch is always drawn.
-  const [limit, setLimit] = useState(ROW_BATCH)
+  // A ten-thousand-span trace is a page that takes seconds to lay out, so a
+  // long one draws only the rows on screen; the page scrolls as if all were
+  // there, and a selected span is scrolled to.
+  const list = useRef<HTMLUListElement>(null)
+  const windowed = rows.length > WINDOW_AT
+  const shown = useRowWindow(list, rows.length, windowed)
 
   const selectedId = params.get('span')
   const selected = useMemo(
@@ -110,7 +114,7 @@ export function TraceDetail() {
     undefined,
   )
   const selectedIndex = selectedId ? rows.findIndex((row) => row.span.span_id === selectedId) : -1
-  const drawn = Math.max(limit, selectedIndex + 1)
+  useScrollToRow(list, selectedIndex, windowed)
 
   if (trace.loading) {
     return (
@@ -255,8 +259,17 @@ export function TraceDetail() {
                     .join(' ')}
                 </p>
               )}
-              <ul className="wf-rows" aria-label={t('trace.rows.label')}>
-                {rows.slice(0, drawn).map((row) => (
+              <ul
+                ref={list}
+                className={windowed ? 'wf-rows wf-rows-windowed' : 'wf-rows'}
+                aria-label={t('trace.rows.label')}
+                style={
+                  windowed
+                    ? { paddingTop: shown.start * ROW_HEIGHT, paddingBottom: (rows.length - shown.end) * ROW_HEIGHT }
+                    : undefined
+                }
+              >
+                {rows.slice(shown.start, shown.end).map((row) => (
                   <Row
                     key={row.span.span_id}
                     row={row}
@@ -269,11 +282,6 @@ export function TraceDetail() {
                   />
                 ))}
               </ul>
-              {rows.length > drawn && (
-                <button type="button" className="button wf-more" onClick={() => setLimit(drawn + ROW_BATCH)}>
-                  {t('trace.more', { count: Math.min(ROW_BATCH, rows.length - drawn), hidden: rows.length - drawn })}
-                </button>
-              )}
             </div>
           )}
         </Panel>

@@ -866,7 +866,6 @@ export const uz: Catalog = {
   'inv.certainty.insufficient': 'Sababni aytish uchun dalil yetarli emas.',
   'trace.gaps.orphans.other': '{count} ta span ota span’isiz keldi (sampling, kechikish yoki exporter tashlab yuborgan); ular yuqori darajada ko‘rsatilgan.',
   'trace.gaps.skewed.other': '{count} ta span o‘z ota span’idan oldin boshlangan — host soatlari mos emas, shu servislar orasidagi siljishlar shuncha noto‘g‘ri.',
-  'trace.more': 'Keyingi {count} ta span’ni ko‘rsatish ({hidden} tasi chizilmagan)',
   'sampling.note': 'Tail sampling yoqilgan: bular saqlangan trace’lar — barcha xatoli, sekin va kam uchraydiganlari hamda qolganining {share} qismi — shuning uchun bu yerdagi sonlar xatolar tomonga og‘adi. Servis ko‘rsatkichlari, tranzaksiyalar va SLO‘lar har bir span’ni sanaydi.',
   'admin.tab.system': 'Tizim holati',
   'system.loading': 'HELIOS’ning o‘z holati o‘qilmoqda…',
