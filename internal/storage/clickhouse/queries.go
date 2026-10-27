@@ -904,8 +904,8 @@ func (q *Queries) Trace(ctx context.Context, id model.TraceID) (model.Trace, err
 	trace := model.Trace{TraceSummary: summary, Spans: make([]model.TraceSpan, 0, summary.SpanCount)}
 	for rows.Next() {
 		var (
-			s                    model.TraceSpan
-			spanID, parentID     []byte
+			s                     model.TraceSpan
+			spanID, parentID      []byte
 			linkTraces, linkSpans []string
 		)
 		err := rows.Scan(&spanID, &parentID,
