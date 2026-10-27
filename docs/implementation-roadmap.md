@@ -45,7 +45,7 @@ Oldingi batafsil audit: `docs/audit/2026-10-20-baseline.md`,
 | Organization selector | N/A | bitta tashkilot (multi-tenancy qilinmagan, pastda) |
 | Overview, Service Map, Services, Traces, Metrics, Logs, Incidents, RCA, Integrations (Setup), Teams, Settings/RBAC | COMPLETE | `make e2e` har birini ochadi: xato holati yo'q, 5xx yo'q, exception yo'q |
 | Loading/empty/error holatlari | COMPLETE | sahifa testlari |
-| Katta jadval/waterfall virtualizatsiyasi | NEEDS IMPROVEMENT | sahifalash (50 qator) va 300 qatorlik bo'laklar bor; haqiqiy virtualizatsiya yo'q |
+| Katta jadval/waterfall virtualizatsiyasi | NEEDS IMPROVEMENT | waterfall: 300 dan ortiq qatorda faqat ekrandagilari chiziladi (`trace/rowWindow.ts`, 2026-10-28); jadvallar sahifalangan (50 qator), virtualizatsiya yo'q |
 | Ekran o'quvchi bilan accessibility | NEEDS IMPROVEMENT | semantik belgilash bor; ekran o'quvchi bilan sinalmagan |
 | Login WebGL: fallback, reduced-motion, context loss, DPR, dispose | COMPLETE | `login-graph/` — CSS "still" rasm, `webglcontextlost` → still, sekin qurilmada DPR pasayadi |
 | Demo rejim | N/A | foydalanuvchi qarori: soxta/statik ma'lumot yo'q |
