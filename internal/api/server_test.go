@@ -37,6 +37,9 @@ type fakeStore struct {
 	tiers               map[string]model.TierNodes
 	transactionFilter   model.TransactionFilter
 	requestedTrace      model.TraceID
+	linkedWindow        model.TimeRange
+	linkedFrom          []model.LinkedSpan
+	linkedFromErr       error
 	requestedName       string
 
 	services     []model.ServiceSummary
@@ -109,6 +112,11 @@ func (f *fakeStore) Traces(_ context.Context, filter model.TraceFilter) ([]model
 func (f *fakeStore) Trace(_ context.Context, id model.TraceID) (model.Trace, error) {
 	f.requestedTrace = id
 	return f.trace, f.err
+}
+
+func (f *fakeStore) LinkedFrom(_ context.Context, _ model.TraceID, window model.TimeRange) ([]model.LinkedSpan, error) {
+	f.linkedWindow = window
+	return f.linkedFrom, f.linkedFromErr
 }
 
 func (f *fakeStore) RED(_ context.Context, filter model.REDFilter) (model.REDSeries, error) {
@@ -392,6 +400,57 @@ func TestTrace_ParsesTheIDFromThePath(t *testing.T) {
 	}
 	if !contains(rec.Body.String(), `"trace_id":"`+hexID+`"`) {
 		t.Errorf("trace id is not hex in the response: %s", rec.Body.String())
+	}
+}
+
+// The consumers of what a trace published are in traces of their own, found
+// from the trace's start to an hour past its end.
+func TestTrace_CarriesTheSpansThatLinkToIt(t *testing.T) {
+	const hexID = "4bf92f3577b34da6a3ce929d0e0e4736"
+	start := time.Date(2026, 10, 27, 12, 0, 0, 0, time.UTC)
+	store := &fakeStore{
+		trace: model.Trace{
+			TraceSummary: model.TraceSummary{Start: start, End: start.Add(time.Second)},
+			Spans:        []model.TraceSpan{{Operation: "orders publish"}},
+		},
+		linkedFrom: []model.LinkedSpan{{
+			TraceID: model.TraceID{7}, SpanID: model.SpanID{7}, Target: model.SpanID{1},
+			Service: "billing", Operation: "orders process",
+		}},
+	}
+
+	rec := get(t, newServer(t, store), "/api/v1/traces/"+hexID)
+	assertStatus(t, rec, http.StatusOK)
+
+	if want := (model.TimeRange{From: start, To: start.Add(time.Second + model.LinkedFromWindow)}); store.linkedWindow != want {
+		t.Errorf("searched %v..%v, want %v..%v", store.linkedWindow.From, store.linkedWindow.To, want.From, want.To)
+	}
+	var got model.Trace
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if len(got.LinkedFrom) != 1 || got.LinkedFrom[0].Operation != "orders process" {
+		t.Fatalf("linked_from = %+v, want the consumer", got.LinkedFrom)
+	}
+	if got.LinkedFrom[0].Target != (model.SpanID{1}) || got.LinkedFromUnavailable {
+		t.Errorf("linked = %+v, unavailable = %v", got.LinkedFrom[0], got.LinkedFromUnavailable)
+	}
+}
+
+// A failed search for consumers must not cost the reader the trace, and must
+// not read as "nothing links here" either.
+func TestTrace_AFailedLinkSearchStillServesTheTrace(t *testing.T) {
+	store := &fakeStore{
+		trace:         model.Trace{Spans: []model.TraceSpan{{Operation: "orders publish"}}},
+		linkedFromErr: errors.New("clickhouse: timeout"),
+	}
+
+	rec := get(t, newServer(t, store), "/api/v1/traces/4bf92f3577b34da6a3ce929d0e0e4736")
+	assertStatus(t, rec, http.StatusOK)
+
+	body := rec.Body.String()
+	if !contains(body, `"linked_from":[]`) || !contains(body, `"linked_from_unavailable":true`) {
+		t.Errorf("want an empty list marked unavailable: %s", body)
 	}
 }
 

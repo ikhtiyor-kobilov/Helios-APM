@@ -1020,6 +1020,17 @@ export const ru: Catalog = {
   'trace.section.peer': 'Узел на том конце',
   'trace.attr.find': 'Найти все трассировки с этим значением',
   'trace.section.attributes': 'Атрибуты',
+  'trace.section.links': 'Связи',
+  'trace.links.title': 'Связанные трассы',
+  'trace.links.hint': 'Очередь, задание или пакетная обработка делят один поток на несколько трасс; связи спанов соединяют их обратно.',
+  'trace.links.upstream': 'Продолжает',
+  'trace.links.downstream': 'Продолжена в',
+  'trace.links.via': 'через {service} › {operation}',
+  'trace.links.target': 'показать продолжаемый спан',
+  'trace.links.unavailable': 'Не удалось найти трассы, продолжающие эту. Сама трасса полная; попробуйте ещё раз чуть позже.',
+  'trace.links.window': 'Поиск идёт в течение часа после окончания трассы.',
+  'trace.linked': 'связан',
+  'trace.linked.hint': 'Этот спан продолжает спан из другой трассы',
 
   /* --- the small shared pieces: charts, the flamegraph, replay, the admin tabs --- */
   'chart.time': 'Время',

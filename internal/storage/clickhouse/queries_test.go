@@ -124,6 +124,11 @@ func TestBuilders_BindEveryPlaceholder(t *testing.T) {
 		assertBindable(t, sql, args)
 	})
 
+	t.Run("linked from", func(t *testing.T) {
+		sql, args := buildLinkedFromQuery("helios", model.TraceID{1}, window)
+		assertBindable(t, sql, args)
+	})
+
 	t.Run("red", func(t *testing.T) {
 		for _, f := range redCases {
 			sql, args := buildREDQuery("helios", f)
@@ -150,6 +155,59 @@ func TestBuilders_BindEveryPlaceholder(t *testing.T) {
 // The edge rollup is the only series an uninstrumented dependency has, and it
 // is keyed by both ends: reading it with one end unbound would sum every call
 // in the system into one line.
+func TestParseLinks_PairsTheTwoColumns(t *testing.T) {
+	const (
+		traceA = "4bf92f3577b34da6a3ce929d0e0e4736"
+		spanA  = "00f067aa0ba902b7"
+		traceB = "0af7651916cd43dd8448eb211c80319c"
+		spanB  = "b7ad6b7169203331"
+	)
+	got := parseLinks([]string{traceA, traceB}, []string{spanA, spanB})
+	if len(got) != 2 {
+		t.Fatalf("got %d links, want 2", len(got))
+	}
+	if got[0].TraceID.String() != traceA || got[0].SpanID.String() != spanA {
+		t.Errorf("first link = %s/%s", got[0].TraceID, got[0].SpanID)
+	}
+	if got[1].TraceID.String() != traceB || got[1].SpanID.String() != spanB {
+		t.Errorf("second link = %s/%s", got[1].TraceID, got[1].SpanID)
+	}
+}
+
+// A link to nowhere is worse than none: the page would offer a trace that
+// cannot be opened.
+func TestParseLinks_DropsWhatCannotBeFollowed(t *testing.T) {
+	const span = "00f067aa0ba902b7"
+	cases := map[string][2][]string{
+		"no links":         {nil, nil},
+		"columns disagree": {{"4bf92f3577b34da6a3ce929d0e0e4736"}, nil},
+		"zero trace id":    {{"00000000000000000000000000000000"}, {span}},
+		"not hex":          {{"not-a-trace-id-at-all-not-at-all"}, {span}},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			if got := parseLinks(c[0], c[1]); got != nil {
+				t.Errorf("parseLinks = %+v, want nil", got)
+			}
+		})
+	}
+}
+
+func TestBuildLinkedFromQuery_LooksOnlyOutsideTheTraceAndInsideTheWindow(t *testing.T) {
+	sql, args := buildLinkedFromQuery("helios", model.TraceID{1}, window)
+	for _, want := range []string{"has(link_trace_id, ?)", "trace_id != ?", "timestamp >= fromUnixTimestamp64Nano(?)", "LIMIT ?"} {
+		if !strings.Contains(sql, want) {
+			t.Errorf("query is missing %q:\n%s", want, sql)
+		}
+	}
+	if args[1] != window.From.UnixNano() || args[2] != window.To.UnixNano() {
+		t.Errorf("window bound as %v..%v, want nanoseconds", args[1], args[2])
+	}
+	if args[len(args)-1] != maxLinkedFrom {
+		t.Errorf("limit = %v, want %d", args[len(args)-1], maxLinkedFrom)
+	}
+}
+
 func TestBuildEdgeREDQuery_BindsBothEndsOfTheCall(t *testing.T) {
 	sql, args := buildEdgeREDQuery("helios", model.EdgeREDFilter{
 		Range: window, Client: "payment", Server: "postgres",

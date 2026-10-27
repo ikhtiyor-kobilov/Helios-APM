@@ -166,10 +166,31 @@ export interface TraceSpan {
   db_statement?: string
   peer_service?: string
   attributes?: Record<string, string> | null
+  /** Spans in other traces this one continues: the message a consumer
+   *  processed. Absent when it continues none. */
+  links?: SpanLink[] | null
+}
+
+export interface SpanLink {
+  trace_id: string
+  span_id: string
+}
+
+/** A span in another trace that links to one of this trace's spans. */
+export interface LinkedSpan extends SpanLink {
+  service: string
+  operation: string
+  start: string
+  target_span_id: string
 }
 
 export interface Trace extends TraceSummary {
   spans: TraceSpan[]
+  /** Spans elsewhere that link here, found near the trace's own time. Absent
+   *  from an older API. */
+  linked_from?: LinkedSpan[] | null
+  /** The search for linked_from failed: empty means "could not look". */
+  linked_from_unavailable?: boolean
 }
 
 export interface REDPoint extends RED {

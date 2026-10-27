@@ -1010,6 +1010,17 @@ export const uz: Catalog = {
   'trace.section.peer': 'Qarshi tomon',
   'trace.attr.find': 'Shu qiymatli barcha trace’larni topish',
   'trace.section.attributes': 'Atributlar',
+  'trace.section.links': 'Bog‘lanishlar',
+  'trace.links.title': 'Bog‘langan trace’lar',
+  'trace.links.hint': 'Navbat (queue), job yoki batch bitta oqimni bir nechta trace’ga bo‘ladi; span link’lar ularni qayta bog‘laydi.',
+  'trace.links.upstream': 'Davomi bo‘lgan trace',
+  'trace.links.downstream': 'Davom ettirgan trace',
+  'trace.links.via': '{service} › {operation} orqali',
+  'trace.links.target': 'davom ettirilgan span’ni ko‘rsatish',
+  'trace.links.unavailable': 'Bu trace’ni davom ettirgan trace’larni qidirib bo‘lmadi. Trace’ning o‘zi to‘liq; birozdan keyin qayta urinib ko‘ring.',
+  'trace.links.window': 'Trace tugaganidan keyin bir soat ichida qidirildi.',
+  'trace.linked': 'bog‘langan',
+  'trace.linked.hint': 'Bu span boshqa trace’dagi span’ning davomi',
 
   /* --- the small shared pieces: charts, the flamegraph, replay, the admin tabs --- */
   'chart.time': 'Vaqt',

@@ -254,6 +254,56 @@ func TestQueries_TraceIsNotFoundForAnUnknownID(t *testing.T) {
 	}
 }
 
+// A queue cuts a flow into two traces; the links join them again, from both
+// ends: the consumer's span names the producer's, and the producer's trace
+// finds the consumer that named it.
+func TestQueries_SpanLinksJoinAProducerToItsConsumer(t *testing.T) {
+	client := connect(t)
+	service := uniqueService(t)
+	cleanupRollups(t, client, service)
+
+	at := bucketStart()
+	producerTrace := uniqueTraceID(t)
+	consumerTrace := uniqueTraceID(t)
+
+	producer := serverSpanAt(service, at, producerTrace, 1, 20_000_000, model.StatusOK)
+	consumer := serverSpanAt(service, at.Add(2*time.Second), consumerTrace, 7, 50_000_000, model.StatusOK)
+	consumer.Kind = model.KindConsumer
+	consumer.Name = "orders process"
+	consumer.Links = []model.Link{{TraceID: producerTrace, SpanID: producer.SpanID}}
+	writeSpans(t, client, []model.Span{producer, consumer})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	queries := chstore.NewQueries(client)
+
+	got, err := queries.Trace(ctx, consumerTrace)
+	if err != nil {
+		t.Fatalf("Trace: %v", err)
+	}
+	if len(got.Spans) != 1 || len(got.Spans[0].Links) != 1 {
+		t.Fatalf("consumer spans = %+v, want one span with one link", got.Spans)
+	}
+	if link := got.Spans[0].Links[0]; link.TraceID != producerTrace || link.SpanID != producer.SpanID {
+		t.Errorf("link = %s/%s, want %s/%s", link.TraceID, link.SpanID, producerTrace, producer.SpanID)
+	}
+
+	window := model.TimeRange{From: at, To: at.Add(model.LinkedFromWindow)}
+	linked, err := queries.LinkedFrom(ctx, producerTrace, window)
+	if err != nil {
+		t.Fatalf("LinkedFrom: %v", err)
+	}
+	if len(linked) != 1 {
+		t.Fatalf("linked = %+v, want the consumer's span", linked)
+	}
+	if linked[0].TraceID != consumerTrace || linked[0].SpanID != consumer.SpanID || linked[0].Target != producer.SpanID {
+		t.Errorf("linked = %+v, want consumer %s/%s pointing at %s", linked[0], consumerTrace, consumer.SpanID, producer.SpanID)
+	}
+	if linked[0].Operation != "orders process" || linked[0].Service != service {
+		t.Errorf("linked span named %q on %q", linked[0].Operation, linked[0].Service)
+	}
+}
+
 func TestQueries_TracesFilterByServiceStatusAndDuration(t *testing.T) {
 	client := connect(t)
 	service := uniqueService(t)

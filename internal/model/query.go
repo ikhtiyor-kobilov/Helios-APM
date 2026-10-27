@@ -370,13 +370,43 @@ type TraceSpan struct {
 	PeerService    string `json:"peer_service,omitempty"`
 
 	Attributes map[string]string `json:"attributes,omitempty"`
+
+	// Links are the spans in other traces this one continues: the message a
+	// consumer span processed, the requests a batch span gathered. Without
+	// them a queue cuts every flow through it into two traces nobody can join.
+	Links []Link `json:"links,omitempty"`
+}
+
+// LinkedSpan is a span in another trace that names a span of this one as its
+// cause: the consumer that picked up what this trace published.
+type LinkedSpan struct {
+	TraceID   TraceID   `json:"trace_id"`
+	SpanID    SpanID    `json:"span_id"`
+	Service   string    `json:"service"`
+	Operation string    `json:"operation"`
+	Start     time.Time `json:"start"`
+	// Target is the span of this trace it links to.
+	Target SpanID `json:"target_span_id"`
 }
 
 // Trace is one trace with every span the store kept for it.
 type Trace struct {
 	TraceSummary
 	Spans []TraceSpan `json:"spans"`
+	// LinkedFrom is the other end of Links: spans elsewhere that link here.
+	// They are found by a scan near the trace's own time, so a consumer that
+	// ran long after the producer is not among them (LinkedFromWindow). The
+	// API fills it; the store's Trace leaves it nil.
+	LinkedFrom []LinkedSpan `json:"linked_from"`
+	// LinkedFromUnavailable says the search for LinkedFrom failed, so an
+	// empty list is "could not look", not "nothing links here".
+	LinkedFromUnavailable bool `json:"linked_from_unavailable,omitempty"`
 }
+
+// LinkedFromWindow is how long after a trace ends a span that links to it is
+// still looked for. A queue that holds a message longer than this has a
+// consumer the trace page does not show; its own trace still links back.
+const LinkedFromWindow = time.Hour
 
 // REDFilter selects one time series.
 type REDFilter struct {

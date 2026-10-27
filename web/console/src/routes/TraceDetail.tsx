@@ -12,6 +12,9 @@ import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner, Stat } from '
 import { TraceLogs } from '../trace/TraceLogs'
 import { TraceReplay } from '../trace/TraceReplay'
 import { phaseAt } from '../trace/replay'
+import { linkTarget, linkedTo, traceLinks } from '../trace/links'
+import type { TraceLinks as Links } from '../trace/links'
+import { TraceLinks } from '../trace/TraceLinks'
 import { formatClock, formatCount, formatDurationNs, formatPercent } from '../lib/format'
 import './trace.css'
 
@@ -51,6 +54,10 @@ export function TraceDetail() {
   const colors = useMemo(() => serviceColors(waterfall.services), [waterfall.services])
   const rows = useMemo(() => visibleRows(waterfall.rows, collapsed), [waterfall.rows, collapsed])
   const gaps = useMemo(() => completeness(waterfall.rows), [waterfall.rows])
+  const links = useMemo(
+    () => (trace.data ? traceLinks(trace.data) : { upstream: [], downstream: [], unavailable: false }),
+    [trace.data],
+  )
   // Rows are drawn a batch at a time: a ten-thousand-span trace is a page
   // that takes seconds to lay out, and the first few hundred rows are what is
   // read first. A selected span past the batch is always drawn.
@@ -212,6 +219,8 @@ export function TraceDetail() {
         />
       </div>
 
+      <TraceLinks links={links} onSelect={select} />
+
       <div className="trace-layout">
         <Panel
           title={t('trace.waterfall')}
@@ -268,7 +277,7 @@ export function TraceDetail() {
 
         <aside className="trace-detail">
           {selected ? (
-            <SpanDetail row={selected} search={search} durationNs={waterfall.durationNs} />
+            <SpanDetail row={selected} search={search} durationNs={waterfall.durationNs} links={links} />
           ) : (
             <div className="trace-detail-empty">
               <p className="trace-detail-title">{t('trace.noSpan.title')}</p>
@@ -370,6 +379,11 @@ function Row({
               {t('trace.detached')}
             </span>
           )}
+          {(span.links?.length ?? 0) > 0 && (
+            <span className="wf-flag wf-flag-link" title={t('trace.linked.hint')}>
+              {t('trace.linked')}
+            </span>
+          )}
         </button>
       </div>
 
@@ -412,14 +426,18 @@ function SpanDetail({
   row,
   search,
   durationNs,
+  links,
 }: {
   row: WaterfallRow
   search: string
   durationNs: number
+  links: Links
 }) {
   const t = useT()
   const { span } = row
   const attributes = Object.entries(span.attributes ?? {}).sort(([a], [b]) => a.localeCompare(b))
+  const continues = span.links ?? []
+  const continuedBy = linkedTo(span.span_id, links.downstream)
 
   return (
     <>
@@ -497,6 +515,29 @@ function SpanDetail({
       {span.peer_service && (
         <Section title={t('trace.section.peer')}>
           <Field label={t('common.service')} value={span.peer_service} />
+        </Section>
+      )}
+
+      {(continues.length > 0 || continuedBy.length > 0) && (
+        <Section title={t('trace.section.links')}>
+          {continues.map((link) => (
+            <div key={`${link.trace_id}/${link.span_id}`} className="trace-field">
+              <dt>{t('trace.links.upstream')}</dt>
+              <dd className="mono">
+                <Link to={linkTarget(link.trace_id, link.span_id)}>{link.trace_id.slice(0, 16)}…</Link>
+              </dd>
+            </div>
+          ))}
+          {continuedBy.map((linked) => (
+            <div key={`${linked.trace_id}/${linked.span_id}`} className="trace-field">
+              <dt>{t('trace.links.downstream')}</dt>
+              <dd>
+                <Link to={linkTarget(linked.trace_id, linked.span_id)}>
+                  {linked.service} › {linked.operation}
+                </Link>
+              </dd>
+            </div>
+          ))}
         </Section>
       )}
 

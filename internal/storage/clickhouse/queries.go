@@ -852,7 +852,9 @@ func buildTraceSpansQuery(db string, id model.TraceID, window model.TimeRange) (
 	toString(status_code), status_message,
 	http_method, http_route, http_status_code,
 	db_system, db_operation, db_statement,
-	peer_service, span_attrs
+	peer_service, span_attrs,
+	arrayMap(x -> lower(hex(x)), link_trace_id),
+	arrayMap(x -> lower(hex(x)), link_span_id)
 FROM %s.spans
 WHERE trace_id = ?
   AND timestamp >= fromUnixTimestamp64Nano(?)
@@ -902,8 +904,9 @@ func (q *Queries) Trace(ctx context.Context, id model.TraceID) (model.Trace, err
 	trace := model.Trace{TraceSummary: summary, Spans: make([]model.TraceSpan, 0, summary.SpanCount)}
 	for rows.Next() {
 		var (
-			s                model.TraceSpan
-			spanID, parentID []byte
+			s                    model.TraceSpan
+			spanID, parentID     []byte
+			linkTraces, linkSpans []string
 		)
 		err := rows.Scan(&spanID, &parentID,
 			&s.Service, &s.ServiceVersion, &s.Operation, &s.Kind,
@@ -911,15 +914,98 @@ func (q *Queries) Trace(ctx context.Context, id model.TraceID) (model.Trace, err
 			&s.Status, &s.StatusMessage,
 			&s.HTTPMethod, &s.HTTPRoute, &s.HTTPStatusCode,
 			&s.DBSystem, &s.DBOperation, &s.DBStatement,
-			&s.PeerService, &s.Attributes)
+			&s.PeerService, &s.Attributes,
+			&linkTraces, &linkSpans)
 		if err != nil {
 			return model.Trace{}, fmt.Errorf("scan trace span: %w", err)
 		}
 		copy(s.SpanID[:], spanID)
 		copy(s.ParentSpanID[:], parentID)
+		s.Links = parseLinks(linkTraces, linkSpans)
 		trace.Spans = append(trace.Spans, s)
 	}
 	return trace, rows.Err()
+}
+
+// parseLinks pairs the two parallel link columns back into links. The writer
+// keeps them the same length (flattenLinks); a pair that does not parse — a
+// zero id an SDK sent, a row from before the columns were filled — is dropped
+// rather than offered as a link to nowhere.
+func parseLinks(traceIDs, spanIDs []string) []model.Link {
+	if len(traceIDs) == 0 || len(traceIDs) != len(spanIDs) {
+		return nil
+	}
+	links := make([]model.Link, 0, len(traceIDs))
+	for i := range traceIDs {
+		traceID, err := model.ParseTraceID(traceIDs[i])
+		if err != nil || traceID.IsZero() {
+			continue
+		}
+		spanID, err := model.ParseSpanID(spanIDs[i])
+		if err != nil || spanID.IsZero() {
+			continue
+		}
+		links = append(links, model.Link{TraceID: traceID, SpanID: spanID})
+	}
+	if len(links) == 0 {
+		return nil
+	}
+	return links
+}
+
+// maxLinkedFrom bounds the other direction: a fan-out that put one trace on a
+// thousand consumers needs the first fifty to be understood, not all of them.
+const maxLinkedFrom = 50
+
+func buildLinkedFromQuery(db string, id model.TraceID, window model.TimeRange) (string, []any) {
+	sql := fmt.Sprintf(`SELECT
+	trace_id, span_id, service_name, span_name, timestamp,
+	link_span_id[indexOf(link_trace_id, ?)] AS target
+FROM %s.spans
+WHERE timestamp >= fromUnixTimestamp64Nano(?)
+  AND timestamp <= fromUnixTimestamp64Nano(?)
+  AND has(link_trace_id, ?)
+  AND trace_id != ?
+ORDER BY timestamp
+LIMIT ?`, db)
+
+	// Nanoseconds for the bounds, for the reason buildTraceSpansQuery gives.
+	traceID := fixedString(id.Bytes())
+	return sql, []any{
+		traceID,
+		window.From.UnixNano(),
+		window.To.UnixNano(),
+		traceID,
+		traceID,
+		maxLinkedFrom,
+	}
+}
+
+// LinkedFrom finds the spans in other traces that link to this one, among
+// those that started inside the window.
+func (q *Queries) LinkedFrom(ctx context.Context, id model.TraceID, window model.TimeRange) ([]model.LinkedSpan, error) {
+	sql, args := buildLinkedFromQuery(q.db(), id, window)
+	rows, err := q.client.Conn.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, fmt.Errorf("query spans linked to trace %s: %w", id, err)
+	}
+	defer rows.Close()
+
+	linked := make([]model.LinkedSpan, 0, 4)
+	for rows.Next() {
+		var (
+			l                       model.LinkedSpan
+			traceID, spanID, target []byte
+		)
+		if err := rows.Scan(&traceID, &spanID, &l.Service, &l.Operation, &l.Start, &target); err != nil {
+			return nil, fmt.Errorf("scan linked span: %w", err)
+		}
+		copy(l.TraceID[:], traceID)
+		copy(l.SpanID[:], spanID)
+		copy(l.Target[:], target)
+		linked = append(linked, l)
+	}
+	return linked, rows.Err()
 }
 
 // --- RED series -------------------------------------------------------------

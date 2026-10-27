@@ -236,7 +236,17 @@ func scopeTrace(trace model.Trace, allowed []string) (model.Trace, bool) {
 			services = append(services, name)
 		}
 	}
+	// A linking span names its service, and a service the caller may not see
+	// is not shown by way of the trace that caused it either.
+	linked := make([]model.LinkedSpan, 0, len(trace.LinkedFrom))
+	for _, span := range trace.LinkedFrom {
+		if _, ok := permitted[span.Service]; ok {
+			linked = append(linked, span)
+		}
+	}
+
 	trace.Spans = spans
+	trace.LinkedFrom = linked
 	trace.Services = services
 	trace.SpanCount = uint64(len(spans))
 
