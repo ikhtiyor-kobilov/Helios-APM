@@ -15,8 +15,8 @@ import { formatBudget, formatCount, formatDurationNs, formatPercent, formatRate 
 import { healthOf } from '../lib/health'
 import { useTierNodes } from '../map/useTierNodes'
 import { Instances } from '../analysis/Instances'
-import { tierRows } from './tiers'
-import type { TierRow } from './tiers'
+import { tierRows } from './tierRows'
+import type { TierRow } from './tierRows'
 import '../transactions/transactions.css'
 import './routes.css'
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Incident, ServiceSummary, SLO, TopologyEdge } from '../lib/api'
-import { tierRows } from './tiers'
+import { tierRows } from './tierRows'
 
 const red = { calls: 10, errors: 0, error_rate: 0, calls_per_sec: 1, latency: { p50_ns: 1, p95_ns: 2, p99_ns: 3, max_ns: 4 } }
 const service = (name: string) => ({ name, environments: [], versions: [], last_seen: '', ...red }) as ServiceSummary
