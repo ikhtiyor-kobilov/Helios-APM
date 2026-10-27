@@ -7,7 +7,7 @@ import { DataTable } from '../../ui/DataTable'
 import type { Column } from '../../ui/DataTable'
 import { EmptyState, ErrorState, Panel, Spinner, Stat, StatusDot } from '../../ui/primitives'
 import { formatBytes, formatCount, formatPercent, formatRelative } from '../../lib/format'
-import { WORKER_HEALTH, diskHealth, poolHealth, streamHealth, streamStale, workerState } from './system'
+import { WORKER_HEALTH, diskHealth, poolHealth, streamHealth, streamStale, workerState } from './systemHealth'
 import '../../transactions/transactions.css'
 import './admin.css'
 

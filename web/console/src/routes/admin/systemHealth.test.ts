@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ControlPlaneStats, PipelineStream, WorkerStatus } from '../../lib/api'
-import { diskHealth, poolHealth, streamHealth, workerState } from './system'
+import { diskHealth, poolHealth, streamHealth, workerState } from './systemHealth'
 
 const worker = (over: Partial<WorkerStatus>): WorkerStatus => ({
   name: 'alert-evaluator', leader: true, runs: 3, failures: 0, last_duration_ms: 10, ...over,
