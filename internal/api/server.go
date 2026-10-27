@@ -39,6 +39,7 @@ type Store interface {
 	Topology(ctx context.Context, f model.TopologyFilter) (model.Topology, error)
 	Traces(ctx context.Context, f model.TraceFilter) ([]model.TraceSummary, error)
 	Trace(ctx context.Context, id model.TraceID) (model.Trace, error)
+	LinkedFrom(ctx context.Context, id model.TraceID, window model.TimeRange) ([]model.LinkedSpan, error)
 	RED(ctx context.Context, f model.REDFilter) (model.REDSeries, error)
 	Transactions(ctx context.Context, f model.TransactionFilter) ([]model.BusinessTransaction, error)
 	TransactionDetail(ctx context.Context, f model.TransactionDetailFilter) (model.TransactionDetail, error)

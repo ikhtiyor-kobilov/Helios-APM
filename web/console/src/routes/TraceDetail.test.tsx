@@ -214,3 +214,52 @@ describe('a large or incomplete trace', () => {
     expect(screen.queryByRole('button', { name: /Show the next/ })).not.toBeInTheDocument()
   })
 })
+
+describe('a flow a queue cut in two', () => {
+  const PRODUCER = '0af7651916cd43dd8448eb211c80319c'
+  const CONSUMER = 'b7ad6b7169203331b7ad6b7169203331'
+
+  it('links to the trace this one continues and to the traces that continue it', async () => {
+    const linked = {
+      ...trace,
+      spans: spans.map((span, index) =>
+        index === 0 ? { ...span, links: [{ trace_id: PRODUCER, span_id: '00000000000000b1' }] } : span,
+      ),
+      linked_from: [
+        {
+          trace_id: CONSUMER,
+          span_id: '00000000000000c1',
+          service: 'billing',
+          operation: 'orders process',
+          start: '2026-09-02T10:00:02.000Z',
+          target_span_id: '0000000000000002',
+        },
+      ],
+    }
+    stubApi({ body: linked })
+    renderTrace()
+
+    const scope = (await screen.findByText('Connected traces')).closest('section')!
+    const upstream = within(scope).getByRole('link', { name: /^0af7651916cd43dd/ })
+    expect(upstream).toHaveAttribute('href', `/traces/${PRODUCER}?span=00000000000000b1`)
+    const downstream = within(scope).getByRole('link', { name: 'billing › orders process' })
+    expect(downstream).toHaveAttribute('href', `/traces/${CONSUMER}?span=00000000000000c1`)
+    // The span that carries the link says so on its row.
+    expect(screen.getByText('linked')).toBeInTheDocument()
+  })
+
+  it('says it could not look, rather than that nothing continues the trace', async () => {
+    stubApi({ body: { ...trace, linked_from: [], linked_from_unavailable: true } })
+    renderTrace()
+
+    expect(await screen.findByText(/Could not look for the traces that continue this one/)).toBeInTheDocument()
+  })
+
+  it('draws nothing about links on a trace that has none', async () => {
+    stubApi()
+    renderTrace()
+
+    await waitFor(() => expect(screen.getByText('POST /charge')).toBeInTheDocument())
+    expect(screen.queryByText('Connected traces')).not.toBeInTheDocument()
+  })
+})

@@ -689,6 +689,23 @@ func (s *Server) handleTrace(w http.ResponseWriter, r *http.Request) error {
 	if trace.Spans == nil {
 		trace.Spans = []model.TraceSpan{}
 	}
+
+	// The consumers of what this trace published are in traces of their own.
+	// Finding them is a scan, and one that fails must not cost the reader the
+	// trace they asked for: it is reported as unavailable instead, so the page
+	// can say "could not look" rather than "nothing links here".
+	window := model.TimeRange{From: trace.Start, To: trace.End.Add(model.LinkedFromWindow)}
+	linked, err := s.store.LinkedFrom(r.Context(), id, window)
+	if err != nil {
+		s.logger.Warn("linked spans unavailable", "trace_id", id.String(), "err", err)
+		trace.LinkedFromUnavailable = true
+		linked = nil
+	}
+	if linked == nil {
+		linked = []model.LinkedSpan{}
+	}
+	trace.LinkedFrom = linked
+
 	// A trace spans services by nature. A scoped caller may open one that
 	// touches a service they are allowed to see, and the spans belonging to
 	// the others are removed rather than the whole trace being refused —

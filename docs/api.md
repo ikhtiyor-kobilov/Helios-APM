@@ -953,6 +953,14 @@ curl 'localhost:8080/api/v1/traces?service=checkout&status=error&limit=10'
 One trace with every stored span: parents, children, attributes, events and
 links. A trace that has aged out of the TTL is a 404.
 
+A span's `links` are the spans in other traces it continues — the message a
+consumer processed. `linked_from` is the other direction: up to 50 spans in
+other traces, started between this trace's start and an hour after its end,
+that link to one of its spans (`target_span_id`). The search is a scan; when it
+fails the trace is still returned, with `linked_from` empty and
+`linked_from_unavailable: true`, so an empty list is never a guess. A scoped
+caller sees only linking spans of services in their scope.
+
 ### `GET /api/v1/metrics/red` — `telemetry:read`
 
 A rate/error/duration time series.

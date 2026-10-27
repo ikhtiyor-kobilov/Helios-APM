@@ -360,3 +360,47 @@
 .wf-more {
   margin: var(--sp-3);
 }
+
+/* --- traces on either side, joined by span links ---------------------------- */
+
+.trace-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--sp-4);
+}
+
+.trace-links-side ul {
+  display: grid;
+  gap: var(--sp-2);
+  margin: var(--sp-2) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trace-links-side li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) var(--sp-3);
+  font-size: var(--text-sm);
+}
+
+.trace-links-from {
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.trace-links-from:hover,
+.trace-links-from:focus-visible {
+  color: var(--fg);
+  text-decoration: underline;
+}
+
+.wf-flag-link {
+  background: var(--plasma-glow);
+  color: var(--plasma-300);
+}

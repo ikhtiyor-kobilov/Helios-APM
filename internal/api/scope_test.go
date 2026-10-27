@@ -151,6 +151,10 @@ func TestScope_TraceKeepsOnlyThePermittedSpans(t *testing.T) {
 			{SpanID: model.SpanID{3}, Service: "auth", Operation: "GET /verify", Status: "ok"},
 		},
 	}
+	h.testStore.linkedFrom = []model.LinkedSpan{
+		{TraceID: model.TraceID{7}, SpanID: model.SpanID{7}, Service: "checkout", Operation: "orders process"},
+		{TraceID: model.TraceID{8}, SpanID: model.SpanID{8}, Service: "payment", Operation: "refunds process"},
+	}
 
 	rec := request(t, h.handler, http.MethodGet,
 		"/api/v1/traces/01000000000000000000000000000000", "", withSession(token, csrf))
@@ -164,6 +168,9 @@ func TestScope_TraceKeepsOnlyThePermittedSpans(t *testing.T) {
 	}
 	if len(got.Spans) != 1 || got.Spans[0].Service != "checkout" {
 		t.Fatalf("spans = %+v; only the permitted service's spans may be returned", got.Spans)
+	}
+	if len(got.LinkedFrom) != 1 || got.LinkedFrom[0].Service != "checkout" {
+		t.Errorf("linked from = %+v; a consumer on a service outside the scope must not be shown", got.LinkedFrom)
 	}
 	// The summary must describe the response, not the trace the caller was not
 	// shown.

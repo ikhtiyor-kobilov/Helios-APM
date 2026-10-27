@@ -77,8 +77,8 @@ type Event struct {
 
 // Link points at a span in another trace.
 type Link struct {
-	TraceID TraceID
-	SpanID  SpanID
+	TraceID TraceID `json:"trace_id"`
+	SpanID  SpanID  `json:"span_id"`
 }
 
 // Span is one unit of work, flattened from OTLP.

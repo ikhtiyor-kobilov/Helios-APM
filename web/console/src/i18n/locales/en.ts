@@ -1018,6 +1018,17 @@ export const en: Catalog = {
   'trace.section.peer': 'Peer',
   'trace.attr.find': 'Find every trace with this value',
   'trace.section.attributes': 'Attributes',
+  'trace.section.links': 'Links',
+  'trace.links.title': 'Connected traces',
+  'trace.links.hint': 'A queue, a job or a batch splits one flow into several traces; span links join them again.',
+  'trace.links.upstream': 'Continues',
+  'trace.links.downstream': 'Continued by',
+  'trace.links.via': 'via {service} › {operation}',
+  'trace.links.target': 'show the span it continues',
+  'trace.links.unavailable': 'Could not look for the traces that continue this one. The trace itself is complete; try again in a moment.',
+  'trace.links.window': 'Looked for up to an hour after this trace ended.',
+  'trace.linked': 'linked',
+  'trace.linked.hint': 'This span continues a span in another trace',
 
   /* --- the small shared pieces: charts, the flamegraph, replay, the admin tabs --- */
   'chart.time': 'Time',
