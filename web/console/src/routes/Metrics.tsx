@@ -9,6 +9,7 @@ import { useAppWindowResolver, useQueryState } from '../state/query'
 import { TimeSeriesChart } from '../charts/TimeSeriesChart'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { SelectField } from '../ui/Field'
+import { MetricTree } from '../metrics/MetricTree'
 import './metrics.css'
 
 /*
@@ -176,21 +177,12 @@ export function Metrics() {
               hint={t('metrics.empty.hint')}
             />
           ) : (
-            <ul className="metric-names">
-              {metricNames.map((entry) => (
-                <li key={entry}>
-                  <button
-                    type="button"
-                    className={entry === name ? 'metric-name metric-name-active' : 'metric-name'}
-                    onClick={() => {
-                      setParam({ name: entry, group_by: '' })
-                    }}
-                  >
-                    {entry}
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <MetricTree
+              names={metricNames}
+              selected={name}
+              searching={search !== ''}
+              onPick={(entry) => setParam({ name: entry, group_by: '' })}
+            />
           )}
         </Panel>
 

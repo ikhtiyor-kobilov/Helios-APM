@@ -23,12 +23,55 @@
   margin-bottom: var(--sp-3);
 }
 
-.metric-names {
+/* The metric browser: names folded at their dots (metrics/tree.ts). */
+.metric-tree,
+.metric-tree ul {
   list-style: none;
   margin: 0;
   padding: 0;
+}
+
+.metric-tree {
   max-height: 60vh;
   overflow-y: auto;
+}
+
+.metric-folder {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  width: 100%;
+  padding: 5px var(--sp-2);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--fg);
+  cursor: pointer;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12px;
+  text-align: left;
+}
+
+.metric-folder:hover {
+  background: var(--bg-hover);
+}
+
+.metric-folder-caret {
+  flex: none;
+  width: 10px;
+  color: var(--fg-faint);
+}
+
+.metric-folder-label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.metric-folder-count {
+  flex: none;
+  color: var(--fg-faint);
+  font-variant-numeric: tabular-nums;
 }
 
 .metric-name {
