@@ -67,6 +67,30 @@ func TestLogPredicates_EmptyScopeMatchesNothing(t *testing.T) {
 	}
 }
 
+func TestLogPredicates_TypedSearchNarrowsByEveryPart(t *testing.T) {
+	f := model.LogFilter{
+		Range:             testRange(),
+		Terms:             []string{"connection refused", "db"},
+		Excludes:          []string{"healthcheck"},
+		ExcludeAttributes: map[string]string{"region": "eu"},
+	}
+	sql, args := buildLogsQuery("helios", f)
+	assertBindable(t, sql, args)
+
+	where := logPredicates(f).where()
+	if got := strings.Count(where, "positionCaseInsensitive(body, ?) > 0"); got != 2 {
+		t.Errorf("%d body terms, want 2:\n%s", got, where)
+	}
+	if !strings.Contains(where, "positionCaseInsensitive(body, ?) = 0") || !strings.Contains(where, "log_attrs[?] != ?") {
+		t.Errorf("exclusions missing:\n%s", where)
+	}
+	for _, want := range []any{"connection refused", "db", "healthcheck", "region", "eu"} {
+		if !containsArg(logPredicates(f).args, want) {
+			t.Errorf("args do not carry %v", want)
+		}
+	}
+}
+
 func TestLogPredicates_AttributeOrderIsStable(t *testing.T) {
 	f := model.LogFilter{Range: testRange(), Attributes: map[string]string{
 		"zone": "a", "pod": "b", "container": "c",

@@ -109,7 +109,9 @@ export function Logs() {
     () => ({
       ...(service ? { service } : {}),
       ...(level ? { level } : {}),
-      ...(search ? { q: search } : {}),
+      // The box is a search language (service:, level:, @attr:, -word); the
+      // API parses it, so the stream, the histogram and live tail agree.
+      ...(search ? { query: search } : {}),
       ...(pattern ? { pattern } : {}),
       ...(traceId ? { trace_id: traceId } : {}),
       ...(attr ? { attr } : {}),
@@ -283,7 +285,11 @@ export function Logs() {
               value={draft}
               placeholder={t('logs.contains.placeholder')}
               onChange={(e) => setDraft(e.target.value)}
+              aria-describedby={`${searchID}-syntax`}
             />
+            <span id={`${searchID}-syntax`} className="log-syntax">
+              {t('logs.syntax')}
+            </span>
           </form>
 
           <label className="log-field log-live">

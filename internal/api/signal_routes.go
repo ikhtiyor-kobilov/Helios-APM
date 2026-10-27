@@ -312,7 +312,77 @@ func logFilter(r *http.Request, now time.Time, allowed []string) (model.LogFilte
 	}
 
 	filter.Attributes = attributePairs(q, "attr")
+
+	if raw := q.Get("query"); raw != "" {
+		if err := mergeLogSearch(r, &filter, raw); err != nil {
+			return model.LogFilter{}, err
+		}
+	}
 	return filter, nil
+}
+
+// mergeLogSearch folds a typed search (model.LogSearch) into the filter the
+// separate parameters built. A field given both ways must agree: a request
+// for service a's lines that also says service:b has no answer, and picking
+// one of them would answer a question nobody asked.
+func mergeLogSearch(r *http.Request, filter *model.LogFilter, raw string) error {
+	search, err := model.ParseLogSearch(raw)
+	if err != nil {
+		return badRequest("query: %s", err)
+	}
+
+	merge := func(dst *string, value, name string) error {
+		if value == "" {
+			return nil
+		}
+		if *dst != "" && *dst != value {
+			return badRequest("query: %s:%s disagrees with %s=%s", name, value, name, *dst)
+		}
+		*dst = value
+		return nil
+	}
+	if err := merge(&filter.Service, search.Service, "service"); err != nil {
+		return err
+	}
+	if search.Service != "" {
+		if err := requireServiceInScope(r, search.Service); err != nil {
+			return err
+		}
+	}
+	if err := merge(&filter.Environment, search.Environment, "env"); err != nil {
+		return err
+	}
+	if search.MinSeverity != model.SeverityUnspecified {
+		if filter.MinSeverity != model.SeverityUnspecified && filter.MinSeverity != search.MinSeverity {
+			return badRequest("query: level disagrees with the level parameter")
+		}
+		filter.MinSeverity = search.MinSeverity
+	}
+	if !search.TraceID.IsZero() {
+		if !filter.TraceID.IsZero() && filter.TraceID != search.TraceID {
+			return badRequest("query: trace disagrees with trace_id")
+		}
+		filter.TraceID = search.TraceID
+	}
+	if !search.SpanID.IsZero() {
+		if !filter.SpanID.IsZero() && filter.SpanID != search.SpanID {
+			return badRequest("query: span disagrees with span_id")
+		}
+		filter.SpanID = search.SpanID
+	}
+	for key, value := range search.Attributes {
+		if existing, ok := filter.Attributes[key]; ok && existing != value {
+			return badRequest("query: @%s:%s disagrees with attr=%s=%s", key, value, key, existing)
+		}
+		if filter.Attributes == nil {
+			filter.Attributes = map[string]string{}
+		}
+		filter.Attributes[key] = value
+	}
+	filter.ExcludeAttributes = search.ExcludeAttributes
+	filter.Terms = search.Terms
+	filter.Excludes = search.Excludes
+	return nil
 }
 
 // attributePairs reads repeated key=value parameters, which is how a filter on

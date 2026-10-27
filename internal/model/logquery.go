@@ -29,6 +29,12 @@ type LogFilter struct {
 	PatternHash uint64
 	// Attributes are exact matches on log attributes.
 	Attributes map[string]string
+	// ExcludeAttributes drops lines carrying any of these values.
+	ExcludeAttributes map[string]string
+	// Terms must all be in the body and Excludes none of it, case-insensitive:
+	// the words and phrases of a typed search (LogSearch).
+	Terms    []string
+	Excludes []string
 
 	Limit int
 	// Before pages backwards through the stream: only lines strictly older

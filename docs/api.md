@@ -1621,6 +1621,7 @@ The stream, newest first.
 | `service` | One service. Out of scope is a 404. |
 | `level` | `trace`, `debug`, `info`, `warn`, `error` or `fatal`, meaning *this band and above*. An emitter that sends warn3 still matches `warn`. |
 | `q` | A case-insensitive substring of the message. A token bloom filter prunes granules first, so this is a scan of what survives rather than of the window. |
+| `query` | A typed search, as the console's search box sends it: `service:checkout level:error @http.status:500 "connection refused" -healthcheck`. Words and quoted phrases must all be in the message (case-insensitive) and `-word` / `-"phrase"` must not; `service:`, `env:`, `level:`, `trace:`, `span:` are the parameters above and `@key:value` / `-@key:value` an exact attribute match or exclusion. A word whose colon names no field (`error:timeout`) is text. Every part narrows (no OR), at most 24 parts. A field given both here and as a parameter must agree, or it is a 400; so is an unclosed quote or an unknown level. |
 | `trace_id`, `span_id` | The correlation: the lines emitted inside one trace, or one span. |
 | `pattern` | A pattern hash, as a decimal string. This is what the pattern list drills into. |
 | `attr` | Repeatable `key=value`, matched exactly against the log attributes. |
