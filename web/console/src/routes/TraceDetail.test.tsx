@@ -194,7 +194,7 @@ describe('the trace waterfall', () => {
 })
 
 describe('a large or incomplete trace', () => {
-  it('draws the first batch of rows, says how many are left, and says what is missing', async () => {
+  it('draws only the rows on screen, keeps the rest as space, and says what is missing', async () => {
     const many = Array.from({ length: 350 }, (_, i) => ({
       ...spans[2],
       span_id: `1${String(i).padStart(15, '0')}`,
@@ -205,13 +205,37 @@ describe('a large or incomplete trace', () => {
     stubApi({ body: { ...trace, spans: [spans[0], ...many], span_count: 351 } })
     renderTrace()
 
-    const more = await screen.findByRole('button', { name: /Show the next 51 spans \(51 not drawn\)/ })
-    expect(within(screen.getByRole('list', { name: /^Spans/ })).getAllByRole('listitem')).toHaveLength(300)
+    await screen.findByText('SELECT 1')
+    const list = screen.getByRole('list', { name: /^Spans/ })
+    const drawn = within(list).getAllByRole('listitem').length
+    // The screen's worth and a margin, not all 351; the rest is padding of
+    // the rows' height, so the page is as long as the whole trace.
+    expect(drawn).toBeGreaterThan(0)
+    expect(drawn).toBeLessThan(351)
+    const padding = parseInt(list.style.paddingTop || '0', 10) + parseInt(list.style.paddingBottom || '0', 10)
+    expect(padding).toBe((351 - drawn) * 26)
     expect(screen.getByRole('note')).toHaveTextContent('1 span arrived without its parent')
+  })
 
-    await userEvent.click(more)
-    expect(within(screen.getByRole('list', { name: /^Spans/ })).getAllByRole('listitem')).toHaveLength(351)
-    expect(screen.queryByRole('button', { name: /Show the next/ })).not.toBeInTheDocument()
+  it('draws a span chosen by link even when it is far down a long trace', async () => {
+    const many = Array.from({ length: 400 }, (_, i) => ({
+      ...spans[2],
+      span_id: `2${String(i).padStart(15, '0')}`,
+      parent_span_id: spans[0].span_id,
+      operation: `SELECT ${i}`,
+    }))
+    stubApi({ body: { ...trace, spans: [spans[0], ...many], span_count: 401 } })
+    const scrolled: number[] = []
+    window.scrollTo = ((options: ScrollToOptions) => scrolled.push(options.top ?? 0)) as typeof window.scrollTo
+    render(
+      <MemoryRouter initialEntries={[`/traces/${TRACE_ID}?span=${many[390]!.span_id}`]}>
+        <App />
+      </MemoryRouter>,
+    )
+
+    // The page is moved to the row rather than the row drawn out of place.
+    await waitFor(() => expect(scrolled.length).toBeGreaterThan(0))
+    expect(scrolled.at(-1)).toBeGreaterThan(390 * 26 - 1000)
   })
 })
 
