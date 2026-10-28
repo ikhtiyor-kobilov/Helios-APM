@@ -146,40 +146,33 @@ func contains(haystack, needle string) bool {
 		}()
 }
 
-func TestLoad_ConsoleListensOnItsOwnPortByDefault(t *testing.T) {
-	cfg, err := Load(func(string) (string, bool) { return "", false })
+// The console moved to an image of its own. A deployment that still sets the
+// old listener must hear that it does nothing, rather than wonder why the
+// port it names never opens.
+func TestLoad_NamesTheRetiredConsoleListener(t *testing.T) {
+	cfg, err := Load(lookupFrom(map[string]string{"HELIOS_CONSOLE_ADDR": ":8081"}))
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-
-	if !cfg.Console.Enabled() {
-		t.Fatal("the console is disabled by default")
-	}
-	if cfg.Console.Addr == cfg.API.Addr {
-		t.Errorf("console and API share the address %q", cfg.Console.Addr)
+	if len(cfg.Retired) != 1 || !strings.Contains(cfg.Retired[0], "HELIOS_CONSOLE_ADDR") {
+		t.Errorf("Retired = %q, want the one entry naming HELIOS_CONSOLE_ADDR", cfg.Retired)
 	}
 }
 
-func TestLoad_ConsoleCanBeDisabled(t *testing.T) {
-	cfg, err := Load(lookupFrom(map[string]string{"HELIOS_CONSOLE_ADDR": ""}))
-	if err != nil {
-		t.Fatalf("Load: %v", err)
-	}
-	if cfg.Console.Enabled() {
-		t.Error("an empty HELIOS_CONSOLE_ADDR still enabled the console")
-	}
-}
-
-func TestLoad_RejectsConsoleAndAPIOnOneAddress(t *testing.T) {
-	_, err := Load(lookupFrom(map[string]string{
-		"HELIOS_API_ADDR":     ":8080",
-		"HELIOS_CONSOLE_ADDR": ":8080",
-	}))
-	if err == nil {
-		t.Fatal("Load accepted the same address for the API and the console")
-	}
-	if !strings.Contains(err.Error(), "HELIOS_CONSOLE_ADDR") {
-		t.Errorf("error does not name the offending setting: %v", err)
+func TestLoad_RetiredIsEmptyWhenNothingRetiredIsSet(t *testing.T) {
+	for name, env := range map[string]map[string]string{
+		"unset": {},
+		// An empty value is how compose files written for the old layout
+		// disabled the listener; it asks for nothing, so there is nothing to say.
+		"empty": {"HELIOS_CONSOLE_ADDR": ""},
+	} {
+		cfg, err := Load(lookupFrom(env))
+		if err != nil {
+			t.Fatalf("%s: Load: %v", name, err)
+		}
+		if len(cfg.Retired) != 0 {
+			t.Errorf("%s: Retired = %q, want none", name, cfg.Retired)
+		}
 	}
 }
 
@@ -206,7 +199,6 @@ func TestLoad_ProfilingAddressIsTakenFromTheEnvironment(t *testing.T) {
 func TestLoad_RejectsProfilingOnAPublicListener(t *testing.T) {
 	for _, env := range []map[string]string{
 		{"HELIOS_PPROF_ADDR": ":8080"},
-		{"HELIOS_PPROF_ADDR": ":8081"},
 		{"HELIOS_PPROF_ADDR": ":4318"},
 	} {
 		if _, err := Load(lookupFrom(env)); err == nil {

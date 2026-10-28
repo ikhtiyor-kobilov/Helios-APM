@@ -1,0 +1,75 @@
+# The console's server block. ${HELIOS_*} and ${NGINX_LOCAL_RESOLVERS} are
+# substituted by the image's entrypoint at start; every other $name is nginx's.
+
+# Re-resolved while running (`resolve`), not once at start: a recreated API
+# container comes back on a new address, and a proxy that kept the old one
+# would answer 503 until it was restarted too. It also lets the console start
+# before the API exists.
+resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
+
+upstream helios_api {
+    zone helios_api 64k;
+    server ${HELIOS_API_UPSTREAM} resolve;
+    keepalive 16;
+}
+
+# Kept when an outer proxy (the TLS gateway) already said what the browser
+# used; otherwise this hop's own scheme.
+map $http_x_forwarded_proto $helios_forwarded_proto {
+    default $http_x_forwarded_proto;
+    ""      $scheme;
+}
+
+server {
+    listen ${HELIOS_CONSOLE_PORT};
+
+    root /usr/share/nginx/html;
+    # Redirects stay relative: the address this container sees is not the
+    # one the browser used.
+    absolute_redirect off;
+
+    # The container's own liveness. It does not reach the API on purpose: an
+    # API outage should leave the console serving its error, not get the
+    # console restarted along with it.
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    location = /api {
+        include /etc/nginx/snippets/api-proxy.conf;
+    }
+
+    location ^~ /api/ {
+        include /etc/nginx/snippets/api-proxy.conf;
+    }
+
+    location @api_unavailable {
+        default_type application/json;
+        add_header Cache-Control "no-store" always;
+        return 503 '{"error":{"code":"api_unavailable","message":"the HELIOS API cannot be reached; it may be restarting"}}';
+    }
+
+    # Content-hashed bundles: a new build changes the name, so these are the
+    # only files that can be cached forever. A name that is not here is a
+    # stale document asking for a build that is gone; answering it with the
+    # document would hand HTML to a <script> and produce a MIME error instead
+    # of a 404 anyone can read.
+    location ^~ /assets/ {
+        include /etc/nginx/snippets/static-only.conf;
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        try_files $uri =404;
+    }
+
+    # Every route of the app is the same document, and that document names
+    # the hashed bundles, so it is revalidated on every load and is never
+    # held past a deploy.
+    location / {
+        include /etc/nginx/snippets/static-only.conf;
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+        try_files $uri /index.html;
+    }
+}

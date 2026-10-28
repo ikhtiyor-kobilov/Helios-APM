@@ -36,6 +36,15 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end -}}
 
 {{/*
+The console image. Its tag follows the Go image's unless set: the two are
+built from one commit, and a console newer than its API calls endpoints that
+are not there yet.
+*/}}
+{{- define "helios.consoleImage" -}}
+{{ .Values.console.image.repository }}:{{ .Values.console.image.tag | default .Values.image.tag | default .Chart.AppVersion }}
+{{- end -}}
+
+{{/*
 The environment every HELIOS process shares.
 
 It is one template rather than one block per Deployment because the API and the

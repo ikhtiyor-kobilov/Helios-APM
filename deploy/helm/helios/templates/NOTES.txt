@@ -1,6 +1,6 @@
 HELIOS {{ .Chart.AppVersion }} is installed as {{ .Release.Name }}.
 
-The console (the app, with the API under /api/):
+The console (the app, proxying the API under /api/):
 {{- if .Values.ingress.enabled }}
 {{- range .Values.ingress.hosts }}
   open http{{ if $.Values.ingress.tls }}s{{ end }}://{{ . }}/
@@ -8,8 +8,15 @@ The console (the app, with the API under /api/):
   the Ingress {{ include "helios.fullname" . }}, at whatever address its controller gives it
 {{- end }}
 {{- else }}
-  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "helios.fullname" . }}-api {{ .Values.api.service.consolePort }}
-  open http://127.0.0.1:{{ .Values.api.service.consolePort }}/
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "helios.fullname" . }}-console {{ .Values.console.service.port }}
+  open http://127.0.0.1:{{ .Values.console.service.port }}/
+{{- end }}
+{{- if not .Values.api.trustedProxies }}
+
+api.trustedProxies is empty. Every browser request reaches the API from a
+console pod, so the login limiter counts all users as one client: one person
+mistyping a password locks everyone out for a minute. Set it to the cluster's
+pod CIDR, e.g. --set 'api.trustedProxies={10.244.0.0/16}'.
 {{- end }}
 
 The REST API alone, for scripts and API keys, is port {{ .Values.api.service.port }} of svc/{{ include "helios.fullname" . }}-api.

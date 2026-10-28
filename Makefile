@@ -20,12 +20,10 @@ ENV_FILE     ?= .env
 
 COMPOSE      := docker compose --env-file $(ENV_FILE) -f docker-compose.yml
 
-# The console: built by npm in web/console, then copied into the directory
-# cmd/helios embeds. Two paths rather than one because the embed directory is
-# generated and the source tree is not.
+# The console: a bundle built by npm in web/console and shipped in an image
+# of its own (web/console/Dockerfile), nginx in front of the API.
 NPM          := npm --prefix web/console
 CONSOLE_SRC  := web/console
-CONSOLE_OUT  := cmd/helios/webdist
 
 # The landing page: a separate bundle with its own dependencies, built for a
 # static host rather than embedded. It shares the design tokens with the
@@ -66,7 +64,6 @@ LOCAL_ENV := \
 	HELIOS_POSTGRES_PASSWORD=$(POSTGRES_PASSWORD) \
 	HELIOS_POSTGRES_SSLMODE=$(POSTGRES_SSLMODE) \
 	HELIOS_API_ADDR=:$(HELIOS_API_HOST_PORT) \
-	HELIOS_CONSOLE_ADDR=:$(HELIOS_CONSOLE_HOST_PORT) \
 	HELIOS_API_CORS_ORIGINS='$(HELIOS_API_CORS_ORIGINS)' \
 	HELIOS_OTLP_GRPC_ADDR=:$(HELIOS_OTLP_GRPC_HOST_PORT) \
 	HELIOS_OTLP_HTTP_ADDR=:$(HELIOS_OTLP_HTTP_HOST_PORT) \
@@ -87,7 +84,7 @@ config: ## Print the fully interpolated compose configuration
 	$(COMPOSE) config
 
 .PHONY: image
-image: ## Build the HELIOS image every service runs
+image: ## Build both images: the Go binaries' and the console's
 	$(COMPOSE) build
 
 .PHONY: up
@@ -204,7 +201,8 @@ helm-lint: ## Lint and render the Kubernetes chart (needs helm on PATH)
 	helm template helios deploy/helm/helios \
 		--set ingress.enabled=true,ingress.otlp.enabled=true,ingress.hosts[0]=helios.example.com \
 		--set networkPolicy.enabled=true,networkPolicy.egress.restrict=true \
-		--set api.autoscaling.enabled=true,collector.persistence.enabled=true >/dev/null
+		--set api.autoscaling.enabled=true,collector.persistence.enabled=true \
+		--set 'api.trustedProxies={10.244.0.0/16}' >/dev/null
 	@echo "chart ok"
 
 .PHONY: traffic
@@ -230,11 +228,18 @@ console-deps: ## Install the console's node dependencies from its lock file
 	$(NPM) ci --no-audit --no-fund
 
 .PHONY: console
-console: ## Build the console into the directory the helios binary embeds
+console: ## Build the console bundle into web/console/dist
 	$(NPM) run build
-	@find $(CONSOLE_OUT) -mindepth 1 ! -name .gitkeep -delete
-	@cp -R $(CONSOLE_SRC)/dist/. $(CONSOLE_OUT)/
-	@echo "console embedded into $(CONSOLE_OUT); rebuild the binary to pick it up"
+
+.PHONY: console-image
+console-image: ## Build the console image alone; the API keeps running as it is
+	$(COMPOSE) build console
+
+# The image, not the bundle: headers, the SPA fallback and the /api/ proxy are
+# nginx's, so they are tested against the nginx that ships.
+.PHONY: console-image-test
+console-image-test: console-image ## Drive the console image against a stub API (needs docker)
+	CONSOLE_IMAGE=$(HELIOS_CONSOLE_IMAGE_NAME):$(HELIOS_IMAGE_TAG) sh scripts/console-image.test.sh
 
 .PHONY: console-dev
 console-dev: ## Run the console dev server, proxying /api to a local `helios serve`
@@ -281,7 +286,7 @@ landing-check: ## Typecheck and test the landing page
 ## ------------------------------------------------------------------ go -----
 
 .PHONY: build
-build: ## Build all binaries into bin/ (run `make console` first to embed the UI)
+build: ## Build all binaries into bin/
 	@mkdir -p bin
 	go build -ldflags "$(LDFLAGS)" -o bin/helios ./cmd/helios
 	go build -ldflags "$(LDFLAGS)" -o bin/helios-collector ./cmd/helios-collector
@@ -396,4 +401,3 @@ schema: ## Print the current ClickHouse and PostgreSQL objects
 .PHONY: clean
 clean: ## Remove build output
 	rm -rf bin dist coverage.out $(CONSOLE_SRC)/dist $(LANDING_SRC)/dist
-	@find $(CONSOLE_OUT) -mindepth 1 ! -name .gitkeep -delete

@@ -1,4 +1,5 @@
-# HELIOS — the full stack: storage, schema migration, OTLP collector and API.
+# HELIOS — the full stack: storage, schema migration, OTLP collector, API and
+# console.
 #
 #   docker compose up -d
 #
@@ -53,15 +54,15 @@ x-helios-env: &helios-env
 x-helios-labels: &helios-labels
   io.helios.role: self
 
-# Build definition for the one image every HELIOS binary ships in. It is
+# Build definition for the one image every HELIOS Go binary ships in. It is
 # declared on a single service on purpose: repeating it would make compose run
-# one build per service for an image that is byte-identical each time.
+# one build per service for an image that is byte-identical each time. The
+# console has its own image and its own build, on the console service.
 x-helios-build: &helios-build
   context: .
   dockerfile: Dockerfile
   args:
     HELIOS_GO_IMAGE: "${HELIOS_GO_IMAGE}"
-    HELIOS_NODE_IMAGE: "${HELIOS_NODE_IMAGE}"
     HELIOS_RUNTIME_IMAGE: "${HELIOS_RUNTIME_IMAGE}"
     HELIOS_VERSION: "${HELIOS_VERSION}"
     HELIOS_RUN_USER: "${HELIOS_RUN_USER}"
@@ -285,10 +286,10 @@ services:
 
   # --- read path -------------------------------------------------------------
 
-  # One process, two listeners: the REST API on its own port, and the console —
-  # the SPA plus the same API mounted under /api/ — on another. The console is
-  # same-origin with the API it calls, so it works at any address the operator
-  # publishes it on without a CORS entry per address.
+  # The REST API. Browsers do not call it here: the console service proxies
+  # /api/ to it, so the app is same-origin with its API at any address the
+  # console is published on. This port is the integration surface — scrapes,
+  # scripts, a curl during an incident.
   api:
     image: ${HELIOS_IMAGE_NAME}:${HELIOS_IMAGE_TAG}
     container_name: ${HELIOS_API_CONTAINER_NAME}
@@ -299,9 +300,12 @@ services:
     environment:
       <<: *helios-env
       HELIOS_API_ADDR: ":${HELIOS_API_PORT}"
-      HELIOS_CONSOLE_ADDR: ":${HELIOS_CONSOLE_PORT}"
       HELIOS_API_CORS_ORIGINS: "${HELIOS_API_CORS_ORIGINS}"
-      HELIOS_API_TRUSTED_PROXIES: "${HELIOS_API_TRUSTED_PROXIES:-}"
+      # The console network first, always: every browser request arrives from
+      # the console's nginx, and without trusting it the login limiter would
+      # count every user as one client. Only the console and the API are on
+      # that network, so nothing else can claim a forwarded address.
+      HELIOS_API_TRUSTED_PROXIES: "${HELIOS_CONSOLE_NETWORK_SUBNET}${HELIOS_API_TRUSTED_PROXIES:+,${HELIOS_API_TRUSTED_PROXIES}}"
       HELIOS_REPORT_CHANNELS: "${HELIOS_REPORT_CHANNELS:-}"
       HELIOS_REPORT_SCHEDULE: "${HELIOS_REPORT_SCHEDULE:-mon 09:00}"
       HELIOS_REPORT_TIMEZONE: "${HELIOS_REPORT_TIMEZONE:-UTC}"
@@ -326,7 +330,7 @@ services:
       HELIOS_INGEST_REQUIRE_KEY: "${HELIOS_INGEST_REQUIRE_KEY}"
     ports:
       - "${HELIOS_BIND_IP}:${HELIOS_API_HOST_PORT}:${HELIOS_API_PORT}"
-      - "${HELIOS_BIND_IP}:${HELIOS_CONSOLE_HOST_PORT}:${HELIOS_CONSOLE_PORT}"
+    networks: [default, console]
     depends_on:
       clickhouse:
         condition: service_healthy
@@ -347,6 +351,63 @@ services:
       timeout: ${HELIOS_API_HEALTHCHECK_TIMEOUT}
       retries: ${HELIOS_API_HEALTHCHECK_RETRIES}
       start_period: ${HELIOS_API_HEALTHCHECK_START_PERIOD}
+
+  # The web console: the built app behind nginx, which proxies /api/ to the
+  # API (web/console/Dockerfile). Its own image and lifecycle, so a front-end
+  # release is `docker compose up -d --build console` and leaves the API, its
+  # sessions and its background loops alone.
+  #
+  # No depends_on: it starts and serves without the API, answering /api/ with
+  # a 503 the app shows, and finds the API by name once it is up.
+  console:
+    image: ${HELIOS_CONSOLE_IMAGE_NAME}:${HELIOS_IMAGE_TAG}
+    build:
+      context: web/console
+      args:
+        HELIOS_NODE_IMAGE: "${HELIOS_NODE_IMAGE}"
+        HELIOS_CONSOLE_RUNTIME_IMAGE: "${HELIOS_CONSOLE_RUNTIME_IMAGE}"
+        HELIOS_VERSION: "${HELIOS_VERSION}"
+    container_name: ${HELIOS_CONSOLE_CONTAINER_NAME}
+    restart: ${RESTART_POLICY}
+    labels: *helios-labels
+    logging: *logging
+    environment:
+      HELIOS_CONSOLE_PORT: "${HELIOS_CONSOLE_PORT}"
+      HELIOS_API_UPSTREAM: "api:${HELIOS_API_PORT}"
+    ports:
+      - "${HELIOS_BIND_IP}:${HELIOS_CONSOLE_HOST_PORT}:${HELIOS_CONSOLE_PORT}"
+    # The console network only: the console talks to the API and nothing else,
+    # so it cannot reach the stores.
+    networks: [console]
+    # Nothing in the image is written at run time except the rendered server
+    # block and nginx's scratch files, and those two are memory-backed.
+    read_only: true
+    tmpfs:
+      - /tmp:uid=101,gid=101,mode=0755
+      - /etc/nginx/conf.d:uid=101,gid=101,mode=0755
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    deploy:
+      resources:
+        limits:
+          cpus: "${HELIOS_CONSOLE_CPU_LIMIT}"
+          memory: ${HELIOS_CONSOLE_MEMORY_LIMIT}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:${HELIOS_CONSOLE_PORT}/healthz"]
+      interval: ${HELIOS_CONSOLE_HEALTHCHECK_INTERVAL}
+      timeout: ${HELIOS_CONSOLE_HEALTHCHECK_TIMEOUT}
+      retries: ${HELIOS_CONSOLE_HEALTHCHECK_RETRIES}
+      start_period: ${HELIOS_CONSOLE_HEALTHCHECK_START_PERIOD}
+
+networks:
+  # The console-to-API hop, on an address range of its own so the API can
+  # trust X-Forwarded-For from it by subnet. A fixed range because the API is
+  # told it before either container exists; change it in .env if it collides
+  # with a network on this host.
+  console:
+    ipam:
+      config:
+        - subnet: ${HELIOS_CONSOLE_NETWORK_SUBNET}
 
 volumes:
   clickhouse-data:

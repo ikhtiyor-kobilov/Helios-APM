@@ -1,5 +1,5 @@
-// Command helios is the HELIOS control plane: the HTTP API and the embedded
-// console. It also owns schema migrations for both stores, so a deployment has
+// Command helios is the HELIOS control plane: the HTTP API the console and
+// every other client talk to. It also owns schema migrations for both stores, so a deployment has
 // exactly one thing that may change the schema.
 package main
 
@@ -22,7 +22,6 @@ import (
 	"github.com/helios-io/helios/internal/api"
 	"github.com/helios-io/helios/internal/auth"
 	"github.com/helios-io/helios/internal/config"
-	"github.com/helios-io/helios/internal/console"
 	"github.com/helios-io/helios/internal/deploywatch"
 	"github.com/helios-io/helios/internal/incident"
 	"github.com/helios-io/helios/internal/intelligence/rca"
@@ -51,7 +50,6 @@ usage:
 
 environment:
   HELIOS_API_ADDR              default :8080
-  HELIOS_CONSOLE_ADDR          default :8081, empty to serve no console
   HELIOS_API_CORS_ORIGINS      comma separated, default http://localhost:5173
   HELIOS_CLICKHOUSE_ADDR       default 127.0.0.1:9000
   HELIOS_POSTGRES_HOST/PORT    default 127.0.0.1:15432
@@ -119,12 +117,11 @@ func run() error {
 	}
 }
 
-// runServe starts the read API and, unless it is disabled, the console.
+// runServe starts the API.
 //
-// Both are served by one process because they are one deployment: the console
-// is a static bundle compiled into this binary, and giving it a container of
-// its own would add a service to operate for no isolation anyone benefits from.
-// They listen on separate ports so the two can be exposed independently.
+// The console is not served here. It ships as its own image (helios-console)
+// that proxies /api/ to this listener, so a front-end release neither rebuilds
+// nor restarts the process that holds the background loops' leases.
 //
 // ClickHouse is required and PostgreSQL usually is not: every read endpoint
 // reads the span store, so refusing to start without it would serve nothing,
@@ -136,6 +133,10 @@ func run() error {
 // an unauthenticated API because the database happened to be down is exactly
 // the failure this layer exists to prevent, so the process refuses to start.
 func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
+	for _, retired := range cfg.Retired {
+		logger.Warn(retired)
+	}
+
 	connectCtx, cancelConnect := context.WithTimeout(ctx, 60*time.Second)
 	defer cancelConnect()
 
@@ -551,26 +552,6 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		})
 	}
 
-	if cfg.Console.Enabled() {
-		assets, err := consoleAssets()
-		if err != nil {
-			return fmt.Errorf("console assets: %w", err)
-		}
-		// The same API handler, mounted under /api/ on the console port. The
-		// app then calls its own origin and needs no CORS entry per address it
-		// happens to be published on.
-		consoleHandler, err := console.Handler(console.Options{
-			Assets: assets,
-			API:    apiHandler,
-			Logger: logger,
-		})
-		if err != nil {
-			return err
-		}
-		listeners = append(listeners,
-			listener{name: "console", server: newHTTPServer(cfg, cfg.Console.Addr, consoleHandler)})
-	}
-
 	// Buffered for every listener: a second failure must not block its
 	// goroutine while the first one is being shut down.
 	serveErr := make(chan error, len(listeners))
@@ -614,9 +595,7 @@ type listener struct {
 	server *http.Server
 }
 
-// newHTTPServer applies the API timeouts to every listener. The console serves
-// the API too, so a second set of numbers would only mean one of them is the
-// one that actually applies.
+// newHTTPServer applies the API timeouts to a listener.
 func newHTTPServer(cfg config.Config, addr string, h http.Handler) *http.Server {
 	return &http.Server{
 		Addr:              addr,

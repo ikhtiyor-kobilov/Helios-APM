@@ -4,9 +4,9 @@ bin/
 dist/
 data/
 docs/
-web/*/node_modules
-web/*/dist
-cmd/helios/webdist/
+# The console and the landing page have images and hosts of their own; none
+# of their files is an input to the Go build.
+web/
 coverage.out
 *.md
 .env

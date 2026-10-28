@@ -5,6 +5,7 @@
 # from the environment goes in `env` and reaches the pod unchanged. What is not
 # here is storage — see `clickhouse` and `postgres` below.
 
+# The image every Go binary ships in: the API, the collector, the migration.
 image:
   repository: helios
   tag: ""            # defaults to .Chart.AppVersion
@@ -38,7 +39,7 @@ postgres:
   existingSecret: helios-postgres
   passwordKey: password
 
-# --- the two processes -------------------------------------------------------
+# --- the three processes -----------------------------------------------------
 
 api:
   replicaCount: 1
@@ -48,11 +49,15 @@ api:
   # exactly one of them evaluates, and any of them can serve any request.
   service:
     type: ClusterIP
-    # The REST API alone, for scripts and API keys.
+    # The REST API. Browsers reach it through the console; this port is for
+    # the console's proxy, scripts and API keys.
     port: 8080
-    # The console: the app, with the same API mounted under /api/. It is what
-    # a browser should be sent to, and what the Ingress points at.
-    consolePort: 8081
+  # Every browser request arrives from a console pod, so the API has to trust
+  # X-Forwarded-For from the pod network or its login limiter counts every
+  # user as one client. A NetworkPolicy cannot name a CIDR that is not known
+  # until the cluster exists, so this is the cluster's pod CIDR, as a list:
+  # [10.244.0.0/16]. Empty trusts nobody, and NOTES says so.
+  trustedProxies: []
   # Scales on CPU, which is what a burst of console queries costs the API; the
   # queries themselves run in ClickHouse, so memory stays flat. Off by default
   # because it needs metrics-server, which not every cluster runs.
@@ -71,6 +76,29 @@ api:
   resources:
     requests: {cpu: 100m, memory: 128Mi}
     limits: {memory: 512Mi}
+
+# The web console: nginx serving the app and proxying /api/ to the API Service
+# (web/console/Dockerfile). Its own image, so a front-end release is an image
+# tag here and rolls the console alone.
+console:
+  image:
+    repository: helios-console
+    tag: ""          # defaults to image.tag, then .Chart.AppVersion
+    pullPolicy: IfNotPresent
+  # Stateless; two so a drain or a rolling update is never a moment without it.
+  replicaCount: 2
+  service:
+    type: ClusterIP
+    port: 8081
+  # nginx resolves the API by itself and, unlike libc, without the search
+  # list, so the name has to be fully qualified.
+  clusterDomain: cluster.local
+  podDisruptionBudget:
+    enabled: true
+    maxUnavailable: 1
+  resources:
+    requests: {cpu: 10m, memory: 16Mi}
+    limits: {memory: 64Mi}
 
 collector:
   # Exactly one, and the chart refuses anything else. The collector holds three
@@ -108,8 +136,8 @@ migrate:
 
 # --- reaching it --------------------------------------------------------------
 
-# One host for the console and, optionally, for telemetry. The console port
-# already serves the API under /api/, so a browser needs nothing else; the OTLP
+# One host for the console and, optionally, for telemetry. The console already
+# proxies the API under /api/, so a browser needs nothing else; the OTLP
 # paths are only worth publishing for applications outside the cluster —
 # everything inside it should use the collector Service.
 ingress:
@@ -131,16 +159,17 @@ ingress:
 # is worse than not having it.
 networkPolicy:
   enabled: false
-  # Who may open the console and the API, as NetworkPolicy `from` peers. Empty
-  # is anyone, restricted to the two ports: the ingress controller is usually in
-  # another namespace under labels this chart cannot know.
+  # Who may open the console, and the API's port directly, as NetworkPolicy
+  # `from` peers. Empty is anyone, restricted to those ports: the ingress
+  # controller is usually in another namespace under labels this chart cannot
+  # know. The console's pods may always reach the API.
   apiFrom: []
   # Who may send telemetry. Empty is anyone: applications live in every
   # namespace.
   collectorFrom: []
   egress:
     # Off, egress is not restricted. On, every HELIOS pod may reach DNS and
-    # the two storage ports and nothing else — which silences the alert
+    # the two storage ports and nothing else (the console: DNS and the API) — which silences the alert
     # channels (Telegram, Slack, e-mail, webhooks) and repository fetches until
     # their destinations are added to `extra` as NetworkPolicy `to` rules.
     restrict: false
