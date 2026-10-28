@@ -1,0 +1,90 @@
+# bugshop — HELIOS bilan amaliyot uchun ataylab nosoz do'kon. Faqat lokal.
+name: bugshop
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: shop
+      POSTGRES_PASSWORD: shop
+      POSTGRES_DB: shop
+    # kam ulanish limiti — ulanish sizishi tezroq ko'rinsin
+    command: postgres -c max_connections=40
+    volumes:
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "shop"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
+  payments:
+    build: ./payments
+    restart: unless-stopped
+    environment:
+      ORDERS_URL: http://orders:5000
+      OTEL_SERVICE_NAME: payments
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment=practice,service.namespace=bugshop,service.version=1.0.0
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+    networks: [default, helios]
+
+  orders:
+    build: ./orders
+    environment:
+      DATABASE_URL: postgresql://shop:shop@postgres:5432/shop
+      REDIS_URL: redis://redis:6379/0
+      PAYMENTS_URL: http://payments:7000
+      RELEASE: v1
+      OTEL_SERVICE_NAME: orders
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment=practice,service.namespace=bugshop,service.version=1.0.0
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: otlp
+      OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED: "true"
+      OTEL_METRIC_EXPORT_INTERVAL: "15000"
+    networks: [default, helios]
+
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+    restart: unless-stopped
+
+  gateway:
+    build: ./gateway
+    environment:
+      ORDERS_URL: http://orders:5000
+      NODE_OPTIONS: --require @opentelemetry/auto-instrumentations-node/register
+      OTEL_SERVICE_NAME: gateway
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment=practice,service.namespace=bugshop,service.version=1.0.0
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: otlp
+      OTEL_METRIC_EXPORT_INTERVAL: "15000"
+      OTEL_NODE_DISABLED_INSTRUMENTATIONS: fs,dns,net
+    ports:
+      - "8300:8300"
+    mem_limit: 256m
+    depends_on: [orders]
+    restart: unless-stopped
+    networks: [default, helios]
+
+  loadgen:
+    build: ./loadgen
+    environment:
+      TARGET: http://gateway:8300
+      RPS: "3"
+    depends_on: [gateway]
+    restart: unless-stopped
+networks:
+  helios:
+    external: true
+    name: helios_default
