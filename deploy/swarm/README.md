@@ -5,7 +5,7 @@ ichida. DNS `192.0.2.1`ga (gateway `br0`) qaraydi, gateway nginx faqat shu
 IP'da tinglaydi; internetdan ulanish yo'q.
 
 ```
-NetBird peer ─► apm.example.com:443  /       ─► gateway nginx   ─► swarm :8081 ─► api ×2
+NetBird peer ─► apm.example.com:443  /       ─► gateway nginx   ─► swarm :8081 ─► console ×2 ─► api ×2
                 apm.example.com:443  /v1/*   ─►  192.0.2.1      ─► swarm :4318 ─► collector ×1 (swarm-2)
                 apm.example.com:4317 gRPC    ─►  (203.0.113.50)  ─► swarm :4317 ─┘
                                                      overlay helios-backend ─► clickhouse (swarm-1)
@@ -16,7 +16,7 @@ NetBird peer ─► apm.example.com:443  /       ─► gateway nginx   ─► s
 |---|---|
 | `../../.gitlab-ci.yml` | test → docker-image → trivy → deploy (manual, `swarm-deploy` runner) |
 | `data.yml` | `helios-data` stack: ClickHouse, PostgreSQL (node label'ga pin) |
-| `app.yml` | `helios` stack: collector (1 ta, pin), api (2 ta, start-first, auto-rollback) |
+| `app.yml` | `helios` stack: collector (1 ta, pin), api (2 ta, start-first, auto-rollback), console (2 ta, nginx; `/api/`ni api'ga proxy qiladi) |
 | `agent.yml` | `helios-agent` stack: har node'da bitta otel-agent (host + konteyner metrikalari → `/infrastructure`) |
 | `production.env` | prod'dagi sir bo'lmagan farqlar |
 | `deploy.sh` | env → network → data stack → `helios migrate` → app stack |
@@ -107,9 +107,23 @@ docker exec "$c" sh -c 'psql -U helios -d helios -c "ALTER USER helios PASSWORD 
 va deploy'ni qayta ishga tushiring. Qiymat container ichidagi env'dan olinadi,
 hech qayerda ko'rinmaydi.
 
+## Konsolning alohida servisga o'tishi (bir martalik)
+
+2026-10-28 dan konsol `helios_console` servisi (o'z image'i:
+`$CI_REGISTRY_IMAGE/console:<sha>`); `:8081` ingress porti `helios_api`dan
+unga o'tadi. `docker stack deploy` servislarni nom tartibida yangilaydi, shuning
+uchun avval api portni bo'shatadi, keyin console uni oladi. Agar birinchi
+deploy `port ... is already in use by service helios_api` bilan to'xtasa,
+deploy'ni qayta ishga tushiring — o'sha paytga kelib port bo'sh bo'ladi.
+Gateway (`deploy/gateway`) o'zgarmaydi: u avvalgidek `:8081`ga yuboradi.
+
+Bu o'tishdan oldingi image'ga `rollback:production` bilan qaytib bo'lmaydi
+(console servisi u paytda bo'lmagan): eski pipeline'ning deploy'ini qayta
+ishga tushiring.
+
 ## Rollback
 
-**rollback:production** (`docker service rollback` api + collector) yoki eski
+**rollback:production** (`docker service rollback` console + api + collector) yoki eski
 pipeline'ning deploy'ini qayta ishga tushirish. Schema qaytarilmaydi.
 
 ## Backup

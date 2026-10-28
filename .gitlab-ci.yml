@@ -2,9 +2,11 @@
 #
 #   test     go (fmt, vet, unit), console (typecheck, unit, npm audit),
 #            integration, vulncheck (govulncheck), secrets (gitleaks)
-#   build    the one image every binary ships in, pushed to this project's
-#            registry as :<short sha>, plus :main or :<tag>
-#   scan     Trivy over that image (advisory), and its SBOM (CycloneDX)
+#   build    the image every Go binary ships in, and the console's, pushed to
+#            this project's registry as :<short sha> (and /console:<short sha>),
+#            plus :main or :<tag>; the console image is then driven against a
+#            stub API (scripts/console-image.test.sh)
+#   scan     Trivy over both images (advisory), and their SBOMs (CycloneDX)
 #   deploy   deploy/swarm/deploy.sh on swarm-1's `swarm-deploy` runner (host
 #            Docker socket, protected refs only); manual
 #
@@ -51,6 +53,7 @@ variables:
   NODE_IMAGE: node:22
   DOCKER_IMAGE: docker:27
   HELIOS_IMAGE: $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA
+  HELIOS_CONSOLE_IMAGE: $CI_REGISTRY_IMAGE/console:$CI_COMMIT_SHORT_SHA
 
 # The refs that build, scan and may deploy.
 .release-rules: &release-rules
@@ -92,7 +95,8 @@ console:
   script:
     - make console-deps
     - make console-check
-    # Proves the bundle builds and lands where //go:embed expects it.
+    # Proves the bundle builds; the image build below builds it again, inside
+    # the image, from the same lock file.
     - make console
     # Runtime dependencies only: a dev tool's advisory does not ship.
     - cd web/console && npm audit --omit=dev --audit-level=high
@@ -178,8 +182,34 @@ docker-image:
     - |
       grep -o '"containerimage.digest": *"[^"]*"' build-metadata.json | sed 's/.*"\(sha256:[^"]*\)"/\1/' > image-digest.txt
     - echo "built $HELIOS_IMAGE@$(cat image-digest.txt)"
+    # The console: its own context, so a Go change does not rebuild it and a
+    # front-end change does not rebuild the API.
+    - >
+      docker buildx build
+      --provenance=false
+      --build-arg HELIOS_VERSION="$VERSION"
+      --cache-from type=registry,ref=$CI_REGISTRY_IMAGE/console:buildcache
+      --cache-to type=registry,ref=$CI_REGISTRY_IMAGE/console:buildcache,mode=max
+      --label org.opencontainers.image.revision=$CI_COMMIT_SHA
+      --label org.opencontainers.image.version=$VERSION
+      --label org.opencontainers.image.source=$CI_PROJECT_URL
+      --tag "$HELIOS_CONSOLE_IMAGE"
+      --tag "$CI_REGISTRY_IMAGE/console:$MOVING_TAG"
+      --metadata-file console-build-metadata.json
+      --push
+      web/console
+    - |
+      grep -o '"containerimage.digest": *"[^"]*"' console-build-metadata.json | sed 's/.*"\(sha256:[^"]*\)"/\1/' > console-image-digest.txt
+    - echo "built $HELIOS_CONSOLE_IMAGE@$(cat console-image-digest.txt)"
+    # Headers, the SPA fallback and the /api/ proxy are nginx's, so they are
+    # tested against the image that was just pushed. The deploy needs this job,
+    # so an image that fails here is never deployed. The ports are published
+    # on the dind daemon, which this container reaches as `docker`.
+    - apk add --no-cache curl >/dev/null
+    - docker pull --quiet "$HELIOS_CONSOLE_IMAGE"
+    - CONSOLE_IMAGE="$HELIOS_CONSOLE_IMAGE" CONSOLE_TEST_BIND=0.0.0.0 CONSOLE_TEST_HOST=docker sh scripts/console-image.test.sh
   artifacts:
-    paths: [image-digest.txt, build-metadata.json]
+    paths: [image-digest.txt, build-metadata.json, console-image-digest.txt, console-build-metadata.json]
     expire_in: 90 days
 
 # --- scan -------------------------------------------------------------------
@@ -201,14 +231,17 @@ trivy:
     paths: [.cache/trivy]
   script:
     - trivy image --severity HIGH,CRITICAL --format table "$HELIOS_IMAGE"
-    # The bill of materials, kept with the pipeline: what is in this image, for
+    - trivy image --severity HIGH,CRITICAL --format table "$HELIOS_CONSOLE_IMAGE"
+    # The bill of materials, kept with the pipeline: what is in each image, for
     # the day a new CVE is published against something in it.
     - trivy image --format cyclonedx --output sbom.cdx.json "$HELIOS_IMAGE"
+    - trivy image --format cyclonedx --output console-sbom.cdx.json "$HELIOS_CONSOLE_IMAGE"
     # The gate: a CRITICAL that already has a fix fails the job.
     - trivy image --severity CRITICAL --ignore-unfixed --exit-code 1 "$HELIOS_IMAGE"
+    - trivy image --severity CRITICAL --ignore-unfixed --exit-code 1 "$HELIOS_CONSOLE_IMAGE"
   artifacts:
     when: always
-    paths: [sbom.cdx.json]
+    paths: [sbom.cdx.json, console-sbom.cdx.json]
     expire_in: 1 year
   # Advisory until the first clean report; then delete this line.
   allow_failure: true
@@ -268,5 +301,6 @@ rollback:production:
     name: production
     action: access
   script:
+    - docker service rollback --detach=false helios_console
     - docker service rollback --detach=false helios_api
     - docker service rollback --detach=false helios_collector

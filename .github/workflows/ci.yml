@@ -54,15 +54,29 @@ jobs:
       - name: typecheck and unit tests
         run: make console-check
 
-      # Proves the bundle builds and lands where //go:embed expects it. The Go
-      # job compiles without it on purpose, so a broken front end cannot stop
-      # the API from being built and shipped.
+      # Proves the bundle builds. The Go job never needs it: the console is
+      # its own image, so a broken front end cannot stop the API shipping.
       - name: build
         run: make console
 
       # Runtime dependencies only: a dev tool's advisory does not ship.
       - name: npm audit
         run: cd web/console && npm audit --omit=dev --audit-level=high
+
+  # The image, not the bundle: the caching and security headers, the SPA
+  # fallback and the /api/ proxy are nginx's, so they are tested against the
+  # nginx that ships, driven against a stub API.
+  console-image:
+    name: console image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: build
+        run: docker build -t helios-console:test web/console
+
+      - name: behaviour
+        run: sh scripts/console-image.test.sh
 
   vulncheck:
     name: vulncheck

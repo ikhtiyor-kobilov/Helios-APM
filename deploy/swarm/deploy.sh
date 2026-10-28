@@ -2,6 +2,7 @@
 # Deploy HELIOS to a Docker Swarm.
 #
 #   HELIOS_IMAGE=registry.example.com/ikhtiyor/heliosapm:abc1234 \
+#   HELIOS_CONSOLE_IMAGE=registry.example.com/ikhtiyor/heliosapm/console:abc1234 \
 #   deploy/swarm/deploy.sh
 #
 # Run by the GitLab `deploy:production` job on swarm-1's deploy runner; by hand
@@ -24,6 +25,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 : "${HELIOS_IMAGE:?set HELIOS_IMAGE to the full image reference to deploy}"
+: "${HELIOS_CONSOLE_IMAGE:?set HELIOS_CONSOLE_IMAGE to the console image reference to deploy}"
 
 # --- 1. environment ------------------------------------------------------------
 
@@ -57,6 +59,12 @@ load_env deploy/swarm/production.env
 load_env .env
 
 export HELIOS_API_REPLICAS=${HELIOS_API_REPLICAS:-1}
+export HELIOS_CONSOLE_REPLICAS=${HELIOS_CONSOLE_REPLICAS:-1}
+# The console network always comes first: every browser request reaches the
+# API from a console task, and the login limiter must see past it. Built here
+# because a stack file has no conditional interpolation.
+: "${HELIOS_CONSOLE_NETWORK_SUBNET:?HELIOS_CONSOLE_NETWORK_SUBNET is not set}"
+export HELIOS_API_TRUSTED_PROXIES="${HELIOS_CONSOLE_NETWORK_SUBNET}${HELIOS_API_TRUSTED_PROXIES:+,$HELIOS_API_TRUSTED_PROXIES}"
 
 # Swarm configs are immutable, so their names carry the content hash.
 HELIOS_CH_CONFIG_REV=$(cat deploy/clickhouse/config.d/helios.xml \
@@ -103,7 +111,7 @@ fi
 data_stack="${HELIOS_STACK}-data"
 app_stack="${HELIOS_STACK}"
 
-echo "deploying $HELIOS_IMAGE to stack $app_stack on $(docker info --format '{{.Name}}')"
+echo "deploying $HELIOS_IMAGE and $HELIOS_CONSOLE_IMAGE to stack $app_stack on $(docker info --format '{{.Name}}')"
 
 # --detach=false waits until every service has converged, which a service
 # that never converges — a first deploy that crash-loops has nothing to roll
@@ -199,7 +207,7 @@ stack_deploy deploy/swarm/app.yml "$app_stack" --prune
 
 # A rolled-back update still "converges", onto the old image. Say so.
 failed=0
-for svc in collector api; do
+for svc in collector api console; do
     state=$(docker service inspect --format '{{if .UpdateStatus}}{{.UpdateStatus.State}}{{end}}' "${app_stack}_${svc}")
     image=$(docker service inspect --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}' "${app_stack}_${svc}")
     echo "${app_stack}_${svc}: ${state:-created} ${image%@*}"

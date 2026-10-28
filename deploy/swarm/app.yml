@@ -1,4 +1,5 @@
-# HELIOS on Docker Swarm — the application stack: the collector and the API.
+# HELIOS on Docker Swarm — the application stack: the collector, the API and
+# the console.
 #
 # Deployed by deploy/swarm/deploy.sh as `${HELIOS_STACK}`, after data.yml is
 # up and the migration has run. Every value is interpolated from the
@@ -112,9 +113,10 @@ services:
     environment:
       <<: *helios-env
       HELIOS_API_ADDR: ":${HELIOS_API_PORT}"
-      HELIOS_CONSOLE_ADDR: ":${HELIOS_CONSOLE_PORT}"
       HELIOS_API_CORS_ORIGINS: "${HELIOS_API_CORS_ORIGINS}"
-      HELIOS_API_TRUSTED_PROXIES: "${HELIOS_API_TRUSTED_PROXIES:-}"
+      # deploy.sh puts HELIOS_CONSOLE_NETWORK_SUBNET first: every browser
+      # request arrives from a console task.
+      HELIOS_API_TRUSTED_PROXIES: "${HELIOS_API_TRUSTED_PROXIES}"
       HELIOS_REPORT_CHANNELS: "${HELIOS_REPORT_CHANNELS:-}"
       HELIOS_REPORT_SCHEDULE: "${HELIOS_REPORT_SCHEDULE:-mon 09:00}"
       HELIOS_REPORT_TIMEZONE: "${HELIOS_REPORT_TIMEZONE:-UTC}"
@@ -137,12 +139,9 @@ services:
       HELIOS_BOOTSTRAP_EMAIL: "${HELIOS_BOOTSTRAP_EMAIL}"
       HELIOS_BOOTSTRAP_PASSWORD: "${HELIOS_BOOTSTRAP_PASSWORD}"
       HELIOS_INGEST_REQUIRE_KEY: "${HELIOS_INGEST_REQUIRE_KEY}"
-    networks: [backend]
-    # The console port only: it serves the same API under /api/, so the bare
-    # REST listener (HELIOS_API_PORT) stays inside the overlay network.
-    ports:
-      - target: ${HELIOS_CONSOLE_PORT}
-        published: ${HELIOS_CONSOLE_HOST_PORT}
+    # Not published: browsers reach it through the console, and the bare REST
+    # listener stays inside the overlay networks.
+    networks: [backend, console]
     deploy:
       replicas: ${HELIOS_API_REPLICAS}
       # start-first: the new task has to pass its healthcheck before the old one
@@ -170,6 +169,53 @@ services:
       retries: ${HELIOS_API_HEALTHCHECK_RETRIES}
       start_period: ${HELIOS_API_HEALTHCHECK_START_PERIOD}
 
+  # The web console: nginx serving the app and proxying /api/ to the API by
+  # its service name (web/console/Dockerfile). Its own image, so a front-end
+  # release updates this service alone. Stateless, any node.
+  console:
+    image: ${HELIOS_CONSOLE_IMAGE}
+    labels: *helios-labels
+    logging: *logging
+    environment:
+      HELIOS_CONSOLE_PORT: "${HELIOS_CONSOLE_PORT}"
+      HELIOS_API_UPSTREAM: "api:${HELIOS_API_PORT}"
+    # The console network only: it talks to the API and cannot reach the
+    # stores.
+    networks: [console]
+    # What the gateway's upstream points at (deploy/gateway).
+    ports:
+      - target: ${HELIOS_CONSOLE_PORT}
+        published: ${HELIOS_CONSOLE_HOST_PORT}
+    # Not read_only as in docker-compose.yml: the server block is rendered
+    # into conf.d at start, a swarm tmpfs mounts root-owned 0755, and a stack
+    # file cannot set its mode (`docker stack config` drops tmpfs.mode), so
+    # the unprivileged nginx user could write nowhere. Non-root and without
+    # capabilities is what holds here.
+    cap_drop: [ALL]
+    deploy:
+      replicas: ${HELIOS_CONSOLE_REPLICAS}
+      update_config:
+        parallelism: 1
+        order: start-first
+        failure_action: rollback
+        monitor: 20s
+      rollback_config:
+        parallelism: 1
+        order: start-first
+      restart_policy:
+        condition: any
+        delay: 5s
+      resources:
+        limits:
+          cpus: "${HELIOS_CONSOLE_CPU_LIMIT}"
+          memory: ${HELIOS_CONSOLE_MEMORY_LIMIT}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:${HELIOS_CONSOLE_PORT}/healthz"]
+      interval: ${HELIOS_CONSOLE_HEALTHCHECK_INTERVAL}
+      timeout: ${HELIOS_CONSOLE_HEALTHCHECK_TIMEOUT}
+      retries: ${HELIOS_CONSOLE_HEALTHCHECK_RETRIES}
+      start_period: ${HELIOS_CONSOLE_HEALTHCHECK_START_PERIOD}
+
 volumes:
   collector-wal:
 
@@ -177,3 +223,11 @@ networks:
   backend:
     external: true
     name: ${HELIOS_SWARM_NETWORK}
+  # The console-to-API hop. A range of its own, so the API trusts
+  # X-Forwarded-For from console tasks by subnet and from nothing else on the
+  # backend network.
+  console:
+    driver: overlay
+    ipam:
+      config:
+        - subnet: ${HELIOS_CONSOLE_NETWORK_SUBNET}
