@@ -171,6 +171,9 @@ func TestQueries_StatementShiftsCompareTheWindowWithItsBaseline(t *testing.T) {
 		Statement: "SELECT * FROM orders WHERE customer_id = ?",
 		Calls:     10, Errors: 1, Traces: 2, P95NS: 400_000_000,
 		BaselineCalls: 10, BaselineTraces: 10, BaselineP95NS: 5_000_000,
+		// 400ms against a 5ms baseline median is past ten times: every call
+		// that succeeded is stalled, the failed one counts only as a failure.
+		Stalled: 9,
 	}
 	got := s
 	got.FirstAt, got.FirstSlowAt, got.SampleTrace = time.Time{}, time.Time{}, ""
