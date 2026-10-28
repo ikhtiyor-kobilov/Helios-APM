@@ -18,6 +18,7 @@ Yordamchi hujjat: `/opt/SRE/helios/docs/ulanish/`.
 | 10 | chaos | SLO, alert, incident, OOM | Python | 8110 |
 | 11 | canary | release'lar, versiya solishtirish | Node ×2 + nginx | 8111 |
 | 12 | shop | hammasi birga (capstone) | Node, Python, Go, PG, Redis, RabbitMQ | 8112 |
+| 13 | bugshop | 16 ta yashirin nosozlikni faqat HELIOS orqali topish | Node, Python, Go, PG, Redis | 8300 |
 
 Har labda `loadgen` bor — o'zi to'xtovsiz so'rov yuborib turadi.
 
