@@ -30,6 +30,8 @@ import { AnswerCard } from './AnswerCard'
 import { ImpactLine } from '../analysis/BusinessImpact'
 import { TimeMachine } from './TimeMachine'
 import './incident.css'
+import { CodeBlock, Highlighted } from '../ui/CodeBlock'
+import { CopyButton } from '../ui/CopyButton'
 
 /*
  * The investigation, in the order an outage is actually reasoned about:
@@ -437,9 +439,12 @@ function StatementsSection({ statements }: { statements: StatementFinding[] }) {
               {statements.map((s) => (
                 <tr key={`${s.service}|${s.dependency}|${s.statement}`}>
                   <td>
-                    <code className="statement-text" title={s.statement}>
-                      {s.statement}
-                    </code>
+                    <span className="db-statement-text">
+                      <code className="statement-text" title={s.statement}>
+                        <Highlighted text={s.statement} lang="sql" />
+                      </code>
+                      <CopyButton text={s.statement} className="db-statement-copy" />
+                    </span>
                   </td>
                   <td>
                     {s.service} → {s.dependency}
@@ -909,7 +914,7 @@ function AutopsySection({ incidentID }: { incidentID: number }) {
               rendered into something that cannot be copied back out. */}
           <details className="autopsy-markdown">
             <summary>{t('inv.autopsy.markdown')}</summary>
-            <pre>{autopsy.data.markdown}</pre>
+            <CodeBlock text={autopsy.data.markdown} lang="markdown" />
           </details>
         </div>
       ) : null}

@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { ApiError, getSetupSnippet, getSetupStatus, getSetupTargets, mintSetupKey } from '../lib/api'
 import type { SetupInstructions, SetupState, SetupStatus, SetupTarget } from '../lib/api'
 import { useAuth } from '../auth/AuthProvider'
+import { Highlighted } from '../ui/CodeBlock'
 import { CopyButton } from '../ui/CopyButton'
 import './setup.css'
 import { useT } from '../i18n/I18nProvider'
@@ -302,7 +303,9 @@ export function Setup() {
                 <CopyButton text={snippet.body} />
               </div>
               <pre>
-                <code>{snippet.body}</code>
+                <code>
+                  <Highlighted text={snippet.body} lang={snippet.language === 'bash' ? 'shell' : undefined} />
+                </code>
               </pre>
             </div>
           ))}

@@ -1,6 +1,6 @@
 import type { ErrorClass } from '../lib/api'
 import { useT } from '../i18n/I18nProvider'
-import { CopyButton } from '../ui/CopyButton'
+import { CodeBlock } from '../ui/CodeBlock'
 
 /*
  * Where in the code a failure was thrown: `OrderService.java:142 · place`,
@@ -26,8 +26,7 @@ export function ErrorLocation({ failure, withStack = true }: { failure: Pick<Err
       {stack && (
         <details className="error-location-stack">
           <summary>{t('errors.stack')}</summary>
-          <pre>{stack}</pre>
-          <CopyButton text={stack} />
+          <CodeBlock text={stack} lang="log" />
         </details>
       )}
     </span>

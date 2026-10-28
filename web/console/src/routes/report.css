@@ -7,11 +7,8 @@
   margin-bottom: var(--sp-4);
 }
 
-.report-text {
-  margin: 0;
-  overflow-x: auto;
-  color: var(--fg);
+/* The message is read here, not scrolled through: no height cap. */
+.report-text pre {
+  max-height: none;
   font-size: var(--text-sm);
-  line-height: 1.6;
-  white-space: pre-wrap;
 }

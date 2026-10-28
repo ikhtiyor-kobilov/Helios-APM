@@ -10,6 +10,8 @@ import { Sparkline } from '../charts/Sparkline'
 import { ErrorState, Pill, Spinner } from '../ui/primitives'
 import { formatClock, formatCount, formatDurationNs, formatRelative } from '../lib/format'
 import { lineKey } from './selection'
+import { Highlighted } from '../ui/CodeBlock'
+import { CopyButton } from '../ui/CopyButton'
 
 /*
  * Where one line's failure started.
@@ -208,7 +210,14 @@ function ChainStep({ span, origin }: { span: OriginSpan; origin: boolean }) {
         {origin && <Pill title={t('logs.rc.origin.hint')}>{t('logs.rc.origin')}</Pill>}
       </div>
       {detail && <code className="lrc-message">{clipText(detail, 300)}</code>}
-      {origin && span.db_statement && <code className="lrc-message">{clipText(span.db_statement, 300)}</code>}
+      {origin && span.db_statement && (
+        <span className="db-statement-text">
+          <code className="lrc-message">
+            <Highlighted text={clipText(span.db_statement, 300)} lang="sql" />
+          </code>
+          <CopyButton text={span.db_statement} className="db-statement-copy" />
+        </span>
+      )}
       {origin && span.peer_service && (
         <span className="lrc-muted">{t('logs.rc.peer', { peer: span.peer_service })}</span>
       )}

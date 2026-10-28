@@ -8,6 +8,7 @@ import { useToast } from '../ui/Toast'
 import { ErrorState, PageHeader, Panel, Spinner, Stat } from '../ui/primitives'
 import { formatCount } from '../lib/format'
 import './report.css'
+import { CodeBlock } from '../ui/CodeBlock'
 
 /*
  * The week, written down.
@@ -77,7 +78,7 @@ export function WeeklyReport() {
             />
           </div>
           <Panel title={t('report.message')} subtitle={t('report.message.hint')}>
-            <pre className="report-text">{data.text}</pre>
+            <CodeBlock text={data.text} lang="markdown" className="report-text" />
           </Panel>
         </>
       )}

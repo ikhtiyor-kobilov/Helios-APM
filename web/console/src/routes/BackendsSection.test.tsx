@@ -125,7 +125,7 @@ describe('the backends page', () => {
 
     // The statement with its literals collapsed: a thousand queries that
     // differ only in an order id are one statement taken a thousand times.
-    expect(await screen.findByText('SELECT * FROM orders WHERE id = ?')).toBeInTheDocument()
+    expect(await screen.findByTitle('SELECT * FROM orders WHERE id = ?')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'checkout' })).toHaveAttribute(
       'href',
       '/services/checkout',

@@ -1,0 +1,61 @@
+/* A block of code: the copy button sits in the top corner, over the text's
+   right padding so it never covers the first line's end. */
+.code-block {
+  position: relative;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-void);
+}
+
+.code-block pre {
+  max-height: 24rem;
+  margin: 0;
+  padding: var(--sp-3) 5.5rem var(--sp-3) var(--sp-3);
+  overflow: auto;
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-stretch: var(--mono-stretch);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.code-block-copy {
+  position: absolute;
+  top: var(--sp-2);
+  right: var(--sp-2);
+  padding: 0 8px;
+  font-size: var(--text-xs);
+}
+
+/* Status and accent tokens only, so both themes get their own shades. */
+.syn-keyword { color: var(--plasma-300); }
+.syn-string { color: var(--ok); }
+.syn-number { color: var(--warn); }
+.syn-comment { color: var(--fg-faint); font-style: italic; }
+.syn-variable { color: var(--hue-4); }
+.syn-error { color: var(--error); font-weight: 600; }
+.syn-warn { color: var(--warn); font-weight: 600; }
+.syn-heading { color: var(--plasma-300); font-weight: 700; }
+.syn-code { color: var(--hue-4); }
+
+/* A clipped statement in a row, with its copy beside it. */
+.db-statement-text {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.db-statement-text > code {
+  min-width: 0;
+}
+
+/* The full statement is one click away even when the cell clips it. */
+.db-statement-copy {
+  flex: none;
+  padding: 0 6px;
+  font-size: var(--text-xs);
+}

@@ -19,6 +19,7 @@ import { backendHref } from '../transactions/status'
 import { Sections } from '../ui/Sections'
 import '../transactions/transactions.css'
 import './routes.css'
+import { Highlighted } from '../ui/CodeBlock'
 
 /*
  * Databases: where the estate's database time goes, statement by statement.
@@ -350,7 +351,9 @@ function StatementTable({ rows, search }: { rows: DatabaseStatement[]; search: s
       render: (row) => (
         <span className="db-statement">
           <span className="db-statement-text">
-            <code title={row.statement}>{row.statement}</code>
+            <code title={row.statement}>
+              <Highlighted text={row.statement} lang="sql" />
+            </code>
             {/* The shape, literals already collapsed to `?`: what a DBA needs to
                 find it in pg_stat_statements, and no customer's data. */}
             <CopyButton text={row.statement} className="db-statement-copy" />

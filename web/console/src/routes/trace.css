@@ -339,20 +339,6 @@
   margin: var(--sp-1) 0 0;
 }
 
-.trace-statement code {
-  display: block;
-  padding: var(--sp-2);
-  background: var(--bg-void);
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-sm);
-  color: var(--plasma-300);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  line-height: 1.5;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
 .wf-gaps {
   margin: var(--sp-2) var(--sp-3);
 }

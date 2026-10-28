@@ -734,20 +734,6 @@
   color: var(--fg);
 }
 
-.db-statement-text {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  min-width: 0;
-}
-
-/* The full statement is one click away even when the cell clips it. */
-.db-statement-copy {
-  flex: none;
-  padding: 0 6px;
-  font-size: var(--text-xs);
-}
-
 .db-grades {
   display: inline-flex;
   flex-direction: column;

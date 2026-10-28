@@ -158,7 +158,7 @@ describe('the trace waterfall', () => {
 
     const detail = screen.getByRole('complementary')
     expect(within(detail).getByText('postgresql')).toBeInTheDocument()
-    expect(within(detail).getByText('SELECT * FROM ledger WHERE id = $1')).toBeInTheDocument()
+    expect(detail.querySelector('.code-block pre')).toHaveTextContent('SELECT * FROM ledger WHERE id = $1')
   })
 
   it('reports the failure message on a failed span', async () => {

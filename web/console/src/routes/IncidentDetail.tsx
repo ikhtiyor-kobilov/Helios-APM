@@ -19,6 +19,7 @@ import { formatClock, formatRelative } from '../lib/format'
 import { formatDuration } from './Incidents'
 import { InvestigationView } from '../incident/InvestigationView'
 import './incidents.css'
+import { CodeBlock } from '../ui/CodeBlock'
 
 /*
  * One incident: the facts, the frozen analysis, the chronology, and the
@@ -388,7 +389,7 @@ function PostmortemExport({ incidentID }: { incidentID: number }) {
           {t('incident.download')}
         </a>
       </div>
-      {markdown && <pre className="incident-markdown">{markdown}</pre>}
+      {markdown && <CodeBlock text={markdown} lang="markdown" className="incident-markdown" />}
     </div>
   )
 }

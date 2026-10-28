@@ -364,14 +364,3 @@
   color: var(--fg-muted);
 }
 
-.error-location-stack pre {
-  max-height: 20rem;
-  overflow: auto;
-  margin: var(--sp-2) 0;
-  padding: var(--sp-2);
-  font-size: 11px;
-  background: var(--bg-base);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  white-space: pre;
-}

@@ -18,6 +18,7 @@ import { TraceLinks } from '../trace/TraceLinks'
 import { ROW_HEIGHT, useRowWindow, useScrollToRow } from '../trace/rowWindow'
 import { formatClock, formatCount, formatDurationNs, formatPercent } from '../lib/format'
 import './trace.css'
+import { CodeBlock } from '../ui/CodeBlock'
 
 /*
  * One trace, as a waterfall.
@@ -516,7 +517,7 @@ function SpanDetail({
             <div className="trace-statement">
               <dt>{t('trace.field.statement')}</dt>
               <dd>
-                <code>{span.db_statement}</code>
+                <CodeBlock text={span.db_statement} lang="sql" />
               </dd>
             </div>
           )}
