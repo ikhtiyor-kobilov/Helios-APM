@@ -288,7 +288,7 @@ func Load(lookup LookupFunc) (Config, error) {
 			AutoProvision:          l.boolean("HELIOS_AUTO_PROVISION", true),
 			SelfMetricsEnvironment: l.str("HELIOS_SELF_METRICS_ENVIRONMENT", "production"),
 
-			ServiceGraphWindow:     l.dur("HELIOS_SERVICE_GRAPH_WINDOW", 10*time.Second),
+			ServiceGraphWindow:     l.dur("HELIOS_SERVICE_GRAPH_WINDOW", 30*time.Second),
 			ServiceGraphMaxPending: l.int("HELIOS_SERVICE_GRAPH_MAX_PENDING", 50000),
 		},
 		Report: ReportConfig{
