@@ -26,6 +26,8 @@ type Options struct {
 	// MaxPending bounds retained spans. Reaching it evicts the oldest, because
 	// an unbounded matcher would turn one misbehaving service into an OOM.
 	MaxPending int
+	// Now is the clock the window runs on; nil means time.Now.
+	Now func() time.Time
 }
 
 // Stats is a snapshot of counters. Every field is monotonic.
@@ -58,6 +60,7 @@ type half struct {
 type Builder struct {
 	window     time.Duration
 	maxPending int
+	now        func() time.Time
 
 	mu      sync.Mutex
 	pending map[pairKey]*list.Element
@@ -72,8 +75,12 @@ func New(opts Options) (*Builder, error) {
 	if opts.MaxPending <= 0 {
 		return nil, errors.New("servicegraph: MaxPending must be positive")
 	}
+	if opts.Now == nil {
+		opts.Now = time.Now
+	}
 	return &Builder{
 		window:     opts.Window,
+		now:        opts.Now,
 		maxPending: opts.MaxPending,
 		pending:    make(map[pairKey]*list.Element),
 		order:      list.New(),
@@ -118,7 +125,10 @@ func (b *Builder) Add(s *model.Span) []model.Edge {
 		}
 	}
 
-	h := &half{key: key, span: *s, isClient: isClient, deadline: s.Timestamp.Add(b.window)}
+	// The window runs from arrival, not from the span's start: a span reaches
+	// the matcher after its own duration, the SDK's export delay and the
+	// collector's batch delay, which together exceed any sensible window.
+	h := &half{key: key, span: *s, isClient: isClient, deadline: b.now().Add(b.window)}
 	b.pending[key] = b.order.PushBack(h)
 	return nil
 }
@@ -135,9 +145,9 @@ func (b *Builder) Expire(now time.Time) []model.Edge {
 
 	var edges []model.Edge
 
-	// The list is in arrival order and deadlines come from span timestamps, so
-	// it is not sorted by deadline and the scan cannot stop at the first live
-	// entry. MaxPending bounds the length, which bounds this walk.
+	// The list is in arrival order and so is every deadline, but a wall clock
+	// can step backwards; scanning it all keeps a step from stranding spans.
+	// MaxPending bounds the length, which bounds this walk.
 	for elem := b.order.Front(); elem != nil; {
 		next := elem.Next()
 		h := elem.Value.(*half)

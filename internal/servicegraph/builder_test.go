@@ -45,7 +45,10 @@ func serverSpan(trace, id, parent byte) model.Span {
 
 func newBuilder(t *testing.T) *servicegraph.Builder {
 	t.Helper()
-	b, err := servicegraph.New(servicegraph.Options{Window: 10 * time.Second, MaxPending: 128})
+	b, err := servicegraph.New(servicegraph.Options{
+		Window: 10 * time.Second, MaxPending: 128,
+		Now: func() time.Time { return base },
+	})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -101,6 +104,31 @@ func TestBuilder_MatchesWhenServerSpanArrivesFirst(t *testing.T) {
 	client := clientSpan(1, 0xA)
 	if edges := b.Add(&client); len(edges) != 1 {
 		t.Fatalf("got %d edges, want 1", len(edges))
+	}
+}
+
+// Spans reach the matcher well after they start: the SDK exports every few
+// seconds and the collector batches for up to HELIOS_BATCH_MAX_DELAY more. A
+// window counted from the span's own start had always closed by then, so no
+// call was ever matched in production.
+func TestBuilder_WindowRunsFromArrivalNotSpanStart(t *testing.T) {
+	now := base.Add(25 * time.Second)
+	b, err := servicegraph.New(servicegraph.Options{
+		Window: 10 * time.Second, MaxPending: 128,
+		Now: func() time.Time { return now },
+	})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+
+	client := clientSpan(1, 0xA)
+	b.Add(&client)
+	now = now.Add(5 * time.Second)
+	b.Expire(now)
+
+	server := serverSpan(1, 0xB, 0xA)
+	if edges := b.Add(&server); len(edges) != 1 {
+		t.Fatalf("got %d edges, want 1: the client span expired before its window, counted from arrival, closed", len(edges))
 	}
 }
 
@@ -262,7 +290,10 @@ func TestBuilder_MatchedPairIsEmittedExactlyOnce(t *testing.T) {
 }
 
 func TestBuilder_EvictsOldestWhenPendingReachesMax(t *testing.T) {
-	b, err := servicegraph.New(servicegraph.Options{Window: 10 * time.Second, MaxPending: 2})
+	b, err := servicegraph.New(servicegraph.Options{
+		Window: 10 * time.Second, MaxPending: 2,
+		Now: func() time.Time { return base },
+	})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
