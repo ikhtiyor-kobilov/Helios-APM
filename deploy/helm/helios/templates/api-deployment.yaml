@@ -41,13 +41,13 @@ spec:
             {{- include "helios.env" . | nindent 12 }}
             - name: HELIOS_API_ADDR
               value: ":{{ .Values.api.service.port }}"
-            - name: HELIOS_CONSOLE_ADDR
-              value: ":{{ .Values.api.service.consolePort }}"
+            {{- with .Values.api.trustedProxies }}
+            - name: HELIOS_API_TRUSTED_PROXIES
+              value: {{ join "," . | quote }}
+            {{- end }}
           ports:
             - name: http
               containerPort: {{ .Values.api.service.port }}
-            - name: console
-              containerPort: {{ .Values.api.service.consolePort }}
           # The API serves the span store even when the control plane is
           # unreachable, so /api/v1/health answering is a real readiness signal
           # and not a tautology.
@@ -87,9 +87,6 @@ spec:
     - name: http
       port: {{ .Values.api.service.port }}
       targetPort: http
-    - name: console
-      port: {{ .Values.api.service.consolePort }}
-      targetPort: console
   selector:
     app.kubernetes.io/name: {{ include "helios.name" . }}
     app.kubernetes.io/instance: {{ .Release.Name }}

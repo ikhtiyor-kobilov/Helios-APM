@@ -144,14 +144,18 @@ with the published ports wired in from the same `.env`.
 ## Console
 
 The stack publishes the console on `:8081` (`HELIOS_CONSOLE_HOST_PORT`). It is a
-React 19 + Vite single-page app compiled into the `helios` binary with
-`//go:embed`, so a deployment is still one image and one process.
+React 19 + Vite single-page app shipped as its own image, `helios-console`
+(`web/console/Dockerfile`): unprivileged nginx serving the bundle and proxying
+`/api/` to the API service. A front-end release is
+`docker compose up -d --build console` and leaves the API, its sessions and its
+background loops running.
 
-The console listener serves the SPA **and** the same REST API under `/api/`. It
-is the same handler as the one on `:8080`, mounted a second time on purpose: the
-app then calls its own origin, and works at whatever address it is published on
-— a bare IP, a hostname, behind a proxy — without an API base URL baked into the
-bundle or a CORS entry added per address. Port `8080` stays the API-only surface
+The browser still sees one origin. The app calls `/api/` on whatever address
+the console is published on — a bare IP, a hostname, behind a proxy — without
+an API base URL baked into the bundle or a CORS entry added per address. The
+proxy appends to `X-Forwarded-For`, and the API trusts it from the console's
+network only (`HELIOS_CONSOLE_NETWORK_SUBNET`), so login limits and the audit
+log still see each user's own address. Port `8080` stays the API-only surface
 for scrape jobs and `curl`.
 
 The views, reading the API below:
@@ -233,14 +237,16 @@ make console-deps   # once
 make serve-local &  # the API on :8080, against the containerised stores
 make console-dev    # Vite on :5173, proxying /api to it
 make console-check  # typecheck, unused code (knip) and unit tests
-make console        # build the bundle into cmd/helios/webdist
+make console        # build the bundle into web/console/dist
+make console-image-test  # build the image and drive it against a stub API
 ```
 
-`cmd/helios/webdist/` is generated; only a `.gitkeep` is tracked, so the Go
-build works on a checkout that has never run the frontend build. A binary built
-that way serves the API normally and answers the console port with instructions
-rather than a blank page. Setting `HELIOS_CONSOLE_ADDR` empty turns the listener
-off entirely.
+The Go build needs none of it: the API image holds no front-end toolchain and
+no bundle. What the console image promises — the caching and security headers,
+the SPA fallback, a 404 for a stale bundle, the `/api/` proxy and what it tells
+the API about the client, a 503 in the API's error shape while the API is away
+— is nginx's, so `scripts/console-image.test.sh` checks it against the image
+that ships, hardened as compose runs it.
 
 ## Landing page
 
@@ -631,8 +637,8 @@ your services --OTLP--> helios-collector --> ClickHouse --> helios --> console
 ```
 
 `helios-collector` owns the ingest hot path and holds no query state.
-`helios` serves the API and the embedded console, and is the only component
-permitted to change the schema.
+`helios` serves the API, and is the only component permitted to change the
+schema. `helios-console` serves the app and proxies `/api/` to it.
 
 ## Operating it
 
@@ -677,7 +683,7 @@ make bench   # the per-span and per-question paths, for comparison
 | `internal/incident/` | the incident lifecycle, its timeline, the postmortem |
 | `internal/logs/` | log pattern templating, computed at ingest |
 | `internal/notify/` | delivery channels: Telegram, webhook, Slack, email |
-| `web/console/` | React 19 + Vite console; `make console` embeds it into `cmd/helios` |
+| `web/console/` | React 19 + Vite console and its image (`Dockerfile`, `docker/` nginx config) |
 | `web/landing/` | marketing site |
 | `deploy/` | ClickHouse server and profile configuration |
 

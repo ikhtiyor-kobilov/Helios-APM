@@ -1,0 +1,7 @@
+# The image builds the bundle itself; a local build or install must not leak
+# into it, and changing either must not invalidate the dependency layer.
+node_modules
+dist
+*.tsbuildinfo
+Dockerfile
+.dockerignore

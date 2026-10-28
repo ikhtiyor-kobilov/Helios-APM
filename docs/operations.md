@@ -10,12 +10,12 @@ OTLP (4317 grpc, 4318 http) -> helios-collector -> ClickHouse
                                      |                  ^
                                      +-- WAL (disk)     |
                                                         |
-browser -> helios (:8081 console, :8080 API) -----------+
-                 |
-                 +-> PostgreSQL   change log, control plane
+browser -> helios-console (:8081) -> helios (:8080 API) -+
+           nginx: app + /api/ proxy     |
+                                        +-> PostgreSQL   change log, control plane
 ```
 
-Two binaries and two stores. There is no cache tier: Redis shipped with the
+Two binaries, the console's nginx, and two stores. There is no cache tier: Redis shipped with the
 stack until 2026-09-30 without a line of code reading it, and was removed.
 
 The split between the planes is the point: query load must never throttle
@@ -23,9 +23,18 @@ ingest, so the collector owns the hot path and holds no query state, while the
 read binary holds nothing that cannot be rebuilt and can be restarted at any
 moment without losing a span.
 
-`make up` starts all of it. The image is one build for both binaries and the
-console; the migration runs as a one-shot container that the API waits for, so
-the API never serves against a stale schema.
+`make up` starts all of it. There are two images: one build for both Go
+binaries, and the console's (`web/console/Dockerfile`), so a front-end release
+rebuilds and restarts the console alone. The migration runs as a one-shot
+container that the API waits for, so the API never serves against a stale
+schema.
+
+The console reaches the API over a network of its own,
+`HELIOS_CONSOLE_NETWORK_SUBNET`, with nothing else on it. Compose puts that
+subnet at the front of `HELIOS_API_TRUSTED_PROXIES`: the console's nginx
+appends the client to `X-Forwarded-For`, and the API believes it only from
+there. If the subnet collides with a network on the host, `docker compose up`
+says so; pick another free range in `.env`.
 
 ## Configuration
 
@@ -135,7 +144,7 @@ curl 'http://127.0.0.1:6060/debug/pprof/goroutine?debug=1' | head -50
 It is a separate listener, never a route on the API. `/debug/pprof` hands out a
 heap dump and the process command line, and a CPU profile holds its response
 open for the length of the sample. The configuration is rejected at boot if the
-address collides with the API, the console or either OTLP listener, because that
+address collides with the API or either OTLP listener, because that
 particular mistake would otherwise show up as one listener quietly failing to
 bind.
 
@@ -1216,10 +1225,17 @@ telemetry, set `collector.persistence.enabled=true`. The Deployment uses the
 `Recreate` strategy because the WAL is a directory one process owns; two
 collectors sharing a claim would replay each other's records.
 
-The console is port 8081 of the API Service (`api.service.consolePort`) — the
-app, with the whole API under `/api/` — and 8080 is the REST API alone, for
-scripts and keys. Everything that reaches the product from outside should be
-sent to the first.
+The console is its own Deployment and Service (`console.*`, port 8081): the
+app, proxying the whole API under `/api/` to the API Service, whose port 8080
+is the REST API alone, for scripts and keys. Everything that reaches the
+product from outside should be sent to the console. Its pods run as the nginx
+user on a read-only root filesystem with no capabilities, and its image tag
+follows `image.tag` unless `console.image.tag` is set — both are built from one
+commit.
+
+Set `api.trustedProxies` to the cluster's pod CIDR. Every browser request
+reaches the API from a console pod, and without it the login limiter counts
+all users as one client; NOTES says so after an install that leaves it empty.
 
 ### Optional objects
 
@@ -1295,9 +1311,9 @@ them again with every optional object switched on.
   JWT values are cut out of `db.statement` and `url.full`. A typed number is
   kept whatever its key (a token count is not a token). It is not reversible,
   which is the point.
-- Every response carries `nosniff`, `no-referrer` and `DENY`; the console
-  document adds a content security policy that allows its own bundle and
-  nothing else.
+- Every response carries `nosniff`, `no-referrer` and `DENY`; the console's
+  nginx adds, on the app, a content security policy that allows its own bundle
+  and nothing else (`web/console/docker/snippets/security-headers.conf`).
 - Profiling is off unless configured, and cannot share a port with a public
   listener.
 - A notification channel's secrets — a bot token, an SMTP password, a webhook

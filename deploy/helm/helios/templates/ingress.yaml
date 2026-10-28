@@ -1,6 +1,6 @@
 {{- if .Values.ingress.enabled }}
 {{- $fullname := include "helios.fullname" . -}}
-{{- $consolePort := .Values.api.service.consolePort -}}
+{{- $consolePort := .Values.console.service.port -}}
 {{- $otlp := .Values.ingress.otlp.enabled -}}
 {{- $otlpPort := .Values.collector.service.otlpHTTPPort -}}
 {{- $hosts := .Values.ingress.hosts | default (list "") -}}
@@ -39,13 +39,13 @@ spec:
                   number: {{ $otlpPort }}
           {{- end }}
           {{- end }}
-          # The console, not the bare API port: it serves the app and the
-          # same API under /api/, so one path is the whole product.
+          # The console, not the bare API port: it serves the app and
+          # proxies the API under /api/, so one path is the whole product.
           - path: /
             pathType: Prefix
             backend:
               service:
-                name: {{ $fullname }}-api
+                name: {{ $fullname }}-console
                 port:
                   number: {{ $consolePort }}
       {{- with . }}

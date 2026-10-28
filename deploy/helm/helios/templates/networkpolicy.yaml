@@ -19,14 +19,65 @@ spec:
     - Egress
     {{- end }}
   ingress:
+    # The console's pods, always: every browser request comes through them.
     - ports:
         - {protocol: TCP, port: {{ .Values.api.service.port }}}
-        - {protocol: TCP, port: {{ .Values.api.service.consolePort }}}
+      from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "helios.name" . }}
+              app.kubernetes.io/instance: {{ .Release.Name }}
+              app.kubernetes.io/component: console
+    # And whoever else is let at the REST API directly: scripts, API keys.
+    - ports:
+        - {protocol: TCP, port: {{ .Values.api.service.port }}}
       {{- with .Values.networkPolicy.apiFrom }}
       from:
         {{- toYaml . | nindent 8 }}
       {{- end }}
 {{- include "helios.networkPolicyEgress" . }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "helios.fullname" . }}-console
+  labels:
+    {{- include "helios.labels" . | nindent 4 }}
+    app.kubernetes.io/component: console
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "helios.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: console
+  policyTypes:
+    - Ingress
+    {{- if $egress.restrict }}
+    - Egress
+    {{- end }}
+  ingress:
+    - ports:
+        - {protocol: TCP, port: {{ .Values.console.service.port }}}
+      {{- with .Values.networkPolicy.apiFrom }}
+      from:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  {{- if $egress.restrict }}
+  # DNS to find the API, and the API. Not storage: the console has no reason
+  # to reach it, so a console that was taken over cannot either.
+  egress:
+    - ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - ports:
+        - {protocol: TCP, port: {{ .Values.api.service.port }}}
+      to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "helios.name" . }}
+              app.kubernetes.io/instance: {{ .Release.Name }}
+              app.kubernetes.io/component: api
+  {{- end }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

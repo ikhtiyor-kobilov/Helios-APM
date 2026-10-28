@@ -30,15 +30,16 @@ Muhim tamoyillar:
   tushuntiriladi.
 - **Soxta ma'lumot yo'q.** Demo, sintetik yoki statik ma'lumot ishlatilmaydi
   (2026-10-16 qoidasi); konsol faqat haqiqiy telemetriyani ko'rsatadi.
-- **Bitta image, bitta jarayon.** Konsol `helios` binary ichiga `//go:embed`
-  orqali joylangan.
+- **Konsol alohida servis.** `helios-console` image'i (nginx) SPA'ni beradi va
+  `/api/`ni API'ga proxy qiladi; brauzer uchun bitta origin. Konsolni API'ga
+  tegmasdan yangilash mumkin.
 
 ---
 
 ## 2. Arxitektura
 
 ```
-sizning servislaringiz --OTLP--> helios-collector --> ClickHouse --> helios --> konsol (brauzer)
+sizning servislaringiz --OTLP--> helios-collector --> ClickHouse --> helios --> helios-console --> brauzer
                                  ring buffer + WAL    spans          REST/SSE   React SPA
                                  tail sampler         loglar         RCA
                                  service graph        metrikalar     SLO, alerting
@@ -49,7 +50,8 @@ sizning servislaringiz --OTLP--> helios-collector --> ClickHouse --> helios --> 
 | Komponent | Vazifasi |
 |-----------|----------|
 | `helios-collector` | OTLP qabul qiladi (HTTP `:4318`, gRPC `:4317`), WAL'ga yozadi, tail sampling, service graph, error rule'larni qo'llaydi, ClickHouse'ga yozadi. So'rov holatini saqlamaydi |
-| `helios serve` | REST API (`:8080`) va konsol (`:8081`, xuddi shu API `/api/` ostida), alert evaluator, investigation worker, deploy verdict, haftalik hisobot. Sxemani faqat u o'zgartiradi |
+| `helios serve` | REST API (`:8080`), alert evaluator, investigation worker, deploy verdict, haftalik hisobot. Sxemani faqat u o'zgartiradi |
+| `helios-console` | nginx: konsol SPA'si (`:8081`) va `/api/` → API proxy. O'z image'i (`web/console/Dockerfile`), root'siz, read-only |
 | `helios migrate` | ClickHouse va PostgreSQL migratsiyalarini qo'llaydi (bir martalik konteyner) |
 | `helios bootstrap` | Birinchi owner'ni yaratadi; `--reset-password` — parolni tiklash |
 | **ClickHouse** | Telemetriya: span'lar, trace indeksi, loglar, metrikalar, daqiqalik va soatlik rollup'lar |
@@ -75,7 +77,7 @@ Hammasi shu. `.env` gitda saqlanadi, compose uni o'zi o'qiydi. Kirish:
 
 | Port | Nima |
 |------|------|
-| `8081` | Konsol + API |
+| `8081` | Konsol (`/api/` API'ga proxy qilinadi) |
 | `8080` | Faqat API (curl, scrape uchun) |
 | `4318` / `4317` | OTLP HTTP / gRPC |
 

@@ -24,7 +24,6 @@ type Config struct {
 	ClickHouse ClickHouseConfig
 	Postgres   PostgresConfig
 	API        APIConfig
-	Console    ConsoleConfig
 	Collector  CollectorConfig
 	Profiling  ProfilingConfig
 	Auth       AuthConfig
@@ -36,6 +35,9 @@ type Config struct {
 	// Deploy is the deploy watcher: when a deploy is judged, and where a
 	// regression is announced.
 	Deploy DeployConfig
+	// Retired describes settings that are set but no longer do anything,
+	// one sentence each, for the process to log at start.
+	Retired []string
 }
 
 // DeployConfig configures the deploy watcher.
@@ -165,21 +167,6 @@ type APIConfig struct {
 	TrustedProxies []netip.Prefix
 }
 
-// ConsoleConfig is the listener the web console is published on.
-//
-// It is separate from the API listener rather than a path on it: the API is an
-// integration surface that a scrape job or a curl during an incident reaches on
-// a known port, and the console is a page people open. Giving each its own port
-// means either can be firewalled without taking the other with it.
-type ConsoleConfig struct {
-	// Addr is the console listener. Empty disables the console entirely, which
-	// is what a deployment that only wants the API should set.
-	Addr string
-}
-
-// Enabled reports whether the console listener should be started.
-func (c ConsoleConfig) Enabled() bool { return c.Addr != "" }
-
 type CollectorConfig struct {
 	OTLPGRPCAddr string
 	OTLPHTTPAddr string
@@ -277,9 +264,6 @@ func Load(lookup LookupFunc) (Config, error) {
 			CORSOrigins:     l.list("HELIOS_API_CORS_ORIGINS", []string{"http://localhost:5173"}),
 			TrustedProxies:  l.prefixes("HELIOS_API_TRUSTED_PROXIES"),
 		},
-		Console: ConsoleConfig{
-			Addr: l.str("HELIOS_CONSOLE_ADDR", ":8081"),
-		},
 		Profiling: ProfilingConfig{
 			Addr: l.str("HELIOS_PPROF_ADDR", ""),
 		},
@@ -339,6 +323,14 @@ func Load(lookup LookupFunc) (Config, error) {
 		},
 	}
 
+	// The console left this binary for an image of its own
+	// (web/console/Dockerfile). The listener's setting is not an error, so
+	// an old compose file still starts, but it is said out loud.
+	if v, _ := lookup("HELIOS_CONSOLE_ADDR"); v != "" {
+		cfg.Retired = append(cfg.Retired,
+			"HELIOS_CONSOLE_ADDR is set but no longer used: the console is served by the helios-console image, which proxies /api/ to this listener")
+	}
+
 	if err := l.err(); err != nil {
 		return Config{}, err
 	}
@@ -360,16 +352,11 @@ func (c Config) validate() error {
 	if c.Postgres.Port <= 0 || c.Postgres.Port > 65535 {
 		problems = append(problems, "HELIOS_POSTGRES_PORT must be a valid port")
 	}
-	if c.Console.Enabled() && c.Console.Addr == c.API.Addr {
-		problems = append(problems,
-			"HELIOS_CONSOLE_ADDR and HELIOS_API_ADDR must differ; one listener cannot bind both")
-	}
 	if c.Profiling.Enabled() {
 		// Sharing a port is a configuration error that would otherwise show up
 		// as one of the two listeners silently failing to bind at boot.
 		for _, other := range []struct{ name, addr string }{
 			{"HELIOS_API_ADDR", c.API.Addr},
-			{"HELIOS_CONSOLE_ADDR", c.Console.Addr},
 			{"HELIOS_OTLP_HTTP_ADDR", c.Collector.OTLPHTTPAddr},
 			{"HELIOS_OTLP_GRPC_ADDR", c.Collector.OTLPGRPCAddr},
 		} {
