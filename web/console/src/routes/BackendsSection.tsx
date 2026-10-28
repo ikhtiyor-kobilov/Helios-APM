@@ -12,6 +12,8 @@ import { EmptyState, ErrorState, Panel, Spinner } from '../ui/primitives'
 import { formatClock, formatCount, formatDurationNs, formatPercent } from '../lib/format'
 import { HEALTH_VAR, healthOf } from '../lib/health'
 import './backends.css'
+import { Highlighted } from '../ui/CodeBlock'
+import { CopyButton } from '../ui/CopyButton'
 
 /*
  * What the estate calls but does not run.
@@ -237,7 +239,12 @@ function Statement({ statement }: { statement: BackendStatement }) {
   const t = useT()
   return (
     <li className="backends-statement">
-      <code title={statement.statement}>{statement.statement}</code>
+      <span className="db-statement-text">
+        <code title={statement.statement}>
+          <Highlighted text={statement.statement} lang="sql" />
+        </code>
+        <CopyButton text={statement.statement} className="db-statement-copy" />
+      </span>
       <span className="backends-statement-numbers">
         {/* Total first: the point of the list is where the time goes, and the
             slowest single statement is usually a nightly job nobody waits

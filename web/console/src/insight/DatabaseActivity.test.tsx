@@ -78,7 +78,7 @@ describe('DatabaseActivity', () => {
     const waits = await screen.findByRole('list', { name: 'Wait states' })
     expect(within(waits).getByText('Lock · transactionid')).toBeInTheDocument()
     expect(within(waits).getByText('60%')).toBeInTheDocument()
-    expect(screen.getByText('UPDATE orders SET state = ? WHERE id = ?')).toBeInTheDocument()
+    expect(screen.getByTitle('UPDATE orders SET state = ? WHERE id = ?')).toBeInTheDocument()
     expect(screen.getByText('waits on Lock · transactionid')).toBeInTheDocument()
 
     await userEvent.click(screen.getByText('Plan'))

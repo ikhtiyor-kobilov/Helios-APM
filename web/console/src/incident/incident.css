@@ -713,19 +713,6 @@
   cursor: pointer;
 }
 
-.autopsy-markdown pre {
-  max-height: 420px;
-  overflow: auto;
-  padding: var(--sp-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--bg-base);
-  color: var(--fg-muted);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  white-space: pre-wrap;
-}
-
 /* The four answers, above everything else: what, why, who, what now. */
 .answer-card {
   margin-bottom: var(--sp-4);

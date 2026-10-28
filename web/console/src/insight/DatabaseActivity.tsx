@@ -6,6 +6,8 @@ import { useT } from '../i18n/I18nProvider'
 import { formatCount, formatDurationNs, formatPercent } from '../lib/format'
 import { ErrorState, Spinner } from '../ui/primitives'
 import './databaseActivity.css'
+import { Highlighted } from '../ui/CodeBlock'
+import { CopyButton } from '../ui/CopyButton'
 
 /*
  * A database's own account of itself, beside its callers' account of it.
@@ -97,7 +99,12 @@ function TopQuery({ query }: { query: DBQuery }) {
   const lines = query.plan ? planLines(query.plan) : []
   return (
     <li className="backends-statement dbact-query">
-      <code title={query.query}>{query.query}</code>
+      <span className="db-statement-text">
+        <code title={query.query}>
+          <Highlighted text={query.query} lang="sql" />
+        </code>
+        <CopyButton text={query.query} className="db-statement-copy" />
+      </span>
       <span className="backends-statement-numbers">
         <span className="num">{formatDurationNs(query.total_ms * 1e6)}</span>
         <span className="num backends-faint">

@@ -61,7 +61,7 @@ describe('the databases page', () => {
     const user = userEvent.setup()
     show('/databases?range=1h&tab=statements')
 
-    await waitFor(() => expect(screen.getByText('SELECT * FROM items WHERE order_id = ?')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByTitle('SELECT * FROM items WHERE order_id = ?')).toBeInTheDocument())
     // Forty per request is flagged as a loop.
     expect(screen.getByTitle(/N\+1/)).toHaveTextContent('40.0×')
     // The pool is full, and the database table on the dashboard says so.

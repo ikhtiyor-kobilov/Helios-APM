@@ -281,16 +281,7 @@
 }
 
 .incident-markdown {
-  max-height: 22rem;
-  margin: var(--sp-3) 0 0;
-  padding: var(--sp-3);
-  overflow: auto;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--bg-void);
-  color: var(--fg-muted);
-  font-size: var(--text-sm);
-  white-space: pre-wrap;
+  margin-top: var(--sp-3);
 }
 
 .incident-note {
