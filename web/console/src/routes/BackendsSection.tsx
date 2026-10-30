@@ -11,6 +11,7 @@ import { Delta } from '../ui/Delta'
 import { EmptyState, ErrorState, Panel, Spinner } from '../ui/primitives'
 import { formatClock, formatCount, formatDurationNs, formatPercent } from '../lib/format'
 import { HEALTH_VAR, healthOf } from '../lib/health'
+import '../ui/DataTable.css'
 import './backends.css'
 import { Highlighted } from '../ui/CodeBlock'
 import { CopyButton } from '../ui/CopyButton'
@@ -46,6 +47,8 @@ export function BackendsSection() {
 
   const backends = loaded.data?.backends ?? []
 
+  const mostTime = Math.max(0, ...backends.map((backend) => backend.total_ns))
+
   return (
     <section className="backends-section" id="backends">
       <h2 className="section-title">{t('backends.title')}</h2>
@@ -58,7 +61,9 @@ export function BackendsSection() {
       ) : backends.length === 0 ? (
         <EmptyState title={t('backends.none')} hint={t('backends.none.hint')} />
       ) : (
-        <div className="backends-layout">
+        // One column until a backend is picked: a half-width table beside an
+        // empty half is a page that looks unfinished.
+        <div className={selected ? 'backends-layout has-detail' : 'backends-layout'}>
           <Panel title={t('backends.list')} subtitle={t('backends.list.hint')} flush>
             <div className="table-scroll">
               <table className="backends-table">
@@ -85,6 +90,7 @@ export function BackendsSection() {
                     <BackendRow
                       key={backend.name}
                       backend={backend}
+                      share={mostTime > 0 ? backend.total_ns / mostTime : 0}
                       selected={selected === backend.name}
                       onSelect={() =>
                         setParams(
@@ -113,10 +119,13 @@ export function BackendsSection() {
 
 function BackendRow({
   backend,
+  share,
   selected,
   onSelect,
 }: {
   backend: Backend
+  /** This backend's time against the busiest one's: where the time goes. */
+  share: number
   selected: boolean
   onSelect: () => void
 }) {
@@ -167,7 +176,12 @@ function BackendRow({
         />
       </td>
       <td className="num" title={(backend.callers ?? []).join(' · ')}>
-        {formatDurationNs(backend.total_ns)}
+        <span className="backends-time">
+          <span className="magnitude-track" aria-hidden="true">
+            <span className="magnitude-fill" style={{ width: `${Math.max(2, share * 100)}%` }} />
+          </span>
+          {formatDurationNs(backend.total_ns)}
+        </span>
         <span className="backends-callers">
           {t('backends.callers', { count: (backend.callers ?? []).length })}
         </span>
