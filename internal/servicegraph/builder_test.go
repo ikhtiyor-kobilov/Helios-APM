@@ -342,3 +342,120 @@ func TestNew_RejectsInvalidOptions(t *testing.T) {
 		t.Error("New with a zero MaxPending returned no error")
 	}
 }
+
+// producerSpan publishes a message from service in trace t as span id.
+func producerSpan(service string, t, id byte, system string) model.Span {
+	return model.Span{
+		Timestamp:       base,
+		TraceID:         traceID(t),
+		SpanID:          spanID(id),
+		ServiceName:     service,
+		DeploymentEnv:   "production",
+		Name:            "order.created publish",
+		Kind:            model.KindProducer,
+		DurationNS:      2_000_000,
+		MessagingSystem: system,
+	}
+}
+
+// linkedConsumer processes, in a trace of its own, the messages behind links.
+func linkedConsumer(t, id byte, links ...model.Link) model.Span {
+	return model.Span{
+		Timestamp:     base.Add(time.Second),
+		TraceID:       traceID(t),
+		SpanID:        spanID(id),
+		ServiceName:   "notifications",
+		DeploymentEnv: "production",
+		Name:          "order.created process",
+		Kind:          model.KindConsumer,
+		DurationNS:    30_000_000,
+		Links:         links,
+	}
+}
+
+func link(t, id byte) model.Link { return model.Link{TraceID: traceID(t), SpanID: spanID(id)} }
+
+func TestBuilder_MatchesAConsumerToItsProducerByLink(t *testing.T) {
+	for _, order := range []string{"producer first", "consumer first"} {
+		t.Run(order, func(t *testing.T) {
+			b := newBuilder(t)
+			producer := producerSpan("orders", 1, 0x10, "kafka")
+			consumer := linkedConsumer(9, 0x90, link(1, 0x10))
+
+			first, second := &producer, &consumer
+			if order == "consumer first" {
+				first, second = &consumer, &producer
+			}
+			if edges := b.Add(first); len(edges) != 0 {
+				t.Fatalf("first span closed a call on its own: %+v", edges)
+			}
+			edges := b.Add(second)
+			if len(edges) != 1 {
+				t.Fatalf("edges = %+v, want the producer joined to the consumer", edges)
+			}
+			e := edges[0]
+			if e.ClientService != "orders" || e.ServerService != "notifications" || e.ConnectionType != "messaging" {
+				t.Errorf("edge = %s -> %s (%s), want orders -> notifications (messaging)", e.ClientService, e.ServerService, e.ConnectionType)
+			}
+			if b.Pending() != 0 {
+				t.Errorf("pending = %d after the match, want 0", b.Pending())
+			}
+		})
+	}
+}
+
+// A batch consumer links messages from more than one publisher; each is a
+// line on the map.
+func TestBuilder_ABatchConsumerJoinsEveryProducerItLinks(t *testing.T) {
+	b := newBuilder(t)
+	b.Add(ptr(producerSpan("orders", 1, 0x10, "kafka")))
+	b.Add(ptr(producerSpan("billing", 2, 0x20, "kafka")))
+
+	edges := b.Add(ptr(linkedConsumer(9, 0x90, link(1, 0x10), link(2, 0x20))))
+	if len(edges) != 2 {
+		t.Fatalf("edges = %+v, want one per linked producer", edges)
+	}
+	from := map[string]bool{edges[0].ClientService: true, edges[1].ClientService: true}
+	if !from["orders"] || !from["billing"] {
+		t.Errorf("edges come from %v, want orders and billing", from)
+	}
+}
+
+// A link is the instrumentation saying the call was asynchronous; a producer
+// that did not name its broker is still a message, not an unknown call.
+func TestBuilder_ALinkedCallIsAMessageEvenWhenTheProducerSaysNothing(t *testing.T) {
+	b := newBuilder(t)
+	b.Add(ptr(producerSpan("orders", 1, 0x10, "")))
+	edges := b.Add(ptr(linkedConsumer(9, 0x90, link(1, 0x10))))
+	if len(edges) != 1 || edges[0].ConnectionType != "messaging" {
+		t.Fatalf("edges = %+v, want one messaging edge", edges)
+	}
+}
+
+// A root consumer with nothing to point at, and a root server, can never
+// match: holding them would only fill the window.
+func TestBuilder_DoesNotHoldARootThatCanNeverMatch(t *testing.T) {
+	b := newBuilder(t)
+	b.Add(ptr(linkedConsumer(9, 0x90)))
+	root := serverSpan(3, 0x30, 0)
+	root.ParentSpanID = model.SpanID{}
+	b.Add(&root)
+	if b.Pending() != 0 {
+		t.Errorf("pending = %d, want nothing held", b.Pending())
+	}
+}
+
+// A consumer with a parent is matched to its parent, as before, even when it
+// also carries links.
+func TestBuilder_AParentWinsOverLinks(t *testing.T) {
+	b := newBuilder(t)
+	b.Add(ptr(producerSpan("orders", 1, 0x10, "kafka")))
+	consumer := linkedConsumer(1, 0x90, link(7, 0x70))
+	consumer.ParentSpanID = spanID(0x10)
+	edges := b.Add(&consumer)
+	if len(edges) != 1 || edges[0].ClientService != "orders" {
+		t.Fatalf("edges = %+v, want the parent's producer", edges)
+	}
+}
+
+func ptr(s model.Span) *model.Span { return &s }

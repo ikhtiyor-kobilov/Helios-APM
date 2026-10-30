@@ -6,6 +6,11 @@
 // join cannot be done in SQL: the two spans arrive independently, seconds
 // apart, from two different processes. It is a streaming match, so it happens
 // here — in the collector, in memory, over a bounded window.
+//
+// A message is a call too, and its two spans are often not parent and child:
+// a consumer that starts its own trace points back at the producer's span with
+// a link instead. Such a consumer is matched on its links, so the map draws
+// the line from the service that published to the one that processed it.
 package servicegraph
 
 import (
@@ -50,8 +55,16 @@ type half struct {
 	key      pairKey
 	span     model.Span
 	isClient bool
+	// viaLink marks a consumer waiting under one of its links rather than its
+	// parent: the call it completes is a message, whatever the producer said.
+	viaLink  bool
 	deadline time.Time
 }
+
+// maxLinks bounds how many of one consumer's links are matched. A batch
+// consumer can link hundreds of messages; past this many, the edge is already
+// on the map and the rest would only fill the window.
+const maxLinks = 16
 
 // Builder matches client spans to server spans and emits one edge per call.
 //
@@ -92,21 +105,33 @@ func New(opts Options) (*Builder, error) {
 // The return is a slice rather than a single edge so the caller's loop is the
 // same whether or not the span closed a call.
 func (b *Builder) Add(s *model.Span) []model.Edge {
-	key, isClient, ok := callKey(s)
-	if !ok {
+	keys, isClient, viaLink := callKeys(s)
+	if len(keys) == 0 {
 		return nil
 	}
 
 	b.mu.Lock()
 	defer b.mu.Unlock()
 
+	var edges []model.Edge
+	for _, key := range keys {
+		if edge, ok := b.add(key, s, isClient, viaLink); ok {
+			edges = append(edges, edge)
+		}
+	}
+	return edges
+}
+
+// add matches one key of a span, or leaves the span waiting under it. The
+// caller holds the lock.
+func (b *Builder) add(key pairKey, s *model.Span, isClient, viaLink bool) (model.Edge, bool) {
 	if elem, found := b.pending[key]; found {
 		other := elem.Value.(*half)
 		// Two spans of the same side under one key means duplicate delivery or
 		// a span id collision. Keep the one already held; replacing it would
 		// make the result depend on arrival order.
 		if other.isClient == isClient {
-			return nil
+			return model.Edge{}, false
 		}
 		b.remove(key, elem)
 
@@ -115,7 +140,11 @@ func (b *Builder) Add(s *model.Span) []model.Edge {
 			client, server = s, &other.span
 		}
 		b.stats.Matched++
-		return []model.Edge{matchedEdge(client, server)}
+		edge := matchedEdge(client, server)
+		if (viaLink || other.viaLink) && edge.ConnectionType == "unknown" {
+			edge.ConnectionType = "messaging"
+		}
+		return edge, true
 	}
 
 	if b.order.Len() >= b.maxPending {
@@ -128,9 +157,9 @@ func (b *Builder) Add(s *model.Span) []model.Edge {
 	// The window runs from arrival, not from the span's start: a span reaches
 	// the matcher after its own duration, the SDK's export delay and the
 	// collector's batch delay, which together exceed any sensible window.
-	h := &half{key: key, span: *s, isClient: isClient, deadline: b.now().Add(b.window)}
+	h := &half{key: key, span: *s, isClient: isClient, viaLink: viaLink, deadline: b.now().Add(b.window)}
 	b.pending[key] = b.order.PushBack(h)
-	return nil
+	return model.Edge{}, false
 }
 
 // Expire releases spans whose window has closed.
@@ -187,25 +216,37 @@ func (b *Builder) remove(key pairKey, elem *list.Element) {
 	delete(b.pending, key)
 }
 
-// callKey derives the join key for a span, reporting whether the span can take
-// part in a call at all.
+// callKeys derives the join keys for a span: none when it cannot take part in
+// a call, one for an ordinary call, and one per link for a consumer that was
+// handed its messages by link rather than as their child.
 //
 // A root span has no caller and an internal span is not a call, so neither is
 // retained: holding them would fill the window with spans that can never match.
-func callKey(s *model.Span) (pairKey, bool, bool) {
+// A root consumer with links is the exception — the root of its own trace, and
+// still the far end of every message it links to.
+func callKeys(s *model.Span) (keys []pairKey, isClient, viaLink bool) {
 	switch s.Kind {
 	case model.KindClient, model.KindProducer:
 		if s.SpanID.IsZero() {
-			return pairKey{}, false, false
+			return nil, false, false
 		}
-		return pairKey{trace: s.TraceID, span: s.SpanID}, true, true
+		return []pairKey{{trace: s.TraceID, span: s.SpanID}}, true, false
 	case model.KindServer, model.KindConsumer:
-		if s.ParentSpanID.IsZero() {
-			return pairKey{}, false, false
+		if !s.ParentSpanID.IsZero() {
+			return []pairKey{{trace: s.TraceID, span: s.ParentSpanID}}, false, false
 		}
-		return pairKey{trace: s.TraceID, span: s.ParentSpanID}, false, true
+		if s.Kind != model.KindConsumer {
+			return nil, false, false
+		}
+		for _, link := range s.Links {
+			if link.SpanID.IsZero() || len(keys) == maxLinks {
+				continue
+			}
+			keys = append(keys, pairKey{trace: link.TraceID, span: link.SpanID})
+		}
+		return keys, false, true
 	default:
-		return pairKey{}, false, false
+		return nil, false, false
 	}
 }
 
