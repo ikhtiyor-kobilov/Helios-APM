@@ -795,6 +795,12 @@ export const uz: Catalog = {
   'incidents.subtitle':
     'Ogohlantirish ishga tushganda baholovchi ochadi yoki qo‘lda e’lon qilinadi. Eng yangisi va eng kam ishlangani birinchi.',
   'incidents.loading': 'Insidentlar o‘qilmoqda',
+  'incidents.col.incident': 'Insident',
+  'incidents.col.severity': 'Jiddiyligi',
+  'incidents.col.status': 'Holati',
+  'incidents.col.owner': 'Mas’ul',
+  'incidents.col.started': 'Boshlangan',
+  'incidents.col.duration': 'Davomiyligi',
   'incidents.lasted': '{duration} davom etdi',
   'incidents.soFar': 'hozircha {duration}',
   'incidents.ownedBy': 'egasi {who}',
