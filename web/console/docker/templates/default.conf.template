@@ -6,6 +6,11 @@
 # would answer 503 until it was restarted too. It also lets the console start
 # before the API exists.
 resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
+# Also how long the upstream waits before asking again after a lookup that
+# failed without NXDOMAIN: Docker's DNS answers SERVFAIL for a name it does not
+# know when the host's resolver refuses it, and the default 30s would keep the
+# console answering 503 that long after the API came up.
+resolver_timeout 5s;
 
 upstream helios_api {
     zone helios_api 64k;
