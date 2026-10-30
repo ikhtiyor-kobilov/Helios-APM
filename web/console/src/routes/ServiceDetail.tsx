@@ -255,6 +255,7 @@ const operationColumns = (t: (key: string) => string): Column<OperationSummary>[
     numeric: true,
     align: 'right',
     compare: (a, b) => a.calls - b.calls,
+    magnitude: (row) => row.calls,
     render: (row) => formatCount(row.calls),
   },
   {
@@ -263,6 +264,8 @@ const operationColumns = (t: (key: string) => string): Column<OperationSummary>[
     numeric: true,
     align: 'right',
     compare: (a, b) => a.error_rate - b.error_rate,
+    magnitude: (row) => row.error_rate,
+    magnitudeColor: () => 'var(--error)',
     render: (row) => (
       <span className={row.errors > 0 ? 'cell-bad' : undefined}>{formatPercent(row.error_rate)}</span>
     ),
@@ -317,6 +320,7 @@ function DependencyTable({
       numeric: true,
       align: 'right',
       compare: (a, b) => a.calls - b.calls,
+      magnitude: (row) => row.calls,
       render: (row) => formatCount(row.calls),
     },
     {
@@ -325,6 +329,8 @@ function DependencyTable({
       numeric: true,
       align: 'right',
       compare: (a, b) => a.error_rate - b.error_rate,
+      magnitude: (row) => row.error_rate,
+      magnitudeColor: () => 'var(--error)',
       render: (row) => (
         <span className={row.errors > 0 ? 'cell-bad' : undefined}>{formatPercent(row.error_rate)}</span>
       ),
