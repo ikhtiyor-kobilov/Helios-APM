@@ -6,6 +6,7 @@ import type { TracesResponse, TraceSummary } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useAppWindowResolver, useQueryState } from '../state/query'
 import { DataTable } from '../ui/DataTable'
+import { TraceScatter } from '../charts/TraceScatter'
 import { SelectField } from '../ui/Field'
 import type { Column } from '../ui/DataTable'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
@@ -99,6 +100,8 @@ export function Traces() {
       numeric: true,
       align: 'right',
       compare: (a, b) => a.duration_ns - b.duration_ns,
+      magnitude: (row) => row.duration_ns,
+      magnitudeColor: (row) => (row.error_count > 0 ? 'var(--error)' : undefined),
       render: (row) => formatDurationNs(row.duration_ns),
     },
     {
@@ -229,17 +232,24 @@ export function Traces() {
         ) : rows.length === 0 ? (
           <EmptyState title={t('empty.traces.title')} hint={t('empty.traces.hint')} />
         ) : (
-          <DataTable
-            caption={t('traces.caption')}
-            columns={columns}
-            rows={rows}
-            rowKey={(row) => row.trace_id}
-            initialSort={{ key: 'duration', direction: 'desc' }}
-            // Comparing traces means having several open at once, which a
-            // click handler on a `<tr>` cannot do.
-            rowHref={(row) => `/traces/${row.trace_id}${search}`}
-            linkLabel={(row) => t('traces.link', { id: row.trace_id })}
-          />
+          <>
+            {traces.data?.range && (
+              <div className="traces-scatter">
+                <TraceScatter traces={rows} from={traces.data.range.from} to={traces.data.range.to} search={search} />
+              </div>
+            )}
+            <DataTable
+              caption={t('traces.caption')}
+              columns={columns}
+              rows={rows}
+              rowKey={(row) => row.trace_id}
+              initialSort={{ key: 'duration', direction: 'desc' }}
+              // Comparing traces means having several open at once, which a
+              // click handler on a `<tr>` cannot do.
+              rowHref={(row) => `/traces/${row.trace_id}${search}`}
+              linkLabel={(row) => t('traces.link', { id: row.trace_id })}
+            />
+          </>
         )}
       </Panel>
     </>

@@ -217,6 +217,47 @@
   font-size: 10px;
 }
 
+/* --- the trace scatter ---------------------------------------------------- */
+
+.scatter {
+  position: relative;
+}
+
+/* The traces' scatter sits over their table, inside the same panel: one
+   list, drawn and then written out. */
+.traces-scatter {
+  padding: var(--sp-4) var(--sp-5) var(--sp-2);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.scatter-svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.scatter-dot {
+  fill: color-mix(in srgb, var(--plasma-500) 70%, transparent);
+  stroke: var(--bg-panel);
+  stroke-width: 1;
+  transition: r var(--dur-fast) var(--ease);
+}
+
+.scatter-dot-error {
+  fill: var(--error);
+}
+
+.scatter svg a:focus-visible .scatter-dot {
+  stroke: var(--fg);
+  stroke-width: 2;
+}
+
+.scatter-tooltip-op {
+  margin-bottom: 4px;
+  color: var(--fg);
+  white-space: nowrap;
+}
+
 .chart-bars rect {
   transition: opacity var(--dur-fast) var(--ease);
 }
