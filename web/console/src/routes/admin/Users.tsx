@@ -188,7 +188,11 @@ export function Users() {
                       options={ROLES.map((name) => ({ value: name, label: name }))}
                     />
                   </td>
-                  <td>{user.is_active ? t('users.active') : t('users.inactive')}</td>
+                  <td>
+                    <span className={user.is_active ? 'user-state is-active' : 'user-state'}>
+                      {user.is_active ? t('users.active') : t('users.inactive')}
+                    </span>
+                  </td>
                   <td className="num">{user.last_login_at ? user.last_login_at.slice(0, 16).replace('T', ' ') : '—'}</td>
                   <td className="users-actions">
                     <button

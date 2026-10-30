@@ -43,7 +43,7 @@ export function AdminLayout() {
   return (
     <section className="admin">
       <header className="admin-head">
-        <h1>{t('admin.title')}</h1>
+        <h1 className="page-title">{t('admin.title')}</h1>
         <p className="admin-lede">{t('admin.lede')}</p>
       </header>
 
@@ -59,7 +59,11 @@ export function AdminLayout() {
         ))}
       </nav>
 
-      <Outlet />
+      {/* One surface for whichever screen is open, like every other page's
+          panels: a table floating on the backdrop read as unfinished. */}
+      <div className="admin-surface">
+        <Outlet />
+      </div>
     </section>
   )
 }

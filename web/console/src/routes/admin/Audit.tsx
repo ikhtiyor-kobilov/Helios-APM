@@ -65,7 +65,9 @@ export function Audit() {
                     <code>{entry.action}</code>
                   </td>
                   <td>{entry.target_id ? `${entry.target_kind} ${entry.target_id}` : entry.target_kind || '—'}</td>
-                  <td>{entry.status_code}</td>
+                  <td>
+                    <span className={`status-code status-${Math.floor(entry.status_code / 100)}xx`}>{entry.status_code}</span>
+                  </td>
                 </tr>
               ))}
             </tbody>
