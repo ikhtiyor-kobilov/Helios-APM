@@ -5363,6 +5363,57 @@
         "x-helios-permission": "telemetry:read"
       }
     },
+    "/api/v1/services/{name}/memory": {
+      "get": {
+        "operationId": "get_services_name_memory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Budget"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "GET /api/v1/services/{name}/memory",
+        "tags": [
+          "services"
+        ],
+        "x-helios-permission": "telemetry:read"
+      }
+    },
     "/api/v1/services/{name}/playbook": {
       "get": {
         "operationId": "get_services_name_playbook",

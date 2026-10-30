@@ -11,14 +11,15 @@ import { QueryProvider } from '../state/query'
  * other number on the service page averages away.
  */
 
-function stub(body: Record<string, unknown>) {
+function stub(body: Record<string, unknown>, memory: unknown[] = []) {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => ({
+    vi.fn(async (url: string) => ({
       ok: true,
       status: 200,
       statusText: '200',
-      json: async () => body,
+      // The heap verdicts are their own read; everything else is the list.
+      json: async () => (String(url).includes('/memory') ? { step_seconds: 360, instances: memory } : body),
     })) as unknown as typeof fetch,
   )
 }
@@ -117,5 +118,20 @@ describe('the instances panel', () => {
 
     await waitFor(() => expect(screen.getByText('checkout-7d9f')).toBeInTheDocument())
     expect(screen.queryByRole('columnheader', { name: 'CPU' })).not.toBeInTheDocument()
+  })
+
+  it('says which process is leaking, from its heap floor', async () => {
+    const floors = Array.from({ length: 10 }, (_, i) => ({ timestamp: new Date(Date.now() - (10 - i) * 360e3).toISOString(), bytes: 2e8 + i * 4e6 }))
+    stub(
+      { instances: [instance({ id: 'checkout-leaky' }), instance({ id: 'checkout-calm' })] },
+      [
+        { instance: 'checkout-leaky', metric: 'jvm.memory.used', floors, verdict: 'leak', slope_bytes_per_hour: 4e7, growth: 0.18, fit: 0.97 },
+        { instance: 'checkout-calm', metric: 'jvm.memory.used', floors, verdict: 'stable', slope_bytes_per_hour: 0, growth: 0, fit: 1 },
+      ],
+    )
+    show()
+    expect(await screen.findByText('Leaking')).toBeInTheDocument()
+    expect(screen.getByText('Leaking').closest('tr')).toHaveTextContent('checkout-leaky')
+    expect(screen.getByText('Stable').closest('tr')).toHaveTextContent('checkout-calm')
   })
 })

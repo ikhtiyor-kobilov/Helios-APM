@@ -509,6 +509,30 @@ func (r InstanceResources) HeapFraction() float64 {
 	return r.HeapUsedBytes / r.HeapLimitBytes
 }
 
+// HeapFilter selects the heap floors of one service's processes.
+type HeapFilter struct {
+	Range       TimeRange
+	Service     string
+	Environment string
+	Step        time.Duration
+}
+
+// HeapFloor is a heap's lowest reading in one bucket: what survived the
+// collections in it.
+type HeapFloor struct {
+	Timestamp time.Time `json:"timestamp"`
+	Bytes     float64   `json:"bytes"`
+}
+
+// HeapSeries is one process's heap floors over the window, from the first
+// heap metric its runtime reports, and the heap's ceiling where it has one.
+type HeapSeries struct {
+	Instance   string      `json:"instance"`
+	Metric     string      `json:"metric"`
+	LimitBytes float64     `json:"limit_bytes,omitempty"`
+	Floors     []HeapFloor `json:"floors"`
+}
+
 // InstanceFilter selects the processes behind one service.
 type InstanceFilter struct {
 	Range       TimeRange

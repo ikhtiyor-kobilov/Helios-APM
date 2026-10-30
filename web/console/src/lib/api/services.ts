@@ -65,6 +65,35 @@ export function getServiceTrends(
   return apiGet<ServiceTrendsResponse>('/service-trends', { params: { ...window }, ...(signal ? { signal } : {}) })
 }
 
+/** A process's heap floor over one bucket: what survived its collections. */
+export interface HeapFloor {
+  timestamp: string
+  bytes: number
+}
+
+export type LeakVerdict = 'leak' | 'growing' | 'stable' | 'insufficient'
+
+export interface HeapVerdict {
+  instance: string
+  metric: string
+  limit_bytes?: number
+  floors: HeapFloor[]
+  verdict: LeakVerdict
+  slope_bytes_per_hour: number
+  growth: number
+  fit: number
+  exhausted_at?: string
+}
+
+/** Whether each of a service's processes is leaking (GET /services/{name}/memory). */
+export function getServiceMemory(
+  name: string,
+  window: WindowParams,
+  signal?: AbortSignal,
+): Promise<{ step_seconds: number; instances: HeapVerdict[] }> {
+  return apiGet(`/services/${encodeURIComponent(name)}/memory`, { params: { ...window }, ...(signal ? { signal } : {}) })
+}
+
 export function getService(
   name: string,
   window: WindowParams,
