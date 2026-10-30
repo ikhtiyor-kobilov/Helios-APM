@@ -2,19 +2,19 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
-	"log/slog"
-	"math/rand/v2"
-	"net/http"
-	"os"
-	"time"
-	"context"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
 	"go.opentelemetry.io/otel/propagation"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"log/slog"
+	"math/rand/v2"
+	"net/http"
+	"os"
+	"time"
 )
 
 var logger = slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("service", "payments")
@@ -67,10 +67,10 @@ func charge(w http.ResponseWriter, r *http.Request) {
 }
 
 func main() {
-        exp, err := otlptracehttp.New(context.Background()) // manzilni OTEL_EXPORTER_OTLP_ENDPOINT'dan oladi
+	exp, err := otlptracehttp.New(context.Background()) // manzilni OTEL_EXPORTER_OTLP_ENDPOINT'dan oladi
 	if err != nil {
-        logger.Error("otel exporter", "err", err)
-        os.Exit(1)
+		logger.Error("otel exporter", "err", err)
+		os.Exit(1)
 	}
 	tp := sdktrace.NewTracerProvider(sdktrace.WithBatcher(exp)) // servis nomi va atributlarni OTEL_* env'dan oladi
 	defer tp.Shutdown(context.Background())
