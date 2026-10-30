@@ -65,9 +65,14 @@ server {
     }
 }
 EOF
+#
+# Copied in rather than bind-mounted: in CI the daemon is docker:dind, which
+# cannot see this script's files, and a bind mount of a path it does not have
+# is an empty directory where nginx expects a file.
 start_stub() {
-  docker run -d --name "$NET-api" --network "$NET" --network-alias api \
-    -v "$WORK/stub.conf:/etc/nginx/conf.d/default.conf:ro" "$STUB_IMAGE" >/dev/null
+  docker create --name "$NET-api" --network "$NET" --network-alias api "$STUB_IMAGE" >/dev/null
+  docker cp "$WORK/stub.conf" "$NET-api:/etc/nginx/conf.d/default.conf" >/dev/null
+  docker start "$NET-api" >/dev/null
 }
 
 docker network create "$NET" >/dev/null
