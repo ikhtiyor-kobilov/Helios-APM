@@ -365,6 +365,8 @@ export const uz: Catalog = {
   'overview.column.calls': 'Chaqiruvlar',
   'overview.column.rate': 'Tezlik',
   'overview.column.errors': 'Xatoliklar',
+  'overview.column.trend': 'Dinamika',
+  'overview.trend.label': '{service} chaqiruvlari oraliq bo‘yicha',
   'overview.column.env': 'Muhit',
   'overview.column.seen': 'Oxirgi ko‘rilgan',
   'traces.title': 'Trace’lar',

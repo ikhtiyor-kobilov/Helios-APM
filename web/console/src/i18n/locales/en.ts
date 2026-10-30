@@ -368,6 +368,8 @@ export const en: Catalog = {
   'overview.column.calls': 'Calls',
   'overview.column.rate': 'Rate',
   'overview.column.errors': 'Errors',
+  'overview.column.trend': 'Trend',
+  'overview.trend.label': 'Calls to {service} over the window',
   'overview.column.env': 'Environment',
   'overview.column.seen': 'Last seen',
   'traces.title': 'Traces',

@@ -15,12 +15,16 @@ import {
   Stat,
   StatusDot,
 } from '../ui/primitives'
-import { useQueryState } from '../state/query'
+import { useQueryState, useWindowResolver } from '../state/query'
+import { useResource } from '../hooks/useResource'
+import { getServiceTrends } from '../lib/api'
+import { alignTrends, totalsOf } from '../lib/trends'
+import { Sparkline } from '../charts/Sparkline'
 import { UNASSIGNED_APP } from '../lib/app'
 import { useAppMembers } from '../hooks/useAppMembers'
 import { useI18n } from '../i18n/I18nProvider'
 import { formatCount, formatDurationNs, formatPercent, formatRate, formatRelative } from '../lib/format'
-import { HEALTH_RANK, healthOf } from '../lib/health'
+import { HEALTH_RANK, HEALTH_VAR, healthOf } from '../lib/health'
 import type { Health } from '../lib/health'
 import type { ServiceSummary } from '../lib/api'
 import { RequestInsight } from '../insight/RequestInsight'
@@ -52,7 +56,8 @@ interface Row extends ServiceSummary {
 
 export function Overview() {
   const { t, tx } = useI18n()
-  const { services, range, env } = useQueryState()
+  const { services, range, env, refresh } = useQueryState()
+  const resolveWindow = useWindowResolver()
   const { search } = useLocation()
   const [query] = useNameQuery()
 
@@ -93,6 +98,16 @@ export function Overview() {
 
   const listed = useMemo(() => rows.filter((row) => matchesName(query, row.name)), [rows, query])
 
+  // Each row's shape over the window, all rows in one request. Best effort:
+  // without it the table is the table it always was, minus a column of lines.
+  const trends = useResource(
+    (signal) => getServiceTrends({ ...resolveWindow(), buckets: 30 }, signal),
+    [range.id, env],
+    refresh.ms,
+  )
+  const aligned = useMemo(() => alignTrends(trends.data?.trends ?? []), [trends.data])
+  const totalTrend = useMemo(() => totalsOf(aligned, rows.map((row) => row.name)), [aligned, rows])
+
   const columns: Column<Row>[] = [
     {
       key: 'name',
@@ -110,6 +125,24 @@ export function Overview() {
       header: t('overview.column.health'),
       compare: (a, b) => HEALTH_RANK[a.health] - HEALTH_RANK[b.health],
       render: (row) => <HealthBadge health={row.health} />,
+    },
+    {
+      key: 'trend',
+      header: t('overview.column.trend'),
+      render: (row) => {
+        const calls = aligned.byService.get(row.name)?.calls
+        return calls && calls.length > 1 ? (
+          <Sparkline
+            values={calls}
+            label={t('overview.trend.label', { service: row.name })}
+            color={HEALTH_VAR[row.health]}
+            width={112}
+            height={24}
+          />
+        ) : (
+          <span className="cell-sub">—</span>
+        )
+      },
     },
     {
       key: 'calls',
@@ -211,12 +244,14 @@ export function Overview() {
           label={t('overview.stat.calls')}
           value={formatCount(totals.calls)}
           hint={t('overview.stat.inWindow')}
+          trend={totalTrend.calls}
         />
         <Stat
           label={t('overview.stat.errorRate')}
           value={formatPercent(totals.errorRate)}
           hint={t('overview.stat.failed', { count: formatCount(totals.errors) })}
           tone={healthOf({ calls: totals.calls, error_rate: totals.errorRate })}
+          trend={totalTrend.errorRate}
         />
         <Stat
           label={t('overview.stat.worstP99')}

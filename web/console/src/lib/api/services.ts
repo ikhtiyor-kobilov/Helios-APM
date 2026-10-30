@@ -37,6 +37,34 @@ export function getServices(window: WindowParams, signal?: AbortSignal): Promise
   return apiGet<ServicesResponse>('/services', { params: { ...window }, ...(signal ? { signal } : {}) })
 }
 
+/** One bucket of a service's trend. Counts, so buckets can be added up. */
+export interface TrendPoint {
+  timestamp: string
+  calls: number
+  errors: number
+  p95_ns: number
+}
+
+export interface ServiceTrend {
+  service: string
+  points: TrendPoint[]
+}
+
+export interface ServiceTrendsResponse {
+  range: TimeRangeJSON
+  step_seconds: number
+  trends: ServiceTrend[]
+}
+
+/** Every service's window in buckets, in one request: the sparkline column
+ *  of the service list. */
+export function getServiceTrends(
+  window: WindowParams & { buckets?: number },
+  signal?: AbortSignal,
+): Promise<ServiceTrendsResponse> {
+  return apiGet<ServiceTrendsResponse>('/service-trends', { params: { ...window }, ...(signal ? { signal } : {}) })
+}
+
 export function getService(
   name: string,
   window: WindowParams,
