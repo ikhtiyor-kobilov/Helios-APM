@@ -553,7 +553,6 @@ export function Sidebar() {
       </div>
 
       <div className="nav-footer">
-        <p className="nav-note">{t('nav.note')}</p>
         <button
           type="button"
           className="rail-toggle"

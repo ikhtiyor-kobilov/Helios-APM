@@ -29,13 +29,25 @@
 .chart-grid {
   stroke: var(--line-soft);
   stroke-width: 1;
+  stroke-dasharray: 2 4;
+}
+
+/* Zero is the floor every bar stands on, so it is drawn solid. */
+.chart-grid-base {
+  stroke: var(--line);
+  stroke-dasharray: none;
 }
 
 .chart-axis-label {
   fill: var(--fg-faint);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-family: var(--font-num);
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
+}
+
+.chart-end {
+  stroke: var(--bg-panel);
+  stroke-width: 2;
 }
 
 .chart-line {
@@ -51,7 +63,6 @@
 }
 
 .chart-area {
-  opacity: 0.16;
   stroke: none;
 }
 
@@ -84,11 +95,10 @@
   position: absolute;
   top: 0;
   z-index: 2;
-  min-width: 168px;
-  padding: var(--sp-2);
+  min-width: 180px;
+  padding: 8px 10px;
   background: var(--bg-raised);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   box-shadow: var(--shadow-pop);
   font-size: var(--text-sm);
   pointer-events: none;
@@ -97,8 +107,8 @@
 .chart-tooltip-time {
   margin-bottom: var(--sp-1);
   color: var(--fg-faint);
-  font-family: var(--font-mono);
   font-size: var(--text-xs);
+  font-weight: 500;
 }
 
 .chart-tooltip-row {
@@ -112,8 +122,7 @@
 
 .chart-tooltip-row .num {
   color: var(--fg);
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
+  font-weight: 600;
 }
 
 /* --- legend --------------------------------------------------------------- */
@@ -132,7 +141,12 @@
 .chart-legend li {
   display: flex;
   align-items: center;
-  gap: var(--sp-2);
+  gap: 6px;
+}
+
+.chart-legend-value {
+  color: var(--fg);
+  font-weight: 600;
 }
 
 .chart-swatch {

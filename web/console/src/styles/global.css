@@ -34,18 +34,22 @@ body {
   font-stretch: var(--mono-stretch);
 }
 
-/* Titles in the display face, with a little of its sharpness axis: enough
-   that a heading has an edge next to the round body text, not so much that it
-   turns into a logo. Wrapped as balanced lines, so a two-line title does not
-   leave one word hanging. */
+/* Titles in the reading face, set heavier and tighter than the body: a
+   heading is told apart by weight, not by a second typeface. Wrapped as
+   balanced lines, so a two-line title does not leave one word hanging. */
 h1,
 h2,
-h3,
+h3 {
+  font-family: var(--font-heading);
+  font-weight: 640;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+
 .display {
   font-family: var(--font-display);
   font-weight: 560;
   letter-spacing: -0.015em;
-  text-wrap: balance;
 }
 
 p {
@@ -69,15 +73,17 @@ body::after {
 }
 
 /* Every number in this console is compared against the number above it, so
-   they are tabular everywhere without asking. */
+   they are tabular everywhere without asking — in the reading face, whose
+   tabular figures line a column up as well as a monospace did, at a weight a
+   little above the text so the quantity is what the eye lands on. */
 .num,
 td.num,
 th.num {
-  font-family: var(--font-mono);
-  font-stretch: var(--mono-stretch);
-  font-size: 0.94em;
+  font-family: var(--font-num);
+  font-weight: 520;
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
+  letter-spacing: -0.005em;
 }
 
 /* Identifiers rather than quantities: hex ids, attribute values, statements.
