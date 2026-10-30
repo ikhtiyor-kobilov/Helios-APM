@@ -1240,6 +1240,10 @@ export const uz: Catalog = {
   'alert.baseline.none': 'Bu qator uchun hali bazaviy chiziq qurilmagan',
   'alert.heartbeat': '{silent_ns} dan beri telemetriya yo‘q (ruxsat {allowed_ns})',
   'alert.heartbeat.never': 'Bu xizmat hech qachon ma’lumot yubormagan',
+  'alert.burn':
+    '{objective} xato byudjetini oxirgi {lookback} davomida {long_x} tezlikda sarflamoqda (oxirgi {lookback_short} davomida {short_x}); {days} kunlik byudjetning {left_ratio} qismi qoldi',
+  'alert.burn.exhausted':
+    '{objective} xato byudjetini oxirgi {lookback} davomida {long_x} tezlikda sarflamoqda (oxirgi {lookback_short} davomida {short_x}); {days} kunlik byudjet tugadi, uning {spent_ratio} qismi sarflandi',
   'alert.side.above': 'undan yuqori',
   'alert.side.below': 'undan past',
   'alert.metric.latency_p99': 'p99 kechikish',

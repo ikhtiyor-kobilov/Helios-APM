@@ -132,3 +132,32 @@ func TestDescribeCarriesBothWindowsAndTheBudget(t *testing.T) {
 		}
 	}
 }
+
+// The console says the same sentence in the reader's language, from the
+// values rather than from the English.
+func TestDescribePhraseCarriesTheSameValues(t *testing.T) {
+	objective := availability()
+	budget := Compute(objective, countsAtRate(0.5))
+	result := BurnResult{Window: BurnWindows[0], LongRate: 20, ShortRate: 30, Breached: true}
+
+	phrase := DescribePhrase(objective, result, budget)
+
+	if phrase.Key != "alert.burn" {
+		t.Fatalf("key = %q, want alert.burn", phrase.Key)
+	}
+	args := phrase.Args
+	if args["objective"] != objective.Name || args["long_x"] != 20.0 || args["short_x"] != 30.0 {
+		t.Errorf("args = %v, want the objective and both rates", args)
+	}
+	if args["lookback_ns"] != float64(time.Hour) || args["lookback_short_ns"] != float64(5*time.Minute) {
+		t.Errorf("windows = %v, %v; want 1h and 5m in nanoseconds", args["lookback_ns"], args["lookback_short_ns"])
+	}
+	if args["left_ratio"] != budget.RemainingFraction || args["days"] != objective.WindowDays {
+		t.Errorf("budget = %v of %v days, want %v of %d", args["left_ratio"], args["days"], budget.RemainingFraction, objective.WindowDays)
+	}
+
+	spent := DescribePhrase(objective, result, Budget{RemainingFraction: -1.5})
+	if spent.Key != "alert.burn.exhausted" || spent.Args["spent_ratio"] != 2.5 {
+		t.Errorf("exhausted = %+v, want alert.burn.exhausted with 250%% spent", spent)
+	}
+}

@@ -1248,6 +1248,10 @@ export const ru: Catalog = {
   'alert.baseline.none': 'Для этого ряда ещё не построена базовая линия',
   'alert.heartbeat': 'Нет телеметрии {silent_ns} (допустимо {allowed_ns})',
   'alert.heartbeat.never': 'Этот сервис ни разу не присылал данные',
+  'alert.burn':
+    '{objective} сжигает бюджет ошибок со скоростью {long_x} за последние {lookback} ({short_x} за последние {lookback_short}); от {days}-дневного бюджета осталось {left_ratio}',
+  'alert.burn.exhausted':
+    '{objective} сжигает бюджет ошибок со скоростью {long_x} за последние {lookback} ({short_x} за последние {lookback_short}); {days}-дневный бюджет исчерпан, потрачено {spent_ratio}',
   'alert.side.above': 'выше',
   'alert.side.below': 'ниже',
   'alert.metric.latency_p99': 'Задержка p99',
