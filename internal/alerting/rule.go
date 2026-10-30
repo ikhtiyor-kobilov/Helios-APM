@@ -183,6 +183,8 @@ type BurnState struct {
 	// Summary is the sentence slo.Describe produced: the rate, both windows
 	// and what is left of the budget.
 	Summary string
+	// Phrase is Summary in catalogue form, set when a pair tripped.
+	Phrase *model.Phrase
 	// service, environment and operation attribute the alert to what the
 	// objective is a promise about, which is where a fingerprint and a scope
 	// check have to look. They are set by the runner and read by it.
@@ -209,8 +211,8 @@ type Breach struct {
 	Value   float64
 	Summary string
 	// Phrase is Summary in catalogue form, for the console to say in the
-	// reader's language. Nil where the sentence comes from elsewhere (an
-	// objective's burn): the console then shows Summary as it is.
+	// reader's language. Nil when it has none: the console then shows Summary
+	// as it is.
 	Phrase *model.Phrase
 	// Err is set when the rule cannot be evaluated at all — an unimplemented
 	// kind, a definition with no metric. It is not a breach and it is not
@@ -261,6 +263,7 @@ func (r Rule) evaluateSLOBurn(s Sample) Breach {
 		Firing:  true,
 		Value:   s.Burn.Rate,
 		Summary: s.Burn.Summary,
+		Phrase:  s.Burn.Phrase,
 	}
 }
 

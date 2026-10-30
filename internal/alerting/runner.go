@@ -534,6 +534,7 @@ func burnStateOf(objective slo.Objective, read map[time.Duration]slo.Counts) *Bu
 		state.Breached = true
 		state.Rate = worst.LongRate
 		state.Summary = slo.Describe(objective, worst, budget)
+		state.Phrase = slo.DescribePhrase(objective, worst, budget)
 		state.Pair = fmt.Sprintf("%s %.1fx", worst.Window.Severity, worst.Window.Factor)
 	} else {
 		for _, result := range results {

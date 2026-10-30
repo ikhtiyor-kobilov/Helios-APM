@@ -1219,9 +1219,11 @@ evidence behind it.
 `{"key": "alert.threshold", "args": {"metric": "@alert.metric.error_rate",
 "value": "7.2%", "side": "@alert.side.above", "threshold": "5%"}}` — which the
 console says in the reader's language. Values arrive formatted in their unit;
-`@`-prefixed ones are catalogue terms. Absent for an alert stored before it
-existed and for an objective's burn, whose sentence has no catalogue form;
-the console then shows `summary`, which is also what every channel sends.
+`@`-prefixed ones are catalogue terms. An objective's burn (`alert.burn`,
+`alert.burn.exhausted`) sends its numbers raw instead, named by the phrase
+convention: `long_x`, `lookback_ns`, `left_ratio`. Absent for an alert stored
+before it existed; the console then shows `summary`, which is also what every
+channel sends.
 
 ### `POST /api/v1/alerts/{fingerprint}/ack` — `alerts:ack`
 

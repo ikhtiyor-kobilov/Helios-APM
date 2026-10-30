@@ -1250,6 +1250,10 @@ export const en: Catalog = {
   'alert.baseline.none': 'No baseline has been fitted for this series yet',
   'alert.heartbeat': 'No telemetry for {silent_ns} (allowed {allowed_ns})',
   'alert.heartbeat.never': 'This service has never reported',
+  'alert.burn':
+    '{objective} is burning its error budget at {long_x} over {lookback} ({short_x} over {lookback_short}); {left_ratio} of the {days}-day budget is left',
+  'alert.burn.exhausted':
+    '{objective} is burning its error budget at {long_x} over {lookback} ({short_x} over {lookback_short}); the {days}-day budget is exhausted, {spent_ratio} of it spent',
   'alert.side.above': 'above',
   'alert.side.below': 'below',
   'alert.metric.latency_p99': 'p99 latency',

@@ -128,6 +128,39 @@ func TestRunnerAttributesABurnAlertToTheObjectivesService(t *testing.T) {
 	}
 }
 
+// The console says a burn alert in the reader's language, like every other
+// kind; the English summary stays for the channels.
+func TestRunnerKeepsABurnAlertsSentenceForTheConsole(t *testing.T) {
+	sli := &fakeSLI{counts: map[time.Duration]slo.Counts{
+		time.Hour:       burning(30),
+		5 * time.Minute: burning(40),
+	}}
+	h := newHarness(t, []alerting.Rule{burnRule()}, func(o *alerting.RunnerOptions) {
+		o.Objectives = &fakeObjectives{objective: burnObjective()}
+		o.SLI = sli
+	})
+
+	if err := h.runner.Tick(context.Background()); err != nil {
+		t.Fatalf("tick: %v", err)
+	}
+
+	states, _ := h.store.AlertStates(context.Background())
+	for _, state := range states {
+		if state.Summary == "" {
+			t.Errorf("summary is empty, want the English sentence for the channels")
+		}
+		if state.SummaryPhrase == nil || !strings.HasPrefix(state.SummaryPhrase.Key, "alert.burn") {
+			t.Fatalf("phrase = %+v, want an alert.burn sentence", state.SummaryPhrase)
+		}
+		if state.SummaryPhrase.Args["objective"] != "checkout availability" {
+			t.Errorf("args = %v, want the objective named", state.SummaryPhrase.Args)
+		}
+	}
+	if len(states) != 1 {
+		t.Fatalf("stored %d states, want 1", len(states))
+	}
+}
+
 func TestRunnerAsksEachWindowOncePerObjective(t *testing.T) {
 	sli := &fakeSLI{counts: map[time.Duration]slo.Counts{}}
 	first, second := burnRule(), burnRule()

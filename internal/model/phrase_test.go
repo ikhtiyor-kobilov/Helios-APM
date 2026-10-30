@@ -17,8 +17,8 @@ import (
 // owns the words, so this is the one place both sides are checked together.
 
 var (
-	literalKey = regexp.MustCompile(`(?:Say|Term)\("(say\.[A-Za-z0-9_.]*[A-Za-z0-9_])"`)
-	catalogKey = regexp.MustCompile(`(?m)^\s*'(say\.[^']+)':`)
+	literalKey = regexp.MustCompile(`(?:Say|Term)\("((?:say|alert)\.[A-Za-z0-9_.]*[A-Za-z0-9_])"`)
+	catalogKey = regexp.MustCompile(`(?m)^\s*'((?:say|alert)\.[^']+)':`)
 )
 
 // dynamicKeys are the families Go builds from a value rather than a literal.
@@ -57,6 +57,13 @@ func dynamicKeys() []string {
 		"say.rca.change.earlier", "say.rca.change.later"} {
 		keys = append(keys, k)
 	}
+	// alerting's metricTerm and comparator: "@alert.metric.<metric>" and
+	// "@alert.side.<comparator>".
+	for _, m := range []string{"latency_p99", "latency_p95", "latency_p50", "error_rate", "rate",
+		"slow_share", "stalled_share"} {
+		keys = append(keys, "alert.metric."+m)
+	}
+	keys = append(keys, "alert.side.above", "alert.side.below")
 	return keys
 }
 

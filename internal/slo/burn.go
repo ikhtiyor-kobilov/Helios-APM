@@ -3,6 +3,8 @@ package slo
 import (
 	"fmt"
 	"time"
+
+	"github.com/helios-io/helios/internal/model"
 )
 
 // Alerting on an error budget is a choice between two failures. A single short
@@ -132,6 +134,24 @@ func Describe(objective Objective, result BurnResult, budget Budget) string {
 		result.ShortRate, humanWindow(result.Window.Short),
 		budget.RemainingFraction*100, objective.WindowDays,
 	)
+}
+
+// DescribePhrase is Describe in catalogue form, for the console to say in the
+// reader's language. The windows are lookbacks, which the console writes out
+// in words ("1 soat") rather than as a unit an engineer reads. Past the
+// allowance the remainder is negative and a percentage cannot show it, so an
+// exhausted budget says how much of it was spent instead.
+func DescribePhrase(objective Objective, result BurnResult, budget Budget) *model.Phrase {
+	rates := []any{
+		"objective", objective.Name,
+		"long_x", result.LongRate, "lookback_ns", float64(result.Window.Long),
+		"short_x", result.ShortRate, "lookback_short_ns", float64(result.Window.Short),
+		"days", objective.WindowDays,
+	}
+	if budget.RemainingFraction < 0 {
+		return model.Say("alert.burn.exhausted", append(rates, "spent_ratio", 1-budget.RemainingFraction)...)
+	}
+	return model.Say("alert.burn", append(rates, "left_ratio", budget.RemainingFraction)...)
 }
 
 func humanWindow(d time.Duration) string {
