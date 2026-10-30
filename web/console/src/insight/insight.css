@@ -859,3 +859,7 @@
 .request-table th.collected-col {
   width: 9rem;
 }
+
+.scorecard-compact .scorecard-share-track {
+  width: 36px;
+}

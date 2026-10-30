@@ -95,7 +95,9 @@ export function RequestScorecard({ compact = false }: { compact?: boolean }) {
             <th scope="col">{t('insight.table.kind')}</th>
             <th scope="col" className="align-right">{t('insight.table.count')}</th>
             <th scope="col" className="align-right">{t('insight.table.share')}</th>
-            <th scope="col" className="align-right">{t('insight.table.change')}</th>
+            {/* A side panel has room for three columns; the change is in the
+                tiles above it there. */}
+            {!compact && <th scope="col" className="align-right">{t('insight.table.change')}</th>}
           </tr>
         </thead>
         <tbody>
@@ -129,12 +131,14 @@ export function RequestScorecard({ compact = false }: { compact?: boolean }) {
                     <span className="scorecard-row-share">{formatPercent(share)}</span>
                   </span>
                 </td>
-                <td
-                  className={`num align-right scorecard-row-delta delta-${direction === 'flat' ? 'flat' : (direction === 'up') === WORSE_UP ? 'bad' : 'good'}`}
-                  title={was !== undefined ? t('insight.before', { value: formatCount(was) }) : undefined}
-                >
-                  {change.kind === 'value' ? change.text : change.kind === 'new' ? t('insight.new') : '—'}
-                </td>
+                {!compact && (
+                  <td
+                    className={`num align-right scorecard-row-delta delta-${direction === 'flat' ? 'flat' : (direction === 'up') === WORSE_UP ? 'bad' : 'good'}`}
+                    title={was !== undefined ? t('insight.before', { value: formatCount(was) }) : undefined}
+                  >
+                    {change.kind === 'value' ? change.text : change.kind === 'new' ? t('insight.new') : '—'}
+                  </td>
+                )}
               </tr>
             )
           })}
