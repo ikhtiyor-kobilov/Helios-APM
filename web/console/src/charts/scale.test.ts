@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { areaPath, bandPath, indexAtFraction, linePath, niceCeiling, ticksTo, xAtTime } from './scale'
+import { areaPath, bandPath, indexAtFraction, linePath, niceCeiling, readableTicks, ticksTo, xAtTime } from './scale'
 
 /*
  * The chart geometry is pure so the awkward inputs — a flat series, a bucket
@@ -107,5 +107,25 @@ describe('xAtTime', () => {
     expect(xAtTime(from - 1000, from, to, plot)).toBeNull()
     expect(xAtTime(to + 1000, from, to, plot)).toBeNull()
     expect(xAtTime(Number.NaN, from, to, plot)).toBeNull()
+  })
+})
+
+describe('readableTicks', () => {
+  const perMinute = (value: number) => `${Math.round(value * 60)}/min`
+
+  it('keeps four steps when their labels differ', () => {
+    expect(readableTicks(100, String)).toEqual([0, 25, 50, 75, 100])
+  })
+
+  it('drops steps that a coarse unit would print as the same value', () => {
+    // 0.25/s, 0.5/s, 0.75/s and 1/s are 15, 30, 45 and 60 a minute, all
+    // distinct; a maximum of 1/60 a second rounds every step to 0 or 1/min.
+    expect(readableTicks(1, perMinute).map(perMinute)).toEqual(['0/min', '15/min', '30/min', '45/min', '60/min'])
+    const quiet = readableTicks(1 / 60, perMinute).map(perMinute)
+    expect(new Set(quiet).size).toBe(quiet.length)
+  })
+
+  it('labels the top alone when even zero and the top read the same', () => {
+    expect(readableTicks(0.001, () => '0')).toEqual([0.001])
   })
 })

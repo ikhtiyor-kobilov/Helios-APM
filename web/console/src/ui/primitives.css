@@ -12,10 +12,8 @@
      backdrop blur — the field behind is already soft, and a blur re-run on
      every panel at every frame of it is the cost the field was built to
      avoid. */
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--wash) 3.5%, transparent), transparent 120px),
-    color-mix(in srgb, var(--bg-panel) var(--glass), transparent);
-  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--bg-panel) var(--glass), transparent);
+  border-radius: 14px;
   box-shadow: var(--shadow-panel);
   min-width: 0;
   isolation: isolate;
@@ -49,25 +47,93 @@
 
 .panel-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--sp-4);
-  padding: var(--sp-4) var(--sp-5) var(--sp-3);
+  min-height: 48px;
+  padding: var(--sp-3) var(--sp-5);
   border-bottom: 1px solid var(--line-soft);
 }
 
 .panel-titles {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
 }
 
-/* Sentence case in the display face, not shouted capitals: a page has a
-   dozen of these, and twelve all-caps labels are a wall. */
+/* Sentence case, not shouted capitals: a page has a dozen of these, and
+   twelve all-caps labels are a wall. */
 .panel-title {
   margin: 0;
-  font-size: var(--text-md);
-  font-weight: 560;
-  letter-spacing: -0.01em;
+  font-size: 14px;
+  font-weight: 620;
+  letter-spacing: -0.005em;
   color: var(--fg);
+}
+
+/* --- the explanation behind a panel's title ------------------------------ */
+
+.info-tip {
+  position: relative;
+  display: inline-flex;
+}
+
+.info-tip-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--fg-faint);
+  transition: color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+}
+
+.info-tip-mark svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+
+.info-tip-mark:hover,
+.info-tip-mark:focus-visible {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--wash) 8%, transparent);
+}
+
+.info-tip-body {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: -10px;
+  z-index: var(--z-popover);
+  width: max-content;
+  max-width: 340px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-pop);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  line-height: 1.5;
+  text-wrap: pretty;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-3px);
+  transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease), visibility 0s linear var(--dur-fast);
+  pointer-events: none;
+}
+
+.info-tip:hover .info-tip-body,
+.info-tip:focus-within .info-tip-body {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition-delay: 0s;
 }
 
 .panel-subtitle {
@@ -147,41 +213,62 @@
 
 /* --- stats ---------------------------------------------------------------- */
 
-/* A stat is an instrument readout: a small mono label, a big number in the
-   display face, and a faint glow from below in the tone of what it says. */
+/* A stat is an instrument readout: what it measures, the reading, which way
+   it moved, and its shape over the window along the bottom edge. A toned stat
+   says so with a bar of its tone down the left side, not a glow — a status
+   is something to read, not an atmosphere. */
 .stat {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: var(--sp-4) var(--sp-5);
-  background:
-    radial-gradient(120% 90% at 0% 120%, color-mix(in srgb, var(--tone, var(--solar-500)) 11%, transparent), transparent 60%),
-    color-mix(in srgb, var(--bg-panel) var(--glass), transparent);
-  border-radius: var(--radius-lg);
+  gap: 2px;
+  padding: 14px var(--sp-5) 14px;
+  background: color-mix(in srgb, var(--bg-panel) var(--glass), transparent);
+  border-radius: var(--radius);
   box-shadow: var(--shadow-panel);
   min-width: 0;
+  overflow: hidden;
   isolation: isolate;
-  transition: transform var(--dur) var(--ease-spring);
 }
 
-.stat:hover {
-  transform: translateY(-2px);
+.stat[style*='--tone']::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 12px;
+  bottom: 12px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--tone);
+}
+
+.stat-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  min-height: 20px;
 }
 
 .stat-label {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.005em;
-  color: var(--fg-faint);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--fg-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stat-delta {
+  flex: none;
 }
 
 .stat-value {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  line-height: 1.1;
-  font-weight: 500;
-  letter-spacing: -0.02em;
+  font-family: var(--font-num);
+  font-size: 28px;
+  line-height: 1.15;
+  font-weight: 640;
+  letter-spacing: -0.025em;
   font-variant-numeric: tabular-nums;
 }
 
@@ -192,6 +279,19 @@
 .stat-hint {
   font-size: var(--text-xs);
   color: var(--fg-faint);
+  line-height: 1.45;
+}
+
+/* The trend runs off both edges of the tile, under everything else in it. */
+.stat-trend {
+  margin: 6px calc(var(--sp-5) * -1) -14px;
+  height: 30px;
+}
+
+.stat-trend .sparkline {
+  display: block;
+  width: 100%;
+  height: 30px;
 }
 
 /* --- states --------------------------------------------------------------- */
@@ -365,27 +465,15 @@
   padding-bottom: var(--sp-1);
 }
 
-/* The one large thing on a page: heavy, tight and sharp-edged, with a corona
-   sweeping through it once as it arrives. */
+/* The one large thing on a page: heavy and tight, and plain — the data
+   under it is what should catch the eye. */
 .page-title {
   margin: 0;
-  font-size: clamp(21px, 0.9vw + 14px, 28px);
-  line-height: 1.12;
-  font-weight: 560;
-  letter-spacing: -0.025em;
-  background: linear-gradient(100deg, var(--fg) 0%, var(--fg) 40%, var(--solar-300) 50%, var(--fg) 60%, var(--fg) 100%);
-  background-size: 250% 100%;
-  background-position: 100% 0;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: title-sweep 1.6s var(--ease-out) 120ms both;
-}
-
-@keyframes title-sweep {
-  from {
-    background-position: 0% 0;
-  }
+  font-size: clamp(22px, 0.6vw + 16px, 27px);
+  line-height: 1.15;
+  font-weight: 680;
+  letter-spacing: -0.028em;
+  color: var(--fg);
 }
 
 .page-meta {

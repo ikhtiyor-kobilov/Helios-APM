@@ -108,65 +108,106 @@
   filter: brightness(1.2);
 }
 
-.scorecard-rows {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: 2px var(--sp-3);
+/* The kinds of request, as a table. The share's bar is drawn at four times
+   the share, so 5% is a fifth of the track: at true scale every bad kind is a
+   sliver next to the normal requests, and the differences between them are
+   what a reader came to compare. */
+.scorecard-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
 }
 
-.scorecard-compact .scorecard-rows {
-  grid-template-columns: 1fr;
+.scorecard-table thead th {
+  padding: 6px var(--sp-2);
+  border-bottom: 1px solid var(--line);
+  color: var(--fg-faint);
+  font-size: 11.5px;
+  font-weight: 560;
+  text-align: left;
+  white-space: nowrap;
 }
 
-.scorecard-compact .kpi-value {
-  font-size: 18px;
+.scorecard-table thead th.align-right,
+.scorecard-table td.align-right {
+  text-align: right;
+}
+
+.scorecard-table tbody th,
+.scorecard-table tbody td {
+  padding: 0 var(--sp-2);
+  border-bottom: 1px solid var(--line-soft);
+  font-weight: inherit;
+  white-space: nowrap;
+}
+
+.scorecard-table tbody tr:last-child th,
+.scorecard-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.scorecard-table tbody tr {
+  color: var(--fg-faint);
+}
+
+.scorecard-table tbody tr.has-count {
+  color: var(--fg);
+}
+
+.scorecard-table tbody tr:hover {
+  background: var(--bg-hover);
 }
 
 .scorecard-row {
-  display: grid;
-  grid-template-columns: auto 1fr auto 52px 56px;
+  display: flex;
   align-items: center;
   gap: var(--sp-2);
   width: 100%;
-  padding: 7px var(--sp-2);
+  padding: 8px 0;
   border: 0;
-  border-radius: var(--radius-xs);
   background: transparent;
-  color: var(--fg-muted);
+  color: inherit;
   font: inherit;
-  font-size: var(--text-sm);
   text-align: left;
   cursor: pointer;
 }
 
 .scorecard-row:disabled {
   cursor: default;
-  opacity: 0.55;
-}
-
-.scorecard-row.has-count {
-  color: var(--fg);
-}
-
-.scorecard-row:hover:not(:disabled) {
-  background: var(--bg-hover);
 }
 
 .scorecard-row-count {
   font-weight: 600;
 }
 
-.scorecard-row-share,
-.scorecard-row-delta {
-  font-size: var(--text-xs);
-  text-align: right;
+.scorecard-share {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+}
+
+.scorecard-share-track {
+  width: 64px;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--wash) 7%, transparent);
+  overflow: hidden;
+}
+
+.scorecard-share-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
 }
 
 .scorecard-row-share {
-  color: var(--fg-faint);
+  min-width: 5ch;
+  color: var(--fg-muted);
+}
+
+.scorecard-row-delta {
+  font-size: var(--text-xs);
 }
 
 /* charts */
@@ -219,6 +260,134 @@
 }
 
 /* problems */
+
+.problem-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: var(--text-sm);
+}
+
+.problem-table thead th {
+  padding: 8px var(--sp-3);
+  border-bottom: 1px solid var(--line);
+  color: var(--fg-faint);
+  font-size: 11.5px;
+  font-weight: 560;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.problem-table th:nth-child(1) { width: 68px; }
+.problem-table th:nth-child(3) { width: 96px; }
+.problem-table th:nth-child(4) { width: 100px; }
+.problem-table th:nth-child(5) { width: 36px; }
+
+.problem-table .align-right {
+  text-align: right;
+}
+
+.problem-table tbody td {
+  padding: 8px var(--sp-3);
+  border-bottom: 1px solid var(--line-soft);
+  vertical-align: middle;
+}
+
+.problem-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.problem-table tbody tr:hover {
+  background: var(--bg-hover);
+}
+
+/* The status as a chip in its grade's colour: the column a reader scans
+   first, so it is the one with colour in it. */
+.problem-chip {
+  display: inline-block;
+  min-width: 40px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+  color: var(--tone);
+  font-size: var(--text-xs);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.problem-open {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.problem-open:hover .problem-op {
+  text-decoration: underline;
+}
+
+.problem-open > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.problem-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+
+.problem-head .problem-op {
+  font-weight: 560;
+}
+
+.problem-head .problem-service {
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+}
+
+.problem-table .problem-message {
+  margin-top: 1px;
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.problem-count-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-weight: 600;
+}
+
+.problem-count-track {
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--wash) 7%, transparent);
+  overflow: hidden;
+}
+
+.problem-count-track span {
+  display: block;
+  height: 100%;
+}
+
+.problem-trace-cell {
+  text-align: right;
+}
 
 .problem-list {
   margin: 0;

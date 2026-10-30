@@ -31,6 +31,17 @@ export interface Column<T> {
   /** Renders monospaced and tabular. */
   numeric?: boolean
   title?: string
+  /*
+   * How large this row is next to the others, drawn as a bar beside the value.
+   *
+   * 41.8k and 182k set in the same type at the same weight are the same size
+   * to the eye; a reader has to read every row to find the one that matters.
+   * The bar is the row's share of the largest in the list (not of the page),
+   * so sorting by another column keeps the bars honest.
+   */
+  magnitude?: (row: T) => number
+  /** The bar's colour for this row, when its size is also a verdict. */
+  magnitudeColor?: (row: T) => string | undefined
 }
 
 export type SortDirection = 'asc' | 'desc'
@@ -93,6 +104,20 @@ export function DataTable<T>({
     return [...rows].sort((a, b) => factor * column.compare!(a, b))
   }, [rows, sort, columns])
   const visible = sorted.length > shown ? sorted.slice(0, shown) : sorted
+
+  const largest = useMemo(() => {
+    const out: Record<string, number> = {}
+    for (const column of columns) {
+      if (!column.magnitude) continue
+      let max = 0
+      for (const row of rows) {
+        const value = column.magnitude(row)
+        if (Number.isFinite(value) && value > max) max = value
+      }
+      out[column.key] = max
+    }
+    return out
+  }, [columns, rows])
 
   function toggle(column: Column<T>) {
     if (!column.compare) return
@@ -209,6 +234,19 @@ export function DataTable<T>({
                         <Link className="row-link" to={href} aria-label={linkLabel?.(row)}>
                           {column.render(row)}
                         </Link>
+                      ) : column.magnitude ? (
+                        <span className="cell-magnitude">
+                          <span className="magnitude-track" aria-hidden="true">
+                            <span
+                              className="magnitude-fill"
+                              style={{
+                                width: `${share(column.magnitude(row), largest[column.key] ?? 0) * 100}%`,
+                                ...(column.magnitudeColor?.(row) ? { background: column.magnitudeColor(row) } : {}),
+                              }}
+                            />
+                          </span>
+                          <span className="magnitude-value">{column.render(row)}</span>
+                        </span>
                       ) : (
                         column.render(row)
                       )}
@@ -233,6 +271,13 @@ export function DataTable<T>({
       )}
     </div>
   )
+}
+
+/** A row's part of the largest, never quite nothing: a row that is in the list
+ *  had some, and a bar of zero width reads as "none" rather than "little". */
+function share(value: number, largest: number): number {
+  if (!(largest > 0) || !Number.isFinite(value) || value <= 0) return 0
+  return Math.max(0.02, Math.min(1, value / largest))
 }
 
 /*

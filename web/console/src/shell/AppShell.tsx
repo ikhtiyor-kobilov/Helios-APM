@@ -1,7 +1,6 @@
 import { Suspense, useEffect, useRef } from 'react'
 import { Outlet, useLocation } from 'react-router'
 
-import { SkyField } from './SkyField'
 import { CommandPalette } from './CommandPalette'
 import { Sidebar } from './Sidebar'
 import { Tour } from './Tour'
@@ -35,13 +34,11 @@ export function AppShell() {
   return (
     <ThemeProvider>
       <div className="shell">
-        {/* The still gradient first, and the sky over it: the gradient is
-            what is left wherever WebGL2 is not (SkyField removes itself). The
-            sky is budgeted — a fixed pixel count, two dozen frames a second,
-            stopped in a hidden tab — because a full-screen shader at the
-            screen's resolution costs a core on a modest laptop. */}
+        {/* A still backdrop, not a sky. The animated one behind every page
+            was a starfield showing through tables, where a star reads as a
+            speck of dirt on a number; the sky stays on the sign-in page, the
+            one screen that is a first impression rather than a workplace. */}
         <div className="ambient" aria-hidden="true" />
-        <SkyField />
         {/* First in the document, because that is the only place a skip link is
             any use. */}
         <SkipLink />

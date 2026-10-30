@@ -44,6 +44,24 @@ export function ticksTo(max: number, count = 4): number[] {
   return ticks
 }
 
+/*
+ * Ticks whose labels say different things.
+ *
+ * Four steps from zero to a small maximum, rounded by a unit formatter, came
+ * out as "1/min 1/min 1/min 0/min": four lines claiming the same value, which
+ * reads as a broken chart rather than a quiet one. Fewer ticks are tried until
+ * every label is distinct; zero and the top are always distinct, or the top
+ * alone is labelled.
+ */
+export function readableTicks(max: number, format: (value: number) => string): number[] {
+  for (const count of [4, 2, 1]) {
+    const ticks = ticksTo(max, count)
+    const labels = ticks.map(format)
+    if (new Set(labels).size === labels.length) return ticks
+  }
+  return [max]
+}
+
 /** The largest value in any of the given series, ignoring gaps. */
 export function maxOf(...series: Series[]): number {
   let max = 0

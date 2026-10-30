@@ -75,21 +75,6 @@
   --on-accent: #1a0f00;
   --accent-gradient: linear-gradient(115deg, #ffdc8f 0%, #f5ad35 55%, #ee8a2c 100%);
 
-  /* --- the sky behind every page (shell/SkyField) ----------------------
-     Read by the shader, so both days are always defined, whichever theme is
-     on: the sky crosses from one to the other at dusk while the console is
-     still dark. Nothing else may use them — a sky hue on a status would be
-     read as one. */
-  --sky-night-zenith: #010207;
-  --sky-night-horizon: #070b1a;
-  --sky-day-zenith: #6fb0ea;
-  --sky-day-horizon: #e4f0fa;
-  --sky-twilight: #ff8a4c;
-  --sky-afterglow: #8a4fb8;
-  --sky-sunlight: #fff0c4;
-  --sky-cloud: #ffffff;
-  --sky-star: #e9efff;
-
   /* --- the service graph on the sign-in page ----------------------------
      The one page that is a first impression draws an illustration of a
      running system: blue and cyan for ordinary traffic, gold for a traced
@@ -214,16 +199,20 @@
   /* --- type --------------------------------------------------------------
      Three faces, each with one job, all drawn for Latin and Cyrillic alike so
      an Uzbek or a Russian console is never set in a fallback. Golos Text for
-     reading: a warm, open grotesk that stays legible at 12px in a dense
-     table. Unbounded for the few things that are titles — wide and round,
-     the one face on the screen with a voice, used sparingly enough to keep
-     it. Martian Mono, narrowed on its width axis, for every number and
-     identifier: in this console a number is always being compared with the
-     one above it. All three are bundled (woff2 via @fontsource): the console
-     is often installed where no font CDN is reachable. */
+     reading, for titles and for quantities: a warm, open grotesk that stays
+     legible at 12px in a dense table, with tabular figures, so a column of
+     numbers lines up without a monospaced face making every digit as wide
+     as a letter. Unbounded for the wordmark and the sign-in page only — wide
+     and round, it has a voice, and a voice on every panel title was a page
+     of twelve people shouting. Martian Mono, narrowed on its width axis, for
+     what is copied rather than compared: ids, statements, log bodies, code.
+     All three are bundled (woff2 via @fontsource): the console is often
+     installed where no font CDN is reachable. */
   --font-sans: "Golos Text Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
   --font-display: "Unbounded Variable", var(--font-sans);
+  --font-heading: var(--font-sans);
+  --font-num: var(--font-sans);
   --font-mono: "Martian Mono Variable", ui-monospace, "SF Mono", "Cascadia Mono", Menlo,
     Consolas, monospace;
   /* Martian Mono at its full width is a display face; at 87.5% it sets a
@@ -234,7 +223,7 @@
   --font-ui: var(--font-sans);
   --font-label: var(--font-mono);
 
-  --text-xs: 11px;
+  --text-xs: 11.5px;
   --text-sm: 12.5px;
   --text-base: 13.5px;
   --text-md: 15px;

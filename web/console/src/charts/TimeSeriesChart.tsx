@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { formatClock } from '../lib/format'
 import { useOptionalQueryState } from '../state/query'
@@ -10,7 +10,7 @@ import {
   linePath,
   maxOf,
   niceCeiling,
-  ticksTo,
+  readableTicks,
   xAt,
   xAtTime,
   yAt,
@@ -128,6 +128,7 @@ export function TimeSeriesChart({
   const query = useOptionalQueryState()
   const zoom = onRange === false ? null : (onRange ?? query?.setAbsolute ?? null)
 
+  const gradient = useId()
   const [hover, setHover] = useState<number | null>(null)
   const [drag, setDrag] = useState<{ start: number; end: number } | null>(null)
   const plotRef = useRef<SVGSVGElement | null>(null)
@@ -175,7 +176,7 @@ export function TimeSeriesChart({
     return niceCeiling(Math.max(fromLines, fromBars, fromBand, reference?.value ?? 0))
   }, [lines, stacked, band, reference])
 
-  const ticks = useMemo(() => ticksTo(max, 4), [max])
+  const ticks = useMemo(() => readableTicks(max, format), [max, format])
 
   const indexAt = useCallback(
     (clientX: number): number | null => {
@@ -308,11 +309,21 @@ export function TimeSeriesChart({
           onPointerLeave={() => setHover(null)}
           onKeyDown={onKey}
         >
+          <defs>
+            {lines
+              .filter((line) => line.kind === 'area')
+              .map((line) => (
+                <linearGradient key={line.id} id={`${gradient}-${line.id}`} x1="0" x2="0" y1="0" y2="1">
+                  <stop offset="0%" stopColor={line.color} stopOpacity="0.32" />
+                  <stop offset="100%" stopColor={line.color} stopOpacity="0.02" />
+                </linearGradient>
+              ))}
+          </defs>
           {ticks.map((tick) => {
             const y = yAt(tick, max, geometry)
             return (
               <g key={tick}>
-                <line className="chart-grid" x1={PADDING.left} x2={width - PADDING.right} y1={y} y2={y} />
+                <line className={tick === 0 ? 'chart-grid chart-grid-base' : 'chart-grid'} x1={PADDING.left} x2={width - PADDING.right} y1={y} y2={y} />
                 <text className="chart-axis-label" x={PADDING.left - 8} y={y + 3} textAnchor="end">
                   {format(tick)}
                 </text>
@@ -379,13 +390,31 @@ export function TimeSeriesChart({
               .join(' ')
             return line.kind === 'area' ? (
               <g key={line.id}>
-                <path className="chart-area" d={areaPath(line.values, max, lineGeometry)} fill={line.color} />
+                <path className="chart-area" d={areaPath(line.values, max, lineGeometry)} fill={`url(#${gradient}-${line.id})`} />
                 <path className={className} d={linePath(line.values, max, lineGeometry)} stroke={line.color} />
               </g>
             ) : (
               <path key={line.id} className={className} d={linePath(line.values, max, lineGeometry)} stroke={line.color} />
             )
           })}
+
+          {/* Where each line ends, so "what is it now" is answered without a
+              hover: the newest reading is the one most often wanted. */}
+          {hover === null &&
+            lines.map((line) => {
+              const last = lastIndex(line.values)
+              if (last < 0 || line.dashed || line.weight === 'soft') return null
+              return (
+                <circle
+                  key={line.id}
+                  className="chart-end"
+                  cx={xAt(last, count, lineGeometry)}
+                  cy={yAt(line.values[last]!, max, lineGeometry)}
+                  r={3}
+                  fill={line.color}
+                />
+              )
+            })}
 
           {reference && reference.value <= max && (
             <g>
@@ -465,12 +494,21 @@ export function TimeSeriesChart({
 
       {legendItems.length > 1 && (
         <ul className="chart-legend">
-          {legendItems.map((item) => (
-            <li key={item.id} className={'dashed' in item && item.dashed ? 'is-dashed' : undefined}>
-              <i className="chart-swatch" style={{ background: item.color }} />
-              {item.label}
-            </li>
-          ))}
+          {legendItems.map((item) => {
+            // The reading beside each name: the hovered bucket's, or the
+            // newest one. A legend that only names colours sends the eye back
+            // and forth between it and the plot to learn anything.
+            const values = 'values' in item ? item.values : null
+            const at = values ? (hover ?? lastIndex(values)) : -1
+            const value = values && at >= 0 ? values[at] : null
+            return (
+              <li key={item.id} className={'dashed' in item && item.dashed ? 'is-dashed' : undefined}>
+                <i className="chart-swatch" style={{ background: item.color }} />
+                <span className="chart-legend-label">{item.label}</span>
+                {value !== null && value !== undefined && <span className="chart-legend-value num">{format(value)}</span>}
+              </li>
+            )
+          })}
         </ul>
       )}
 
@@ -505,6 +543,15 @@ export function TimeSeriesChart({
       </table>
     </div>
   )
+}
+
+/** The newest bucket with a measurement, or -1. */
+function lastIndex(values: Series): number {
+  for (let i = values.length - 1; i >= 0; i -= 1) {
+    const value = values[i]
+    if (value !== null && value !== undefined && Number.isFinite(value)) return i
+  }
+  return -1
 }
 
 /** Up to five evenly spaced times under the plot. The two ends alone left a
