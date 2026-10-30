@@ -1,3 +1,4 @@
+import type { Phrase } from '../../i18n/phrase'
 import { apiDelete, apiGet, apiPost, apiPut } from './client'
 import type { RCAResult } from './types'
 
@@ -20,6 +21,9 @@ export interface Alert {
   scope?: HealthScope
   phase: AlertPhase
   summary: string
+  /** `summary` in catalogue form, for the reader's language. Absent where the
+   *  sentence has none, and from an older API. */
+  summary_phrase?: Phrase | null
   value: number
   since: string
   firing_since?: string

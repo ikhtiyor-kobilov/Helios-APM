@@ -17,6 +17,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { useResource } from '../hooks/useResource'
 import { useOptionalQueryState } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
+import { useSay } from '../i18n/phrase'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { Select } from '../ui/Select'
 import { formatClock, formatRelative } from '../lib/format'
@@ -194,6 +195,7 @@ function AlertCard({
   onError: (message: string | null) => void
 }) {
   const t = useT()
+  const say = useSay()
   const [showCause, setShowCause] = useState(false)
   const [silencing, setSilencing] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -237,7 +239,7 @@ function AlertCard({
       {/* The summary carries the breaching value already, rendered by the
           evaluator in the metric's own unit. A bare `value` beside it would be
           nanoseconds masquerading as milliseconds. */}
-      <p className="alert-summary">{alert.summary}</p>
+      <p className="alert-summary">{say(alert.summary_phrase, alert.summary)}</p>
       <div className="alert-sub">
         <span className="alert-rule">{alert.rule}</span>
         {alert.acknowledged_by && (

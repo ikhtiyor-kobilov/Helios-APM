@@ -91,6 +91,26 @@ afterEach(() => {
 })
 
 describe('alerts', () => {
+  it("says the summary from its phrase, in the reader's language", async () => {
+    const phrased = {
+      ...firing,
+      summary: 'english the channel sent',
+      summary_phrase: {
+        key: 'alert.threshold',
+        args: { metric: '@alert.metric.error_rate', value: '7.2%', side: '@alert.side.above', threshold: '5%' },
+      },
+    }
+    stub([
+      { match: '/alerts', method: 'GET', body: { alerts: [phrased] } },
+      { match: '/silences', method: 'GET', body: { silences: [] } },
+    ])
+
+    renderAlerts()
+
+    expect(await screen.findByText('Error rate is 7.2% (above the threshold of 5%)')).toBeInTheDocument()
+    expect(screen.queryByText('english the channel sent')).not.toBeInTheDocument()
+  })
+
   it('puts firing above pending, whatever order the API returned', async () => {
     stub([
       { match: '/alerts', method: 'GET', body: { alerts: [pending, firing] } },

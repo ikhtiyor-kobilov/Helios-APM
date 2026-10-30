@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/helios-io/helios/internal/model"
 )
 
 // Kind is what a rule watches.
@@ -206,6 +208,10 @@ type Breach struct {
 	Firing  bool
 	Value   float64
 	Summary string
+	// Phrase is Summary in catalogue form, for the console to say in the
+	// reader's language. Nil where the sentence comes from elsewhere (an
+	// objective's burn): the console then shows Summary as it is.
+	Phrase *model.Phrase
 	// Err is set when the rule cannot be evaluated at all — an unimplemented
 	// kind, a definition with no metric. It is not a breach and it is not
 	// silence: the loop logs it, and the rule is visibly broken.
@@ -279,6 +285,11 @@ func (r Rule) evaluateThreshold(s Sample) Breach {
 		Summary: fmt.Sprintf("%s is %s (threshold %s %s)",
 			metricLabel(r.Definition.Metric), FormatMetric(r.Definition.Metric, s.Value),
 			r.comparator(), FormatMetric(r.Definition.Metric, r.Definition.Threshold)),
+		Phrase: model.Say("alert.threshold",
+			"metric", metricTerm(r.Definition.Metric),
+			"value", FormatMetric(r.Definition.Metric, s.Value),
+			"side", "@alert.side."+r.comparator(),
+			"threshold", FormatMetric(r.Definition.Metric, r.Definition.Threshold)),
 	}
 }
 
@@ -304,6 +315,9 @@ func (r Rule) evaluateLogMatch(s Sample) Breach {
 		Value:  s.Value,
 		Summary: fmt.Sprintf("%.0f log lines matched %s (threshold %s %.0f)",
 			s.Value, d.logQuery(), r.comparator(), d.Threshold),
+		Phrase: model.Say("alert.logs",
+			"count", s.Value, "query", d.logQuery(),
+			"side", "@alert.side."+r.comparator(), "threshold", d.Threshold),
 	}
 }
 
@@ -324,6 +338,7 @@ func (r Rule) evaluateSynthetic(s Sample) Breach {
 		Firing:  s.Value < floor,
 		Value:   s.Value,
 		Summary: fmt.Sprintf("synthetic check passed %.0f%% of runs (at least %.0f%% expected)", s.Value*100, floor*100),
+		Phrase:  model.Say("alert.synthetic", "passed_ratio", s.Value, "floor_ratio", floor),
 	}
 }
 
@@ -355,7 +370,7 @@ func (r Rule) evaluateBaseline(s Sample) Breach {
 		// Not an error: a service that has been running for an hour has no
 		// seasonal model yet, and saying so is better than firing on a
 		// prediction that does not exist.
-		return Breach{Summary: "no baseline has been fitted for this series yet"}
+		return Breach{Summary: "no baseline has been fitted for this series yet", Phrase: model.Say("alert.baseline.none")}
 	}
 	sigma := r.Definition.Sigma
 	if sigma <= 0 {
@@ -379,6 +394,11 @@ func (r Rule) evaluateBaseline(s Sample) Breach {
 		Summary: fmt.Sprintf("%s is %s, usually %s at this time (%+.1fσ)",
 			metricLabel(r.Definition.Metric), FormatMetric(r.Definition.Metric, s.Value),
 			FormatMetric(r.Definition.Metric, s.Baseline.Expected), deviation),
+		Phrase: model.Say("alert.baseline",
+			"metric", metricTerm(r.Definition.Metric),
+			"value", FormatMetric(r.Definition.Metric, s.Value),
+			"expected", FormatMetric(r.Definition.Metric, s.Baseline.Expected),
+			"sigma", fmt.Sprintf("%+.1f", deviation)),
 	}
 }
 
@@ -390,7 +410,7 @@ func (r Rule) evaluateHeartbeat(s Sample, now time.Time) Breach {
 	// A service that has never reported is not a service that stopped. Firing
 	// on one would page somebody about a name that was mistyped in a rule.
 	if s.LastSeen.IsZero() {
-		return Breach{Summary: "this service has never reported"}
+		return Breach{Summary: "this service has never reported", Phrase: model.Say("alert.heartbeat.never")}
 	}
 
 	silent := now.Sub(s.LastSeen)
@@ -398,6 +418,8 @@ func (r Rule) evaluateHeartbeat(s Sample, now time.Time) Breach {
 		Firing:  silent > stale,
 		Value:   silent.Seconds(),
 		Summary: fmt.Sprintf("no telemetry for %s (allowed %s)", roundDuration(silent), stale),
+		Phrase: model.Say("alert.heartbeat",
+			"silent_ns", float64(roundDuration(silent)), "allowed_ns", float64(stale)),
 	}
 }
 
