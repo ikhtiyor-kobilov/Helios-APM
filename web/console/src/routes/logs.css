@@ -8,10 +8,20 @@
  */
 
 .log-filters {
+  /* The height of a stacked field's label and its gap: what a control
+     without a label is moved down by, so every control sits on one line. */
+  --label-room: calc(var(--text-sm) * 1.55 + var(--sp-1));
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-4);
-  align-items: end;
+  /* From the top, not the bottom: the search box carries its syntax under
+     it, and aligning on the bottom lifted its input above the dropdowns'. */
+  align-items: flex-start;
+}
+
+.log-filters > .log-live,
+.log-filters > .log-errors-only {
+  margin-top: var(--label-room);
 }
 
 /* The search box is still a <label> around an <input>, so it keeps the
@@ -52,10 +62,11 @@
 }
 
 .log-live {
+  display: flex;
   flex-direction: row;
   align-items: center;
   gap: var(--sp-2);
-  padding-bottom: 7px;
+  min-height: 30px;
 }
 
 .log-chips {
@@ -293,10 +304,6 @@
 }
 
 /* --- picking lines --------------------------------------------------------- */
-
-.log-errors-only {
-  align-self: end;
-}
 
 .log-toolbar {
   display: flex;
