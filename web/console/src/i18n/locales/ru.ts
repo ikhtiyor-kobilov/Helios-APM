@@ -369,6 +369,8 @@ export const ru: Catalog = {
   'overview.column.calls': 'Вызовы',
   'overview.column.rate': 'Нагрузка',
   'overview.column.errors': 'Ошибки',
+  'overview.column.trend': 'Динамика',
+  'overview.trend.label': 'Вызовы {service} за окно',
   'overview.column.env': 'Среда',
   'overview.column.seen': 'Последний раз',
   'traces.title': 'Трассировки',
