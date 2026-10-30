@@ -33,6 +33,8 @@ export function Traces() {
   const { search } = useLocation()
 
   const service = params.get('service') ?? ''
+  // One endpoint of that service: how the map's API list opens "its traces".
+  const operation = params.get('operation') ?? ''
   const status = (params.get('status') ?? '') as 'error' | 'ok' | ''
   const limit = Number(params.get('limit')) || 100
   // `key=value`: traces with a span carrying that attribute value.
@@ -47,13 +49,14 @@ export function Traces() {
         {
           ...resolveWindow(),
           ...(service ? { service } : {}),
+          ...(operation ? { operation } : {}),
           ...(status ? { status } : {}),
           ...(attr ? { attr } : {}),
           limit,
         },
         signal,
       ),
-    [range.id, env, app, service, status, attr, limit],
+    [range.id, env, app, service, operation, status, attr, limit],
     refresh.ms,
   )
 
@@ -214,6 +217,16 @@ export function Traces() {
               onChange={(e) => setDraft(e.target.value)}
             />
           </form>
+
+          {operation && (
+            <span className="filter-chip">
+              <span className="field-label">{t('traces.operation')}</span>
+              <code>{operation}</code>
+              <button type="button" onClick={() => setParam('operation', '')} aria-label={t('traces.operation.clear')}>
+                ×
+              </button>
+            </span>
+          )}
 
           <SelectField
             label={t('common.limit')}

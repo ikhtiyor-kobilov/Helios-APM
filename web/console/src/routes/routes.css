@@ -364,3 +364,35 @@
   color: var(--fg-muted);
 }
 
+
+/* A filter set from elsewhere — the map's endpoint list — shown where the
+   other filters are, with the way to take it off. */
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 4px 6px 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--plasma-500) 12%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--plasma-500) 30%, transparent) inset;
+}
+
+.filter-chip code {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--fg);
+}
+
+.filter-chip button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: var(--fg-muted);
+}
+
+.filter-chip button:hover {
+  background: color-mix(in srgb, var(--wash) 10%, transparent);
+  color: var(--fg);
+}

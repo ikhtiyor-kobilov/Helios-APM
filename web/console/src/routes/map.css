@@ -152,6 +152,87 @@
   color: var(--fg-faint);
 }
 
+/* --- a tier's endpoints ------------------------------------------------- */
+
+.map-apis ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.map-apis a {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px var(--sp-2);
+  border-radius: var(--radius-xs);
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.map-apis a:hover {
+  background: var(--bg-hover);
+  text-decoration: none;
+}
+
+.map-api-name {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.map-api-name i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.map-api-name .mono {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  word-break: normal;
+  font-size: 12px;
+}
+
+/* Under the name: how busy, how slow, how often it fails — the bar first,
+   so a column of endpoints reads as a ranking before any number is read. */
+.map-api-figures {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  align-items: center;
+  gap: var(--sp-2);
+  padding-left: 16px;
+  font-size: var(--text-xs);
+}
+
+.map-api-figures small {
+  margin-left: 1px;
+  color: var(--fg-faint);
+}
+
+.map-api-track {
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--wash) 7%, transparent);
+  overflow: hidden;
+}
+
+.map-api-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--plasma-500) 75%, transparent);
+}
+
+.map-apis-more {
+  display: inline-block;
+  margin: 6px var(--sp-2) 0;
+  font-size: var(--text-sm);
+}
+
 .map-calls + .map-calls {
   margin-top: var(--sp-3);
 }
