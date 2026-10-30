@@ -2403,7 +2403,7 @@ export const en: Catalog = {
   'map.groups.close.other': 'Close {count} groups',
   'map.tier.nodes.one': '{count} node',
   'map.tier.nodes.other': '{count} nodes',
-  'map.unit.callsMin': 'calls/min',
+  'map.unit.perMin': '/min',
   'map.show.label': 'Show',
   'map.show.calls': 'Calls per minute',
   'map.show.time': 'Response time',

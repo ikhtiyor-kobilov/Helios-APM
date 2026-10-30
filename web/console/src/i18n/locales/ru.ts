@@ -2407,7 +2407,7 @@ export const ru: Catalog = {
   'map.tier.nodes.one': '{count} узел',
   'map.tier.nodes.few': '{count} узла',
   'map.tier.nodes.many': '{count} узлов',
-  'map.unit.callsMin': 'вызовов/мин',
+  'map.unit.perMin': '/мин',
   'map.show.label': 'Показать',
   'map.show.calls': 'Вызовов в минуту',
   'map.show.time': 'Время ответа',

@@ -108,7 +108,13 @@ export function NodeLabel({
           <span className="flow-label-icon" style={{ width: r * 2, height: r * 2 }}>
             <TierIcon node={node} size={Math.round(r * 0.95)} />
           </span>
-          <span className="flow-label-text" style={{ top: r + 8 }}>
+          {/* The circle scales with the map; its name stops shrinking at
+              about eleven pixels, because a fitted map of a dozen tiers is
+              drawn at two-thirds size and its names went with it to eight. */}
+          <span
+            className="flow-label-text"
+            style={{ top: r + 8, transform: `translateX(-50%) scale(${Math.max(1, 0.9 / view.k)})` }}
+          >
             <span className="flow-label-name">{middleName(name, 24)}</span>
             <span className="flow-label-sub">{subline(node, group, tier, t, tn)}</span>
           </span>
@@ -170,15 +176,23 @@ function subline(
 
 /** How big a line's label will be, in screen pixels, before it is drawn: for
  *  placement.ts to keep labels off each other. An estimate from the length of
- *  the text, which in a monospaced face is close enough. */
+ *  the text — tabular figures are all one width, which is what makes it close.
+ *
+ *  One line, not three. A label as tall as three lines was as big as the
+ *  circles it sat between, and on a map of a dozen tiers the labels were
+ *  stacked on each other wherever two lines met. */
 export function edgeLabelSize(edge: TopologyEdge, show: EdgeLabels, unit: string): { w: number; h: number } {
+  const text = edgeSegments(edge, show, unit).join(' · ')
+  return { w: text.length * 6 + 18, h: 20 }
+}
+
+function edgeSegments(edge: TopologyEdge, show: EdgeLabels, unit: string): string[] {
   const figures = edgeFigures(edge)
-  const lines: string[] = []
-  if (show.calls) lines.push(`${figures.calls} ${unit}`)
-  if (show.time) lines.push(figures.time)
-  if (show.errors && figures.errors) lines.push(figures.errors)
-  const longest = lines.reduce((max, line) => Math.max(max, line.length), 0)
-  return { w: longest * 6 + 16, h: lines.length * 13.5 + 6 }
+  const out: string[] = []
+  if (show.calls) out.push(`${figures.calls}${unit}`)
+  if (show.time) out.push(figures.time)
+  if (show.errors && figures.errors) out.push(figures.errors)
+  return out
 }
 
 export function EdgeLabel({
@@ -206,7 +220,8 @@ export function EdgeLabel({
     >
       {show.calls && (
         <span className="flow-edge-calls">
-          {figures.calls} <small>{t('map.unit.callsMin')}</small>
+          {figures.calls}
+          <small>{t('map.unit.perMin')}</small>
         </span>
       )}
       {show.time && <span className="flow-edge-time">{figures.time}</span>}

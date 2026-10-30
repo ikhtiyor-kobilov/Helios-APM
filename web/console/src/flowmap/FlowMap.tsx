@@ -494,7 +494,7 @@ function SVGStage({
   const labelledEdges = showEdgeLabels
     ? layout.edges.filter((p) => p.edge.calls > 0 && (!crowded || (lit !== null && lit.has(p.edge.client) && lit.has(p.edge.server))))
     : []
-  const unit = t('map.unit.callsMin')
+  const unit = t('map.unit.perMin')
   const spots = placeEdgeLabels(labelledEdges, layout.nodes, view, (edge) => edgeLabelSize(edge, labels, unit))
 
   return (

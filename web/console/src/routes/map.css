@@ -52,7 +52,7 @@
 
 .map-body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 380px;
+  grid-template-columns: minmax(0, 1fr) 340px;
   gap: var(--sp-4);
   align-items: start;
 }
