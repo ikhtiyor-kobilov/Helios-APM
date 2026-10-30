@@ -752,6 +752,13 @@ export const ru: Catalog = {
   'metrics.empty.title': 'Метрик пока нет',
   'metrics.empty.hint':
     'Направьте OTLP-экспортёр или Collector на /v1/metrics, и они появятся здесь.',
+  'metrics.catalog.title': 'Что можно построить',
+  'metrics.catalog.hint': 'Все серии метрик, которые присылают сервисы. Выберите одну здесь или в дереве, чтобы построить график.',
+  'metrics.catalog.name': 'Метрика',
+  'metrics.catalog.service': 'Сервис',
+  'metrics.catalog.kind': 'Тип',
+  'metrics.catalog.unit': 'Единица',
+  'metrics.catalog.seen': 'Последний раз',
   'metrics.pick.title': 'Выберите метрику',
   'metrics.pick.hint': 'График строится по одной метрике за раз.',
   'metrics.unknown': 'неизвестно',

@@ -754,6 +754,13 @@ export const en: Catalog = {
   'metrics.empty.title': 'No metrics yet',
   'metrics.empty.hint':
     'Point an OTLP exporter or a Collector at /v1/metrics and they appear here.',
+  'metrics.catalog.title': 'What can be charted',
+  'metrics.catalog.hint': 'Every metric series the instrumented services send. Pick one, here or in the tree, to chart it.',
+  'metrics.catalog.name': 'Metric',
+  'metrics.catalog.service': 'Service',
+  'metrics.catalog.kind': 'Kind',
+  'metrics.catalog.unit': 'Unit',
+  'metrics.catalog.seen': 'Last seen',
   'metrics.pick.title': 'Pick a metric',
   'metrics.pick.hint': 'The chart is drawn for one metric at a time.',
   'metrics.unknown': 'unknown',

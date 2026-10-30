@@ -146,28 +146,67 @@
 }
 
 .log-time,
-.log-service {
-  color: var(--fg-muted);
+.log-service,
+.log-badge {
+  font-family: var(--font-sans);
 }
 
+.log-time {
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.log-service {
+  color: var(--fg-muted);
+  font-weight: 520;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The level as a chip: the column the eye runs down looking for red. */
 .log-badge {
+  justify-self: start;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--wash) 6%, transparent);
   color: var(--fg-faint);
-  font-size: 10px;
-  letter-spacing: 0.005em;
+  font-size: 10.5px;
+  font-weight: 620;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .log-level-error .log-badge,
 .log-level-fatal .log-badge {
+  background: color-mix(in srgb, var(--error) 15%, transparent);
   color: var(--error);
 }
 
 .log-level-warn .log-badge {
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
   color: var(--warn);
 }
 
+.log-level-info .log-badge {
+  color: var(--plasma-300);
+}
+
+/* The message in the mono face at its lightest: a screen of logs is a lot of
+   text, and the routine lines should read quieter than the ones that went
+   wrong. */
 .log-body {
   white-space: pre-wrap;
   word-break: break-word;
+  font-weight: 360;
+  color: var(--fg-muted);
+}
+
+.log-level-warn .log-body,
+.log-level-error .log-body,
+.log-level-fatal .log-body {
+  color: var(--fg);
+  font-weight: 420;
 }
 
 .log-detail {
