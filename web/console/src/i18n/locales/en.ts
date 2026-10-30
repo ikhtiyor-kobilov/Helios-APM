@@ -373,6 +373,7 @@ export const en: Catalog = {
   'overview.column.env': 'Environment',
   'overview.column.seen': 'Last seen',
   'traces.title': 'Traces',
+  'traces.scatter.label': 'Each trace by when it started and how long it took; failed ones in red',
   'traces.matching': 'Matching traces',
   'traces.loading': 'Loading traces',
   'traces.attr': 'Span attribute',

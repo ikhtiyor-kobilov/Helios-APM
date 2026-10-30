@@ -374,6 +374,7 @@ export const ru: Catalog = {
   'overview.column.env': 'Среда',
   'overview.column.seen': 'Последний раз',
   'traces.title': 'Трассировки',
+  'traces.scatter.label': 'Каждый трейс по времени начала и длительности; неуспешные красным',
   'traces.matching': 'Подходящие трассировки',
   'traces.loading': 'Загрузка трассировок',
   'traces.attr': 'Атрибут спана',

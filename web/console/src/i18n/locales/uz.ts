@@ -370,6 +370,7 @@ export const uz: Catalog = {
   'overview.column.env': 'Muhit',
   'overview.column.seen': 'Oxirgi ko‘rilgan',
   'traces.title': 'Trace’lar',
+  'traces.scatter.label': 'Har bir trace boshlangan vaqti va davomiyligi bo‘yicha; xatolilari qizil',
   'traces.matching': 'Mos trace’lar',
   'traces.loading': 'Trace’lar yuklanmoqda',
   'traces.attr': 'Span atributi',
