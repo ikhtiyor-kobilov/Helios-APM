@@ -492,6 +492,44 @@ services, the edges between them, and the infrastructure they call. An edge
 whose far end is a service outside the scope is dropped, because naming it
 would say it exists.
 
+### `GET /api/v1/services/{name}/memory` — `telemetry:read`
+
+Whether each of a service's processes is leaking memory.
+
+```json
+{
+  "service": "orders",
+  "step_seconds": 360,
+  "instances": [
+    {
+      "instance": "orders-7d9f", "metric": "jvm.memory.used", "limit_bytes": 536870912,
+      "floors": [{ "timestamp": "…", "bytes": 209715200 }],
+      "verdict": "leak", "slope_bytes_per_hour": 50331648, "growth": 0.62, "fit": 0.97,
+      "exhausted_at": "2026-10-30T21:40:00Z"
+    }
+  ]
+}
+```
+
+A heap that grows is not a leak — it grows with every request and falls at
+every collection. A leak raises the *floor*, the lowest the heap gets between
+collections. So each instance's heap (its runtime's own: the JVM heap pools,
+V8's heap, Go's, .NET's working set, or the process's footprint as a last
+resort — the first it reports) is cut into about forty buckets, the lowest
+reading of each is kept, and a least-squares line is fitted through them.
+
+| `verdict` | Means |
+|---|---|
+| `leak` | the floor rose by a tenth or more, the line fits (R² ≥ 0.6), and the last third of the window never came down to the first |
+| `growing` | it rose, but not steadily enough — a cache warming up |
+| `stable` | it rose less than 5%, or fell |
+| `insufficient` | fewer than eight buckets, or less than half an hour |
+
+`exhausted_at` is when the line reaches the heap's limit, set only for a leak
+whose runtime reports a limit it reaches within a week. The verdict is
+computed per request from the floors; a wider window asks a different
+question. Scope is the service's, as for `/instances`.
+
 ### `GET /api/v1/services/{name}/instances` — `telemetry:read`
 
 The processes behind one service: one pod, one container, one machine.

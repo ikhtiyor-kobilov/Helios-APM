@@ -1,7 +1,9 @@
 import { useState } from 'react'
+import type { CSSProperties } from 'react'
 
-import { getInstances } from '../lib/api'
-import type { InstanceResources, ServiceInstance } from '../lib/api'
+import { getInstances, getServiceMemory } from '../lib/api'
+import type { HeapVerdict, InstanceResources, ServiceInstance } from '../lib/api'
+import { Sparkline } from '../charts/Sparkline'
 import { useResource } from '../hooks/useResource'
 import { useWindowResolver } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
@@ -55,8 +57,18 @@ export function Instances({ service, refreshMs }: Props) {
     refreshMs,
   )
 
+  // Whether each process's heap floor is climbing: a second read, and allowed
+  // to fail — the table is the table without it.
+  const memory = useResource(
+    (signal) => getServiceMemory(service, { ...resolveWindow() }, signal).catch(() => null),
+    [resolveWindow, service],
+    refreshMs,
+  )
+  const heapOf = new Map((memory.data?.instances ?? []).map((verdict) => [verdict.instance, verdict]))
+
   const instances = loaded.data?.instances ?? []
   const withResources = instances.some((instance) => instance.resources)
+  const withHeap = heapOf.size > 0
 
   const node = instances.find((instance) => instance.id === picked)
 
@@ -99,6 +111,7 @@ export function Instances({ service, refreshMs }: Props) {
                       </th>
                     </>
                   )}
+                  {withHeap && <th scope="col">{t('instances.column.heapTrend')}</th>}
                   <th scope="col" className="num">
                     {t('instances.column.lastSeen')}
                   </th>
@@ -110,6 +123,7 @@ export function Instances({ service, refreshMs }: Props) {
                     key={instance.id}
                     instance={instance}
                     withResources={withResources}
+                    heap={withHeap ? (heapOf.get(instance.id) ?? null) : undefined}
                     active={instance.id === picked}
                     onPick={() => setPicked(instance.id === picked ? '' : instance.id)}
                   />
@@ -131,11 +145,13 @@ export function Instances({ service, refreshMs }: Props) {
 interface RowProps {
   instance: ServiceInstance
   withResources: boolean
+  /** Undefined: the column is not shown. Null: shown, nothing for this row. */
+  heap: HeapVerdict | null | undefined
   active: boolean
   onPick: () => void
 }
 
-function InstanceRow({ instance, withResources, active, onPick }: RowProps) {
+function InstanceRow({ instance, withResources, heap, active, onPick }: RowProps) {
   const t = useT()
   const health = healthOf(instance)
 
@@ -182,8 +198,45 @@ function InstanceRow({ instance, withResources, active, onPick }: RowProps) {
         />
       </td>
       {withResources && <ResourceCells resources={instance.resources} />}
+      {heap !== undefined && <HeapCell verdict={heap} />}
       <td className="num">{formatRelative(instance.last_seen)}</td>
     </tr>
+  )
+}
+
+/** The heap's floor over the window, and what it says. The line is the
+ *  floors, not the heap: a sawtooth that climbs is what a leak looks like,
+ *  and only the floors show the climb without the teeth. */
+const VERDICT_TONE: Record<string, string> = {
+  leak: 'var(--error)',
+  growing: 'var(--warn)',
+  stable: 'var(--ok)',
+  insufficient: 'var(--idle)',
+}
+
+function HeapCell({ verdict }: { verdict: HeapVerdict | null }) {
+  const t = useT()
+  if (!verdict || verdict.floors.length < 2) return <td className="cell-empty">—</td>
+  const tone = VERDICT_TONE[verdict.verdict] ?? 'var(--idle)'
+  const title = [
+    t('instances.leak.title', {
+      growth: formatPercent(verdict.growth),
+      slope: formatBytes(Math.abs(verdict.slope_bytes_per_hour)),
+      fit: verdict.fit.toFixed(2),
+    }),
+    verdict.exhausted_at ? t('instances.leak.exhausts', { when: formatRelative(verdict.exhausted_at) }) : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  return (
+    <td title={title}>
+      <span className="instances-heap">
+        <Sparkline values={verdict.floors.map((floor) => floor.bytes)} label={title} color={tone} width={80} height={22} />
+        <span className="instances-leak" style={{ '--tone': tone } as CSSProperties}>
+          {t(`instances.leak.${verdict.verdict}`)}
+        </span>
+      </span>
+    </td>
   )
 }
 

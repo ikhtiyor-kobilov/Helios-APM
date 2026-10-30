@@ -233,6 +233,23 @@
   overflow-x: auto;
 }
 
+.instances-heap {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+/* A leak's verdict as a chip in its tone; "stable" is quiet on purpose. */
+.instances-leak {
+  padding: 0 7px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+  color: var(--tone);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .instances-peak {
   margin-left: var(--sp-1);
   color: var(--fg-faint);

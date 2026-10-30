@@ -45,6 +45,8 @@ type fakeStore struct {
 	services     []model.ServiceSummary
 	trendFilter  model.ServiceTrendFilter
 	trends       []model.ServiceTrend
+	heapFilter   model.HeapFilter
+	heap         []model.HeapSeries
 	detail       model.ServiceDetail
 	topology     model.Topology
 	traces       []model.TraceSummary
@@ -92,6 +94,12 @@ func (f *fakeStore) Services(_ context.Context, filter model.ServiceFilter) ([]m
 func (f *fakeStore) ServiceTrends(_ context.Context, filter model.ServiceTrendFilter) ([]model.ServiceTrend, error) {
 	f.trendFilter = filter
 	return f.trends, f.err
+}
+
+// HeapFloors makes the fake a heapReader, the optional reader of the memory route.
+func (f *fakeStore) HeapFloors(_ context.Context, filter model.HeapFilter) ([]model.HeapSeries, error) {
+	f.heapFilter = filter
+	return f.heap, f.err
 }
 
 func (f *fakeStore) Service(_ context.Context, name string, filter model.ServiceFilter) (model.ServiceDetail, error) {
