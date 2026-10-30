@@ -219,7 +219,7 @@ export function GLStage({
         ? edgesInView.filter((p) => lit.has(p.edge.client) && lit.has(p.edge.server))
         : []
 
-  const unit = t('map.unit.callsMin')
+  const unit = t('map.unit.perMin')
   const spots = placeEdgeLabels(labelledEdges, layout.nodes.filter(inView), view, (edge) => edgeLabelSize(edge, labels, unit))
 
   return (

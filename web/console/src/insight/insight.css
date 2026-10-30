@@ -863,3 +863,34 @@
 .scorecard-compact .scorecard-share-track {
   width: 36px;
 }
+
+/* In a side panel the three readings are rows, not tiles: label on the left,
+   the number on the right, what moved under it. Three tiles in a third of
+   the page each had room for a number and nothing that explained it. */
+.scorecard-compact .scorecard-kpis {
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+
+.scorecard-compact .kpi {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'label value' 'foot foot';
+  align-items: baseline;
+  padding: 8px var(--sp-3);
+}
+
+.scorecard-compact .kpi-label {
+  grid-area: label;
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+}
+
+.scorecard-compact .kpi-value {
+  grid-area: value;
+  font-size: 18px;
+}
+
+.scorecard-compact .kpi-foot {
+  grid-area: foot;
+}

@@ -45,8 +45,11 @@ function nodeBox(p: PlacedNode, view: { x: number; y: number; k: number }): Box 
   const r = radiusOf(p.node)
   const cx = view.x + (p.x + NODE_W / 2) * view.k
   const cy = view.y + (p.y + CENTER_Y) * view.k
-  const half = Math.max(r, 62) * view.k
-  return { x: cx - half, y: cy - r * view.k, w: half * 2, h: (r * 2 + 30) * view.k }
+  // The name under the circle stops shrinking at 0.9 of its size (labels.tsx),
+  // so below that zoom it covers more of the screen than the circle does.
+  const text = Math.max(view.k, 0.9)
+  const half = Math.max(r * view.k, 62 * text)
+  return { x: cx - half, y: cy - r * view.k, w: half * 2, h: r * 2 * view.k + 30 * text }
 }
 
 export function placeEdgeLabels(

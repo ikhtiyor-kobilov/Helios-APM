@@ -2392,7 +2392,7 @@ export const uz: Catalog = {
   'map.groups.hint': '{nodes} ta tugun ilova va texnologiya bo‘yicha {shown} ta guruhga jamlangan. Guruhni ochish uchun ustiga bosing.',
   'map.groups.close.other': '{count} ta guruhni yopish',
   'map.tier.nodes.other': '{count} ta tugun',
-  'map.unit.callsMin': 'chaqiruv/daq',
+  'map.unit.perMin': '/daq',
   'map.show.label': 'Ko‘rsatish',
   'map.show.calls': 'Daqiqadagi chaqiruvlar',
   'map.show.time': 'Javob vaqti',
