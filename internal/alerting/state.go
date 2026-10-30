@@ -5,6 +5,8 @@ import (
 	"encoding/hex"
 	"fmt"
 	"time"
+
+	"github.com/helios-io/helios/internal/model"
 )
 
 // The state machine. One row per fingerprint, and the only transition that
@@ -43,6 +45,8 @@ type State struct {
 	Phase       Phase
 	Value       float64
 	Summary     string
+	// SummaryPhrase is Summary in catalogue form, nil where it has none.
+	SummaryPhrase *model.Phrase
 
 	// Since is when the current phase began: how long it has been pending, or
 	// how long it has been firing.
@@ -99,6 +103,7 @@ func (r Rule) Step(previous State, breach Breach, now time.Time) Decision {
 	next.Value = breach.Value
 	if breach.Summary != "" {
 		next.Summary = breach.Summary
+		next.SummaryPhrase = breach.Phrase
 	}
 	if next.Phase == "" {
 		next.Phase = PhaseOK

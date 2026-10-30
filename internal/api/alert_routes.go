@@ -72,14 +72,17 @@ type alertResponse struct {
 	Operation   string `json:"operation,omitempty"`
 	// Scope is a health rule's: what Service names. For a database rule it is
 	// a database, and a link to a service page by that name opens nothing.
-	Scope          string     `json:"scope,omitempty"`
-	Phase          string     `json:"phase"`
-	Summary        string     `json:"summary"`
-	Value          float64    `json:"value"`
-	Since          time.Time  `json:"since"`
-	FiringSince    *time.Time `json:"firing_since,omitempty"`
-	AcknowledgedAt *time.Time `json:"acknowledged_at,omitempty"`
-	AcknowledgedBy string     `json:"acknowledged_by,omitempty"`
+	Scope   string `json:"scope,omitempty"`
+	Phase   string `json:"phase"`
+	Summary string `json:"summary"`
+	// SummaryPhrase is Summary for the reader's language; absent where the
+	// sentence has no catalogue form.
+	SummaryPhrase  *model.Phrase `json:"summary_phrase,omitempty"`
+	Value          float64       `json:"value"`
+	Since          time.Time     `json:"since"`
+	FiringSince    *time.Time    `json:"firing_since,omitempty"`
+	AcknowledgedAt *time.Time    `json:"acknowledged_at,omitempty"`
+	AcknowledgedBy string        `json:"acknowledged_by,omitempty"`
 	// Silenced says why nobody was told, which is the question asked of an
 	// alert that is firing while the chat is quiet.
 	Silenced       string `json:"silenced,omitempty"`
@@ -204,7 +207,7 @@ func (s *Server) handleListAlerts(w http.ResponseWriter, r *http.Request) error 
 			Fingerprint: state.Fingerprint, RuleID: state.RuleID, Rule: rule.Name,
 			Severity: string(rule.Severity), Service: state.Service, Environment: state.Environment,
 			Operation: state.Operation, Scope: string(rule.Definition.Scope),
-			Phase: string(state.Phase), Summary: state.Summary,
+			Phase: string(state.Phase), Summary: state.Summary, SummaryPhrase: state.SummaryPhrase,
 			Value: state.Value, Since: state.Since, FiringSince: state.FiringSince,
 			AcknowledgedAt: state.AcknowledgedAt, AcknowledgedBy: state.AcknowledgedBy,
 		}

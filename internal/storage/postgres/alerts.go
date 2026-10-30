@@ -28,7 +28,7 @@ const alertRuleColumns = `id, name, kind, service_name, deployment_env, operatio
 
 const alertStateColumns = `fingerprint, alert_rule_id, service_name, deployment_env, operation,
 	phase, value, summary, since, firing_since, last_evaluated_at, last_notified_at,
-	acknowledged_at, acknowledged_by, escalated_at`
+	acknowledged_at, acknowledged_by, escalated_at, summary_phrase`
 
 const silenceColumns = `id, reason, author, coalesce(author_user_id, 0), service_name,
 	deployment_env, operation, coalesce(alert_rule_id, 0), severity,
@@ -232,10 +232,11 @@ func (s *AlertStore) SaveAlertState(ctx context.Context, state alerting.State, r
 	_, err := s.client.Pool.Exec(ctx, `
 INSERT INTO alert_state (fingerprint, alert_rule_id, service_name, deployment_env, operation,
 	phase, value, summary, since, firing_since, last_evaluated_at, last_notified_at,
-	acknowledged_at, acknowledged_by, escalated_at, rca_snapshot)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+	acknowledged_at, acknowledged_by, escalated_at, rca_snapshot, summary_phrase)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
 ON CONFLICT (fingerprint) DO UPDATE SET
 	phase = excluded.phase, value = excluded.value, summary = excluded.summary,
+	summary_phrase = excluded.summary_phrase,
 	since = excluded.since, firing_since = excluded.firing_since,
 	last_evaluated_at = excluded.last_evaluated_at,
 	last_notified_at = excluded.last_notified_at,
@@ -246,7 +247,7 @@ ON CONFLICT (fingerprint) DO UPDATE SET
 		state.Fingerprint, state.RuleID, state.Service, state.Environment, state.Operation,
 		string(state.Phase), state.Value, state.Summary, state.Since, state.FiringSince,
 		state.LastEvaluatedAt, state.LastNotifiedAt, state.AcknowledgedAt, state.AcknowledgedBy,
-		state.EscalatedAt, snapshot)
+		state.EscalatedAt, snapshot, state.SummaryPhrase)
 	if err != nil {
 		return fmt.Errorf("save alert state %s: %w", state.Fingerprint, err)
 	}
@@ -514,7 +515,7 @@ func scanAlertState(row scanner) (alerting.State, error) {
 	err := row.Scan(&state.Fingerprint, &state.RuleID, &state.Service, &state.Environment,
 		&state.Operation, &phase, &state.Value, &state.Summary, &state.Since, &state.FiringSince,
 		&state.LastEvaluatedAt, &state.LastNotifiedAt, &state.AcknowledgedAt,
-		&state.AcknowledgedBy, &state.EscalatedAt)
+		&state.AcknowledgedBy, &state.EscalatedAt, &state.SummaryPhrase)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return alerting.State{}, model.ErrNotFound

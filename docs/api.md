@@ -1215,6 +1215,14 @@ seconds is one row that changes, not a new row per evaluation.
 answer to "why did nobody get a message", which is otherwise a question with no
 evidence behind it.
 
+`summary_phrase` is `summary` as a catalogue key and its values —
+`{"key": "alert.threshold", "args": {"metric": "@alert.metric.error_rate",
+"value": "7.2%", "side": "@alert.side.above", "threshold": "5%"}}` — which the
+console says in the reader's language. Values arrive formatted in their unit;
+`@`-prefixed ones are catalogue terms. Absent for an alert stored before it
+existed and for an objective's burn, whose sentence has no catalogue form;
+the console then shows `summary`, which is also what every channel sends.
+
 ### `POST /api/v1/alerts/{fingerprint}/ack` — `alerts:ack`
 
 Acknowledges one alert. Escalation stops; the alert keeps firing, because an

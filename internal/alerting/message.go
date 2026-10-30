@@ -233,6 +233,19 @@ func headline(rule Rule, notification Notification) string {
 }
 
 // metricLabel is the name a person uses for a metric, not the column name.
+// metricTerm is a metric's name as a catalogue term, so a phrase can say it
+// in the reader's language; a metric the catalogue does not know is passed as
+// it is written.
+func metricTerm(metric Metric) string {
+	switch metric {
+	case MetricLatencyP99, MetricLatencyP50, MetricLatencyP95, MetricSlowShare,
+		MetricStalledShare, MetricErrorRate, MetricRate:
+		return "@alert.metric." + string(metric)
+	default:
+		return string(metric)
+	}
+}
+
 func metricLabel(metric Metric) string {
 	switch metric {
 	case MetricLatencyP99:
