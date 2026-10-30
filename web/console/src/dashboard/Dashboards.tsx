@@ -1,11 +1,14 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 
 import { ApiError, createDashboard, deleteDashboard, getDashboards } from '../lib/api'
 import type { Dashboard } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useI18n } from '../i18n/I18nProvider'
-import { EmptyState, ErrorState, PageHeader, Panel, Spinner } from '../ui/primitives'
+import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
+import { DataTable } from '../ui/DataTable'
+import type { Column } from '../ui/DataTable'
+import { formatRelative } from '../lib/format'
 import './dashboard.css'
 
 /*
@@ -54,6 +57,58 @@ export function Dashboards() {
 
   const rows = dashboards.data?.dashboards ?? []
 
+  const columns: Column<Dashboard>[] = [
+    {
+      key: 'name',
+      header: t('dashboard.name'),
+      compare: (a, b) => a.name.localeCompare(b.name),
+      render: (dashboard) => (
+        <span className="dashboard-list__title">
+          <span className="dashboard-list__name">{dashboard.name}</span>
+          {(dashboard.description || dashboard.team_id) && (
+            <span className="cell-sub">
+              {[dashboard.description, dashboard.team_id ? t('dashboard.shared') : ''].filter(Boolean).join(' · ')}
+            </span>
+          )}
+        </span>
+      ),
+    },
+    {
+      key: 'panels',
+      header: t('dashboard.col.panels'),
+      align: 'right',
+      compare: (a, b) => (a.panels ?? []).length - (b.panels ?? []).length,
+      render: (dashboard) => tn('dashboard.panelCount', (dashboard.panels ?? []).length),
+    },
+    { key: 'window', header: t('dashboard.window'), render: (dashboard) => <Pill>{dashboard.window}</Pill> },
+    {
+      key: 'updated',
+      header: t('dashboard.col.updated'),
+      align: 'right',
+      compare: (a, b) => Date.parse(a.updated_at) - Date.parse(b.updated_at),
+      render: (dashboard) => <span className="cell-sub">{formatRelative(dashboard.updated_at)}</span>,
+    },
+    {
+      key: 'actions',
+      header: <span className="visually-hidden">{t('dashboard.delete')}</span>,
+      align: 'right',
+      render: (dashboard) => (
+        <button
+          type="button"
+          className="button button-danger dashboard-list__delete"
+          // The row is a link; a delete that also opened the dashboard would
+          // be two things at once.
+          onClick={(event) => {
+            event.stopPropagation()
+            void remove(dashboard)
+          }}
+        >
+          {t('dashboard.delete')}
+        </button>
+      ),
+    },
+  ]
+
   return (
     <div className="dashboard-page">
       <PageHeader
@@ -89,27 +144,17 @@ export function Dashboards() {
       {!dashboards.loading && rows.length === 0 && <EmptyState title={t('dashboard.empty.list')} />}
 
       {rows.length > 0 && (
-        <Panel title={t('dashboard.yours')}>
-          <ul className="dashboard-list">
-            {rows.map((dashboard) => (
-              <li key={dashboard.id} className="dashboard-list__row">
-                <Link className="dashboard-list__name" to={`/dashboards/${dashboard.id}`}>
-                  {dashboard.name}
-                </Link>
-                <span className="dashboard-list__meta">
-                  {tn('dashboard.panelCount', (dashboard.panels ?? []).length)}
-                  {dashboard.team_id ? ` · ${t('dashboard.shared')}` : ''}
-                </span>
-                <button
-                  type="button"
-                  className="dashboard-list__delete"
-                  onClick={() => void remove(dashboard)}
-                >
-                  {t('dashboard.delete')}
-                </button>
-              </li>
-            ))}
-          </ul>
+        <Panel title={t('dashboard.yours')} flush>
+          {/* No initial sort: the API's order (own first, then shared) is
+              the order, and a header click is the reader's choice to change it. */}
+          <DataTable
+            caption={t('dashboard.yours')}
+            columns={columns}
+            rows={rows}
+            rowKey={(dashboard) => String(dashboard.id)}
+            rowHref={(dashboard) => `/dashboards/${dashboard.id}`}
+            linkLabel={(dashboard) => dashboard.name}
+          />
         </Panel>
       )}
     </div>

@@ -234,6 +234,8 @@ export const en: Catalog = {
   'dashboard.window': 'Window',
   'dashboard.yours': 'Dashboards',
   'dashboard.shared': 'shared with a team',
+  'dashboard.col.panels': 'Panels',
+  'dashboard.col.updated': 'Updated',
   'dashboard.delete': 'Delete',
   'dashboard.edit': 'Edit',
   'dashboard.editing': 'Editing {name}',

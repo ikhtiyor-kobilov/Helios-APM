@@ -235,6 +235,8 @@ export const ru: Catalog = {
   'dashboard.window': 'Окно',
   'dashboard.yours': 'Дашборды',
   'dashboard.shared': 'открыт команде',
+  'dashboard.col.panels': 'Панели',
+  'dashboard.col.updated': 'Изменён',
   'dashboard.delete': 'Удалить',
   'dashboard.edit': 'Редактировать',
   'dashboard.editing': 'Редактирование: {name}',

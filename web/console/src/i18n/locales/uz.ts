@@ -233,6 +233,8 @@ export const uz: Catalog = {
   'dashboard.window': 'Vaqt oralig‘i',
   'dashboard.yours': 'Boshqaruv panellari',
   'dashboard.shared': 'jamoa bilan bo‘lishilgan',
+  'dashboard.col.panels': 'Panellar',
+  'dashboard.col.updated': 'Yangilangan',
   'dashboard.delete': 'O‘chirish',
   'dashboard.edit': 'Tahrirlash',
   'dashboard.editing': '{name} tahrirlanmoqda',
