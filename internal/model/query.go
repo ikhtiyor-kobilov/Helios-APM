@@ -77,6 +77,30 @@ type ServiceSummary struct {
 	RED
 }
 
+// ServiceTrendFilter asks for every service's window cut into buckets of Step.
+type ServiceTrendFilter struct {
+	ServiceFilter
+	Step time.Duration
+}
+
+// ServiceTrend is one service's window in buckets, oldest first: the shape
+// behind a row of the service list, which the list's own totals cannot show.
+// A bucket the service reported nothing in is absent rather than zero — no
+// measurement is not a measurement of none.
+type ServiceTrend struct {
+	Service string       `json:"service"`
+	Points  []TrendPoint `json:"points"`
+}
+
+// TrendPoint is one bucket of a ServiceTrend. Counts rather than rates, so a
+// reader can add buckets up; the bucket's width is the response's step.
+type TrendPoint struct {
+	Timestamp time.Time `json:"timestamp"`
+	Calls     uint64    `json:"calls"`
+	Errors    uint64    `json:"errors"`
+	P95       uint64    `json:"p95_ns"`
+}
+
 // OperationSummary is one endpoint of a service.
 type OperationSummary struct {
 	Name string `json:"name"`

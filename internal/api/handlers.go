@@ -3,7 +3,9 @@ package api
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/helios-io/helios/internal/model"
 )
@@ -51,6 +53,89 @@ func (s *Server) handleServices(w http.ResponseWriter, r *http.Request) error {
 		Services []model.ServiceSummary `json:"services"`
 	}{filter.Range, services})
 	return nil
+}
+
+// Trend buckets: enough points for a sparkline to have a shape, few enough
+// that a hundred rows of them are one small response.
+const (
+	defaultTrendBuckets = 30
+	maxTrendBuckets     = 120
+)
+
+// handleServiceTrends answers every service's window, bucketed: the shape
+// behind each row of the service list.
+//
+// One request for the whole list rather than one per row. The console draws a
+// sparkline in every row, and a hundred services were a hundred series
+// requests on every refresh for a column of thumbnails.
+func (s *Server) handleServiceTrends(w http.ResponseWriter, r *http.Request) error {
+	filter, err := serviceFilter(r, s.now())
+	if err != nil {
+		return err
+	}
+	buckets := defaultTrendBuckets
+	if raw := r.URL.Query().Get("buckets"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 2 || n > maxTrendBuckets {
+			return badRequest("buckets must be a whole number from 2 to %d", maxTrendBuckets)
+		}
+		buckets = n
+	}
+	step := trendStep(filter.Range.Duration(), buckets)
+
+	trends, err := s.store.ServiceTrends(r.Context(), model.ServiceTrendFilter{ServiceFilter: filter, Step: step})
+	if err != nil {
+		return err
+	}
+	trends, err = s.trendsWithoutRetired(r.Context(), trends, filter.Environment)
+	if err != nil {
+		return err
+	}
+	if trends == nil {
+		trends = []model.ServiceTrend{}
+	}
+
+	writeJSON(w, http.StatusOK, struct {
+		Range       model.TimeRange      `json:"range"`
+		StepSeconds int                  `json:"step_seconds"`
+		Trends      []model.ServiceTrend `json:"trends"`
+	}{filter.Range, int(step.Seconds()), trends})
+	return nil
+}
+
+// trendStep cuts a window into at most `buckets` whole minutes — the rollup's
+// grain, so every bucket is made of complete rows and none is a sliver.
+func trendStep(window time.Duration, buckets int) time.Duration {
+	step := (window + time.Duration(buckets) - 1) / time.Duration(buckets)
+	if rest := step % time.Minute; rest != 0 {
+		step += time.Minute - rest
+	}
+	if step < time.Minute {
+		step = time.Minute
+	}
+	return step
+}
+
+// trendsWithoutRetired keeps the trends in step with the list they draw in.
+func (s *Server) trendsWithoutRetired(ctx context.Context, trends []model.ServiceTrend, environment string) ([]model.ServiceTrend, error) {
+	if s.registry == nil || len(trends) == 0 {
+		return trends, nil
+	}
+	retired, err := s.registry.RetiredServices(ctx, environment)
+	if err != nil || len(retired) == 0 {
+		return trends, err
+	}
+	hidden := make(map[string]struct{}, len(retired))
+	for _, name := range retired {
+		hidden[name] = struct{}{}
+	}
+	live := make([]model.ServiceTrend, 0, len(trends))
+	for _, trend := range trends {
+		if _, ok := hidden[trend.Service]; !ok {
+			live = append(live, trend)
+		}
+	}
+	return live, nil
 }
 
 // withoutRetired drops the services somebody has taken out of the console.

@@ -5032,6 +5032,44 @@
         "x-helios-permission": "telemetry:read"
       }
     },
+    "/api/v1/service-trends": {
+      "get": {
+        "operationId": "get_service_trends",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/Budget"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "GET /api/v1/service-trends",
+        "tags": [
+          "service-trends"
+        ],
+        "x-helios-permission": "telemetry:read"
+      }
+    },
     "/api/v1/services": {
       "get": {
         "operationId": "get_services",
