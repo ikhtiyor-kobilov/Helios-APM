@@ -109,6 +109,8 @@ export function Errors() {
       numeric: true,
       align: 'right',
       compare: (a, b) => a.occurrences - b.occurrences,
+      magnitude: (row) => row.occurrences,
+      magnitudeColor: () => 'var(--error)',
       render: (row) => formatCount(row.occurrences),
     },
     {
