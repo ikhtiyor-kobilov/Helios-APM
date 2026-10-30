@@ -143,9 +143,13 @@ describe('the service page', () => {
 
     await waitFor(() => expect(urls.some((url) => url.startsWith('/api/v1/metrics/red'))).toBe(true))
 
-    const red = urls.find((url) => url.startsWith('/api/v1/metrics/red'))!
-    expect(red).toContain('service=checkout')
-    expect(red).toContain('step=30s')
+    // Two series are read: the charts' at the window's step, and the tiles'
+    // coarser one. The charts' is the one this is about.
+    await waitFor(() =>
+      expect(urls.some((url) => url.startsWith('/api/v1/metrics/red') && url.includes('step=30s'))).toBe(true),
+    )
+    const red = urls.filter((url) => url.startsWith('/api/v1/metrics/red'))
+    expect(red.every((url) => url.includes('service=checkout'))).toBe(true)
   })
 
   it('leads with the rollup the operator came for', async () => {
