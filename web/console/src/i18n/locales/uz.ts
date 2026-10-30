@@ -2057,6 +2057,7 @@ export const uz: Catalog = {
   'registry.applicationOf': '{service} ilovasi',
   'registry.application.none': 'yo‘q',
   'registry.application.discovered': 'Telemetriya {namespace} deydi. Boshqa joyga o‘tkazish uchun nom yozing yoki telemetriyaga ergashish uchun bo‘sh qoldiring.',
+  'apps.trend.label': '{app} chaqiruvlari oraliq bo‘yicha',
   'apps.title': 'Ilovalar',
   'apps.count': '{count} ta ilova',
   'apps.pages': 'Ilovalar sahifalari',

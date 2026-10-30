@@ -2064,6 +2064,7 @@ export const en: Catalog = {
   'registry.applicationOf': 'Application of {service}',
   'registry.application.none': 'none',
   'registry.application.discovered': 'Telemetry says {namespace}. Type a name to file it elsewhere, or leave it empty to follow telemetry.',
+  'apps.trend.label': 'Calls to {app} over the window',
   'apps.title': 'Applications',
   'apps.count': '{count} applications',
   'apps.pages': 'Application pages',

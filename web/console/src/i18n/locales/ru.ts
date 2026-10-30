@@ -2064,6 +2064,7 @@ export const ru: Catalog = {
   'registry.applicationOf': 'Приложение {service}',
   'registry.application.none': 'нет',
   'registry.application.discovered': 'Телеметрия сообщает {namespace}. Введите имя, чтобы перенести сервис, или оставьте пустым, чтобы следовать телеметрии.',
+  'apps.trend.label': 'Вызовы {app} за окно',
   'apps.title': 'Приложения',
   'apps.count': 'приложений: {count}',
   'apps.pages': 'Страницы приложений',

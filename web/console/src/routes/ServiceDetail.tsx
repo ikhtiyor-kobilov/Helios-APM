@@ -2,8 +2,8 @@ import { Link, useLocation, useParams } from 'react-router'
 import { useApplicationOf } from '../hooks/useAppMembers'
 import { serviceMapTarget } from '../lib/app'
 
-import { getService } from '../lib/api'
-import type { Dependency, OperationSummary, ServiceDetail as ServiceDetailData } from '../lib/api'
+import { getRED, getService } from '../lib/api'
+import type { Dependency, OperationSummary, REDPoint, ServiceDetail as ServiceDetailData } from '../lib/api'
 import { ApiError } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useQueryState, useWindowResolver } from '../state/query'
@@ -52,6 +52,21 @@ export function ServiceDetail() {
     [name, range.id, env],
     refresh.ms,
   )
+
+  // The tiles' trends: the same series the dashboard tab draws, cut coarse —
+  // thirty buckets are a shape, and a shape is all a tile has room for.
+  const trend = useResource(
+    (signal) => {
+      const window = resolveWindow()
+      const span = Date.parse(window.to) - Date.parse(window.from)
+      const step = `${Math.max(60, Math.ceil(span / 30 / 60_000) * 60)}s`
+      return getRED({ ...window, service: name, step }, signal).catch(() => null)
+    },
+    [name, range.id, env],
+    refresh.ms,
+  )
+  const points = trend.data?.points ?? []
+  const trendOf = (pick: (point: REDPoint) => number) => (points.length > 1 ? points.map(pick) : undefined)
 
   const operations = detail.data?.operations ?? []
   const upstreams = detail.data?.upstreams ?? []
@@ -127,22 +142,26 @@ export function ServiceDetail() {
               label={t('service.stat.calls')}
               value={formatCount(detail.data?.calls ?? 0)}
               hint={t('service.stat.inWindow')}
+              trend={trendOf((point) => point.calls)}
             />
             <Stat
               label={t('service.stat.rate')}
               value={formatRate(detail.data?.calls_per_sec ?? 0)}
               hint={t('service.stat.serverSpans')}
+              trend={trendOf((point) => point.calls_per_sec)}
             />
             <Stat
               label={t('service.stat.errorRate')}
               value={formatPercent(detail.data?.error_rate ?? 0)}
               hint={t('service.stat.failed', { count: formatCount(detail.data?.errors ?? 0) })}
               tone={health}
+              trend={trendOf((point) => point.error_rate)}
             />
             <Stat
               label="p95"
               value={formatDurationNs(detail.data?.latency.p95_ns ?? 0)}
               hint={`p99 ${formatDurationNs(detail.data?.latency.p99_ns ?? 0)}`}
+              trend={trendOf((point) => point.latency.p95_ns)}
             />
           </div>
 
