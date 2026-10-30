@@ -748,6 +748,13 @@ export const uz: Catalog = {
   'metrics.empty.title': 'Hali metrikalar yo‘q',
   'metrics.empty.hint':
     'OTLP eksportyorini yoki Collector’ni /v1/metrics ga yo‘naltiring va ular shu yerda paydo bo‘ladi.',
+  'metrics.catalog.title': 'Nimani chizish mumkin',
+  'metrics.catalog.hint': 'Xizmatlar yuborayotgan barcha metrika qatorlari. Grafik uchun bu yerda yoki daraxtda bittasini tanlang.',
+  'metrics.catalog.name': 'Metrika',
+  'metrics.catalog.service': 'Xizmat',
+  'metrics.catalog.kind': 'Turi',
+  'metrics.catalog.unit': 'Birlik',
+  'metrics.catalog.seen': 'Oxirgi marta',
   'metrics.pick.title': 'Metrikani tanlang',
   'metrics.pick.hint': 'Grafik bir vaqtda bitta metrika uchun chiziladi.',
   'metrics.unknown': 'noma’lum',

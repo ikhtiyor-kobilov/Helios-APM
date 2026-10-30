@@ -134,3 +134,14 @@
 .metric-note-warn {
   color: var(--warn);
 }
+
+.metric-catalog-name {
+  display: flex;
+  flex-direction: column;
+  white-space: normal;
+}
+
+.metric-catalog-name .mono {
+  word-break: normal;
+  color: var(--fg);
+}

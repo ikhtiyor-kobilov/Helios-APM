@@ -8,6 +8,9 @@ import { useT } from '../i18n/I18nProvider'
 import { useAppWindowResolver, useQueryState } from '../state/query'
 import { TimeSeriesChart } from '../charts/TimeSeriesChart'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
+import { DataTable } from '../ui/DataTable'
+import type { Column } from '../ui/DataTable'
+import { formatRelative } from '../lib/format'
 import { SelectField } from '../ui/Field'
 import { MetricTree } from '../metrics/MetricTree'
 import './metrics.css'
@@ -83,9 +86,11 @@ export function Metrics() {
     [search, app],
   )
 
+  // With a metric picked, its series (for the group-by choices); without one,
+  // every series there is — the catalogue the page opens on, so the first
+  // screen is a list of what can be charted rather than an empty box.
   const series = useResource<{ series: MetricSeriesInfo[] | null }>(
-    (signal) =>
-      name ? getMetricSeries({ name, ...(app ? { app } : {}), limit: 300 }, signal) : Promise.resolve({ series: [] }),
+    (signal) => getMetricSeries({ ...(name ? { name } : {}), ...(app ? { app } : {}), limit: 300 }, signal),
     [name, app],
   )
 
@@ -188,8 +193,17 @@ export function Metrics() {
 
         <div className="metric-main">
           {!name ? (
-            <Panel>
-              <EmptyState title={t('metrics.pick.title')} hint={t('metrics.pick.hint')} />
+            <Panel title={t('metrics.catalog.title')} subtitle={t('metrics.catalog.hint')} flush>
+              {series.loading ? (
+                <Spinner />
+              ) : (series.data?.series ?? []).length === 0 ? (
+                <EmptyState title={t('metrics.pick.title')} hint={t('metrics.pick.hint')} />
+              ) : (
+                <MetricCatalog
+                  series={series.data?.series ?? []}
+                  onPick={(entry) => setParam({ name: entry.name, service: entry.service })}
+                />
+              )}
             </Panel>
           ) : (
             <>
@@ -296,6 +310,47 @@ export function Metrics() {
 }
 
 /** A line's name: its grouping values, or nothing when the query drew one line. */
+/** Every series the console holds, as a table: what it is called, who sends
+ *  it, what kind of number it is and when it last arrived. A row opens its
+ *  chart. */
+function MetricCatalog({ series, onPick }: { series: MetricSeriesInfo[]; onPick: (entry: MetricSeriesInfo) => void }) {
+  const t = useT()
+  const columns: Column<MetricSeriesInfo>[] = [
+    {
+      key: 'name',
+      header: t('metrics.catalog.name'),
+      compare: (a, b) => a.name.localeCompare(b.name),
+      render: (entry) => (
+        <span className="metric-catalog-name">
+          <span className="mono">{entry.name}</span>
+          {entry.description && <span className="cell-sub">{entry.description}</span>}
+        </span>
+      ),
+    },
+    { key: 'service', header: t('metrics.catalog.service'), compare: (a, b) => a.service.localeCompare(b.service), render: (entry) => entry.service },
+    { key: 'kind', header: t('metrics.catalog.kind'), compare: (a, b) => a.kind.localeCompare(b.kind), render: (entry) => <Pill>{entry.kind}</Pill> },
+    { key: 'unit', header: t('metrics.catalog.unit'), render: (entry) => (entry.unit ? <Pill>{entry.unit}</Pill> : <span className="cell-sub">—</span>) },
+    {
+      key: 'seen',
+      header: t('metrics.catalog.seen'),
+      align: 'right',
+      compare: (a, b) => Date.parse(a.last_seen) - Date.parse(b.last_seen),
+      render: (entry) => <span className="cell-sub">{formatRelative(entry.last_seen)}</span>,
+    },
+  ]
+  return (
+    <DataTable
+      caption={t('metrics.catalog.title')}
+      columns={columns}
+      rows={series}
+      rowKey={(entry) => `${entry.name}|${entry.service}|${entry.environment}|${JSON.stringify(entry.attributes ?? {})}`}
+      onRowClick={onPick}
+      initialSort={{ key: 'name', direction: 'asc' }}
+      pageSize={50}
+    />
+  )
+}
+
 function labelOf(labels: Record<string, string> | null): string {
   if (!labels) return ''
   return Object.entries(labels)
