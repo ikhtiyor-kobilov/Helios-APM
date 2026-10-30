@@ -51,14 +51,57 @@
 }
 
 .alert-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-  padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-4);
+  /* Two columns: what is wrong on the left, read top to bottom; when it
+     started and what to do about it on the right, where the hand goes. The
+     cause and the silence form open under both. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'row row'
+    'summary actions'
+    'sub actions';
+  column-gap: var(--sp-5);
+  row-gap: 4px;
+  align-items: center;
+  padding: var(--sp-3) var(--sp-4) var(--sp-3) var(--sp-4);
   border: 1px solid var(--line);
   border-left: 3px solid var(--tone, var(--idle));
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   background: var(--bg-raised);
+}
+
+.alert-card > .alert-row {
+  grid-area: row;
+}
+
+.alert-card > .alert-summary {
+  grid-area: summary;
+}
+
+.alert-card > .alert-sub {
+  grid-area: sub;
+}
+
+.alert-card > .alert-actions {
+  grid-area: actions;
+  justify-content: flex-end;
+}
+
+.alert-card > .alert-silence-form,
+.alert-card > .alert-cause {
+  grid-column: 1 / -1;
+  margin-top: var(--sp-2);
+}
+
+@media (max-width: 900px) {
+  .alert-card {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'row' 'summary' 'sub' 'actions';
+  }
+
+  .alert-card > .alert-actions {
+    justify-content: flex-start;
+  }
 }
 
 .alert-card.sev-critical {
@@ -95,22 +138,46 @@
 }
 
 .alert-sev {
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--tone, var(--idle)) 15%, transparent);
   color: var(--tone, var(--fg-muted));
   font-size: var(--text-xs);
-  letter-spacing: 0.005em;
+  font-weight: 620;
 }
 
+/* The phase with a dot: firing is the one that pulses. */
 .alert-phase {
-  padding: 1px var(--sp-2);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-xs);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   color: var(--fg-muted);
   font-size: var(--text-xs);
 }
 
-.alert-service {
+.alert-phase::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--idle);
+}
+
+.alert-firing .alert-phase {
   color: var(--fg);
-  font-size: var(--text-md);
+  font-weight: 560;
+}
+
+.alert-firing .alert-phase::before {
+  background: var(--tone, var(--error));
+  animation: dot-pulse 1.6s var(--ease) infinite;
+  --dot: var(--tone, var(--error));
+}
+
+.alert-service {
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  font-weight: 520;
   text-decoration: none;
 }
 
@@ -124,10 +191,14 @@
   white-space: nowrap;
 }
 
+/* The summary is the headline: it carries the breaching value in the
+   metric's own unit, which is the thing the reader came for. */
 .alert-summary {
   margin: 0;
   color: var(--fg);
-  font-size: var(--text-base);
+  font-size: var(--text-md);
+  font-weight: 600;
+  letter-spacing: -0.005em;
 }
 
 .alert-sub {
