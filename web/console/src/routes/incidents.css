@@ -1,3 +1,89 @@
+/* --- the incident table -------------------------------------------------- */
+
+.incident-cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 560px;
+  white-space: normal;
+}
+
+.incident-cell .incident-title {
+  color: var(--fg);
+  font-weight: 560;
+}
+
+.incident-cell .incident-target {
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+}
+
+.incident-summary-inline {
+  color: var(--fg-muted);
+}
+
+/* Severity as a chip in its colour, the column a reader scans first. */
+td .incident-sev {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--sev, var(--idle)) 14%, transparent);
+  color: var(--sev, var(--fg-muted));
+  font-size: var(--text-xs);
+  font-weight: 620;
+}
+
+td .incident-sev.sev-critical {
+  --sev: var(--crit);
+}
+
+td .incident-sev.sev-warning {
+  --sev: var(--warn);
+}
+
+td .incident-sev.sev-info {
+  --sev: var(--plasma-500);
+}
+
+/* A state is a word with a dot in its colour: open is the one that is loud. */
+.incident-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+}
+
+.incident-state::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--idle);
+}
+
+.incident-state.state-open {
+  color: var(--fg);
+  font-weight: 560;
+}
+
+.incident-state.state-open::before {
+  background: var(--error);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--error) 22%, transparent);
+}
+
+.incident-state.state-acknowledged::before {
+  background: var(--warn);
+}
+
+.incident-state.state-mitigated::before {
+  background: var(--plasma-500);
+}
+
+.incident-state.state-resolved::before {
+  background: var(--ok);
+}
+
 /* The incident pages. The list borrows the alert page's severity edge on
    purpose: an alert and the incident it opened are the same event seen twice,
    and giving them two visual languages would make that harder to see. */

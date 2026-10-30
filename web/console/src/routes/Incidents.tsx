@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link } from 'react-router'
 
 import { ApiError, declareIncident, getIncidents } from '../lib/api'
 import type { Incident, IncidentSeverity, IncidentStatus } from '../lib/api'
 import { useAuth } from '../auth/AuthProvider'
 import { useResource } from '../hooks/useResource'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
+import { DataTable } from '../ui/DataTable'
+import type { Column } from '../ui/DataTable'
 import { SelectField } from '../ui/Field'
 import { formatClock, formatRelative } from '../lib/format'
 import { useT } from '../i18n/I18nProvider'
@@ -137,10 +138,7 @@ export function Incidents() {
         />
       )}
 
-      <Panel
-        title={t('incidents.title')}
-        subtitle={t('incidents.subtitle')}
-      >
+      <Panel title={t('incidents.title')} subtitle={t('incidents.subtitle')} flush>
         {incidents.loading ? (
           <Spinner label={t('incidents.loading')} />
         ) : incidents.error ? (
@@ -151,47 +149,102 @@ export function Incidents() {
             hint={t('empty.incidents.hint')}
           />
         ) : (
-          <ul className="incident-list">
-            {rows.map((one) => (
-              <IncidentRow key={one.id} incident={one} />
-            ))}
-          </ul>
+          <IncidentTable rows={rows} />
         )}
       </Panel>
     </div>
   )
 }
 
-function IncidentRow({ incident }: { incident: Incident }) {
+/*
+ * The incidents as a table: what, how bad, where it is, whose, since when,
+ * for how long. Each is a column because each is something a reader sorts by — the
+ * oldest unowned critical is the one to pick up — and a stack of cards made
+ * every one of those questions a read of every card.
+ */
+function IncidentTable({ rows }: { rows: Incident[] }) {
   const t = useT()
-  const target = [incident.service, incident.environment].filter(Boolean).join(' · ')
-  return (
-    <li className={`incident-card incident-${incident.status} sev-${incident.severity}`}>
-      <div className="incident-row">
-        <div className="incident-identity">
-          <span className={`incident-sev sev-${incident.severity}`}>{incident.severity}</span>
-          <span className="incident-status">{incident.status}</span>
-          <Link className="incident-title" to={`/incidents/${incident.id}`}>
-            {incident.title}
-          </Link>
-        </div>
-        <div className="incident-age" title={formatClock(incident.started_at)}>
-          {incident.resolved_at
-            ? t('incidents.lasted', { duration: formatDuration(incident.duration_seconds) })
-            : t('incidents.soFar', { duration: formatDuration(incident.duration_seconds) })}
-        </div>
-      </div>
-      {incident.summary && <p className="incident-summary">{incident.summary}</p>}
-      <div className="incident-sub">
-        {target && <span className="incident-target">{target}</span>}
-        <span className={incident.assignee ? 'incident-owner' : 'incident-unowned'}>
-          {incident.assignee
-            ? t('incidents.ownedBy', { who: incident.assignee })
-            : t('incidents.noOwner')}
+  const columns: Column<Incident>[] = [
+    {
+      key: 'title',
+      header: t('incidents.col.incident'),
+      compare: (a, b) => a.title.localeCompare(b.title),
+      render: (incident) => (
+        <span className="incident-cell">
+          <span className="incident-title">{incident.title}</span>
+          <span className="incident-target">
+            {[incident.service, incident.environment].filter(Boolean).join(' · ')}
+            {incident.summary && <span className="incident-summary-inline"> — {incident.summary}</span>}
+          </span>
         </span>
-        <span className="incident-started">started {formatRelative(incident.started_at)}</span>
-      </div>
-    </li>
+      ),
+    },
+    {
+      key: 'severity',
+      header: t('incidents.col.severity'),
+      compare: (a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity],
+      render: (incident) => (
+        // The API's own word, as everywhere else it appears (see SEVERITIES).
+        <span className={`incident-sev sev-${incident.severity}`}>{incident.severity}</span>
+      ),
+    },
+    {
+      key: 'status',
+      header: t('incidents.col.status'),
+      compare: (a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status],
+      render: (incident) => (
+        <span className={`incident-state state-${incident.status}`}>{incident.status}</span>
+      ),
+    },
+    {
+      key: 'owner',
+      header: t('incidents.col.owner'),
+      compare: (a, b) => (a.assignee ?? '').localeCompare(b.assignee ?? ''),
+      render: (incident) =>
+        incident.assignee ? (
+          <span>{incident.assignee}</span>
+        ) : (
+          <span className="incident-unowned">{t('incidents.noOwner')}</span>
+        ),
+    },
+    {
+      key: 'started',
+      header: t('incidents.col.started'),
+      align: 'right',
+      compare: (a, b) => Date.parse(a.started_at) - Date.parse(b.started_at),
+      render: (incident) => (
+        <span className="cell-sub" title={formatClock(incident.started_at)}>
+          {formatRelative(incident.started_at)}
+        </span>
+      ),
+    },
+    {
+      key: 'duration',
+      header: t('incidents.col.duration'),
+      numeric: true,
+      align: 'right',
+      compare: (a, b) => a.duration_seconds - b.duration_seconds,
+      magnitude: (incident) => incident.duration_seconds,
+      magnitudeColor: (incident) => (incident.resolved_at ? 'var(--idle)' : `var(--${incident.severity === 'critical' ? 'crit' : incident.severity === 'warning' ? 'warn' : 'plasma-500'})`),
+      render: (incident) =>
+        incident.resolved_at ? (
+          <span className="cell-sub">{formatDuration(incident.duration_seconds)}</span>
+        ) : (
+          formatDuration(incident.duration_seconds)
+        ),
+    },
+  ]
+  return (
+    <DataTable
+      caption={t('incidents.title')}
+      columns={columns}
+      rows={rows}
+      rowKey={(incident) => String(incident.id)}
+      rowHref={(incident) => `/incidents/${incident.id}`}
+      linkLabel={(incident) => incident.title}
+      // The ranks put the most urgent first, so ascending is worst-first.
+      initialSort={{ key: 'status', direction: 'asc' }}
+    />
   )
 }
 

@@ -798,6 +798,12 @@ export const ru: Catalog = {
   'incidents.subtitle':
     'Открывается оценщиком при срабатывании оповещения либо объявляется вручную. Сначала новые и наименее обработанные.',
   'incidents.loading': 'Чтение инцидентов',
+  'incidents.col.incident': 'Инцидент',
+  'incidents.col.severity': 'Важность',
+  'incidents.col.status': 'Состояние',
+  'incidents.col.owner': 'Ответственный',
+  'incidents.col.started': 'Начало',
+  'incidents.col.duration': 'Длительность',
   'incidents.lasted': 'длился {duration}',
   'incidents.soFar': 'пока {duration}',
   'incidents.ownedBy': 'владелец: {who}',

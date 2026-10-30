@@ -800,6 +800,12 @@ export const en: Catalog = {
   'incidents.subtitle':
     'Opened by the evaluator when an alert fires, or declared by hand. Newest and least handled first.',
   'incidents.loading': 'Reading incidents',
+  'incidents.col.incident': 'Incident',
+  'incidents.col.severity': 'Severity',
+  'incidents.col.status': 'State',
+  'incidents.col.owner': 'Owner',
+  'incidents.col.started': 'Started',
+  'incidents.col.duration': 'Duration',
   'incidents.lasted': 'lasted {duration}',
   'incidents.soFar': '{duration} so far',
   'incidents.ownedBy': 'owned by {who}',
