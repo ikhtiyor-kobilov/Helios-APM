@@ -57,6 +57,7 @@ export function TransactionTable({
       numeric: true,
       align: 'right',
       compare: (a, b) => a.calls - b.calls,
+      magnitude: (tx) => tx.calls,
       render: (tx) => (
         <>
           {formatRate(tx.calls_per_sec)}
