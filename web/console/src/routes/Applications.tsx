@@ -3,7 +3,9 @@ import { Link, useLocation, useSearchParams } from 'react-router'
 import { NameSearch, matchesName, useNameQuery } from '../ui/NameSearch'
 import { Pager, usePage } from '../ui/Pager'
 
-import { getApplications, getChanges, getErrorRules, getIncidents, getSLOs, getTransactionRules } from '../lib/api'
+import { getApplications, getChanges, getErrorRules, getIncidents, getServiceTrends, getSLOs, getTransactionRules } from '../lib/api'
+import { alignTrends, totalsOf } from '../lib/trends'
+import { Sparkline } from '../charts/Sparkline'
 import type { Application } from '../lib/api'
 import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
@@ -16,6 +18,7 @@ import { useI18n, useT } from '../i18n/I18nProvider'
 import { EmptyState, ErrorState, PageHeader, Panel, Spinner, StatusDot } from '../ui/primitives'
 import { formatBudget, formatPercent, formatRate, formatRelative } from '../lib/format'
 import { TX_LEVEL_HEALTH } from '../transactions/status'
+import { HEALTH_VAR } from '../lib/health'
 import { ExcludedTransactions } from '../transactions/ExcludedTransactions'
 import { ErrorRules } from '../transactions/ErrorRules'
 import '../transactions/transactions.css'
@@ -71,6 +74,12 @@ export function Applications() {
   )
 
   const loaded = useResource((signal) => getApplications(resolveWindow(), signal), [range.id, env], refresh.ms)
+  // Each application's traffic over the window: its tiers' trends added up.
+  const trends = useResource(
+    (signal) => getServiceTrends({ ...resolveWindow(), buckets: 30 }, signal).catch(() => null),
+    [range.id, env],
+    refresh.ms,
+  )
 
   // Side reads, each with its own permission and each allowed to fail: the
   // card then says "—" for that number rather than losing the page.
@@ -116,6 +125,13 @@ export function Applications() {
     [mayReadRules],
   )
   const serviceNames = [...new Set([...allApps.flatMap((app) => app.services), ...allUnassigned])].sort()
+  const traffic = useMemo(() => {
+    const aligned = alignTrends(trends.data?.trends ?? [])
+    const out = new Map<string, number[]>()
+    if (aligned.timestamps.length < 2) return out
+    for (const app of allApps) out.set(app.name, totalsOf(aligned, app.services).calls)
+    return out
+  }, [trends.data, allApps])
   const extras = useMemo(
     () =>
       appExtras(allApps, {
@@ -177,14 +193,14 @@ export function Applications() {
         </Panel>
       ) : view === 'table' ? (
         <Panel flush>
-          <AppTable apps={apps} extras={extras} search={search} />
+          <AppTable apps={apps} extras={extras} traffic={traffic} search={search} />
         </Panel>
       ) : (
         <>
           <ul className="app-grid">
             {apps.slice(appPage.start, appPage.end).map((app) => (
               <li key={app.name}>
-                <AppCard app={app} extras={extras.get(app.name)} search={search} />
+                <AppCard app={app} extras={extras.get(app.name)} traffic={traffic.get(app.name)} search={search} />
               </li>
             ))}
           </ul>
@@ -231,7 +247,17 @@ export function Applications() {
   )
 }
 
-function AppCard({ app, extras, search }: { app: Application; extras: AppExtras | undefined; search: string }) {
+function AppCard({
+  app,
+  extras,
+  traffic,
+  search,
+}: {
+  app: Application
+  extras: AppExtras | undefined
+  traffic: number[] | undefined
+  search: string
+}) {
   const t = useT()
   const level = app.status.level
   const counts = app.transactions
@@ -268,6 +294,20 @@ function AppCard({ app, extras, search }: { app: Application; extras: AppExtras 
           <dd className="num">{totalTx}</dd>
         </div>
       </dl>
+
+      {/* The application's calls over the window, under its numbers: a flat
+          line and a cliff can have the same average. */}
+      {traffic && (
+        <div className="app-card-trend">
+          <Sparkline
+            values={traffic}
+            label={t('apps.trend.label', { app: app.name })}
+            color={HEALTH_VAR[TX_LEVEL_HEALTH[level]]}
+            width={320}
+            height={36}
+          />
+        </div>
+      )}
 
       {/* The business transactions' verdicts as one bar: how much of what
           customers do here is in trouble, before reading a single number. */}
@@ -326,7 +366,17 @@ function AppFacts({ extras }: { extras: AppExtras }) {
   )
 }
 
-function AppTable({ apps, extras, search }: { apps: Application[]; extras: Map<string, AppExtras>; search: string }) {
+function AppTable({
+  apps,
+  extras,
+  traffic,
+  search,
+}: {
+  apps: Application[]
+  extras: Map<string, AppExtras>
+  traffic: Map<string, number[]>
+  search: string
+}) {
   const t = useT()
   const x = (app: Application) => extras.get(app.name)
   const columns: Column<Application>[] = [
@@ -341,14 +391,36 @@ function AppTable({ apps, extras, search }: { apps: Application[]; extras: Map<s
         </span>
       ),
     },
+    {
+      key: 'trend',
+      header: t('overview.column.trend'),
+      render: (app) => {
+        const calls = traffic.get(app.name)
+        return calls ? (
+          <Sparkline values={calls} label={t('apps.trend.label', { app: app.name })} color={HEALTH_VAR[TX_LEVEL_HEALTH[app.status.level]]} width={112} height={24} />
+        ) : (
+          <span className="cell-sub">—</span>
+        )
+      },
+    },
     { key: 'tiers', header: t('txs.column.tiers'), numeric: true, align: 'right', compare: (a, b) => a.services.length - b.services.length, render: (app) => app.services.length },
-    { key: 'rate', header: t('txs.column.rate'), numeric: true, align: 'right', compare: (a, b) => a.calls - b.calls, render: (app) => formatRate(app.calls_per_sec) },
+    {
+      key: 'rate',
+      header: t('txs.column.rate'),
+      numeric: true,
+      align: 'right',
+      compare: (a, b) => a.calls - b.calls,
+      magnitude: (app) => app.calls,
+      render: (app) => formatRate(app.calls_per_sec),
+    },
     {
       key: 'errors',
       header: t('txs.column.errors'),
       numeric: true,
       align: 'right',
       compare: (a, b) => a.error_rate - b.error_rate,
+      magnitude: (app) => app.error_rate,
+      magnitudeColor: () => 'var(--error)',
       render: (app) => <span className={app.errors > 0 ? 'cell-bad' : undefined}>{formatPercent(app.error_rate)}</span>,
     },
     {
