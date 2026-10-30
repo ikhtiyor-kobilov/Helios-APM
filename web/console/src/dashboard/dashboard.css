@@ -120,30 +120,6 @@
 
 /* --- the list ------------------------------------------------------------- */
 
-.dashboard-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.dashboard-list__row {
-  display: grid;
-  grid-template-columns: 1fr auto auto;
-  gap: var(--sp-3);
-  align-items: center;
-  padding: var(--sp-2) 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.dashboard-list__meta {
-  color: var(--fg-muted);
-  font-size: var(--text-sm);
-}
-
-.dashboard-list__delete,
 .dashboard-editor__actions button {
   background: none;
   border: 1px solid var(--line);
@@ -212,4 +188,15 @@
 .dashboard-saved,
 .dashboard-hint {
   color: var(--fg-muted);
+}
+
+/* The list's name cell: the name, and under it what it is for. */
+.dashboard-list__title {
+  display: flex;
+  flex-direction: column;
+}
+
+.dashboard-list__title .dashboard-list__name {
+  color: var(--fg);
+  font-weight: 560;
 }
