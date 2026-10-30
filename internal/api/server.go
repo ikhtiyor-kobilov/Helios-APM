@@ -35,6 +35,7 @@ import (
 // knowing this interface exists.
 type Store interface {
 	Services(ctx context.Context, f model.ServiceFilter) ([]model.ServiceSummary, error)
+	ServiceTrends(ctx context.Context, f model.ServiceTrendFilter) ([]model.ServiceTrend, error)
 	Service(ctx context.Context, name string, f model.ServiceFilter) (model.ServiceDetail, error)
 	Topology(ctx context.Context, f model.TopologyFilter) (model.Topology, error)
 	Traces(ctx context.Context, f model.TraceFilter) ([]model.TraceSummary, error)
@@ -550,6 +551,8 @@ func (s *Server) routes() http.Handler {
 	s.route(mux, http.MethodGet, "/api/v1/ready", "", s.handleReady)
 
 	s.route(mux, http.MethodGet, "/api/v1/services", auth.PermTelemetryRead, s.handleServices)
+	// Not under /services/: a service may be called "trends".
+	s.route(mux, http.MethodGet, "/api/v1/service-trends", auth.PermTelemetryRead, s.handleServiceTrends)
 	s.route(mux, http.MethodGet, "/api/v1/services/{name}", auth.PermTelemetryRead, s.handleService)
 	s.route(mux, http.MethodGet, "/api/v1/topology", auth.PermTelemetryRead, s.handleTopology)
 	s.route(mux, http.MethodGet, "/api/v1/edges/red", auth.PermTelemetryRead, s.handleEdgeRED)

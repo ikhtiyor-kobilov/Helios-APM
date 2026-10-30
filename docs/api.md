@@ -980,6 +980,34 @@ a chart that quietly changed its resolution is a wrong chart.
 A bucket in which the service handled no calls carries no error rate and no
 latency. It is absent, not zero.
 
+### `GET /api/v1/service-trends` — `telemetry:read`
+
+Every service's window in buckets, in one response: the shape behind each row
+of the service list, which the list's totals cannot show.
+
+| Parameter | Meaning |
+|---|---|
+| `from`, `to`, `range`, `env` | As for `/services`. |
+| `buckets` | How many buckets to cut the window into, 2–120. Defaults to 30. |
+
+```json
+{
+  "range": { "from": "…", "to": "…" },
+  "step_seconds": 60,
+  "trends": [
+    { "service": "checkout", "points": [{ "timestamp": "…", "calls": 412, "errors": 3, "p95_ns": 81000000 }] }
+  ]
+}
+```
+
+The step is the window over `buckets`, rounded up to a whole minute — the
+rollup's grain — so there may be fewer buckets than asked for, never more.
+Calls count what `/services` counts (server and consumer spans), so a row's
+buckets add up to the number beside it. Counts, not rates: buckets can be
+summed. A bucket in which a service reported nothing is absent, not zero.
+Retired services and services outside the caller's scope are left out, as
+they are from the list.
+
 ### `GET /api/v1/edges/red` — `telemetry:read`
 
 The same series for one line on the map: the calls `client` made to `server`.

@@ -584,3 +584,39 @@ func TestBuildEdgeGradesQuery_GradesEachCallAgainstTheEdgesWeek(t *testing.T) {
 		t.Errorf("the baseline is not the week before the window: %v", args)
 	}
 }
+
+func TestBuildServiceTrendsQuery_BucketsTheListsOwnCalls(t *testing.T) {
+	sql, args := buildServiceTrendsQuery("helios", model.ServiceTrendFilter{
+		ServiceFilter: model.ServiceFilter{Range: window, Environment: "prod"},
+		Step:          90 * time.Second,
+	})
+	assertBindable(t, sql, args)
+
+	// The rows must add up to the list's numbers, which count only the work
+	// asked of each service.
+	if !strings.Contains(sql, "span_kind IN ('server', 'consumer')") {
+		t.Errorf("a trend must count what the list counts\n%s", sql)
+	}
+	if !strings.Contains(sql, "GROUP BY service_name, bucket") || !strings.Contains(sql, "ORDER BY service_name, bucket") {
+		t.Errorf("rows must come grouped and ordered by service, then time\n%s", sql)
+	}
+	// A step under the rollup's grain, or off it, is rounded to it: 90s is one
+	// minute's buckets, bound twice for the intDiv.
+	if args[0] != int64(60) || args[1] != int64(60) {
+		t.Errorf("step args = %v %v, want 60 60", args[0], args[1])
+	}
+	if !strings.Contains(sql, fmt.Sprintf("LIMIT %d", maxTrendPoints)) {
+		t.Errorf("an unbounded trend read\n%s", sql)
+	}
+}
+
+func TestBuildServiceTrendsQuery_KeepsTheCallersScope(t *testing.T) {
+	sql, args := buildServiceTrendsQuery("helios", model.ServiceTrendFilter{
+		ServiceFilter: model.ServiceFilter{Range: window, AllowedServices: []string{"checkout"}},
+		Step:          time.Minute,
+	})
+	assertBindable(t, sql, args)
+	if !strings.Contains(sql, "service_name IN") {
+		t.Errorf("a scoped caller's trends must be limited to their services\n%s", sql)
+	}
+}

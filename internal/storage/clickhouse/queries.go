@@ -240,6 +240,71 @@ func (q *Queries) Services(ctx context.Context, f model.ServiceFilter) ([]model.
 	return summaries, rows.Err()
 }
 
+// maxTrendPoints bounds a trend read: a few hundred services by a hundred
+// buckets is a sparkline per row, and anything past that is a query nobody
+// asked for.
+const maxTrendPoints = 50_000
+
+func buildServiceTrendsQuery(db string, f model.ServiceTrendFilter) (string, []any) {
+	step := boundedStep(f.Step)
+	stepSeconds := int64(step.Seconds())
+
+	p := &predicates{}
+	// The same calls the list counts — what was asked of each service — so a
+	// row's sparkline adds up to the number printed beside it.
+	p.add(entryPointKinds)
+	p.add("ts >= ? AND ts < ?", f.Range.From, f.Range.To)
+	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
+	p.addScope("service_name", f.AllowedServices)
+
+	src, srcArgs := tieredSource(db, "service_ops", f.Range, step)
+	sql := fmt.Sprintf(`SELECT
+	service_name,
+	toDateTime(intDiv(toUnixTimestamp(ts), ?) * ?) AS bucket,
+	sum(calls)  AS calls,
+	sum(errors) AS errors,
+	%s AS latency
+FROM %s%s
+GROUP BY service_name, bucket
+ORDER BY service_name, bucket
+LIMIT %d`, latencyLevels, src, p.where(), maxTrendPoints)
+
+	args := append([]any{stepSeconds, stepSeconds}, srcArgs...)
+	return sql, append(args, p.args...)
+}
+
+// ServiceTrends returns every service's calls, errors and p95 over the window,
+// bucketed — one read for the whole list rather than one per row.
+func (q *Queries) ServiceTrends(ctx context.Context, f model.ServiceTrendFilter) ([]model.ServiceTrend, error) {
+	sql, args := buildServiceTrendsQuery(q.db(), f)
+
+	rows, err := q.client.Conn.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, fmt.Errorf("query service trends: %w", err)
+	}
+	defer rows.Close()
+
+	trends := make([]model.ServiceTrend, 0, 16)
+	for rows.Next() {
+		var (
+			name    string
+			point   model.TrendPoint
+			latency []float64
+		)
+		if err := rows.Scan(&name, &point.Timestamp, &point.Calls, &point.Errors, &latency); err != nil {
+			return nil, fmt.Errorf("scan service trend: %w", err)
+		}
+		point.P95 = quantilesFrom(latency).P95
+		// Rows arrive ordered by service, so a new name is a new trend.
+		if n := len(trends); n == 0 || trends[n-1].Service != name {
+			trends = append(trends, model.ServiceTrend{Service: name})
+		}
+		last := &trends[len(trends)-1]
+		last.Points = append(last.Points, point)
+	}
+	return trends, rows.Err()
+}
+
 func buildOperationsQuery(db, service string, f model.ServiceFilter) (string, []any) {
 	p := &predicates{}
 	p.add("service_name = ?", service)

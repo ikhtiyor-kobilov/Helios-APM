@@ -43,6 +43,8 @@ type fakeStore struct {
 	requestedName       string
 
 	services     []model.ServiceSummary
+	trendFilter  model.ServiceTrendFilter
+	trends       []model.ServiceTrend
 	detail       model.ServiceDetail
 	topology     model.Topology
 	traces       []model.TraceSummary
@@ -85,6 +87,11 @@ func (f *fakeStore) EdgeRED(_ context.Context, filter model.EdgeREDFilter) (mode
 func (f *fakeStore) Services(_ context.Context, filter model.ServiceFilter) ([]model.ServiceSummary, error) {
 	f.serviceFilter = filter
 	return f.services, f.err
+}
+
+func (f *fakeStore) ServiceTrends(_ context.Context, filter model.ServiceTrendFilter) ([]model.ServiceTrend, error) {
+	f.trendFilter = filter
+	return f.trends, f.err
 }
 
 func (f *fakeStore) Service(_ context.Context, name string, filter model.ServiceFilter) (model.ServiceDetail, error) {
