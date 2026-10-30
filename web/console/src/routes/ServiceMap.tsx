@@ -12,6 +12,7 @@ import { useOverlays } from '../map/useOverlays'
 import { useTierNodes } from '../map/useTierNodes'
 import { appDecor } from '../map/appDecor'
 import { AppHealth } from '../map/AppHealth'
+import { ServiceApis } from '../map/ApiList'
 import { TransactionTable } from '../transactions/TransactionTable'
 import '../transactions/transactions.css'
 import { identify } from '../map/technology'
@@ -413,6 +414,14 @@ export function ServiceMap() {
                       <section className="map-side-section">
                         <h3 className="map-side-h">{t('map.why')}</h3>
                         <Diagnosis service={node.name} />
+                      </section>
+                    )}
+
+                    {/* The tier's own endpoints, right under its health: what it
+                        serves is the first thing to know about it. */}
+                    {node && isService && (
+                      <section className="map-side-section">
+                        <ServiceApis service={node.name} />
                       </section>
                     )}
 
