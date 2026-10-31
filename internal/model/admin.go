@@ -113,6 +113,11 @@ type InstanceSettings struct {
 	// address: the console is reached through whatever proxy or tunnel the
 	// operator put in front of it, and a link to 0.0.0.0:8081 helps nobody.
 	ConsoleURL string `json:"console_url"`
+	// NotificationLanguage is what an alert on Telegram, Slack or email is
+	// written in: en, uz or ru. One for the instance, because a channel's
+	// readers are a team and the team already chose. The console still
+	// follows each reader's own choice.
+	NotificationLanguage string `json:"notification_language"`
 	// DefaultEnvironment is what a service that does not set
 	// deployment.environment is filed under.
 	DefaultEnvironment string          `json:"default_environment"`
@@ -248,8 +253,9 @@ func (p RetentionPolicy) For(pillar Pillar) PillarRetention {
 // instance that does not exist.
 func DefaultSettings() InstanceSettings {
 	return InstanceSettings{
-		InstanceName:       "HELIOS",
-		DefaultEnvironment: "production",
-		Retention:          RetentionPolicy{RawDays: 7, RollupDays: 30},
+		InstanceName:         "HELIOS",
+		NotificationLanguage: "en",
+		DefaultEnvironment:   "production",
+		Retention:            RetentionPolicy{RawDays: 7, RollupDays: 30},
 	}
 }

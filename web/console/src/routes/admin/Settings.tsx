@@ -5,6 +5,8 @@ import { ApiError, RETENTION_PILLARS, getSettings, saveSettings } from '../../li
 import type { InstanceSettings, PillarRetention, PillarRetentions } from '../../lib/api'
 import './admin.css'
 import { useT } from '../../i18n/I18nProvider'
+import { LOCALES, LOCALE_NAMES } from '../../i18n/i18n'
+import { Select } from '../../ui/Select'
 
 /*
  * Instance settings.
@@ -139,6 +141,18 @@ export function Settings() {
           value={settings.default_environment}
           onChange={(event) => edit({ default_environment: event.target.value })}
         />
+
+        {/* The language of every channel at once: a channel's readers are a
+            team, and the console keeps following each reader's own choice. */}
+        <label id="notify-language">{t('settings.notifyLanguage')}</label>
+        <Select
+          label={t('settings.notifyLanguage')}
+          labelledBy="notify-language"
+          value={settings.notification_language ?? 'en'}
+          onChange={(next) => edit({ notification_language: next })}
+          options={LOCALES.map((code) => ({ value: code, label: LOCALE_NAMES[code] }))}
+        />
+        <p className="admin-fields-hint">{t('settings.hint.notifyLanguage')}</p>
 
         <label htmlFor="data-collectors">{t('settings.dataCollectors')}</label>
         <input

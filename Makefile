@@ -249,6 +249,10 @@ console-dev: ## Run the console dev server, proxying /api to a local `helios ser
 console-test: ## Run the console unit tests
 	$(NPM) test
 
+.PHONY: server-catalog
+server-catalog: ## Copy the catalogue keys the server speaks into internal/i18n/catalog
+	UPDATE_SERVER_CATALOG=1 $(NPM) test -- src/i18n/serverCatalog.test.ts
+
 .PHONY: console-check
 console-check: ## Typecheck, look for unused code, and test the console
 	$(NPM) run typecheck

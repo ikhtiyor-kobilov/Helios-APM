@@ -488,6 +488,16 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 				}
 				return current.ConsoleURL
 			},
+			Language: func(ctx context.Context) string {
+				if settingsStore == nil {
+					return ""
+				}
+				current, err := settingsStore.Settings(ctx)
+				if err != nil {
+					return ""
+				}
+				return current.NotificationLanguage
+			},
 		})
 		go runner.Run(ctx)
 

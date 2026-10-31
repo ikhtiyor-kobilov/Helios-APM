@@ -12,6 +12,7 @@ import (
 
 	"github.com/helios-io/helios/internal/alerting"
 	"github.com/helios-io/helios/internal/auth"
+	"github.com/helios-io/helios/internal/i18n"
 	"github.com/helios-io/helios/internal/model"
 	"github.com/helios-io/helios/internal/notify"
 )
@@ -761,9 +762,12 @@ func (s *Server) handleTestChannel(w http.ResponseWriter, r *http.Request) error
 		return alertError(err)
 	}
 
+	// In the language alerts will use, so the test also shows what they
+	// will read like.
+	lang := s.notificationLanguage(r.Context())
 	message := notify.Message{
-		Title:    "HELIOS test",
-		Body:     "This is a test from " + principal(r).Label() + ". If you can read it, alerts will arrive here.",
+		Title:    i18n.Text(lang, "notify.test.title"),
+		Body:     i18n.Text(lang, "notify.test.body", "who", principal(r).Label()),
 		Severity: string(alerting.SeverityInfo),
 		URL:      s.consoleLink(r.Context()),
 	}
@@ -809,6 +813,22 @@ func (s *Server) consoleLink(ctx context.Context) string {
 		return ""
 	}
 	return settings.ConsoleURL
+}
+
+// notificationLanguage is the instance's language for channels, English
+// when the settings cannot be read.
+func (s *Server) notificationLanguage(ctx context.Context) i18n.Locale {
+	if s.settings == nil {
+		return i18n.EN
+	}
+	settings, err := s.settings.Settings(ctx)
+	if err != nil {
+		return i18n.EN
+	}
+	if l, ok := i18n.Parse(settings.NotificationLanguage); ok {
+		return l
+	}
+	return i18n.EN
 }
 
 func serviceVisible(allowed []string, service string) bool {

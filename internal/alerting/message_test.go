@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/helios-io/helios/internal/alerting"
+	"github.com/helios-io/helios/internal/i18n"
+	"github.com/helios-io/helios/internal/model"
 )
 
 func singleAlert(rule alerting.Rule, state alerting.State) alerting.Group {
@@ -23,7 +25,8 @@ func TestRenderPutsTheProblemBeforeTheNumbers(t *testing.T) {
 		Value: 0.124, FiringSince: &firing, LastEvaluatedAt: firing.Add(7 * time.Minute),
 	}
 
-	message := alerting.Render(singleAlert(rule, state), alerting.NotifyFiring, "https://apm.example", nil, "")
+	message := alerting.Render(singleAlert(rule, state), alerting.NotifyFiring,
+		alerting.RenderOptions{ConsoleURL: "https://apm.example"})
 
 	if message.Title != "🔴 CRITICAL · onatili" {
 		t.Errorf("title = %q", message.Title)
@@ -58,7 +61,9 @@ func TestRenderResolvedSaysHowLongItLasted(t *testing.T) {
 		FiringSince: &firing, Since: firing.Add(time.Hour + 5*time.Minute),
 	}
 
-	message := alerting.Render(singleAlert(rule, state), alerting.NotifyResolved, "", nil, "ignored on recovery")
+	group := singleAlert(rule, state)
+	group.Alerts[0].Cause = "ignored on recovery"
+	message := alerting.Render(group, alerting.NotifyResolved, alerting.RenderOptions{})
 
 	if message.Title != "✅ RESOLVED · onatili" || message.Headline != "Back to normal" {
 		t.Errorf("title = %q, headline = %q", message.Title, message.Headline)
@@ -73,5 +78,66 @@ func TestRenderResolvedSaysHowLongItLasted(t *testing.T) {
 	}
 	if len(message.Buttons) != 0 {
 		t.Errorf("a recovery with no console URL carries buttons: %+v", message.Buttons)
+	}
+}
+
+func TestRenderSpeaksTheInstancesLanguage(t *testing.T) {
+	firing := time.Date(2026, 10, 6, 17, 13, 0, 0, time.UTC)
+	rule := alerting.Rule{
+		Name: "checkout p99", Kind: alerting.KindBaselineDeviation, Severity: alerting.SeverityWarning,
+		Definition: alerting.Definition{Metric: alerting.MetricLatencyP99, Comparator: alerting.Above},
+	}
+	state := alerting.State{
+		Fingerprint: "abcd", Service: "checkout", Operation: "POST /pay",
+		Summary:       "p99 latency is 1.2 s, usually 300 ms at this time (4.1σ)",
+		SummaryPhrase: model.Say("alert.baseline", "metric", "@alert.metric.latency_p99", "value", "1.2 s", "expected", "300 ms", "sigma", 4.1),
+		FiringSince:   &firing, LastEvaluatedAt: firing.Add(65 * time.Minute),
+	}
+	group := singleAlert(rule, state)
+	group.Alerts[0].Cause = "checkout's p99 rose after the deploy"
+	group.Alerts[0].CausePhrase = model.Say("alert.heartbeat.never")
+
+	message := alerting.Render(group, alerting.NotifyFiring, alerting.RenderOptions{
+		ConsoleURL: "https://apm.example", OnCall: []string{"Ikhtiyor"}, Language: i18n.UZ,
+	})
+
+	if message.Title != "⚠️ OGOHLANTIRISH · checkout" {
+		t.Errorf("title = %q", message.Title)
+	}
+	if message.Headline != "Odatdagidan sekin" {
+		t.Errorf("headline = %q", message.Headline)
+	}
+	for _, want := range []string{
+		"📊 p99 kechikish: 1.2 s, bu vaqtda odatda 300 ms (4,1σ)",
+		"⏱ 1 soat 5 daqiqa dan beri davom etmoqda · 17:13 UTC dan",
+		"🔎 Ehtimoliy sabab: Bu xizmat hech qachon ma’lumot yubormagan",
+		"👤 Navbatchi: Ikhtiyor",
+		"Qoida: checkout p99",
+	} {
+		if !strings.Contains(message.Body, want) {
+			t.Errorf("body is missing %q:\n%s", want, message.Body)
+		}
+	}
+	labels := make([]string, 0, len(message.Buttons))
+	for _, b := range message.Buttons {
+		labels = append(labels, b.Label)
+	}
+	if got := strings.Join(labels, ", "); got != "Tasdiqlash, 1 soat ovozsiz, Ochish" {
+		t.Errorf("buttons = %s", got)
+	}
+}
+
+func TestRenderCountsAlertsInTheLanguagesOwnPlural(t *testing.T) {
+	rule := alerting.Rule{Name: "errors", Kind: alerting.KindThreshold, Severity: alerting.SeverityWarning}
+	group := alerting.Group{}
+	for _, service := range []string{"a", "b", "c", "d", "e"} {
+		group.Alerts = append(group.Alerts, alerting.Alert{Rule: rule, State: alerting.State{Service: service, Summary: "x"}})
+	}
+	for locale, want := range map[i18n.Locale]string{
+		i18n.EN: "5 alerts", i18n.RU: "5 алертов", i18n.UZ: "5 ta ogohlantirish",
+	} {
+		if got := alerting.Render(group, alerting.NotifyFiring, alerting.RenderOptions{Language: locale}).Headline; got != want {
+			t.Errorf("%s headline = %q, want %q", locale, got, want)
+		}
 	}
 }

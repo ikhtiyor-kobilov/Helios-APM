@@ -1,0 +1,158 @@
+package i18n
+
+import (
+	"math"
+	"strconv"
+	"strings"
+)
+
+// The console's number formats (web/console/src/lib/format.ts), so a value
+// reads the same in a message as on the page it links to.
+
+const (
+	nsPerUS   = 1e3
+	nsPerMS   = 1e6
+	nsPerS    = 1e9
+	nsPerMin  = 60 * nsPerS
+	nsPerHour = 60 * nsPerMin
+)
+
+func formatDurationNs(ns float64) string {
+	switch {
+	case math.IsNaN(ns) || math.IsInf(ns, 0) || ns < 0:
+		return "—"
+	case ns == 0:
+		return "0"
+	case ns < nsPerUS:
+		return strconv.FormatFloat(math.Round(ns), 'f', -1, 64) + " ns"
+	case ns < nsPerMS:
+		return trim(ns/nsPerUS) + " µs"
+	case ns < nsPerS:
+		return trim(ns/nsPerMS) + " ms"
+	case ns < nsPerMin:
+		return trim(ns/nsPerS) + " s"
+	case ns < nsPerHour:
+		minutes := math.Floor(ns / nsPerMin)
+		seconds := math.Round((ns - minutes*nsPerMin) / nsPerS)
+		if seconds == 0 {
+			return itoa(minutes) + "m"
+		}
+		return itoa(minutes) + "m " + itoa(seconds) + "s"
+	}
+	hours := math.Floor(ns / nsPerHour)
+	minutes := math.Round((ns - hours*nsPerHour) / nsPerMin)
+	if minutes == 0 {
+		return itoa(hours) + "h"
+	}
+	return itoa(hours) + "h " + itoa(minutes) + "m"
+}
+
+func formatRate(perSec float64) string {
+	switch {
+	case math.IsNaN(perSec) || math.IsInf(perSec, 0) || perSec < 0:
+		return "—"
+	case perSec == 0:
+		return "0/s"
+	// Below one a second the unit grows instead of the decimals.
+	case perSec < 1.0/60:
+		return trimFixed(perSec*3600) + "/h"
+	case perSec < 1:
+		return trimFixed(perSec*60) + "/min"
+	case perSec < 10:
+		return strconv.FormatFloat(perSec, 'f', 2, 64) + "/s"
+	case perSec < 1000:
+		return strconv.FormatFloat(perSec, 'f', 1, 64) + "/s"
+	}
+	return formatCount(perSec) + "/s"
+}
+
+func formatCount(n float64) string {
+	switch {
+	case n < 1000:
+		return itoa(math.Round(n))
+	case n < 1e6:
+		return trim(n/1e3) + "k"
+	case n < 1e9:
+		return trim(n/1e6) + "M"
+	}
+	return trim(n/1e9) + "B"
+}
+
+func formatPercent(fraction float64) string {
+	if math.IsNaN(fraction) || math.IsInf(fraction, 0) || fraction < 0 {
+		return "—"
+	}
+	pct := fraction * 100
+	switch {
+	case pct == 0:
+		return "0%"
+	case pct < 0.01:
+		return "<0.01%"
+	case pct < 1:
+		return strconv.FormatFloat(pct, 'f', 2, 64) + "%"
+	case pct < 10:
+		return strconv.FormatFloat(pct, 'f', 1, 64) + "%"
+	}
+	return itoa(math.Round(pct)) + "%"
+}
+
+// numberMarks are each locale's decimal mark and digit-group separator, as
+// the console's toLocaleString writes them.
+var numberMarks = map[Locale][2]string{
+	EN: {".", ","},
+	UZ: {",", " "},
+	RU: {",", " "},
+}
+
+// formatNumber is a count with at most one decimal, grouped and marked the
+// locale's way: 1,234.5 · 1 234,5.
+func formatNumber(l Locale, n float64) string {
+	if math.IsNaN(n) || math.IsInf(n, 0) {
+		return strconv.FormatFloat(n, 'f', -1, 64)
+	}
+	marks, ok := numberMarks[l]
+	if !ok {
+		marks = numberMarks[EN]
+	}
+	rounded := math.Round(n*10) / 10
+	sign := ""
+	if rounded < 0 {
+		sign, rounded = "-", -rounded
+	}
+	whole, fraction, _ := strings.Cut(strconv.FormatFloat(rounded, 'f', -1, 64), ".")
+
+	var grouped strings.Builder
+	for i, digit := range whole {
+		if i > 0 && (len(whole)-i)%3 == 0 {
+			grouped.WriteString(marks[1])
+		}
+		grouped.WriteRune(digit)
+	}
+	if fraction != "" {
+		return sign + grouped.String() + marks[0] + fraction
+	}
+	return sign + grouped.String()
+}
+
+// trim keeps two decimals below ten, one below a hundred, none above, and no
+// trailing zeros.
+func trim(v float64) string {
+	decimals := 0
+	switch {
+	case v < 10:
+		decimals = 2
+	case v < 100:
+		decimals = 1
+	}
+	rounded, _ := strconv.ParseFloat(strconv.FormatFloat(v, 'f', decimals, 64), 64)
+	return strconv.FormatFloat(rounded, 'f', -1, 64)
+}
+
+func trimFixed(n float64) string {
+	if n < 10 {
+		return strings.TrimSuffix(strconv.FormatFloat(n, 'f', 1, 64), ".0")
+	}
+	return itoa(math.Round(n))
+}
+
+func itoa(n float64) string { return strconv.FormatFloat(n, 'f', 0, 64) }
