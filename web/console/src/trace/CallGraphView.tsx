@@ -89,59 +89,61 @@ function CallGraphTree({ graph, selectedId, onSelect }: { graph: CallGraph } & O
         {graph.folded > 0 && <p className="section-hint">{t('callgraph.folded', { count: graph.folded })}</p>}
       </section>
 
-      <table className="data-table cg-table">
-        <thead>
-          <tr>
-            <th>{t('callgraph.col.call')}</th>
-            <th className="align-right">{t('callgraph.col.total')}</th>
-            <th className="align-right">{t('callgraph.col.self')}</th>
-            <th className="align-right">{t('callgraph.col.share')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(({ key, node, depth, hasChildren, open: isOpen }) => (
-            <tr
-              key={key}
-              className={[
-                node.span_id && node.span_id === selectedId ? 'active' : '',
-                node.hot_path ? 'cg-hot' : '',
-                node.error ? 'cg-error' : '',
-              ]
-                .filter(Boolean)
-                .join(' ')}
-            >
-              <td>
-                <span className="cg-name" style={{ paddingLeft: `${depth * 16}px` }}>
-                  {hasChildren ? (
-                    <button
-                      type="button"
-                      className="cg-toggle"
-                      aria-expanded={isOpen}
-                      aria-label={t(isOpen ? 'trace.collapse' : 'trace.expand', { operation: node.name })}
-                      onClick={() => toggle(key)}
-                    >
-                      {isOpen ? '▾' : '▸'}
-                    </button>
-                  ) : (
-                    <span className="cg-toggle" aria-hidden="true" />
-                  )}
-                  <NodeName node={node} onSelect={onSelect} />
-                </span>
-              </td>
-              <td className="align-right cg-num">{time(node, node.total_ns)}</td>
-              <td className="align-right">
-                <span className="cell-magnitude">
-                  <span className="magnitude-track" aria-hidden="true">
-                    <span className="magnitude-fill" style={{ width: `${(node.self_ns / largestSelf) * 100}%` }} />
-                  </span>
-                  <span className="magnitude-value cg-num">{time(node, node.self_ns)}</span>
-                </span>
-              </td>
-              <td className="align-right cg-num">{formatPercent(node.share)}</td>
+      <div className="table-scroll">
+        <table className="data-table cg-table">
+          <thead>
+            <tr>
+              <th>{t('callgraph.col.call')}</th>
+              <th className="align-right">{t('callgraph.col.total')}</th>
+              <th className="align-right">{t('callgraph.col.self')}</th>
+              <th className="align-right">{t('callgraph.col.share')}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map(({ key, node, depth, hasChildren, open: isOpen }) => (
+              <tr
+                key={key}
+                className={[
+                  node.span_id && node.span_id === selectedId ? 'active' : '',
+                  node.hot_path ? 'cg-hot' : '',
+                  node.error ? 'cg-error' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+              >
+                <td>
+                  <span className="cg-name" style={{ paddingLeft: `${depth * 16}px` }}>
+                    {hasChildren ? (
+                      <button
+                        type="button"
+                        className="cg-toggle"
+                        aria-expanded={isOpen}
+                        aria-label={t(isOpen ? 'trace.collapse' : 'trace.expand', { operation: node.name })}
+                        onClick={() => toggle(key)}
+                      >
+                        {isOpen ? '▾' : '▸'}
+                      </button>
+                    ) : (
+                      <span className="cg-toggle" aria-hidden="true" />
+                    )}
+                    <NodeName node={node} onSelect={onSelect} />
+                  </span>
+                </td>
+                <td className="align-right cg-num">{time(node, node.total_ns)}</td>
+                <td className="align-right">
+                  <span className="cell-magnitude">
+                    <span className="magnitude-track" aria-hidden="true">
+                      <span className="magnitude-fill" style={{ width: `${(node.self_ns / largestSelf) * 100}%` }} />
+                    </span>
+                    <span className="magnitude-value cg-num">{time(node, node.self_ns)}</span>
+                  </span>
+                </td>
+                <td className="align-right cg-num">{formatPercent(node.share)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }

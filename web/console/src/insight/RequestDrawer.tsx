@@ -127,78 +127,80 @@ export function RequestDrawer({
           ) : requests.length === 0 ? (
             <EmptyState title={t('insight.drawer.empty')} hint={t('insight.drawer.empty.hint')} />
           ) : (
-            <table className="request-table">
-              <thead>
-                <tr>
-                  <th scope="col">{t('insight.column.time')}</th>
-                  <th scope="col">{t('insight.column.request')}</th>
-                  <th scope="col" className="num-col">
-                    {t('insight.column.duration')}
-                  </th>
-                  <th scope="col">{t('insight.column.status')}</th>
-                  {collected.map((key) => (
-                    <th key={key} scope="col" className="collected-col">
-                      {key}
+            <div className="table-scroll">
+              <table className="request-table">
+                <thead>
+                  <tr>
+                    <th scope="col">{t('insight.column.time')}</th>
+                    <th scope="col">{t('insight.column.request')}</th>
+                    <th scope="col" className="num-col">
+                      {t('insight.column.duration')}
                     </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {requests.map((request) => (
-                  <tr key={`${request.trace_id}-${request.ts}`}>
-                    <td className="num cell-sub">{formatClock(request.ts)}</td>
-                    <td>
-                      <Link className="request-link" to={{ pathname: `/traces/${request.trace_id}`, search }}>
-                        <i className="grade-dot" style={{ background: GRADE_VAR[request.category] }} title={t(`insight.category.${request.category}`)} />
-                        <span className="request-op">{request.operation}</span>
-                      </Link>
-                      <span className="request-service">{request.service}</span>
-                    </td>
-                    <td className="num num-col">
-                      {formatDurationNs(request.duration_ns)}
-                      {request.slow_ns ? (
-                        <span className="cell-sub" title={t('insight.slowAbove')}>
-                          {' '}
-                          / {formatDurationNs(request.slow_ns)}
-                        </span>
-                      ) : null}
-                    </td>
-                    <td>
-                      {request.http_status ? (
-                        <span className={request.http_status >= 500 ? 'http-code http-5xx' : request.http_status >= 400 ? 'http-code http-4xx' : 'http-code'}>
-                          {request.http_status}
-                        </span>
-                      ) : null}
-                      {request.status === 'error' && !request.http_status && <span className="http-code http-5xx">ERR</span>}
-                      {request.message && (
-                        <span className="request-message" title={request.message}>
-                          {request.message}
-                        </span>
-                      )}
-                    </td>
-                    {collected.map((key) => {
-                      const value = request.collected?.[key]
-                      return (
-                        <td key={key}>
-                          {value === undefined ? (
-                            <span className="cell-sub">—</span>
-                          ) : (
-                            <button
-                              type="button"
-                              className="attr-value"
-                              title={t('insight.attr.only', { attr: `${key}=${value}` })}
-                              onClick={() => onDrill({ ...drill, attr: `${key}=${value}` })}
-                            >
-                              {value}
-                            </button>
-                          )}
-                        </td>
-                      )
-                    })}
+                    <th scope="col">{t('insight.column.status')}</th>
+                    {collected.map((key) => (
+                      <th key={key} scope="col" className="collected-col">
+                        {key}
+                      </th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {requests.map((request) => (
+                    <tr key={`${request.trace_id}-${request.ts}`}>
+                      <td className="num cell-sub">{formatClock(request.ts)}</td>
+                      <td>
+                        <Link className="request-link" to={{ pathname: `/traces/${request.trace_id}`, search }}>
+                          <i className="grade-dot" style={{ background: GRADE_VAR[request.category] }} title={t(`insight.category.${request.category}`)} />
+                          <span className="request-op">{request.operation}</span>
+                        </Link>
+                        <span className="request-service">{request.service}</span>
+                      </td>
+                      <td className="num num-col">
+                        {formatDurationNs(request.duration_ns)}
+                        {request.slow_ns ? (
+                          <span className="cell-sub" title={t('insight.slowAbove')}>
+                            {' '}
+                            / {formatDurationNs(request.slow_ns)}
+                          </span>
+                        ) : null}
+                      </td>
+                      <td>
+                        {request.http_status ? (
+                          <span className={request.http_status >= 500 ? 'http-code http-5xx' : request.http_status >= 400 ? 'http-code http-4xx' : 'http-code'}>
+                            {request.http_status}
+                          </span>
+                        ) : null}
+                        {request.status === 'error' && !request.http_status && <span className="http-code http-5xx">ERR</span>}
+                        {request.message && (
+                          <span className="request-message" title={request.message}>
+                            {request.message}
+                          </span>
+                        )}
+                      </td>
+                      {collected.map((key) => {
+                        const value = request.collected?.[key]
+                        return (
+                          <td key={key}>
+                            {value === undefined ? (
+                              <span className="cell-sub">—</span>
+                            ) : (
+                              <button
+                                type="button"
+                                className="attr-value"
+                                title={t('insight.attr.only', { attr: `${key}=${value}` })}
+                                onClick={() => onDrill({ ...drill, attr: `${key}=${value}` })}
+                              >
+                                {value}
+                              </button>
+                            )}
+                          </td>
+                        )
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
       </div>

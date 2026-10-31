@@ -1947,6 +1947,8 @@ export const uz: Catalog = {
   'shell.home': 'HELIOS bosh sahifasi',
   'shell.rail.collapse': 'Panelni yig‘ish',
   'shell.rail.expand': 'Panelni yoyish',
+  'shell.menu.open': 'Menyuni ochish',
+  'shell.menu.close': 'Menyuni yopish',
   'nav.events': 'Hodisalar',
   'events.title': 'Hodisalar',
   'events.count': '{count} ta hodisa',

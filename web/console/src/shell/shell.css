@@ -475,6 +475,12 @@
   stroke-linecap: round;
 }
 
+/* The drawer's button and the scrim behind it are a phone's; see the end. */
+.appbar-menu,
+.drawer-scrim {
+  display: none;
+}
+
 /* --- the rail ------------------------------------------------------------- */
 
 .sidebar {
@@ -780,10 +786,9 @@
   .shell,
   :root[data-rail='collapsed'] .shell {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
     grid-template-areas:
       'header'
-      'sidebar'
       'main';
   }
 
@@ -828,66 +833,77 @@
     grid-template-columns: 1fr 1fr;
   }
 
-  /* At this width the rail is a strip above the page: one scrolling row of
-     links, no headings, no fold. */
+  /* At this width the rail is a drawer: off the screen until the header's
+     menu button opens it over the page, unfolded whatever the desktop rail
+     was left as, and out of the tab order while it is shut. */
+  .appbar-menu {
+    display: grid;
+    flex: none;
+  }
+
   .sidebar,
   .sidebar.is-collapsed {
-    flex-direction: row;
-    align-items: center;
-    margin: var(--sp-2);
-    padding: var(--sp-2);
-    border-radius: var(--radius-lg);
-    overflow-x: auto;
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: calc(var(--z-overlay) + 1);
+    width: min(300px, 86vw);
+    margin: 0;
+    border-radius: 0 var(--radius-xl) var(--radius-xl) 0;
+    background: var(--bg-panel);
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition:
+      transform var(--dur-slow) var(--ease-out),
+      visibility 0s linear var(--dur-slow);
   }
 
-  .brand {
-    border-bottom: none;
-    padding: 0 6px;
+  .sidebar.is-open {
+    visibility: visible;
+    transform: none;
+    transition-delay: 0s;
   }
 
-  .nav-groups {
-    flex-direction: row;
-    gap: var(--sp-2);
-  }
-
-  .nav-group-title,
-  .sidebar.is-collapsed .nav-group-title {
-    display: none;
-  }
-
-  .nav-list {
-    flex-direction: row;
-  }
-
-  /* Folded or not, a strip shows its labels: it has the width. */
-  .sidebar.is-collapsed .nav-label {
+  .sidebar.is-collapsed .nav-label,
+  .sidebar.is-collapsed .brand-name,
+  .sidebar.is-collapsed .nav-note {
     position: static;
     width: auto;
     height: auto;
+    overflow: visible;
     clip-path: none;
     opacity: 1;
   }
 
+  .sidebar.is-collapsed .nav-group-title {
+    height: auto;
+    margin: 0 0 4px;
+    padding: 0 12px;
+    color: var(--fg-faint);
+    background: none;
+  }
+
+  .sidebar.is-collapsed .brand {
+    justify-content: flex-start;
+    padding-inline: 10px;
+  }
+
   .sidebar.is-collapsed .nav-item {
+    justify-content: flex-start;
     padding-inline: 12px;
   }
 
-  .nav-item:focus-visible {
-    outline-offset: -2px;
-  }
-
-  .nav-item-active::before {
-    left: 50%;
-    top: auto;
-    bottom: -6px;
-    width: 18px;
-    height: 3px;
-    margin: 0 0 0 -9px;
-    border-radius: 3px;
-  }
-
+  /* Folding is the desktop rail's business. */
   .nav-footer {
     display: none;
+  }
+
+  .drawer-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-overlay);
+    background: color-mix(in srgb, var(--bg-base) 60%, transparent);
+    backdrop-filter: blur(2px);
   }
 
   .shell-main {
@@ -896,6 +912,50 @@
 
   .page-enter {
     margin-top: var(--sp-4);
+  }
+}
+
+/* A phone. The header and the window controls were six rows over the page,
+   nearly half of it before the first number, so they shrink to three: the
+   menu with the console's own buttons, the section tabs, and the controls
+   without their captions (each select is still named by its label). The
+   controls scroll away with the page here; on a screen this short, keeping
+   them in view cost more than reaching back up for them. */
+@media (max-width: 700px) {
+  .appbar {
+    gap: var(--sp-2);
+    padding-inline: var(--sp-3);
+  }
+
+  .topbar-right {
+    gap: var(--sp-1);
+  }
+
+  .topbar-updated {
+    display: none;
+  }
+
+  .topbar {
+    position: static;
+    margin: 0 calc(var(--sp-3) * -1);
+    padding: var(--sp-2) var(--sp-3);
+  }
+
+  .control {
+    padding-left: 8px;
+  }
+
+  .control-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .shell-main {
+    padding: 0 var(--sp-3) var(--sp-5);
   }
 }
 

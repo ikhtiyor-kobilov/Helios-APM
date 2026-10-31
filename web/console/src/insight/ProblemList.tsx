@@ -67,60 +67,62 @@ export function ProblemList({ limit = 8, compact = false }: { limit?: number; co
   // without headings left the reader to work out from the shapes.
   const most = Math.max(...problems.map((problem) => problem.count), 1)
   return (
-    <table className="problem-table">
-      <thead>
-        <tr>
-          <th scope="col">{t('insight.problems.col.status')}</th>
-          <th scope="col">{t('insight.problems.col.where')}</th>
-          <th scope="col" className="align-right">
-            {t('insight.problems.col.count')}
-          </th>
-          <th scope="col" className="align-right">
-            {t('insight.problems.col.seen')}
-          </th>
-          <th scope="col">
-            <span className="visually-hidden">{t('insight.problems.trace')}</span>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {problems.map((problem) => {
-          const tone = GRADE_VAR[problem.category]
-          return (
-            <tr key={keyOf(problem)}>
-              <td>
-                <span className="problem-chip" style={{ '--tone': tone } as CSSProperties}>
-                  {problem.http_status ? problem.http_status : t(`insight.category.${problem.category}`)}
-                </span>
-              </td>
-              <td>
-                {/* What failed and what it said, one under the other: in a
-                    half-width panel a column of its own left the message
-                    four letters wide. */}
-                <button type="button" className="problem-open" onClick={openOf(problem)}>
-                  <span className="problem-head">
-                    <span className="problem-op">{problem.operation}</span>
-                    <span className="problem-service">{problem.service}</span>
+    <div className="table-scroll">
+      <table className="problem-table">
+        <thead>
+          <tr>
+            <th scope="col">{t('insight.problems.col.status')}</th>
+            <th scope="col">{t('insight.problems.col.where')}</th>
+            <th scope="col" className="align-right">
+              {t('insight.problems.col.count')}
+            </th>
+            <th scope="col" className="align-right">
+              {t('insight.problems.col.seen')}
+            </th>
+            <th scope="col">
+              <span className="visually-hidden">{t('insight.problems.trace')}</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {problems.map((problem) => {
+            const tone = GRADE_VAR[problem.category]
+            return (
+              <tr key={keyOf(problem)}>
+                <td>
+                  <span className="problem-chip" style={{ '--tone': tone } as CSSProperties}>
+                    {problem.http_status ? problem.http_status : t(`insight.category.${problem.category}`)}
                   </span>
-                  <span className="problem-message" title={problem.message}>
-                    {problem.message || t('insight.problems.noMessage')}
+                </td>
+                <td>
+                  {/* What failed and what it said, one under the other: in a
+                      half-width panel a column of its own left the message
+                      four letters wide. */}
+                  <button type="button" className="problem-open" onClick={openOf(problem)}>
+                    <span className="problem-head">
+                      <span className="problem-op">{problem.operation}</span>
+                      <span className="problem-service">{problem.service}</span>
+                    </span>
+                    <span className="problem-message" title={problem.message}>
+                      {problem.message || t('insight.problems.noMessage')}
+                    </span>
+                  </button>
+                </td>
+                <td className="num align-right">
+                  <span className="problem-count-cell">
+                    <span className="problem-count-track" aria-hidden="true">
+                      <span style={{ width: `${(problem.count / most) * 100}%`, background: tone }} />
+                    </span>
+                    {formatCount(problem.count)}
                   </span>
-                </button>
-              </td>
-              <td className="num align-right">
-                <span className="problem-count-cell">
-                  <span className="problem-count-track" aria-hidden="true">
-                    <span style={{ width: `${(problem.count / most) * 100}%`, background: tone }} />
-                  </span>
-                  {formatCount(problem.count)}
-                </span>
-              </td>
-              <td className="align-right cell-sub problem-seen">{formatRelative(problem.last_seen)}</td>
-              <td className="problem-trace-cell">{traceLink(problem)}</td>
-            </tr>
-          )
-        })}
-      </tbody>
-    </table>
+                </td>
+                <td className="align-right cell-sub problem-seen">{formatRelative(problem.last_seen)}</td>
+                <td className="problem-trace-cell">{traceLink(problem)}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
   )
 }

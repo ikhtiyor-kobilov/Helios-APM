@@ -293,7 +293,7 @@
 
 .trace-detail-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
   gap: var(--sp-3);
   margin: var(--sp-3) 0 0;
 }
@@ -347,7 +347,7 @@
 
 .trace-links {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
   gap: var(--sp-4);
 }
 
@@ -449,4 +449,27 @@
   background: var(--bg-raised);
   border-color: var(--line);
   color: var(--fg);
+}
+
+/* A phone: the names get under half the width, a level indents by less,
+   and the ruler keeps its two ends: four ticks over 150px ran into one
+   another. */
+@media (max-width: 700px) {
+  .wf {
+    --wf-label: 46%;
+  }
+
+  .wf-label {
+    padding-left: calc(var(--sp-1) + var(--depth, 0) * 8px);
+  }
+
+  .wf-tick:not(:first-child):not(:last-child) {
+    display: none;
+  }
+
+  /* A label drawn left of a late bar lands on the names here; the span's
+     own panel has its duration. */
+  .wf-bar-label-before {
+    display: none;
+  }
 }

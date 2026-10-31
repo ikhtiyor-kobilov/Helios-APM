@@ -168,3 +168,35 @@
 .table-more .cell-sub {
   margin-right: auto;
 }
+
+/* A phone. A table of eight columns does not fit and is not made to: it
+   scrolls sideways inside its .table-scroll, tighter, with its first column
+   (the name the row is about) pinned so a number scrolled to is never read
+   without knowing whose it is. */
+@media (max-width: 700px) {
+  .data-table {
+    font-size: var(--text-sm);
+  }
+
+  .data-table td,
+  .data-table thead th:not(.sortable),
+  .th-button {
+    padding-inline: var(--sp-3);
+  }
+
+  .data-table td:first-child,
+  .data-table thead th:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    max-width: 45vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    background: var(--bg-panel);
+    box-shadow: inset -1px 0 0 var(--line-soft);
+  }
+
+  .data-table thead th:first-child {
+    z-index: 2;
+  }
+}
