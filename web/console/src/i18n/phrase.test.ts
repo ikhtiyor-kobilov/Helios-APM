@@ -81,7 +81,7 @@ describe('sayPhrase', () => {
       key: 'say.firstBad.failure',
       args: { subject: 'payments → postgres', event: '@say.event.connection_pool_exhaustion', at: '2026-09-06T10:02:00Z' },
     }
-    expect(sayPhrase('uz', first)).toContain('ulanishlar puli tugab qoldi')
+    expect(sayPhrase('uz', first)).toContain('ulanishlar pool’i tugab qoldi')
   })
 
   it('falls back to the English beside it when the key is unknown', () => {
