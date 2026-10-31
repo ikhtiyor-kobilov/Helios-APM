@@ -243,8 +243,6 @@ trivy:
     when: always
     paths: [sbom.cdx.json, console-sbom.cdx.json]
     expire_in: 1 year
-  # Advisory until the first clean report; then delete this line.
-  allow_failure: true
 
 # --- deploy -----------------------------------------------------------------
 
