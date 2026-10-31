@@ -12,7 +12,7 @@
 # can only depend on what is in web/console.
 
 ARG HELIOS_NODE_IMAGE=node:22-alpine
-ARG HELIOS_CONSOLE_RUNTIME_IMAGE=nginxinc/nginx-unprivileged:1.28-alpine
+ARG HELIOS_CONSOLE_RUNTIME_IMAGE=nginxinc/nginx-unprivileged:1.30-alpine
 
 FROM ${HELIOS_NODE_IMAGE} AS build
 
@@ -49,9 +49,12 @@ LABEL org.opencontainers.image.title="helios-console" \
       org.opencontainers.image.version="${HELIOS_VERSION}"
 
 # The stock server block listens on 8080 and serves the nginx welcome page;
-# left in place it would answer next to ours.
+# left in place it would answer next to ours. The upgrade takes the fixes
+# Alpine has shipped since the base image was cut — nginx itself among them
+# — which the trivy gate otherwise finds in every build until upstream
+# rebuilds the tag.
 USER root
-RUN rm -f /etc/nginx/conf.d/default.conf
+RUN apk upgrade --no-cache && rm -f /etc/nginx/conf.d/default.conf
 USER 101
 
 COPY docker/nginx.conf /etc/nginx/nginx.conf

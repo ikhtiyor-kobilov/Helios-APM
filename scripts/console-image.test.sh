@@ -11,7 +11,7 @@ set -u
 IMAGE=${CONSOLE_IMAGE:-helios-console:test}
 # The stub is the same nginx the console ships on, so the test needs no image
 # the console build has not already pulled.
-STUB_IMAGE=${CONSOLE_STUB_IMAGE:-nginxinc/nginx-unprivileged:1.28-alpine}
+STUB_IMAGE=${CONSOLE_STUB_IMAGE:-nginxinc/nginx-unprivileged:1.30-alpine}
 NET=helios-console-test-$$
 PORT=${CONSOLE_TEST_PORT:-18981}
 # Where the published port is bound, and where this script reaches it. Both
