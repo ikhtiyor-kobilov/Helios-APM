@@ -153,10 +153,67 @@ func TestAutopsyWithoutCoverageInformation(t *testing.T) {
 	}
 }
 
+// The console says the report in the reader's language: every sentence the
+// engine wrote has its phrase beside it, list for list.
+func TestAutopsyCarriesItsSentencesForTheConsole(t *testing.T) {
+	report := GenerateAutopsy(AutopsyInput{
+		Investigation:   investigationForAutopsy(t),
+		StartedAt:       origin,
+		KnownCoverage:   true,
+		AlertedServices: []string{"payment"},
+	})
+
+	if len(report.WhatHappenedPhrases) == 0 || report.RootCausePhrase == nil {
+		t.Fatalf("what happened %v, root cause %v: want phrases", report.WhatHappenedPhrases, report.RootCausePhrase)
+	}
+	if report.FirstBadEventPhrase == nil || report.FirstBadEventPhrase.Key != "say.autopsy.firstBad" {
+		t.Errorf("first bad = %+v, want say.autopsy.firstBad", report.FirstBadEventPhrase)
+	}
+	for name, pair := range map[string]struct {
+		text    []string
+		phrases []*model.Phrase
+	}{
+		"missing alerts":     {report.MissingAlerts, report.MissingAlertsPhrases},
+		"missing slos":       {report.MissingSLOs, report.MissingSLOsPhrases},
+		"missing resilience": {report.MissingResilience, report.MissingResiliencePhrases},
+	} {
+		if len(pair.phrases) != len(pair.text) {
+			t.Errorf("%s: %d phrases for %d sentences", name, len(pair.phrases), len(pair.text))
+			continue
+		}
+		for i, phrase := range pair.phrases {
+			if phrase == nil {
+				t.Errorf("%s[%d] %q has no phrase", name, i, pair.text[i])
+			}
+		}
+	}
+	if len(report.PreventionPhrases) != len(report.Prevention) || report.PreventionPlaybook == "" {
+		t.Errorf("prevention: %d phrases for %d steps, playbook %q", len(report.PreventionPhrases),
+			len(report.Prevention), report.PreventionPlaybook)
+	}
+}
+
+// What a person wrote is shown as they wrote it, in whatever language that was.
+func TestAutopsyLeavesAHumansWordsUntranslated(t *testing.T) {
+	report := GenerateAutopsy(AutopsyInput{
+		Investigation: investigationForAutopsy(t),
+		Impact:        "Checkout was down.",
+		RootCause:     "A connection leak.",
+	})
+	if report.WhatHappenedPhrases != nil || report.RootCausePhrase != nil {
+		t.Errorf("phrases %v / %v, want none for a human's own account", report.WhatHappenedPhrases, report.RootCausePhrase)
+	}
+}
+
 func TestAutopsyOfAnEmptyInvestigation(t *testing.T) {
 	report := GenerateAutopsy(AutopsyInput{Investigation: Investigation{}, Title: "nothing happened"})
 	if report.RootCause == "" || report.FirstBadEvent == "" {
 		t.Fatal("an empty investigation must still produce sentences that say so")
+	}
+	if report.RootCausePhrase == nil || report.RootCausePhrase.Key != "say.autopsy.noRootCause" ||
+		report.FirstBadEventPhrase == nil || report.FirstBadEventPhrase.Key != "say.autopsy.noFirstBad" {
+		t.Errorf("phrases %+v / %+v, want the sentences that say nothing was found",
+			report.RootCausePhrase, report.FirstBadEventPhrase)
 	}
 	if !strings.Contains(report.Markdown, "# Incident autopsy") {
 		t.Fatal("no document was rendered")

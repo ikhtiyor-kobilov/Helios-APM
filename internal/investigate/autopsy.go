@@ -72,6 +72,14 @@ type Autopsy struct {
 	RootCause     string `json:"root_cause"`
 	FirstBadEvent string `json:"first_bad_event"`
 
+	// The engine's sentences in catalogue form, for the console to say in the
+	// reader's language; nil beside what a person wrote, which is shown as it
+	// was written. WhatHappenedPhrases are its sentences one by one. The
+	// Markdown stays English: it is the copy that leaves the product.
+	WhatHappenedPhrases []model.Phrase `json:"what_happened_phrases,omitempty"`
+	RootCausePhrase     *model.Phrase  `json:"root_cause_phrase,omitempty"`
+	FirstBadEventPhrase *model.Phrase  `json:"first_bad_event_phrase,omitempty"`
+
 	Timeline          []AutopsyEntry    `json:"timeline"`
 	AffectedServices  []string          `json:"affected_services"`
 	AffectedEndpoints []string          `json:"affected_endpoints"`
@@ -90,6 +98,16 @@ type Autopsy struct {
 	MissingAlerts     []string `json:"missing_alerts"`
 	MissingSLOs       []string `json:"missing_slos"`
 	MissingResilience []string `json:"missing_resilience"`
+
+	// The lists' phrases, index for index. A prevention step is the
+	// playbook's own text, which the console already says from the
+	// playbook's catalogue: its phrase is null and PreventionPlaybook names
+	// the playbook it came from.
+	PreventionPlaybook       string          `json:"prevention_playbook,omitempty"`
+	PreventionPhrases        []*model.Phrase `json:"prevention_phrases"`
+	MissingAlertsPhrases     []*model.Phrase `json:"missing_alerts_phrases"`
+	MissingSLOsPhrases       []*model.Phrase `json:"missing_slos_phrases"`
+	MissingResiliencePhrases []*model.Phrase `json:"missing_resilience_phrases"`
 
 	// Markdown is the whole thing as a document, because a postmortem is
 	// pasted into a wiki and nobody pastes JSON.
@@ -110,9 +128,9 @@ func GenerateAutopsy(in AutopsyInput) Autopsy {
 		CausalChain:       inv.Graph.ChainLabels,
 	}
 
-	report.WhatHappened = whatHappened(in)
-	report.RootCause = rootCauseSentence(in)
-	report.FirstBadEvent = firstBadSentence(inv)
+	report.WhatHappened, report.WhatHappenedPhrases = whatHappened(in)
+	report.RootCause, report.RootCausePhrase = rootCauseSentence(in)
+	report.FirstBadEvent, report.FirstBadEventPhrase = firstBadSentence(inv)
 	report.Timeline = chronology(inv)
 	report.Deployment = deploymentSentence(inv)
 	if inv.RootCause != nil {
@@ -126,42 +144,76 @@ func GenerateAutopsy(in AutopsyInput) Autopsy {
 		report.RecoverySeconds = in.ResolvedAt.Sub(in.StartedAt).Seconds()
 	}
 
-	report.Prevention = prevention(inv)
-	report.MissingAlerts = missingAlerts(in)
-	report.MissingSLOs = missingSLOs(in)
-	report.MissingResilience = missingResilience(inv)
+	if len(inv.Playbooks) > 0 {
+		report.PreventionPlaybook = inv.Playbooks[0].ID
+	}
+	report.Prevention, report.PreventionPhrases = split(prevention(inv))
+	report.MissingAlerts, report.MissingAlertsPhrases = split(missingAlerts(in))
+	report.MissingSLOs, report.MissingSLOsPhrases = split(missingSLOs(in))
+	report.MissingResilience, report.MissingResiliencePhrases = split(missingResilience(inv))
 	report.Markdown = render(report, in)
 	return report
 }
 
-func whatHappened(in AutopsyInput) string {
+// line is one sentence of a list and its phrase, kept together so that
+// removing a duplicate removes both.
+type line struct {
+	text   string
+	phrase *model.Phrase
+}
+
+func split(lines []line) ([]string, []*model.Phrase) {
+	texts := make([]string, len(lines))
+	phrases := make([]*model.Phrase, len(lines))
+	for i, l := range lines {
+		texts[i], phrases[i] = l.text, l.phrase
+	}
+	return texts, phrases
+}
+
+func whatHappened(in AutopsyInput) (string, []model.Phrase) {
 	if strings.TrimSpace(in.Impact) != "" {
 		// A person's account of the impact beats a count of endpoints.
-		return strings.TrimSpace(in.Impact)
+		return strings.TrimSpace(in.Impact), nil
 	}
 	inv := in.Investigation
 	if inv.Explanation.Summary != "" && len(inv.Explanation.Reasons) > 0 {
-		return strings.Join(inv.Explanation.Reasons, " ")
+		var phrases []model.Phrase
+		if len(inv.Explanation.ReasonPhrases) == len(inv.Explanation.Reasons) {
+			phrases = inv.Explanation.ReasonPhrases
+		}
+		return strings.Join(inv.Explanation.Reasons, " "), phrases
 	}
-	return inv.Blast.Summary
+	if inv.Blast.SummaryPhrase != nil {
+		return inv.Blast.Summary, []model.Phrase{*inv.Blast.SummaryPhrase}
+	}
+	return inv.Blast.Summary, nil
 }
 
-func rootCauseSentence(in AutopsyInput) string {
+func rootCauseSentence(in AutopsyInput) (string, *model.Phrase) {
 	if strings.TrimSpace(in.RootCause) != "" {
-		return strings.TrimSpace(in.RootCause)
+		return strings.TrimSpace(in.RootCause), nil
 	}
 	if in.Investigation.RootCause == nil {
-		return "No root cause was established: the window held no confirmed failure to attribute."
+		return "No root cause was established: the window held no confirmed failure to attribute.",
+			model.Say("say.autopsy.noRootCause")
 	}
-	return in.Investigation.RootCause.Summary
+	return in.Investigation.RootCause.Summary, in.Investigation.RootCause.SummaryPhrase
 }
 
-func firstBadSentence(inv Investigation) string {
+func firstBadSentence(inv Investigation) (string, *model.Phrase) {
 	if inv.FirstBad == nil {
-		return "No first bad event was identified."
+		return "No first bad event was identified.", model.Say("say.autopsy.noFirstBad")
+	}
+	// A reason without a phrase is passed as its English, which the console
+	// shows as it is rather than not at all.
+	var reason any = inv.FirstBad.Reason
+	if inv.FirstBad.ReasonPhrase != nil {
+		reason = inv.FirstBad.ReasonPhrase
 	}
 	return fmt.Sprintf("%s — %s",
-		inv.FirstBad.Event.Timestamp.UTC().Format(time.RFC3339), inv.FirstBad.Reason)
+			inv.FirstBad.Event.Timestamp.UTC().Format(time.RFC3339), inv.FirstBad.Reason),
+		model.Say("say.autopsy.firstBad", "at", inv.FirstBad.Event.Timestamp, "reason", reason)
 }
 
 // chronology is the timeline reduced to the lines worth reading.
@@ -242,61 +294,65 @@ func relativeTo(from, to time.Time) string {
 // the same advice the incident page gave while it was happening, which is the
 // point: a review should not discover a different answer from the one the
 // system offered.
-func prevention(inv Investigation) []string {
-	out := make([]string, 0, 6)
+func prevention(inv Investigation) []line {
+	out := make([]line, 0, 6)
 	// Only the best-matching playbook's remediation. The second one's advice
 	// is for a problem that mostly did not happen.
 	if len(inv.Playbooks) > 0 {
 		for _, step := range inv.Playbooks[0].Remediation {
-			out = append(out, step.Action)
+			out = append(out, line{text: step.Action})
 		}
 	}
 	if len(out) == 0 {
-		out = append(out, "No playbook matched this incident's evidence; the prevention is a judgement call.")
+		out = append(out, line{"No playbook matched this incident's evidence; the prevention is a judgement call.",
+			model.Say("say.autopsy.noPlaybook")})
 	}
 	return out
 }
 
 // missingAlerts names the services in the causal chain that nothing was
 // watching.
-func missingAlerts(in AutopsyInput) []string {
+func missingAlerts(in AutopsyInput) []line {
 	if !in.KnownCoverage {
-		return []string{"alert coverage was not checked for this report"}
+		return []line{{"alert coverage was not checked for this report", model.Say("say.autopsy.alerts.unchecked")}}
 	}
 	covered := setOf(in.AlertedServices)
-	var out []string
+	var out []line
 	for _, component := range in.Investigation.Graph.ChainLabels {
 		if !covered[component] {
-			out = append(out, fmt.Sprintf("no alert rule covers %s, which is in the causal chain", component))
+			out = append(out, line{fmt.Sprintf("no alert rule covers %s, which is in the causal chain", component),
+				model.Say("say.autopsy.alerts.chain", "component", component)})
 		}
 	}
 	// The first bad event's component matters most: an alert there is the one
 	// that would have caught this before it spread.
 	if in.Investigation.FirstBad != nil {
 		if component := in.Investigation.FirstBad.Event.Component(); !covered[component] {
-			out = append([]string{fmt.Sprintf(
-				"no alert rule covers %s, where the incident started", component)}, out...)
+			out = append([]line{{fmt.Sprintf("no alert rule covers %s, where the incident started", component),
+				model.Say("say.autopsy.alerts.start", "component", component)}}, out...)
 		}
 	}
 	if len(out) == 0 {
-		out = append(out, "every component in the causal chain already has an alert rule")
+		out = append(out, line{"every component in the causal chain already has an alert rule",
+			model.Say("say.autopsy.alerts.covered")})
 	}
 	return dedupe(out)
 }
 
-func missingSLOs(in AutopsyInput) []string {
+func missingSLOs(in AutopsyInput) []line {
 	if !in.KnownCoverage {
-		return []string{"SLO coverage was not checked for this report"}
+		return []line{{"SLO coverage was not checked for this report", model.Say("say.autopsy.slos.unchecked")}}
 	}
 	covered := setOf(in.SLOServices)
-	var out []string
+	var out []line
 	for _, service := range in.Investigation.Blast.Services {
 		if !covered[service] {
-			out = append(out, fmt.Sprintf("%s has no objective, so this outage consumed no error budget", service))
+			out = append(out, line{fmt.Sprintf("%s has no objective, so this outage consumed no error budget", service),
+				model.Say("say.autopsy.slos.missing", "service", service)})
 		}
 	}
 	if len(out) == 0 {
-		out = append(out, "every affected service already has an objective")
+		out = append(out, line{"every affected service already has an objective", model.Say("say.autopsy.slos.covered")})
 	}
 	return dedupe(out)
 }
@@ -307,46 +363,59 @@ func missingSLOs(in AutopsyInput) []string {
 // It is a fixed table rather than a judgement: the mechanism that contains a
 // retry storm is backoff and a circuit breaker, every time, and an incident
 // review that has to rediscover that is a review that will not.
-var resilienceByPlaybook = map[string][]string{
+var resilienceByPlaybook = map[string][]line{
 	playbook.DBPoolExhaustion: {
-		"a statement timeout, so one query cannot hold a connection indefinitely",
-		"a pool-utilisation alert below saturation rather than at it",
+		{"a statement timeout, so one query cannot hold a connection indefinitely",
+			model.Say("say.resilience.statementTimeout")},
+		{"a pool-utilisation alert below saturation rather than at it", model.Say("say.resilience.poolAlert")},
 	},
 	playbook.DependencyTimeout: {
-		"a circuit breaker on the failing dependency, so failures fail fast",
-		"a timeout set from the dependency's observed p99 rather than a round number",
+		{"a circuit breaker on the failing dependency, so failures fail fast", model.Say("say.resilience.circuitBreaker")},
+		{"a timeout set from the dependency's observed p99 rather than a round number",
+			model.Say("say.resilience.timeoutFromP99")},
 	},
 	playbook.RetryStorm: {
-		"exponential backoff with jitter on every retrying client",
-		"a retry budget, so three layers cannot multiply into twenty-seven attempts",
+		{"exponential backoff with jitter on every retrying client", model.Say("say.resilience.backoff")},
+		{"a retry budget, so three layers cannot multiply into twenty-seven attempts",
+			model.Say("say.resilience.retryBudget")},
 	},
 	playbook.CacheLatency: {
-		"a cache-optional path, so a cache outage degrades instead of failing",
+		{"a cache-optional path, so a cache outage degrades instead of failing", model.Say("say.resilience.cacheOptional")},
 	},
 	playbook.QueueLag: {
-		"a consumer-lag alert with a threshold below the point processing stops keeping up",
+		{"a consumer-lag alert with a threshold below the point processing stops keeping up",
+			model.Say("say.resilience.lagAlert")},
 	},
 	playbook.ConnectionRefused: {
-		"a health check that removes an unhealthy instance before traffic reaches it",
+		{"a health check that removes an unhealthy instance before traffic reaches it",
+			model.Say("say.resilience.healthCheck")},
 	},
 	playbook.SlowQuery: {
-		"a statement timeout, and an alert on query latency rather than on service latency",
+		{"a statement timeout, and an alert on query latency rather than on service latency",
+			model.Say("say.resilience.queryLatencyAlert")},
 	},
-	playbook.MemoryPressure: {"a memory limit with an alert below it, rather than a restart loop"},
-	playbook.CPUSaturation:  {"autoscaling on the saturating signal, or a capacity review"},
-	playbook.CPUThrottling:  {"a runtime sized to its CPU quota, and an alert on throttled periods"},
-	playbook.DiskPressure:   {"a disk alert at 80%, which is where there is still time to act"},
-	playbook.HTTP5xxSpike:   {"an error-rate alert on the endpoint rather than on the service"},
-	playbook.HighP99Latency: {"a latency objective on the affected endpoint"},
+	playbook.MemoryPressure: {{"a memory limit with an alert below it, rather than a restart loop",
+		model.Say("say.resilience.memoryLimit")}},
+	playbook.CPUSaturation: {{"autoscaling on the saturating signal, or a capacity review",
+		model.Say("say.resilience.autoscaling")}},
+	playbook.CPUThrottling: {{"a runtime sized to its CPU quota, and an alert on throttled periods",
+		model.Say("say.resilience.cpuQuota")}},
+	playbook.DiskPressure: {{"a disk alert at 80%, which is where there is still time to act",
+		model.Say("say.resilience.diskAlert")}},
+	playbook.HTTP5xxSpike: {{"an error-rate alert on the endpoint rather than on the service",
+		model.Say("say.resilience.endpointErrorAlert")}},
+	playbook.HighP99Latency: {{"a latency objective on the affected endpoint",
+		model.Say("say.resilience.latencyObjective")}},
 }
 
-func missingResilience(inv Investigation) []string {
-	var out []string
+func missingResilience(inv Investigation) []line {
+	var out []line
 	for _, book := range inv.Playbooks {
 		out = append(out, resilienceByPlaybook[book.ID]...)
 	}
 	if len(out) == 0 {
-		out = append(out, "no mechanism is recommended: no playbook matched this incident's evidence")
+		out = append(out, line{"no mechanism is recommended: no playbook matched this incident's evidence",
+			model.Say("say.autopsy.noResilience")})
 	}
 	return dedupe(out)
 }
@@ -359,15 +428,15 @@ func setOf(values []string) map[string]bool {
 	return out
 }
 
-func dedupe(values []string) []string {
-	seen := make(map[string]bool, len(values))
-	out := values[:0]
-	for _, v := range values {
-		if seen[v] {
+func dedupe(lines []line) []line {
+	seen := make(map[string]bool, len(lines))
+	out := make([]line, 0, len(lines))
+	for _, l := range lines {
+		if seen[l.text] {
 			continue
 		}
-		seen[v] = true
-		out = append(out, v)
+		seen[l.text] = true
+		out = append(out, l)
 	}
 	return out
 }

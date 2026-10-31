@@ -324,6 +324,48 @@ describe('InvestigationView', () => {
 
       expect(calls.some((call) => call.url.includes('/autopsy'))).toBe(false)
     })
+
+    it('says the autopsy from its phrases, and a person’s words as written', async () => {
+      stub([
+        { match: '/incidents/7/investigation', body: INVESTIGATION },
+        {
+          match: '/incidents/7/autopsy',
+          body: {
+            incident_id: 7,
+            title: 'checkout',
+            generated_at: '2026-09-06T10:30:00Z',
+            what_happened: 'Checkout was down for the evening.',
+            root_cause: 'the English the engine sent',
+            root_cause_phrase: { key: 'say.autopsy.noRootCause' },
+            first_bad_event: 'No first bad event was identified.',
+            timeline: [],
+            affected_services: [],
+            affected_endpoints: [],
+            blast_radius: { services: [], endpoints: [], summary: '' },
+            causal_chain: [],
+            evidence: [],
+            recommended_prevention: ['English step'],
+            prevention_phrases: [null],
+            missing_alerts: ['english alert line'],
+            missing_alerts_phrases: [{ key: 'say.autopsy.alerts.chain', args: { component: 'payments-db' } }],
+            missing_slos: [],
+            missing_resilience: [],
+            markdown: '# Incident autopsy',
+          },
+        },
+      ])
+      renderView()
+      await userEvent.click(await screen.findByRole('button', { name: 'Generate autopsy' }))
+
+      expect(
+        await screen.findByText('No root cause was established: the window held no confirmed failure to attribute.'),
+      ).toBeInTheDocument()
+      expect(screen.queryByText('the English the engine sent')).not.toBeInTheDocument()
+      expect(screen.getByText('No alert rule covers payments-db, which is in the causal chain')).toBeInTheDocument()
+      // No phrase: what a person wrote, and a step with no playbook to say it from.
+      expect(screen.getByText('Checkout was down for the evening.')).toBeInTheDocument()
+      expect(screen.getByText('English step')).toBeInTheDocument()
+    })
   })
 
   describe('recommended actions', () => {
