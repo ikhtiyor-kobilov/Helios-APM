@@ -6656,6 +6656,57 @@
         "x-helios-permission": "telemetry:read"
       }
     },
+    "/api/v1/traces/{id}/callgraph": {
+      "get": {
+        "operationId": "get_traces_id_callgraph",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Budget"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "GET /api/v1/traces/{id}/callgraph",
+        "tags": [
+          "traces"
+        ],
+        "x-helios-permission": "telemetry:read"
+      }
+    },
     "/api/v1/transaction-rules": {
       "get": {
         "operationId": "get_transaction_rules",
@@ -6979,6 +7030,44 @@
           }
         ],
         "summary": "GET /api/v1/transactions/detail",
+        "tags": [
+          "transactions"
+        ],
+        "x-helios-permission": "telemetry:read"
+      }
+    },
+    "/api/v1/transactions/methods": {
+      "get": {
+        "operationId": "get_transactions_methods",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/Budget"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "GET /api/v1/transactions/methods",
         "tags": [
           "transactions"
         ],

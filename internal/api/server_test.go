@@ -56,6 +56,8 @@ type fakeStore struct {
 
 	transactionDetailFilter model.TransactionDetailFilter
 	transactionDetail       model.TransactionDetail
+	slowTracesFilter        model.TransactionDetailFilter
+	slowTraces              []model.Trace
 
 	transactionSeriesFilter model.TransactionSeriesFilter
 	transactionSeries       model.TransactionSeries
@@ -147,6 +149,11 @@ func (f *fakeStore) Transactions(_ context.Context, filter model.TransactionFilt
 func (f *fakeStore) TransactionDetail(_ context.Context, filter model.TransactionDetailFilter) (model.TransactionDetail, error) {
 	f.transactionDetailFilter = filter
 	return f.transactionDetail, f.err
+}
+
+func (f *fakeStore) SlowTraces(_ context.Context, filter model.TransactionDetailFilter) ([]model.Trace, error) {
+	f.slowTracesFilter = filter
+	return f.slowTraces, f.err
 }
 
 func (f *fakeStore) TransactionSeries(_ context.Context, filter model.TransactionSeriesFilter) (model.TransactionSeries, error) {

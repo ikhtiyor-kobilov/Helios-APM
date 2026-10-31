@@ -1008,6 +1008,78 @@ fails the trace is still returned, with `linked_from` empty and
 `linked_from_unavailable: true`, so an empty list is never a guess. A scoped
 caller sees only linking spans of services in their scope.
 
+### `GET /api/v1/traces/{id}/callgraph` — `telemetry:read`
+
+The trace as a call tree, a classic APM's transaction snapshot: every call with
+its total and its **self** time, sibling calls of the same service, name and
+kind folded into one row with a `count` (the N+1 shows as `SELECT orders ×48`),
+and the path to the heaviest work marked `hot_path`.
+
+```json
+{
+  "duration_ns": 1800000000, "spans": 312, "nodes": 41, "folded": 0, "inferred": true,
+  "roots": [
+    { "span_id": "a1…", "name": "GET /orders", "service": "orders", "kind": "server",
+      "start_ns": 0, "total_ns": 1800000000, "self_ns": 90000000, "share": 0.05,
+      "count": 1, "hot_path": true,
+      "children": [
+        { "span_id": "b2…", "name": "OrderService#load", "service": "orders",
+          "kind": "internal", "inferred": true, "code": "com.example.OrderService.load (OrderService.java:42)",
+          "start_ns": 2000000, "total_ns": 1500000000, "self_ns": 1100000000,
+          "share": 0.61, "count": 1, "hot_path": true, "children": [] }
+      ] }
+  ],
+  "heaviest": [ { "span_id": "b2…", "name": "OrderService#load", "service": "orders",
+                  "kind": "internal", "inferred": true, "count": 1,
+                  "self_ns": 1100000000, "share": 0.61 } ],
+  "unexplained": [ { "service": "orders", "span_id": "a1…", "self_ns": 90000000, "share": 0.05 } ]
+}
+```
+
+- Self time is the duration less the **union** of the children, each cut to
+  the parent: parallel children are not subtracted twice, and an async child
+  that outlived its parent is charged only for what the parent waited through.
+  `share` is self time over the trace's duration.
+- `inferred` marks a span a profiler made (`is_inferred=true`, Java's
+  inferred spans): its timing is a sample, not a measurement. An inferred span
+  adopts the spans it links to — the only way HELIOS stores "this was my child".
+- `detached` marks a span whose parent is not in the trace (sampled away, not
+  yet arrived); it is a root of its own.
+- `unexplained` is, per service, the self time of its server and consumer
+  spans: time between receiving a request and answering it that no child span
+  covers — the business code, as far as the instrumentation can see.
+- Past 2000 rows the smallest branches fold: a row with `other: N` stands for
+  N nodes and carries all the time inside them; `folded` counts them.
+
+Scoped like the trace: spans of services the caller may not see are removed
+before the tree is built. It is computed on request and not stored.
+
+### `GET /api/v1/transactions/methods` — `telemetry:read`
+
+The code that is slow across a transaction's slowest traces. Same parameters
+as `/transactions/detail`, with `k` (default 20, at most 50) instead of
+`sample`. Each of the `k` slowest traces is built into a call tree, and its
+inferred and internal rows — code, not calls to something else — are gathered
+by name:
+
+```json
+{
+  "service": "orders", "name": "GET /orders", "sampled": 20, "skipped": 0, "inferred": true,
+  "methods": [
+    { "service": "orders", "name": "OrderService#load", "kind": "internal", "inferred": true,
+      "code": "com.example.OrderService.load (OrderService.java:42)",
+      "traces": 18, "trace_share": 0.9, "avg_self_ns": 1100000000, "self_share": 0.58,
+      "worst_trace_id": "9f2b…", "worst_span_id": "b2…" }
+  ]
+}
+```
+
+`trace_share` is the share of the sample the method was in, `self_share` its
+self time over the sample's total duration, and `worst_trace_id` the trace
+where it had the most time of its own. A trace of more than 2000 spans is not
+read and counts in `skipped`. With `inferred: false` a Java service shows only
+what its instrumentation made spans of: see `docs/ulanish/java.md`.
+
 ### `GET /api/v1/metrics/red` — `telemetry:read`
 
 A rate/error/duration time series.

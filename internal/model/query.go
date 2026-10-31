@@ -427,6 +427,10 @@ type Trace struct {
 	LinkedFromUnavailable bool `json:"linked_from_unavailable,omitempty"`
 }
 
+// MaxSlowTraceSpans is the largest trace the slow-methods panel reads the
+// spans of. A larger one is counted and skipped.
+const MaxSlowTraceSpans = 2000
+
 // LinkedFromWindow is how long after a trace ends a span that links to it is
 // still looked for. A queue that holds a message longer than this has a
 // consumer the trace page does not show; its own trace still links back.
