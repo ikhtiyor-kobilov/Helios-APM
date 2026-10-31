@@ -23,6 +23,7 @@ import { TxHealthBar } from '../transactions/TxHealthBar'
 import { TX_LEVEL_HEALTH, backendHref, levelOf, reasonParams } from '../transactions/status'
 import { txSegments } from '../map/txHealth'
 import { Sections } from '../ui/Sections'
+import { SlowMethods } from '../transactions/SlowMethods'
 import '../transactions/transactions.css'
 import './routes.css'
 
@@ -371,9 +372,12 @@ export function TransactionView() {
                 label: t('map.tab.snapshots'),
                 count: detail.data?.snapshots.length,
                 content: (
-                  <Panel title={t('map.txdetail.snapshots')} subtitle={t('txv.snapshots.hint')} flush>
-                    {detail.data && detail.data.sampled > 0 ? <SnapshotTable rows={detail.data.snapshots} /> : <EmptyState title={t('map.txdetail.snapshots.none')} />}
-                  </Panel>
+                  <>
+                    <SlowMethods service={service} name={name} />
+                    <Panel title={t('map.txdetail.snapshots')} subtitle={t('txv.snapshots.hint')} flush>
+                      {detail.data && detail.data.sampled > 0 ? <SnapshotTable rows={detail.data.snapshots} /> : <EmptyState title={t('map.txdetail.snapshots.none')} />}
+                    </Panel>
+                  </>
                 ),
               },
               {
@@ -616,7 +620,8 @@ function SnapshotTable({ rows }: { rows: TransactionSnapshot[] }) {
       columns={columns}
       rows={rows}
       rowKey={(row) => row.trace_id}
-      rowHref={(row) => `/traces/${row.trace_id}`}
+      // A snapshot is opened for where its time went, so it opens on the call tree.
+      rowHref={(row) => `/traces/${row.trace_id}?view=callgraph`}
       linkLabel={(row) => `${t(`map.txdetail.reason.${row.reason}`)} ${formatClock(row.start)} ${formatDurationNs(row.duration_ns)}`}
     />
   )

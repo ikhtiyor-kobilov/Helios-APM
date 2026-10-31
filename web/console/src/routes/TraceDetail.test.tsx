@@ -287,3 +287,68 @@ describe('a flow a queue cut in two', () => {
     expect(screen.queryByText('Connected traces')).not.toBeInTheDocument()
   })
 })
+
+describe('the call graph tab', () => {
+  const graph = {
+    duration_ns: 240_000_000,
+    spans: 3,
+    nodes: 3,
+    folded: 0,
+    inferred: false,
+    roots: [
+      {
+        span_id: '0000000000000001', name: 'POST /checkout', service: 'edge-gateway', kind: 'server',
+        start_ns: 0, total_ns: 240_000_000, self_ns: 60_000_000, share: 0.25, count: 1, hot_path: true,
+        children: [
+          {
+            span_id: '0000000000000002', name: 'POST /charge', service: 'payment', kind: 'client',
+            start_ns: 40_000_000, total_ns: 180_000_000, self_ns: 160_000_000, share: 0.67, count: 1,
+            hot_path: true, error: true,
+            children: [
+              {
+                span_id: '0000000000000003', name: 'SELECT ledger', service: 'payment', kind: 'client',
+                start_ns: 60_000_000, total_ns: 20_000_000, self_ns: 20_000_000, share: 0.08, count: 4,
+                hot_path: true,
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    heaviest: [
+      { span_id: '0000000000000002', name: 'POST /charge', service: 'payment', kind: 'client', count: 1,
+        self_ns: 160_000_000, share: 0.67 },
+    ],
+    unexplained: [{ service: 'edge-gateway', span_id: '0000000000000001', self_ns: 60_000_000, share: 0.25 }],
+  }
+
+  it('is asked for when its tab opens, and opens along the hot path', async () => {
+    const fetched: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        fetched.push(url)
+        const body = url.includes('/callgraph')
+          ? graph
+          : url.startsWith('/api/v1/traces/')
+            ? trace
+            : url.startsWith('/api/v1/health')
+              ? { status: 'ok', version: 'v2.4.1' }
+              : { range: { from: '', to: '' }, services: [] }
+        return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }),
+    )
+    renderTrace()
+    await waitFor(() => expect(screen.getByText('POST /charge')).toBeInTheDocument())
+    expect(fetched.some((url) => url.includes('/callgraph'))).toBe(false)
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Call graph' }))
+
+    const table = await screen.findByRole('table')
+    expect(within(table).getByText('SELECT ledger')).toBeInTheDocument()
+    expect(within(table).getByText('×4')).toBeInTheDocument()
+    expect(screen.getByText('Where the time went')).toBeInTheDocument()
+    expect(fetched.some((url) => url.includes(`/traces/${TRACE_ID}/callgraph`))).toBe(true)
+  })
+})

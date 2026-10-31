@@ -1,0 +1,87 @@
+/* The call tree: a summary of where the time went, then the tree itself. */
+
+.cg-summary {
+  margin-bottom: var(--sp-4);
+}
+
+.cg-summary-title {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0 0 var(--sp-2);
+}
+
+.cg-heavy {
+  display: grid;
+  gap: 4px;
+  list-style: none;
+  margin: 0 0 var(--sp-2);
+  padding: 0;
+}
+
+.cg-heavy li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+
+.cg-heavy .cg-num {
+  margin-left: auto;
+}
+
+.cg-num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cg-name {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cg-toggle {
+  flex: 0 0 14px;
+  background: none;
+  border: 0;
+  color: var(--fg-muted);
+  cursor: pointer;
+  padding: 0;
+  text-align: center;
+}
+
+.cg-link {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-align: left;
+}
+
+.cg-link:hover {
+  text-decoration: underline;
+}
+
+.cg-count {
+  color: var(--solar-500);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A profiler-made row: its time is a sample, and the row says so. */
+.cg-badge {
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-xs);
+  color: var(--fg-muted);
+  font-size: 11px;
+  padding: 0 4px;
+}
+
+.cg-hot > td:first-child {
+  box-shadow: inset 2px 0 0 var(--solar-500);
+}
+
+.cg-error .cg-link {
+  color: var(--error);
+}

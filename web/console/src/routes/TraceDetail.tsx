@@ -19,6 +19,7 @@ import { ROW_HEIGHT, useRowWindow, useScrollToRow } from '../trace/rowWindow'
 import { formatClock, formatCount, formatDurationNs, formatPercent } from '../lib/format'
 import './trace.css'
 import { CodeBlock } from '../ui/CodeBlock'
+import { CallGraphView } from '../trace/CallGraphView'
 
 /*
  * One trace, as a waterfall.
@@ -82,6 +83,24 @@ export function TraceDetail() {
           if (spanId) next.set('span', spanId)
           else next.delete('span')
           return next
+        },
+        { replace: true },
+      )
+    },
+    [setParams],
+  )
+
+  // The tab lives in the URL with the span, so a link to a slow trace can
+  // open on its call tree (the transaction page's snapshots do).
+  const view = params.get('view') === 'callgraph' ? 'callgraph' : 'waterfall'
+  const showView = useCallback(
+    (next: 'waterfall' | 'callgraph') => {
+      setParams(
+        (previous) => {
+          const updated = new URLSearchParams(previous)
+          if (next === 'callgraph') updated.set('view', next)
+          else updated.delete('view')
+          return updated
         },
         { replace: true },
       )
@@ -229,63 +248,84 @@ export function TraceDetail() {
 
       <TraceLinks links={links} onSelect={select} />
 
+      <div className="trace-tabs" role="tablist">
+        {(['waterfall', 'callgraph'] as const).map((name) => (
+          <button
+            key={name}
+            role="tab"
+            type="button"
+            aria-selected={view === name}
+            className={view === name ? 'trace-tab trace-tab-active' : 'trace-tab'}
+            onClick={() => showView(name)}
+          >
+            {t(name === 'waterfall' ? 'trace.waterfall' : 'callgraph.title')}
+          </button>
+        ))}
+      </div>
+
       <div className="trace-layout">
-        <Panel
-          title={t('trace.waterfall')}
-          subtitle={t('trace.waterfall.hint')}
-          flush
-        >
-          {rows.length === 0 ? (
-            <EmptyState
-              title={t('trace.empty.title')}
-              hint={t('trace.empty.hint')}
-            />
-          ) : (
-            <div className="wf">
-              <TraceReplay
-                waterfall={waterfall}
-                {...(params.get('first_bad') ? { firstBadSpanID: params.get('first_bad')! } : {})}
-                {...(params.get('root_cause') ? { rootCauseService: params.get('root_cause')! } : {})}
-                onCursor={setCursorNs}
-                onSelect={select}
+        {view === 'callgraph' ? (
+          <Panel title={t('callgraph.title')} subtitle={t('callgraph.hint')}>
+            <CallGraphView traceId={traceId} selectedId={selectedId} onSelect={select} />
+          </Panel>
+        ) : (
+          <Panel
+            title={t('trace.waterfall')}
+            subtitle={t('trace.waterfall.hint')}
+            flush
+          >
+            {rows.length === 0 ? (
+              <EmptyState
+                title={t('trace.empty.title')}
+                hint={t('trace.empty.hint')}
               />
-              <Ruler durationNs={waterfall.durationNs} />
-              {(gaps.orphans > 0 || gaps.skewed > 0) && (
-                <p className="section-hint wf-gaps" role="note">
-                  {[
-                    gaps.orphans > 0 && tn('trace.gaps.orphans', gaps.orphans),
-                    gaps.skewed > 0 && tn('trace.gaps.skewed', gaps.skewed),
-                  ]
-                    .filter(Boolean)
-                    .join(' ')}
-                </p>
-              )}
-              <ul
-                ref={list}
-                className={windowed ? 'wf-rows wf-rows-windowed' : 'wf-rows'}
-                aria-label={t('trace.rows.label')}
-                style={
-                  windowed
-                    ? { paddingTop: shown.start * ROW_HEIGHT, paddingBottom: (rows.length - shown.end) * ROW_HEIGHT }
-                    : undefined
-                }
-              >
-                {rows.slice(shown.start, shown.end).map((row) => (
-                  <Row
-                    key={row.span.span_id}
-                    row={row}
-                    color={colors.get(row.span.service) ?? 'var(--idle)'}
-                    selected={row.span.span_id === selectedId}
-                    cursorNs={cursorNs}
-                    collapsed={collapsed.has(row.span.span_id)}
-                    onSelect={select}
-                    onToggle={toggle}
-                  />
-                ))}
-              </ul>
-            </div>
-          )}
-        </Panel>
+            ) : (
+              <div className="wf">
+                <TraceReplay
+                  waterfall={waterfall}
+                  {...(params.get('first_bad') ? { firstBadSpanID: params.get('first_bad')! } : {})}
+                  {...(params.get('root_cause') ? { rootCauseService: params.get('root_cause')! } : {})}
+                  onCursor={setCursorNs}
+                  onSelect={select}
+                />
+                <Ruler durationNs={waterfall.durationNs} />
+                {(gaps.orphans > 0 || gaps.skewed > 0) && (
+                  <p className="section-hint wf-gaps" role="note">
+                    {[
+                      gaps.orphans > 0 && tn('trace.gaps.orphans', gaps.orphans),
+                      gaps.skewed > 0 && tn('trace.gaps.skewed', gaps.skewed),
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                  </p>
+                )}
+                <ul
+                  ref={list}
+                  className={windowed ? 'wf-rows wf-rows-windowed' : 'wf-rows'}
+                  aria-label={t('trace.rows.label')}
+                  style={
+                    windowed
+                      ? { paddingTop: shown.start * ROW_HEIGHT, paddingBottom: (rows.length - shown.end) * ROW_HEIGHT }
+                      : undefined
+                  }
+                >
+                  {rows.slice(shown.start, shown.end).map((row) => (
+                    <Row
+                      key={row.span.span_id}
+                      row={row}
+                      color={colors.get(row.span.service) ?? 'var(--idle)'}
+                      selected={row.span.span_id === selectedId}
+                      cursorNs={cursorNs}
+                      collapsed={collapsed.has(row.span.span_id)}
+                      onSelect={select}
+                      onToggle={toggle}
+                    />
+                  ))}
+                </ul>
+              </div>
+            )}
+          </Panel>
+        )}
 
         <aside className="trace-detail">
           {selected ? (

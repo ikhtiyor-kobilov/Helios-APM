@@ -162,6 +162,37 @@ export function getTransactionDetail(
   return apiGet<TransactionDetail>('/transactions/detail', { params, ...(signal ? { signal } : {}) })
 }
 
+/** A piece of code across a transaction's slowest traces. */
+export interface SlowMethod {
+  service: string
+  name: string
+  kind: string
+  inferred?: boolean
+  code?: string
+  traces: number
+  trace_share: number
+  avg_self_ns: number
+  self_share: number
+  worst_trace_id: string
+  worst_span_id: string
+}
+
+export interface TransactionMethods {
+  service: string
+  name: string
+  sampled: number
+  skipped: number
+  inferred: boolean
+  methods: SlowMethod[]
+}
+
+export function getTransactionMethods(
+  params: { service: string; name: string } & Record<string, string | number | undefined>,
+  signal?: AbortSignal,
+): Promise<TransactionMethods> {
+  return apiGet<TransactionMethods>('/transactions/methods', { params, ...(signal ? { signal } : {}) })
+}
+
 /** Something the estate calls but does not run: a database, a cache, a broker,
  *  a third-party API. It is measured entirely from the calls made to it,
  *  because it reports no telemetry of its own — which is exactly why "the
