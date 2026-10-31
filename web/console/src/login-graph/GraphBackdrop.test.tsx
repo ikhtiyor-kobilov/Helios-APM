@@ -189,8 +189,12 @@ describe('GraphBackdrop with WebGL', () => {
       Object.defineProperty(event, 'pointerType', { value: 'mouse' })
       target.dispatchEvent(event)
     }
-    move(document.body, 600)
-    expect(scene.setPointer).toHaveBeenLastCalledWith(600, 20)
+    // `live` is committed before the effect that listens runs; on a busy
+    // runner the first move can land in between, so wait for the listener.
+    await waitFor(() => {
+      move(document.body, 600)
+      expect(scene.setPointer).toHaveBeenLastCalledWith(600, 20)
+    })
     move(container.querySelector('button')!, 100)
     expect(scene.setPointer).toHaveBeenLastCalledWith(null, 0)
 
