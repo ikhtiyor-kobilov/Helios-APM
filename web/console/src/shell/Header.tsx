@@ -41,7 +41,7 @@ export function sectionOf(pathname: string, app: string): string {
  * while one is open goes back to the list of them: with a hundred
  * applications, switching is two clicks, never a hunt for "none".
  */
-export function Header() {
+export function Header({ menuOpen, onMenu }: { menuOpen: boolean; onMenu: () => void }) {
   const t = useT()
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
@@ -62,6 +62,21 @@ export function Header() {
 
   return (
     <header className="appbar">
+      {/* Only drawn on a phone, where the rail is a drawer rather than a
+          column: the one way to the links the tabs do not carry. */}
+      <button
+        type="button"
+        className="appbar-icon appbar-menu"
+        aria-expanded={menuOpen}
+        aria-controls="primary-nav"
+        aria-label={menuOpen ? t('shell.menu.close') : t('shell.menu.open')}
+        onClick={onMenu}
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d={menuOpen ? 'M3.5 3.5l9 9M12.5 3.5l-9 9' : 'M2.5 4.5h11M2.5 8h11M2.5 11.5h11'} />
+        </svg>
+      </button>
+
       <nav className="appbar-tabs" aria-label={t('shell.sectionNav')}>
         {tabs.map((section) => (
           <Link

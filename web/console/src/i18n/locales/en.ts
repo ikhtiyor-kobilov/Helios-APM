@@ -1954,6 +1954,8 @@ export const en: Catalog = {
   'shell.home': 'HELIOS home',
   'shell.rail.collapse': 'Fold the rail',
   'shell.rail.expand': 'Unfold the rail',
+  'shell.menu.open': 'Open the menu',
+  'shell.menu.close': 'Close the menu',
   'nav.events': 'Events',
   'events.title': 'Events',
   'events.count': '{count} events',

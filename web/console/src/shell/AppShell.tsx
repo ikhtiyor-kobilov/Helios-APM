@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
 
 import { CommandPalette } from './CommandPalette'
@@ -20,6 +20,12 @@ export function AppShell() {
   const { pathname, search } = useLocation()
   const main = useRef<HTMLElement>(null)
   useSpotlight(main)
+
+  // On a phone the rail is a drawer. It is open on the page it was opened
+  // on, so following one of its links closes it without an effect to say so.
+  const [menuAt, setMenuAt] = useState<string | null>(null)
+  const menu = menuAt === pathname
+  const closeMenu = useCallback(() => setMenuAt(null), [])
 
   // Each page opened goes to the palette's recent list, named by the last
   // crumb of its trail; a page with no trail is not one worth going back to.
@@ -48,8 +54,9 @@ export function AppShell() {
         {/* Shown once per browser, and never on the login screen: it is mounted
             inside the shell, which only renders for somebody already signed in. */}
         <Tour />
-        <Header />
-        <Sidebar />
+        <Header menuOpen={menu} onMenu={() => setMenuAt(menu ? null : pathname)} />
+        <Sidebar open={menu} onClose={closeMenu} />
+        {menu && <div className="drawer-scrim" aria-hidden="true" onClick={closeMenu} />}
         {/* tabIndex -1 so the skip link has something to move the focus to: a
             <main> is not focusable on its own. */}
         <main className="shell-main" id="content" tabIndex={-1} ref={main}>

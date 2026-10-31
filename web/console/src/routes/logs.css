@@ -486,7 +486,7 @@
 
 .lrc-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   gap: var(--sp-4);
 }
 
@@ -652,4 +652,26 @@
 .lrc-trace-lines,
 .lrc-section:has(.lrc-trace-lines) {
   grid-column: 1 / -1;
+}
+
+/* A phone: the time, the level and the service on one line, and the message
+   under them at the full width. Four columns left the message 8px wide. */
+@media (max-width: 700px) {
+  .log-line {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    gap: 2px var(--sp-2);
+  }
+
+  .log-body {
+    grid-column: 1 / -1;
+  }
+
+  .log-detail dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .log-detail dd {
+    margin: 0 0 var(--sp-2);
+    overflow-wrap: anywhere;
+  }
 }

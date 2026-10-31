@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 
@@ -496,18 +496,45 @@ function useRailCollapsed(): [boolean, () => void] {
   return [collapsed, toggle]
 }
 
-export function Sidebar() {
+/** Escape closes the drawer and hands the focus back to the button that
+ *  opened it; opening it puts the focus on the page it is open on. */
+function useDrawerFocus(open: boolean, onClose: () => void) {
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!open) return
+    // Two queries, not one list: a selector list matches in document order,
+    // and would find the first link before the active one.
+    const nav = ref.current
+    ;(nav?.querySelector<HTMLElement>('.nav-item-active') ?? nav?.querySelector<HTMLElement>('.nav-item'))?.focus()
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      onClose()
+      document.querySelector<HTMLElement>('[aria-controls="primary-nav"]')?.focus()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+  return ref
+}
+
+export function Sidebar({ open = false, onClose = () => {} }: { open?: boolean; onClose?: () => void }) {
   const t = useT()
   const { pathname, search } = useLocation()
   const navigate = useNavigate()
   const { can } = useAuth()
   const { health, app } = useQueryState()
   const [collapsed, toggle] = useRailCollapsed()
+  const ref = useDrawerFocus(open, onClose)
 
   const groups = visibleGroups(navGroups(app), can, health.data?.pillars)
 
   return (
-    <nav className={collapsed ? 'sidebar is-collapsed' : 'sidebar'} aria-label={t('shell.primaryNav')}>
+    <nav
+      ref={ref}
+      id="primary-nav"
+      className={`sidebar${collapsed ? ' is-collapsed' : ''}${open ? ' is-open' : ''}`}
+      aria-label={t('shell.primaryNav')}
+    >
       <Link className="brand" to={{ pathname: '/', search }} aria-label={t('shell.home')}>
         <BrandMark />
         <span className="brand-name">HELIOS</span>
@@ -529,6 +556,9 @@ export function Sidebar() {
                     to={{ pathname: item.to, search: itemSearch(item, search) }}
                     end={item.end}
                     onClick={(event) => {
+                      // The page already open is not a navigation, and would
+                      // otherwise leave the drawer over it.
+                      onClose()
                       const back = repeatTarget(item, pathname, search)
                       if (!back) return
                       event.preventDefault()

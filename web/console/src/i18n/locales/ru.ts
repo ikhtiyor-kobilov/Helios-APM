@@ -1954,6 +1954,8 @@ export const ru: Catalog = {
   'shell.home': 'Главная HELIOS',
   'shell.rail.collapse': 'Свернуть панель',
   'shell.rail.expand': 'Развернуть панель',
+  'shell.menu.open': 'Открыть меню',
+  'shell.menu.close': 'Закрыть меню',
   'nav.events': 'События',
   'events.title': 'События',
   'events.count': 'событий: {count}',

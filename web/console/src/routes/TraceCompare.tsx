@@ -219,23 +219,25 @@ export function TraceCompare() {
         }
         flush
       >
-        <table className="data-table compare-table">
-          <thead>
-            <tr>
-              <th scope="col">{t('compare.col.call')}</th>
-              <th scope="col" className="num">{t('compare.col.calls')}</th>
-              <th scope="col" className="num">{t('compare.col.this')}</th>
-              <th scope="col" className="num">{t('compare.col.base')}</th>
-              <th scope="col" className="num">{t('compare.col.delta')}</th>
-              <th scope="col">{t('compare.col.what')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((diff) => (
-              <CompareRow key={diff.path.join('\n')} diff={diff} slowId={a} baseId={b} />
-            ))}
-          </tbody>
-        </table>
+        <div className="table-scroll">
+          <table className="data-table compare-table">
+            <thead>
+              <tr>
+                <th scope="col">{t('compare.col.call')}</th>
+                <th scope="col" className="num">{t('compare.col.calls')}</th>
+                <th scope="col" className="num">{t('compare.col.this')}</th>
+                <th scope="col" className="num">{t('compare.col.base')}</th>
+                <th scope="col" className="num">{t('compare.col.delta')}</th>
+                <th scope="col">{t('compare.col.what')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((diff) => (
+                <CompareRow key={diff.path.join('\n')} diff={diff} slowId={a} baseId={b} />
+              ))}
+            </tbody>
+          </table>
+        </div>
       </Panel>
     </>
   )

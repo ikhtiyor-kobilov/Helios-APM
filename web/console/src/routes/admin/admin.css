@@ -488,3 +488,20 @@
   min-height: 0;
   width: auto;
 }
+
+/* A phone. Last in the file, so it wins over the grids it narrows. Labels go
+   above their fields, where two columns left a field a sliver, and a
+   pillar's two retention fields go under its name, one per line. */
+@media (max-width: 700px) {
+  .admin-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-tier {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .admin-tier-name {
+    grid-column: 1 / -1;
+  }
+}

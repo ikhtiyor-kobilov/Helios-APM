@@ -110,8 +110,13 @@
   top: calc(100% + 8px);
   left: -10px;
   z-index: var(--z-popover);
+  /* Gone while hidden, not just invisible: an invisible box still widens the
+     scrolling column it sticks out of, and on a phone every page then
+     scrolled sideways by a tip nobody opened. It fades in from its starting
+     style when shown. */
+  display: none;
   width: max-content;
-  max-width: 340px;
+  max-width: min(340px, calc(100vw - 32px));
   padding: 10px 12px;
   border-radius: var(--radius);
   background: var(--bg-raised);
@@ -122,18 +127,27 @@
   line-height: 1.5;
   text-wrap: pretty;
   opacity: 0;
-  visibility: hidden;
   transform: translateY(-3px);
-  transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease), visibility 0s linear var(--dur-fast);
+  transition:
+    opacity var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease),
+    display var(--dur-fast) allow-discrete;
   pointer-events: none;
 }
 
 .info-tip:hover .info-tip-body,
 .info-tip:focus-within .info-tip-body {
+  display: block;
   opacity: 1;
-  visibility: visible;
   transform: none;
-  transition-delay: 0s;
+}
+
+@starting-style {
+  .info-tip:hover .info-tip-body,
+  .info-tip:focus-within .info-tip-body {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
 }
 
 .panel-subtitle {
@@ -518,4 +532,28 @@
 .segmented .button:not(:last-child) {
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
+}
+
+/* A phone: a header's buttons wrap under its title rather than past the
+   screen's edge, and a panel gives back some of its side padding. */
+@media (max-width: 700px) {
+  .page-actions,
+  .panel-head,
+  .panel-actions {
+    flex-wrap: wrap;
+  }
+
+  .panel-actions {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .panel-head {
+    gap: var(--sp-2) var(--sp-4);
+    padding-inline: var(--sp-4);
+  }
+
+  .panel-body {
+    padding-inline: var(--sp-4);
+  }
 }

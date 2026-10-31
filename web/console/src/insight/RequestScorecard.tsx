@@ -89,61 +89,63 @@ export function RequestScorecard({ compact = false }: { compact?: boolean }) {
           the same three numbers is what a table is for, and its headings say
           which number is which instead of leaving a reader to guess that the
           small one is a share. */}
-      <table className="scorecard-table">
-        <thead>
-          <tr>
-            <th scope="col">{t('insight.table.kind')}</th>
-            <th scope="col" className="align-right">{t('insight.table.count')}</th>
-            <th scope="col" className="align-right">{t('insight.table.share')}</th>
-            {/* A side panel has room for three columns; the change is in the
-                tiles above it there. */}
-            {!compact && <th scope="col" className="align-right">{t('insight.table.change')}</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {ROWS.map((category) => {
-            const count = countOf(totals, category)
-            const share = totals.calls > 0 ? count / totals.calls : 0
-            const was = before ? countOf(before, category) : undefined
-            const change = formatChange(changeOf(count, was), 'ratio')
-            const direction = was === undefined ? 'flat' : count > was ? 'up' : count < was ? 'down' : 'flat'
-            const label = t(`insight.category.${category}`)
-            return (
-              <tr key={category} className={count > 0 ? 'has-count' : undefined}>
-                <th scope="row">
-                  <button
-                    type="button"
-                    className="scorecard-row"
-                    onClick={() => open({ category })}
-                    disabled={count === 0}
-                    aria-label={`${label} ${formatCount(count)}`}
-                  >
-                    <i className="grade-dot" style={{ background: GRADE_VAR[category] }} />
-                    <span className="scorecard-row-label">{label}</span>
-                  </button>
-                </th>
-                <td className="num align-right scorecard-row-count">{formatCount(count)}</td>
-                <td className="num align-right">
-                  <span className="scorecard-share">
-                    <span className="scorecard-share-track" aria-hidden="true">
-                      <span style={{ width: `${Math.min(100, share * 100 * 4)}%`, background: GRADE_VAR[category] }} />
+      <div className="table-scroll">
+        <table className="scorecard-table">
+          <thead>
+            <tr>
+              <th scope="col">{t('insight.table.kind')}</th>
+              <th scope="col" className="align-right">{t('insight.table.count')}</th>
+              <th scope="col" className="align-right">{t('insight.table.share')}</th>
+              {/* A side panel has room for three columns; the change is in the
+                  tiles above it there. */}
+              {!compact && <th scope="col" className="align-right">{t('insight.table.change')}</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {ROWS.map((category) => {
+              const count = countOf(totals, category)
+              const share = totals.calls > 0 ? count / totals.calls : 0
+              const was = before ? countOf(before, category) : undefined
+              const change = formatChange(changeOf(count, was), 'ratio')
+              const direction = was === undefined ? 'flat' : count > was ? 'up' : count < was ? 'down' : 'flat'
+              const label = t(`insight.category.${category}`)
+              return (
+                <tr key={category} className={count > 0 ? 'has-count' : undefined}>
+                  <th scope="row">
+                    <button
+                      type="button"
+                      className="scorecard-row"
+                      onClick={() => open({ category })}
+                      disabled={count === 0}
+                      aria-label={`${label} ${formatCount(count)}`}
+                    >
+                      <i className="grade-dot" style={{ background: GRADE_VAR[category] }} />
+                      <span className="scorecard-row-label">{label}</span>
+                    </button>
+                  </th>
+                  <td className="num align-right scorecard-row-count">{formatCount(count)}</td>
+                  <td className="num align-right">
+                    <span className="scorecard-share">
+                      <span className="scorecard-share-track" aria-hidden="true">
+                        <span style={{ width: `${Math.min(100, share * 100 * 4)}%`, background: GRADE_VAR[category] }} />
+                      </span>
+                      <span className="scorecard-row-share">{formatPercent(share)}</span>
                     </span>
-                    <span className="scorecard-row-share">{formatPercent(share)}</span>
-                  </span>
-                </td>
-                {!compact && (
-                  <td
-                    className={`num align-right scorecard-row-delta delta-${direction === 'flat' ? 'flat' : (direction === 'up') === WORSE_UP ? 'bad' : 'good'}`}
-                    title={was !== undefined ? t('insight.before', { value: formatCount(was) }) : undefined}
-                  >
-                    {change.kind === 'value' ? change.text : change.kind === 'new' ? t('insight.new') : '—'}
                   </td>
-                )}
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
+                  {!compact && (
+                    <td
+                      className={`num align-right scorecard-row-delta delta-${direction === 'flat' ? 'flat' : (direction === 'up') === WORSE_UP ? 'bad' : 'good'}`}
+                      title={was !== undefined ? t('insight.before', { value: formatCount(was) }) : undefined}
+                    >
+                      {change.kind === 'value' ? change.text : change.kind === 'new' ? t('insight.new') : '—'}
+                    </td>
+                  )}
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
       <SamplingNote />
     </div>
   )

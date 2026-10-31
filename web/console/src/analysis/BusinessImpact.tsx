@@ -54,31 +54,33 @@ export function BusinessPanel({ service, refreshMs }: { service: string; refresh
         <ImpactSentence impact={total} />
       </p>
       {report.operations.length > 0 && (
-        <table className="releases-table business-table">
-          <caption className="sr-only">{t('business.title')}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{t('business.column.operation')}</th>
-              <th scope="col">{t('business.column.customers')}</th>
-              <th scope="col">{t('business.column.failedFor')}</th>
-              <th scope="col">{t('business.column.value')}</th>
-              <th scope="col">{t('business.column.lost')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {report.operations.map((op) => (
-              <tr key={op.name}>
-                <th scope="row">{op.name}</th>
-                <td>{formatCount(op.users)}</td>
-                <td className={op.users_failed > 0 ? 'cell-bad' : undefined}>{formatCount(op.users_failed)}</td>
-                <td>{money(op.value_ok, op.currency, locale)}</td>
-                <td className={op.value_failed > 0 ? 'cell-bad' : undefined}>
-                  {money(op.value_failed, op.currency, locale)}
-                </td>
+        <div className="table-scroll">
+          <table className="releases-table business-table">
+            <caption className="sr-only">{t('business.title')}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{t('business.column.operation')}</th>
+                <th scope="col">{t('business.column.customers')}</th>
+                <th scope="col">{t('business.column.failedFor')}</th>
+                <th scope="col">{t('business.column.value')}</th>
+                <th scope="col">{t('business.column.lost')}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {report.operations.map((op) => (
+                <tr key={op.name}>
+                  <th scope="row">{op.name}</th>
+                  <td>{formatCount(op.users)}</td>
+                  <td className={op.users_failed > 0 ? 'cell-bad' : undefined}>{formatCount(op.users_failed)}</td>
+                  <td>{money(op.value_ok, op.currency, locale)}</td>
+                  <td className={op.value_failed > 0 ? 'cell-bad' : undefined}>
+                    {money(op.value_failed, op.currency, locale)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </Panel>
   )
