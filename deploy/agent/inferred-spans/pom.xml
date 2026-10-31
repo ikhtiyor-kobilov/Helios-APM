@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Java inferred spans as an OpenTelemetry Java agent extension.
+
+  opentelemetry-inferred-spans is published as a library, not as an agent
+  extension: its own jar has none of its dependencies (async-profiler's loader,
+  the LMAX disruptor, JCTools, Agrona). This builds the one jar the agent needs,
+  with those inside and the OpenTelemetry API and SDK left out — the agent
+  brings its own, and a second copy would be a second, disconnected SDK.
+
+    mvn -q package
+    # -> target/helios-inferred-spans.jar
+
+  Then (docs/ulanish/java.md, "Metod darajasi"):
+
+    OTEL_JAVAAGENT_EXTENSIONS=/otel/helios-inferred-spans.jar
+    OTEL_INFERRED_SPANS_ENABLED=true
+    OTEL_INFERRED_SPANS_INCLUDED_CLASSES=com.example.*
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>io.helios</groupId>
+  <artifactId>helios-inferred-spans</artifactId>
+  <version>1.0.0</version>
+  <packaging>jar</packaging>
+
+  <properties>
+    <inferred-spans.version>1.61.0-alpha</inferred-spans.version>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>io.opentelemetry.contrib</groupId>
+      <artifactId>opentelemetry-inferred-spans</artifactId>
+      <version>${inferred-spans.version}</version>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <finalName>helios-inferred-spans</finalName>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-shade-plugin</artifactId>
+        <version>3.6.0</version>
+        <executions>
+          <execution>
+            <phase>package</phase>
+            <goals><goal>shade</goal></goals>
+            <configuration>
+              <createDependencyReducedPom>false</createDependencyReducedPom>
+              <artifactSet>
+                <excludes>
+                  <!-- The agent's own API, SDK and SPI. Semantic-convention
+                       constants (io.opentelemetry.semconv) stay in. -->
+                  <exclude>io.opentelemetry:*</exclude>
+                </excludes>
+              </artifactSet>
+              <transformers>
+                <!-- The autoconfiguration hook is a service file; merged, not
+                     overwritten, or the agent never finds the extension. -->
+                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
+              </transformers>
+              <filters>
+                <filter>
+                  <artifact>*:*</artifact>
+                  <excludes>
+                    <exclude>META-INF/*.SF</exclude>
+                    <exclude>META-INF/*.DSA</exclude>
+                    <exclude>META-INF/*.RSA</exclude>
+                    <exclude>module-info.class</exclude>
+                  </excludes>
+                </filter>
+              </filters>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

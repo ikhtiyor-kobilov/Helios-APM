@@ -86,6 +86,84 @@ Faqat `opentelemetry-instrumentation-annotations` bog'liqligi kerak:
 public Price calculate(@SpanAttribute("cart.items") int items) { ... }
 ```
 
+## 8. Metod darajasi (inferred spans)
+
+Agent kutubxona chegaralarini o'lchaydi: kirgan HTTP so'rov, JDBC, HttpClient.
+Ular orasidagi o'z kodingiz (`OrderService.load`, stream ichidagi lambda)
+trace'da bo'sh joy bo'lib qoladi — Call graph tab'da "izohlanmagan vaqt".
+Inferred spans shu bo'shliqni to'ldiradi: sampled span ochiq turgan paytda
+async-profiler thread stack'ini har 50 ms'da oladi, extension sample'lardan
+`Class#method` nomli oddiy span yasaydi (`is_inferred=true`). HELIOS ularni
+Call graph'da `≈` bilan, transaction sahifasidagi "Sekin metodlar"da ko'rsatadi.
+
+Extension tayyor jar bo'lib chiqmaydi: Maven Central'dagi
+`opentelemetry-inferred-spans` — kutubxona, bog'liqliklarisiz.
+[`deploy/agent/inferred-spans/pom.xml`](../../deploy/agent/inferred-spans/pom.xml)
+ularni (async-profiler, disruptor, jctools, agrona) bitta jar'ga yig'adi,
+OpenTelemetry API/SDK'ni esa tashlab qoldiradi — ular agentda bor:
+
+```bash
+cd deploy/agent/inferred-spans
+docker run --rm -v "$PWD":/build -w /build maven:3.9-eclipse-temurin-21 mvn -q -B package
+# -> target/helios-inferred-spans.jar (~2 MB)
+```
+
+Jar'ni agent yoniga qo'ying va yoqing:
+
+```bash
+export OTEL_JAVAAGENT_EXTENSIONS=/otel/helios-inferred-spans.jar
+export OTEL_INFERRED_SPANS_ENABLED=true
+# Faqat ilovangiz paketi — aks holda Spring va Hikari ichki metodlari ham span bo'ladi:
+export OTEL_INFERRED_SPANS_INCLUDED_CLASSES="com.example.*"
+```
+
+Dockerfile'da:
+
+```dockerfile
+COPY opentelemetry-javaagent.jar helios-inferred-spans.jar /otel/
+ENV JAVA_TOOL_OPTIONS="-javaagent:/otel/opentelemetry-javaagent.jar" \
+    OTEL_JAVAAGENT_EXTENSIONS=/otel/helios-inferred-spans.jar \
+    OTEL_INFERRED_SPANS_ENABLED=true \
+    OTEL_INFERRED_SPANS_INCLUDED_CLASSES="com.example.*"
+```
+
+Ishlayotganini HELIOS'siz tekshirish — span'larni konsolga chiqaring va bir
+nechta sekin so'rov yuboring:
+
+```bash
+OTEL_TRACES_EXPORTER=logging java -jar app.jar 2>&1 | grep is_inferred
+# ... 'OrderService#load' : <trace_id> <span_id> INTERNAL [tracer: inferred-spans:...] ... is_inferred=true
+```
+
+HELIOS'da: trace → **Call graph** tab, `≈` belgili tugunlar.
+
+| O'zgaruvchi | Standart | Nima qiladi |
+| --- | --- | --- |
+| `OTEL_INFERRED_SPANS_SAMPLING_INTERVAL` | `50ms` | Sample oralig'i. Undan qisqa metod ko'pincha ko'rinmaydi; kamaytirsangiz overhead oshadi |
+| `OTEL_INFERRED_SPANS_MIN_DURATION` | `0ms` | Bundan qisqa inferred span tashlab yuboriladi |
+| `OTEL_INFERRED_SPANS_INCLUDED_CLASSES` | `*` | Qaysi klasslar span bo'ladi (vergul bilan, `*` wildcard) |
+| `OTEL_INFERRED_SPANS_EXCLUDED_CLASSES` | `java.*`, `jdk.*`, `org.apache.tomcat.*`, ... | Qaysilari hech qachon |
+| `OTEL_INFERRED_SPANS_LIB_DIRECTORY` | `java.io.tmpdir` | async-profiler'ning native `.so` fayli shu yerga ochiladi |
+
+Inferred spans tuzoqlari:
+
+- Vaqt — o'lchov emas, taxmin: aniqligi ± sampling interval. 50 ms'dan
+  qisqa metod ko'pincha umuman chiqmaydi. `practice/08-java-spring` dagi
+  `/books/report` (31 ta tez so'rov) 50 ms'da 30 so'rovdan 1 tasida, 10 ms'da
+  300 tadan 177 tasida inferred span berdi.
+- Span'lar profil sessiyasi tugagach keladi (~5 s kechikish) — trace bir
+  necha soniya o'tib to'ladi. HELIOS sampler'i kech kelgan span'ni trace'ning
+  qaroriga ergashtiradi.
+- Faqat sampled trace'lar profil qilinadi; virtual thread'lar profil
+  qilinmaydi.
+- async-profiler Linux va macOS'da ishlaydi (Alpine/musl ham — tekshirilgan);
+  Windows'da yo'q.
+- `/tmp` `noexec` bilan mount qilingan bo'lsa native kutubxona yuklanmaydi —
+  `OTEL_INFERRED_SPANS_LIB_DIRECTORY` ni yozish va bajarish mumkin bo'lgan
+  katalogga qarating.
+- Inferred span'lar operations ro'yxatiga va alert tanlagichlariga tushmaydi
+  (ClickHouse rollup'i ularni o'tkazib yuboradi) — ular faqat trace ichida.
+
 ## Tuzoqlar
 
 - `JAVA_TOOL_OPTIONS` allaqachon band bo'lsa, ustidan yozmang — qo'shing.
