@@ -427,3 +427,26 @@
   height: 26px;
   overflow: hidden;
 }
+
+/* Waterfall or call tree: two readings of the same spans. */
+.trace-tabs {
+  display: flex;
+  gap: var(--sp-2);
+  margin: var(--sp-4) 0 var(--sp-3);
+}
+
+.trace-tab {
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--fg-muted);
+  cursor: pointer;
+  font-size: 13px;
+  padding: 6px 12px;
+}
+
+.trace-tab-active {
+  background: var(--bg-raised);
+  border-color: var(--line);
+  color: var(--fg);
+}

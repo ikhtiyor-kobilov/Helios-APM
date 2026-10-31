@@ -134,6 +134,54 @@ export function getTrace(id: string, signal?: AbortSignal): Promise<Trace> {
   return apiGet<Trace>(`/traces/${encodeURIComponent(id)}`, signal ? { signal } : {})
 }
 
+/** One row of a trace's call tree: a span, or several identical sibling
+ *  calls folded into one (`count`). See GET /traces/{id}/callgraph. */
+export interface CallGraphNode {
+  span_id?: string
+  name: string
+  service: string
+  kind: string
+  /** Made by a profiler: its time is a sample, not a measurement. */
+  inferred?: boolean
+  detached?: boolean
+  error?: boolean
+  start_ns: number
+  total_ns: number
+  self_ns: number
+  /** Self time over the trace's duration. */
+  share: number
+  count: number
+  code?: string
+  hot_path?: boolean
+  /** Set on a fold: the row stands for that many smaller nodes. */
+  other?: number
+  children?: CallGraphNode[]
+}
+
+export interface CallGraph {
+  duration_ns: number
+  spans: number
+  nodes: number
+  folded: number
+  inferred: boolean
+  roots: CallGraphNode[]
+  heaviest: {
+    span_id: string
+    name: string
+    service: string
+    kind: string
+    inferred?: boolean
+    count: number
+    self_ns: number
+    share: number
+  }[]
+  unexplained: { service: string; span_id: string; self_ns: number; share: number }[]
+}
+
+export function getCallGraph(id: string, signal?: AbortSignal): Promise<CallGraph> {
+  return apiGet<CallGraph>(`/traces/${encodeURIComponent(id)}/callgraph`, signal ? { signal } : {})
+}
+
 export interface REDQuery extends WindowParams {
   /** Omitted is every service the caller may see, summed — which is the line
    *  the service map draws under itself. "Is the whole system busier than it
