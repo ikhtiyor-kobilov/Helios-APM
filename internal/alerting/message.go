@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/helios-io/helios/internal/i18n"
+	"github.com/helios-io/helios/internal/model"
 	"github.com/helios-io/helios/internal/notify"
 )
 
@@ -20,15 +22,53 @@ import (
 // who is on call, and the buttons. An alert that says only "checkout p99 high"
 // sends somebody to a laptop to find out what this message already knows.
 
+// RenderOptions is what a message needs besides its alerts.
+type RenderOptions struct {
+	// ConsoleURL is the base the buttons link to. When it is empty the
+	// buttons that need a link are dropped rather than rendered as a dead
+	// one: a button that goes nowhere is worse than no button.
+	ConsoleURL string
+	OnCall     []string
+	// Language is what the message is written in; empty is English. The
+	// names in it — services, operations, the rule's own name — are never
+	// translated.
+	Language i18n.Locale
+}
+
+// say writes in one language. English keeps the engine's own sentences
+// (Summary, Cause) word for word, which is what webhooks and tests read; the
+// other two say the phrase beside them.
+type say struct{ lang i18n.Locale }
+
+func (s say) t(key string, pairs ...any) string { return i18n.Text(s.lang, key, pairs...) }
+
+func (s say) sentence(phrase *model.Phrase, english string) string {
+	if s.lang == i18n.EN {
+		return english
+	}
+	return i18n.Say(s.lang, phrase, english)
+}
+
+// duration is "30m", "1h5m" in English as it always was, and words in the
+// other two: "1 soat 5 daqiqa".
+func (s say) duration(d time.Duration) string {
+	if s.lang == i18n.EN {
+		return shortDuration(d)
+	}
+	return i18n.Span(s.lang, d.Round(time.Second))
+}
+
 // Render turns a group into the message that will be delivered.
-//
-// consoleURL is the base the buttons link to. When it is empty the buttons that
-// need a link are dropped rather than rendered as a dead one: a button that
-// goes nowhere is worse than no button.
-func Render(group Group, notification Notification, consoleURL string, onCall []string, cause string) notify.Message {
+func Render(group Group, notification Notification, opts RenderOptions) notify.Message {
+	s := say{lang: opts.Language}
+	if _, ok := i18n.Parse(string(s.lang)); !ok {
+		s.lang = i18n.EN
+	}
+	consoleURL := opts.ConsoleURL
+
 	message := notify.Message{
 		Severity: string(group.Severity()),
-		Title:    prefix(notification, group.Severity()) + " · " + subject(group),
+		Title:    s.prefix(notification, group.Severity()) + " · " + subject(group),
 		DedupKey: group.Key,
 		Resolved: notification == NotifyResolved,
 	}
@@ -36,55 +76,47 @@ func Render(group Group, notification Notification, consoleURL string, onCall []
 	var b strings.Builder
 	if len(group.Alerts) == 1 {
 		alert := group.Alerts[0]
-		message.Headline = headline(alert.Rule, notification)
-		writeDetails(&b, alert, notification)
+		message.Headline = s.headline(alert.Rule, notification)
+		s.writeDetails(&b, alert, notification)
 	} else {
-		message.Headline = plural(len(group.Alerts), "alert")
+		key := "notify.alerts"
 		if notification == NotifyResolved {
-			message.Headline += " back to normal"
+			key = "notify.alerts.resolved"
 		}
+		message.Headline = s.t(key, "count", len(group.Alerts))
 		for _, alert := range group.Alerts {
 			b.WriteString("• ")
 			b.WriteString(where(alert.State, true))
 			b.WriteString(": ")
-			b.WriteString(alert.State.Summary)
+			b.WriteString(s.sentence(alert.State.SummaryPhrase, alert.State.Summary))
 			b.WriteString("\n")
 		}
 		if notification == NotifyResolved {
 			if lasted := longestFiring(group); lasted > 0 {
-				b.WriteString("⏱ Lasted up to ")
-				b.WriteString(shortDuration(lasted))
-				b.WriteString("\n")
+				b.WriteString("⏱ " + s.t("notify.lastedUpTo", "duration", s.duration(lasted)) + "\n")
 			}
 		}
 	}
 
-	if cause != "" && notification != NotifyResolved {
+	if cause, phrase := causeOf(group); cause != "" && notification != NotifyResolved {
 		// The RCA summary as it stood when the alert fired. It is the
 		// difference between a page that starts an investigation and one that
 		// finishes it.
-		b.WriteString("\n🔎 Likely cause: ")
-		b.WriteString(cause)
-		b.WriteString("\n")
+		b.WriteString("\n🔎 " + s.t("notify.cause", "cause", s.sentence(phrase, cause)) + "\n")
 	}
 	if len(group.Alerts) == 1 {
 		if runbook := runbookOf(group.Alerts[0]); runbook != "" {
-			b.WriteString("📘 Runbook: ")
-			b.WriteString(runbook)
-			b.WriteString("\n")
+			b.WriteString("📘 " + s.t("notify.runbook", "url", runbook) + "\n")
 		}
 	}
-	if len(onCall) > 0 {
-		b.WriteString("👤 On call: ")
-		b.WriteString(strings.Join(onCall, ", "))
-		b.WriteString("\n")
+	if len(opts.OnCall) > 0 {
+		b.WriteString("👤 " + s.t("notify.onCall", "people", strings.Join(opts.OnCall, ", ")) + "\n")
 	}
 	if notification == NotifyEscalation {
-		b.WriteString("\n❗ Nobody has acknowledged this yet.\n")
+		b.WriteString("\n❗ " + s.t("notify.unacknowledged") + "\n")
 	}
 	if name := ruleName(group); name != "" {
-		b.WriteString("\nRule: ")
-		b.WriteString(name)
+		b.WriteString("\n" + s.t("notify.rule", "name", name))
 	}
 	message.Body = strings.TrimSpace(b.String())
 
@@ -98,8 +130,8 @@ func Render(group Group, notification Notification, consoleURL string, onCall []
 		message.URL = alertURL(consoleURL, alert.State.Fingerprint)
 		if notification != NotifyResolved {
 			message.Buttons = append(message.Buttons,
-				notify.Button{Label: "Acknowledge", Action: notify.ActionAck, Data: alert.State.Fingerprint},
-				notify.Button{Label: "Silence 1h", Action: notify.ActionSilence, Data: alert.State.Fingerprint},
+				notify.Button{Label: s.t("notify.button.acknowledge"), Action: notify.ActionAck, Data: alert.State.Fingerprint},
+				notify.Button{Label: s.t("notify.button.silence"), Action: notify.ActionSilence, Data: alert.State.Fingerprint},
 			)
 		}
 	} else {
@@ -108,7 +140,7 @@ func Render(group Group, notification Notification, consoleURL string, onCall []
 
 	if message.URL != "" && consoleURL != "" {
 		message.Buttons = append(message.Buttons,
-			notify.Button{Label: "Open", Action: notify.ActionOpen, Data: message.URL})
+			notify.Button{Label: s.t("notify.button.open"), Action: notify.ActionOpen, Data: message.URL})
 	}
 	return message
 }
@@ -117,31 +149,32 @@ func Render(group Group, notification Notification, consoleURL string, onCall []
 // limit it is held to, how long, and where. The value and the limit are on
 // separate lines because "12.40%" means nothing until the reader sees "5%"
 // directly under it.
-func writeDetails(b *strings.Builder, alert Alert, notification Notification) {
+func (s say) writeDetails(b *strings.Builder, alert Alert, notification Notification) {
 	rule, state := alert.Rule, alert.State
 	switch rule.Kind {
 	case KindThreshold:
-		fmt.Fprintf(b, "📊 %s: %s\n", metricLabel(rule.Definition.Metric),
-			FormatMetric(rule.Definition.Metric, state.Value))
-		fmt.Fprintf(b, "🎯 Limit: must stay %s %s\n", allowedSide(rule.Definition.Comparator),
-			FormatMetric(rule.Definition.Metric, rule.Definition.Threshold))
+		metric := rule.Definition.Metric
+		fmt.Fprintf(b, "📊 %s\n", s.t("notify.value",
+			"metric", metricTerm(metric), "value", FormatMetric(metric, state.Value)))
+		fmt.Fprintf(b, "🎯 %s\n", s.t("notify.limit."+allowedSide(rule.Definition.Comparator),
+			"threshold", FormatMetric(metric, rule.Definition.Threshold)))
 	case KindHeartbeat:
 		stale := time.Duration(rule.Definition.StaleAfterSeconds) * time.Second
 		if stale <= 0 {
 			stale = 5 * time.Minute
 		}
 		if notification == NotifyResolved {
-			b.WriteString("📊 Data is arriving again\n")
+			b.WriteString("📊 " + s.t("notify.heartbeat.back") + "\n")
 		} else {
-			fmt.Fprintf(b, "📊 Last data: %s ago\n",
-				shortDuration(time.Duration(state.Value*float64(time.Second))))
+			fmt.Fprintf(b, "📊 %s\n", s.t("notify.heartbeat.last",
+				"ago", s.duration(time.Duration(state.Value*float64(time.Second)))))
 		}
-		fmt.Fprintf(b, "🎯 Limit: at most %s without data\n", shortDuration(stale))
+		fmt.Fprintf(b, "🎯 %s\n", s.t("notify.heartbeat.limit", "stale", s.duration(stale)))
 	default:
 		// A baseline deviation or a burn rate: the evaluator's sentence
 		// already pairs the value with what it was expected to be.
 		if state.Summary != "" {
-			fmt.Fprintf(b, "📊 %s\n", state.Summary)
+			fmt.Fprintf(b, "📊 %s\n", s.sentence(state.SummaryPhrase, state.Summary))
 		}
 	}
 
@@ -149,15 +182,17 @@ func writeDetails(b *strings.Builder, alert Alert, notification Notification) {
 	case notification == NotifyResolved:
 		if state.FiringSince != nil {
 			if lasted := state.Since.Sub(*state.FiringSince); lasted > 0 {
-				fmt.Fprintf(b, "⏱ Lasted %s\n", shortDuration(lasted))
+				fmt.Fprintf(b, "⏱ %s\n", s.t("notify.lasted", "duration", s.duration(lasted)))
 			}
 		}
 	case state.FiringSince != nil:
-		since := state.FiringSince.UTC().Format("15:04 UTC")
+		// Already a string: a time.Time would be formatted again as a phrase
+		// value, and the reader's clock is not known here anyway.
+		since := i18n.Clock(*state.FiringSince)
 		if ongoing := state.LastEvaluatedAt.Sub(*state.FiringSince); !state.LastEvaluatedAt.IsZero() && ongoing >= time.Minute {
-			fmt.Fprintf(b, "⏱ Ongoing for %s · since %s\n", shortDuration(ongoing), since)
+			fmt.Fprintf(b, "⏱ %s\n", s.t("notify.ongoing", "duration", s.duration(ongoing), "since", since))
 		} else {
-			fmt.Fprintf(b, "⏱ Started %s\n", since)
+			fmt.Fprintf(b, "⏱ %s\n", s.t("notify.started", "since", since))
 		}
 	}
 
@@ -168,68 +203,60 @@ func writeDetails(b *strings.Builder, alert Alert, notification Notification) {
 
 // headline says what is wrong without a number or a metric name in it, so the
 // person who reads only one line still knows whether to get up.
-func headline(rule Rule, notification Notification) string {
+func (s say) headline(rule Rule, notification Notification) string {
+	if key := headlineKey(rule, notification); key != "" {
+		return s.t("notify.headline." + key)
+	}
+	return rule.Name
+}
+
+func headlineKey(rule Rule, notification Notification) string {
 	if notification == NotifyResolved {
-		return "Back to normal"
+		return "resolved"
 	}
 	below := rule.Definition.Comparator == Below
+	pick := func(low, high string) string {
+		if below {
+			return low
+		}
+		return high
+	}
 	switch rule.Kind {
 	case KindHeartbeat:
-		return "Service stopped sending data"
+		return "heartbeat"
 	case KindSLOBurn:
-		return "Error budget is burning fast"
+		return "sloBurn"
 	case KindSynthetic:
-		return "Synthetic check is failing"
+		return "synthetic"
 	case KindLogMatch:
-		if below {
-			return "An expected log line stopped"
-		}
-		return "A log line keeps appearing"
+		return pick("logStopped", "logRepeats")
 	case KindHealth:
 		// The level is the news: a health rule's two series share a name, and
 		// "critical" is what tells the reader the warning just got worse.
 		if rule.Severity == SeverityCritical {
-			return "Health rule is critical"
+			return "healthCritical"
 		}
-		return "Health rule warning"
+		return "healthWarning"
 	case KindThreshold:
 		switch rule.Definition.Metric {
 		case MetricErrorRate:
-			if below {
-				return "Error rate is unusually low"
-			}
-			return "Errors are up"
+			return pick("errorsLow", "errorsUp")
 		case MetricLatencyP99, MetricLatencyP50:
-			if below {
-				return "Responses are unusually fast"
-			}
-			return "Requests are slow"
+			return pick("fast", "slow")
 		case MetricRate:
-			if below {
-				return "Traffic dropped"
-			}
-			return "Traffic is above the limit"
+			return pick("trafficDropped", "trafficHigh")
 		}
 	case KindBaselineDeviation:
 		switch rule.Definition.Metric {
 		case MetricErrorRate:
-			if below {
-				return "Fewer errors than usual"
-			}
-			return "More errors than usual"
+			return pick("fewerErrors", "moreErrors")
 		case MetricLatencyP99, MetricLatencyP50:
-			if below {
-				return "Faster than usual"
-			}
-			return "Slower than usual"
+			return pick("faster", "slower")
 		case MetricRate:
-			if below {
-				return "Less traffic than usual"
-			}
-			return "More traffic than usual"
+			return pick("lessTraffic", "moreTraffic")
 		}
 	}
-	return rule.Name
+	return ""
 }
 
 // metricLabel is the name a person uses for a metric, not the column name.
@@ -323,19 +350,19 @@ func ruleName(group Group) string {
 
 // prefix is the first thing read on a phone's lock screen, so it says how bad
 // before it says anything else.
-func prefix(notification Notification, severity Severity) string {
+func (s say) prefix(notification Notification, severity Severity) string {
 	if notification == NotifyResolved {
-		return "✅ RESOLVED"
+		return "✅ " + s.t("notify.prefix.resolved")
 	}
-	label := "⚠️ WARNING"
+	label := "⚠️ " + s.t("notify.prefix.warning")
 	switch severity {
 	case SeverityCritical:
-		label = "🔴 CRITICAL"
+		label = "🔴 " + s.t("notify.prefix.critical")
 	case SeverityInfo:
-		label = "ℹ️ INFO"
+		label = "ℹ️ " + s.t("notify.prefix.info")
 	}
 	if notification == NotifyEscalation {
-		return label + " · STILL FIRING"
+		return label + " · " + s.t("notify.prefix.stillFiring")
 	}
 	return label
 }

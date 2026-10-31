@@ -4,6 +4,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/helios-io/helios/internal/model"
 )
 
 // Grouping. A deploy that breaks six services is one incident to a human and
@@ -23,8 +25,11 @@ type Alert struct {
 	// in by the runner. It is on the alert rather than looked up at render
 	// time so the message and the API answer from the same fact.
 	Runbook string
-	// Cause is the RCA narrative as it stood when the alert fired.
-	Cause string
+	// Cause is the RCA narrative as it stood when the alert fired, and
+	// CausePhrase the same in catalogue form, for a message in another
+	// language.
+	Cause       string
+	CausePhrase *model.Phrase
 }
 
 // Group is a set of alerts delivered together.

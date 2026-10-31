@@ -100,6 +100,9 @@ export interface InstanceSettings {
   otlp_http_endpoint: string
   otlp_grpc_endpoint: string
   default_environment: string
+  /** What Telegram, Slack and email messages are written in: en, uz or ru.
+   *  Absent from an API older than the setting. */
+  notification_language?: string
   retention: RetentionPolicy
   /** Span attributes treated as business data: columns on every request list. */
   data_collectors?: string[] | null

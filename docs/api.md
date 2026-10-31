@@ -221,7 +221,8 @@ whose `scope_mode` is `teams` sees the union of its teams' services.
 ### `GET|PUT /api/v1/admin/settings`
 
 `settings:read` and `settings:write`. The instance name, the OTLP endpoints
-quick setup hands out, the default environment, and retention:
+quick setup hands out, the default environment, the language channel
+messages are written in, and retention:
 
 ```json
 {
@@ -229,9 +230,17 @@ quick setup hands out, the default environment, and retention:
   "otlp_http_endpoint": "https://helios.example.com:4318",
   "otlp_grpc_endpoint": "helios.example.com:4317",
   "default_environment": "production",
+  "notification_language": "en",
   "retention": { "raw_days": 7, "rollup_days": 30 }
 }
 ```
+
+`notification_language` (`en`, `uz`, `ru`; anything else is a 400) is what
+alerts and channel tests say on Telegram, Slack and email: headline, labels,
+the alert's summary and its likely cause. Names — services, operations, rules —
+are never translated. Webhooks and on-call services get the same text. The
+words come from the console's catalogues, copied into the binary by
+`make server-catalog`.
 
 `PUT` replaces the document. A changed retention is pushed into the ClickHouse
 table TTLs before the response returns, and the response names the tables it

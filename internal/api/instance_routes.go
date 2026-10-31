@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/helios-io/helios/internal/auth"
+	"github.com/helios-io/helios/internal/i18n"
 	"github.com/helios-io/helios/internal/model"
 )
 
@@ -86,6 +87,13 @@ func (s *Server) handlePutSettings(w http.ResponseWriter, r *http.Request) error
 	}
 	if req.DefaultEnvironment == "" {
 		req.DefaultEnvironment = current.DefaultEnvironment
+	}
+	// Empty is a console older than the setting: keep what is stored.
+	if req.NotificationLanguage == "" {
+		req.NotificationLanguage = current.NotificationLanguage
+	}
+	if _, ok := i18n.Parse(req.NotificationLanguage); !ok {
+		return badRequest("notification_language must be one of en, uz, ru")
 	}
 	for label, days := range map[string]int{
 		"retention.raw_days":    req.Retention.RawDays,

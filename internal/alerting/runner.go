@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/helios-io/helios/internal/i18n"
 	"github.com/helios-io/helios/internal/incident"
 	"github.com/helios-io/helios/internal/intelligence/baseline"
 	"github.com/helios-io/helios/internal/model"
@@ -176,6 +177,9 @@ type RunnerOptions struct {
 	// somebody restarted the process. Nil, or an empty answer, drops the
 	// button rather than rendering a dead link.
 	ConsoleURL func(context.Context) string
+	// Language resolves the language messages are written in (an instance
+	// setting, editable at runtime like ConsoleURL). Nil is English.
+	Language func(context.Context) string
 	// Interval is how often rules are evaluated. Thirty seconds is a
 	// compromise: fast enough that a `for` of two minutes means what it says,
 	// slow enough that the span store is queried twice a minute rather than
@@ -374,7 +378,7 @@ func (r *Runner) Tick(ctx context.Context) error {
 			// Taken at the moment it fires, and frozen: the telemetry this was
 			// computed from ages out, and a postmortem read next month still
 			// needs the evidence.
-			snapshot, alert.Cause = r.analyze(ctx, rule, sample, now)
+			snapshot, alert.Cause, alert.CausePhrase = r.analyze(ctx, rule, sample, now)
 		}
 		if err := r.opts.Store.SaveAlertState(ctx, decision.State, snapshot); err != nil {
 			r.logger.Error("alert state could not be stored", "rule", rule.Name, "error", err)
@@ -726,9 +730,9 @@ func (r *Runner) fitBaseline(ctx context.Context, rule Rule, now time.Time) *Ban
 	return &Band{Expected: forecast[0], StdDev: fitted.ResidualStdDev}
 }
 
-func (r *Runner) analyze(ctx context.Context, rule Rule, sample Sample, now time.Time) ([]byte, string) {
+func (r *Runner) analyze(ctx context.Context, rule Rule, sample Sample, now time.Time) ([]byte, string, *model.Phrase) {
 	if r.opts.RCA == nil || sample.Service == "" {
-		return nil, ""
+		return nil, "", nil
 	}
 
 	result, err := r.opts.RCA.Analyze(ctx, model.RCARequest{
@@ -742,21 +746,21 @@ func (r *Runner) analyze(ctx context.Context, rule Rule, sample Sample, now time
 	})
 	if err != nil {
 		r.logger.Warn("root cause analysis failed for an alert", "rule", rule.Name, "error", err)
-		return nil, ""
+		return nil, "", nil
 	}
 
 	// With no change point the narrative says there is nothing to explain.
 	// That is worth keeping in the snapshot, but not worth a line in a page:
 	// "no cause to find" under every alert teaches people to skip the line.
-	narrative := result.Narrative
+	narrative, phrase := result.Narrative, result.NarrativePhrase
 	if result.ChangePoint == nil {
-		narrative = ""
+		narrative, phrase = "", nil
 	}
 	snapshot, err := json.Marshal(result)
 	if err != nil {
-		return nil, narrative
+		return nil, narrative, phrase
 	}
-	return snapshot, narrative
+	return snapshot, narrative, phrase
 }
 
 // rcaMetric maps a rule's metric onto the analyzer's vocabulary. A heartbeat
@@ -825,7 +829,9 @@ func (r *Runner) deliver(ctx context.Context, alerts []Alert, notification Notif
 				"group", group.Title(), "notification", notification)
 			continue
 		}
-		message := Render(group, notification, r.consoleURL(ctx), onCall, causeOf(group))
+		message := Render(group, notification, RenderOptions{
+			ConsoleURL: r.consoleURL(ctx), OnCall: onCall, Language: r.language(ctx),
+		})
 		if err := r.opts.Dispatch.Dispatch(ctx, targets, message, string(notification), group.Key); err != nil {
 			r.logger.Warn("alert notification failed", "group", group.Title(), "error", err)
 		}
@@ -874,13 +880,25 @@ func (r *Runner) consoleURL(ctx context.Context) string {
 	return r.opts.ConsoleURL(ctx)
 }
 
-func causeOf(group Group) string {
+// language is the instance's notification language; anything it does not
+// know is English.
+func (r *Runner) language(ctx context.Context) i18n.Locale {
+	if r.opts.Language == nil {
+		return i18n.EN
+	}
+	if l, ok := i18n.Parse(r.opts.Language(ctx)); ok {
+		return l
+	}
+	return i18n.EN
+}
+
+func causeOf(group Group) (string, *model.Phrase) {
 	for _, alert := range group.Alerts {
 		if alert.Cause != "" {
-			return alert.Cause
+			return alert.Cause, alert.CausePhrase
 		}
 	}
-	return ""
+	return "", nil
 }
 
 // claim reports whether this process may evaluate this tick.

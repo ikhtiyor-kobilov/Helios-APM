@@ -73,6 +73,7 @@ func TestSettings_RefusesValuesThatWouldProduceAnUnusableSnippet(t *testing.T) {
 		{"grpc endpoint with a scheme", `{"instance_name":"X","otlp_grpc_endpoint":"https://otlp.acme.example:4317","retention":{"raw_days":7,"rollup_days":30}}`},
 		{"retention of zero days", `{"instance_name":"X","retention":{"raw_days":0,"rollup_days":30}}`},
 		{"retention of a decade and a half", `{"instance_name":"X","retention":{"raw_days":7,"rollup_days":5000}}`},
+		{"a language there is no catalogue for", `{"instance_name":"X","notification_language":"de","retention":{"raw_days":7,"rollup_days":30}}`},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			rec := request(t, h.handler, http.MethodPut, "/api/v1/admin/settings", c.body, withSession(token, csrf))
