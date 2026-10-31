@@ -2553,6 +2553,11 @@ export const en: Catalog = {
   'say.reason.spread': 'It reached {blast}.',
   'say.reason.nothing': 'Nothing measurable changed in this window: no anomaly was confirmed and no single error dominates.',
 
+  'say.anomaly': '{subject} {metric} is {current} ({ratio_x} its baseline), {deviation} {unit} from a baseline of {baseline}',
+  'say.anomaly.noBaseline': '{subject} {metric} is {current}, {deviation} {unit} from a baseline of 0',
+  'say.unit.sigma': 'σ',
+  'say.unit.ratio': 'times',
+
   'say.autopsy.noRootCause': 'No root cause was established: the window held no confirmed failure to attribute.',
   'say.autopsy.noFirstBad': 'No first bad event was identified.',
   'say.autopsy.firstBad': '{at} — {reason}',

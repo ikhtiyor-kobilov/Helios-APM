@@ -64,6 +64,8 @@ func dynamicKeys() []string {
 		keys = append(keys, "alert.metric."+m)
 	}
 	keys = append(keys, "alert.side.above", "alert.side.below")
+	// causal's summarizeAnomalyPhrase: an anomaly's Unit as "@say.unit.<unit>".
+	keys = append(keys, "say.unit.sigma", "say.unit.ratio")
 	return keys
 }
 

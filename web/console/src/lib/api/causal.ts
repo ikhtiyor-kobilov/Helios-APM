@@ -49,6 +49,8 @@ export interface SignalEvent {
   deviation?: number
   detector?: string
   message?: string
+  /** `message` as a phrase where the engine wrote it (an anomaly). */
+  message_phrase?: Phrase
   /** Set on the one event the engine judged to be where it started. */
   first_bad?: boolean
   /** Already happening before the incident started, at the same rate: shown,
@@ -95,6 +97,7 @@ export interface Anomaly {
    *  detector on one series never promotes itself past medium. */
   confirmations?: string[] | null
   summary: string
+  summary_phrase?: Phrase
 }
 
 export interface Prediction {

@@ -2557,6 +2557,11 @@ export const ru: Catalog = {
   'say.reason.spread': 'Затронуто: {blast}.',
   'say.reason.nothing': 'В этом окне ничего измеримого не изменилось: аномалий не подтверждено, преобладающей ошибки нет.',
 
+  'say.anomaly': '{subject} {metric}: {current} — {ratio_x} от обычных {baseline}, отклонение {deviation} {unit}',
+  'say.anomaly.noBaseline': '{subject} {metric}: {current} — обычно ноль, отклонение {deviation} {unit}',
+  'say.unit.sigma': 'σ',
+  'say.unit.ratio': 'раз',
+
   'say.autopsy.noRootCause': 'Первопричина не установлена: в этом окне нет подтверждённого сбоя, которому её можно приписать.',
   'say.autopsy.noFirstBad': 'Первое сбойное событие не найдено.',
   'say.autopsy.firstBad': '{at} — {reason}',

@@ -446,7 +446,24 @@ func episode(series model.Series, opts DetectOptions, run []int, byIndex map[int
 		anomaly.Severity = model.SeverityMedium
 	}
 	anomaly.Summary = summarizeAnomaly(anomaly)
+	anomaly.SummaryPhrase = summarizeAnomalyPhrase(anomaly)
 	return anomaly
+}
+
+// summarizeAnomalyPhrase is summarizeAnomaly in catalogue form. The values
+// stay formatted as the English has them: the unit is the metric's, which
+// this package does not know.
+func summarizeAnomalyPhrase(a model.Anomaly) *model.Phrase {
+	if a.Baseline == 0 {
+		return model.Say("say.anomaly.noBaseline",
+			"subject", a.Subject, "metric", a.Metric, "current", formatValue(a.Current),
+			"deviation", math.Abs(a.Deviation), "unit", "@say.unit."+a.Unit)
+	}
+	return model.Say("say.anomaly",
+		"subject", a.Subject, "metric", a.Metric, "current", formatValue(a.Current),
+		"ratio_x", a.Current/a.Baseline,
+		"deviation", math.Abs(a.Deviation), "unit", "@say.unit."+a.Unit,
+		"baseline", formatValue(a.Baseline))
 }
 
 func summarizeAnomaly(a model.Anomaly) string {

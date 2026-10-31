@@ -161,6 +161,9 @@ type SignalEvent struct {
 	// Message is the human-readable line: a log body, a status message, a
 	// deploy title. Already redacted by the time it is in here.
 	Message string `json:"message,omitempty"`
+	// MessagePhrase is Message in catalogue form where the engine wrote it
+	// (an anomaly's summary); a log body or a deploy title has none.
+	MessagePhrase *Phrase `json:"message_phrase,omitempty"`
 
 	// FirstBad marks the one event a first-bad-event search selected. At most
 	// one event in an investigation carries it.
@@ -299,20 +302,23 @@ type Anomaly struct {
 	Confirmations []string `json:"confirmations,omitempty"`
 	// Summary is the sentence the timeline shows.
 	Summary string `json:"summary"`
+	// SummaryPhrase is Summary in catalogue form (see Phrase).
+	SummaryPhrase *Phrase `json:"summary_phrase,omitempty"`
 }
 
 // Event projects an anomaly into the common vocabulary.
 func (a Anomaly) Event() SignalEvent {
 	return SignalEvent{
-		Timestamp: a.Timestamp,
-		Type:      a.Kind,
-		Severity:  a.Severity,
-		Service:   a.Service,
-		Value:     a.Current,
-		Baseline:  a.Baseline,
-		Deviation: a.Deviation,
-		Detector:  a.Detector,
-		Message:   a.Summary,
+		Timestamp:     a.Timestamp,
+		Type:          a.Kind,
+		Severity:      a.Severity,
+		Service:       a.Service,
+		Value:         a.Current,
+		Baseline:      a.Baseline,
+		Deviation:     a.Deviation,
+		Detector:      a.Detector,
+		Message:       a.Summary,
+		MessagePhrase: a.SummaryPhrase,
 	}.DeriveID()
 }
 

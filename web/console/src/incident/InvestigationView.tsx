@@ -702,6 +702,7 @@ function TimelineSection({
 
 function EventLine({ event }: { event: SignalEvent }) {
   const t = useT()
+  const say = useSay()
   return (
     <span className={`signal${event.first_bad ? ' signal-first-bad' : ''}${event.chronic ? ' signal-chronic' : ''}`}>
       <span className="signal-time" title={formatClock(event.timestamp)}>
@@ -710,7 +711,7 @@ function EventLine({ event }: { event: SignalEvent }) {
       <span className={`signal-type type-${event.type}`}>{event.type.replace(/_/g, ' ')}</span>
       {event.service && <span className="signal-service">{event.service}</span>}
       <span className="signal-message">
-        {event.message || event.endpoint || event.dependency || event.detector || ''}
+        {say(event.message_phrase, event.message) || event.endpoint || event.dependency || event.detector || ''}
       </span>
       {event.severity && <span className={`sev-dot sev-${event.severity}`} title={event.severity} />}
       {event.trace_id && (

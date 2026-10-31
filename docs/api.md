@@ -1835,6 +1835,9 @@ signal — latency, errors, saturation, throughput — agreeing about the same
 subject is what promotes it to high or critical, and the confirmations are
 listed in the response. Two latency detectors cannot vouch for each other.
 
+Each anomaly's `summary` comes with `summary_phrase` for the console, and the
+same phrase rides on its timeline event as `message_phrase`.
+
 ### `GET /api/v1/predictions` — `telemetry:read`
 
 Series climbing towards a ceiling, with the fit that justifies saying so: the
