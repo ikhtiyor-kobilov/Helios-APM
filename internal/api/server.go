@@ -45,6 +45,9 @@ type Store interface {
 	Transactions(ctx context.Context, f model.TransactionFilter) ([]model.BusinessTransaction, error)
 	TransactionDetail(ctx context.Context, f model.TransactionDetailFilter) (model.TransactionDetail, error)
 	TransactionSeries(ctx context.Context, f model.TransactionSeriesFilter) (model.TransactionSeries, error)
+	// SlowTraces is a transaction's slowest traces with their spans, for the
+	// slow-methods panel; f.Sample is how many.
+	SlowTraces(ctx context.Context, f model.TransactionDetailFilter) ([]model.Trace, error)
 	Errors(ctx context.Context, f model.ErrorFilter) ([]model.ErrorClass, error)
 	Instances(ctx context.Context, f model.InstanceFilter) ([]model.ServiceInstance, error)
 	Backends(ctx context.Context, f model.BackendFilter) ([]model.Backend, error)
@@ -588,6 +591,7 @@ func (s *Server) routes() http.Handler {
 	s.incidentRoutes(mux)
 	s.signalRoutes(mux)
 	s.analysisRoutes(mux)
+	s.callGraphRoutes(mux)
 	s.investigationRoutes(mux)
 	s.businessRoutes(mux)
 	s.reportRoutes(mux)
