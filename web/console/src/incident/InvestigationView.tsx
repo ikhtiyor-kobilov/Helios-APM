@@ -20,7 +20,7 @@ import type {
 import { useAuth } from '../auth/AuthProvider'
 import { useResource } from '../hooks/useResource'
 import { useT } from '../i18n/I18nProvider'
-import { usePlaybookText, useSay, useTerm } from '../i18n/phrase'
+import { usePlaybookText, useSay, useTerm, type Phrase } from '../i18n/phrase'
 import { EmptyState, ErrorState, Panel, Pill, Spinner } from '../ui/primitives'
 import { Explain } from '../ui/Explain'
 import { formatClock, formatCount, formatDurationNs, formatRelative, isSetTime, shortId } from '../lib/format'
@@ -848,8 +848,43 @@ function StepList({ id, title, steps }: { id: string; title: string; steps: Play
   )
 }
 
+/** The autopsy's sentences in the reader's language. What a person wrote has
+ *  no phrase and stays as written; a prevention step is the playbook's own. */
+interface AutopsyText {
+  whatHappened: string
+  rootCause: string
+  firstBad: string
+  prevention: string[]
+  missingAlerts: string[]
+  missingSlos: string[]
+  missingResilience: string[]
+}
+
+function useAutopsyText(): (autopsy: Autopsy) => AutopsyText {
+  const say = useSay()
+  const pb = usePlaybookText()
+  const list = (texts: string[] | null, phrases: (Phrase | null)[] | null | undefined) =>
+    (texts ?? []).map((text, i) => say(phrases?.[i], text))
+  return (a) => ({
+    whatHappened: a.what_happened_phrases?.length
+      ? a.what_happened_phrases.map((phrase) => say(phrase)).join(' ')
+      : a.what_happened,
+    rootCause: say(a.root_cause_phrase, a.root_cause),
+    firstBad: say(a.first_bad_event_phrase, a.first_bad_event),
+    prevention: (a.recommended_prevention ?? []).map((text, i) => {
+      const phrase = a.prevention_phrases?.[i]
+      if (phrase) return say(phrase, text)
+      return a.prevention_playbook ? pb(a.prevention_playbook, text) : text
+    }),
+    missingAlerts: list(a.missing_alerts, a.missing_alerts_phrases),
+    missingSlos: list(a.missing_slos, a.missing_slos_phrases),
+    missingResilience: list(a.missing_resilience, a.missing_resilience_phrases),
+  })
+}
+
 function AutopsySection({ incidentID }: { incidentID: number }) {
   const t = useT()
+  const text = useAutopsyText()
   const [open, setOpen] = useState(false)
 
   // Generated on demand: it is a document read after the outage, and fetching
@@ -858,6 +893,7 @@ function AutopsySection({ incidentID }: { incidentID: number }) {
     (signal) => (open ? getAutopsy(incidentID, signal) : Promise.resolve(null)),
     [incidentID, open],
   )
+  const said = autopsy.data ? text(autopsy.data) : null
 
   return (
     <Panel
@@ -875,15 +911,15 @@ function AutopsySection({ incidentID }: { incidentID: number }) {
         <Spinner label={t('inv.autopsy.loading')} />
       ) : autopsy.error ? (
         <ErrorState error={autopsy.error} onRetry={autopsy.reload} />
-      ) : autopsy.data ? (
+      ) : autopsy.data && said ? (
         <div className="autopsy">
           <dl className="autopsy-facts">
             <dt>{t('inv.autopsy.whatHappened')}</dt>
-            <dd>{autopsy.data.what_happened}</dd>
+            <dd>{said.whatHappened}</dd>
             <dt>{t('inv.section.rootCause')}</dt>
-            <dd>{autopsy.data.root_cause}</dd>
+            <dd>{said.rootCause}</dd>
             <dt>{t('inv.section.firstBad')}</dt>
-            <dd>{autopsy.data.first_bad_event}</dd>
+            <dd>{said.firstBad}</dd>
             {autopsy.data.detection_seconds ? (
               <>
                 <dt>{t('inv.autopsy.detect')}</dt>
@@ -898,16 +934,10 @@ function AutopsySection({ incidentID }: { incidentID: number }) {
             ) : null}
           </dl>
 
-          <NameList
-            title={t('inv.autopsy.prevention')}
-            names={autopsy.data.recommended_prevention ?? []}
-          />
-          <NameList title={t('inv.autopsy.noAlert')} names={autopsy.data.missing_alerts ?? []} />
-          <NameList title={t('inv.autopsy.noSlo')} names={autopsy.data.missing_slos ?? []} />
-          <NameList
-            title={t('inv.autopsy.noResilience')}
-            names={autopsy.data.missing_resilience ?? []}
-          />
+          <NameList title={t('inv.autopsy.prevention')} names={said.prevention} />
+          <NameList title={t('inv.autopsy.noAlert')} names={said.missingAlerts} />
+          <NameList title={t('inv.autopsy.noSlo')} names={said.missingSlos} />
+          <NameList title={t('inv.autopsy.noResilience')} names={said.missingResilience} />
 
           {/* The markdown is the artefact that leaves the console — it is what
               gets pasted into the review — so it is offered raw rather than

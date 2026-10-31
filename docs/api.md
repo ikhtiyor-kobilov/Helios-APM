@@ -1930,6 +1930,13 @@ The coverage half is filled in only when the alert and objective stores are
 both present. Without them the report says it did not check, rather than
 asserting that nothing exists.
 
+Every sentence the engine wrote comes with its phrase, for the console to say
+in the reader's language: `what_happened_phrases` (one per sentence),
+`root_cause_phrase`, `first_bad_event_phrase`, and for each list a
+`*_phrases` array index for index with it. Beside what a person wrote there is
+no phrase. A prevention step's phrase is `null`: it is the playbook's own
+text, named by `prevention_playbook`. The markdown stays English.
+
 ### `POST /api/v1/incidents/{id}/investigate` — `incidents:write`
 
 Asks for a fresh analysis. Answers **202** with the *previous* investigation as
