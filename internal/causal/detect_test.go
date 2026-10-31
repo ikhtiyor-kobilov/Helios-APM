@@ -173,6 +173,23 @@ func TestDetectMergesConsecutiveBucketsIntoOneEpisode(t *testing.T) {
 	if a.Summary == "" {
 		t.Fatal("an anomaly with no sentence cannot go on a timeline")
 	}
+	// The same sentence for the console, carried onto the timeline event.
+	if a.SummaryPhrase == nil || a.SummaryPhrase.Key != "say.anomaly" {
+		t.Fatalf("phrase = %+v, want say.anomaly", a.SummaryPhrase)
+	}
+	if a.SummaryPhrase.Args["unit"] != "@say.unit."+a.Unit || a.SummaryPhrase.Args["ratio_x"] == nil {
+		t.Errorf("args = %v, want the unit as a term and the ratio to the baseline", a.SummaryPhrase.Args)
+	}
+	if event := a.Event(); event.MessagePhrase != a.SummaryPhrase {
+		t.Errorf("event phrase = %+v, want the anomaly's", event.MessagePhrase)
+	}
+}
+
+func TestAnAnomalyWithNoBaselineSaysNoRatio(t *testing.T) {
+	phrase := summarizeAnomalyPhrase(model.Anomaly{Subject: "checkout", Metric: "rate", Current: 4, Unit: "ratio"})
+	if phrase.Key != "say.anomaly.noBaseline" {
+		t.Fatalf("key = %q, want say.anomaly.noBaseline: a ratio to zero is not a number", phrase.Key)
+	}
 }
 
 // Two problems eleven minutes apart are two anomalies, not one episode with a

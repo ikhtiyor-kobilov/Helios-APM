@@ -2542,6 +2542,11 @@ export const uz: Catalog = {
   'say.reason.spread': 'Ta’sir doirasi: {blast}.',
   'say.reason.nothing': 'Bu oraliqda o‘lchanadigan hech narsa o‘zgarmadi: anomaliya tasdiqlanmadi, ustun keladigan xato ham yo‘q.',
 
+  'say.anomaly': '{subject} {metric}: {current} — odatdagi {baseline} ning {ratio_x}, {deviation} {unit} og‘ish',
+  'say.anomaly.noBaseline': '{subject} {metric}: {current} — odatda nol, {deviation} {unit} og‘ish',
+  'say.unit.sigma': 'σ',
+  'say.unit.ratio': 'baravar',
+
   'say.autopsy.noRootCause': 'Asosiy sabab aniqlanmadi: bu oraliqda unga bog‘lash mumkin bo‘lgan tasdiqlangan nosozlik yo‘q.',
   'say.autopsy.noFirstBad': 'Birinchi nosoz hodisa aniqlanmadi.',
   'say.autopsy.firstBad': '{at} — {reason}',

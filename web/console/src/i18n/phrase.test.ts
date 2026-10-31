@@ -52,6 +52,15 @@ describe('sayPhrase', () => {
     expect(sayPhrase('en', phrase)).toContain('20× over 1h (30× over 5m); 42% of the 30-day budget is left')
   })
 
+  it('says an anomaly with its unit as a word', () => {
+    const phrase: Phrase = {
+      key: 'say.anomaly',
+      args: { subject: 'checkout', metric: 'p95', current: '900', ratio_x: 3, deviation: 4.2, unit: '@say.unit.sigma', baseline: '300' },
+    }
+    expect(sayPhrase('uz', phrase)).toBe('checkout p95: 900 — odatdagi 300 ning 3×, 4,2 σ og‘ish')
+    expect(sayPhrase('en', phrase)).toBe('checkout p95 is 900 (3× its baseline), 4.2 σ from a baseline of 300')
+  })
+
   it('renders terms, nested sentences and lists of them', () => {
     const phrase: Phrase = {
       key: 'say.statement',

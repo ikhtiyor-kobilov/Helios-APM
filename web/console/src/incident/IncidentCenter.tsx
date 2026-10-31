@@ -6,6 +6,7 @@ import { getAnomalies, getChanges, getIssues, getPredictions } from '../lib/api'
 import type { Anomaly, Issue, Prediction, ServiceSummary } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useT } from '../i18n/I18nProvider'
+import { useSay } from '../i18n/phrase'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { EmptyState, ErrorState, Panel, Spinner } from '../ui/primitives'
 import { healthOf } from '../lib/health'
@@ -223,6 +224,7 @@ function CriticalRow({ service }: { service: ServiceSummary }) {
 /** One anomaly as a list row; the performance page lists them too. */
 export function AnomalyRow({ anomaly }: { anomaly: Anomaly }) {
   const t = useT()
+  const say = useSay()
   const confirmations = anomaly.confirmations ?? []
   return (
     <li className="center-row">
@@ -234,7 +236,7 @@ export function AnomalyRow({ anomaly }: { anomaly: Anomaly }) {
       ) : (
         <span className="center-name">{anomaly.subject}</span>
       )}
-      <span className="center-detail">{anomaly.summary}</span>
+      <span className="center-detail">{say(anomaly.summary_phrase, anomaly.summary)}</span>
       {/* The confirmations are the reason it is not still "low": an
           independent family of signal agreed, and saying how many is what
           stops the grade from reading as arbitrary. */}
