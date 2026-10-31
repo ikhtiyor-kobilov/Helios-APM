@@ -19,7 +19,7 @@ func TestRateOf_DropsTheFirstBucketAndCounterResets(t *testing.T) {
 		{Timestamp: base.Add(3 * step), Value: 130}, // +120 over 60s -> 2/s
 	}
 
-	rates := rateOf(points, step)
+	rates := rateOf(points)
 
 	if len(rates) != 2 {
 		t.Fatalf("got %d rates, want 2 (the first bucket and the reset are dropped): %+v", len(rates), rates)
@@ -32,10 +32,35 @@ func TestRateOf_DropsTheFirstBucketAndCounterResets(t *testing.T) {
 	}
 }
 
+func TestRateOf_AGapIsSpreadOverItsLength(t *testing.T) {
+	// A Node process's event loop is idle about one second every second. With
+	// fifteen buckets missing between two reports, the counter's growth over
+	// those fifteen minutes is one second per second, not fifteen.
+	base := time.Date(2026, 9, 4, 12, 0, 0, 0, time.UTC)
+	step := time.Minute
+
+	points := []model.MetricSample{
+		{Timestamp: base, Value: 1000},
+		{Timestamp: base.Add(step), Value: 1060},
+		{Timestamp: base.Add(16 * step), Value: 1960},
+	}
+
+	rates := rateOf(points)
+
+	if len(rates) != 2 {
+		t.Fatalf("got %d rates, want 2: %+v", len(rates), rates)
+	}
+	for _, r := range rates {
+		if r.Value != 1 {
+			t.Errorf("rate at %s = %v/s, want 1/s", r.Timestamp.Format(time.TimeOnly), r.Value)
+		}
+	}
+}
+
 func TestRateOf_OneBucketHasNoRate(t *testing.T) {
 	// Reporting a lone cumulative sample as its own rate would draw the
 	// counter's whole lifetime as a spike.
-	rates := rateOf([]model.MetricSample{{Value: 500}}, time.Minute)
+	rates := rateOf([]model.MetricSample{{Value: 500}})
 	if len(rates) != 0 {
 		t.Errorf("got %d rates from one point, want none", len(rates))
 	}
