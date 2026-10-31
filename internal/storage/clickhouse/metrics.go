@@ -229,7 +229,7 @@ func (q *Queries) Metric(ctx context.Context, mq model.MetricQuery) (model.Metri
 
 	if isRate {
 		for i := range result.Lines {
-			result.Lines[i].Points = rateOf(result.Lines[i].Points, step)
+			result.Lines[i].Points = rateOf(result.Lines[i].Points)
 		}
 	}
 	return result, nil
@@ -377,16 +377,21 @@ type scannerNext interface {
 // the left edge of every chart. A negative difference is a process restart, and
 // it is dropped for the same reason: the counter went back to zero, it did not
 // run backwards.
-func rateOf(points []model.MetricSample, step time.Duration) []model.MetricSample {
+//
+// The difference is divided by the time between the two buckets, not by the
+// step: a bucket with no report leaves a gap, and the counter's growth across
+// it belongs to all of it. Dividing by one step drew a quarter-hour pause in
+// a Node process's exports as its event loop idling fifteen seconds a second.
+func rateOf(points []model.MetricSample) []model.MetricSample {
 	if len(points) < 2 {
 		return []model.MetricSample{}
 	}
 
-	seconds := step.Seconds()
 	rates := make([]model.MetricSample, 0, len(points)-1)
 	for i := 1; i < len(points); i++ {
 		delta := points[i].Value - points[i-1].Value
-		if delta < 0 {
+		seconds := points[i].Timestamp.Sub(points[i-1].Timestamp).Seconds()
+		if delta < 0 || seconds <= 0 {
 			continue
 		}
 		rates = append(rates, model.MetricSample{
