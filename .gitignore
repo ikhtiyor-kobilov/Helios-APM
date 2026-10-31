@@ -19,6 +19,7 @@ web/*/.vite/
 *.log
 .env.local
 deploy/agent/.env
+deploy/agent/inferred-spans/target/
 
 # editors
 .DS_Store
