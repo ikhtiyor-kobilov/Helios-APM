@@ -7,7 +7,7 @@ import { ApiError } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useAuth } from '../auth/AuthProvider'
 import { useQueryState, useWindowResolver } from '../state/query'
-import { useT } from '../i18n/I18nProvider'
+import { useI18n, useT } from '../i18n/I18nProvider'
 import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
 import { EmptyState, ErrorState, PageHeader, Panel, Spinner, StatusDot } from '../ui/primitives'
@@ -41,7 +41,7 @@ import './routes.css'
  */
 
 export function ApplicationView() {
-  const t = useT()
+  const { t, tn } = useI18n()
   const { can } = useAuth()
   const { name = '' } = useParams()
   const { search } = useLocation()
@@ -138,7 +138,7 @@ export function ApplicationView() {
               {t(`txs.level.${level}`)}
             </span>
             <span>{range.label}</span>
-            <span>{t('apps.tierCount', { count: app.services.length })}</span>
+            <span>{tn('apps.tierCount', app.services.length)}</span>
           </>
         }
         actions={

@@ -5,7 +5,8 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 
 import { AuthProvider } from '../auth/AuthProvider'
 import { QueryProvider } from '../state/query'
-import { Incidents, formatDuration } from './Incidents'
+import { Incidents } from './Incidents'
+import { formatDuration } from '../lib/format'
 import { IncidentDetail } from './IncidentDetail'
 
 /*

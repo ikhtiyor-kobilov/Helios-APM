@@ -2,9 +2,15 @@
 
 .report-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
   gap: var(--sp-3);
   margin-bottom: var(--sp-4);
+}
+
+/* These labels are sentences rather than words; cut to "Services worse t…"
+   they said nothing. */
+.report-stats .stat-label {
+  white-space: normal;
 }
 
 /* The message is read here, not scrolled through: no height cap. */

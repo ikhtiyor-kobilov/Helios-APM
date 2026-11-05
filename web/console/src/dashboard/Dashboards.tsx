@@ -9,6 +9,8 @@ import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/
 import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
 import { formatRelative } from '../lib/format'
+import { NameSearch, matchesName, useNameQuery } from '../ui/NameSearch'
+import { useConfirm } from '../ui/Confirm'
 import './dashboard.css'
 
 /*
@@ -26,6 +28,8 @@ import './dashboard.css'
 export function Dashboards() {
   const { t, tn } = useI18n()
   const navigate = useNavigate()
+  const confirm = useConfirm()
+  const [query] = useNameQuery()
   const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)
 
@@ -47,6 +51,13 @@ export function Dashboards() {
   }
 
   async function remove(dashboard: Dashboard) {
+    const yes = await confirm({
+      title: t('confirm.delete.title', { name: dashboard.name }),
+      body: t('dashboard.delete.body'),
+      confirmLabel: t('dashboard.delete'),
+      tone: 'danger',
+    })
+    if (!yes) return
     try {
       await deleteDashboard(dashboard.id)
       dashboards.reload()
@@ -56,6 +67,7 @@ export function Dashboards() {
   }
 
   const rows = dashboards.data?.dashboards ?? []
+  const shown = rows.filter((dashboard) => matchesName(query, dashboard.name, dashboard.description))
 
   const columns: Column<Dashboard>[] = [
     {
@@ -141,16 +153,19 @@ export function Dashboards() {
       {dashboards.loading && <Spinner label={t('common.loading')} />}
       {dashboards.error && <ErrorState error={dashboards.error} onRetry={dashboards.reload} />}
 
-      {!dashboards.loading && rows.length === 0 && <EmptyState title={t('dashboard.empty.list')} />}
+      {/* Only a list that was read can be empty: under a failed read this
+          said "no dashboard yet" about dashboards it never saw. */}
+      {!dashboards.loading && !dashboards.error && rows.length === 0 && <EmptyState title={t('dashboard.empty.list')} />}
 
       {rows.length > 0 && (
-        <Panel title={t('dashboard.yours')} flush>
+        <Panel title={t('dashboard.yours')} actions={<NameSearch />} flush>
           {/* No initial sort: the API's order (own first, then shared) is
               the order, and a header click is the reader's choice to change it. */}
           <DataTable
             caption={t('dashboard.yours')}
             columns={columns}
-            rows={rows}
+            rows={shown}
+            empty={t('list.filter.none')}
             rowKey={(dashboard) => String(dashboard.id)}
             rowHref={(dashboard) => `/dashboards/${dashboard.id}`}
             linkLabel={(dashboard) => dashboard.name}

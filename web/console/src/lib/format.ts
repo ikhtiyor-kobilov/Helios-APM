@@ -13,6 +13,14 @@ const NS_PER_S = 1e9
 const NS_PER_MIN = 60 * NS_PER_S
 const NS_PER_HOUR = 60 * NS_PER_MIN
 
+/** Renders how long something has lasted, in seconds: 42s, 10m, 3h15m, 2d0h. */
+export function formatDuration(seconds: number): string {
+  if (seconds < 60) return `${Math.max(0, Math.round(seconds))}s`
+  if (seconds < 3600) return `${Math.round(seconds / 60)}m`
+  if (seconds < 86_400) return `${Math.floor(seconds / 3600)}h${Math.round((seconds % 3600) / 60)}m`
+  return `${Math.floor(seconds / 86_400)}d${Math.round((seconds % 86_400) / 3600)}h`
+}
+
 /** Renders a nanosecond duration at three significant figures or better. */
 export function formatDurationNs(ns: number): string {
   if (!Number.isFinite(ns) || ns < 0) return '—'

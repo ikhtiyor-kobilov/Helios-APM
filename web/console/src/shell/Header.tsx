@@ -9,6 +9,7 @@ import { useT } from '../i18n/I18nProvider'
 import { NAV_GROUPS, visibleGroups } from './Sidebar'
 import { SavedViews } from './SavedViews'
 import { AccountMenu } from './AccountMenu'
+import { withoutPages } from '../ui/Pager'
 
 /*
  * The sections, in the AppDynamics Controller's order. Settings has no tab:
@@ -21,7 +22,7 @@ const SECTIONS = [
   { id: 'analytics', labelKey: 'nav.analytics', paths: ['/traces', '/logs', '/metrics', '/changes'] },
   { id: 'dashboards', labelKey: 'nav.dashboardsReports', paths: ['/dashboards', '/report'] },
   { id: 'alerts', labelKey: 'nav.alertRespond', paths: ['/events', '/alerts', '/incidents', '/slos'] },
-  { id: 'settings', labelKey: 'nav.settings', paths: ['/setup', '/admin', '/guide'], tab: false },
+  { id: 'settings', labelKey: 'nav.settings', paths: ['/setup', '/admin', '/guide', '/glossary', '/account'], tab: false },
 ]
 
 /** The section a page belongs to. With an application picked every page is
@@ -54,7 +55,7 @@ export function Header({ menuOpen, onMenu }: { menuOpen: boolean; onMenu: () => 
   const tabs = SECTIONS.filter((section) => section.tab !== false)
     .map((section) => ({ ...section, to: section.paths.find((to) => reachable.has(to)) }))
     .filter((section) => section.to)
-  const away = withoutApp(search)
+  const away = withoutPages(withoutApp(search))
 
   const version = health.data?.version
   const up = health.error === null

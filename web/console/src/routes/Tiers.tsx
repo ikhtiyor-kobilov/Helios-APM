@@ -6,7 +6,7 @@ import { useResource } from '../hooks/useResource'
 import { useAppMembers } from '../hooks/useAppMembers'
 import { useAuth } from '../auth/AuthProvider'
 import { useAppWindowResolver, useQueryState } from '../state/query'
-import { useT } from '../i18n/I18nProvider'
+import { useI18n } from '../i18n/I18nProvider'
 import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner, StatusDot } from '../ui/primitives'
@@ -32,7 +32,7 @@ import './routes.css'
  */
 
 export function Tiers() {
-  const t = useT()
+  const { t, tn } = useI18n()
   const { can } = useAuth()
   const { search } = useLocation()
   const resolveWindow = useAppWindowResolver()
@@ -200,7 +200,7 @@ export function Tiers() {
           <>
             <span>{range.label.toLowerCase()}</span>
             {env && <Pill>{env}</Pill>}
-            {!loading && <span>{t('apps.tierCount', { count: rows.length })}</span>}
+            {!loading && <span>{tn('apps.tierCount', rows.length)}</span>}
           </>
         }
         actions={<NameSearch />}

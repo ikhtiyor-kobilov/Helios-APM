@@ -301,10 +301,37 @@
   flex-wrap: wrap;
 }
 
-.admin-form-wide input,
-.admin-form-wide .sel {
-  flex: 0 1 auto;
+/* Text fields only, and wide enough for their placeholders: "expected status
+   (any 2xx)" cut off at 120px is no help. A checkbox here was being given all
+   of this and came out as a large empty box a long way from its label. */
+.admin-form-wide > input,
+.admin-form-wide > .sel {
+  flex: 1 1 13rem;
   min-width: 120px;
+}
+
+.admin-form-wide > .sel {
+  flex-grow: 0;
+  flex-basis: auto;
+}
+
+.admin-form input[type='checkbox'] {
+  min-height: 0;
+  width: auto;
+}
+
+/* A field that always holds a value says what it is out loud. */
+.admin-labelled {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.admin-labelled input {
+  width: 6rem;
 }
 
 .admin-fieldset {
@@ -374,6 +401,80 @@
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   color: var(--fg);
+}
+
+/* A list's own controls, above it. */
+.registry-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+}
+
+.registry-toolbar .name-search {
+  width: 280px;
+}
+
+.registry-connect {
+  margin-left: auto;
+}
+
+/* What the ticks will act on, directly over the rows they are in. */
+.registry-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-sm);
+  background: var(--bg-active);
+  font-size: var(--text-base);
+}
+
+/* Nine columns of fields do not fit beside the rail, and the one column that
+   must always be reachable was the one cut off: the actions stay pinned to
+   the right edge while the fields scroll under them. */
+.registry-table input:not([type='checkbox']) {
+  width: 7.5rem;
+}
+
+.registry-table th,
+.registry-table td {
+  padding-inline: var(--sp-2);
+}
+
+.registry-pick {
+  width: 1.5rem;
+}
+
+.registry-service,
+.registry-seen {
+  white-space: nowrap;
+}
+
+.registry-service .admin-chip {
+  margin: 0 0 0 var(--sp-2);
+}
+
+.registry-actions {
+  position: sticky;
+  right: 0;
+  background: var(--bg-panel);
+  box-shadow: -8px 0 8px -8px color-mix(in srgb, var(--fg) 18%, transparent);
+}
+
+.registry-actions .admin-actions {
+  flex-wrap: nowrap;
+}
+
+/* A retired row loses its weight; the way to restore it does not. */
+.registry-table .admin-row-off .registry-actions {
+  opacity: 1;
+}
+
+.team-chips {
+  max-height: 14rem;
+  overflow-y: auto;
 }
 
 /* --- the service lifecycle -------------------------------------------------

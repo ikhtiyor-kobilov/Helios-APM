@@ -111,6 +111,38 @@ describe('alerts', () => {
     expect(screen.queryByText('english the channel sent')).not.toBeInTheDocument()
   })
 
+  it('says how long an alert has been firing as a duration, not as a moment', async () => {
+    const since = new Date(Date.now() - 2 * 3600 * 1000).toISOString()
+    stub([
+      { match: '/alerts', method: 'GET', body: { alerts: [{ ...firing, firing_since: since }] } },
+      { match: '/silences', method: 'GET', body: { silences: [] } },
+    ])
+
+    renderAlerts()
+
+    expect(await screen.findByText('firing for 2h0m')).toBeInTheDocument()
+  })
+
+  it('narrows to a name and pages what is left', async () => {
+    const many = Array.from({ length: 30 }, (_, i) => ({
+      ...firing,
+      fingerprint: `fp-${i}`,
+      service: `svc-${String(i + 1).padStart(2, '0')}`,
+    }))
+    stub([
+      { match: '/alerts', method: 'GET', body: { alerts: many } },
+      { match: '/silences', method: 'GET', body: { silences: [] } },
+    ])
+
+    renderAlerts()
+
+    expect(await screen.findByText('1–25 of 30')).toBeInTheDocument()
+    await userEvent.type(screen.getByRole('searchbox'), 'svc-07')
+
+    await waitFor(() => expect(screen.queryByText('1–25 of 30')).not.toBeInTheDocument())
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
+  })
+
   it('puts firing above pending, whatever order the API returned', async () => {
     stub([
       { match: '/alerts', method: 'GET', body: { alerts: [pending, firing] } },

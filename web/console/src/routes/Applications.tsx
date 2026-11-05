@@ -34,25 +34,26 @@ import './routes.css'
  * traced end to end is still judged.
  *
  * Applications come from service.namespace, and an operator can file a service
- * elsewhere in the registry. Services filed nowhere are listed at the bottom
- * rather than hidden, so the page never claims to cover more than it does.
+ * elsewhere in the registry. Services filed nowhere are not on this page: on a
+ * real host they are mostly stray containers, and a wall of those under the
+ * applications buried everything below it. The registry lists them, the header
+ * button opens it on exactly those, and the picker in the top bar still selects
+ * them as a group.
  *
  * Each card also carries what the other pages know about the application —
  * its least SLO budget, its open incidents, its last deploy and how fresh its
  * data is — and the same rows can be read as a sortable table (?view=table),
  * which is the better shape for forty applications than forty cards.
  *
- * Both lists are paged. Twelve cards is a screenful at 1440 px (three or four
- * rows), and the order is the server's — worst first — so page one is still
- * where the trouble is; the unassigned names are small chips, so many more of
- * them fit on a page.
+ * The cards are paged. Twelve is a screenful at 1440 px (three or four rows),
+ * and the order is the server's — worst first — so page one is still where the
+ * trouble is.
  */
 
 const APPS_PER_PAGE = 12
-const UNASSIGNED_PER_PAGE = 60
 
 export function Applications() {
-  const t = useT()
+  const { t, tn } = useI18n()
   const { can } = useAuth()
   const { search } = useLocation()
   const resolveWindow = useWindowResolver()
@@ -108,9 +109,7 @@ export function Applications() {
   // An application matches by its own name or by any service in it: the
   // name an operator remembers during an incident is usually the service's.
   const apps = allApps.filter((app) => matchesName(query, app.name, ...app.services))
-  const unassigned = allUnassigned.filter((service) => matchesName(query, service))
   const appPage = usePage(apps.length, APPS_PER_PAGE)
-  const unassignedPage = usePage(unassigned.length, UNASSIGNED_PER_PAGE, 'page-unassigned')
 
   // Transaction detection rules moved here with the transactions: what is
   // left out of every application's list is decided once, for all of them.
@@ -150,7 +149,7 @@ export function Applications() {
         meta={
           <>
             <span>{range.label.toLowerCase()}</span>
-            <span>{t('apps.count', { count: allApps.length })}</span>
+            <span>{tn('apps.count', allApps.length)}</span>
           </>
         }
         actions={
@@ -167,7 +166,7 @@ export function Applications() {
               </div>
             )}
             {can('services:write') && (
-              <Link className="button" to="/admin/registry">
+              <Link className="button" to={allUnassigned.length > 0 ? '/admin/registry?unfiled=1' : '/admin/registry'}>
                 {t('apps.assign')}
               </Link>
             )}
@@ -208,21 +207,6 @@ export function Applications() {
         </>
       )}
 
-      {unassigned.length > 0 && (
-        <Panel title={t('apps.unassigned')} subtitle={t('apps.unassigned.hint')}>
-          <ul className="app-unassigned">
-            {unassigned.slice(unassignedPage.start, unassignedPage.end).map((service) => (
-              <li key={service}>
-                <Link className="cell-link" to={{ pathname: `/services/${encodeURIComponent(service)}`, search }}>
-                  {service}
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <Pager page={unassignedPage} label={t('apps.unassigned.pages')} />
-        </Panel>
-      )}
-
       {mayReadRules && rules.data && (
         <ExcludedTransactions
           rules={rules.data.rules ?? []}
@@ -258,7 +242,7 @@ function AppCard({
   traffic: number[] | undefined
   search: string
 }) {
-  const t = useT()
+  const { t, tn } = useI18n()
   const level = app.status.level
   const counts = app.transactions
   const shown = app.services.slice(0, 8)
@@ -272,7 +256,7 @@ function AppCard({
         </span>
         <div className="app-card-titles">
           <h2 className="app-card-name">{app.name}</h2>
-          <span className="app-card-sub">{t('apps.tierCount', { count: app.services.length })}</span>
+          <span className="app-card-sub">{tn('apps.tierCount', app.services.length)}</span>
         </div>
         <span className={`tx-verdict tx-verdict-${level}`}>
           <StatusDot health={TX_LEVEL_HEALTH[level]} />
@@ -290,7 +274,7 @@ function AppCard({
           <dd className={app.errors > 0 ? 'num cell-bad' : 'num'}>{formatPercent(app.error_rate)}</dd>
         </div>
         <div>
-          <dt>{t('apps.transactions')}</dt>
+          <dt>{t('apps.transactions.short')}</dt>
           <dd className="num">{totalTx}</dd>
         </div>
       </dl>

@@ -27,6 +27,10 @@ import type {
 import { HealthCriteriaEditor, describeCriteria } from './HealthCriteria'
 import { describePreview, previewRule } from './rulePreview'
 import type { RulePreview } from './rulePreview'
+import { NameSearch, useFilteredPage } from '../../ui/NameSearch'
+import { Pager } from '../../ui/Pager'
+import { useConfirm } from '../../ui/Confirm'
+import { ListEmpty } from './ListEmpty'
 import './admin.css'
 import { useT } from '../../i18n/I18nProvider'
 import { Select } from '../../ui/Select'
@@ -105,6 +109,13 @@ function blankRule(): AlertRuleInput {
 export function AlertRules() {
   const t = useT()
   const [rules, setRules] = useState<AlertRule[]>([])
+  // Automatic rules are written per service, so this list grows with the
+  // estate whether or not anybody writes one.
+  const { filtered: filteredRules, shown: shownRules, page: rulePage } = useFilteredPage(
+    rules,
+    (rule) => [rule.name, rule.service, rule.operation, rule.kind],
+    25,
+  )
   const [channels, setChannels] = useState<NotificationChannel[]>([])
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -114,6 +125,8 @@ export function AlertRules() {
   const [slos, setSLOs] = useState<SLO[]>([])
   const [checks, setChecks] = useState<SyntheticCheck[]>([])
 
+  const [loaded, setLoaded] = useState(false)
+  const confirm = useConfirm()
   const load = useCallback(async () => {
     try {
       const [ruleResponse, channelResponse, sloResponse, checkResponse] = await Promise.all([
@@ -132,6 +145,8 @@ export function AlertRules() {
       setError(null)
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : t('rules.error.read'))
+    } finally {
+      setLoaded(true)
     }
   }, [])
 
@@ -157,6 +172,13 @@ export function AlertRules() {
   }
 
   async function remove(rule: AlertRule) {
+    const yes = await confirm({
+      title: t('confirm.delete.title', { name: rule.name }),
+      body: t('rules.delete.body'),
+      confirmLabel: t('admin.delete'),
+      tone: 'danger',
+    })
+    if (!yes) return
     try {
       await deleteAlertRule(rule.id)
       if (editing === rule.id) {
@@ -591,9 +613,20 @@ export function AlertRules() {
         )}
       </form>
 
+      {rules.length > 0 && (
+        <div className="registry-toolbar">
+          <NameSearch label={t('rules.search')} />
+        </div>
+      )}
+
       {rules.length === 0 ? (
-        <p className="admin-empty">{t('rules.empty')}</p>
+        <ListEmpty loaded={loaded} failed={error !== null}>
+          {t('rules.empty')}
+        </ListEmpty>
+      ) : filteredRules.length === 0 ? (
+        <p className="admin-empty">{t('list.filter.none')}</p>
       ) : (
+        <>
         <div className="table-scroll">
           <table className="admin-table">
             <thead>
@@ -611,7 +644,7 @@ export function AlertRules() {
               </tr>
             </thead>
             <tbody>
-              {rules.map((rule) => (
+              {shownRules.map((rule) => (
                 <tr key={rule.id} className={rule.enabled ? undefined : 'admin-row-off'}>
                   <td>
                     {rule.name}
@@ -623,7 +656,7 @@ export function AlertRules() {
                       </span>
                     )}
                   </td>
-                  <td>{rule.kind}</td>
+                  <td>{t(`rules.kind.${rule.kind}`)}</td>
                   <td>
                     {rule.kind === 'slo_burn'
                       ? (slos.find((slo) => slo.id === rule.slo_id)?.name ?? `SLO #${rule.slo_id}`)
@@ -648,7 +681,7 @@ export function AlertRules() {
                         {t('rules.preview')}
                       </button>
                     ) : previews[rule.id] === 'loading' ? (
-                      'replaying…'
+                      t('rules.replaying')
                     ) : (
                       describePreview(rule, previews[rule.id] as RulePreview)
                     )}
@@ -669,6 +702,8 @@ export function AlertRules() {
             </tbody>
           </table>
         </div>
+        <Pager page={rulePage} />
+        </>
       )}
     </div>
   )

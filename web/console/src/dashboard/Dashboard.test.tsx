@@ -8,6 +8,7 @@ import { QueryProvider } from '../state/query'
 import { Dashboards } from './Dashboards'
 import { DashboardView } from './DashboardView'
 import { DashboardEditor } from './DashboardEditor'
+import { ConfirmProvider } from '../ui/Confirm'
 import { optionLabels, pickOption } from '../test/select'
 
 /*
@@ -120,6 +121,39 @@ describe('the dashboard list', () => {
 
     expect(await screen.findByText('checkout')).toBeInTheDocument()
     expect(screen.getByText(/1 panel/)).toBeInTheDocument()
+  })
+
+  it('does not call a list it could not read empty', async () => {
+    stub([{ match: '/dashboards', method: 'GET', status: 500, body: { error: { code: 'internal', message: 'no store' } } }])
+    renderAt('/dashboards', <Dashboards />, '/dashboards')
+
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect(screen.queryByText(/No dashboard yet/i)).not.toBeInTheDocument()
+  })
+
+  it('asks before it deletes one', async () => {
+    stub([
+      { match: '/dashboards', method: 'GET', body: { dashboards: [dashboard()] } },
+      { match: '/dashboards/3', method: 'DELETE', body: {} },
+    ])
+    render(
+      <MemoryRouter initialEntries={['/dashboards']}>
+        <ConfirmProvider>
+          <AuthProvider>
+            <QueryProvider>
+              <Routes>
+                <Route path="/dashboards" element={<Dashboards />} />
+              </Routes>
+            </QueryProvider>
+          </AuthProvider>
+        </ConfirmProvider>
+      </MemoryRouter>,
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+
+    expect(screen.getByRole('dialog')).toHaveTextContent('Delete checkout?')
+    expect(calls.some((call) => call.method === 'DELETE')).toBe(false)
   })
 })
 

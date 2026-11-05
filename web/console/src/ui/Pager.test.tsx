@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { I18nProvider } from '../i18n/I18nProvider'
 import { NameSearch } from './NameSearch'
-import { Pager, pageNumbers, usePage } from './Pager'
+import { Pager, pageNumbers, usePage, withoutPages } from './Pager'
 
 const names = Array.from({ length: 30 }, (_, i) => `app-${String(i + 1).padStart(2, '0')}`)
 
@@ -89,5 +89,13 @@ describe('pageNumbers', () => {
     expect(pageNumbers(20, 20)).toEqual([1, null, 19, 20])
     // A gap of one page is the page itself, not an ellipsis standing for it.
     expect(pageNumbers(4, 20)).toEqual([1, 2, 3, 4, 5, null, 20])
+  })
+})
+
+describe('withoutPages', () => {
+  it('drops every page parameter and nothing else', () => {
+    expect(withoutPages('?range=1h&page=3&page-unfiled=2&q=x')).toBe('?range=1h&q=x')
+    expect(withoutPages('?page=2')).toBe('')
+    expect(withoutPages('')).toBe('')
   })
 })

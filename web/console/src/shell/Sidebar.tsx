@@ -6,6 +6,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { UNASSIGNED_APP, appTarget, withoutApp } from '../lib/app'
 import { useQueryState } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
+import { withoutPages } from '../ui/Pager'
 import { BrandMark } from './BrandMark'
 
 /*
@@ -416,7 +417,7 @@ export function navGroups(app: string): Group[] {
 /** The query string a link carries: all of it, minus the application for the
  *  links that leave it. */
 export function itemSearch(target: Item, search: string): string {
-  return target.clearApp ? withoutApp(search) : search
+  return withoutPages(target.clearApp ? withoutApp(search) : search)
 }
 
 /** Where a click on an already-open link goes instead, or null to follow it. */

@@ -6,6 +6,8 @@ import type { AdminUser, Role } from '../../lib/api'
 import { useAuth } from '../../auth/AuthProvider'
 import './users.css'
 import { useT } from '../../i18n/I18nProvider'
+import { NameSearch, useFilteredPage } from '../../ui/NameSearch'
+import { Pager } from '../../ui/Pager'
 import { useConfirm } from '../../ui/Confirm'
 import { useToast } from '../../ui/Toast'
 import { Select } from '../../ui/Select'
@@ -19,12 +21,15 @@ import { SelectField } from '../../ui/Field'
 
 const ROLES: Role[] = ['viewer', 'editor', 'admin', 'owner']
 
+const USERS_PER_PAGE = 25
+
 export function Users() {
   const t = useT()
   const confirm = useConfirm()
   const toast = useToast()
   const { principal } = useAuth()
   const [users, setUsers] = useState<AdminUser[]>([])
+  const { shown, page } = useFilteredPage(users, (user) => [user.email, user.display_name], USERS_PER_PAGE)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -156,6 +161,12 @@ export function Users() {
         </button>
       </form>
 
+      {users.length > USERS_PER_PAGE && (
+        <div className="registry-toolbar">
+          <NameSearch label={t('users.search')} />
+        </div>
+      )}
+
       <div className="table-scroll">
         <table className="users-table">
           <thead>
@@ -171,7 +182,7 @@ export function Users() {
             </tr>
           </thead>
           <tbody>
-            {users.map((user) => {
+            {shown.map((user) => {
               // The API refuses these too; disabling them here just stops the
               // click that was always going to fail.
               const isSelf = user.id === principal?.user.id
@@ -213,6 +224,7 @@ export function Users() {
           </tbody>
         </table>
       </div>
+      <Pager page={page} />
     </section>
   )
 }

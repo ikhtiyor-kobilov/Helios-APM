@@ -12,6 +12,8 @@ import {
   setTeamServices,
 } from '../../lib/api'
 import type { AdminUser, ServiceSummary, Team } from '../../lib/api'
+import { NameSearch, matchesName, useNameQuery } from '../../ui/NameSearch'
+import { ListEmpty } from './ListEmpty'
 import './admin.css'
 import { useT } from '../../i18n/I18nProvider'
 import { useConfirm } from '../../ui/Confirm'
@@ -34,8 +36,12 @@ function lastDay() {
   return { from: from.toISOString(), to: to.toISOString() }
 }
 
+/** Below this many services, the chips can simply be read. */
+const TEAM_FILTER_FROM = 12
+
 export function Teams() {
   const t = useT()
+  const [query] = useNameQuery()
   const confirm = useConfirm()
   const toast = useToast()
   const [teams, setTeams] = useState<Team[]>([])
@@ -45,6 +51,7 @@ export function Teams() {
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
 
+  const [loaded, setLoaded] = useState(false)
   const load = useCallback(async () => {
     try {
       const [teamList, userList] = await Promise.all([getTeams(), getUsers()])
@@ -53,6 +60,8 @@ export function Teams() {
       setError(null)
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : t('admin.error.teams'))
+    } finally {
+      setLoaded(true)
     }
     try {
       const response = await getServices(lastDay())
@@ -149,8 +158,16 @@ export function Teams() {
         </button>
       </form>
 
+      {teams.length > 0 && services.length > TEAM_FILTER_FROM && (
+        <div className="registry-toolbar">
+          <NameSearch label={t('teams.search')} />
+        </div>
+      )}
+
       {teams.length === 0 ? (
-        <p className="admin-empty">{t('teams.empty')}</p>
+        <ListEmpty loaded={loaded} failed={error !== null}>
+          {t('teams.empty')}
+        </ListEmpty>
       ) : (
         teams.map((team) => (
           <section key={team.id} className="panel">
@@ -195,7 +212,8 @@ export function Teams() {
                 {services.length === 0 ? (
                   <p className="admin-note">{t('teams.noServices')}</p>
                 ) : (
-                  services.map((service) => {
+                  <div className="team-chips">
+                  {services.filter((service) => matchesName(query, service.name)).map((service) => {
                     const granted = (team.services ?? []).some((ref) => ref.name === service.name)
                     return (
                       <label key={service.name} className="admin-chip">
@@ -211,7 +229,8 @@ export function Teams() {
                         {service.name}
                       </label>
                     )
-                  })
+                  })}
+                  </div>
                 )}
               </fieldset>
             </div>

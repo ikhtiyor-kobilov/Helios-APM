@@ -26,6 +26,15 @@ export function isPageParam(key: string): boolean {
   return key === 'page' || key.startsWith('page-')
 }
 
+/** A query string without its page parameters: what a link to another list
+ *  carries. Page three of this list is nobody's page three of that one. */
+export function withoutPages(search: string): string {
+  const next = new URLSearchParams(search)
+  for (const key of [...next.keys()]) if (isPageParam(key)) next.delete(key)
+  const out = next.toString()
+  return out ? `?${out}` : ''
+}
+
 export interface Page {
   /** 1-based, already clamped to [1, pages]. */
   current: number

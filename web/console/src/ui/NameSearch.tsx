@@ -1,8 +1,9 @@
-import { useCallback } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { useT } from '../i18n/I18nProvider'
-import { isPageParam } from './Pager'
+import { isPageParam, usePage } from './Pager'
+import type { Page } from './Pager'
 
 /*
  * The name filter every estate-sized list shares.
@@ -36,25 +37,84 @@ export function useNameQuery(): [string, (value: string) => void] {
   return [query, setQuery]
 }
 
-/** Case-insensitive substring match on any of a row's names. */
-export function matchesName(query: string, ...names: readonly string[]): boolean {
+/** Case-insensitive substring match on any of a row's names. A name the API left
+ *  out matches nothing: a filter must not be what takes the page down. */
+export function matchesName(query: string, ...names: readonly (string | null | undefined)[]): boolean {
   const needle = query.trim().toLowerCase()
   if (!needle) return true
-  return names.some((name) => name.toLowerCase().includes(needle))
+  return names.some((name) => name?.toLowerCase().includes(needle))
 }
 
-export function NameSearch({ label }: { label?: string }) {
+/** A list narrowed by the name filter and cut to the page in the URL: what
+ *  every list drawn without DataTable needs, in the one order that is right —
+ *  the page is counted after the filter, so "1–25 of 3" cannot happen. */
+export function useFilteredPage<T>(
+  rows: readonly T[],
+  namesOf: (row: T) => readonly (string | undefined)[],
+  size: number,
+  param?: string,
+): { query: string; filtered: T[]; shown: T[]; page: Page } {
+  const [query] = useNameQuery()
+  const filtered = rows.filter((row) => matchesName(query, ...namesOf(row)))
+  const page = usePage(filtered.length, size, param)
+  return { query, filtered, shown: filtered.slice(page.start, page.end), page }
+}
+
+export function NameSearch({ label, className = 'name-search' }: { label?: string; className?: string }) {
   const t = useT()
   const [query, setQuery] = useNameQuery()
   const text = label ?? t('list.filter.search')
+  const input = useRef<HTMLInputElement>(null)
+
+  /*
+   * What is typed is the input's own, and the URL follows it.
+   *
+   * The router applies a change of URL in a transition, so behind a list of any
+   * size the URL arrives after the next key has already been pressed. An input
+   * reading its value straight from the URL was put back to the old value between
+   * keys, and "traefik" typed at speed came out as "k".
+   */
+  const [typed, setTyped] = useState(query)
+  const sent = useRef<string[]>([])
+  useEffect(() => {
+    const own = sent.current.indexOf(query)
+    if (own >= 0 && document.activeElement === input.current) {
+      sent.current = sent.current.slice(own + 1)
+      return
+    }
+    // Back, a link, a saved view: the URL moved and this was not typing.
+    sent.current = []
+    setTyped(query)
+  }, [query])
+
+  // `/` goes to the filter from anywhere on the page, as in most tools with a
+  // list worth filtering — but never while typing somewhere else.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return
+      const target = event.target
+      if (target instanceof Element && target.closest('input, textarea, select, [contenteditable="true"], [role="combobox"], [role="dialog"]')) return
+      event.preventDefault()
+      input.current?.focus()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   return (
     <input
+      ref={input}
       type="search"
-      className="name-search"
-      value={query}
+      className={className}
+      value={typed}
       placeholder={text}
       aria-label={text}
-      onChange={(event) => setQuery(event.target.value)}
+      onChange={(event) => {
+        const value = event.target.value
+        setTyped(value)
+        sent.current.push(value)
+        setQuery(value)
+      }}
     />
   )
 }

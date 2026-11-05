@@ -16,6 +16,9 @@ import { useAuth } from '../auth/AuthProvider'
 import { useResource } from '../hooks/useResource'
 import { useOptionalQueryState } from '../state/query'
 import { useI18n, useT } from '../i18n/I18nProvider'
+import { NameSearch, useFilteredPage } from '../ui/NameSearch'
+import { Pager } from '../ui/Pager'
+import { useConfirm } from '../ui/Confirm'
 import { TimeSeriesChart } from '../charts/TimeSeriesChart'
 import { EmptyState, ErrorState, PageHeader, Panel, Spinner } from '../ui/primitives'
 import { Explain } from '../ui/Explain'
@@ -45,6 +48,8 @@ const SUBJECTS: SLOSubject[] = ['service', 'transaction']
  *  these four are what people actually promise. */
 const TARGETS = [0.99, 0.995, 0.999, 0.9995]
 
+const SLOS_PER_PAGE = 20
+
 function blankSLO(): SLOInput {
   return {
     name: '',
@@ -61,7 +66,7 @@ function blankSLO(): SLOInput {
 }
 
 export function SLOs() {
-  const t = useT()
+  const { t, tn } = useI18n()
   const { can } = useAuth()
   const [error, setError] = useState<string | null>(null)
   const [open, setOpen] = useState<number | null>(null)
@@ -106,6 +111,11 @@ export function SLOs() {
   }, [slos.data])
 
   const breached = rows.filter((slo) => (slo.budget?.remaining_fraction ?? 1) <= 0).length
+  const { filtered, shown, page } = useFilteredPage(
+    rows,
+    (slo) => [slo.name, slo.service, slo.operation],
+    SLOS_PER_PAGE,
+  )
 
   const reload = useCallback(() => slos.reload(), [slos])
 
@@ -115,7 +125,7 @@ export function SLOs() {
         title={t('slo.title')}
         meta={
           <div className="slo-meta">
-            <span>{t('slo.count', { count: rows.length })}</span>
+            <span>{tn('slo.count', rows.length)}</span>
             <span className={breached > 0 ? 'slo-meta-bad' : undefined}>
               {t('slo.overBudget', { count: breached })}
             </span>
@@ -127,11 +137,14 @@ export function SLOs() {
           </div>
         }
         actions={
-          can('slo:write') && (
-            <button type="button" className="button button-primary" onClick={() => (adding ? closeForm() : setAdding(true))}>
-              {adding ? t('incidents.cancel') : t('slo.new')}
-            </button>
-          )
+          <>
+            {rows.length > 0 && <NameSearch />}
+            {can('slo:write') && (
+              <button type="button" className="button button-primary" onClick={() => (adding ? closeForm() : setAdding(true))}>
+                {adding ? t('incidents.cancel') : t('slo.new')}
+              </button>
+            )}
+          </>
         }
       />
 
@@ -167,20 +180,25 @@ export function SLOs() {
             title={t('slo.empty.title')}
             hint={t('slo.empty.hint')}
           />
+        ) : filtered.length === 0 ? (
+          <EmptyState title={t('list.filter.none')} />
         ) : (
-          <ul className="slo-list">
-            {rows.map((slo) => (
-              <SLORow
-                key={slo.id}
-                slo={slo}
-                open={open === slo.id}
-                canWrite={can('slo:write')}
-                onToggle={() => setOpen(open === slo.id ? null : slo.id)}
-                onChanged={reload}
-                onError={setError}
-              />
-            ))}
-          </ul>
+          <>
+            <ul className="slo-list">
+              {shown.map((slo) => (
+                <SLORow
+                  key={slo.id}
+                  slo={slo}
+                  open={open === slo.id}
+                  canWrite={can('slo:write')}
+                  onToggle={() => setOpen(open === slo.id ? null : slo.id)}
+                  onChanged={reload}
+                  onError={setError}
+                />
+              ))}
+            </ul>
+            <Pager page={page} />
+          </>
         )}
       </Panel>
     </div>
@@ -205,11 +223,19 @@ function SLORow({
   onError: (message: string | null) => void
 }) {
   const t = useT()
+  const confirm = useConfirm()
   const budget = slo.budget
   const remaining = budget?.remaining_fraction ?? 1
   const tone = remaining <= 0 ? 'bad' : remaining < 0.25 ? 'warn' : 'ok'
 
   async function remove() {
+    const yes = await confirm({
+      title: t('confirm.delete.title', { name: slo.name }),
+      body: t('slo.delete.body'),
+      confirmLabel: t('slo.delete'),
+      tone: 'danger',
+    })
+    if (!yes) return
     try {
       await deleteSLO(slo.id)
       onError(null)

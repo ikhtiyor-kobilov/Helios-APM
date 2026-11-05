@@ -6,7 +6,8 @@ import { getBackend, getBackends } from '../lib/api'
 import type { Backend, BackendStatement } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useAppWindowResolver, useQueryState, useWindowResolver } from '../state/query'
-import { useT } from '../i18n/I18nProvider'
+import { useI18n, useT } from '../i18n/I18nProvider'
+import { matchesName, useNameQuery } from '../ui/NameSearch'
 import { Delta } from '../ui/Delta'
 import { EmptyState, ErrorState, Panel, Spinner } from '../ui/primitives'
 import { formatClock, formatCount, formatDurationNs, formatPercent } from '../lib/format'
@@ -46,6 +47,12 @@ export function BackendsSection() {
   )
 
   const backends = loaded.data?.backends ?? []
+  // The page's own name filter: the same one on the databases page, so a
+  // name typed there narrows both of its lists.
+  const [query] = useNameQuery()
+  const shown = backends.filter((backend) =>
+    matchesName(query, backend.name, backend.technology, ...(backend.callers ?? [])),
+  )
 
   const mostTime = Math.max(0, ...backends.map((backend) => backend.total_ns))
 
@@ -60,6 +67,8 @@ export function BackendsSection() {
         <Spinner label={t('backends.loading')} />
       ) : backends.length === 0 ? (
         <EmptyState title={t('backends.none')} hint={t('backends.none.hint')} />
+      ) : shown.length === 0 ? (
+        <EmptyState title={t('list.filter.none')} />
       ) : (
         // One column until a backend is picked: a half-width table beside an
         // empty half is a page that looks unfinished.
@@ -86,7 +95,7 @@ export function BackendsSection() {
                   </tr>
                 </thead>
                 <tbody>
-                  {backends.map((backend) => (
+                  {shown.map((backend) => (
                     <BackendRow
                       key={backend.name}
                       backend={backend}
@@ -129,7 +138,7 @@ function BackendRow({
   selected: boolean
   onSelect: () => void
 }) {
-  const t = useT()
+  const { t, tn } = useI18n()
   const health = healthOf(backend)
 
   return (
@@ -183,7 +192,7 @@ function BackendRow({
           {formatDurationNs(backend.total_ns)}
         </span>
         <span className="backends-callers">
-          {t('backends.callers', { count: (backend.callers ?? []).length })}
+          {tn('backends.callers', (backend.callers ?? []).length)}
         </span>
       </td>
     </tr>
