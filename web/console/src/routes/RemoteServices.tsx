@@ -1,4 +1,5 @@
 import { PageHeader, Pill } from '../ui/primitives'
+import { NameSearch } from '../ui/NameSearch'
 import { useQueryState } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
 import { BackendsSection } from './BackendsSection'
@@ -26,6 +27,7 @@ export function RemoteServices() {
             {env && <Pill>{env}</Pill>}
           </>
         }
+        actions={<NameSearch />}
       />
       <BackendsSection />
     </>

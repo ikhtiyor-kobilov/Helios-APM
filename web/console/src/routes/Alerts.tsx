@@ -16,11 +16,13 @@ import type { Alert, RCAResult, Severity, Silence } from '../lib/api'
 import { useAuth } from '../auth/AuthProvider'
 import { useResource } from '../hooks/useResource'
 import { useOptionalQueryState } from '../state/query'
-import { useT } from '../i18n/I18nProvider'
+import { useI18n, useT } from '../i18n/I18nProvider'
+import { NameSearch, useFilteredPage } from '../ui/NameSearch'
+import { Pager } from '../ui/Pager'
 import { useSay } from '../i18n/phrase'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { Select } from '../ui/Select'
-import { formatClock, formatRelative } from '../lib/format'
+import { formatClock, formatDuration, formatRelative } from '../lib/format'
 // The silence list is the same shape as every administration table, so it
 // borrows those rules rather than growing a second table style.
 import './admin/admin.css'
@@ -53,8 +55,10 @@ const SEVERITY_RANK: Record<Severity, number> = { critical: 0, warning: 1, info:
  *  the silence form with a reason somebody will read next week. */
 const QUICK_MINUTES = [60, 240, 1440]
 
+const ALERTS_PER_PAGE = 25
+
 export function Alerts() {
-  const t = useT()
+  const { t, tn } = useI18n()
   const { can } = useAuth()
   const [includeResolved, setIncludeResolved] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -79,6 +83,12 @@ export function Alerts() {
     return list
   }, [alerts.data])
 
+  const { filtered, shown, page } = useFilteredPage(
+    rows,
+    (alert) => [alert.service, alert.operation, alert.rule, alert.summary, alert.severity],
+    ALERTS_PER_PAGE,
+  )
+
   const firing = rows.filter((alert) => alert.phase === 'firing')
   const unacknowledged = firing.filter((alert) => !alert.acknowledged_at).length
 
@@ -100,7 +110,7 @@ export function Alerts() {
               {t('alerts.unack', { count: unacknowledged })}
             </Pill>
             <Pill title={t('alerts.silences.hint')}>
-              {t('alerts.silences.count', { count: (silences.data?.silences ?? []).length })}
+              {tn('alerts.silences.count', (silences.data?.silences ?? []).length)}
             </Pill>
             {alerts.updatedAt && (
               <span className="alerts-updated">
@@ -110,14 +120,17 @@ export function Alerts() {
           </div>
         }
         actions={
-          <label className="alerts-toggle">
-            <input
-              type="checkbox"
-              checked={includeResolved}
-              onChange={(event) => setIncludeResolved(event.target.checked)}
-            />
-            {t('incidents.includeResolved')}
-          </label>
+          <>
+            {rows.length > 0 && <NameSearch />}
+            <label className="alerts-toggle">
+              <input
+                type="checkbox"
+                checked={includeResolved}
+                onChange={(event) => setIncludeResolved(event.target.checked)}
+              />
+              {t('incidents.includeResolved')}
+            </label>
+          </>
         }
       />
 
@@ -140,19 +153,24 @@ export function Alerts() {
             title={t('alerts.empty.title')}
             hint={t('alerts.empty.hint')}
           />
+        ) : filtered.length === 0 ? (
+          <EmptyState title={t('list.filter.none')} />
         ) : (
-          <ul className="alert-list">
-            {rows.map((alert) => (
-              <AlertCard
-                key={alert.fingerprint}
-                alert={alert}
-                canAck={can('alerts:ack')}
-                canSilence={can('alerts:write')}
-                onChanged={reload}
-                onError={setError}
-              />
-            ))}
-          </ul>
+          <>
+            <ul className="alert-list">
+              {shown.map((alert) => (
+                <AlertCard
+                  key={alert.fingerprint}
+                  alert={alert}
+                  canAck={can('alerts:ack')}
+                  canSilence={can('alerts:write')}
+                  onChanged={reload}
+                  onError={setError}
+                />
+              ))}
+            </ul>
+            <Pager page={page} />
+          </>
         )}
       </Panel>
 
@@ -231,7 +249,7 @@ function AlertCard({
         </div>
         <div className="alert-age" title={formatClock(alert.since)}>
           {alert.phase === 'firing' && alert.firing_since
-            ? t('alerts.firingFor', { duration: formatRelative(alert.firing_since) })
+            ? t('alerts.firingFor', { duration: formatDuration((Date.now() - Date.parse(alert.firing_since)) / 1000) })
             : formatRelative(alert.since)}
         </div>
       </div>

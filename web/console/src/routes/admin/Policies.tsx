@@ -3,6 +3,8 @@ import type { FormEvent } from 'react'
 
 import { ApiError, deletePolicy, getChannels, getPolicies, savePolicy } from '../../lib/api'
 import type { AlertPolicy, AlertPolicyInput, NotificationChannel, RuleKind, Severity } from '../../lib/api'
+import { useConfirm } from '../../ui/Confirm'
+import { ListEmpty } from './ListEmpty'
 import './admin.css'
 import { useT } from '../../i18n/I18nProvider'
 import { useToast } from '../../ui/Toast'
@@ -47,6 +49,8 @@ export function Policies() {
   const [services, setServices] = useState('')
   const [environments, setEnvironments] = useState('')
 
+  const [loaded, setLoaded] = useState(false)
+  const confirm = useConfirm()
   const load = useCallback(async () => {
     try {
       const [policyResponse, channelResponse] = await Promise.all([getPolicies(), getChannels()])
@@ -55,6 +59,8 @@ export function Policies() {
       setError(null)
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : t('policies.error.read'))
+    } finally {
+      setLoaded(true)
     }
   }, [])
 
@@ -93,6 +99,13 @@ export function Policies() {
   }
 
   async function remove(policy: AlertPolicy) {
+    const yes = await confirm({
+      title: t('confirm.delete.title', { name: policy.name }),
+      body: t('policies.delete.body'),
+      confirmLabel: t('admin.delete'),
+      tone: 'danger',
+    })
+    if (!yes) return
     try {
       await deletePolicy(policy.id)
       if (editing === policy.id) reset()
@@ -197,7 +210,9 @@ export function Policies() {
       </form>
 
       {policies.length === 0 ? (
-        <p className="admin-empty">{t('policies.empty')}</p>
+        <ListEmpty loaded={loaded} failed={error !== null}>
+          {t('policies.empty')}
+        </ListEmpty>
       ) : (
         <div className="table-scroll">
           <table className="admin-table">

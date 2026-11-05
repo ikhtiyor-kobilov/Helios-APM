@@ -4,7 +4,8 @@ import { getInfrastructure } from '../lib/api'
 import type { Container, Host } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useQueryState, useWindowResolver } from '../state/query'
-import { useT } from '../i18n/I18nProvider'
+import { useI18n, useT } from '../i18n/I18nProvider'
+import { NameSearch, matchesName, useNameQuery } from '../ui/NameSearch'
 import { Sparkline } from '../charts/Sparkline'
 import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
@@ -49,7 +50,7 @@ function Meter({ value, label }: { value: number | undefined; label: string }) {
 }
 
 export function Infrastructure() {
-  const t = useT()
+  const { t, tn } = useI18n()
   const { search } = useLocation()
   const resolveWindow = useWindowResolver()
   const { range, env, refresh } = useQueryState()
@@ -61,6 +62,13 @@ export function Infrastructure() {
   )
   const hosts = loaded.data?.hosts ?? []
   const containers = loaded.data?.containers ?? []
+  // The name an operator has in mind may be the container's, its image's or
+  // the machine's; a host matches by what runs on it as well.
+  const [query] = useNameQuery()
+  const shownHosts = hosts.filter((host) => matchesName(query, host.name, ...(host.services ?? [])))
+  const shownContainers = containers.filter((one) =>
+    matchesName(query, one.service, one.name, one.image, one.host),
+  )
   const saturatedHosts = hosts.filter((host) => host.saturated).length
   const saturatedContainers = containers.filter((container) => container.saturated).length
 
@@ -71,9 +79,11 @@ export function Infrastructure() {
         meta={
           <>
             <span>{range.label.toLowerCase()}</span>
-            <span>{t('infra.count', { hosts: hosts.length, containers: containers.length })}</span>
+            <span>{tn('infra.hostCount', hosts.length)}</span>
+            <span>{tn('infra.containerCount', containers.length)}</span>
           </>
         }
+        actions={hosts.length + containers.length > 0 ? <NameSearch /> : undefined}
       />
 
       {loaded.loading && !loaded.data ? (
@@ -113,13 +123,15 @@ export function Infrastructure() {
               {
                 id: 'hosts',
                 label: t('infra.hosts'),
-                count: hosts.length,
+                count: shownHosts.length,
                 content: (
                   <Panel title={t('infra.hosts')} subtitle={t('infra.hosts.subtitle')} flush>
                     {hosts.length === 0 ? (
                       <EmptyState title={t('infra.hosts.none')} hint={t('infra.hosts.none.hint')} />
+                    ) : shownHosts.length === 0 ? (
+                      <EmptyState title={t('list.filter.none')} />
                     ) : (
-                      <HostTable rows={hosts} search={search} />
+                      <HostTable rows={shownHosts} search={search} />
                     )}
                   </Panel>
                 ),
@@ -127,13 +139,15 @@ export function Infrastructure() {
               {
                 id: 'containers',
                 label: t('infra.containers'),
-                count: containers.length,
+                count: shownContainers.length,
                 content: (
                   <Panel title={t('infra.containers')} subtitle={t('infra.containers.subtitle')} flush>
                     {containers.length === 0 ? (
                       <EmptyState title={t('infra.containers.none')} hint={t('infra.containers.none.hint')} />
+                    ) : shownContainers.length === 0 ? (
+                      <EmptyState title={t('list.filter.none')} />
                     ) : (
-                      <ContainerTable rows={containers} search={search} />
+                      <ContainerTable rows={shownContainers} search={search} />
                     )}
                   </Panel>
                 ),

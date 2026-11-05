@@ -134,6 +134,8 @@ describe('the navigation rail', () => {
     expect(itemSearch(applications, '?range=1h&app=shop')).toBe('?range=1h')
     const traces = navGroups('shop')[0]!.items.find((item) => item.to === '/traces')!
     expect(itemSearch(traces, '?range=1h&app=shop')).toBe('?range=1h&app=shop')
+    // Page three of this list is nobody's page three of that one.
+    expect(itemSearch(traces, '?range=1h&page=3&page-x=2')).toBe('?range=1h')
   })
 
   it("goes back to every application when the open application's overview is clicked again", () => {

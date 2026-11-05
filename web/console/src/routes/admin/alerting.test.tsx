@@ -9,6 +9,7 @@ import { Policies } from './Policies'
 import { Synthetics } from './Synthetics'
 import { Channels } from './Channels'
 import { ToastProvider } from '../../ui/Toast'
+import { ConfirmProvider } from '../../ui/Confirm'
 import { optionLabels, pickOption } from '../../test/select'
 
 /*
@@ -56,7 +57,9 @@ function renderPage(page: React.ReactNode) {
   return render(
     <MemoryRouter>
       <ToastProvider>
-        <AuthProvider>{page}</AuthProvider>
+        <ConfirmProvider>
+          <AuthProvider>{page}</AuthProvider>
+        </ConfirmProvider>
       </ToastProvider>
     </MemoryRouter>,
   )
@@ -339,6 +342,56 @@ describe('alert rules', () => {
     expect(within(screen.getByRole('table')).getByText('oncall chat')).toBeInTheDocument()
     // Disabled, so the row offers to enable rather than to disable.
     expect(screen.getByRole('button', { name: 'Enable' })).toBeInTheDocument()
+  })
+
+  it('asks before it deletes a rule, and no means no', async () => {
+    const rule = {
+      id: 2, name: 'cart heartbeat', kind: 'heartbeat', service: 'cart', environment: 'production',
+      severity: 'critical', enabled: true, for_seconds: 60, escalate_after_seconds: 600,
+      definition: { stale_after_seconds: 120 }, channel_ids: [], escalation_channel_ids: [],
+    }
+    stub([
+      { match: '/alert-rules', method: 'GET', body: { rules: [rule] } },
+      { match: '/alert-rules/2', method: 'DELETE', body: {} },
+      { match: '/channels', method: 'GET', body: { channels: [] } },
+      { match: '/slos', method: 'GET', body: { slos: [] } },
+    ])
+
+    const user = userEvent.setup()
+    renderPage(<AlertRules />)
+
+    await user.click(await screen.findByRole('button', { name: 'Delete' }))
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveTextContent('Delete cart heartbeat?')
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(calls.some((call) => call.method === 'DELETE')).toBe(false)
+
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(calls.some((call) => call.method === 'DELETE')).toBe(true))
+  })
+
+  it('shows a rule kind in words, and finds a rule by service', async () => {
+    const base = {
+      kind: 'heartbeat', environment: 'production', severity: 'critical', enabled: true, for_seconds: 60,
+      escalate_after_seconds: 600, definition: { stale_after_seconds: 120 }, channel_ids: [], escalation_channel_ids: [],
+    }
+    stub([
+      { match: '/alert-rules', method: 'GET', body: { rules: [{ ...base, id: 1, name: 'one', service: 'cart' }, { ...base, id: 2, name: 'two', service: 'docker-redis' }] } },
+      { match: '/channels', method: 'GET', body: { channels: [] } },
+      { match: '/slos', method: 'GET', body: { slos: [] } },
+    ])
+
+    const user = userEvent.setup()
+    renderPage(<AlertRules />)
+
+    const table = await screen.findByRole('table')
+    expect(within(table).getAllByText('Heartbeat')).toHaveLength(2)
+
+    await user.type(screen.getByRole('searchbox'), 'docker')
+    await waitFor(() => expect(within(screen.getByRole('table')).queryByText('one')).not.toBeInTheDocument())
+    expect(within(screen.getByRole('table')).getByText('two')).toBeInTheDocument()
   })
 
   it('replays the last day for one rule and says how often it would have fired', async () => {

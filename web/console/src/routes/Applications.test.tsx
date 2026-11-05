@@ -84,13 +84,18 @@ function render_(path: string) {
 }
 
 describe('the applications page', () => {
-  it('shows each application with its verdict, and what is in none', async () => {
+  it('shows each application with its verdict, and sends the unfiled to the registry', async () => {
     stub([{ match: '/applications', body: { applications: [shop], unassigned: ['cron'] } }])
     render_('/applications?range=1h')
 
     await waitFor(() => expect(screen.getByRole('heading', { name: 'shop' })).toBeInTheDocument())
     expect(screen.getByText('1 critical')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'cron' })).toHaveAttribute('href', expect.stringContaining('/services/cron'))
+    // A host's stray containers do not get a wall on this page; the registry
+    // lists them, and the button opens it on exactly those.
+    expect(screen.queryByRole('link', { name: 'cron' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Not in any application')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'File services' })).toHaveAttribute('href', '/admin/registry?unfiled=1')
+    expect(screen.getByText('1 application')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /shop/ })).toHaveAttribute('href', expect.stringContaining('/applications/shop'))
   })
 

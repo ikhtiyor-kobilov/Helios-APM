@@ -7,6 +7,7 @@ import { AuthProvider } from '../../auth/AuthProvider'
 import { Invitations } from './Invitations'
 import { Settings } from './Settings'
 import { Registry } from './Registry'
+import { Teams } from './Teams'
 import { Users } from './Users'
 import { ConfirmProvider } from '../../ui/Confirm'
 
@@ -203,7 +204,9 @@ describe('registry', () => {
     const user = userEvent.setup()
     renderPage(<Registry />)
 
-    const owner = await screen.findByLabelText('Owner of checkout')
+    // The fields are read-only until the principal is known to hold the write.
+    await screen.findByRole('button', { name: 'Retire' })
+    const owner = screen.getByLabelText('Owner of checkout')
     await user.type(owner, 'Payments')
     await user.tab()
 
@@ -211,6 +214,29 @@ describe('registry', () => {
       const write = calls.find((call) => call.method === 'PUT')
       expect(write?.body).toMatchObject({ team: 'Payments', environment: 'production' })
     })
+  })
+
+  it('writes nothing when a field is tabbed through unchanged', async () => {
+    stub([{ match: '/registry', method: 'GET', body: { services: [entry] } }])
+
+    const user = userEvent.setup()
+    renderPage(<Registry />)
+
+    await screen.findByRole('button', { name: 'Retire' })
+    await user.click(screen.getByLabelText('Owner of checkout'))
+    await user.tab()
+    await user.tab()
+
+    expect(calls.some((call) => call.method === 'PUT')).toBe(false)
+  })
+
+  it('leaves the fields read-only for somebody who may not write', async () => {
+    stub([{ match: '/registry', method: 'GET', body: { services: [entry] } }], ['services:read'])
+    renderPage(<Registry />)
+
+    await waitFor(() => expect(calls.some((call) => call.url.includes('/auth/me'))).toBe(true))
+    expect(await screen.findByLabelText('Owner of checkout')).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Retire' })).not.toBeInTheDocument()
   })
 
   const retired = { ...entry, retired_at: '2026-09-14T09:00:00Z' }
@@ -231,27 +257,128 @@ describe('registry', () => {
     })
   })
 
-  it('hides retired services until they are asked for', async () => {
-    stub([{ match: '/registry', method: 'GET', body: { services: [] } }])
+  it('hides retired services until their tab is asked for, and counts both', async () => {
+    const old = { ...retired, id: 2, service: 'legacy' }
+    stub([{ match: '/registry', method: 'GET', body: { services: [entry, old] } }])
 
     const user = userEvent.setup()
     renderPage(<Registry />)
 
-    // The default list is what this instance watches, so the flag is absent
-    // rather than sent as a zero — the API reads its presence.
-    await waitFor(() => expect(calls.some((call) => call.url.includes('/registry'))).toBe(true))
-    expect(calls.find((call) => call.url.includes('/registry'))?.url).not.toContain('include_retired')
+    expect(await screen.findByText('checkout')).toBeInTheDocument()
+    expect(screen.queryByText('legacy')).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Show retired' }))
+    await user.click(screen.getByRole('button', { name: 'Retired 1' }))
+
+    expect(await screen.findByText('legacy')).toBeInTheDocument()
+    expect(screen.queryByText('checkout')).not.toBeInTheDocument()
+  })
+
+  /* The list this was built for: a host's stray containers, in with the real
+     services, where the one to remove had to be found by scrolling. */
+  const estate = Array.from({ length: 60 }, (_, i) => ({
+    ...entry,
+    id: i + 1,
+    service: `docker-${String(i + 1).padStart(2, '0')}`,
+  }))
+
+  it('finds a service by name, and pages what is left', async () => {
+    stub([{ match: '/registry', method: 'GET', body: { services: estate } }])
+
+    const user = userEvent.setup()
+    renderPage(<Registry />)
+
+    expect(await screen.findByText('docker-01')).toBeInTheDocument()
+    expect(screen.queryByText('docker-26')).not.toBeInTheDocument()
+    expect(screen.getByText('1–25 of 60')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Page 2' }))
+    expect(await screen.findByText('docker-26')).toBeInTheDocument()
+
+    await user.type(screen.getByRole('searchbox'), 'docker-07')
+    expect(await screen.findByText('docker-07')).toBeInTheDocument()
+    expect(screen.queryByText('docker-26')).not.toBeInTheDocument()
+    // One match is one page: the filter took the reader off page two.
+    expect(screen.queryByText('1–25 of 60')).not.toBeInTheDocument()
+  })
+
+  it('says so when the filter matches nothing, not that there are no services', async () => {
+    stub([{ match: '/registry', method: 'GET', body: { services: estate } }])
+
+    const user = userEvent.setup()
+    renderPage(<Registry />)
+
+    await screen.findByText('docker-01')
+    await user.type(screen.getByRole('searchbox'), 'nothing-called-this')
+
+    expect(await screen.findByText('Nothing matches this filter.')).toBeInTheDocument()
+  })
+
+  it('narrows to the services filed under no application', async () => {
+    const filed = { ...entry, id: 2, service: 'cart', namespace: 'shop' }
+    const named = { ...entry, id: 3, service: 'billing', application: 'shop' }
+    stub([{ match: '/registry', method: 'GET', body: { services: [entry, filed, named] } }])
+
+    const user = userEvent.setup()
+    renderPage(<Registry />)
+
+    await screen.findByText('cart')
+    await user.click(screen.getByRole('checkbox', { name: 'No application only' }))
+
+    expect(await screen.findByText('checkout')).toBeInTheDocument()
+    expect(screen.queryByText('cart')).not.toBeInTheDocument()
+    expect(screen.queryByText('billing')).not.toBeInTheDocument()
+  })
+
+  it('retires everything the filter left, after asking', async () => {
+    const mixed = [...estate.slice(0, 3), { ...entry, id: 99, service: 'checkout' }]
+    stub([
+      { match: '/registry', method: 'GET', body: { services: mixed } },
+      { match: '/registry/', method: 'DELETE', body: retired },
+    ])
+
+    const user = userEvent.setup()
+    renderPage(<Registry />)
+
+    await screen.findAllByRole('button', { name: 'Retire' })
+    await user.type(screen.getByRole('searchbox'), 'docker')
+    await user.click(await screen.findByRole('checkbox', { name: 'Select all 3 matching' }))
+    await user.click(screen.getByRole('button', { name: 'Retire selected' }))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('Retire 3 services?')
+    expect(calls.some((call) => call.method === 'DELETE')).toBe(false)
+    await user.click(within(dialog).getByRole('button', { name: 'Retire selected' }))
 
     await waitFor(() => {
-      expect(calls.some((call) => call.url.includes('include_retired=1'))).toBe(true)
+      const retiring = calls.filter((call) => call.method === 'DELETE').map((call) => call.url)
+      expect(retiring).toHaveLength(3)
+      // The service that did not match stays out of it.
+      expect(retiring.some((url) => url.includes('checkout'))).toBe(false)
     })
+  })
+
+  it('does not act on a service the filter has since hidden', async () => {
+    const mixed = [...estate.slice(0, 2), { ...entry, id: 99, service: 'checkout' }]
+    stub([{ match: '/registry', method: 'GET', body: { services: mixed } }])
+
+    const user = userEvent.setup()
+    renderPage(<Registry />)
+
+    await user.click(await screen.findByRole('checkbox', { name: 'Select checkout' }))
+    expect(screen.getByText('1 selected')).toBeInTheDocument()
+
+    await user.type(screen.getByRole('searchbox'), 'docker')
+
+    await waitFor(() => expect(screen.queryByText('1 selected')).not.toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: 'Retire selected' })).not.toBeInTheDocument()
   })
 
   it('offers no purge without the permission for it', async () => {
     stub([{ match: '/registry', method: 'GET', body: { services: [retired] } }], BASE_PERMISSIONS)
+    const user = userEvent.setup()
     renderPage(<Registry />)
+
+    await user.click(await screen.findByRole('button', { name: 'Retired 1' }))
 
     // An editor may retire and may not purge. A button that is always there
     // and always answers 403 teaches an operator that the console is guessing.
@@ -275,6 +402,7 @@ describe('registry', () => {
     const user = userEvent.setup()
     renderPage(<Registry />)
 
+    await user.click(await screen.findByRole('button', { name: 'Retired 1' }))
     await user.click(await screen.findByRole('button', { name: 'Purge' }))
 
     const dialog = screen.getByRole('dialog')
@@ -307,9 +435,40 @@ describe('registry', () => {
         body: { services: [{ ...retired, last_seen_at: new Date().toISOString() }] },
       },
     ])
+    const user = userEvent.setup()
     renderPage(<Registry />)
 
+    await user.click(await screen.findByRole('button', { name: 'Retired 1' }))
     expect(await screen.findByText('still sending')).toBeInTheDocument()
+  })
+})
+
+describe('teams', () => {
+  const services = Array.from({ length: 20 }, (_, i) => ({ name: `svc-${String(i + 1).padStart(2, '0')}` }))
+
+  it('narrows the service chips by name, so a large estate is not a wall of checkboxes', async () => {
+    stub([
+      { match: '/admin/teams', body: { teams: [{ id: 1, name: 'shop', slug: 'shop', members: [], services: [] }] } },
+      { match: '/admin/users', body: { users: [] } },
+      { match: '/services', body: { services } },
+    ])
+
+    const user = userEvent.setup()
+    renderPage(<Teams />)
+
+    expect(await screen.findByLabelText('svc-20 visible to shop')).toBeInTheDocument()
+    await user.type(screen.getByRole('searchbox'), 'svc-07')
+
+    await waitFor(() => expect(screen.queryByLabelText('svc-20 visible to shop')).not.toBeInTheDocument())
+    expect(screen.getByLabelText('svc-07 visible to shop')).toBeInTheDocument()
+  })
+
+  it('does not say there are no teams while it is still asking', async () => {
+    stub([{ match: '/admin/teams', status: 500, body: { error: { code: 'internal', message: 'no store' } } }])
+    renderPage(<Teams />)
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.queryByText(/No teams yet/)).not.toBeInTheDocument()
   })
 })
 

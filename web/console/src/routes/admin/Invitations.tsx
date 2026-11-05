@@ -8,6 +8,7 @@ import {
   getInvitations,
 } from '../../lib/api'
 import type { Invitation, Role } from '../../lib/api'
+import { ListEmpty } from './ListEmpty'
 import './admin.css'
 import { useT } from '../../i18n/I18nProvider'
 import { Select } from '../../ui/Select'
@@ -33,6 +34,7 @@ export function Invitations() {
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<Role>('viewer')
 
+  const [loaded, setLoaded] = useState(false)
   const load = useCallback(async () => {
     try {
       const response = await getInvitations()
@@ -40,6 +42,8 @@ export function Invitations() {
       setError(null)
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : t('admin.error.invitations'))
+    } finally {
+      setLoaded(true)
     }
   }, [])
 
@@ -116,7 +120,9 @@ export function Invitations() {
       </form>
 
       {invitations.length === 0 ? (
-        <p className="admin-empty">{t('invitations.empty')}</p>
+        <ListEmpty loaded={loaded} failed={error !== null}>
+          {t('invitations.empty')}
+        </ListEmpty>
       ) : (
         <div className="table-scroll">
           <table className="admin-table">

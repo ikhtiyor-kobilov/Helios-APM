@@ -16,6 +16,15 @@ import { ErrorBoundary } from '../ui/ErrorBoundary'
 import { Spinner } from '../ui/primitives'
 import './shell.css'
 
+/** The console's own pages: nothing on them is read over a time window, in an
+ *  environment or for an application, so the controls that set those would
+ *  only look as if they did something. */
+const NO_WINDOW = ['/admin', '/setup', '/guide', '/glossary', '/account']
+
+export function usesWindow(pathname: string): boolean {
+  return !NO_WINDOW.some((to) => pathname === to || pathname.startsWith(`${to}/`))
+}
+
 export function AppShell() {
   const { pathname, search } = useLocation()
   const main = useRef<HTMLElement>(null)
@@ -62,7 +71,7 @@ export function AppShell() {
         <main className="shell-main" id="content" tabIndex={-1} ref={main}>
           {/* Inside the scrolling column and sticky in it, so the content slides
               under the glass instead of stopping at a ruled edge. */}
-          <TopBar />
+          {usesWindow(pathname) && <TopBar />}
           <Breadcrumbs />
           {/* Around the routed page rather than around the shell: a page that
               throws must leave the rail and the top bar standing, so the way out

@@ -29,6 +29,7 @@ import { Diagnosis } from '../insight/Diagnosis'
 import { edgeKey } from '../flowmap/layout'
 import { useI18n } from '../i18n/I18nProvider'
 import { EmptyState, ErrorState, HealthBadge, Spinner } from '../ui/primitives'
+import { NameSearch } from '../ui/NameSearch'
 import { formatCount, formatDurationNs, formatPercent } from '../lib/format'
 import { edgeHealthOf, healthOf, HEALTH_VAR } from '../lib/health'
 import '../ui/Sections.css'
@@ -216,14 +217,7 @@ export function ServiceMap() {
           <span className="page-meta">{range.label}</span>
         </div>
         <div className="map-tools">
-          <input
-            type="search"
-            className="map-search"
-            value={query}
-            placeholder={t('map.filter.search')}
-            aria-label={t('map.filter.search')}
-            onChange={(event) => setParam('q', event.target.value)}
-          />
+          <NameSearch label={t('map.filter.search')} className="map-search" />
           <label className="map-toggle">
             <input
               type="checkbox"

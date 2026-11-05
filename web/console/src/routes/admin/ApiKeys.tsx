@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 
 import { ApiError, createApiKey, getApiKeys, revokeApiKey } from '../../lib/api'
 import type { ApiKey } from '../../lib/api'
+import { ListEmpty } from './ListEmpty'
 import './admin.css'
 import { useT } from '../../i18n/I18nProvider'
 import { useConfirm } from '../../ui/Confirm'
@@ -36,6 +37,7 @@ export function ApiKeys() {
   const [quotaRPS, setQuotaRPS] = useState('')
   const [quotaBytes, setQuotaBytes] = useState('')
 
+  const [loaded, setLoaded] = useState(false)
   const load = useCallback(async () => {
     try {
       const response = await getApiKeys()
@@ -43,6 +45,8 @@ export function ApiKeys() {
       setError(null)
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : t('keys.error.read'))
+    } finally {
+      setLoaded(true)
     }
   }, [])
 
@@ -160,7 +164,9 @@ export function ApiKeys() {
       </form>
 
       {keys.length === 0 ? (
-        <p className="admin-empty">{t('keys.empty')}</p>
+        <ListEmpty loaded={loaded} failed={error !== null}>
+          {t('keys.empty')}
+        </ListEmpty>
       ) : (
         <div className="table-scroll">
           <table className="admin-table">

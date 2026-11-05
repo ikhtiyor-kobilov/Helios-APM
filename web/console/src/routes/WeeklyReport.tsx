@@ -6,7 +6,7 @@ import { useResource } from '../hooks/useResource'
 import { useT } from '../i18n/I18nProvider'
 import { useToast } from '../ui/Toast'
 import { ErrorState, PageHeader, Panel, Spinner, Stat } from '../ui/primitives'
-import { formatCount } from '../lib/format'
+import { formatCount, formatDuration } from '../lib/format'
 import './report.css'
 import { CodeBlock } from '../ui/CodeBlock'
 
@@ -71,7 +71,7 @@ export function WeeklyReport() {
               hint={t('report.incidents.hint', {
                 open: String(data.report.incidents.still_open),
                 mttr: data.report.incidents.mttr_minutes
-                  ? `${Math.round(data.report.incidents.mttr_minutes)} min`
+                  ? formatDuration(data.report.incidents.mttr_minutes * 60)
                   : '—',
               })}
               tone={data.report.incidents.still_open > 0 ? 'error' : undefined}

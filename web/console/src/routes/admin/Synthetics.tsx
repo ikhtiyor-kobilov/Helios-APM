@@ -10,6 +10,8 @@ import {
 } from '../../lib/api'
 import type { SyntheticCheck, SyntheticCheckInput, SyntheticSummary } from '../../lib/api'
 import { formatPercent, formatRelative } from '../../lib/format'
+import { useConfirm } from '../../ui/Confirm'
+import { ListEmpty } from './ListEmpty'
 import './admin.css'
 import { useT } from '../../i18n/I18nProvider'
 import { useToast } from '../../ui/Toast'
@@ -48,12 +50,16 @@ export function Synthetics() {
   const [editing, setEditing] = useState<number | null>(null)
   const [draft, setDraft] = useState<SyntheticCheckInput>(blank)
 
+  const [loaded, setLoaded] = useState(false)
+  const confirm = useConfirm()
   const load = useCallback(async () => {
     try {
       setChecks((await getSyntheticChecks()).checks ?? [])
       setError(null)
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : t('synthetics.error.read'))
+    } finally {
+      setLoaded(true)
     }
   }, [])
 
@@ -99,6 +105,13 @@ export function Synthetics() {
   }
 
   async function remove(row: Row) {
+    const yes = await confirm({
+      title: t('confirm.delete.title', { name: row.name }),
+      body: t('synthetics.delete.body'),
+      confirmLabel: t('admin.delete'),
+      tone: 'danger',
+    })
+    if (!yes) return
     try {
       await deleteSyntheticCheck(row.id)
       if (editing === row.id) reset()
@@ -158,20 +171,16 @@ export function Synthetics() {
           value={draft.contains}
           onChange={(event) => setDraft({ ...draft, contains: event.target.value })}
         />
-        <input
-          type="number"
-          min={30}
-          aria-label={t('synthetics.interval')}
-          value={draft.interval_seconds}
-          onChange={number('interval_seconds')}
-        />
-        <input
-          type="number"
-          min={100}
-          aria-label={t('synthetics.timeout')}
-          value={draft.timeout_ms}
-          onChange={number('timeout_ms')}
-        />
+        {/* Labels that stay on screen: these two always hold a value, so a
+            placeholder would never show and the form read "60" and "5000". */}
+        <label className="admin-labelled">
+          <span>{t('synthetics.interval')}</span>
+          <input type="number" min={30} value={draft.interval_seconds} onChange={number('interval_seconds')} />
+        </label>
+        <label className="admin-labelled">
+          <span>{t('synthetics.timeout')}</span>
+          <input type="number" min={100} value={draft.timeout_ms} onChange={number('timeout_ms')} />
+        </label>
         <input
           aria-label={t('common.service')}
           placeholder={t('synthetics.service.placeholder')}
@@ -189,7 +198,9 @@ export function Synthetics() {
       </form>
 
       {checks.length === 0 ? (
-        <p className="admin-empty">{t('synthetics.empty')}</p>
+        <ListEmpty loaded={loaded} failed={error !== null}>
+          {t('synthetics.empty')}
+        </ListEmpty>
       ) : (
         <div className="table-scroll">
           <table className="admin-table">

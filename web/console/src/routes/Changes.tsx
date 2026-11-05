@@ -7,6 +7,8 @@ import type { ChangeEvent, ChangesResponse } from '../lib/api'
 import { ApiError } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useI18n, useT } from '../i18n/I18nProvider'
+import { NameSearch, useFilteredPage } from '../ui/NameSearch'
+import { Pager, isPageParam } from '../ui/Pager'
 import { useAppWindowResolver, useQueryState } from '../state/query'
 import { useAppMembers } from '../hooks/useAppMembers'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
@@ -32,6 +34,8 @@ import './changes.css'
  *  arriving with a kind outside this list is shown, and falls back to the key,
  *  which is at least greppable. */
 const KINDS = ['deploy', 'rollback', 'config', 'feature_flag', 'scale', 'infrastructure', 'manual']
+
+const CHANGES_PER_PAGE = 50
 
 export function Changes() {
   const { t, tn } = useI18n()
@@ -71,7 +75,12 @@ export function Changes() {
     )
   }, [timeline.data, liveChanges, service, kind, env, app, members])
 
-  const days = useMemo(() => groupByDay(changes), [changes])
+  const { filtered, shown, page } = useFilteredPage(
+    changes,
+    (change) => [change.service, change.title, change.version, change.author],
+    CHANGES_PER_PAGE,
+  )
+  const days = groupByDay(shown)
 
   const setFilter = (key: string, value: string) => {
     setParams(
@@ -79,6 +88,7 @@ export function Changes() {
         const next = new URLSearchParams(previous)
         if (value) next.set(key, value)
         else next.delete(key)
+        for (const name of [...next.keys()]) if (isPageParam(name)) next.delete(name)
         return next
       },
       { replace: true },
@@ -100,11 +110,14 @@ export function Changes() {
           </>
         }
         actions={
-          service ? (
-            <Link className="button" to={{ pathname: '/changes', search: withoutParam(search, 'service') }}>
-              {t('changes.allServices')}
-            </Link>
-          ) : undefined
+          <>
+            {changes.length > 0 && <NameSearch />}
+            {service && (
+              <Link className="button" to={{ pathname: '/changes', search: withoutParam(search, 'service') }}>
+                {t('changes.allServices')}
+              </Link>
+            )}
+          </>
         }
       />
 
@@ -149,23 +162,28 @@ export function Changes() {
             title={t('changes.empty.title')}
             hint={t('changes.empty.hint')}
           />
+        ) : filtered.length === 0 ? (
+          <EmptyState title={t('list.filter.none')} />
         ) : (
-          <ol className="timeline">
-            {days.map((day) => (
-              <li key={day.label} className="timeline-day">
-                <h3 className="timeline-date">{dayHeading(t, day.label)}</h3>
-                <ol className="timeline-events">
-                  {day.changes.map((change) => (
-                    <ChangeRow
-                      key={change.id}
-                      change={change}
-                      search={search}
-                    />
-                  ))}
-                </ol>
-              </li>
-            ))}
-          </ol>
+          <>
+            <ol className="timeline">
+              {days.map((day) => (
+                <li key={day.label} className="timeline-day">
+                  <h3 className="timeline-date">{dayHeading(t, day.label)}</h3>
+                  <ol className="timeline-events">
+                    {day.changes.map((change) => (
+                      <ChangeRow
+                        key={change.id}
+                        change={change}
+                        search={search}
+                      />
+                    ))}
+                  </ol>
+                </li>
+              ))}
+            </ol>
+            <Pager page={page} />
+          </>
         )}
       </Panel>
     </>

@@ -12,6 +12,8 @@ import {
 } from '../../lib/api'
 import type { DeliveryReceipt, NotificationChannel } from '../../lib/api'
 import { formatRelative } from '../../lib/format'
+import { useConfirm } from '../../ui/Confirm'
+import { ListEmpty } from './ListEmpty'
 import './admin.css'
 import { useT } from '../../i18n/I18nProvider'
 import { useToast } from '../../ui/Toast'
@@ -95,6 +97,8 @@ export function Channels() {
   const [kind, setKind] = useState<NotificationChannel['kind']>('telegram')
   const [config, setConfig] = useState<Record<string, string>>({})
 
+  const [loaded, setLoaded] = useState(false)
+  const confirm = useConfirm()
   const load = useCallback(async () => {
     try {
       const [channelResponse, deliveryResponse] = await Promise.all([getChannels(), getDeliveries()])
@@ -103,6 +107,8 @@ export function Channels() {
       setError(null)
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : t('channels.error.read'))
+    } finally {
+      setLoaded(true)
     }
   }, [])
 
@@ -144,6 +150,13 @@ export function Channels() {
   }
 
   async function remove(channel: NotificationChannel) {
+    const yes = await confirm({
+      title: t('confirm.delete.title', { name: channel.name }),
+      body: t('channels.delete.body'),
+      confirmLabel: t('admin.delete'),
+      tone: 'danger',
+    })
+    if (!yes) return
     try {
       await deleteChannel(channel.id)
       if (editing === channel.id) reset()
@@ -219,7 +232,9 @@ export function Channels() {
       </form>
 
       {channels.length === 0 ? (
-        <p className="admin-empty">{t('channels.empty')}</p>
+        <ListEmpty loaded={loaded} failed={error !== null}>
+          {t('channels.empty')}
+        </ListEmpty>
       ) : (
         <div className="table-scroll">
           <table className="admin-table">
@@ -262,7 +277,9 @@ export function Channels() {
       <h2 className="admin-subhead">{t('channels.deliveries')}</h2>
       <p className="admin-note">{t('channels.deliveries.note')}</p>
       {deliveries.length === 0 ? (
-        <p className="admin-empty">{t('channels.deliveries.empty')}</p>
+        <ListEmpty loaded={loaded} failed={error !== null}>
+          {t('channels.deliveries.empty')}
+        </ListEmpty>
       ) : (
         <div className="table-scroll">
           <table className="admin-table">

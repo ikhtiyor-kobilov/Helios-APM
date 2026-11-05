@@ -6,7 +6,9 @@ import { useAuth } from '../auth/AuthProvider'
 import { useResource } from '../hooks/useResource'
 import { useAppMembers } from '../hooks/useAppMembers'
 import { useQueryState, useWindowResolver } from '../state/query'
-import { useT } from '../i18n/I18nProvider'
+import { useI18n, useT } from '../i18n/I18nProvider'
+import { NameSearch, useFilteredPage } from '../ui/NameSearch'
+import { Pager, isPageParam } from '../ui/Pager'
 import { formatClock } from '../lib/format'
 import type { MetricKind } from '../lib/api'
 import { formatMetricValue } from '../rca/evidence'
@@ -35,8 +37,10 @@ interface Loaded {
   to: number
 }
 
+const EVENTS_PER_PAGE = 50
+
 export function Events() {
-  const t = useT()
+  const { t, tn } = useI18n()
   const { can } = useAuth()
   const resolveWindow = useWindowResolver()
   const { range, env, refresh } = useQueryState()
@@ -100,6 +104,7 @@ export function Events() {
     () => (loaded.data ? density(shown, loaded.data.from, loaded.data.to) : []),
     [shown, loaded.data],
   )
+  const named = useFilteredPage(shown, (event) => [event.service, event.title, event.detail], EVENTS_PER_PAGE)
 
   const setParam = (key: string, value: string) =>
     setParams(
@@ -107,6 +112,7 @@ export function Events() {
         const next = new URLSearchParams(previous)
         if (value) next.set(key, value)
         else next.delete(key)
+        for (const name of [...next.keys()]) if (isPageParam(name)) next.delete(name)
         return next
       },
       { replace: true },
@@ -119,9 +125,10 @@ export function Events() {
         meta={
           <>
             <span>{range.label.toLowerCase()}</span>
-            <span>{t('events.count', { count: all.length })}</span>
+            <span>{tn('events.count', all.length)}</span>
           </>
         }
+        actions={all.length > 0 ? <NameSearch /> : undefined}
       />
 
       <Panel flush className="events-panel">
@@ -165,8 +172,13 @@ export function Events() {
             <Density bins={bins} label={t('events.density')} />
             {shown.length === 0 ? (
               <EmptyState title={t('events.none')} hint={t('events.none.hint')} />
+            ) : named.filtered.length === 0 ? (
+              <EmptyState title={t('list.filter.none')} />
             ) : (
-              <Timeline events={shown} onService={(name) => setParam('service', name)} />
+              <>
+                <Timeline events={named.shown} onService={(name) => setParam('service', name)} />
+                <Pager page={named.page} />
+              </>
             )}
             {loaded.data && loaded.data.missing.length > 0 && (
               <p className="events-missing">

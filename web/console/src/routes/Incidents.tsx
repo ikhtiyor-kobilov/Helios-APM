@@ -9,7 +9,8 @@ import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/
 import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
 import { SelectField } from '../ui/Field'
-import { formatClock, formatRelative } from '../lib/format'
+import { formatClock, formatDuration, formatRelative } from '../lib/format'
+import { NameSearch, matchesName, useNameQuery } from '../ui/NameSearch'
 import { useT } from '../i18n/I18nProvider'
 import { IncidentCenter } from '../incident/IncidentCenter'
 import './incidents.css'
@@ -41,13 +42,6 @@ const SEVERITY_RANK: Record<IncidentSeverity, number> = { critical: 0, warning: 
    second vocabulary for one field. */
 const SEVERITIES: IncidentSeverity[] = ['critical', 'warning', 'info']
 
-export function formatDuration(seconds: number): string {
-  if (seconds < 60) return `${Math.max(0, Math.round(seconds))}s`
-  if (seconds < 3600) return `${Math.round(seconds / 60)}m`
-  if (seconds < 86_400) return `${Math.floor(seconds / 3600)}h${Math.round((seconds % 3600) / 60)}m`
-  return `${Math.floor(seconds / 86_400)}d${Math.round((seconds % 86_400) / 3600)}h`
-}
-
 export function Incidents() {
   const t = useT()
   const { can } = useAuth()
@@ -73,6 +67,8 @@ export function Incidents() {
   }, [incidents.data])
 
   const unowned = rows.filter((one) => one.status !== 'resolved' && !one.assignee).length
+  const [query] = useNameQuery()
+  const shown = rows.filter((one) => matchesName(query, one.title, one.service, one.assignee))
 
   return (
     <div className="incidents">
@@ -99,6 +95,7 @@ export function Incidents() {
         }
         actions={
           <div className="incidents-actions">
+            {rows.length > 0 && <NameSearch />}
             <label className="incidents-toggle">
               <input
                 type="checkbox"
@@ -148,8 +145,10 @@ export function Incidents() {
             title={showResolved ? t('empty.incidents.none') : t('empty.incidents.title')}
             hint={t('empty.incidents.hint')}
           />
+        ) : shown.length === 0 ? (
+          <EmptyState title={t('list.filter.none')} />
         ) : (
-          <IncidentTable rows={rows} />
+          <IncidentTable rows={shown} />
         )}
       </Panel>
     </div>

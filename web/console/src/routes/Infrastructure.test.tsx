@@ -58,13 +58,34 @@ describe('the infrastructure page', () => {
     show()
 
     await waitFor(() => expect(screen.getByText('node-01', { selector: '.cell-name' })).toBeInTheDocument())
-    expect(screen.getByText('1 hosts · 1 containers')).toBeInTheDocument()
+    expect(screen.getByText('1 host')).toBeInTheDocument()
+    expect(screen.getByText('1 container')).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'webshop' })[0]).toHaveAttribute('href', expect.stringContaining('/services/webshop'))
     expect(screen.getByRole('img', { name: 'CPU of node-01 over the window' })).toBeInTheDocument()
     // A quarter of periods at the quota is saturation, and the cell says so.
     await userEvent.click(screen.getByRole('tab', { name: /Containers/ }))
     const containers = screen.getByRole('table', { name: 'Containers' })
     expect(within(containers).getByText('40%')).toHaveClass('cell-bad')
+  })
+
+  it('finds a container by its name, its image or its machine', async () => {
+    stub({
+      hosts: [{ name: 'node-01', last_seen: '2026-10-11T10:59:00Z', saturated: false }],
+      containers: [
+        { service: 'webshop', name: 'webshop_app.1', image: 'webshop:latest', host: 'node-01', saturated: false, last_seen: '2026-10-11T10:59:00Z' },
+        { service: 'cadvisor', name: 'cadvisor.1', image: 'gcr.io/cadvisor:v0.47', host: 'node-01', saturated: false, last_seen: '2026-10-11T10:59:00Z' },
+      ],
+    })
+    show()
+
+    await userEvent.click(await screen.findByRole('tab', { name: /Containers/ }))
+    const containers = screen.getByRole('table', { name: 'Containers' })
+    expect(within(containers).getByText('cadvisor')).toBeInTheDocument()
+
+    await userEvent.type(screen.getByRole('searchbox'), 'webshop:')
+
+    await waitFor(() => expect(within(screen.getByRole('table', { name: 'Containers' })).queryByText('cadvisor')).not.toBeInTheDocument())
+    expect(within(screen.getByRole('table', { name: 'Containers' })).getAllByText('webshop').length).toBeGreaterThan(0)
   })
 
   it('says what to run when nothing reports', async () => {
