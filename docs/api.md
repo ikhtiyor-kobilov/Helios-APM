@@ -153,6 +153,15 @@ needs to log out. Clears both cookies. `204`.
 `{"current_password": "…", "new_password": "…"}`. Ends every other session of
 that account and keeps the current one. `204`.
 
+### `GET|POST /api/v1/auth/whats-new`
+
+The newest "What's new" entry this person has seen: `GET` answers `{"seen": 7}`,
+or `{"seen": null}` for an account that has never opened the console. `POST`
+takes `{"seen": 7}` and answers `204`; the mark only moves forward, so a tab on
+an older release cannot move it back. Needs no permission beyond being signed
+in, because the mark is the caller's own; an API key answers `403`. The entries
+themselves ship in the console (`web/console/src/whatsnew/entries.ts`).
+
 ### `GET /api/v1/auth/sessions`, `DELETE /api/v1/auth/sessions/{id}`
 
 The caller's own live sessions, one marked `current`. Another user's id answers

@@ -29,6 +29,16 @@ export function revokeSession(id: number): Promise<void> {
   return apiDelete<void>(`/auth/sessions/${id}`)
 }
 
+/** The newest "What's new" entry the signed-in person has seen; null when they
+ *  have never opened the console. */
+export function getWhatsNewSeen(signal?: AbortSignal): Promise<{ seen: number | null }> {
+  return apiGet<{ seen: number | null }>('/auth/whats-new', signal ? { signal } : {})
+}
+
+export function markWhatsNewSeen(seen: number): Promise<void> {
+  return apiPost<void>('/auth/whats-new', { seen })
+}
+
 export function getUsers(signal?: AbortSignal): Promise<{ users: AdminUser[] }> {
   return apiGet<{ users: AdminUser[] }>('/admin/users', signal ? { signal } : {})
 }

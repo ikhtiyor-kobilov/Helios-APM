@@ -199,6 +199,49 @@ export const ru: Catalog = {
   'glossary.sampling.long':
     'Сохранять каждый упавший и медленный трейс и долю остальных — так объём остаётся ограниченным, а нужные трейсы не теряются.',
 
+  'whatsnew.title': 'Что нового',
+  'whatsnew.subtitle': 'Что изменилось в HELIOS — словами о том, что вы заметите.',
+  'whatsnew.date': '{day} {month} {year}',
+  'whatsnew.months': 'января,февраля,марта,апреля,мая,июня,июля,августа,сентября,октября,ноября,декабря',
+  'whatsnew.dismiss': 'Закрыть',
+  'whatsnew.open': 'Открыть',
+  'whatsnew.seeAll': 'Все обновления',
+  'whatsnew.new': 'Новое',
+  'whatsnew.kind.feature': 'Новая возможность',
+  'whatsnew.kind.fix': 'Исправлено',
+  'whatsnew.more.one': 'ещё {count} обновление',
+  'whatsnew.more.few': 'ещё {count} обновления',
+  'whatsnew.more.many': 'ещё {count} обновлений',
+  'whatsnew.more.other': 'ещё {count} обновления',
+  'whatsnew.bell.one': 'Что нового: {count} непрочитанное обновление',
+  'whatsnew.bell.few': 'Что нового: {count} непрочитанных обновления',
+  'whatsnew.bell.many': 'Что нового: {count} непрочитанных обновлений',
+  'whatsnew.bell.other': 'Что нового: {count} непрочитанного обновления',
+  'whatsnew.entry.whatsNew.title': 'Теперь HELIOS сам говорит, что изменилось',
+  'whatsnew.entry.whatsNew.body':
+    'Новые возможности и исправления появляются здесь один раз, на вашем языке. Полный список — под колокольчиком вверху.',
+  'whatsnew.entry.confirmDelete.title': 'Перед удалением теперь спрашивают',
+  'whatsnew.entry.confirmDelete.body':
+    'Дашборды, правила алертов, политики, каналы, синтетические проверки и SLO исчезали с одного клика. Теперь нужно подтвердить.',
+  'whatsnew.entry.filterTyping.title': 'Фильтр по имени успевает за быстрым набором',
+  'whatsnew.entry.filterTyping.body':
+    'Фильтры в реестре сервисов и на карте могли терять буквы при быстром наборе. Больше не теряют.',
+  'whatsnew.entry.registry.title': 'Найти и навести порядок в сервисах',
+  'whatsnew.entry.registry.body':
+    'В реестре сервисов появились фильтр по имени, страницы и вкладки по состоянию. Он находит сервисы без приложения и дольше всех молчащие и может вывести из работы всё, что осталось в фильтре.',
+  'whatsnew.entry.phoneMenu.title': 'Консоль работает на телефоне',
+  'whatsnew.entry.phoneMenu.body':
+    'На маленьком экране боковое меню теперь выезжающая панель: откройте её кнопкой вверху слева.',
+  'whatsnew.entry.callGraph.title': 'Смотрите, на что ушло время запроса',
+  'whatsnew.entry.callGraph.body':
+    'В трейсе появилась вкладка с деревом вызовов и собственным временем каждого вызова, а транзакция показывает самые медленные методы.',
+  'whatsnew.entry.counterGaps.title': 'Больше никаких ложных скачков после паузы',
+  'whatsnew.entry.counterGaps.body':
+    'Если метрика на время останавливалась, следующая точка могла подскочить слишком высоко, как на графике event loop в Node. Теперь скорость распределяется на всю паузу.',
+  'whatsnew.entry.channelLanguage.title': 'Алерты на выбранном вами языке',
+  'whatsnew.entry.channelLanguage.body':
+    'Сообщения в Email, Telegram и Slack теперь можно отправлять на английском, узбекском или русском. Язык выбирает администратор в настройках.',
+
   'tour.title': 'Короткий тур',
   'tour.skip': 'Пропустить',
   'tour.next': 'Дальше',

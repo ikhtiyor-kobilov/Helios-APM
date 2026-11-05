@@ -5,11 +5,13 @@ import { useQueryState } from '../state/query'
 import { withoutApp } from '../lib/app'
 import { isAbsolute } from '../lib/timeRange'
 import { formatClock } from '../lib/format'
-import { useT } from '../i18n/I18nProvider'
+import { useI18n } from '../i18n/I18nProvider'
 import { NAV_GROUPS, visibleGroups } from './Sidebar'
 import { SavedViews } from './SavedViews'
 import { AccountMenu } from './AccountMenu'
 import { withoutPages } from '../ui/Pager'
+import { useWhatsNew } from '../whatsnew/WhatsNewProvider'
+import '../whatsnew/whatsNew.css'
 
 /*
  * The sections, in the classic APM Controller's order. Settings has no tab:
@@ -22,7 +24,7 @@ const SECTIONS = [
   { id: 'analytics', labelKey: 'nav.analytics', paths: ['/traces', '/logs', '/metrics', '/changes'] },
   { id: 'dashboards', labelKey: 'nav.dashboardsReports', paths: ['/dashboards', '/report'] },
   { id: 'alerts', labelKey: 'nav.alertRespond', paths: ['/events', '/alerts', '/incidents', '/slos'] },
-  { id: 'settings', labelKey: 'nav.settings', paths: ['/setup', '/admin', '/guide', '/glossary', '/account'], tab: false },
+  { id: 'settings', labelKey: 'nav.settings', paths: ['/setup', '/admin', '/guide', '/glossary', '/whats-new', '/account'], tab: false },
 ]
 
 /** The section a page belongs to. With an application picked every page is
@@ -43,7 +45,8 @@ export function sectionOf(pathname: string, app: string): string {
  * applications, switching is two clicks, never a hunt for "none".
  */
 export function Header({ menuOpen, onMenu }: { menuOpen: boolean; onMenu: () => void }) {
-  const t = useT()
+  const { t, tn } = useI18n()
+  const { unseen } = useWhatsNew()
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
   const { principal, logout, can } = useAuth()
@@ -122,6 +125,17 @@ export function Header({ menuOpen, onMenu }: { menuOpen: boolean; onMenu: () => 
 
         <SavedViews />
 
+        <Link
+          className={pathname === '/whats-new' ? 'appbar-icon appbar-bell is-active' : 'appbar-icon appbar-bell'}
+          to={{ pathname: '/whats-new', search: away }}
+          aria-label={unseen.length > 0 ? tn('whatsnew.bell', unseen.length) : t('whatsnew.title')}
+          title={t('whatsnew.title')}
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M4 11.5V7.2a4 4 0 0 1 8 0v4.3l1.2 1.3H2.8L4 11.5zM6.6 14.4a1.5 1.5 0 0 0 2.8 0" />
+          </svg>
+          {unseen.length > 0 && <span className="appbar-bell__dot" aria-hidden="true" />}
+        </Link>
         <Link className="appbar-icon" to={{ pathname: '/guide', search: away }} aria-label={t('nav.guide')} title={t('nav.guide')}>
           <svg viewBox="0 0 16 16" aria-hidden="true">
             <circle cx="8" cy="8" r="6.4" />

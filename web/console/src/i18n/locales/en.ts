@@ -199,6 +199,45 @@ export const en: Catalog = {
   'glossary.sampling.long':
     'Keeping every failed and every slow trace, and a fraction of the rest, is what keeps storage bounded without losing the traces anybody looks at.',
 
+  'whatsnew.title': 'What’s new',
+  'whatsnew.subtitle': 'What has changed in HELIOS, in the words of what you will notice.',
+  'whatsnew.date': '{month} {day}, {year}',
+  'whatsnew.months': 'January,February,March,April,May,June,July,August,September,October,November,December',
+  'whatsnew.dismiss': 'Dismiss',
+  'whatsnew.open': 'Open',
+  'whatsnew.seeAll': 'See all updates',
+  'whatsnew.new': 'New',
+  'whatsnew.kind.feature': 'New feature',
+  'whatsnew.kind.fix': 'Fixed',
+  'whatsnew.more.one': '{count} more update',
+  'whatsnew.more.other': '{count} more updates',
+  'whatsnew.bell.one': 'What’s new: {count} unread update',
+  'whatsnew.bell.other': 'What’s new: {count} unread updates',
+  'whatsnew.entry.whatsNew.title': 'HELIOS now tells you what changed',
+  'whatsnew.entry.whatsNew.body':
+    'New features and fixes appear here once, in your language. The bell at the top keeps the full list.',
+  'whatsnew.entry.confirmDelete.title': 'Deleting now asks first',
+  'whatsnew.entry.confirmDelete.body':
+    'Dashboards, alert rules, policies, channels, synthetic checks and SLOs used to disappear on one click. Now you are asked to confirm.',
+  'whatsnew.entry.filterTyping.title': 'Name filters keep up with fast typing',
+  'whatsnew.entry.filterTyping.body':
+    'The filters on the service registry and the map could lose letters when you typed quickly. They no longer do.',
+  'whatsnew.entry.registry.title': 'Find and clean up services',
+  'whatsnew.entry.registry.body':
+    'The service registry now has a name filter, pages and lifecycle tabs, finds services with no application and those silent the longest, and can retire everything the filter left.',
+  'whatsnew.entry.phoneMenu.title': 'The console works on a phone',
+  'whatsnew.entry.phoneMenu.body':
+    'On a small screen the side menu is now a drawer: open it with the button at the top left.',
+  'whatsnew.entry.callGraph.title': 'See where a request spent its time',
+  'whatsnew.entry.callGraph.body':
+    'A trace now has a Call graph tab showing each call’s own time, and a transaction lists its slowest methods.',
+  'whatsnew.entry.counterGaps.title': 'No more false spikes after a pause',
+  'whatsnew.entry.counterGaps.body':
+    'When a metric stopped for a while, the next point could jump far too high, as on Node’s event-loop graph. The rate is now spread over the whole pause.',
+  'whatsnew.entry.channelLanguage.title': 'Alerts in the language you choose',
+  'whatsnew.entry.channelLanguage.body':
+    'Email, Telegram and Slack messages can now be sent in English, Uzbek or Russian. An admin picks the language in Settings.',
+
   'tour.title': 'A short tour',
   'tour.skip': 'Skip',
   'tour.next': 'Next',

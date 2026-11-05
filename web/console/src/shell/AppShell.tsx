@@ -12,6 +12,8 @@ import { Breadcrumbs } from './Breadcrumbs'
 import { crumbs } from './crumbs'
 import { rememberRecent } from './recent'
 import { useSpotlight } from './useSpotlight'
+import { WhatsNewCard } from '../whatsnew/WhatsNewCard'
+import { WhatsNewProvider } from '../whatsnew/WhatsNewProvider'
 import { ErrorBoundary } from '../ui/ErrorBoundary'
 import { Spinner } from '../ui/primitives'
 import './shell.css'
@@ -19,7 +21,7 @@ import './shell.css'
 /** The console's own pages: nothing on them is read over a time window, in an
  *  environment or for an application, so the controls that set those would
  *  only look as if they did something. */
-const NO_WINDOW = ['/admin', '/setup', '/guide', '/glossary', '/account']
+const NO_WINDOW = ['/admin', '/setup', '/guide', '/glossary', '/whats-new', '/account']
 
 export function usesWindow(pathname: string): boolean {
   return !NO_WINDOW.some((to) => pathname === to || pathname.startsWith(`${to}/`))
@@ -48,6 +50,7 @@ export function AppShell() {
 
   return (
     <ThemeProvider>
+      <WhatsNewProvider>
       <div className="shell">
         {/* A still backdrop, not a sky. The animated one behind every page
             was a starfield showing through tables, where a star reads as a
@@ -63,6 +66,7 @@ export function AppShell() {
         {/* Shown once per browser, and never on the login screen: it is mounted
             inside the shell, which only renders for somebody already signed in. */}
         <Tour />
+        <WhatsNewCard />
         <Header menuOpen={menu} onMenu={() => setMenuAt(menu ? null : pathname)} />
         <Sidebar open={menu} onClose={closeMenu} />
         {menu && <div className="drawer-scrim" aria-hidden="true" onClick={closeMenu} />}
@@ -95,6 +99,7 @@ export function AppShell() {
           </ErrorBoundary>
         </main>
       </div>
+      </WhatsNewProvider>
     </ThemeProvider>
   )
 }

@@ -10,6 +10,7 @@ describe('the header tabs', () => {
     // light up as if it were.
     expect(sectionOf('/account', '')).toBe('settings')
     expect(sectionOf('/glossary', '')).toBe('settings')
+    expect(sectionOf('/whats-new', '')).toBe('settings')
     expect(sectionOf('/services/checkout', '')).toBe('applications')
     // Inside an application, every page is that application's.
     expect(sectionOf('/traces', 'shop')).toBe('applications')

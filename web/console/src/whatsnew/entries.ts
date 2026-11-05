@@ -1,0 +1,43 @@
+/*
+ * What changed, for the people using the console.
+ *
+ * A new entry goes at the top, with the next id, in the same change as what it
+ * describes: entries ship in this bundle, so nobody reads about something that
+ * has not reached them, and a rollback takes the news away with the feature.
+ *
+ * Written by hand rather than generated from commits. A commit says what the
+ * code does ("a counter's rate across a gap is spread over the gap"); an entry
+ * says what the reader will notice ("graphs no longer spike after a pause").
+ * What a reader cannot notice — CI, refactors, tests — gets no entry at all.
+ *
+ * Its words are in the catalogues, as `whatsnew.entry.<slug>.title` and `.body`.
+ */
+
+export interface WhatsNewEntry {
+  /** Only ever grows: the server keeps the newest id each person has seen. */
+  id: number
+  /** The catalogue keys' middle part. */
+  slug: string
+  /** The day it was written, YYYY-MM-DD. */
+  date: string
+  kind: 'feature' | 'fix'
+  /** Worth interrupting for: the newest of these becomes the card after sign-in.
+   *  Everything else only lights the bell. */
+  highlight?: boolean
+  /** The permission without which this is news about something the reader
+   *  cannot use. */
+  requires?: string
+  /** Where to go and see it. */
+  link?: string
+}
+
+export const WHATS_NEW: readonly WhatsNewEntry[] = [
+  { id: 8, slug: 'whatsNew', date: '2026-11-05', kind: 'feature', highlight: true },
+  { id: 7, slug: 'confirmDelete', date: '2026-11-05', kind: 'fix' },
+  { id: 6, slug: 'filterTyping', date: '2026-11-05', kind: 'fix' },
+  { id: 5, slug: 'registry', date: '2026-11-05', kind: 'feature', requires: 'services:write', link: '/admin/registry' },
+  { id: 4, slug: 'phoneMenu', date: '2026-10-31', kind: 'feature' },
+  { id: 3, slug: 'callGraph', date: '2026-10-31', kind: 'feature', link: '/traces' },
+  { id: 2, slug: 'counterGaps', date: '2026-10-31', kind: 'fix' },
+  { id: 1, slug: 'channelLanguage', date: '2026-10-31', kind: 'feature', requires: 'settings:write', link: '/admin/settings' },
+]

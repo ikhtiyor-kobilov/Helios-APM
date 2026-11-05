@@ -93,6 +93,18 @@ jobs:
       - name: govulncheck
         run: make vulncheck
 
+  # A reminder, never a gate: the script always exits 0.
+  whats-new:
+    name: whats new reminder
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: a user-facing change without an entry
+        run: sh scripts/whats-new-reminder.sh "${{ github.event.pull_request.base.sha || github.event.before }}" "${{ github.sha }}"
+
   secrets:
     name: secrets
     runs-on: ubuntu-latest

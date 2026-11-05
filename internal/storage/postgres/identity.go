@@ -164,6 +164,35 @@ func (s *IdentityStore) SetPasswordHash(ctx context.Context, id int64, hash stri
 	return nil
 }
 
+// WhatsNewSeen reads the newest entry this account has seen; nil for an account
+// that has never opened the console.
+func (s *IdentityStore) WhatsNewSeen(ctx context.Context, id int64) (*int, error) {
+	var seen *int
+	err := s.client.Pool.QueryRow(ctx, "SELECT whats_new_seen FROM users WHERE id = $1", id).Scan(&seen)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, fmt.Errorf("user %d: %w", id, model.ErrNotFound)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read what's new for %d: %w", id, err)
+	}
+	return seen, nil
+}
+
+// MarkWhatsNewSeen moves the mark forward and never back: a tab still running
+// the previous release, or a rollback, must not hand somebody the same news
+// again. GREATEST skips a NULL, so the first mark needs no case of its own.
+func (s *IdentityStore) MarkWhatsNewSeen(ctx context.Context, id int64, seen int) error {
+	tag, err := s.client.Pool.Exec(ctx,
+		"UPDATE users SET whats_new_seen = GREATEST(whats_new_seen, $2) WHERE id = $1", id, seen)
+	if err != nil {
+		return fmt.Errorf("mark what's new for %d: %w", id, err)
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("user %d: %w", id, model.ErrNotFound)
+	}
+	return nil
+}
+
 func (s *IdentityStore) RecordLoginSuccess(ctx context.Context, id int64, at time.Time) error {
 	_, err := s.client.Pool.Exec(ctx, `
 UPDATE users SET last_login_at = $2, failed_login_count = 0, locked_until = NULL, updated_at = now()

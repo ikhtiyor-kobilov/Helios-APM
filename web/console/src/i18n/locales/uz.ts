@@ -199,6 +199,43 @@ export const uz: Catalog = {
   'glossary.sampling.long':
     'Har bir nosoz va sekin trace’ni, qolganidan bir ulushni saqlash — hech kim qaramaydigan narsani tashlab, xotirani chegarada ushlab turadi.',
 
+  'whatsnew.title': 'Nima yangi',
+  'whatsnew.subtitle': 'HELIOS’da nima o‘zgardi — siz sezadigan tilda.',
+  'whatsnew.date': '{year}-yil {day}-{month}',
+  'whatsnew.months': 'yanvar,fevral,mart,aprel,may,iyun,iyul,avgust,sentabr,oktabr,noyabr,dekabr',
+  'whatsnew.dismiss': 'Yopish',
+  'whatsnew.open': 'Ochish',
+  'whatsnew.seeAll': 'Barcha yangiliklar',
+  'whatsnew.new': 'Yangi',
+  'whatsnew.kind.feature': 'Yangi imkoniyat',
+  'whatsnew.kind.fix': 'Tuzatildi',
+  'whatsnew.more.other': 'Yana {count} ta yangilik',
+  'whatsnew.bell.other': 'Nima yangi: {count} ta o‘qilmagan yangilik',
+  'whatsnew.entry.whatsNew.title': 'Endi HELIOS nima o‘zgarganini o‘zi aytadi',
+  'whatsnew.entry.whatsNew.body':
+    'Yangi imkoniyatlar va tuzatishlar bu yerda bir marta, sizning tilingizda chiqadi. To‘liq ro‘yxat yuqoridagi qo‘ng‘iroqda turadi.',
+  'whatsnew.entry.confirmDelete.title': 'O‘chirishdan oldin endi so‘raladi',
+  'whatsnew.entry.confirmDelete.body':
+    'Dashboard, alert qoidasi, siyosat, kanal, sintetik tekshiruv va SLO bitta bosishda o‘chib ketardi. Endi tasdiqlash so‘raladi.',
+  'whatsnew.entry.filterTyping.title': 'Nom filtri tez yozganda ham harf yo‘qotmaydi',
+  'whatsnew.entry.filterTyping.body':
+    'Xizmatlar reyestri va xaritadagi filtrlar tez yozganda harflarni tushirib qoldirishi mumkin edi. Endi bunday bo‘lmaydi.',
+  'whatsnew.entry.registry.title': 'Xizmatlarni topish va tartibga solish',
+  'whatsnew.entry.registry.body':
+    'Xizmatlar reyestrida endi nom filtri, sahifalar va holat tab’lari bor. U ilovasiz va eng uzoq jim turgan xizmatlarni topadi, filtrda qolganlarning hammasini birdan nafaqaga chiqara oladi.',
+  'whatsnew.entry.phoneMenu.title': 'Konsol telefonda ham ishlaydi',
+  'whatsnew.entry.phoneMenu.body':
+    'Kichik ekranda yon menyu endi chiqib keladigan panel: uni yuqori chapdagi tugma bilan oching.',
+  'whatsnew.entry.callGraph.title': 'So‘rov vaqti qayerga ketganini ko‘ring',
+  'whatsnew.entry.callGraph.body':
+    'Trace’da endi har chaqiruvning o‘z vaqtini ko‘rsatadigan «Chaqiruvlar daraxti» tab’i bor, tranzaksiya esa eng sekin metodlarini ko‘rsatadi.',
+  'whatsnew.entry.counterGaps.title': 'Tanaffusdan keyin soxta sakrashlar yo‘q',
+  'whatsnew.entry.counterGaps.body':
+    'Metrika bir muddat to‘xtab qolsa, keyingi nuqta juda baland chiqishi mumkin edi (masalan, Node event-loop grafigida). Endi tezlik butun tanaffusga bo‘linadi.',
+  'whatsnew.entry.channelLanguage.title': 'Alertlar siz tanlagan tilda',
+  'whatsnew.entry.channelLanguage.body':
+    'Email, Telegram va Slack xabarlari endi ingliz, o‘zbek yoki rus tilida yuboriladi. Tilni admin Sozlamalarda tanlaydi.',
+
   'tour.title': 'Qisqa sayohat',
   'tour.skip': 'O‘tkazib yuborish',
   'tour.next': 'Keyingisi',

@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
 	"strconv"
 	"sync"
@@ -42,6 +43,8 @@ func (s *Server) authRoutes(mux *http.ServeMux) {
 	s.route(mux, http.MethodPost, "/api/v1/auth/password", permAny, s.handleChangePassword)
 	s.route(mux, http.MethodGet, "/api/v1/auth/sessions", permAny, s.handleListSessions)
 	s.route(mux, http.MethodDelete, "/api/v1/auth/sessions/{id}", permAny, s.handleRevokeSession)
+	s.route(mux, http.MethodGet, "/api/v1/auth/whats-new", permAny, s.handleWhatsNewSeen)
+	s.route(mux, http.MethodPost, "/api/v1/auth/whats-new", permAny, s.handleMarkWhatsNewSeen)
 }
 
 // --- payloads ----------------------------------------------------------------
@@ -256,6 +259,58 @@ func (s *Server) handleRevokeSession(w http.ResponseWriter, r *http.Request) err
 		if errors.Is(err, model.ErrNotFound) {
 			return notFound("no such session")
 		}
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// whatsNewPrincipal is the person a "What's new" mark belongs to. A key is not
+// somebody reading the console, and neither is the anonymous principal of an
+// instance running without authentication: there is no row to keep it on.
+func whatsNewPrincipal(r *http.Request) (*auth.Principal, error) {
+	p := principal(r)
+	if p.Kind != auth.KindUser || p.UserID == 0 {
+		return nil, &httpError{status: http.StatusForbidden, code: codeForbidden,
+			message: "only a signed-in person has a what's new mark"}
+	}
+	return p, nil
+}
+
+// handleWhatsNewSeen answers with the newest entry the caller has seen. Null is
+// an account that has never opened the console. The entries are not here: they
+// ship in the console's bundle, so news arrives exactly with what it describes.
+func (s *Server) handleWhatsNewSeen(w http.ResponseWriter, r *http.Request) error {
+	p, err := whatsNewPrincipal(r)
+	if err != nil {
+		return err
+	}
+	seen, err := s.auth.WhatsNewSeen(r.Context(), p.UserID)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]*int{"seen": seen})
+	return nil
+}
+
+func (s *Server) handleMarkWhatsNewSeen(w http.ResponseWriter, r *http.Request) error {
+	p, err := whatsNewPrincipal(r)
+	if err != nil {
+		return err
+	}
+
+	var req struct {
+		Seen *int `json:"seen"`
+	}
+	if err := decodeJSON(w, r, &req); err != nil {
+		return err
+	}
+	// The column is an INTEGER: past this the store would answer with a 500.
+	if req.Seen == nil || *req.Seen < 0 || *req.Seen > math.MaxInt32 {
+		return badRequest("seen must be an entry's id")
+	}
+
+	if err := s.auth.MarkWhatsNewSeen(r.Context(), p.UserID, *req.Seen); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)

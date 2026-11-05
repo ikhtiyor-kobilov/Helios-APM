@@ -59,6 +59,7 @@ const DashboardView = lazy(() => import('./dashboard/DashboardView').then((m) =>
 const DashboardEditor = lazy(() => import('./dashboard/DashboardEditor').then((m) => ({ default: m.DashboardEditor })))
 const Guide = lazy(() => import('./routes/Guide').then((m) => ({ default: m.Guide })))
 const Glossary = lazy(() => import('./routes/Glossary').then((m) => ({ default: m.Glossary })))
+const WhatsNew = lazy(() => import('./routes/WhatsNew').then((m) => ({ default: m.WhatsNew })))
 const Account = lazy(() => import('./routes/Account').then((m) => ({ default: m.Account })))
 const AcceptInvitation = lazy(() => import('./routes/AcceptInvitation').then((m) => ({ default: m.AcceptInvitation })))
 const AdminLayout = lazy(() => import('./routes/admin/AdminLayout').then((m) => ({ default: m.AdminLayout })))
@@ -166,6 +167,7 @@ export function App() {
               <Route path="setup" element={<Setup />} />
               <Route path="guide" element={<Guide />} />
               <Route path="glossary" element={<Glossary />} />
+              <Route path="whats-new" element={<WhatsNew />} />
               <Route path="account" element={<Account />} />
               <Route path="admin" element={<AdminLayout />}>
                 <Route index element={<Navigate to="/admin/users" replace />} />
