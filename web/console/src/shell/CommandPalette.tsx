@@ -79,6 +79,7 @@ export function CommandPalette() {
       { id: 'page:/setup', group: 'pages', label: t('nav.setup'), to: '/setup' },
       { id: 'page:/guide', group: 'pages', label: t('guide.title'), to: '/guide' },
       { id: 'page:/glossary', group: 'pages', label: t('glossary.title'), to: '/glossary' },
+      { id: 'page:/whats-new', group: 'pages', label: t('whatsnew.title'), to: '/whats-new' },
       ...(can('users:read')
         ? [{ id: 'page:/admin', group: 'pages' as const, label: t('nav.admin'), to: '/admin' }]
         : []),

@@ -153,6 +153,49 @@ func TestLogin_RejectsAMalformedBody(t *testing.T) {
 	}
 }
 
+func TestWhatsNew_IsEachPersonsOwnAndOnlyMovesForward(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+
+	if rec := request(t, h.handler, http.MethodGet, "/api/v1/auth/whats-new", ""); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("anonymous = %d, want 401", rec.Code)
+	}
+
+	// A viewer may write nothing else, and this is still theirs to write.
+	token, csrf := h.seed(t, "viewer@example.com", auth.RoleViewer)
+	seen := func(want string) {
+		t.Helper()
+		rec := request(t, h.handler, http.MethodGet, "/api/v1/auth/whats-new", "", withSession(token, csrf))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+		}
+		if got := rec.Body.String(); got != `{"seen":`+want+"}\n" {
+			t.Fatalf("body = %q, want seen %s", got, want)
+		}
+	}
+	seen("null")
+
+	for _, step := range []struct{ mark, want string }{{"5", "5"}, {"3", "5"}, {"7", "7"}} {
+		rec := request(t, h.handler, http.MethodPost, "/api/v1/auth/whats-new", `{"seen":`+step.mark+`}`, withSession(token, csrf))
+		if rec.Code != http.StatusNoContent {
+			t.Fatalf("mark %s = %d, body = %s", step.mark, rec.Code, rec.Body)
+		}
+		seen(step.want)
+	}
+
+	for _, body := range []string{`{}`, `{"seen":-1}`, `{"seen":2147483648}`, `{"seen":"7"}`, `{"seen":7,"other":1}`} {
+		if rec := request(t, h.handler, http.MethodPost, "/api/v1/auth/whats-new", body, withSession(token, csrf)); rec.Code != http.StatusBadRequest {
+			t.Errorf("%s = %d, want 400", body, rec.Code)
+		}
+	}
+
+	// One person's mark says nothing about another's.
+	other, otherCSRF := h.seed(t, "other@example.com", auth.RoleViewer)
+	rec := request(t, h.handler, http.MethodGet, "/api/v1/auth/whats-new", "", withSession(other, otherCSRF))
+	if got := rec.Body.String(); got != `{"seen":null}`+"\n" {
+		t.Fatalf("another account's body = %q", got)
+	}
+}
+
 func TestMe_RequiresAPrincipalButNoPermission(t *testing.T) {
 	h := newAuthServer(t, authTestConfig())
 

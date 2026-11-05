@@ -120,6 +120,17 @@ secrets:
   script:
     - gitleaks git . --config .gitleaks.toml --redact --no-banner
 
+# A reminder, never a gate: the script always exits 0, and a job that cannot run
+# it must not hold back a deploy either.
+whats-new:
+  stage: test
+  image: $NODE_IMAGE
+  allow_failure: true
+  variables:
+    GIT_DEPTH: 0
+  script:
+    - sh scripts/whats-new-reminder.sh "${CI_MERGE_REQUEST_DIFF_BASE_SHA:-$CI_COMMIT_BEFORE_SHA}" "$CI_COMMIT_SHA"
+
 integration:
   extends: .go
   stage: test

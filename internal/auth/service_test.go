@@ -90,6 +90,10 @@ func (f *fakeStore) SetPasswordHash(_ context.Context, id int64, hash string) er
 	return nil
 }
 
+func (f *fakeStore) WhatsNewSeen(context.Context, int64) (*int, error) { return nil, nil }
+
+func (f *fakeStore) MarkWhatsNewSeen(context.Context, int64, int) error { return nil }
+
 func (f *fakeStore) RecordLoginSuccess(_ context.Context, id int64, at time.Time) error {
 	u := f.users[id]
 	u.FailedLoginCount = 0

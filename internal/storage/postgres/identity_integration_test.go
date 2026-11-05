@@ -141,6 +141,34 @@ func TestIdentity_UpdateUserIsPartial(t *testing.T) {
 	}
 }
 
+func TestIdentity_WhatsNewMarkOnlyMovesForward(t *testing.T) {
+	s := newStore(t)
+	ctx := context.Background()
+	u := createUser(t, s, uniqueEmail(t), auth.RoleViewer)
+
+	// An account created after the migration has never opened the console.
+	if seen, err := s.WhatsNewSeen(ctx, u.ID); err != nil || seen != nil {
+		t.Fatalf("new account: seen = %v, err = %v, want nil", seen, err)
+	}
+
+	for _, step := range []struct{ mark, want int }{{5, 5}, {3, 5}, {7, 7}} {
+		if err := s.MarkWhatsNewSeen(ctx, u.ID, step.mark); err != nil {
+			t.Fatalf("mark %d: %v", step.mark, err)
+		}
+		seen, err := s.WhatsNewSeen(ctx, u.ID)
+		if err != nil || seen == nil || *seen != step.want {
+			t.Fatalf("after mark %d: seen = %v, err = %v, want %d", step.mark, seen, err, step.want)
+		}
+	}
+
+	if _, err := s.WhatsNewSeen(ctx, -1); !errors.Is(err, model.ErrNotFound) {
+		t.Errorf("WhatsNewSeen on a missing account: err = %v, want ErrNotFound", err)
+	}
+	if err := s.MarkWhatsNewSeen(ctx, -1, 1); !errors.Is(err, model.ErrNotFound) {
+		t.Errorf("MarkWhatsNewSeen on a missing account: err = %v, want ErrNotFound", err)
+	}
+}
+
 func TestIdentity_LoginFailureLocksAndSuccessClears(t *testing.T) {
 	s := newStore(t)
 	ctx := context.Background()

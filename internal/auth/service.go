@@ -113,6 +113,8 @@ type Store interface {
 	UserByID(ctx context.Context, id int64) (User, error)
 	UserByEmail(ctx context.Context, email string) (User, error)
 	SetPasswordHash(ctx context.Context, id int64, hash string) error
+	WhatsNewSeen(ctx context.Context, id int64) (*int, error)
+	MarkWhatsNewSeen(ctx context.Context, id int64, seen int) error
 	RecordLoginSuccess(ctx context.Context, id int64, at time.Time) error
 	RecordLoginFailure(ctx context.Context, id int64, max int, lockout time.Duration, at time.Time) (locked bool, err error)
 
@@ -456,6 +458,18 @@ func (a *Authenticator) ChangePassword(ctx context.Context, userID int64, curren
 		return err
 	}
 	return a.store.SetPasswordHash(ctx, userID, hash)
+}
+
+// WhatsNewSeen is the newest "What's new" entry a user has seen, or nil when
+// they have never opened the console.
+func (a *Authenticator) WhatsNewSeen(ctx context.Context, userID int64) (*int, error) {
+	return a.store.WhatsNewSeen(ctx, userID)
+}
+
+// MarkWhatsNewSeen records that a user has seen everything up to an entry. The
+// mark only moves forward.
+func (a *Authenticator) MarkWhatsNewSeen(ctx context.Context, userID int64, seen int) error {
+	return a.store.MarkWhatsNewSeen(ctx, userID, seen)
 }
 
 // CreateUser adds an account on an actor's behalf.

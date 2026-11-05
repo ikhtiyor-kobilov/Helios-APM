@@ -1,0 +1,112 @@
+/* The card after sign-in, the bell's dot and the page. See WhatsNewCard.tsx. */
+
+/* The left corner, because the toasts answer from the right one. Under the
+   phone's drawer and every dialog: it is the least urgent thing on the screen. */
+.whats-new-card {
+  position: fixed;
+  left: var(--sp-4);
+  bottom: var(--sp-4);
+  z-index: calc(var(--z-overlay) - 1);
+  width: min(24rem, calc(100vw - var(--sp-4) * 2));
+  padding: var(--sp-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-pop);
+}
+
+.whats-new-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-2);
+}
+
+.whats-new-card__eyebrow {
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+}
+
+.whats-new-card__title {
+  margin: 0 0 var(--sp-1);
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.whats-new-card__body {
+  margin: 0 0 var(--sp-3);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.whats-new-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.whats-new-card__more {
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+}
+
+/* The bell's dot: something to read, not something wrong, so the accent rather
+   than a status colour. */
+.appbar-bell {
+  position: relative;
+}
+
+.appbar-bell__dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-gradient);
+}
+
+.whats-new-day {
+  max-width: 46rem;
+  margin-bottom: var(--sp-5);
+}
+
+.whats-new-day__date {
+  margin: 0 0 var(--sp-2);
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.whats-new-item {
+  padding: var(--sp-3) 0;
+  border-top: 1px solid var(--line);
+}
+
+.whats-new-item__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-1);
+}
+
+.whats-new-item__title {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.whats-new-item__body {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.whats-new-item__link {
+  display: inline-block;
+  margin-top: var(--sp-1);
+  font-size: var(--text-sm);
+}

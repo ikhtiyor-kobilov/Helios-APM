@@ -35,10 +35,16 @@ type memoryDirectory struct {
 	// lookupErr, when set, is what a session lookup fails with: the database
 	// timing out underneath a perfectly good cookie.
 	lookupErr error
+
+	// whatsNewSeen holds an account's mark; no entry is the NULL of an account
+	// that has never opened the console.
+	whatsNewSeen map[int64]int
 }
 
 func newMemoryDirectory() *memoryDirectory {
 	return &memoryDirectory{
+		whatsNewSeen: map[int64]int{},
+
 		users:       map[int64]auth.User{},
 		sessions:    map[int64]auth.Session{},
 		keys:        map[int64]auth.APIKey{},
@@ -152,6 +158,24 @@ func (m *memoryDirectory) SetPasswordHash(_ context.Context, id int64, hash stri
 	}
 	u.PasswordHash = hash
 	m.users[id] = u
+	return nil
+}
+
+func (m *memoryDirectory) WhatsNewSeen(_ context.Context, id int64) (*int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if seen, ok := m.whatsNewSeen[id]; ok {
+		return &seen, nil
+	}
+	return nil, nil
+}
+
+func (m *memoryDirectory) MarkWhatsNewSeen(_ context.Context, id int64, seen int) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if current, ok := m.whatsNewSeen[id]; !ok || seen > current {
+		m.whatsNewSeen[id] = seen
+	}
 	return nil
 }
 
