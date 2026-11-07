@@ -1,5 +1,7 @@
 import { lazy } from 'react'
-import { Navigate, Route } from 'react-router'
+import { Route } from 'react-router'
+
+import { SectionGate } from './auth/guards'
 
 import { Overview } from './routes/Overview'
 import { NotFound } from './routes/NotFound'
@@ -55,6 +57,9 @@ const Glossary = lazy(() => import('./routes/Glossary').then((m) => ({ default: 
 const WhatsNew = lazy(() => import('./routes/WhatsNew').then((m) => ({ default: m.WhatsNew })))
 const Account = lazy(() => import('./routes/Account').then((m) => ({ default: m.Account })))
 const AdminLayout = lazy(() => import('./routes/admin/AdminLayout').then((m) => ({ default: m.AdminLayout })))
+const AdminHome = lazy(() => import('./routes/admin/AdminHome').then((m) => ({ default: m.AdminHome })))
+const UserDetail = lazy(() => import('./routes/admin/UserDetail').then((m) => ({ default: m.UserDetail })))
+const AccessMatrix = lazy(() => import('./routes/admin/AccessMatrix').then((m) => ({ default: m.AccessMatrix })))
 const Users = lazy(() => import('./routes/admin/Users').then((m) => ({ default: m.Users })))
 const Invitations = lazy(() => import('./routes/admin/Invitations').then((m) => ({ default: m.Invitations })))
 const Teams = lazy(() => import('./routes/admin/Teams').then((m) => ({ default: m.Teams })))
@@ -79,7 +84,9 @@ export const pageRoutes = (
     path="map"
     element={
       <MapGate>
-        <ServiceMap />
+        <SectionGate>
+          <ServiceMap />
+        </SectionGate>
       </MapGate>
     }
   />
@@ -93,44 +100,46 @@ export const pageRoutes = (
   />
   <Route path="applications/:name" element={<ApplicationView />} />
   {/* Every entry point, narrowed to the selected application. */}
-  <Route path="transactions" element={<Transactions />} />
+  <Route path="transactions" element={<SectionGate><Transactions /></SectionGate>} />
   <Route path="tiers" element={<Tiers />} />
-  <Route path="transactions/view" element={<TransactionView />} />
+  <Route path="transactions/view" element={<SectionGate><TransactionView /></SectionGate>} />
   {/* Everything called but not run, on its own page; the databases
       page still ends with the same section. */}
-  <Route path="backends" element={<RemoteServices />} />
-  <Route path="errors" element={<Errors />} />
-    <Route path="problem" element={<ProblemView />} />
-  <Route path="performance" element={<Performance />} />
-  <Route path="databases" element={<Databases />} />
-  <Route path="infrastructure" element={<Infrastructure />} />
+  <Route path="backends" element={<SectionGate><RemoteServices /></SectionGate>} />
+  <Route path="errors" element={<SectionGate><Errors /></SectionGate>} />
+    <Route path="problem" element={<SectionGate><ProblemView /></SectionGate>} />
+  <Route path="performance" element={<SectionGate><Performance /></SectionGate>} />
+  <Route path="databases" element={<SectionGate><Databases /></SectionGate>} />
+  <Route path="infrastructure" element={<SectionGate><Infrastructure /></SectionGate>} />
   <Route path="report" element={<WeeklyReport />} />
-  <Route path="traces" element={<Traces />} />
-  <Route path="logs" element={<Logs />} />
-  <Route path="metrics" element={<Metrics />} />
-  <Route path="changes" element={<Changes />} />
-  <Route path="events" element={<Events />} />
-  <Route path="alerts" element={<Alerts />} />
-  <Route path="incidents" element={<Incidents />} />
-  <Route path="incidents/:id" element={<IncidentDetail />} />
-  <Route path="traces/compare" element={<TraceCompare />} />
-  <Route path="traces/:traceId" element={<TraceDetail />} />
+  <Route path="traces" element={<SectionGate><Traces /></SectionGate>} />
+  <Route path="logs" element={<SectionGate><Logs /></SectionGate>} />
+  <Route path="metrics" element={<SectionGate><Metrics /></SectionGate>} />
+  <Route path="changes" element={<SectionGate><Changes /></SectionGate>} />
+  <Route path="events" element={<SectionGate><Events /></SectionGate>} />
+  <Route path="alerts" element={<SectionGate><Alerts /></SectionGate>} />
+  <Route path="incidents" element={<SectionGate><Incidents /></SectionGate>} />
+  <Route path="incidents/:id" element={<SectionGate><IncidentDetail /></SectionGate>} />
+  <Route path="traces/compare" element={<SectionGate><TraceCompare /></SectionGate>} />
+  <Route path="traces/:traceId" element={<SectionGate><TraceDetail /></SectionGate>} />
   {/* The list of services, narrowed to the selected application. */}
   <Route path="services" element={<Overview />} />
   <Route path="services/:name" element={<ServiceDetail />} />
-  <Route path="dashboards" element={<Dashboards />} />
+  <Route path="dashboards" element={<SectionGate><Dashboards /></SectionGate>} />
   {/* The editor is its own route rather than a mode flag: a half-built
       dashboard is a URL somebody comes back to. */}
-  <Route path="dashboards/:id" element={<DashboardView />} />
-  <Route path="dashboards/:id/edit" element={<DashboardEditor />} />
+  <Route path="dashboards/:id" element={<SectionGate><DashboardView /></SectionGate>} />
+  <Route path="dashboards/:id/edit" element={<SectionGate><DashboardEditor /></SectionGate>} />
   <Route path="setup" element={<Setup />} />
   <Route path="guide" element={<Guide />} />
   <Route path="glossary" element={<Glossary />} />
   <Route path="whats-new" element={<WhatsNew />} />
   <Route path="account" element={<Account />} />
   <Route path="admin" element={<AdminLayout />}>
-    <Route index element={<Navigate to="/admin/users" replace />} />
+    <Route index element={<AdminHome />} />
     <Route path="users" element={<Users />} />
+    <Route path="users/:id" element={<UserDetail />} />
+    <Route path="access" element={<AccessMatrix />} />
     <Route path="invitations" element={<Invitations />} />
     <Route path="teams" element={<Teams />} />
     <Route path="keys" element={<ApiKeys />} />

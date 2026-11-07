@@ -46,7 +46,7 @@ import './routes.css'
 
 export function ApplicationView() {
   const { t, tn } = useI18n()
-  const { can } = useAuth()
+  const { can, canSee } = useAuth()
   const { name = '' } = useParams()
   const { search } = useLocation()
   const resolveWindow = useWindowResolver()
@@ -86,7 +86,12 @@ export function ApplicationView() {
 
   const loaded = useResource((signal) => getApplication(name, resolveWindow(), signal), [name, range.id, env], refresh.ms)
   const tiers = useTierNodes(refresh.ms)
-  const errors = useResource((signal) => getErrors({ ...resolveWindow(), app: name, limit: 200 }, signal), [name, range.id, env], refresh.ms)
+  // Not asked for at all without the section: the page has no refusal to show.
+  const errors = useResource(
+    (signal) => (canSee('errors') ? getErrors({ ...resolveWindow(), app: name, limit: 200 }, signal) : Promise.resolve(null)),
+    [name, range.id, env, canSee],
+    refresh.ms,
+  )
   const problems = useMemo(() => rankProblems(errors.data?.errors ?? [], Date.now()), [errors.data])
   const app = loaded.data
   const navigate = useNavigate()
@@ -191,7 +196,9 @@ export function ApplicationView() {
                     flush
                     className="app-map-panel"
                   >
-                    {app.nodes.length === 0 ? (
+                    {!canSee('map') ? (
+                      <EmptyState title={t('sectionGate.title')} hint={t('sectionGate.hint')} />
+                    ) : app.nodes.length === 0 ? (
                       <EmptyState title={t('apps.flow.none')} />
                     ) : (
                       <FlowMap
@@ -254,9 +261,11 @@ export function ApplicationView() {
               count: problems.length,
               content: (
                 <>
-                  <Panel title={t('problems.title')} subtitle={t('problems.hint')}>
-                    {errors.error ? <ErrorState error={errors.error} onRetry={errors.reload} /> : <ProblemCards problems={problems} />}
-                  </Panel>
+                  {canSee('errors') && (
+                    <Panel title={t('problems.title')} subtitle={t('problems.hint')}>
+                      {errors.error ? <ErrorState error={errors.error} onRetry={errors.reload} /> : <ProblemCards problems={problems} />}
+                    </Panel>
+                  )}
                   <Panel title={t('insight.problems')} subtitle={t('insight.problems.hint')} flush>
                     <ProblemList limit={10} />
                   </Panel>

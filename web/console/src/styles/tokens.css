@@ -319,3 +319,12 @@
     0 0 0 1px var(--line-strong),
     0 1px 0 rgba(255, 255, 255, 0.9) inset;
 }
+
+/* --- a tighter console, for those who choose it ---------------------------
+   Spacing and body type only: nothing a chart or a colour depends on. */
+:root[data-density='compact'] {
+  --sp-3: 9px;
+  --sp-4: 12px;
+  --sp-5: 18px;
+  --text-base: 13px;
+}

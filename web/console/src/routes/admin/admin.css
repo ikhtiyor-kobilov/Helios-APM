@@ -606,3 +606,219 @@
     grid-column: 1 / -1;
   }
 }
+
+/* The control page's two columns: where to go, and what is there. */
+.admin-body {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: var(--sp-4);
+  align-items: start;
+}
+
+.admin-nav {
+  position: sticky;
+  top: calc(var(--shell-topbar) + var(--sp-3));
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-nav .admin-tab {
+  display: block;
+}
+
+.admin-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: var(--sp-3);
+}
+
+.admin-nav-title {
+  margin: 0 0 var(--sp-1);
+  padding: 0 var(--sp-3);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--fg-faint);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+@media (max-width: 900px) {
+  .admin-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-nav {
+    position: static;
+    flex-flow: row wrap;
+    gap: var(--sp-1);
+  }
+
+  .admin-nav-group {
+    flex-flow: row wrap;
+    width: 100%;
+    margin-top: var(--sp-1);
+  }
+
+  .admin-nav-title {
+    width: 100%;
+  }
+}
+
+.admin-home {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+}
+
+.admin-attention,
+.admin-recent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.admin-attention li {
+  padding: var(--sp-2) var(--sp-3);
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+  border-left: 3px solid var(--warn);
+  border-radius: var(--radius-sm);
+}
+
+.admin-recent li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-3);
+  align-items: baseline;
+  font-size: var(--text-sm);
+}
+
+.access-matrix th[scope='row'] {
+  font-weight: 400;
+  text-align: left;
+}
+
+.align-center {
+  text-align: center;
+}
+
+.access-yes {
+  font-weight: 700;
+  color: var(--ok);
+}
+
+.access-no {
+  color: var(--fg-faint);
+}
+
+/* One account. */
+.user-detail,
+.user-detail-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.user-detail-back {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.user-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-3);
+  align-items: baseline;
+}
+
+.user-detail-head h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.user-detail-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  align-items: flex-end;
+  margin-bottom: var(--sp-3);
+}
+
+.user-detail-fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.user-detail-fieldset:disabled {
+  opacity: 0.6;
+}
+
+.user-detail-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-3);
+}
+
+.user-detail-modes label,
+.user-detail-checks label {
+  display: inline-flex;
+  gap: var(--sp-2);
+  align-items: center;
+  cursor: pointer;
+}
+
+.user-detail-filter {
+  width: min(320px, 100%);
+  margin-bottom: var(--sp-3);
+}
+
+.user-detail-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: var(--sp-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.user-detail-save {
+  display: flex;
+  gap: var(--sp-3);
+  align-items: center;
+}
+
+.user-detail-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.user-detail-perms {
+  margin-top: var(--sp-3);
+}
+
+.user-detail-perms summary {
+  margin-bottom: var(--sp-2);
+  cursor: pointer;
+}
+
+/* A person's preferences. */
+.preferences-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--sp-3);
+  align-items: end;
+}

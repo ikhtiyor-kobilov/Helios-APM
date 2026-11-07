@@ -37,6 +37,8 @@ type User struct {
 	PasswordHash string
 	ScopeMode    ScopeMode
 	IsActive     bool
+	// DeniedSections narrows what the console shows this person. See Section.
+	DeniedSections []Section
 
 	FailedLoginCount int
 	LockedUntil      *time.Time
@@ -173,6 +175,21 @@ type Directory interface {
 	// with another editor's into a state neither of them chose.
 	SetTeamMembers(ctx context.Context, id int64, userIDs []int64) (Team, error)
 	SetTeamServices(ctx context.Context, id int64, services []ServiceRef) (Team, error)
+
+	// UserApplications is the applications granted to this person directly.
+	UserApplications(ctx context.Context, id int64) ([]string, error)
+	// SetUserAccess replaces who may see what in one write: a half-applied grant
+	// is an account seeing something nobody chose.
+	SetUserAccess(ctx context.Context, id int64, access UserAccess) (User, error)
+	UserPreferences(ctx context.Context, id int64) (Preferences, error)
+	SetUserPreferences(ctx context.Context, id int64, p Preferences) error
+}
+
+// UserAccess is the part of an account an administrator's access form sets.
+type UserAccess struct {
+	ScopeMode      ScopeMode
+	Applications   []string
+	DeniedSections []Section
 }
 
 // Options configures an Authenticator.
@@ -424,6 +441,8 @@ func (a *Authenticator) principalFor(ctx context.Context, user User) (*Principal
 		DisplayName: user.DisplayName,
 		Role:        user.Role,
 		ScopeMode:   user.ScopeMode,
+
+		DeniedSections: user.DeniedSections,
 	}
 
 	// Admins and owners are never scoped, so their teams are not worth a query.

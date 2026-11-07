@@ -1,4 +1,5 @@
 import { QuickOpen, serviceLinks } from '../windows/QuickOpen'
+import { useCanSee } from '../auth/AuthProvider'
 import { Link, useLocation, useParams } from 'react-router'
 import { useApplicationOf } from '../hooks/useAppMembers'
 import { serviceMapTarget } from '../lib/app'
@@ -39,6 +40,9 @@ import './routes.css'
  * build, through which endpoints, and who is on either side of it.
  */
 
+/** The tabs that are a section's data. */
+const TAB_SECTION: Record<string, string> = { why: 'rca', latency: 'traces', errors: 'errors' }
+
 export function ServiceDetail() {
   const t = useT()
   const { name = '' } = useParams()
@@ -68,6 +72,9 @@ export function ServiceDetail() {
   )
   const points = trend.data?.points ?? []
   const trendOf = (pick: (point: REDPoint) => number) => (points.length > 1 ? points.map(pick) : undefined)
+
+  const canSee = useCanSee()
+  const shownTabs = <T extends { id: string }>(tabs: T[]) => tabs.filter((tab) => canSee(TAB_SECTION[tab.id]))
 
   const operations = detail.data?.operations ?? []
   const upstreams = detail.data?.upstreams ?? []
@@ -172,7 +179,7 @@ export function ServiceDetail() {
               it is a tab of its own, so none of them waits under the fold. */}
           <Sections
             label={name}
-            sections={[
+            sections={shownTabs([
               {
                 id: 'dashboard',
                 label: t('map.tab.dashboard'),
@@ -228,7 +235,7 @@ export function ServiceDetail() {
                   </div>
                 ),
               },
-            ]}
+            ])}
           />
         </>
       )}

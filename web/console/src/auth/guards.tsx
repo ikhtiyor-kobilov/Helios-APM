@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router'
 
+import { useT } from '../i18n/I18nProvider'
+import { EmptyState, Panel } from '../ui/primitives'
 import { useAuth } from './AuthProvider'
+import { sectionOfPage } from './sections'
 
 /*
  * Guards decide what is reachable, never what is enforced. The API refuses on
@@ -28,6 +31,20 @@ export function RequireAuth({ children }: { children: ReactNode }) {
     return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />
   }
   return <>{children}</>
+}
+
+/** Says so, in place of a page this account is not shown. Without it the page
+ *  would draw and every panel on it would report a refusal of its own. */
+export function SectionGate({ children }: { children: ReactNode }) {
+  const t = useT()
+  const { canSee } = useAuth()
+  const { pathname } = useLocation()
+  if (canSee(sectionOfPage(pathname))) return <>{children}</>
+  return (
+    <Panel>
+      <EmptyState title={t('sectionGate.title')} hint={t('sectionGate.hint')} />
+    </Panel>
+  )
 }
 
 /** Renders its children only for a principal that holds the permission. */

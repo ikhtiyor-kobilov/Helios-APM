@@ -32,6 +32,7 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 
 	s.teamRoutes(mux)
 	s.invitationRoutes(mux)
+	s.accessRoutes(mux)
 }
 
 // --- payloads ----------------------------------------------------------------
@@ -46,11 +47,18 @@ type userResponse struct {
 	LastLoginAt *time.Time `json:"last_login_at,omitempty"`
 	LockedUntil *time.Time `json:"locked_until,omitempty"`
 	CreatedAt   time.Time  `json:"created_at"`
+	// DeniedSections is here so the list of people can say who is narrowed.
+	DeniedSections []auth.Section `json:"denied_sections"`
 }
 
 func toUserResponse(u auth.User) userResponse {
+	denied := u.DeniedSections
+	if denied == nil {
+		denied = []auth.Section{}
+	}
 	return userResponse{
-		ID: u.ID, Email: u.Email, DisplayName: u.DisplayName,
+		DeniedSections: denied,
+		ID:             u.ID, Email: u.Email, DisplayName: u.DisplayName,
 		Role: string(u.Role), ScopeMode: string(u.ScopeMode), IsActive: u.IsActive,
 		LastLoginAt: u.LastLoginAt, LockedUntil: u.LockedUntil, CreatedAt: u.CreatedAt,
 	}

@@ -1,6 +1,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
 
+import { ApplyPreferences } from './ApplyPreferences'
 import { CommandPalette } from './CommandPalette'
 import { Sidebar } from './Sidebar'
 import { Tour } from './Tour'
@@ -53,6 +54,7 @@ export function AppShell() {
 
   return (
     <ThemeProvider>
+      <ApplyPreferences />
       <WhatsNewProvider>
       <WindowsProvider>
       <div className="shell-under-windows">

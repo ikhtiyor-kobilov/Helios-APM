@@ -48,12 +48,12 @@ export function Header({ menuOpen, onMenu }: { menuOpen: boolean; onMenu: () => 
   const { unseen } = useWhatsNew()
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
-  const { principal, logout, can } = useAuth()
+  const { principal, logout, can, canSee } = useAuth()
   const { app, services, health } = useQueryState()
 
   const open = sectionOf(pathname, app)
   // A tab opens its first link this principal can reach, and goes when none.
-  const reachable = new Set(visibleGroups(NAV_GROUPS, can, health.data?.pillars).flatMap((group) => group.items.map((item) => item.to)))
+  const reachable = new Set(visibleGroups(NAV_GROUPS, can, health.data?.pillars, canSee).flatMap((group) => group.items.map((item) => item.to)))
   const tabs = SECTIONS.filter((section) => section.tab !== false)
     .map((section) => ({ ...section, to: section.paths.find((to) => reachable.has(to)) }))
     .filter((section) => section.to)

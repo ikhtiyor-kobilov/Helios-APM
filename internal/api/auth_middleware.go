@@ -139,6 +139,24 @@ func (s *Server) require(perm auth.Permission, next http.Handler) http.Handler {
 	})
 }
 
+// requireSection refuses a request for a part of the console this person is not
+// shown. It runs after require, so somebody with no credential is told to get one
+// rather than which sections exist.
+func (s *Server) requireSection(pattern string, next http.Handler) http.Handler {
+	section := auth.SectionOfRoute(pattern)
+	if section == "" {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !principal(r).CanSeeSection(section) {
+			writeError(w, http.StatusForbidden, codeForbidden,
+				"this account has no access to the "+string(section)+" section")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 // audited writes one row per mutating request.
 //
 // It wraps the handler rather than sitting in the outer chain because it needs

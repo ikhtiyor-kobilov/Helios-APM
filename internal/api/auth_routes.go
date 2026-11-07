@@ -75,7 +75,10 @@ type principalResponse struct {
 		Mode     string   `json:"mode"`
 		Services []string `json:"services"`
 	} `json:"scope"`
-	AuthEnabled bool `json:"auth_enabled"`
+	// DeniedSections are the parts of the console this caller is not shown. The
+	// API refuses them on its own; the console uses this to not offer them.
+	DeniedSections []auth.Section `json:"denied_sections"`
+	AuthEnabled    bool           `json:"auth_enabled"`
 }
 
 func (s *Server) principalResponse(p *auth.Principal) principalResponse {
@@ -96,6 +99,13 @@ func (s *Server) principalResponse(p *auth.Principal) principalResponse {
 		}
 	}
 	out.Permissions = perms
+
+	out.DeniedSections = []auth.Section{}
+	for _, section := range auth.AllSections() {
+		if !p.CanSeeSection(section) {
+			out.DeniedSections = append(out.DeniedSections, section)
+		}
+	}
 
 	out.Scope.Mode = string(p.ScopeMode)
 	if services := p.AllowedServices(); services != nil {

@@ -32,6 +32,9 @@ type memoryDirectory struct {
 	teams       map[int64]auth.Team
 	nextID      int64
 
+	applications map[int64][]string
+	preferences  map[int64]auth.Preferences
+
 	// lookupErr, when set, is what a session lookup fails with: the database
 	// timing out underneath a perfectly good cookie.
 	lookupErr error
@@ -336,6 +339,48 @@ func (m *memoryDirectory) ServicesForUser(_ context.Context, userID int64) ([]st
 		return s, nil
 	}
 	return []string{}, nil
+}
+
+func (m *memoryDirectory) UserApplications(_ context.Context, id int64) ([]string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]string{}, m.applications[id]...), nil
+}
+
+func (m *memoryDirectory) SetUserAccess(_ context.Context, id int64, access auth.UserAccess) (auth.User, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	u, ok := m.users[id]
+	if !ok {
+		return auth.User{}, model.ErrNotFound
+	}
+	u.ScopeMode = access.ScopeMode
+	u.DeniedSections = access.DeniedSections
+	m.users[id] = u
+	if m.applications == nil {
+		m.applications = map[int64][]string{}
+	}
+	m.applications[id] = access.Applications
+	return u, nil
+}
+
+func (m *memoryDirectory) UserPreferences(_ context.Context, id int64) (auth.Preferences, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.users[id]; !ok {
+		return auth.Preferences{}, model.ErrNotFound
+	}
+	return m.preferences[id], nil
+}
+
+func (m *memoryDirectory) SetUserPreferences(_ context.Context, id int64, p auth.Preferences) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.preferences == nil {
+		m.preferences = map[int64]auth.Preferences{}
+	}
+	m.preferences[id] = p
+	return nil
 }
 
 func (m *memoryDirectory) AppendAudit(_ context.Context, e auth.AuditEntry) error {
