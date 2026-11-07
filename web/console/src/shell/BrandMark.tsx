@@ -1,42 +1,46 @@
 import { useEffect, useId, useState } from 'react'
 
-import { msUntilNextPhase, skyPhase, type SkyPhase } from './sky'
+import { moonLight, moonPhase, skyPhase, type SkyPhase } from './sky'
 import './brand.css'
 
 /**
  * The phase the reader's own sky is in, kept current without a reload.
  *
- * A timer that sleeps until the next boundary rather than a poll: four
- * redraws a day is the whole of the work, and a console is a tab people
- * leave open for a shift.
+ * Looked at once a minute: the phases follow the real sun, so their edges move
+ * through the year, and the work is one sum.
  *
- * It also re-reads the clock whenever the tab comes back, because a timer
- * armed for six hours on a laptop that is then shut does not fire while the
- * machine is asleep — without this the mark would still be the moon at nine
- * the next morning.
+ * It also re-reads the clock whenever the tab comes back, because a timer on a
+ * laptop that is then shut does not fire while the machine is asleep — without
+ * this the mark would still be the moon at nine the next morning.
  */
 function useSkyPhase(): SkyPhase {
   const [phase, setPhase] = useState<SkyPhase>(() => skyPhase(new Date()))
 
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>
-    const sync = () => {
-      const now = new Date()
-      setPhase(skyPhase(now))
-      clearTimeout(timer)
-      timer = setTimeout(sync, msUntilNextPhase(now))
-    }
-    sync()
+    const sync = () => setPhase(skyPhase(new Date()))
+    const timer = setInterval(sync, 60_000)
     document.addEventListener('visibilitychange', sync)
     window.addEventListener('focus', sync)
     return () => {
-      clearTimeout(timer)
+      clearInterval(timer)
       document.removeEventListener('visibilitychange', sync)
       window.removeEventListener('focus', sync)
     }
   }, [])
 
   return phase
+}
+
+/**
+ * Where the circle that bites the moon sits, for tonight's moon: off the disc
+ * at full, nearly over it at new, and on the side the dark limb is on. A mark that
+ * vanished at new moon would leave a hole beside the wordmark, so it stops at a
+ * thin crescent.
+ */
+export function moonBite(phase: number): { cx: number; cy: number } {
+  const reach = 2.2 + 8 * moonLight(phase)
+  const side = phase < 0.5 ? -1 : 1
+  return { cx: 8 + side * reach, cy: 8 - reach * 0.3 }
 }
 
 /*
@@ -78,6 +82,7 @@ export function BrandMark() {
      the same name. */
   const maskID = useId()
   const night = phase === 'night'
+  const bite = moonBite(moonPhase(new Date()))
 
   return (
     <span className="brand-mark" data-phase={phase} aria-hidden="true">
@@ -87,9 +92,8 @@ export function BrandMark() {
             <mask id={maskID}>
               <rect width="16" height="16" fill="black" />
               <circle cx="8" cy="8" r="5.6" fill="white" />
-              {/* Offset up and to the right, so the crescent opens the way a
-                  waxing moon does rather than reading as a bitten disc. */}
-              <circle cx="11.4" cy="5.4" r="5.1" fill="black" />
+              {/* Tonight's moon: the bite is as far off as the moon is full. */}
+              <circle cx={bite.cx} cy={bite.cy} r="5.1" fill="black" />
             </mask>
             <circle cx="8" cy="8" r="5.6" mask={`url(#${maskID})`} />
           </g>
