@@ -1,3 +1,4 @@
+import { QuickOpen, transactionLinks } from '../windows/QuickOpen'
 import { useMemo } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 
@@ -182,6 +183,8 @@ export function TransactionView() {
           </>
         }
       />
+
+      <QuickOpen links={transactionLinks(service, name)} />
 
       {summary.error ? (
         <Panel>

@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 
-import { getCacheWriters, getErrors } from '../lib/api'
+import { getCacheWriters, getChanges, getErrors } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useAppWindowResolver, useQueryState } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
@@ -10,6 +10,7 @@ import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/
 import { formatCount, formatRelative } from '../lib/format'
 import { SourceView } from './SourceView'
 import { hasTrace, problemHref } from './problemLink'
+import { QUIET_MS, fixOutcome } from './rank'
 import './problem.css'
 
 /*
@@ -21,9 +22,6 @@ import './problem.css'
  * playbook, and the part that says what to do was not on any page that showed the
  * error. The order here is the order of the questions.
  */
-
-/** How long since the last occurrence before it reads as possibly fixed. */
-const QUIET_MS = 5 * 60 * 1000
 
 /** How much earlier another error must have started to be worth naming. Two rows
  *  that both began at the edge of the window say nothing about which came first. */
@@ -67,6 +65,14 @@ export function ProblemView() {
     0,
   )
 
+  // Whether a later build fixed it. A caller without changes:read gets a card
+  // without that one sentence, not an error.
+  const deploys = useResource(
+    (signal) => (service ? getChanges({ ...resolveWindow(), service, kind: 'deploy', limit: 20 }, signal).catch(() => null) : Promise.resolve(null)),
+    [service, range.id, env, app],
+    refresh.ms,
+  )
+
   if (loaded.loading && !loaded.data) {
     return (
       <Panel>
@@ -97,6 +103,7 @@ export function ProblemView() {
     if (t(key) !== key) steps.push(t(key))
   }
   const quiet = Date.now() - Date.parse(row.last_seen) > QUIET_MS
+  const outcome = fixOutcome(row, deploys.data?.changes ?? [], Date.now())
   const cause = row.caused_by
   const causeRow = cause ? all.find((c) => c.service === cause.service && (c.type ?? '') === (cause.type ?? '') && (c.message ?? '') === (cause.message ?? '')) : undefined
 
@@ -236,6 +243,15 @@ export function ProblemView() {
       </Panel>
 
       <Panel title={t('problem.verify')}>
+        {outcome && (
+          <p className={`problem-outcome problem-outcome-${outcome.state}`} role="status">
+            {t(`problem.outcome.${outcome.state}`, {
+              version: outcome.deploy.version ?? '',
+              when: formatRelative(outcome.deploy.occurred_at),
+            })}
+            {outcome.deploy.verdict && ` ${t('problem.outcome.verdict', { verdict: t(`releases.verdict.${outcome.deploy.verdict.verdict}`) })}`}
+          </p>
+        )}
         <p>{t(`advice.${advice}.verify`)}</p>
         <p className="problem-note">{t('problem.verify.note')}</p>
       </Panel>

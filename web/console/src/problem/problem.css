@@ -267,3 +267,93 @@
   color: var(--fg-muted);
   overflow-wrap: anywhere;
 }
+
+/* One card a problem, the most harmful first. See ProblemCards.tsx. */
+.problem-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.problem-card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  align-content: start;
+  padding: 12px 14px;
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.problem-card-lead {
+  border-left: 3px solid var(--error);
+}
+
+.problem-card-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.problem-card-state {
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.problem-card-type,
+.problem-card-where,
+.problem-card-numbers,
+.problem-card-fix {
+  grid-column: 1 / -1;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.problem-card-type,
+.problem-card-where,
+.problem-card-numbers {
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+}
+
+.problem-card-fix {
+  margin-top: 4px;
+  font-size: var(--text-sm);
+}
+
+.problem-card-fix span {
+  font-weight: 600;
+}
+
+.problem-worst {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  padding: 10px 14px;
+  margin: 0 0 var(--sp-3);
+  background: color-mix(in srgb, var(--error) 10%, transparent);
+  border-left: 3px solid var(--error);
+  border-radius: var(--radius-sm);
+}
+
+.problem-outcome {
+  padding: 10px 14px;
+  margin: 0 0 8px;
+  background: color-mix(in srgb, var(--idle) 10%, transparent);
+  border-left: 3px solid var(--idle);
+  border-radius: var(--radius-sm);
+}
+
+.problem-outcome-held {
+  background: color-mix(in srgb, var(--ok) 10%, transparent);
+  border-left-color: var(--ok);
+}
+
+.problem-outcome-persisted {
+  background: color-mix(in srgb, var(--error) 10%, transparent);
+  border-left-color: var(--error);
+}

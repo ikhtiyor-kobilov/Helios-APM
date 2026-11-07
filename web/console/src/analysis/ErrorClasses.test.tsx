@@ -89,7 +89,30 @@ describe('what is failing', () => {
     await waitFor(() => expect(screen.getByText('payment declined')).toBeInTheDocument())
     // An all-zero id is a trace the store kept nothing for. A link to it is a
     // link to a 404.
-    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Open a trace' })).not.toBeInTheDocument()
+  })
+
+  it('opens the whole problem from the row, not only a trace of it', async () => {
+    stub({
+      errors: [
+        {
+          service: 'checkout',
+          operation: 'POST /checkout',
+          type: 'TimeoutError',
+          message: 'db timed out',
+          occurrences: 4,
+          first_seen: '2026-09-16T03:00:00Z',
+          last_seen: '2026-09-16T03:10:00Z',
+          sample_trace: 'abc123',
+        },
+      ],
+    })
+
+    show()
+
+    const link = await screen.findByRole('link', { name: 'TimeoutError' })
+    expect(link.getAttribute('href')).toMatch(/^\/problem\?/)
+    expect(link.getAttribute('href')).toContain('type=TimeoutError')
   })
 
   it('says a quiet window is quiet rather than showing an empty list', async () => {

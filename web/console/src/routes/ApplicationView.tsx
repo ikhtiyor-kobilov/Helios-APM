@@ -1,7 +1,11 @@
 import { useCallback, useMemo } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 
-import { getApplication } from '../lib/api'
+import { getApplication, getErrors } from '../lib/api'
+import { ProblemCards, WorstProblem } from '../problem/ProblemCards'
+import { rankProblems } from '../problem/rank'
+import { QuickOpen, applicationLinks } from '../windows/QuickOpen'
+import { UnroutedNote } from '../transactions/UnroutedNote'
 import type { BusinessTransaction, ServiceSummary } from '../lib/api'
 import { ApiError } from '../lib/api'
 import { useResource } from '../hooks/useResource'
@@ -82,6 +86,8 @@ export function ApplicationView() {
 
   const loaded = useResource((signal) => getApplication(name, resolveWindow(), signal), [name, range.id, env], refresh.ms)
   const tiers = useTierNodes(refresh.ms)
+  const errors = useResource((signal) => getErrors({ ...resolveWindow(), app: name, limit: 200 }, signal), [name, range.id, env], refresh.ms)
+  const problems = useMemo(() => rankProblems(errors.data?.errors ?? [], Date.now()), [errors.data])
   const app = loaded.data
   const navigate = useNavigate()
   const decor = useMemo(() => appDecor(app?.nodes ?? [], t), [app, t])
@@ -158,6 +164,9 @@ export function ApplicationView() {
         }
       />
 
+      <WorstProblem problems={problems} />
+      <QuickOpen links={applicationLinks(app.name, app.tiers.length, app.business_transactions.length)} />
+
       {/* a classic APM's shape: a dashboard that fits the window, and every
           other question one tab away rather than one screen further down. */}
       <RequestInsight scope={scope} title={focusNode?.name ?? app.name}>
@@ -225,6 +234,7 @@ export function ApplicationView() {
                   }
                   flush
                 >
+                  <UnroutedNote rows={app.business_transactions} />
                   {app.business_transactions.length === 0 ? (
                     <EmptyState title={t('apps.transactions.none')} hint={t('apps.transactions.none.hint')} />
                   ) : (
@@ -240,11 +250,17 @@ export function ApplicationView() {
             },
             {
               id: 'problems',
-              label: t('insight.problems'),
+              label: t('problems.title'),
+              count: problems.length,
               content: (
-                <Panel title={t('insight.problems')} subtitle={t('insight.problems.hint')} flush>
-                  <ProblemList limit={10} />
-                </Panel>
+                <>
+                  <Panel title={t('problems.title')} subtitle={t('problems.hint')}>
+                    {errors.error ? <ErrorState error={errors.error} onRetry={errors.reload} /> : <ProblemCards problems={problems} />}
+                  </Panel>
+                  <Panel title={t('insight.problems')} subtitle={t('insight.problems.hint')} flush>
+                    <ProblemList limit={10} />
+                  </Panel>
+                </>
               ),
             },
             {
