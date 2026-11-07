@@ -36,12 +36,4 @@ Holat: `ochiq` · `tuzatildi (<commit>)`
 `practice/13-bugshop` lokal stack'da (`2b66f27`) ko'rilgan. Tuzatilganlari ro'yxatdan
 olib tashlanadi: tarix `git log`da.
 
-## 11. Route'siz transaction haqida ogohlantirish yo'q — ochiq
-
-- **Helios ko'rsatdi:** `gateway` transaction'lari faqat `GET` va `POST`, hotspot
-  "request GET on gateway" deydi. Endpoint'lar aralashib ketgan, `/api/search`ni
-  ajratib bo'lmaydi.
-- **Sabab:** Node instrumentation route bermaydi. Bu ilovadagi kamchilik, lekin
-  Helios uni jim qabul qiladi.
-- **Kerak:** route yo'qligini ko'rsatish va qanday tuzatishni aytish.
-
+Hozir ochiq xato yo'q.

@@ -883,3 +883,20 @@
   font-size: var(--text-xs);
   color: var(--fg-muted);
 }
+
+/* Transactions with no route in their name. See UnroutedNote.tsx. */
+.tx-unrouted {
+  padding: 12px 14px;
+  margin: 0 0 var(--sp-3);
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+  border-left: 3px solid var(--warn);
+  border-radius: var(--radius-sm);
+}
+
+.tx-unrouted p {
+  margin: 6px 0 0;
+}
+
+.tx-unrouted details {
+  margin-top: 8px;
+}

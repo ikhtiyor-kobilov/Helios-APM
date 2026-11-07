@@ -1,3 +1,4 @@
+import { QuickOpen, serviceLinks } from '../windows/QuickOpen'
 import { Link, useLocation, useParams } from 'react-router'
 import { useApplicationOf } from '../hooks/useAppMembers'
 import { serviceMapTarget } from '../lib/app'
@@ -130,6 +131,8 @@ export function ServiceDetail() {
           </>
         }
       />
+
+      <QuickOpen links={serviceLinks(name)} />
 
       {detail.loading ? (
         <Panel>

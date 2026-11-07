@@ -1,5 +1,6 @@
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 
+import { problemHref } from '../problem/problemLink'
 import { getErrors } from '../lib/api'
 import type { ErrorClass } from '../lib/api'
 import { useResource } from '../hooks/useResource'
@@ -66,6 +67,7 @@ function rowKey(failure: ErrorClass): string {
 
 function ErrorRow({ failure }: { failure: ErrorClass }) {
   const t = useT()
+  const { search } = useLocation()
   // A failure with no exception event — a returned error, a 500 with nothing
   // thrown — has no type. It still has a message and it is still the thing
   // going wrong, so the row says what it can rather than showing a blank.
@@ -74,7 +76,10 @@ function ErrorRow({ failure }: { failure: ErrorClass }) {
   return (
     <li className="error-class">
       <span className="error-class-head">
-        <span className="error-class-type">{title}</span>
+        {/* The whole problem, not only one trace of it. */}
+        <Link className="error-class-type" to={problemHref(failure, search)}>
+          {title}
+        </Link>
         <span className="error-class-count">
           {t('errors.occurrences', { count: formatCount(failure.occurrences) })}
         </span>

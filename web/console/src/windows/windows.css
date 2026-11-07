@@ -102,6 +102,41 @@
   overscroll-behavior: contain;
 }
 
+/* The parts of what is open, each a button that opens a window. */
+.quick-open {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 var(--sp-3);
+}
+
+.quick-open-item {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: var(--text-sm);
+  color: var(--fg);
+  text-decoration: none;
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.quick-open-item:hover {
+  background: var(--bg-hover);
+  border-color: var(--line-strong);
+}
+
+.quick-open-count {
+  padding: 0 6px;
+  font-size: var(--text-xs);
+  color: var(--fg-muted);
+  background: var(--bg-raised);
+  border-radius: 999px;
+}
+
 @keyframes win-in {
   from {
     opacity: 0;

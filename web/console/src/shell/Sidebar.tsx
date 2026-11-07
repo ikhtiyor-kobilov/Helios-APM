@@ -406,7 +406,11 @@ export function navGroups(app: string): Group[] {
 /** The query string a link carries: all of it, minus the application for the
  *  links that leave it. */
 export function itemSearch(target: Item, search: string): string {
-  return withoutPages(target.clearApp ? withoutApp(search) : search)
+  const next = new URLSearchParams(withoutPages(target.clearApp ? withoutApp(search) : search))
+  // A tab is the open page's own: it means nothing on the page this link opens.
+  next.delete('tab')
+  const out = next.toString()
+  return out ? `?${out}` : ''
 }
 
 /** Where a click on an already-open link goes instead, or null to follow it. */

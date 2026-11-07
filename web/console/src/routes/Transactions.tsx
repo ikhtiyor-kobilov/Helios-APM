@@ -1,3 +1,4 @@
+import { UnroutedNote } from '../transactions/UnroutedNote'
 import { useCallback, useMemo } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
 
@@ -80,6 +81,8 @@ export function Transactions() {
           </>
         }
       />
+
+      <UnroutedNote rows={all} />
 
       {loaded.loading && !loaded.data ? (
         <Panel>
