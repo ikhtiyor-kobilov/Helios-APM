@@ -36,16 +36,6 @@ Holat: `ochiq` · `tuzatildi (<commit>)`
 `practice/13-bugshop` lokal stack'da (`2b66f27`) ko'rilgan. Tuzatilganlari ro'yxatdan
 olib tashlanadi: tarix `git log`da.
 
-## 9. Xatolar ro'yxatida alomat sababdan yuqorida — ochiq
-
-- **Helios ko'rsatdi:** birinchi qator xabarsiz `gateway GET` (679). `WRONGTYPE`
-  (335) undan keyin keladi.
-- **Oqibat:** bitta nosozlik `gateway`, `orders` endpoint va `HGETALL` bo'lib alohida
-  sanaladi, eng foydasiz qator birinchi turadi.
-- **Kerak:** bitta trace zanjiridagi xatolarni bog'lash, eng chuqur xabarli xatoni
-  birinchi ko'rsatish.
-- **Joyi:** `web/console/src/routes/Errors.tsx:65`, `GET /api/v1/errors`.
-
 ## 11. Route'siz transaction haqida ogohlantirish yo'q — ochiq
 
 - **Helios ko'rsatdi:** `gateway` transaction'lari faqat `GET` va `POST`, hotspot

@@ -25,6 +25,10 @@ import './problem.css'
 /** How long since the last occurrence before it reads as possibly fixed. */
 const QUIET_MS = 5 * 60 * 1000
 
+/** How much earlier another error must have started to be worth naming. Two rows
+ *  that both began at the edge of the window say nothing about which came first. */
+const LEAD_MS = 60 * 1000
+
 /** Advice steps are numbered keys, and a kind of bug has as many as it needs. */
 const MAX_STEPS = 6
 
@@ -49,7 +53,7 @@ export function ProblemView() {
   const earlier = useMemo(() => {
     if (!row) return []
     return all
-      .filter((c) => c.service === service && c !== row && !c.caused_by && Date.parse(c.first_seen) < Date.parse(row.first_seen))
+      .filter((c) => c.service === service && c !== row && !c.caused_by && Date.parse(c.first_seen) < Date.parse(row.first_seen) - LEAD_MS)
       .sort((a, b) => Date.parse(a.first_seen) - Date.parse(b.first_seen))
       .slice(0, 3)
   }, [all, row, service])
