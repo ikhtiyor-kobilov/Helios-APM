@@ -323,6 +323,8 @@ export interface InstanceResources {
   memory_bytes?: number
   heap_used_bytes?: number
   heap_limit_bytes?: number
+  heap_committed_bytes?: number
+  non_heap_bytes?: number
   gc_share?: number
   threads?: number
 }

@@ -512,6 +512,13 @@ type InstanceResources struct {
 	// is what turns "1.8 GB" into "96% of what it may have".
 	HeapUsedBytes  float64 `json:"heap_used_bytes,omitempty"`
 	HeapLimitBytes float64 `json:"heap_limit_bytes,omitempty"`
+	// HeapCommittedBytes is what the runtime took from the operating system for
+	// its heap, in use or not: the gap between this and the heap's floor is
+	// why a JVM can look full and need a fraction of it.
+	HeapCommittedBytes float64 `json:"heap_committed_bytes,omitempty"`
+	// NonHeapBytes is the runtime's own memory outside the heap: metaspace,
+	// code cache, buffer pools.
+	NonHeapBytes float64 `json:"non_heap_bytes,omitempty"`
 	// GCShare is the fraction of wall time spent in garbage collection, 0..1.
 	// Above a few per cent a runtime is working for itself rather than for
 	// its callers.

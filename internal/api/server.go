@@ -265,6 +265,9 @@ type Options struct {
 	// Infrastructure reads hosts and containers from the metric pillar.
 	// Nil removes the route.
 	Infrastructure Infrastructure
+	// Resources reads each service's use of its machine from the metric
+	// pillar. Nil removes the route.
+	Resources Resources
 	// Databases reads statements and database metrics. Nil removes the route.
 	Databases               DatabaseReads
 	BusinessValueAttributes []string
@@ -377,6 +380,7 @@ type Server struct {
 	source             *source.Reader
 	business           Business
 	infrastructure     Infrastructure
+	resources          Resources
 	databases          DatabaseReads
 	businessValueAttrs []string
 	businessUserAttrs  []string
@@ -492,6 +496,7 @@ func NewServer(opts Options) (*Server, error) {
 		source:             opts.Source,
 		business:           opts.Business,
 		infrastructure:     opts.Infrastructure,
+		resources:          opts.Resources,
 		databases:          opts.Databases,
 		businessValueAttrs: opts.BusinessValueAttributes,
 		businessUserAttrs:  opts.BusinessUserAttributes,
@@ -567,6 +572,7 @@ func (s *Server) routes() http.Handler {
 	s.instanceRoutes(mux)
 	s.applicationRoutes(mux)
 	s.infrastructureRoutes(mux)
+	s.resourceRoutes(mux)
 	s.databaseRoutes(mux)
 	s.setupRoutes(mux)
 	s.alertRoutes(mux)

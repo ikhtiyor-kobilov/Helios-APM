@@ -1,4 +1,6 @@
+import type { Phrase } from '../../i18n/phrase'
 import { apiGet, apiPost } from './client'
+import type { InstanceResources } from './telemetry'
 import type {
   ChangeEvent,
   Health,
@@ -437,6 +439,61 @@ export interface InfrastructureResponse {
   step_seconds: number
   hosts: Host[]
   containers: Container[]
+}
+
+/** What one container's runtime reports: how much, against what limit. */
+export interface ContainerFootprint {
+  id: string
+  name?: string
+  host?: string
+  memory_peak_bytes: number
+  memory_limit_bytes?: number
+  unlimited?: boolean
+  cpu_mean_cores?: number
+  cpu_peak_cores?: number
+  cpu_limit_cores?: number
+  cpu_throttled?: number
+  floors?: { timestamp: string; bytes: number }[]
+}
+
+export interface ProcessFootprint {
+  instance: string
+  resources: InstanceResources
+  heap?: { instance: string; metric: string; limit_bytes?: number; floors: { timestamp: string; bytes: number }[] }
+}
+
+export interface ResourceFinding {
+  code: string
+  severity: 'critical' | 'warning' | 'info'
+  subject?: string
+  others?: number
+  summary: string
+  summary_phrase?: Phrase | null
+  fix: string
+  fix_phrase?: Phrase | null
+  saving_bytes?: number
+}
+
+export interface ServiceResources {
+  service: string
+  language?: string
+  depth: 'runtime' | 'container'
+  replicas: number
+  memory_bytes: number
+  memory_limit_bytes?: number
+  cpu_cores?: number
+  containers?: ContainerFootprint[]
+  processes?: ProcessFootprint[]
+  findings: ResourceFinding[]
+}
+
+export interface ResourcesResponse {
+  range: TimeRangeJSON
+  services: ServiceResources[]
+}
+
+export function getResources(query: WindowParams, signal?: AbortSignal): Promise<ResourcesResponse> {
+  return apiGet<ResourcesResponse>('/resources', { params: { ...query }, ...(signal ? { signal } : {}) })
 }
 
 export function getInfrastructure(

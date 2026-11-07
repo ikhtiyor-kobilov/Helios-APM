@@ -35,6 +35,7 @@ const RemoteServices = lazy(() => import('./routes/RemoteServices').then((m) => 
 const Tiers = lazy(() => import('./routes/Tiers').then((m) => ({ default: m.Tiers })))
 const TransactionView = lazy(() => import('./routes/TransactionView').then((m) => ({ default: m.TransactionView })))
 const Infrastructure = lazy(() => import('./routes/Infrastructure').then((m) => ({ default: m.Infrastructure })))
+const Resources = lazy(() => import('./routes/Resources').then((m) => ({ default: m.Resources })))
 const Databases = lazy(() => import('./routes/Databases').then((m) => ({ default: m.Databases })))
 const WeeklyReport = lazy(() => import('./routes/WeeklyReport').then((m) => ({ default: m.WeeklyReport })))
 const Traces = lazy(() => import('./routes/Traces').then((m) => ({ default: m.Traces })))
@@ -111,6 +112,7 @@ export const pageRoutes = (
   <Route path="performance" element={<SectionGate><Performance /></SectionGate>} />
   <Route path="databases" element={<SectionGate><Databases /></SectionGate>} />
   <Route path="infrastructure" element={<SectionGate><Infrastructure /></SectionGate>} />
+  <Route path="resources" element={<SectionGate><Resources /></SectionGate>} />
   <Route path="report" element={<WeeklyReport />} />
   <Route path="traces" element={<SectionGate><Traces /></SectionGate>} />
   <Route path="logs" element={<SectionGate><Logs /></SectionGate>} />

@@ -319,6 +319,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		logStore    api.LogStore
 		metricStore api.MetricStore
 		infraStore  api.Infrastructure
+		resources   api.Resources
 	)
 	if cfg.Collector.LogsEnabled {
 		logStore = queries
@@ -327,6 +328,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		metricStore = queries
 		// Hosts and containers are read from the metric pillar too.
 		infraStore = queries
+		resources = queries
 	}
 
 	// The weekly report reads whatever this instance has: the span store
@@ -395,6 +397,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		ReportSender:   reportSenderOrNil(reportRunner),
 		Business:       queries,
 		Infrastructure: infraStore,
+		Resources:      resources,
 		Databases:      queries,
 
 		BusinessValueAttributes: cfg.Business.ValueAttributes,

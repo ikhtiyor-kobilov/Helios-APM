@@ -1,0 +1,190 @@
+/* The resources page: one card per service, the bar first and the findings under it. */
+
+.resources-note {
+  margin: 0;
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+}
+
+.resources-note-warn {
+  color: var(--warn);
+}
+
+.resources-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.resources-more {
+  align-self: flex-start;
+}
+
+.resource-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--bg-panel, transparent);
+}
+
+.resource-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.resource-card-name {
+  margin: 0;
+  font-size: var(--text-md, 1rem);
+  font-weight: 600;
+}
+
+.resource-card-meta {
+  margin-left: auto;
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+}
+
+.resource-chip {
+  padding: 1px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+}
+
+.resource-chip-runtime {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.resource-chip-container {
+  border-style: dashed;
+}
+
+/* The track is the limit; held memory over it; what is needed over that. */
+.resource-bar {
+  position: relative;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--line-soft);
+  overflow: hidden;
+}
+
+.resource-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: block;
+}
+
+.resource-bar-holds {
+  background: var(--solar-500);
+  opacity: 0.45;
+}
+
+.resource-bar-needs {
+  background: var(--plasma-500);
+}
+
+.resource-bar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+  margin: var(--sp-2) 0 0;
+  font-size: var(--text-sm);
+}
+
+.resource-bar-legend div {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.resource-bar-legend dt {
+  color: var(--fg-faint);
+}
+
+.resource-bar-legend dd {
+  margin: 0;
+  color: var(--fg);
+}
+
+.resource-legend-needs::before,
+.resource-legend-holds::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border-radius: 2px;
+}
+
+.resource-legend-needs::before {
+  background: var(--plasma-500);
+}
+
+.resource-legend-holds::before {
+  background: var(--solar-500);
+  opacity: 0.45;
+}
+
+.resource-findings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.resource-finding {
+  --tone: var(--idle);
+  padding: var(--sp-2) var(--sp-3);
+  border-left: 3px solid var(--tone);
+}
+
+.resource-finding-critical {
+  --tone: var(--crit);
+}
+
+.resource-finding-warning {
+  --tone: var(--warn);
+}
+
+.resource-finding p {
+  margin: 0;
+}
+
+.resource-finding-what {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: baseline;
+  color: var(--fg);
+}
+
+.resource-severity {
+  flex: none;
+  color: var(--tone);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.resource-finding-fix {
+  margin-top: 4px !important;
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+}
+
+.resource-finding-fix strong {
+  color: var(--fg);
+  font-weight: 500;
+}
+
+.resource-saving {
+  margin-left: var(--sp-2);
+  color: var(--ok);
+  font-weight: 500;
+}

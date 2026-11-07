@@ -338,6 +338,62 @@ names. A statement that did not move is listed without verdicts rather than
 left out. Statements are read from spans and need `db.statement` on the client
 span.
 
+### `GET /api/v1/resources` — `telemetry:read`
+
+For every service in the window: how much of its machine it holds, why, and what
+to change. Registered only when the metric pillar is on. `from`, `to`, `range`
+and `env` as for `/metrics/red`. The judgement is computed on read and not stored,
+and the services come back most urgent first, then largest.
+
+```json
+{
+  "range": { "from": "…", "to": "…" },
+  "services": [
+    { "service": "gateway", "language": "nodejs", "depth": "runtime", "replicas": 1,
+      "memory_bytes": 266338304, "memory_limit_bytes": 268435456, "cpu_cores": 0.02,
+      "containers": [ { "id": "…", "name": "bugshop-gateway-1", "memory_peak_bytes": 266338304 } ],
+      "processes": [ { "instance": "…", "resources": { "heap_used_bytes": 30408704 } } ],
+      "findings": [
+        { "code": "container_near_limit", "severity": "critical", "subject": "bugshop-gateway-1",
+          "summary": "…", "summary_phrase": { "key": "…", "args": {} },
+          "fix": "…", "fix_phrase": { "key": "…", "args": {} } }
+      ] }
+  ]
+}
+```
+
+`depth` is how far in the telemetry reaches: `runtime` when a process reports its
+heap, so a cause can be named, and `container` when only the outside is visible.
+`memory_bytes` adds the replicas' peaks, and `memory_limit_bytes` is left out
+unless every replica has a limit. A finding appears once per code: `subject` is
+the worst case, `others` counts the replicas with the same finding, and
+`saving_bytes` adds up what the fix would hand back.
+
+A heap's or a container's floor is the lowest memory per bucket. The leak verdict
+on it, the one `/services/{name}/memory` uses, needs at least 8 buckets over
+30 minutes, and a rise of at least 10% that fits a line (R² 0.6) and never came
+back. Below that minimum `memory_leak`, `memory_climbing`, `heap_oversized` and
+`container_oversized` stay silent.
+
+| Code | Severity | When |
+|---|---|---|
+| `memory_leak` | warning; critical if the limit is reached within 7 days | the heap floor gets the leak verdict |
+| `heap_tight` | warning; critical at 90% or 10% of time in GC | the floor of the window's last third is at least 75% of the heap limit |
+| `heap_oversized` | info | the floor is stable, at most 25% of the limit, GC under 10%, and a limit of three times the floor gives back at least 256 MiB |
+| `gc_pressure` | warning | at least 10% of time in GC, and the heap is not tight |
+| `native_gap` | warning | one container with one process, and the container's peak exceeds heap plus non-heap by at least 128 MiB and at least half of them |
+| `container_near_limit` | warning at 85%; critical at 95% | the container's peak against its limit |
+| `container_oversized` | info | peak at most 25% of the limit, enough floors to judge, and a limit of twice the peak gives back at least 256 MiB |
+| `no_memory_limit` | info | Docker reports the host's memory as the limit |
+| `memory_climbing` | warning | the container floor gets the leak verdict and no heap metric confirms it |
+| `cpu_saturated` | critical | mean CPU at least 85% of the container's limit, or of what the process may use |
+| `cpu_throttled` | warning | at least 25% of scheduling periods stopped at the CPU quota |
+| `runtime_blind` | info | the language is known and no heap metric arrives |
+
+The thresholds have not yet been checked against real services for false
+findings. Memory cannot be split exactly per API, because the heap is shared, and
+which function holds it takes a profile: a fix that needs one says so.
+
 ### `GET /api/v1/infrastructure` — `telemetry:read`
 
 The hosts and containers under the services, read from the Collector's

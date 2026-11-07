@@ -144,6 +144,18 @@ const WATCH: Item[] = [
     ),
   },
   {
+    /* A bar part full: what a service holds against what it may hold. */
+    to: '/resources',
+    labelKey: 'nav.resources',
+    pillar: 'metrics',
+    icon: (
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <rect x="2" y="5.4" width="12" height="5.2" rx="1.4" />
+        <path d="M4.4 8h3.8" />
+      </svg>
+    ),
+  },
+  {
     to: '/dashboards',
     labelKey: 'nav.dashboards',
     icon: (
@@ -396,7 +408,7 @@ export function navGroups(app: string): Group[] {
   ]
   const general = [
     { ...navItem('/applications'), clearApp: true },
-    ...['/infrastructure', '/incidents', '/dashboards', '/report', '/setup', '/guide', '/admin'].map(navItem),
+    ...['/infrastructure', '/resources', '/incidents', '/dashboards', '/report', '/setup', '/guide', '/admin'].map(navItem),
   ]
   return [
     unassigned ? { labelKey: 'nav.group.unassigned', items: own } : { label: app, items: own },

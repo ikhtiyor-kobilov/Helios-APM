@@ -45,6 +45,7 @@ describe('the navigation rail', () => {
         '/logs',
         '/metrics',
         '/report',
+        '/resources',
         '/services',
         '/setup',
         '/traces',

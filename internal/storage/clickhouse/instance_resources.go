@@ -44,7 +44,10 @@ var (
 		{"v8js.memory.heap.used", "v8js.memory.heap.limit"},
 		{"go.memory.used", "go.memory.limit"},
 	}
-	threadMetrics = []string{
+	// committedMetrics are what a JVM took from the operating system, in use
+	// or not: the number that looks like the process's size from outside.
+	committedMetrics = []string{"jvm.memory.committed", "process.runtime.jvm.memory.committed"}
+	threadMetrics    = []string{
 		"jvm.thread.count",
 		"process.runtime.jvm.threads.count",
 		"process.thread.count",
@@ -68,12 +71,14 @@ var (
 var jvmScoped = map[string]bool{
 	"jvm.memory.used": true, "jvm.memory.limit": true,
 	"process.runtime.jvm.memory.usage": true, "process.runtime.jvm.memory.limit": true,
+	"jvm.memory.committed": true, "process.runtime.jvm.memory.committed": true,
 }
 
 func gaugeMetricNames() []string {
 	names := append([]string{}, cpuMetrics...)
 	names = append(names, memoryMetrics...)
 	names = append(names, threadMetrics...)
+	names = append(names, committedMetrics...)
 	for _, pair := range heapPairs {
 		names = append(names, pair.limit)
 	}
@@ -246,9 +251,25 @@ func foldInstanceResources(readings map[string][]gaugeReading, gc map[string]flo
 		for _, pair := range heapPairs {
 			used := heapSide(byMetric[pair.used], jvmScoped[pair.used])
 			limit := heapSide(byMetric[pair.limit], jvmScoped[pair.limit])
+			// A runtime may report what it uses and no ceiling, as Node's SDK
+			// does. A pair with both wins over one with only the first.
+			if used > 0 && res.HeapUsedBytes == 0 {
+				res.HeapUsedBytes = used
+			}
 			if used > 0 && limit > 0 {
 				res.HeapUsedBytes, res.HeapLimitBytes = used, limit
 				break
+			}
+		}
+
+		for _, name := range committedMetrics {
+			res.HeapCommittedBytes = maxFloat(res.HeapCommittedBytes, heapSide(byMetric[name], true))
+		}
+		for _, name := range []string{"jvm.memory.used", "process.runtime.jvm.memory.usage"} {
+			for _, r := range byMetric[name] {
+				if !r.heap {
+					res.NonHeapBytes = maxFloat(res.NonHeapBytes, r.peak)
+				}
 			}
 		}
 

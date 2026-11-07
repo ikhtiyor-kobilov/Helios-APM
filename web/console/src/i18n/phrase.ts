@@ -1,7 +1,7 @@
 import { catalogs } from './catalogs'
 import { BASE_LOCALE, PLURAL_FORMS, interpolate, pluralForm, translate, type Locale } from './i18n'
 import { useI18n } from './I18nProvider'
-import { formatClock, formatDurationNs, formatPercent, formatRate } from '../lib/format'
+import { formatBytes, formatClock, formatDurationNs, formatPercent, formatRate } from '../lib/format'
 
 /*
  * Sentences the analysis wrote, said in the reader's language.
@@ -12,7 +12,7 @@ import { formatClock, formatDurationNs, formatPercent, formatRate } from '../lib
  * diagnosis. The value types follow the Go side's naming convention:
  *
  *   `*_ns` a duration · `*_ratio` a 0..1 share · `*_x` a multiplier ·
- *   `*_rate` per second · `at`/`*_at` a moment, on the reader's clock ·
+ *   `*_rate` per second · `*_bytes` a size · `at`/`*_at` a moment, on the reader's clock ·
  *   "@key" a term · {key,args} a sentence inside a sentence ·
  *   an array of those, joined · any other string a name, as it was written.
  *
@@ -71,6 +71,7 @@ function formatArg(name: string, value: unknown, locale: Locale, say: (p: Phrase
     if (name.endsWith('_ratio')) return formatPercent(value)
     if (name.endsWith('_x')) return `${formatNumber(value, locale)}×`
     if (name.endsWith('_rate')) return formatRate(value)
+    if (name.endsWith('_bytes')) return formatBytes(value)
     return formatNumber(value, locale)
   }
   if (typeof value === 'string') {
@@ -107,7 +108,7 @@ export function sayPhrase(locale: Locale, phrase: Phrase | null | undefined, eng
     // `from_ns` is `{from}` in a template: the suffix tells the formatter the
     // unit, and a translator should not have to know it. `{ratio_n}` is a
     // multiplier without its sign, for "3 baravar".
-    const base = name.replace(/_(ns|ratio|x|rate)$/, '')
+    const base = name.replace(/_(ns|ratio|x|rate|bytes)$/, '')
     if (base !== name && !(base in args)) values[base] = text
     if (name.endsWith('_x') && typeof value === 'number') values[`${base}_n`] = formatNumber(value, locale)
   }

@@ -15,6 +15,7 @@ const SECTION_OF_PAGE: Record<string, string> = {
   '/logs': 'logs',
   '/metrics': 'metrics',
   '/infrastructure': 'infrastructure',
+  '/resources': 'infrastructure',
   '/changes': 'changes',
   '/alerts': 'alerts',
   '/events': 'incidents',
