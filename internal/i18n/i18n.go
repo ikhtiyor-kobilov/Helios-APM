@@ -301,3 +301,21 @@ func Span(l Locale, d time.Duration) string {
 	}
 	return strings.Join(parts, " ")
 }
+
+var (
+	reasonFailing = regexp.MustCompile(`^failing (.+) of calls, was (.+)$`)
+	reasonP95     = regexp.MustCompile(`^p95 (.+), was (.+)$`)
+)
+
+// Reason says one of the comparison reasons releases and reports give. They are
+// stored as English sentences around two numbers, so they are matched by shape,
+// and anything else goes out as written.
+func Reason(l Locale, reason string) string {
+	if m := reasonFailing.FindStringSubmatch(reason); m != nil {
+		return Text(l, "say.reason.failing", "now", m[1], "was", m[2])
+	}
+	if m := reasonP95.FindStringSubmatch(reason); m != nil {
+		return Text(l, "say.reason.p95", "now", m[1], "was", m[2])
+	}
+	return reason
+}

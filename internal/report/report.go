@@ -12,9 +12,11 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/helios-io/helios/internal/i18n"
 	"github.com/helios-io/helios/internal/incident"
 	"github.com/helios-io/helios/internal/model"
 	"github.com/helios-io/helios/internal/notify"
@@ -189,31 +191,46 @@ func summarise(all []incident.Incident, week model.TimeRange, now time.Time) Inc
 	return s
 }
 
-// Text is the report as a message body: plain lines, because the channels it
-// goes to (email, Slack, Telegram, a webhook) agree on nothing richer.
-func (r Report) Text() string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "Week of %s – %s\n\n", r.From.Format("2 Jan"), r.To.Format("2 Jan 2006"))
-	fmt.Fprintf(&b, "%d services answered %d calls.\n", r.Services, r.Calls)
+// Text is the report as a message body in English.
+func (r Report) Text() string { return r.TextIn(i18n.EN) }
 
-	b.WriteString("\nWhat got worse than the week before:\n")
+// TextIn is the report as a message body: plain lines, because the channels it
+// goes to (email, Slack, Telegram, a webhook) agree on nothing richer.
+func (r Report) TextIn(lang i18n.Locale) string {
+	var b strings.Builder
+	from, to := r.From.Format("02.01"), r.To.Format("02.01.2006")
+	if lang == i18n.EN {
+		from, to = r.From.Format("2 Jan"), r.To.Format("2 Jan 2006")
+	}
+	b.WriteString(i18n.Text(lang, "say.report.week", "from", from, "to", to))
+	b.WriteString("\n\n")
+	b.WriteString(i18n.Text(lang, "say.report.answered", "services", strconv.Itoa(r.Services), "calls", strconv.FormatUint(uint64(r.Calls), 10)))
+	b.WriteString("\n\n")
+
+	b.WriteString(i18n.Text(lang, "say.report.worse"))
+	b.WriteByte('\n')
 	if len(r.Worse) == 0 {
-		b.WriteString("  nothing measurably.\n")
+		b.WriteString("  " + i18n.Text(lang, "say.report.worse.none") + "\n")
 	}
 	for _, c := range r.Worse {
-		fmt.Fprintf(&b, "  • %s — %s\n", c.Service, c.Why)
+		why := make([]string, 0, 2)
+		for _, reason := range strings.Split(c.Why, "; ") {
+			why = append(why, i18n.Reason(lang, reason))
+		}
+		fmt.Fprintf(&b, "  • %s — %s\n", c.Service, strings.Join(why, "; "))
 	}
 
 	i := r.Incidents
-	fmt.Fprintf(&b, "\nIncidents: %d opened, %d resolved, %d still open", i.Opened, i.Resolved, i.StillOpen)
+	b.WriteByte('\n')
+	b.WriteString(i18n.Text(lang, "say.report.incidents", "opened", strconv.Itoa(i.Opened), "resolved", strconv.Itoa(i.Resolved), "open", strconv.Itoa(i.StillOpen)))
 	if i.Resolved > 0 {
-		fmt.Fprintf(&b, "; resolved in %s on average", minutes(i.MTTRMinutes))
+		b.WriteString(i18n.Text(lang, "say.report.mttr", "time", minutes(i.MTTRMinutes, lang)))
 	}
 	b.WriteString(".\n")
 	for _, l := range i.Worst {
-		state := "resolved after " + minutes(float64(l.Minutes))
+		state := i18n.Text(lang, "say.report.resolvedAfter", "time", minutes(float64(l.Minutes), lang))
 		if l.Open {
-			state = "open for " + minutes(float64(l.Minutes))
+			state = i18n.Text(lang, "say.report.openFor", "time", minutes(float64(l.Minutes), lang))
 		}
 		fmt.Fprintf(&b, "  • #%d [%s] %s — %s\n", l.ID, l.Severity, l.Title, state)
 	}
@@ -222,26 +239,26 @@ func (r Report) Text() string {
 }
 
 // Message is the report for a channel.
-func (r Report) Message(consoleURL string) notify.Message {
+func (r Report) Message(consoleURL string, lang i18n.Locale) notify.Message {
 	severity := "info"
 	if r.Incidents.StillOpen > 0 {
 		severity = "warning"
 	}
 	return notify.Message{
-		Title:    "HELIOS weekly report",
-		Body:     r.Text(),
+		Title:    i18n.Text(lang, "say.report.title"),
+		Body:     r.TextIn(lang),
 		Severity: severity,
 		URL:      strings.TrimRight(consoleURL, "/") + "/report",
 	}
 }
 
-func minutes(m float64) string {
+func minutes(m float64, lang i18n.Locale) string {
 	switch {
 	case m < 1:
-		return "under a minute"
+		return i18n.Text(lang, "say.report.underMinute")
 	case m < 90:
-		return fmt.Sprintf("%.0f min", m)
+		return i18n.Text(lang, "say.report.minutes", "n", fmt.Sprintf("%.0f", m))
 	default:
-		return fmt.Sprintf("%.1f h", m/60)
+		return i18n.Text(lang, "say.report.hours", "n", fmt.Sprintf("%.1f", m/60))
 	}
 }

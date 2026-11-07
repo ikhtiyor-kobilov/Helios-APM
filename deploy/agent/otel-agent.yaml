@@ -71,6 +71,9 @@ processors:
     metric_statements:
       - context: resource
         statements:
+          # A CI job's container is named for one run and never comes back, so
+          # each would be a service of its own for ever. They are one thing: CI.
+          - set(attributes["service.name"], "ci-jobs") where attributes["service.name"] == nil and IsMatch(attributes["container.name"], "^runner-")
           - set(attributes["service.name"], attributes["compose.service"]) where attributes["service.name"] == nil and attributes["compose.service"] != nil
           - set(attributes["service.name"], attributes["cluster.service"]) where attributes["service.name"] == nil and attributes["cluster.service"] != nil
           - set(attributes["service.name"], attributes["container.name"]) where attributes["service.name"] == nil and attributes["container.name"] != nil
@@ -103,7 +106,9 @@ service:
   pipelines:
     metrics/containers:
       receivers: [docker_stats]
-      processors: [memory_limiter, filter/not-helios, transform/service-name, batch]
+      # resourcedetection is what puts host.name on a container's points, which
+      # is how a host's page knows the services running on it.
+      processors: [memory_limiter, resourcedetection, filter/not-helios, transform/service-name, batch]
       exporters: [otlphttp]
     metrics/host:
       receivers: [hostmetrics]

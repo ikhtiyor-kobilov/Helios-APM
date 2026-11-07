@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/helios-io/helios/internal/i18n"
 	"github.com/helios-io/helios/internal/incident"
 	"github.com/helios-io/helios/internal/model"
 	"github.com/helios-io/helios/internal/notify"
@@ -68,7 +69,7 @@ func TestBuildSaysWhatGotWorseAndWhatBroke(t *testing.T) {
 			t.Errorf("the text is missing %q:\n%s", want, text)
 		}
 	}
-	if msg := r.Message("https://helios.example.com/"); msg.URL != "https://helios.example.com/report" || msg.Severity != "warning" {
+	if msg := r.Message("https://helios.example.com/", i18n.EN); msg.URL != "https://helios.example.com/report" || msg.Severity != "warning" {
 		t.Errorf("message = %+v", msg)
 	}
 }

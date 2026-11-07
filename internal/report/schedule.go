@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/helios-io/helios/internal/i18n"
 	"github.com/helios-io/helios/internal/notify"
 )
 
@@ -84,7 +85,9 @@ type RunnerOptions struct {
 	Dispatch     Dispatch
 	Lock         Lock
 	ConsoleURL   func(ctx context.Context) string
-	Logger       *slog.Logger
+	// Language is what the report is written in; empty is English.
+	Language func(ctx context.Context) string
+	Logger   *slog.Logger
 	// Observe, when set, is told how each tick went: when it started,
 	// whether this process held the lock, and its error. It is how the
 	// system health page knows a loop has stopped succeeding.
@@ -181,7 +184,16 @@ func (r *Runner) Send(ctx context.Context) error {
 		consoleURL = r.opts.ConsoleURL(ctx)
 	}
 	key := "weekly-report-" + rep.To.Format("2006-01-02")
-	return r.opts.Dispatch.Dispatch(ctx, channels, rep.Message(consoleURL), "report", key)
+	return r.opts.Dispatch.Dispatch(ctx, channels, rep.Message(consoleURL, r.language(ctx)), "report", key)
+}
+
+func (r *Runner) language(ctx context.Context) i18n.Locale {
+	if r.opts.Language != nil {
+		if lang, ok := i18n.Parse(r.opts.Language(ctx)); ok {
+			return lang
+		}
+	}
+	return i18n.EN
 }
 
 func (r *Runner) channels(ctx context.Context) ([]notify.Channel, error) {

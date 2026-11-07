@@ -28,16 +28,14 @@ import (
 func (e *Engine) DNA(ctx context.Context, service, environment string, window model.TimeRange, allowed []string) (model.ServiceDNA, error) {
 	reference := model.TimeRange{From: baselineWindow(window).From, To: window.From}
 
-	referenceRED, err := e.telemetry.RED(ctx, model.REDFilter{
-		Range: reference, Service: service, Environment: environment,
-		Kind: model.KindServer.String(), Step: step,
+	referenceRED, err := model.EntryRED(ctx, e.telemetry, model.REDFilter{
+		Range: reference, Service: service, Environment: environment, Step: step,
 	})
 	if err != nil {
 		return model.ServiceDNA{}, fmt.Errorf("investigate: reference series for %s: %w", service, err)
 	}
-	currentRED, err := e.telemetry.RED(ctx, model.REDFilter{
-		Range: window, Service: service, Environment: environment,
-		Kind: model.KindServer.String(), Step: step,
+	currentRED, err := model.EntryRED(ctx, e.telemetry, model.REDFilter{
+		Range: window, Service: service, Environment: environment, Step: step,
 	})
 	if err != nil {
 		return model.ServiceDNA{}, fmt.Errorf("investigate: current series for %s: %w", service, err)

@@ -227,12 +227,11 @@ func normalize(req model.RCARequest) (model.RCARequest, error) {
 // serviceSeries reads one service's own throughput: its server spans, which is
 // what was asked of it rather than what it asked of others.
 func (a *Analyzer) serviceSeries(ctx context.Context, req model.RCARequest, service, operation string) (model.Series, error) {
-	red, err := a.store.RED(ctx, model.REDFilter{
+	red, err := model.EntryRED(ctx, a.store, model.REDFilter{
 		Range:       req.Range,
 		Service:     service,
 		Operation:   operation,
 		Environment: req.Environment,
-		Kind:        model.KindServer.String(),
 		Step:        req.Step,
 	})
 	if err != nil {

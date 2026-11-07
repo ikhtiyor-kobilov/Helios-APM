@@ -86,7 +86,12 @@ func Parse(raw, gitlabToken string) (*Reader, error) {
 	reader := &Reader{
 		repos: map[string]Repo{},
 		token: gitlabToken,
-		http:  &http.Client{Timeout: 5 * time.Second},
+		http: &http.Client{
+			Timeout: 5 * time.Second,
+			// Go keeps a custom header across a redirect to another host, and this
+			// one is a token that reads the code. The API answers without one.
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
 	}
 	if strings.TrimSpace(raw) == "" {
 		return reader, nil
@@ -178,12 +183,12 @@ func candidatesOf(file string) ([]string, bool) {
 // real stack frame is never one of these; a forged one is the only way to ask.
 func secretLooking(name string) bool {
 	lower := strings.ToLower(name)
-	for _, suffix := range []string{".pem", ".key", ".p12", ".pfx", ".jks", ".kdbx", ".env"} {
+	for _, suffix := range []string{".pem", ".key", ".p12", ".pfx", ".jks", ".keystore", ".ppk", ".kdbx", ".env", ".tfstate", ".tfvars"} {
 		if strings.HasSuffix(lower, suffix) {
 			return true
 		}
 	}
-	for _, exact := range []string{"id_rsa", "id_ed25519", "credentials", "secrets.yml", "secrets.yaml", "secrets.json"} {
+	for _, exact := range []string{"id_rsa", "id_ed25519", "id_ecdsa", "id_dsa", "credentials", "credentials.json", "secrets.yml", "secrets.yaml", "secrets.json", "secrets.toml"} {
 		if lower == exact {
 			return true
 		}

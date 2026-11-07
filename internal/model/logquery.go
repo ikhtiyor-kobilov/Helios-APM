@@ -107,6 +107,31 @@ type LogPatternFilter struct {
 	AllowedServices []string
 }
 
+// LogPatternSpikeFilter selects known lines written far more often than usual.
+type LogPatternSpikeFilter struct {
+	Range       TimeRange
+	Environment string
+	MinSeverity Severity
+	// Lookback is how far before the range the usual rate is read from.
+	Lookback time.Duration
+	// MinRatio is how many times the usual per-minute rate counts as a spike.
+	MinRatio float64
+	// MinLines keeps a line written a handful of times out of it.
+	MinLines int
+	Limit    int
+
+	AllowedServices []string
+}
+
+// LogPatternSpike is a known line and how far above its usual rate it is.
+type LogPatternSpike struct {
+	LogPattern
+	// Before is how many times it was written in the lookback.
+	Before uint64 `json:"before"`
+	// Ratio is its rate in the range over its rate in the lookback.
+	Ratio float64 `json:"ratio"`
+}
+
 // LogVolumePoint is one bucket of the histogram over the stream.
 //
 // Counts are split by band rather than totalled: the shape of an error spike

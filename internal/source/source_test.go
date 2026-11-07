@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -137,5 +138,41 @@ func TestParseRefusesAnEntryThatSaysNothing(t *testing.T) {
 	}
 	if _, err := Parse(`not json`, ""); err == nil {
 		t.Error("bad JSON was accepted")
+	}
+}
+
+func TestGitLabRedirectDoesNotCarryTheToken(t *testing.T) {
+	var leaked atomic.Bool
+	elsewhere := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("PRIVATE-TOKEN") != "" {
+			leaked.Store(true)
+		}
+	}))
+	defer elsewhere.Close()
+	gitlab := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, elsewhere.URL+"/raw", http.StatusFound)
+	}))
+	defer gitlab.Close()
+
+	reader, err := Parse(`{"orders":{"gitlab":"`+gitlab.URL+`","project":"1"}}`, "secret-token")
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	if got := reader.Read(context.Background(), "orders", "app.py", 1); got.Available || got.Reason != ReasonUnreadable {
+		t.Errorf("a redirect answered %+v", got)
+	}
+	if leaked.Load() {
+		t.Fatal("the token followed a redirect to another host")
+	}
+}
+
+func TestSecretLookingNamesAreRefused(t *testing.T) {
+	for _, name := range []string{"prod.env", "server.pem", "terraform.tfstate", "prod.tfvars", "id_ecdsa", "secrets.toml", "credentials.json", "deep/path/app.keystore"} {
+		if _, ok := candidatesOf(name); ok {
+			t.Errorf("%s was not refused", name)
+		}
+	}
+	if _, ok := candidatesOf("src/app.py"); !ok {
+		t.Error("ordinary code was refused")
 	}
 }

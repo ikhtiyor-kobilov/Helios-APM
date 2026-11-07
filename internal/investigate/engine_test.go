@@ -158,8 +158,9 @@ func TestInvestigateBoundsTheServicesItAnalyses(t *testing.T) {
 		t.Fatalf("Investigate: %v", err)
 	}
 	// One RED read per analysed service for detection, one more per service
-	// for the prediction pass, plus the two the explanation's DNA makes.
-	if store.redCalls.Load() > 2*maxAnalysedServices+4 {
+	// for the prediction pass, plus the DNA's. A service with no server spans
+	// costs one more to find out what it consumed, which is all of them here.
+	if store.redCalls.Load() > 3*maxAnalysedServices+6 {
 		t.Fatalf("%d series reads for a hundred-service window", store.redCalls.Load())
 	}
 }

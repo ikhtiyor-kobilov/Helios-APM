@@ -14,11 +14,60 @@ type fakeLogPatterns struct {
 	patterns []model.LogPattern
 	err      error
 	filter   model.LogPatternFilter
+
+	spikes      []model.LogPatternSpike
+	spikeFilter model.LogPatternSpikeFilter
 }
 
 func (f *fakeLogPatterns) LogPatterns(_ context.Context, filter model.LogPatternFilter) ([]model.LogPattern, error) {
 	f.filter = filter
 	return f.patterns, f.err
+}
+
+func (f *fakeLogPatterns) LogPatternSpikes(_ context.Context, filter model.LogPatternSpikeFilter) ([]model.LogPatternSpike, error) {
+	f.spikeFilter = filter
+	return f.spikes, f.err
+}
+
+func TestInvestigatePutsAKnownLineWrittenFarMoreOftenOnTheTimeline(t *testing.T) {
+	logs := &fakeLogPatterns{spikes: []model.LogPatternSpike{{
+		LogPattern: model.LogPattern{
+			Hash: "7", Template: "retrying the charge", Service: "payment",
+			Environment: "production", Count: 900, Errors: 900, Level: "error", FirstSeen: at(2),
+		},
+		Before: 12, Ratio: 40,
+	}}}
+	engine := newEngine(t, cascadeStore(), func(o *Options) { o.Logs = logs })
+
+	result, err := engine.Investigate(context.Background(), Request{Range: window(), Environment: "production"})
+	if err != nil {
+		t.Fatalf("Investigate: %v", err)
+	}
+	if f := logs.spikeFilter; f.Lookback != newLogLookback || f.MinRatio != logSpikeRatio || f.MinSeverity != model.SeverityWarn {
+		t.Errorf("spike filter = %+v", f)
+	}
+
+	found := false
+	for _, event := range result.Timeline {
+		if event.Fingerprint == "log:7" && event.Attributes["spike"] == "40.0" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("the spike is not on the timeline: %+v", result.Timeline)
+	}
+
+	for _, candidate := range result.Candidates {
+		if candidate.Component != "payment" {
+			continue
+		}
+		for _, evidence := range candidate.Evidence {
+			if evidence.Kind == model.EvidenceNewLogPattern && strings.Contains(evidence.Summary, "40.0 times its usual rate") {
+				return
+			}
+		}
+		t.Fatalf("the candidate has no evidence of the spike: %+v", candidate.Evidence)
+	}
 }
 
 func TestInvestigatePutsNewLogShapesOnTheTimelineAndTheCandidate(t *testing.T) {

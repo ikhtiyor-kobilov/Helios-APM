@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"errors"
 	"time"
 )
@@ -502,3 +503,42 @@ var ErrQueryTimeout = errors.New("query time limit exceeded")
 // it exists so a store can refuse without every caller having to know which of
 // its rules it broke.
 var ErrInvalid = errors.New("invalid")
+
+// REDReader reads a rate, errors and duration series.
+type REDReader interface {
+	RED(ctx context.Context, f REDFilter) (REDSeries, error)
+}
+
+// EntryRED reads what a service was asked to do: the calls it answered, or for a
+// service nothing calls, the messages it consumed.
+//
+// A queue worker has no server spans, so asking for them alone made it look idle
+// through its own outage. Server wins when both exist: a service that serves and
+// also consumes is judged by the callers it can keep waiting. f.Kind is ignored.
+func EntryRED(ctx context.Context, reader REDReader, f REDFilter) (REDSeries, error) {
+	f.Kind = KindServer.String()
+	server, err := reader.RED(ctx, f)
+	if err != nil {
+		return server, err
+	}
+	if server.hasCalls() {
+		return server, nil
+	}
+	f.Kind = KindConsumer.String()
+	consumer, err := reader.RED(ctx, f)
+	if err != nil || !consumer.hasCalls() {
+		// A consumer read that failed is no reason to lose the good answer:
+		// nothing was served, which is true.
+		return server, nil
+	}
+	return consumer, nil
+}
+
+func (s REDSeries) hasCalls() bool {
+	for _, point := range s.Points {
+		if point.Calls > 0 {
+			return true
+		}
+	}
+	return false
+}

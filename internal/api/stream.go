@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/helios-io/helios/internal/auth"
 	"github.com/helios-io/helios/internal/model"
 )
 
@@ -70,7 +71,7 @@ func (s *Server) handleStream(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	out := &sse{w: w, flusher: flusher}
-	state := &streamState{lastChangeID: lastEventID(r)}
+	state := &streamState{lastChangeID: lastEventID(r), noChanges: !principal(r).CanSeeSection(auth.SectionChanges)}
 	// Resolved once: the stream outlives many ticks, and re-reading the scope
 	// on each of them would put a control-plane query on a timer.
 	allowed := principal(r).AllowedServices()
@@ -106,6 +107,8 @@ func (s *Server) handleStream(w http.ResponseWriter, r *http.Request) error {
 // streamState is what this connection has already been told, so the next tick
 // can send only the difference.
 type streamState struct {
+	// noChanges is an account not shown the changes section.
+	noChanges      bool
 	servicesDigest uint64
 	lastChangeID   int64
 }
@@ -152,7 +155,7 @@ func (s *Server) publish(ctx context.Context, out *sse, state *streamState, env 
 		}
 	}
 
-	if s.changes == nil {
+	if s.changes == nil || state.noChanges {
 		return
 	}
 
