@@ -88,6 +88,7 @@ const WINDOWED = [
   /^\/alerts$/,
   /^\/incidents(\/.+)?$/,
   /^\/infrastructure$/,
+  /^\/resources$/,
 ]
 
 export function opensInWindow(pathname: string): boolean {

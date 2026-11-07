@@ -19,7 +19,7 @@ import '../whatsnew/whatsNew.css'
 const SECTIONS = [
   { id: 'applications', labelKey: 'nav.applications', paths: ['/applications', '/services', '/transactions'] },
   { id: 'databases', labelKey: 'nav.databases', paths: ['/databases', '/backends'] },
-  { id: 'servers', labelKey: 'nav.servers', paths: ['/infrastructure'] },
+  { id: 'servers', labelKey: 'nav.servers', paths: ['/infrastructure', '/resources'] },
   { id: 'analytics', labelKey: 'nav.analytics', paths: ['/traces', '/logs', '/metrics', '/changes'] },
   { id: 'dashboards', labelKey: 'nav.dashboardsReports', paths: ['/dashboards', '/report'] },
   { id: 'alerts', labelKey: 'nav.alertRespond', paths: ['/events', '/alerts', '/incidents'] },

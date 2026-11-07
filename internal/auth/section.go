@@ -98,6 +98,7 @@ var sectionRoutes = []struct {
 	{"metrics/query", SectionMetrics},
 
 	{"infrastructure", SectionInfrastructure},
+	{"resources", SectionInfrastructure},
 
 	{"changes", SectionChanges},
 
