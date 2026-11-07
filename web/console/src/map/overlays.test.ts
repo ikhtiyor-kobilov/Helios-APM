@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { indexOverlays } from './overlays'
-import type { Alert, ChangeEvent, SLO } from '../lib/api'
+import type { Alert, ChangeEvent } from '../lib/api'
 
 const alert = (over: Partial<Alert>): Alert => ({
   fingerprint: 'fp',
@@ -13,18 +13,6 @@ const alert = (over: Partial<Alert>): Alert => ({
   summary: 'summary',
   value: 1,
   since: '2026-09-14T10:00:00Z',
-  ...over,
-})
-
-const slo = (over: Partial<SLO>): SLO => ({
-  id: 1,
-  name: 'checkout availability',
-  service: 'checkout',
-  environment: 'production',
-  kind: 'availability',
-  objective: 0.999,
-  window_days: 30,
-  enabled: true,
   ...over,
 })
 
@@ -46,7 +34,6 @@ describe('indexOverlays', () => {
         // A resolved alert is history, and history belongs on the alerts page.
         alert({ fingerprint: 'c', phase: 'resolved' }),
       ],
-      slos: [],
       changes: [],
       env: '',
     })
@@ -56,7 +43,6 @@ describe('indexOverlays', () => {
   it('reports the worst severity, not the newest', () => {
     const index = indexOverlays({
       alerts: [alert({ fingerprint: 'a', severity: 'info' }), alert({ fingerprint: 'b', severity: 'critical' })],
-      slos: [],
       changes: [],
       env: '',
     })
@@ -69,36 +55,15 @@ describe('indexOverlays', () => {
         alert({ fingerprint: 'a', environment: 'production' }),
         alert({ fingerprint: 'b', environment: 'staging' }),
       ],
-      slos: [],
       changes: [],
       env: 'production',
     })
     expect(index.get('checkout')?.alerts).toHaveLength(1)
   })
 
-  it('picks the objective closest to being spent', () => {
-    const budget = (remaining: number) => ({
-      total: 100, good: 99, bad: 1, sli: 0.99, allowed: 1, remaining: 0,
-      remaining_fraction: remaining, window_burn_rate: 1, current_burn_rate: 2, summary: '',
-    })
-    const index = indexOverlays({
-      alerts: [],
-      slos: [
-        slo({ id: 1, budget: budget(0.8) }),
-        slo({ id: 2, budget: budget(-0.2) }),
-        // An objective with no budget yet cannot be the worst one.
-        slo({ id: 3 }),
-      ],
-      changes: [],
-      env: '',
-    })
-    expect(index.get('checkout')?.slo?.id).toBe(2)
-  })
-
   it('counts the deploys and keeps the most recent', () => {
     const index = indexOverlays({
       alerts: [],
-      slos: [],
       changes: [
         change({ id: 1, occurred_at: '2026-09-14T10:00:00Z', version: '1.0.0' }),
         change({ id: 2, occurred_at: '2026-09-14T11:00:00Z', version: '1.1.0' }),
@@ -114,7 +79,7 @@ describe('indexOverlays', () => {
   })
 
   it('has no entry for a service nothing happened to', () => {
-    const index = indexOverlays({ alerts: [], slos: [], changes: [], env: '' })
+    const index = indexOverlays({ alerts: [], changes: [], env: '' })
     expect(index.get('checkout')).toBeUndefined()
   })
 })

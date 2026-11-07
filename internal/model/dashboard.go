@@ -27,8 +27,6 @@ type PanelKind string
 const (
 	// PanelRED is the rollup every service page draws: calls, errors, latency.
 	PanelRED PanelKind = "red"
-	// PanelSLOBurndown is one objective's remaining error budget.
-	PanelSLOBurndown PanelKind = "slo_burndown"
 	// PanelLogPatterns is the grouped log volume — what is being logged, not
 	// the lines themselves.
 	PanelLogPatterns PanelKind = "log_patterns"
@@ -65,10 +63,6 @@ var panelSources = map[PanelKind]panelSource{
 		// endpoint returns all three in one answer.
 		optional: []string{"service", "operation", "kind", "measure"},
 		charts:   []string{"line", "area", "stat"},
-	},
-	PanelSLOBurndown: {
-		required: []string{"slo_id"},
-		charts:   []string{"line", "stat"},
 	},
 	PanelLogPatterns: {
 		// No level: /logs/patterns filters by service and window only, and a

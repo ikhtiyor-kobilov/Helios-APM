@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/slo"
 )
 
 const (
@@ -303,7 +302,7 @@ func attachTransactionHealth(transactions []model.BusinessTransaction, ladders m
 		}
 		health := model.ClassifyTransactionWith(
 			transactions[i].Calls, transactions[i].Errors, ladders[key],
-			slo.LatencyLadder, baseline, !known,
+			model.LatencyLadder, baseline, !known,
 			model.ThresholdsFor(thresholds, transactions[i].Service, transactions[i].Name),
 		)
 		transactions[i].Health = &health

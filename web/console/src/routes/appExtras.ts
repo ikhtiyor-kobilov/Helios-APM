@@ -1,7 +1,7 @@
-import type { Application, ChangeEvent, Incident, ServiceSummary, SLO } from '../lib/api'
+import type { Application, ChangeEvent, Incident, ServiceSummary } from '../lib/api'
 
 /*
- * What an application card says beyond its own rollup: its least SLO budget,
+ * What an application card says beyond its own rollup: its
  * its open incidents, its last deploy and how fresh its data is.
  *
  * Each is joined from a list the console already reads, by membership: an
@@ -12,7 +12,6 @@ import type { Application, ChangeEvent, Incident, ServiceSummary, SLO } from '..
  */
 
 export interface AppExtras {
-  budget: number | null
   incidents: number | null
   lastDeploy: ChangeEvent | null
   lastSeen: string | null
@@ -24,7 +23,6 @@ export function appExtras(
   apps: readonly Application[],
   sources: {
     services?: readonly ServiceSummary[] | null
-    slos?: readonly SLO[] | null
     incidents?: readonly Incident[] | null
     changes?: readonly ChangeEvent[] | null
   },
@@ -35,7 +33,6 @@ export function appExtras(
   const out = new Map<string, AppExtras>()
   for (const app of apps) {
     out.set(app.name, {
-      budget: null,
       incidents: sources.incidents ? 0 : null,
       lastDeploy: null,
       lastSeen: null,
@@ -43,12 +40,6 @@ export function appExtras(
   }
   const of = (service: string | undefined) => (service ? out.get(owner.get(service) ?? '') : undefined)
 
-  for (const slo of sources.slos ?? []) {
-    const extras = of(slo.service)
-    const left = slo.budget?.remaining_fraction
-    if (!extras || left === undefined) continue
-    extras.budget = extras.budget === null ? left : Math.min(extras.budget, left)
-  }
   for (const incident of sources.incidents ?? []) {
     const extras = of(incident.service)
     if (extras && incident.status !== 'resolved') extras.incidents = (extras.incidents ?? 0) + 1

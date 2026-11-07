@@ -243,17 +243,6 @@ const RESPOND: Item[] = [
     ),
   },
   {
-    to: '/slos',
-    labelKey: 'nav.slos',
-    permission: 'slo:read',
-    icon: (
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <path d="M2 12.6A6.4 6.4 0 1 1 14 12.6" />
-        <path d="M8 12.4 11.4 6" />
-      </svg>
-    ),
-  },
-  {
     to: '/report',
     labelKey: 'nav.report',
     permission: 'settings:read',
@@ -402,7 +391,7 @@ export function navGroups(app: string): Group[] {
     // The estate's event stream, narrowed to the application: deploys,
     // alerts, incidents and anomalies on one list.
     { ...navItem('/events'), labelKey: 'nav.problems' },
-    ...['/slos', '/alerts', '/changes', '/logs', '/metrics'].map(navItem),
+    ...['/alerts', '/changes', '/logs', '/metrics'].map(navItem),
   ]
   const general = [
     { ...navItem('/applications'), clearApp: true },

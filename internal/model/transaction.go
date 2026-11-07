@@ -585,3 +585,8 @@ type CacheWriter struct {
 	Calls     uint64    `json:"calls"`
 	LastSeen  time.Time `json:"last_seen"`
 }
+
+// LatencyLadder is the set of thresholds, in milliseconds, requests are counted
+// under per minute at write time. It is fixed because the counts are
+// pre-aggregated: a threshold off the ladder would have to be interpolated.
+var LatencyLadder = []int{5, 10, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750, 1000, 1500, 2000, 3000, 5000, 10000}

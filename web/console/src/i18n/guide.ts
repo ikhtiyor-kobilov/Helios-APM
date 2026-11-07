@@ -31,7 +31,6 @@ export const GUIDE_SECTIONS: readonly GuideSection[] = [
   { id: 'window' },
   { id: 'map', to: '/map' },
   { id: 'rca', to: '/incidents' },
-  { id: 'slo', to: '/slos' },
   { id: 'changes', to: '/changes' },
   { id: 'connect', to: '/setup' },
 ]

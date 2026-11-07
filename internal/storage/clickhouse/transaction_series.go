@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/slo"
 )
 
 // TransactionSeries is one transaction over time: its RED numbers per bucket,
@@ -75,7 +74,7 @@ func (q *Queries) TransactionSeries(ctx context.Context, f model.TransactionSeri
 	}
 	if len(whole) > 0 {
 		health := model.ClassifyTransactionWith(whole[0].Calls, whole[0].Errors, wholeLadders[key],
-			slo.LatencyLadder, baseline, !known, f.Thresholds)
+			model.LatencyLadder, baseline, !known, f.Thresholds)
 		series.Health = &health
 	}
 
@@ -92,7 +91,7 @@ func gradeTransactionPoints(points []model.TransactionPoint, ladders [][]uint64,
 			under = ladders[i]
 		}
 		health := model.ClassifyTransactionWith(points[i].Calls, points[i].Errors, under,
-			slo.LatencyLadder, baselineNs, estimated, fixed)
+			model.LatencyLadder, baselineNs, estimated, fixed)
 		points[i].Normal = health.Normal
 		points[i].Slow = health.Slow
 		points[i].VerySlow = health.VerySlow

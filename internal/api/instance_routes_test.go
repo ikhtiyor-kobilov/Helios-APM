@@ -376,10 +376,9 @@ func TestRegistry_PurgeNeedsAnAdminARetirementAndTheName(t *testing.T) {
 		t.Fatalf("purge = %d, body = %s", rec.Code, rec.Body)
 	}
 	var result struct {
-		Service           string   `json:"service"`
-		Purged            []string `json:"purged"`
-		RemovedRules      int      `json:"removed_rules"`
-		RemovedObjectives int      `json:"removed_objectives"`
+		Service      string   `json:"service"`
+		Purged       []string `json:"purged"`
+		RemovedRules int      `json:"removed_rules"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil {
 		t.Fatalf("decode: %v", err)
@@ -394,9 +393,8 @@ func TestRegistry_PurgeNeedsAnAdminARetirementAndTheName(t *testing.T) {
 	if got := h.provisioned.calls; len(got) != 1 || got[0] != "checkout|production" {
 		t.Fatalf("automatic rules were removed for %v, want [checkout|production]", got)
 	}
-	if result.RemovedRules != 3 || result.RemovedObjectives != 1 {
-		t.Errorf("purge reported %d rules and %d objectives removed, want 3 and 1",
-			result.RemovedRules, result.RemovedObjectives)
+	if result.RemovedRules != 3 {
+		t.Errorf("purge reported %d rules removed, want 3", result.RemovedRules)
 	}
 
 	// The row itself is gone, not flagged: a purged service is a service this

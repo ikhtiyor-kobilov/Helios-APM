@@ -325,42 +325,32 @@ func (s *Server) handleIncidentAutopsy(w http.ResponseWriter, r *http.Request) e
 	// The coverage half is only filled in when both control-plane stores are
 	// present. Without them the report says it did not check, rather than
 	// asserting that nothing exists.
-	if alerted, objectives, ok := s.coverage(r); ok {
-		in.AlertedServices, in.SLOServices, in.KnownCoverage = alerted, objectives, true
+	if alerted, ok := s.coverage(r); ok {
+		in.AlertedServices, in.KnownCoverage = alerted, true
 	}
 
 	writeJSON(w, http.StatusOK, investigate.GenerateAutopsy(in))
 	return nil
 }
 
-// coverage lists which services already have an alert rule and which have an
-// objective, for the autopsy's two "what was missing" sections.
-func (s *Server) coverage(r *http.Request) ([]string, []string, bool) {
-	if s.alerts == nil || s.slos == nil {
-		return nil, nil, false
+// coverage lists which services already have an alert rule, for the autopsy's
+// "what was missing" section.
+func (s *Server) coverage(r *http.Request) ([]string, bool) {
+	if s.alerts == nil {
+		return nil, false
 	}
 	rules, err := s.alerts.Rules(r.Context())
 	if err != nil {
 		s.logger.Warn("autopsy: alert rules unavailable", "error", err)
-		return nil, nil, false
+		return nil, false
 	}
-	objectives, err := s.slos.SLOs(r.Context())
-	if err != nil {
-		s.logger.Warn("autopsy: objectives unavailable", "error", err)
-		return nil, nil, false
-	}
-
 	alerted := make([]string, 0, len(rules))
 	for _, rule := range rules {
 		if rule.Service != "" {
 			alerted = append(alerted, rule.Service)
 		}
 	}
-	covered := make([]string, 0, len(objectives))
-	for _, objective := range objectives {
-		covered = append(covered, objective.Service)
-	}
-	return alerted, covered, true
+	return alerted, true
 }
 
 // handleInvestigate asks for a fresh analysis and answers with what is stored

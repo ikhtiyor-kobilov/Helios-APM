@@ -48,7 +48,7 @@ function metricValue(metric: AlertRule['definition']['metric'], point: REDPoint)
 }
 
 export function previewRule(rule: AlertRule, points: REDPoint[], stepSeconds: number): RulePreview {
-  if (rule.kind === 'slo_burn' || stepSeconds <= 0) return UNSUPPORTED
+  if (stepSeconds <= 0) return UNSUPPORTED
 
   const breaches = points.map((point) => breached(rule, point, points))
   const values = points.map((point) => metricValue(rule.definition.metric, point))

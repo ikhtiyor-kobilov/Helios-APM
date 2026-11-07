@@ -164,14 +164,14 @@ type fakeProvisioned struct {
 	err   error
 }
 
-func (f *fakeProvisioned) DeleteAutomatic(_ context.Context, service, environment string) (int, int, error) {
+func (f *fakeProvisioned) DeleteAutomatic(_ context.Context, service, environment string) (int, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.err != nil {
-		return 0, 0, f.err
+		return 0, f.err
 	}
 	f.calls = append(f.calls, service+"|"+environment)
-	return 3, 1, nil
+	return 3, nil
 }
 
 func (f *fakePurger) PurgeTables() []string {

@@ -34,7 +34,7 @@ import websocket
 
 PAGES = [
     "/applications", "/services", "/map", "/transactions", "/errors",
-    "/traces", "/logs", "/metrics", "/alerts", "/slos", "/incidents",
+    "/traces", "/logs", "/metrics", "/alerts", "/incidents",
     "/changes", "/admin/system",
 ]
 

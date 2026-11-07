@@ -56,6 +56,6 @@ func (p *Provisioner) ProvisionDefaults(ctx context.Context, service, environmen
 	}
 	p.logger.Info("a newly discovered service was given its default protection",
 		"service", service, "environment", environment,
-		"objectives", len(plan.SLOs), "rules", len(plan.Rules))
+		"rules", len(plan.Rules))
 	return nil
 }

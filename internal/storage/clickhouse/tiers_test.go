@@ -137,19 +137,12 @@ func TestTieredSourceFrom_KeepsTheBandEdgesAmongMinutes(t *testing.T) {
 	}
 }
 
-func TestSLIQueries_ReadTheHourTierForAMonth(t *testing.T) {
+func TestTransactionQueries_ReadTheHourTierForAMonth(t *testing.T) {
 	now := time.Date(2026, 10, 14, 12, 34, 0, 0, time.UTC)
 	at(t, now)
 	month := model.TimeRange{From: now.Add(-30 * 24 * time.Hour), To: now}
 
 	for name, build := range map[string]func() (string, []any){
-		"counts": func() (string, []any) {
-			return buildSLICountsQuery("helios", SLIFilter{Range: month, Service: "checkout"})
-		},
-		"windows": func() (string, []any) {
-			return buildSLIWindowsQuery("helios", SLIFilter{Service: "checkout"}, now,
-				[]time.Duration{5 * time.Minute, time.Hour, 6 * time.Hour, 30 * 24 * time.Hour})
-		},
 		"transactions": func() (string, []any) {
 			return buildTransactionsQuery("helios", model.TransactionFilter{Range: month})
 		},

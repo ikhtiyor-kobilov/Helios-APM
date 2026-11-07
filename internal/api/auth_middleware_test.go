@@ -48,8 +48,6 @@ type authHarness struct {
 	retention   *fakeRetention
 	alerts      *memoryAlerts
 	notifier    *recordingNotifier
-	slos        *memorySLOs
-	sli         *memorySLI
 	incidents   *memoryIncidents
 
 	investigator   *memoryInvestigator
@@ -86,7 +84,6 @@ func newAuthServerWith(t *testing.T, cfg config.AuthConfig, adjust func(*api.Opt
 	provisioned := &fakeProvisioned{}
 	events, retention := &memoryIngestEvents{}, &fakeRetention{}
 	alerts, notifier := newMemoryAlerts(), &recordingNotifier{}
-	slos, sli := newMemorySLOs(), newMemorySLI()
 	incidents := newMemoryIncidents()
 	investigator, investigations, queue := newMemoryInvestigator(), newMemoryInvestigations(), &memoryQueue{}
 	views := newMemoryViews()
@@ -110,8 +107,6 @@ func newAuthServerWith(t *testing.T, cfg config.AuthConfig, adjust func(*api.Opt
 		Provisioned:  provisioned,
 		Alerts:       alerts,
 		Notifier:     notifier,
-		SLOs:         slos,
-		SLI:          sli,
 		Incidents:    incidents,
 
 		Investigator:       investigator,
@@ -131,7 +126,7 @@ func newAuthServerWith(t *testing.T, cfg config.AuthConfig, adjust func(*api.Opt
 		handler: srv, dir: dir, auth: authenticator, sink: sink, testStore: store,
 		registry: registry, purger: purger, provisioned: provisioned,
 		settings: settings, ingest: events, retention: retention,
-		alerts: alerts, notifier: notifier, slos: slos, sli: sli, incidents: incidents,
+		alerts: alerts, notifier: notifier, incidents: incidents,
 		investigator: investigator, investigations: investigations, queue: queue,
 		views:      views,
 		dashboards: dashboards,

@@ -8,7 +8,6 @@ import (
 
 	"github.com/helios-io/helios/internal/auth"
 	"github.com/helios-io/helios/internal/provision"
-	"github.com/helios-io/helios/internal/slo"
 )
 
 // ProvisionStore writes the default protection a newly discovered service gets.
@@ -27,10 +26,10 @@ func NewProvisionStore(c *Client) *ProvisionStore { return &ProvisionStore{clien
 // originOrManual normalises an empty origin. A row written by a person carries
 // no origin at all — the API never asks for one — and manual is what that is.
 func originOrManual(origin string) string {
-	if origin == string(slo.OriginAutomatic) {
-		return string(slo.OriginAutomatic)
+	if origin == "automatic" {
+		return "automatic"
 	}
-	return string(slo.OriginManual)
+	return "manual"
 }
 
 // WriteDefaults inserts what is missing and leaves what is there.
@@ -38,8 +37,7 @@ func originOrManual(origin string) string {
 // Every insert is a DO NOTHING on the name the default carries, so running this
 // twice — a retry, a second collector, an instance restarted mid-write — leaves
 // one copy. The conflict targets are the two constraints migration 013 talks
-// about: slo_definitions is unique on name per service, and alert_rules is
-// unique on name per service only among automatic rows.
+// about: alert_rules is unique on name per service only among automatic rows.
 func (s *ProvisionStore) WriteDefaults(ctx context.Context, plan provision.Plan) error {
 	if plan.Empty() {
 		return nil
@@ -50,27 +48,6 @@ func (s *ProvisionStore) WriteDefaults(ctx context.Context, plan provision.Plan)
 		return fmt.Errorf("begin provision: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-
-	for _, objective := range plan.SLOs {
-		// The same normalisation the registry writes under, so the objective is
-		// about the service the console lists rather than one spelled slightly
-		// differently by an agent with a trailing space in its resource.
-		ref := auth.ServiceRef{Name: objective.Service, Environment: objective.Environment}.Normalized()
-		objective.Service, objective.Environment = ref.Name, ref.Environment
-		if err := objective.Validate(); err != nil {
-			return fmt.Errorf("default objective for %s: %w", objective.Service, err)
-		}
-		if _, err := tx.Exec(ctx, `
-INSERT INTO slo_definitions (name, service_name, deployment_env, operation, sli_kind,
-	latency_threshold_ms, objective, window_days, is_enabled, origin)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-ON CONFLICT (service_name, deployment_env, name) DO NOTHING`,
-			objective.Name, objective.Service, objective.Environment, objective.Operation,
-			string(objective.Kind), objective.LatencyThresholdMs, objective.Target,
-			objective.WindowDays, objective.Enabled, originOrManual(string(objective.Origin))); err != nil {
-			return fmt.Errorf("write default objective %q: %w", objective.Name, err)
-		}
-	}
 
 	for _, rule := range plan.Rules {
 		ref := auth.ServiceRef{Name: rule.Service, Environment: rule.Environment}.Normalized()
@@ -126,22 +103,15 @@ WHERE service_name = $1 AND deployment_env = $2 AND provisioned_at IS NULL`,
 // runs, so the next sighting under the same name provisions a fresh set —
 // which is the right answer, because a purged service that comes back is a new
 // service as far as this instance is concerned.
-func (s *ProvisionStore) DeleteAutomatic(ctx context.Context, service, environment string) (int, int, error) {
+func (s *ProvisionStore) DeleteAutomatic(ctx context.Context, service, environment string) (int, error) {
 	ref := auth.ServiceRef{Name: service, Environment: environment}.Normalized()
 
 	rules, err := s.client.Pool.Exec(ctx, `
 DELETE FROM alert_rules
 WHERE service_name = $1 AND deployment_env = $2 AND origin = 'automatic'`, ref.Name, ref.Environment)
 	if err != nil {
-		return 0, 0, fmt.Errorf("delete automatic rules for %s: %w", ref.Name, err)
+		return 0, fmt.Errorf("delete automatic rules for %s: %w", ref.Name, err)
 	}
 
-	objectives, err := s.client.Pool.Exec(ctx, `
-DELETE FROM slo_definitions
-WHERE service_name = $1 AND deployment_env = $2 AND origin = 'automatic'`, ref.Name, ref.Environment)
-	if err != nil {
-		return int(rules.RowsAffected()), 0, fmt.Errorf("delete automatic objectives for %s: %w", ref.Name, err)
-	}
-
-	return int(rules.RowsAffected()), int(objectives.RowsAffected()), nil
+	return int(rules.RowsAffected()), nil
 }

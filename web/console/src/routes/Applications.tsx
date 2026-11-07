@@ -3,7 +3,7 @@ import { Link, useLocation, useSearchParams } from 'react-router'
 import { NameSearch, matchesName, useNameQuery } from '../ui/NameSearch'
 import { Pager, usePage } from '../ui/Pager'
 
-import { getApplications, getChanges, getErrorRules, getIncidents, getServiceTrends, getSLOs, getTransactionRules } from '../lib/api'
+import { getApplications, getChanges, getErrorRules, getIncidents, getServiceTrends, getTransactionRules } from '../lib/api'
 import { alignTrends, totalsOf } from '../lib/trends'
 import { Sparkline } from '../charts/Sparkline'
 import type { Application } from '../lib/api'
@@ -16,7 +16,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { useI18n, useT } from '../i18n/I18nProvider'
 import { EmptyState, ErrorState, PageHeader, Panel, Spinner, StatusDot } from '../ui/primitives'
-import { formatBudget, formatPercent, formatRate, formatRelative } from '../lib/format'
+import { formatPercent, formatRate, formatRelative } from '../lib/format'
 import { TX_LEVEL_HEALTH } from '../transactions/status'
 import { HEALTH_VAR } from '../lib/health'
 import { ExcludedTransactions } from '../transactions/ExcludedTransactions'
@@ -41,7 +41,7 @@ import './routes.css'
  * them as a group.
  *
  * Each card also carries what the other pages know about the application —
- * its least SLO budget, its open incidents, its last deploy and how fresh its
+ * its open incidents, its last deploy and how fresh its
  * data is — and the same rows can be read as a sortable table (?view=table),
  * which is the better shape for forty applications than forty cards.
  *
@@ -84,9 +84,7 @@ export function Applications() {
 
   // Side reads, each with its own permission and each allowed to fail: the
   // card then says "—" for that number rather than losing the page.
-  const readSLOs = can('slo:read')
   const readIncidents = can('incidents:read')
-  const slos = useResource((signal) => (readSLOs ? getSLOs(signal).catch(() => null) : Promise.resolve(null)), [readSLOs], refresh.ms)
   const incidents = useResource(
     (signal) => (readIncidents ? getIncidents({ limit: 200 }, signal).catch(() => null) : Promise.resolve(null)),
     [readIncidents],
@@ -135,11 +133,10 @@ export function Applications() {
     () =>
       appExtras(allApps, {
         services: services.data?.services ?? null,
-        slos: slos.data ? (slos.data.slos ?? []) : null,
         incidents: incidents.data ? (incidents.data.incidents ?? []) : null,
         changes: deploys.data ? (deploys.data.changes ?? []) : null,
       }),
-    [allApps, services.data, slos.data, incidents.data, deploys.data],
+    [allApps, services.data, incidents.data, deploys.data],
   )
 
   return (
@@ -333,9 +330,6 @@ function AppFacts({ extras }: { extras: AppExtras }) {
   const deploy = extras.lastDeploy
   return (
     <p className="app-card-facts">
-      {extras.budget !== null && (
-        <span className={extras.budget <= 0 ? 'cell-bad' : undefined}>{t('apps.fact.budget', { left: formatBudget(extras.budget) })}</span>
-      )}
       {extras.incidents !== null && (
         <span className={extras.incidents > 0 ? 'cell-bad' : undefined}>{tn('apps.fact.incidents', extras.incidents)}</span>
       )}
@@ -406,17 +400,6 @@ function AppTable({
       magnitude: (app) => app.error_rate,
       magnitudeColor: () => 'var(--error)',
       render: (app) => <span className={app.errors > 0 ? 'cell-bad' : undefined}>{formatPercent(app.error_rate)}</span>,
-    },
-    {
-      key: 'budget',
-      header: t('tiers.column.budget'),
-      numeric: true,
-      align: 'right',
-      compare: (a, b) => (x(a)?.budget ?? 2) - (x(b)?.budget ?? 2),
-      render: (app) => {
-        const left = x(app)?.budget ?? null
-        return left === null ? <span className="cell-sub">—</span> : <span className={left <= 0 ? 'cell-bad' : undefined}>{formatBudget(left)}</span>
-      },
     },
     {
       key: 'incidents',

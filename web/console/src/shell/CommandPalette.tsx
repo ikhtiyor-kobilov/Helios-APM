@@ -68,7 +68,6 @@ export function CommandPalette() {
       ...(can('incidents:read')
         ? [{ id: 'page:/incidents', group: 'pages' as const, label: t('nav.incidents'), to: '/incidents' }]
         : []),
-      ...(can('slo:read') ? [{ id: 'page:/slos', group: 'pages' as const, label: t('nav.slos'), to: '/slos' }] : []),
       {
         id: 'page:/dashboards',
         group: 'pages',

@@ -296,11 +296,9 @@ type purgeResponse struct {
 	// retention response draws.
 	Purged  []string `json:"purged"`
 	Pending bool     `json:"pending"`
-	// RemovedRules and RemovedObjectives are what HELIOS had written for this
 	// service itself and has now taken back. Rules a person wrote are not
 	// counted here because they are not touched.
-	RemovedRules      int `json:"removed_rules"`
-	RemovedObjectives int `json:"removed_objectives"`
+	RemovedRules int `json:"removed_rules"`
 }
 
 // handlePurgeService deletes a retired service's telemetry and then its row.
@@ -349,22 +347,21 @@ func (s *Server) handlePurgeService(w http.ResponseWriter, r *http.Request) erro
 	// a failure here leaves rules watching a name that will never report,
 	// which is untidy rather than wrong, and it is logged rather than turned
 	// into a 500 for a purge that succeeded.
-	var rules, objectives int
+	var rules int
 	if s.provisioned != nil {
 		var err error
-		if rules, objectives, err = s.provisioned.DeleteAutomatic(r.Context(), entry.Service, entry.Environment); err != nil {
+		if rules, err = s.provisioned.DeleteAutomatic(r.Context(), entry.Service, entry.Environment); err != nil {
 			s.logger.Error("the automatic rules of a purged service could not be removed",
 				"service", entry.Service, "environment", entry.Environment, "error", err)
 		}
 	}
 
 	writeJSON(w, http.StatusOK, purgeResponse{
-		Service:           entry.Service,
-		Environment:       entry.Environment,
-		Purged:            purged,
-		Pending:           true,
-		RemovedRules:      rules,
-		RemovedObjectives: objectives,
+		Service:      entry.Service,
+		Environment:  entry.Environment,
+		Purged:       purged,
+		Pending:      true,
+		RemovedRules: rules,
 	})
 	return nil
 }

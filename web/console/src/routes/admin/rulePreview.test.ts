@@ -84,9 +84,6 @@ describe('previewRule', () => {
     expect(preview.episodes).toBe(1)
   })
 
-  it('refuses slo_burn rather than inventing an answer for phase 13', () => {
-    expect(previewRule(rule({ kind: 'slo_burn' }), [point(2000)], 60).supported).toBe(false)
-  })
 })
 
 describe('describePreview', () => {

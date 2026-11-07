@@ -16,8 +16,6 @@ import type { Params } from './i18n'
 
 export const GLOSSARY_TERMS = [
   'p99',
-  'errorBudget',
-  'burnRate',
   'firstBadEvent',
   'rootCauseScore',
   'blastRadius',

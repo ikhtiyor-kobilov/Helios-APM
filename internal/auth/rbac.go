@@ -36,9 +36,6 @@ const (
 	// profile it ever sent, and no role below admin gets to make that call.
 	PermServicesPurge Permission = "services:purge"
 
-	PermSLORead  Permission = "slo:read"
-	PermSLOWrite Permission = "slo:write"
-
 	PermAlertsRead  Permission = "alerts:read"
 	PermAlertsWrite Permission = "alerts:write"
 	PermAlertsAck   Permission = "alerts:ack"
@@ -83,11 +80,11 @@ const (
 var (
 	viewerPerms = permissionSet(
 		PermTelemetryRead, PermRCARun,
-		PermChangesRead, PermServicesRead, PermSLORead,
+		PermChangesRead, PermServicesRead,
 		PermAlertsRead, PermIncidentsRead, PermChannelsRead, PermTeamsRead,
 	)
 	editorPerms = extend(viewerPerms,
-		PermChangesWrite, PermServicesWrite, PermSLOWrite,
+		PermChangesWrite, PermServicesWrite,
 		PermAlertsWrite, PermAlertsAck, PermIncidentsWrite,
 		PermIngestWrite,
 	)

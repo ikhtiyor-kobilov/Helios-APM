@@ -17,7 +17,7 @@ import { useToast } from '../../ui/Toast'
  */
 
 const SEVERITIES: Severity[] = ['critical', 'warning', 'info']
-const KINDS: RuleKind[] = ['health', 'threshold', 'baseline_deviation', 'heartbeat', 'slo_burn', 'log_match']
+const KINDS: RuleKind[] = ['health', 'threshold', 'baseline_deviation', 'heartbeat', 'log_match']
 
 function blank(): AlertPolicyInput {
   return { name: '', enabled: true, severities: [], services: [], environments: [], kinds: [], channel_ids: [] }

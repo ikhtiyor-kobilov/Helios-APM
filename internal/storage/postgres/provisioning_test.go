@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/helios-io/helios/internal/alerting"
-	"github.com/helios-io/helios/internal/slo"
 )
 
 // A row written through the API carries no origin at all — the payload has no
@@ -14,14 +13,14 @@ import (
 func TestOriginOrManual(t *testing.T) {
 	// Both domain packages spell the values the same way, which is what lets
 	// one helper normalise an objective's origin and a rule's.
-	if string(alerting.OriginAutomatic) != string(slo.OriginAutomatic) {
+	if string(alerting.OriginAutomatic) != "automatic" {
 		t.Fatal("the two packages disagree on what automatic is called")
 	}
 	cases := map[string]string{
-		"":                          string(slo.OriginManual),
-		string(slo.OriginManual):    string(slo.OriginManual),
-		string(slo.OriginAutomatic): string(slo.OriginAutomatic),
-		"something-else":            string(slo.OriginManual),
+		"":               "manual",
+		"manual":         "manual",
+		"automatic":      "automatic",
+		"something-else": "manual",
 	}
 	for given, want := range cases {
 		if got := originOrManual(given); got != want {

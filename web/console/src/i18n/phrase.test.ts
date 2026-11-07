@@ -32,26 +32,6 @@ describe('sayPhrase', () => {
     expect(sayPhrase('en', phrase)).toContain('3m 20s')
   })
 
-  it('says an error budget’s burn windows in words', () => {
-    const phrase: Phrase = {
-      key: 'alert.burn',
-      args: {
-        objective: 'checkout availability',
-        long_x: 20,
-        lookback_ns: 3600e9,
-        short_x: 30,
-        lookback_short_ns: 300e9,
-        days: 30,
-        left_ratio: 0.42,
-      },
-    }
-    expect(sayPhrase('uz', phrase)).toBe(
-      'checkout availability xato byudjetini oxirgi 1 soat davomida 20× tezlikda sarflamoqda (oxirgi 5 daqiqa davomida 30×); 30 kunlik byudjetning 42% qismi qoldi',
-    )
-    expect(sayPhrase('ru', phrase)).toContain('за последние 1 ч')
-    expect(sayPhrase('en', phrase)).toContain('20× over 1h (30× over 5m); 42% of the 30-day budget is left')
-  })
-
   it('says an anomaly with its unit as a word', () => {
     const phrase: Phrase = {
       key: 'say.anomaly',

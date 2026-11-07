@@ -40,7 +40,6 @@ func TestAutopsyHasEverySection(t *testing.T) {
 		ResolvedAt:      &resolved,
 		KnownCoverage:   true,
 		AlertedServices: []string{"payment"},
-		SLOServices:     []string{"gateway"},
 	})
 
 	if report.WhatHappened == "" || report.RootCause == "" || report.FirstBadEvent == "" {
@@ -60,12 +59,9 @@ func TestAutopsyHasEverySection(t *testing.T) {
 	}
 
 	// The missing-coverage sections are the point of the whole document.
-	joined := strings.Join(append(report.MissingAlerts, report.MissingSLOs...), " | ")
+	joined := strings.Join(report.MissingAlerts, " | ")
 	if !strings.Contains(joined, "postgres") {
 		t.Errorf("postgres is in the causal chain and has no alert; nothing said so: %s", joined)
-	}
-	if !strings.Contains(joined, "payment") {
-		t.Errorf("payment has no objective; nothing said so: %s", joined)
 	}
 }
 
@@ -85,7 +81,7 @@ func TestAutopsyRendersMarkdown(t *testing.T) {
 		"## 4. Timeline",
 		"## 7. Blast radius",
 		"## 12. Recommended prevention",
-		"## 15. Missing resilience",
+		"## 14. Missing resilience",
 	} {
 		if !strings.Contains(report.Markdown, heading) {
 			t.Errorf("the rendered report has no %q section", heading)
@@ -147,7 +143,7 @@ func TestAutopsyWithoutCoverageInformation(t *testing.T) {
 		Investigation: investigationForAutopsy(t),
 		StartedAt:     origin,
 	})
-	joined := strings.Join(append(report.MissingAlerts, report.MissingSLOs...), " ")
+	joined := strings.Join(report.MissingAlerts, " ")
 	if !strings.Contains(joined, "not checked") {
 		t.Fatalf("missing coverage was asserted without checking it: %s", joined)
 	}
@@ -174,7 +170,6 @@ func TestAutopsyCarriesItsSentencesForTheConsole(t *testing.T) {
 		phrases []*model.Phrase
 	}{
 		"missing alerts":     {report.MissingAlerts, report.MissingAlertsPhrases},
-		"missing slos":       {report.MissingSLOs, report.MissingSLOsPhrases},
 		"missing resilience": {report.MissingResilience, report.MissingResiliencePhrases},
 	} {
 		if len(pair.phrases) != len(pair.text) {

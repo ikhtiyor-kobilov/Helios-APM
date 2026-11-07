@@ -13,7 +13,7 @@
  * so this is three requests for a map of any size, not three per node.
  */
 
-import type { Alert, ChangeEvent, SLO, Severity } from '../lib/api'
+import type { Alert, ChangeEvent, Severity } from '../lib/api'
 
 /** Deploys and rollbacks. A config change is a change, but a marker that reads
  *  as "somebody deployed" must not fire for one. */
@@ -26,22 +26,18 @@ export interface ServiceOverlay {
   /** The worst severity among them, which is what a single mark on a node can
    *  carry. */
   severity: Severity | null
-  /** The objective closest to being spent, or undefined when the service makes
-   *  no promise the console can measure yet. */
-  slo?: SLO
   deploys: number
   lastDeploy?: ChangeEvent
 }
 
 export interface OverlayInput {
   alerts: Alert[]
-  slos: SLO[]
   changes: ChangeEvent[]
   /** The environment the map is filtered to, or '' for all of them. */
   env: string
 }
 
-export function indexOverlays({ alerts, slos, changes, env }: OverlayInput): Map<string, ServiceOverlay> {
+export function indexOverlays({ alerts, changes, env }: OverlayInput): Map<string, ServiceOverlay> {
   const index = new Map<string, ServiceOverlay>()
   const entry = (service: string): ServiceOverlay => {
     const existing = index.get(service)
@@ -65,16 +61,6 @@ export function indexOverlays({ alerts, slos, changes, env }: OverlayInput): Map
     overlay.alerts.push(alert)
     if (!overlay.severity || SEVERITY_ORDER[alert.severity] > SEVERITY_ORDER[overlay.severity]) {
       overlay.severity = alert.severity
-    }
-  }
-
-  for (const slo of slos) {
-    if (!slo.enabled || !slo.budget || !inScope(slo.environment)) continue
-    const overlay = entry(slo.service)
-    // Lowest remaining budget wins, and it is not clamped: how far past the
-    // budget a service is matters, so −0.2 must beat 0.01.
-    if (!overlay.slo?.budget || slo.budget.remaining_fraction < overlay.slo.budget.remaining_fraction) {
-      overlay.slo = slo
     }
   }
 

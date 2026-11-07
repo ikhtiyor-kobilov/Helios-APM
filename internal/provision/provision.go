@@ -21,25 +21,17 @@ import (
 	"time"
 
 	"github.com/helios-io/helios/internal/alerting"
-	"github.com/helios-io/helios/internal/slo"
 )
 
 // Plan is what a service gets on the day it is discovered.
 type Plan struct {
-	SLOs  []slo.Objective
 	Rules []alerting.Rule
 }
 
 // Empty reports whether there is nothing to write.
-func (p Plan) Empty() bool { return len(p.SLOs) == 0 && len(p.Rules) == 0 }
+func (p Plan) Empty() bool { return len(p.Rules) == 0 }
 
 const (
-	// availabilityTarget is three nines. It is the number most teams would
-	// have picked, and it is high enough that a real outage spends budget
-	// visibly while a single failed request does not.
-	availabilityTarget = 0.999
-	// windowDays is the rolling window the budget is measured over.
-	windowDays = 30
 	// errorRateThreshold is a 0..1 fraction, because that is the unit the
 	// evaluator's sample carries. Five percent of requests failing is not a
 	// blip on any service anybody would connect.
@@ -69,22 +61,6 @@ func Defaults(service, environment string) Plan {
 	if service == "" || strings.HasPrefix(service, "unknown_service") {
 		return Plan{}
 	}
-
-	objective := slo.Objective{
-		Name:        "Availability",
-		Service:     service,
-		Environment: environment,
-		Kind:        slo.KindAvailability,
-		Target:      availabilityTarget,
-		WindowDays:  windowDays,
-		Enabled:     true,
-		Origin:      slo.OriginAutomatic,
-	}
-	// No latency objective. Its threshold has to be a rung on
-	// slo.LatencyLadder, and on the day a service is discovered there is no
-	// measurement to choose one from — a guessed error budget is worse than no
-	// error budget, because releases get frozen on it. The baseline rule below
-	// watches latency without needing a number.
 
 	rules := []alerting.Rule{
 		{
@@ -134,5 +110,5 @@ func Defaults(service, environment string) Plan {
 
 	// Nothing is bound to a channel. A fresh instance has none, and a default
 	// that picked one would page whoever happened to be configured first.
-	return Plan{SLOs: []slo.Objective{objective}, Rules: rules}
+	return Plan{Rules: rules}
 }

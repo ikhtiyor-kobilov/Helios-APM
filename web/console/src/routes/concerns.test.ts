@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { rankConcerns } from './concerns'
-import type { Alert, Incident, SLO } from '../lib/api'
+import type { Alert, Incident } from '../lib/api'
 
 function alert(overrides: Partial<Alert> = {}): Alert {
   return {
@@ -34,46 +34,19 @@ function incident(overrides: Partial<Incident> = {}): Incident {
   }
 }
 
-function slo(overrides: Partial<SLO> = {}): SLO {
-  return {
-    id: 3,
-    name: 'Availability',
-    service: 'checkout',
-    environment: 'production',
-    kind: 'availability',
-    objective: 0.999,
-    window_days: 30,
-    enabled: true,
-    budget: {
-      total: 1000,
-      good: 900,
-      bad: 100,
-      sli: 0.9,
-      allowed: 1,
-      remaining: 0.1,
-      remaining_fraction: 0.1,
-      window_burn_rate: 0.9,
-      current_burn_rate: 14,
-      summary: '10.00% of the budget left, burning at 14.0x',
-    },
-    ...overrides,
-  }
-}
-
 describe('rankConcerns', () => {
   it('says nothing is wrong when nothing is', () => {
-    const { concerns, more } = rankConcerns({ incidents: [], alerts: [], slos: [] })
+    const { concerns, more } = rankConcerns({ incidents: [], alerts: [] })
     expect(concerns).toEqual([])
     expect(more).toBe(0)
   })
 
-  it('puts an incident above a firing alert and a burning budget', () => {
+  it('puts an incident above a firing alert', () => {
     const { concerns } = rankConcerns({
       incidents: [incident()],
       alerts: [alert({ fingerprint: 'other', service: 'cart' })],
-      slos: [slo({ service: 'orders' })],
     })
-    expect(concerns.map((c) => c.kind)).toEqual(['incident', 'alert', 'budget'])
+    expect(concerns.map((c) => c.kind)).toEqual(['incident', 'alert'])
   })
 
   // An alert that already became an incident is one problem, not two. The
@@ -82,7 +55,6 @@ describe('rankConcerns', () => {
     const { concerns } = rankConcerns({
       incidents: [incident({ fingerprint: 'f1' })],
       alerts: [alert({ fingerprint: 'f1' })],
-      slos: [],
     })
     expect(concerns).toHaveLength(1)
     expect(concerns[0].kind).toBe('incident')
@@ -96,7 +68,6 @@ describe('rankConcerns', () => {
         alert({ fingerprint: 'b', phase: 'pending' }),
         alert({ fingerprint: 'c', phase: 'ok' }),
       ],
-      slos: [],
     })
     expect(concerns).toEqual([])
   })
@@ -106,23 +77,8 @@ describe('rankConcerns', () => {
     const { concerns } = rankConcerns({
       incidents: [],
       alerts: [alert({ silenced: 'maintenance' })],
-      slos: [],
     })
     expect(concerns).toEqual([])
-  })
-
-  it('reports a budget that is nearly spent or burning fast, and no other', () => {
-    const { concerns } = rankConcerns({
-      incidents: [],
-      alerts: [],
-      slos: [
-        slo({ id: 1, service: 'spent', budget: { ...slo().budget!, remaining_fraction: 0.1, current_burn_rate: 1 } }),
-        slo({ id: 2, service: 'burning', budget: { ...slo().budget!, remaining_fraction: 0.9, current_burn_rate: 14 } }),
-        slo({ id: 3, service: 'fine', budget: { ...slo().budget!, remaining_fraction: 0.9, current_burn_rate: 0.5 } }),
-        slo({ id: 4, service: 'nodata', budget: undefined }),
-      ],
-    })
-    expect(concerns.map((c) => c.service)).toEqual(['spent', 'burning'])
   })
 
   it('ranks critical above warning within the same kind', () => {
@@ -132,7 +88,6 @@ describe('rankConcerns', () => {
         alert({ fingerprint: 'w', severity: 'warning', service: 'warned' }),
         alert({ fingerprint: 'c', severity: 'critical', service: 'critical' }),
       ],
-      slos: [],
     })
     expect(concerns.map((c) => c.service)).toEqual(['critical', 'warned'])
   })
@@ -145,7 +100,6 @@ describe('rankConcerns', () => {
         alert({ fingerprint: 's', environment: 'staging', service: 'stage' }),
         alert({ fingerprint: 'n', environment: undefined, service: 'unlabelled' }),
       ],
-      slos: [],
       env: 'production',
     })
     expect(concerns.map((c) => c.service)).toEqual(['prod', 'unlabelled'])
@@ -157,7 +111,7 @@ describe('rankConcerns', () => {
     const alerts = Array.from({ length: 8 }, (_, i) =>
       alert({ fingerprint: `f${i}`, service: `svc-${i}` }),
     )
-    const { concerns, more } = rankConcerns({ incidents: [], alerts, slos: [] })
+    const { concerns, more } = rankConcerns({ incidents: [], alerts })
     expect(concerns).toHaveLength(5)
     expect(more).toBe(3)
   })
@@ -166,11 +120,9 @@ describe('rankConcerns', () => {
     const { concerns } = rankConcerns({
       incidents: [incident({ id: 9 })],
       alerts: [alert({ fingerprint: 'f9', service: 'cart' })],
-      slos: [slo({ id: 7, service: 'orders' })],
       search: '?range=1h',
     })
     expect(concerns[0].href).toBe('/incidents/9')
     expect(concerns[1].href).toBe('/services/cart?range=1h')
-    expect(concerns[2].href).toBe('/slos?range=1h')
   })
 })
