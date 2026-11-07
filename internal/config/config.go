@@ -27,6 +27,9 @@ type Config struct {
 	Collector  CollectorConfig
 	Profiling  ProfilingConfig
 	Auth       AuthConfig
+	// Source says where each service's code lives, for the lines shown around a
+	// failure. See internal/source.
+	Source SourceConfig
 	// Business names the span attributes read as money and as the person
 	// behind a request. Empty uses the built-in lists.
 	Business BusinessConfig
@@ -57,6 +60,15 @@ type ReportConfig struct {
 	// Schedule is a weekday and a time, like "mon 09:00", in Timezone.
 	Schedule string
 	Timezone string
+}
+
+// SourceConfig connects services to their code.
+type SourceConfig struct {
+	// Map is a JSON object from service name to repository.
+	Map string
+	// GitLabToken reads the projects in Map that are on GitLab: read_repository
+	// is all it needs.
+	GitLabToken string
 }
 
 // BusinessConfig lists attribute names in order of preference.
@@ -299,6 +311,10 @@ func Load(lookup LookupFunc) (Config, error) {
 		Deploy: DeployConfig{
 			Channels:     l.list("HELIOS_DEPLOY_CHANNELS", nil),
 			VerdictDelay: l.dur("HELIOS_DEPLOY_VERDICT_DELAY", 15*time.Minute),
+		},
+		Source: SourceConfig{
+			Map:         l.str("HELIOS_SOURCE_MAP", ""),
+			GitLabToken: l.str("HELIOS_SOURCE_GITLAB_TOKEN", ""),
 		},
 		Business: BusinessConfig{
 			ValueAttributes: l.list("HELIOS_BUSINESS_VALUE_ATTRIBUTES", nil),

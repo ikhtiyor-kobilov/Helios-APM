@@ -14,6 +14,8 @@ import { rememberRecent } from './recent'
 import { useSpotlight } from './useSpotlight'
 import { WhatsNewCard } from '../whatsnew/WhatsNewCard'
 import { WhatsNewProvider } from '../whatsnew/WhatsNewProvider'
+import { OpensWindows, WindowLayer, WindowsProvider } from '../windows/WindowStack'
+import { useQueryState } from '../state/query'
 import { ErrorBoundary } from '../ui/ErrorBoundary'
 import { Spinner } from '../ui/primitives'
 import './shell.css'
@@ -30,6 +32,7 @@ export function usesWindow(pathname: string): boolean {
 export function AppShell() {
   const { pathname, search } = useLocation()
   const main = useRef<HTMLElement>(null)
+  const { app } = useQueryState()
   useSpotlight(main)
 
   // On a phone the rail is a drawer. It is open on the page it was opened
@@ -51,6 +54,8 @@ export function AppShell() {
   return (
     <ThemeProvider>
       <WhatsNewProvider>
+      <WindowsProvider>
+      <div className="shell-under-windows">
       <div className="shell">
         {/* A still backdrop, not a sky. The animated one behind every page
             was a starfield showing through tables, where a star reads as a
@@ -68,7 +73,11 @@ export function AppShell() {
         <Tour />
         <WhatsNewCard />
         <Header menuOpen={menu} onMenu={() => setMenuAt(menu ? null : pathname)} />
-        <Sidebar open={menu} onClose={closeMenu} />
+        {/* With an application open the rail is its parts: each one is opened
+            over it, not instead of it. */}
+        <OpensWindows enabled={Boolean(app)}>
+          <Sidebar open={menu} onClose={closeMenu} />
+        </OpensWindows>
         {menu && <div className="drawer-scrim" aria-hidden="true" onClick={closeMenu} />}
         {/* tabIndex -1 so the skip link has something to move the focus to: a
             <main> is not focusable on its own. */}
@@ -93,12 +102,17 @@ export function AppShell() {
               {/* Keyed by the path, so each page arrives with its own entrance
                   rather than a refresh of the old one replaying it. */}
               <div className="page-enter" key={pathname}>
-                <Outlet />
+                <OpensWindows>
+                  <Outlet />
+                </OpensWindows>
               </div>
             </Suspense>
           </ErrorBoundary>
         </main>
       </div>
+      </div>
+      <WindowLayer />
+      </WindowsProvider>
       </WhatsNewProvider>
     </ThemeProvider>
   )

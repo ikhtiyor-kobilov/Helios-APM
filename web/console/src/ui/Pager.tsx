@@ -31,6 +31,8 @@ export function isPageParam(key: string): boolean {
 export function withoutPages(search: string): string {
   const next = new URLSearchParams(search)
   for (const key of [...next.keys()]) if (isPageParam(key)) next.delete(key)
+  // Leaving a page leaves the windows open over it.
+  next.delete('w')
   const out = next.toString()
   return out ? `?${out}` : ''
 }

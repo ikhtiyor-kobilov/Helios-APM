@@ -7,6 +7,8 @@ import { useResource } from '../hooks/useResource'
 import { useAppWindowResolver, useQueryState } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
 import { ErrorLocation } from '../analysis/ErrorLocation'
+import { hasTrace, problemHref } from '../problem/problemLink'
+import '../problem/problem.css'
 import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner, Stat } from '../ui/primitives'
@@ -33,12 +35,6 @@ function key(row: ErrorClass): string {
   return `${row.service}|${row.operation}|${row.type ?? ''}|${row.message ?? ''}`
 }
 
-// An all-zero id is a failure the store kept no trace for (sampled away, or
-// aged out); a link to it would be a link to a 404.
-function hasTrace(row: ErrorClass): boolean {
-  return !!row.sample_trace && !/^0+$/.test(row.sample_trace)
-}
-
 export function Errors() {
   const t = useT()
   const { search } = useLocation()
@@ -63,15 +59,20 @@ export function Errors() {
 
   const loaded = useResource((signal) => getErrors({ ...resolveWindow(), limit: LIMIT }, signal), [range.id, env, app], refresh.ms)
   const all = useMemo(() => [...(loaded.data?.errors ?? [])].sort((a, b) => b.occurrences - a.occurrences), [loaded.data])
+  // A row that only reports a failure from further down is that failure again,
+  // so it is not a kind of failure, and its count is not more failures.
+  const causes = useMemo(() => all.filter((row) => !row.caused_by), [all])
   const services = useMemo(() => [...new Set(all.map((row) => row.service))].sort(), [all])
-  const shown = useMemo(
+  const matching = useMemo(
     () =>
       all.filter(
         (row) => (!service || row.service === service) && matchesName(query, row.type ?? '', row.message ?? '', row.operation, row.service),
       ),
     [all, service, query],
   )
-  const total = useMemo(() => all.reduce((sum, row) => sum + row.occurrences, 0), [all])
+  const shown = useMemo(() => matching.filter((row) => !row.caused_by), [matching])
+  const symptoms = useMemo(() => matching.filter((row) => row.caused_by), [matching])
+  const total = useMemo(() => causes.reduce((sum, row) => sum + row.occurrences, 0), [causes])
 
   const columns: Column<ErrorClass>[] = [
     {
@@ -82,13 +83,25 @@ export function Errors() {
         <span className="tx-row-text">
           {/* A failure with no exception event still has an operation, and
               the row says what it can rather than showing a blank. */}
-          <span className="cell-name">{row.type || row.operation}</span>
+          <Link className="cell-name" to={problemHref(row, search)}>
+            {t(`advice.${row.advice ?? 'unknown'}.title`)}
+          </Link>
+          <code className="cell-sub">{row.type || row.operation}</code>
           {row.message && (
-            <span className="cell-sub" title={row.message}>
+            <span className="cell-sub" title={row.sample_message ?? row.message}>
               {row.message}
             </span>
           )}
-          <ErrorLocation failure={row} />
+          {row.caused_by && (
+            <span className="errors-symptom-cause">
+              {t('errorsPage.causedBy', {
+                share: Math.round(row.caused_by.share * 100),
+                service: row.caused_by.service,
+                what: row.caused_by.type || row.caused_by.message || '',
+              })}
+            </span>
+          )}
+          <ErrorLocation failure={row} withStack={false} />
         </span>
       ),
     },
@@ -172,7 +185,7 @@ export function Errors() {
       ) : (
         <>
           <div className="stat-row">
-            <Stat label={t('errorsPage.stat.kinds')} value={formatCount(all.length)} hint={t('errorsPage.stat.kinds.hint')} />
+            <Stat label={t('errorsPage.stat.kinds')} value={formatCount(causes.length)} hint={t('errorsPage.stat.kinds.hint')} />
             <Stat
               label={t('errorsPage.stat.occurrences')}
               value={formatCount(total)}
@@ -208,6 +221,19 @@ export function Errors() {
               />
             )}
           </Panel>
+
+          {symptoms.length > 0 && (
+            <Panel title={t('errorsPage.symptoms')} subtitle={t('errorsPage.symptoms.hint')} flush>
+              <DataTable
+                caption={t('errorsPage.symptoms')}
+                columns={columns}
+                rows={symptoms}
+                rowKey={key}
+                initialSort={{ key: 'count', direction: 'desc' }}
+                pageSize={20}
+              />
+            </Panel>
+          )}
         </>
       )}
     </>

@@ -9,6 +9,7 @@ import (
 	"github.com/helios-io/helios/internal/causal"
 	"github.com/helios-io/helios/internal/logs"
 	"github.com/helios-io/helios/internal/model"
+	"github.com/helios-io/helios/internal/playbook"
 )
 
 const (
@@ -82,6 +83,7 @@ func scanErrorClasses(rows errorRows) ([]model.ErrorClass, error) {
 		if redacted := causal.RedactText(sample); redacted != class.Message {
 			class.SampleMessage = redacted
 		}
+		class.Advice = playbook.AdviceFor(class.Type, class.Message)
 		classes = append(classes, class)
 	}
 	return classes, rows.Err()

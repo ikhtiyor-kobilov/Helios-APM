@@ -1,0 +1,248 @@
+import { useMemo } from 'react'
+import { Link, useLocation, useSearchParams } from 'react-router'
+
+import { getCacheWriters, getErrors } from '../lib/api'
+import { useResource } from '../hooks/useResource'
+import { useAppWindowResolver, useQueryState } from '../state/query'
+import { useT } from '../i18n/I18nProvider'
+import { CodeBlock } from '../ui/CodeBlock'
+import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
+import { formatCount, formatRelative } from '../lib/format'
+import { SourceView } from './SourceView'
+import { hasTrace, problemHref } from './problemLink'
+import './problem.css'
+
+/*
+ * One problem, whole: what broke, where, since when and how often, why, what to
+ * do, and how to tell it worked.
+ *
+ * All of this existed, on separate pages. An operator with one error had to
+ * assemble it from the errors list, a trace, the logs and an incident's
+ * playbook, and the part that says what to do was not on any page that showed the
+ * error. The order here is the order of the questions.
+ */
+
+/** How long since the last occurrence before it reads as possibly fixed. */
+const QUIET_MS = 5 * 60 * 1000
+
+/** Advice steps are numbered keys, and a kind of bug has as many as it needs. */
+const MAX_STEPS = 6
+
+export function ProblemView() {
+  const t = useT()
+  const { search } = useLocation()
+  const [params] = useSearchParams()
+  const resolveWindow = useAppWindowResolver()
+  const { range, env, app, refresh } = useQueryState()
+
+  const service = params.get('service') ?? ''
+  const operation = params.get('operation') ?? ''
+  const type = params.get('type') ?? ''
+  const message = params.get('message') ?? ''
+
+  const loaded = useResource((signal) => getErrors({ ...resolveWindow(), limit: 100 }, signal), [range.id, env, app], refresh.ms)
+  const all = useMemo(() => loaded.data?.errors ?? [], [loaded.data])
+  const row = useMemo(
+    () => all.find((c) => c.service === service && c.operation === operation && (c.type ?? '') === type && (c.message ?? '') === message),
+    [all, service, operation, type, message],
+  )
+  const earlier = useMemo(() => {
+    if (!row) return []
+    return all
+      .filter((c) => c.service === service && c !== row && !c.caused_by && Date.parse(c.first_seen) < Date.parse(row.first_seen))
+      .sort((a, b) => Date.parse(a.first_seen) - Date.parse(b.first_seen))
+      .slice(0, 3)
+  }, [all, row, service])
+
+  const writers = useResource(
+    (signal) =>
+      row?.advice === 'cache_wrong_type'
+        ? getCacheWriters({ ...resolveWindow(), service }, signal)
+        : Promise.resolve({ writers: [] }),
+    [row?.advice, service, range.id, env],
+    0,
+  )
+
+  if (loaded.loading && !loaded.data) {
+    return (
+      <Panel>
+        <Spinner />
+      </Panel>
+    )
+  }
+  if (loaded.error) {
+    return (
+      <Panel>
+        <ErrorState error={loaded.error} onRetry={loaded.reload} />
+      </Panel>
+    )
+  }
+  if (!row) {
+    return (
+      <Panel>
+        <EmptyState title={t('problem.gone')} hint={t('problem.gone.hint')} />
+      </Panel>
+    )
+  }
+
+  const advice = row.advice ?? 'unknown'
+  const steps: string[] = []
+  for (let n = 1; n <= MAX_STEPS; n++) {
+    const key = `advice.${advice}.fix${n}`
+    // A key nobody wrote comes back as itself: that is where the steps end.
+    if (t(key) !== key) steps.push(t(key))
+  }
+  const quiet = Date.now() - Date.parse(row.last_seen) > QUIET_MS
+  const cause = row.caused_by
+  const causeRow = cause ? all.find((c) => c.service === cause.service && (c.type ?? '') === (cause.type ?? '') && (c.message ?? '') === (cause.message ?? '')) : undefined
+
+  return (
+    <div className="problem">
+      <PageHeader
+        title={t(`advice.${advice}.title`)}
+        meta={
+          <>
+            <Pill>{row.service}</Pill>
+            <span>{row.operation}</span>
+          </>
+        }
+      />
+
+      {cause && (
+        <div className="problem-cause" role="note">
+          <strong>{t('problem.symptom', { share: Math.round(cause.share * 100), service: cause.service })}</strong>
+          <span>
+            {cause.type} {cause.message}
+          </span>
+          {causeRow && <Link to={problemHref(causeRow, search)}>{t('problem.symptom.open')}</Link>}
+        </div>
+      )}
+
+      <dl className="problem-facts">
+        <div>
+          <dt>{t('problem.count')}</dt>
+          <dd className="num">{formatCount(row.occurrences)}</dd>
+        </div>
+        <div>
+          <dt>{t('problem.since')}</dt>
+          <dd>{formatRelative(row.first_seen)}</dd>
+        </div>
+        <div>
+          <dt>{t('problem.last')}</dt>
+          <dd>{formatRelative(row.last_seen)}</dd>
+        </div>
+        <div>
+          <dt>{t('problem.state')}</dt>
+          <dd className={quiet ? 'problem-quiet' : 'problem-live'}>{quiet ? t('problem.state.quiet') : t('problem.state.live')}</dd>
+        </div>
+      </dl>
+
+      <Panel title={t('problem.what')}>
+        <p className="problem-type">
+          <code>{row.type || row.operation}</code>
+        </p>
+        {row.message && <p className="problem-message">{row.message}</p>}
+        {row.sample_message && (
+          <p className="problem-sample">
+            <span>{t('problem.sample')}</span>
+            <code>{row.sample_message}</code>
+          </p>
+        )}
+      </Panel>
+
+      <Panel title={t('problem.where')}>
+        <ul className="problem-where">
+          <li>
+            <span>{t('common.service')}</span>
+            <Link to={{ pathname: `/services/${encodeURIComponent(row.service)}`, search }}>{row.service}</Link>
+          </li>
+          <li>
+            <span>{t('problem.endpoint')}</span>
+            <code>{row.operation}</code>
+            {row.also_on && row.also_on.length > 0 && <em>{t('problem.alsoOn', { names: row.also_on.join(', ') })}</em>}
+          </li>
+          {row.location && (
+            <li>
+              <span>{t('problem.line')}</span>
+              <code>{row.location}</code>
+              {row.in_library && <em>{t('problem.inLibrary')}</em>}
+            </li>
+          )}
+        </ul>
+        <div className="problem-links">
+          {hasTrace(row) && <Link to={{ pathname: `/traces/${row.sample_trace}`, search }}>{t('problem.open.trace')}</Link>}
+          <Link to={{ pathname: '/logs', search: withParams(search, { service: row.service, severity: 'error' }) }}>{t('problem.open.logs')}</Link>
+        </div>
+      </Panel>
+
+      {row.file && row.line ? (
+        <Panel title={t('problem.code')} subtitle={t('problem.code.hint')} flush>
+          <SourceView service={row.service} file={row.file} line={row.line} />
+        </Panel>
+      ) : null}
+
+      {row.stack && (
+        <Panel title={t('errors.stack')}>
+          <details className="problem-stack">
+            <summary>{t('problem.stack.open')}</summary>
+            <CodeBlock text={row.stack} lang="log" />
+          </details>
+        </Panel>
+      )}
+
+      <Panel title={t('problem.why')}>
+        <p>{t(`advice.${advice}.why`)}</p>
+
+        {advice === 'cache_wrong_type' && (writers.data?.writers?.length ?? 0) > 0 && (
+          <div className="problem-evidence">
+            <h4>{t('problem.writers')}</h4>
+            <p className="problem-note">{t('problem.writers.note')}</p>
+            <ul>
+              {writers.data?.writers.map((writer) => (
+                <li key={`${writer.command}|${writer.operation}`}>
+                  <code>{writer.command}</code> <span>{writer.operation}</span> <span className="num">{formatCount(writer.calls)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {earlier.length > 0 && (
+          <div className="problem-evidence">
+            <h4>{t('problem.earlier')}</h4>
+            <p className="problem-note">{t('problem.earlier.note')}</p>
+            <ul>
+              {earlier.map((other) => (
+                <li key={`${other.operation}|${other.type}|${other.message}`}>
+                  <Link to={problemHref(other, search)}>{other.type || other.operation}</Link> <span>{other.location}</span>{' '}
+                  <span>{formatRelative(other.first_seen)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </Panel>
+
+      <Panel title={t('problem.fix')}>
+        <ol className="problem-steps">
+          {steps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+      </Panel>
+
+      <Panel title={t('problem.verify')}>
+        <p>{t(`advice.${advice}.verify`)}</p>
+        <p className="problem-note">{t('problem.verify.note')}</p>
+      </Panel>
+    </div>
+  )
+}
+
+function withParams(search: string, extra: Record<string, string>): string {
+  const next = new URLSearchParams(search)
+  next.delete('w')
+  for (const [key, value] of Object.entries(extra)) next.set(key, value)
+  return `?${next.toString()}`
+}
+

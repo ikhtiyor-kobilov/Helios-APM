@@ -305,6 +305,8 @@ export interface ErrorClass {
   kind?: string
   /** One real message, secrets removed, when the shape hid part of it. */
   sample_message?: string
+  /** What kind of bug this is: the key of its steps in the catalogues. */
+  advice?: string
   /** The client spans that recorded this same failure. */
   also_on?: string[]
   /** Most of this row's traces fail further down: this row is that failure's symptom. */
@@ -319,6 +321,32 @@ export interface ErrorClass {
 export interface ErrorsResponse {
   range: { from: string; to: string }
   errors: ErrorClass[]
+}
+
+/** The lines around a failure. `available` is false when the code is not
+ *  connected or the file is not there, and `reason` says which. */
+export interface SourceExcerpt {
+  available: boolean
+  reason?: string
+  path?: string
+  line?: number
+  start?: number
+  lines?: string[]
+}
+
+export function getErrorSource(params: { service: string; file: string; line: number }, signal?: AbortSignal): Promise<SourceExcerpt> {
+  return apiGet<SourceExcerpt>('/errors/source', { params, ...(signal ? { signal } : {}) })
+}
+
+export interface CacheWriter {
+  command: string
+  operation: string
+  calls: number
+  last_seen: string
+}
+
+export function getCacheWriters(params: Record<string, string | number | undefined>, signal?: AbortSignal): Promise<{ writers: CacheWriter[] }> {
+  return apiGet<{ writers: CacheWriter[] }>('/errors/cache-writers', { params, ...(signal ? { signal } : {}) })
 }
 
 export function getErrors(

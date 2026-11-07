@@ -448,6 +448,9 @@ type ErrorClass struct {
 	// SampleMessage is the most recent real message with its secrets removed,
 	// when the shape in Message hid part of it: which host, which port.
 	SampleMessage string `json:"sample_message,omitempty"`
+	// Advice is what kind of bug this is, the key of its steps in the console's
+	// catalogues.
+	Advice string `json:"advice,omitempty"`
 	// AlsoOn names the client spans that recorded this same failure.
 	AlsoOn []string `json:"also_on,omitempty"`
 	// CausedBy is set when most of this row's traces fail further down, with a

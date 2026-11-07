@@ -29,6 +29,7 @@ import (
 	"github.com/helios-io/helios/internal/model"
 	"github.com/helios-io/helios/internal/notify"
 	"github.com/helios-io/helios/internal/report"
+	"github.com/helios-io/helios/internal/source"
 	"github.com/helios-io/helios/internal/storage/clickhouse"
 	"github.com/helios-io/helios/internal/storage/migrate"
 	"github.com/helios-io/helios/internal/storage/postgres"
@@ -371,7 +372,12 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		})
 	}
 
+	sources, err := source.Parse(cfg.Source.Map, cfg.Source.GitLabToken)
+	if err != nil {
+		return err
+	}
 	apiHandler, err := api.NewServer(api.Options{
+		Source:      sources,
 		Store:       queries,
 		RCA:         analyzer,
 		Changes:     changeLog,

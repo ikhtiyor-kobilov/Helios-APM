@@ -24,6 +24,7 @@ import (
 	"github.com/helios-io/helios/internal/playbook"
 	"github.com/helios-io/helios/internal/report"
 	"github.com/helios-io/helios/internal/slo"
+	"github.com/helios-io/helios/internal/source"
 	"github.com/helios-io/helios/internal/synthetic"
 	"github.com/helios-io/helios/internal/telemetry"
 )
@@ -274,6 +275,8 @@ type Options struct {
 	// TrustedProxies are the peers whose X-Forwarded-For is believed. Empty
 	// means the peer address is the client, whatever the header says.
 	TrustedProxies []netip.Prefix
+	// Source reads the code around a failure. Nil is no service connected.
+	Source *source.Reader
 	// Business reads customers and money from span attributes; the two
 	// lists name the attributes, empty meaning the defaults.
 	Business Business
@@ -391,6 +394,7 @@ type Server struct {
 
 	trustedProxies []netip.Prefix
 
+	source             *source.Reader
 	business           Business
 	infrastructure     Infrastructure
 	databases          DatabaseReads
@@ -509,6 +513,7 @@ func NewServer(opts Options) (*Server, error) {
 
 		trustedProxies: opts.TrustedProxies,
 
+		source:             opts.Source,
 		business:           opts.Business,
 		infrastructure:     opts.Infrastructure,
 		databases:          opts.Databases,
@@ -564,6 +569,8 @@ func (s *Server) routes() http.Handler {
 	s.route(mux, http.MethodGet, "/api/v1/transactions/detail", auth.PermTelemetryRead, s.handleTransactionDetail)
 	s.route(mux, http.MethodGet, "/api/v1/transactions/series", auth.PermTelemetryRead, s.handleTransactionSeries)
 	s.route(mux, http.MethodGet, "/api/v1/errors", auth.PermTelemetryRead, s.handleErrors)
+	s.route(mux, http.MethodGet, "/api/v1/errors/source", auth.PermTelemetryRead, s.handleErrorSource)
+	s.route(mux, http.MethodGet, "/api/v1/errors/cache-writers", auth.PermTelemetryRead, s.handleCacheWriters)
 	s.route(mux, http.MethodGet, "/api/v1/requests", auth.PermTelemetryRead, s.handleRequests)
 	s.route(mux, http.MethodGet, "/api/v1/requests/summary", auth.PermTelemetryRead, s.handleRequestSummary)
 	s.route(mux, http.MethodGet, "/api/v1/services/{name}/instances", auth.PermTelemetryRead, s.handleServiceInstances)
