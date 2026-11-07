@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 
 import { useAuth } from '../auth/AuthProvider'
+import { sectionOfPage } from '../auth/sections'
 import { UNASSIGNED_APP, appTarget, withoutApp } from '../lib/app'
 import { useQueryState } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
@@ -433,6 +434,7 @@ export function visibleGroups(
   // is assumed on: hiding a working view is worse than offering one that turns
   // out to be empty.
   pillars: Partial<Record<'logs' | 'metrics', boolean>> | undefined,
+  canSee: (section: string | undefined) => boolean = () => true,
 ): Group[] {
   return groups
     .map((group) => ({
@@ -440,7 +442,8 @@ export function visibleGroups(
       items: group.items.filter(
         (item) =>
           (!item.permission || can(item.permission)) &&
-          (!item.pillar || !pillars || pillars[item.pillar]),
+          (!item.pillar || !pillars || pillars[item.pillar]) &&
+          canSee(sectionOfPage(item.to)),
       ),
     }))
     .filter((group) => group.items.length > 0)
@@ -515,12 +518,12 @@ export function Sidebar({ open = false, onClose = () => {} }: { open?: boolean; 
   const t = useT()
   const { pathname, search } = useLocation()
   const navigate = useNavigate()
-  const { can } = useAuth()
+  const { can, canSee } = useAuth()
   const { health, app } = useQueryState()
   const [collapsed, toggle] = useRailCollapsed()
   const ref = useDrawerFocus(open, onClose)
 
-  const groups = visibleGroups(navGroups(app), can, health.data?.pillars)
+  const groups = visibleGroups(navGroups(app), can, health.data?.pillars, canSee)
 
   return (
     <nav

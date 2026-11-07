@@ -1,5 +1,5 @@
-import { apiDelete, apiGet, apiPatch, apiPost } from './client'
-import type { AdminUser, Principal, Role, SessionSummary } from './types'
+import { apiPut, apiDelete, apiGet, apiPatch, apiPost } from './client'
+import type { AccessModel, AdminUser, Principal, Role, SessionSummary, UserAccess, UserPreferences } from './types'
 
 /* --- identity endpoints --------------------------------------------------- */
 
@@ -54,9 +54,36 @@ export function createUser(input: {
 
 export function updateUser(
   id: number,
-  patch: { display_name?: string; role?: Role; is_active?: boolean },
+  patch: { display_name?: string; role?: Role; is_active?: boolean; password?: string },
 ): Promise<AdminUser> {
   return apiPatch<AdminUser>(`/admin/users/${id}`, patch)
+}
+
+export function getAccessModel(signal?: AbortSignal): Promise<AccessModel> {
+  return apiGet<AccessModel>('/admin/access-model', signal ? { signal } : {})
+}
+
+export function getUserAccess(id: number, signal?: AbortSignal): Promise<UserAccess> {
+  return apiGet<UserAccess>(`/admin/users/${id}/access`, signal ? { signal } : {})
+}
+
+export function setUserAccess(
+  id: number,
+  access: { scope_mode: 'all' | 'teams'; applications: string[]; denied_sections: string[] },
+): Promise<UserAccess> {
+  return apiPut<UserAccess>(`/admin/users/${id}/access`, access)
+}
+
+export function signOutUser(id: number): Promise<void> {
+  return apiPost<void>(`/admin/users/${id}/sign-out`, {})
+}
+
+export function getPreferences(signal?: AbortSignal): Promise<UserPreferences> {
+  return apiGet<UserPreferences>('/auth/preferences', signal ? { signal } : {})
+}
+
+export function setPreferences(preferences: UserPreferences): Promise<UserPreferences> {
+  return apiPut<UserPreferences>('/auth/preferences', preferences)
 }
 
 export function deleteUser(id: number): Promise<void> {

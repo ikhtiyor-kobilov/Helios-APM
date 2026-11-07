@@ -3,6 +3,8 @@ import type { FormEvent } from 'react'
 
 import { ApiError, createUser, deleteUser, getUsers, updateUser } from '../../lib/api'
 import type { AdminUser, Role } from '../../lib/api'
+import { Link } from 'react-router'
+
 import { useAuth } from '../../auth/AuthProvider'
 import './users.css'
 import { useT } from '../../i18n/I18nProvider'
@@ -14,14 +16,21 @@ import { Select } from '../../ui/Select'
 import { SelectField } from '../../ui/Field'
 
 /*
- * Enough user administration to add the second person. The full screens —
- * invitations, teams, service bindings — are phase 11; this exists so an owner
- * is not the only account an instance can ever have.
+ * The people on this instance, and the form that adds one. What one of them may
+ * see is on their own page (UserDetail), one click from their address.
  */
 
 const ROLES: Role[] = ['viewer', 'editor', 'admin', 'owner']
 
 const USERS_PER_PAGE = 25
+
+/** What this account is narrowed to, in a word. */
+function narrowOf(user: AdminUser, t: (key: string, params?: Record<string, string | number>) => string): string {
+  if (user.role === 'admin' || user.role === 'owner') return t('users.sees.everything')
+  const denied = user.denied_sections?.length ?? 0
+  const scope = user.scope_mode === 'teams' ? t('users.sees.some') : t('users.sees.everything')
+  return denied > 0 ? t('users.sees.without', { scope, count: denied }) : scope
+}
 
 export function Users() {
   const t = useT()
@@ -175,6 +184,7 @@ export function Users() {
               <th scope="col">{t('admin.column.name')}</th>
               <th scope="col">{t('admin.column.role')}</th>
               <th scope="col">{t('admin.column.state')}</th>
+              <th scope="col">{t('users.column.sees')}</th>
               <th scope="col">{t('admin.column.lastLogin')}</th>
               <th scope="col">
                 <span className="visually-hidden">{t('admin.actions')}</span>
@@ -188,7 +198,9 @@ export function Users() {
               const isSelf = user.id === principal?.user.id
               return (
                 <tr key={user.id}>
-                  <td>{user.email}</td>
+                  <td>
+                    <Link to={`/admin/users/${user.id}`}>{user.email}</Link>
+                  </td>
                   <td>{user.display_name}</td>
                   <td>
                     <Select
@@ -204,6 +216,7 @@ export function Users() {
                       {user.is_active ? t('users.active') : t('users.inactive')}
                     </span>
                   </td>
+                  <td>{narrowOf(user, t)}</td>
                   <td className="num">{user.last_login_at ? user.last_login_at.slice(0, 16).replace('T', ' ') : '—'}</td>
                   <td className="users-actions">
                     <button

@@ -19,7 +19,7 @@ import (
 // mean five round trips to answer one question.
 
 const userColumns = `id, email, display_name, role, password_hash, scope_mode, is_active,
-	failed_login_count, locked_until, last_login_at, created_at, updated_at`
+	failed_login_count, locked_until, last_login_at, created_at, updated_at, denied_sections`
 
 const sessionColumns = `id, user_id, token_hash, user_agent, ip, created_at, last_seen_at, expires_at, revoked_at`
 
@@ -248,7 +248,7 @@ func (s *IdentityStore) SessionByTokenHash(ctx context.Context, hash string) (au
 	row := s.client.Pool.QueryRow(ctx, `
 SELECT s.id, s.user_id, s.token_hash, s.user_agent, s.ip, s.created_at, s.last_seen_at, s.expires_at, s.revoked_at,
        u.id, u.email, u.display_name, u.role, u.password_hash, u.scope_mode, u.is_active,
-       u.failed_login_count, u.locked_until, u.last_login_at, u.created_at, u.updated_at
+       u.failed_login_count, u.locked_until, u.last_login_at, u.created_at, u.updated_at, u.denied_sections
 FROM sessions s
 JOIN users u ON u.id = s.user_id
 WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > now()`, hash)
@@ -258,12 +258,13 @@ WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > now()`, hash
 		u  auth.User
 		rl string
 		sm string
+		ds []string
 	)
 	err := row.Scan(
 		&s2.ID, &s2.UserID, &s2.TokenHash, &s2.UserAgent, &s2.IP,
 		&s2.CreatedAt, &s2.LastSeenAt, &s2.ExpiresAt, &s2.RevokedAt,
 		&u.ID, &u.Email, &u.DisplayName, &rl, &u.PasswordHash, &sm, &u.IsActive,
-		&u.FailedLoginCount, &u.LockedUntil, &u.LastLoginAt, &u.CreatedAt, &u.UpdatedAt)
+		&u.FailedLoginCount, &u.LockedUntil, &u.LastLoginAt, &u.CreatedAt, &u.UpdatedAt, &ds)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return auth.Session{}, auth.User{}, model.ErrNotFound
@@ -273,6 +274,7 @@ WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > now()`, hash
 
 	u.Role = auth.Role(rl)
 	u.ScopeMode = auth.ScopeMode(sm)
+	u.DeniedSections = knownSections(ds)
 	return s2, u, nil
 }
 
@@ -449,18 +451,27 @@ func (s *IdentityStore) TouchAPIKey(ctx context.Context, id int64, at time.Time)
 
 // --- teams and scope ---------------------------------------------------------
 
-// ServicesForUser is the union of what this user's teams may see.
+// ServicesForUser is the union of what this user's teams may see and the services
+// filed under the applications granted to them directly. An application here is
+// what model.ServiceRegistryEntry.AppName says: the operator's word, or else the
+// service.namespace it reports.
 //
-// It returns an empty slice, not an error, for a user in no team: under
+// It returns an empty slice, not an error, for a user with neither: under
 // scope_mode 'teams' that means they see nothing, which is a valid state and
 // the caller's business to interpret.
 func (s *IdentityStore) ServicesForUser(ctx context.Context, userID int64) ([]string, error) {
 	rows, err := s.client.Pool.Query(ctx, `
-SELECT DISTINCT ts.service_name
+SELECT ts.service_name
 FROM team_services ts
 JOIN team_members tm ON tm.team_id = ts.team_id
 WHERE tm.user_id = $1
-ORDER BY ts.service_name`, userID)
+UNION
+SELECT r.service_name
+FROM service_registry r
+JOIN user_applications ua
+  ON ua.application = COALESCE(NULLIF(r.application, ''), NULLIF(r.namespace, ''))
+WHERE ua.user_id = $1 AND r.retired_at IS NULL
+ORDER BY 1`, userID)
 	if err != nil {
 		return nil, fmt.Errorf("services for user %d: %w", userID, err)
 	}
@@ -475,6 +486,96 @@ ORDER BY ts.service_name`, userID)
 		services = append(services, name)
 	}
 	return services, rows.Err()
+}
+
+// UserApplications is the applications granted to this user directly, sorted.
+func (s *IdentityStore) UserApplications(ctx context.Context, id int64) ([]string, error) {
+	rows, err := s.client.Pool.Query(ctx,
+		"SELECT application FROM user_applications WHERE user_id = $1 ORDER BY application", id)
+	if err != nil {
+		return nil, fmt.Errorf("applications of user %d: %w", id, err)
+	}
+	defer rows.Close()
+
+	apps := []string{}
+	for rows.Next() {
+		var app string
+		if err := rows.Scan(&app); err != nil {
+			return nil, fmt.Errorf("scan application grant: %w", err)
+		}
+		apps = append(apps, app)
+	}
+	return apps, rows.Err()
+}
+
+// SetUserAccess replaces the scope, the granted applications and the denied
+// sections in one transaction.
+func (s *IdentityStore) SetUserAccess(ctx context.Context, id int64, access auth.UserAccess) (auth.User, error) {
+	tx, err := s.client.Pool.Begin(ctx)
+	if err != nil {
+		return auth.User{}, fmt.Errorf("begin access update: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	denied := make([]string, 0, len(access.DeniedSections))
+	for _, section := range access.DeniedSections {
+		denied = append(denied, string(section))
+	}
+	user, err := scanUser(tx.QueryRow(ctx, `
+UPDATE users SET scope_mode = $2, denied_sections = $3, updated_at = now()
+WHERE id = $1
+RETURNING `+userColumns, id, string(access.ScopeMode), denied))
+	if err != nil {
+		return auth.User{}, fmt.Errorf("update access of user %d: %w", id, err)
+	}
+
+	if _, err := tx.Exec(ctx, "DELETE FROM user_applications WHERE user_id = $1", id); err != nil {
+		return auth.User{}, fmt.Errorf("clear applications of user %d: %w", id, err)
+	}
+	for _, app := range access.Applications {
+		if _, err := tx.Exec(ctx, `
+INSERT INTO user_applications (user_id, application) VALUES ($1, $2)
+ON CONFLICT DO NOTHING`, id, app); err != nil {
+			return auth.User{}, fmt.Errorf("grant %s to user %d: %w", app, id, err)
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return auth.User{}, fmt.Errorf("commit access update: %w", err)
+	}
+	return user, nil
+}
+
+// UserPreferences reads what this person chose. An empty object is what every
+// account starts with.
+func (s *IdentityStore) UserPreferences(ctx context.Context, id int64) (auth.Preferences, error) {
+	var raw []byte
+	err := s.client.Pool.QueryRow(ctx, "SELECT preferences FROM users WHERE id = $1", id).Scan(&raw)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return auth.Preferences{}, fmt.Errorf("user %d: %w", id, model.ErrNotFound)
+	}
+	if err != nil {
+		return auth.Preferences{}, fmt.Errorf("read preferences of %d: %w", id, err)
+	}
+	var p auth.Preferences
+	if err := json.Unmarshal(raw, &p); err != nil {
+		return auth.Preferences{}, fmt.Errorf("decode preferences of %d: %w", id, err)
+	}
+	return p, nil
+}
+
+func (s *IdentityStore) SetUserPreferences(ctx context.Context, id int64, p auth.Preferences) error {
+	raw, err := json.Marshal(p)
+	if err != nil {
+		return fmt.Errorf("encode preferences of %d: %w", id, err)
+	}
+	tag, err := s.client.Pool.Exec(ctx, "UPDATE users SET preferences = $2 WHERE id = $1", id, raw)
+	if err != nil {
+		return fmt.Errorf("set preferences of %d: %w", id, err)
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("user %d: %w", id, model.ErrNotFound)
+	}
+	return nil
 }
 
 // --- audit -------------------------------------------------------------------
@@ -576,12 +677,13 @@ type scanner interface {
 
 func scanUser(row scanner) (auth.User, error) {
 	var (
-		u     auth.User
-		role  string
-		scope string
+		u      auth.User
+		role   string
+		scope  string
+		denied []string
 	)
 	err := row.Scan(&u.ID, &u.Email, &u.DisplayName, &role, &u.PasswordHash, &scope, &u.IsActive,
-		&u.FailedLoginCount, &u.LockedUntil, &u.LastLoginAt, &u.CreatedAt, &u.UpdatedAt)
+		&u.FailedLoginCount, &u.LockedUntil, &u.LastLoginAt, &u.CreatedAt, &u.UpdatedAt, &denied)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return auth.User{}, model.ErrNotFound
@@ -590,7 +692,22 @@ func scanUser(row scanner) (auth.User, error) {
 	}
 	u.Role = auth.Role(role)
 	u.ScopeMode = auth.ScopeMode(scope)
+	u.DeniedSections = knownSections(denied)
 	return u, nil
+}
+
+// knownSections keeps every stored name, including one this build does not know:
+// dropping it would open up a section somebody closed, on the strength of a
+// rollback.
+func knownSections(names []string) []auth.Section {
+	if len(names) == 0 {
+		return nil
+	}
+	sections := make([]auth.Section, 0, len(names))
+	for _, name := range names {
+		sections = append(sections, auth.Section(name))
+	}
+	return sections
 }
 
 func scanSession(row scanner) (auth.Session, error) {

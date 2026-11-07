@@ -372,6 +372,8 @@ export interface Principal {
    *  drifts. */
   permissions: string[]
   scope: { mode: 'all' | 'teams'; services: string[] }
+  /** The parts of the console this account is not shown. Absent from an older API. */
+  denied_sections?: string[]
   /** False when the server is running with HELIOS_AUTH_ENABLED=false. */
   auth_enabled: boolean
 }
@@ -396,4 +398,39 @@ export interface AdminUser {
   last_login_at?: string
   locked_until?: string
   created_at: string
+  denied_sections?: string[]
+}
+
+/** One account's grant, and what it comes to. */
+export interface UserAccess {
+  user: AdminUser
+  scope_mode: 'all' | 'teams'
+  applications: string[]
+  denied_sections: string[]
+  teams: string[]
+  /** An administrator or an owner: never narrowed, whatever is stored. */
+  exempt: boolean
+  /** What the grant comes to today. Null is everything. */
+  visible_services: string[] | null
+  permissions: string[]
+  sessions: number
+}
+
+/** What the access screens are drawn from. */
+export interface AccessModel {
+  roles: { role: Role; permissions: string[] }[]
+  permissions: string[]
+  sections: string[]
+  applications: string[]
+}
+
+/** How one person likes the console. Empty is the console's own default. */
+export interface UserPreferences {
+  language?: string
+  theme?: string
+  time_range?: string
+  refresh?: string
+  environment?: string
+  home_application?: string
+  density?: string
 }

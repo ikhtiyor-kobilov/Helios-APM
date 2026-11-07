@@ -142,3 +142,18 @@ describe('the navigation rail', () => {
     expect(repeatTarget(overview, '/traces', '?app=my+shop')).toBeNull()
   })
 })
+
+describe('a section an account is not shown', () => {
+  it('is not offered in the rail', () => {
+    const canSee = (section: string | undefined) => section !== 'logs'
+    const links = visibleGroups(navGroups('shop'), () => true, undefined, canSee).flatMap((group) => group.items.map((item) => item.to))
+    expect(links).not.toContain('/logs')
+    expect(links).toContain('/traces')
+  })
+
+  it('takes the map of the application with it', () => {
+    const canSee = (section: string | undefined) => section !== 'map'
+    const links = visibleGroups(navGroups('shop'), () => true, undefined, canSee).flatMap((group) => group.items.map((item) => item.to))
+    expect(links).not.toContain('/map')
+  })
+})

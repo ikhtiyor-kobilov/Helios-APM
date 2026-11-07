@@ -5,6 +5,7 @@ import { ApiError, changePassword, getSessions, revokeSession } from '../lib/api
 import type { SessionSummary } from '../lib/api'
 import { formatRelative } from '../lib/format'
 import { useAuth } from '../auth/AuthProvider'
+import { AccountPreferences } from './AccountPreferences'
 import { useT } from '../i18n/I18nProvider'
 import { useConfirm } from '../ui/Confirm'
 import { useToast } from '../ui/Toast'
@@ -39,6 +40,7 @@ export function Account() {
       </header>
       {isUser ? (
         <>
+          <AccountPreferences />
           <PasswordForm />
           <Sessions />
         </>

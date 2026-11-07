@@ -1,5 +1,7 @@
 import { Link, useLocation } from 'react-router'
 
+import { useCanSee } from '../auth/AuthProvider'
+import { sectionOfPage } from '../auth/sections'
 import { useT } from '../i18n/I18nProvider'
 
 /*
@@ -33,9 +35,10 @@ export function quickSearch(search: string, params: Record<string, string> = {})
 export function QuickOpen({ links }: { links: readonly QuickLink[] }) {
   const t = useT()
   const { search } = useLocation()
+  const canSee = useCanSee()
   return (
     <nav className="quick-open" aria-label={t('quick.label')}>
-      {links.map((link) => (
+      {links.filter((link) => canSee(sectionOfPage(link.pathname))).map((link) => (
         <Link key={link.labelKey} className="quick-open-item" to={{ pathname: link.pathname, search: quickSearch(search, link.params) }}>
           {t(link.labelKey)}
           {link.count !== undefined && <span className="quick-open-count num">{link.count}</span>}

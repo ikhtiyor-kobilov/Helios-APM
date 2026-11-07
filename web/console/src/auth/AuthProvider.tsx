@@ -30,6 +30,8 @@ interface AuthState {
    *  such would sign the building out every time the API restarts. */
   unreachable: boolean
   can: (permission: string) => boolean
+  /** Whether this account is shown a section. The API refuses on its own. */
+  canSee: (section: string | undefined) => boolean
   login: (email: string, password: string) => Promise<void>
   logout: () => Promise<void>
   refresh: () => Promise<void>
@@ -96,6 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AuthState>(() => {
     const permissions = new Set(principal?.permissions ?? [])
+    const denied = new Set(principal?.denied_sections ?? [])
     return {
       principal,
       loading,
@@ -105,6 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // API answer. Hiding them would be guessing, and guessing "no" turns a
       // brief outage into a console that looks like a permissions problem.
       can: (permission: string) => (unreachable ? true : permissions.has(permission)),
+      canSee: (section: string | undefined) => !section || !denied.has(section),
       login,
       logout,
       refresh: load,
@@ -112,6 +116,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [principal, loading, ready, unreachable, login, logout, load])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
+
+/** The section check, for a component that is also drawn outside the signed-in
+ *  console: there, nothing is denied. */
+export function useCanSee(): (section: string | undefined) => boolean {
+  return useContext(AuthContext)?.canSee ?? (() => true)
 }
 
 export function useAuth(): AuthState {

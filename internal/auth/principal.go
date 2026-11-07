@@ -57,9 +57,13 @@ type Principal struct {
 	Scopes []Scope
 
 	ScopeMode ScopeMode
-	// Services is the union of what this principal's teams may see. It is
+	// Services is the union of what this principal's teams and directly granted
+	// applications may see. It is
 	// meaningful only under ScopeModeTeams.
 	Services []string
+
+	// DeniedSections are the parts of the console this person is not shown.
+	DeniedSections []Section
 }
 
 // Can reports whether the principal may do this.

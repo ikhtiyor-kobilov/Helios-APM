@@ -602,7 +602,7 @@ func (s *Server) routes() http.Handler {
 // route added without one is an argument the compiler asks for, not an open
 // endpoint nobody noticed.
 func (s *Server) route(mux *http.ServeMux, method, pattern string, perm auth.Permission, h handlerFunc) {
-	mux.Handle(method+" "+pattern, s.routeStats.measure(method+" "+pattern, s.audited(method, pattern, s.require(perm, s.handle(h)))))
+	mux.Handle(method+" "+pattern, s.routeStats.measure(method+" "+pattern, s.audited(method, pattern, s.require(perm, s.requireSection(pattern, s.handle(h))))))
 	s.allowed[pattern] = append(s.allowed[pattern], method)
 }
 
