@@ -37,7 +37,8 @@
   z-index: var(--z-backdrop);
   pointer-events: none;
   background:
-    radial-gradient(900px 520px at 8% -6%, color-mix(in srgb, var(--solar-500) 7%, transparent), transparent 70%),
+    /* The sun or the moon, where it really stands (shell/skyclock.ts). */
+    radial-gradient(900px 520px at var(--sky-x, 8%) var(--sky-y, -6%), color-mix(in srgb, var(--sky-hue, var(--solar-500)) var(--sky-strength, 7%), transparent), transparent 70%),
     radial-gradient(800px 480px at 96% -10%, color-mix(in srgb, var(--plasma-500) 6%, transparent), transparent 70%),
     linear-gradient(180deg, color-mix(in srgb, var(--wash) 2.5%, var(--bg-base)), var(--bg-base) 520px);
 }

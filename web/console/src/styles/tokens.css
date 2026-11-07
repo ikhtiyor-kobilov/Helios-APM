@@ -94,8 +94,9 @@
      The mark beside the wordmark follows the reader's own clock, so it needs
      the three hues the solar accent is not: the two soft ones on either side
      of the day, and the moon that replaces the sun at night. They are the
-     logo's alone — nothing else on a status screen may be this colour, or an
-     operator would start reading the time of day as a severity. */
+     logo's and the backdrop's alone — nothing else on a status screen may be
+     this colour, or an operator would start reading the time of day as a
+     severity. */
   --sky-dawn: #ffc29e;
   --sky-dusk: #c084fc;
   --lunar-300: #cfd8f6;
@@ -291,13 +292,13 @@
 
   --hue-4: #a91f6c;
 
-  --ok: #077a4f;
+  --ok: #06704a;
   --warn: #855b00;
   --error: #c21d39;
   --crit: #a8102a;
   --idle: #5a6580;
 
-  --grade-normal: #077a4f;
+  --grade-normal: #06704a;
   --grade-slow: #855b00;
   --grade-very-slow: #a34b00;
   --grade-stalled: #b23a0a;

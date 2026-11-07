@@ -1,0 +1,20 @@
+/*
+ * The one change of theme the sun makes, as a slow fade of the whole page.
+ *
+ * A view transition rather than a transition on every colour in the console: it
+ * fades a picture of the old page into the new one, so a table, a chart and the
+ * map's canvas all go at the same rate and nothing is left to catch up.
+ *
+ * Clicks go through to the live page underneath: a fade is not a reason to lose
+ * somebody's click.
+ */
+:root[data-theme-fade='sun']::view-transition-group(root),
+:root[data-theme-fade='sun']::view-transition-old(root),
+:root[data-theme-fade='sun']::view-transition-new(root) {
+  animation-duration: 2.4s;
+  animation-timing-function: ease-in-out;
+}
+
+:root[data-theme-fade='sun']::view-transition {
+  pointer-events: none;
+}
