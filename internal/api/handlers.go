@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/helios-io/helios/internal/model"
+	"github.com/helios-io/helios/internal/source"
 )
 
 func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) error {
@@ -412,6 +413,65 @@ func (s *Server) handleServiceReleases(w http.ResponseWriter, r *http.Request) e
 		"releases":   releases,
 		"comparison": comparison,
 	})
+	return nil
+}
+
+// handleErrorSource returns the lines around one line of one service's code.
+//
+// The scope check is the same one the failure itself had: whoever may see this
+// service's errors may see the line they point at, and nobody else.
+func (s *Server) handleErrorSource(w http.ResponseWriter, r *http.Request) error {
+	q := r.URL.Query()
+	service, file := q.Get("service"), q.Get("file")
+	if service == "" || file == "" {
+		return badRequest("service and file are required")
+	}
+	if err := requireServiceInScope(r, service); err != nil {
+		return err
+	}
+	line, err := strconv.Atoi(q.Get("line"))
+	if err != nil || line < 1 {
+		return badRequest("line must be a positive number")
+	}
+	if s.source == nil {
+		writeJSON(w, http.StatusOK, source.Excerpt{Reason: source.ReasonNotConfigured})
+		return nil
+	}
+	writeJSON(w, http.StatusOK, s.source.Read(r.Context(), service, file, line))
+	return nil
+}
+
+// cacheWriters is the part of the store that lists a service's cache writes.
+type cacheWriters interface {
+	CacheWriters(ctx context.Context, f model.CacheWriterFilter) ([]model.CacheWriter, error)
+}
+
+// handleCacheWriters lists where a service writes to its cache, for a failure
+// whose cause is a write somewhere else.
+func (s *Server) handleCacheWriters(w http.ResponseWriter, r *http.Request) error {
+	q := r.URL.Query()
+	service := q.Get("service")
+	if service == "" {
+		return badRequest("service is required")
+	}
+	if err := requireServiceInScope(r, service); err != nil {
+		return err
+	}
+	window, err := parseTimeRange(q, s.now())
+	if err != nil {
+		return err
+	}
+	writers := []model.CacheWriter{}
+	if store, ok := s.store.(cacheWriters); ok {
+		found, err := store.CacheWriters(r.Context(), model.CacheWriterFilter{
+			Range: window, Service: service, Environment: q.Get("env"),
+		})
+		if err != nil {
+			return err
+		}
+		writers = found
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"writers": writers})
 	return nil
 }
 

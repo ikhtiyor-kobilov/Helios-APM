@@ -11,7 +11,7 @@ import { CodeBlock } from '../ui/CodeBlock'
  * `withStack` is off inside a table whose rows are links: a disclosure inside
  * a link is a click that both opens and navigates.
  */
-export function ErrorLocation({ failure, withStack = true }: { failure: Pick<ErrorClass, 'location' | 'stack'>; withStack?: boolean }) {
+export function ErrorLocation({ failure, withStack = true }: { failure: Pick<ErrorClass, 'location' | 'stack' | 'in_library'>; withStack?: boolean }) {
   const t = useT()
   const stack = withStack ? failure.stack : undefined
   if (!failure.location && !stack) return null
@@ -19,7 +19,7 @@ export function ErrorLocation({ failure, withStack = true }: { failure: Pick<Err
   return (
     <span className="error-location">
       {failure.location && (
-        <code className="error-location-line" title={t('errors.location')}>
+        <code className="error-location-line" title={failure.in_library ? t('problem.inLibrary') : t('errors.location')}>
           {failure.location}
         </code>
       )}

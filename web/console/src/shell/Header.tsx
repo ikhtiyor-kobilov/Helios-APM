@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthProvider'
 import { useQueryState } from '../state/query'
 import { withoutApp } from '../lib/app'
-import { isAbsolute } from '../lib/timeRange'
 import { formatClock } from '../lib/format'
 import { useI18n } from '../i18n/I18nProvider'
 import { NAV_GROUPS, visibleGroups } from './Sidebar'
@@ -50,7 +49,7 @@ export function Header({ menuOpen, onMenu }: { menuOpen: boolean; onMenu: () => 
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
   const { principal, logout, can } = useAuth()
-  const { app, services, health, live, range } = useQueryState()
+  const { app, services, health } = useQueryState()
 
   const open = sectionOf(pathname, app)
   // A tab opens its first link this principal can reach, and goes when none.
@@ -62,7 +61,6 @@ export function Header({ menuOpen, onMenu }: { menuOpen: boolean; onMenu: () => 
 
   const version = health.data?.version
   const up = health.error === null
-  const fixed = isAbsolute(range)
 
   return (
     <header className="appbar">
@@ -95,33 +93,19 @@ export function Header({ menuOpen, onMenu }: { menuOpen: boolean; onMenu: () => 
       </nav>
 
       <div className="topbar-right">
-        {/* A wall display is only trustworthy if it can say it has stopped
-            being live: one capsule holds the stream, the last load and the
-            API, so "are these numbers current" is answered in one glance. */}
-        <div
-          className={up ? 'topbar-status' : 'topbar-status is-down'}
-          title={
-            up
-              ? `${live.connected ? t('shell.live.title') : t('shell.live.off.title')}${version ? ` — ${version}` : ''}`
-              : t('shell.api.unreachable')
-          }
-        >
-          <span
-            className={!up ? 'live-dot live-down' : live.connected ? 'live-dot live-on' : 'live-dot live-off'}
-            role="img"
-            aria-label={
-              !up ? t('shell.api.unreachable') : live.connected ? t('shell.live.connected') : t('shell.live.disconnected')
-            }
-          />
-          <span className="topbar-status-word">
-            {!up ? t('shell.status.down') : fixed ? t('shell.status.fixed') : live.connected ? t('shell.status.live') : t('shell.status.polling')}
-          </span>
-          {services.updatedAt && (
-            <span className="topbar-updated num" title={t('shell.updated')}>
-              {formatClock(services.updatedAt)}
-            </span>
-          )}
-        </div>
+        {/* Nothing while all is well. The one thing worth saying up here is that
+            the numbers have stopped being current. */}
+        {!up && (
+          <div className="topbar-status is-down" title={t('shell.api.unreachable')}>
+            <span className="live-dot live-down" role="img" aria-label={t('shell.api.unreachable')} />
+            <span className="topbar-status-word">{t('shell.status.down')}</span>
+            {services.updatedAt && (
+              <span className="topbar-updated num" title={t('shell.updated')}>
+                {formatClock(services.updatedAt)}
+              </span>
+            )}
+          </div>
+        )}
 
         <SavedViews />
 

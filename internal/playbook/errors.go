@@ -1,0 +1,66 @@
+package playbook
+
+import "strings"
+
+// What to do about one exception.
+//
+// The rules in rules.go read measurements and diagnose a service. These read one
+// failure's type and message and say what kind of bug it is, because a code bug
+// has no measurement to read: a ZeroDivisionError is the same at any latency.
+//
+// Advice is an id. The words are in the console's catalogues under `advice.<id>.`,
+// in the reader's language, so that the steps can be written as a person would
+// write them in that language rather than translated out of this file.
+
+// Advice ids. Stable, because the console's catalogues are keyed by them.
+const (
+	AdviceCacheWrongType    = "cache_wrong_type"
+	AdviceConnectionsFull   = "connections_full"
+	AdviceDivisionByZero    = "division_by_zero"
+	AdviceNullReference     = "null_reference"
+	AdviceMissingKey        = "missing_key"
+	AdviceTimeout           = "timeout"
+	AdviceConnectionRefused = "connection_refused"
+	AdviceDuplicateKey      = "duplicate_key"
+	AdviceSchemaMismatch    = "schema_mismatch"
+	AdviceDeadlock          = "deadlock"
+	AdviceOutOfMemory       = "out_of_memory"
+	AdviceAuthFailed        = "auth_failed"
+	AdviceBadInput          = "bad_input"
+	AdviceUnknown           = "unknown"
+)
+
+// adviceRules are tried in order, so the specific come before the general: a
+// "connection timed out" is a timeout, and "too many connections" is not a
+// refused connection however it was refused.
+var adviceRules = []struct {
+	id    string
+	needs []string
+}{
+	{AdviceCacheWrongType, []string{"wrongtype"}},
+	{AdviceConnectionsFull, []string{"too many clients", "too many connections", "remaining connection slots", "connection pool", "pool exhausted", "unable to acquire"}},
+	{AdviceDeadlock, []string{"deadlock"}},
+	{AdviceDuplicateKey, []string{"duplicate key", "unique constraint", "uniqueviolation", "foreign key"}},
+	{AdviceSchemaMismatch, []string{"undefinedcolumn", "undefinedtable", "no such column", "no such table", "unknown column"}},
+	{AdviceDivisionByZero, []string{"zerodivisionerror", "division by zero", "divide by zero", "/ by zero"}},
+	{AdviceNullReference, []string{"nullpointerexception", "nullreferenceexception", "nil pointer", "nil dereference", "'nonetype'", "cannot read propert", "of undefined", "of null"}},
+	{AdviceOutOfMemory, []string{"outofmemory", "memoryerror", "out of memory", "oomkilled"}},
+	{AdviceAuthFailed, []string{"authentication failed", "password authentication", "sasl", "unauthorized", "permission denied", "access denied", "invalid token"}},
+	{AdviceTimeout, []string{"timeout", "timed out", "deadline exceeded", "deadlineexceeded"}},
+	{AdviceConnectionRefused, []string{"connection refused", "econnrefused", "connection reset", "econnreset", "no route to host", "name or service not known", "connectionerror", "broken pipe"}},
+	{AdviceMissingKey, []string{"keyerror", "indexerror", "index out of", "out of range", "nosuchelement", "stopiteration"}},
+	{AdviceBadInput, []string{"valueerror", "typeerror", "illegalargument", "invalid input", "jsondecodeerror", "numberformat"}},
+}
+
+// AdviceFor names what kind of bug an exception is.
+func AdviceFor(exception, message string) string {
+	text := strings.ToLower(exception + " " + message)
+	for _, rule := range adviceRules {
+		for _, needle := range rule.needs {
+			if strings.Contains(text, needle) {
+				return rule.id
+			}
+		}
+	}
+	return AdviceUnknown
+}
