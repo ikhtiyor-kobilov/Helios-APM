@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"sort"
+	"strconv"
 	"time"
 
 	"github.com/helios-io/helios/internal/causal"
@@ -57,6 +58,7 @@ type ChangeLog interface {
 // investigation says nothing about logs, which is what it did before.
 type LogPatternStore interface {
 	LogPatterns(ctx context.Context, f model.LogPatternFilter) ([]model.LogPattern, error)
+	LogPatternSpikes(ctx context.Context, f model.LogPatternSpikeFilter) ([]model.LogPatternSpike, error)
 }
 
 // HotspotStore reads a service's nodes and requests, each already compared
@@ -629,11 +631,10 @@ func (e *Engine) detect(ctx context.Context, req Request, services []string, res
 	// The series are read side by side; confirming against resources stays
 	// in order below, so the output is the same as a sequential scan.
 	series := parallel.Map(ctx, services, parallel.Reads, func(ctx context.Context, service string) *model.REDSeries {
-		red, err := e.telemetry.RED(ctx, model.REDFilter{
+		red, err := model.EntryRED(ctx, e.telemetry, model.REDFilter{
 			Range:       window,
 			Service:     service,
 			Environment: req.Environment,
-			Kind:        model.KindServer.String(),
 			Step:        step,
 		})
 		if err != nil {
@@ -774,6 +775,7 @@ func (e *Engine) newLogShapes(ctx context.Context, req Request, scope []string, 
 		inScope[service] = true
 	}
 	events := make([]model.SignalEvent, 0, len(patterns))
+	events = append(events, e.logSpikes(ctx, req, scope, inScope, result)...)
 	for _, pattern := range patterns {
 		if scope != nil && !inScope[pattern.Service] {
 			continue
@@ -799,16 +801,86 @@ func (e *Engine) newLogShapes(ctx context.Context, req Request, scope []string, 
 	return events
 }
 
+// logSpikeRatio is how many times its usual rate a known line has to be written
+// at to be worth a place on the timeline. Log volume wanders by a factor of two
+// or three with traffic alone; five is a change in what the code is doing.
+const logSpikeRatio = 5
+
+// logSpikeMinLines keeps a line written three times instead of never out: a
+// ratio over almost nothing is noise.
+const logSpikeMinLines = 20
+
+// logSpikes is the warn-and-above lines that were already being written, at many
+// times their rate before the window. A failure often says what it always says,
+// only far more of it, and a list of new lines alone would not see it.
+func (e *Engine) logSpikes(ctx context.Context, req Request, scope []string, inScope map[string]bool, result *Investigation) []model.SignalEvent {
+	spikes, err := e.logs.LogPatternSpikes(ctx, model.LogPatternSpikeFilter{
+		Range:           req.Range,
+		Environment:     req.Environment,
+		MinSeverity:     model.SeverityWarn,
+		Lookback:        newLogLookback,
+		MinRatio:        logSpikeRatio,
+		MinLines:        logSpikeMinLines,
+		Limit:           newLogLimit,
+		AllowedServices: req.AllowedServices,
+	})
+	if err != nil {
+		e.logger.Warn("investigate: log spikes unavailable", "error", err)
+		result.note("the log patterns could not be read, so log spikes are not on the timeline", model.Say("say.note.noLogPatterns"))
+		return nil
+	}
+	events := make([]model.SignalEvent, 0, len(spikes))
+	for _, spike := range spikes {
+		if scope != nil && !inScope[spike.Service] {
+			continue
+		}
+		severity := model.SeverityMedium
+		if spike.Errors > 0 {
+			severity = model.SeverityHigh
+		}
+		event := model.SignalEvent{
+			Timestamp:   spike.FirstSeen.UTC(),
+			Type:        model.EventLog,
+			Severity:    severity,
+			Service:     spike.Service,
+			Environment: spike.Environment,
+			Message:     spike.Template,
+			Fingerprint: "log:" + spike.Hash,
+			Value:       float64(spike.Count),
+			Attributes:  map[string]string{"pattern": spike.Hash, "spike": strconv.FormatFloat(spike.Ratio, 'f', 1, 64)},
+		}
+		causal.RedactEvent(&event)
+		events = append(events, event.DeriveID())
+	}
+	return events
+}
+
 // newLogLimit bounds how many new shapes one investigation shows. Past a few
 // dozen it is a deploy that changed every log line, which the deploy says.
 const newLogLimit = 25
 
-// attachNewLogs adds a supporting fact to each candidate that wrote a line of
-// a shape it had never written before. It adds no score: see newLogShapes.
+// attachNewLogs adds a supporting fact to each candidate that wrote a line of a
+// shape it had never written before, or a known one far more often. It adds no
+// score: see newLogShapes.
 func attachNewLogs(candidates []model.RootCauseCandidate, logs []model.SignalEvent) {
 	for i := range candidates {
 		for _, event := range logs {
 			if event.Service != candidates[i].Component {
+				continue
+			}
+			if ratio := event.Attributes["spike"]; ratio != "" {
+				candidates[i].Evidence = append(candidates[i].Evidence, model.Evidence{
+					Kind:      model.EvidenceNewLogPattern,
+					Source:    "logs",
+					Timestamp: event.Timestamp,
+					Severity:  event.Severity,
+					Relation:  model.RelationSupports,
+					Summary: fmt.Sprintf("%s wrote a known log line at %s times its usual rate, %.0f times in the window: %q",
+						event.Service, ratio, event.Value, event.Message),
+					SummaryPhrase: model.Say("say.evidence.logSpike", "service", event.Service, "ratio", ratio,
+						"count", event.Value, "line", event.Message),
+					EventID: event.ID,
+				})
 				continue
 			}
 			candidates[i].Evidence = append(candidates[i].Evidence, model.Evidence{

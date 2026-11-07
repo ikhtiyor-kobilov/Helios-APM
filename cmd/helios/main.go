@@ -355,6 +355,16 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 			Lock:         alertStore.ReportLock(),
 			Logger:       logger,
 			Observe:      workers.Observer("weekly-report"),
+			Language: func(ctx context.Context) string {
+				if settingsStore == nil {
+					return ""
+				}
+				current, err := settingsStore.Settings(ctx)
+				if err != nil {
+					return ""
+				}
+				return current.NotificationLanguage
+			},
 			ConsoleURL: func(ctx context.Context) string {
 				if settingsStore == nil {
 					return ""
@@ -523,6 +533,16 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 			options.Channels = alertStore
 			if dispatcher != nil {
 				options.Dispatch = dispatcher
+			}
+			options.Language = func(ctx context.Context) string {
+				if settingsStore == nil {
+					return ""
+				}
+				current, err := settingsStore.Settings(ctx)
+				if err != nil {
+					return ""
+				}
+				return current.NotificationLanguage
 			}
 			options.ConsoleURL = func(ctx context.Context) string {
 				if settingsStore == nil {

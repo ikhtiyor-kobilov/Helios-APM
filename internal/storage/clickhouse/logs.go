@@ -3,6 +3,7 @@ package clickhouse
 import (
 	"context"
 	"fmt"
+	"math"
 	"sort"
 	"strconv"
 	"time"
@@ -235,6 +236,77 @@ LIMIT ?`, db, p.where(), having.join("HAVING"))
 		limit = maxLogPatterns
 	}
 	return sql, append(append(p.args, having.args...), limit)
+}
+
+// LogPatternSpikes is the lines that existed before the range, written within it
+// at many times their rate before. FirstSeen is their first minute in the range.
+func (q *Queries) LogPatternSpikes(ctx context.Context, f model.LogPatternSpikeFilter) ([]model.LogPatternSpike, error) {
+	sql, args := buildLogSpikesQuery(q.db(), f)
+
+	rows, err := q.client.Conn.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, fmt.Errorf("query log spikes: %w", err)
+	}
+	defer rows.Close()
+
+	spikes := make([]model.LogPatternSpike, 0, 8)
+	for rows.Next() {
+		var (
+			spike    model.LogPatternSpike
+			hash     uint64
+			severity uint8
+		)
+		if err := rows.Scan(&hash, &spike.Template, &spike.Sample, &spike.Service, &spike.Environment,
+			&spike.Count, &spike.Errors, &severity, &spike.FirstSeen, &spike.LastSeen, &spike.Before, &spike.Ratio); err != nil {
+			return nil, fmt.Errorf("scan log spike: %w", err)
+		}
+		spike.Hash = strconv.FormatUint(hash, 10)
+		spike.Level = model.Severity(severity).Level()
+		spikes = append(spikes, spike)
+	}
+	return spikes, rows.Err()
+}
+
+func buildLogSpikesQuery(db string, f model.LogPatternSpikeFilter) (string, []any) {
+	p := &predicates{}
+	p.add("ts >= ? AND ts < ?", f.Range.From.Add(-f.Lookback), f.Range.To)
+	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
+	p.addScope("service_name", f.AllowedServices)
+
+	limit := f.Limit
+	if limit <= 0 || limit > maxLogPatterns {
+		limit = maxLogPatterns
+	}
+	// Rates, not counts: the lookback is far longer than an incident's window. The
+	// usual rate is over the time the line has existed rather than the whole
+	// lookback, or everything a service started writing this morning would look
+	// like a spike against the empty hours before it.
+	windowMinutes := math.Max(f.Range.To.Sub(f.Range.From).Minutes(), 1)
+
+	from := f.Range.From
+	sql := fmt.Sprintf(`SELECT
+	pattern_hash,
+	any(template)                 AS template,
+	any(sample_body)              AS sample,
+	service_name,
+	deployment_env,
+	sumIf(lines, ts >= ?)         AS now_lines,
+	sumIf(errors, ts >= ?)        AS now_errors,
+	maxIf(max_severity, ts >= ?)  AS now_severity,
+	minIf(ts, ts >= ?)            AS first_in_window,
+	max(ts)                       AS last_seen,
+	sumIf(lines, ts < ?)          AS before_lines,
+	(now_lines / ?) / (before_lines / greatest(dateDiff('minute', min(ts), ?), 1)) AS ratio
+FROM %s.log_patterns_1m%s
+GROUP BY pattern_hash, service_name, deployment_env
+HAVING before_lines > 0 AND now_lines >= ? AND now_severity >= ? AND ratio >= ?
+ORDER BY now_lines DESC
+LIMIT ?`, db, p.where())
+
+	args := []any{from, from, from, from, from, windowMinutes, from}
+	args = append(args, p.args...)
+	args = append(args, uint64(f.MinLines), uint8(f.MinSeverity), f.MinRatio, limit)
+	return sql, args
 }
 
 func boundedLogLimit(n int) int {

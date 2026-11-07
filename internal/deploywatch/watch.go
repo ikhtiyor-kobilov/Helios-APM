@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/helios-io/helios/internal/i18n"
 	"github.com/helios-io/helios/internal/model"
 	"github.com/helios-io/helios/internal/notify"
 )
@@ -80,7 +81,9 @@ type Options struct {
 	ChannelNames []string
 	Lock         Lock
 	ConsoleURL   func(ctx context.Context) string
-	Logger       *slog.Logger
+	// Language is what a message is written in; empty is English.
+	Language func(ctx context.Context) string
+	Logger   *slog.Logger
 	// Observe, when set, is told how each tick went: when it started,
 	// whether this process held the lock, and its error. It is how the
 	// system health page knows a loop has stopped succeeding.
@@ -240,7 +243,13 @@ func (w *Watcher) announce(ctx context.Context, change model.ChangeEvent, v mode
 	if w.opts.ConsoleURL != nil {
 		consoleURL = w.opts.ConsoleURL(ctx)
 	}
-	message := Message(change, v, consoleURL, w.opts.Delay)
+	lang := i18n.EN
+	if w.opts.Language != nil {
+		if parsed, ok := i18n.Parse(w.opts.Language(ctx)); ok {
+			lang = parsed
+		}
+	}
+	message := Message(change, v, consoleURL, w.opts.Delay, lang)
 	if err := w.opts.Dispatch.Dispatch(ctx, channels, message, "deploy", fmt.Sprintf("deploy-%d", change.ID)); err != nil {
 		w.opts.Logger.Warn("deploy regression was not announced", "change", change.ID, "error", err)
 	}
@@ -249,20 +258,26 @@ func (w *Watcher) announce(ctx context.Context, change model.ChangeEvent, v mode
 // Message is the regression as a notification. Warning, not critical: the
 // alert rules page when users are hurt; this says which deploy to look at
 // first, and it would be wrong to wake someone for a p95 that rose 30%.
-func Message(change model.ChangeEvent, v model.DeployVerdict, consoleURL string, delay time.Duration) notify.Message {
+func Message(change model.ChangeEvent, v model.DeployVerdict, consoleURL string, delay time.Duration, lang i18n.Locale) notify.Message {
 	var body strings.Builder
 	switch v.Method {
 	case model.DeployByVersion:
-		fmt.Fprintf(&body, "%s compared with %s, %s after the deploy.\n", v.Target, v.Base, delay)
+		body.WriteString(i18n.Text(lang, "say.deploy.byVersion", "target", v.Target, "base", v.Base, "delay", i18n.Span(lang, delay)))
+		body.WriteByte('\n')
 	default:
-		body.WriteString("The minutes after the deploy compared with the half hour before it (the service sends no service.version).\n")
+		body.WriteString(i18n.Text(lang, "say.deploy.byTime"))
+		body.WriteByte('\n')
 	}
 	shown := 0
 	for _, op := range v.Operations {
 		if op.Verdict != model.ReleaseRegressed || shown == 3 {
 			continue
 		}
-		fmt.Fprintf(&body, "\n• %s: %s", op.Name, strings.Join(op.Reasons, "; "))
+		reasons := make([]string, 0, len(op.Reasons))
+		for _, reason := range op.Reasons {
+			reasons = append(reasons, i18n.Reason(lang, reason))
+		}
+		fmt.Fprintf(&body, "\n• %s: %s", op.Name, strings.Join(reasons, "; "))
 		shown++
 	}
 
@@ -273,8 +288,8 @@ func Message(change model.ChangeEvent, v model.DeployVerdict, consoleURL string,
 		link = strings.TrimRight(consoleURL, "/") + "/changes?" + q.Encode()
 	}
 	return notify.Message{
-		Title:    fmt.Sprintf("Deploy regressed: %s", change.Label()),
-		Headline: "The deploy made it worse",
+		Title:    i18n.Text(lang, "say.deploy.title", "label", change.Label()),
+		Headline: i18n.Text(lang, "say.deploy.headline"),
 		Body:     body.String(),
 		Severity: "warning",
 		URL:      link,
