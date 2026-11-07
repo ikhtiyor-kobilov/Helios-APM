@@ -110,8 +110,9 @@ func scenarios() []scenario {
 		},
 		{
 			// 3. A cache is not a database: its outage degrades rather than
-			// stops, and its playbook is a different one.
-			name: "redis latency",
+			// stops, and its playbook is a different one. Errors with no latency
+			// measured are not "cache degradation".
+			name: "redis failing",
 			store: &fakeStore{
 				topology: checkoutTopology(),
 				events: []model.SignalEvent{
@@ -125,7 +126,7 @@ func scenarios() []scenario {
 			wantFirstBad:  "redis",
 			wantRootCause: "redis",
 			wantChain:     []string{"redis", "order"},
-			wantPlaybook:  playbook.CacheLatency,
+			wantPlaybook:  playbook.CacheErrors,
 			wantServices:  2,
 			notRootCause:  "gateway",
 		},

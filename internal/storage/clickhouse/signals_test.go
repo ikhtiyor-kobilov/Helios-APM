@@ -142,8 +142,13 @@ func TestApplyResourceMetricNormalisesUnits(t *testing.T) {
 		{"container.memory.utilization", 0.88, func(s model.ResourceSnapshot) float64 { return s.Memory }, 0.88},
 		{"system.filesystem.utilization", 91, func(s model.ResourceSnapshot) float64 { return s.Disk }, 0.91},
 		{"db.pool.utilization", 1.0, func(s model.ResourceSnapshot) float64 { return s.PoolUtilisation }, 1.0},
-		// Lag is a duration, not a fraction, and must not be normalised.
-		{"kafka.consumer.lag", 300, func(s model.ResourceSnapshot) float64 { return s.QueueLagSeconds }, 300},
+		// Lag is not a fraction and must not be normalised, and without a unit
+		// saying otherwise it is a count of messages.
+		{"kafka.consumer.lag", 300, func(s model.ResourceSnapshot) float64 { return s.QueueLagMessages }, 300},
+		{"kafka.consumer.lag", 300, func(s model.ResourceSnapshot) float64 { return s.QueueLagSeconds }, 0},
+		{"consumer.lag.seconds", 300, func(s model.ResourceSnapshot) float64 { return s.QueueLagSeconds }, 300},
+		// A word inside another word is not that word.
+		{"feature_flag.count", 300, func(s model.ResourceSnapshot) float64 { return s.QueueLagMessages }, 0},
 		{"db.pool.connections.waiting", 27, func(s model.ResourceSnapshot) float64 { return s.WaitingConnections }, 27},
 	}
 	for _, tc := range cases {
@@ -203,15 +208,21 @@ func TestApplyResourceMetricTakesTheHitRatioTrough(t *testing.T) {
 	}
 }
 
-// Retries are counted rather than reported: an attempt that repeats a call
-// already made in the same trace, to the same operation, is a retry. The query
-// carries both halves so the ratio is arithmetic on measured numbers.
-func TestSignalCountsCarriesTheRetryHalves(t *testing.T) {
-	sql, _ := buildSignalCountsQuery("helios", model.SignalFilter{Range: window})
-	for _, want := range []string{"client_calls", "distinct_client_calls"} {
+// A retry follows a failure, and it is not a database call: the same query
+// twenty times in a healthy request is a loop, and backing off fixes nothing.
+func TestRetryCountsOnlyReadFailedOutboundCalls(t *testing.T) {
+	sql, _ := buildRetryCountsQuery("helios", model.SignalFilter{Range: window})
+	for _, want := range []string{"HAVING failed > 0", "db_system = ''", "span_kind IN ('client', 'producer')"} {
 		if !strings.Contains(sql, want) {
-			t.Fatalf("%s is missing from the counts query:\n%s", want, sql)
+			t.Fatalf("%s is missing from the retry query:\n%s", want, sql)
 		}
+	}
+}
+
+func TestSignalCountsCarryTheRealShareOf5xx(t *testing.T) {
+	sql, _ := buildSignalCountsQuery("helios", model.SignalFilter{Range: window})
+	if !strings.Contains(sql, "http_status_code >= 500") {
+		t.Fatalf("the 5xx count is missing:\n%s", sql)
 	}
 }
 

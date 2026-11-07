@@ -388,6 +388,7 @@ func (e *Engine) Investigate(ctx context.Context, req Request) (Investigation, e
 	result.Severity = e.grade(ctx, req, result, counts)
 	signals := e.playbookSignals(result, resources, counts, e.baselineErrorRate(ctx, req, result))
 	e.applyTimeoutBudget(&signals, result)
+	e.applyDependencyLatency(ctx, &signals, req.Environment, req.Range, baselineWindow(req.Range), req.AllowedServices)
 	result.Playbooks = playbook.Match(signals)
 	result.Explanation = e.explain(ctx, req, result)
 	result.TraceSamples = traceSamples(result.Issues, events)
@@ -931,14 +932,16 @@ func (e *Engine) playbookSignals(result Investigation, resources map[string]mode
 		if signals.Dependency == "" && event.Dependency != "" && event.Component() == result.RootComponent() {
 			signals.Dependency = event.Dependency
 		}
-		if event.Type == model.EventDBSlowQuery {
+		if signals.Caller == "" && event.Dependency != "" && event.Service != "" {
+			signals.Caller = event.Service
+		}
+		// A statement made too often is on the timeline as a database event
+		// too, and each of its calls may be fast.
+		if event.Type == model.EventDBSlowQuery && event.Detector != "statement_calls_per_trace" {
 			signals.SlowQueries++
 		}
 		if event.HTTPStatus >= 500 {
 			signals.ConnectionType = "http"
-		}
-		if event.DurationNS > signals.P99NS {
-			signals.P99NS = event.DurationNS
 		}
 		// Which database or broker was called decides which CLI the generated
 		// commands are written in. The classifier carried it here under its
@@ -954,7 +957,9 @@ func (e *Engine) playbookSignals(result Investigation, resources map[string]mode
 	}
 	if counts.Requests > 0 {
 		signals.ErrorRate = float64(counts.Errors) / float64(counts.Requests)
-		signals.HTTP5xxShare = signals.ErrorRate
+	}
+	if counts.HTTPRequests > 0 {
+		signals.HTTP5xxShare = float64(counts.HTTP5xx) / float64(counts.HTTPRequests)
 	}
 	for _, issue := range result.Issues {
 		if issue.Dependency != "" && signals.Dependency == "" {
@@ -965,7 +970,10 @@ func (e *Engine) playbookSignals(result Investigation, resources map[string]mode
 		signals.Statement = finding.Statement
 	}
 	for _, finding := range result.Statements {
-		if finding.Dependency == result.RootComponent() && finding.Has(model.StatementAmplified) {
+		// The component is the database in an incident and the caller on a
+		// service page. The same statement is the answer to both.
+		onRoot := finding.Dependency == result.RootComponent() || finding.Service == result.RootComponent()
+		if onRoot && (finding.Has(model.StatementAmplified) || finding.Has(model.StatementRepeated)) {
 			signals.AmplifiedStatement = finding.Statement
 			break
 		}
@@ -978,6 +986,7 @@ func (e *Engine) playbookSignals(result Investigation, resources map[string]mode
 		signals.PoolUtilisation = snapshot.PoolUtilisation
 		signals.WaitingConnections = int(snapshot.WaitingConnections)
 		signals.QueueLagSeconds = snapshot.QueueLagSeconds
+		signals.QueueLagMessages = snapshot.QueueLagMessages
 		signals.CacheHitRatio = snapshot.CacheHitRatio
 	}
 	applyDeployment(&signals, result)
@@ -985,6 +994,61 @@ func (e *Engine) playbookSignals(result Investigation, resources map[string]mode
 		signals.ConnectionType = connectionTypeOfComponent(result)
 	}
 	return signals
+}
+
+// applyDependencyLatency reads what the rules say about a dependency from that
+// dependency: the p99 and the ratio of the calls to it, not the worst anomaly
+// the service happened to have.
+//
+// Nothing that fails here fails the playbook. A value it could not read stays
+// zero, and a rule treats zero as not measured.
+func (e *Engine) applyDependencyLatency(ctx context.Context, signals *playbook.Signals, environment string, window, reference model.TimeRange, allowed []string) {
+	// When the cause is the dependency itself the investigation names it as the
+	// service. The calls to it are measured from whoever makes them.
+	service := signals.Service
+	if service == "" || service == signals.Dependency {
+		service = signals.Caller
+	}
+	if service == "" {
+		return
+	}
+	now, err := e.telemetry.Service(ctx, service, model.ServiceFilter{
+		Range: window, Environment: environment, AllowedServices: allowed,
+	})
+	if err != nil {
+		e.logger.Warn("investigate: dependency latency unavailable", "service", service, "error", err)
+		return
+	}
+	signals.P99NS = now.Latency.P99
+	for _, dependency := range now.Downstreams {
+		if dependency.Service == signals.Dependency {
+			signals.P99NS = dependency.Latency.P99
+		}
+	}
+
+	before, err := e.telemetry.Service(ctx, service, model.ServiceFilter{
+		Range: reference, Environment: environment, AllowedServices: allowed,
+	})
+	if err != nil {
+		return
+	}
+	signals.DBLatencyRatio = latencyRatioOf(now.Downstreams, before.Downstreams, "db")
+	signals.CacheLatencyRatio = latencyRatioOf(now.Downstreams, before.Downstreams, "cache")
+}
+
+// latencyRatioOf is one kind of dependency's p99 over its baseline. Zero means
+// there was nothing to compare, which a rule reads as not measured.
+func latencyRatioOf(now, before []model.Dependency, kind string) float64 {
+	match := func(connection string) bool { return connection == kind }
+	current, ok := weightedP99(now, match)
+	if !ok {
+		return 0
+	}
+	baseline, ok := weightedP99(before, match)
+	if !ok || baseline == 0 {
+		return 0
+	}
+	return current / baseline
 }
 
 // applyDeployment records the nearest deploy and which side of the failure it

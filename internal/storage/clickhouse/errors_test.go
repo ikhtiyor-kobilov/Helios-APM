@@ -105,7 +105,7 @@ func TestErrorLocation(t *testing.T) {
 		{"nothing to say", "", "", "", "", ""},
 	}
 	for _, c := range cases {
-		if got := errorLocation(c.stack, c.file, c.function, c.line); got != c.want {
+		if got := errorPlaceOf(c.stack, c.file, c.function, c.line).location; got != c.want {
 			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
 		}
 	}

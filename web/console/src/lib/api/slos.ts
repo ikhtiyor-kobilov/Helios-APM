@@ -274,6 +274,16 @@ export function getBackend(
 /** One kind of failure, with every occurrence collapsed into it. The identity
  *  is the exception type and the shape of its message: `order 8412 not found`
  *  and `order 8413 not found` are one failure that happened twice. */
+export interface ErrorCause {
+  service: string
+  operation?: string
+  type?: string
+  message?: string
+  location?: string
+  /** The fraction of the symptom's traces that end in this failure. */
+  share: number
+}
+
 export interface ErrorClass {
   service: string
   operation: string
@@ -287,6 +297,18 @@ export interface ErrorClass {
   /** The most recent trace it happened in, so the row is one click from the
    *  thing itself. */
   sample_trace: string
+  /** Location's parts, so the line can be opened. */
+  file?: string
+  line?: number
+  /** The only frame known is a library's. */
+  in_library?: boolean
+  kind?: string
+  /** One real message, secrets removed, when the shape hid part of it. */
+  sample_message?: string
+  /** The client spans that recorded this same failure. */
+  also_on?: string[]
+  /** Most of this row's traces fail further down: this row is that failure's symptom. */
+  caused_by?: ErrorCause
   /** Where in the application's own code it was thrown, `File.java:142 ·
    *  method`, from the most recent stack or the span's code attributes. */
   location?: string

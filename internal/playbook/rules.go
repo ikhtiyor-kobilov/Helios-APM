@@ -28,7 +28,7 @@ var registry = []rule{
 			// The discriminator. A pool that is full because every query is
 			// slow is a slow-query problem wearing a pool's clothes, and the
 			// fix is in the other playbook.
-			c.measure(s.LatencyRatio > 0, s.SlowQueries == 0 && s.LatencyRatio < 3,
+			c.measure(s.DBLatencyRatio > 0, s.SlowQueries == 0 && s.DBLatencyRatio < 3,
 				"the queries themselves are not slower than usual")
 			return c.result()
 		},
@@ -45,10 +45,13 @@ var registry = []rule{
 				Why: "the pool may simply be smaller than the traffic now requires"},
 		},
 		remediation: []Step{
+			{Action: "Close the connection on every way out of the code that opened it, including when it throws",
+				Why: "a connection left in an open transaction stays taken until the process dies"},
 			{Action: "Roll back the deploy that introduced the leak, if one correlates"},
 			{Action: "Raise the pool size only after ruling out a leak",
 				Why: "a larger pool hides a leak for longer and then exhausts too"},
-			{Action: "Add a statement timeout so one query cannot hold a connection indefinitely"},
+			{Action: "Limit how long a transaction may sit idle (idle_in_transaction_session_timeout in PostgreSQL)",
+				Why: "a statement timeout does not help here: it only runs while a statement is executing"},
 		},
 		metrics: []string{"db.pool.connections.active", "db.pool.connections.waiting", "db.client.operation.duration"},
 		logs:    []string{"severity>=error", "pool"},
@@ -59,11 +62,13 @@ var registry = []rule{
 		condition: "database call latency well above baseline, with the pool not saturated",
 		match: func(s Signals) ([]string, int) {
 			var c conditions
-			c.require(s.ConnectionType == "db" || s.count(model.EventDBSlowQuery) > 0,
-				"the degraded dependency is a database")
-			c.measure(s.LatencyRatio > 0, s.LatencyRatio >= 2,
+			// Measured on the database. That the service is slow, or that it has
+			// a database at all, is not evidence that the database is why.
+			c.require(s.SlowQueries > 0 || s.DBLatencyRatio >= 2,
+				"the database's own calls are slow")
+			c.measure(s.DBLatencyRatio > 0, s.DBLatencyRatio >= 2,
 				"database call latency is at least twice its baseline")
-			c.check(s.SlowQueries > 0 || s.count(model.EventDBSlowQuery) > 0,
+			c.check(s.SlowQueries > 0,
 				"slow statements were observed")
 			c.measure(s.PoolUtilisation > 0, s.PoolUtilisation < 0.95,
 				"the pool is not saturated, so this is the query and not the queue")
@@ -88,11 +93,11 @@ var registry = []rule{
 	{
 		id:        QueryAmplification,
 		title:     "Statement made many times per request (N+1)",
-		condition: "a database statement is made several times as often per request as before, each call no slower",
+		condition: "a database statement is made many times per request, each call no slower",
 		match: func(s Signals) ([]string, int) {
 			var c conditions
 			c.require(s.AmplifiedStatement != "",
-				"a statement is made several times as often per request as in the baseline")
+				"a statement is made many times per request")
 			c.measure(s.LatencyRatio > 0, s.LatencyRatio >= 1.5,
 				"the requests that make it are slower than their baseline")
 			return c.result()
@@ -120,7 +125,7 @@ var registry = []rule{
 			c.check(s.Dependency != "", "the failures are on a call to "+s.Dependency)
 			c.measure(s.LatencyRatio > 0, s.LatencyRatio >= 2,
 				"dependency latency is at least twice its baseline")
-			c.measure(s.TimeoutNS > 0, s.P99NS >= s.TimeoutNS,
+			c.measure(s.TimeoutNS > 0 && s.P99NS > 0, s.P99NS >= s.TimeoutNS,
 				"the p99 has reached the configured timeout")
 			return c.result()
 		},
@@ -148,9 +153,11 @@ var registry = []rule{
 		condition: "cache latency or miss rate up, with the load moving to the origin",
 		match: func(s Signals) ([]string, int) {
 			var c conditions
-			c.require(s.ConnectionType == "cache" || s.count(model.EventCacheFailure) > 0,
-				"the degraded dependency is a cache")
-			c.measure(s.LatencyRatio > 0, s.LatencyRatio >= 2,
+			// A cache answering with errors is CACHE_ERRORS, and its fixes are not
+			// these. This rule needs the cache to have measurably got worse.
+			c.require(s.CacheLatencyRatio >= 2 || (s.CacheHitRatio > 0 && s.CacheHitRatio < 0.8),
+				"the cache is slower, or misses more, than it did")
+			c.measure(s.CacheLatencyRatio > 0, s.CacheLatencyRatio >= 2,
 				"cache call latency is at least twice its baseline")
 			c.measure(s.CacheHitRatio > 0, s.CacheHitRatio < 0.8,
 				"the hit ratio has fallen below 80%")
@@ -173,15 +180,42 @@ var registry = []rule{
 		metrics: []string{"cache.hit_ratio", "db.client.operation.duration"},
 	},
 	{
+		id:        CacheErrors,
+		title:     "Cache commands are failing",
+		condition: "calls to the cache return errors rather than slow answers",
+		match: func(s Signals) ([]string, int) {
+			var c conditions
+			c.require(s.count(model.EventCacheFailure) > 0, "calls to the cache are failing")
+			c.check(s.ErrorRate > 0, "the service's requests are failing with them")
+			return c.result()
+		},
+		diagnostics: []Step{
+			{Action: "Read the error message of a failing cache call",
+				Why: "a wrong key type, a full memory, a refused login and a timeout have nothing in common but the word cache"},
+			{Action: "If it says WRONGTYPE, find every place that writes that key and compare the commands they use",
+				Why: "a key has one type: one writer using SET breaks every reader using HGETALL, and the writer never sees an error"},
+			{Action: "If it says OOM, check the memory limit and the eviction policy"},
+		},
+		remediation: []Step{
+			{Action: "Keep one type per key, and delete a key to invalidate it instead of writing a marker into it"},
+			{Action: "Delete the broken keys once the fix is out, or they keep failing until they expire"},
+			{Action: "Make the cache optional on this path so a cache failure degrades rather than fails"},
+		},
+		logs:   []string{"severity>=error"},
+		traces: []string{"status=error"},
+	},
+	{
 		id:        QueueLag,
 		title:     "Consumer lag",
 		condition: "consumer lag rising while the producers keep producing",
 		match: func(s Signals) ([]string, int) {
 			var c conditions
-			c.require(s.ConnectionType == "messaging" || s.count(model.EventQueueLag) > 0,
-				"the affected dependency is a broker")
-			c.measure(s.QueueLagSeconds > 0, s.QueueLagSeconds > 0, "consumer lag is above zero")
+			// Measured lag or a broker saying so. Talking to a broker, or failing
+			// to, is not lag, and the advice below does nothing for either.
+			c.require(s.QueueLagSeconds > 0 || s.QueueLagMessages > 0 || s.count(model.EventQueueLag) > 0,
+				"consumer lag was measured")
 			c.measure(s.QueueLagSeconds > 0, s.QueueLagSeconds >= 60, "lag has passed a minute")
+			c.measure(s.QueueLagMessages > 0, s.QueueLagMessages >= 1000, "more than a thousand messages are waiting")
 			return c.result()
 		},
 		diagnostics: []Step{
@@ -198,6 +232,31 @@ var registry = []rule{
 			{Action: "Increase the partition count if consumers are already at the limit"},
 		},
 		metrics: []string{"messaging.consumer.lag"},
+	},
+	{
+		id:        BrokerFailure,
+		title:     "Message broker calls are failing",
+		condition: "calls to a message broker fail, with no lag measured",
+		match: func(s Signals) ([]string, int) {
+			var c conditions
+			c.require(s.ConnectionType == "messaging" || s.MessagingSystem != "",
+				"the failing dependency is a message broker")
+			c.require(s.count(model.EventDependencyFailure) > 0 || s.count(model.EventTimeout) > 0,
+				"calls to the broker are failing")
+			return c.result()
+		},
+		diagnostics: []Step{
+			{Action: "Read the error message of a failing broker call",
+				Why: "a failed login, a missing topic and a refused connection each have their own fix"},
+			{Action: "Check the credentials and the access rules the client uses"},
+			{Action: "Check the broker's own health, and that the topic exists"},
+		},
+		remediation: []Step{
+			{Action: "Correct the credentials, the access rule or the topic the error names"},
+			{Action: "Restore the broker if it is down"},
+		},
+		logs:   []string{"severity>=error"},
+		traces: []string{"status=error"},
 	},
 	{
 		id:        HTTP5xxSpike,
@@ -232,6 +291,10 @@ var registry = []rule{
 		title:     "Connection refused",
 		condition: "connections to a dependency are being refused outright",
 		match: func(s Signals) ([]string, int) {
+			// A broker has a rule of its own, whose advice is about brokers.
+			if s.ConnectionType == "messaging" || s.MessagingSystem != "" {
+				return nil, 0
+			}
 			var c conditions
 			c.require(s.count(model.EventDependencyFailure) > 0,
 				"dependency calls are failing rather than slowing")

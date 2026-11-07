@@ -42,25 +42,31 @@ var replacements = []struct {
 	pattern *regexp.Regexp
 	with    string
 	needs   func(string) bool
+	// min, when set, leaves a match shorter than this many bytes untouched.
+	min int
 }{
 	// 2026-09-04T10:00:00.123456Z, 2026-09-04 10:00:00, 10:00:00.123
-	{regexp.MustCompile(`\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?`), "<ts>", hasDigit},
-	{regexp.MustCompile(`\b\d{4}-\d{2}-\d{2}\b`), "<date>", hasDigit},
-	{regexp.MustCompile(`\b\d{2}:\d{2}:\d{2}(\.\d+)?\b`), "<time>", hasDigit},
+	{regexp.MustCompile(`\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?`), "<ts>", hasDigit, 0},
+	{regexp.MustCompile(`\b\d{4}-\d{2}-\d{2}\b`), "<date>", hasDigit, 0},
+	{regexp.MustCompile(`\b\d{2}:\d{2}:\d{2}(\.\d+)?\b`), "<time>", hasDigit, 0},
 	// Not hasDigit: a UUID can be all letters. It cannot be without dashes.
-	{regexp.MustCompile(`\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b`), "<uuid>", has("-")},
-	{regexp.MustCompile(`\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b`), "<email>", has("@")},
-	{regexp.MustCompile(`\b[a-z][a-z0-9+.-]*://[^\s"']+`), "<url>", has("://")},
-	{regexp.MustCompile(`\b\d{1,3}(\.\d{1,3}){3}(:\d+)?\b`), "<ip>", hasDigit},
-	{regexp.MustCompile(`\b0[xX][0-9a-fA-F]+\b`), "<hex>", hasDigit},
+	{regexp.MustCompile(`\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b`), "<uuid>", has("-"), 0},
+	{regexp.MustCompile(`\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b`), "<email>", has("@"), 0},
+	{regexp.MustCompile(`\b[a-z][a-z0-9+.-]*://[^\s"']+`), "<url>", has("://"), 0},
+	{regexp.MustCompile(`\b\d{1,3}(\.\d{1,3}){3}(:\d+)?\b`), "<ip>", hasDigit, 0},
+	{regexp.MustCompile(`\b0[xX][0-9a-fA-F]+\b`), "<hex>", hasDigit, 0},
 	// A trace id, a span id, a git sha or a digest: long enough that it cannot
 	// be a word, and containing at least one digit so that "deadbeefdeadbeef"
 	// style English does not get swallowed.
-	{regexp.MustCompile(`\b(?:[0-9a-f]*\d[0-9a-f]*){16,}\b`), "<hex>", hasDigit},
+	{regexp.MustCompile(`\b(?:[0-9a-f]*\d[0-9a-f]*){16,}\b`), "<hex>", hasDigit, 0},
+	// A shorter id: a truncated uuid, a request ref. Letters and digits side by
+	// side in a hex alphabet are not a word, and without this the digits alone
+	// are replaced below, so every `ref=c365384de5` is a pattern of its own.
+	{regexp.MustCompile(`\b[0-9a-fA-F]*(?:\d[a-fA-F]|[a-fA-F]\d)[0-9a-fA-F]*\b`), "<hex>", hasDigit, 8},
 	// A number, but only where it stands on its own: the leading group keeps
 	// the "1" in "v1", "utf8" and "h2" out of the template, because those are
 	// part of the message rather than part of the data.
-	{regexp.MustCompile(`(^|[^A-Za-z0-9_])[+-]?\d+(\.\d+)?`), "${1}<num>", hasDigit},
+	{regexp.MustCompile(`(^|[^A-Za-z0-9_])[+-]?\d+(\.\d+)?`), "${1}<num>", hasDigit, 0},
 }
 
 var whitespace = regexp.MustCompile(`\s+`)
@@ -101,9 +107,19 @@ func Pattern(body string) string {
 	}
 
 	for _, r := range replacements {
-		if r.needs(template) {
-			template = r.pattern.ReplaceAllString(template, r.with)
+		if !r.needs(template) {
+			continue
 		}
+		if r.min == 0 {
+			template = r.pattern.ReplaceAllString(template, r.with)
+			continue
+		}
+		template = r.pattern.ReplaceAllStringFunc(template, func(match string) string {
+			if len(match) < r.min {
+				return match
+			}
+			return r.with
+		})
 	}
 
 	if needsCollapse(template) {

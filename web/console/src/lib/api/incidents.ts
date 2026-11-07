@@ -294,7 +294,7 @@ export interface Investigation {
   note_phrases?: Phrase[] | null
 }
 
-export type StatementVerdict = 'slower' | 'amplified' | 'failing' | 'new'
+export type StatementVerdict = 'slower' | 'amplified' | 'repeated' | 'failing' | 'new'
 
 export interface StatementFinding {
   service: string

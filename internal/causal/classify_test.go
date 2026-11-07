@@ -41,8 +41,13 @@ func TestClassifyPicksTheMostSpecificType(t *testing.T) {
 			want:  model.EventCacheFailure,
 		},
 		{
-			name:  "a failing broker call is queue lag",
-			facts: SpanFacts{IsError: true, Kind: model.KindProducer, MessagingSystem: "kafka"},
+			name:  "a failing broker call says nothing about lag",
+			facts: SpanFacts{IsError: true, Kind: model.KindProducer, MessagingSystem: "kafka", StatusMessage: "SASL authentication failed"},
+			want:  model.EventDependencyFailure,
+		},
+		{
+			name:  "a broker reporting lag is lag",
+			facts: SpanFacts{IsError: true, Kind: model.KindConsumer, MessagingSystem: "kafka", StatusMessage: "consumer lag over limit"},
 			want:  model.EventQueueLag,
 		},
 		{

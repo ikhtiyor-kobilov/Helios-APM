@@ -40,6 +40,12 @@ const (
 	// QueryAmplification is an N+1: a statement no slower than it was, made
 	// many more times per request than it was.
 	QueryAmplification = "QUERY_AMPLIFICATION"
+	// CacheErrors is a cache answering with errors, which has none of the fixes
+	// of a slow cache.
+	CacheErrors = "CACHE_ERRORS"
+	// BrokerFailure is a broker refusing or failing calls. Nothing about it says
+	// consumers are behind, and scaling them fixes nothing.
+	BrokerFailure = "BROKER_FAILURE"
 	// CPUThrottling is a container stalled against its CPU quota, which can
 	// happen at a utilisation the host calls healthy and has a different fix.
 	CPUThrottling = "CPU_THROTTLING"
@@ -51,7 +57,10 @@ const (
 // deliberately no free-text field: a rule that matched on a substring of a log
 // body would fire on a message that merely mentioned the word.
 type Signals struct {
-	Service     string
+	Service string
+	// Caller is a service seen calling a dependency, which is where the calls to
+	// that dependency are measured from when the dependency is the root cause.
+	Caller      string
 	Component   string
 	Dependency  string
 	Environment string
@@ -68,9 +77,17 @@ type Signals struct {
 
 	ErrorRate         float64
 	BaselineErrorRate float64
-	// LatencyRatio is current p99 over its baseline. 1 is unchanged.
+	// LatencyRatio is the worst latency anomaly over its baseline: of anything,
+	// not of a particular dependency. 1 is unchanged.
 	LatencyRatio float64
-	P99NS        uint64
+	// DBLatencyRatio and CacheLatencyRatio are those dependencies' own p99 over
+	// their baseline. Zero means unmeasured. A rule about a slow database reads
+	// these: a service slow for another reason says nothing about its database.
+	DBLatencyRatio    float64
+	CacheLatencyRatio float64
+	// P99NS is the measured p99 of the dependency being judged, or of the
+	// service when no dependency is named. Zero means unmeasured.
+	P99NS uint64
 	// TimeoutNS is the client's configured timeout, when the telemetry carried
 	// it. Zero means unknown, and the rules that need it say so.
 	TimeoutNS uint64
@@ -82,7 +99,10 @@ type Signals struct {
 	WaitingConnections int
 
 	QueueLagSeconds float64
-	CacheHitRatio   float64
+	// QueueLagMessages is lag reported as a count of messages. It is a separate
+	// number because 60 messages and 60 seconds have nothing to do with each other.
+	QueueLagMessages float64
+	CacheHitRatio    float64
 
 	CPU    float64
 	Memory float64
@@ -139,6 +159,9 @@ type Playbook struct {
 	// pattern was actually observed.
 	Confidence float64  `json:"confidence"`
 	Matched    []string `json:"matched"`
+	// Checked is how many conditions could be judged at all, so the console can
+	// say "1 of 1" rather than let a bare number read as certainty.
+	Checked int `json:"checked"`
 
 	Diagnostics []Step `json:"diagnostics"`
 	Remediation []Step `json:"remediation"`
@@ -225,6 +248,12 @@ type rule struct {
 // and a wrong playbook costs more time than no playbook.
 const minimumConfidence = 0.5
 
+// minimumEvidence is how many judged conditions a full score takes. Conditions
+// nobody measured leave the denominator, which is right for a rule with four
+// and wrong for a rule left with one: one fact alone is 1 of 1, and printing
+// that as complete confidence reads as far more than was seen.
+const minimumEvidence = 2
+
 // Match returns the playbooks the evidence supports, best first.
 func Match(signals Signals) []Playbook {
 	out := make([]Playbook, 0, 4)
@@ -234,7 +263,11 @@ func Match(signals Signals) []Playbook {
 		if checked == 0 || len(matched) == 0 {
 			continue
 		}
-		confidence := float64(len(matched)) / float64(checked)
+		denominator := checked
+		if denominator < minimumEvidence {
+			denominator = minimumEvidence
+		}
+		confidence := float64(len(matched)) / float64(denominator)
 		if confidence < minimumConfidence {
 			continue
 		}
@@ -243,6 +276,7 @@ func Match(signals Signals) []Playbook {
 			ID: r.id, Title: r.title, Condition: r.condition,
 			Confidence:     round2(confidence),
 			Matched:        matched,
+			Checked:        checked,
 			Diagnostics:    numbered(r.diagnostics),
 			Remediation:    numbered(r.remediation),
 			RelatedMetrics: r.metrics,

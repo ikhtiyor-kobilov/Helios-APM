@@ -106,7 +106,10 @@ func Classify(f SpanFacts) model.EventType {
 	case f.IsError && isCache(f):
 		return model.EventCacheFailure
 
-	case containsAny(text, lagWords), f.MessagingSystem != "" && f.IsError:
+	// Only the words of a lag. A broker that refuses a login has failed, and it
+	// says nothing about whether any consumer is behind; it falls through to the
+	// dependency cases below.
+	case containsAny(text, lagWords):
 		return model.EventQueueLag
 
 	case containsAny(text, timeoutWords), f.HTTPStatus == 504:

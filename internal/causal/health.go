@@ -29,9 +29,10 @@ func DefaultHealthWeights() HealthWeights {
 // HealthInput is one service's current state against its own normal.
 type HealthInput struct {
 	Service string
-	// SuccessRate is the fraction of requests that returned at all. It is
-	// separate from ErrorRate because a service that answers 500 quickly is
-	// available and broken, and those are different failures.
+	// SuccessRate is the share of minutes in which the service answered at all,
+	// not of requests. It is separate from ErrorRate because a service that
+	// answers 500 quickly is available and broken, and those are different
+	// failures.
 	SuccessRate float64
 	// LatencyP95NS and BaselineP95NS are compared as a ratio, so a service
 	// whose normal p95 is 2ms and one whose normal is 2s are graded the same
@@ -72,7 +73,7 @@ func Health(in HealthInput) model.HealthScore {
 
 	factors := []model.HealthFactor{
 		{Name: "availability", Weight: in.Weights.Availability, Value: availability,
-			Detail: fmt.Sprintf("%.2f%% of requests were served", availability*100)},
+			Detail: fmt.Sprintf("it answered in %.0f%% of the minutes since it first appeared", availability*100)},
 		{Name: "latency", Weight: in.Weights.Latency, Value: latency,
 			Detail: latencyDetail(in.LatencyP95NS, in.BaselineP95NS)},
 		{Name: "error_rate", Weight: in.Weights.ErrorRate, Value: errors,
