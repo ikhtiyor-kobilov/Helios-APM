@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/slo"
 )
 
 func TestBuildTransactionsQuery_ReadsTheRollup(t *testing.T) {
@@ -288,7 +287,7 @@ func TestMigration012LadderMatchesTheGoLadder(t *testing.T) {
 		if err != nil {
 			t.Fatalf("read migration %s: %v", name, err)
 		}
-		for _, rung := range slo.LatencyLadder {
+		for _, rung := range model.LatencyLadder {
 			ns := strconv.Itoa(rung * 1_000_000)
 			if !strings.Contains(string(body), ns) {
 				t.Errorf("%s: %dms (%s ns) is on the Go ladder but not in the migration", name, rung, ns)
@@ -337,8 +336,8 @@ func TestAttachTransactionHealth_GradesAgainstHistoryWhenThereIsSome(t *testing.
 	key := [2]string{"checkout", "POST /checkout"}
 	// Every call finished inside 300ms. Against a 100ms baseline that is
 	// normal; against the 20ms median of this window it would not be.
-	ladder := make([]uint64, len(slo.LatencyLadder))
-	for i, rung := range slo.LatencyLadder {
+	ladder := make([]uint64, len(model.LatencyLadder))
+	for i, rung := range model.LatencyLadder {
 		if rung >= 300 {
 			ladder[i] = 100
 		}
@@ -368,8 +367,8 @@ func TestAttachTransactionHealth_HonoursStaticThresholds(t *testing.T) {
 		{Service: "gateway", Name: "GET /cart", RED: model.RED{Calls: 100}},
 	}
 	// Every call finished inside 300ms and none inside 250ms.
-	ladder := make([]uint64, len(slo.LatencyLadder))
-	for i, rung := range slo.LatencyLadder {
+	ladder := make([]uint64, len(model.LatencyLadder))
+	for i, rung := range model.LatencyLadder {
 		if rung >= 300 {
 			ladder[i] = 100
 		}

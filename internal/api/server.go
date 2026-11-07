@@ -23,7 +23,6 @@ import (
 	"github.com/helios-io/helios/internal/notify"
 	"github.com/helios-io/helios/internal/playbook"
 	"github.com/helios-io/helios/internal/report"
-	"github.com/helios-io/helios/internal/slo"
 	"github.com/helios-io/helios/internal/source"
 	"github.com/helios-io/helios/internal/synthetic"
 	"github.com/helios-io/helios/internal/telemetry"
@@ -110,7 +109,7 @@ type Purger interface {
 // name nothing will ever report under again is the registry disagreeing with
 // itself. Rules a person wrote are never touched; they are somebody's work.
 type Provisioned interface {
-	DeleteAutomatic(ctx context.Context, service, environment string) (rules, objectives int, err error)
+	DeleteAutomatic(ctx context.Context, service, environment string) (rules int, err error)
 }
 
 // Settings reads and writes the instance settings row. Optional.
@@ -161,23 +160,6 @@ type Alerts interface {
 	Policies(ctx context.Context) ([]alerting.Policy, error)
 	SavePolicy(ctx context.Context, policy alerting.Policy) (alerting.Policy, error)
 	DeletePolicy(ctx context.Context, id int64) error
-}
-
-// SLOs is the objective half of the control plane. Optional: without it the
-// SLO endpoints are not registered, exactly like every other control-plane
-// dependency here.
-type SLOs interface {
-	SLOs(ctx context.Context) ([]slo.Objective, error)
-	SLO(ctx context.Context, id int64) (slo.Objective, error)
-	SaveSLO(ctx context.Context, objective slo.Objective) (slo.Objective, error)
-	DeleteSLO(ctx context.Context, id int64) error
-}
-
-// SLI counts good and total events. It is the span store rather than the
-// control plane: a promise is stored in PostgreSQL and judged in ClickHouse.
-type SLI interface {
-	SLIWindow(ctx context.Context, objective slo.Objective, from, to time.Time) (slo.Counts, error)
-	SLIBuckets(ctx context.Context, objective slo.Objective, from, to time.Time, step time.Duration) ([]slo.Bucket, error)
 }
 
 // LogStore and MetricStore are the other two pillars, read from the same
@@ -316,8 +298,6 @@ type Options struct {
 	Alerts       Alerts
 	Notifier     Notifier
 	Incidents    Incidents
-	SLOs         SLOs
-	SLI          SLI
 	Logs         LogStore
 	Metrics      MetricStore
 	// Analysis is phase 16. Absent, it removes its routes rather than
@@ -415,8 +395,6 @@ type Server struct {
 	alerts       Alerts
 	notifier     Notifier
 	incidents    Incidents
-	slos         SLOs
-	sli          SLI
 	logs         LogStore
 	metrics      MetricStore
 	analysis     Analysis
@@ -481,8 +459,6 @@ func NewServer(opts Options) (*Server, error) {
 		alerts:       opts.Alerts,
 		notifier:     opts.Notifier,
 		incidents:    opts.Incidents,
-		slos:         opts.SLOs,
-		sli:          opts.SLI,
 		logs:         opts.Logs,
 		metrics:      opts.Metrics,
 		analysis:     opts.Analysis,
@@ -594,7 +570,6 @@ func (s *Server) routes() http.Handler {
 	s.databaseRoutes(mux)
 	s.setupRoutes(mux)
 	s.alertRoutes(mux)
-	s.sloRoutes(mux)
 	s.incidentRoutes(mux)
 	s.signalRoutes(mux)
 	s.analysisRoutes(mux)

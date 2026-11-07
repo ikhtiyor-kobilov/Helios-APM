@@ -171,7 +171,7 @@ func (s say) writeDetails(b *strings.Builder, alert Alert, notification Notifica
 		}
 		fmt.Fprintf(b, "🎯 %s\n", s.t("notify.heartbeat.limit", "stale", s.duration(stale)))
 	default:
-		// A baseline deviation or a burn rate: the evaluator's sentence
+		// A baseline deviation: the evaluator's sentence
 		// already pairs the value with what it was expected to be.
 		if state.Summary != "" {
 			fmt.Fprintf(b, "📊 %s\n", s.sentence(state.SummaryPhrase, state.Summary))
@@ -224,8 +224,6 @@ func headlineKey(rule Rule, notification Notification) string {
 	switch rule.Kind {
 	case KindHeartbeat:
 		return "heartbeat"
-	case KindSLOBurn:
-		return "sloBurn"
 	case KindSynthetic:
 		return "synthetic"
 	case KindLogMatch:

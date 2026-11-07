@@ -6,48 +6,7 @@ import (
 
 	"github.com/helios-io/helios/internal/alerting"
 	"github.com/helios-io/helios/internal/provision"
-	"github.com/helios-io/helios/internal/slo"
 )
-
-func TestDefaultsGivesOneValidAvailabilityObjective(t *testing.T) {
-	plan := provision.Defaults("checkout", "production")
-
-	if len(plan.SLOs) != 1 {
-		t.Fatalf("want one objective, got %d", len(plan.SLOs))
-	}
-	objective := plan.SLOs[0]
-	if err := objective.Validate(); err != nil {
-		t.Fatalf("the default objective does not validate: %v", err)
-	}
-	if objective.Kind != slo.KindAvailability {
-		t.Errorf("kind = %q, want availability", objective.Kind)
-	}
-	if objective.Target != 0.999 {
-		t.Errorf("target = %v, want 0.999", objective.Target)
-	}
-	if objective.WindowDays != 30 {
-		t.Errorf("window = %d days, want 30", objective.WindowDays)
-	}
-	if !objective.Enabled {
-		t.Error("the default objective is disabled, so it would measure nothing")
-	}
-	if objective.Service != "checkout" || objective.Environment != "production" {
-		t.Errorf("objective is about %s/%s, want checkout/production",
-			objective.Service, objective.Environment)
-	}
-}
-
-// A latency objective needs a threshold off slo.LatencyLadder, and on the day a
-// service is discovered there is no measurement to pick one from. A guessed
-// error budget is worse than none: teams freeze releases on it.
-func TestDefaultsMakesNoLatencyObjective(t *testing.T) {
-	for _, objective := range provision.Defaults("checkout", "production").SLOs {
-		if objective.Kind == slo.KindLatency {
-			t.Fatalf("a latency objective was provisioned with a guessed threshold of %dms",
-				objective.LatencyThresholdMs)
-		}
-	}
-}
 
 func TestDefaultsWatchesSilenceErrorsAndLatency(t *testing.T) {
 	rules := provision.Defaults("checkout", "production").Rules
@@ -112,11 +71,6 @@ func TestDefaultsWatchesSilenceErrorsAndLatency(t *testing.T) {
 // label it and what the partial unique index keys on.
 func TestDefaultsAreMarkedAutomatic(t *testing.T) {
 	plan := provision.Defaults("checkout", "production")
-	for _, objective := range plan.SLOs {
-		if objective.Origin != slo.OriginAutomatic {
-			t.Errorf("objective %q has origin %q, want automatic", objective.Name, objective.Origin)
-		}
-	}
 	for _, rule := range plan.Rules {
 		if rule.Origin != alerting.OriginAutomatic {
 			t.Errorf("rule %q has origin %q, want automatic", rule.Name, rule.Origin)
@@ -136,7 +90,7 @@ func TestDefaultsBindNoChannels(t *testing.T) {
 
 func TestDefaultsRefusesAnEmptyService(t *testing.T) {
 	plan := provision.Defaults("", "production")
-	if len(plan.SLOs) != 0 || len(plan.Rules) != 0 {
+	if len(plan.Rules) != 0 {
 		t.Fatal("a nameless service was given defaults")
 	}
 	if !plan.Empty() {

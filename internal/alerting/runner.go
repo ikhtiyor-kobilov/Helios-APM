@@ -3,7 +3,6 @@ package alerting
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
@@ -15,7 +14,6 @@ import (
 	"github.com/helios-io/helios/internal/intelligence/baseline"
 	"github.com/helios-io/helios/internal/model"
 	"github.com/helios-io/helios/internal/notify"
-	"github.com/helios-io/helios/internal/slo"
 )
 
 // The loop. It ticks, reads what the span store says about every service,
@@ -52,20 +50,6 @@ type BatchSeries interface {
 // window, which is what it did before this interface existed.
 type Sightings interface {
 	Registry(ctx context.Context, environment string) ([]model.ServiceRegistryEntry, error)
-}
-
-// Objectives is the SLO half of the control plane. Optional: without it a
-// slo_burn rule reports that it could not read its objective, which is visibly
-// broken rather than quietly silent.
-type Objectives interface {
-	SLO(ctx context.Context, id int64) (slo.Objective, error)
-}
-
-// SLIWindows counts good and total events over one window. It is separate from
-// Series because an SLI is not a RED series: it is a pair of counts against a
-// threshold, read from a rollup built for exactly this question.
-type SLIWindows interface {
-	SLIWindow(ctx context.Context, objective slo.Objective, from, to time.Time) (slo.Counts, error)
 }
 
 // Analyzer produces the "likely cause" line. Optional: without it an alert
@@ -143,11 +127,6 @@ type RunnerOptions struct {
 	Dispatch  *notify.Dispatcher
 	RCA       Analyzer
 	Runbooks  Runbooks
-	// Objectives and SLI are what slo_burn rules need. Both nil is a valid
-	// deployment — one with no SLOs — and the rules say so rather than
-	// pretending nothing is burning.
-	Objectives Objectives
-	SLI        SLIWindows
 	// Transactions is what transaction-scoped health rules read. Optional:
 	// without it those rules log that they cannot be evaluated.
 	Transactions HealthTransactions
@@ -309,10 +288,6 @@ func (r *Runner) Tick(ctx context.Context) error {
 	// an instance without one should not pay for the query.
 	sightings := r.sightings(ctx, rules)
 
-	// One evaluation per objective, not per rule: two rules watching the same
-	// SLO would otherwise issue the same seven window queries twice.
-	burns := r.burnStates(ctx, rules, now)
-
 	// Every series' verdict first, then one pass through the state machine.
 	// A health rule is many series — one per subject in its scope and level —
 	// and every other kind is one.
@@ -329,18 +304,6 @@ func (r *Runner) Tick(ctx context.Context) error {
 			sample = r.logSample(ctx, rule, now)
 		case KindSynthetic:
 			sample = r.syntheticSample(ctx, rule, now)
-		}
-		if rule.Kind == KindSLOBurn {
-			sample.Burn = burns[rule.SLOID]
-			if state, ok := burns[rule.SLOID]; ok && state != nil {
-				// A burn rule is about a promise, and the promise names the
-				// service. Attributing the alert to the rule's own (often
-				// empty) service would produce a fingerprint nobody can group
-				// or scope.
-				sample.Service, sample.Environment = state.service, state.environment
-				sample.Operation = state.operation
-				sample.Missing = false
-			}
 		}
 		breach := rule.Evaluate(sample, now)
 		if breach.Err != nil {
@@ -449,106 +412,6 @@ func (r *Runner) track(ctx context.Context, rule Rule, alert Alert, notification
 			r.logger.Error("incident could not be resolved", "rule", rule.Name, "error", err)
 		}
 	}
-}
-
-// burnStates evaluates every objective a slo_burn rule in this tick watches.
-//
-// The budget and the burn rates deliberately come from different windows: the
-// budget is the objective's own window to date, and the rates are the pairs.
-// Reading both from one window would be circular — see slo.Exhaustion.
-func (r *Runner) burnStates(ctx context.Context, rules []Rule, now time.Time) map[int64]*BurnState {
-	wanted := make(map[int64]bool)
-	for _, rule := range rules {
-		if rule.Kind == KindSLOBurn && rule.SLOID > 0 {
-			wanted[rule.SLOID] = true
-		}
-	}
-	if len(wanted) == 0 {
-		return nil
-	}
-	if r.opts.Objectives == nil || r.opts.SLI == nil {
-		r.logger.Warn("slo_burn rules exist but this process has no SLO source",
-			"objectives", len(wanted))
-		return nil
-	}
-
-	objectives := r.objectives(ctx, wanted)
-	// Every objective's burn windows and budget in one read (per subject
-	// kind) where the store can: with an objective on every discovered
-	// service, a read per objective could not finish inside a tick.
-	counts := slo.ReadWindowsMany(ctx, r.opts.SLI, objectives, now, slo.Durations())
-	states := make(map[int64]*BurnState, len(objectives))
-	for _, objective := range objectives {
-		read, ok := counts[objective.ID]
-		if !ok {
-			r.logger.Warn("sli windows could not be read", "slo", objective.ID)
-			continue
-		}
-		states[objective.ID] = burnStateOf(objective, read)
-	}
-	return states
-}
-
-// objectives reads the objectives the rules watch: all at once when the
-// control plane can list them, one by one otherwise.
-func (r *Runner) objectives(ctx context.Context, wanted map[int64]bool) []slo.Objective {
-	if lister, ok := r.opts.Objectives.(interface {
-		SLOs(ctx context.Context) ([]slo.Objective, error)
-	}); ok {
-		if all, err := lister.SLOs(ctx); err == nil {
-			out := make([]slo.Objective, 0, len(wanted))
-			for _, objective := range all {
-				if wanted[objective.ID] {
-					out = append(out, objective)
-				}
-			}
-			return out
-		}
-	}
-	out := make([]slo.Objective, 0, len(wanted))
-	for id := range wanted {
-		objective, err := r.opts.Objectives.SLO(ctx, id)
-		if err != nil {
-			r.logger.Warn("objective could not be read", "slo", id, "error", err)
-			continue
-		}
-		out = append(out, objective)
-	}
-	return out
-}
-
-// burnStateOf evaluates one objective from its windows: its burn-rate
-// pairs and its budget to date.
-func burnStateOf(objective slo.Objective, read map[time.Duration]slo.Counts) *BurnState {
-	counts := make(map[time.Duration]slo.Counts, len(slo.Durations()))
-	for _, window := range slo.Durations() {
-		counts[window] = read[window]
-	}
-	full := read[objective.Window()]
-	budget := slo.Compute(objective, full)
-
-	results := slo.Evaluate(objective, counts)
-	state := &BurnState{
-		Objective:   objective.Name,
-		service:     objective.Service,
-		environment: objective.Environment,
-		operation:   objective.Operation,
-	}
-	if worst, ok := slo.Worst(results); ok {
-		state.Breached = true
-		state.Rate = worst.LongRate
-		state.Summary = slo.Describe(objective, worst, budget)
-		state.Phrase = slo.DescribePhrase(objective, worst, budget)
-		state.Pair = fmt.Sprintf("%s %.1fx", worst.Window.Severity, worst.Window.Factor)
-	} else {
-		for _, result := range results {
-			if result.LongRate > state.Rate {
-				state.Rate = result.LongRate
-			}
-		}
-		state.Summary = slo.FormatBudget(budget, state.Rate)
-	}
-	return state
 }
 
 // sightings reads the registry when a heartbeat rule needs it, keyed by service

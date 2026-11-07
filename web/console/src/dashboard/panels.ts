@@ -1,5 +1,4 @@
 import {
-  getBurndown,
   getRequestSummary,
   getHeatmap,
   getIncidents,
@@ -121,8 +120,6 @@ export async function loadPanel(
   switch (panel.kind) {
     case 'red':
       return loadRED(panel, window, signal)
-    case 'slo_burndown':
-      return loadBurndown(panel, signal)
     case 'log_patterns':
       return loadLogPatterns(panel, window, signal)
     case 'metric':
@@ -177,26 +174,6 @@ async function loadRED(
     // read as "what is it doing now".
     stat: values.length ? { value: format(values[values.length - 1]), label: measure } : undefined,
     format,
-    empty: points.length === 0,
-  }
-}
-
-async function loadBurndown(panel: DashboardPanel, signal?: AbortSignal): Promise<PanelData> {
-  const id = Number(panel.params.slo_id)
-  if (!Number.isFinite(id) || id <= 0) return { ...emptyData, format: formatPercent }
-
-  const burndown = await getBurndown(id, signal)
-  const points = burndown.points ?? []
-  const values = points.map((point) => point.remaining_fraction)
-
-  return {
-    timestamps: points.map((point) => point.timestamp),
-    series: [{ id: 'remaining', label: burndown.slo.name, values }],
-    rows: [],
-    stat: values.length
-      ? { value: formatPercent(values[values.length - 1]), label: burndown.slo.name }
-      : undefined,
-    format: formatPercent,
     empty: points.length === 0,
   }
 }
@@ -347,7 +324,6 @@ function labelOf(labels: Record<string, string> | null): string {
  *  editor falls back to while its request is in flight. */
 export const FALLBACK_CHARTS: Record<PanelKind, string[]> = {
   red: ['line', 'area', 'stat'],
-  slo_burndown: ['line', 'stat'],
   log_patterns: ['table', 'bar'],
   metric: ['line', 'area', 'stat'],
   heatmap: ['heatmap'],

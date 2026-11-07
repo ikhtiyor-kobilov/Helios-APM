@@ -30,10 +30,6 @@ const (
 	// KindHeartbeat fires when a service that was reporting stops. It is the
 	// failure a threshold cannot see: no data means no metric to breach.
 	KindHeartbeat Kind = "heartbeat"
-	// KindSLOBurn is declared by the phase 0 schema and filled in phase 13.
-	// The evaluator refuses it with a message that says so rather than
-	// silently never firing.
-	KindSLOBurn Kind = "slo_burn"
 	// KindHealth is a health rule: critical and warning criteria, each a set
 	// of conditions, applied to every tier or transaction in its scope. See
 	// health.go.
@@ -129,11 +125,6 @@ type Rule struct {
 	// had just seen for the first time.
 	Origin Origin
 
-	// SLOID is the objective a slo_burn rule watches. It is the one rule kind
-	// whose subject is not a metric on a service but a promise about one, so
-	// it is a column of its own rather than a field of Definition.
-	SLOID int64
-
 	// For is how long the condition must hold before anybody is told. A
 	// condition true for one evaluation is a spike; one true for five minutes
 	// is a problem.
@@ -164,38 +155,7 @@ type Sample struct {
 	Missing bool
 	// Baseline is the model's prediction, when there is one.
 	Baseline *Band
-	// Burn is the evaluated state of the objective a slo_burn rule watches.
-	// The arithmetic is `internal/slo`'s and the queries are the runner's;
-	// what arrives here is the verdict, so this package stays pure.
-	Burn *BurnState
-	At   time.Time
-}
-
-// BurnState is what a slo_burn rule is evaluated against.
-type BurnState struct {
-	// Objective names the promise, for the message.
-	Objective string
-	// Breached is whether any window pair tripped.
-	Breached bool
-	// Rate is the long-window burn rate of the worst pair that tripped, or the
-	// worst rate seen when none did.
-	Rate float64
-	// Summary is the sentence slo.Describe produced: the rate, both windows
-	// and what is left of the budget.
-	Summary string
-	// Phrase is Summary in catalogue form, set when a pair tripped.
-	Phrase *model.Phrase
-	// service, environment and operation attribute the alert to what the
-	// objective is a promise about, which is where a fingerprint and a scope
-	// check have to look. They are set by the runner and read by it.
-	service     string
-	environment string
-	operation   string
-	// Pair names which pair tripped, e.g. "critical 14.4x". The rule's
-	// own severity still decides how loudly it is said — severity is what
-	// silences match on and what channels route by, and a severity that
-	// changed from tick to tick would slip past a silence somebody set.
-	Pair string
+	At       time.Time
 }
 
 // Band is a prediction and the spread around it.
@@ -229,8 +189,6 @@ func (r Rule) Evaluate(s Sample, now time.Time) Breach {
 		return r.evaluateBaseline(s)
 	case KindHeartbeat:
 		return r.evaluateHeartbeat(s, now)
-	case KindSLOBurn:
-		return r.evaluateSLOBurn(s)
 	case KindLogMatch:
 		return r.evaluateLogMatch(s)
 	case KindSynthetic:
@@ -241,29 +199,6 @@ func (r Rule) Evaluate(s Sample, now time.Time) Breach {
 		return Breach{Err: fmt.Errorf("alerting: rule %q is a health rule and has no single sample", r.Name)}
 	default:
 		return Breach{Err: fmt.Errorf("alerting: unknown rule kind %q", r.Kind)}
-	}
-}
-
-// evaluateSLOBurn reads the verdict the runner computed. There is nothing to
-// decide here beyond whether a pair tripped: the multi-window arithmetic is in
-// internal/slo, where it is tested against hand-computed budgets.
-func (r Rule) evaluateSLOBurn(s Sample) Breach {
-	if r.SLOID <= 0 {
-		return Breach{Err: fmt.Errorf("alerting: rule %q is a slo_burn rule with no objective", r.Name)}
-	}
-	if s.Burn == nil {
-		// The objective was deleted, disabled, or could not be read. Silence
-		// would be indistinguishable from "nothing is burning".
-		return Breach{Err: fmt.Errorf("alerting: rule %q could not read objective %d", r.Name, r.SLOID)}
-	}
-	if !s.Burn.Breached {
-		return Breach{Value: s.Burn.Rate}
-	}
-	return Breach{
-		Firing:  true,
-		Value:   s.Burn.Rate,
-		Summary: s.Burn.Summary,
-		Phrase:  s.Burn.Phrase,
 	}
 }
 
@@ -475,7 +410,7 @@ func roundDuration(d time.Duration) time.Duration {
 // bad value is rejected at the edge rather than stored and skipped forever.
 func ParseKind(raw string) (Kind, error) {
 	switch Kind(raw) {
-	case KindThreshold, KindBaselineDeviation, KindHeartbeat, KindSLOBurn, KindHealth, KindLogMatch, KindSynthetic:
+	case KindThreshold, KindBaselineDeviation, KindHeartbeat, KindHealth, KindLogMatch, KindSynthetic:
 		return Kind(raw), nil
 	default:
 		return "", fmt.Errorf("alerting: unknown rule kind %q", raw)
@@ -492,7 +427,7 @@ func ParseSeverity(raw string) (Severity, error) {
 }
 
 // Origin says who wrote the rule down: a person, or discovery provisioning a
-// newly seen service. See slo.Origin — the two are the same idea, kept in each
+// newly seen service. The same idea as an application or a dashboard origin, kept in each
 // domain package rather than shared, because neither package imports the other.
 type Origin string
 

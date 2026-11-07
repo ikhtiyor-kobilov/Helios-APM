@@ -22,7 +22,7 @@ const SECTIONS = [
   { id: 'servers', labelKey: 'nav.servers', paths: ['/infrastructure'] },
   { id: 'analytics', labelKey: 'nav.analytics', paths: ['/traces', '/logs', '/metrics', '/changes'] },
   { id: 'dashboards', labelKey: 'nav.dashboardsReports', paths: ['/dashboards', '/report'] },
-  { id: 'alerts', labelKey: 'nav.alertRespond', paths: ['/events', '/alerts', '/incidents', '/slos'] },
+  { id: 'alerts', labelKey: 'nav.alertRespond', paths: ['/events', '/alerts', '/incidents'] },
   { id: 'settings', labelKey: 'nav.settings', paths: ['/setup', '/admin', '/guide', '/glossary', '/whats-new', '/account'], tab: false },
 ]
 

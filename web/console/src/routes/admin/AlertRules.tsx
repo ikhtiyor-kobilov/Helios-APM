@@ -9,7 +9,6 @@ import {
   getAlertRules,
   getChannels,
   getRED,
-  getSLOs,
   getSyntheticChecks,
   updateAlertRule,
 } from '../../lib/api'
@@ -21,7 +20,6 @@ import type {
   NotificationChannel,
   RuleKind,
   Severity,
-  SLO,
   SyntheticCheck,
 } from '../../lib/api'
 import { HealthCriteriaEditor, describeCriteria } from './HealthCriteria'
@@ -43,15 +41,11 @@ import { Select } from '../../ui/Select'
  * hears about it — and nothing else. Everything the evaluator supports beyond
  * that has a default that is right most of the time.
  *
- * `slo_burn` became real in phase 13. It asks for an objective rather than a
- * metric and a bound, and it ignores the `for` window — the short half of each
- * burn pair is already that delay, and applying both would sit on a 14x burn
- * for another five minutes.
  */
 
 /* Values only. The label and its hint are looked up at render, because a
    module constant is built before a locale has been resolved. */
-const KINDS: RuleKind[] = ['health', 'threshold', 'baseline_deviation', 'heartbeat', 'slo_burn', 'log_match', 'synthetic']
+const KINDS: RuleKind[] = ['health', 'threshold', 'baseline_deviation', 'heartbeat', 'log_match', 'synthetic']
 
 /** What a new health rule starts as: every tier, critical past 10% errors,
  *  warning past 2% or a p95 three times the hour before. The two most common
@@ -122,26 +116,21 @@ export function AlertRules() {
   const [draft, setDraft] = useState<AlertRuleInput>(blankRule)
   const [editing, setEditing] = useState<number | null>(null)
   const [previews, setPreviews] = useState<Record<number, RulePreview | 'loading'>>({})
-  const [slos, setSLOs] = useState<SLO[]>([])
   const [checks, setChecks] = useState<SyntheticCheck[]>([])
 
   const [loaded, setLoaded] = useState(false)
   const confirm = useConfirm()
   const load = useCallback(async () => {
     try {
-      const [ruleResponse, channelResponse, sloResponse, checkResponse] = await Promise.all([
+      const [ruleResponse, channelResponse, checkResponse] = await Promise.all([
         getAlertRules(),
         getChannels(),
-        // A burn rule needs an objective to point at, and a dropdown with
-        // nothing in it is how somebody saves a rule that watches nothing.
-        getSLOs().catch(() => ({ slos: [] })),
         // The same for a synthetic rule and its check.
         getSyntheticChecks().catch(() => ({ checks: [] })),
       ])
       setRules(ruleResponse.rules ?? [])
       setChecks(checkResponse.checks ?? [])
       setChannels(channelResponse.channels ?? [])
-      setSLOs(sloResponse.slos ?? [])
       setError(null)
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : t('rules.error.read'))
@@ -292,22 +281,7 @@ export function AlertRules() {
             hint: t(`rules.kind.${kind}.hint`),
           }))}
         />
-        {draft.kind === 'slo_burn' ? (
-          <Select
-            label={t('rules.objective')}
-            value={String(draft.slo_id ?? 0)}
-            onChange={(value) => setDraft({ ...draft, slo_id: Number(value) })}
-            wide
-            options={[
-              { value: '0', label: t('rules.chooseObjective') },
-              ...slos.map((slo) => ({
-                value: String(slo.id),
-                label: slo.name,
-                hint: slo.service,
-              })),
-            ]}
-          />
-        ) : draft.kind === 'health' ? (
+        {draft.kind === 'health' ? (
           <>
             <Select
               label={t('rules.health.scope')}
@@ -489,7 +463,6 @@ export function AlertRules() {
         )}
 
         {draft.kind !== 'heartbeat' &&
-          draft.kind !== 'slo_burn' &&
           draft.kind !== 'health' &&
           draft.kind !== 'log_match' &&
           draft.kind !== 'synthetic' && (
@@ -554,15 +527,13 @@ export function AlertRules() {
             options={SEVERITIES.map((severity) => ({ value: severity, label: severity }))}
           />
         )}
-        {draft.kind !== 'slo_burn' && (
-          <input
-            type="number"
-            aria-label={t('rules.forSeconds')}
-            placeholder={t('rules.forSeconds.placeholder')}
-            value={draft.for_seconds}
-            onChange={(event) => setDraft({ ...draft, for_seconds: Number(event.target.value) })}
-          />
-        )}
+        <input
+          type="number"
+          aria-label={t('rules.forSeconds')}
+          placeholder={t('rules.forSeconds.placeholder')}
+          value={draft.for_seconds}
+          onChange={(event) => setDraft({ ...draft, for_seconds: Number(event.target.value) })}
+        />
         <input
           type="number"
           aria-label={t('rules.escalate')}
@@ -658,16 +629,14 @@ export function AlertRules() {
                   </td>
                   <td>{t(`rules.kind.${rule.kind}`)}</td>
                   <td>
-                    {rule.kind === 'slo_burn'
-                      ? (slos.find((slo) => slo.id === rule.slo_id)?.name ?? `SLO #${rule.slo_id}`)
-                      : rule.kind === 'health'
+                    {rule.kind === 'health'
                         ? describeHealthTarget(t, rule)
                         : `${rule.service}${rule.environment ? ` · ${rule.environment}` : ''}${
                           rule.operation ? ` · ${rule.operation}` : ''
                         }`}
                   </td>
                   <td className="num">{describeCondition(t, rule)}</td>
-                  <td className="num">{rule.kind === 'slo_burn' ? '—' : `${rule.for_seconds}s`}</td>
+                  <td className="num">{`${rule.for_seconds}s`}</td>
                   <td>{channelNames(rule.channel_ids, channels)}</td>
                   <td className="admin-faint">
                     {rule.kind === 'health' ? (
@@ -741,10 +710,6 @@ function describeCondition(
         comparator: comparator ?? '>',
         threshold: threshold ?? 0,
       })
-    case 'slo_burn':
-      // The pairs are fixed and not per rule, so there is nothing to show but
-      // the fact that they are being applied.
-      return t('rules.condition.sloBurn')
     case 'health':
       return [
         rule.definition.critical && `${t('rules.health.critical')}: ${describeCriteria(t, rule.definition.critical)}`,

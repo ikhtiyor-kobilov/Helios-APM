@@ -1,5 +1,4 @@
 import { render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router'
 
@@ -10,7 +9,7 @@ import { QueryProvider } from '../state/query'
 
 /*
  * Performance: requests against baseline, the detectors' findings and the
- * error budget, for the selected application.
+ * for the selected application.
  */
 
 const calls: string[] = []
@@ -33,7 +32,6 @@ function stub(anomalies: unknown[]) {
       if (url.includes('/applications')) return json({ range: {}, applications: [{ name: 'shop', services: ['orders'] }], unassigned: [] })
       if (url.includes('/anomalies')) return json({ range: {}, anomalies })
       if (url.includes('/predictions')) return json({ range: {}, predictions: [] })
-      if (url.includes('/slos')) return json({ slos: [] })
       return json({})
     }) as unknown as typeof fetch,
   )
@@ -67,8 +65,6 @@ describe('the performance page', () => {
     await waitFor(() => expect(screen.getByText('p95 3× its band')).toBeInTheDocument())
     expect(calls.some((url) => url.includes('/anomalies') && url.includes('app=shop'))).toBe(true)
     expect(calls.some((url) => url.includes('/predictions') && url.includes('app=shop'))).toBe(true)
-    await userEvent.click(screen.getByRole('tab', { name: /Error budget/ }))
-    expect(await screen.findByText('No objective covers these services')).toBeInTheDocument()
   })
 
   it('says no deviation when the detectors found none, and why a young series is not judged', async () => {

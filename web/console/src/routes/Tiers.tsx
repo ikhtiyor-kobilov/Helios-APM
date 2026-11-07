@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 
-import { getIncidents, getSLOs, getTopology } from '../lib/api'
+import { getIncidents, getTopology } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useAppMembers } from '../hooks/useAppMembers'
 import { useAuth } from '../auth/AuthProvider'
@@ -11,7 +11,7 @@ import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner, StatusDot } from '../ui/primitives'
 import { NameSearch, matchesName, useNameQuery } from '../ui/NameSearch'
-import { formatBudget, formatCount, formatDurationNs, formatPercent, formatRate } from '../lib/format'
+import { formatCount, formatDurationNs, formatPercent, formatRate } from '../lib/format'
 import { healthOf } from '../lib/health'
 import { useTierNodes } from '../map/useTierNodes'
 import { Instances } from '../analysis/Instances'
@@ -61,13 +61,7 @@ export function Tiers() {
   const topology = useResource((signal) => getTopology(resolveWindow(), signal).catch(() => null), [range.id, env, app], refresh.ms)
   // The permissions are dependencies: the principal arrives after the first
   // render, and a read skipped then must happen once it is known.
-  const readSLOs = can('slo:read')
   const readIncidents = can('incidents:read')
-  const slos = useResource(
-    (signal) => (readSLOs ? getSLOs(signal, app || undefined).catch(() => null) : Promise.resolve(null)),
-    [app, readSLOs],
-    refresh.ms,
-  )
   const incidents = useResource(
     (signal) => (readIncidents ? getIncidents({ limit: 200 }, signal).catch(() => null) : Promise.resolve(null)),
     [readIncidents],
@@ -81,10 +75,9 @@ export function Tiers() {
     return tierRows(
       own.filter((s) => matchesName(query, s.name)),
       topology.data?.edges ?? null,
-      slos.data ? (slos.data.slos ?? []) : null,
       incidents.data ? (incidents.data.incidents ?? []) : null,
     )
-  }, [services.data, app, members, query, topology.data, slos.data, incidents.data])
+  }, [services.data, app, members, query, topology.data, incidents.data])
 
   const columns: Column<TierRow>[] = [
     {
@@ -152,19 +145,6 @@ export function Tiers() {
       align: 'right',
       compare: (a, b) => a.latency.p99_ns - b.latency.p99_ns,
       render: (row) => formatDurationNs(row.latency.p99_ns),
-    },
-    {
-      key: 'budget',
-      header: t('tiers.column.budget'),
-      numeric: true,
-      align: 'right',
-      compare: (a, b) => (a.budget ?? 2) - (b.budget ?? 2),
-      render: (row) =>
-        row.budget === null ? (
-          <span className="cell-sub">—</span>
-        ) : (
-          <span className={row.budget <= 0 ? 'cell-bad' : undefined}>{formatBudget(row.budget)}</span>
-        ),
     },
     {
       key: 'incidents',

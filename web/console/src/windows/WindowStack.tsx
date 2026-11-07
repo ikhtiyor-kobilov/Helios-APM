@@ -148,7 +148,7 @@ export function WindowsProvider({ children }: { children: ReactNode }) {
   return <WindowsContext.Provider value={value}>{children}</WindowsContext.Provider>
 }
 
-export function useWindows(): Windows {
+function useWindows(): Windows {
   const windows = useContext(WindowsContext)
   if (!windows) throw new Error('useWindows is used outside WindowsProvider')
   return windows

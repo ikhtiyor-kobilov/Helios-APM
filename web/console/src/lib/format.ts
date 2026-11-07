@@ -97,14 +97,6 @@ export function formatPercent(fraction: number): string {
   return `${Math.round(pct)}%`
 }
 
-/** An error budget's remaining share. Unlike formatPercent it keeps the sign:
- *  an overspent budget is the most important number on the row, and a dash
- *  would read as "unknown". */
-export function formatBudget(fraction: number): string {
-  if (!Number.isFinite(fraction)) return '—'
-  return fraction < 0 ? `−${formatPercent(-fraction)}` : formatPercent(fraction)
-}
-
 /** Renders how long ago an instant was, in the shortest form that is still
  *  unambiguous. */
 /** Whether a timestamp from the API is a time at all. Go writes an unset

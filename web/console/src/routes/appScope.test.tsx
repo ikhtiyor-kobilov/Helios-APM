@@ -23,7 +23,6 @@ function body(url: string): unknown {
     return { range: { from: '', to: '' }, applications: [{ name: 'shop', services: ['checkout'] }], unassigned: [] }
   if (url.startsWith('/api/v1/alerts')) return { alerts: [] }
   if (url.startsWith('/api/v1/silences')) return { silences: [] }
-  if (url.startsWith('/api/v1/slos')) return { slos: [] }
   if (url.startsWith('/api/v1/metrics/names')) return { names: ['http.server.duration'] }
   if (url.startsWith('/api/v1/metrics/series')) return { series: [] }
   if (url.startsWith('/api/v1/changes')) return { range: { from: '', to: '' }, changes: [] }
@@ -77,11 +76,6 @@ describe("an application's sections ask about the application", () => {
   it('narrows the alerts', async () => {
     open('/alerts?app=shop')
     expect((await waitAsked('/api/v1/alerts')).every((url) => url.searchParams.get('app') === 'shop')).toBe(true)
-  })
-
-  it('narrows the SLOs', async () => {
-    open('/slos?app=shop')
-    expect((await waitAsked('/api/v1/slos')).every((url) => url.searchParams.get('app') === 'shop')).toBe(true)
   })
 
   it('narrows the traces', async () => {

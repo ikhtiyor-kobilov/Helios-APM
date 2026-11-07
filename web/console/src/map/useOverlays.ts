@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 
-import { getAlerts, getChanges, getSLOs } from '../lib/api'
-import type { Alert, ChangeEvent, SLO } from '../lib/api'
+import { getAlerts, getChanges } from '../lib/api'
+import type { Alert, ChangeEvent } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { DEPLOY_KINDS, indexOverlays } from './overlays'
@@ -13,8 +13,8 @@ import type { ServiceOverlay } from './overlays'
  *
  * They are settled rather than awaited together: a viewer without permission
  * to read alerts, or an alert store that is down, must cost the map its
- * badges and nothing else. A map that refuses to draw because the SLO list
- * 403'd is worse than a map with no burn rates on it.
+ * badges and nothing else. A map that refuses to draw because the alert list
+ * 403'd is worse than a map with no badges on it.
  */
 
 export interface Overlays {
@@ -32,14 +32,12 @@ export function useOverlays(refreshMs: number): Overlays {
   const loaded = useResource(
     async (signal) => {
       const window = resolveWindow()
-      const [alerts, slos, changes] = await Promise.allSettled([
+      const [alerts, changes] = await Promise.allSettled([
         getAlerts(false, signal),
-        getSLOs(signal),
         getChanges({ ...window, kind: 'deploy,rollback', limit: 200 }, signal),
       ])
       return {
         alerts: alerts.status === 'fulfilled' ? (alerts.value.alerts ?? []) : ([] as Alert[]),
-        slos: slos.status === 'fulfilled' ? (slos.value.slos ?? []) : ([] as SLO[]),
         changes: changes.status === 'fulfilled' ? (changes.value.changes ?? []) : ([] as ChangeEvent[]),
       }
     },
@@ -52,7 +50,6 @@ export function useOverlays(refreshMs: number): Overlays {
     return {
       byService: indexOverlays({
         alerts: loaded.data?.alerts ?? [],
-        slos: loaded.data?.slos ?? [],
         changes,
         env,
       }),

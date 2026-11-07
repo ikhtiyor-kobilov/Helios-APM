@@ -23,7 +23,7 @@ import (
 // turn one round of queries into three.
 
 const alertRuleColumns = `id, name, kind, service_name, deployment_env, operation,
-	coalesce(slo_id, 0), definition, severity, is_enabled, for_seconds,
+	definition, severity, is_enabled, for_seconds,
 	escalate_after_seconds, origin, created_at, updated_at`
 
 const alertStateColumns = `fingerprint, alert_rule_id, service_name, deployment_env, operation,
@@ -60,9 +60,11 @@ func (s *AlertStore) Rules(ctx context.Context) ([]alerting.Rule, error) {
 }
 
 func (s *AlertStore) rules(ctx context.Context, onlyEnabled bool) ([]alerting.Rule, error) {
-	where := ""
+	// slo_burn rows predate the removal of objectives. They stay stored, and
+	// nothing reads them: migration 030 switched them off.
+	where := " WHERE kind <> 'slo_burn'"
 	if onlyEnabled {
-		where = " WHERE is_enabled"
+		where += " AND is_enabled"
 	}
 	rows, err := s.client.Pool.Query(ctx, "SELECT "+alertRuleColumns+" FROM alert_rules"+where+" ORDER BY name")
 	if err != nil {
@@ -143,21 +145,21 @@ func (s *AlertStore) SaveRule(ctx context.Context, rule alerting.Rule) (alerting
 UPDATE alert_rules SET
 	name = $2, kind = $3, service_name = $4, deployment_env = $5, operation = $6,
 	definition = $7, severity = $8, is_enabled = $9, for_seconds = $10,
-	escalate_after_seconds = $11, slo_id = $12, updated_at = now()
+	escalate_after_seconds = $11, updated_at = now()
 WHERE id = $1
 RETURNING `+alertRuleColumns,
 			rule.ID, rule.Name, string(rule.Kind), rule.Service, rule.Environment, rule.Operation,
 			definition, string(rule.Severity), rule.Enabled,
-			int(rule.For.Seconds()), int(rule.EscalateAfter.Seconds()), nullableID(rule.SLOID))
+			int(rule.For.Seconds()), int(rule.EscalateAfter.Seconds()))
 	} else {
 		row = tx.QueryRow(ctx, `
 INSERT INTO alert_rules (name, kind, service_name, deployment_env, operation,
-	definition, severity, is_enabled, for_seconds, escalate_after_seconds, slo_id, origin)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+	definition, severity, is_enabled, for_seconds, escalate_after_seconds, origin)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 RETURNING `+alertRuleColumns,
 			rule.Name, string(rule.Kind), rule.Service, rule.Environment, rule.Operation,
 			definition, string(rule.Severity), rule.Enabled,
-			int(rule.For.Seconds()), int(rule.EscalateAfter.Seconds()), nullableID(rule.SLOID),
+			int(rule.For.Seconds()), int(rule.EscalateAfter.Seconds()),
 			originOrManual(string(rule.Origin)))
 	}
 
@@ -479,14 +481,12 @@ func scanAlertRule(row scanner) (alerting.Rule, error) {
 		rule                          alerting.Rule
 		kind, severity, origin        string
 		definition                    []byte
-		sloID                         int64
 		forSeconds, escalationSeconds int
 		createdAt, updatedAt          time.Time
 	)
 	err := row.Scan(&rule.ID, &rule.Name, &kind, &rule.Service, &rule.Environment, &rule.Operation,
-		&sloID, &definition, &severity, &rule.Enabled, &forSeconds, &escalationSeconds,
+		&definition, &severity, &rule.Enabled, &forSeconds, &escalationSeconds,
 		&origin, &createdAt, &updatedAt)
-	rule.SLOID = sloID
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return alerting.Rule{}, model.ErrNotFound

@@ -41,7 +41,6 @@ const Metrics = lazy(() => import('./routes/Metrics').then((m) => ({ default: m.
 const Changes = lazy(() => import('./routes/Changes').then((m) => ({ default: m.Changes })))
 const Alerts = lazy(() => import('./routes/Alerts').then((m) => ({ default: m.Alerts })))
 const Events = lazy(() => import('./routes/Events').then((m) => ({ default: m.Events })))
-const SLOs = lazy(() => import('./routes/SLOs').then((m) => ({ default: m.SLOs })))
 const Incidents = lazy(() => import('./routes/Incidents').then((m) => ({ default: m.Incidents })))
 const IncidentDetail = lazy(() => import('./routes/IncidentDetail').then((m) => ({ default: m.IncidentDetail })))
 const TraceDetail = lazy(() => import('./routes/TraceDetail').then((m) => ({ default: m.TraceDetail })))
@@ -112,7 +111,6 @@ export const pageRoutes = (
   <Route path="changes" element={<Changes />} />
   <Route path="events" element={<Events />} />
   <Route path="alerts" element={<Alerts />} />
-  <Route path="slos" element={<SLOs />} />
   <Route path="incidents" element={<Incidents />} />
   <Route path="incidents/:id" element={<IncidentDetail />} />
   <Route path="traces/compare" element={<TraceCompare />} />

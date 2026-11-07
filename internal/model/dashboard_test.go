@@ -63,7 +63,6 @@ func TestDashboard_Validate(t *testing.T) {
 func TestDashboardPanel_Validate(t *testing.T) {
 	ok := []DashboardPanel{
 		{Kind: PanelRED, Params: map[string]string{"service": "api", "operation": "GET /x"}, Chart: "area", Span: 6},
-		{Kind: PanelSLOBurndown, Params: map[string]string{"slo_id": "3"}, Chart: "stat", Span: 4},
 		{Kind: PanelLogPatterns, Params: map[string]string{"service": "api", "limit": "20"}, Chart: "table", Span: 12},
 		{Kind: PanelMetric, Params: map[string]string{"name": "process.cpu", "agg": "avg"}, Chart: "line", Span: 12},
 		{Kind: PanelHeatmap, Params: map[string]string{"service": "api"}, Chart: "heatmap", Span: 12},

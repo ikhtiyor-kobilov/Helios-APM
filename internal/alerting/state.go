@@ -165,15 +165,7 @@ func (r Rule) Step(previous State, breach Breach, now time.Time) Decision {
 }
 
 // pendingFor is how long a breach must hold before it is announced.
-//
-// A burn rule's short window already is that delay — it is the half of the pair
-// that says the burn is still happening — so applying `for` on top would delay
-// every SLO alert twice, and a 14.4x burn is not something to sit on for five
-// more minutes.
 func (r Rule) pendingFor() time.Duration {
-	if r.Kind == KindSLOBurn {
-		return 0
-	}
 	return r.For
 }
 

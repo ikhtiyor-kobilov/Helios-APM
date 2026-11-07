@@ -103,6 +103,9 @@ var valuePatterns = []struct {
 	{regexp.MustCompile(`\bAKIA[0-9A-Z]{16}\b`), placeholder("aws_key")},
 	{regexp.MustCompile(`\bgh[pousr]_[A-Za-z0-9]{20,}\b`), placeholder("token")},
 	{regexp.MustCompile(`\bxox[baprs]-[A-Za-z0-9-]{10,}\b`), placeholder("token")},
+	// A password in a connection string: postgresql://shop:hunter2@db:5432/shop.
+	// The user and the host stay, because which database is the useful part.
+	{regexp.MustCompile(`\b([a-zA-Z][a-zA-Z0-9+.-]*://[^\s:/@"']+):[^\s/@"']+@`), "${1}:" + placeholder("password") + "@"},
 	// `password=hunter2`, `token: abc`, `api-key=…`, in a log body or a query
 	// string. The key is kept and the value goes. No word boundary before the
 	// key: `DB_PASSWORD=…` and `x-api-key: …` are the common spellings, and an

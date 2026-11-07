@@ -193,8 +193,8 @@ func TestHeartbeatFiresOnSilenceButNotOnAServiceThatNeverReported(t *testing.T) 
 	}
 }
 
-func TestSLOBurnIsRefusedRatherThanSilentlyNeverFiring(t *testing.T) {
-	rule := alerting.Rule{ID: 4, Kind: alerting.KindSLOBurn}
+func TestAKindNobodyEvaluatesIsRefusedRatherThanSilentlyNeverFiring(t *testing.T) {
+	rule := alerting.Rule{ID: 4, Kind: alerting.Kind("slo_burn")}
 	if breach := rule.Evaluate(alerting.Sample{Value: 1}, at(0)); breach.Err == nil {
 		t.Error("an unimplemented kind must report itself; a rule that quietly never fires is worse than none")
 	}

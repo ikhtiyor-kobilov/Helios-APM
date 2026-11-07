@@ -282,3 +282,5 @@ func TestSignalCountsCountConsumedMessagesAsRequests(t *testing.T) {
 		t.Errorf("requests leave consumed messages out\n%s", sql)
 	}
 }
+
+func mustSQL(sql string, _ []any) string { return sql }

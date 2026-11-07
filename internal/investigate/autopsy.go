@@ -43,11 +43,9 @@ type AutopsyInput struct {
 	RootCause string
 	Lessons   string
 	// AlertedServices is which services already have an alert rule, and
-	// SLOServices which already have an objective. Without them the autopsy
 	// cannot tell "no alert exists" from "we did not look", so it says the
 	// latter.
 	AlertedServices []string
-	SLOServices     []string
 	KnownCoverage   bool
 }
 
@@ -96,7 +94,6 @@ type Autopsy struct {
 
 	Prevention        []string `json:"recommended_prevention"`
 	MissingAlerts     []string `json:"missing_alerts"`
-	MissingSLOs       []string `json:"missing_slos"`
 	MissingResilience []string `json:"missing_resilience"`
 
 	// The lists' phrases, index for index. A prevention step is the
@@ -106,7 +103,6 @@ type Autopsy struct {
 	PreventionPlaybook       string          `json:"prevention_playbook,omitempty"`
 	PreventionPhrases        []*model.Phrase `json:"prevention_phrases"`
 	MissingAlertsPhrases     []*model.Phrase `json:"missing_alerts_phrases"`
-	MissingSLOsPhrases       []*model.Phrase `json:"missing_slos_phrases"`
 	MissingResiliencePhrases []*model.Phrase `json:"missing_resilience_phrases"`
 
 	// Markdown is the whole thing as a document, because a postmortem is
@@ -149,7 +145,6 @@ func GenerateAutopsy(in AutopsyInput) Autopsy {
 	}
 	report.Prevention, report.PreventionPhrases = split(prevention(inv))
 	report.MissingAlerts, report.MissingAlertsPhrases = split(missingAlerts(in))
-	report.MissingSLOs, report.MissingSLOsPhrases = split(missingSLOs(in))
 	report.MissingResilience, report.MissingResiliencePhrases = split(missingResilience(inv))
 	report.Markdown = render(report, in)
 	return report
@@ -339,24 +334,6 @@ func missingAlerts(in AutopsyInput) []line {
 	return dedupe(out)
 }
 
-func missingSLOs(in AutopsyInput) []line {
-	if !in.KnownCoverage {
-		return []line{{"SLO coverage was not checked for this report", model.Say("say.autopsy.slos.unchecked")}}
-	}
-	covered := setOf(in.SLOServices)
-	var out []line
-	for _, service := range in.Investigation.Blast.Services {
-		if !covered[service] {
-			out = append(out, line{fmt.Sprintf("%s has no objective, so this outage consumed no error budget", service),
-				model.Say("say.autopsy.slos.missing", "service", service)})
-		}
-	}
-	if len(out) == 0 {
-		out = append(out, line{"every affected service already has an objective", model.Say("say.autopsy.slos.covered")})
-	}
-	return dedupe(out)
-}
-
 // missingResilience maps the matched playbook onto the mechanism that would
 // have contained the failure.
 //
@@ -493,8 +470,7 @@ func render(report Autopsy, in AutopsyInput) string {
 
 	list(&b, "12. Recommended prevention", report.Prevention)
 	list(&b, "13. Missing alerts", report.MissingAlerts)
-	list(&b, "14. Missing SLOs", report.MissingSLOs)
-	list(&b, "15. Missing resilience", report.MissingResilience)
+	list(&b, "14. Missing resilience", report.MissingResilience)
 
 	if strings.TrimSpace(in.Lessons) != "" {
 		section(&b, "Lessons", strings.TrimSpace(in.Lessons))

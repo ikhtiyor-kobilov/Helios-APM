@@ -88,7 +88,6 @@ describe('alert rules', () => {
     stub([
       { match: '/alert-rules', method: 'GET', body: { rules: [] } },
       { match: '/channels', method: 'GET', body: { channels: [] } },
-      { match: '/slos', method: 'GET', body: { slos: [] } },
     ])
 
     renderPage(<AlertRules />)
@@ -99,7 +98,6 @@ describe('alert rules', () => {
       'Threshold',
       'Baseline deviation',
       'Heartbeat',
-      'SLO burn',
       'Log match',
       'Synthetic',
     ])
@@ -110,7 +108,6 @@ describe('alert rules', () => {
       { match: '/alert-rules', method: 'POST', body: { id: 9 } },
       { match: '/alert-rules', method: 'GET', body: { rules: [] } },
       { match: '/channels', method: 'GET', body: { channels: [telegram] } },
-      { match: '/slos', method: 'GET', body: { slos: [] } },
     ])
 
     const user = userEvent.setup()
@@ -138,54 +135,11 @@ describe('alert rules', () => {
     })
   })
 
-  it('asks a burn rule for an objective instead of a service, a metric and a for window', async () => {
-    stub([
-      { match: '/alert-rules', method: 'POST', body: { id: 11 } },
-      { match: '/alert-rules', method: 'GET', body: { rules: [] } },
-      { match: '/channels', method: 'GET', body: { channels: [telegram] } },
-      {
-        match: '/slos',
-        method: 'GET',
-        body: {
-          slos: [
-            {
-              id: 6, name: 'checkout availability', service: 'checkout', environment: 'production',
-              kind: 'availability', objective: 0.999, window_days: 30, enabled: true,
-            },
-          ],
-        },
-      },
-    ])
-
-    const user = userEvent.setup()
-    renderPage(<AlertRules />)
-
-    await screen.findByRole('combobox', { name: 'Rule kind' })
-    await pickOption('Rule kind', /^SLO burn/, user)
-
-    // The pairs carry their own windows, so `for` and a metric would be two
-    // knobs that change nothing.
-    expect(screen.queryByLabelText('For seconds')).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('Metric')).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('Service')).not.toBeInTheDocument()
-
-    await user.type(screen.getByLabelText('Rule name'), 'checkout budget')
-    await pickOption('Objective', /checkout availability/, user)
-    await user.click(screen.getByRole('checkbox'))
-    await user.click(screen.getByRole('button', { name: 'Add rule' }))
-
-    await waitFor(() => {
-      const post = calls.find((call) => call.method === 'POST' && call.url.includes('/alert-rules'))
-      expect(post?.body).toMatchObject({ name: 'checkout budget', kind: 'slo_burn', slo_id: 6, channel_ids: [5] })
-    })
-  })
-
   it('builds a health rule from two levels of conditions, with no severity of its own', async () => {
     stub([
       { match: '/alert-rules', method: 'POST', body: { id: 12 } },
       { match: '/alert-rules', method: 'GET', body: { rules: [] } },
       { match: '/channels', method: 'GET', body: { channels: [telegram] } },
-      { match: '/slos', method: 'GET', body: { slos: [] } },
     ])
 
     const user = userEvent.setup()
@@ -227,7 +181,6 @@ describe('alert rules', () => {
       { match: '/alert-rules', method: 'POST', body: { id: 13 } },
       { match: '/alert-rules', method: 'GET', body: { rules: [] } },
       { match: '/channels', method: 'GET', body: { channels: [telegram] } },
-      { match: '/slos', method: 'GET', body: { slos: [] } },
     ])
 
     const user = userEvent.setup()
@@ -260,7 +213,6 @@ describe('alert rules', () => {
       { match: '/alert-rules', method: 'POST', body: { id: 9 } },
       { match: '/alert-rules', method: 'GET', body: { rules: [] } },
       { match: '/channels', method: 'GET', body: { channels: [telegram] } },
-      { match: '/slos', method: 'GET', body: { slos: [] } },
     ])
 
     const user = userEvent.setup()
@@ -292,7 +244,6 @@ describe('alert rules', () => {
     stub([
       { match: '/alert-rules', method: 'GET', body: { rules: [] } },
       { match: '/channels', method: 'GET', body: { channels: [] } },
-      { match: '/slos', method: 'GET', body: { slos: [] } },
     ])
 
     const user = userEvent.setup()
@@ -331,7 +282,6 @@ describe('alert rules', () => {
         },
       },
       { match: '/channels', method: 'GET', body: { channels: [telegram] } },
-      { match: '/slos', method: 'GET', body: { slos: [] } },
     ])
 
     renderPage(<AlertRules />)
@@ -354,7 +304,6 @@ describe('alert rules', () => {
       { match: '/alert-rules', method: 'GET', body: { rules: [rule] } },
       { match: '/alert-rules/2', method: 'DELETE', body: {} },
       { match: '/channels', method: 'GET', body: { channels: [] } },
-      { match: '/slos', method: 'GET', body: { slos: [] } },
     ])
 
     const user = userEvent.setup()
@@ -380,7 +329,6 @@ describe('alert rules', () => {
     stub([
       { match: '/alert-rules', method: 'GET', body: { rules: [{ ...base, id: 1, name: 'one', service: 'cart' }, { ...base, id: 2, name: 'two', service: 'docker-redis' }] } },
       { match: '/channels', method: 'GET', body: { channels: [] } },
-      { match: '/slos', method: 'GET', body: { slos: [] } },
     ])
 
     const user = userEvent.setup()
@@ -438,7 +386,6 @@ describe('alert rules', () => {
         },
       },
       { match: '/channels', method: 'GET', body: { channels: [] } },
-      { match: '/slos', method: 'GET', body: { slos: [] } },
     ])
 
     const user = userEvent.setup()

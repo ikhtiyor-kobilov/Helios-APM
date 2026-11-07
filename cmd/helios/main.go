@@ -177,10 +177,8 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		alerts     api.Alerts
 		notifier   api.Notifier
 		alertStore *postgres.AlertStore
-		sloStore   *postgres.SLOStore
 		// Typed nil again: the API checks its dependency for nil, and a typed
 		// nil pointer in an interface is not nil.
-		sloObjectives api.SLOs
 		dispatcher    *notify.Dispatcher
 		incidentStore *postgres.IncidentStore
 		// The phase 19 store. Typed nil here for the same reason every other
@@ -231,8 +229,6 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		transactionRules = postgres.NewTransactionRuleStore(pgClient)
 		errorRules = postgres.NewErrorRuleStore(pgClient)
 		synthetics = postgres.NewSyntheticStore(pgClient)
-		sloStore = postgres.NewSLOStore(pgClient)
-		sloObjectives = sloStore
 
 		// One dispatcher, shared by the evaluator and the channel test
 		// endpoint: a test that took a different path would prove the wrong
@@ -409,8 +405,6 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		IngestEvents: ingestEvents,
 		Alerts:       alerts,
 		Incidents:    apiIncidents(incidentStore),
-		SLOs:         sloObjectives,
-		SLI:          queries,
 		Notifier:     notifier,
 		// The other two pillars come from the same Queries and are registered
 		// only when the collector is storing them: an API that served
@@ -478,8 +472,6 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 			Observe:   workers.Observer("alert-evaluator"),
 			// The two halves of a burn rule: the promise from the control
 			// plane, and the counts that judge it from the span store.
-			Objectives: sloStore,
-			SLI:        queries,
 			// The evaluator opens an incident when an alert starts firing, so
 			// the story of the outage outlives the alert row, which is
 			// overwritten the next time the same series breaks.

@@ -1,7 +1,7 @@
 import { Link, useLocation } from 'react-router'
 
-import { getAlerts, getIncidents, getSLOs } from '../lib/api'
-import type { Alert, Incident, SLO } from '../lib/api'
+import { getAlerts, getIncidents } from '../lib/api'
+import type { Alert, Incident } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useQueryState } from '../state/query'
 import { useI18n } from '../i18n/I18nProvider'
@@ -35,22 +35,20 @@ export function NowBand() {
 
   const loaded = useResource(
     async (signal) => {
-      const [incidents, alerts, slos] = await Promise.allSettled([
+      const [incidents, alerts] = await Promise.allSettled([
         // `unresolved` rather than `open`: an acknowledged incident is still
         // open, and the limit is applied before this component's own filter,
         // so asking for everything would let fifty resolved incidents crowd
         // out the one that is running.
         getIncidents({ status: 'unresolved', limit: 50 }, signal),
         getAlerts(false, signal),
-        getSLOs(signal),
       ])
       return {
         incidents: incidents.status === 'fulfilled' ? (incidents.value.incidents ?? []) : ([] as Incident[]),
         alerts: alerts.status === 'fulfilled' ? (alerts.value.alerts ?? []) : ([] as Alert[]),
-        slos: slos.status === 'fulfilled' ? (slos.value.slos ?? []) : ([] as SLO[]),
         // Three failures is not the same as three quiet sources, and the
         // difference is the whole value of this band.
-        silent: [incidents, alerts, slos].every((result) => result.status === 'rejected'),
+        silent: [incidents, alerts].every((result) => result.status === 'rejected'),
       }
     },
     [],
@@ -72,7 +70,6 @@ export function NowBand() {
   const { concerns, more } = rankConcerns({
     incidents: loaded.data.incidents,
     alerts: loaded.data.alerts,
-    slos: loaded.data.slos,
     ...(env ? { env } : {}),
     search,
   })
@@ -104,7 +101,6 @@ export function NowBand() {
 const KIND_KEY = {
   incident: 'now.kind.incident',
   alert: 'now.kind.alert',
-  budget: 'now.kind.budget',
 } as const
 
 function ConcernRow({ concern }: { concern: Concern }) {

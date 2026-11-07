@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 
-import { ApiError, createTransactionRule, getSLOs, getTransactionDetail, getTransactionSeries, getTransactions } from '../lib/api'
+import { ApiError, createTransactionRule, getTransactionDetail, getTransactionSeries, getTransactions } from '../lib/api'
 import type { ErrorClass, TransactionHotspot, TransactionLevel, TransactionReason, TransactionSnapshot } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useAuth } from '../auth/AuthProvider'
@@ -78,7 +78,6 @@ export function TransactionView() {
     [range.id, env, service, name],
     refresh.ms,
   )
-  const slos = useResource((signal) => getSLOs(signal), [], 60_000)
 
   const tx = summary.data?.transactions?.[0]
   const level = tx ? levelOf(tx) : 'unknown'
@@ -95,14 +94,6 @@ export function TransactionView() {
       p99: measured((index) => points[index]!.latency.p99_ns),
     }
   }, [series.data])
-
-  const objectives = useMemo(
-    () =>
-      (slos.data?.slos ?? []).filter(
-        (slo) => slo.subject === 'transaction' && slo.service === service && slo.operation === name,
-      ),
-    [slos.data, service, name],
-  )
 
   const experience = useMemo(() => {
     if (!tx) return null
@@ -123,14 +114,6 @@ export function TransactionView() {
   }
 
   const thresholds = series.data?.health
-  const sloSearch = (() => {
-    const next = new URLSearchParams(search)
-    next.delete('name')
-    next.set('new', 'transaction')
-    next.set('service', service)
-    next.set('operation', name)
-    return `?${next.toString()}`
-  })()
   const mapSearch = (() => {
     const next = new URLSearchParams(search)
     next.delete('name')
@@ -195,11 +178,6 @@ export function TransactionView() {
               <button type="button" className="button" onClick={() => void exclude()}>
                 {t('txrules.exclude')}
               </button>
-            )}
-            {can('slo:write') && objectives.length === 0 && (
-              <Link className="button button-primary" to={{ pathname: '/slos', search: sloSearch }}>
-                {t('txv.slo.create')}
-              </Link>
             )}
           </>
         }
@@ -405,37 +383,6 @@ export function TransactionView() {
                         summary.reload()
                       }}
                     />
-                    <Panel title={t('txv.slo')} subtitle={t('txv.slo.hint')}>
-                      {objectives.length === 0 ? (
-                        <EmptyState
-                          title={t('txv.slo.none')}
-                          hint={
-                            can('slo:write') ? (
-                              <Link to={{ pathname: '/slos', search: sloSearch }}>{t('txv.slo.create')}</Link>
-                            ) : undefined
-                          }
-                        />
-                      ) : (
-                        <ul className="tx-slos">
-                          {objectives.map((slo) => {
-                            const left = slo.budget?.remaining_fraction
-                            return (
-                              <li key={slo.id}>
-                                <Link to={{ pathname: '/slos', search: serviceSearch }} className="cell-link">
-                                  {slo.name}
-                                </Link>
-                                <span className="cell-sub">
-                                  {t(`slo.kind.${slo.kind}`)} · {formatPercent(slo.objective)} · {t('txv.slo.window', { days: slo.window_days })}
-                                </span>
-                                <span className={left !== undefined && left <= 0 ? 'num cell-bad' : 'num'}>
-                                  {left === undefined ? '—' : t('txv.slo.left', { share: formatPercent(Math.max(left, 0)) })}
-                                </span>
-                              </li>
-                            )
-                          })}
-                        </ul>
-                      )}
-                    </Panel>
                   </>
                 ),
               },

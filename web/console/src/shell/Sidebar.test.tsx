@@ -47,7 +47,6 @@ describe('the navigation rail', () => {
         '/report',
         '/services',
         '/setup',
-        '/slos',
         '/traces',
         '/transactions',
       ].sort(),
@@ -66,7 +65,6 @@ describe('the navigation rail', () => {
     expect(shown).not.toContain('/admin')
     expect(shown).not.toContain('/alerts')
     expect(shown).not.toContain('/incidents')
-    expect(shown).not.toContain('/slos')
     // And what needs no permission is still there.
     expect(shown).toContain('/services')
     expect(shown).toContain('/traces')

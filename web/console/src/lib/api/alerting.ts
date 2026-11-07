@@ -6,7 +6,7 @@ import type { RCAResult } from './types'
 
 export type AlertPhase = 'ok' | 'pending' | 'firing' | 'resolved'
 export type Severity = 'info' | 'warning' | 'critical'
-export type RuleKind = 'threshold' | 'baseline_deviation' | 'heartbeat' | 'slo_burn' | 'health' | 'log_match' | 'synthetic'
+export type RuleKind = 'threshold' | 'baseline_deviation' | 'heartbeat' | 'health' | 'log_match' | 'synthetic'
 export type AlertMetric = 'latency_p99' | 'latency_p50' | 'error_rate' | 'rate'
 
 export interface Alert {
@@ -79,9 +79,6 @@ export interface AlertRule {
   id: number
   name: string
   kind: RuleKind
-  /** The objective a `slo_burn` rule watches. Zero for every other kind: the
-   *  subject of a burn rule is a promise, not a metric on a service. */
-  slo_id?: number
   service: string
   environment: string
   operation?: string

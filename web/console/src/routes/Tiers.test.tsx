@@ -33,7 +33,6 @@ function stub(permissions: string[]) {
       if (url.includes('/topology/nodes')) return json({ range: {}, services: { orders: { total: 3, ok: 2, warn: 0, error: 1, critical: 0, idle: 0 } } })
       if (url.includes('/topology'))
         return json({ range: {}, nodes: [], edges: [{ client: 'orders', server: 'postgresql', connection_type: 'db', timeout_rate: 0, ...red }] })
-      if (url.includes('/slos')) return json({ slos: [{ id: 1, service: 'orders', budget: { remaining_fraction: 0.25 } }] })
       if (url.includes('/services'))
         return json({
           range: {},
@@ -63,13 +62,12 @@ function show() {
 }
 
 describe('tiers & nodes', () => {
-  it('joins nodes, budget and dependencies onto a tier, and opens its nodes when picked', async () => {
-    stub(['telemetry:read', 'slo:read'])
+  it('joins nodes and dependencies onto a tier, and opens its nodes when picked', async () => {
+    stub(['telemetry:read'])
     const user = userEvent.setup()
     show()
 
     const table = await screen.findByRole('table', { name: 'Tiers' })
-    await waitFor(() => expect(within(table).getByText('25%')).toBeInTheDocument())
     expect(within(table).getByText('1 failing', { exact: false })).toBeInTheDocument()
     // No incidents:read — the column says unknown, not zero.
     const row = within(table).getByText('orders').closest('tr')!

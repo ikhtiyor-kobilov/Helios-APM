@@ -42,9 +42,9 @@ func TestProvisionWritesThePlanAndMarksTheService(t *testing.T) {
 	if len(store.written) != 1 {
 		t.Fatalf("want one plan written, got %d", len(store.written))
 	}
-	if len(store.written[0].Rules) != 3 || len(store.written[0].SLOs) != 1 {
-		t.Errorf("the written plan is not the default one: %d slos, %d rules",
-			len(store.written[0].SLOs), len(store.written[0].Rules))
+	if len(store.written[0].Rules) != 3 {
+		t.Errorf("the written plan is not the default one: %d rules",
+			len(store.written[0].Rules))
 	}
 	if len(store.marked) != 1 || store.marked[0] != "checkout/production" {
 		t.Errorf("marked = %v, want [checkout/production]", store.marked)

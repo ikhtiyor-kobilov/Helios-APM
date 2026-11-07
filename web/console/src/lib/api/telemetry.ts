@@ -1,65 +1,7 @@
-import type { RuleOrigin } from './alerting'
-import { apiDelete, apiGet, apiPost } from './client'
+import { apiGet, apiPost } from './client'
 import type { StatementVerdict } from './incidents'
 import type { TransactionHealth } from './services'
 import type { Quantiles, RED, TimeRangeJSON } from './types'
-
-/* --- SLOs and error budgets ------------------------------------------------ */
-
-export type SLOKind = 'availability' | 'latency'
-
-/** What the promise is about. A service objective measures one service's own
- *  spans; a transaction objective measures one entry point end to end, across
- *  every service it crosses — which is the only one of the two that can be a
- *  promise about what a customer experienced. */
-export type SLOSubject = 'service' | 'transaction'
-
-/** The thresholds a latency objective may use. The counts behind them are
- *  pre-aggregated per minute, so a value off this ladder cannot be answered —
- *  which is why this is a dropdown and not a number field. */
-export const LATENCY_LADDER_MS = [
-  5, 10, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750, 1000, 1500, 2000, 3000, 5000, 10000,
-]
-
-export interface SLOBudget {
-  total: number
-  good: number
-  bad: number
-  sli: number
-  allowed: number
-  remaining: number
-  /** 1 is untouched, 0 spent, negative overspent. It is not clamped: how far
-   *  past the budget is matters. */
-  remaining_fraction: number
-  /** The average over the objective's own window — exactly 1 minus the
-   *  remaining fraction — as opposed to the last hour. */
-  window_burn_rate: number
-  current_burn_rate: number
-  exhausted_in?: string
-  exhausted_at?: string
-  summary: string
-}
-
-export interface SLO {
-  id: number
-  name: string
-  service: string
-  environment: string
-  /** On a transaction objective this is the transaction's name and is
-   *  required; on a service objective it narrows to one span name, and empty
-   *  means the whole service. */
-  operation?: string
-  subject?: SLOSubject
-  kind: SLOKind
-  latency_threshold_ms?: number
-  /** A fraction, not a percentage: 0.999. */
-  objective: number
-  window_days: number
-  enabled: boolean
-  /** See AlertRule.origin. */
-  origin?: RuleOrigin
-  budget?: SLOBudget
-}
 
 /** One place a transaction's time goes, measured exclusively: a span's own
  *  duration minus what its children took. Inclusive time would rank the entry
@@ -491,40 +433,6 @@ export function getWeeklyReport(
 
 export function sendWeeklyReport(): Promise<{ sent: boolean }> {
   return apiPost('/reports/weekly/send', {})
-}
-
-export interface BurndownPoint {
-  timestamp: string
-  total: number
-  good: number
-  bad: number
-  remaining_fraction: number
-}
-
-export interface Burndown {
-  slo: SLO
-  range: TimeRangeJSON
-  step_seconds: number
-  allowed: number
-  points: BurndownPoint[]
-}
-
-export function getSLOs(signal?: AbortSignal, app?: string): Promise<{ slos: SLO[] | null }> {
-  return apiGet<{ slos: SLO[] | null }>('/slos', { ...(app ? { params: { app } } : {}), ...(signal ? { signal } : {}) })
-}
-
-export type SLOInput = Omit<SLO, 'id' | 'budget'>
-
-export function createSLO(objective: SLOInput): Promise<SLO> {
-  return apiPost<SLO>('/slos', objective)
-}
-
-export function deleteSLO(id: number): Promise<void> {
-  return apiDelete<void>(`/slos/${id}`)
-}
-
-export function getBurndown(id: number, signal?: AbortSignal): Promise<Burndown> {
-  return apiGet<Burndown>(`/slos/${id}/burndown`, signal ? { signal } : {})
 }
 
 /*

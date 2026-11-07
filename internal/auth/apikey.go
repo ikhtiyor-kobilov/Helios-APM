@@ -53,11 +53,11 @@ var scopePermissions = map[Scope]map[Permission]struct{}{
 var (
 	readScopePerms = permissionSet(
 		PermTelemetryRead, PermRCARun,
-		PermChangesRead, PermServicesRead, PermSLORead,
+		PermChangesRead, PermServicesRead,
 		PermAlertsRead, PermIncidentsRead, PermChannelsRead,
 	)
 	writeScopePerms = extend(readScopePerms,
-		PermChangesWrite, PermServicesWrite, PermSLOWrite,
+		PermChangesWrite, PermServicesWrite,
 		PermAlertsWrite, PermAlertsAck, PermIncidentsWrite,
 		PermIngestWrite,
 	)
