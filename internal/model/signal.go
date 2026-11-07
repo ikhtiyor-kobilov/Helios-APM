@@ -377,8 +377,17 @@ type SignalCounts struct {
 	// ratio. A logical call is one (trace, service, operation): a client that
 	// attempts it four times contributes four to the first and one to the
 	// second, which is the only way to tell a retry storm from ordinary load.
+	//
+	// Only calls with a failed attempt count: a retry follows a failure, and the
+	// same query made twenty times in a healthy request is a loop, not a retry.
+	// Calls to a database or a cache are left out for the same reason.
 	ClientCalls         uint64 `json:"client_calls,omitempty"`
 	DistinctClientCalls uint64 `json:"distinct_client_calls,omitempty"`
+
+	// HTTPRequests and HTTP5xx are the server spans with a status, and those
+	// with a 5xx. Errors counts every failed span of any kind.
+	HTTPRequests uint64 `json:"http_requests,omitempty"`
+	HTTP5xx      uint64 `json:"http_5xx,omitempty"`
 }
 
 // RetryRatio is retries over first attempts. Zero means either no retries or
@@ -406,6 +415,7 @@ type ResourceSnapshot struct {
 	PoolUtilisation    float64 `json:"pool_utilisation,omitempty"`
 	WaitingConnections float64 `json:"waiting_connections,omitempty"`
 	QueueLagSeconds    float64 `json:"queue_lag_seconds,omitempty"`
+	QueueLagMessages   float64 `json:"queue_lag_messages,omitempty"`
 	// CacheHitRatio is the window's *lowest* hit ratio, not its highest: this
 	// is the one measurement here whose bad direction is down. Zero means
 	// nothing reported one.

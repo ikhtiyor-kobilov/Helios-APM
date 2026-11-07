@@ -36,6 +36,11 @@ const (
 	statementCallsFactor      = 3.0
 	statementMinCallsPerTrace = 10.0
 
+	// statementRepeatedPerTrace is the absolute line: this many calls of one
+	// statement in an average request is a loop, with or without a baseline.
+	// It is twice the amplified minimum because it has no change to back it up.
+	statementRepeatedPerTrace = 20.0
+
 	// A statement is failing when at least this share of its calls failed,
 	// at least this many times its baseline share.
 	statementMinErrorRate   = 0.05
@@ -95,6 +100,9 @@ func GradeStatements(shifts []model.StatementShift) []model.StatementFinding {
 			if f.CallsRatio >= statementCallsFactor && now >= statementMinCallsPerTrace {
 				f.Verdicts = append(f.Verdicts, model.StatementAmplified)
 			}
+		}
+		if !f.Has(model.StatementAmplified) && s.Traces > 0 && float64(s.Calls)/float64(s.Traces) >= statementRepeatedPerTrace {
+			f.Verdicts = append(f.Verdicts, model.StatementRepeated)
 		}
 		if s.Errors >= statementMinErrorsCount && f.ErrorRate >= statementMinErrorRate {
 			before := ratio(s.BaselineErrors, s.BaselineCalls)
@@ -207,6 +215,8 @@ func statementSummary(f model.StatementFinding) string {
 		case model.StatementAmplified:
 			parts = append(parts, fmt.Sprintf("%.1f → %.1f calls per request (%.0f×)",
 				float64(f.BaselineCalls)/float64(f.BaselineTraces), float64(f.Calls)/float64(f.Traces), f.CallsRatio))
+		case model.StatementRepeated:
+			parts = append(parts, fmt.Sprintf("%.1f calls per request", float64(f.Calls)/float64(f.Traces)))
 		case model.StatementFailing:
 			parts = append(parts, fmt.Sprintf("%.1f%% of calls failed", f.ErrorRate*100))
 		case model.StatementNew:
@@ -228,6 +238,9 @@ func statementPhrase(f model.StatementFinding) *model.Phrase {
 			parts = append(parts, model.Say("say.statement.amplified",
 				"from", math.Round(float64(f.BaselineCalls)/float64(f.BaselineTraces)*10)/10,
 				"to", math.Round(float64(f.Calls)/float64(f.Traces)*10)/10, "ratio_x", math.Round(f.CallsRatio)))
+		case model.StatementRepeated:
+			parts = append(parts, model.Say("say.statement.repeated",
+				"to", math.Round(float64(f.Calls)/float64(f.Traces)*10)/10))
 		case model.StatementFailing:
 			parts = append(parts, model.Say("say.statement.failing", "rate_ratio", f.ErrorRate))
 		case model.StatementNew:

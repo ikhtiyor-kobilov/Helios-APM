@@ -809,7 +809,7 @@ function ActionSection({ playbooks }: { playbooks: Playbook[] }) {
           <header className="playbook-head">
             <h4>{pb(book.id, book.title)}</h4>
             <span className="playbook-confidence num" title={t('inv.playbook.confidence.hint')}>
-              {t('inv.playbook.matched', { percent: (book.confidence * 100).toFixed(0) })}
+              {t('inv.playbook.matched', { met: book.matched.length, checked: book.checked ?? book.matched.length })}
             </span>
           </header>
           <p className="playbook-condition">{pb(book.id, book.condition)}</p>

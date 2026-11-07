@@ -161,3 +161,24 @@ func TestGradeStatementsLeavesASteadyStatementOut(t *testing.T) {
 		t.Fatalf("verdicts = %v, want none", verdictsOf(findings))
 	}
 }
+
+// fix.md 4: a loop that was always there, or in a service with no baseline, is
+// still a loop.
+func TestRepeatedStatementNeedsNoBaseline(t *testing.T) {
+	cases := map[string]model.StatementShift{
+		"no baseline": {Service: "orders", Dependency: "pg", Statement: "select name", Calls: 2410, Traces: 10},
+		"always":      {Service: "orders", Dependency: "pg", Statement: "select name", Calls: 2410, Traces: 10, BaselineCalls: 2400, BaselineTraces: 10},
+	}
+	for name, shift := range cases {
+		t.Run(name, func(t *testing.T) {
+			findings := GradeStatements([]model.StatementShift{shift})
+			if len(findings) != 1 || !findings[0].Has(model.StatementRepeated) {
+				t.Fatalf("not reported as repeated: %+v", findings)
+			}
+			// It is not a change, so it does not become an incident's cause.
+			if events := StatementEvents(findings, "prod"); len(events) != 0 {
+				t.Fatalf("a chronic loop became a timeline event: %+v", events)
+			}
+		})
+	}
+}

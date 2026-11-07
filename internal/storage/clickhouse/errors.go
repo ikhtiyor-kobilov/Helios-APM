@@ -6,6 +6,7 @@ import (
 	"path"
 	"strconv"
 
+	"github.com/helios-io/helios/internal/causal"
 	"github.com/helios-io/helios/internal/logs"
 	"github.com/helios-io/helios/internal/model"
 )
@@ -36,7 +37,19 @@ func (q *Queries) Errors(ctx context.Context, f model.ErrorFilter) ([]model.Erro
 		return nil, fmt.Errorf("query errors: %w", err)
 	}
 	defer rows.Close()
-	return scanErrorClasses(rows)
+	classes, err := scanErrorClasses(rows)
+	if err != nil {
+		return nil, err
+	}
+	classes = mergeSpansOfOneFailure(classes)
+
+	// The links are an improvement to a list that is already right. A window
+	// this cannot read still has the list.
+	spans, err := q.errorChain(ctx, f)
+	if err != nil {
+		return classes, nil
+	}
+	return linkCauses(classes, spans), nil
 }
 
 // errorRows is the part of a driver result set scanErrorClasses needs.
@@ -54,44 +67,79 @@ func scanErrorClasses(rows errorRows) ([]model.ErrorClass, error) {
 			class                          model.ErrorClass
 			trace                          []byte
 			codeFile, codeFunction, codeLn string
+			sample                         string
 		)
 		if err := rows.Scan(&class.Service, &class.Operation, &class.Type, &class.Message,
 			&class.Occurrences, &class.FirstSeen, &class.LastSeen, &trace,
-			&class.Stack, &codeFile, &codeFunction, &codeLn); err != nil {
+			&class.Stack, &codeFile, &codeFunction, &codeLn, &class.Kind, &sample); err != nil {
 			return nil, fmt.Errorf("scan error class: %w", err)
 		}
 		copy(class.SampleTrace[:], trace)
-		class.Location = errorLocation(class.Stack, codeFile, codeFunction, codeLn)
+		place := errorPlaceOf(class.Stack, codeFile, codeFunction, codeLn)
+		class.Location, class.File, class.Line, class.InLibrary = place.location, place.file, place.line, place.library
+		// The shape groups the row and hides what it replaced: which host, which
+		// port. One real message answers that, once the secrets are out of it.
+		if redacted := causal.RedactText(sample); redacted != class.Message {
+			class.SampleMessage = redacted
+		}
 		classes = append(classes, class)
 	}
 	return classes, rows.Err()
 }
 
-// errorLocation names the line somebody opens first. A parsed stack is
-// preferred to the span's code attributes: the attributes say where the span
-// was started, the stack says where the exception was thrown, and those are
-// different lines whenever the failure is a call or two deep.
-func errorLocation(stack, file, function, line string) string {
-	if frame, ok := logs.Culprit(logs.ParseFrames(stack)); ok {
-		file, function, line = frame.File, frame.Function, ""
-		if frame.Line > 0 {
-			line = strconv.Itoa(frame.Line)
-		}
+// errorPlace is where a failure was thrown.
+type errorPlace struct {
+	location string
+	file     string
+	line     int
+	function string
+	library  bool
+}
+
+// errorPlaceOf names the line somebody opens first. A frame of the application's
+// own code in a parsed stack is preferred to the span's code attributes: the
+// attributes say where the span was started, the stack says where the exception
+// was thrown, and those are different lines whenever the failure is a call or
+// two deep.
+//
+// A stack made only of a library's frames is the last resort, and it says so.
+// That is what a client span's stack is, since it starts inside the
+// instrumentation that caught the exception, and a file in site-packages is not
+// a line anybody can fix.
+func errorPlaceOf(stack, file, function, line string) errorPlace {
+	place := errorPlace{file: file, function: function}
+	if n, err := strconv.Atoi(line); err == nil {
+		place.line = n
 	}
+
+	frames := logs.ParseFrames(stack)
+	frame, found := logs.Culprit(frames)
+	switch {
+	case found && frame.App:
+		place.file, place.function, place.line = frame.File, frame.Function, frame.Line
+	case file != "" || function != "":
+		// The span's own attributes are the application's, a library's frame is not.
+	case found:
+		place.file, place.function, place.line = frame.File, frame.Function, frame.Line
+		place.library = true
+	}
+
 	where := ""
-	if file != "" {
-		where = path.Base(file)
-		if line != "" && line != "0" {
-			where += ":" + line
+	if place.file != "" {
+		where = path.Base(place.file)
+		if place.line > 0 {
+			where += ":" + strconv.Itoa(place.line)
 		}
 	}
 	switch {
-	case where != "" && function != "":
-		return where + " · " + function
+	case where != "" && place.function != "":
+		place.location = where + " · " + place.function
 	case where != "":
-		return where
+		place.location = where
+	default:
+		place.location = place.function
 	}
-	return function
+	return place
 }
 
 func buildErrorsQuery(db string, f model.ErrorFilter) (string, []any) {
@@ -137,10 +185,10 @@ LIMIT %d`, errorClassColumns(), db, p.where(), limit)
 // with no exception event raises rather than taking the other branch; an
 // out-of-range positive index is simply a default value.
 func errorClassColumns() string {
-	const first = "arrayFirstIndex(name -> name = 'exception', event_name)"
+	const first = exceptionEventIndex
 	at := fmt.Sprintf("greatest(%s, 1)", first)
-	exceptionType := fmt.Sprintf("if(%s > 0, event_attrs[%s]['exception.type'], '')", first, at)
-	message := fmt.Sprintf(`if(%s > 0, event_attrs[%s]['exception.message'], status_message)`, first, at)
+	exceptionType := errorTypeExpr()
+	message := errorMessageExpr()
 	// OTel SDKs put the stack on the exception event; a hand-rolled span may
 	// carry it as a span attribute instead.
 	stack := fmt.Sprintf(`if(%s > 0, event_attrs[%s]['exception.stacktrace'], span_attrs['exception.stacktrace'])`, first, at)
@@ -164,6 +212,26 @@ func errorClassColumns() string {
 	argMax(%s, timestamp) AS stack,
 	argMax(%s, timestamp) AS code_file,
 	argMax(%s, timestamp) AS code_function,
-	argMax(%s, timestamp) AS code_line`, fmt.Sprintf(transactionNameExpr, "toString(span_name)"), exceptionType, shapeExpr(message),
-		stack, attr("code.file.path", "code.filepath"), attr("code.function.name", "code.function"), attr("code.line.number", "code.lineno"))
+	argMax(%s, timestamp) AS code_line,
+	toString(any(span_kind)) AS kind,
+	argMax(trimBoth(%s), timestamp) AS sample_message`, fmt.Sprintf(transactionNameExpr, "toString(span_name)"), exceptionType, errorShapeExpr(message),
+		stack, attr("code.file.path", "code.filepath"), attr("code.function.name", "code.function"), attr("code.line.number", "code.lineno"), message)
+}
+
+// exceptionEventIndex is the position of a span's first exception event.
+const exceptionEventIndex = "arrayFirstIndex(name -> name = 'exception', event_name)"
+
+func errorTypeExpr() string {
+	return fmt.Sprintf("if(%[1]s > 0, event_attrs[greatest(%[1]s, 1)]['exception.type'], '')", exceptionEventIndex)
+}
+
+func errorMessageExpr() string {
+	return fmt.Sprintf("if(%[1]s > 0, event_attrs[greatest(%[1]s, 1)]['exception.message'], status_message)", exceptionEventIndex)
+}
+
+// errorShapeExpr is shapeExpr plus long hex ids, which a statement does not
+// have and an error message does: `ref=c365384de5a1` in every message would make
+// a row per request.
+func errorShapeExpr(column string) string {
+	return fmt.Sprintf(`replaceRegexpAll(%s, '\\b[0-9a-fA-F]{8,}\\b', '?')`, shapeExpr(column))
 }

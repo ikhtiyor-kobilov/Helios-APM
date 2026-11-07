@@ -37,7 +37,7 @@ import { Highlighted } from '../ui/CodeBlock'
 
 const GRADED = ['stalled', 'very_slow', 'slow'] as const
 
-const VERDICTS: StatementVerdict[] = ['amplified', 'slower', 'failing', 'new']
+const VERDICTS: StatementVerdict[] = ['amplified', 'repeated', 'slower', 'failing', 'new']
 
 /** Ten calls per request is where a repeated statement stops being a design
  *  and starts being a loop. */
@@ -56,7 +56,7 @@ export function Databases() {
   const statements = loaded.data?.statements ?? []
 
   const counts = useMemo(() => {
-    const out: Record<StatementVerdict, number> = { amplified: 0, slower: 0, failing: 0, new: 0 }
+    const out: Record<StatementVerdict, number> = { amplified: 0, repeated: 0, slower: 0, failing: 0, new: 0 }
     for (const statement of statements) for (const v of statement.verdicts ?? []) out[v] += 1
     return out
   }, [statements])

@@ -52,6 +52,13 @@ func timeoutStore(attributes map[string]string) *fakeStore {
 		counts:    model.SignalCounts{Traces: 8100, Requests: 12000, Errors: 900, Timeouts: 700},
 		coverage:  model.TraceCoverage{FailingTraces: 900, Shares: map[string]float64{"payment": 0.92, "order": 0.7}},
 		resources: map[string]model.ResourceSnapshot{},
+		// The measured p99 of the calls, which is what a timeout is compared with.
+		details: map[string]model.ServiceDetail{"order": {
+			ServiceSummary: model.ServiceSummary{Name: "order"},
+			Downstreams: []model.Dependency{{
+				Service: "payment", RED: model.RED{Latency: model.Quantiles{P99: 2_900_000_000}},
+			}},
+		}},
 	}
 }
 

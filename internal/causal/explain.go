@@ -37,6 +37,10 @@ type ExplainInput struct {
 	Candidate *model.RootCauseCandidate
 	// Chain is the causal chain's component labels, in order.
 	Chain []string
+	// Cause is the failure further down that this subject's errors report. When
+	// it is known it is the first thing said: everything else here describes a
+	// symptom.
+	Cause *model.ErrorCause
 	// TopIssue is the error that dominates, and Share is the fraction of
 	// failing traces that carry it.
 	TopIssue *model.Issue
@@ -67,6 +71,15 @@ func Explain(in ExplainInput) model.Explanation {
 		phrases = append(phrases, *phrase)
 	}
 
+	if in.Cause != nil {
+		what := in.Cause.Type
+		if in.Cause.Message != "" {
+			what = strings.TrimSpace(what + ": " + in.Cause.Message)
+		}
+		say(fmt.Sprintf("%.0f%% of these errors come from %s: %s.", in.Cause.Share*100, in.Cause.Service, what),
+			model.Say("say.reason.causedBy", "share_ratio", in.Cause.Share, "service", in.Cause.Service, "what", what))
+	}
+
 	// 1 and 2: what measurably changed, worst first. This is what the question
 	// is actually asking.
 	if in.DNA != nil {
@@ -82,7 +95,7 @@ func Explain(in ExplainInput) model.Explanation {
 			say(fmt.Sprintf("%s changed from %s to %s%s.",
 				m.Name, formatMeasure(m.Baseline, m.Unit), formatMeasure(m.Current, m.Unit), ratioSuffix(m)),
 				measurePhrase(m))
-			if len(reasons) == 2 {
+			if len(reasons) >= 2 {
 				break
 			}
 		}

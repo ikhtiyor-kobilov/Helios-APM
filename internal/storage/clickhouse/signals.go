@@ -559,10 +559,25 @@ func buildSignalCountsQuery(db string, f model.SignalFilter) (string, []any) {
 	countIf(status_code = 'error' AND %s)                  AS timeouts,
 	uniqExact(service_name)                                AS services,
 	uniqExact(%s)                                          AS endpoints,
-	countIf(span_kind IN ('client', 'producer'))           AS client_calls,
-	uniqExactIf((trace_id, service_name, %s),
-		span_kind IN ('client', 'producer'))               AS distinct_client_calls
-FROM %s.spans%s`, timeoutExpr, endpointExpr, endpointExpr, db, p.where())
+	countIf(span_kind = 'server' AND http_status_code > 0)    AS http_requests,
+	countIf(span_kind = 'server' AND http_status_code >= 500) AS http_5xx
+FROM %s.spans%s`, timeoutExpr, endpointExpr, db, p.where())
+	return sql, p.args
+}
+
+// buildRetryCountsQuery counts the attempts of the outbound calls that failed
+// at least once. See SignalCounts.ClientCalls for why only those.
+func buildRetryCountsQuery(db string, f model.SignalFilter) (string, []any) {
+	p := signalPredicates(f)
+	p.add("span_kind IN ('client', 'producer')")
+	p.add("db_system = ''")
+	sql := fmt.Sprintf(`SELECT sum(attempts), count()
+FROM (
+	SELECT count() AS attempts, countIf(status_code = 'error') AS failed
+	FROM %s.spans%s
+	GROUP BY trace_id, service_name, %s
+	HAVING failed > 0
+)`, db, p.where(), endpointExpr)
 	return sql, p.args
 }
 
@@ -580,8 +595,13 @@ func (q *Queries) SignalCounts(ctx context.Context, f model.SignalFilter) (model
 	if err := q.client.Conn.QueryRow(ctx, sql, args...).Scan(
 		&counts.Traces, &counts.Requests, &counts.Errors,
 		&counts.Timeouts, &counts.Services, &counts.Endpoints,
-		&counts.ClientCalls, &counts.DistinctClientCalls); err != nil {
+		&counts.HTTPRequests, &counts.HTTP5xx); err != nil {
 		return model.SignalCounts{}, fmt.Errorf("query signal counts: %w", err)
+	}
+	retrySQL, retryArgs := buildRetryCountsQuery(q.db(), f)
+	if err := q.client.Conn.QueryRow(ctx, retrySQL, retryArgs...).Scan(
+		&counts.ClientCalls, &counts.DistinctClientCalls); err != nil {
+		return model.SignalCounts{}, fmt.Errorf("query retry counts: %w", err)
 	}
 	return counts, nil
 }
@@ -908,7 +928,7 @@ func applyResourceMetric(snapshot *model.ResourceSnapshot, r resourceRow) {
 	// The hit ratio is checked first and taken from the trough: it is the one
 	// measurement here that is bad when it is low, and "cache.hit_ratio"
 	// contains none of the saturation needles below by accident only.
-	case strings.Contains(name, "hit"):
+	case hasMetricWord(name, "hit", "hits"):
 		if !fraction {
 			return
 		}
@@ -916,11 +936,15 @@ func applyResourceMetric(snapshot *model.ResourceSnapshot, r resourceRow) {
 		if snapshot.CacheHitRatio == 0 || ratio < snapshot.CacheHitRatio {
 			snapshot.CacheHitRatio = ratio
 		}
-	case strings.Contains(name, "lag"), strings.Contains(name, "queue"):
-		// Lag is a duration or a message count, not a fraction: it is carried
-		// as measured and graded by a rule that knows which.
-		snapshot.QueueLagSeconds = maxFloat(snapshot.QueueLagSeconds, peak)
-	case strings.Contains(name, "wait"):
+	case hasMetricWord(name, "lag", "queue"):
+		// Lag is a duration or a message count, not a fraction, and which one it
+		// is decides what the number means: 60 messages are not a minute.
+		if seconds, ok := lagSeconds(name, unit, peak); ok {
+			snapshot.QueueLagSeconds = maxFloat(snapshot.QueueLagSeconds, seconds)
+		} else {
+			snapshot.QueueLagMessages = maxFloat(snapshot.QueueLagMessages, peak)
+		}
+	case hasMetricWord(name, "wait", "waiting"):
 		snapshot.WaitingConnections = maxFloat(snapshot.WaitingConnections, peak)
 	case !fraction:
 		return
@@ -933,6 +957,40 @@ func applyResourceMetric(snapshot *model.ResourceSnapshot, r resourceRow) {
 	case strings.Contains(name, "disk"), strings.Contains(name, "filesystem"):
 		snapshot.Disk = maxFloat(snapshot.Disk, utilisationShare(name, unit, peak))
 	}
+}
+
+// hasMetricWord reports whether a metric name holds one of these as a whole
+// word. A substring is not enough: `feature_flag.count` holds "lag" and
+// `white_list` holds "hit", and neither has anything to do with either.
+func hasMetricWord(name string, words ...string) bool {
+	for _, part := range strings.FieldsFunc(name, func(r rune) bool {
+		return r == '.' || r == '_' || r == '-' || r == '/'
+	}) {
+		for _, word := range words {
+			if part == word {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// lagSeconds reads a lag as seconds when its unit or name says it is a duration.
+// Anything else is a count: that is what a broker's own lag metric reports.
+func lagSeconds(name, unit string, v float64) (float64, bool) {
+	switch strings.ToLower(unit) {
+	case "s", "sec", "second", "seconds":
+		return v, true
+	case "ms", "millisecond", "milliseconds":
+		return v / 1000, true
+	}
+	if hasMetricWord(name, "seconds") {
+		return v, true
+	}
+	if hasMetricWord(name, "ms", "milliseconds") {
+		return v / 1000, true
+	}
+	return 0, false
 }
 
 // utilisationShare normalises one utilisation onto 0..1. A metric whose unit or name

@@ -279,6 +279,8 @@ export interface Playbook {
   condition: string
   confidence: number
   matched: string[]
+  /** How many conditions could be judged. 1 of 1 is little evidence. */
+  checked?: number
   diagnostics: PlaybookStep[]
   remediation: PlaybookStep[]
   related_metrics?: string[] | null

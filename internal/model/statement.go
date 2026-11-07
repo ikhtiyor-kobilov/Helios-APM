@@ -72,6 +72,11 @@ const (
 	// which is how an N+1 arrives — each call as fast as ever, and far too
 	// many of them.
 	StatementAmplified StatementVerdict = "amplified"
+	// StatementRepeated: it is made so many times per request that the count is
+	// the cost, whether or not it always was. Against a baseline an N+1 that was
+	// always there has not changed, and without one nothing can be said to have
+	// changed, so a rule that only reads the change never sees either.
+	StatementRepeated StatementVerdict = "repeated"
 	// StatementFailing: its error rate rose.
 	StatementFailing StatementVerdict = "failing"
 	// StatementNew: it was not made at all in the baseline.

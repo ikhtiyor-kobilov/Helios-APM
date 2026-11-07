@@ -3,7 +3,9 @@ package investigate
 import (
 	"context"
 	"fmt"
+	"math"
 	"sort"
+	"time"
 
 	"github.com/helios-io/helios/internal/causal"
 	"github.com/helios-io/helios/internal/model"
@@ -262,10 +264,11 @@ func (e *Engine) Health(ctx context.Context, service, environment string, window
 
 	in := causal.HealthInput{
 		Service: service,
-		// Availability here is the share of buckets in which the service
-		// answered at all. It is a proxy and is documented as one: nothing in
-		// OTLP reports "requests that got no response", and a service that has
-		// gone silent is invisible to every other measure on this list.
+		// Availability here is the share of minutes in which the service
+		// answered at all, since it first appeared. It is a proxy and is
+		// documented as one: nothing in OTLP reports "requests that got no
+		// response", and a service that has gone silent is invisible to every
+		// other measure on this list.
 		SuccessRate:       answeredShare(current, window),
 		LatencyP95NS:      detail.Latency.P95,
 		BaselineP95NS:     uint64(meanOf(reference.Metric(model.MetricLatencyP99).Values())),
@@ -291,19 +294,29 @@ func (e *Engine) Health(ctx context.Context, service, environment string, window
 	return causal.Health(in), nil
 }
 
-// answeredShare is the fraction of the window's buckets that carried traffic.
+// answeredShare is the fraction of the minutes since the service first appeared
+// in the window that carried traffic.
+//
+// Counted from its first traffic rather than from the window's start: a service
+// started ten minutes into a thirty-minute window was not down for the twenty
+// before it existed, and scoring it as if it were marks every new deploy broken.
 func answeredShare(series model.REDSeries, window model.TimeRange) float64 {
-	expected := int(window.Duration() / step)
-	if expected <= 0 {
-		return 1
-	}
+	var first time.Time
 	var answered int
 	for _, point := range series.Points {
-		if point.Calls > 0 {
-			answered++
+		if point.Calls == 0 {
+			continue
+		}
+		answered++
+		if first.IsZero() || point.Timestamp.Before(first) {
+			first = point.Timestamp
 		}
 	}
-	if answered > expected {
+	if answered == 0 {
+		return 0
+	}
+	expected := int(math.Ceil(float64(window.To.Sub(first)) / float64(step)))
+	if answered >= expected {
 		return 1
 	}
 	return float64(answered) / float64(expected)
@@ -355,12 +368,61 @@ func (e *Engine) ExplainService(ctx context.Context, service, environment string
 		if coverage, err := e.signals.FailingTraceCoverage(ctx, model.SignalFilter{
 			Range: window, Environment: environment, Service: service, AllowedServices: allowed,
 		}); err == nil && coverage.FailingTraces > 0 {
-			in.Share = coverage.Shares[service]
+			// The issue's share of the failing traces, not the service's: this
+			// sentence is about the issue, and every failing trace of a service
+			// touches that service.
+			in.Share = math.Min(1, float64(top.TraceCount)/float64(coverage.FailingTraces))
 		}
 	}
 
+	in.Cause = e.causeOf(ctx, service, environment, window, allowed)
 	in.Hotspots = e.serviceHotspots(ctx, service, environment, window, allowed)
 	return causal.Explain(in), nil
+}
+
+// errorClasses is the part of the store that links a service's errors to the
+// failure they report. It is optional: without it an explanation says what it
+// can see in the service itself.
+type errorClasses interface {
+	Errors(ctx context.Context, f model.ErrorFilter) ([]model.ErrorClass, error)
+}
+
+// causeOf finds the failure further down that most of a service's errors
+// report. A row with its own cause is not a symptom, however busy it is.
+func (e *Engine) causeOf(ctx context.Context, service, environment string, window model.TimeRange, allowed []string) *model.ErrorCause {
+	store, ok := e.signals.(errorClasses)
+	if !ok {
+		return nil
+	}
+	classes, err := store.Errors(ctx, model.ErrorFilter{
+		Range: window, Service: service, Environment: environment, AllowedServices: allowed,
+	})
+	if err != nil {
+		e.logger.Warn("investigate: error classes unavailable", "service", service, "error", err)
+		return nil
+	}
+	var symptoms, own uint64
+	var cause *model.ErrorCause
+	for _, class := range classes {
+		if class.Service != service {
+			continue
+		}
+		if class.CausedBy == nil {
+			own += class.Occurrences
+			continue
+		}
+		if class.CausedBy.Service == service {
+			continue
+		}
+		symptoms += class.Occurrences
+		if cause == nil {
+			cause = class.CausedBy
+		}
+	}
+	if symptoms <= own {
+		return nil
+	}
+	return cause
 }
 
 // Playbooks matches the rules against one service's current state, which is
@@ -399,8 +461,20 @@ func (e *Engine) Playbooks(ctx context.Context, service, environment string, win
 	}); err == nil {
 		baselineErrorRate = meanOf(series.Metric(model.MetricErrorRate).Values())
 	}
+	if e.statements != nil {
+		shifts, err := e.statements.StatementShifts(ctx, model.StatementFilter{
+			Range: window, Baseline: reference, Environment: environment,
+			Services: []string{service}, SlowFactor: causal.StatementSlowFactor, AllowedServices: allowed,
+		})
+		if err != nil {
+			e.logger.Warn("investigate: statements unavailable", "service", service, "error", err)
+		} else {
+			result.Statements = causal.GradeStatements(shifts)
+		}
+	}
 	signals := e.playbookSignals(result, resources, counts, baselineErrorRate)
 	e.applyTimeoutBudget(&signals, result)
+	e.applyDependencyLatency(ctx, &signals, environment, window, reference, allowed)
 	return playbook.Match(signals), nil
 }
 

@@ -171,3 +171,17 @@ func BenchmarkPattern(b *testing.B) {
 		Pattern(lines[i%len(lines)])
 	}
 }
+
+// fix.md 10: a truncated id is not part of the message, and leaving its letters
+// in makes every occurrence a pattern of its own.
+func TestShortHexIdsCollapse(t *testing.T) {
+	a := Pattern("payment call failed ref=c365384de5a1: timed out")
+	b := Pattern("payment call failed ref=1f0a77b2c9e4: timed out")
+	if a != b || a != "payment call failed ref=<hex>: timed out" {
+		t.Fatalf("got %q and %q", a, b)
+	}
+	// Short tokens and real words stay: they are the message.
+	if got := Pattern("utf8 h2 deadbeef upstream"); got != "utf8 h2 deadbeef upstream" {
+		t.Fatalf("got %q", got)
+	}
+}

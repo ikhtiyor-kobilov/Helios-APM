@@ -28,3 +28,30 @@ Holat: `ochiq` · `tuzatildi (<commit>)`
   ko'rish uchun scroll qilishi kerak.
 - **AppDynamics kabi:** har bir narsa alohida section'da, bitta oynada
   ko'rsatiladi, user ortiqcha scroll qilmaydi. HELIOS ham shunday bo'lsin.
+
+---
+
+# HELIOS'ning o'z xatolari (2026-11-07)
+
+`practice/13-bugshop` lokal stack'da (`2b66f27`) ko'rilgan. Tuzatilganlari ro'yxatdan
+olib tashlanadi: tarix `git log`da.
+
+## 9. Xatolar ro'yxatida alomat sababdan yuqorida — ochiq
+
+- **Helios ko'rsatdi:** birinchi qator xabarsiz `gateway GET` (679). `WRONGTYPE`
+  (335) undan keyin keladi.
+- **Oqibat:** bitta nosozlik `gateway`, `orders` endpoint va `HGETALL` bo'lib alohida
+  sanaladi, eng foydasiz qator birinchi turadi.
+- **Kerak:** bitta trace zanjiridagi xatolarni bog'lash, eng chuqur xabarli xatoni
+  birinchi ko'rsatish.
+- **Joyi:** `web/console/src/routes/Errors.tsx:65`, `GET /api/v1/errors`.
+
+## 11. Route'siz transaction haqida ogohlantirish yo'q — ochiq
+
+- **Helios ko'rsatdi:** `gateway` transaction'lari faqat `GET` va `POST`, hotspot
+  "request GET on gateway" deydi. Endpoint'lar aralashib ketgan, `/api/search`ni
+  ajratib bo'lmaydi.
+- **Sabab:** Node instrumentation route bermaydi. Bu ilovadagi kamchilik, lekin
+  Helios uni jim qabul qiladi.
+- **Kerak:** route yo'qligini ko'rsatish va qanday tuzatishni aytish.
+

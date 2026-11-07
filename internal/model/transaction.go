@@ -437,6 +437,22 @@ type ErrorClass struct {
 	// from the span's code attributes when it carried no stack. Empty when
 	// the telemetry said neither.
 	Location string `json:"location,omitempty"`
+	// File, Line and Function are Location's parts, so the console can open that
+	// line. InLibrary says the only frame known is a library's: not a place
+	// anybody can fix, and worth saying so rather than sending them there.
+	File      string `json:"file,omitempty"`
+	Line      int    `json:"line,omitempty"`
+	InLibrary bool   `json:"in_library,omitempty"`
+	// Kind is the span kind the row was read from.
+	Kind string `json:"kind,omitempty"`
+	// SampleMessage is the most recent real message with its secrets removed,
+	// when the shape in Message hid part of it: which host, which port.
+	SampleMessage string `json:"sample_message,omitempty"`
+	// AlsoOn names the client spans that recorded this same failure.
+	AlsoOn []string `json:"also_on,omitempty"`
+	// CausedBy is set when most of this row's traces fail further down, with a
+	// failure that says what went wrong. The row is its symptom.
+	CausedBy *ErrorCause `json:"caused_by,omitempty"`
 	// Stack is the most recent occurrence's stack trace, as it was recorded.
 	Stack string `json:"stack,omitempty"`
 }
@@ -539,4 +555,30 @@ type InstanceFilter struct {
 	Service     string
 	Environment string
 	Limit       int
+}
+
+// ErrorCause is the failure further down that a row of errors reports.
+type ErrorCause struct {
+	Service   string `json:"service"`
+	Operation string `json:"operation,omitempty"`
+	Type      string `json:"type,omitempty"`
+	Message   string `json:"message,omitempty"`
+	Location  string `json:"location,omitempty"`
+	// Share is the fraction of the symptom's traces that end in this failure.
+	Share float64 `json:"share"`
+}
+
+// CacheWriterFilter selects one service's writes to a cache.
+type CacheWriterFilter struct {
+	Range       TimeRange
+	Service     string
+	Environment string
+}
+
+// CacheWriter is one place a service writes to a cache, by the command it uses.
+type CacheWriter struct {
+	Command   string    `json:"command"`
+	Operation string    `json:"operation"`
+	Calls     uint64    `json:"calls"`
+	LastSeen  time.Time `json:"last_seen"`
 }
