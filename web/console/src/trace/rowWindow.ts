@@ -59,10 +59,12 @@ export function useRowWindow(list: RefObject<HTMLElement | null>, count: number,
       if (frame === 0) frame = requestAnimationFrame(measure)
     }
     measure()
-    window.addEventListener('scroll', schedule, { passive: true })
+    // Captured: the page scrolls inside the shell's content column, not the
+    // document, and an element's scroll event does not bubble to the window.
+    window.addEventListener('scroll', schedule, { passive: true, capture: true })
     window.addEventListener('resize', schedule)
     return () => {
-      window.removeEventListener('scroll', schedule)
+      window.removeEventListener('scroll', schedule, { capture: true })
       window.removeEventListener('resize', schedule)
       if (frame !== 0) cancelAnimationFrame(frame)
     }
@@ -78,6 +80,16 @@ export function useScrollToRow(list: RefObject<HTMLElement | null>, index: numbe
     const top = list.current.getBoundingClientRect().top + index * ROW_HEIGHT
     // Already on screen: leave the page where the reader put it.
     if (top >= 0 && top + ROW_HEIGHT <= window.innerHeight) return
-    window.scrollTo?.({ top: window.scrollY + top - window.innerHeight / 3 })
+    scrollerOf(list.current).scrollBy?.({ top: top - window.innerHeight / 3 })
   }, [list, index, enabled])
+}
+
+/** The nearest ancestor that scrolls vertically, or the window when none
+ *  does: in the console that is the shell's content column. */
+function scrollerOf(element: HTMLElement): HTMLElement | Window {
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    const overflow = getComputedStyle(node).overflowY
+    if ((overflow === 'auto' || overflow === 'scroll') && node.scrollHeight > node.clientHeight) return node
+  }
+  return window
 }

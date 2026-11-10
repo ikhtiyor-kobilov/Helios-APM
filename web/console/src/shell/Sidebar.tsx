@@ -544,11 +544,32 @@ export function Sidebar({ open = false, onClose = () => {} }: { open?: boolean; 
       className={`sidebar${collapsed ? ' is-collapsed' : ''}${open ? ' is-open' : ''}`}
       aria-label={t('shell.primaryNav')}
     >
-      <Link className="brand" to={{ pathname: '/', search }} aria-label={t('shell.home')}>
-        <BrandMark />
-        <span className="brand-name">HELIOS</span>
-      </Link>
+      {/* The fold beside the name rather than under the last link: at the
+          bottom of a long rail it was below the fold of the screen itself,
+          and on a short one it moved with every change in the list. */}
+      <div className="rail-head">
+        <Link className="brand" to={{ pathname: '/', search }} aria-label={t('shell.home')}>
+          <BrandMark />
+          <span className="brand-name">HELIOS</span>
+        </Link>
+        <button
+          type="button"
+          className="rail-toggle"
+          onClick={toggle}
+          aria-pressed={collapsed}
+          aria-label={collapsed ? t('shell.rail.expand') : t('shell.rail.collapse')}
+          title={`${collapsed ? t('shell.rail.expand') : t('shell.rail.collapse')} ( [ )`}
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="1.5" y="2.5" width="13" height="11" rx="2.5" />
+            <path d="M6 2.8v10.4" />
+            <path d={collapsed ? 'M9 6.2l1.8 1.8L9 9.8' : 'M11 6.2L9.2 8l1.8 1.8'} />
+          </svg>
+        </button>
+      </div>
 
+      {/* The one part of the rail that scrolls: the name and the fold stay put
+          over a list longer than the screen. */}
       <div className="nav-groups">
         {groups.map((group, index) => (
           <section className="nav-group" key={group.labelKey ?? group.label ?? `group-${index}`}>
@@ -589,24 +610,6 @@ export function Sidebar({ open = false, onClose = () => {} }: { open?: boolean; 
             </ul>
           </section>
         ))}
-      </div>
-
-      <div className="nav-footer">
-        <button
-          type="button"
-          className="rail-toggle"
-          onClick={toggle}
-          aria-pressed={collapsed}
-          aria-label={collapsed ? t('shell.rail.expand') : t('shell.rail.collapse')}
-          title={`${collapsed ? t('shell.rail.expand') : t('shell.rail.collapse')} ( [ )`}
-        >
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <rect x="1.5" y="2.5" width="13" height="11" rx="2.5" />
-            <path d="M6 2.8v10.4" />
-            <path d={collapsed ? 'M9 6.2l1.8 1.8L9 9.8' : 'M11 6.2L9.2 8l1.8 1.8'} />
-          </svg>
-          <span className="nav-label">{collapsed ? t('shell.rail.expand') : t('shell.rail.collapse')}</span>
-        </button>
       </div>
     </nav>
   )

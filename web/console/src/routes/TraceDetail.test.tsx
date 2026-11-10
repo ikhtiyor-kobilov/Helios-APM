@@ -226,7 +226,10 @@ describe('a large or incomplete trace', () => {
     }))
     stubApi({ body: { ...trace, spans: [spans[0], ...many], span_count: 401 } })
     const scrolled: number[] = []
-    window.scrollTo = ((options: ScrollToOptions) => scrolled.push(options.top ?? 0)) as typeof window.scrollTo
+    // By, not to: the page scrolls in the shell's content column, so the move
+    // is relative to wherever that column is. jsdom lays nothing out, so no
+    // ancestor scrolls and the window is the one asked.
+    window.scrollBy = ((options: ScrollToOptions) => scrolled.push(options.top ?? 0)) as typeof window.scrollBy
     render(
       <MemoryRouter initialEntries={[`/traces/${TRACE_ID}?span=${many[390]!.span_id}`]}>
         <App />
