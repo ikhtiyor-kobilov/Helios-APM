@@ -8,6 +8,14 @@
  * without scrolling back up to find them.
  */
 
+/* The wrapper the open windows make inert. It is a link in the chain of
+   `height: 100%` from html to .shell: without one the grid grew to its
+   content, the document scrolled instead of .shell-main, and the rail and the
+   header went off the top of the screen with the page. */
+.shell-under-windows {
+  height: 100%;
+}
+
 .shell {
   position: relative;
   display: grid;
@@ -500,13 +508,27 @@
   backdrop-filter: blur(22px) saturate(1.4);
   -webkit-backdrop-filter: blur(22px) saturate(1.4);
   box-shadow: var(--shadow-panel);
-  overflow-x: hidden;
-  overflow-y: auto;
-  scrollbar-width: none;
+  /* The rail itself does not scroll; its list does (.nav-groups). */
+  min-height: 0;
+  overflow: hidden;
 }
 
-.sidebar::-webkit-scrollbar {
-  display: none;
+/* The name and the fold, on one row; folded, one over the other. */
+.rail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-1);
+  flex: none;
+  padding-bottom: var(--sp-2);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.rail-head .brand {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 6px 10px;
+  border-bottom: none;
 }
 
 .brand {
@@ -540,6 +562,30 @@
   flex-direction: column;
   gap: var(--sp-4);
   flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Out to the rail's edges, so the clip does not cut off the active link's
+     mark, which hangs 8px to the left of the link. */
+  margin-inline: calc(var(--sp-2) * -1);
+  padding: 0 var(--sp-2) var(--sp-1);
+  /* Thin but there: a hidden scrollbar hid that the list went on. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+.nav-groups::-webkit-scrollbar {
+  width: 6px;
+}
+
+.nav-groups::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: var(--line);
+}
+
+.nav-groups:hover::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
 }
 
 .nav-group {
@@ -680,37 +726,24 @@
   transition: opacity var(--dur) var(--ease);
 }
 
-.nav-footer {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-3);
-  padding: var(--sp-3) 4px 0;
-  border-top: 1px solid var(--line-soft);
-}
-
-.nav-note {
-  margin: 0;
-  padding: 0 8px;
-  font-size: var(--text-xs);
-  line-height: 1.55;
-  color: var(--fg-faint);
-}
-
 .rail-toggle {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 34px;
-  padding: 0 12px;
-  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
   color: var(--fg-faint);
-  font-size: var(--text-sm);
-  white-space: nowrap;
+  cursor: pointer;
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 
-.rail-toggle:hover {
-  background: color-mix(in srgb, var(--wash) 5%, transparent);
+.rail-toggle:hover,
+.rail-toggle:focus-visible {
+  background: color-mix(in srgb, var(--wash) 7%, transparent);
   color: var(--fg);
 }
 
@@ -728,8 +761,7 @@
 /* Folded: icons only. The labels are kept in the document — they are the
    links' accessible names — and only taken off the screen. */
 .sidebar.is-collapsed .nav-label,
-.sidebar.is-collapsed .brand-name,
-.sidebar.is-collapsed .nav-note {
+.sidebar.is-collapsed .brand-name {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -748,11 +780,31 @@
   background: var(--line);
 }
 
+.sidebar.is-collapsed .rail-head {
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
 .sidebar.is-collapsed .brand,
-.sidebar.is-collapsed .nav-item,
-.sidebar.is-collapsed .rail-toggle {
+.sidebar.is-collapsed .nav-item {
   justify-content: center;
   padding-inline: 0;
+}
+
+.sidebar.is-collapsed .rail-head .brand {
+  flex: none;
+  width: 100%;
+}
+
+/* Sixty pixels wide, a scrollbar took a fifth of it and pushed the icons off
+   the axis the name and the fold sit on; the list still scrolls by wheel and
+   by keyboard. */
+.sidebar.is-collapsed .nav-groups {
+  scrollbar-width: none;
+}
+
+.sidebar.is-collapsed .nav-groups::-webkit-scrollbar {
+  display: none;
 }
 
 /* --- main ----------------------------------------------------------------- */
@@ -865,8 +917,7 @@
   }
 
   .sidebar.is-collapsed .nav-label,
-  .sidebar.is-collapsed .brand-name,
-  .sidebar.is-collapsed .nav-note {
+  .sidebar.is-collapsed .brand-name {
     position: static;
     width: auto;
     height: auto;
@@ -883,6 +934,10 @@
     background: none;
   }
 
+  .sidebar.is-collapsed .rail-head {
+    flex-direction: row;
+  }
+
   .sidebar.is-collapsed .brand {
     justify-content: flex-start;
     padding-inline: 10px;
@@ -894,7 +949,7 @@
   }
 
   /* Folding is the desktop rail's business. */
-  .nav-footer {
+  .rail-toggle {
     display: none;
   }
 
