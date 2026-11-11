@@ -250,6 +250,7 @@ export function ServiceDetail() {
 const operationColumns = (t: (key: string) => string): Column<OperationSummary>[] => [
   {
     key: 'name',
+    grow: true,
     header: t('column.operation'),
     compare: (a, b) => a.name.localeCompare(b.name),
     render: (row) => (
@@ -290,6 +291,7 @@ const operationColumns = (t: (key: string) => string): Column<OperationSummary>[
   },
   {
     key: 'p99',
+    drop: 1,
     header: 'p99',
     numeric: true,
     align: 'right',
@@ -313,6 +315,7 @@ function DependencyTable({
   const columns: Column<Dependency>[] = [
     {
       key: 'service',
+      grow: true,
       header: t('common.service'),
       compare: (a, b) => a.service.localeCompare(b.service),
       render: (row) => (

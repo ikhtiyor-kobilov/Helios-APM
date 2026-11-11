@@ -88,6 +88,22 @@ describe('the infrastructure page', () => {
     expect(within(screen.getByRole('table', { name: 'Containers' })).getAllByText('onatili').length).toBeGreaterThan(0)
   })
 
+  it('names an image by its tag and keeps the digest out of the row', async () => {
+    const pinned = 'registry.example/runbook/ui:f83053b1@sha256:c54e3bcbf26c7cac229ef2200ac3c4626b7ca145c5cf7ad69963b24ce5319f8d'
+    stub({
+      hosts: [],
+      containers: [{ service: 'runbook-web', name: 'runbook_ui.1', image: pinned, host: 'swarm-1', saturated: false, last_seen: '2026-10-11T10:59:00Z' }],
+    })
+    show()
+
+    await userEvent.click(await screen.findByRole('tab', { name: /Containers/ }))
+    const sub = within(screen.getByRole('table', { name: 'Containers' })).getByText(/runbook_ui\.1/)
+    // A 64-character digest was most of the table's width.
+    expect(sub).toHaveTextContent('runbook_ui.1 · registry.example/runbook/ui:f83053b1')
+    expect(sub.textContent).not.toContain('sha256')
+    expect(sub).toHaveAttribute('title', expect.stringContaining('@sha256:c54e3bcb'))
+  })
+
   it('says what to run when nothing reports', async () => {
     stub({ range: { from: '', to: '' }, step_seconds: 60, hosts: [], containers: [] })
     show()

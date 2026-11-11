@@ -37,6 +37,7 @@ export function TransactionTable({
   const columns: Column<BusinessTransaction>[] = [
     {
       key: 'name',
+      grow: true,
       header: t('txs.column.name'),
       compare: (a, b) => TX_LEVEL_RANK[levelOf(a)] - TX_LEVEL_RANK[levelOf(b)] || b.name.localeCompare(a.name),
       render: (tx) => (
@@ -105,6 +106,7 @@ export function TransactionTable({
     },
     {
       key: 'baseline',
+      drop: 2,
       header: t('txs.column.baseline'),
       numeric: true,
       align: 'right',
@@ -126,6 +128,7 @@ export function TransactionTable({
     },
     {
       key: 'tiers',
+      drop: 1,
       header: t('txs.column.tiers'),
       numeric: true,
       align: 'right',

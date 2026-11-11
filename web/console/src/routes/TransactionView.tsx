@@ -447,6 +447,7 @@ function HotspotTable({ rows, search }: { rows: TransactionHotspot[]; search: st
   const columns: Column<TransactionHotspot>[] = [
     {
       key: 'operation',
+      grow: true,
       header: t('column.operation'),
       compare: (a, b) => a.operation.localeCompare(b.operation),
       render: (row) => (
@@ -584,6 +585,7 @@ function ErrorTable({ rows }: { rows: ErrorClass[] }) {
   const columns: Column<ErrorClass>[] = [
     {
       key: 'what',
+      grow: true,
       header: t('txv.errorClasses.what'),
       compare: (a, b) => (a.type ?? '').localeCompare(b.type ?? ''),
       render: (row) => (
@@ -600,6 +602,7 @@ function ErrorTable({ rows }: { rows: ErrorClass[] }) {
     },
     {
       key: 'where',
+      drop: 1,
       header: t('txv.errorClasses.where'),
       compare: (a, b) => a.service.localeCompare(b.service),
       render: (row) => (

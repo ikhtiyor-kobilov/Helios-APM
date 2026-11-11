@@ -42,7 +42,7 @@
 .section-tab-count {
   padding: 0 6px;
   border-radius: 999px;
-  font-size: 10.5px;
+  font-size: 11px;
   background: color-mix(in srgb, currentColor 16%, transparent);
 }
 

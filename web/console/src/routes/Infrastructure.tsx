@@ -36,6 +36,20 @@ function meterHealth(value: number | undefined): Health {
   return 'ok'
 }
 
+/*
+ * An image as a reader names it: repository and tag, without the digest.
+ *
+ * A Swarm service pins its image by digest, so the runtime reports
+ * `registry/app:1.4@sha256:` and sixty-four hex characters; that one string
+ * was most of the width of the containers table. The digest stays in the
+ * cell's title for whoever needs to tell two builds of one tag apart.
+ */
+function imageLabel(image: string | undefined): string | undefined {
+  if (!image) return image
+  const at = image.indexOf('@sha256:')
+  return at > 0 ? image.slice(0, at) : image
+}
+
 function Meter({ value, label }: { value: number | undefined; label: string }) {
   if (value === undefined || value <= 0) return <span className="cell-sub">—</span>
   const health = meterHealth(value)
@@ -211,6 +225,7 @@ function HostTable({ rows, search }: { rows: Host[]; search: string }) {
     {
       key: 'services',
       header: t('infra.column.services'),
+      grow: true,
       render: (host) =>
         (host.services ?? []).length === 0 ? (
           <span className="cell-sub">—</span>
@@ -243,6 +258,7 @@ function ContainerTable({ rows, search }: { rows: Container[]; search: string })
     {
       key: 'service',
       header: t('infra.column.container'),
+      grow: true,
       compare: (a, b) => Number(a.saturated) - Number(b.saturated) || a.service.localeCompare(b.service),
       render: (container) => (
         <span className="tx-row-name">
@@ -251,8 +267,8 @@ function ContainerTable({ rows, search }: { rows: Container[]; search: string })
             <Link className="cell-link" to={{ pathname: `/services/${encodeURIComponent(container.service)}`, search }}>
               {container.service}
             </Link>
-            <span className="cell-sub" title={container.image}>
-              {[container.name, container.image].filter(Boolean).join(' · ') || '—'}
+            <span className="cell-sub" title={[container.name, container.image].filter(Boolean).join(' · ')}>
+              {[container.name, imageLabel(container.image)].filter(Boolean).join(' · ') || '—'}
             </span>
           </span>
         </span>

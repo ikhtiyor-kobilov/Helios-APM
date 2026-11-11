@@ -21,8 +21,9 @@
 
 .center-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--sp-2);
+  gap: 2px var(--sp-2);
   padding: var(--sp-1) 0;
   border-bottom: 1px solid var(--line-soft);
   font-size: var(--text-sm);
@@ -44,15 +45,25 @@
   color: var(--solar-300);
 }
 
-/* The detail is the sentence the API wrote. It is the part that truncates,
-   because the name and the grade beside it must stay readable at any width. */
+/* The detail is the sentence the API wrote. In a third of a 1536px screen it
+   was cut after a dozen characters — "runbook-api latency_…" — which is all of
+   the name and none of the news. It takes the rest of the row when there is
+   room for a phrase (12rem) and drops to its own line under the name when
+   there is not, two lines at most. */
 .center-detail {
-  flex: 1 1 auto;
+  flex: 1 1 12rem;
   min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
   color: var(--fg-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+
+/* The time closes the row wherever the detail ended. */
+.center-time {
+  margin-left: auto;
 }
 
 .center-kind,

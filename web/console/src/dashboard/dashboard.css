@@ -138,10 +138,13 @@
   gap: var(--sp-2);
 }
 
-.dashboard-create__label {
-  display: block;
-  color: var(--fg-muted);
-  font-size: var(--text-sm);
+.dashboard-create {
+  align-items: center;
+}
+
+.dashboard-create input {
+  width: 16rem;
+  max-width: 100%;
 }
 
 .dashboard-form {

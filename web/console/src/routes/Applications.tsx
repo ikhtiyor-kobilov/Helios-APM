@@ -360,6 +360,7 @@ function AppTable({
   const columns: Column<Application>[] = [
     {
       key: 'name',
+      grow: true,
       header: t('apps.column.name'),
       compare: (a, b) => a.name.localeCompare(b.name),
       render: (app) => (
@@ -371,6 +372,7 @@ function AppTable({
     },
     {
       key: 'trend',
+      drop: 1,
       header: t('overview.column.trend'),
       render: (app) => {
         const calls = traffic.get(app.name)
@@ -414,6 +416,7 @@ function AppTable({
     },
     {
       key: 'deploy',
+      drop: 2,
       header: t('apps.column.deploy'),
       numeric: true,
       align: 'right',
@@ -430,6 +433,7 @@ function AppTable({
     },
     {
       key: 'seen',
+      drop: 3,
       header: t('apps.column.seen'),
       numeric: true,
       align: 'right',

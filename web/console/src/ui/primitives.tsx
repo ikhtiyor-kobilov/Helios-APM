@@ -140,7 +140,11 @@ export function Stat({
         {delta && <div className="stat-delta">{delta}</div>}
       </div>
       <div className={tone ? 'stat-value num stat-toned' : 'stat-value num'}>{value}</div>
-      {hint && <div className="stat-hint">{hint}</div>}
+      {hint && (
+        <div className="stat-hint" title={typeof hint === 'string' ? hint : undefined}>
+          {hint}
+        </div>
+      )}
       {trend && trend.length > 1 && (
         <div className="stat-trend">
           <Sparkline values={trend} label={label} color={color} width={240} height={30} />

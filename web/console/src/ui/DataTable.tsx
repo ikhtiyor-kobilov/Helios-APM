@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import type { MouseEvent, ReactNode } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { MouseEvent, ReactNode, RefObject } from 'react'
 import { Link } from 'react-router'
 
 import { useI18n } from '../i18n/I18nProvider'
@@ -42,7 +42,30 @@ export interface Column<T> {
   magnitude?: (row: T) => number
   /** The bar's colour for this row, when its size is also a verdict. */
   magnitudeColor?: (row: T) => string | undefined
+  /*
+   * The column that takes the room the others leave, and gives it back.
+   *
+   * Every cell is one line (see DataTable.css), so one long value — an image
+   * name with its digest, a SQL statement — set the width of its column and
+   * pushed the numbers past the right edge of the panel. A growing column is
+   * as wide as the table has room for and cuts its text with an ellipsis
+   * instead; the whole value stays in the cell's title or the page it links to.
+   */
+  grow?: boolean
+  /*
+   * Given up when the table does not fit, highest first.
+   *
+   * On a narrower window a table of eleven columns either scrolls sideways —
+   * and the last columns are read without the name they belong to — or keeps
+   * the ones that matter. A column with `drop` is hidden while the table would
+   * not fit without it and comes back when the window is wide enough again;
+   * a column without one is never hidden. The table says which it hid.
+   */
+  drop?: number
 }
+
+/** The least a growing column keeps before a droppable column gives way. */
+const GROW_MIN = 240
 
 export type SortDirection = 'asc' | 'desc'
 
@@ -105,6 +128,11 @@ export function DataTable<T>({
   }, [rows, sort, columns])
   const visible = sorted.length > shown ? sorted.slice(0, shown) : sorted
 
+  const box = useRef<HTMLDivElement>(null)
+  const [hidden, setHidden] = useState<readonly string[]>([])
+  const shownColumns = hidden.length ? columns.filter((column) => !hidden.includes(column.key)) : columns
+  useFitColumns(box, columns, hidden, setHidden, visible)
+
   const largest = useMemo(() => {
     const out: Record<string, number> = {}
     for (const column of columns) {
@@ -132,22 +160,24 @@ export function DataTable<T>({
   }
 
   return (
-    <div className="table-scroll">
+    <div className="table-scroll" ref={box}>
       <table className="data-table">
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead>
           <tr>
-            {columns.map((column) => {
+            {shownColumns.map((column) => {
               const active = sort?.key === column.key
               return (
                 <th
                   key={column.key}
                   scope="col"
+                  data-key={column.key}
                   style={column.width ? { width: column.width } : undefined}
                   className={[
                     column.align === 'right' ? 'align-right' : '',
                     column.numeric ? 'num' : '',
                     column.compare ? 'sortable' : '',
+                    column.grow ? 'col-grow' : '',
                   ]
                     .filter(Boolean)
                     .join(' ')}
@@ -171,7 +201,7 @@ export function DataTable<T>({
         <tbody>
           {sorted.length === 0 ? (
             <tr>
-              <td className="table-empty" colSpan={columns.length}>
+              <td className="table-empty" colSpan={shownColumns.length}>
                 {empty ?? t('state.empty.default')}
               </td>
             </tr>
@@ -219,13 +249,14 @@ export function DataTable<T>({
                       : undefined
                   }
                 >
-                  {columns.map((column, index) => (
+                  {shownColumns.map((column, index) => (
                     <td
                       key={column.key}
                       title={column.title}
                       className={[
                         column.align === 'right' ? 'align-right' : '',
                         column.numeric ? 'num' : '',
+                        column.grow ? 'col-grow' : '',
                       ]
                         .filter(Boolean)
                         .join(' ')}
@@ -258,6 +289,16 @@ export function DataTable<T>({
           )}
         </tbody>
       </table>
+      {hidden.length > 0 && (
+        <p className="table-hidden cell-sub">
+          {t('table.hidden', {
+            columns: columns
+              .filter((column) => hidden.includes(column.key))
+              .map((column) => (typeof column.header === 'string' ? column.header : column.key))
+              .join(', '),
+          })}
+        </p>
+      )}
       {sorted.length > visible.length && (
         <div className="table-more">
           <span className="cell-sub">{t('table.showing', { shown: visible.length, total: sorted.length })}</span>
@@ -271,6 +312,85 @@ export function DataTable<T>({
       )}
     </div>
   )
+}
+
+/*
+ * Hides droppable columns until the table fits its box, and brings them back
+ * when the box grows.
+ *
+ * Each pass measures the columns on screen at their natural width (the table
+ * laid out once at max-content, then put back), remembers those widths, and
+ * compares their sum with the box. A hidden column cannot be measured, so the
+ * width it had when it was last on screen decides whether it fits again; if it
+ * comes back wider than remembered, the next pass, now with the true width,
+ * hides it again and stops there.
+ *
+ * Runs after every render and on every resize of the box. Without layout (a
+ * test, a server) every width reads zero and nothing is hidden.
+ */
+function useFitColumns<T>(
+  box: RefObject<HTMLDivElement | null>,
+  columns: Column<T>[],
+  hidden: readonly string[],
+  setHidden: (keys: readonly string[]) => void,
+  rows: T[],
+) {
+  const widths = useRef(new Map<string, number>())
+  const state = useRef({ columns, hidden })
+  state.current = { columns, hidden }
+  const droppable = columns.some((column) => column.drop)
+
+  useLayoutEffect(() => {
+    const element = box.current
+    if (!droppable || !element) return
+    const fit = () => {
+      const { columns, hidden } = state.current
+      const table = element.querySelector('table')
+      const available = element.clientWidth
+      if (!table || available <= 0) return
+
+      table.classList.add('measuring')
+      for (const th of table.querySelectorAll<HTMLElement>(':scope > thead > tr > th[data-key]')) {
+        widths.current.set(th.dataset.key!, th.getBoundingClientRect().width)
+      }
+      table.classList.remove('measuring')
+
+      const need = (column: Column<T>) => {
+        const width = widths.current.get(column.key) ?? 0
+        return column.grow ? Math.min(width, GROW_MIN) : width
+      }
+      const next = new Set(hidden)
+      let total = columns.filter((column) => !next.has(column.key)).reduce((sum, column) => sum + need(column), 0)
+      if (total <= 0) return
+      const order = columns.filter((column) => column.drop).sort((a, b) => b.drop! - a.drop!)
+
+      if (total > available) {
+        for (const column of order) {
+          if (total <= available) break
+          if (next.has(column.key)) continue
+          next.add(column.key)
+          total -= need(column)
+        }
+      } else {
+        // The most important first, and none past one that does not fit:
+        // a column never comes back ahead of one that matters more.
+        for (const column of [...order].reverse()) {
+          if (!next.has(column.key)) continue
+          if (!widths.current.has(column.key) || total + need(column) > available) break
+          next.delete(column.key)
+          total += need(column)
+        }
+      }
+      if (next.size !== hidden.length || hidden.some((key) => !next.has(key))) {
+        setHidden(columns.filter((column) => next.has(column.key)).map((column) => column.key))
+      }
+    }
+    fit()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(fit)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [box, droppable, hidden, rows, setHidden])
 }
 
 /** A row's part of the largest, never quite nothing: a row that is in the list

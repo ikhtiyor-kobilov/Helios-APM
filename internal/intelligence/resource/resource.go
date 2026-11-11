@@ -15,6 +15,7 @@ import (
 	"cmp"
 	"fmt"
 	"math"
+	"regexp"
 	"slices"
 
 	"github.com/helios-io/helios/internal/intelligence/leak"
@@ -203,9 +204,31 @@ func processFindings(language string, p model.ProcessFootprint) []model.Resource
 	return out
 }
 
+// swarmTask is the name Docker Swarm gives a task's container:
+// <service>.<slot>.<task id> for a replicated service and
+// <service>.<node id>.<task id> for a global one, both ids 25 lowercase
+// letters and digits.
+var swarmTask = regexp.MustCompile(`^(.+)\.([0-9]+|[a-z0-9]{25})\.[a-z0-9]{25}$`)
+
+// readableContainer names a container the way an operator does. A finding
+// that opened with "portainer_agent.dwgqz06ibgwjx208rhljnqxdr.jr7wdck9kq0i…"
+// made the reader parse two ids to learn it was about portainer_agent; the
+// ids say which task, which the page's replica count already covers. A
+// replicated task keeps its slot (web.2), which an operator does use.
+func readableContainer(name string) string {
+	m := swarmTask.FindStringSubmatch(name)
+	if m == nil {
+		return name
+	}
+	if len(m[2]) < 25 {
+		return m[1] + "." + m[2]
+	}
+	return m[1]
+}
+
 func containerFindings(language string, c model.ContainerFootprint, heapWitness bool) []model.ResourceFinding {
 	var out []model.ResourceFinding
-	subject := c.Name
+	subject := readableContainer(c.Name)
 	if subject == "" {
 		subject = c.ID
 	}

@@ -47,7 +47,7 @@
 
 .sort-mark {
   opacity: 0.35;
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .sort-active {
@@ -61,6 +61,58 @@
   vertical-align: middle;
   white-space: nowrap;
   transition: background var(--dur-fast) var(--ease);
+}
+
+/* --- the growing column (Column.grow) ---------------------------------------
+
+   width: 100% hands it every pixel the other columns leave; max-width: 0 stops
+   its content from asking for more, so a long value no longer widens the
+   table. What is inside it then cuts with an ellipsis instead of overflowing:
+   the flex rows of a name cell are told they may shrink, and the text in them
+   that they may cut. */
+.data-table .col-grow {
+  width: 100%;
+  max-width: 0;
+}
+
+.data-table td.col-grow > *,
+.data-table td.col-grow :is(.row-link, .cell-service, .tx-row-name, .tx-row-text, .db-statement, .db-statement-text) {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.data-table td.col-grow :is(.cell-service, .tx-row-name, .db-statement) {
+  display: flex;
+}
+
+.data-table td.col-grow .tx-row-text {
+  display: flex;
+  flex: 1 1 auto;
+}
+
+.data-table td.col-grow :is(.cell-name, .cell-sub, .cell-link, .tx-row-text .cell-name, .db-statement code) {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* While useFitColumns measures: every column at the width its content asks. */
+.data-table.measuring {
+  width: max-content;
+}
+
+.data-table.measuring .col-grow {
+  width: auto;
+  max-width: none;
+}
+
+.table-hidden {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-5);
+  border-top: 1px solid var(--line-soft);
+  font-size: var(--text-xs);
 }
 
 /* A row lights from its left edge under the pointer: the eye follows a row

@@ -537,6 +537,15 @@ export function Sidebar({ open = false, onClose = () => {} }: { open?: boolean; 
 
   const groups = visibleGroups(navGroups(app), can, health.data?.pillars, canSee)
 
+  // On a screen shorter than the rail, the page you are on can be a link
+  // scrolled out of the list: Alerts and Incidents sit below the fold of a
+  // 700px window. The list follows the page, so the lit link is always seen.
+  const list = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const active = list.current?.querySelector<HTMLElement>('.nav-item-active')
+    active?.scrollIntoView?.({ block: 'nearest' })
+  }, [pathname])
+
   return (
     <nav
       ref={ref}
@@ -570,7 +579,7 @@ export function Sidebar({ open = false, onClose = () => {} }: { open?: boolean; 
 
       {/* The one part of the rail that scrolls: the name and the fold stay put
           over a list longer than the screen. */}
-      <div className="nav-groups">
+      <div className="nav-groups" ref={list}>
         {groups.map((group, index) => (
           <section className="nav-group" key={group.labelKey ?? group.label ?? `group-${index}`}>
             {(group.labelKey || group.label) && (

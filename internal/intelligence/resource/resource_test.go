@@ -234,6 +234,26 @@ func TestDiagnose_NoLimitIsSaidAndNoLimitIsNotOversized(t *testing.T) {
 	}
 }
 
+func TestDiagnose_ASwarmTaskIsNamedByItsServiceNotItsIDs(t *testing.T) {
+	for name, want := range map[string]string{
+		// global: <service>.<node id>.<task id>
+		"portainer_agent.dwgqz06ibgwjx208rhljnqxdr.jr7wdck9kq0inc9jsesy6v7dk": "portainer_agent",
+		// replicated: <service>.<slot>.<task id>
+		"runbook_web.2.jr7wdck9kq0inc9jsesy6v7dk": "runbook_web.2",
+		// not a task: as it is
+		"bugshop-postgres-1": "bugshop-postgres-1",
+	} {
+		c := container(400*mib, 0)
+		c.Unlimited = true
+		c.Name = name
+		got := resource.Diagnose(model.ServiceFootprint{Service: "worker", Containers: []model.ContainerFootprint{c}})
+		f := find(t, got.Findings, resource.NoMemoryLimit)
+		if f.Subject != want || !strings.HasPrefix(f.Summary, want+" has no memory limit") {
+			t.Errorf("%s: subject %q, summary %q; want %q", name, f.Subject, f.Summary, want)
+		}
+	}
+}
+
 func TestDiagnose_ContainerMemoryThatNeverComesDownIsClimbingForAnyLanguage(t *testing.T) {
 	c := container(2*gib, 4*gib)
 	c.Floors = climbing(1*gib, 40*mib)

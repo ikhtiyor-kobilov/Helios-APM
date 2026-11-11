@@ -236,7 +236,9 @@ export function AnomalyRow({ anomaly }: { anomaly: Anomaly }) {
       ) : (
         <span className="center-name">{anomaly.subject}</span>
       )}
-      <span className="center-detail">{say(anomaly.summary_phrase, anomaly.summary)}</span>
+      <span className="center-detail" title={say(anomaly.summary_phrase, anomaly.summary)}>
+        {say(anomaly.summary_phrase, anomaly.summary)}
+      </span>
       {/* The confirmations are the reason it is not still "low": an
           independent family of signal agreed, and saying how many is what
           stops the grade from reading as arbitrary. */}
@@ -257,7 +259,9 @@ export function PredictionRow({ prediction }: { prediction: Prediction }) {
     <li className="center-row">
       <span className={`severity-badge sev-${prediction.severity}`}>{prediction.severity}</span>
       <span className="center-name">{prediction.subject}</span>
-      <span className="center-detail">{prediction.summary}</span>
+      <span className="center-detail" title={prediction.summary}>
+        {prediction.summary}
+      </span>
       <span className="center-time" title={t('center.fit.hint')}>
         r² {prediction.r_squared.toFixed(2)}
       </span>

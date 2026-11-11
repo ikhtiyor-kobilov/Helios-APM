@@ -111,6 +111,7 @@ export function Overview() {
   const columns: Column<Row>[] = [
     {
       key: 'name',
+      grow: true,
       header: t('overview.column.service'),
       compare: (a, b) => a.name.localeCompare(b.name),
       render: (row) => (
@@ -128,6 +129,7 @@ export function Overview() {
     },
     {
       key: 'trend',
+      drop: 1,
       header: t('overview.column.trend'),
       render: (row) => {
         const calls = aligned.byService.get(row.name)?.calls
@@ -155,6 +157,7 @@ export function Overview() {
     },
     {
       key: 'rate',
+      drop: 3,
       header: t('overview.column.rate'),
       numeric: true,
       align: 'right',
@@ -178,6 +181,7 @@ export function Overview() {
     },
     {
       key: 'p50',
+      drop: 5,
       header: 'p50',
       numeric: true,
       align: 'right',
@@ -202,6 +206,7 @@ export function Overview() {
     },
     {
       key: 'env',
+      drop: 2,
       header: t('overview.column.env'),
       render: (row) => (
         <span className="cell-tags">
@@ -213,6 +218,7 @@ export function Overview() {
     },
     {
       key: 'seen',
+      drop: 4,
       header: t('overview.column.seen'),
       align: 'right',
       compare: (a, b) => Date.parse(a.last_seen) - Date.parse(b.last_seen),

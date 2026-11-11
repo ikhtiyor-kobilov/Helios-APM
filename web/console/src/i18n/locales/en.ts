@@ -997,6 +997,7 @@ export const en: Catalog = {
   'list.filter.search': 'Filter by name',
   'list.filter.none': 'Nothing matches this filter.',
   'table.showing': 'Showing {shown} of {total}',
+  'table.hidden': 'Hidden to fit this window: {columns}. A wider window shows them.',
   'table.more.one': 'Show {count} more',
   'table.more.other': 'Show {count} more',
   'table.all': 'Show all {count}',
