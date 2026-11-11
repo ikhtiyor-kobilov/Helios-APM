@@ -88,6 +88,7 @@ export function Traces() {
     },
     {
       key: 'root',
+      grow: true,
       header: t('traces.column.root'),
       compare: (a, b) => a.root_service.localeCompare(b.root_service),
       render: (row) => (
@@ -109,6 +110,7 @@ export function Traces() {
     },
     {
       key: 'spans',
+      drop: 2,
       header: t('traces.column.spans'),
       numeric: true,
       align: 'right',
@@ -130,6 +132,7 @@ export function Traces() {
     },
     {
       key: 'services',
+      drop: 1,
       header: t('traces.column.services'),
       render: (row) => (
         <span className="cell-tags">

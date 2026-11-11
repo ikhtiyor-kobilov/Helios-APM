@@ -1,8 +1,10 @@
 /* The weekly report: four numbers, then the message exactly as it is sent. */
 
+/* auto-fit, not auto-fill: with three tiles auto-fill kept empty tracks for
+   the tiles that are not there, and the three sat in the left half. */
 .report-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   gap: var(--sp-3);
   margin-bottom: var(--sp-4);
 }

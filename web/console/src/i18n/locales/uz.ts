@@ -987,6 +987,7 @@ export const uz: Catalog = {
   'list.filter.search': 'Nom bo‘yicha filtr',
   'list.filter.none': 'Bu filtrga mos hech narsa yo‘q.',
   'table.showing': '{total} tadan {shown} tasi ko‘rsatilmoqda',
+  'table.hidden': 'Jadval sig‘ishi uchun yashirildi: {columns}. Kengroq oynada ko‘rinadi.',
   'table.more.other': 'Yana {count} tasini ko‘rsatish',
   'table.all': 'Hammasini ko‘rsatish ({count})',
   'pager.label': 'Sahifalar',

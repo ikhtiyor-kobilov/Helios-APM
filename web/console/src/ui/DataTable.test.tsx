@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -198,5 +198,81 @@ describe('DataTable', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Show all 250' }))
     expect(names()).toHaveLength(250)
     expect(screen.queryByText(/Showing/)).toBeNull()
+  })
+})
+
+/*
+ * Fitting a table to its box. jsdom has no layout, so the widths a browser
+ * would measure are given here: each heading's width by its column key, and
+ * the box's own width, which a stubbed ResizeObserver lets the test change.
+ */
+describe('DataTable fitting its box', () => {
+  const natural: Record<string, number> = { name: 600, calls: 200, rate: 200, seen: 200 }
+  let box = 700
+  let resized: (() => void) | undefined
+
+  function stubLayout() {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return { width: natural[this.dataset.key ?? ''] ?? 0 } as DOMRect
+    })
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('table-scroll') ? box : 0
+    })
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resized = callback
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+  }
+
+  interface Wide {
+    name: string
+  }
+  const wide: Column<Wide>[] = [
+    { key: 'name', header: 'Service', grow: true, render: (row) => row.name },
+    { key: 'calls', header: 'Calls', render: () => '1' },
+    { key: 'rate', header: 'Rate', drop: 1, render: () => '2' },
+    { key: 'seen', header: 'Seen', drop: 2, render: () => '3' },
+  ]
+
+  function headers(): string[] {
+    return screen.getAllByRole('columnheader').map((th) => th.textContent!.trim())
+  }
+
+  it('gives up the highest drop first, says so, and takes it back when the box grows', async () => {
+    box = 700
+    stubLayout()
+    render(<DataTable columns={wide} rows={[{ name: 'auth' }]} rowKey={(row) => row.name} />)
+
+    // 240 (a growing column's least) + 200 + 200 + 200 = 840 > 700: Seen goes,
+    // and 640 fits, so Rate stays.
+    expect(headers()).toEqual(['Service', 'Calls', 'Rate'])
+    expect(screen.getByText(/Hidden to fit this window: Seen/)).toBeInTheDocument()
+
+    box = 1000
+    act(() => resized?.())
+    expect(headers()).toEqual(['Service', 'Calls', 'Rate', 'Seen'])
+    expect(screen.queryByText(/Hidden to fit/)).toBeNull()
+
+    vi.unstubAllGlobals()
+  })
+
+  it('never hides a column without a drop, however narrow the box', () => {
+    box = 100
+    stubLayout()
+    render(<DataTable columns={wide} rows={[{ name: 'auth' }]} rowKey={(row) => row.name} />)
+
+    expect(headers()).toEqual(['Service', 'Calls'])
+    vi.unstubAllGlobals()
+  })
+
+  it('measures nothing and hides nothing where there is no layout', () => {
+    render(<DataTable columns={wide} rows={[{ name: 'auth' }]} rowKey={(row) => row.name} />)
+    expect(headers()).toEqual(['Service', 'Calls', 'Rate', 'Seen'])
   })
 })

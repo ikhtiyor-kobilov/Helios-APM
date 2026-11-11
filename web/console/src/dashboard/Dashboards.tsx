@@ -127,9 +127,13 @@ export function Dashboards() {
         title={t('nav.dashboards')}
         actions={
           <div className="dashboard-create">
+            {/* The label is for a screen reader; on screen the field says what
+                goes in it, so the field and its button sit on one line beside
+                the title rather than a caption hanging over a bare box. */}
             <label>
-              <span className="dashboard-create__label">{t('dashboard.name')}</span>
+              <span className="visually-hidden">{t('dashboard.name')}</span>
               <input
+                placeholder={t('dashboard.name')}
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 onKeyDown={(event) => {

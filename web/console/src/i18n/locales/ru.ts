@@ -1002,6 +1002,7 @@ export const ru: Catalog = {
   'list.filter.search': 'Фильтр по имени',
   'list.filter.none': 'Ничего не подходит под этот фильтр.',
   'table.showing': 'Показано {shown} из {total}',
+  'table.hidden': 'Скрыто, чтобы таблица поместилась: {columns}. В более широком окне они видны.',
   'table.more.one': 'Показать ещё {count}',
   'table.more.few': 'Показать ещё {count}',
   'table.more.many': 'Показать ещё {count}',

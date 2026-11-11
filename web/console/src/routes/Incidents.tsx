@@ -166,6 +166,7 @@ function IncidentTable({ rows }: { rows: Incident[] }) {
   const columns: Column<Incident>[] = [
     {
       key: 'title',
+      grow: true,
       header: t('incidents.col.incident'),
       compare: (a, b) => a.title.localeCompare(b.title),
       render: (incident) => (
@@ -197,6 +198,7 @@ function IncidentTable({ rows }: { rows: Incident[] }) {
     },
     {
       key: 'owner',
+      drop: 1,
       header: t('incidents.col.owner'),
       compare: (a, b) => (a.assignee ?? '').localeCompare(b.assignee ?? ''),
       render: (incident) =>
@@ -219,6 +221,7 @@ function IncidentTable({ rows }: { rows: Incident[] }) {
     },
     {
       key: 'duration',
+      drop: 2,
       header: t('incidents.col.duration'),
       numeric: true,
       align: 'right',

@@ -309,6 +309,7 @@ function DatabaseTable({ rows, search }: { rows: Database[]; search: string }) {
     },
     {
       key: 'pool',
+      drop: 1,
       header: t('dbs.column.pool'),
       numeric: true,
       align: 'right',
@@ -326,6 +327,7 @@ function DatabaseTable({ rows, search }: { rows: Database[]; search: string }) {
     },
     {
       key: 'callers',
+      grow: true,
       header: t('dbs.column.callers'),
       render: (db) => <span className="cell-sub">{(db.callers ?? []).join(' · ') || '—'}</span>,
     },
@@ -346,6 +348,7 @@ function StatementTable({ rows, search }: { rows: DatabaseStatement[]; search: s
   const columns: Column<DatabaseStatement>[] = [
     {
       key: 'statement',
+      grow: true,
       header: t('dbs.column.statement'),
       compare: (a, b) => a.statement.localeCompare(b.statement),
       render: (row) => (
@@ -381,6 +384,7 @@ function StatementTable({ rows, search }: { rows: DatabaseStatement[]; search: s
     },
     {
       key: 'perRequest',
+      drop: 2,
       header: t('dbs.column.perRequest'),
       numeric: true,
       align: 'right',
@@ -396,6 +400,7 @@ function StatementTable({ rows, search }: { rows: DatabaseStatement[]; search: s
     },
     {
       key: 'calls',
+      drop: 1,
       header: t('dbs.column.calls'),
       numeric: true,
       align: 'right',

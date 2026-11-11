@@ -971,6 +971,50 @@
   }
 }
 
+/* A short screen on a desk: a laptop, or 1080p at 125% scaling, leaves about
+   700px under the browser's own bars. The rail's nineteen links needed 833px
+   and Alerts and Incidents were below its fold; the title, the gap under the
+   header and two-line stat hints put the first table row of most pages under
+   the fold of the page too. The same parts, closer together; nothing hidden. */
+@media (max-height: 820px) and (min-width: 1024px) {
+  .sidebar {
+    gap: var(--sp-2);
+  }
+
+  .nav-groups {
+    gap: var(--sp-2);
+  }
+
+  .nav-item {
+    height: 30px;
+  }
+
+  .nav-group-title {
+    margin-bottom: 2px;
+  }
+
+  .page-enter {
+    margin-top: var(--sp-4);
+    gap: var(--sp-3);
+  }
+
+  .stat {
+    padding-block: 10px;
+  }
+
+  .stat-value {
+    font-size: 24px;
+  }
+
+  /* Two lines at most; the whole sentence is in the tile's title. */
+  .stat-hint {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+}
+
 /* A phone. The header and the window controls were six rows over the page,
    nearly half of it before the first number, so they shrink to three: the
    menu with the console's own buttons, the section tabs, and the controls

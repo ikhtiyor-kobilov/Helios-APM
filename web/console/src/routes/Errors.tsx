@@ -77,6 +77,7 @@ export function Errors() {
   const columns: Column<ErrorClass>[] = [
     {
       key: 'type',
+      grow: true,
       header: t('errorsPage.column.failure'),
       compare: (a, b) => (a.type || a.operation).localeCompare(b.type || b.operation),
       render: (row) => (
@@ -128,6 +129,7 @@ export function Errors() {
     },
     {
       key: 'first',
+      drop: 1,
       header: t('errorsPage.column.first'),
       numeric: true,
       align: 'right',

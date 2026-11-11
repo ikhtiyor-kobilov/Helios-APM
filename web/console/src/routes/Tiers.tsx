@@ -82,6 +82,7 @@ export function Tiers() {
   const columns: Column<TierRow>[] = [
     {
       key: 'name',
+      grow: true,
       header: t('tiers.column.tier'),
       compare: (a, b) => a.name.localeCompare(b.name),
       render: (row) => (
@@ -140,6 +141,7 @@ export function Tiers() {
     },
     {
       key: 'p99',
+      drop: 2,
       header: 'p99',
       numeric: true,
       align: 'right',
@@ -161,6 +163,7 @@ export function Tiers() {
     },
     {
       key: 'deps',
+      drop: 1,
       header: t('tiers.column.dependencies'),
       numeric: true,
       align: 'right',
