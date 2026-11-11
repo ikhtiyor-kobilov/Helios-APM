@@ -5,7 +5,7 @@
 # Every version, path and identity below is a build argument fed from .env, so
 # upgrading Go or moving the data directory is a config change, not an edit.
 
-ARG HELIOS_GO_IMAGE=golang:1.26-alpine
+ARG HELIOS_GO_IMAGE=golang:1.26.11-alpine
 ARG HELIOS_RUNTIME_IMAGE=alpine:3.20
 
 FROM ${HELIOS_GO_IMAGE} AS build

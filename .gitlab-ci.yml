@@ -49,7 +49,12 @@ default:
   interruptible: true
 
 variables:
-  GO_IMAGE: golang:1.26
+  # The patch release, not golang:1.26: runners pull if-not-present, so a
+  # moving tag stays whatever each host cached first (swarm-2 still had
+  # 1.26.10 when 1.26.11 fixed GO-2026-6859), and the image sets
+  # GOTOOLCHAIN=local, so go.mod's directive cannot fetch the newer one.
+  # Bump it together with go.mod's `go` line and HELIOS_GO_IMAGE in .env.
+  GO_IMAGE: golang:1.26.11
   NODE_IMAGE: node:22
   DOCKER_IMAGE: docker:27
   HELIOS_IMAGE: $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA
@@ -102,9 +107,19 @@ console:
     - cd web/console && npm audit --omit=dev --audit-level=high
 
 # Reachability, not presence: fails only when vulnerable code is called.
+#
+# govulncheck holds the whole program's call graph: about 1.3 GiB live, 1.9
+# GiB resident with the default GC. swarm-2, which runs jobs, is a 4 GB host
+# without swap that also runs production, and on 11-11 this job and `go` landed
+# there at once and the global OOM killer took govulncheck. It now waits for
+# `go` (still done well before integration), and GOMEMLIMIT makes the GC work
+# harder near 1 GiB instead of growing the heap: 1.4 GiB peak, measured.
 vulncheck:
   extends: .go
   stage: test
+  needs: [go]
+  variables:
+    GOMEMLIMIT: 1GiB
   script:
     - make vulncheck
 
