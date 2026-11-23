@@ -272,6 +272,39 @@ func TestDecode_SpanKindMapping(t *testing.T) {
 	}
 }
 
+// confluent-kafka's Python instrumentation wraps every poll in a consumer
+// span named "recv", with no attributes, and starts each message's own
+// consumer span under it. The wrapper is the time spent waiting for a message,
+// up to the poll timeout: counted as an entry point, a worker whose real work
+// took 50ms read as a 950ms service (seen on a real broker).
+func TestDecode_ConfluentKafkaPollWrapperIsNotAnEntryPoint(t *testing.T) {
+	decode := func(name string, attrs ...*commonv1.KeyValue) model.Span {
+		span := basicSpan()
+		span.ParentSpanId = nil
+		span.Name = name
+		span.Kind = tracev1.Span_SPAN_KIND_CONSUMER
+		span.Attributes = attrs
+		rs := resourceSpans(nil, span)
+		rs[0].ScopeSpans[0].Scope.Name = "opentelemetry.instrumentation.confluent_kafka"
+		spans := Decode(rs)
+		if len(spans) != 1 {
+			t.Fatalf("decoded %d spans, want 1", len(spans))
+		}
+		return spans[0]
+	}
+	if got := decode("recv").Kind; got != model.KindInternal {
+		t.Errorf("poll wrapper decoded as %v, want internal", got)
+	}
+	// The message's own span is the work, and stays a consumer.
+	if got := decode("orders process", strAttr("messaging.system", "kafka")).Kind; got != model.KindConsumer {
+		t.Errorf("processing span decoded as %v, want consumer", got)
+	}
+	// A "recv" that says what it received is a message, not a wait.
+	if got := decode("recv", strAttr("messaging.system", "kafka")).Kind; got != model.KindConsumer {
+		t.Errorf("recv with messaging attributes decoded as %v, want consumer", got)
+	}
+}
+
 // Next.js opens a server span for each pass it makes over a request, and a
 // pass that hands the request on ends its span with next.bubble=true. That span
 // answered nothing: counted as a server span it doubles the service's calls and

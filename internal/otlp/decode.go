@@ -158,8 +158,28 @@ func decodeSpan(s *tracev1.Span, res resource, scopeName, scopeVersion string) (
 	if span.Kind == model.KindServer && span.Attributes["next.bubble"] == "true" {
 		span.Kind = model.KindInternal
 	}
+	if isPollWrapper(&span) {
+		span.Kind = model.KindInternal
+	}
 
 	return span, true
+}
+
+// isPollWrapper reports a span that only waited for messages.
+//
+// confluent-kafka's Python instrumentation wraps every poll in a consumer
+// span named "recv" with no attributes at all, and starts each message's own
+// consumer span, the one that did the work and links to the producer, under
+// it. The wrapper lasts until a message arrives or the poll times out: as an
+// entry point it made a worker whose work took 50ms read as a 950ms service.
+// Kept as an internal span it stays in the trace and leaves every rollup. Only
+// that instrumentation's bare "recv" is touched: a receive span that names its
+// messaging system is a message, whoever made it.
+func isPollWrapper(s *model.Span) bool {
+	return s.Kind == model.KindConsumer &&
+		s.ScopeName == "opentelemetry.instrumentation.confluent_kafka" &&
+		s.Name == "recv" &&
+		s.MessagingSystem == ""
 }
 
 // promote moves a semantic-convention attribute into its typed field and
