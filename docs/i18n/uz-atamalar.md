@@ -96,6 +96,9 @@ Tugma va ustun nomlarida qavs ishlatilmaydi.
 | email | elektron pochta, qisqa: e-pochta | |
 | audit log | audit jurnali | |
 | login | kirish | |
+| account | akkaunt | `hisob` emas: u hisobot va hisoblash maʼnosida band |
+| session (kirish) | sessiya | `seans` emas |
+| disable / enable (akkaunt) | faolsizlantirish / yoqish | `oʻchirish` — delete uchun band |
 | settings | sozlamalar | |
 | user | foydalanuvchi | |
 | team | jamoa | |
