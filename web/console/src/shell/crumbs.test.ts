@@ -25,6 +25,13 @@ describe('crumbs', () => {
     ])
   })
 
+  it('names the trace comparison, not the word in its path', () => {
+    expect(crumbs('/traces/compare', '?range=1h&a=d0ca4c14')).toEqual([
+      { label: 'nav.traces', to: '/traces?range=1h' },
+      { label: 'compare.title' },
+    ])
+  })
+
   it('carries the window, never a filter one page set', () => {
     expect(crumbs('/services/checkout', '?range=6h&env=prod&q=pay&tier=x')[0]).toEqual({ label: 'nav.services', to: '/services?range=6h&env=prod' })
   })
