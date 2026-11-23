@@ -110,7 +110,7 @@ func TestRenderSpeaksTheInstancesLanguage(t *testing.T) {
 	for _, want := range []string{
 		"📊 p99 kechikish: 1.2 s, bu vaqtda odatda 300 ms (4,1σ)",
 		"⏱ 1 soat 5 daqiqa dan beri davom etmoqda · 17:13 UTC dan",
-		"🔎 Ehtimoliy sabab: Bu xizmat hech qachon ma’lumot yubormagan",
+		"🔎 Ehtimoliy sabab: Bu xizmat hech qachon maʼlumot yubormagan",
 		"👤 Navbatchi: Ikhtiyor",
 		"Qoida: checkout p99",
 	} {

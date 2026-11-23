@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest'
+
+import { uz } from './locales/uz'
+
+/*
+ * The Uzbek catalogue's spelling rules, from docs/i18n/uz-atamalar.md.
+ *
+ * Uzbek Latin writes oʻ and gʻ with U+02BB and the tutuq belgisi with U+02BC.
+ * Both are letters to Unicode, so a word that holds one stays one word for
+ * search, double-click selection and line breaking; the quotation marks that
+ * look like them (U+2018, U+2019) and the ASCII apostrophe split it in two.
+ */
+
+const entries = Object.entries(uz)
+
+function offenders(test: (value: string) => boolean): string[] {
+  return entries.filter(([, value]) => test(value)).map(([key, value]) => `${key}: ${value}`)
+}
+
+describe('the Uzbek catalogue', () => {
+  it('writes oʻ and gʻ with U+02BB', () => {
+    expect(offenders((v) => /[oOgG][‘’'`]/.test(v))).toEqual([])
+  })
+
+  it('writes the tutuq belgisi, and a suffix on a foreign word, with U+02BC', () => {
+    expect(offenders((v) => /\p{L}[‘’']\p{L}/u.test(v))).toEqual([])
+  })
+})

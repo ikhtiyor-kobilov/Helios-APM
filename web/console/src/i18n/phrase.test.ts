@@ -37,7 +37,7 @@ describe('sayPhrase', () => {
       key: 'say.anomaly',
       args: { subject: 'checkout', metric: 'p95', current: '900', ratio_x: 3, deviation: 4.2, unit: '@say.unit.sigma', baseline: '300' },
     }
-    expect(sayPhrase('uz', phrase)).toBe('checkout p95: 900 — odatdagi 300 ning 3×, 4,2 σ og‘ish')
+    expect(sayPhrase('uz', phrase)).toBe('checkout p95: 900 — odatdagi 300 ning 3×, 4,2 σ ogʻish')
     expect(sayPhrase('en', phrase)).toBe('checkout p95 is 900 (3× its baseline), 4.2 σ from a baseline of 300')
   })
 
@@ -61,7 +61,7 @@ describe('sayPhrase', () => {
       key: 'say.firstBad.failure',
       args: { subject: 'payments → postgres', event: '@say.event.connection_pool_exhaustion', at: '2026-09-06T10:02:00Z' },
     }
-    expect(sayPhrase('uz', first)).toContain('ulanishlar pool’i tugab qoldi')
+    expect(sayPhrase('uz', first)).toContain('ulanishlar poolʼi tugab qoldi')
   })
 
   it('falls back to the English beside it when the key is unknown', () => {

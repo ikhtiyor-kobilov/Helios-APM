@@ -75,8 +75,8 @@ describe('translatePlural', () => {
   })
 
   it('falls back to the catalogue’s one form when a language has only one', () => {
-    expect(translatePlural(catalogs, 'uz', 'views.count', 5)).toBe('5 ta saqlangan ko‘rinish')
-    expect(translatePlural(catalogs, 'uz', 'views.count', 1)).toBe('1 ta saqlangan ko‘rinish')
+    expect(translatePlural(catalogs, 'uz', 'views.count', 5)).toBe('5 ta saqlangan koʻrinish')
+    expect(translatePlural(catalogs, 'uz', 'views.count', 1)).toBe('1 ta saqlangan koʻrinish')
   })
 })
 
