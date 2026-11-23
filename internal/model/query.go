@@ -3,6 +3,7 @@ package model
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -346,9 +347,34 @@ type TraceFilter struct {
 	// these attribute values: "the trace where user 42 got the error".
 	Attributes map[string]string
 	Limit      int
+	// Order picks which traces fill the limit: the newest (the default) or
+	// the slowest in the window. Sorting the newest hundred by duration in the
+	// browser is not the same question: on a busy hour they are the last two
+	// minutes.
+	Order TraceOrder
 	// AllowedServices restricts the list. Nil is unrestricted; see
 	// ServiceFilter for why empty is not.
 	AllowedServices []string
+}
+
+// TraceOrder is which end of the window's traces the list is cut from.
+type TraceOrder string
+
+const (
+	TraceOrderRecent   TraceOrder = ""
+	TraceOrderDuration TraceOrder = "duration"
+)
+
+// ParseTraceOrder reads the order parameter: empty or "recent" for newest
+// first, "duration" for slowest first.
+func ParseTraceOrder(raw string) (TraceOrder, error) {
+	switch raw {
+	case "", "recent":
+		return TraceOrderRecent, nil
+	case string(TraceOrderDuration):
+		return TraceOrderDuration, nil
+	}
+	return "", fmt.Errorf("%q is not recent or duration", raw)
 }
 
 // TraceSummary is one row of the trace list.

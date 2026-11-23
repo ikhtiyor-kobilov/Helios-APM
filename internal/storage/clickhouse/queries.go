@@ -848,12 +848,19 @@ func buildTracesQuery(db string, f model.TraceFilter) (string, []any) {
 	// the API, not here.
 	having.addScopeAny("services", f.AllowedServices)
 
+	order := "trace_start DESC"
+	if f.Order == model.TraceOrderDuration {
+		// Ties by recency, so a plateau of equally slow traces lists its
+		// newest first.
+		order = "duration_ns DESC, trace_start DESC"
+	}
+
 	sql := fmt.Sprintf(`SELECT
 	t.trace_id,%s
 FROM %s.trace_index AS t%s
 GROUP BY t.trace_id%s
-ORDER BY trace_start DESC
-LIMIT ?`, traceIndexColumns, db, where.where(), having.join("HAVING"))
+ORDER BY %s
+LIMIT ?`, traceIndexColumns, db, where.where(), having.join("HAVING"), order)
 
 	args := append(where.args, having.args...)
 	return sql, append(args, boundedLimit(f.Limit))

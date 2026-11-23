@@ -5,6 +5,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/helios-io/helios/internal/model"
 )
 
 // The read API is reachable from anywhere the operator published it, and every
@@ -121,5 +123,36 @@ func TestChangeLimitIsCapped(t *testing.T) {
 
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400: %s", rec.Code, rec.Body)
+	}
+}
+
+// The list is the newest traces unless asked for the slowest: with a limit of
+// 100 and a busy hour, the newest are the last two minutes, and sorting those
+// by duration is not "the slowest traces of the hour".
+func TestTraceOrderReachesTheStore(t *testing.T) {
+	store := &fakeStore{}
+	srv := newServer(t, store)
+
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/traces?order=duration", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", rec.Code, rec.Body)
+	}
+	if store.traceFilter.Order != model.TraceOrderDuration {
+		t.Fatalf("Order = %q, want %q", store.traceFilter.Order, model.TraceOrderDuration)
+	}
+}
+
+func TestTraceOrderRejectsWhatItDoesNotKnow(t *testing.T) {
+	store := &fakeStore{}
+	srv := newServer(t, store)
+
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/traces?order=random", nil))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", rec.Code)
+	}
+	if body := rec.Body.String(); !strings.Contains(body, "order") {
+		t.Fatalf("the error should name the parameter it rejected: %s", body)
 	}
 }
