@@ -26,6 +26,10 @@ describe('the Uzbek catalogue', () => {
     expect(offenders((v) => /\p{L}[‘’']\p{L}/u.test(v))).toEqual([])
   })
 
+  it('quotes with “ and ”, not guillemets', () => {
+    expect(offenders((v) => /[«»]/.test(v))).toEqual([])
+  })
+
   // The terms the standard translates (section 3), in prose: a placeholder,
   // `code` or an identifier such as service.version or /api/health keeps the
   // English it names.
@@ -43,6 +47,11 @@ describe('the Uzbek catalogue', () => {
     [/\bbaseline/i, 'odatdagi qiymat'],
     [/\bgarbage collection/i, 'xotira tozalash (GC)'],
     [/\bnafaqa/i, 'arxivlash'],
+    [/\bseans/i, 'sessiya'],
+    [/\bdashboard/i, 'boshqaruv paneli'],
+    [/\balert/i, 'ogohlantirish'],
+    // Bare hisob is a calculation too; only the possessive forms name an account.
+    [/\bhisob(ingiz|im|lari)\b/i, 'akkaunt'],
   ]
   const prose = (value: string) =>
     value.replace(/\{[^}]*\}|`[^`]*`|[\w-]*[./_=:][\w./_=:-]*\w|\w+\(\)/g, ' ')
