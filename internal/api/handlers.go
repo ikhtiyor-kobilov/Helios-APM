@@ -784,6 +784,10 @@ func (s *Server) handleTraces(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	order, err := model.ParseTraceOrder(q.Get("order"))
+	if err != nil {
+		return badRequest("order: %s", err)
+	}
 
 	if service := q.Get("service"); service != "" {
 		if err := requireServiceInScope(r, service); err != nil {
@@ -804,6 +808,7 @@ func (s *Server) handleTraces(w http.ResponseWriter, r *http.Request) error {
 		Status:          status,
 		Attributes:      attributePairs(q, "attr"),
 		Limit:           limit,
+		Order:           order,
 		AllowedServices: view,
 	})
 	if err != nil {

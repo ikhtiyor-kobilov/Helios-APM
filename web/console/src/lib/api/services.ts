@@ -125,6 +125,8 @@ export interface TraceQuery extends WindowParams {
   min_duration_ns?: number
   /** `key=value`: traces with a span carrying that attribute value. */
   attr?: string
+  /** `duration`: the window's slowest traces. Omitted: the newest. */
+  order?: 'duration'
   limit?: number
 }
 

@@ -620,3 +620,17 @@ func TestBuildServiceTrendsQuery_KeepsTheCallersScope(t *testing.T) {
 		t.Errorf("a scoped caller's trends must be limited to their services\n%s", sql)
 	}
 }
+
+func TestBuildTracesQuery_OrderIsNewestUnlessSlowestWasAsked(t *testing.T) {
+	newest, _ := buildTracesQuery("helios", model.TraceFilter{Range: window})
+	if !strings.Contains(newest, "ORDER BY trace_start DESC") {
+		t.Errorf("default order is not newest first\n%s", newest)
+	}
+
+	slowest, args := buildTracesQuery("helios", model.TraceFilter{Range: window, Order: model.TraceOrderDuration})
+	assertBindable(t, slowest, args)
+	// Ties by recency, so the same slow plateau lists its newest first.
+	if !strings.Contains(slowest, "ORDER BY duration_ns DESC, trace_start DESC") {
+		t.Errorf("slowest order missing\n%s", slowest)
+	}
+}

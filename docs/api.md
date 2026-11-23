@@ -1053,6 +1053,7 @@ The trace list.
 | `service`, `operation` | Filter to traces that touched them. |
 | `status` | `error` or `ok`. |
 | `min_duration_ns` | Slowest-first triage. |
+| `order` | `duration`: the window's slowest traces fill the limit, slowest first. Omitted or `recent`: the newest. Anything else is a 400. On a busy hour the newest hundred are the last few minutes, so sorting them by duration is not the window's slowest. |
 | `attr` | `key=value`, repeatable: traces with a span carrying every one of these span attribute values. |
 | `limit` | Rows, at most 1000. Past that the API answers 400 rather than reading far more of ClickHouse than the answer justifies. |
 

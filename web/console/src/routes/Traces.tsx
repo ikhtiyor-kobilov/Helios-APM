@@ -37,6 +37,10 @@ export function Traces() {
   const operation = params.get('operation') ?? ''
   const status = (params.get('status') ?? '') as 'error' | 'ok' | ''
   const limit = Number(params.get('limit')) || 100
+  // Which traces fill the limit. Slowest by default: the table opens sorted by
+  // duration, and sorting the newest hundred by duration on a busy hour shows
+  // the slowest of the last two minutes, not of the window.
+  const order: 'duration' | 'recent' = params.get('order') === 'recent' ? 'recent' : 'duration'
   // `key=value`: traces with a span carrying that attribute value.
   const attr = params.get('attr') ?? ''
   const [draft, setDraft] = useState(attr)
@@ -52,11 +56,12 @@ export function Traces() {
           ...(operation ? { operation } : {}),
           ...(status ? { status } : {}),
           ...(attr ? { attr } : {}),
+          ...(order === 'duration' ? { order } : {}),
           limit,
         },
         signal,
       ),
-    [range.id, env, app, service, operation, status, attr, limit],
+    [range.id, env, app, service, operation, status, attr, order, limit],
     refresh.ms,
   )
 
@@ -232,6 +237,16 @@ export function Traces() {
           )}
 
           <SelectField
+            label={t('traces.order')}
+            value={order}
+            onChange={(value) => setParam('order', value === 'recent' ? 'recent' : '')}
+            options={[
+              { value: 'duration', label: t('traces.order.slowest') },
+              { value: 'recent', label: t('traces.order.newest') },
+            ]}
+          />
+
+          <SelectField
             label={t('common.limit')}
             value={String(limit)}
             onChange={(value) => setParam('limit', value)}
@@ -255,11 +270,14 @@ export function Traces() {
               </div>
             )}
             <DataTable
+              // Re-mounted on a new order, so the table opens sorted the way
+              // the list was cut.
+              key={order}
               caption={t('traces.caption')}
               columns={columns}
               rows={rows}
               rowKey={(row) => row.trace_id}
-              initialSort={{ key: 'duration', direction: 'desc' }}
+              initialSort={{ key: order === 'recent' ? 'start' : 'duration', direction: 'desc' }}
               // Comparing traces means having several open at once, which a
               // click handler on a `<tr>` cannot do.
               rowHref={(row) => `/traces/${row.trace_id}${search}`}

@@ -66,6 +66,22 @@ describe('Traces', () => {
     })
   })
 
+  it('asks for the slowest traces of the window, not the newest sorted by duration', async () => {
+    renderTraces()
+    await waitFor(() => {
+      expect(traceURLs().at(-1)).toContain('order=duration')
+    })
+  })
+
+  it('lists the newest when asked, which is the store default', async () => {
+    renderTraces()
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Order' }))
+    await userEvent.click(await screen.findByRole('option', { name: /Newest/ }))
+    await waitFor(() => {
+      expect(traceURLs().at(-1)).not.toContain('order=')
+    })
+  })
+
   it('reads the attribute from a link, which is how a span sends people here', async () => {
     renderTraces('/traces?attr=tenant%3Dacme')
 
