@@ -285,6 +285,53 @@ func TestRecorderTellsTheRegistryWhichServicesWereSeen(t *testing.T) {
 	}
 }
 
+// hangingRegistry answers only when its caller gives up: a control plane whose
+// connection went quiet rather than refusing.
+type hangingRegistry struct {
+	mu    sync.Mutex
+	calls int
+}
+
+func (h *hangingRegistry) ObserveService(ctx context.Context, _, _, _ string, _ time.Time) (bool, error) {
+	h.mu.Lock()
+	h.calls++
+	h.mu.Unlock()
+	<-ctx.Done()
+	return false, ctx.Err()
+}
+
+func (h *hangingRegistry) count() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.calls
+}
+
+// One write that never returns must not stop every later flush: the registry
+// is what a heartbeat rule reads, so a stuck flush becomes a false "no
+// telemetry" alert for every service a few minutes later.
+func TestRecorderKeepsFlushingPastAWriteThatHangs(t *testing.T) {
+	registry := &hangingRegistry{}
+	r := ingest.NewRecorder(ingest.RecorderOptions{
+		Registry:      registry,
+		Logger:        slog.New(slog.NewTextHandler(io.Discard, nil)),
+		FlushInterval: 20 * time.Millisecond,
+	})
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		_ = r.Close(ctx)
+	})
+
+	deadline := time.Now().Add(5 * time.Second)
+	for registry.count() < 2 {
+		if time.Now().After(deadline) {
+			t.Fatalf("registry was asked %d times in 5s: the first hung write stopped the flush loop", registry.count())
+		}
+		r.IngestAccepted("abcd1234", otlp.SignalTraces, []otlp.ServiceRef{{Name: "checkout"}}, 1)
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
 func TestRecorderWithoutARegistryStillCounts(t *testing.T) {
 	sink := &fakeSink{}
 	r := newRecorder(t, sink)
