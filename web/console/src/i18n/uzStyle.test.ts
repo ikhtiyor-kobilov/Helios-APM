@@ -48,13 +48,20 @@ describe('the Uzbek catalogue', () => {
     [/\bgarbage collection/i, 'xotira tozalash (GC)'],
     [/\bnafaqa/i, 'arxivlash'],
     [/\bseans/i, 'sessiya'],
+    [/\bleak/i, 'sizish'],
+    [/\blimit/i, 'chegara'],
+    [/\blogin/i, 'kirish'],
+    // Case-sensitive: SQL writes FOREIGN KEY in capitals.
+    [/\bkey(ʼ|\b)/, 'kalit'],
+    [/\brestart/i, 'qayta ishga tushirish'],
+    [/\btaymaut/i, 'timeout'],
     [/\bdashboard/i, 'boshqaruv paneli'],
     [/\balert/i, 'ogohlantirish'],
     // Bare hisob is a calculation too; only the possessive forms name an account.
     [/\bhisob(ingiz|im|lari)\b/i, 'akkaunt'],
   ]
   const prose = (value: string) =>
-    value.replace(/\{[^}]*\}|`[^`]*`|[\w-]*[./_=:][\w./_=:-]*\w|\w+\(\)/g, ' ')
+    value.replace(/\{[^}]*\}|`[^`]*`|[\w.]+\([^)]*\)|[\w-]*[./_=:][\w./_=:-]*\w/g, ' ')
 
   it.each(TRANSLATED)('says %s in Uzbek: %s', (pattern) => {
     expect(offenders((v) => pattern.test(prose(v)))).toEqual([])

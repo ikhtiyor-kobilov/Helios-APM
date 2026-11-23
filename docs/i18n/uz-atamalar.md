@@ -74,7 +74,7 @@ Tugma va ustun nomlarida qavs ishlatilmaydi.
 | policy | siyosat | `Policyʼlar` → `Siyosatlar` |
 | rule | qoida | |
 | threshold | chegara | |
-| limit | chegara (limit) | resurs chegarasi: `xotira chegarasi` |
+| limit | chegara | resurs chegarasi: `xotira chegarasi`, `CPU chegarasi`, `ulanishlar chegarasi` |
 | baseline | odatdagi qiymat | |
 | normal (holat) | meʼyorda | |
 | minimum / maximum | minimum / maksimum | oʻzbek adabiy soʻzlari; gapda `eng kichik / eng katta` ham boʻladi |
@@ -85,8 +85,8 @@ Tugma va ustun nomlarida qavs ishlatilmaydi.
 | root (span) | ildiz | `Root’dan` → `Ildizdan` |
 | parent / child span | ota / bola span | |
 | garbage collection (GC) | xotira tozalash (GC) | |
-| memory leak | xotira sizishi | |
-| connection pool | ulanishlar pooli | |
+| leak | sizish | `xotira sizishi`, `ulanish sizishi`; `leak` soʻzi matnda qolmaydi |
+| connection pool | ulanishlar poolʼi | |
 | database | maʼlumotlar bazasi, qisqa: baza | |
 | query | soʻrov | DB: `SQL soʻrovi` |
 | query plan | soʻrov rejasi | |
@@ -95,7 +95,10 @@ Tugma va ustun nomlarida qavs ishlatilmaydi.
 | bucket (vaqt) | vaqt oraligʻi | |
 | email | elektron pochta, qisqa: e-pochta | |
 | audit log | audit jurnali | |
-| login | kirish | |
+| login | kirish | parol yoki kalit maʼnosida (credential): `kirish maʼlumoti` |
+| key (Redis, lugʻat) | kalit | `kesh kaliti`; API key ham `kalit` |
+| restart | qayta ishga tushirish | |
+| scale | masshtablash | |
 | account | akkaunt | `hisob` emas: u hisobot va hisoblash maʼnosida band |
 | session (kirish) | sessiya | `seans` emas |
 | disable / enable (akkaunt) | faolsizlantirish / yoqish | `oʻchirish` — delete uchun band |
