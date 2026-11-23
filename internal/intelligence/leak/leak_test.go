@@ -89,3 +89,29 @@ func TestAnalyze_ALimitFarBeyondAWeekIsNotAForecast(t *testing.T) {
 		t.Errorf("exhausted at %v; a terabyte away is not a forecast anybody can act on", got.ExhaustedAt)
 	}
 }
+
+// A young process raises its floor as it warms up: classes load, the JIT
+// compiles, pools and caches fill. The rise is steep at first and flattens,
+// where a leak keeps its pace. Seen on a gateway an hour and twenty minutes
+// old, whose floor rose 19% in an hour and settled.
+func TestAnalyze_AWarmUpThatFlattensIsNotALeak(t *testing.T) {
+	points := floors(12, func(i int) float64 {
+		return 200*mb + 60*mb*(1-math.Exp(-float64(i)/3))
+	})
+	got := leak.Analyze(points, 0)
+	if got.Verdict == leak.Leak {
+		t.Fatalf("a floor that rose and flattened read as a leak: %+v", got)
+	}
+	if got.Verdict != leak.Growing {
+		t.Errorf("verdict = %s, want growing: it did rise", got.Verdict)
+	}
+}
+
+// A leak that speeds up, as one held per request does under rising traffic,
+// is still a leak: only a slowing rise is a warm-up.
+func TestAnalyze_ALeakThatSpeedsUpIsStillALeak(t *testing.T) {
+	points := floors(48, func(i int) float64 { return 200*mb + float64(i*i)*mb/10 })
+	if got := leak.Analyze(points, 0); got.Verdict != leak.Leak {
+		t.Fatalf("verdict = %s, want leak: %+v", got.Verdict, got)
+	}
+}

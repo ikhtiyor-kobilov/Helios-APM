@@ -8,8 +8,8 @@
 //
 // Deterministic and explainable, like the rest of the intelligence plane: a
 // least-squares line through the floors, how well the line fits, how far it
-// rose, and whether the last third of the window never came back down to the
-// first. Each is in the result, so the console can show the arithmetic rather
+// rose, whether the last third of the window never came back down to the
+// first, and whether the rise kept its pace rather than settling. Each is in the result, so the console can show the arithmetic rather
 // than ask for trust.
 package leak
 
@@ -44,6 +44,10 @@ const (
 	leakGrowth     = 0.10
 	leakFit        = 0.6
 	exhaustHorizon = 7 * 24 * time.Hour
+	// settleRatio is how far the rise must slow, last third against first,
+	// before it reads as a warm-up. A quarter: a leak's pace wanders with
+	// traffic, but not to a quarter of itself within one window.
+	settleRatio = 0.25
 )
 
 // Point is the heap's floor over one bucket.
@@ -92,7 +96,7 @@ func Analyze(points []Point, limit float64) Result {
 	switch {
 	case slope <= 0 || result.Growth < stableGrowth:
 		result.Verdict = Stable
-	case result.Growth >= leakGrowth && fit >= leakFit && neverCameBack(points):
+	case result.Growth >= leakGrowth && fit >= leakFit && neverCameBack(points) && !settling(hours, points):
 		result.Verdict = Leak
 	default:
 		result.Verdict = Growing
@@ -135,6 +139,18 @@ func line(x []float64, points []Point) (slope, intercept, fit float64) {
 	}
 	fit = (sxy * sxy) / (sxx * syy)
 	return slope, intercept, math.Min(1, fit)
+}
+
+// settling reports whether the rise slowed to a fraction of its first pace by
+// the window's end: the shape of a process warming up — classes loaded, code
+// compiled, pools and caches filled — rather than one holding on to what it
+// should free, whose floor keeps its pace. A slowing leak is called growing
+// for a window, and the next one, flat at its new pace, calls it a leak.
+func settling(hours []float64, points []Point) bool {
+	third := len(points) / 3
+	first, _, _ := line(hours[:third], points[:third])
+	last, _, _ := line(hours[len(hours)-third:], points[len(points)-third:])
+	return first > 0 && last < settleRatio*first
 }
 
 // neverCameBack reports whether the lowest floor of the window's last third
