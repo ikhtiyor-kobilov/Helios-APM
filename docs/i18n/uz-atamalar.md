@@ -105,6 +105,10 @@ Tugma va ustun nomlarida qavs ishlatilmaydi.
 | profiler | profayler | |
 | interval | oraliq | |
 | timeout (maydon nomi) | kutish muddati | atama sifatida `timeout` qoladi |
+| incident | insident | `hodisa` — Hodisalar (events) sahifasi uchun band |
+| event | hodisa | |
+| retire (xizmat) | arxivlash | `nafaqaga chiqarish` emas; restore — `arxivdan qaytarish` |
+| purge | butunlay tozalash | |
 
 ## 4. Uslub
 
