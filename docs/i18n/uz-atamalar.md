@@ -77,9 +77,10 @@ Tugma va ustun nomlarida qavs ishlatilmaydi.
 | limit | chegara (limit) | resurs chegarasi: `xotira chegarasi` |
 | baseline | odatdagi qiymat | |
 | normal (holat) | meʼyorda | |
-| minimum / maximum | eng kichik / eng katta | |
+| minimum / maximum | minimum / maksimum | oʻzbek adabiy soʻzlari; gapda `eng kichik / eng katta` ham boʻladi |
 | average / mean | oʻrtacha | |
 | synthetic check | sintetik tekshiruv | |
+| sampling | namuna olish | `tail sampling` kabi turi nomi saqlanadi |
 | critical path | kritik yoʻl | |
 | root (span) | ildiz | `Root’dan` → `Ildizdan` |
 | parent / child span | ota / bola span | |
