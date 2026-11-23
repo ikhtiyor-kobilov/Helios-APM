@@ -78,7 +78,7 @@ export function Heatmap({ data, selected, onSelect }: HeatmapProps) {
       </div>
 
       <div className="heatmap-legend">
-        <span className="heatmap-legend-label">spans per cell</span>
+        <span className="heatmap-legend-label">{t('heatmap.legend')}</span>
         {legendStops(data.max_count).map((stop) => (
           <span className="heatmap-legend-stop" key={stop}>
             <span className="heatmap-swatch" style={{ background: heatColor(stop, data.max_count) }} />
