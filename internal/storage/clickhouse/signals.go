@@ -645,9 +645,14 @@ func buildResourceQuery(db string, f model.SignalFilter) (string, []any) {
 	// A read-only mount is left out: a squashfs or an ISO is 100% used by
 	// construction, and every host with snaps installed read as a full disk.
 	//
+	// A connection pool splits its count into used and idle too, under
+	// db.client.connection.state in the settled conventions and state before
+	// them; either is read as the state.
+	//
 	// The quartiles are for CPU, which bursts: see resourceRow.
 	p.add("attrs['mode'] != 'ro'")
-	sql := fmt.Sprintf(`SELECT service_name, resource_attrs['container.id'] AS container, metric_name, unit, attrs['state'] AS state,
+	sql := fmt.Sprintf(`SELECT service_name, resource_attrs['container.id'] AS container, metric_name, unit,
+       if(attrs['state'] != '', attrs['state'], attrs['db.client.connection.state']) AS state,
        max(value) AS peak, min(value) AS trough, quantiles(0.25, 0.75)(value) AS quartiles
 FROM %s.metrics%s
 GROUP BY service_name, container, metric_name, unit, state`, db, p.where())
@@ -789,10 +794,11 @@ func (c containerCPU) share() (float64, bool) {
 
 // snapshotsFrom folds the rows into one snapshot per service.
 //
-// Most resources arrive as a fraction of their limit. Two exporters do not.
+// Most resources arrive as a fraction of their limit. Three exporters do not.
 // A PostgreSQL reports connected backends and the connection limit as two
 // counts, and their ratio at the peak is its connection utilisation — the
-// number "the database ran out of connections" is about. A Docker container
+// number "the database ran out of connections" is about. An instrumented
+// client pool does the same from the application's side. A Docker container
 // reports its CPU as a percentage of one core beside a core count, and its
 // throttling as two counters. Each pair is divided here, and a count with no
 // limit beside it is left alone rather than divided by a guess.
@@ -804,6 +810,8 @@ func snapshotsFrom(rows []resourceRow) map[string]model.ResourceSnapshot {
 	out := map[string]model.ResourceSnapshot{}
 	backends := map[string]float64{}
 	limits := map[string]float64{}
+	poolUsed := map[string]float64{}
+	poolMax := map[string]float64{}
 	type containerKey struct{ service, container string }
 	containers := map[containerKey]*containerCPU{}
 	container := func(r resourceRow) *containerCPU {
@@ -825,6 +833,18 @@ func snapshotsFrom(rows []resourceRow) map[string]model.ResourceSnapshot {
 			backends[r.service] = maxFloat(backends[r.service], r.peak)
 		case "postgresql.connection.max":
 			limits[r.service] = maxFloat(limits[r.service], r.peak)
+		// An instrumented client pool, under the settled names and the ones
+		// before them. Only the used series is load; idle is headroom.
+		case "db.client.connection.count", "db.client.connections.usage":
+			if r.state == "used" {
+				poolUsed[r.service] = maxFloat(poolUsed[r.service], r.peak)
+			}
+		case "db.client.connection.max", "db.client.connections.max":
+			poolMax[r.service] = maxFloat(poolMax[r.service], r.peak)
+		case "db.client.connection.pending_requests", "db.client.connections.pending_requests":
+			snapshot := out[r.service]
+			snapshot.WaitingConnections = maxFloat(snapshot.WaitingConnections, r.peak)
+			out[r.service] = snapshot
 		case "container.cpu.utilization":
 			c := container(r)
 			c.percent = maxFloat(c.percent, r.upper)
@@ -843,13 +863,20 @@ func snapshotsFrom(rows []resourceRow) map[string]model.ResourceSnapshot {
 			container(r).periods += increase(r)
 		}
 	}
-	for service, limit := range limits {
-		if used := backends[service]; used > 0 && limit > 0 {
-			snapshot := out[service]
-			snapshot.PoolUtilisation = maxFloat(snapshot.PoolUtilisation, used/limit)
-			out[service] = snapshot
+	pair := func(used, limits map[string]float64) {
+		for service, limit := range limits {
+			if n := used[service]; n > 0 && limit > 0 {
+				snapshot := out[service]
+				snapshot.PoolUtilisation = maxFloat(snapshot.PoolUtilisation, clampShare(n/limit))
+				out[service] = snapshot
+			}
 		}
 	}
+	pair(backends, limits)
+	// A service with two pools is judged by its fullest count against its
+	// largest limit, which can understate the smaller pool: the rows are not
+	// split by pool name.
+	pair(poolUsed, poolMax)
 	for key, c := range containers {
 		snapshot := out[key.service]
 		if cpu, ok := c.share(); ok {
