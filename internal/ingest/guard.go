@@ -2,6 +2,7 @@ package ingest
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"math"
 	"net/http"
@@ -106,6 +107,13 @@ func admit(ctx context.Context, opts GuardOptions, credential string, size int64
 	}
 
 	principal, err := opts.Resolver.Resolve(ctx, credential, false)
+	if err != nil && !keyRefused(err) {
+		// The control plane did not answer, which says nothing about the key.
+		// 503 makes an OTLP exporter retry; a 401 would make it drop the data
+		// for the whole outage.
+		return verdict{status: http.StatusServiceUnavailable, prefix: prefix,
+			detail: "the control plane is unavailable, so keys cannot be verified"}
+	}
 	if err != nil || principal == nil {
 		return verdict{status: http.StatusUnauthorized, prefix: prefix,
 			detail: "the key is unknown, revoked or expired"}
@@ -124,6 +132,16 @@ func admit(ctx context.Context, opts GuardOptions, credential string, size int64
 		return verdict{status: http.StatusTooManyRequests, prefix: prefix, throttled: &decision}
 	}
 	return verdict{allowed: true, prefix: prefix}
+}
+
+// keyRefused reports whether the control plane answered and said no, as
+// opposed to not answering at all.
+func keyRefused(err error) bool {
+	return errors.Is(err, auth.ErrInvalidCredentials) ||
+		errors.Is(err, auth.ErrSessionExpired) ||
+		errors.Is(err, auth.ErrAccountDisabled) ||
+		errors.Is(err, auth.ErrAccountLocked) ||
+		errors.Is(err, auth.ErrForbidden)
 }
 
 // ingestCredential reads the key from either header it may arrive in.

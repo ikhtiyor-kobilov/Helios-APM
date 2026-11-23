@@ -261,58 +261,59 @@ func run(logger *slog.Logger) error {
 
 	// --- ingest identity ----------------------------------------------------
 
-	// The control plane is optional here, exactly as it is for the API, and for
-	// the same reason: telemetry must keep flowing when it is down. Demanding a
-	// key is the one exception — a collector configured to check credentials
-	// with nothing to check them against would accept everything.
-	var (
-		resolver ingest.Resolver
-		recorder *ingest.Recorder
-		// errorRules stays nil without a control plane: with no rules to
-		// read, every span keeps the status its SDK gave it.
-		errorRules ingest.ErrorRuleSource
-	)
-	if pgClient, err := postgres.Connect(connectCtx, cfg.Postgres); err != nil {
-		if cfg.Auth.IngestRequireKey {
-			return fmt.Errorf("control plane required to verify ingest keys: %w", err)
-		}
-		logger.Warn("control plane unavailable: ingest keys are not verified and outcomes are not recorded",
-			"error", err)
-		recorder = ingest.NewRecorder(ingest.RecorderOptions{Logger: logger})
-	} else {
-		defer pgClient.Close()
-
-		identity := postgres.NewIdentityStore(pgClient)
-		authenticator, err := auth.NewAuthenticator(auth.Options{
-			Store: identity, Config: cfg.Auth, Logger: logger,
-		})
-		if err != nil {
-			return err
-		}
-		resolver = authenticator
-		errorRules = postgres.NewErrorRuleStore(pgClient)
-		// The registry's discovered half is written here and nowhere else: the
-		// collector is the only process that sees a service's first span, and
-		// a registry fed by hand is a registry that disagrees with reality.
-		// A service's default protection is written here for the same reason
-		// its registry row is: this is the process that sees the first span,
-		// and a rule that waits for somebody to open the console is a rule
-		// that is written after the first outage rather than before it.
-		var provisioner ingest.Provisioner
-		if cfg.Collector.AutoProvision {
-			provisioner = provision.New(postgres.NewProvisionStore(pgClient), logger)
-		}
-		recorder = ingest.NewRecorder(ingest.RecorderOptions{
-			Sink:        postgres.NewIngestStore(pgClient),
-			Registry:    postgres.NewRegistryStore(pgClient),
-			Provisioner: provisioner,
-			Logger:      logger,
-		})
+	// The control plane may be down, and telemetry must keep flowing while it
+	// is. The pool is opened without dialling and reconnects by itself, so
+	// everything below is wired whether or not PostgreSQL answers at start:
+	// a collector that started during a restart of the database recovers its
+	// key checks, error rules and service sightings when the database comes
+	// back, instead of running without them until somebody restarts it. While
+	// it is down a key cannot be checked and is refused with 503, which an
+	// exporter retries; a request with no key is still accepted when keys are
+	// optional.
+	pgClient, err := postgres.Open(connectCtx, cfg.Postgres)
+	if err != nil {
+		return fmt.Errorf("control plane: %w", err)
 	}
+	defer pgClient.Close()
+	if err := pgClient.Ping(connectCtx, cfg.Postgres); err != nil {
+		logger.Warn("control plane unavailable at start: key checks, error rules and service sightings resume when it answers",
+			"error", err)
+	}
+
+	identity := postgres.NewIdentityStore(pgClient)
+	authenticator, err := auth.NewAuthenticator(auth.Options{
+		Store: identity, Config: cfg.Auth, Logger: logger,
+	})
+	if err != nil {
+		return err
+	}
+	var resolver ingest.Resolver = authenticator
+	errorRules := postgres.NewErrorRuleStore(pgClient)
+	// The registry's discovered half is written here and nowhere else: the
+	// collector is the only process that sees a service's first span, and
+	// a registry fed by hand is a registry that disagrees with reality.
+	// A service's default protection is written here for the same reason
+	// its registry row is: this is the process that sees the first span,
+	// and a rule that waits for somebody to open the console is a rule
+	// that is written after the first outage rather than before it.
+	var provisioner ingest.Provisioner
+	if cfg.Collector.AutoProvision {
+		provisioner = provision.New(postgres.NewProvisionStore(pgClient), logger)
+	}
+	recorder := ingest.NewRecorder(ingest.RecorderOptions{
+		Sink:        postgres.NewIngestStore(pgClient),
+		Registry:    postgres.NewRegistryStore(pgClient),
+		Provisioner: provisioner,
+		Logger:      logger,
+	})
 	// Closed after the receivers stop, so the last counters of a shutdown are
 	// written rather than discarded.
 	defer func() {
-		if err := recorder.Close(context.Background()); err != nil {
+		// Bounded, so a control plane that stopped answering cannot hold the
+		// shutdown past the orchestrator's grace period.
+		drainCtx, cancelDrain := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancelDrain()
+		if err := recorder.Close(drainCtx); err != nil {
 			logger.Warn("ingest counters did not drain cleanly", "error", err)
 		}
 	}()
@@ -323,13 +324,11 @@ func run(logger *slog.Logger) error {
 	// is not an error is neither kept by the sampler for being one nor drawn
 	// red by the service graph. Its refresh loop stops with the receivers'
 	// context; the rules it last read stay in force for the shutdown drain.
-	if errorRules != nil {
-		filter := ingest.NewErrorRuleFilter(ingest.ErrorRuleFilterOptions{
-			Next: spanConsumer, Source: errorRules, Logger: logger,
-		})
-		spanConsumer = filter
-		go filter.Run(ctx)
-	}
+	filter := ingest.NewErrorRuleFilter(ingest.ErrorRuleFilterOptions{
+		Next: spanConsumer, Source: errorRules, Logger: logger,
+	})
+	spanConsumer = filter
+	go filter.Run(ctx)
 
 	// --- receivers ----------------------------------------------------------
 

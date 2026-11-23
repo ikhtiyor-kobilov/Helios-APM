@@ -2,6 +2,7 @@ package ingest_test
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -158,6 +159,39 @@ func TestGuardRefusesAnInvalidKeyEvenWhenKeysAreOptional(t *testing.T) {
 	}
 	if *reached {
 		t.Error("the receiver was reached with a rejected key")
+	}
+}
+
+// A control plane that cannot answer is not a verdict on the key. 401 tells an
+// OTLP exporter the data is unwanted and it drops it; 503 tells it to retry,
+// which is right for an outage that ends on its own.
+func TestGuardAsksForARetryWhenTheControlPlaneCannotAnswer(t *testing.T) {
+	h, reached, _ := guarded(t, ingest.GuardOptions{
+		Required: false,
+		Resolver: resolverFunc(func(context.Context, string, bool) (*auth.Principal, error) {
+			return nil, errors.New("auth: look up api key: dial tcp 10.0.0.5:5432: connect: connection refused")
+		}),
+	})
+
+	rec := post(t, h, "Authorization", "Bearer "+testKey)
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want 503: an unreachable control plane says nothing about the key", rec.Code)
+	}
+	if *reached {
+		t.Error("the receiver was reached with a key nobody checked")
+	}
+}
+
+func TestGuardRefusesAKeyTheControlPlaneRefuses(t *testing.T) {
+	for _, refusal := range []error{auth.ErrInvalidCredentials, auth.ErrSessionExpired, auth.ErrAccountDisabled} {
+		h, _, _ := guarded(t, ingest.GuardOptions{
+			Resolver: resolverFunc(func(context.Context, string, bool) (*auth.Principal, error) {
+				return nil, refusal
+			}),
+		})
+		if rec := post(t, h, "Authorization", "Bearer "+testKey); rec.Code != http.StatusUnauthorized {
+			t.Errorf("%v: status = %d, want 401", refusal, rec.Code)
+		}
 	}
 }
 

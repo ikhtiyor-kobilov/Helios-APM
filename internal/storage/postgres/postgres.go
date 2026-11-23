@@ -31,6 +31,22 @@ type Client struct {
 
 // Connect opens the control-plane pool and verifies it is reachable.
 func Connect(ctx context.Context, cfg config.PostgresConfig) (*Client, error) {
+	client, err := Open(ctx, cfg)
+	if err != nil {
+		return nil, err
+	}
+	if err := client.Ping(ctx, cfg); err != nil {
+		client.Close()
+		return nil, err
+	}
+	return client, nil
+}
+
+// Open builds the control-plane pool without dialling it. The pool connects
+// on first use and again after every outage, so a process that starts while
+// PostgreSQL is still coming up recovers on its own once it answers. Only a
+// configuration that cannot be parsed is an error here.
+func Open(ctx context.Context, cfg config.PostgresConfig) (*Client, error) {
 	poolCfg, err := pgxpool.ParseConfig(cfg.DSN())
 	if err != nil {
 		return nil, fmt.Errorf("parse postgres dsn: %w", err)
@@ -43,12 +59,15 @@ func Connect(ctx context.Context, cfg config.PostgresConfig) (*Client, error) {
 	if err != nil {
 		return nil, fmt.Errorf("connect postgres: %w", err)
 	}
-	if err := pool.Ping(ctx); err != nil {
-		pool.Close()
-		return nil, fmt.Errorf("ping postgres at %s:%d: %w", cfg.Host, cfg.Port, err)
-	}
-
 	return &Client{Pool: pool}, nil
+}
+
+// Ping reports whether the control plane answers now, naming where it looked.
+func (c *Client) Ping(ctx context.Context, cfg config.PostgresConfig) error {
+	if err := c.Pool.Ping(ctx); err != nil {
+		return fmt.Errorf("ping postgres at %s:%d: %w", cfg.Host, cfg.Port, err)
+	}
+	return nil
 }
 
 // isUniqueViolation reports whether an error is PostgreSQL refusing a duplicate.

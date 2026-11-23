@@ -92,6 +92,9 @@ type RecorderOptions struct {
 const (
 	defaultFlushInterval = 10 * time.Second
 	defaultMaxKeys       = 512
+	// flushTimeoutFactor bounds one timed flush at this many intervals. Past
+	// that the next flush is already late, and its sightings are newer.
+	flushTimeoutFactor = 3
 )
 
 // NewRecorder starts the flush loop. Close stops it and writes what is left.
@@ -136,7 +139,11 @@ func (r *Recorder) loop() {
 	for {
 		select {
 		case <-ticker.C:
-			r.flush(context.Background())
+			// Bounded: a store whose connection went quiet would otherwise hold
+			// this loop forever, and every later sighting with it.
+			ctx, cancel := context.WithTimeout(context.Background(), flushTimeoutFactor*r.interval)
+			r.flush(ctx)
+			cancel()
 		case <-r.stop:
 			return
 		}
