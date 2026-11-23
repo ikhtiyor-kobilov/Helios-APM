@@ -1117,6 +1117,7 @@ export const uz: Catalog = {
   'callgraph.hint': 'Vaqt qayerga ketdi: har chaqiruv o‘z vaqti bilan, takroriy chaqiruvlar bitta qatorda, eng og‘ir yo‘l ochiq',
   'callgraph.loading': 'Chaqiruvlar daraxti qurilmoqda',
   'callgraph.where': 'Vaqt qayerga ketdi',
+  'callgraph.wall': '{time} real vaqt',
   'callgraph.unexplained': 'Hech bir bola span tushuntirmagan vaqt, xizmat bo‘yicha:',
   'callgraph.blind': 'Bu vaqtning katta qismi hech bir span o‘lchamaydigan kod ichida. Java xizmat uchun inferred spans’ni yoqing (docs/ulanish/java.md); boshqalarda shubhali kod atrofiga span qo‘shing.',
   'callgraph.folded': '{count} ta kichik chaqiruv «boshqa» qatorlarga yig‘ilgan.',

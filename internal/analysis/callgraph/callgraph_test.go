@@ -289,3 +289,41 @@ func randomTrace(n int) []model.TraceSpan {
 	}
 	return spans
 }
+
+func TestParallelSiblingsShareTheirWallTimeNotTheirSum(t *testing.T) {
+	// Seven connection checks at once, 10 ms each, under a 40 ms request: 70 ms
+	// of their own between them, but they held the request for 10 ms of its 40.
+	spans := []model.TraceSpan{span(1, 0, "GET /health", "server", 0, 40)}
+	for i := uint64(0); i < 7; i++ {
+		spans = append(spans, span(2+i, 1, "prisma:engine:connection", "internal", 5, 15))
+	}
+
+	g := Build(spans, Options{})
+	row := find(g.Roots[0].Children, "prisma:engine:connection")
+	if row == nil {
+		t.Fatal("no connection row")
+	}
+	if row.SelfNS != ms(70) {
+		t.Errorf("self = %d ms, want the 70 ms the calls spent between them", row.SelfNS/ms(1))
+	}
+	if row.WallNS != ms(10) {
+		t.Errorf("wall = %d ms, want the 10 ms they covered", row.WallNS/ms(1))
+	}
+	if row.Share != 0.25 {
+		t.Errorf("share = %v, want 0.25 of the trace, not 70/40", row.Share)
+	}
+	if h := g.Heaviest[0]; h.Name != "prisma:engine:connection" || h.Share != 0.25 || h.WallNS != ms(10) {
+		t.Errorf("heaviest = %+v, want the connection row at a quarter of the trace", h)
+	}
+}
+
+func TestSequentialSiblingsWallTimeIsTheirSum(t *testing.T) {
+	spans := []model.TraceSpan{span(1, 0, "GET /orders", "server", 0, 100)}
+	for i := 0; i < 4; i++ {
+		spans = append(spans, span(uint64(2+i), 1, "SELECT", "client", 10+i*20, 20+i*20))
+	}
+	row := find(Build(spans, Options{}).Roots[0].Children, "SELECT")
+	if row.WallNS != row.SelfNS || row.Share != 0.4 {
+		t.Errorf("wall = %d, self = %d, share = %v; want 40 ms both and 0.4", row.WallNS/ms(1), row.SelfNS/ms(1), row.Share)
+	}
+}

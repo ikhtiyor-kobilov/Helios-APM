@@ -152,7 +152,10 @@ export interface CallGraphNode {
   start_ns: number
   total_ns: number
   self_ns: number
-  /** Self time over the trace's duration. */
+  /** The trace time the self time covered, overlap between calls counted
+   *  once. Absent from an older API. */
+  wall_ns?: number
+  /** Wall time over the trace's duration. */
   share: number
   count: number
   code?: string
@@ -177,6 +180,7 @@ export interface CallGraph {
     inferred?: boolean
     count: number
     self_ns: number
+    wall_ns?: number
     share: number
   }[]
   unexplained: { service: string; span_id: string; self_ns: number; share: number }[]

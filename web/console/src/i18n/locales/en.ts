@@ -1127,6 +1127,7 @@ export const en: Catalog = {
   'callgraph.hint': 'Where the time went: each call with its own time, repeated calls on one row, the heaviest path open',
   'callgraph.loading': 'Building the call tree',
   'callgraph.where': 'Where the time went',
+  'callgraph.wall': '{time} of wall time',
   'callgraph.unexplained': 'Time no child span explains, by service:',
   'callgraph.blind': 'Most of this time is inside code no span measures. For a Java service, turn on inferred spans (docs/ulanish/java.md); elsewhere, add spans around the code you suspect.',
   'callgraph.folded': '{count} small calls are folded into “other” rows.',

@@ -68,7 +68,13 @@ function CallGraphTree({ graph, selectedId, onSelect }: { graph: CallGraph } & O
               <span className="cell-sub">{h.service}</span>
               <span className="cg-num">
                 {h.inferred && '≈'}
-                {formatDurationNs(h.self_ns)} · {formatPercent(h.share)}
+                {formatDurationNs(h.self_ns)}
+                {/* Calls that overlapped: their sum is not how long they held
+                    the trace up, and the share is of the latter. */}
+                {h.wall_ns !== undefined && h.wall_ns < h.self_ns && (
+                  <> · {t('callgraph.wall', { time: formatDurationNs(h.wall_ns) })}</>
+                )}{' '}
+                · {formatPercent(h.share)}
               </span>
             </li>
           ))}
