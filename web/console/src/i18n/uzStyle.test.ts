@@ -49,6 +49,7 @@ describe('the Uzbek catalogue', () => {
     [/\bnafaqa/i, 'arxivlash'],
     [/\bseans/i, 'sessiya'],
     [/\bleak/i, 'sizish'],
+    [/\basosiy sabab/i, 'ildiz sabab'],
     [/\blimit/i, 'chegara'],
     [/\blogin/i, 'kirish'],
     // Case-sensitive: SQL writes FOREIGN KEY in capitals.
