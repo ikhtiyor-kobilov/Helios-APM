@@ -27,9 +27,11 @@ var (
 	}
 	// memoryMetrics are in order of preference: resident memory is the
 	// process's whole footprint, a runtime's own figure only its managed part.
+	// A container's memory is not on this list: docker_stats points carry no
+	// service.instance.id, so per instance they would all fold into one blank
+	// row. The resources page reads them per container instead.
 	memoryMetrics = []string{
 		"process.memory.usage",
-		"container.memory.usage",
 		"jvm.memory.used",
 		"process.runtime.jvm.memory.usage",
 		"go.memory.used",

@@ -166,9 +166,12 @@ type Playbook struct {
 	Diagnostics []Step `json:"diagnostics"`
 	Remediation []Step `json:"remediation"`
 
-	// RelatedMetrics, RelatedLogs and RelatedTraces are queries the console
-	// turns into links, so a step that says "inspect the pool" is one click
-	// rather than a search somebody has to compose under pressure.
+	// RelatedMetrics, RelatedLogs and RelatedTraces are queries meant to
+	// become links, so a step that says "inspect the pool" is one click rather
+	// than a search somebody has to compose under pressure. The console does
+	// not draw them yet; the API returns them. Metric names are matched
+	// exactly downstream, so each must be one an exporter sends
+	// (metrics_test.go).
 	RelatedMetrics []string `json:"related_metrics,omitempty"`
 	RelatedLogs    []string `json:"related_logs,omitempty"`
 	RelatedTraces  []string `json:"related_traces,omitempty"`
