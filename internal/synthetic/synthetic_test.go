@@ -52,6 +52,26 @@ func TestProbePassesOnTheExpectedStatusAndBody(t *testing.T) {
 	}
 }
 
+// The duration is the check's latency series: an endpoint that slows from
+// 20 ms to 900 ms before it starts timing out is the warning, and a duration
+// that always reads zero hides it.
+func TestProbeMeasuresHowLongTheCheckTook(t *testing.T) {
+	prober, url := probeOn(t, func(w http.ResponseWriter, _ *http.Request) {
+		time.Sleep(30 * time.Millisecond)
+		_, _ = io.WriteString(w, `{"status":"ok"}`)
+	})
+
+	passed := prober.Probe(context.Background(), Check{URL: url})
+	if passed.DurationMS < 30 {
+		t.Errorf("a passing check that took 30ms reads %.3fms", passed.DurationMS)
+	}
+
+	timedOut := prober.Probe(context.Background(), Check{URL: url, TimeoutMS: 10})
+	if timedOut.OK || timedOut.DurationMS < 10 {
+		t.Errorf("a check that timed out after 10ms reads ok=%v %.3fms", timedOut.OK, timedOut.DurationMS)
+	}
+}
+
 func TestProbeFailsAndSaysWhy(t *testing.T) {
 	prober, url := probeOn(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/slow" {
