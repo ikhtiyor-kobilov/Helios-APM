@@ -42,6 +42,7 @@ describe('the Uzbek catalogue', () => {
     [/\bbucket/i, 'vaqt oraligʻi'],
     [/\bbaseline/i, 'odatdagi qiymat'],
     [/\bgarbage collection/i, 'xotira tozalash (GC)'],
+    [/\bnafaqa/i, 'arxivlash'],
   ]
   const prose = (value: string) =>
     value.replace(/\{[^}]*\}|`[^`]*`|[\w-]*[./_=:][\w./_=:-]*\w|\w+\(\)/g, ' ')
