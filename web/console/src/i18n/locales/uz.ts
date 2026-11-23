@@ -160,31 +160,31 @@ export const uz: Catalog = {
   'guide.next.body':
     'Konsoldagi har bir aniq raqamning taʼrifi bor va ularning hammasi bitta roʻyxatda: p99, sarflash tezligi, taʼsir doirasi, dalil bahosi. Bu roʻyxatni birinchi insident paytida emas, undan oldin besh daqiqa ajratib oʻqib chiqing.',
   'glossary.title': 'Lugʻat',
-  'glossary.subtitle': 'Bu konsol aniq maʼnoda ishlatadigan soʻzlar — siz ularni uchratish tartibida',
+  'glossary.subtitle': 'Konsolda aniq maʼnoda ishlatiladigan soʻzlar — siz ularga duch keladigan tartibda',
   'glossary.rootCauseScore.term': 'Dalil bahosi',
-  'glossary.rootCauseScore.short': '100 balllik dalil bahosi — bu ehtimollik foizi emas.',
+  'glossary.rootCauseScore.short': '100 ballik dalil bahosi — bu ehtimollik emas.',
   'glossary.rootCauseScore.long':
-    'Bahoning har bir qismi dvigatel tekshira olgan dalil: komponent birinchi ishdan chiqqanmi, bogʻliqlik yoʻli bormi, nosoz traceʼlar uni oʻz ichiga oladimi. Baholab boʻlmaydigan qism nolga emas, maxrajdan chiqariladi.',
+    'Bahoning har bir qismi — HELIOS tekshira olgan dalil: komponent birinchi boʻlib ishdan chiqqanmi, unga bogʻliqlik yoʻli bormi, nosoz traceʼlarda u uchraydimi. Tekshirib boʻlmagan qism nol ball olmaydi — u hisobdan (maxrajdan) chiqariladi.',
   'glossary.firstBadEvent.term': 'Birinchi nosozlik',
   'glossary.firstBadEvent.short': 'Eng erta nosozlik: undan oldin, u bogʻliq boʻlgan joyda hech narsa buzilmagan.',
   'glossary.firstBadEvent.long':
-    'U vaqt va bogʻliqlik yoʻnalishi boʻyicha tanlanadi, jiddiylik boʻyicha emas: eng baland signal odatda eng oxirgi boʻgʻinda boʻladi.',
+    'U jiddiylik boʻyicha emas, vaqt va bogʻliqlik yoʻnalishi boʻyicha tanlanadi: eng shovqinli ogohlantirish odatda zanjirning eng quyi boʻgʻinida boʻladi.',
   'glossary.blastRadius.term': 'Taʼsir doirasi',
   'glossary.blastRadius.short': 'Insident tegib oʻtgan, oʻlchab boʻladigan hamma narsa: xizmatlar, endpointʼlar, foydalanuvchilar.',
   'glossary.blastRadius.long':
     'Oraliqdagi traceʼlardan sanalgan xizmatlar, endpointʼlar, bogʻliqliklar va soʻrovlar — kim sezgan boʻlishi mumkinligi haqidagi taxmin emas.',
   'glossary.hotspot.term': 'Qaynoq nuqta',
-  'glossary.hotspot.short': 'Runtime vaqtini eng koʻp sarflayotgan manba kodi joyi.',
+  'glossary.hotspot.short': 'Dastur vaqtini eng koʻp sarflayotgan kod joyi.',
   'glossary.hotspot.long':
-    'Shu qatordagi xatolar, kechikish va bajarilishlar ulushi, ustiga qachon oʻzgargani boʻyicha baholanadi. Har bir qism baho bilan birga koʻrsatiladi.',
+    'Shu qatordagi xatolar, kechikish va bajarilishlar ulushi hamda u oxirgi marta qachon oʻzgargani boʻyicha baholanadi. Har bir qism baho yonida koʻrsatiladi.',
   'glossary.p99.term': 'p99',
-  'glossary.p99.short': '100 soʻrovdan 99 tasi shu vaqtdan tez bajarilgan.',
+  'glossary.p99.short': '100 ta soʻrovdan 99 tasi shu vaqtdan tezroq bajarilgan.',
   'glossary.p99.long':
-    'Bu oʻrtacha ham, eng yomon holat ham emas. Oʻrtacha oʻrniga shuni kuzatish foydalanuvchilar shikoyat qiladigan sekin dumni koʻrsatadi.',
-  'glossary.sampling.term': 'Dum boʻyicha namuna olish',
-  'glossary.sampling.short': 'Trace tugaganidan keyin nimani saqlashni hal qilish.',
+    'Bu oʻrtacha qiymat ham, eng yomon holat ham emas. Oʻrtachani emas, p99ʼni kuzatish foydalanuvchilar aslida shikoyat qiladigan eng sekin soʻrovlarni koʻrsatadi.',
+  'glossary.sampling.term': 'Tail sampling',
+  'glossary.sampling.short': 'Trace tugagandan keyin uni saqlash yoki saqlamaslikni hal qilish.',
   'glossary.sampling.long':
-    'Har bir nosoz va sekin traceʼni, qolganidan bir ulushni saqlash — hech kim qaramaydigan narsani tashlab, xotirani chegarada ushlab turadi.',
+    'Har bir nosoz va sekin traceʼni hamda qolganlarning bir qismini saqlash kerakli traceʼlarni yoʻqotmasdan disk hajmini cheklab turadi.',
 
   'whatsnew.title': 'Nima yangi',
   'whatsnew.subtitle': 'HELIOSʼda nima oʻzgardi — siz sezadigan tilda.',
