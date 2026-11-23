@@ -18,6 +18,16 @@ describe('Sparkline', () => {
     expect(d).not.toContain('NaN')
   })
 
+  it('breaks the line where nothing was reported, keeping each value at its own time', () => {
+    render(<Sparkline values={[1, 2, null, null, 5]} label="gap" color="var(--ok)" />)
+    const d = screen.getByRole('img', { name: 'gap' }).querySelector('path[data-line]')?.getAttribute('d') ?? ''
+    // Two runs: 1-2, then 5 starting a new move at the last x.
+    expect(d.match(/M/g)).toHaveLength(2)
+    expect(d.match(/[ML]/g)).toHaveLength(3)
+    expect(d).toMatch(/M132\.0 /)
+    expect(d).not.toContain('NaN')
+  })
+
   it('renders nothing it cannot draw', () => {
     const { container } = render(<Sparkline values={[]} label="empty" color="var(--ok)" />)
     expect(container.querySelector('svg')).toBeNull()

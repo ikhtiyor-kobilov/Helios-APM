@@ -1,8 +1,47 @@
-import type { REDPoint, REDSeries } from '../lib/api'
+import type {
+  HostPoint,
+  LogVolume,
+  LogVolumePoint,
+  MetricResult,
+  REDPoint,
+  REDSeries,
+  TimeRangeJSON,
+  TransactionPoint,
+  TransactionSeries,
+} from '../lib/api'
 
 /** The API's own ceiling on a series (maxSeriesBuckets): past it the window
  *  and step did not come from a chart request, and the series is left alone. */
 const MAX_BUCKETS = 5000
+
+/**
+ * The start of every bucket the window touches, in epoch milliseconds, or null
+ * when the window and step cannot be placed.
+ *
+ * Every store query buckets with intDiv(unix time, step) * step, so the grid is
+ * aligned to the epoch, not to the window's start. The store returns only the
+ * buckets that had something in them, and the chart places points by index, not
+ * by time: without this grid a quiet minute is not drawn at all, the minutes on
+ * either side of it are drawn next to each other, and the axis starts at the
+ * first point instead of at the window's start.
+ */
+export function timeGrid(range: TimeRangeJSON | undefined, stepSeconds: number | undefined): number[] | null {
+  const step = (stepSeconds ?? 0) * 1000
+  const from = Date.parse(range?.from ?? '')
+  const to = Date.parse(range?.to ?? '')
+  if (!(step > 0) || Number.isNaN(from) || Number.isNaN(to) || to <= from) return null
+  if ((to - from) / step > MAX_BUCKETS) return null
+
+  const grid: number[] = []
+  for (let at = Math.floor(from / step) * step; at < to; at += step) grid.push(at)
+  return grid
+}
+
+/** Each grid bucket's point, undefined where the store had none. */
+function onGrid<T extends { timestamp: string }>(grid: number[], points: readonly T[]): (T | undefined)[] {
+  const byTime = new Map(points.map((point) => [Date.parse(point.timestamp), point]))
+  return grid.map((at) => byTime.get(at))
+}
 
 /**
  * Every bucket of the window, the empty ones as zero calls.
@@ -14,26 +53,101 @@ const MAX_BUCKETS = 5000
  * error rate or latency; the chart turns those into gaps itself.
  */
 export function fillBuckets(series: REDSeries): REDPoint[] {
-  const step = series.step_seconds * 1000
-  const from = Date.parse(series.range.from)
-  const to = Date.parse(series.range.to)
-  if (!(step > 0) || Number.isNaN(from) || Number.isNaN(to) || to <= from) return series.points
-  if ((to - from) / step > MAX_BUCKETS) return series.points
+  const grid = timeGrid(series.range, series.step_seconds)
+  if (!grid) return series.points
 
-  const byTime = new Map(series.points.map((point) => [Date.parse(point.timestamp), point]))
-  const filled: REDPoint[] = []
-  // Buckets are aligned to the epoch, as the store aligns them.
-  for (let at = Math.floor(from / step) * step; at < to; at += step) {
-    filled.push(
-      byTime.get(at) ?? {
-        timestamp: new Date(at).toISOString(),
+  return onGrid(grid, series.points).map(
+    (point, i) =>
+      point ?? {
+        timestamp: new Date(grid[i]!).toISOString(),
         calls: 0,
         errors: 0,
         error_rate: 0,
         calls_per_sec: 0,
         latency: { p50_ns: 0, p95_ns: 0, p99_ns: 0 },
       },
-    )
+  )
+}
+
+/**
+ * The log histogram over the whole window, an empty bucket as zero lines.
+ *
+ * A count has a true zero, so a quiet minute is a zero and not a gap: seven
+ * lines spread over a day are seven spikes, not one flat line at 1.
+ */
+export function fillLogVolume(volume: LogVolume): LogVolumePoint[] {
+  const points = volume.points ?? []
+  const grid = timeGrid(volume.range, volume.step_seconds)
+  // No lines at all is the page's empty state, not a window of zeros.
+  if (!grid || points.length === 0) return points
+
+  return onGrid(grid, points).map(
+    (point, i) => point ?? { timestamp: new Date(grid[i]!).toISOString(), total: 0, errors: 0, warnings: 0 },
+  )
+}
+
+/**
+ * A metric query's lines on one shared axis, a bucket a line did not report as
+ * null.
+ *
+ * Not zero: a gauge that did not report has no value, and drawing it at zero
+ * would chart an outage that never happened. The chart leaves a null as a gap.
+ * Each line is placed by its own timestamps, so one that started late or
+ * skipped a bucket is not shifted onto another line's buckets.
+ */
+export function metricChart(result: MetricResult): { timestamps: string[]; values: (number | null)[][] } {
+  const lines = result.lines ?? []
+  const grid = timeGrid(result.range, result.step_seconds)
+
+  if (!grid) {
+    // Unplaceable: the longest line carries the axis, as before the grid.
+    let longest: string[] = []
+    for (const line of lines) {
+      const points = line.points ?? []
+      if (points.length > longest.length) longest = points.map((p) => p.timestamp)
+    }
+    return { timestamps: longest, values: lines.map((line) => (line.points ?? []).map((p) => p.value)) }
   }
-  return filled
+
+  return {
+    timestamps: grid.map((at) => new Date(at).toISOString()),
+    values: lines.map((line) => onGrid(grid, line.points ?? []).map((point) => point?.value ?? null)),
+  }
+}
+
+/** One transaction's series over the whole window, a quiet bucket as zero
+ *  calls in every grade. The page turns latency and error rate into gaps
+ *  where there were no calls, as the service charts do. */
+export function fillTransactionPoints(series: TransactionSeries): TransactionPoint[] {
+  const grid = timeGrid(series.range, series.step_seconds)
+  if (!grid) return series.points
+
+  return onGrid(grid, series.points).map(
+    (point, i) =>
+      point ?? {
+        timestamp: new Date(grid[i]!).toISOString(),
+        calls: 0,
+        errors: 0,
+        error_rate: 0,
+        calls_per_sec: 0,
+        latency: { p50_ns: 0, p95_ns: 0, p99_ns: 0 },
+        normal: 0,
+        slow: 0,
+        very_slow: 0,
+        stalled: 0,
+        failed: 0,
+      },
+  )
+}
+
+/** A host's CPU and memory on the window grid. Gauges: a bucket the agent did
+ *  not report in has no value, so it is a gap, not a zero. */
+export function hostSeries(
+  points: readonly HostPoint[],
+  range: TimeRangeJSON,
+  stepSeconds: number,
+): { cpu: (number | null)[]; memory: (number | null)[] } {
+  const grid = timeGrid(range, stepSeconds)
+  const slots = grid ? onGrid(grid, points) : points
+  return { cpu: slots.map((p) => p?.cpu ?? null), memory: slots.map((p) => p?.memory ?? null) }
 }

@@ -17,6 +17,15 @@ describe('alignTrends', () => {
     expect(aligned.byService.get('cart')!.p95).toEqual([null, 1_000_000, 1_000_000])
   })
 
+  it('keeps a minute every service was quiet in, given the window grid', () => {
+    const aligned = alignTrends([{ service: 'a', points: [point(0, 3), point(2, 1)] }], {
+      range: { from: at(0), to: at(4) },
+      step_seconds: 60,
+    })
+    expect(aligned.timestamps.map(Date.parse)).toEqual([0, 1, 2, 3].map((m) => Date.parse(at(m))))
+    expect(aligned.byService.get('a')!.calls).toEqual([3, 0, 1, 0])
+  })
+
   it('sorts buckets by time whatever order they came in', () => {
     const aligned = alignTrends([{ service: 'a', points: [point(2, 1), point(0, 3)] }])
     expect(aligned.timestamps).toEqual([at(0), at(2)])
