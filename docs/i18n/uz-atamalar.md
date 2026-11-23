@@ -84,6 +84,8 @@ Tugma va ustun nomlarida qavs ishlatilmaydi.
 | sampling | namuna olish | `tail sampling` kabi turi nomi saqlanadi |
 | critical path | kritik yoʻl | |
 | root (span) | ildiz | `Root’dan` → `Ildizdan` |
+| root cause | ildiz sabab | `asosiy sabab` emas: asosiy — eng katta, ildiz — eng birinchi |
+| median | mediana | `oʻrtacha` — faqat average uchun |
 | parent / child span | ota / bola span | |
 | garbage collection (GC) | xotira tozalash (GC) | |
 | leak | sizish | `xotira sizishi`, `ulanish sizishi`; `leak` soʻzi matnda qolmaydi |

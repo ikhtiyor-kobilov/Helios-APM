@@ -37,7 +37,7 @@ describe('sayPhrase', () => {
       key: 'say.anomaly',
       args: { subject: 'checkout', metric: 'p95', current: '900', ratio_x: 3, deviation: 4.2, unit: '@say.unit.sigma', baseline: '300' },
     }
-    expect(sayPhrase('uz', phrase)).toBe('checkout p95: 900 — odatdagi 300 ning 3×, 4,2 σ ogʻish')
+    expect(sayPhrase('uz', phrase)).toBe('checkout p95: 900, odatdagi qiymat 300 (3×), ogʻish 4,2 σ')
     expect(sayPhrase('en', phrase)).toBe('checkout p95 is 900 (3× its baseline), 4.2 σ from a baseline of 300')
   })
 
