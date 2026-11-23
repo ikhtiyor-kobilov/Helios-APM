@@ -133,7 +133,7 @@ export function TraceReplay({
 
       <div className="replay__panes">
         <section className="replay__pane">
-          <h4 className="replay__title">In flight ({frame.running.length})</h4>
+          <h4 className="replay__title">{t('replay.running', { count: frame.running.length })}</h4>
           <ul className="replay__list">
             {frame.running.slice(0, 8).map((row) => (
               <li key={row.span.span_id}>
@@ -143,12 +143,12 @@ export function TraceReplay({
                 <span className="replay__elapsed">{formatDurationNs(cursorNs - row.startNs)} so far</span>
               </li>
             ))}
-            {frame.running.length === 0 && <li className="replay__quiet">nothing is running</li>}
+            {frame.running.length === 0 && <li className="replay__quiet">{t('replay.running.none')}</li>}
           </ul>
         </section>
 
         <section className="replay__pane">
-          <h4 className="replay__title">Gone wrong so far ({frame.marks.length})</h4>
+          <h4 className="replay__title">{t('replay.failed', { count: frame.marks.length })}</h4>
           <ul className="replay__list">
             {frame.marks.map((mark: ReplayMark) => (
               <li key={mark.spanID}>
@@ -156,10 +156,10 @@ export function TraceReplay({
                   <span className={`replay__badge replay__badge--${mark.kind}`}>{mark.kind}</span>
                   {mark.label}
                 </button>
-                <span className="replay__elapsed">at {formatDurationNs(mark.atNs)}</span>
+                <span className="replay__elapsed">{t('replay.at', { time: formatDurationNs(mark.atNs) })}</span>
               </li>
             ))}
-            {frame.marks.length === 0 && <li className="replay__quiet">nothing has failed yet</li>}
+            {frame.marks.length === 0 && <li className="replay__quiet">{t('replay.failed.none')}</li>}
           </ul>
         </section>
       </div>
