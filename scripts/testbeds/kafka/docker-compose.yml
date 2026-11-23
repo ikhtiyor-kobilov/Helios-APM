@@ -1,0 +1,53 @@
+# Async tracing testbed: does the service map draw order-api -> fulfilment
+# across Kafka? confluent-kafka's instrumentation starts the consumer's span
+# as a root with a link to the producer's, the hard case for the map.
+#
+# Needs the local HELIOS stack (deploy/compose) running, for its network.
+#   docker compose -p kafka-testbed up -d --build
+#   docker compose -p kafka-testbed down -v
+services:
+  kafka:
+    image: apache/kafka:3.9.0
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 5s
+      retries: 30
+
+  order-api:
+    build: ./app
+    command: ["opentelemetry-instrument", "python", "producer.py"]
+    environment: &otel
+      BOOTSTRAP: kafka:9092
+      OTEL_SERVICE_NAME: order-api
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment=testbed
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_METRICS_EXPORTER: none
+      OTEL_LOGS_EXPORTER: none
+    depends_on:
+      kafka: { condition: service_healthy }
+    networks: [default, helios]
+
+  fulfilment:
+    build: ./app
+    command: ["opentelemetry-instrument", "python", "consumer.py"]
+    environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: fulfilment
+    depends_on:
+      kafka: { condition: service_healthy }
+    networks: [default, helios]
+
+networks:
+  helios:
+    external: true
+    name: helios_default

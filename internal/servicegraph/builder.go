@@ -43,6 +43,12 @@ type Stats struct {
 	Evicted  uint64 // spans discarded because MaxPending was reached
 }
 
+// joinKey is one key a span waits under, and whether it came from a link.
+type joinKey struct {
+	pairKey
+	viaLink bool
+}
+
 // pairKey identifies one call: the trace it belongs to plus the client span's
 // id, which is exactly the parent id the server span carries.
 type pairKey struct {
@@ -105,7 +111,7 @@ func New(opts Options) (*Builder, error) {
 // The return is a slice rather than a single edge so the caller's loop is the
 // same whether or not the span closed a call.
 func (b *Builder) Add(s *model.Span) []model.Edge {
-	keys, isClient, viaLink := callKeys(s)
+	keys, isClient := callKeys(s)
 	if len(keys) == 0 {
 		return nil
 	}
@@ -115,7 +121,7 @@ func (b *Builder) Add(s *model.Span) []model.Edge {
 
 	var edges []model.Edge
 	for _, key := range keys {
-		if edge, ok := b.add(key, s, isClient, viaLink); ok {
+		if edge, ok := b.add(key.pairKey, s, isClient, key.viaLink); ok {
 			edges = append(edges, edge)
 		}
 	}
@@ -222,31 +228,38 @@ func (b *Builder) remove(key pairKey, elem *list.Element) {
 //
 // A root span has no caller and an internal span is not a call, so neither is
 // retained: holding them would fill the window with spans that can never match.
-// A root consumer with links is the exception — the root of its own trace, and
-// still the far end of every message it links to.
-func callKeys(s *model.Span) (keys []pairKey, isClient, viaLink bool) {
+// A consumer's links are the exception. It waits under each of them as well as
+// under its parent, because a parent is not always the call: confluent-kafka
+// starts the processing span under the consumer's own poll span and reaches
+// the producer only by link. A link to the parent itself is the same call and
+// is not held twice.
+func callKeys(s *model.Span) (keys []joinKey, isClient bool) {
 	switch s.Kind {
 	case model.KindClient, model.KindProducer:
 		if s.SpanID.IsZero() {
-			return nil, false, false
+			return nil, false
 		}
-		return []pairKey{{trace: s.TraceID, span: s.SpanID}}, true, false
+		return []joinKey{{pairKey: pairKey{trace: s.TraceID, span: s.SpanID}}}, true
 	case model.KindServer, model.KindConsumer:
+		parent := pairKey{trace: s.TraceID, span: s.ParentSpanID}
 		if !s.ParentSpanID.IsZero() {
-			return []pairKey{{trace: s.TraceID, span: s.ParentSpanID}}, false, false
+			keys = append(keys, joinKey{pairKey: parent})
 		}
 		if s.Kind != model.KindConsumer {
-			return nil, false, false
+			return keys, false
 		}
+		links := 0
 		for _, link := range s.Links {
-			if link.SpanID.IsZero() || len(keys) == maxLinks {
+			key := pairKey{trace: link.TraceID, span: link.SpanID}
+			if link.SpanID.IsZero() || key == parent || links == maxLinks {
 				continue
 			}
-			keys = append(keys, pairKey{trace: link.TraceID, span: link.SpanID})
+			keys = append(keys, joinKey{pairKey: key, viaLink: true})
+			links++
 		}
-		return keys, false, true
+		return keys, false
 	default:
-		return nil, false, false
+		return nil, false
 	}
 }
 

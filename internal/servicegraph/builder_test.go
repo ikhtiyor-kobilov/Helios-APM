@@ -445,8 +445,8 @@ func TestBuilder_DoesNotHoldARootThatCanNeverMatch(t *testing.T) {
 	}
 }
 
-// A consumer with a parent is matched to its parent, as before, even when it
-// also carries links.
+// A consumer with a parent is matched to its parent, as before, when it also
+// carries links.
 func TestBuilder_AParentWinsOverLinks(t *testing.T) {
 	b := newBuilder(t)
 	b.Add(ptr(producerSpan("orders", 1, 0x10, "kafka")))
@@ -455,6 +455,45 @@ func TestBuilder_AParentWinsOverLinks(t *testing.T) {
 	edges := b.Add(&consumer)
 	if len(edges) != 1 || edges[0].ClientService != "orders" {
 		t.Fatalf("edges = %+v, want the parent's producer", edges)
+	}
+}
+
+// confluent-kafka's Python instrumentation wraps each poll in a "recv" span
+// and starts the message's processing span under it, linked to the producer.
+// That consumer has a parent, but its parent is its own poll, not the call: the
+// link is the only way back to the publisher. Seen on a real broker; matching
+// the parent alone drew orders -> kafka and never reached the consumer.
+func TestBuilder_AConsumerUnderItsOwnPollJoinsItsProducerByLink(t *testing.T) {
+	b := newBuilder(t)
+	b.Add(ptr(producerSpan("orders", 1, 0x10, "kafka")))
+	poll := linkedConsumer(9, 0x80)
+	poll.Name = "recv"
+	b.Add(&poll)
+	consumer := linkedConsumer(9, 0x90, link(1, 0x10))
+	consumer.ParentSpanID = spanID(0x80)
+
+	edges := b.Add(&consumer)
+	if len(edges) != 1 {
+		t.Fatalf("edges = %+v, want the producer joined to the consumer by its link", edges)
+	}
+	if e := edges[0]; e.ClientService != "orders" || e.ServerService != "notifications" || e.ConnectionType != "messaging" {
+		t.Errorf("edge = %s -> %s (%s), want orders -> notifications (messaging)", e.ClientService, e.ServerService, e.ConnectionType)
+	}
+}
+
+// A consumer that is the producer's child and links to it as well describes
+// one message twice. It is one call, and one edge.
+func TestBuilder_ALinkToTheParentIsTheSameCall(t *testing.T) {
+	b := newBuilder(t)
+	b.Add(ptr(producerSpan("orders", 1, 0x10, "kafka")))
+	consumer := linkedConsumer(1, 0x90, link(1, 0x10))
+	consumer.ParentSpanID = spanID(0x10)
+
+	if edges := b.Add(&consumer); len(edges) != 1 {
+		t.Fatalf("edges = %+v, want exactly one", edges)
+	}
+	if b.Pending() != 0 {
+		t.Errorf("pending = %d, want nothing left waiting on the duplicate link", b.Pending())
 	}
 }
 
