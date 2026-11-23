@@ -20,14 +20,14 @@ func withCatalogs(t *testing.T, c map[Locale]map[string]string) {
 func TestSayFillsATemplateInTheReadersLanguage(t *testing.T) {
 	withCatalogs(t, map[Locale]map[string]string{
 		EN: {"alert.heartbeat": "No telemetry for {silent_ns} (allowed {allowed_ns})"},
-		UZ: {"alert.heartbeat": "{silent} davomida telemetriya yo‘q (ruxsat {allowed})"},
+		UZ: {"alert.heartbeat": "{silent} davomida telemetriya yoʻq (ruxsat {allowed})"},
 	})
 	p := model.Say("alert.heartbeat", "silent_ns", float64(3*time.Minute), "allowed_ns", float64(2*time.Second))
 
 	if got := Say(EN, p, ""); got != "No telemetry for 3m (allowed 2 s)" {
 		t.Errorf("en = %q", got)
 	}
-	if got := Say(UZ, p, ""); got != "3m davomida telemetriya yo‘q (ruxsat 2 s)" {
+	if got := Say(UZ, p, ""); got != "3m davomida telemetriya yoʻq (ruxsat 2 s)" {
 		t.Errorf("uz = %q", got)
 	}
 }

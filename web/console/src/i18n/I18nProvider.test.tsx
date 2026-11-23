@@ -53,7 +53,7 @@ describe('I18nProvider', () => {
       </I18nProvider>,
     )
     expect(screen.getByText('Insidentlar')).toBeInTheDocument()
-    expect(screen.getByText('3 ta saqlangan ko‘rinish')).toBeInTheDocument()
+    expect(screen.getByText('3 ta saqlangan koʻrinish')).toBeInTheDocument()
   })
 
   it('falls back to English outside a provider rather than rendering key names', () => {
