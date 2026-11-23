@@ -53,7 +53,7 @@ var registry = []rule{
 			{Action: "Limit how long a transaction may sit idle (idle_in_transaction_session_timeout in PostgreSQL)",
 				Why: "a statement timeout does not help here: it only runs while a statement is executing"},
 		},
-		metrics: []string{"db.pool.connections.active", "db.pool.connections.waiting", "db.client.operation.duration"},
+		metrics: []string{"db.client.connection.count", "db.client.connection.pending_requests", "db.client.operation.duration"},
 		logs:    []string{"severity>=error", "pool"},
 	},
 	{
@@ -177,7 +177,7 @@ var registry = []rule{
 			{Action: "Move the expensive command off the hot path"},
 			{Action: "Make the cache optional on this path so a cache outage degrades rather than fails"},
 		},
-		metrics: []string{"cache.hit_ratio", "db.client.operation.duration"},
+		metrics: []string{"redis.keyspace.hits", "redis.keyspace.misses", "db.client.operation.duration"},
 	},
 	{
 		id:        CacheErrors,
@@ -231,7 +231,7 @@ var registry = []rule{
 			{Action: "Fix the downstream call the consumer is blocked on"},
 			{Action: "Increase the partition count if consumers are already at the limit"},
 		},
-		metrics: []string{"messaging.consumer.lag"},
+		metrics: []string{"kafka.consumer_group.lag"},
 	},
 	{
 		id:        BrokerFailure,
@@ -366,7 +366,7 @@ var registry = []rule{
 			{Action: "Roll back the deploy that correlates with the growth"},
 			{Action: "Raise the limit only as a holding action while the leak is found"},
 		},
-		metrics: []string{"process.runtime.memory", "container.memory.usage"},
+		metrics: []string{"process.memory.usage", "container.memory.usage.total"},
 	},
 	{
 		id:        CPUSaturation,
@@ -388,7 +388,7 @@ var registry = []rule{
 			{Action: "Scale out if throughput genuinely rose"},
 			{Action: "Roll back the change that made the same traffic cost more"},
 		},
-		metrics: []string{"process.cpu.utilization", "container.cpu.usage"},
+		metrics: []string{"process.cpu.utilization", "container.cpu.utilization"},
 	},
 	{
 		id:        CPUThrottling,
@@ -513,7 +513,7 @@ var registry = []rule{
 				Why: "rolling code back past a schema change makes a second incident"},
 			{Action: "Re-release behind a flag once the failing path is understood"},
 		},
-		metrics: []string{"http.server.request.duration", "http.server.error.rate"},
+		metrics: []string{"http.server.request.duration"},
 		logs:    []string{"severity>=error"},
 		traces:  []string{"status=error"},
 	},

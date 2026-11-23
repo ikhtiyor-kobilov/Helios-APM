@@ -61,7 +61,9 @@ const CHARTS: ChartSpec[] = [
   },
   {
     key: 'node.chart.memory',
-    candidates: [{ name: 'process.memory.usage' }, { name: 'container.memory.usage' }],
+    /* Not container.memory.usage.total: docker_stats points carry no instance,
+       so the service would list it and this node's chart would draw empty. */
+    candidates: [{ name: 'process.memory.usage' }],
   },
   {
     key: 'node.chart.gc',
