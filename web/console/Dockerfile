@@ -52,14 +52,20 @@ LABEL org.opencontainers.image.title="helios-console" \
 # left in place it would answer next to ours. The upgrade takes the fixes
 # shipped since the base image was cut, which the trivy gate otherwise finds
 # in every build until upstream rebuilds the tag. nginx and its modules come
-# from nginx.org's own Alpine repository (the image keeps its signing key)
-# and are pinned to the exact version in /etc/apk/world, so a plain upgrade
-# never moves them: the pins are dropped and that repository is added for
-# this one upgrade, which takes the newest stable release it holds.
+# from nginx.org's own Alpine repository and are pinned to an exact version
+# in /etc/apk/world, so a plain upgrade never moves them. They are re-pinned
+# here to a reviewed release from that repository; the image already holds
+# its signing key, so the packages are still verified. Raise NGINX_PKG (and
+# NJS_PKG with it) on purpose; drop both once the base tag ships them.
+ARG NGINX_PKG=1.30.7-r1
+ARG NJS_PKG=1.30.7.1.0.2-r1
 USER root
-RUN sed -i 's/^\(nginx[^=<>~]*\)[=<>~].*/\1/' /etc/apk/world && \
-    apk upgrade --no-cache \
-      -X "https://nginx.org/packages/alpine/v$(cut -d. -f1,2 /etc/alpine-release)/main" && \
+RUN apk upgrade --no-cache && \
+    apk add --no-cache \
+      -X "https://nginx.org/packages/alpine/v$(cut -d. -f1,2 /etc/alpine-release)/main" \
+      "nginx=${NGINX_PKG}" "nginx-module-geoip=${NGINX_PKG}" \
+      "nginx-module-image-filter=${NGINX_PKG}" "nginx-module-xslt=${NGINX_PKG}" \
+      "nginx-module-njs=${NJS_PKG}" && \
     nginx -v && \
     rm -f /etc/nginx/conf.d/default.conf /etc/nginx/conf.d/default.conf.apk-new
 USER 101
