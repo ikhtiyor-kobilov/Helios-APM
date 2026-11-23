@@ -320,7 +320,10 @@ describe('the call graph tab', () => {
     ],
     heaviest: [
       { span_id: '0000000000000002', name: 'POST /charge', service: 'payment', kind: 'client', count: 1,
-        self_ns: 160_000_000, share: 0.67 },
+        self_ns: 160_000_000, wall_ns: 160_000_000, share: 0.67 },
+      // Seven checks at once: 70 ms between them, 10 ms of the trace.
+      { span_id: '0000000000000004', name: 'pool check', service: 'payment', kind: 'internal', count: 7,
+        self_ns: 70_000_000, wall_ns: 10_000_000, share: 0.04 },
     ],
     unexplained: [{ service: 'edge-gateway', span_id: '0000000000000001', self_ns: 60_000_000, share: 0.25 }],
   }
@@ -352,6 +355,9 @@ describe('the call graph tab', () => {
     expect(within(table).getByText('SELECT ledger')).toBeInTheDocument()
     expect(within(table).getByText('×4')).toBeInTheDocument()
     expect(screen.getByText('Where the time went')).toBeInTheDocument()
+    // Parallel calls say how much of the trace they held, beside their sum.
+    expect(screen.getByText(/70 ms · 10 ms of wall time · 4/)).toBeInTheDocument()
+    expect(screen.getByText(/160 ms · 67/)).toBeInTheDocument()
     expect(fetched.some((url) => url.includes(`/traces/${TRACE_ID}/callgraph`))).toBe(true)
   })
 })

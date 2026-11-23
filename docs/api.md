@@ -1081,6 +1081,11 @@ its total and its **self** time, sibling calls of the same service, name and
 kind folded into one row with a `count` (the N+1 shows as `SELECT orders ×48`),
 and the path to the heaviest work marked `hot_path`.
 
+A folded row's `self_ns` adds its calls' own time; `wall_ns` is the trace time
+that own time covered, overlap counted once, and `share` is `wall_ns` over the
+trace. Seven calls that ran at once for 10 ms of a 40 ms trace are `self_ns`
+70 ms, `wall_ns` 10 ms, `share` 0.25 — never more than the whole trace.
+
 ```json
 {
   "duration_ns": 1800000000, "spans": 312, "nodes": 41, "folded": 0, "inferred": true,

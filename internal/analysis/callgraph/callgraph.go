@@ -19,6 +19,7 @@ package callgraph
 
 import (
 	"cmp"
+	"math"
 	"slices"
 	"strings"
 
@@ -55,7 +56,12 @@ type Node struct {
 	StartNS int64  `json:"start_ns"`
 	TotalNS uint64 `json:"total_ns"`
 	SelfNS  uint64 `json:"self_ns"`
-	// Share is SelfNS over the trace's duration.
+	// WallNS is the trace time the row's own time covered: SelfNS with the
+	// overlap between its calls counted once. Seven calls that ran at once for
+	// 10 ms have 70 ms of self time and 10 ms of wall time.
+	WallNS uint64 `json:"wall_ns"`
+	// Share is WallNS over the trace's duration, so it never passes 1: the
+	// part of the request the row held up, not the sum of parallel calls.
 	Share float64 `json:"share"`
 	// Count is how many sibling calls the row stands for.
 	Count   int    `json:"count"`
@@ -78,6 +84,7 @@ type Heavy struct {
 	Inferred bool    `json:"inferred,omitempty"`
 	Count    int     `json:"count"`
 	SelfNS   uint64  `json:"self_ns"`
+	WallNS   uint64  `json:"wall_ns"`
 	Share    float64 `json:"share"`
 }
 
@@ -215,8 +222,21 @@ func isAncestor(a, n *raw) bool {
 // an async child that outlived its parent is charged only for the part the
 // parent waited through.
 func selfTime(n *raw) uint64 {
+	var total int64
+	for _, iv := range selfIntervals(n) {
+		total += iv[1] - iv[0]
+	}
+	return uint64(total)
+}
+
+// selfIntervals is where in the trace a span was on its own: its extent minus
+// the union of its children's, as offsets from the trace's start.
+func selfIntervals(n *raw) [][2]int64 {
 	if len(n.children) == 0 {
-		return uint64(n.end - n.start)
+		if n.end > n.start {
+			return [][2]int64{{n.start, n.end}}
+		}
+		return nil
 	}
 	intervals := make([][2]int64, 0, len(n.children))
 	for _, c := range n.children {
@@ -226,16 +246,34 @@ func selfTime(n *raw) uint64 {
 		}
 	}
 	slices.SortFunc(intervals, func(a, b [2]int64) int { return cmp.Compare(a[0], b[0]) })
-	var covered, reach int64
-	reach = n.start
+	var gaps [][2]int64
+	reach := n.start
+	for _, iv := range intervals {
+		if iv[0] > reach {
+			gaps = append(gaps, [2]int64{reach, iv[0]})
+		}
+		reach = max(reach, iv[1])
+	}
+	if n.end > reach {
+		gaps = append(gaps, [2]int64{reach, n.end})
+	}
+	return gaps
+}
+
+// unionLength is how much of the trace a set of intervals covers, overlap
+// counted once.
+func unionLength(intervals [][2]int64) uint64 {
+	slices.SortFunc(intervals, func(a, b [2]int64) int { return cmp.Compare(a[0], b[0]) })
+	var total int64
+	reach := int64(math.MinInt64)
 	for _, iv := range intervals {
 		from := max(iv[0], reach)
 		if iv[1] > from {
-			covered += iv[1] - from
+			total += iv[1] - from
 			reach = iv[1]
 		}
 	}
-	return uint64(max(n.end-n.start-covered, 0))
+	return uint64(total)
 }
 
 type siblingKey struct {
@@ -268,9 +306,11 @@ func collapse(siblings []*raw, traceNS uint64) []*Node {
 			StartNS: members[0].start, Count: len(members),
 		}
 		var children []*raw
+		var own [][2]int64
 		for _, m := range members {
 			row.TotalNS += uint64(m.end - m.start)
 			row.SelfNS += m.self
+			own = append(own, selfIntervals(m)...)
 			row.Error = row.Error || m.span.Status == "error"
 			if m.end-m.start > slowest.end-slowest.start {
 				slowest = m
@@ -280,7 +320,8 @@ func collapse(siblings []*raw, traceNS uint64) []*Node {
 		row.SpanID = slowest.span.SpanID.String()
 		row.Detached = slowest.detached
 		row.Code = codeOf(slowest.span.Attributes)
-		row.Share = share(row.SelfNS, traceNS)
+		row.WallNS = unionLength(own)
+		row.Share = share(row.WallNS, traceNS)
 		row.Children = collapse(children, traceNS)
 		rows = append(rows, row)
 	}
@@ -396,7 +437,7 @@ func heaviest(roots []*Node) []Heavy {
 			break
 		}
 		out = append(out, Heavy{SpanID: n.SpanID, Name: n.Name, Service: n.Service, Kind: n.Kind,
-			Inferred: n.Inferred, Count: n.Count, SelfNS: n.SelfNS, Share: n.Share})
+			Inferred: n.Inferred, Count: n.Count, SelfNS: n.SelfNS, WallNS: n.WallNS, Share: n.Share})
 	}
 	return out
 }
@@ -407,6 +448,9 @@ func heaviest(roots []*Node) []Heavy {
 func unexplained(nodes []*raw, traceNS uint64) []Unexplained {
 	by := map[string]*Unexplained{}
 	worst := map[string]uint64{}
+	// Its share is the trace time it covered: two consumers of one service
+	// running at once do not hold the trace up twice.
+	own := map[string][][2]int64{}
 	for _, n := range nodes {
 		if n.span.Kind != "server" && n.span.Kind != "consumer" {
 			continue
@@ -417,6 +461,7 @@ func unexplained(nodes []*raw, traceNS uint64) []Unexplained {
 			by[n.span.Service] = u
 		}
 		u.SelfNS += n.self
+		own[n.span.Service] = append(own[n.span.Service], selfIntervals(n)...)
 		if n.self >= worst[n.span.Service] {
 			worst[n.span.Service] = n.self
 			u.SpanID = n.span.SpanID.String()
@@ -427,7 +472,7 @@ func unexplained(nodes []*raw, traceNS uint64) []Unexplained {
 		if u.SelfNS == 0 {
 			continue
 		}
-		u.Share = share(u.SelfNS, traceNS)
+		u.Share = share(unionLength(own[u.Service]), traceNS)
 		out = append(out, *u)
 	}
 	slices.SortFunc(out, func(a, b Unexplained) int {
