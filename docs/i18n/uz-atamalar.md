@@ -52,6 +52,7 @@ Tugma va ustun nomlarida qavs ishlatilmaydi.
 | p50, p95, p99, CPU, API, HTTP, SQL, URL, ID | Qisqartmalar oʻzgarmaydi |
 | stack trace, exception | Xato hisobotlari |
 | consumer, producer, topic, partition, lag | Navbatlar (Kafka) |
+| client (span turi, kod klienti) | `client spanʼlari`, `4xx client xatolari`; xaridor yoki tenant — `mijoz` |
 | postmortem, runbook, playbook | Insident jarayoni; matnda `postmortem (insidentdan keyingi tahlil)` |
 | Mahsulot va brend nomlari | HELIOS, PostgreSQL, ClickHouse, Redis, Telegram, Slack, OpenTelemetry |
 
@@ -99,6 +100,8 @@ Tugma va ustun nomlarida qavs ishlatilmaydi.
 | key (Redis, lugʻat) | kalit | `kesh kaliti`; API key ham `kalit` |
 | restart | qayta ishga tushirish | |
 | scale | masshtablash | |
+| capacity | sigʻim | `quvvat` emas |
+| healthy (davr) | meʼyorda | `sogʻlom davr` emas; holat qiymati `Sogʻlom` qoladi |
 | account | akkaunt | `hisob` emas: u hisobot va hisoblash maʼnosida band |
 | session (kirish) | sessiya | `seans` emas |
 | disable / enable (akkaunt) | faolsizlantirish / yoqish | `oʻchirish` — delete uchun band |
