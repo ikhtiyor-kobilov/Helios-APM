@@ -6,7 +6,7 @@
 # upgrading Go or moving the data directory is a config change, not an edit.
 
 ARG HELIOS_GO_IMAGE=golang:1.26.11-alpine
-ARG HELIOS_RUNTIME_IMAGE=alpine:3.20
+ARG HELIOS_RUNTIME_IMAGE=alpine:3.24
 
 FROM ${HELIOS_GO_IMAGE} AS build
 
