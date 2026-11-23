@@ -7,6 +7,7 @@ import { useResource } from '../hooks/useResource'
 import { useT } from '../i18n/I18nProvider'
 import { useAppWindowResolver, useQueryState } from '../state/query'
 import { TimeSeriesChart } from '../charts/TimeSeriesChart'
+import { metricChart } from '../charts/buckets'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
@@ -135,16 +136,12 @@ export function Metrics() {
   }, [metricNames, name, search])
 
   const lines = chart.data?.lines ?? []
-  const timestamps = useMemo(() => {
-    // Every line is bucketed on the same grid, so the longest one carries the
-    // axis. A line that started late is short, not misaligned.
-    let longest: string[] = []
-    for (const line of lines) {
-      const points = line.points ?? []
-      if (points.length > longest.length) longest = points.map((p) => p.timestamp)
-    }
-    return longest
-  }, [lines])
+  // Every line on the window's grid: one that started late or skipped a bucket
+  // keeps its own times instead of borrowing the longest line's.
+  const { timestamps, values } = useMemo(
+    () => (chart.data ? metricChart(chart.data) : { timestamps: [], values: [] }),
+    [chart.data],
+  )
 
   const unit = chart.data?.unit ?? ''
 
@@ -295,7 +292,7 @@ export function Metrics() {
                     series={lines.map((line, index) => ({
                       id: labelOf(line.labels) || 'series',
                       label: labelOf(line.labels) || name,
-                      values: (line.points ?? []).map((p) => p.value),
+                      values: values[index] ?? [],
                       color: LINE_COLORS[index % LINE_COLORS.length],
                     }))}
                   />

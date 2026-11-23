@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 
 import { ApiError, createTransactionRule, getTransactionDetail, getTransactionSeries, getTransactions } from '../lib/api'
+import { fillTransactionPoints } from '../charts/buckets'
 import type { ErrorClass, TransactionHotspot, TransactionLevel, TransactionReason, TransactionSnapshot } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useAuth } from '../auth/AuthProvider'
@@ -84,7 +85,8 @@ export function TransactionView() {
   const level = tx ? levelOf(tx) : 'unknown'
 
   const chart = useMemo(() => {
-    const points = series.data?.points ?? []
+    // The whole window: quiet minutes are zero calls at their own time.
+    const points = series.data ? fillTransactionPoints(series.data) : []
     const measured = <T,>(pick: (index: number) => T) => points.map((point, index) => (point.calls > 0 ? pick(index) : null))
     return {
       timestamps: points.map((point) => point.timestamp),

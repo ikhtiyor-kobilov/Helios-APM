@@ -2,6 +2,7 @@ import { describe, expect, it, vi, afterEach } from 'vitest'
 
 import { loadPanel, redMeasure, stepFor } from './panels'
 import type { DashboardPanel } from '../lib/api'
+import { formatCount, formatRate } from '../lib/format'
 
 /*
  * The panel data layer, through the property that keeps "no query language"
@@ -86,7 +87,9 @@ describe('loadPanel', () => {
     expect(urls[0]).toContain('/metrics/red')
     expect(urls[0]).toContain('service=checkout')
     expect(urls[0]).toContain('operation=GET+%2Fpay')
-    expect(data.series[0]?.values).toEqual([4e6])
+    // p95 in the one bucket with calls; the quiet ones have no latency at all.
+    expect(data.series[0]?.values[0]).toBe(4e6)
+    expect(data.series[0]?.values.slice(1).every((v) => v === null)).toBe(true)
     expect(data.empty).toBe(false)
   })
 
@@ -108,7 +111,58 @@ describe('loadPanel', () => {
     })
 
     const data = await loadPanel(panel({ params: { service: 'checkout', measure: 'errors' } }), window)
-    expect(data.series[0]?.values).toEqual([0.25])
+    // The whole window at the series' step: one reported bucket, 119 quiet ones.
+    expect(data.series[0]?.values).toHaveLength(120)
+    expect(data.series[0]?.values[0]).toBe(0.25)
+  })
+
+  it('places a RED panel on the window grid and reads its headline from the last real bucket', async () => {
+    const red = (at: string, rate: number) => ({
+      timestamp: at, calls: 1, errors: 0, error_rate: 0, calls_per_sec: rate,
+      latency: { p50_ns: 1, p95_ns: 2, p99_ns: 3 },
+    })
+    stub({
+      service: 'checkout', range: window, step_seconds: 600,
+      points: [red('2026-09-08T10:00:00Z', 1), red('2026-09-08T10:30:00Z', 3)],
+    })
+
+    const data = await loadPanel(panel({ params: { service: 'checkout', measure: 'calls' } }), window)
+    expect(data.timestamps).toHaveLength(6)
+    expect(data.series[0]?.values).toEqual([1, 0, 0, 3, 0, 0])
+    expect(data.stat?.value).toBe(formatRate(3))
+  })
+
+  it('keeps each metric line on its own buckets when one started late', async () => {
+    stub({
+      name: 'heap', unit: 'By', kind: 'gauge', aggregation: 'avg', range: window, step_seconds: 1200, truncated: false,
+      lines: [
+        { labels: { pod: 'a' }, points: [{ timestamp: '2026-09-08T10:00:00Z', value: 1 }, { timestamp: '2026-09-08T10:20:00Z', value: 2 }] },
+        { labels: { pod: 'b' }, points: [{ timestamp: '2026-09-08T10:40:00Z', value: 9 }] },
+      ],
+    })
+
+    const data = await loadPanel(panel({ kind: 'metric', params: { name: 'heap' } }), window)
+    expect(data.timestamps).toHaveLength(3)
+    expect(data.series.map((s) => s.values)).toEqual([[1, 2, null], [null, null, 9]])
+    expect(data.stat?.value).toBe(formatCount(2))
+  })
+
+  it('reads a request panel per minute at the step it asked for, not the distance between two buckets', async () => {
+    const bucket = (ts: string, calls: number) => ({
+      ts, calls, normal: calls, slow: 0, very_slow: 0, stalled: 0, errors: 0,
+      http_5xx: 0, http_4xx: 0, suspicious: 0, duration_sum_ns: 0, p95_ns: 0,
+    })
+    stub({
+      range: window,
+      totals: bucket('', 60),
+      // 30 calls in each of two 30s buckets five minutes apart: 60/min while busy.
+      series: [bucket('2026-09-08T10:00:00Z', 30), bucket('2026-09-08T10:05:00Z', 30)],
+    })
+
+    const data = await loadPanel(panel({ kind: 'requests', params: { measure: 'load' } }), window)
+    expect(data.timestamps).toHaveLength(120)
+    expect(data.series[0]?.values[0]).toBe(60)
+    expect(data.series[0]?.values[1]).toBe(0)
   })
 
   it('asks for nothing at all when a required parameter is missing', async () => {

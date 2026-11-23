@@ -7,6 +7,9 @@ import {
   queryMetric,
 } from '../lib/api'
 import type { DashboardPanel, Heatmap as HeatmapData, PanelKind } from '../lib/api'
+import { fillBuckets, metricChart } from '../charts/buckets'
+import type { Series } from '../charts/scale'
+import { fillRequestBuckets } from '../insight/grades'
 import { formatCount, formatDurationNs, formatPercent, formatRate } from '../lib/format'
 
 /*
@@ -30,7 +33,8 @@ export interface WindowArgs {
 export interface PanelSeries {
   id: string
   label: string
-  values: number[]
+  /** A null is a bucket the source did not report: drawn as a gap. */
+  values: Series
 }
 
 /** A row on a table panel. */
@@ -105,6 +109,14 @@ export function stepFor(from: string, to: string): string {
   return '1d'
 }
 
+/** Seconds in one of stepFor's labels: 10s, 1m, 6h, 1d. */
+function durationSeconds(label: string): number {
+  const match = /^(\d+)([smhd])$/.exec(label)
+  if (!match) return 60
+  const unit = { s: 1, m: 60, h: 3600, d: 86400 }[match[2] as 's' | 'm' | 'h' | 'd']
+  return Number(match[1]) * unit
+}
+
 function numberOr(value: string | undefined, fallback: number): number {
   const parsed = Number(value)
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback
@@ -156,25 +168,33 @@ async function loadRED(
     signal,
   )
 
-  const points = red.points ?? []
+  const reported = red.points ?? []
+  // The whole window: the store sends only buckets that had spans, and the
+  // chart places points by index, so a quiet hour would otherwise vanish.
+  const points = fillBuckets({ ...red, points: reported })
   const measure = redMeasure(panel.params)
-  const values = points.map((point) => {
+  const valueOf = (point: (typeof reported)[number]) => {
     if (measure === 'calls') return point.calls_per_sec
     if (measure === 'errors') return point.error_rate
     return point.latency.p95_ns
-  })
+  }
+  // As REDCharts: a bucket with no calls has no error rate and no latency, so
+  // it is a gap rather than a measured zero. Its rate is a true zero.
+  const values = points.map((point) => (measure === 'calls' || point.calls > 0 ? valueOf(point) : null))
   const format =
     measure === 'calls' ? formatRate : measure === 'errors' ? formatPercent : formatDurationNs
+  // The headline is the last bucket that reported rather than an average: a
+  // dashboard is read as "what is it doing now", and the still-empty current
+  // bucket is not an answer to that.
+  const latest = reported.at(-1)
 
   return {
     timestamps: points.map((point) => point.timestamp),
     series: [{ id: measure, label: `${service} ${measure}`, values }],
     rows: [],
-    // The headline is the last bucket rather than an average: a dashboard is
-    // read as "what is it doing now".
-    stat: values.length ? { value: format(values[values.length - 1]), label: measure } : undefined,
+    stat: latest ? { value: format(valueOf(latest)), label: measure } : undefined,
     format,
-    empty: points.length === 0,
+    empty: reported.length === 0,
   }
 }
 
@@ -230,13 +250,15 @@ async function loadMetric(
   )
 
   const lines = result.lines ?? []
-  const timestamps = (lines[0]?.points ?? []).map((point) => point.timestamp)
+  // Each line on the window's grid by its own times: one that started late is
+  // not shifted under the first line's buckets.
+  const { timestamps, values } = metricChart(result)
   const series = lines.map((line, index) => ({
     id: labelOf(line.labels) || `series-${index}`,
     label: labelOf(line.labels) || result.name,
-    values: (line.points ?? []).map((point) => point.value),
+    values: values[index] ?? [],
   }))
-  const last = series[0]?.values.at(-1)
+  const last = lines[0]?.points?.at(-1)?.value
 
   return {
     timestamps,
@@ -368,10 +390,13 @@ async function loadRequests(panel: DashboardPanel, window: WindowArgs, signal?: 
     },
     signal,
   )
-  const points = summary.series ?? []
   const totals = summary.totals
   const seconds = Math.max(1, (Date.parse(window.to) - Date.parse(window.from)) / 1000)
-  const stepSeconds = points.length > 1 ? (Date.parse(points[1]!.ts) - Date.parse(points[0]!.ts)) / 1000 : 60
+  // The step this request asked for. Not the distance between the first two
+  // buckets: the store leaves quiet buckets out, so two buckets five minutes
+  // apart would turn a 30s step into 300s and the rate into a tenth of itself.
+  const stepSeconds = durationSeconds(step)
+  const points = fillRequestBuckets(summary.series ?? [], window.from, window.to, stepSeconds)
   const perMin = (n: number) => (n / stepSeconds) * 60
   const measure = panel.params.measure || 'grades'
   const timestamps = points.map((p) => p.ts)

@@ -123,7 +123,7 @@ export function Applications() {
   )
   const serviceNames = [...new Set([...allApps.flatMap((app) => app.services), ...allUnassigned])].sort()
   const traffic = useMemo(() => {
-    const aligned = alignTrends(trends.data?.trends ?? [])
+    const aligned = alignTrends(trends.data?.trends ?? [], trends.data ?? undefined)
     const out = new Map<string, number[]>()
     if (aligned.timestamps.length < 2) return out
     for (const app of allApps) out.set(app.name, totalsOf(aligned, app.services).calls)

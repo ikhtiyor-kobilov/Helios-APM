@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 
 import { API_BASE, LOG_LEVELS, buildQuery, getLogPatterns, getLogVolume, getLogs } from '../lib/api'
+import { fillLogVolume } from '../charts/buckets'
 import type { LogLine, LogPatternsResponse, LogVolume, LogsResponse } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useAppWindowResolver, useQueryState } from '../state/query'
@@ -221,7 +222,7 @@ export function Logs() {
   )
 
   const chart = useMemo(() => {
-    const points = volume.data?.points ?? []
+    const points = volume.data ? fillLogVolume(volume.data) : []
     return {
       timestamps: points.map((p) => p.timestamp),
       total: points.map((p) => p.total),

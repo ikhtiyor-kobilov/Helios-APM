@@ -1,4 +1,5 @@
-import type { ServiceTrend } from './api'
+import type { ServiceTrend, TimeRangeJSON } from './api'
+import { timeGrid } from '../charts/buckets'
 
 /*
  * Service trends, laid on one clock.
@@ -23,11 +24,23 @@ export interface AlignedTrends {
   byService: Map<string, AlignedTrend>
 }
 
-export function alignTrends(trends: readonly ServiceTrend[]): AlignedTrends {
-  const times = new Set<string>()
-  for (const trend of trends) for (const point of trend.points ?? []) times.add(point.timestamp)
-  const timestamps = [...times].sort((a, b) => Date.parse(a) - Date.parse(b))
-  const index = new Map(timestamps.map((at, i) => [at, i]))
+export function alignTrends(
+  trends: readonly ServiceTrend[],
+  /** The response's window and step. With them every bucket is on the axis,
+   *  including one no service reported in; without, only reported ones. */
+  window?: { range: TimeRangeJSON; step_seconds: number },
+): AlignedTrends {
+  const grid = window ? timeGrid(window.range, window.step_seconds) : null
+  let timestamps: string[]
+  if (grid) {
+    timestamps = grid.map((at) => new Date(at).toISOString())
+  } else {
+    const times = new Set<string>()
+    for (const trend of trends) for (const point of trend.points ?? []) times.add(point.timestamp)
+    timestamps = [...times].sort((a, b) => Date.parse(a) - Date.parse(b))
+  }
+  // Keyed by instant, not by string: the grid writes .000Z, the API may not.
+  const index = new Map(timestamps.map((at, i) => [Date.parse(at), i]))
 
   const byService = new Map<string, AlignedTrend>()
   for (const trend of trends) {
@@ -35,7 +48,8 @@ export function alignTrends(trends: readonly ServiceTrend[]): AlignedTrends {
     const errors = new Array<number>(timestamps.length).fill(0)
     const p95 = new Array<number | null>(timestamps.length).fill(null)
     for (const point of trend.points ?? []) {
-      const i = index.get(point.timestamp)!
+      const i = index.get(Date.parse(point.timestamp))
+      if (i === undefined) continue
       calls[i] = point.calls
       errors[i] = point.errors
       p95[i] = point.p95_ns

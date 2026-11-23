@@ -1,7 +1,8 @@
 import { Link, useLocation } from 'react-router'
 
 import { getInfrastructure } from '../lib/api'
-import type { Container, Host } from '../lib/api'
+import type { Container, Host, TimeRangeJSON } from '../lib/api'
+import { hostSeries } from '../charts/buckets'
 import { useResource } from '../hooks/useResource'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { useI18n, useT } from '../i18n/I18nProvider'
@@ -145,7 +146,7 @@ export function Infrastructure() {
                     ) : shownHosts.length === 0 ? (
                       <EmptyState title={t('list.filter.none')} />
                     ) : (
-                      <HostTable rows={shownHosts} search={search} />
+                      <HostTable rows={shownHosts} search={search} grid={loaded.data} />
                     )}
                   </Panel>
                 ),
@@ -174,8 +175,20 @@ export function Infrastructure() {
   )
 }
 
-function HostTable({ rows, search }: { rows: Host[]; search: string }) {
+function HostTable({
+  rows,
+  search,
+  grid,
+}: {
+  rows: Host[]
+  search: string
+  /** The response's window and step, so a sparkline's quiet minutes are gaps
+   *  at their own times rather than squeezed out. */
+  grid?: { range: TimeRangeJSON; step_seconds: number } | null
+}) {
   const t = useT()
+  const seriesOf = (host: Host) =>
+    hostSeries(host.series ?? [], grid?.range ?? { from: '', to: '' }, grid?.step_seconds ?? 0)
   const columns: Column<Host>[] = [
     {
       key: 'name',
@@ -199,7 +212,7 @@ function HostTable({ rows, search }: { rows: Host[]; search: string }) {
       render: (host) => (
         <span className="infra-cell">
           <Meter value={host.cpu} label="CPU" />
-          <Sparkline values={(host.series ?? []).map((point) => point.cpu)} label={t('infra.cpuOver', { host: host.name })} color="var(--solar-500)" width={90} height={20} />
+          <Sparkline values={seriesOf(host).cpu} label={t('infra.cpuOver', { host: host.name })} color="var(--solar-500)" width={90} height={20} />
         </span>
       ),
     },
@@ -211,7 +224,7 @@ function HostTable({ rows, search }: { rows: Host[]; search: string }) {
       render: (host) => (
         <span className="infra-cell">
           <Meter value={host.memory} label={t('infra.column.memory')} />
-          <Sparkline values={(host.series ?? []).map((point) => point.memory)} label={t('infra.memoryOver', { host: host.name })} color="var(--plasma-500)" width={90} height={20} />
+          <Sparkline values={seriesOf(host).memory} label={t('infra.memoryOver', { host: host.name })} color="var(--plasma-500)" width={90} height={20} />
         </span>
       ),
     },

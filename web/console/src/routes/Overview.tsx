@@ -105,7 +105,7 @@ export function Overview() {
     [range.id, env],
     refresh.ms,
   )
-  const aligned = useMemo(() => alignTrends(trends.data?.trends ?? []), [trends.data])
+  const aligned = useMemo(() => alignTrends(trends.data?.trends ?? [], trends.data ?? undefined), [trends.data])
   const totalTrend = useMemo(() => totalsOf(aligned, rows.map((row) => row.name)), [aligned, rows])
 
   const columns: Column<Row>[] = [

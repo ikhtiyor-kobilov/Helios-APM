@@ -1,4 +1,5 @@
 import { getMetricNames, queryMetric } from '../lib/api'
+import { metricChart } from '../charts/buckets'
 import type { MetricLine, MetricResult } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useWindowResolver } from '../state/query'
@@ -183,12 +184,9 @@ export function NodeRuntime({ service, instance, refreshMs }: Props) {
 
 function NodeChart({ title, result }: { title: string; result: MetricResult }) {
   const lines = drawnLines(result)
-  // Every line shares the bucket grid, so the longest one carries the axis.
-  let timestamps: string[] = []
-  for (const line of lines) {
-    const points = line.points ?? []
-    if (points.length > timestamps.length) timestamps = points.map((p) => p.timestamp)
-  }
+  // The window's grid, each line by its own times: a pool that appeared late
+  // is not shifted onto the first buckets.
+  const { timestamps, values } = metricChart({ ...result, lines })
   // A counter comes back as a per-second rate: GC seconds per second is the
   // share of wall time spent collecting, and the axis has to say "/s".
   const perSecond = result.aggregation === 'rate' ? '/s' : ''
@@ -211,7 +209,7 @@ function NodeChart({ title, result }: { title: string; result: MetricResult }) {
           return {
             id: label,
             label,
-            values: (line.points ?? []).map((p) => p.value),
+            values: values[index] ?? [],
             color: LINE_COLORS[index % LINE_COLORS.length] ?? 'var(--plasma-500)',
           }
         })}
