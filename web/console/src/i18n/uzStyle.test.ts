@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { uz } from './locales/uz'
 
 /*
- * The Uzbek catalogue's spelling rules, from docs/i18n/uz-atamalar.md.
+ * The Uzbek catalogue's rules, from docs/i18n/uz-atamalar.md.
  *
  * Uzbek Latin writes oʻ and gʻ with U+02BB and the tutuq belgisi with U+02BC.
  * Both are letters to Unicode, so a word that holds one stays one word for
@@ -24,5 +24,29 @@ describe('the Uzbek catalogue', () => {
 
   it('writes the tutuq belgisi, and a suffix on a foreign word, with U+02BC', () => {
     expect(offenders((v) => /\p{L}[‘’']\p{L}/u.test(v))).toEqual([])
+  })
+
+  // The terms the standard translates (section 3), in prose: a placeholder,
+  // `code` or an identifier such as service.version or /api/health keeps the
+  // English it names.
+  const TRANSLATED: [RegExp, string][] = [
+    [/\bservis/i, 'xizmat'],
+    [/\bbackend/i, 'tashqi xizmat'],
+    [/\bpolic(y|ies)/i, 'siyosat'],
+    [/\bhealth qoida/i, 'holat qoidasi'],
+    [/\bsynthetic\b/i, 'sintetik'],
+    [/\bcritical path/i, 'kritik yoʻl'],
+    [/\broot(ʼ|\b)/i, 'ildiz'],
+    [/\bemail\b/i, 'e-pochta'],
+    [/\bxatolik/i, 'xato'],
+    [/\bbucket/i, 'vaqt oraligʻi'],
+    [/\bbaseline/i, 'odatdagi qiymat'],
+    [/\bgarbage collection/i, 'xotira tozalash (GC)'],
+  ]
+  const prose = (value: string) =>
+    value.replace(/\{[^}]*\}|`[^`]*`|[\w-]*[./_=:][\w./_=:-]*\w|\w+\(\)/g, ' ')
+
+  it.each(TRANSLATED)('says %s in Uzbek: %s', (pattern) => {
+    expect(offenders((v) => pattern.test(prose(v)))).toEqual([])
   })
 })
