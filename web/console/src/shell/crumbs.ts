@@ -84,6 +84,12 @@ export function crumbs(pathname: string, search: string): Crumb[] {
     if (name) out.push({ label: name, literal: true })
     return last(out)
   }
+  if (section === '/traces' && second === 'compare') {
+    // A fixed page under /traces, not a trace id: its own name, not "compare".
+    out.push({ label: 'nav.traces', to: `/traces${keep}` })
+    out.push({ label: 'compare.title' })
+    return last(out)
+  }
   const key = SECTIONS[section]
   if (!key) return out.length ? last(out) : []
   if (!(appName && section === '/applications')) out.push({ label: key, to: `${section}${keep}` })
