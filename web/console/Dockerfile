@@ -50,11 +50,18 @@ LABEL org.opencontainers.image.title="helios-console" \
 
 # The stock server block listens on 8080 and serves the nginx welcome page;
 # left in place it would answer next to ours. The upgrade takes the fixes
-# Alpine has shipped since the base image was cut — nginx itself among them
-# — which the trivy gate otherwise finds in every build until upstream
-# rebuilds the tag.
+# shipped since the base image was cut, which the trivy gate otherwise finds
+# in every build until upstream rebuilds the tag. nginx and its modules come
+# from nginx.org's own Alpine repository (the image keeps its signing key)
+# and are pinned to the exact version in /etc/apk/world, so a plain upgrade
+# never moves them: the pins are dropped and that repository is added for
+# this one upgrade, which takes the newest stable release it holds.
 USER root
-RUN apk upgrade --no-cache && rm -f /etc/nginx/conf.d/default.conf
+RUN sed -i 's/^\(nginx[^=<>~]*\)[=<>~].*/\1/' /etc/apk/world && \
+    apk upgrade --no-cache \
+      -X "https://nginx.org/packages/alpine/v$(cut -d. -f1,2 /etc/alpine-release)/main" && \
+    nginx -v && \
+    rm -f /etc/nginx/conf.d/default.conf /etc/nginx/conf.d/default.conf.apk-new
 USER 101
 
 COPY docker/nginx.conf /etc/nginx/nginx.conf
