@@ -223,6 +223,23 @@ func TestAnAnomalyOnAHeliosMetricSaysItsNameAndUnit(t *testing.T) {
 	}
 }
 
+// A ratio detector's deviation repeats the multiple, and is computed two ways
+// across the detectors: the phrase says the multiple once.
+func TestARatioAnomalySaysTheMultipleOnce(t *testing.T) {
+	phrase := summarizeAnomalyPhrase(model.Anomaly{
+		Subject: "checkout", Metric: "latency_p99", Current: 46e6, Baseline: 10e6, Deviation: 3.6, Unit: UnitRatio,
+	})
+	if phrase.Key != "say.anomaly.ratio" {
+		t.Fatalf("key = %q, want say.anomaly.ratio", phrase.Key)
+	}
+	if phrase.Args["ratio_x"] != 4.6 {
+		t.Errorf("ratio_x = %v, want 4.6", phrase.Args["ratio_x"])
+	}
+	if _, ok := phrase.Args["deviation"]; ok {
+		t.Errorf("args = %v: a ratio deviation beside the multiple says it twice", phrase.Args)
+	}
+}
+
 // A metric HELIOS does not define has no known unit: its name and numbers are
 // shown as they came.
 func TestAnAnomalyOnAnOtherMetricKeepsItsNameAndNumbers(t *testing.T) {

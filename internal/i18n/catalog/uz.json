@@ -97,6 +97,7 @@
   "notify.value": "{metric}: {value}",
   "say.anomaly": "{subject} {metric}: {current}, odatdagi qiymat {baseline} ({ratio_x}), ogʻish {deviation} {unit}",
   "say.anomaly.noBaseline": "{subject} {metric}: {current}, odatdagi qiymat 0, ogʻish {deviation} {unit}",
+  "say.anomaly.ratio": "{subject} {metric}: {current}, odatdagi qiymat {baseline} ({ratio_x})",
   "say.autopsy.alerts.chain": "{component} uchun ogohlantirish qoidasi yoʻq, u esa sabab zanjirida turibdi",
   "say.autopsy.alerts.covered": "Sabab zanjiridagi har bir komponentda ogohlantirish qoidasi allaqachon bor",
   "say.autopsy.alerts.start": "{component} uchun ogohlantirish qoidasi yoʻq, insident aynan shu yerda boshlangan",

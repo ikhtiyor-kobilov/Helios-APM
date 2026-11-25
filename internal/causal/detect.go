@@ -461,6 +461,15 @@ func summarizeAnomalyPhrase(a model.Anomaly) *model.Phrase {
 			"deviation", math.Abs(a.Deviation), "unit", "@say.unit."+a.Unit)
 	}
 	baseline, baselineValue := metricValueArg(a.Metric, "baseline", a.Baseline)
+	if a.Unit == UnitRatio {
+		// A ratio detector's deviation is the departure measured against the
+		// baseline, which ratio_x already says; the three ratio detectors do
+		// not even agree whether it is a multiple or a change, so printing it
+		// beside the multiple read "deviation 1 times" next to "4.6×".
+		return model.Say("say.anomaly.ratio",
+			"subject", a.Subject, "metric", metricName(a.Metric), current, currentValue,
+			"ratio_x", a.Current/a.Baseline, baseline, baselineValue)
+	}
 	return model.Say("say.anomaly",
 		"subject", a.Subject, "metric", metricName(a.Metric), current, currentValue,
 		"ratio_x", a.Current/a.Baseline,

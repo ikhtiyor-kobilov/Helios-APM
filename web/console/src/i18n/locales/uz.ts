@@ -2937,6 +2937,7 @@ export const uz: Catalog = {
 
   'say.anomaly': '{subject} {metric}: {current}, odatdagi qiymat {baseline} ({ratio_x}), ogʻish {deviation} {unit}',
   'say.anomaly.noBaseline': '{subject} {metric}: {current}, odatdagi qiymat 0, ogʻish {deviation} {unit}',
+  'say.anomaly.ratio': '{subject} {metric}: {current}, odatdagi qiymat {baseline} ({ratio_x})',
   'say.prediction': '{subject} {metric}: hozir {current} va oʻsyapti; shu surʼatda taxminan {gap} ichida {ceiling}ga yetadi (moslik R²={r2})',
   'say.unit.sigma': 'σ',
   'say.unit.ratio': 'baravar',

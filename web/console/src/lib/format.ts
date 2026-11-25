@@ -27,9 +27,9 @@ export function formatDurationNs(ns: number): string {
   if (ns === 0) return '0'
 
   if (ns < NS_PER_US) return `${Math.round(ns)} ns`
-  if (ns < NS_PER_MS) return `${trim(ns / NS_PER_US)} µs`
-  if (ns < NS_PER_S) return `${trim(ns / NS_PER_MS)} ms`
-  if (ns < NS_PER_MIN) return `${trim(ns / NS_PER_S)} s`
+  if (ns < NS_PER_MS) return `${decimal(trim(ns / NS_PER_US))} µs`
+  if (ns < NS_PER_S) return `${decimal(trim(ns / NS_PER_MS))} ms`
+  if (ns < NS_PER_MIN) return `${decimal(trim(ns / NS_PER_S))} s`
 
   if (ns < NS_PER_HOUR) {
     const minutes = Math.floor(ns / NS_PER_MIN)
@@ -52,13 +52,13 @@ export function formatRate(perSec: number): string {
   // and "1.2/min" or "14/h" does.
   if (perSec < 1 / 60) return `${trimFixed(perSec * 3600)}/h`
   if (perSec < 1) return `${trimFixed(perSec * 60)}/min`
-  if (perSec < 10) return `${perSec.toFixed(2)}/s`
-  if (perSec < 1000) return `${perSec.toFixed(1)}/s`
+  if (perSec < 10) return `${decimal(perSec.toFixed(2))}/s`
+  if (perSec < 1000) return `${decimal(perSec.toFixed(1))}/s`
   return `${formatCount(perSec)}/s`
 }
 
 function trimFixed(n: number): string {
-  return n < 10 ? n.toFixed(1).replace(/\.0$/, '') : Math.round(n).toString()
+  return n < 10 ? decimal(n.toFixed(1).replace(/\.0$/, '')) : Math.round(n).toString()
 }
 
 /** Abbreviates a count. Exact below a thousand: call counts in the tens are
@@ -66,9 +66,9 @@ function trimFixed(n: number): string {
 export function formatCount(n: number): string {
   if (!Number.isFinite(n) || n < 0) return '—'
   if (n < 1000) return String(Math.round(n))
-  if (n < 1e6) return `${trim(n / 1e3)}k`
-  if (n < 1e9) return `${trim(n / 1e6)}M`
-  return `${trim(n / 1e9)}B`
+  if (n < 1e6) return `${decimal(trim(n / 1e3))}k`
+  if (n < 1e9) return `${decimal(trim(n / 1e6))}M`
+  return `${decimal(trim(n / 1e9))}B`
 }
 
 /** Renders a byte count in binary units, the ones memory limits are set in. */
@@ -82,7 +82,7 @@ export function formatBytes(bytes: number): string {
     unit++
   }
   const digits = unit === 0 || value >= 100 ? 0 : value >= 10 ? 1 : 2
-  return `${value.toFixed(digits)} ${units[unit]}`
+  return `${decimal(value.toFixed(digits))} ${units[unit]}`
 }
 
 /** Renders a 0..1 fraction as a percentage. Small non-zero rates keep enough
@@ -91,9 +91,9 @@ export function formatPercent(fraction: number): string {
   if (!Number.isFinite(fraction) || fraction < 0) return '—'
   const pct = fraction * 100
   if (pct === 0) return '0%'
-  if (pct < 0.01) return '<0.01%'
-  if (pct < 1) return `${pct.toFixed(2)}%`
-  if (pct < 10) return `${pct.toFixed(1)}%`
+  if (pct < 0.01) return `<${decimal('0.01')}%`
+  if (pct < 1) return `${decimal(pct.toFixed(2))}%`
+  if (pct < 10) return `${decimal(pct.toFixed(1))}%`
   return `${Math.round(pct)}%`
 }
 
@@ -120,6 +120,17 @@ const RELATIVE: Record<string, { future: string; now: string; s: string; m: stri
 
 function documentLocale(): string {
   return typeof document === 'undefined' ? 'en' : document.documentElement.lang || 'en'
+}
+
+/** Locales that write 4,2 rather than 4.2. */
+const COMMA_DECIMAL = new Set(['uz', 'ru'])
+
+/** A formatted number with the reader's decimal mark. Intl is not asked:
+ *  Chrome has no Uzbek number data and writes 4.2, Node writes 4,2. The
+ *  language is the document's, as for formatRelative, so the callers that
+ *  pass these functions around as `format: formatCount` keep working. */
+function decimal(text: string): string {
+  return COMMA_DECIMAL.has(documentLocale().slice(0, 2)) ? text.replace('.', ',') : text
 }
 
 export function formatRelative(instant: string | Date, now: Date = new Date(), locale: string = documentLocale()): string {
