@@ -57,6 +57,24 @@ func TestSayFormatsEachValueByItsName(t *testing.T) {
 	}
 }
 
+// A value with a unit takes the locale's decimal mark too: an Uzbek alert
+// said "1.2 s" beside "4,1σ".
+func TestSayWritesTheDecimalMarkOnEveryUnit(t *testing.T) {
+	withCatalogs(t, map[Locale]map[string]string{
+		EN: {"k": "{p99_ns} · {share_ratio} · {calls_rate} · {brief_ns}"},
+	})
+	p := model.Say("k", "p99_ns", 1.2e9, "share_ratio", 0.046, "calls_rate", 2.5, "brief_ns", 42.7e6)
+	if got, want := Say(UZ, p, ""), "1,2 s · 4,6% · 2,50/s · 42,7 ms"; got != want {
+		t.Errorf("uz\n got %q\nwant %q", got, want)
+	}
+	if got, want := Say(EN, p, ""), "1.2 s · 4.6% · 2.50/s · 42.7 ms"; got != want {
+		t.Errorf("en\n got %q\nwant %q", got, want)
+	}
+	if got := Span(RU, 42*time.Millisecond+500*time.Microsecond); got != "42,5 ms" {
+		t.Errorf("ru span = %q", got)
+	}
+}
+
 func TestSayChoosesTheWordByTheCount(t *testing.T) {
 	withCatalogs(t, map[Locale]map[string]string{
 		EN: {"n": "{n} {n|alert|alerts}"},

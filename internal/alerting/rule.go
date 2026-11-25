@@ -9,6 +9,7 @@ package alerting
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -217,6 +218,8 @@ func (r Rule) evaluateThreshold(s Sample) Breach {
 	if r.Definition.Comparator == Below {
 		firing = s.Value < r.Definition.Threshold
 	}
+	valueArg, value := metricArg(r.Definition.Metric, "value", s.Value)
+	thresholdArg, threshold := metricArg(r.Definition.Metric, "threshold", r.Definition.Threshold)
 	return Breach{
 		Firing: firing,
 		Value:  s.Value,
@@ -225,9 +228,9 @@ func (r Rule) evaluateThreshold(s Sample) Breach {
 			r.comparator(), FormatMetric(r.Definition.Metric, r.Definition.Threshold)),
 		Phrase: model.Say("alert.threshold",
 			"metric", metricTerm(r.Definition.Metric),
-			"value", FormatMetric(r.Definition.Metric, s.Value),
+			valueArg, value,
 			"side", "@alert.side."+r.comparator(),
-			"threshold", FormatMetric(r.Definition.Metric, r.Definition.Threshold)),
+			thresholdArg, threshold),
 	}
 }
 
@@ -326,6 +329,8 @@ func (r Rule) evaluateBaseline(s Sample) Breach {
 	if r.Definition.Comparator == Below {
 		firing = deviation <= -sigma
 	}
+	valueArg, value := metricArg(r.Definition.Metric, "value", s.Value)
+	expectedArg, expected := metricArg(r.Definition.Metric, "expected", s.Baseline.Expected)
 	return Breach{
 		Firing: firing,
 		Value:  s.Value,
@@ -334,9 +339,11 @@ func (r Rule) evaluateBaseline(s Sample) Breach {
 			FormatMetric(r.Definition.Metric, s.Baseline.Expected), deviation),
 		Phrase: model.Say("alert.baseline",
 			"metric", metricTerm(r.Definition.Metric),
-			"value", FormatMetric(r.Definition.Metric, s.Value),
-			"expected", FormatMetric(r.Definition.Metric, s.Baseline.Expected),
-			"sigma", fmt.Sprintf("%+.1f", deviation)),
+			valueArg, value,
+			expectedArg, expected,
+			// A number, not "%+.1f": the reader's decimal mark is applied
+			// when the phrase is said.
+			"sigma", math.Round(deviation*10)/10),
 	}
 }
 
@@ -371,6 +378,22 @@ func (r Rule) comparator() string {
 // FormatMetric renders a value in the unit its metric is measured in. The
 // evaluator produces the sentence a human reads, rather than leaving four
 // consumers to each guess whether a latency is seconds or nanoseconds.
+// metricArg is a phrase argument for one of a metric's values. The suffix
+// names the unit, so the value is formatted in the reader's language when the
+// phrase is said; a string formatted here kept its English decimal point.
+func metricArg(metric Metric, name string, value float64) (string, any) {
+	switch metric {
+	case MetricLatencyP99, MetricLatencyP95, MetricLatencyP50:
+		return name + "_ns", value
+	case MetricSlowShare, MetricStalledShare, MetricErrorRate:
+		return name + "_ratio", value
+	case MetricRate:
+		return name + "_rate", value
+	default:
+		return name, FormatMetric(metric, value)
+	}
+}
+
 func FormatMetric(metric Metric, value float64) string {
 	switch metric {
 	case MetricLatencyP99, MetricLatencyP95, MetricLatencyP50:

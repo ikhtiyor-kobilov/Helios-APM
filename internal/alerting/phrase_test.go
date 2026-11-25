@@ -20,8 +20,10 @@ func TestABreachCarriesItsSentenceForTheConsole(t *testing.T) {
 	if args["metric"] != "@alert.metric.latency_p99" || args["side"] != "@alert.side.above" {
 		t.Errorf("terms = %v, %v; want catalogue terms", args["metric"], args["side"])
 	}
-	if args["value"] == "" || args["threshold"] == "" {
-		t.Errorf("args = %v, want the value and threshold in their unit", args)
+	// Raw nanoseconds under a name that says so: the reader's language
+	// formats them, with its own decimal mark.
+	if args["value_ns"] != float64(900*time.Millisecond) || args["threshold_ns"] == nil {
+		t.Errorf("args = %v, want value_ns and threshold_ns", args)
 	}
 
 	state := rule.Step(alerting.State{}, breach, at(0)).State
