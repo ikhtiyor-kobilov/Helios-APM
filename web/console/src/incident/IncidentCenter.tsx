@@ -10,7 +10,8 @@ import { useSay } from '../i18n/phrase'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { EmptyState, ErrorState, Panel, Spinner } from '../ui/primitives'
 import { healthOf } from '../lib/health'
-import { formatCount, formatRelative, shortId } from '../lib/format'
+import { formatCount, formatPercent, formatRelative, shortId } from '../lib/format'
+import { severityLabel } from '../lib/severity'
 import './incident.css'
 import './center.css'
 
@@ -205,17 +206,18 @@ function PanelState({
 }
 
 function CriticalRow({ service }: { service: ServiceSummary }) {
+  const t = useT()
   const health = healthOf(service)
   return (
     <li className="center-row">
       <span className={`severity-badge sev-${health === 'critical' ? 'critical' : 'high'}`}>
-        {health}
+        {t(`health.${health}`)}
       </span>
       <Link className="center-name" to={`/services/${encodeURIComponent(service.name)}`}>
         {service.name}
       </Link>
       <span className="center-detail">
-        {(service.error_rate * 100).toFixed(1)}% of {formatCount(service.calls)} calls failed
+        {t('center.critical.detail', { share: formatPercent(service.error_rate), calls: formatCount(service.calls) })}
       </span>
     </li>
   )
@@ -228,7 +230,7 @@ export function AnomalyRow({ anomaly }: { anomaly: Anomaly }) {
   const confirmations = anomaly.confirmations ?? []
   return (
     <li className="center-row">
-      <span className={`severity-badge sev-${anomaly.severity}`}>{anomaly.severity}</span>
+      <span className={`severity-badge sev-${anomaly.severity}`}>{severityLabel(t, anomaly.severity)}</span>
       {anomaly.service ? (
         <Link className="center-name" to={`/services/${encodeURIComponent(anomaly.service)}`}>
           {anomaly.subject}
@@ -255,12 +257,13 @@ export function AnomalyRow({ anomaly }: { anomaly: Anomaly }) {
 /** One prediction as a list row; shared with the performance page. */
 export function PredictionRow({ prediction }: { prediction: Prediction }) {
   const t = useT()
+  const say = useSay()
   return (
     <li className="center-row">
-      <span className={`severity-badge sev-${prediction.severity}`}>{prediction.severity}</span>
+      <span className={`severity-badge sev-${prediction.severity}`}>{severityLabel(t, prediction.severity)}</span>
       <span className="center-name">{prediction.subject}</span>
-      <span className="center-detail" title={prediction.summary}>
-        {prediction.summary}
+      <span className="center-detail" title={say(prediction.summary_phrase, prediction.summary)}>
+        {say(prediction.summary_phrase, prediction.summary)}
       </span>
       <span className="center-time" title={t('center.fit.hint')}>
         r² {prediction.r_squared.toFixed(2)}

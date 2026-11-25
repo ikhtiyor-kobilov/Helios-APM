@@ -27,6 +27,7 @@ import { formatClock, formatDuration, formatRelative } from '../lib/format'
 // borrows those rules rather than growing a second table style.
 import './admin/admin.css'
 import './alerts.css'
+import { severityLabel } from '../lib/severity'
 
 /*
  * What is firing, and what to do about it.
@@ -237,7 +238,7 @@ function AlertCard({
     <li className={`alert-card alert-${alert.phase} sev-${alert.severity}`}>
       <div className="alert-row">
         <div className="alert-identity">
-          <span className={`alert-sev sev-${alert.severity}`}>{alert.severity}</span>
+          <span className={`alert-sev sev-${alert.severity}`}>{severityLabel(t, alert.severity)}</span>
           <span className="alert-phase">{alert.phase}</span>
           <Link
             className="alert-service"

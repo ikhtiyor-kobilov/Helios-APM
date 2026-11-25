@@ -450,20 +450,51 @@ func episode(series model.Series, opts DetectOptions, run []int, byIndex map[int
 	return anomaly
 }
 
-// summarizeAnomalyPhrase is summarizeAnomaly in catalogue form. The values
-// stay formatted as the English has them: the unit is the metric's, which
-// this package does not know.
+// summarizeAnomalyPhrase is summarizeAnomaly in catalogue form. A metric
+// HELIOS defines is named in the reader's words and its values carry their
+// unit; any other metric keeps its name and bare numbers.
 func summarizeAnomalyPhrase(a model.Anomaly) *model.Phrase {
+	current, currentValue := metricValueArg(a.Metric, "current", a.Current)
 	if a.Baseline == 0 {
 		return model.Say("say.anomaly.noBaseline",
-			"subject", a.Subject, "metric", a.Metric, "current", formatValue(a.Current),
+			"subject", a.Subject, "metric", metricName(a.Metric), current, currentValue,
 			"deviation", math.Abs(a.Deviation), "unit", "@say.unit."+a.Unit)
 	}
+	baseline, baselineValue := metricValueArg(a.Metric, "baseline", a.Baseline)
 	return model.Say("say.anomaly",
-		"subject", a.Subject, "metric", a.Metric, "current", formatValue(a.Current),
+		"subject", a.Subject, "metric", metricName(a.Metric), current, currentValue,
 		"ratio_x", a.Current/a.Baseline,
 		"deviation", math.Abs(a.Deviation), "unit", "@say.unit."+a.Unit,
-		"baseline", formatValue(a.Baseline))
+		baseline, baselineValue)
+}
+
+// metricName names a metric HELIOS defines in the reader's words. The raw
+// series name (latency_p99) is an identifier, not a word in any language.
+func metricName(metric string) string {
+	switch model.MetricKind(metric) {
+	case model.MetricLatencyP99, model.MetricLatencyP95, model.MetricLatencyP50,
+		model.MetricErrorRate, model.MetricRate:
+		return model.Term("say.rca.metric." + metric)
+	default:
+		return metric
+	}
+}
+
+// metricValueArg is a phrase argument for one of a metric's values. The
+// suffix tells the console the unit: latencies are nanoseconds, the error
+// rate a share, the rate calls per second. Without it 42.7 ms reads as
+// 42709400.
+func metricValueArg(metric, name string, v float64) (string, any) {
+	switch model.MetricKind(metric) {
+	case model.MetricLatencyP99, model.MetricLatencyP95, model.MetricLatencyP50:
+		return name + "_ns", v
+	case model.MetricErrorRate:
+		return name + "_ratio", v
+	case model.MetricRate:
+		return name + "_rate", v
+	default:
+		return name, formatValue(v)
+	}
 }
 
 func summarizeAnomaly(a model.Anomaly) string {

@@ -1,6 +1,7 @@
 package causal
 
 import (
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -215,6 +216,34 @@ func TestPredictReachesTheCeiling(t *testing.T) {
 	}
 	if prediction.ReachesAt == nil || prediction.Summary == "" {
 		t.Fatalf("prediction is missing its answer: %#v", prediction)
+	}
+	phrase := prediction.SummaryPhrase
+	if phrase == nil || phrase.Key != "say.prediction" {
+		t.Fatalf("phrase = %+v, want say.prediction", phrase)
+	}
+	if phrase.Args["metric"] != "pool_utilisation" || phrase.Args["current"] == nil || phrase.Args["ceiling"] != formatValue(100) {
+		t.Errorf("args = %v, want the series name and its numbers as they came", phrase.Args)
+	}
+	gap, _ := phrase.Args["gap_ns"].(float64)
+	if want := math.Round(prediction.SecondsToCeiling) * float64(time.Second); gap != want {
+		t.Errorf("gap_ns = %v, want %v: the console says the span in words", gap, want)
+	}
+}
+
+// A latency prediction carries nanoseconds the console can name in ms.
+func TestPredictOnALatencySaysItsUnit(t *testing.T) {
+	ms := func(v float64) float64 { return v * 1e6 }
+	latency := seriesOf(ms(71), ms(78), ms(83), ms(89), ms(94))
+	prediction, ok := Predict(latency, ms(100), PredictOptions{Metric: "latency_p99", Service: "order"})
+	if !ok {
+		t.Fatal("a clean rising latency produced no prediction")
+	}
+	args := prediction.SummaryPhrase.Args
+	if args["metric"] != model.Term("say.rca.metric.latency_p99") {
+		t.Errorf("metric = %v, want the term", args["metric"])
+	}
+	if args["ceiling_ns"] != ms(100) || args["current_ns"] == nil {
+		t.Errorf("args = %v, want current_ns and ceiling_ns", args)
 	}
 }
 

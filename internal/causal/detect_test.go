@@ -192,6 +192,51 @@ func TestAnAnomalyWithNoBaselineSaysNoRatio(t *testing.T) {
 	}
 }
 
+// latency_p99 is an identifier and 42709400 is nanoseconds: the phrase names
+// the metric as a term and hands the console the unit in the argument's name,
+// so it can say "p99 latency is 42.7 ms".
+func TestAnAnomalyOnAHeliosMetricSaysItsNameAndUnit(t *testing.T) {
+	cases := []struct {
+		metric, current, baseline string
+	}{
+		{"latency_p99", "current_ns", "baseline_ns"},
+		{"latency_p50", "current_ns", "baseline_ns"},
+		{"error_rate", "current_ratio", "baseline_ratio"},
+		{"rate", "current_rate", "baseline_rate"},
+	}
+	for _, c := range cases {
+		phrase := summarizeAnomalyPhrase(model.Anomaly{
+			Subject: "checkout", Metric: c.metric, Current: 42709400, Baseline: 9300000, Deviation: -12.7, Unit: "sigma",
+		})
+		if phrase.Args["metric"] != model.Term("say.rca.metric."+c.metric) {
+			t.Errorf("%s: metric = %v, want the term", c.metric, phrase.Args["metric"])
+		}
+		if phrase.Args[c.current] != 42709400.0 || phrase.Args[c.baseline] != 9300000.0 {
+			t.Errorf("%s: args = %v, want raw values under %s and %s", c.metric, phrase.Args, c.current, c.baseline)
+		}
+		if _, bare := phrase.Args["current"]; bare {
+			t.Errorf("%s: a unitless current beside %s would print the raw number", c.metric, c.current)
+		}
+		if phrase.Args["deviation"] != 12.7 {
+			t.Errorf("%s: deviation = %v, want its size", c.metric, phrase.Args["deviation"])
+		}
+	}
+}
+
+// A metric HELIOS does not define has no known unit: its name and numbers are
+// shown as they came.
+func TestAnAnomalyOnAnOtherMetricKeepsItsNameAndNumbers(t *testing.T) {
+	phrase := summarizeAnomalyPhrase(model.Anomaly{
+		Subject: "orders", Metric: "queue_depth", Current: 1500, Baseline: 300, Deviation: 4.2, Unit: "sigma",
+	})
+	if phrase.Args["metric"] != "queue_depth" {
+		t.Errorf("metric = %v, want the series name", phrase.Args["metric"])
+	}
+	if phrase.Args["current"] != formatValue(1500) || phrase.Args["baseline"] != formatValue(300) {
+		t.Errorf("args = %v, want the formatted numbers", phrase.Args)
+	}
+}
+
 // Two problems eleven minutes apart are two anomalies, not one episode with a
 // hole in it.
 func TestDetectSplitsSeparatedEpisodes(t *testing.T) {
