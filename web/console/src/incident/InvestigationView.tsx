@@ -23,7 +23,7 @@ import { useT } from '../i18n/I18nProvider'
 import { usePlaybookText, useSay, useTerm, type Phrase } from '../i18n/phrase'
 import { EmptyState, ErrorState, Panel, Pill, Spinner } from '../ui/primitives'
 import { Explain } from '../ui/Explain'
-import { formatClock, formatCount, formatDurationNs, formatRelative, isSetTime, shortId } from '../lib/format'
+import { formatClock, formatCount, formatDurationNs, formatRelative, isSetTime, shortId, formatDecimal } from '../lib/format'
 import { chainSteps, cursorAt, focusServices, sectionsFor, splitAtCursor } from './investigation'
 import { FocusMap } from './FocusMap'
 import { AnswerCard } from './AnswerCard'
@@ -276,7 +276,7 @@ function CandidateCard({
         {/* The label is the API's word for the score. A percent sign here
             would turn an evidence score into a probability nobody computed. */}
         <span className="candidate-score num" title={t('glossary.rootCauseScore.term')}>
-          {candidate.score.toFixed(1)}
+          {formatDecimal(candidate.score, 1)}
         </span>
         <span className="candidate-label">{t('glossary.rootCauseScore.term')}</span>
         <Explain term="rootCauseScore" />
@@ -316,7 +316,7 @@ function ScoreTerms({ terms }: { terms: ScoreTerm[] }) {
             <th scope="row">{termName('say.termName', term.name)}</th>
             <td className="num">
               {term.evaluable
-                ? `${term.earned.toFixed(1)} / ${term.weight.toFixed(0)}`
+                ? `${formatDecimal(term.earned, 1)} / ${term.weight.toFixed(0)}`
                 : t('inv.notJudged')}
             </td>
             <td className="score-term-why">{say(term.why_phrase, term.why)}</td>
@@ -465,7 +465,7 @@ function StatementsSection({ statements }: { statements: StatementFinding[] }) {
                     {s.baseline_traces > 0 ? `${perRequest(s.baseline_calls, s.baseline_traces)} → ` : ''}
                     {perRequest(s.calls, s.traces)}
                   </td>
-                  <td className="num">{`${(s.error_rate * 100).toFixed(1)}%`}</td>
+                  <td className="num">{`${formatDecimal(s.error_rate * 100, 1)}%`}</td>
                   <td>{s.sample_trace ? <Link to={`/traces/${s.sample_trace}`}>{shortId(s.sample_trace, 12)}</Link> : '—'}</td>
                 </tr>
               ))}
@@ -478,11 +478,11 @@ function StatementsSection({ statements }: { statements: StatementFinding[] }) {
 }
 
 function perRequest(calls: number, traces: number): string {
-  return traces > 0 ? (calls / traces).toFixed(1) : '—'
+  return traces > 0 ? formatDecimal(calls / traces, 1) : '—'
 }
 
 function formatRatio(ratio: number): string {
-  return ratio >= 10 ? ratio.toFixed(0) : ratio.toFixed(1)
+  return ratio >= 10 ? ratio.toFixed(0) : formatDecimal(ratio, 1)
 }
 
 /** Renders a measurement in the unit the engine named. An unknown unit is
@@ -490,7 +490,7 @@ function formatRatio(ratio: number): string {
 function formatMeasure(value: number | undefined, unit: string | undefined): string {
   if (value === undefined || !Number.isFinite(value)) return '—'
   if (unit === 'ns' || unit === 'nanoseconds') return formatDurationNs(value)
-  if (unit === 'ratio' || unit === '%') return `${(value * 100).toFixed(1)}%`
+  if (unit === 'ratio' || unit === '%') return `${formatDecimal(value * 100, 1)}%`
   return unit ? `${formatCount(value)} ${unit}` : formatCount(value)
 }
 
@@ -607,7 +607,7 @@ function BlastSection({
             <li key={factor.factor}>
               <span>{term('say.factorName', factor.factor)}</span>
               <span className="num">
-                {factor.earned.toFixed(1)} / {factor.weight.toFixed(0)}
+                {formatDecimal(factor.earned, 1)} / {factor.weight.toFixed(0)}
               </span>
               {factor.why && <span className="severity-why">{say(factor.why_phrase, factor.why)}</span>}
             </li>

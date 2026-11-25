@@ -11,7 +11,7 @@ import { metricChart } from '../charts/buckets'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
-import { formatRelative } from '../lib/format'
+import { formatRelative, formatDecimal } from '../lib/format'
 import { SelectField } from '../ui/Field'
 import { MetricTree } from '../metrics/MetricTree'
 import './metrics.css'
@@ -374,17 +374,17 @@ export function formatMetricValue(value: number, unit: string): string {
       scaled /= 1024
       index += 1
     }
-    return `${(value < 0 ? -scaled : scaled).toFixed(index === 0 ? 0 : 1)} ${units[index]}`
+    return `${formatDecimal(value < 0 ? -scaled : scaled, index === 0 ? 0 : 1)} ${units[index]}`
   }
 
   if (unit === 's') {
-    if (Math.abs(value) < 1) return `${(value * 1000).toFixed(1)} ms`
-    return `${value.toFixed(2)} s`
+    if (Math.abs(value) < 1) return `${formatDecimal(value * 1000, 1)} ms`
+    return `${formatDecimal(value, 2)} s`
   }
 
   const magnitude = Math.abs(value)
   if (magnitude >= 1000) return value.toFixed(0)
-  if (magnitude >= 1) return value.toFixed(2)
+  if (magnitude >= 1) return formatDecimal(value, 2)
   if (magnitude === 0) return '0'
   // Number() drops the trailing zeros toPrecision leaves behind: 0.42 is the
   // value the exporter sent, and "0.420" claims a precision it never had.

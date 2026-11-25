@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router'
 
 import type { TransactionEdge, TransactionHotspot } from '../lib/api'
 import { useT } from '../i18n/I18nProvider'
-import { formatCount, formatDurationNs, formatPercent, formatRate } from '../lib/format'
+import { formatCount, formatDurationNs, formatPercent, formatRate, formatDecimal } from '../lib/format'
 import { HEALTH_VAR, healthOf } from '../lib/health'
 import { NODE_H, NODE_W, layoutFlow, linkMidpoint, linkPath } from './flowLayout'
 import { backendHref } from './status'
@@ -118,7 +118,7 @@ export function TransactionFlow({
                       from: link.edge.from,
                       to: link.edge.to,
                       calls: formatCount(link.edge.calls),
-                      per: mode === 'application' ? formatRate(link.edge.per_transaction) : link.edge.per_transaction.toFixed(1),
+                      per: mode === 'application' ? formatRate(link.edge.per_transaction) : formatDecimal(link.edge.per_transaction, 1),
                       avg: formatDurationNs(link.edge.avg_ns),
                       errors: formatCount(link.edge.errors),
                     })}
@@ -127,7 +127,7 @@ export function TransactionFlow({
                 <text x={mid.x} y={mid.y - 6} className="tx-flow-edge-label" textAnchor="middle">
                   {mode === 'application'
                     ? `${formatRate(link.edge.per_transaction)} · ${formatDurationNs(link.edge.avg_ns)}`
-                    : `${link.edge.per_transaction.toFixed(link.edge.per_transaction < 10 ? 1 : 0)}× · ${formatDurationNs(link.edge.avg_ns)}`}
+                    : `${formatDecimal(link.edge.per_transaction, link.edge.per_transaction < 10 ? 1 : 0)}× · ${formatDurationNs(link.edge.avg_ns)}`}
                 </text>
               </g>
             )
@@ -196,7 +196,7 @@ export function TransactionFlow({
             <tr key={`${edge.from}>${edge.to}>${edge.backend ? 'b' : 's'}`}>
               <td>{edge.from}</td>
               <td>{edge.to}</td>
-              <td>{edge.per_transaction.toFixed(1)}</td>
+              <td>{formatDecimal(edge.per_transaction, 1)}</td>
               <td>{formatDurationNs(edge.avg_ns)}</td>
               <td>{formatCount(edge.errors)}</td>
             </tr>

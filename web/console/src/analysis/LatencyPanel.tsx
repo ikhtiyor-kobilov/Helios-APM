@@ -10,7 +10,7 @@ import { formatBand } from '../charts/heat'
 import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
 import { EmptyState, ErrorState, Panel, Spinner } from '../ui/primitives'
-import { formatClock, formatCount, formatDurationNs, formatPercent, shortId } from '../lib/format'
+import { formatClock, formatCount, formatDurationNs, formatPercent, shortId, formatDecimal } from '../lib/format'
 import './analysis.css'
 import { useT } from '../i18n/I18nProvider'
 
@@ -91,7 +91,7 @@ export function LatencyPanel({ service, operation }: LatencyPanelProps) {
         header: 'Lift',
         align: 'right',
         numeric: true,
-        render: (row) => `${row.lift.toFixed(1)}×`,
+        render: (row) => `${formatDecimal(row.lift, 1)}×`,
         compare: (a, b) => a.lift - b.lift,
       },
     ],

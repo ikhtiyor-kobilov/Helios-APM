@@ -9,7 +9,7 @@ import { buildWaterfall } from '../trace/waterfall'
 import { compareTraces, diffKind, pickBaseline } from '../trace/compare'
 import type { CallDiff, DiffKind } from '../trace/compare'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner, Stat } from '../ui/primitives'
-import { formatDurationNs, formatPercent } from '../lib/format'
+import { formatDurationNs, formatPercent, formatDecimal } from '../lib/format'
 import './trace.css'
 
 /*
@@ -187,7 +187,7 @@ export function TraceCompare() {
         <Stat
           label={t('compare.stat.delta')}
           value={`${comparison.deltaNs >= 0 ? '+' : '−'}${formatDurationNs(Math.abs(comparison.deltaNs))}`}
-          hint={ratio !== null ? t('compare.stat.ratio', { ratio: ratio.toFixed(1) }) : undefined}
+          hint={ratio !== null ? t('compare.stat.ratio', { ratio: formatDecimal(ratio, 1) }) : undefined}
           tone={comparison.deltaNs > 0 ? 'error' : 'ok'}
         />
       </div>

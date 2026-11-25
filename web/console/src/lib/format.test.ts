@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   formatBytes,
   formatCount,
+  formatDecimal,
   formatDurationNs,
   formatPercent,
   formatRate,
@@ -131,5 +132,19 @@ describe('the decimal mark of the reader language', () => {
     document.documentElement.lang = 'uz'
     expect(formatDurationNs(340e6)).toBe('340 ms')
     expect(formatCount(950)).toBe('950')
+  })
+})
+
+describe('formatDecimal', () => {
+  afterEach(() => {
+    document.documentElement.lang = ''
+  })
+
+  it('is toFixed with the reader’s decimal mark', () => {
+    expect(formatDecimal(0.987, 2)).toBe('0.99')
+    document.documentElement.lang = 'uz'
+    expect(formatDecimal(0.987, 2)).toBe('0,99')
+    expect(formatDecimal(-4.56, 1)).toBe('-4,6')
+    expect(formatDecimal(12, 0)).toBe('12')
   })
 })
