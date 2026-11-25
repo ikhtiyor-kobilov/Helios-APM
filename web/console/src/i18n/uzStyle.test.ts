@@ -72,7 +72,24 @@ describe('the Uzbek catalogue', () => {
     [/\balert/i, 'ogohlantirish'],
     // Bare hisob is a calculation too; only the possessive forms name an account.
     [/\bhisob(ingiz|im|lari)\b/i, 'akkaunt'],
+    // Calques and the forms the 2026-11-25 review replaced.
+    [/\bbazaviy chiziq/i, 'odatdagi qiymat'],
+    [/\bchelak/i, 'vaqt oraligʻi'],
+    [/\bbarobar/i, 'baravar'],
+    [/\boʻnlab vaqt/i, 'oʻn ikkita (a dozen)'],
+    [/\bdvigatel/i, 'the engine: say what it did'],
   ]
+
+  // The terms the standard keeps (section 3): writing them in Uzbek hides
+  // the word the operator sees in logs, code and docs.
+  const KEPT: [RegExp, string][] = [
+    [/\beksportyor/i, 'exporter'],
+    [/\bkonveyer/i, 'pipeline'],
+    [/\bish vaqti (raqam|metrika|koʻrsatkich)/i, 'runtime'],
+  ]
+  it.each(KEPT)('keeps %s as the standard has it: %s', (pattern) => {
+    expect(offenders((v) => pattern.test(prose(v)))).toEqual([])
+  })
   const prose = (value: string) =>
     value.replace(/\{[^}]*\}|`[^`]*`|[\w.]+\([^)]*\)|[\w-]*[./_=:][\w./_=:-]*\w/g, ' ')
 
