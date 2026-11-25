@@ -15,7 +15,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { useResource } from '../hooks/useResource'
 import { useT } from '../i18n/I18nProvider'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
-import { formatClock, formatRelative } from '../lib/format'
+import { formatClock, formatRelative, formatDecimal } from '../lib/format'
 import { formatDuration } from '../lib/format'
 import { InvestigationView } from '../incident/InvestigationView'
 import './incidents.css'
@@ -222,7 +222,7 @@ export function IncidentDetail() {
               <ol className="incident-causes">
                 {(one.rca_snapshot.causes ?? []).slice(0, 5).map((cause, index) => (
                   <li key={`${cause.kind}-${cause.service ?? ''}-${index}`}>
-                    <span className="num incident-score">{cause.score.toFixed(2)}</span>
+                    <span className="num incident-score">{formatDecimal(cause.score, 2)}</span>
                     {cause.summary}
                   </li>
                 ))}

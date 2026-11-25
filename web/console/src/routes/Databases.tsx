@@ -12,7 +12,7 @@ import { useT } from '../i18n/I18nProvider'
 import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
 import { EmptyState, ErrorState, PageHeader, Panel, Spinner, Stat, StatusDot } from '../ui/primitives'
-import { formatCount, formatDurationNs, formatPercent, formatRate } from '../lib/format'
+import { formatCount, formatDurationNs, formatPercent, formatRate, formatDecimal } from '../lib/format'
 import { HEALTH_VAR, healthOf } from '../lib/health'
 import { BackendsSection } from './BackendsSection'
 import { backendHref } from '../transactions/status'
@@ -394,7 +394,7 @@ function StatementTable({ rows, search }: { rows: DatabaseStatement[]; search: s
           className={row.calls_per_request >= LOOP_CALLS ? 'tx-loop' : undefined}
           title={row.calls_per_request >= LOOP_CALLS ? t('txv.hotspots.loop') : undefined}
         >
-          {row.calls_per_request.toFixed(1)}×
+          {formatDecimal(row.calls_per_request, 1)}×
         </span>
       ),
     },
@@ -417,7 +417,7 @@ function StatementTable({ rows, search }: { rows: DatabaseStatement[]; search: s
         <span title={row.baseline_p95_ns ? t('dbs.before', { value: formatDurationNs(row.baseline_p95_ns) }) : undefined}>
           {formatDurationNs(row.p95_ns)}
           {row.latency_ratio && row.latency_ratio >= 1.5 ? (
-            <span className="cell-bad"> {row.latency_ratio.toFixed(1)}×</span>
+            <span className="cell-bad"> {formatDecimal(row.latency_ratio, 1)}×</span>
           ) : null}
         </span>
       ),

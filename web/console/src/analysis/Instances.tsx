@@ -9,7 +9,7 @@ import { useWindowResolver } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
 import { Delta } from '../ui/Delta'
 import { EmptyState, Panel, Spinner } from '../ui/primitives'
-import { formatBytes, formatCount, formatDurationNs, formatPercent, formatRelative } from '../lib/format'
+import { formatBytes, formatCount, formatDurationNs, formatPercent, formatRelative, formatDecimal } from '../lib/format'
 import { HEALTH_VAR, healthOf } from '../lib/health'
 import { NodeRuntime } from './NodeRuntime'
 
@@ -222,7 +222,7 @@ function HeapCell({ verdict }: { verdict: HeapVerdict | null }) {
     t('instances.leak.title', {
       growth: formatPercent(verdict.growth),
       slope: formatBytes(Math.abs(verdict.slope_bytes_per_hour)),
-      fit: verdict.fit.toFixed(2),
+      fit: formatDecimal(verdict.fit, 2),
     }),
     verdict.exhausted_at ? t('instances.leak.exhausts', { when: formatRelative(verdict.exhausted_at) }) : '',
   ]

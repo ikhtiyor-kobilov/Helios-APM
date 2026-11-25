@@ -17,7 +17,7 @@ import { Delta } from '../ui/Delta'
 import { useConfirm } from '../ui/Confirm'
 import { useToast } from '../ui/Toast'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner, Stat, StatusDot } from '../ui/primitives'
-import { formatClock, formatCount, formatDurationNs, formatPercent, formatRate, formatRelative } from '../lib/format'
+import { formatClock, formatCount, formatDurationNs, formatPercent, formatRate, formatRelative, formatDecimal } from '../lib/format'
 import { TransactionFlow } from '../transactions/TransactionFlow'
 import { ScorecardChart } from '../transactions/ScorecardChart'
 import { ThresholdsEditor } from '../transactions/ThresholdsEditor'
@@ -499,7 +499,7 @@ function HotspotTable({ rows, search }: { rows: TransactionHotspot[]; search: st
       compare: (a, b) => a.per_transaction - b.per_transaction,
       render: (row) => (
         <span className={row.per_transaction >= 10 ? 'tx-loop' : undefined} title={row.per_transaction >= 10 ? t('txv.hotspots.loop') : undefined}>
-          {row.per_transaction.toFixed(1)}×
+          {formatDecimal(row.per_transaction, 1)}×
         </span>
       ),
     },

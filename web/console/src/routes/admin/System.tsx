@@ -6,7 +6,7 @@ import { useT } from '../../i18n/I18nProvider'
 import { DataTable } from '../../ui/DataTable'
 import type { Column } from '../../ui/DataTable'
 import { EmptyState, ErrorState, Panel, Spinner, Stat, StatusDot } from '../../ui/primitives'
-import { formatBytes, formatCount, formatPercent, formatRelative } from '../../lib/format'
+import { formatBytes, formatCount, formatPercent, formatRelative, formatDecimal } from '../../lib/format'
 import { WORKER_HEALTH, diskHealth, poolHealth, streamHealth, streamStale, workerState } from './systemHealth'
 import '../../transactions/transactions.css'
 import './admin.css'
@@ -88,7 +88,7 @@ export function System() {
       compare: (a, b) => a.errors - b.errors,
       render: (r) => <span className={r.errors > 0 ? 'cell-bad' : undefined}>{formatCount(r.errors)}</span>,
     },
-    { key: 'mean', header: t('system.api.mean'), numeric: true, align: 'right', compare: (a, b) => a.mean_ms - b.mean_ms, render: (r) => `${r.mean_ms.toFixed(1)} ms` },
+    { key: 'mean', header: t('system.api.mean'), numeric: true, align: 'right', compare: (a, b) => a.mean_ms - b.mean_ms, render: (r) => `${formatDecimal(r.mean_ms, 1)} ms` },
     { key: 'max', header: t('system.api.max'), numeric: true, align: 'right', compare: (a, b) => a.max_ms - b.max_ms, render: (r) => `${r.max_ms.toFixed(0)} ms` },
   ]
 

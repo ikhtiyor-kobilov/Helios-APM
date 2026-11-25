@@ -9,7 +9,7 @@ import { useSay } from '../i18n/phrase'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { TimeSeriesChart } from '../charts/TimeSeriesChart'
 import { EmptyState, ErrorState, Panel, Pill, Spinner } from '../ui/primitives'
-import { formatClock } from '../lib/format'
+import { formatClock, formatDecimal } from '../lib/format'
 import {
   CONFIDENCE_KEY,
   causeSubject,
@@ -170,7 +170,7 @@ function Result({ result }: { result: RCAResult }) {
           </div>
           <div>
             <dt>{t('rca.shift.amount')}</dt>
-            <dd className="num">{shift.magnitude.toFixed(1)}σ</dd>
+            <dd className="num">{formatDecimal(shift.magnitude, 1)}σ</dd>
           </div>
         </dl>
       )}
@@ -254,7 +254,7 @@ function Cause({
           <span className="rca-bar" aria-hidden="true">
             <span className="rca-bar-fill" style={{ width: `${Math.round(cause.score * 100)}%` }} />
           </span>
-          <span className="rca-score-value num">{cause.score.toFixed(2)}</span>
+          <span className="rca-score-value num">{formatDecimal(cause.score, 2)}</span>
           <span className="rca-confidence">{t(CONFIDENCE_KEY[confidence])}</span>
         </span>
       </button>
@@ -287,15 +287,15 @@ function Cause({
                       <span className="rca-term-fill" style={{ width: `${Math.round(term.share * 100)}%` }} />
                     </span>
                   </td>
-                  <td className="num">{term.weight.toFixed(2)}</td>
-                  <td className="num">{term.points.toFixed(3)}</td>
+                  <td className="num">{formatDecimal(term.weight, 2)}</td>
+                  <td className="num">{formatDecimal(term.points, 3)}</td>
                 </tr>
               ))}
               <tr className="rca-total">
                 <th scope="row">{t('rca.table.score')}</th>
                 <td>{t('rca.table.sum')}</td>
                 <td className="num">1.00</td>
-                <td className="num">{cause.score.toFixed(3)}</td>
+                <td className="num">{formatDecimal(cause.score, 3)}</td>
               </tr>
             </tbody>
           </table>

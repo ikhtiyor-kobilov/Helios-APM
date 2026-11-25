@@ -10,7 +10,7 @@ import { useSay } from '../i18n/phrase'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { EmptyState, ErrorState, Panel, Spinner } from '../ui/primitives'
 import { healthOf } from '../lib/health'
-import { formatCount, formatPercent, formatRelative, shortId } from '../lib/format'
+import { formatCount, formatPercent, formatRelative, shortId, formatDecimal } from '../lib/format'
 import { severityLabel } from '../lib/severity'
 import './incident.css'
 import './center.css'
@@ -266,7 +266,7 @@ export function PredictionRow({ prediction }: { prediction: Prediction }) {
         {say(prediction.summary_phrase, prediction.summary)}
       </span>
       <span className="center-time" title={t('center.fit.hint')}>
-        r² {prediction.r_squared.toFixed(2)}
+        r² {formatDecimal(prediction.r_squared, 2)}
       </span>
     </li>
   )

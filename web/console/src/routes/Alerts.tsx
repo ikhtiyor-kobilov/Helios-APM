@@ -22,7 +22,7 @@ import { Pager } from '../ui/Pager'
 import { useSay } from '../i18n/phrase'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { Select } from '../ui/Select'
-import { formatClock, formatDuration, formatRelative } from '../lib/format'
+import { formatClock, formatDuration, formatRelative, formatDecimal } from '../lib/format'
 // The silence list is the same shape as every administration table, so it
 // borrows those rules rather than growing a second table style.
 import './admin/admin.css'
@@ -337,7 +337,7 @@ function CausePanel({ fingerprint }: { fingerprint: string }) {
         <ol className="alert-causes">
           {(result.causes ?? []).slice(0, 3).map((item, index) => (
             <li key={`${item.kind}-${item.service ?? ''}-${item.operation ?? ''}-${index}`}>
-              <span className="num alert-score">{item.score.toFixed(2)}</span>
+              <span className="num alert-score">{formatDecimal(item.score, 2)}</span>
               {item.summary}
             </li>
           ))}

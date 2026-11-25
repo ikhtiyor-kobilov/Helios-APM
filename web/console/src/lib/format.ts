@@ -133,6 +133,12 @@ function decimal(text: string): string {
   return COMMA_DECIMAL.has(documentLocale().slice(0, 2)) ? text.replace('.', ',') : text
 }
 
+/** A plain number at a fixed number of places, with the reader's decimal
+ *  mark: the toFixed a page shows. SVG coordinates keep toFixed. */
+export function formatDecimal(n: number, digits: number): string {
+  return decimal(n.toFixed(digits))
+}
+
 export function formatRelative(instant: string | Date, now: Date = new Date(), locale: string = documentLocale()): string {
   if (!isSetTime(instant)) return '—'
   const words = RELATIVE[locale] ?? RELATIVE.en!

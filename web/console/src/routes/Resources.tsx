@@ -8,7 +8,7 @@ import { useQueryState, useWindowResolver } from '../state/query'
 import { useI18n, useT } from '../i18n/I18nProvider'
 import { useSay } from '../i18n/phrase'
 import { EmptyState, ErrorState, PageHeader, Panel, Spinner, Stat, StatusDot } from '../ui/primitives'
-import { formatBytes, formatCount } from '../lib/format'
+import { formatBytes, formatCount, formatDecimal } from '../lib/format'
 import type { Health } from '../lib/health'
 import './resources.css'
 
@@ -142,7 +142,7 @@ function ServiceCard({ service }: { service: ServiceResources }) {
         </span>
         <span className="resource-card-meta">
           {tn('resources.replicas', service.replicas)}
-          {service.cpu_cores ? ` · ${t('resources.cpu', { cores: service.cpu_cores.toFixed(2) })}` : ''}
+          {service.cpu_cores ? ` · ${t('resources.cpu', { cores: formatDecimal(service.cpu_cores, 2) })}` : ''}
         </span>
       </header>
       <MemoryBar service={service} />

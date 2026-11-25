@@ -9,7 +9,7 @@ import { useQueryState, useWindowResolver } from '../state/query'
 import { useI18n, useT } from '../i18n/I18nProvider'
 import { NameSearch, useFilteredPage } from '../ui/NameSearch'
 import { Pager, isPageParam } from '../ui/Pager'
-import { formatClock } from '../lib/format'
+import { formatClock, formatDecimal } from '../lib/format'
 import type { MetricKind } from '../lib/api'
 import { formatMetricValue } from '../rca/evidence'
 import { EmptyState, ErrorState, PageHeader, Panel, Spinner } from '../ui/primitives'
@@ -230,7 +230,7 @@ function eventTitle(event: StreamEvent, t: (key: string, params?: Record<string,
     metric: t(`rca.metric.${metric}`),
     current: formatMetricValue(metric, measure.current),
     baseline: formatMetricValue(metric, measure.baseline),
-    ratio: measure.baseline > 0 ? (measure.current / measure.baseline).toFixed(1) : '∞',
+    ratio: measure.baseline > 0 ? formatDecimal(measure.current / measure.baseline, 1) : '∞',
   })
 }
 
