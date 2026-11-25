@@ -19,6 +19,8 @@ atamalarni esa taniy olsin.
 | Qoʻshtirnoq | `“kim”` | `"kim"` (matn ichida) |
 | Oʻnlik kasr — vergul | `4,2 σ` | `4.2 σ` |
 | Son va hisob soʻzi | `{count} ta span` | `{count} spanlar` |
+| Placeholder qoʻshimchasi — qoʻshib yoziladi: qiymatdan keyin toʻgʻridan-toʻgʻri, nomdan keyin `ʼ` bilan | `{duration}dan beri`, `{service}ʼning egasi` | `{duration} dan`, `{service} ning` |
+| Placeholderʼga oʻzbekcha soʻz tushsa (`bu sahifa`), qoʻshimcha qiymatning oʻziga yoziladi | `Bu sahifada` + `{what} nimadir…` | `{what}ʼdagi` |
 
 `ʻ` va `ʼ` — harf belgilari (Unicode “modifier letter”), tinish belgisi
 emas: soʻz qidiruvda, ikki marta bosib belgilashda va satr koʻchishida butun

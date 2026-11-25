@@ -26,6 +26,12 @@ describe('the Uzbek catalogue', () => {
     expect(offenders((v) => /\p{L}[‘’']\p{L}/u.test(v))).toEqual([])
   })
 
+  // "{duration} dan" splits a word in two: Uzbek joins the suffix, directly
+  // after a value ({duration}dan) and with U+02BC after a name ({service}ʼga).
+  it('joins a suffix to its placeholder', () => {
+    expect(offenders((v) => /\}%? (da|dan|ga|ni|ning|gacha|dagi)(?=[\s,.:;)]|$)/.test(v))).toEqual([])
+  })
+
   it('quotes with “ and ”, not guillemets', () => {
     expect(offenders((v) => /[«»]/.test(v))).toEqual([])
   })
