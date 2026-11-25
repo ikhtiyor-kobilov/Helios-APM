@@ -104,6 +104,17 @@ var numberMarks = map[Locale][2]string{
 	RU: {",", " "},
 }
 
+// decimal gives a value the formatters above wrote ("1.2 s", "4.6%") the
+// locale's decimal mark, as the console does: an Uzbek message said
+// "1.2 s" beside "4,1σ".
+func decimal(l Locale, text string) string {
+	marks, ok := numberMarks[l]
+	if !ok || marks[0] == "." {
+		return text
+	}
+	return strings.Replace(text, ".", marks[0], 1)
+}
+
 // formatNumber is a count with at most one decimal, grouped and marked the
 // locale's way: 1,234.5 · 1 234,5.
 func formatNumber(l Locale, n float64) string {

@@ -90,7 +90,7 @@ func TestRenderSpeaksTheInstancesLanguage(t *testing.T) {
 	state := alerting.State{
 		Fingerprint: "abcd", Service: "checkout", Operation: "POST /pay",
 		Summary:       "p99 latency is 1.2 s, usually 300 ms at this time (4.1σ)",
-		SummaryPhrase: model.Say("alert.baseline", "metric", "@alert.metric.latency_p99", "value", "1.2 s", "expected", "300 ms", "sigma", 4.1),
+		SummaryPhrase: model.Say("alert.baseline", "metric", "@alert.metric.latency_p99", "value_ns", 1.2e9, "expected_ns", 300e6, "sigma", 4.1),
 		FiringSince:   &firing, LastEvaluatedAt: firing.Add(65 * time.Minute),
 	}
 	group := singleAlert(rule, state)
@@ -108,8 +108,8 @@ func TestRenderSpeaksTheInstancesLanguage(t *testing.T) {
 		t.Errorf("headline = %q", message.Headline)
 	}
 	for _, want := range []string{
-		"📊 p99 kechikish: 1.2 s, bu vaqtda odatda 300 ms (4,1σ)",
-		"⏱ 1 soat 5 daqiqa dan beri davom etmoqda · 17:13 UTC dan",
+		"📊 p99 kechikish: 1,2 s, bu vaqtda odatda 300 ms (4,1σ)",
+		"⏱ 1 soat 5 daqiqadan beri davom etmoqda (boshlanishi: 17:13 UTC)",
 		"🔎 Ehtimoliy sabab: Bu xizmat hech qachon maʼlumot yubormagan",
 		"👤 Navbatchi: Ikhtiyor",
 		"Qoida: checkout p99",

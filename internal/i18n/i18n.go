@@ -175,13 +175,13 @@ func formatArg(l Locale, name string, value any) string {
 			if strings.HasPrefix(name, "gap") || strings.HasPrefix(name, "lookback") {
 				return Span(l, time.Duration(v))
 			}
-			return formatDurationNs(v)
+			return decimal(l, formatDurationNs(v))
 		case strings.HasSuffix(name, "_ratio"):
-			return formatPercent(v)
+			return decimal(l, formatPercent(v))
 		case strings.HasSuffix(name, "_x"):
 			return formatNumber(l, v) + "×"
 		case strings.HasSuffix(name, "_rate"):
-			return formatRate(v)
+			return decimal(l, formatRate(v))
 		}
 		return formatNumber(l, v)
 	case string:
@@ -280,7 +280,7 @@ var spanUnits = map[Locale][3]string{
 // language.
 func Span(l Locale, d time.Duration) string {
 	if d < time.Second {
-		return formatDurationNs(float64(d))
+		return decimal(l, formatDurationNs(float64(d)))
 	}
 	units, ok := spanUnits[l]
 	if !ok {
