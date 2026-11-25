@@ -20,6 +20,8 @@ atamalarni esa taniy olsin.
 | Oʻnlik kasr — vergul | `4,2 σ` | `4.2 σ` |
 | Son va hisob soʻzi | `{count} ta span` | `{count} spanlar` |
 | Placeholder qoʻshimchasi — qoʻshib yoziladi: qiymatdan keyin toʻgʻridan-toʻgʻri, nomdan keyin `ʼ` bilan | `{duration}dan beri`, `{service}ʼning egasi` | `{duration} dan`, `{service} ning` |
+| Foizga qoʻshimcha — soʻz bilan; kod va nomga — `ʼ` bilan | `80 foizdan`, `APIʼga`, `service.namespaceʼni` | `80% dan`, `API ga` |
+| Koʻpaytuvchi — `baravar` | `uch baravar sekin` | `barobar` |
 | Placeholderʼga oʻzbekcha soʻz tushsa (`bu sahifa`), qoʻshimcha qiymatning oʻziga yoziladi | `Bu sahifada` + `{what} nimadir…` | `{what}ʼdagi` |
 
 `ʻ` va `ʼ` — harf belgilari (Unicode “modifier letter”), tinish belgisi

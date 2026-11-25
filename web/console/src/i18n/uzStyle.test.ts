@@ -32,6 +32,12 @@ describe('the Uzbek catalogue', () => {
     expect(offenders((v) => /\}%? (da|dan|ga|ni|ning|gacha|dagi)(?=[\s,.:;)]|$)/.test(v))).toEqual([])
   })
 
+  // The same split after a name, code or a number: "API ni", "80% dan".
+  // A name takes U+02BC (APIʼni); a percentage is written out (80 foizdan).
+  it('joins a suffix to a foreign word, code or a percentage', () => {
+    expect(offenders((v) => /[A-Za-z0-9_./×%)`] (da|dan|ga|ni|ning|gacha|dagi)(?=[\s,.:;)]|$)/.test(v))).toEqual([])
+  })
+
   it('quotes with “ and ”, not guillemets', () => {
     expect(offenders((v) => /[«»]/.test(v))).toEqual([])
   })
