@@ -63,6 +63,15 @@ describe('sayPhrase', () => {
     expect(sayPhrase('en', phrase)).toBe('gateway p99 latency is 42.7 ms (4.6× its baseline), 12.7 σ from a baseline of 9.3 ms')
   })
 
+  it('says a ratio anomaly’s multiple once, with no “deviation 1 times”', () => {
+    const phrase: Phrase = {
+      key: 'say.anomaly.ratio',
+      args: { subject: 'gateway', metric: '@say.rca.metric.rate', current_rate: 46, ratio_x: 4.6, baseline_rate: 10 },
+    }
+    expect(sayPhrase('uz', phrase)).toBe('gateway oʻtkazuvchanlik: 46.0/s, odatdagi qiymat 10.0/s (4,6×)')
+    expect(sayPhrase('uz', phrase)).not.toContain('baravar')
+  })
+
   it('says a prediction with its span in words', () => {
     const phrase: Phrase = {
       key: 'say.prediction',

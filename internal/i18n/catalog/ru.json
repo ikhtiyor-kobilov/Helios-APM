@@ -99,6 +99,7 @@
   "notify.value": "{metric}: {value}",
   "say.anomaly": "{subject} {metric}: {current} — {ratio_x} от обычных {baseline}, отклонение {deviation} {unit}",
   "say.anomaly.noBaseline": "{subject} {metric}: {current} — обычно ноль, отклонение {deviation} {unit}",
+  "say.anomaly.ratio": "{subject} {metric}: {current} — {ratio_x} от обычных {baseline}",
   "say.autopsy.alerts.chain": "Ни одно правило оповещения не покрывает {component}, а он есть в причинной цепочке",
   "say.autopsy.alerts.covered": "У каждого компонента причинной цепочки уже есть правило оповещения",
   "say.autopsy.alerts.start": "Ни одно правило оповещения не покрывает {component}, где начался инцидент",

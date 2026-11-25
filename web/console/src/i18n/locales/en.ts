@@ -2965,6 +2965,7 @@ export const en: Catalog = {
 
   'say.anomaly': '{subject} {metric} is {current} ({ratio_x} its baseline), {deviation} {unit} from a baseline of {baseline}',
   'say.anomaly.noBaseline': '{subject} {metric} is {current}, {deviation} {unit} from a baseline of 0',
+  'say.anomaly.ratio': '{subject} {metric} is {current}, {ratio_x} its baseline of {baseline}',
   'say.prediction': '{subject} {metric} is at {current} and rising; at this rate it reaches {ceiling} in about {gap} (fit R²={r2})',
   'say.unit.sigma': 'σ',
   'say.unit.ratio': 'times',

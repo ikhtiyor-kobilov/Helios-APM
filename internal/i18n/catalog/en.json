@@ -98,6 +98,7 @@
   "notify.value": "{metric}: {value}",
   "say.anomaly": "{subject} {metric} is {current} ({ratio_x} its baseline), {deviation} {unit} from a baseline of {baseline}",
   "say.anomaly.noBaseline": "{subject} {metric} is {current}, {deviation} {unit} from a baseline of 0",
+  "say.anomaly.ratio": "{subject} {metric} is {current}, {ratio_x} its baseline of {baseline}",
   "say.autopsy.alerts.chain": "No alert rule covers {component}, which is in the causal chain",
   "say.autopsy.alerts.covered": "Every component in the causal chain already has an alert rule",
   "say.autopsy.alerts.start": "No alert rule covers {component}, where the incident started",

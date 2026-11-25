@@ -2987,6 +2987,7 @@ export const ru: Catalog = {
 
   'say.anomaly': '{subject} {metric}: {current} — {ratio_x} от обычных {baseline}, отклонение {deviation} {unit}',
   'say.anomaly.noBaseline': '{subject} {metric}: {current} — обычно ноль, отклонение {deviation} {unit}',
+  'say.anomaly.ratio': '{subject} {metric}: {current} — {ratio_x} от обычных {baseline}',
   'say.prediction': '{subject} {metric}: сейчас {current} и растёт; при таком темпе достигнет {ceiling} примерно через {gap} (R² подгонки={r2})',
   'say.unit.sigma': 'σ',
   'say.unit.ratio': 'раз',

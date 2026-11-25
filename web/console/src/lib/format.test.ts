@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import {
+  formatBytes,
   formatCount,
   formatDurationNs,
   formatPercent,
@@ -104,3 +105,31 @@ describe('formatRelative in the reader language', () => {
   })
 })
 
+
+describe('the decimal mark of the reader language', () => {
+  afterEach(() => {
+    document.documentElement.lang = ''
+  })
+
+  it('writes a comma in Uzbek and Russian on every unit', () => {
+    for (const lang of ['uz', 'ru']) {
+      document.documentElement.lang = lang
+      expect(formatDurationNs(42_709_400)).toBe('42,7 ms')
+      expect(formatBytes(1.67 * 1024 ** 3)).toBe('1,67 GiB')
+      expect(formatPercent(0.046)).toBe('4,6%')
+      expect(formatPercent(0.00001)).toBe('<0,01%')
+      expect(formatRate(2.5)).toBe('2,50/s')
+      expect(formatRate(0.02)).toBe('1,2/min')
+      expect(formatCount(12_300)).toBe('12,3k')
+    }
+  })
+
+  it('keeps the point in English and leaves whole numbers alone', () => {
+    document.documentElement.lang = 'en'
+    expect(formatDurationNs(42_709_400)).toBe('42.7 ms')
+    expect(formatBytes(1.67 * 1024 ** 3)).toBe('1.67 GiB')
+    document.documentElement.lang = 'uz'
+    expect(formatDurationNs(340e6)).toBe('340 ms')
+    expect(formatCount(950)).toBe('950')
+  })
+})
