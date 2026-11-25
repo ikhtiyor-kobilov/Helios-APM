@@ -217,6 +217,7 @@
   "say.note.uniform": "Every measured path slowed by about {ratio} at once, with no errors and nothing at a limit. No single component stands out, so the order below is only by what moved first. HELIOS does not measure the network, the hosts or DNS, so it cannot name them.",
   "say.note.uniformHost": "Every measured path slowed by about {ratio} at once while {hosts} hit a limit: the shared host is the likeliest cause. No single service stands out.",
   "say.note.uniformHostsFine": "Every measured path slowed by about {ratio} at once; {count} {count|host was|hosts were} measured and none was at a limit. HELIOS does not measure the network or DNS, so it cannot name them.",
+  "say.prediction": "{subject} {metric} is at {current} and rising; at this rate it reaches {ceiling} in about {gap} (fit R²={r2})",
   "say.rca.change.earlier": "{kind} {change} landed {gap} earlier",
   "say.rca.change.later": "{kind} {change} landed {gap} later",
   "say.rca.contribution": "accounts for {share} of {service}’s change",

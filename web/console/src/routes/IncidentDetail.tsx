@@ -20,6 +20,7 @@ import { formatDuration } from '../lib/format'
 import { InvestigationView } from '../incident/InvestigationView'
 import './incidents.css'
 import { CodeBlock } from '../ui/CodeBlock'
+import { severityLabel } from '../lib/severity'
 
 /*
  * One incident: the facts, the frozen analysis, the chronology, and the
@@ -106,7 +107,7 @@ export function IncidentDetail() {
         meta={
           <div className="incidents-meta">
             <Pill title={t('incident.status.hint')}>{one.status}</Pill>
-            <Pill title={t('incident.severity.hint')}>{one.severity}</Pill>
+            <Pill title={t('incident.severity.hint')}>{severityLabel(t, one.severity)}</Pill>
             <Pill title={formatClock(one.started_at)}>
               {one.resolved_at
                 ? t('incidents.lasted', { duration: formatDuration(one.duration_seconds) })

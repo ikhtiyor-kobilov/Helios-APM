@@ -14,6 +14,7 @@ import { NameSearch, matchesName, useNameQuery } from '../ui/NameSearch'
 import { useT } from '../i18n/I18nProvider'
 import { IncidentCenter } from '../incident/IncidentCenter'
 import './incidents.css'
+import { severityLabel } from '../lib/severity'
 
 /*
  * What is broken now, and what was broken before.
@@ -185,7 +186,7 @@ function IncidentTable({ rows }: { rows: Incident[] }) {
       compare: (a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity],
       render: (incident) => (
         // The API's own word, as everywhere else it appears (see SEVERITIES).
-        <span className={`incident-sev sev-${incident.severity}`}>{incident.severity}</span>
+        <span className={`incident-sev sev-${incident.severity}`}>{severityLabel(t, incident.severity)}</span>
       ),
     },
     {
@@ -304,7 +305,7 @@ function DeclareForm({
           label={t('incidents.form.severity')}
           value={severity}
           onChange={(value) => setSeverity(value as IncidentSeverity)}
-          options={SEVERITIES.map((value) => ({ value, label: value }))}
+          options={SEVERITIES.map((value) => ({ value, label: severityLabel(t, value) }))}
         />
         <label>
           {t('common.service')}

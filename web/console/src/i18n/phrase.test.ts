@@ -41,6 +41,44 @@ describe('sayPhrase', () => {
     expect(sayPhrase('en', phrase)).toBe('checkout p95 is 900 (3× its baseline), 4.2 σ from a baseline of 300')
   })
 
+  it('says a HELIOS metric by name with its unit, not as nanoseconds', () => {
+    const phrase: Phrase = {
+      key: 'say.anomaly',
+      args: {
+        subject: 'gateway',
+        metric: '@say.rca.metric.latency_p99',
+        current_ns: 42709400,
+        ratio_x: 4.6,
+        deviation: 12.7,
+        unit: '@say.unit.sigma',
+        baseline_ns: 9300000,
+      },
+    }
+    const uz = sayPhrase('uz', phrase)
+    expect(uz).toContain('p99 kechikish')
+    expect(uz).toMatch(/42[.,]7 ms/)
+    expect(uz).toContain('4,6×')
+    expect(uz).toContain('12,7 σ')
+    expect(uz).not.toContain('42709400')
+    expect(sayPhrase('en', phrase)).toBe('gateway p99 latency is 42.7 ms (4.6× its baseline), 12.7 σ from a baseline of 9.3 ms')
+  })
+
+  it('says a prediction with its span in words', () => {
+    const phrase: Phrase = {
+      key: 'say.prediction',
+      args: { subject: 'order', metric: 'pool_utilisation', current: '94', ceiling: '100', gap_ns: 200e9, r2: 0.99 },
+    }
+    expect(sayPhrase('uz', phrase)).toBe(
+      'order pool_utilisation: hozir 94 va oʻsyapti; shu surʼatda taxminan 3 daqiqa 20 soniya ichida 100ga yetadi (moslik R²=0,99)',
+    )
+  })
+
+  it('writes the decimal mark of the locale, whatever Intl knows', () => {
+    const phrase: Phrase = { key: 'say.anomaly.noBaseline', args: { subject: 's', metric: 'm', current: '1', deviation: 2.25, unit: '@say.unit.sigma' } }
+    expect(sayPhrase('ru', phrase)).toContain('2,3')
+    expect(sayPhrase('en', phrase)).toContain('2.3')
+  })
+
   it('renders terms, nested sentences and lists of them', () => {
     const phrase: Phrase = {
       key: 'say.statement',

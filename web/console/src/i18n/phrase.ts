@@ -55,12 +55,16 @@ function formatSpan(ns: number, locale: Locale): string {
   return parts.join(' ')
 }
 
+/** Each locale's decimal mark. Uzbek and Russian write 4,2. */
+const DECIMAL: Record<Locale, string> = { en: '.', uz: ',', ru: ',' }
+
+/** A number in a phrase, with the locale's decimal mark. Intl is not used:
+ *  Chrome ships no Uzbek number data and falls back to 4.2 while Node writes
+ *  4,2, so the same build said two things depending on where it ran. */
 function formatNumber(n: number, locale: Locale, digits = 1): string {
-  try {
-    return n.toLocaleString(locale, { maximumFractionDigits: digits })
-  } catch {
-    return String(n)
-  }
+  if (!Number.isFinite(n)) return String(n)
+  const scale = 10 ** digits
+  return String(Math.round(n * scale) / scale).replace('.', DECIMAL[locale])
 }
 
 function formatArg(name: string, value: unknown, locale: Locale, say: (p: Phrase) => string): string {
@@ -72,6 +76,8 @@ function formatArg(name: string, value: unknown, locale: Locale, say: (p: Phrase
     if (name.endsWith('_x')) return `${formatNumber(value, locale)}×`
     if (name.endsWith('_rate')) return formatRate(value)
     if (name.endsWith('_bytes')) return formatBytes(value)
+    // A fit of 0.99 rounded to one place reads as a perfect 1.
+    if (name === 'r2') return formatNumber(value, locale, 2)
     return formatNumber(value, locale)
   }
   if (typeof value === 'string') {

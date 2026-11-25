@@ -463,6 +463,13 @@ export const uz: Catalog = {
   'health.warn': 'Sifat pasaygan',
   'health.ok': 'Sogʻlom',
   'health.idle': 'Trafik yoʻq',
+  'severity.none': 'Yoʻq',
+  'severity.info': 'Maʼlumot',
+  'severity.low': 'Past',
+  'severity.medium': 'Oʻrta',
+  'severity.warning': 'Ogohlantirish',
+  'severity.high': 'Yuqori',
+  'severity.critical': 'Kritik',
 
   /* --- the service map --- */
   'map.loading': 'Xizmatlar grafi qurilmoqda',
@@ -1400,6 +1407,7 @@ export const uz: Catalog = {
   'center.critical': 'Kritik xizmatlar',
   'center.critical.subtitle': 'Hozir nosoz, eng yomon xato ulushi birinchi.',
   'center.critical.empty': 'Bu oraliqda birorta xizmat xato chegarasidan oshmagan.',
+  'center.critical.detail': '{calls} ta chaqiruvdan {share} qismi xato bilan tugadi',
   'center.anomalies': 'Soʻnggi anomaliyalar',
   'center.anomalies.subtitle':
     'Aniqlangan, eʼlon qilinmagan. Bitta qatordagi bitta detektor hech qachon oʻzini “oʻrta” darajadan yuqoriga koʻtarmaydi.',
@@ -2929,6 +2937,7 @@ export const uz: Catalog = {
 
   'say.anomaly': '{subject} {metric}: {current}, odatdagi qiymat {baseline} ({ratio_x}), ogʻish {deviation} {unit}',
   'say.anomaly.noBaseline': '{subject} {metric}: {current}, odatdagi qiymat 0, ogʻish {deviation} {unit}',
+  'say.prediction': '{subject} {metric}: hozir {current} va oʻsyapti; shu surʼatda taxminan {gap} ichida {ceiling}ga yetadi (moslik R²={r2})',
   'say.unit.sigma': 'σ',
   'say.unit.ratio': 'baravar',
 

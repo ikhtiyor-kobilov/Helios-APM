@@ -311,6 +311,8 @@ type Prediction struct {
 	ReachesAt        *time.Time      `json:"reaches_at,omitempty"`
 	Severity         AnomalySeverity `json:"severity"`
 	Summary          string          `json:"summary"`
+	// SummaryPhrase is Summary in catalogue form (see Phrase).
+	SummaryPhrase *Phrase `json:"summary_phrase,omitempty"`
 }
 
 // Explanation is the deterministic answer to "why is this red".

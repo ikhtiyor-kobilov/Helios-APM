@@ -468,6 +468,13 @@ export const en: Catalog = {
   'health.warn': 'Degraded',
   'health.ok': 'Healthy',
   'health.idle': 'No traffic',
+  'severity.none': 'None',
+  'severity.info': 'Info',
+  'severity.low': 'Low',
+  'severity.medium': 'Medium',
+  'severity.warning': 'Warning',
+  'severity.high': 'High',
+  'severity.critical': 'Critical',
 
   /* --- the service map --- */
   'map.loading': 'Building the service graph',
@@ -1413,6 +1420,7 @@ export const en: Catalog = {
   'center.critical': 'Critical services',
   'center.critical.subtitle': 'Failing right now, worst error rate first.',
   'center.critical.empty': 'No service is above its error threshold in this window.',
+  'center.critical.detail': '{share} of {calls} calls failed',
   'center.anomalies': 'Recent anomalies',
   'center.anomalies.subtitle':
     'Detected, not declared. One detector on one series never promotes itself past medium.',
@@ -2957,6 +2965,7 @@ export const en: Catalog = {
 
   'say.anomaly': '{subject} {metric} is {current} ({ratio_x} its baseline), {deviation} {unit} from a baseline of {baseline}',
   'say.anomaly.noBaseline': '{subject} {metric} is {current}, {deviation} {unit} from a baseline of 0',
+  'say.prediction': '{subject} {metric} is at {current} and rising; at this rate it reaches {ceiling} in about {gap} (fit R²={r2})',
   'say.unit.sigma': 'σ',
   'say.unit.ratio': 'times',
 

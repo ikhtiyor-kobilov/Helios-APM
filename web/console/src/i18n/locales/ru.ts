@@ -473,6 +473,13 @@ export const ru: Catalog = {
   'health.warn': 'Деградация',
   'health.ok': 'В норме',
   'health.idle': 'Нет трафика',
+  'severity.none': 'Нет',
+  'severity.info': 'Информация',
+  'severity.low': 'Низкая',
+  'severity.medium': 'Средняя',
+  'severity.warning': 'Предупреждение',
+  'severity.high': 'Высокая',
+  'severity.critical': 'Критично',
 
   /* --- the service map --- */
   'map.loading': 'Строится граф сервисов',
@@ -1415,6 +1422,7 @@ export const ru: Catalog = {
   'center.critical': 'Критичные сервисы',
   'center.critical.subtitle': 'Сбоят прямо сейчас, худшая доля ошибок первой.',
   'center.critical.empty': 'В этом окне ни один сервис не превысил свой порог ошибок.',
+  'center.critical.detail': '{share} из {calls} вызовов завершились ошибкой',
   'center.anomalies': 'Недавние аномалии',
   'center.anomalies.subtitle':
     'Обнаружено, а не объявлено. Один детектор на одном ряду никогда не поднимает себя выше среднего.',
@@ -2979,6 +2987,7 @@ export const ru: Catalog = {
 
   'say.anomaly': '{subject} {metric}: {current} — {ratio_x} от обычных {baseline}, отклонение {deviation} {unit}',
   'say.anomaly.noBaseline': '{subject} {metric}: {current} — обычно ноль, отклонение {deviation} {unit}',
+  'say.prediction': '{subject} {metric}: сейчас {current} и растёт; при таком темпе достигнет {ceiling} примерно через {gap} (R² подгонки={r2})',
   'say.unit.sigma': 'σ',
   'say.unit.ratio': 'раз',
 

@@ -32,6 +32,7 @@ import { ListEmpty } from './ListEmpty'
 import './admin.css'
 import { useT } from '../../i18n/I18nProvider'
 import { Select } from '../../ui/Select'
+import { severityLabel } from '../../lib/severity'
 
 /*
  * Alert rules.
@@ -524,7 +525,7 @@ export function AlertRules() {
             label={t('rules.severity')}
             value={draft.severity}
             onChange={(value) => setDraft({ ...draft, severity: value as Severity })}
-            options={SEVERITIES.map((severity) => ({ value: severity, label: severity }))}
+            options={SEVERITIES.map((severity) => ({ value: severity, label: severityLabel(t, severity) }))}
           />
         )}
         <input

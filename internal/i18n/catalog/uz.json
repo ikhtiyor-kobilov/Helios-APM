@@ -216,6 +216,7 @@
   "say.note.uniform": "Oʻlchangan barcha yoʻllar bir vaqtda taxminan {ratio_n} baravar sekinlashdi, lekin xato ham, chegarasiga yetgan resurs ham yoʻq. Hech bir komponent ajralib turmaydi, shuning uchun quyidagi tartib faqat qaysi biri birinchi oʻzgarganiga asoslangan. HELIOS tarmoq, host va DNSʼni oʻlchamaydi, shuning uchun ularni sabab deb koʻrsata olmaydi.",
   "say.note.uniformHost": "Oʻlchangan barcha yoʻllar bir vaqtda taxminan {ratio_n} baravar sekinlashdi, shu paytda {hosts} chegarasiga yetdi: eng ehtimolli umumiy sabab — shu host. Hech bir xizmat alohida ajralib turmaydi.",
   "say.note.uniformHostsFine": "Oʻlchangan barcha yoʻllar bir vaqtda taxminan {ratio_n} baravar sekinlashdi; {count} ta host oʻlchandi, ularning hech biri chegarasiga yetmagan. HELIOS tarmoq va DNSʼni oʻlchamaydi, shuning uchun ularni sabab deb koʻrsata olmaydi.",
+  "say.prediction": "{subject} {metric}: hozir {current} va oʻsyapti; shu surʼatda taxminan {gap} ichida {ceiling}ga yetadi (moslik R²={r2})",
   "say.rca.change.earlier": "{kind} {change} {gap} oldin chiqarilgan",
   "say.rca.change.later": "{kind} {change} {gap} keyin chiqarilgan",
   "say.rca.contribution": "{service} oʻzgarishining {share} qismini tushuntiradi",

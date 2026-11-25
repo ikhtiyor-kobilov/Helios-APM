@@ -139,6 +139,12 @@ func Predict(series model.Series, ceiling float64, opts PredictOptions) (model.P
 		"%s %s is at %s and rising; at this rate it reaches %s in about %s (fit R²=%.2f)",
 		subject, metric, formatValue(current), formatValue(ceiling),
 		formatGap(time.Duration(seconds)*time.Second), r2)
+	currentArg, currentValue := metricValueArg(metric, "current", current)
+	ceilingArg, ceilingValue := metricValueArg(metric, "ceiling", ceiling)
+	prediction.SummaryPhrase = model.Say("say.prediction",
+		"subject", subject, "metric", metricName(metric),
+		currentArg, currentValue, ceilingArg, ceilingValue,
+		"gap_ns", math.Round(seconds)*float64(time.Second), "r2", math.Round(r2*100)/100)
 	return prediction, true
 }
 

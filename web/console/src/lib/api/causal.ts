@@ -113,6 +113,7 @@ export interface Prediction {
   reaches_at?: string
   severity: AnomalySeverity
   summary: string
+  summary_phrase?: Phrase
 }
 
 export interface IssueQuery extends Partial<WindowParams> {
