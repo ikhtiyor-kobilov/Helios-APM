@@ -370,6 +370,7 @@ export function Logs() {
                 label={t('logs.volume.chart')}
                 timestamps={chart.timestamps}
                 format={(v) => formatCount(v)}
+                legend="total"
                 series={[
                   {
                     id: 'total',

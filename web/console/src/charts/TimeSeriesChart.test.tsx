@@ -72,4 +72,28 @@ describe('TimeSeriesChart', () => {
     fireEvent.pointerUp(svg, { clientX: 700, button: 0, pointerId: 1 })
     expect(onPick).toHaveBeenCalledWith({ index: 3, from: timestamps[3], to: '2026-10-13T10:04:00.000Z' })
   })
+
+  // A sparse count — a log stream, a handful of errors — is zero in the newest
+  // bucket nearly always. "All 0" beside a list of 130 lines reads as a
+  // contradiction, so a count chart's legend gives the window's total.
+  const counts = [
+    { id: 'all', label: 'all', values: [3, 0, 2, 0], color: 'red', kind: 'bar' as const },
+    { id: 'err', label: 'err', values: [1, 0, null, 0], color: 'blue', kind: 'bar' as const },
+  ]
+  const legendValues = () =>
+    [...document.querySelectorAll('.chart-legend li')].map((li) => li.textContent)
+
+  it('shows the newest reading in the legend by default', () => {
+    draw({ series: counts, onRange: false })
+    expect(legendValues()).toEqual(['all0', 'err0'])
+  })
+
+  it('shows the window total in a count legend, and the bucket under the pointer on hover', () => {
+    const svg = draw({ series: counts, onRange: false, legend: 'total' })
+    expect(legendValues()).toEqual(['all5', 'err1'])
+    fireEvent.pointerMove(svg, { clientX: 60, pointerId: 1 })
+    expect(legendValues()).toEqual(['all3', 'err1'])
+    fireEvent.pointerLeave(svg)
+    expect(legendValues()).toEqual(['all5', 'err1'])
+  })
 })
