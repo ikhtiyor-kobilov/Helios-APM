@@ -24,6 +24,10 @@ describe('buildQuery', () => {
     )
   })
 
+  it('repeats a parameter given as a list, without its empty entries', () => {
+    expect(buildQuery({ service: ['billing-api', '', 'billing-web'], tags: [] })).toBe('?service=billing-api&service=billing-web')
+  })
+
   it('is empty rather than a bare question mark', () => {
     expect(buildQuery({})).toBe('')
   })

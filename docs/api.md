@@ -1897,6 +1897,20 @@ Live tail, as server-sent events. Takes the same filter as `/logs`.
 silently drops lines during a burst is a tail that lies about the burst. The
 cursor is a timestamp and only moves forward, so a line is never sent twice.
 
+### `GET /api/v1/logs/coverage` — `telemetry:read`
+
+Why a request has no log line, per service. Takes `from`, `to` and one to 20
+`service` parameters, each of which the caller must be allowed to see.
+
+```json
+{ "range": { ... }, "coverage": { "billing-api": "untraced", "billing-web": "no_error" } }
+```
+
+`none`: the service sent no log line in the window. `untraced`: it sent lines
+and none carried a trace id, so none can be tied to a request. `no_error`: its
+lines carry trace ids, so a request with none wrote none. Each has a different
+fix, which is why the trace page names it rather than listing all three.
+
 ## Metrics
 
 Also `telemetry:read`, also scoped by service, and also absent entirely when

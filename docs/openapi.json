@@ -4505,6 +4505,44 @@
         "x-helios-permission": "telemetry:read"
       }
     },
+    "/api/v1/logs/coverage": {
+      "get": {
+        "operationId": "get_logs_coverage",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/Budget"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "GET /api/v1/logs/coverage",
+        "tags": [
+          "logs"
+        ],
+        "x-helios-permission": "telemetry:read"
+      }
+    },
     "/api/v1/logs/patterns": {
       "get": {
         "operationId": "get_logs_patterns",

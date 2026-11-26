@@ -675,3 +675,13 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Why a trace has no log line: one sentence per service, then each fix once. */
+.trace-logs-why > span {
+  display: block;
+}
+
+.trace-logs-why > .trace-logs-fix {
+  margin-top: var(--sp-2);
+  color: var(--fg-muted);
+}

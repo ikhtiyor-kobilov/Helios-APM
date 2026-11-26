@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 
-import { getLogs } from '../lib/api'
-import type { LogsResponse } from '../lib/api'
+import { getLogCoverage, getLogs } from '../lib/api'
+import type { LogCoverage, LogsResponse } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { EmptyState, ErrorState, Panel, Spinner } from '../ui/primitives'
 import { formatClock } from '../lib/format'
@@ -31,11 +31,14 @@ export function TraceLogs({
   spanId,
   start,
   end,
+  services = [],
 }: {
   traceId: string
   spanId?: string | null
   start?: string
   end?: string
+  /** The trace's services: with no line found, each is asked why. */
+  services?: readonly string[]
 }) {
   const t = useT()
   const from = new Date((start ? Date.parse(start) : Date.now()) - SLACK_MS).toISOString()
@@ -47,6 +50,13 @@ export function TraceLogs({
   )
 
   const lines = logs.data?.lines ?? []
+  // No line: say for each service which of the three reasons it is, because
+  // each has its own fix, instead of listing them all as possibilities.
+  const quiet = !logs.loading && !logs.error && lines.length === 0 && services.length > 0
+  const coverage = useResource(
+    (signal) => (quiet ? getLogCoverage({ from, to, service: services }, signal).catch(() => null) : Promise.resolve(null)),
+    [quiet, from, to, services.join('|')],
+  )
   // Newest first is right for a stream and wrong for a trace: here the reader
   // is following one request forward through time.
   const ordered = [...lines].reverse()
@@ -68,7 +78,7 @@ export function TraceLogs({
       ) : ordered.length === 0 ? (
         <EmptyState
           title={t('traceLogs.empty.title')}
-          hint={t('traceLogs.empty.hint')}
+          hint={<CoverageReasons coverage={coverage.data?.coverage} services={services} fallback={t('traceLogs.empty.hint')} />}
         />
       ) : (
         <ol className="log-list">
@@ -90,5 +100,34 @@ export function TraceLogs({
         </ol>
       )}
     </Panel>
+  )
+}
+
+function CoverageReasons({
+  coverage,
+  services,
+  fallback,
+}: {
+  coverage: Record<string, LogCoverage> | undefined
+  services: readonly string[]
+  fallback: string
+}) {
+  const t = useT()
+  const known = services.filter((service) => coverage?.[service])
+  if (!coverage || known.length === 0) return <>{fallback}</>
+  const fixes = [...new Set(known.map((service) => coverage[service]).filter((reason) => reason !== 'no_error'))]
+  return (
+    <span className="trace-logs-why">
+      {known.map((service) => (
+        <span key={service} className="trace-logs-reason">
+          {t(`traceLogs.why.${coverage[service]}`, { service })}
+        </span>
+      ))}
+      {fixes.map((reason) => (
+        <span key={reason} className="trace-logs-fix">
+          {t(`failure.logs.fix.${reason}`)}
+        </span>
+      ))}
+    </span>
   )
 }
