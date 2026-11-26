@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   formatBytes,
   formatCount,
+  formatDay,
   formatDecimal,
   formatDurationNs,
   formatPercent,
@@ -121,9 +122,7 @@ describe('formatClock', () => {
 
   it('puts the day in front of a time from another day', () => {
     const then = new Date(2026, 10, 25, 19, 15, 1)
-    expect(formatClock(then, now)).toBe(
-      `${then.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} 19:15:01`,
-    )
+    expect(formatClock(then, now)).toBe('Nov 25 19:15:01')
   })
 })
 
@@ -231,5 +230,24 @@ describe('formatSpan', () => {
     document.documentElement.lang = 'ru'
     expect(formatSpan(90)).toBe('1 мин 30 с')
     expect(formatSpan(26 * 3600)).toBe('1 д 2 ч')
+  })
+})
+
+describe('formatDay', () => {
+  afterEach(() => {
+    document.documentElement.lang = ''
+  })
+
+  // Chrome has no Uzbek date data, and the machine's locale wrote "Nov 26"
+  // on an Uzbek page's chart axis.
+  it('names the month in the page language, not the machine’s', () => {
+    const thursday = new Date(2026, 10, 26, 0, 13)
+    expect(formatDay(thursday)).toBe('Nov 26')
+    document.documentElement.lang = 'uz'
+    expect(formatDay(thursday)).toBe('26-noy')
+    expect(formatDay(thursday, true)).toBe('Pay, 26-noy')
+    expect(formatDay(new Date(2026, 0, 4), true)).toBe('Yak, 4-yan')
+    document.documentElement.lang = 'ru'
+    expect(formatDay(thursday)).toMatch(/^26 нояб/)
   })
 })

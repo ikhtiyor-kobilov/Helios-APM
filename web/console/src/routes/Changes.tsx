@@ -12,7 +12,7 @@ import { Pager, isPageParam } from '../ui/Pager'
 import { useAppWindowResolver, useQueryState } from '../state/query'
 import { useAppMembers } from '../hooks/useAppMembers'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
-import { formatClock, formatRelative } from '../lib/format'
+import { formatClock, formatDay, formatRelative } from '../lib/format'
 import { DeployVerdictMark, DeployVerdictReasons } from '../changes/DeployVerdict'
 import './logs.css'
 import './changes.css'
@@ -330,7 +330,7 @@ function dayLabel(instant: string): string {
   yesterday.setDate(today.getDate() - 1)
   if (sameDay(date, yesterday)) return 'yesterday'
 
-  return date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
+  return formatDay(date, true)
 }
 
 function dayHeading(t: (key: string) => string, label: string): string {

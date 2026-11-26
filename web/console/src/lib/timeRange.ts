@@ -12,6 +12,8 @@
  * the mouse. It is carried as `from`/`to` in the URL and never moves.
  */
 
+import { formatDay } from './format'
+
 export interface RangePreset {
   id: string
   label: string
@@ -135,13 +137,12 @@ export function shiftRange(window: ResolvedRange, offsetSeconds: number): Resolv
 export function formatSpan(from: string, to: string): string {
   const a = new Date(from)
   const b = new Date(to)
-  const day: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }
   const time: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit', hour12: false }
   const sameDay = a.toDateString() === b.toDateString()
-  const left = `${a.toLocaleDateString(undefined, day)} ${a.toLocaleTimeString(undefined, time)}`
+  const left = `${formatDay(a)} ${a.toLocaleTimeString(undefined, time)}`
   const right = sameDay
     ? b.toLocaleTimeString(undefined, time)
-    : `${b.toLocaleDateString(undefined, day)} ${b.toLocaleTimeString(undefined, time)}`
+    : `${formatDay(b)} ${b.toLocaleTimeString(undefined, time)}`
   return `${left} – ${right}`
 }
 

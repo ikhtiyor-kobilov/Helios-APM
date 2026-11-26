@@ -7,6 +7,7 @@ import { useT } from '../i18n/I18nProvider'
 import { TimeSeriesChart } from '../charts/TimeSeriesChart'
 import { EmptyState, ErrorState, Panel, Spinner } from '../ui/primitives'
 import { formatMetricValue } from '../routes/Metrics'
+import { perSecondUnit } from '../lib/format'
 
 /*
  * One node's runtime over time: the AppDynamics node dashboard.
@@ -189,7 +190,7 @@ function NodeChart({ title, result }: { title: string; result: MetricResult }) {
   const { timestamps, values } = metricChart({ ...result, lines })
   // A counter comes back as a per-second rate: GC seconds per second is the
   // share of wall time spent collecting, and the axis has to say "/s".
-  const perSecond = result.aggregation === 'rate' ? '/s' : ''
+  const perSecond = result.aggregation === 'rate' ? perSecondUnit() : ''
 
   return (
     <figure className="node-chart">
@@ -199,7 +200,7 @@ function NodeChart({ title, result }: { title: string; result: MetricResult }) {
       <TimeSeriesChart
         label={title}
         timestamps={timestamps}
-        format={(value) => formatMetricValue(value, result.unit) + perSecond}
+        format={(value) => formatMetricValue(value, result.unit, result.name) + perSecond}
         height={160}
         series={lines.map((line, index) => {
           const label =
