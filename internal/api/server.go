@@ -269,7 +269,9 @@ type Options struct {
 	// pillar. Nil removes the route.
 	Resources Resources
 	// Databases reads statements and database metrics. Nil removes the route.
-	Databases               DatabaseReads
+	Databases DatabaseReads
+	// Profiles stores and reads pprof profiles. Nil removes the routes.
+	Profiles                Profiles
 	BusinessValueAttributes []string
 	BusinessUserAttributes  []string
 	// ReportSources and ReportSender back the weekly report. Nil sources
@@ -381,6 +383,7 @@ type Server struct {
 	business           Business
 	infrastructure     Infrastructure
 	resources          Resources
+	profiles           Profiles
 	databases          DatabaseReads
 	businessValueAttrs []string
 	businessUserAttrs  []string
@@ -497,6 +500,7 @@ func NewServer(opts Options) (*Server, error) {
 		business:           opts.Business,
 		infrastructure:     opts.Infrastructure,
 		resources:          opts.Resources,
+		profiles:           opts.Profiles,
 		databases:          opts.Databases,
 		businessValueAttrs: opts.BusinessValueAttributes,
 		businessUserAttrs:  opts.BusinessUserAttributes,
@@ -573,6 +577,7 @@ func (s *Server) routes() http.Handler {
 	s.applicationRoutes(mux)
 	s.infrastructureRoutes(mux)
 	s.resourceRoutes(mux)
+	s.profileRoutes(mux)
 	s.databaseRoutes(mux)
 	s.setupRoutes(mux)
 	s.alertRoutes(mux)

@@ -4295,6 +4295,53 @@
         "x-helios-permission": "ingest:write"
       }
     },
+    "/api/v1/ingest/profiles": {
+      "post": {
+        "operationId": "post_ingest_profiles",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/Budget"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "POST /api/v1/ingest/profiles",
+        "tags": [
+          "ingest"
+        ],
+        "x-helios-permission": "ingest:write"
+      }
+    },
     "/api/v1/invitations/{token}": {
       "get": {
         "operationId": "get_invitations_token",
@@ -5934,6 +5981,57 @@
           }
         ],
         "summary": "GET /api/v1/services/{name}/playbook",
+        "tags": [
+          "services"
+        ],
+        "x-helios-permission": "telemetry:read"
+      }
+    },
+    "/api/v1/services/{name}/profiles": {
+      "get": {
+        "operationId": "get_services_name_profiles",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Budget"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "GET /api/v1/services/{name}/profiles",
         "tags": [
           "services"
         ],

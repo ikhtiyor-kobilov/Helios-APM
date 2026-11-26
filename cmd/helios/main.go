@@ -402,6 +402,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		Infrastructure: infraStore,
 		Resources:      resources,
 		Databases:      queries,
+		Profiles:       profileStore{Queries: queries, ProfileWriter: clickhouse.NewProfileWriter(chClient)},
 
 		BusinessValueAttributes: cfg.Business.ValueAttributes,
 		BusinessUserAttributes:  cfg.Business.UserAttributes,
@@ -931,4 +932,11 @@ func dashboardStore(store *postgres.DashboardStore) api.Dashboards {
 		return nil
 	}
 	return store
+}
+
+// profileStore is the profiling pillar: the writer for uploads, the queries
+// for the reads.
+type profileStore struct {
+	*clickhouse.Queries
+	*clickhouse.ProfileWriter
 }
