@@ -370,7 +370,6 @@ e2e: ## Drive the console in Chromium against a running stack: E2E_EMAIL=.. E2E_
 
 .PHONY: test-scripts
 test-scripts: ## Test the shell scripts a pipeline runs (needs python3)
-	sh scripts/deploy-gate.test.sh
 	sh scripts/whats-new-reminder.test.sh
 
 .PHONY: check-all

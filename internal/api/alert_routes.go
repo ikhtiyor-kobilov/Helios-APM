@@ -343,7 +343,7 @@ func (s *Server) decodeRule(w http.ResponseWriter, r *http.Request, id int64) (a
 
 	kind, err := alerting.ParseKind(req.Kind)
 	if err != nil {
-		return alerting.Rule{}, badRequest("kind must be one of threshold, baseline_deviation, heartbeat, slo_burn, health, log_match, synthetic")
+		return alerting.Rule{}, badRequest("kind must be one of threshold, baseline_deviation, heartbeat, health, log_match, synthetic")
 	}
 	severity := alerting.SeverityWarning
 	if req.Severity != "" {

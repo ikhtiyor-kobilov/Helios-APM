@@ -1430,7 +1430,6 @@ POST without it, which is every POST, stores `manual`.
 | `threshold` | `metric`, `comparator` (`>` or `<`), `threshold` | the metric crosses the bound |
 | `baseline_deviation` | `metric`, `sigma` | the metric leaves the band the baseline predicts |
 | `heartbeat` | `stale_after_seconds` | a service that was reporting stops |
-| `slo_burn` | — (the rule names `slo_id`) | the objective's multi-window burn rate trips |
 | `health` | `scope`, `critical` and/or `warning`, optionally `application`, `min_calls` | see below |
 | `log_match` | at least one of `search`, `level`, `attributes`; `threshold`, optionally `comparator` | more (or, with `<`, fewer) matching log lines than `threshold` over the last five minutes |
 | `synthetic` | `check_id`, `threshold` (0..1; 0 means every run must pass) | the share of the check's runs that passed over the last five minutes is below `threshold` |
@@ -1582,155 +1581,6 @@ notification that failed silently is indistinguishable from one nobody read.
 
 All of these need the control-plane database. Without PostgreSQL they answer
 503.
-
-### `GET|POST /api/v1/slos` — `slo:read` / `slo:write`
-
-The objectives. Every row in the list carries its budget, because ranking by
-what is left is the only reason to open the list during an incident, and a
-budget per request would make ranking cost a request per row.
-
-```json
-{
-  "slos": [
-    {
-      "id": 3,
-      "name": "checkout availability",
-      "service": "checkout",
-      "environment": "production",
-      "subject": "service",
-      "kind": "availability",
-      "objective": 0.999,
-      "window_days": 30,
-      "enabled": true,
-      "origin": "manual",
-      "budget": {
-        "total": 1000000, "good": 999750, "bad": 250,
-        "sli": 0.99975,
-        "allowed": 1000, "remaining": 750, "remaining_fraction": 0.75,
-        "window_burn_rate": 0.25, "current_burn_rate": 6,
-        "exhausted_in": "90h0m0s",
-        "exhausted_at": "2026-09-08T06:00:00Z",
-        "summary": "75.00% of the budget left, burning at 6.0x"
-      }
-    }
-  ]
-}
-```
-
-`subject` is `service` or `transaction`, and it decides what the promise is
-about. A service objective is counted from the service's own spans. A
-transaction objective is counted from the entry points, end to end: `service`
-is where the transaction starts, `operation` is its name and is **required**,
-and the counts come from the transaction rollup rather than the service one.
-
-The difference is the arithmetic. Eight services each holding 99.9% multiply
-out to 99.2% for a checkout that crosses all eight — one failure in a hundred
-and twenty — while every one of the eight service objectives is met. Omitting
-`subject` means `service`, which is what every objective written before this
-existed meant.
-
-`objective` is a fraction, never a percentage. `kind` is `availability` or
-`latency`; a latency objective also carries `latency_threshold_ms`, which
-**must be one of** 5, 10, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750,
-1000, 1500, 2000, 3000, 5000, 10000. Anything else is a 400 naming the ladder:
-the counts are pre-aggregated per minute against exactly these bounds, and
-snapping silently to the nearest one would change the promise without saying so.
-
-`remaining_fraction` is not clamped. Negative means the budget was overspent,
-and by how much — "40 minutes past a 43-minute budget" is the true statement.
-
-The two burn rates are from different windows on purpose. `window_burn_rate` is
-the average over the objective's own window and is exactly `1 -
-remaining_fraction`; `current_burn_rate` is the last hour, and it is the one the
-projection uses. Deriving both from one window would be circular, and no
-projection could ever fire.
-
-`exhausted_in` and `exhausted_at` are absent when the current rate is one the
-window absorbs (at or below 1), and when the budget is already spent — there is
-no "when" left to project.
-
-### `GET|PUT|DELETE /api/v1/slos/{id}`
-
-`slo:read` to read, `slo:write` to change. The single read carries the same
-budget the list does. An objective about a service outside the caller's scope
-is a 404 rather than a 403, so the API does not confirm that it exists.
-
-### `GET /api/v1/slos/{id}/burndown` — `slo:read`
-
-The budget across the objective's window, in 720 buckets — so a one-day
-objective and a thirty-day one both draw smoothly.
-
-```json
-{
-  "slo": { "id": 3, "name": "checkout availability" },
-  "range": { "from": "2026-08-05T00:00:00Z", "to": "2026-09-04T00:00:00Z" },
-  "step_seconds": 3600,
-  "allowed": 1000,
-  "points": [
-    { "timestamp": "…", "total": 1400, "good": 1400, "bad": 0, "remaining_fraction": 1 },
-    { "timestamp": "…", "total": 1390, "good": 1290, "bad": 100, "remaining_fraction": 0.9 }
-  ]
-}
-```
-
-`remaining_fraction` is a running total: the allowance minus everything spent
-before that bucket. A clean bucket does not refill it — a budget is spent, not
-borrowed — which is what makes the line's shape say whether an incident was
-survived or is still being paid for.
-
-### `GET /api/v1/deploy-gate` — `slo:read`
-
-The error budget policy, asked by a pipeline before it deploys. `service` is
-required; `env` narrows to one environment (empty: every environment the
-service has objectives in); `kind` is a change kind and defaults to `deploy`.
-
-```json
-{
-  "service": "checkout", "environment": "production", "kind": "deploy",
-  "at": "2026-10-16T12:00:00Z",
-  "decision": "block",
-  "reasons": ["checkout availability: burning error budget at 20.0x over 1h (20.0x over 5m)"],
-  "objectives": [
-    { "id": 3, "name": "checkout availability", "decision": "block",
-      "remaining_fraction": -19, "burn_rate": 20,
-      "reasons": ["the 30-day error budget is spent (-1900% left)", "burning error budget at 20.0x over 1h (20.0x over 5m)"] }
-  ]
-}
-```
-
-Each enabled objective is judged on its own: **block** when its budget is spent
-or a critical burn pair (14.4x over 1h/5m, 6x over 6h/30m) is breached;
-**warn** when under 25% is left or a warning pair (3x, 1x) is breached. The
-service's decision is the worst objective's, and objectives are listed worst
-first. A service no objective covers is `allow`, with a reason saying so.
-
-`kind=rollback` is always `allow`; the reasons still say what the gate would
-otherwise have answered. The answer is 200 whatever the decision — the caller
-decides what a block costs. `scripts/deploy-gate.sh` turns it into exit codes
-(0 allow/warn, 1 block, 2 warn with `HELIOS_GATE_STRICT=1`) and takes
-`HELIOS_GATE_OVERRIDE="<why>"` to ship through a block.
-
-When HELIOS does not answer, the script lets the deploy through by default
-and says so in the job log; `HELIOS_GATE_FAIL_CLOSED=1` makes it stop (exit
-3) instead. Which one is a decision about risk, not a default to leave alone:
-
-| Service | Setting | Why |
-|---|---|---|
-| Most services | fail open (default) | An observability outage must not become a deploy freeze, least of all when the deploy is the fix. A rollback is never gated either way. |
-| Money, auth, data migrations | `HELIOS_GATE_FAIL_CLOSED=1` | Shipping blind is the larger risk; an operator can still ship with `HELIOS_GATE_OVERRIDE`, which leaves a reason in the log. |
-
-A 400, 401 or 403 is the job's own mistake — a typo, a dead or
-under-privileged `HELIOS_TOKEN` — and fails the job either way rather than
-opening the gate for every run after it. `make test-scripts` covers each of
-these exits.
-
-### `slo_burn` alert rules
-
-A `slo_burn` rule takes `slo_id` instead of a service and a definition, and
-ignores its own `for_seconds`: the short window of each burn pair is already
-that delay. The pairs are fixed — 14.4x over 1h/5m, 6x over 6h/30m, 3x over
-1d/2h and 1x over 3d/6h — and both windows of a pair must exceed the factor
-before anything is said.
 
 ## Incidents
 
@@ -2206,7 +2056,7 @@ the ones it accepts, and the chart types it can be drawn as. The console builds
 its panel form from this rather than from its own copy of the list, so the two
 cannot disagree about what a valid panel is.
 
-The sources are `red`, `slo_burndown`, `log_patterns`, `metric`, `heatmap` and
+The sources are `red`, `log_patterns`, `metric`, `heatmap` and
 `incident_counts`, each mapping to one endpoint above.
 
 ### `GET /api/v1/dashboards` — `telemetry:read`

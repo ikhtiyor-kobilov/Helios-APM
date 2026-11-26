@@ -428,8 +428,6 @@ the form says so.
 - **Heartbeat** — fires when a service that was reporting stops. This is the
   failure a threshold cannot see: no data means no metric to breach.
 
-`slo_burn` is in the schema and refused by the evaluator until phase 13.
-
 **Preview** on a rule row replays the last day of the same series the evaluator
 reads and says how many separate episodes the rule would have fired on, with
 the worst value in each. Use it before saving a rule that pages: a rule that
