@@ -7,6 +7,7 @@ import type { LogLine, LogRootCause as RootCause, OriginSpan, StackFrame } from 
 import { useResource } from '../hooks/useResource'
 import { useT } from '../i18n/I18nProvider'
 import { Sparkline } from '../charts/Sparkline'
+import { fillLogVolume } from '../charts/buckets'
 import { ErrorState, Pill, Spinner } from '../ui/primitives'
 import { formatClock, formatCount, formatDurationNs, formatRelative } from '../lib/format'
 import { lineKey } from './selection'
@@ -110,7 +111,11 @@ function RootCauseBody({ data, line }: { data: RootCause; line: LogLine }) {
               <span>{t('logs.rc.pattern.total', { count: formatCount(data.pattern.total) })}</span>
             </div>
             <Sparkline
-              values={(data.pattern.points ?? []).map((p) => p.total)}
+              values={fillLogVolume({
+                range: data.pattern.range,
+                step_seconds: data.pattern.step_seconds,
+                points: data.pattern.points,
+              }).map((p) => p.total)}
               label={t('logs.rc.pattern.chart')}
               color="var(--error)"
               width={260}

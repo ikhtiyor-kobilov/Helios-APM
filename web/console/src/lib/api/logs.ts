@@ -158,6 +158,7 @@ export interface LogRootCause {
   frames?: StackFrame[] | null
   code?: CodePointer
   pattern?: {
+    range?: TimeRangeJSON
     first_seen?: string
     is_new: boolean
     total: number

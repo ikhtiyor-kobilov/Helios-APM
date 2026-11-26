@@ -71,6 +71,13 @@ describe('fillLogVolume', () => {
     expect(fillLogVolume(odd)).toEqual(odd.points)
     expect(fillLogVolume(volume(null))).toEqual([])
   })
+
+  // The root-cause pattern history: a server older than its range field
+  // sends none, and the sparkline then keeps the buckets it was given.
+  it('keeps the points when the response names no range', () => {
+    const points = [{ timestamp: at('10:01'), total: 3, errors: 3, warnings: 0 }]
+    expect(fillLogVolume({ step_seconds: 60, points })).toEqual(points)
+  })
 })
 
 describe('metricChart', () => {
