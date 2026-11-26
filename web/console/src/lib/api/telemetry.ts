@@ -283,12 +283,14 @@ export function getErrorSource(params: { service: string; file: string; line: nu
 export interface CacheWriter {
   command: string
   operation: string
+  /** The Redis type the command stores: string, hash, list, set, zset. */
+  type: string
   calls: number
   last_seen: string
 }
 
-export function getCacheWriters(params: Record<string, string | number | undefined>, signal?: AbortSignal): Promise<{ writers: CacheWriter[] }> {
-  return apiGet<{ writers: CacheWriter[] }>('/errors/cache-writers', { params, ...(signal ? { signal } : {}) })
+export function getCacheWriters(params: Record<string, string | number | undefined>, signal?: AbortSignal): Promise<{ writers: CacheWriter[]; read_type?: string }> {
+  return apiGet<{ writers: CacheWriter[]; read_type?: string }>('/errors/cache-writers', { params, ...(signal ? { signal } : {}) })
 }
 
 export function getErrors(

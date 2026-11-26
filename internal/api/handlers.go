@@ -471,7 +471,21 @@ func (s *Server) handleCacheWriters(w http.ResponseWriter, r *http.Request) erro
 		}
 		writers = found
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"writers": writers})
+	// With the failing read named, only writes that store another type are
+	// left: a write of the type the read needs cannot be why it got WRONGTYPE.
+	// That is a fact about Redis, not a guess, and it is as far as the
+	// telemetry goes, since instrumentation replaces key names with `?`.
+	readType := model.CacheReadType(q.Get("read"))
+	if readType != "" {
+		conflicting := make([]model.CacheWriter, 0, len(writers))
+		for _, writer := range writers {
+			if writer.Type != "" && writer.Type != readType {
+				conflicting = append(conflicting, writer)
+			}
+		}
+		writers = conflicting
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"writers": writers, "read_type": readType})
 	return nil
 }
 

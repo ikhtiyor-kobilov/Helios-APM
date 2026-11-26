@@ -91,7 +91,7 @@ export function AnswerCard({ investigation: inv, service, from, to, environment 
           <div className="answer-row">
             <dt>{t('answer.code')}</dt>
             <dd>
-              {issue.location ? <ErrorLocation failure={{ location: issue.location }} /> : null}{' '}
+              {issue.location ? <ErrorLocation failure={{ location: issue.location, in_library: issue.in_library }} /> : null}{' '}
               {t('answer.code.error', {
                 error: issue.exception || issue.message || t('answer.code.unnamed'),
                 service: issue.service,

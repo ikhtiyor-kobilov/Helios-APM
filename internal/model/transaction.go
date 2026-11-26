@@ -1,6 +1,10 @@
 package model
 
-import "time"
+import (
+	"sort"
+	"strings"
+	"time"
+)
 
 // How a transaction did, call by call, rather than on average.
 //
@@ -587,11 +591,51 @@ type CacheWriterFilter struct {
 
 // CacheWriter is one place a service writes to a cache, by the command it uses.
 type CacheWriter struct {
-	Command   string    `json:"command"`
-	Operation string    `json:"operation"`
-	Calls     uint64    `json:"calls"`
-	LastSeen  time.Time `json:"last_seen"`
+	Command   string `json:"command"`
+	Operation string `json:"operation"`
+	// Type is the Redis value type the command stores: string, hash, list,
+	// set or zset.
+	Type     string    `json:"type"`
+	Calls    uint64    `json:"calls"`
+	LastSeen time.Time `json:"last_seen"`
 }
+
+// cacheWrites is the Redis value type each write command stores, and
+// cacheReads the type each read command requires. WRONGTYPE is exactly a read
+// of one type finding a key that holds another, so a write that stores the
+// type the failing read needs cannot have caused it.
+var (
+	cacheWrites = map[string]string{
+		"SET": "string", "SETEX": "string", "MSET": "string", "APPEND": "string", "GETSET": "string",
+		"HSET": "hash", "HMSET": "hash",
+		"LPUSH": "list", "RPUSH": "list",
+		"SADD": "set",
+		"ZADD": "zset",
+	}
+	cacheReads = map[string]string{
+		"GET": "string", "MGET": "string", "GETRANGE": "string", "STRLEN": "string", "INCR": "string", "INCRBY": "string", "DECR": "string",
+		"HGET": "hash", "HGETALL": "hash", "HMGET": "hash", "HKEYS": "hash", "HVALS": "hash", "HLEN": "hash", "HINCRBY": "hash",
+		"LRANGE": "list", "LLEN": "list", "LPOP": "list", "RPOP": "list", "LINDEX": "list",
+		"SMEMBERS": "set", "SISMEMBER": "set", "SCARD": "set",
+		"ZRANGE": "zset", "ZSCORE": "zset", "ZCARD": "zset", "ZRANK": "zset",
+	}
+)
+
+// CacheWriteCommands is every write command whose stored type is known, sorted.
+func CacheWriteCommands() []string {
+	out := make([]string, 0, len(cacheWrites))
+	for command := range cacheWrites {
+		out = append(out, command)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// CacheWriteType is the type a write command stores, "" when unknown.
+func CacheWriteType(command string) string { return cacheWrites[strings.ToUpper(command)] }
+
+// CacheReadType is the type a read command requires, "" when unknown.
+func CacheReadType(command string) string { return cacheReads[strings.ToUpper(command)] }
 
 // LatencyLadder is the set of thresholds, in milliseconds, requests are counted
 // under per minute at write time. It is fixed because the counts are
