@@ -388,5 +388,6 @@ export function formatMetricValue(value: number, unit: string): string {
   if (magnitude === 0) return '0'
   // Number() drops the trailing zeros toPrecision leaves behind: 0.42 is the
   // value the exporter sent, and "0.420" claims a precision it never had.
-  return String(Number(value.toPrecision(3)))
+  const shown = Number(value.toPrecision(3))
+  return formatDecimal(shown, Math.min((String(shown).split('.')[1] ?? '').length, 6))
 }

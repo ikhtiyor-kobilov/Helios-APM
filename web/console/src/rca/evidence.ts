@@ -1,5 +1,5 @@
 import type { MetricKind, RCACause, RCAWeights } from '../lib/api'
-import { formatDurationNs, formatPercent, formatRate } from '../lib/format'
+import { formatDecimal, formatDurationNs, formatPercent, formatRate } from '../lib/format'
 
 /*
  * The arithmetic behind a rank, kept out of the component.
@@ -108,7 +108,7 @@ export function evidenceTerms(t: Translate, cause: RCACause, weights: RCAWeights
       'correlation',
       t('rca.term.correlation'),
       t('rca.term.correlation.detail', {
-        r: evidence.correlation.toFixed(2),
+        r: formatDecimal(evidence.correlation, 2),
         buckets: evidence.sample_count,
       }),
       weights.correlation,

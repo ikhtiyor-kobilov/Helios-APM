@@ -1,4 +1,5 @@
 import type { AlertRule, REDPoint } from '../../lib/api'
+import { formatDecimal } from '../../lib/format'
 
 /*
  * "What would this rule have done yesterday?"
@@ -113,13 +114,20 @@ function breached(rule: AlertRule, point: REDPoint, all: REDPoint[]): boolean {
 }
 
 /** The preview in the words the table shows it in. */
-export function describePreview(rule: AlertRule, preview: RulePreview): string {
-  if (!preview.supported) return 'not evaluated yet'
-  if (preview.episodes === 0) return 'would not have fired'
-  const times = preview.episodes === 1 ? 'once' : `${preview.episodes} times`
-  const prefix = preview.approximate ? '≈ ' : ''
-  if (preview.worst === null) return `${prefix}${times} in the last day`
-  return `${prefix}${times}, worst ${formatMetric(rule.definition.metric, preview.worst)}`
+export function describePreview(
+  t: (key: string, params?: Record<string, string | number>) => string,
+  rule: AlertRule,
+  preview: RulePreview,
+): string {
+  if (!preview.supported) return t('rules.preview.unsupported')
+  if (preview.episodes === 0) return t('rules.preview.never')
+  const approx = preview.approximate ? '≈ ' : ''
+  if (preview.worst === null) return t('rules.preview.fired', { approx, count: preview.episodes })
+  return t('rules.preview.firedWorst', {
+    approx,
+    count: preview.episodes,
+    worst: formatMetric(rule.definition.metric, preview.worst),
+  })
 }
 
 /** The same rendering `alerting.FormatMetric` does on the server, so a preview
@@ -127,12 +135,12 @@ export function describePreview(rule: AlertRule, preview: RulePreview): string {
 export function formatMetric(metric: AlertRule['definition']['metric'], value: number): string {
   switch (metric) {
     case 'error_rate':
-      return `${(value * 100).toFixed(2)}%`
+      return `${formatDecimal(value * 100, 2)}%`
     case 'rate':
-      return `${value.toFixed(1)}/s`
+      return `${formatDecimal(value, 1)}/s`
     default: {
       const ms = value / 1e6
-      return ms >= 1000 ? `${(ms / 1000).toFixed(2)}s` : `${ms.toFixed(0)}ms`
+      return ms >= 1000 ? `${formatDecimal(ms / 1000, 2)}s` : `${Math.round(ms)}ms`
     }
   }
 }

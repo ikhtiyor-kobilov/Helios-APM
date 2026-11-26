@@ -48,6 +48,11 @@ describe('formatRate', () => {
     expect(formatRate(0)).toBe('0/s')
     expect(formatRate(0.004)).toBe('14/h')
     expect(formatRate(0.0005)).toBe('1.8/h')
+    // One call in a day is a rate, not zero: '0/h' beside a row that has calls
+    // says the row is empty.
+    expect(formatRate(1 / 86_400)).toBe('1/d')
+    expect(formatRate(1 / (7 * 86_400))).toBe('0.1/d')
+    expect(formatRate(1 / (30 * 86_400))).toBe('<0.1/d')
     expect(formatRate(0.42)).toBe('25/min')
     expect(formatRate(0.05)).toBe('3/min')
     expect(formatRate(2.5)).toBe('2.50/s')

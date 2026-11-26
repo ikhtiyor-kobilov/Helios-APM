@@ -1,3 +1,4 @@
+import { formatDecimal } from './format'
 /*
  * Comparing a window against the one before it.
  *
@@ -75,12 +76,12 @@ export function formatChange(change: Change | null, unit: ChangeUnit): RenderedC
   if (unit === 'points') {
     const points = change.absolute * 100
     const magnitude = Math.abs(points)
-    return { kind: 'value', text: `${sign(points)}${magnitude < 1 ? magnitude.toFixed(2) : magnitude.toFixed(1)} pp` }
+    return { kind: 'value', text: `${sign(points)}${formatDecimal(magnitude, magnitude < 1 ? 2 : 1)} pp` }
   }
 
   const pct = change.ratio * 100
   const magnitude = Math.abs(pct)
-  const rendered = magnitude < 10 ? magnitude.toFixed(1) : Math.round(magnitude).toString()
+  const rendered = magnitude < 10 ? formatDecimal(magnitude, 1) : Math.round(magnitude).toString()
   return { kind: 'value', text: `${sign(pct)}${rendered}%` }
 }
 

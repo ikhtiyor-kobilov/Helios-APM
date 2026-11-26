@@ -654,7 +654,7 @@ export function AlertRules() {
                     ) : previews[rule.id] === 'loading' ? (
                       t('rules.replaying')
                     ) : (
-                      describePreview(rule, previews[rule.id] as RulePreview)
+                      describePreview(t, rule, previews[rule.id] as RulePreview)
                     )}
                   </td>
                   <td className="admin-actions">

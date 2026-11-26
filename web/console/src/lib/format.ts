@@ -50,6 +50,10 @@ export function formatRate(perSec: number): string {
   // Below one a second the unit grows instead of the decimals: a quiet
   // service read as "<0.01/s" or "0.02/s" says nothing a person can picture,
   // and "1.2/min" or "14/h" does.
+  if (perSec < 1 / 3600) {
+    const perDay = perSec * 86_400
+    return perDay < 0.05 ? `<${decimal('0.1')}/d` : `${trimFixed(perDay)}/d`
+  }
   if (perSec < 1 / 60) return `${trimFixed(perSec * 3600)}/h`
   if (perSec < 1) return `${trimFixed(perSec * 60)}/min`
   if (perSec < 10) return `${decimal(perSec.toFixed(2))}/s`
