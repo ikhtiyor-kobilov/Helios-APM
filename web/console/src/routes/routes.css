@@ -424,3 +424,20 @@
   background: color-mix(in srgb, var(--wash) 10%, transparent);
   color: var(--fg);
 }
+
+/* A service's profiles: the kind picker and the total on one line, then the
+   two ranked lists under their own small headings. */
+.profiles-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+}
+
+.profiles-subtitle {
+  margin: var(--sp-3) var(--sp-4) var(--sp-2);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-muted);
+}

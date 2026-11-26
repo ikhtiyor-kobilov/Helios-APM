@@ -535,3 +535,47 @@ export function getDatabases(
 ): Promise<DatabasesResponse> {
   return apiGet<DatabasesResponse>('/databases', { params, ...(signal ? { signal } : {}) })
 }
+
+/** One profile and sample type a service sent in the window. */
+export interface ProfileKind {
+  profile_type: string
+  sample_type: string
+  unit: string
+  samples: number
+  profiles: number
+}
+
+export interface ProfileFunction {
+  function: string
+  self: number
+  total: number
+}
+
+export interface ProfileLine {
+  function: string
+  location: string
+  self: number
+}
+
+/** What one service's profiles of one kind add up to in the window. */
+export interface ProfileTop {
+  range: TimeRangeJSON
+  kinds: ProfileKind[]
+  profile_type?: string
+  sample_type?: string
+  unit?: string
+  total: number
+  functions: ProfileFunction[]
+  lines: ProfileLine[]
+}
+
+export function getServiceProfiles(
+  service: string,
+  params: Record<string, string | number | undefined>,
+  signal?: AbortSignal,
+): Promise<ProfileTop> {
+  return apiGet<ProfileTop>(`/services/${encodeURIComponent(service)}/profiles`, {
+    params,
+    ...(signal ? { signal } : {}),
+  })
+}
