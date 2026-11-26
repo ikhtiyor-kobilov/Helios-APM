@@ -10,7 +10,7 @@ import type { ChartMarker, ChartPick, ChartSeries } from '../charts/TimeSeriesCh
 import { useT } from '../i18n/I18nProvider'
 import { SelectField } from '../ui/Field'
 import { EmptyState, ErrorState, Panel, Spinner } from '../ui/primitives'
-import { formatCount, formatDurationNs } from '../lib/format'
+import { formatCount, formatDurationNs, formatPerMinute } from '../lib/format'
 
 /*
  * The four charts every performance screen needs, drawn from one summary:
@@ -120,7 +120,7 @@ export function RequestCharts({
           height={height}
           timestamps={view.timestamps}
           markers={markers}
-          format={(v) => `${formatCount(v)}/min`}
+          format={(v) => `${formatPerMinute(v)}/min`}
           onPick={pickWith(() => '')}
           series={withBaseline(
             [{ id: 'load', label: t('insight.chart.load'), values: view.load, color: LOAD, kind: 'area' }],
@@ -161,7 +161,7 @@ export function RequestCharts({
           height={height}
           timestamps={view.timestamps}
           markers={markers}
-          format={(v) => `${formatCount(v)}/min`}
+          format={(v) => `${formatPerMinute(v)}/min`}
           onPick={pickWith((b) => (b.errors > 0 ? 'error' : b.http_4xx > 0 ? '4xx' : ''))}
           series={withBaseline(
             [

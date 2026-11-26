@@ -5,7 +5,7 @@ import type { RequestBreakdown, RequestCategory } from '../lib/api'
 import { SamplingNote } from '../ui/SamplingNote'
 import { useT } from '../i18n/I18nProvider'
 import { ErrorState, Spinner } from '../ui/primitives'
-import { formatCount, formatDurationNs, formatPercent } from '../lib/format'
+import { formatCount, formatDurationNs, formatPercent, formatPerMinute } from '../lib/format'
 import { changeOf, formatChange } from '../lib/delta'
 import type { ChangeUnit } from '../lib/delta'
 
@@ -52,7 +52,7 @@ export function RequestScorecard({ compact = false }: { compact?: boolean }) {
       <div className="scorecard-kpis">
         <Kpi
           label={t('insight.kpi.load')}
-          value={`${formatCount(perMin)}`}
+          value={formatPerMinute(perMin)}
           unit={t('insight.unit.perMin')}
           now={perMin}
           before={perMinBefore}

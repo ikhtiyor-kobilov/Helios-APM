@@ -5,7 +5,7 @@ import type { OperationSummary } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
-import { formatCount, formatDurationNs, formatPercent } from '../lib/format'
+import { formatDurationNs, formatPercent, formatPerMinute } from '../lib/format'
 import { HEALTH_VAR, healthOf } from '../lib/health'
 
 /*
@@ -66,7 +66,7 @@ export function ApiList({ service, operations }: { service: string; operations: 
                     <span style={{ width: `${Math.max(2, (op.calls / most) * 100)}%` }} />
                   </span>
                   <span className="num">
-                    {formatCount(op.calls_per_sec * 60)}
+                    {formatPerMinute(op.calls_per_sec * 60)}
                     <small>{t('map.unit.perMin')}</small>
                   </span>
                   <span className="num cell-sub">p95 {formatDurationNs(op.latency.p95_ns)}</span>
