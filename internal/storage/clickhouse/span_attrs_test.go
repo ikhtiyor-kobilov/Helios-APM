@@ -14,11 +14,11 @@ func TestSpanAttributeFiltersReadPromotedColumns(t *testing.T) {
 	p.addSpanAttribute("s.", "http.route", "/api/health/report")
 	p.addSpanAttribute("s.", "http.response.status_code", "503")
 	p.addSpanAttribute("s.", "tenant", "acme")
-	want := []string{"s.http_route = ?", "toString(s.http_status_code) = ?", "s.span_attrs[?] = ?"}
+	want := []string{"s.http_route = ?", "toString(s.http_status_code) = ?", "(s.span_attrs[?] = ? OR s.resource_attrs[?] = ?)"}
 	if strings.Join(p.clauses, " | ") != strings.Join(want, " | ") {
 		t.Errorf("clauses = %q, want %q", p.clauses, want)
 	}
-	if len(p.args) != 4 || p.args[0] != "/api/health/report" || p.args[2] != "tenant" {
+	if len(p.args) != 6 || p.args[0] != "/api/health/report" || p.args[2] != "tenant" || p.args[4] != "tenant" {
 		t.Errorf("args = %v", p.args)
 	}
 }

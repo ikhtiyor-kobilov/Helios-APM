@@ -35,11 +35,17 @@ var promotedSpanColumns = map[string]string{
 }
 
 // addSpanAttribute filters on one span attribute: the column ingest promoted
-// it to, or the attribute map. prefix is the table alias with its dot, or "".
+// it to, or the attribute maps. prefix is the table alias with its dot, or "".
+//
+// A resource attribute (service.version, host.name, k8s.pod.name,
+// container.id) is kept in resource_attrs, not span_attrs: on prod
+// service.version=17b8df8c found no trace while every edgeproof span carried
+// it. Either map matching is a match: the span's key stays readable by
+// the bloom index on span_attrs.
 func (p *predicates) addSpanAttribute(prefix, key, value string) {
 	if column, ok := promotedSpanColumns[key]; ok {
 		p.add(fmt.Sprintf(column, prefix)+" = ?", value)
 		return
 	}
-	p.add(prefix+"span_attrs[?] = ?", key, value)
+	p.add(fmt.Sprintf("(%[1]sspan_attrs[?] = ? OR %[1]sresource_attrs[?] = ?)", prefix), key, value, key, value)
 }

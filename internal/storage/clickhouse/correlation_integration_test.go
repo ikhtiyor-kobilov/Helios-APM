@@ -104,3 +104,32 @@ func TestQueries_TracesFilterByAPromotedAttribute(t *testing.T) {
 		t.Fatalf("got %d traces, want only %s", len(traces), report)
 	}
 }
+
+// A resource attribute is filtered on too: prod service.version=17b8df8c
+// found no trace while every edgeproof span carried it, because the resource
+// is kept in resource_attrs and the filter read only span_attrs.
+func TestQueries_TracesFilterByAResourceAttribute(t *testing.T) {
+	client := connect(t)
+	service := uniqueService(t)
+	cleanupRollups(t, client, service)
+
+	at := bucketStart()
+	onPod, elsewhere := uniqueTraceID(t), uniqueTraceID(t)
+	a := serverSpanAt(service, at, onPod, 1, 10_000_000, model.StatusOK)
+	a.ResourceAttributes = map[string]string{"k8s.pod.name": "checkout-7d9f"}
+	b := serverSpanAt(service, at.Add(time.Second), elsewhere, 1, 10_000_000, model.StatusOK)
+	b.ResourceAttributes = map[string]string{"k8s.pod.name": "checkout-2ab1"}
+	writeSpans(t, client, []model.Span{a, b})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	traces, err := chstore.NewQueries(client).Traces(ctx, model.TraceFilter{
+		Range: testRange(at), Service: service, Attributes: map[string]string{"k8s.pod.name": "checkout-7d9f"},
+	})
+	if err != nil {
+		t.Fatalf("Traces: %v", err)
+	}
+	if len(traces) != 1 || traces[0].TraceID != onPod {
+		t.Fatalf("got %d traces, want only %s", len(traces), onPod)
+	}
+}
