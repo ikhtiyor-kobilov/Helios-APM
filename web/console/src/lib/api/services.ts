@@ -84,7 +84,6 @@ export interface HeapVerdict {
   slope_bytes_per_hour: number
   growth: number
   fit: number
-  exhausted_at?: string
 }
 
 /** Whether each of a service's processes is leaking (GET /services/{name}/memory). */

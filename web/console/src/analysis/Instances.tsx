@@ -218,13 +218,21 @@ function HeapCell({ verdict }: { verdict: HeapVerdict | null }) {
   const t = useT()
   if (!verdict || verdict.floors.length < 2) return <td className="cell-empty">—</td>
   const tone = VERDICT_TONE[verdict.verdict] ?? 'var(--idle)'
+  // What was measured, with its sign: the first and last floor, the change
+  // between them, the fitted slope. Where the runtime reports a limit, where
+  // the floor stands against it; never the date it "would" get there.
+  const first = verdict.floors[0]!.bytes
+  const last = verdict.floors[verdict.floors.length - 1]!.bytes
+  const signed = (value: number, text: string) => `${value < 0 ? '−' : value > 0 ? '+' : ''}${text}`
   const title = [
     t('instances.leak.title', {
-      growth: formatPercent(verdict.growth),
-      slope: formatBytes(Math.abs(verdict.slope_bytes_per_hour)),
+      from: formatBytes(first),
+      to: formatBytes(last),
+      change: signed(verdict.growth, formatPercent(Math.abs(verdict.growth))),
+      slope: signed(verdict.slope_bytes_per_hour, formatBytes(Math.abs(verdict.slope_bytes_per_hour))),
       fit: formatDecimal(verdict.fit, 2),
     }),
-    verdict.exhausted_at ? t('instances.leak.exhausts', { when: formatRelative(verdict.exhausted_at) }) : '',
+    verdict.limit_bytes ? t('instances.leak.limit', { limit: formatBytes(verdict.limit_bytes), share: formatPercent(last / verdict.limit_bytes) }) : '',
   ]
     .filter(Boolean)
     .join(' · ')

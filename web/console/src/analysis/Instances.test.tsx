@@ -134,4 +134,23 @@ describe('the instances panel', () => {
     expect(screen.getByText('Leaking').closest('tr')).toHaveTextContent('checkout-leaky')
     expect(screen.getByText('Stable').closest('tr')).toHaveTextContent('checkout-calm')
   })
+
+  // prod edgeproof-bot: the floor fell from 243 to 172 MiB, and the tooltip
+  // said "the floor rose —, 2.07 MiB an hour": a negative change printed as a
+  // dash, the slope's sign dropped. And a date the limit "would be reached"
+  // is a forecast; the cell says where the floor stands against the limit.
+  it('states the floor it measured, falling or rising, and no forecast', async () => {
+    const at = (i: number) => new Date(Date.now() - (10 - i) * 360e3).toISOString()
+    const falling = Array.from({ length: 10 }, (_, i) => ({ timestamp: at(i), bytes: (243 - i * 7.9) * 1024 ** 2 }))
+    stub({ instances: [instance({ id: 'bot' })] }, [
+      {
+        instance: 'bot', metric: 'process.memory.usage', floors: falling, verdict: 'stable',
+        slope_bytes_per_hour: -2.07 * 1024 ** 2, growth: -0.29, fit: 0.49,
+        limit_bytes: 512 * 1024 ** 2,
+      },
+    ])
+    show()
+    const cell = (await screen.findByText('Stable')).closest('td')!
+    expect(cell.title).toBe('Floor 243 MiB → 172 MiB over the window (−29%), −2.07 MiB an hour (fit 0.49) · limit 512 MiB, the floor is 34% of it')
+  })
 })
