@@ -7,6 +7,7 @@ import {
   formatDurationNs,
   formatPercent,
   formatRate,
+  formatClock,
   formatRelative,
   isSetTime,
   shortId,
@@ -91,6 +92,23 @@ describe('formatRelative', () => {
 
   it('handles a clock that is behind the data', () => {
     expect(formatRelative('2026-08-31T12:05:00Z', now)).toBe('in the future')
+  })
+})
+
+describe('formatClock', () => {
+  // A 24-hour window's list sorted by duration put "06:00:01" above
+  // "19:15:01" from the evening before; nothing said which day either was.
+  const now = new Date(2026, 10, 26, 14, 35, 0)
+
+  it('gives the time alone for today', () => {
+    expect(formatClock(new Date(2026, 10, 26, 6, 0, 1), now)).toBe('06:00:01')
+  })
+
+  it('puts the day in front of a time from another day', () => {
+    const then = new Date(2026, 10, 25, 19, 15, 1)
+    expect(formatClock(then, now)).toBe(
+      `${then.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} 19:15:01`,
+    )
   })
 })
 

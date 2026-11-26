@@ -164,16 +164,20 @@ export function formatRelative(instant: string | Date, now: Date = new Date(), l
   return say(words.d, Math.floor(hours / 24))
 }
 
-/** Wall-clock time in the viewer's zone, to the second. */
-export function formatClock(instant: string | Date): string {
+/** Wall-clock time in the viewer's zone, to the second, with the day in
+ *  front when it is not today: in a window that spans midnight a bare
+ *  '19:15:01' could be either evening. */
+export function formatClock(instant: string | Date, now: Date = new Date()): string {
   const then = instant instanceof Date ? instant : new Date(instant)
   if (!Number.isFinite(then.getTime())) return '—'
-  return then.toLocaleTimeString(undefined, {
+  const time = then.toLocaleTimeString(undefined, {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
     hour12: false,
   })
+  if (then.toDateString() === now.toDateString()) return time
+  return `${then.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} ${time}`
 }
 
 /** Shortens a trace or span id to something that still identifies it in a list
