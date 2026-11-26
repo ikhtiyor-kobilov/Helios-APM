@@ -233,9 +233,14 @@ type TransactionDetail struct {
 	// Sampled is how many traces the breakdown was computed over. It is
 	// reported because the breakdown is a sample and a sample that does not
 	// say its size is a number people over-read.
-	Sampled   uint64                `json:"sampled"`
-	Hotspots  []TransactionHotspot  `json:"hotspots"`
-	Snapshots []TransactionSnapshot `json:"snapshots"`
+	Sampled uint64 `json:"sampled"`
+	// SampleFrom and SampleTo are when the oldest and newest sampled traces
+	// started. The sample is the newest traces, so on a busy transaction it
+	// covers minutes of a day-long window, and the breakdown describes those.
+	SampleFrom *time.Time            `json:"sample_from,omitempty"`
+	SampleTo   *time.Time            `json:"sample_to,omitempty"`
+	Hotspots   []TransactionHotspot  `json:"hotspots"`
+	Snapshots  []TransactionSnapshot `json:"snapshots"`
 	// Flow is the transaction's own map: which tier called which, and what
 	// it called outside the estate, as measured in the sample.
 	Flow []TransactionEdge `json:"flow"`

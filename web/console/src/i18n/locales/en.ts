@@ -652,6 +652,7 @@ export const en: Catalog = {
   'backends.statement.each': '{count} × {avg}',
   'backends.statement.failed': '{count} failed',
   'map.txdetail.sampled': 'Over a sample of {count} traces',
+  'map.txdetail.sampled.newest': 'The {count} newest traces, started {from} … {to}',
   'map.txdetail.loading': 'Reading the transaction',
   'map.txdetail.none': 'No traces of this transaction in the window',
   'map.txdetail.none.hint':

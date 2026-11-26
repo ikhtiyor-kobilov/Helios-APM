@@ -654,6 +654,7 @@ export const ru: Catalog = {
   'backends.statement.each': '{count} × {avg}',
   'backends.statement.failed': '{count} с ошибкой',
   'map.txdetail.sampled': 'По выборке из {count} трасс',
+  'map.txdetail.sampled.newest': 'Последние {count} трасс, начаты {from} … {to}',
   'map.txdetail.loading': 'Читаем транзакцию',
   'map.txdetail.none': 'В этом окне нет трасс этой транзакции',
   'map.txdetail.none.hint':

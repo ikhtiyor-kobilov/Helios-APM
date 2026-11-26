@@ -644,6 +644,7 @@ export const uz: Catalog = {
   'backends.statement.each': '{count} × {avg}',
   'backends.statement.failed': '{count} tasi xato',
   'map.txdetail.sampled': '{count} ta trace namunasi boʻyicha',
+  'map.txdetail.sampled.newest': 'Eng yangi {count} ta trace, boshlangan: {from} … {to}',
   'map.txdetail.loading': 'Tranzaksiya oʻqilmoqda',
   'map.txdetail.none': 'Bu oraliqda bu tranzaksiyaning traceʼlari yoʻq',
   'map.txdetail.none.hint':

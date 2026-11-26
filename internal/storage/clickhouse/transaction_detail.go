@@ -49,11 +49,14 @@ const (
 func (q *Queries) TransactionDetail(ctx context.Context, f model.TransactionDetailFilter) (model.TransactionDetail, error) {
 	detail := model.TransactionDetail{Service: f.Service, Name: f.Name, Range: f.Range}
 
-	sampled, err := q.transactionSampleSize(ctx, f)
+	sampled, from, to, err := q.transactionSampleSize(ctx, f)
 	if err != nil {
 		return model.TransactionDetail{}, err
 	}
 	detail.Sampled = sampled
+	if sampled > 0 {
+		detail.SampleFrom, detail.SampleTo = &from, &to
+	}
 	if sampled == 0 {
 		// Nothing was traced in this window. The hotspot and snapshot queries
 		// would both be reads of an empty set, and the caller needs to be able
@@ -128,17 +131,22 @@ LIMIT %d`, db, p.where(), having.join("HAVING"), boundedSample(f.Sample))
 
 func buildTransactionSampleSizeQuery(db string, f model.TransactionDetailFilter) (string, []any) {
 	sample, args := transactionSampleSQL(db, f)
-	return fmt.Sprintf("SELECT count() FROM (%s)", sample), args
+	return fmt.Sprintf("SELECT count(), min(started), max(started) FROM (%s)", sample), args
 }
 
-func (q *Queries) transactionSampleSize(ctx context.Context, f model.TransactionDetailFilter) (uint64, error) {
+// transactionSampleSize is how many traces the sample holds and when the
+// oldest and newest of them started.
+func (q *Queries) transactionSampleSize(ctx context.Context, f model.TransactionDetailFilter) (uint64, time.Time, time.Time, error) {
 	sql, args := buildTransactionSampleSizeQuery(q.db(), f)
 
-	var sampled uint64
-	if err := q.client.Conn.QueryRow(ctx, sql, args...).Scan(&sampled); err != nil {
-		return 0, fmt.Errorf("query transaction sample: %w", err)
+	var (
+		sampled  uint64
+		from, to time.Time
+	)
+	if err := q.client.Conn.QueryRow(ctx, sql, args...).Scan(&sampled, &from, &to); err != nil {
+		return 0, time.Time{}, time.Time{}, fmt.Errorf("query transaction sample: %w", err)
 	}
-	return sampled, nil
+	return sampled, from.UTC(), to.UTC(), nil
 }
 
 // buildTransactionHotspotsQuery is the exclusive-time breakdown.
