@@ -897,7 +897,7 @@ export const en: Catalog = {
   'changes.unavailable.title': 'No change log on this server',
   'changes.unavailable.hint':
     'Change Intelligence needs the control-plane database. Start PostgreSQL and restart the API, and every deploy posted to /api/v1/ingest/changes will appear here.',
-  'changes.empty.title': 'Nothing changed in this window',
+  'changes.empty.title': 'No change recorded in this window',
   'changes.empty.hint':
     'A pipeline records a deploy with POST /api/v1/ingest/changes. Until something does, RCA scores every candidate without the deploy term.',
   'changes.day.today': 'Today',
@@ -2362,8 +2362,8 @@ export const en: Catalog = {
   'events.type.change': 'Changes',
   'events.loading': 'Gathering events',
   'events.density': 'How the events are spread over the window',
-  'events.none': 'Nothing happened in this window',
-  'events.none.hint': 'No alert fired, nothing was deployed or declared, and no anomaly was detected. Widen the window to look further back.',
+  'events.none': 'No event recorded in this window',
+  'events.none.hint': 'No alert fired, no deploy or declared change was recorded, and no anomaly was detected. Widen the window to look further back.',
   'events.missing': 'Not included, because they could not be read: {sources}.',
   'events.source.changes': 'changes',
   'events.source.alerts': 'alerts',
