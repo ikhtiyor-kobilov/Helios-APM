@@ -150,7 +150,7 @@ export function ProblemView() {
         </div>
         <div>
           <dt>{t('problem.state')}</dt>
-          <dd className={quiet ? 'problem-quiet' : 'problem-live'}>{quiet ? t('problem.state.quiet') : t('problem.state.live')}</dd>
+          <dd className={quiet ? 'problem-quiet' : 'problem-live'}>{quiet ? t('problem.state.quiet', { ago: formatRelative(row.last_seen) }) : t('problem.state.live')}</dd>
         </div>
       </dl>
 

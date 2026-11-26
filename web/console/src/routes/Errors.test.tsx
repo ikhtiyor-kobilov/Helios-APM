@@ -82,7 +82,7 @@ describe('the errors page', () => {
     ).toBeInTheDocument()
     expect(within(table).getByText('Marked failed, no reason recorded')).toBeInTheDocument()
     expect(within(table).getByText(/the span is only marked failed/)).toBeInTheDocument()
-    expect(within(table).queryByText('An error in the code')).not.toBeInTheDocument()
+    expect(within(table).queryByText('An exception with no rule yet')).not.toBeInTheDocument()
   })
 
   it('narrows to one service from the URL', async () => {

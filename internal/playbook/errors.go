@@ -54,7 +54,7 @@ var adviceRules = []struct {
 	{AdviceOutOfMemory, []string{"outofmemory", "memoryerror", "out of memory", "oomkilled"}},
 	{AdviceAuthFailed, []string{"authentication failed", "password authentication", "sasl", "unauthorized", "permission denied", "access denied", "invalid token"}},
 	{AdviceTimeout, []string{"timeout", "timed out", "deadline exceeded", "deadlineexceeded"}},
-	{AdviceConnectionRefused, []string{"connection refused", "econnrefused", "connection reset", "econnreset", "no route to host", "name or service not known", "connectionerror", "broken pipe", "enotfound", "getaddrinfo", "eai_again"}},
+	{AdviceConnectionRefused, []string{"connection refused", "econnrefused", "connection reset", "econnreset", "no route to host", "name or service not known", "connectionerror", "connecterror", "broken pipe", "enotfound", "getaddrinfo", "eai_again", "name resolution", "nodename nor servname"}},
 	{AdviceMissingKey, []string{"keyerror", "indexerror", "index out of", "out of range", "nosuchelement", "stopiteration"}},
 	{AdviceBadInput, []string{"valueerror", "typeerror", "illegalargument", "invalid input", "jsondecodeerror", "numberformat"}},
 }
