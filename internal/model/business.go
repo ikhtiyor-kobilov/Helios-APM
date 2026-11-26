@@ -21,8 +21,12 @@ const CurrencyAttribute = "business.currency"
 
 // BusinessFilter selects one service's window and says where to look.
 type BusinessFilter struct {
-	Range       TimeRange
-	Service     string
+	Range   TimeRange
+	Service string
+	// Services, when set, reads these services together instead of Service:
+	// a person whose requests failed in two of an incident's services is one
+	// person, which a sum of per-service counts would not say.
+	Services    []string
 	Environment string
 	// ValueAttributes and UserAttributes are the attribute names to read, in
 	// order of preference.

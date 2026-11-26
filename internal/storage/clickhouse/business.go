@@ -42,7 +42,11 @@ func businessSource(db string, f model.BusinessFilter) (string, []any) {
 	amount, amountArgs := firstAttribute(f.ValueAttributes)
 
 	p := &predicates{}
-	p.add("service_name = ?", f.Service)
+	if len(f.Services) > 0 {
+		p.addIn("service_name", f.Services)
+	} else {
+		p.add("service_name = ?", f.Service)
+	}
 	p.add("timestamp >= ? AND timestamp < ?", f.Range.From, f.Range.To)
 	p.add("span_kind IN ('server', 'consumer')")
 	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
