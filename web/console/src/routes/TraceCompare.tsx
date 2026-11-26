@@ -67,6 +67,8 @@ export function TraceCompare() {
       (previous) => {
         const next = new URLSearchParams(previous)
         next.set('b', suggested.trace_id)
+        // Remembered in the URL, so a reload still says how b was chosen.
+        next.set('base', 'median')
         return next
       },
       { replace: true },
@@ -84,6 +86,7 @@ export function TraceCompare() {
     setParams((previous) => {
       const next = new URLSearchParams(previous)
       next.set('b', trimmed)
+      next.delete('base')
       return next
     })
   }
@@ -195,7 +198,13 @@ export function TraceCompare() {
 
       <div className="stat-row">
         <Stat label={t('compare.stat.this')} value={formatDurationNs(comparison.slowNs)} hint={slow.data?.root_operation} />
-        <Stat label={t('compare.stat.base')} value={formatDurationNs(comparison.baseNs)} hint={t('compare.stat.base.hint')} />
+        <Stat
+          label={t('compare.stat.base')}
+          value={formatDurationNs(comparison.baseNs)}
+          // Only a baseline Helios picked is the median run; one the reader
+          // entered is just that trace.
+          hint={t(params.get('base') === 'median' ? 'compare.stat.base.hint' : 'compare.stat.base.chosen')}
+        />
         <Stat
           label={t('compare.stat.delta')}
           value={`${comparison.deltaNs >= 0 ? '+' : '−'}${formatDurationNs(Math.abs(comparison.deltaNs))}`}
