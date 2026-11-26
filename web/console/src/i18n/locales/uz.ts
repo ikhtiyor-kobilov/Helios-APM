@@ -2034,6 +2034,8 @@ export const uz: Catalog = {
   'registry.bulk.failed': '{count} tadan {failed} tasini oʻzgartirib boʻlmadi.',
   'apps.count.other': '{count} ta ilova',
   'apps.tierCount.other': '{count} ta tier',
+  'apps.tierCount.quiet': '{count} ta tier, {active} tasida shu oraliqda soʻrov bor',
+  'apps.tierCount.quiet.hint': 'Soʻrov yoʻq: {names}',
   'alerts.silences.count.other': '{count} ta ovozsiz',
   'events.count.other': '{count} ta hodisa',
   'backends.callers.other': '{count} ta chaqiruvchi',

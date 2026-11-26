@@ -2061,6 +2061,8 @@ export const ru: Catalog = {
   'apps.tierCount.one': '{count} уровень',
   'apps.tierCount.few': '{count} уровня',
   'apps.tierCount.many': '{count} уровней',
+  'apps.tierCount.quiet': 'уровней: {count}, с запросами в этом окне: {active}',
+  'apps.tierCount.quiet.hint': 'Без запросов: {names}',
   'alerts.silences.count.one': '{count} заглушка',
   'alerts.silences.count.few': '{count} заглушки',
   'alerts.silences.count.many': '{count} заглушек',

@@ -2052,6 +2052,8 @@ export const en: Catalog = {
   'apps.count.other': '{count} applications',
   'apps.tierCount.one': '{count} tier',
   'apps.tierCount.other': '{count} tiers',
+  'apps.tierCount.quiet': '{count} tiers, {active} with requests in this window',
+  'apps.tierCount.quiet.hint': 'No requests: {names}',
   'alerts.silences.count.one': '{count} silence',
   'alerts.silences.count.other': '{count} silences',
   'events.count.one': '{count} event',

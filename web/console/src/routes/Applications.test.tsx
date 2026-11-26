@@ -191,6 +191,17 @@ describe('one application', () => {
     expect(screen.getAllByRole('link', { name: 'checkout' }).length).toBeGreaterThan(0)
   })
 
+  // prod Runbook: the header said "4 tiers", the Tiers tab 2. Both were
+  // right: two members (a backup job, a database container) sent no requests
+  // in the window. The header now says which count is which.
+  it('says how many of its tiers had requests, and names the quiet ones', async () => {
+    stub([{ match: '/applications/shop', body: { ...detail, services: ['cart', 'checkout', 'nightly-backup'] } }])
+    render_('/applications/shop?range=1h')
+
+    const count = await screen.findByText('3 tiers, 2 with requests in this window')
+    expect(count).toHaveAttribute('title', 'No requests: nightly-backup')
+  })
+
   it('reads the requests entering it, and a tier’s own once one is picked', async () => {
     const urls: string[] = []
     stub([{ match: '/applications/shop', body: detail }])
