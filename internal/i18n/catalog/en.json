@@ -24,7 +24,7 @@
   "changes.day.unknown": "Unknown",
   "changes.day.yesterday": "Yesterday",
   "changes.empty.hint": "A pipeline records a deploy with POST /api/v1/ingest/changes. Until something does, RCA scores every candidate without the deploy term.",
-  "changes.empty.title": "Nothing changed in this window",
+  "changes.empty.title": "No change recorded in this window",
   "changes.everything": "Everything",
   "changes.filter.hint": "What kind of change to show",
   "changes.kind": "kind: {kind}",

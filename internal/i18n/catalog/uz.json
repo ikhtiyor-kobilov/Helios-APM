@@ -23,7 +23,7 @@
   "changes.day.unknown": "Nomaʼlum",
   "changes.day.yesterday": "Kecha",
   "changes.empty.hint": "Pipeline deployʼni POST /api/v1/ingest/changes orqali yozadi. Bunday yozuv boʻlmaguncha RCA har bir nomzodni deploy omilisiz baholaydi.",
-  "changes.empty.title": "Bu oraliqda hech narsa oʻzgarmadi",
+  "changes.empty.title": "Bu oraliqda birorta oʻzgarish yozilmagan",
   "changes.everything": "Hammasi",
   "changes.filter.hint": "Qaysi turdagi oʻzgarish koʻrsatilsin",
   "changes.kind": "turi: {kind}",

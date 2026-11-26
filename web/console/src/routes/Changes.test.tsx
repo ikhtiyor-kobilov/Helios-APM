@@ -322,6 +322,6 @@ describe('the deploy timeline', () => {
     stubApi({ body: { range: { from: '', to: '' }, changes: [] } })
     renderChanges()
 
-    expect(await screen.findByText('Nothing changed in this window')).toBeInTheDocument()
+    expect(await screen.findByText('No change recorded in this window')).toBeInTheDocument()
   })
 })

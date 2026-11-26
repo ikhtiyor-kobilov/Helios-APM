@@ -25,7 +25,7 @@
   "changes.day.unknown": "Неизвестно",
   "changes.day.yesterday": "Вчера",
   "changes.empty.hint": "Конвейер записывает деплой через POST /api/v1/ingest/changes. Пока этого никто не делает, RCA оценивает кандидатов без слагаемого деплоя.",
-  "changes.empty.title": "В этом окне ничего не менялось",
+  "changes.empty.title": "В этом окне не записано ни одного изменения",
   "changes.everything": "Всё",
   "changes.filter.hint": "Какие изменения показывать",
   "changes.kind": "тип: {kind}",

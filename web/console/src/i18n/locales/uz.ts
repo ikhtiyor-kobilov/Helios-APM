@@ -889,7 +889,7 @@ export const uz: Catalog = {
   'changes.unavailable.title': 'Bu serverda oʻzgarishlar jurnali yoʻq',
   'changes.unavailable.hint':
     'Change Intelligence boshqaruv maʼlumotlar bazasini talab qiladi. PostgreSQLʼni ishga tushiring va APIʼni qayta ishga tushiring. Shundan keyin /api/v1/ingest/changesʼga yuborilgan har bir deploy shu yerda koʻrinadi.',
-  'changes.empty.title': 'Bu oraliqda hech narsa oʻzgarmadi',
+  'changes.empty.title': 'Bu oraliqda birorta oʻzgarish yozilmagan',
   'changes.empty.hint':
     'Pipeline deployʼni POST /api/v1/ingest/changes orqali yozadi. Bunday yozuv boʻlmaguncha RCA har bir nomzodni deploy omilisiz baholaydi.',
   'changes.day.today': 'Bugun',
@@ -2341,8 +2341,8 @@ export const uz: Catalog = {
   'events.type.change': 'Oʻzgarishlar',
   'events.loading': 'Hodisalar yigʻilmoqda',
   'events.density': 'Hodisalar oraliq boʻylab qanday taqsimlangan',
-  'events.none': 'Bu oraliqda hech narsa sodir boʻlmadi',
-  'events.none.hint': 'Ogohlantirish ishlamadi, hech narsa deploy yoki eʼlon qilinmadi, anomaliya topilmadi. Oldinroqqa qarash uchun oraliqni kengaytiring.',
+  'events.none': 'Bu oraliqda birorta hodisa yozilmagan',
+  'events.none.hint': 'Ogohlantirish ishlamadi, deploy yoki eʼlon qilingan oʻzgarish yozilmagan, anomaliya topilmadi. Oldinroqqa qarash uchun oraliqni kengaytiring.',
   'events.missing': 'Oʻqib boʻlmagani uchun kiritilmadi: {sources}.',
   'events.source.changes': 'oʻzgarishlar',
   'events.source.alerts': 'ogohlantirishlar',
