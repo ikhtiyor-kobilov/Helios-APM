@@ -15,6 +15,8 @@ import { useT } from '../i18n/I18nProvider'
 import { IncidentCenter } from '../incident/IncidentCenter'
 import './incidents.css'
 import { severityLabel } from '../lib/severity'
+import { ruleTitle } from '../lib/ruleTitle'
+import { incidentStatusLabel } from '../incident/eventText'
 
 /*
  * What is broken now, and what was broken before.
@@ -172,7 +174,7 @@ function IncidentTable({ rows }: { rows: Incident[] }) {
       compare: (a, b) => a.title.localeCompare(b.title),
       render: (incident) => (
         <span className="incident-cell">
-          <span className="incident-title">{incident.title}</span>
+          <span className="incident-title">{ruleTitle(t, incident.title)}</span>
           <span className="incident-target">
             {[incident.service, incident.environment].filter(Boolean).join(' · ')}
             {incident.summary && <span className="incident-summary-inline"> — {incident.summary}</span>}
@@ -194,7 +196,7 @@ function IncidentTable({ rows }: { rows: Incident[] }) {
       header: t('incidents.col.status'),
       compare: (a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status],
       render: (incident) => (
-        <span className={`incident-state state-${incident.status}`}>{incident.status}</span>
+        <span className={`incident-state state-${incident.status}`}>{incidentStatusLabel(t, incident.status)}</span>
       ),
     },
     {
@@ -244,7 +246,7 @@ function IncidentTable({ rows }: { rows: Incident[] }) {
       rows={rows}
       rowKey={(incident) => String(incident.id)}
       rowHref={(incident) => `/incidents/${incident.id}`}
-      linkLabel={(incident) => incident.title}
+      linkLabel={(incident) => ruleTitle(t, incident.title)}
       // The ranks put the most urgent first, so ascending is worst-first.
       initialSort={{ key: 'status', direction: 'asc' }}
     />

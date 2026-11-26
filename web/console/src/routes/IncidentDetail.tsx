@@ -21,6 +21,9 @@ import { InvestigationView } from '../incident/InvestigationView'
 import './incidents.css'
 import { CodeBlock } from '../ui/CodeBlock'
 import { severityLabel } from '../lib/severity'
+import { ruleTitle } from '../lib/ruleTitle'
+import { eventText, incidentStatusLabel } from '../incident/eventText'
+import { useSay } from '../i18n/phrase'
 
 /*
  * One incident: the facts, the frozen analysis, the chronology, and the
@@ -52,6 +55,7 @@ const EVENT_KEY: Record<IncidentEvent['kind'], string> = {
 
 export function IncidentDetail() {
   const t = useT()
+  const say = useSay()
   const { id } = useParams()
   const incidentID = Number(id)
   const { can, principal } = useAuth()
@@ -103,10 +107,10 @@ export function IncidentDetail() {
   return (
     <div className="incident-detail">
       <PageHeader
-        title={one.title}
+        title={ruleTitle(t, one.title)}
         meta={
           <div className="incidents-meta">
-            <Pill title={t('incident.status.hint')}>{one.status}</Pill>
+            <Pill title={t('incident.status.hint')}>{incidentStatusLabel(t, one.status)}</Pill>
             <Pill title={t('incident.severity.hint')}>{severityLabel(t, one.severity)}</Pill>
             <Pill title={formatClock(one.started_at)}>
               {one.resolved_at
@@ -181,7 +185,7 @@ export function IncidentDetail() {
                     </span>
                     <span className="timeline-kind">{t(EVENT_KEY[event.kind])}</span>
                     <span className="timeline-actor">{event.actor}</span>
-                    <span className="timeline-text">{event.text}</span>
+                    <span className="timeline-text">{eventText(t, say, event)}</span>
                   </li>
                 ))}
               </ol>
@@ -217,13 +221,13 @@ export function IncidentDetail() {
               subtitle={t('incident.snapshot.subtitle')}
             >
               {one.rca_snapshot.narrative && (
-                <p className="incident-narrative">{one.rca_snapshot.narrative}</p>
+                <p className="incident-narrative">{say(one.rca_snapshot.narrative_phrase, one.rca_snapshot.narrative)}</p>
               )}
               <ol className="incident-causes">
                 {(one.rca_snapshot.causes ?? []).slice(0, 5).map((cause, index) => (
                   <li key={`${cause.kind}-${cause.service ?? ''}-${index}`}>
                     <span className="num incident-score">{formatDecimal(cause.score, 2)}</span>
-                    {cause.summary}
+                    {say(cause.summary_phrase, cause.summary)}
                   </li>
                 ))}
               </ol>
