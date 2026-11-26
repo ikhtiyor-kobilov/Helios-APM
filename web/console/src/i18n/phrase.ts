@@ -71,7 +71,7 @@ function formatArg(name: string, value: unknown, locale: Locale, say: (p: Phrase
   if (isPhrase(value)) return say(value)
   if (Array.isArray(value)) return value.filter(isPhrase).map(say).join('; ')
   if (typeof value === 'number') {
-    if (name.endsWith('_ns')) return name.startsWith('gap') || name.startsWith('lookback') ? formatSpan(value, locale) : formatDurationNs(value)
+    if (name.endsWith('_ns')) return name.startsWith('gap') || name.startsWith('lookback') || name.startsWith('span') ? formatSpan(value, locale) : formatDurationNs(value)
     if (name.endsWith('_ratio')) return formatPercent(value)
     if (name.endsWith('_x')) return `${formatNumber(value, locale)}×`
     if (name.endsWith('_rate')) return formatRate(value)

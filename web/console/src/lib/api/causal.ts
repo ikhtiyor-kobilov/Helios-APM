@@ -111,6 +111,9 @@ export interface Prediction {
   metric: string
   current: number
   ceiling: number
+  /** Where the fitted points start: the rise is from first at since to current. */
+  first: number
+  since?: string
   slope_per_second: number
   /** How well the line fits. A low r² is why a prediction is not shown. */
   r_squared: number

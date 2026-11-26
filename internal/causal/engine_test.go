@@ -1,7 +1,6 @@
 package causal
 
 import (
-	"math"
 	"strings"
 	"testing"
 	"time"
@@ -224,9 +223,20 @@ func TestPredictReachesTheCeiling(t *testing.T) {
 	if phrase.Args["metric"] != "pool_utilisation" || phrase.Args["current"] == nil || phrase.Args["ceiling"] != formatValue(100) {
 		t.Errorf("args = %v, want the series name and its numbers as they came", phrase.Args)
 	}
-	gap, _ := phrase.Args["gap_ns"].(float64)
-	if want := math.Round(prediction.SecondsToCeiling) * float64(time.Second); gap != want {
-		t.Errorf("gap_ns = %v, want %v: the console says the span in words", gap, want)
+	// What was measured, not when it will arrive: the first point, the time
+	// the points cover and the rise per hour.
+	if _, forecast := phrase.Args["gap_ns"]; forecast {
+		t.Errorf("args = %v: the sentence says the time to the ceiling, a forecast", phrase.Args)
+	}
+	if phrase.Args["first"] != formatValue(71) || prediction.First != 71 || prediction.Since == nil {
+		t.Errorf("first = %v (%v, since %v), want the window's first point, 71",
+			phrase.Args["first"], prediction.First, prediction.Since)
+	}
+	if span, _ := phrase.Args["span_ns"].(float64); span != float64(4*time.Minute) {
+		t.Errorf("span_ns = %v, want the four minutes the five points cover", phrase.Args["span_ns"])
+	}
+	if phrase.Args["rise"] == nil {
+		t.Errorf("args = %v, want the rise per hour", phrase.Args)
 	}
 }
 

@@ -295,11 +295,15 @@ type ServiceDNA struct {
 // trained, and the fit quality is served so a prediction from a straight line
 // through noise can be recognised as one.
 type Prediction struct {
-	Subject string  `json:"subject"`
-	Service string  `json:"service,omitempty"`
-	Metric  string  `json:"metric"`
-	Current float64 `json:"current"`
-	Ceiling float64 `json:"ceiling"`
+	Subject string `json:"subject"`
+	Service string `json:"service,omitempty"`
+	Metric  string `json:"metric"`
+	// First and Since are where the fitted points start: the measured rise is
+	// from First at Since to Current at the last point.
+	First   float64    `json:"first"`
+	Since   *time.Time `json:"since,omitempty"`
+	Current float64    `json:"current"`
+	Ceiling float64    `json:"ceiling"`
 	// SlopePerSecond is the fitted rate of change in the metric's own unit.
 	SlopePerSecond float64 `json:"slope_per_second"`
 	// RSquared is the fit quality, 0..1. Below the engine's floor no

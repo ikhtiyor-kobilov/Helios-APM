@@ -42,7 +42,7 @@ var registry = []rule{
 			{Action: "Look for connection leaks in the calling service's recent changes",
 				Why: "a missing defer or close is the usual cause, and it arrives with a deploy"},
 			{Action: "Compare the pool size against the observed concurrency",
-				Why: "the pool may simply be smaller than the traffic now requires"},
+				Why: "when every connection is busy and none is slow, the pool is smaller than the traffic needs"},
 		},
 		remediation: []Step{
 			{Action: "Close the connection on every way out of the code that opened it, including when it throws",

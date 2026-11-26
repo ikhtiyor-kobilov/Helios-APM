@@ -45,7 +45,7 @@ func TestRenderPutsTheProblemBeforeTheNumbers(t *testing.T) {
 			t.Errorf("body is missing %q:\n%s", want, message.Body)
 		}
 	}
-	if strings.Contains(message.Body, "Likely cause") {
+	if strings.Contains(message.Body, "Strongest evidence") {
 		t.Errorf("an alert with no cause printed a cause line:\n%s", message.Body)
 	}
 }
@@ -73,7 +73,7 @@ func TestRenderResolvedSaysHowLongItLasted(t *testing.T) {
 			t.Errorf("body is missing %q:\n%s", want, message.Body)
 		}
 	}
-	if strings.Contains(message.Body, "Likely cause") {
+	if strings.Contains(message.Body, "Strongest evidence") {
 		t.Errorf("a recovery repeated the cause:\n%s", message.Body)
 	}
 	if len(message.Buttons) != 0 {
@@ -110,7 +110,7 @@ func TestRenderSpeaksTheInstancesLanguage(t *testing.T) {
 	for _, want := range []string{
 		"📊 p99 kechikish: 1,2 s, bu vaqtda odatda 300 ms (4,1σ)",
 		"⏱ 1 soat 5 daqiqadan beri davom etmoqda (boshlanishi: 17:13 UTC)",
-		"🔎 Ehtimoliy sabab: Bu xizmat hech qachon maʼlumot yubormagan",
+		"🔎 Eng kuchli dalil: Bu xizmat hech qachon maʼlumot yubormagan",
 		"👤 Navbatchi: Ikhtiyor",
 		"Qoida: checkout p99",
 	} {
