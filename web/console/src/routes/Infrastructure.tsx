@@ -40,7 +40,7 @@ function meterHealth(value: number | undefined): Health {
 /*
  * An image as a reader names it: repository and tag, without the digest.
  *
- * A Cluster service pins its image by digest, so the runtime reports
+ * A Swarm service pins its image by digest, so the runtime reports
  * `registry/app:1.4@sha256:` and sixty-four hex characters; that one string
  * was most of the width of the containers table. The digest stays in the
  * cell's title for whoever needs to tell two builds of one tag apart.
@@ -94,8 +94,8 @@ export function Infrastructure() {
         meta={
           <>
             <span>{range.label.toLowerCase()}</span>
-            <span>{tn('infra.hostCount', hosts.length)}</span>
-            <span>{tn('infra.containerCount', containers.length)}</span>
+            {loaded.data && <span>{tn('infra.hostCount', hosts.length)}</span>}
+            {loaded.data && <span>{tn('infra.containerCount', containers.length)}</span>}
           </>
         }
         actions={hosts.length + containers.length > 0 ? <NameSearch /> : undefined}

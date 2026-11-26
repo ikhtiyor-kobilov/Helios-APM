@@ -104,7 +104,7 @@ export function Changes() {
         meta={
           <>
             <span>{range.label.toLowerCase()}</span>
-            <span>{tn('changes.count', changes.length, { count: changes.length })}</span>
+            {timeline.data && <span>{tn('changes.count', changes.length, { count: changes.length })}</span>}
             {service && <Pill>{service}</Pill>}
             {live.connected && <span className="changes-live">{t('changes.live')}</span>}
           </>

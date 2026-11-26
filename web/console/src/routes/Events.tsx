@@ -125,7 +125,7 @@ export function Events() {
         meta={
           <>
             <span>{range.label.toLowerCase()}</span>
-            <span>{tn('events.count', all.length)}</span>
+            {loaded.data && <span>{tn('events.count', all.length)}</span>}
           </>
         }
         actions={all.length > 0 ? <NameSearch /> : undefined}

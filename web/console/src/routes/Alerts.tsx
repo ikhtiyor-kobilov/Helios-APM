@@ -105,15 +105,23 @@ export function Alerts() {
         title={t('alerts.title')}
         meta={
           <div className="alerts-meta">
-            <Pill title={t('alerts.firing.hint')}>
-              {t('alerts.firing', { count: firing.length })}
-            </Pill>
-            <Pill title={t('alerts.unack.hint')}>
-              {t('alerts.unack', { count: unacknowledged })}
-            </Pill>
-            <Pill title={t('alerts.silences.hint')}>
-              {tn('alerts.silences.count', (silences.data?.silences ?? []).length)}
-            </Pill>
+            {/* Counted once the list has arrived: a "0 firing" drawn while it
+                loads is a claim about the estate nobody has measured. */}
+            {alerts.data && (
+              <Pill title={t('alerts.firing.hint')}>
+                {t('alerts.firing', { count: firing.length })}
+              </Pill>
+            )}
+            {alerts.data && (
+              <Pill title={t('alerts.unack.hint')}>
+                {t('alerts.unack', { count: unacknowledged })}
+              </Pill>
+            )}
+            {silences.data && (
+              <Pill title={t('alerts.silences.hint')}>
+                {tn('alerts.silences.count', (silences.data.silences ?? []).length)}
+              </Pill>
+            )}
             {alerts.updatedAt && (
               <span className="alerts-updated">
                 {t('alerts.asOf', { time: formatClock(alerts.updatedAt) })}
