@@ -33,6 +33,7 @@ import './admin.css'
 import { useT } from '../../i18n/I18nProvider'
 import { Select } from '../../ui/Select'
 import { severityLabel } from '../../lib/severity'
+import { ruleTitle } from '../../lib/ruleTitle'
 
 /*
  * Alert rules.
@@ -108,7 +109,7 @@ export function AlertRules() {
   // estate whether or not anybody writes one.
   const { filtered: filteredRules, shown: shownRules, page: rulePage } = useFilteredPage(
     rules,
-    (rule) => [rule.name, rule.service, rule.operation, rule.kind],
+    (rule) => [rule.name, ruleTitle(t, rule.name), rule.service, rule.operation, rule.kind],
     25,
   )
   const [channels, setChannels] = useState<NotificationChannel[]>([])
@@ -619,7 +620,7 @@ export function AlertRules() {
               {shownRules.map((rule) => (
                 <tr key={rule.id} className={rule.enabled ? undefined : 'admin-row-off'}>
                   <td>
-                    {rule.name}
+                    {ruleTitle(t, rule.name)}
                     {/* Said here rather than in a column of its own: it is true
                         of a handful of rows and only until somebody edits them. */}
                     {rule.origin === 'automatic' && (
