@@ -96,6 +96,9 @@ type codePointer struct {
 }
 
 type patternHistory struct {
+	// Range is the window the points were counted over, so the chart can
+	// place them on it: the store returns only buckets that held a line.
+	Range     model.TimeRange        `json:"range"`
 	FirstSeen time.Time              `json:"first_seen,omitzero"`
 	IsNew     bool                   `json:"is_new"`
 	Total     uint64                 `json:"total"`
@@ -260,6 +263,7 @@ func (s *Server) handleLogRootCause(w http.ResponseWriter, r *http.Request) erro
 			if err == nil {
 				seen, isNew, total := logs.FirstBad(volume.Points)
 				out.Pattern = &patternHistory{
+					Range:     window,
 					FirstSeen: seen, IsNew: isNew, Total: total,
 					Step: int(rootCauseStep.Seconds()), Points: volume.Points,
 				}

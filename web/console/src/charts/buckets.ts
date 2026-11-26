@@ -75,7 +75,9 @@ export function fillBuckets(series: REDSeries): REDPoint[] {
  * A count has a true zero, so a quiet minute is a zero and not a gap: seven
  * lines spread over a day are seven spikes, not one flat line at 1.
  */
-export function fillLogVolume(volume: LogVolume): LogVolumePoint[] {
+export function fillLogVolume(
+  volume: Pick<LogVolume, 'step_seconds' | 'points'> & { range?: LogVolume['range'] },
+): LogVolumePoint[] {
   const points = volume.points ?? []
   const grid = timeGrid(volume.range, volume.step_seconds)
   // No lines at all is the page's empty state, not a window of zeros.
