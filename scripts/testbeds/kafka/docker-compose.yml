@@ -1,5 +1,5 @@
 # Async tracing testbed: does the service map draw order-api -> fulfilment
-# across Kafka? confluent-kafka's instrumentation starts the consumer's span
+# (and order-api-node -> fulfilment-node, kafkajs) across Kafka? confluent-kafka's instrumentation starts the consumer's span
 # as a root with a link to the producer's, the hard case for the map.
 #
 # Needs the local HELIOS stack (deploy/compose) running, for its network.
@@ -43,6 +43,32 @@ services:
     environment:
       <<: *otel
       OTEL_SERVICE_NAME: fulfilment
+    depends_on:
+      kafka: { condition: service_healthy }
+    networks: [default, helios]
+
+  # The same pair in Node: kafkajs's instrumentation parents the consumer's
+  # span on the producer's through the message headers instead of a link.
+  order-api-node:
+    build: ./node
+    command: ["node", "--require", "@opentelemetry/auto-instrumentations-node/register", "producer.js"]
+    environment: &otelnode
+      <<: *otel
+      OTEL_SERVICE_NAME: order-api-node
+      OTEL_NODE_ENABLED_INSTRUMENTATIONS: kafkajs
+    depends_on:
+      kafka: { condition: service_healthy }
+    networks: [default, helios]
+
+  fulfilment-node:
+    build: ./node
+    command: ["node", "--require", "@opentelemetry/auto-instrumentations-node/register", "consumer.js"]
+    # The topic exists once the producer has sent to it; until then the
+    # subscribe fails and the container starts again.
+    restart: on-failure
+    environment:
+      <<: *otelnode
+      OTEL_SERVICE_NAME: fulfilment-node
     depends_on:
       kafka: { condition: service_healthy }
     networks: [default, helios]
