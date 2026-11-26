@@ -74,9 +74,32 @@ const componentExpr = `if(span_kind IN ('client', 'producer') AND peer_service =
 // otherwise. A filled-in path would make every request its own endpoint.
 const endpointExpr = `if(http_route != '', http_route, span_name)`
 
+// exceptionEvent is the attributes of the span's first exception event.
+//
+// OpenTelemetry SDKs record a thrown exception as a span event
+// (span.recordException), not as span attributes: of 11,218 failed bugshop
+// spans, 10,383 carried the event and none the attribute. So every read below
+// takes the event first and the span attribute, which a hand-rolled span may
+// set, second. The index is clamped as in errorClassColumns: both branches of
+// an if() are evaluated, and event_attrs[0] raises.
+const exceptionEvent = `event_attrs[greatest(` + exceptionEventIndex + `, 1)]`
+
+// exceptionAttr is one exception.* attribute, from the event or the span.
+func exceptionAttr(key string) string {
+	return `if(` + exceptionEventIndex + ` > 0 AND ` + exceptionEvent + `['` + key + `'] != '', ` +
+		exceptionEvent + `['` + key + `'], span_attrs['` + key + `'])`
+}
+
+// codeAttr is a code.* attribute under its current semantic-convention name,
+// or under the deprecated one: agents in the field send either.
+func codeAttr(current, deprecated string) string {
+	return `if(span_attrs['` + current + `'] != '', span_attrs['` + current + `'], span_attrs['` + deprecated + `'])`
+}
+
 // messageExpr is the failure's own words: the exception message where the
 // instrumentation reported one, and the framework's status message otherwise.
-const messageExpr = `if(span_attrs['exception.message'] != '', span_attrs['exception.message'], status_message)`
+const messageExpr = `multiIf(` + exceptionEventIndex + ` > 0 AND ` + exceptionEvent + `['exception.message'] != '', ` +
+	exceptionEvent + `['exception.message'], span_attrs['exception.message'] != '', span_attrs['exception.message'], status_message)`
 
 // coarseMessageExpr collapses the variable parts of a message enough to keep
 // the GROUP BY cardinality bounded.
@@ -151,19 +174,23 @@ func buildIssuesQuery(db string, f model.IssueFilter) (string, []any) {
 
 	// The limit is a parametric argument rather than a bound one: it is an int
 	// this package computed, never caller text.
+	// The stack and the line are the most recent ones rather than any(): the
+	// line a fix opens should be the one the code throws from now, and a
+	// sample that changes between two reads of one window would move it.
 	sql := fmt.Sprintf(`SELECT
 	service_name,
 	deployment_env,
-	span_attrs['exception.type']                    AS exception,
+	%s                                              AS exception,
 	%s                                              AS dependency,
 	http_route,
 	intDiv(http_status_code, 100)                   AS status_class,
-	span_attrs['code.filepath']                     AS code_file,
-	span_attrs['code.function']                     AS code_function,
+	%s                                              AS code_file,
+	%s                                              AS code_function,
 	span_attrs['code.namespace']                    AS code_namespace,
 	%s                                              AS shape,
 	any(%s)                                         AS sample_message,
-	any(span_attrs['exception.stacktrace'])         AS sample_stack,
+	argMax(%s, timestamp)                           AS sample_stack,
+	argMax(%s, timestamp)                           AS code_line,
 	count()                                         AS occurrences,
 	min(timestamp)                                  AS first_seen,
 	max(timestamp)                                  AS last_seen,
@@ -176,8 +203,11 @@ GROUP BY service_name, deployment_env, exception, dependency, http_route,
          status_class, code_file, code_function, code_namespace, shape
 ORDER BY occurrences DESC
 LIMIT %d`,
-		dependencyExpr, coarseMessageExpr, messageExpr, endpointExpr,
-		issueTraceSamples, issueTraceSamples, endpointExpr,
+		exceptionAttr("exception.type"), dependencyExpr,
+		codeAttr("code.file.path", "code.filepath"), codeAttr("code.function.name", "code.function"),
+		coarseMessageExpr, messageExpr,
+		exceptionAttr("exception.stacktrace"), codeAttr("code.line.number", "code.lineno"),
+		endpointExpr, issueTraceSamples, issueTraceSamples, endpointExpr,
 		db, p.where(), boundedIssueLimit(f.Limit))
 
 	return sql, p.args
@@ -206,14 +236,14 @@ func (q *Queries) Issues(ctx context.Context, f model.IssueFilter) ([]model.Issu
 			service, environment, exception, dependency, route string
 			statusClass                                        uint16
 			codeFile, codeFunction, codeNamespace              string
-			shape, sampleMessage, sampleStack                  string
+			shape, sampleMessage, sampleStack, codeLine        string
 			occurrences, traceCount, endpointCount             uint64
 			firstSeen, lastSeen                                time.Time
 			sampleTraces, sampleEndpoints                      []string
 		)
 		if err := rows.Scan(&service, &environment, &exception, &dependency, &route,
 			&statusClass, &codeFile, &codeFunction, &codeNamespace,
-			&shape, &sampleMessage, &sampleStack,
+			&shape, &sampleMessage, &sampleStack, &codeLine,
 			&occurrences, &firstSeen, &lastSeen, &traceCount, &endpointCount,
 			&sampleTraces, &sampleEndpoints); err != nil {
 			return nil, fmt.Errorf("scan issue: %w", err)
@@ -229,10 +259,13 @@ func (q *Queries) Issues(ctx context.Context, f model.IssueFilter) ([]model.Issu
 			// the class again.
 			HTTPStatus: statusClass * 100,
 			Dependency: dependency,
-			Stack:      sampleStack,
-			File:       codeFile,
-			Function:   codeFunction,
-			Class:      codeNamespace,
+			// No Stack: the SQL groups by everything else here, and one stack
+			// is sampled per group. An identity that depended on which row
+			// was sampled would move between two reads of the same window.
+			// The stack still decides where the issue is (errorPlaceOf).
+			File:     codeFile,
+			Function: codeFunction,
+			Class:    codeNamespace,
 		}
 		fingerprint := causal.Fingerprint(input)
 		if fingerprint == "" {
@@ -247,13 +280,22 @@ func (q *Queries) Issues(ctx context.Context, f model.IssueFilter) ([]model.Issu
 
 		existing, seen := merged[fingerprint]
 		if !seen {
+			// The place is read the way the errors page reads it, so an issue
+			// and its error row name the same line: the application's own
+			// innermost frame, then the span's code.* attributes, then a
+			// library frame marked as one. Nothing at all leaves it empty: a
+			// route is where the request went, not where the code failed.
+			place := errorPlaceOf(sampleStack, codeFile, codeFunction, codeLine)
 			issue := &model.Issue{
 				Fingerprint: fingerprint,
 				Service:     service,
 				Environment: environment,
 				Exception:   exception,
 				Message:     causal.NormalizeMessage(sampleMessage),
-				Location:    input.Location(),
+				Location:    place.location,
+				File:        place.file,
+				Line:        place.line,
+				InLibrary:   place.library,
 				Endpoint:    route,
 				Dependency:  dependency,
 				HTTPStatus:  statusClass * 100,
@@ -341,7 +383,7 @@ func buildFailureEventsQuery(db string, f model.SignalFilter) (string, []any) {
 	toString(span_kind)        AS kind,
 	status_code = 'error'      AS is_error,
 	%s                         AS message,
-	span_attrs['exception.type'] AS exception,
+	%s                         AS exception,
 	http_status_code,
 	duration_ns,
 	db_system,
@@ -352,7 +394,7 @@ func buildFailureEventsQuery(db string, f model.SignalFilter) (string, []any) {
 	substringUTF8(trimBoth(%s), 1, %d) AS statement
 FROM %s.spans%s
 ORDER BY timestamp
-LIMIT %d`, messageExpr, dependencyExpr, componentExpr, shapeExpr("db_statement"), maxEventStatement, db, p.where(), boundedEventLimit(f.Limit))
+LIMIT %d`, messageExpr, exceptionAttr("exception.type"), dependencyExpr, componentExpr, shapeExpr("db_statement"), maxEventStatement, db, p.where(), boundedEventLimit(f.Limit))
 
 	return sql, p.args
 }

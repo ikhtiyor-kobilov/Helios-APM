@@ -67,7 +67,12 @@ export interface Issue {
   environment?: string
   exception?: string
   message?: string
+  /** Where the code threw: `app.py:48 · product`. Absent when no stack or code.* attribute said. */
   location?: string
+  file?: string
+  line?: number
+  /** The only frame known is a library's. */
+  in_library?: boolean
   endpoint?: string
   dependency?: string
   http_status?: number

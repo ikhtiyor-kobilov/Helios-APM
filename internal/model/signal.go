@@ -238,9 +238,16 @@ type Issue struct {
 	// message shape where it was not.
 	Exception string `json:"exception,omitempty"`
 	Message   string `json:"message,omitempty"`
-	// Location is the code position: `pkg/store.go:Query` where a stack was
-	// available, the endpoint otherwise.
-	Location   string `json:"location,omitempty"`
+	// Location is where in the code it was thrown, `app.py:48 · product`: the
+	// application's own innermost frame of the most recent stack, or the span's
+	// code.* attributes. Empty when the telemetry said neither; the endpoint is
+	// not a code position and is never put here.
+	Location string `json:"location,omitempty"`
+	// File and Line are Location's parts, so the console can open that line.
+	// InLibrary says the only frame known is a library's.
+	File       string `json:"file,omitempty"`
+	Line       int    `json:"line,omitempty"`
+	InLibrary  bool   `json:"in_library,omitempty"`
 	Endpoint   string `json:"endpoint,omitempty"`
 	Dependency string `json:"dependency,omitempty"`
 	HTTPStatus uint16 `json:"http_status,omitempty"`

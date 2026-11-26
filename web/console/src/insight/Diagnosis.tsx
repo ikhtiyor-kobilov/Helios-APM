@@ -64,7 +64,7 @@ export function Diagnosis({ service }: { service: string }) {
           {why.issue?.location && (
             <p className="diagnosis-cause">
               <span className="diagnosis-label">{t('answer.code')}</span>
-              <ErrorLocation failure={{ location: why.issue.location }} />
+              <ErrorLocation failure={{ location: why.issue.location, in_library: why.issue.in_library }} />
             </p>
           )}
           {(why.hotspots ?? []).slice(0, MAX_HOTSPOTS).map((hotspot) => (

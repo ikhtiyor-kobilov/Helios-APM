@@ -187,3 +187,152 @@ func TestQueries_StatementShiftsCompareTheWindowWithItsBaseline(t *testing.T) {
 		t.Error("no sample trace to open")
 	}
 }
+
+// sdkFailure is a failed server span the way an OpenTelemetry SDK writes one:
+// the exception as a span event (span.recordException), not as attributes.
+// The stack is a real Flask one from the bugshop, cut down.
+func sdkFailure(service string, ts time.Time, trace model.TraceID, span byte) model.Span {
+	s := serverSpanAt(service, ts, trace, span, 5_000_000, model.StatusError)
+	s.StatusMessage = "ResponseError: WRONGTYPE Operation against a key holding the wrong kind of value"
+	s.Events = []model.Event{{
+		Timestamp: ts,
+		Name:      "exception",
+		Attributes: map[string]string{
+			"exception.type":    "redis.exceptions.ResponseError",
+			"exception.message": "WRONGTYPE Operation against a key holding the wrong kind of value",
+			"exception.stacktrace": `Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/site-packages/flask/app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)
+  File "/app/app.py", line 48, in product
+    cached = cache.hgetall(f"product:{pid}")
+  File "/usr/local/lib/python3.12/site-packages/redis/commands/core.py", line 4978, in hgetall
+    return self.execute_command("HGETALL", name, keys=[name])
+  File "/usr/local/lib/python3.12/site-packages/redis/connection.py", line 616, in read_response
+    raise response
+redis.exceptions.ResponseError: WRONGTYPE Operation against a key holding the wrong kind of value
+`,
+		},
+	}}
+	return s
+}
+
+// The issue behind an RCA has to name the line the code failed on. SDKs put
+// the exception on an event, and reading only span attributes left every
+// bugshop issue with no exception type, no stack and the route as its
+// "location".
+func TestQueries_IssuesReadTheExceptionEvent(t *testing.T) {
+	client := connect(t)
+	service := uniqueService(t)
+	cleanup(t, client, service)
+
+	at := bucketStart()
+	writeSpans(t, client, []model.Span{sdkFailure(service, at, uniqueTraceID(t), 1)})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	issues, err := chstore.NewQueries(client).Issues(ctx, model.IssueFilter{Range: testRange(at), Service: service})
+	if err != nil {
+		t.Fatalf("Issues: %v", err)
+	}
+	if len(issues) != 1 {
+		t.Fatalf("issues = %d, want 1", len(issues))
+	}
+	got := issues[0]
+	if got.Exception != "redis.exceptions.ResponseError" {
+		t.Errorf("exception = %q, want the event's type", got.Exception)
+	}
+	if got.Location != "app.py:48 · product" || got.File != "/app/app.py" || got.Line != 48 || got.InLibrary {
+		t.Errorf("place = %q %q:%d library=%v, want app.py:48 · product, the application's own frame",
+			got.Location, got.File, got.Line, got.InLibrary)
+	}
+}
+
+// An issue with no stack and no code attributes has no code position. The
+// route is where the request went, and showing it as the place the code failed
+// sends somebody to the wrong file.
+func TestQueries_IssuesWithoutAStackHaveNoLocation(t *testing.T) {
+	client := connect(t)
+	service := uniqueService(t)
+	cleanup(t, client, service)
+
+	at := bucketStart()
+	s := serverSpanAt(service, at, uniqueTraceID(t), 1, 5_000_000, model.StatusError)
+	s.StatusMessage = "upstream returned 502"
+	writeSpans(t, client, []model.Span{s})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	issues, err := chstore.NewQueries(client).Issues(ctx, model.IssueFilter{Range: testRange(at), Service: service})
+	if err != nil {
+		t.Fatalf("Issues: %v", err)
+	}
+	if len(issues) != 1 {
+		t.Fatalf("issues = %d, want 1", len(issues))
+	}
+	if issues[0].Location != "" || issues[0].Endpoint != "/probe" {
+		t.Errorf("location = %q endpoint = %q, want no location and the route as the endpoint", issues[0].Location, issues[0].Endpoint)
+	}
+}
+
+// The trace waterfall, the replay and the log root cause read a span's
+// exception from its attributes, so the trace query folds the event in.
+func TestQueries_TraceSpansCarryTheExceptionEvent(t *testing.T) {
+	client := connect(t)
+	service := uniqueService(t)
+	cleanup(t, client, service)
+
+	at := bucketStart()
+	trace := uniqueTraceID(t)
+	failed := sdkFailure(service, at, trace, 1)
+	failed.Attributes = map[string]string{"exception.type": "set.by.hand"}
+	writeSpans(t, client, []model.Span{failed})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	got, err := chstore.NewQueries(client).Trace(ctx, trace)
+	if err != nil {
+		t.Fatalf("Trace: %v", err)
+	}
+	if len(got.Spans) != 1 {
+		t.Fatalf("spans = %d, want 1", len(got.Spans))
+	}
+	attrs := got.Spans[0].Attributes
+	if !strings.Contains(attrs["exception.stacktrace"], `File "/app/app.py", line 48, in product`) {
+		t.Errorf("stacktrace = %q, want the event's stack", attrs["exception.stacktrace"])
+	}
+	if attrs["exception.type"] != "set.by.hand" {
+		t.Errorf("exception.type = %q, want the span's own attribute to win", attrs["exception.type"])
+	}
+}
+
+// A WRONGTYPE leaves the write that caused it to be found: the cache writes
+// of the service, under the request that made each one, with the type each
+// command stores.
+func TestQueries_CacheWritersNameTheRequestAndTheType(t *testing.T) {
+	client := connect(t)
+	service := uniqueService(t)
+	cleanup(t, client, service)
+
+	at := bucketStart()
+	trace := uniqueTraceID(t)
+	checkout := serverSpanAt(service, at, trace, 1, 5_000_000, model.StatusOK)
+	checkout.Name, checkout.HTTPMethod, checkout.HTTPRoute = "POST /checkout", "POST", "/checkout"
+	set := serverSpanAt(service, at, trace, 2, 1_000_000, model.StatusOK)
+	set.Name, set.Kind, set.HTTPMethod, set.HTTPRoute = "SET", model.KindClient, "", ""
+	set.DBSystem = "redis"
+	set.ParentSpanID = checkout.SpanID
+	read := set
+	read.SpanID[0], read.Name = 3, "GET"
+	writeSpans(t, client, []model.Span{checkout, set, read})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	writers, err := chstore.NewQueries(client).CacheWriters(ctx, model.CacheWriterFilter{Range: testRange(at), Service: service})
+	if err != nil {
+		t.Fatalf("CacheWriters: %v", err)
+	}
+	if len(writers) != 1 || writers[0].Command != "SET" || writers[0].Operation != "POST /checkout" ||
+		writers[0].Type != "string" || writers[0].Calls != 1 {
+		t.Fatalf("writers = %+v, want one SET string write under POST /checkout and no read", writers)
+	}
+}

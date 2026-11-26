@@ -272,6 +272,7 @@ func (q *Queries) CacheWriters(ctx context.Context, f model.CacheWriterFilter) (
 			return nil, fmt.Errorf("scan cache writer: %w", err)
 		}
 		writer.LastSeen = last.UTC()
+		writer.Type = model.CacheWriteType(writer.Command)
 		out = append(out, writer)
 	}
 	return out, rows.Err()
@@ -288,7 +289,7 @@ func buildCacheWritersQuery(db string, f model.CacheWriterFilter) (string, []any
 	writes.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
 	writes.add("service_name = ?", f.Service)
 	writes.add("db_system IN ('redis', 'memcached', 'valkey')")
-	writes.add("span_name IN ('SET', 'SETEX', 'MSET', 'HSET', 'HMSET', 'LPUSH', 'RPUSH', 'SADD', 'ZADD', 'APPEND', 'GETSET')")
+	writes.addIn("span_name", model.CacheWriteCommands())
 
 	sql := fmt.Sprintf(`SELECT toString(c.span_name) AS command, p.name AS operation, count() AS calls, max(c.timestamp) AS last
 FROM (SELECT span_name, parent_span_id, timestamp FROM %s.spans%s) AS c

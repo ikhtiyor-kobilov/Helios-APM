@@ -916,6 +916,14 @@ WHERE t.trace_id = ?
 GROUP BY t.trace_id`, traceIndexColumns, db), nil
 }
 
+// traceSpanAttrs is a span's attributes with its first exception event's
+// exception.* attributes folded in. SDKs record a thrown exception as an
+// event, so without this the waterfall, the replay and the log root cause
+// would see a failed span with no exception type and no stack. The span's own
+// attribute of the same name wins: mapUpdate takes the second map's values.
+const traceSpanAttrs = `mapUpdate(if(` + exceptionEventIndex + ` > 0,
+		mapFilter((k, v) -> startsWith(k, 'exception.'), ` + exceptionEvent + `), map()), span_attrs)`
+
 func buildTraceSpansQuery(db string, id model.TraceID, window model.TimeRange) (string, []any) {
 	sql := fmt.Sprintf(`SELECT
 	span_id, parent_span_id,
@@ -924,7 +932,7 @@ func buildTraceSpansQuery(db string, id model.TraceID, window model.TimeRange) (
 	toString(status_code), status_message,
 	http_method, http_route, http_status_code,
 	db_system, db_operation, db_statement,
-	peer_service, span_attrs,
+	peer_service, %s,
 	arrayMap(x -> lower(hex(x)), link_trace_id),
 	arrayMap(x -> lower(hex(x)), link_span_id)
 FROM %s.spans
@@ -932,7 +940,7 @@ WHERE trace_id = ?
   AND timestamp >= fromUnixTimestamp64Nano(?)
   AND timestamp <= fromUnixTimestamp64Nano(?)
 ORDER BY timestamp
-LIMIT ?`, db)
+LIMIT ?`, traceSpanAttrs, db)
 
 	// The bounds go over the wire as nanoseconds rather than as time values.
 	// A time parameter binds as DateTime, and comparing that against the

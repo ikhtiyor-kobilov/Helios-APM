@@ -21,6 +21,7 @@ var now = time.Date(2026, 8, 30, 12, 0, 0, 0, time.UTC)
 // fakeStore records what the handlers asked for and returns what a test told
 // it to. Handlers are HTTP logic; they are tested without a database.
 type fakeStore struct {
+	cacheWriters   []model.CacheWriter
 	requestFilter  model.RequestFilter
 	requestSummary model.RequestSummary
 	requests       []model.RequestSample
@@ -194,6 +195,10 @@ func (f *fakeStore) Requests(_ context.Context, filter model.RequestFilter) ([]m
 func (f *fakeStore) Releases(_ context.Context, filter model.ReleaseFilter) ([]model.Release, error) {
 	f.releaseFilter = filter
 	return f.releases, f.err
+}
+
+func (f *fakeStore) CacheWriters(_ context.Context, _ model.CacheWriterFilter) ([]model.CacheWriter, error) {
+	return f.cacheWriters, f.err
 }
 
 func newServer(t *testing.T, store *fakeStore) http.Handler {
@@ -1053,6 +1058,33 @@ func TestErrors_GroupsFailuresAndPassesTheScope(t *testing.T) {
 	// The type and the message are the answer: an error rate is the question.
 	if body := rec.Body.String(); !strings.Contains(body, "TimeoutError") {
 		t.Errorf("body = %s", body)
+	}
+}
+
+// WRONGTYPE is a read of one type finding a key of another, so a write that
+// stores the type the failing read needs is not a candidate and is not listed.
+func TestCacheWriters_KeepOnlyWritesOfAnotherType(t *testing.T) {
+	store := &fakeStore{cacheWriters: []model.CacheWriter{
+		{Command: "SET", Operation: "POST /checkout", Type: "string", Calls: 3999},
+		{Command: "HSET", Operation: "GET /products/<int:pid>", Type: "hash", Calls: 12},
+	}}
+
+	rec := get(t, newServer(t, store), "/api/v1/errors/cache-writers?range=1h&service=orders&read=HGETALL")
+	assertStatus(t, rec, http.StatusOK)
+	got := decode[struct {
+		Writers  []model.CacheWriter `json:"writers"`
+		ReadType string              `json:"read_type"`
+	}](t, rec)
+	if got.ReadType != "hash" || len(got.Writers) != 1 || got.Writers[0].Command != "SET" {
+		t.Fatalf("got %+v, want only the string write against a hash read", got)
+	}
+
+	// An unknown read keeps every write: nothing is ruled out without a fact.
+	rec = get(t, newServer(t, store), "/api/v1/errors/cache-writers?range=1h&service=orders&read=EVAL")
+	if got := decode[struct {
+		Writers []model.CacheWriter `json:"writers"`
+	}](t, rec); len(got.Writers) != 2 {
+		t.Fatalf("writers = %+v, want both when the read's type is unknown", got.Writers)
 	}
 }
 

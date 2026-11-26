@@ -56,14 +56,19 @@ export function ProblemView() {
       .slice(0, 3)
   }, [all, row, service])
 
+  // The failing read is the client span's own command; a server row names it
+  // through the call it failed in. The API narrows the writes to those that
+  // store another type than that read needs.
+  const read = row?.kind === 'client' ? row.operation : (row?.caused_by?.operation ?? row?.operation)
   const writers = useResource(
     (signal) =>
       row?.advice === 'cache_wrong_type'
-        ? getCacheWriters({ ...resolveWindow(), service }, signal)
+        ? getCacheWriters({ ...resolveWindow(), service, read }, signal)
         : Promise.resolve({ writers: [] }),
-    [row?.advice, service, range.id, env],
+    [row?.advice, service, read, range.id, env],
     0,
   )
+  const readType = writers.data?.read_type
 
   // Whether a later build fixed it. A caller without changes:read gets a card
   // without that one sentence, not an error.
@@ -204,14 +209,19 @@ export function ProblemView() {
       <Panel title={t('problem.why')}>
         <p>{t(`advice.${advice}.why`)}</p>
 
+        {advice === 'cache_wrong_type' && readType && (writers.data?.writers?.length ?? 0) === 0 && !writers.loading && (
+          <p className="problem-note">{t('problem.writers.none', { read: read ?? '', type: readType })}</p>
+        )}
         {advice === 'cache_wrong_type' && (writers.data?.writers?.length ?? 0) > 0 && (
           <div className="problem-evidence">
-            <h4>{t('problem.writers')}</h4>
-            <p className="problem-note">{t('problem.writers.note')}</p>
+            <h4>{readType ? t('problem.writers.typed', { read: read ?? '' }) : t('problem.writers')}</h4>
+            <p className="problem-note">
+              {readType ? t('problem.writers.typedNote', { read: read ?? '', type: readType }) : t('problem.writers.note', { read: read ?? '' })}
+            </p>
             <ul>
               {writers.data?.writers.map((writer) => (
                 <li key={`${writer.command}|${writer.operation}`}>
-                  <code>{writer.command}</code> <span>{writer.operation}</span> <span className="num">{formatCount(writer.calls)}</span>
+                  <code>{writer.command}</code> <span className="answer-faint">{writer.type}</span> <span>{writer.operation}</span> <span className="num">{formatCount(writer.calls)}</span>
                 </li>
               ))}
             </ul>
