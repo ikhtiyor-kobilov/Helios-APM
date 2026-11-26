@@ -828,7 +828,7 @@ func buildTracesQuery(db string, f model.TraceFilter) (string, []any) {
 		spans := &predicates{}
 		spans.add("timestamp >= ? AND timestamp < ?", f.Range.From, f.Range.To)
 		for _, key := range sortedKeys(f.Attributes) {
-			spans.add("span_attrs[?] = ?", key, f.Attributes[key])
+			spans.addSpanAttribute("", key, f.Attributes[key])
 		}
 		where.add(fmt.Sprintf("t.trace_id IN (SELECT trace_id FROM %s.spans%s)", db, spans.where()), spans.args...)
 	}
