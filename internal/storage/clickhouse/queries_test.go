@@ -195,7 +195,7 @@ func TestParseLinks_DropsWhatCannotBeFollowed(t *testing.T) {
 
 func TestBuildLinkedFromQuery_LooksOnlyOutsideTheTraceAndInsideTheWindow(t *testing.T) {
 	sql, args := buildLinkedFromQuery("helios", model.TraceID{1}, window)
-	for _, want := range []string{"has(link_trace_id, ?)", "trace_id != ?", "timestamp >= fromUnixTimestamp64Nano(?)", "LIMIT ?"} {
+	for _, want := range []string{"has(link_trace_id, toFixedString(?, 16))", "indexOf(link_trace_id, toFixedString(?, 16))", "trace_id != ?", "timestamp >= fromUnixTimestamp64Nano(?)", "LIMIT ?"} {
 		if !strings.Contains(sql, want) {
 			t.Errorf("query is missing %q:\n%s", want, sql)
 		}
