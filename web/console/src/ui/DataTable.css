@@ -98,6 +98,19 @@
   white-space: nowrap;
 }
 
+/* A message whose point is often at its end (a log line ends in
+   "connect ECONNREFUSED 10.0.3.9:4000"): three lines, enough to reach it
+   in the narrowest grow column (275px, the symptoms table at 1536px).
+   Two classes, because the rule above weighs as its heaviest :is() argument
+   (.tx-row-text .cell-name) and one class would lose to it. */
+.data-table td.col-grow .cell-sub.cell-clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 /* While useFitColumns measures: every column at the width its content asks. */
 .data-table.measuring {
   width: max-content;

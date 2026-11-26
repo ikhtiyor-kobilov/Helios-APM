@@ -89,7 +89,7 @@ export function Errors() {
             {failureHeadline(t, row)}
           </Link>
           <code className="cell-sub">{row.type || row.operation}</code>
-          <FailureMessage failure={row} className="cell-sub" />
+          <FailureMessage failure={row} className="cell-sub cell-clamp" />
           {row.caused_by && (
             <span className="errors-symptom-cause">
               {t('errorsPage.causedBy', {
