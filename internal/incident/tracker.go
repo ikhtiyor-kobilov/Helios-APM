@@ -34,9 +34,13 @@ type Detection struct {
 	RuleID      int64
 	Title       string
 	Summary     string
-	Service     string
-	Environment string
-	Severity    Severity
+	// SummaryPhrase is Summary in catalogue form, nil where it has none. It is
+	// kept on the timeline row so the console can say it in the reader's
+	// language; Summary stays the English text the API and the logs show.
+	SummaryPhrase *model.Phrase
+	Service       string
+	Environment   string
+	Severity      Severity
 	// Snapshot is the RCA output frozen at this moment. It is stored on the
 	// incident, not only on the alert row, because the alert row is overwritten
 	// the next time the same series breaks.
@@ -84,7 +88,8 @@ func (t *Tracker) Detected(ctx context.Context, d Detection) (Incident, error) {
 		RCASnapshot: d.Snapshot,
 		StartedAt:   d.At.UTC(),
 	}
-	created, err := t.store.CreateIncident(ctx, one, DetectedEvent(one, d.Summary, d.At))
+	first := annotate(DetectedEvent(one, d.Summary, d.At), map[string]string{"phrase": phraseJSON(d.SummaryPhrase)})
+	created, err := t.store.CreateIncident(ctx, one, first)
 	if errors.Is(err, model.ErrConflict) {
 		// Another evaluator won the race the partial unique index arbitrates.
 		// Both ticks saw the same alert start, so joining the winner's incident
@@ -104,7 +109,10 @@ func (t *Tracker) rejoin(ctx context.Context, existing Incident, d Detection) (I
 	if summary == "" {
 		summary = d.title()
 	}
-	if _, err := t.store.AppendEvent(ctx, existing.ID, AlertEvent("the alert fired again: "+summary, d.At)); err != nil {
+	refired := annotate(AlertEvent("the alert fired again: "+summary, d.At), map[string]string{
+		"reason": "refired", "summary": summary, "phrase": phraseJSON(d.SummaryPhrase),
+	})
+	if _, err := t.store.AppendEvent(ctx, existing.ID, refired); err != nil {
 		return Incident{}, err
 	}
 	return existing, nil
@@ -137,10 +145,44 @@ func (t *Tracker) Recovered(ctx context.Context, fingerprint string, at time.Tim
 	}
 	event := StatusEvent(existing.Status, StatusResolved, ActorSystem, at)
 	event.Text = "the alert recovered, so the incident was resolved"
+	event = annotate(event, map[string]string{"reason": "alert_recovered"})
 	if _, err := t.store.AppendEvent(ctx, saved.ID, event); err != nil {
 		return Incident{}, err
 	}
 	return saved, nil
+}
+
+// annotate adds keys to a system row's metadata. Its text is English, for
+// the API and the logs; the keys are what lets the console say the row in the
+// reader's language. An empty value is left out.
+func annotate(event Event, pairs map[string]string) Event {
+	meta := map[string]string{}
+	if len(event.Metadata) > 0 {
+		if err := json.Unmarshal(event.Metadata, &meta); err != nil {
+			return event
+		}
+	}
+	for key, value := range pairs {
+		if value != "" {
+			meta[key] = value
+		}
+	}
+	if encoded, err := json.Marshal(meta); err == nil {
+		event.Metadata = encoded
+	}
+	return event
+}
+
+// phraseJSON is a phrase as one metadata value, or "" for none.
+func phraseJSON(phrase *model.Phrase) string {
+	if phrase == nil {
+		return ""
+	}
+	encoded, err := json.Marshal(phrase)
+	if err != nil {
+		return ""
+	}
+	return string(encoded)
 }
 
 func (d Detection) title() string {

@@ -396,13 +396,14 @@ func (r *Runner) track(ctx context.Context, rule Rule, alert Alert, notification
 			RuleID:      rule.ID,
 			// The rule's name is the title an operator recognises; the state's
 			// summary is the numbers, and it changes every evaluation.
-			Title:       rule.Name,
-			Summary:     state.Summary,
-			Service:     state.Service,
-			Environment: state.Environment,
-			Severity:    incident.Severity(rule.Severity),
-			Snapshot:    snapshot,
-			At:          now,
+			Title:         rule.Name,
+			Summary:       state.Summary,
+			SummaryPhrase: state.SummaryPhrase,
+			Service:       state.Service,
+			Environment:   state.Environment,
+			Severity:      incident.Severity(rule.Severity),
+			Snapshot:      snapshot,
+			At:            now,
 		})
 		if err != nil {
 			r.logger.Error("incident could not be opened", "rule", rule.Name, "error", err)

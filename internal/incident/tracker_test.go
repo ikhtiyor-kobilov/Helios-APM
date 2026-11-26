@@ -2,6 +2,7 @@ package incident_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -206,5 +207,48 @@ func TestRecoveredWithNothingOpenIsNotAnError(t *testing.T) {
 	}
 	if one.ID != 0 {
 		t.Fatalf("incident = %+v, want the zero value", one)
+	}
+}
+
+// The text of a system row is English, for the API and the logs. What the
+// console needs to say it in the reader's language goes in the metadata: the
+// alert's summary as a catalogue phrase, and why a row was written.
+func TestSystemRowsCarryWhatTheConsoleNeedsToSayThem(t *testing.T) {
+	store := newMemoryStore()
+	tracker := incident.NewTracker(store, nil)
+	ctx := context.Background()
+
+	d := detection()
+	d.SummaryPhrase = model.Say("alert.threshold", "metric", "latency_p99")
+	opened, err := tracker.Detected(ctx, d)
+	if err != nil {
+		t.Fatalf("Detected: %v", err)
+	}
+	if _, err := tracker.Detected(ctx, d); err != nil {
+		t.Fatalf("again: %v", err)
+	}
+	if _, err := tracker.Recovered(ctx, "abc123", start.Add(time.Hour)); err != nil {
+		t.Fatalf("Recovered: %v", err)
+	}
+
+	events := store.events[opened.ID]
+	if len(events) != 3 {
+		t.Fatalf("timeline = %+v, want detected, refired, recovered", events)
+	}
+	want := []map[string]string{
+		{"phrase": `{"key":"alert.threshold","args":{"metric":"latency_p99"}}`},
+		{"reason": "refired", "summary": "p99 is 1.4s", "phrase": `{"key":"alert.threshold","args":{"metric":"latency_p99"}}`},
+		{"reason": "alert_recovered", "from": "open", "to": "resolved"},
+	}
+	for i, pairs := range want {
+		var meta map[string]string
+		if err := json.Unmarshal(events[i].Metadata, &meta); err != nil {
+			t.Fatalf("event %d metadata %q: %v", i, events[i].Metadata, err)
+		}
+		for key, value := range pairs {
+			if meta[key] != value {
+				t.Errorf("event %d (%s) %s = %q, want %q", i, events[i].Kind, key, meta[key], value)
+			}
+		}
 	}
 }
