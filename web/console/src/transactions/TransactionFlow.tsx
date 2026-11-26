@@ -179,30 +179,33 @@ export function TransactionFlow({
       </div>
 
       {/* The same facts as a table, for a reader who cannot see the picture
-          and for one who wants to sort it. */}
-      <table className="sr-only">
-        <caption>{t('txs.flow.title')}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{t('txs.flow.from')}</th>
-            <th scope="col">{t('txs.flow.to')}</th>
-            <th scope="col">{t('txs.flow.perTx')}</th>
-            <th scope="col">{t('txs.flow.avg')}</th>
-            <th scope="col">{t('txs.flow.errors')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {edges.map((edge) => (
-            <tr key={`${edge.from}>${edge.to}>${edge.backend ? 'b' : 's'}`}>
-              <td>{edge.from}</td>
-              <td>{edge.to}</td>
-              <td>{formatDecimal(edge.per_transaction, 1)}</td>
-              <td>{formatDurationNs(edge.avg_ns)}</td>
-              <td>{formatCount(edge.errors)}</td>
+          and for one who wants to sort it. Hidden by a box around it, as the
+          chart's table is (TimeSeriesChart). */}
+      <div className="sr-only">
+        <table>
+          <caption>{t('txs.flow.title')}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{t('txs.flow.from')}</th>
+              <th scope="col">{t('txs.flow.to')}</th>
+              <th scope="col">{t('txs.flow.perTx')}</th>
+              <th scope="col">{t('txs.flow.avg')}</th>
+              <th scope="col">{t('txs.flow.errors')}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {edges.map((edge) => (
+              <tr key={`${edge.from}>${edge.to}>${edge.backend ? 'b' : 's'}`}>
+                <td>{edge.from}</td>
+                <td>{edge.to}</td>
+                <td>{formatDecimal(edge.per_transaction, 1)}</td>
+                <td>{formatDurationNs(edge.avg_ns)}</td>
+                <td>{formatCount(edge.errors)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }
