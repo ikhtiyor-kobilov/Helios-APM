@@ -99,6 +99,7 @@ export function RequestCharts({
           timestamps={view.timestamps}
           markers={markers}
           format={formatCount}
+          legend="total"
           onPick={pickWith(worstCategory)}
           series={(['normal', 'slow', 'very_slow', 'stalled', 'error'] as const).map((grade) => ({
             id: grade,

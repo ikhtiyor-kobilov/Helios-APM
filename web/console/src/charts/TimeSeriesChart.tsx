@@ -99,6 +99,10 @@ export interface TimeSeriesChartProps {
   onPick?: (pick: ChartPick) => void
   /** The bucket the page has picked, highlighted until it is cleared. */
   picked?: number | null
+  /** The reading beside each legend name when nothing is hovered: the newest
+   *  bucket's (a rate, a latency: "what is it now"), or the window's total (a
+   *  count of lines or requests, whose newest bucket is usually empty). */
+  legend?: 'latest' | 'total'
   /** A drag across the plot. Defaults to the console's window; `false` turns
    *  zooming off (a chart of something other than the window). */
   onRange?: ((from: string, to: string) => void) | false
@@ -123,6 +127,7 @@ export function TimeSeriesChart({
   onPick,
   picked,
   onRange,
+  legend = 'latest',
 }: TimeSeriesChartProps) {
   const t = useT()
   const query = useOptionalQueryState()
@@ -495,12 +500,17 @@ export function TimeSeriesChart({
       {legendItems.length > 1 && (
         <ul className="chart-legend">
           {legendItems.map((item) => {
-            // The reading beside each name: the hovered bucket's, or the
-            // newest one. A legend that only names colours sends the eye back
-            // and forth between it and the plot to learn anything.
+            // The reading beside each name: the hovered bucket's, else the
+            // newest one or the window's total. A legend that only names
+            // colours sends the eye back and forth between it and the plot.
             const values = 'values' in item ? item.values : null
-            const at = values ? (hover ?? lastIndex(values)) : -1
-            const value = values && at >= 0 ? values[at] : null
+            let value: number | null | undefined = null
+            if (values && hover !== null) value = values[hover]
+            else if (values && legend === 'total') value = sumOf(values)
+            else if (values) {
+              const at = lastIndex(values)
+              value = at >= 0 ? values[at] : null
+            }
             return (
               <li key={item.id} className={'dashed' in item && item.dashed ? 'is-dashed' : undefined}>
                 <i className="chart-swatch" style={{ background: item.color }} />
@@ -552,6 +562,16 @@ function lastIndex(values: Series): number {
     if (value !== null && value !== undefined && Number.isFinite(value)) return i
   }
   return -1
+}
+
+/** The sum of a series' readings, or null when it has none: a total of nothing
+ *  measured is not zero. */
+function sumOf(values: Series): number | null {
+  let sum: number | null = null
+  for (const value of values) {
+    if (value !== null && value !== undefined && Number.isFinite(value)) sum = (sum ?? 0) + value
+  }
+  return sum
 }
 
 /** Up to five evenly spaced times under the plot. The two ends alone left a
