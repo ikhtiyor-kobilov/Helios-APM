@@ -79,6 +79,14 @@ type TransactionRules interface {
 	TransactionThresholds(ctx context.Context) ([]model.TransactionThresholds, error)
 }
 
+// UserStore counts the people behind requests, from the attributes the
+// application puts on its spans (enduser.id and the like). Optional: without
+// it, or with no such attribute, the severity says no user count was
+// available rather than estimating one.
+type UserStore interface {
+	Business(ctx context.Context, f model.BusinessFilter) (model.BusinessReport, error)
+}
+
 // Registry supplies service criticality. Optional.
 type Registry interface {
 	Registry(ctx context.Context, environment string) ([]model.ServiceRegistryEntry, error)
@@ -100,7 +108,11 @@ type Options struct {
 	Hotspots HotspotStore
 	// TransactionRules is optional; see TransactionRules.
 	TransactionRules TransactionRules
-	Logger           *slog.Logger
+	// Users is optional; see UserStore. UserAttributes names the attributes
+	// that identify a person, in order of preference; empty is the defaults.
+	Users          UserStore
+	UserAttributes []string
+	Logger         *slog.Logger
 	// Weights overrides the scoring weights. The zero value uses the design's,
 	// and whichever is in force is served with every result.
 	Weights causal.Weights
@@ -118,6 +130,8 @@ type Engine struct {
 	logs       LogPatternStore
 	hotspots   HotspotStore
 	rules      TransactionRules
+	users      UserStore
+	userAttrs  []string
 	logger     *slog.Logger
 	weights    causal.Weights
 	now        func() time.Time
@@ -183,6 +197,10 @@ func New(opts Options) (*Engine, error) {
 	if opts.Now == nil {
 		opts.Now = time.Now
 	}
+	userAttrs := opts.UserAttributes
+	if len(userAttrs) == 0 {
+		userAttrs = model.DefaultUserAttributes
+	}
 	weights := opts.Weights
 	if weights == (causal.Weights{}) {
 		weights = causal.DefaultWeights()
@@ -197,6 +215,8 @@ func New(opts Options) (*Engine, error) {
 		logs:       opts.Logs,
 		hotspots:   opts.Hotspots,
 		rules:      opts.TransactionRules,
+		users:      opts.Users,
+		userAttrs:  userAttrs,
 		logger:     opts.Logger,
 		weights:    weights,
 		now:        func() time.Time { return opts.Now().UTC() },
@@ -357,6 +377,7 @@ func (e *Engine) Investigate(ctx context.Context, req Request) (Investigation, e
 		Errors:   counts.Errors,
 		Timeouts: counts.Timeouts,
 	})
+	result.Blast.AffectedUsers = e.affectedUsers(ctx, req, result.Blast.Services)
 
 	// 9. Which component, and why.
 	firstBadID := ""
@@ -1174,6 +1195,24 @@ func absDuration(d time.Duration) time.Duration {
 // It is a read rather than a field on the investigation because no other step
 // needs it, and an unavailable one costs a rule a condition rather than
 // failing the investigation.
+// affectedUsers counts the distinct people whose request failed in the
+// incident's services, read from the attributes the application puts on its
+// spans. Zero when no store answers or no span carried one: the severity then
+// says no user count was available rather than estimating one.
+func (e *Engine) affectedUsers(ctx context.Context, req Request, services []string) uint64 {
+	if e.users == nil || len(services) == 0 {
+		return 0
+	}
+	report, err := e.users.Business(ctx, model.BusinessFilter{
+		Range: req.Range, Environment: req.Environment, Services: services, UserAttributes: e.userAttrs,
+	})
+	if err != nil {
+		e.logger.Warn("investigate: affected users", "error", err)
+		return 0
+	}
+	return report.Total.UsersFailed
+}
+
 func (e *Engine) baselineErrorRate(ctx context.Context, req Request, result Investigation) float64 {
 	service := result.RootComponent()
 	if result.RootCause != nil && result.RootCause.Service != "" {

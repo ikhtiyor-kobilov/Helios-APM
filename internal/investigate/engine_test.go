@@ -342,3 +342,43 @@ func measureNames(profile model.ServiceDNA) []string {
 	}
 	return out
 }
+
+type fakeUsers struct {
+	asked  model.BusinessFilter
+	failed uint64
+	err    error
+}
+
+func (f *fakeUsers) Business(_ context.Context, filter model.BusinessFilter) (model.BusinessReport, error) {
+	f.asked = filter
+	return model.BusinessReport{Total: model.BusinessImpact{UsersFailed: f.failed}}, f.err
+}
+
+// The people whose requests failed are counted once across the incident's
+// services, from the spans' own user attributes, and that count is what the
+// severity's user factor reads.
+func TestInvestigateCountsTheUsersWhoseRequestsFailed(t *testing.T) {
+	users := &fakeUsers{failed: 37}
+	engine := newEngine(t, cascadeStore(), func(o *Options) { o.Users = users })
+	result, err := engine.Investigate(context.Background(), Request{})
+	if err != nil {
+		t.Fatalf("Investigate: %v", err)
+	}
+	if result.Blast.AffectedUsers != 37 {
+		t.Fatalf("affected users = %d, want the store's 37", result.Blast.AffectedUsers)
+	}
+	if fmt.Sprint(users.asked.Services) != "[gateway payment]" || fmt.Sprint(users.asked.UserAttributes) != fmt.Sprint(model.DefaultUserAttributes) {
+		t.Errorf("asked %+v, want both affected services with the default attributes", users.asked)
+	}
+	for _, f := range result.Severity.Factors {
+		if f.Factor == "user_impact" && (f.Earned == 0 || f.WhyPhrase.Key != "say.severityWhy.users") {
+			t.Errorf("user factor %+v, want it earned from 37 users", f)
+		}
+	}
+
+	// A store that fails costs the count, not the investigation.
+	users.err = fmt.Errorf("clickhouse down")
+	if result, err := engine.Investigate(context.Background(), Request{}); err != nil || result.Blast.AffectedUsers != 0 {
+		t.Fatalf("with a failing store: users %d, err %v", result.Blast.AffectedUsers, err)
+	}
+}

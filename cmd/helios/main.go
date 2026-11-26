@@ -287,6 +287,8 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		TransactionRules: investigateTransactionRules(transactionRules),
 		Changes:          investigateChanges(rcaChanges),
 		Registry:         investigateRegistry(registry),
+		Users:            queries,
+		UserAttributes:   cfg.Business.UserAttributes,
 		Logger:           logger,
 	})
 	if err != nil {
