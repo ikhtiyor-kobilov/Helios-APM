@@ -1829,7 +1829,7 @@ export const uz: Catalog = {
   'inv.statements.verdict.new': 'yangi',
   'inv.chain.subtitle':
     'Muammo qanday tarqalgani. Sababiyatni faqat “sabab boʻldi” yoki “tarqaldi” bogʻlanishi tasdiqlaydi, qolganlari kontekst uchun.',
-  'inv.chain.after': '{seconds} soniyadan keyin',
+  'inv.chain.after': '{gap}dan keyin',
   'inv.chain.noPath':
     'Grafda bogʻlanishlar bor, lekin ular bitta yoʻlga birlashmaydi. Demak, alomatning bir nechta sababi bor. Ular bitta zanjirga ulanmay, nomzod sifatida sanab oʻtilgan.',
   'inv.chain.everyEdge': 'Har bir bogʻlanish ({count})',
@@ -2156,7 +2156,7 @@ export const uz: Catalog = {
   'rules.preview': 'Oldindan koʻrish',
   'rules.edit': 'Tahrirlash',
   'rules.condition.threshold': '{metric} {comparator} {threshold}',
-  'rules.condition.baseline': '{metric} {sigma}σ dan tashqarida',
+  'rules.condition.baseline': '{metric} {sigma}σ chegarasidan tashqarida',
   'rules.kind.log_match': 'Log mosligi',
   'rules.kind.log_match.hint': 'mos keluvchi log qatorlari juda koʻp (yoki juda kam)',
   'rules.log.search': 'Log matni',
@@ -2166,7 +2166,7 @@ export const uz: Catalog = {
   'rules.log.count': 'Qatorlar soni',
   'rules.log.noPreview': 'har tekshiruvda loglardan sanaladi',
   'rules.condition.log': '{query}: 5 daqiqada qatorlar {comparator} {threshold}',
-  'rules.condition.heartbeat': '{seconds}s davomida maʼlumot yoʻq',
+  'rules.condition.heartbeat': '{span} davomida maʼlumot yoʻq',
   'channels.note':
     'Telegram long polling ishlatadi, shuning uchun unga kiruvchi port ham, ommaviy DNS nom ham kerak emas: bot tokeni va chat ID yetarli. Maxfiy qiymatlar hech qachon qaytarib koʻrsatilmaydi. {marker} turgan maydon saqlangan qiymatni oʻzgartirmaydi.',
   'channels.saved': '{channel} saqlandi.',

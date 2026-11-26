@@ -34,6 +34,7 @@ import { useT } from '../../i18n/I18nProvider'
 import { Select } from '../../ui/Select'
 import { severityLabel } from '../../lib/severity'
 import { ruleTitle } from '../../lib/ruleTitle'
+import { formatSpan } from '../../lib/format'
 
 /*
  * Alert rules.
@@ -638,7 +639,7 @@ export function AlertRules() {
                         }`}
                   </td>
                   <td className="num">{describeCondition(t, rule)}</td>
-                  <td className="num">{`${rule.for_seconds}s`}</td>
+                  <td className="num">{formatSpan(rule.for_seconds)}</td>
                   <td>{channelNames(rule.channel_ids, channels)}</td>
                   <td className="admin-faint">
                     {rule.kind === 'health' ? (
@@ -702,7 +703,7 @@ function describeCondition(
     case 'baseline_deviation':
       return t('rules.condition.baseline', { metric: metricWords(t, metric), sigma: sigma ?? 3 })
     case 'heartbeat':
-      return t('rules.condition.heartbeat', { seconds: stale_after_seconds ?? 300 })
+      return t('rules.condition.heartbeat', { span: formatSpan(stale_after_seconds ?? 300) })
     case 'synthetic':
       return t('rules.condition.synthetic', { threshold: Math.round((threshold || 1) * 10000) / 100 })
     case 'log_match':

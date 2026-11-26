@@ -22,7 +22,7 @@ import { Pager } from '../ui/Pager'
 import { useSay } from '../i18n/phrase'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { Select } from '../ui/Select'
-import { formatClock, formatDuration, formatRelative, formatDecimal } from '../lib/format'
+import { formatClock, formatDuration, formatRelative, formatDecimal, formatSpan } from '../lib/format'
 // The silence list is the same shape as every administration table, so it
 // borrows those rules rather than growing a second table style.
 import './admin/admin.css'
@@ -420,7 +420,7 @@ function SilenceForm({
         onChange={(value) => setMinutes(Number(value))}
         options={QUICK_MINUTES.map((value) => ({
           value: String(value),
-          label: value >= 1440 ? `${value / 1440}d` : `${value / 60}h`,
+          label: formatSpan(value * 60),
         }))}
       />
       <button className="button button-primary" type="submit" disabled={busy}>

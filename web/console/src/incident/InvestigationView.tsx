@@ -25,7 +25,7 @@ import { severityLabel } from '../lib/severity'
 import { usePlaybookText, useSay, useTerm, type Phrase } from '../i18n/phrase'
 import { EmptyState, ErrorState, Panel, Pill, Spinner } from '../ui/primitives'
 import { Explain } from '../ui/Explain'
-import { formatClock, formatCount, formatDurationNs, formatRelative, isSetTime, shortId, formatDecimal } from '../lib/format'
+import { formatClock, formatCount, formatDurationNs, formatRelative, isSetTime, shortId, formatDecimal, formatSpan } from '../lib/format'
 import { chainSteps, cursorAt, focusServices, sectionsFor, splitAtCursor } from './investigation'
 import { FocusMap } from './FocusMap'
 import { AnswerCard } from './AnswerCard'
@@ -520,7 +520,7 @@ function ChainSection({ investigation }: { investigation: Investigation }) {
                   {term('inv.rel', step.edge.relationship_type)}
                   <span className="chain-delta num">
                     {' '}
-                    {t('inv.chain.after', { seconds: step.edge.time_delta_seconds.toFixed(0) })}
+                    {t('inv.chain.after', { gap: formatSpan(step.edge.time_delta_seconds) })}
                   </span>
                 </span>
               )}

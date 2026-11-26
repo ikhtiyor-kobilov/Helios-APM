@@ -229,7 +229,7 @@ describe('InvestigationView', () => {
       expect(types).toContain('pool exhausted')
       expect(types).not.toContain('connection pool exhaustion')
       const edge = container.querySelector('.chain-edge')
-      expect(edge?.textContent).toMatch(/^caused after 120s/)
+      expect(edge?.textContent).toMatch(/^caused after 2m/)
     })
 
     it('says when the ranking is not a clear answer, before the candidate', async () => {

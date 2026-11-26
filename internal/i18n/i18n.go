@@ -172,7 +172,9 @@ func formatArg(l Locale, name string, value any) string {
 	case float64:
 		switch {
 		case strings.HasSuffix(name, "_ns"):
-			if strings.HasPrefix(name, "gap") || strings.HasPrefix(name, "lookback") {
+			// A minute or more is said in words (Span), not "3m": Uzbek
+			// read that as metres.
+			if v >= nsPerMin || strings.HasPrefix(name, "gap") || strings.HasPrefix(name, "lookback") {
 				return Span(l, time.Duration(v))
 			}
 			return decimal(l, formatDurationNs(v))
@@ -181,7 +183,7 @@ func formatArg(l Locale, name string, value any) string {
 		case strings.HasSuffix(name, "_x"):
 			return formatNumber(l, v) + "×"
 		case strings.HasSuffix(name, "_rate"):
-			return decimal(l, formatRate(v))
+			return decimal(l, formatRate(l, v))
 		}
 		return formatNumber(l, v)
 	case string:
@@ -269,10 +271,10 @@ func choosePlurals(l Locale, tmpl string, args map[string]any) string {
 // here, so it is UTC and says so.
 func Clock(t time.Time) string { return t.UTC().Format("15:04") + " UTC" }
 
-var spanUnits = map[Locale][3]string{
-	EN: {"h", "m", "s"},
-	UZ: {" soat", " daqiqa", " soniya"},
-	RU: {" ч", " мин", " с"},
+var spanUnits = map[Locale][4]string{
+	EN: {"d", "h", "m", "s"},
+	UZ: {" kun", " soat", " daqiqa", " soniya"},
+	RU: {" д", " ч", " мин", " с"},
 }
 
 // Span is a length of time in the reader's words: "3 daqiqa 20 soniya", not
@@ -286,20 +288,26 @@ func Span(l Locale, d time.Duration) string {
 	if !ok {
 		units = spanUnits[EN]
 	}
+	// Two units at most, the console's formatSpan: past an hour seconds no
+	// longer matter, past a day minutes do not.
+	two := func(a int64, ua string, b int64, ub string) string {
+		if b == 0 {
+			return strconv.FormatInt(a, 10) + ua
+		}
+		return strconv.FormatInt(a, 10) + ua + " " + strconv.FormatInt(b, 10) + ub
+	}
 	total := int64(math.Round(d.Seconds()))
-	hours, minutes, seconds := total/3600, (total%3600)/60, total%60
-	parts := make([]string, 0, 3)
-	if hours > 0 {
-		parts = append(parts, strconv.FormatInt(hours, 10)+units[0])
+	if total < 3600 {
+		if total < 60 {
+			return strconv.FormatInt(total, 10) + units[3]
+		}
+		return two(total/60, units[2], total%60, units[3])
 	}
-	if minutes > 0 {
-		parts = append(parts, strconv.FormatInt(minutes, 10)+units[1])
+	if minutes := int64(math.Round(float64(total) / 60)); minutes < 1440 {
+		return two(minutes/60, units[1], minutes%60, units[2])
 	}
-	// Seconds only matter while the span is short.
-	if seconds > 0 && hours == 0 {
-		parts = append(parts, strconv.FormatInt(seconds, 10)+units[2])
-	}
-	return strings.Join(parts, " ")
+	hours := int64(math.Round(float64(total) / 3600))
+	return two(hours/24, units[0], hours%24, units[1])
 }
 
 var (

@@ -1,5 +1,5 @@
 import { TIME_OFFSETS, cursorAt } from './investigation'
-import { formatClock } from '../lib/format'
+import { formatClock, formatSpan } from '../lib/format'
 import { useT } from '../i18n/I18nProvider'
 
 /*
@@ -48,5 +48,5 @@ export function TimeMachine({ start, offset, onOffset }: TimeMachineProps) {
  *  everything is measured against deserves a word. */
 function labelFor(t: (key: string) => string, minutes: number): string {
   if (minutes === 0) return t('timeMachine.incident')
-  return minutes < 0 ? `${minutes}m` : `+${minutes}m`
+  return minutes < 0 ? `-${formatSpan(-minutes * 60)}` : `+${formatSpan(minutes * 60)}`
 }

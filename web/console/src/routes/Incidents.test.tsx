@@ -287,7 +287,7 @@ describe('formatDuration', () => {
   it('is readable at every scale an outage reaches', () => {
     expect(formatDuration(42)).toBe('42s')
     expect(formatDuration(600)).toBe('10m')
-    expect(formatDuration(3 * 3600 + 900)).toBe('3h15m')
-    expect(formatDuration(2 * 86_400)).toBe('2d0h')
+    expect(formatDuration(3 * 3600 + 900)).toBe('3h 15m')
+    expect(formatDuration(2 * 86_400)).toBe('2d')
   })
 })

@@ -1,5 +1,5 @@
 import type { MetricKind, RCACause, RCAWeights } from '../lib/api'
-import { formatDecimal, formatDurationNs, formatPercent, formatRate } from '../lib/format'
+import { formatDecimal, formatDurationNs, formatPercent, formatRate, formatSpan } from '../lib/format'
 
 /*
  * The arithmetic behind a rank, kept out of the component.
@@ -173,14 +173,7 @@ export function formatLead(t: Translate, seconds: number): string {
 
 /** Renders a number of seconds the way it is said out loud. */
 export function formatGap(seconds: number): string {
-  const total = Math.round(Math.abs(seconds))
-  if (total < 60) return `${total}s`
-  const minutes = Math.floor(total / 60)
-  const rest = total % 60
-  if (minutes < 60) return rest === 0 ? `${minutes}m` : `${minutes}m ${rest}s`
-  const hours = Math.floor(minutes / 60)
-  const restMinutes = minutes % 60
-  return restMinutes === 0 ? `${hours}h` : `${hours}h ${restMinutes}m`
+  return formatSpan(Math.abs(seconds))
 }
 
 function clamp01(value: number): number {
