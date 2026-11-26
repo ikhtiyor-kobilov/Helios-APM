@@ -245,7 +245,10 @@ func TestBuildTracesQuery_AttributesSelectTracesWithAMatchingSpan(t *testing.T) 
 	if strings.Index(sql, "span_attrs[?] = ?") < 0 || strings.Count(sql, "span_attrs[?] = ?") != 2 {
 		t.Errorf("want one span_attrs predicate per attribute\n%s", sql)
 	}
-	if fmt.Sprint(args[4:8]) != "[tenant acme user.id 42]" {
+	if strings.Count(sql, "resource_attrs[?] = ?") != 2 {
+		t.Errorf("want each attribute read from the resource too\n%s", sql)
+	}
+	if fmt.Sprint(args[4:12]) != "[tenant acme tenant acme user.id 42 user.id 42]" {
 		t.Errorf("args = %v, want the attributes sorted by key after both windows", args)
 	}
 }
