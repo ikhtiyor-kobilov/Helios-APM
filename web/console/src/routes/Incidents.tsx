@@ -79,16 +79,20 @@ export function Incidents() {
         title={t('incidents.title')}
         meta={
           <div className="incidents-meta">
-            <Pill title={t('incidents.open.hint')}>
-              {t('incidents.open', {
-                count: rows.filter((one) => one.status !== 'resolved').length,
-              })}
-            </Pill>
-            {/* An incident nobody owns is the state that most needs to be
-                visible: it is how an outage sits for an hour. */}
-            <Pill title={t('incidents.unowned.hint')}>
-              {t('incidents.unowned', { count: unowned })}
-            </Pill>
+            {incidents.data && (
+              <>
+                <Pill title={t('incidents.open.hint')}>
+                  {t('incidents.open', {
+                    count: rows.filter((one) => one.status !== 'resolved').length,
+                  })}
+                </Pill>
+                {/* An incident nobody owns is the state that most needs to be
+                    visible: it is how an outage sits for an hour. */}
+                <Pill title={t('incidents.unowned.hint')}>
+                  {t('incidents.unowned', { count: unowned })}
+                </Pill>
+              </>
+            )}
             {incidents.updatedAt && (
               <span className="incidents-updated">
                 {t('incidents.asOf', { time: formatClock(incidents.updatedAt) })}

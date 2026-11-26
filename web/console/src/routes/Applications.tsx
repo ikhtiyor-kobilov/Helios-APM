@@ -146,7 +146,7 @@ export function Applications() {
         meta={
           <>
             <span>{range.label.toLowerCase()}</span>
-            <span>{tn('apps.count', allApps.length)}</span>
+            {loaded.data && <span>{tn('apps.count', allApps.length)}</span>}
           </>
         }
         actions={

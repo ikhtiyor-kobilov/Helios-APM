@@ -131,6 +131,20 @@ describe('the applications page', () => {
     expect(screen.getByRole('button', { name: 'Table' })).toHaveAttribute('aria-pressed', 'true')
   })
 
+  // prod, uz: "0 ta ilova" stood in the header while the list was still on
+  // its way. A count is drawn once there is something counted.
+  it('gives no count before the list has arrived', async () => {
+    stub([{ match: '/applications', body: { applications: [shop], unassigned: [] } }])
+    const answered = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation((input, init) =>
+      String(input).includes('/applications') ? new Promise(() => {}) : answered(input, init),
+    )
+    render_('/applications')
+
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Applications' })).toBeInTheDocument())
+    expect(screen.queryByText(/0 applications/)).not.toBeInTheDocument()
+  })
+
   it('says how to make one when there are none', async () => {
     stub([{ match: '/applications', body: { applications: [], unassigned: [] } }])
     render_('/applications')

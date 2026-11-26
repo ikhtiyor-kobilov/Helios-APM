@@ -171,7 +171,7 @@ export function Traces() {
           <>
             <span>{range.label.toLowerCase()}</span>
             {env && <Pill>{env}</Pill>}
-            <span>{t('common.shown', { count: rows.length })}</span>
+            {traces.data && <span>{t('common.shown', { count: rows.length })}</span>}
           </>
         }
       />

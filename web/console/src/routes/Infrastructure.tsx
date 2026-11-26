@@ -94,8 +94,8 @@ export function Infrastructure() {
         meta={
           <>
             <span>{range.label.toLowerCase()}</span>
-            <span>{tn('infra.hostCount', hosts.length)}</span>
-            <span>{tn('infra.containerCount', containers.length)}</span>
+            {loaded.data && <span>{tn('infra.hostCount', hosts.length)}</span>}
+            {loaded.data && <span>{tn('infra.containerCount', containers.length)}</span>}
           </>
         }
         actions={hosts.length + containers.length > 0 ? <NameSearch /> : undefined}
