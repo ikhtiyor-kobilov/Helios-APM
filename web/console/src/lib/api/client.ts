@@ -38,7 +38,8 @@ export class ApiError extends Error {
   }
 }
 
-export type QueryValue = string | number | undefined | null
+/** An array is the parameter repeated: `service=a&service=b`. */
+export type QueryValue = string | number | undefined | null | readonly string[]
 
 /** Builds a query string, dropping anything unset. An empty parameter is not
  *  the same as an absent one to the API: `status=` would be a filter. */
@@ -46,6 +47,10 @@ export function buildQuery(params: Record<string, QueryValue>): string {
   const search = new URLSearchParams()
   for (const [key, value] of Object.entries(params)) {
     if (value === undefined || value === null || value === '') continue
+    if (typeof value === 'object') {
+      for (const each of value) if (each !== '') search.append(key, each)
+      continue
+    }
     search.set(key, String(value))
   }
   const query = search.toString()

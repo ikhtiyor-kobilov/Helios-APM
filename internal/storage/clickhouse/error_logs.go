@@ -233,6 +233,13 @@ func errorLogText(body string) string {
 	return string(runes[:maxErrorLogRunes]) + "…"
 }
 
+// LogCoverage says, per service, whether it sent logs in the window and
+// whether any of them carried a trace id: why a request has no log line,
+// in the one of three ways that each has its own fix.
+func (q *Queries) LogCoverage(ctx context.Context, services []string, window model.TimeRange) (map[string]model.FailureLogs, error) {
+	return q.logCoverage(ctx, services, window)
+}
+
 // logCoverage says, per service, whether it sent logs in the window and
 // whether any of them carried a trace id.
 func (q *Queries) logCoverage(ctx context.Context, services []string, window model.TimeRange) (map[string]model.FailureLogs, error) {

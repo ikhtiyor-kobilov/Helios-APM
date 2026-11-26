@@ -347,6 +347,7 @@ export function TraceDetail() {
         spanId={selectedId}
         {...(summary?.start ? { start: summary.start } : {})}
         {...(summary?.end ? { end: summary.end } : {})}
+        services={waterfall.services}
       />
     </>
   )

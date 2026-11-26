@@ -1185,8 +1185,10 @@ export const en: Catalog = {
   'traceLogs.title': 'Logs',
   'traceLogs.subtitle': 'Lines emitted inside this trace',
   'traceLogs.empty.title': 'No logs for this trace',
-  'traceLogs.empty.hint':
-    'Either the service does not export logs, or its logger is not attaching the trace context.',
+  'traceLogs.empty.hint': 'No log line in this window carries the trace id.',
+  'traceLogs.why.none': '{service} sent no logs in this window.',
+  'traceLogs.why.untraced': '{service} sent logs, and none carried a trace id.',
+  'traceLogs.why.no_error': '{service} logs carry trace ids, and it wrote none during this request.',
   'focusMap.loading': 'Reading the graph',
   'focusMap.empty.title': 'Nothing to focus on',
   'focusMap.empty.hint': 'The incident’s services were not seen calling anything in this window.',

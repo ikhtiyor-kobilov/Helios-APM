@@ -79,6 +79,18 @@ export interface LogQuery extends WindowParams {
   limit?: number
 }
 
+/** Why a request has no log line, per service: it sent none in the window,
+ *  sent them without trace ids, or sent them with trace ids and wrote none in
+ *  this request. */
+export type LogCoverage = 'none' | 'untraced' | 'no_error'
+
+export function getLogCoverage(
+  params: { from: string; to: string; service: readonly string[] },
+  signal?: AbortSignal,
+): Promise<{ coverage: Record<string, LogCoverage> }> {
+  return apiGet<{ coverage: Record<string, LogCoverage> }>('/logs/coverage', { params, ...(signal ? { signal } : {}) })
+}
+
 export function getLogs(query: LogQuery, signal?: AbortSignal): Promise<LogsResponse> {
   return apiGet<LogsResponse>('/logs', { params: { ...query }, ...(signal ? { signal } : {}) })
 }

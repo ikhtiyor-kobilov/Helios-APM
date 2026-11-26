@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -42,6 +43,7 @@ func (s *Server) signalRoutes(mux *http.ServeMux) {
 		s.route(mux, http.MethodGet, "/api/v1/logs/volume", auth.PermTelemetryRead, s.handleLogVolume)
 		s.route(mux, http.MethodGet, "/api/v1/logs/patterns", auth.PermTelemetryRead, s.handleLogPatterns)
 		s.route(mux, http.MethodGet, "/api/v1/logs/tail", auth.PermTelemetryRead, s.handleLogTail)
+		s.route(mux, http.MethodGet, "/api/v1/logs/coverage", auth.PermTelemetryRead, s.handleLogCoverage)
 		// A POST because it carries the line itself, stack trace and all,
 		// not because it changes anything.
 		s.route(mux, http.MethodPost, "/api/v1/logs/root-cause", auth.PermTelemetryRead, s.handleLogRootCause)
@@ -54,6 +56,45 @@ func (s *Server) signalRoutes(mux *http.ServeMux) {
 }
 
 // --- logs -------------------------------------------------------------------
+
+// logCoverage is the part of the log store that says why a request has no
+// log line. Optional: a store without it leaves the answer out.
+type logCoverage interface {
+	LogCoverage(ctx context.Context, services []string, window model.TimeRange) (map[string]model.FailureLogs, error)
+}
+
+// maxCoverageServices bounds one coverage question: a trace spans a handful.
+const maxCoverageServices = 20
+
+// handleLogCoverage answers, per service, whether it sent logs in the window
+// and whether they carried trace ids. A trace with no log lines says which
+// of its services sent none, which sent them without trace context, and
+// which logged with it and wrote nothing in this request, rather than
+// listing both possibilities.
+func (s *Server) handleLogCoverage(w http.ResponseWriter, r *http.Request) error {
+	q := r.URL.Query()
+	window, err := parseTimeRange(q, s.now())
+	if err != nil {
+		return err
+	}
+	services := q["service"]
+	if len(services) == 0 || len(services) > maxCoverageServices {
+		return badRequest("give 1 to %d service parameters", maxCoverageServices)
+	}
+	for _, service := range services {
+		if err := requireServiceInScope(r, service); err != nil {
+			return err
+		}
+	}
+	coverage := map[string]model.FailureLogs{}
+	if store, ok := s.logs.(logCoverage); ok {
+		if coverage, err = store.LogCoverage(r.Context(), services, window); err != nil {
+			return err
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"range": window, "coverage": coverage})
+	return nil
+}
 
 func (s *Server) handleLogs(w http.ResponseWriter, r *http.Request) error {
 	view, err := s.viewServices(r)

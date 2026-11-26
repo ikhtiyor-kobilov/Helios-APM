@@ -24,6 +24,10 @@ describe('buildQuery', () => {
     )
   })
 
+  it('repeats a parameter given as a list, without its empty entries', () => {
+    expect(buildQuery({ service: ['runbook-api', '', 'runbook-web'], tags: [] })).toBe('?service=runbook-api&service=runbook-web')
+  })
+
   it('is empty rather than a bare question mark', () => {
     expect(buildQuery({})).toBe('')
   })

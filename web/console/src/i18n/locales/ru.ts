@@ -1191,8 +1191,10 @@ export const ru: Catalog = {
   'traceLogs.title': 'Логи',
   'traceLogs.subtitle': 'Строки, выпущенные внутри этой трассировки',
   'traceLogs.empty.title': 'Для этой трассировки логов нет',
-  'traceLogs.empty.hint':
-    'Либо сервис не экспортирует логи, либо его логгер не прикрепляет контекст трассировки.',
+  'traceLogs.empty.hint': 'Ни одна строка лога в этом окне не несёт id этой трассы.',
+  'traceLogs.why.none': '{service} не присылал логов в этом окне.',
+  'traceLogs.why.untraced': '{service} присылал логи, но ни в одной нет id трассы.',
+  'traceLogs.why.no_error': 'В логах {service} есть id трасс, а во время этого запроса он ничего не записал.',
   'focusMap.loading': 'Чтение графа',
   'focusMap.empty.title': 'Не на чем сфокусироваться',
   'focusMap.empty.hint': 'В этом окне не видно, чтобы сервисы инцидента что-либо вызывали.',

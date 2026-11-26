@@ -1175,8 +1175,10 @@ export const uz: Catalog = {
   'traceLogs.title': 'Loglar',
   'traceLogs.subtitle': 'Shu trace ichida chiqarilgan qatorlar',
   'traceLogs.empty.title': 'Bu trace uchun log yoʻq',
-  'traceLogs.empty.hint':
-    'Yo xizmat loglarni eksport qilmaydi, yo uning loggerʼi trace kontekstini biriktirmayapti.',
+  'traceLogs.empty.hint': 'Bu oraliqdagi hech bir log qatorida shu trace id yoʻq.',
+  'traceLogs.why.none': '{service} bu oraliqda log yubormagan.',
+  'traceLogs.why.untraced': '{service} log yuborgan, lekin ularning hech birida trace id yoʻq.',
+  'traceLogs.why.no_error': '{service} loglarida trace id bor, bu soʻrov davomida esa u hech narsa yozmagan.',
   'focusMap.loading': 'Graf oʻqilmoqda',
   'focusMap.empty.title': 'Diqqatni qaratadigan narsa yoʻq',
   'focusMap.empty.hint': 'Insident xizmatlari bu oraliqda hech narsani chaqirgani koʻrinmadi.',
