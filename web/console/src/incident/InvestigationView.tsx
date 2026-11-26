@@ -21,6 +21,7 @@ import type {
 import { useAuth } from '../auth/AuthProvider'
 import { useResource } from '../hooks/useResource'
 import { useT } from '../i18n/I18nProvider'
+import { severityLabel } from '../lib/severity'
 import { usePlaybookText, useSay, useTerm, type Phrase } from '../i18n/phrase'
 import { EmptyState, ErrorState, Panel, Pill, Spinner } from '../ui/primitives'
 import { Explain } from '../ui/Explain'
@@ -718,7 +719,7 @@ function EventLine({ event }: { event: SignalEvent }) {
       <span className="signal-message">
         {say(event.message_phrase, event.message) || event.endpoint || event.dependency || event.detector || ''}
       </span>
-      {event.severity && <span className={`sev-dot sev-${event.severity}`} title={event.severity} />}
+      {event.severity && <span className={`sev-dot sev-${event.severity}`} title={severityLabel(t, event.severity)} />}
       {event.trace_id && (
         <Link className="signal-trace" to={`/traces/${event.trace_id}`}>
           {shortId(event.trace_id)}
