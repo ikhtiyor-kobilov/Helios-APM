@@ -802,6 +802,7 @@ export const en: Catalog = {
 
   /* --- the metric explorer --- */
   'metrics.title': 'Metrics',
+  'metrics.chart.label': '{name} over time',
   'metrics.meta': 'Infrastructure and runtime numbers, beside the traces.',
   'metrics.filter': 'Filter metrics by name',
   'metrics.filter.placeholder': 'Filter by name',
@@ -2243,6 +2244,7 @@ export const en: Catalog = {
 
   /* --- root cause analysis, the code panel, the distribution, quick setup --- */
   'rca.metric.latency_p99': 'p99 latency',
+  'rca.chart.label': '{metric} of {subject} against {symptom}',
   'rca.metric.latency_p50': 'p50 latency',
   'rca.metric.error_rate': 'error rate',
   'rca.metric.rate': 'throughput',
