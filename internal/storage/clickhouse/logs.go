@@ -104,11 +104,16 @@ func logPredicates(f model.LogFilter) *predicates {
 	// Sorted so one filter always produces one query string: an unordered map
 	// would give the same request a different SQL text each time, which defeats
 	// ClickHouse's query cache and makes a test assert on luck.
+	// Either map: a line's resource (host.name, service.instance.id,
+	// k8s.pod.name) is kept apart from its own attributes, and a filter on it
+	// read log_attrs only and matched nothing, as the trace filter did.
 	for _, key := range sortedKeys(f.Attributes) {
-		p.add("log_attrs[?] = ?", key, f.Attributes[key])
+		v := f.Attributes[key]
+		p.add("(log_attrs[?] = ? OR resource_attrs[?] = ?)", key, v, key, v)
 	}
 	for _, key := range sortedKeys(f.ExcludeAttributes) {
-		p.add("log_attrs[?] != ?", key, f.ExcludeAttributes[key])
+		v := f.ExcludeAttributes[key]
+		p.add("(log_attrs[?] != ? AND resource_attrs[?] != ?)", key, v, key, v)
 	}
 	// The same function the single search uses, once per word: each is pruned
 	// by the body's token index before the scan.

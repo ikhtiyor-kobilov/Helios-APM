@@ -133,3 +133,49 @@ func TestQueries_TracesFilterByAResourceAttribute(t *testing.T) {
 		t.Fatalf("got %d traces, want only %s", len(traces), onPod)
 	}
 }
+
+// A log filter on a resource key matches too, and excluding it removes the
+// line: @host.name read log_attrs only and matched nothing.
+func TestQueries_LogsFilterByAResourceAttribute(t *testing.T) {
+	client := connect(t)
+	service := uniqueService(t)
+	now := time.Now().UTC().Truncate(time.Second)
+
+	line := func(at time.Time, body, host string) model.LogRecord {
+		return model.LogRecord{
+			Timestamp: at, ObservedTimestamp: at, SeverityNumber: model.SeverityError, SeverityText: "ERROR",
+			ServiceName: service, DeploymentEnv: "itest", Body: body,
+			Attributes: map[string]string{"logger": "app"}, ResourceAttributes: map[string]string{"host.name": host},
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	if err := chstore.NewLogWriter(client).WriteLogs(ctx, []model.LogRecord{
+		line(now.Add(-2*time.Minute), "disk full on a", "swarm-1"),
+		line(now.Add(-time.Minute), "disk full on b", "swarm-3"),
+	}); err != nil {
+		t.Fatalf("WriteLogs: %v", err)
+	}
+
+	q := chstore.NewQueries(client)
+	window := model.TimeRange{From: now.Add(-10 * time.Minute), To: now.Add(time.Minute)}
+	on, err := q.Logs(ctx, model.LogFilter{Range: window, Service: service, Attributes: map[string]string{"host.name": "swarm-3"}})
+	if err != nil {
+		t.Fatalf("Logs: %v", err)
+	}
+	if len(on) != 1 || on[0].Body != "disk full on b" {
+		t.Fatalf("host.name=swarm-3: %+v, want the one line from it", on)
+	}
+	off, err := q.Logs(ctx, model.LogFilter{Range: window, Service: service, ExcludeAttributes: map[string]string{"host.name": "swarm-3"}})
+	if err != nil {
+		t.Fatalf("Logs: %v", err)
+	}
+	if len(off) != 1 || off[0].Body != "disk full on a" {
+		t.Fatalf("-host.name=swarm-3: %+v, want the other line", off)
+	}
+	// A line's own attribute still matches as before.
+	own, err := q.Logs(ctx, model.LogFilter{Range: window, Service: service, Attributes: map[string]string{"logger": "app"}})
+	if err != nil || len(own) != 2 {
+		t.Fatalf("logger=app: %d lines, %v; want both", len(own), err)
+	}
+}
