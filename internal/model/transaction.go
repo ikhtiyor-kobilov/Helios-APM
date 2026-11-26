@@ -662,6 +662,19 @@ func CacheWriteCommands() []string {
 	return out
 }
 
+// CacheWritesNotStoring is every write command that stores a type other than
+// valueType, sorted: the writes that can leave a key a read of valueType
+// fails on with WRONGTYPE.
+func CacheWritesNotStoring(valueType string) []string {
+	out := []string{}
+	for _, command := range CacheWriteCommands() {
+		if cacheWrites[command] != valueType {
+			out = append(out, command)
+		}
+	}
+	return out
+}
+
 // CacheWriteType is the type a write command stores, "" when unknown.
 func CacheWriteType(command string) string { return cacheWrites[strings.ToUpper(command)] }
 

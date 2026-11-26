@@ -3,7 +3,7 @@ import { Link, useLocation, useSearchParams } from 'react-router'
 
 import { ErrorEvidence, FailureMessage } from '../analysis/ErrorLocation'
 import { failureHeadline } from '../analysis/failureText'
-import { getCacheWriters, getChanges, getErrors } from '../lib/api'
+import { getCacheWriters, getChanges, getErrors, type KeyWrites } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useAppWindowResolver, useQueryState } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
@@ -60,17 +60,20 @@ export function ProblemView() {
 
   // The failing read is the client span's own command; a server row names it
   // through the call it failed in. The API narrows the writes to those that
-  // store another type than that read needs.
+  // store another type than that read needs, and with the failing line named
+  // it reads that line's key and finds the lines in the code that write it.
   const read = row?.kind === 'client' ? row.operation : (row?.caused_by?.operation ?? row?.operation)
+  const at: { file?: string; line?: number } = row?.file && row.line && !row.in_library ? { file: row.file, line: row.line } : {}
   const writers = useResource(
     (signal) =>
       row?.advice === 'cache_wrong_type'
-        ? getCacheWriters({ ...resolveWindow(), service, read }, signal)
+        ? getCacheWriters({ ...resolveWindow(), service, read, ...at }, signal)
         : Promise.resolve({ writers: [] }),
-    [row?.advice, service, read, range.id, env],
+    [row?.advice, service, read, at.file, at.line, range.id, env],
     0,
   )
   const readType = writers.data?.read_type
+  const code = writers.data?.code
 
   // Whether a later build fixed it. A caller without changes:read gets a card
   // without that one sentence, not an error.
@@ -228,6 +231,7 @@ export function ProblemView() {
       <Panel title={t('problem.why')}>
         <p>{t(`advice.${advice}.why`)}</p>
 
+        {advice === 'cache_wrong_type' && code && readType && <CodeWrites code={code} type={readType} />}
         {advice === 'cache_wrong_type' && readType && (writers.data?.writers?.length ?? 0) === 0 && !writers.loading && (
           <p className="problem-note">{t('problem.writers.none', { read: read ?? '', type: readType })}</p>
         )}
@@ -295,3 +299,37 @@ function withParams(search: string, extra: Record<string, string>): string {
   return `?${next.toString()}`
 }
 
+
+/*
+ * The lines in the service's code that write the failing read's key as another
+ * type, read from the code connected with HELIOS_SOURCE_MAP. With no code
+ * connected the code panel above already says how to connect it.
+ */
+function CodeWrites({ code, type }: { code: KeyWrites; type: string }) {
+  const t = useT()
+  const key = code.key ?? ''
+  const writes = code.writes ?? []
+  if (code.reason === 'no_key') return <p className="problem-note">{t('problem.code.writes.noKey')}</p>
+  if (code.reason) return null
+  if (writes.length === 0) return <p className="problem-note">{t('problem.code.writes.none', { key, type, files: code.files })}</p>
+  return (
+    <div className="problem-evidence">
+      <h4>{t('problem.code.writes', { key })}</h4>
+      <p className="problem-note">
+        {t('problem.code.writes.note', { key, type, files: code.files })}
+        {code.partial && ` ${t('problem.code.writes.partial')}`}
+      </p>
+      <ul>
+        {writes.map((write) => (
+          <li key={`${write.path}:${write.line}`} className="problem-code-write">
+            <code>
+              {write.path}:{write.line}
+            </code>{' '}
+            <span className="answer-faint">{write.command}</span>
+            <code className="problem-code-text">{write.text}</code>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}

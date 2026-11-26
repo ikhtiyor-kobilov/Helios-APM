@@ -360,3 +360,11 @@
   background: color-mix(in srgb, var(--error) 10%, transparent);
   border-left-color: var(--error);
 }
+
+/* A line of code that wrote the key: where, then the line itself, whole. */
+.problem-code-text {
+  flex-basis: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--fg-muted);
+}
