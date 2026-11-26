@@ -27,7 +27,14 @@ const (
 	AdviceOutOfMemory       = "out_of_memory"
 	AdviceAuthFailed        = "auth_failed"
 	AdviceBadInput          = "bad_input"
-	AdviceUnknown           = "unknown"
+	// AdviceErrorResponse is a span with no exception that recorded an HTTP
+	// error status: the status is all the evidence there is, and it says the
+	// failure was an answer, not a line of this code.
+	AdviceErrorResponse = "error_response"
+	// AdviceNoDetail is a span marked failed with nothing else: no exception,
+	// no status message, no HTTP status.
+	AdviceNoDetail = "no_detail"
+	AdviceUnknown  = "unknown"
 )
 
 // adviceRules are tried in order, so the specific come before the general: a
@@ -47,7 +54,7 @@ var adviceRules = []struct {
 	{AdviceOutOfMemory, []string{"outofmemory", "memoryerror", "out of memory", "oomkilled"}},
 	{AdviceAuthFailed, []string{"authentication failed", "password authentication", "sasl", "unauthorized", "permission denied", "access denied", "invalid token"}},
 	{AdviceTimeout, []string{"timeout", "timed out", "deadline exceeded", "deadlineexceeded"}},
-	{AdviceConnectionRefused, []string{"connection refused", "econnrefused", "connection reset", "econnreset", "no route to host", "name or service not known", "connectionerror", "broken pipe"}},
+	{AdviceConnectionRefused, []string{"connection refused", "econnrefused", "connection reset", "econnreset", "no route to host", "name or service not known", "connectionerror", "broken pipe", "enotfound", "getaddrinfo", "eai_again"}},
 	{AdviceMissingKey, []string{"keyerror", "indexerror", "index out of", "out of range", "nosuchelement", "stopiteration"}},
 	{AdviceBadInput, []string{"valueerror", "typeerror", "illegalargument", "invalid input", "jsondecodeerror", "numberformat"}},
 }
@@ -61,6 +68,24 @@ func AdviceFor(exception, message string) string {
 				return rule.id
 			}
 		}
+	}
+	return AdviceUnknown
+}
+
+// AdviceForSpan names what kind of failure a span recorded, from all the
+// evidence it carries. A rule that matches the type or message wins. A span
+// with no exception and no matching words is only as specific as what it
+// recorded: an HTTP error status, or nothing at all. Calling either "an error
+// in the code" would claim a line the telemetry never pointed at.
+func AdviceForSpan(exception, message string, httpStatus int) string {
+	if advice := AdviceFor(exception, message); advice != AdviceUnknown || exception != "" {
+		return advice
+	}
+	switch {
+	case httpStatus >= 400:
+		return AdviceErrorResponse
+	case strings.TrimSpace(message) == "":
+		return AdviceNoDetail
 	}
 	return AdviceUnknown
 }

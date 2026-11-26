@@ -375,6 +375,14 @@
   word-break: break-all;
 }
 
+/* A failure with no exception: what the span recorded instead of a line. */
+.error-evidence {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--fg-muted);
+  word-break: break-word;
+}
+
 .error-location-stack summary {
   cursor: pointer;
   font-size: var(--text-xs);

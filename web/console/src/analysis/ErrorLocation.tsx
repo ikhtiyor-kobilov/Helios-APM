@@ -32,3 +32,25 @@ export function ErrorLocation({ failure, withStack = true }: { failure: Pick<Err
     </span>
   )
 }
+
+/*
+ * What a failure with no exception recorded instead of a line: the HTTP
+ * statuses and, for a client span, the address it called. Nothing else is
+ * known, and the row says so rather than naming a cause.
+ */
+export function ErrorEvidence({ failure }: { failure: Pick<ErrorClass, 'type' | 'message' | 'location' | 'stack' | 'http_statuses' | 'target'> }) {
+  const t = useT()
+  if (failure.type || failure.location || failure.stack) return null
+  const statuses = failure.http_statuses ?? []
+  // A status message is already on the row, and is evidence of its own.
+  if (statuses.length === 0 && failure.message && !failure.target) return null
+
+  return (
+    <span className="error-evidence">
+      {statuses.length > 0
+        ? t('errors.evidence.status', { codes: statuses.join(', ') })
+        : !failure.message && t('errors.evidence.none')}
+      {failure.target && <> {t('errors.evidence.target', { target: failure.target })}</>}
+    </span>
+  )
+}

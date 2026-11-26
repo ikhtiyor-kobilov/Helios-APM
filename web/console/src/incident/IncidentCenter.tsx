@@ -12,6 +12,7 @@ import { EmptyState, ErrorState, Panel, Spinner } from '../ui/primitives'
 import { healthOf } from '../lib/health'
 import { formatCount, formatPercent, formatRelative, shortId, formatDecimal } from '../lib/format'
 import { severityLabel } from '../lib/severity'
+import { issueWithoutException } from './issueText'
 import './incident.css'
 import './center.css'
 
@@ -273,6 +274,7 @@ export function PredictionRow({ prediction }: { prediction: Prediction }) {
 }
 
 function IssueRow({ issue }: { issue: Issue }) {
+  const t = useT()
   const trace = (issue.affected_traces ?? [])[0]
   return (
     <li className="center-row">
@@ -283,6 +285,9 @@ function IssueRow({ issue }: { issue: Issue }) {
       <span className="center-detail" title={issue.location}>
         {issue.exception ? `${issue.exception}: ` : ''}
         {issue.message}
+        {/* No exception and no message: say what the spans did record rather
+            than leave the row blank. */}
+        {!issue.exception && !issue.message && issueWithoutException(t, issue)}
       </span>
       {trace && (
         <Link className="center-time" to={`/traces/${trace}`}>
