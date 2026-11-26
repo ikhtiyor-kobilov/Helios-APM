@@ -891,7 +891,7 @@ export const uz: Catalog = {
     'Change Intelligence boshqaruv maʼlumotlar bazasini talab qiladi. PostgreSQLʼni ishga tushiring va APIʼni qayta ishga tushiring. Shundan keyin /api/v1/ingest/changesʼga yuborilgan har bir deploy shu yerda koʻrinadi.',
   'changes.empty.title': 'Bu oraliqda birorta oʻzgarish yozilmagan',
   'changes.empty.hint':
-    'Pipeline deployʼni POST /api/v1/ingest/changes orqali yozadi. Bunday yozuv boʻlmaguncha RCA har bir nomzodni deploy omilisiz baholaydi.',
+    'Pipeline deployʼni POST /api/v1/ingest/changes orqali yozadi. Xizmat spanʼlarida oldingi bir soatda boʻlmagan service.version paydo boʻlsa, Helios deployʼni oʻzi ham yozadi. Ikkalasi ham boʻlmaguncha RCA har bir nomzodni deploy omilisiz baholaydi.',
   'changes.day.today': 'Bugun',
   'changes.day.yesterday': 'Kecha',
   'changes.day.unknown': 'Nomaʼlum',
@@ -905,6 +905,8 @@ export const uz: Catalog = {
   'changes.kind': 'turi: {kind}',
   'changes.by': 'muallif: {author}',
   'changes.commit': 'commit {sha}',
+  'changes.fromTelemetry': 'Pipeline xabar bermagan: Helios shu versiyali birinchi spanʼni koʻrdi',
+  'changes.firstTrace': 'birinchi trace',
   'changes.more': 'Batafsil',
   'changes.less': 'Yigʻish',
   'changes.verdict.regressed': 'Yomonlashtirdi',

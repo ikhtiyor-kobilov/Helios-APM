@@ -899,7 +899,7 @@ export const en: Catalog = {
     'Change Intelligence needs the control-plane database. Start PostgreSQL and restart the API, and every deploy posted to /api/v1/ingest/changes will appear here.',
   'changes.empty.title': 'No change recorded in this window',
   'changes.empty.hint':
-    'A pipeline records a deploy with POST /api/v1/ingest/changes. Until something does, RCA scores every candidate without the deploy term.',
+    'A pipeline records a deploy with POST /api/v1/ingest/changes. Helios also records one when a service’s spans carry a service.version it did not send in the hour before. Until either happens, RCA scores every candidate without the deploy term.',
   'changes.day.today': 'Today',
   'changes.day.yesterday': 'Yesterday',
   'changes.day.unknown': 'Unknown',
@@ -913,6 +913,8 @@ export const en: Catalog = {
   'changes.kind': 'kind: {kind}',
   'changes.by': 'by {author}',
   'changes.commit': 'commit {sha}',
+  'changes.fromTelemetry': 'No pipeline reported it: Helios saw the first span with this version',
+  'changes.firstTrace': 'first trace',
   'changes.more': 'More',
   'changes.less': 'Less',
   'changes.verdict.regressed': 'Made it worse',

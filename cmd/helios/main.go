@@ -35,6 +35,7 @@ import (
 	"github.com/helios-io/helios/internal/storage/postgres"
 	"github.com/helios-io/helios/internal/synthetic"
 	"github.com/helios-io/helios/internal/telemetry"
+	"github.com/helios-io/helios/internal/versionwatch"
 )
 
 const usage = `helios — observability control plane
@@ -561,6 +562,18 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 			}
 		}
 		go deploywatch.New(options).Run(ctx)
+
+		// A deploy no pipeline posted is still a new service.version in the
+		// spans; it is written into the change log so the verdict above, the
+		// RCA's deploy factor and "What changed" see it too.
+		versions := versionwatch.Options{
+			Telemetry: queries, Changes: changeStore, Logger: logger,
+			Observe: workers.Observer("version-deploys"),
+		}
+		if alertStore != nil {
+			versions.Lock = alertStore.VersionLock()
+		}
+		go versionwatch.New(versions).Run(ctx)
 	}
 	if reportRunner != nil {
 		go reportRunner.Run(ctx)

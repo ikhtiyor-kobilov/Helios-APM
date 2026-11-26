@@ -632,6 +632,15 @@ func (s *AlertStore) DeployLock() *AdvisoryLock {
 	return NewAdvisoryLock(s.client, DeployLockKey)
 }
 
+// VersionLockKey is the version watcher's lock: one replica writes each
+// build it finds into the change log.
+const VersionLockKey int64 = 0x48454C494F5307
+
+// VersionLock is the lock the version watcher should hold.
+func (s *AlertStore) VersionLock() *AdvisoryLock {
+	return NewAdvisoryLock(s.client, VersionLockKey)
+}
+
 // Acquire takes the lock, or reports that somebody else holds it. Calling it
 // while already holding it verifies the connection is still alive, so a process
 // that lost its connection stops evaluating instead of assuming.

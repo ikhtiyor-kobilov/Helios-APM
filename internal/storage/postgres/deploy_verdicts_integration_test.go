@@ -96,3 +96,41 @@ func onlyService(events []model.ChangeEvent, service string) []model.ChangeEvent
 	}
 	return out
 }
+
+// The version watcher reads the last two hours every tick: a build already in
+// the log, posted by a pipeline or written on an earlier tick, is found
+// within its hour and only there.
+func TestChanges_HasDeployFindsTheSameBuildNearby(t *testing.T) {
+	client := connectClient(t)
+	store := pgstore.NewChangeStore(client)
+	ctx := context.Background()
+	service := fmt.Sprintf("hasdeploy-%d", time.Now().UnixNano())
+	at := time.Now().UTC().Add(-30 * time.Minute).Truncate(time.Second)
+
+	if _, err := store.Insert(ctx, model.ChangeEvent{Kind: model.ChangeDeploy, Service: service, Environment: "staging",
+		Version: "v2", Source: model.ChangeSourceTelemetry, OccurredAt: at}); err != nil {
+		t.Fatalf("Insert: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = client.Pool.Exec(context.Background(), "DELETE FROM change_events WHERE service_name = $1", service)
+	})
+
+	for _, c := range []struct {
+		env, version string
+		from, to     time.Time
+		want         bool
+	}{
+		{"staging", "v2", at.Add(-time.Hour), at.Add(time.Hour), true},
+		{"production", "v2", at.Add(-time.Hour), at.Add(time.Hour), false},
+		{"staging", "v3", at.Add(-time.Hour), at.Add(time.Hour), false},
+		{"staging", "v2", at.Add(time.Minute), at.Add(time.Hour), false},
+	} {
+		got, err := store.HasDeploy(ctx, service, c.env, c.version, c.from, c.to)
+		if err != nil {
+			t.Fatalf("HasDeploy: %v", err)
+		}
+		if got != c.want {
+			t.Errorf("HasDeploy(%s, %s, %s..%s) = %v, want %v", c.env, c.version, c.from, c.to, got, c.want)
+		}
+	}
+}

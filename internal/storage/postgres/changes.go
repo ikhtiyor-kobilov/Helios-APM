@@ -165,6 +165,22 @@ LIMIT $3`, changeColumns)
 	return out, rows.Err()
 }
 
+// HasDeploy says whether a deploy of this build is already in the log within
+// [from, to): one a pipeline posted, or one the version watcher wrote on an
+// earlier tick.
+func (s *ChangeStore) HasDeploy(ctx context.Context, service, env, version string, from, to time.Time) (bool, error) {
+	var found bool
+	err := s.client.Pool.QueryRow(ctx, `SELECT EXISTS (
+	SELECT 1 FROM change_events
+	WHERE kind = 'deploy' AND service_name = $1 AND deployment_env = $2 AND version = $3
+	  AND occurred_at >= $4 AND occurred_at < $5)`,
+		service, env, version, from.UTC(), to.UTC()).Scan(&found)
+	if err != nil {
+		return false, fmt.Errorf("look up deploy %s@%s: %w", service, version, err)
+	}
+	return found, nil
+}
+
 // SaveDeployVerdict keeps a verdict. A second verdict for the same change is
 // ignored rather than an error: two replicas racing past the lock judge the
 // same minutes the same way, and the first one written stands.

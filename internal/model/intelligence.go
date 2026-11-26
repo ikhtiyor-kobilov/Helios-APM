@@ -220,6 +220,22 @@ type ChangeEvent struct {
 	Verdict *DeployVerdict `json:"verdict,omitempty"`
 }
 
+// ChangeSourceTelemetry marks a change Helios recorded from the telemetry
+// itself rather than one a pipeline posted.
+const ChangeSourceTelemetry = "telemetry"
+
+// VersionAppearance is a build of a service seen for the first time: its
+// first span, which is the evidence, and the build that served most in the
+// hour before it, which it replaced ("" when that one sent no version).
+type VersionAppearance struct {
+	Service         string
+	Environment     string
+	Version         string
+	PreviousVersion string
+	FirstSeen       time.Time
+	FirstTraceID    string
+}
+
 // Label is how a change is named in a sentence: `payment@v2.4.1`, or the title
 // when there is no version to name.
 func (c ChangeEvent) Label() string {
