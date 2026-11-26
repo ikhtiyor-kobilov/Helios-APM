@@ -485,7 +485,22 @@ func (s *Server) handleCacheWriters(w http.ResponseWriter, r *http.Request) erro
 		}
 		writers = conflicting
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"writers": writers, "read_type": readType})
+	body := map[string]any{"writers": writers, "read_type": readType}
+	// With the failing line named too, its key is read from the code and the
+	// code is searched for the lines that write that key as another type: the
+	// file and line the telemetry cannot name.
+	if file, line := q.Get("file"), q.Get("line"); readType != "" && file != "" && line != "" {
+		number, err := strconv.Atoi(line)
+		if err != nil || number < 1 {
+			return badRequest("line must be a positive number")
+		}
+		code := source.KeyWrites{Reason: source.ReasonNotConfigured, Writes: []source.CodeWrite{}}
+		if s.source != nil {
+			code = s.source.KeyWrites(r.Context(), service, file, number, q.Get("read"), model.CacheWritesNotStoring(readType))
+		}
+		body["code"] = code
+	}
+	writeJSON(w, http.StatusOK, body)
 	return nil
 }
 

@@ -113,31 +113,39 @@ func (r *Reader) Read(ctx context.Context, service, file string, line int) Excer
 	if !ok {
 		return Excerpt{Reason: ReasonNotConfigured}
 	}
+	path, body, reason := r.load(ctx, repo, file)
+	if reason != "" {
+		return Excerpt{Reason: reason}
+	}
+	return excerptOf(path, body, line)
+}
+
+// load finds a file named by telemetry in the repository and reads it. The
+// reason is empty when it was read.
+func (r *Reader) load(ctx context.Context, repo Repo, file string) (string, []byte, string) {
 	candidates, ok := candidatesOf(file)
 	if !ok {
-		return Excerpt{Reason: ReasonRefused}
+		return "", nil, ReasonRefused
 	}
-
 	for _, candidate := range candidates {
-		var (
-			body []byte
-			err  error
-		)
-		if repo.Dir != "" {
-			body, err = readDir(repo.Dir, candidate)
-		} else {
-			body, err = r.readGitLab(ctx, repo, candidate)
-		}
+		body, err := r.readFile(ctx, repo, candidate)
 		switch {
 		case err == nil:
-			return excerptOf(candidate, body, line)
+			return candidate, body, ""
 		case errors.Is(err, errMissing):
 			continue
 		default:
-			return Excerpt{Reason: ReasonUnreadable}
+			return "", nil, ReasonUnreadable
 		}
 	}
-	return Excerpt{Reason: ReasonNotFound}
+	return "", nil, ReasonNotFound
+}
+
+func (r *Reader) readFile(ctx context.Context, repo Repo, candidate string) ([]byte, error) {
+	if repo.Dir != "" {
+		return readDir(repo.Dir, candidate)
+	}
+	return r.readGitLab(ctx, repo, candidate)
 }
 
 var errMissing = errors.New("source: no such file")

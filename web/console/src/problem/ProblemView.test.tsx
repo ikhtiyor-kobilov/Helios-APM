@@ -1,0 +1,100 @@
+import { render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router'
+
+import { ProblemView } from './ProblemView'
+import { I18nProvider } from '../i18n/I18nProvider'
+import { QueryProvider } from '../state/query'
+
+/*
+ * A WRONGTYPE problem: the read failed, a write elsewhere broke the key. With
+ * the code connected the page names the line that wrote it.
+ */
+
+const calls: string[] = []
+
+function stub(writers: unknown) {
+  calls.length = 0
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      calls.push(url)
+      let body: unknown = {}
+      if (url.includes('/errors/cache-writers')) body = writers
+      else if (url.includes('/errors/source')) body = { available: false, reason: 'not_configured' }
+      else if (url.includes('/errors?')) body = { range: { from: '', to: '' }, errors: [wrongType] }
+      return { ok: true, status: 200, statusText: '200', json: async () => body }
+    }) as unknown as typeof fetch,
+  )
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+const wrongType = {
+  service: 'orders',
+  operation: 'HGETALL',
+  kind: 'client',
+  type: 'redis.exceptions.ResponseError',
+  message: 'WRONGTYPE Operation against a key holding the wrong kind of value',
+  advice: 'cache_wrong_type',
+  location: 'app.py:48 · product',
+  file: '/app/app.py',
+  line: 48,
+  occurrences: 12,
+  first_seen: new Date().toISOString(),
+  last_seen: new Date().toISOString(),
+  sample_trace: 'abc123',
+}
+
+function show() {
+  const search = new URLSearchParams({ service: 'orders', operation: 'HGETALL', type: wrongType.type, message: wrongType.message, range: '1h' })
+  return render(
+    <MemoryRouter initialEntries={[`/problem?${search.toString()}`]}>
+      <I18nProvider initial="en">
+        <QueryProvider>
+          <ProblemView />
+        </QueryProvider>
+      </I18nProvider>
+    </MemoryRouter>,
+  )
+}
+
+describe('a cache WRONGTYPE problem', () => {
+  it('names the line in the code that wrote the key as another type', async () => {
+    stub({
+      writers: [{ command: 'SET', operation: 'POST /checkout', type: 'string', calls: 3999, last_seen: '' }],
+      read_type: 'hash',
+      code: {
+        key: 'product:*',
+        files: 4,
+        writes: [{ path: 'orders/app.py', line: 106, command: 'SET', text: 'cache.set(f"product:{it[\'product\']}", "dirty")' }],
+      },
+    })
+    show()
+
+    expect(await screen.findByText('orders/app.py:106')).toBeInTheDocument()
+    expect(screen.getByText('Lines in the code that write product:* as another type')).toBeInTheDocument()
+    expect(screen.getByText(/Files searched in the code of this service: 4\./)).toBeInTheDocument()
+    // The failing line goes with the request, so the API can read its key.
+    const asked = new URL(calls.find((url) => url.includes('/errors/cache-writers'))!, 'http://x')
+    expect(asked.searchParams.get('file')).toBe('/app/app.py')
+    expect(asked.searchParams.get('line')).toBe('48')
+    expect(asked.searchParams.get('read')).toBe('HGETALL')
+  })
+
+  it('says why the code was not searched when the key is in a variable', async () => {
+    stub({ writers: [], read_type: 'hash', code: { reason: 'no_key', files: 0, writes: null } })
+    show()
+
+    expect(await screen.findByText(/passes its key through a variable/)).toBeInTheDocument()
+  })
+
+  it('says nothing more when the code is not connected: the code panel already does', async () => {
+    stub({ writers: [], read_type: 'hash', code: { reason: 'not_configured', files: 0, writes: null } })
+    show()
+
+    expect(await screen.findByText(/no write of another type was seen/)).toBeInTheDocument()
+    expect(screen.queryByText(/Lines in the code/)).toBeNull()
+  })
+})

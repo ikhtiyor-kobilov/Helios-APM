@@ -301,8 +301,34 @@ export interface CacheWriter {
   last_seen: string
 }
 
-export function getCacheWriters(params: Record<string, string | number | undefined>, signal?: AbortSignal): Promise<{ writers: CacheWriter[]; read_type?: string }> {
-  return apiGet<{ writers: CacheWriter[]; read_type?: string }>('/errors/cache-writers', { params, ...(signal ? { signal } : {}) })
+/** A line of the service's code that writes the failing read's key. */
+export interface CodeWrite {
+  path: string
+  line: number
+  command: string
+  text: string
+}
+
+/** What the service's code says about who writes the failing read's key:
+ *  `key` is that key with each interpolated part as `*`. `reason` says why the
+ *  code was not searched; `partial` that the search stopped at its limit. */
+export interface KeyWrites {
+  reason?: string
+  key?: string
+  writes: CodeWrite[] | null
+  files: number
+  partial?: boolean
+}
+
+export interface CacheWriters {
+  writers: CacheWriter[]
+  read_type?: string
+  /** Present when the failing line was named and its read's type is known. */
+  code?: KeyWrites
+}
+
+export function getCacheWriters(params: Record<string, string | number | undefined>, signal?: AbortSignal): Promise<CacheWriters> {
+  return apiGet<CacheWriters>('/errors/cache-writers', { params, ...(signal ? { signal } : {}) })
 }
 
 export function getErrors(
