@@ -523,34 +523,39 @@ export function TimeSeriesChart({
       )}
 
       {/* The same numbers as a table, for a screen reader and for anyone who
-          needs the value rather than the shape. */}
-      <table className="sr-only">
-        <caption>{label}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{t('chart.time')}</th>
-            {series.map((line) => (
-              <th scope="col" key={line.id}>
-                {line.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {timestamps.map((timestamp, index) => (
-            <tr key={timestamp}>
-              <th scope="row">{formatClock(timestamp)}</th>
+          needs the value rather than the shape. Hidden by a box around it: a
+          table does not shrink to the 1px .sr-only gives it, and an absolutely
+          placed one taller than the page leaves a blank stretch to scroll
+          through below the content. */}
+      <div className="sr-only">
+        <table>
+          <caption>{label}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{t('chart.time')}</th>
               {series.map((line) => (
-                <td key={line.id}>
-                  {line.values[index] === null || line.values[index] === undefined
-                    ? t('chart.noData')
-                    : format(line.values[index]!)}
-                </td>
+                <th scope="col" key={line.id}>
+                  {line.label}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {timestamps.map((timestamp, index) => (
+              <tr key={timestamp}>
+                <th scope="row">{formatClock(timestamp)}</th>
+                {series.map((line) => (
+                  <td key={line.id}>
+                    {line.values[index] === null || line.values[index] === undefined
+                      ? t('chart.noData')
+                      : format(line.values[index]!)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }
