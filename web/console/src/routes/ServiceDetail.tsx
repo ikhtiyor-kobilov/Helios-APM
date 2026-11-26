@@ -15,6 +15,7 @@ import { RootCausePanel } from '../rca/RootCausePanel'
 import { LatencyPanel } from '../analysis/LatencyPanel'
 import { ErrorClasses } from '../analysis/ErrorClasses'
 import { Instances } from '../analysis/Instances'
+import { Profiles } from '../analysis/Profiles'
 import { Releases } from '../analysis/Releases'
 import { BusinessPanel } from '../analysis/BusinessImpact'
 import { Sections } from '../ui/Sections'
@@ -198,6 +199,8 @@ export function ServiceDetail() {
               // Every number elsewhere is the pool's, which hides one bad pod
               // among nineteen good ones.
               { id: 'instances', label: t('instances.title'), content: <Instances service={name} refreshMs={refresh.ms} calls={detail.data?.calls} /> },
+              // Where the CPU and the memory go, from the pprof files it sends.
+              { id: 'profiles', label: t('profiles.title'), content: <Profiles service={name} refreshMs={refresh.ms} /> },
               // A deploy blends two versions for minutes; this separates them.
               { id: 'releases', label: t('releases.title'), content: <Releases key={name} service={name} refreshMs={refresh.ms} /> },
               {
