@@ -8,6 +8,7 @@ import type { ErrorClass, TransactionHotspot, TransactionLevel, TransactionReaso
 import { useResource } from '../hooks/useResource'
 import { useAuth } from '../auth/AuthProvider'
 import { useQueryState, useWindowResolver } from '../state/query'
+import { sampleLabel } from '../transactions/sampleLabel'
 import { useT } from '../i18n/I18nProvider'
 import { TimeSeriesChart } from '../charts/TimeSeriesChart'
 import { ErrorLocation } from '../analysis/ErrorLocation'
@@ -323,7 +324,7 @@ export function TransactionView() {
                   <>
                     <Panel
                       title={t('txs.flow.title')}
-                      subtitle={detail.data ? t('map.txdetail.sampled', { count: formatCount(detail.data.sampled) }) : t('txs.flow.hint')}
+                      subtitle={detail.data ? sampleLabel(t, detail.data) : t('txs.flow.hint')}
                     >
                       {detail.loading && !detail.data ? (
                         <Spinner label={t('map.txdetail.loading')} />
@@ -523,6 +524,7 @@ function HotspotTable({ rows, search }: { rows: TransactionHotspot[]; search: st
     />
   )
 }
+
 
 function SnapshotTable({ rows }: { rows: TransactionSnapshot[] }) {
   const t = useT()

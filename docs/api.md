@@ -974,11 +974,18 @@ have a `GET /health`, and they are two transactions.
 | `from`, `to`, `range`, `env` | As everywhere else. |
 | `sample` | How many traces the breakdown reads. Default 200, at most 2000. |
 
+The sample is the newest traces in the window, not a spread across it.
+`sample_from` and `sample_to` are when the oldest and newest of them started
+(absent when nothing was sampled): on a busy transaction they cover minutes of a
+day-long window, and the breakdown describes those minutes.
+
 ```json
 {
   "service": "checkout",
   "name": "POST /checkout",
   "sampled": 200,
+  "sample_from": "2026-11-26T14:25:07Z",
+  "sample_to": "2026-11-26T14:34:39Z",
   "hotspots": [
     {
       "service": "orders-db", "operation": "SELECT orders", "kind": "client",

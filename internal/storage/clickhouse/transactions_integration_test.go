@@ -88,6 +88,12 @@ func TestQueries_ATransactionHasASeriesAFlowAndItsFailures(t *testing.T) {
 	if detail.Sampled != 3 {
 		t.Fatalf("sampled %d traces, want 3", detail.Sampled)
 	}
+	// The sample is the newest traces, not the window: the page says when
+	// they started, or a breakdown of the last ten minutes reads as the day's.
+	if detail.SampleFrom == nil || detail.SampleTo == nil ||
+		!detail.SampleFrom.Equal(at) || !detail.SampleTo.Equal(at.Add(2*time.Second)) {
+		t.Errorf("sample span = %v..%v, want %v..%v", detail.SampleFrom, detail.SampleTo, at, at.Add(2*time.Second))
+	}
 
 	hops := map[string]model.TransactionEdge{}
 	for _, edge := range detail.Flow {

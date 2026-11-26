@@ -47,6 +47,10 @@ export interface TransactionDetail {
    *  breakdown over two hundred traces is a different claim from one over
    *  two. */
   sampled: number
+  /** When the oldest and newest sampled traces started. The sample is the
+   *  newest traces, so it can cover minutes of a day-long window. */
+  sample_from?: string
+  sample_to?: string
   hotspots: TransactionHotspot[]
   snapshots: TransactionSnapshot[]
   /** The transaction's own map: who called whom, and which databases and
