@@ -30,6 +30,15 @@ describe('formatMetricValue', () => {
     expect(formatMetricValue(1500, '{requests}')).toBe('1500')
   })
 
+  // prod edgeproof-robot: the threads axis read "15,00" and the CPU axis
+  // "0,015" beside a table that said "0,84%".
+  it('drops trailing zeros and says a utilization as a share', () => {
+    expect(formatMetricValue(15, '{thread}')).toBe('15')
+    expect(formatMetricValue(11.25, '{thread}')).toBe('11.25')
+    expect(formatMetricValue(0.0084, '1', 'process.cpu.utilization')).toBe('0.84%')
+    expect(formatMetricValue(0.0084, '1', 'process.cpu.time')).toBe('0.0084')
+  })
+
   it('renders a value that is not a number as an em dash', () => {
     expect(formatMetricValue(Number.NaN, '')).toBe('—')
   })

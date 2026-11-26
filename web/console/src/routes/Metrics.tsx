@@ -11,7 +11,7 @@ import { metricChart } from '../charts/buckets'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
-import { formatRelative, formatDecimal } from '../lib/format'
+import { formatRelative, formatDecimal, formatPercent } from '../lib/format'
 import { SelectField } from '../ui/Field'
 import { MetricTree } from '../metrics/MetricTree'
 import './metrics.css'
@@ -287,7 +287,7 @@ export function Metrics() {
                   <TimeSeriesChart
                     label={t('metrics.chart.label', { name })}
                     timestamps={timestamps}
-                    format={(value) => formatMetricValue(value, unit)}
+                    format={(value) => formatMetricValue(value, unit, name)}
                     height={240}
                     series={lines.map((line, index) => ({
                       id: labelOf(line.labels) || 'series',
@@ -363,8 +363,12 @@ function labelOf(labels: Record<string, string> | null): string {
  * conversion for a unit HELIOS does not understand would be worse than showing
  * the number the exporter sent.
  */
-export function formatMetricValue(value: number, unit: string): string {
+export function formatMetricValue(value: number, unit: string, name = ''): string {
   if (!Number.isFinite(value)) return '—'
+
+  // A *.utilization metric is a 0..1 share by the semantic conventions: the
+  // instances table said "0,84%" and the chart beside it "0,0084".
+  if (name.endsWith('utilization') && (unit === '1' || unit === '')) return formatPercent(value)
 
   if (unit === 'By' || unit === 'bytes') {
     const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB']
@@ -384,7 +388,11 @@ export function formatMetricValue(value: number, unit: string): string {
 
   const magnitude = Math.abs(value)
   if (magnitude >= 1000) return value.toFixed(0)
-  if (magnitude >= 1) return formatDecimal(value, 2)
+  // Trailing zeros dropped here too: a thread count of 15 read "15,00".
+  if (magnitude >= 1) {
+    const shown = Number(value.toFixed(2))
+    return formatDecimal(shown, (String(shown).split('.')[1] ?? '').length)
+  }
   if (magnitude === 0) return '0'
   // Number() drops the trailing zeros toPrecision leaves behind: 0.42 is the
   // value the exporter sent, and "0.420" claims a precision it never had.

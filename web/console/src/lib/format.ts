@@ -82,6 +82,11 @@ const PER: Record<string, { s: string; min: string; h: string; d: string }> = {
   ru: { s: '/с', min: '/мин', h: '/ч', d: '/д' },
 }
 
+/** "/s" in the reader's language, for a counter read as a rate. */
+export function perSecondUnit(): string {
+  return (PER[documentLocale()] ?? PER.en!).s
+}
+
 /** "/min" in the reader's language, for a figure already counted per minute. */
 export function perMinuteUnit(): string {
   return (PER[documentLocale()] ?? PER.en!).min
@@ -214,7 +219,27 @@ export function formatClock(instant: string | Date, now: Date = new Date()): str
     hour12: false,
   })
   if (then.toDateString() === now.toDateString()) return time
-  return `${then.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} ${time}`
+  return `${formatDay(then)} ${time}`
+}
+
+/** Uzbek month and weekday abbreviations: Chrome has no Uzbek date data and
+ *  wrote "Nov 26" on an Uzbek page. */
+const UZ_MONTHS = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt', 'noy', 'dek']
+const UZ_WEEKDAYS = ['Yak', 'Dush', 'Sesh', 'Chor', 'Pay', 'Jum', 'Shan']
+
+/** A calendar day in the reader's language, in the viewer's zone: "Nov 26",
+ *  "26 нояб.", "26-noy"; with the weekday for a day heading. The browser's
+ *  own locale is not asked: it is the machine's, not the page's. */
+export function formatDay(date: Date, withWeekday = false): string {
+  const lang = documentLocale().slice(0, 2)
+  if (lang === 'uz') {
+    const day = `${date.getDate()}-${UZ_MONTHS[date.getMonth()]}`
+    return withWeekday ? `${UZ_WEEKDAYS[date.getDay()]}, ${day}` : day
+  }
+  return date.toLocaleDateString(
+    lang === 'ru' ? 'ru' : 'en',
+    withWeekday ? { weekday: 'short', day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short' },
+  )
 }
 
 /** Shortens a trace or span id to something that still identifies it in a list

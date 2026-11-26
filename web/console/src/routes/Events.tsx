@@ -9,7 +9,7 @@ import { useQueryState, useWindowResolver } from '../state/query'
 import { useI18n, useT } from '../i18n/I18nProvider'
 import { NameSearch, useFilteredPage } from '../ui/NameSearch'
 import { Pager, isPageParam } from '../ui/Pager'
-import { formatClock, formatDecimal } from '../lib/format'
+import { formatClock, formatDay, formatDecimal } from '../lib/format'
 import type { MetricKind } from '../lib/api'
 import { formatMetricValue } from '../rca/evidence'
 import { EmptyState, ErrorState, PageHeader, Panel, Spinner } from '../ui/primitives'
@@ -216,7 +216,7 @@ function Density({ bins, label }: { bins: ReturnType<typeof density>; label: str
 }
 
 function dayOf(at: number): string {
-  return new Date(at).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
+  return formatDay(new Date(at), true)
 }
 
 const KNOWN_METRICS = new Set(['latency_p99', 'latency_p50', 'error_rate', 'rate'])

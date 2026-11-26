@@ -1,6 +1,6 @@
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-import { formatClock } from '../lib/format'
+import { formatClock, formatDay } from '../lib/format'
 import { useOptionalQueryState } from '../state/query'
 import type { Geometry, Series } from './scale'
 import {
@@ -596,7 +596,7 @@ function TimeAxis({ timestamps, geometry, height }: { timestamps: readonly strin
       {[...picks].map((index, position) => {
         const at = new Date(timestamps[index]!)
         const text = long
-          ? `${at.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} ${at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false })}`
+          ? `${formatDay(at)} ${at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false })}`
           : at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false })
         const anchor = position === 0 ? 'start' : position === picks.size - 1 ? 'end' : 'middle'
         return (
