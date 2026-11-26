@@ -131,6 +131,21 @@ describe('comparing a slow trace with a typical one', () => {
     expect(answer.textContent).toContain('The other calls together were 8 ms faster, so the whole trace differs by +22 ms.')
   })
 
+  it('calls the baseline a median only when Helios picked it', async () => {
+    stubApi({ candidates: [summary(SLOW, 920), summary(TYPICAL, 120)] })
+    const picked = renderCompare(`a=${SLOW}`)
+    expect(await screen.findByText('the median successful run of the same request')).toBeInTheDocument()
+    picked.unmount()
+
+    // A trace the reader entered is that trace, not a median, and a faster
+    // trace is not "longer".
+    stubApi({ candidates: [] })
+    renderCompare(`a=${TYPICAL}&b=${SLOW}`)
+    expect(await screen.findByText('the trace you entered')).toBeInTheDocument()
+    expect(screen.queryByText('the median successful run of the same request')).not.toBeInTheDocument()
+    expect(screen.getByText(/0\.1× the baseline’s time/)).toBeInTheDocument()
+  })
+
   it('asks for a trace to compare with when there is no typical run', async () => {
     stubApi({ candidates: [summary(SLOW, 920)] })
     renderCompare(`a=${SLOW}`)

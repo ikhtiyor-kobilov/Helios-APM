@@ -221,6 +221,17 @@ describe('InvestigationView', () => {
       ])
     })
 
+    it('names event types and edges in words, not their API values', async () => {
+      const { container } = renderView()
+      await screen.findAllByText('payments-db exhausted its connection pool')
+
+      const types = [...container.querySelectorAll('.signal-type')].map((node) => node.textContent)
+      expect(types).toContain('pool exhausted')
+      expect(types).not.toContain('connection pool exhaustion')
+      const edge = container.querySelector('.chain-edge')
+      expect(edge?.textContent).toMatch(/^caused after 120s/)
+    })
+
     it('says when the ranking is not a clear answer, before the candidate', async () => {
       stub([
         {

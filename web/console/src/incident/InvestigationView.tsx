@@ -501,6 +501,7 @@ function formatMeasure(value: number | undefined, unit: string | undefined): str
 
 function ChainSection({ investigation }: { investigation: Investigation }) {
   const t = useT()
+  const term = useTerm()
   const steps = chainSteps(investigation.causal_graph)
   const edges = investigation.causal_graph?.edges ?? []
 
@@ -515,7 +516,7 @@ function ChainSection({ investigation }: { investigation: Investigation }) {
             <li key={step.eventID} className="chain-step">
               {step.edge && (
                 <span className={`chain-edge rel-${step.edge.relationship_type}`}>
-                  {step.edge.relationship_type.replace(/_/g, ' ')}
+                  {term('inv.rel', step.edge.relationship_type)}
                   <span className="chain-delta num">
                     {' '}
                     {t('inv.chain.after', { seconds: step.edge.time_delta_seconds.toFixed(0) })}
@@ -537,7 +538,7 @@ function ChainSection({ investigation }: { investigation: Investigation }) {
           {edges.map((edge, index) => (
             <li key={`${edge.source_event}-${edge.target_event}-${index}`}>
               <span className={`rel-${edge.relationship_type}`}>
-                {edge.relationship_type.replace(/_/g, ' ')}
+                {term('inv.rel', edge.relationship_type)}
               </span>{' '}
               {edge.source_component || edge.source_event} → {edge.target_component || edge.target_event}
               <span className="chain-why">{edge.explanation}</span>
@@ -706,12 +707,13 @@ function TimelineSection({
 function EventLine({ event }: { event: SignalEvent }) {
   const t = useT()
   const say = useSay()
+  const term = useTerm()
   return (
     <span className={`signal${event.first_bad ? ' signal-first-bad' : ''}${event.chronic ? ' signal-chronic' : ''}`}>
       <span className="signal-time" title={formatClock(event.timestamp)}>
         {formatClock(event.timestamp)}
       </span>
-      <span className={`signal-type type-${event.type}`}>{event.type.replace(/_/g, ' ')}</span>
+      <span className={`signal-type type-${event.type}`}>{term('inv.signal.type', event.type)}</span>
       {event.service && <span className="signal-service">{event.service}</span>}
       <span className="signal-message">
         {say(event.message_phrase, event.message) || event.endpoint || event.dependency || event.detector || ''}
