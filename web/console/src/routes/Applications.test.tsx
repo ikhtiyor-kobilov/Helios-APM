@@ -145,6 +145,31 @@ describe('the applications page', () => {
     expect(screen.queryByText(/0 applications/)).not.toBeInTheDocument()
   })
 
+  // prod Runbook card: "4 tiers" while two of them (backup, db) took no
+  // requests; the application page already said "4 tiers, 2 with requests".
+  it('counts on a card the tiers that took requests, as the application page does', async () => {
+    const now = Date.now()
+    const point = (calls: number, ago: number) => ({ timestamp: new Date(now - ago).toISOString(), calls, errors: 0, p95_ns: 1e6 })
+    stub([
+      { match: '/applications', body: { applications: [shop], unassigned: [] } },
+      {
+        match: '/service-trends',
+        body: {
+          range: { from: new Date(now - 3600e3).toISOString(), to: new Date(now).toISOString() },
+          step_seconds: 120,
+          trends: [
+            { service: 'cart', points: [point(4, 240e3), point(6, 120e3)] },
+            { service: 'checkout', points: [point(0, 240e3)] },
+          ],
+        },
+      },
+    ])
+    render_('/applications?range=1h')
+
+    const count = await screen.findByText('2 tiers, 1 with requests in this window')
+    expect(count).toHaveAttribute('title', 'No requests: checkout')
+  })
+
   it('says how to make one when there are none', async () => {
     stub([{ match: '/applications', body: { applications: [], unassigned: [] } }])
     render_('/applications')

@@ -26,6 +26,7 @@ import { ProblemList } from '../insight/ProblemList'
 import { TransactionTable } from '../transactions/TransactionTable'
 import { TX_LEVEL_HEALTH, txKey } from '../transactions/status'
 import { AppPathSync } from './AppGate'
+import { TierCount } from './TierCount'
 import { appDecor } from '../map/appDecor'
 import { appTarget, withoutApp } from '../lib/app'
 import { Sections } from '../ui/Sections'
@@ -149,7 +150,7 @@ export function ApplicationView() {
               {t(`txs.level.${level}`)}
             </span>
             <span>{range.label}</span>
-            <TierCount members={app.services} tiers={app.tiers.map((tier) => tier.name)} />
+            <TierCount members={app.services} active={new Set(app.tiers.map((tier) => tier.name))} />
           </>
         }
         actions={
@@ -363,20 +364,5 @@ function TierTable({ rows, search }: { rows: ServiceSummary[]; search: string })
       linkLabel={(row) => row.name}
       initialSort={{ key: 'rate', direction: 'desc' }}
     />
-  )
-}
-
-/** How many tiers the application has, and how many of them took requests in
- *  the window: the Tiers tab lists only those, and "4 tiers" above a tab of
- *  two read as a contradiction. The quiet ones are named on hover. */
-function TierCount({ members, tiers }: { members: readonly string[]; tiers: readonly string[] }) {
-  const { t, tn } = useI18n()
-  const active = new Set(tiers)
-  const quiet = members.filter((member) => !active.has(member))
-  if (quiet.length === 0) return <span>{tn('apps.tierCount', members.length)}</span>
-  return (
-    <span title={t('apps.tierCount.quiet.hint', { names: quiet.join(', ') })}>
-      {t('apps.tierCount.quiet', { count: members.length, active: members.length - quiet.length })}
-    </span>
   )
 }
