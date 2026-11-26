@@ -338,6 +338,31 @@ names. A statement that did not move is listed without verdicts rather than
 left out. Statements are read from spans and need `db.statement` on the client
 span.
 
+### `POST /api/v1/ingest/profiles` — `ingest:write`
+
+One pprof file, compressed or not, as the body. The query says whose it is:
+`service` (required), `type` (required: `cpu`, `heap`, `allocs`,
+`goroutine`, `block`, `mutex`, `wall` — pprof records what was measured, not
+why it was collected), `env` and `version`. Up to 32 MiB. Every sample is
+stored once per sample type with its whole stack, root first; a frame is the
+function and its `file:line` when the profile has them, and an inlined call is
+a frame of its own. The answer is `202` with the number of rows written.
+
+```bash
+curl -XPOST "localhost:8080/api/v1/ingest/profiles?service=checkout&env=production&type=cpu&version=v2.4.1"   -H "Authorization: Bearer <key>" --data-binary @cpu.pprof
+```
+
+### `GET /api/v1/services/{name}/profiles` — `telemetry:read`
+
+What one service's profiles of one kind add up to in the window: `kinds` (every
+profile and sample type it sent, with sample and profile counts), the kind
+read (`type` and `sample_type`, or CPU time, memory in use, memory allocated,
+time waited, in that order, when not given), `total`, `functions` (`self`
+where the function was the leaf, `total` where it was anywhere on the stack,
+counted once per sample however deep it recurses) and `lines` (the leaf frames
+by function and `file:line`). `limit` caps both lists (default 50, at most
+500).
+
 ### `GET /api/v1/resources` — `telemetry:read`
 
 For every service in the window: how much of its machine it holds, why, and what
