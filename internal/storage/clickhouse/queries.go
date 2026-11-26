@@ -1037,14 +1037,20 @@ func parseLinks(traceIDs, spanIDs []string) []model.Link {
 // thousand consumers needs the first fifty to be understood, not all of them.
 const maxLinkedFrom = 50
 
+// The id is cast to FixedString(16) before it meets the array. has() and
+// indexOf() over Array(FixedString(16)) and a String take String as the common
+// type, and a FixedString cast to String loses its trailing zero bytes: every
+// trace id ending in 0x00, one in 256, then matched nothing, and its consumers
+// were missing from the trace page. `trace_id = ?` is not affected: there the
+// constant is cast to the column's type.
 func buildLinkedFromQuery(db string, id model.TraceID, window model.TimeRange) (string, []any) {
 	sql := fmt.Sprintf(`SELECT
 	trace_id, span_id, service_name, span_name, timestamp,
-	link_span_id[indexOf(link_trace_id, ?)] AS target
+	link_span_id[indexOf(link_trace_id, toFixedString(?, 16))] AS target
 FROM %s.spans
 WHERE timestamp >= fromUnixTimestamp64Nano(?)
   AND timestamp <= fromUnixTimestamp64Nano(?)
-  AND has(link_trace_id, ?)
+  AND has(link_trace_id, toFixedString(?, 16))
   AND trace_id != ?
 ORDER BY timestamp
 LIMIT ?`, db)

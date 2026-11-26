@@ -461,3 +461,33 @@ func TestQueries_REDSeriesBucketsAtTheRequestedStep(t *testing.T) {
 		t.Errorf("calls = %d, want 2", coarse.Points[0].Calls)
 	}
 }
+
+// A FixedString cast to String loses its trailing zero bytes, so a trace id
+// ending in 0x00 (one in 256) once found no consumer at all. This was the
+// "flaky" TestQueries_SpanLinksJoinAProducerToItsConsumer: it failed whenever
+// the random producer id happened to end in zero.
+func TestQueries_SpanLinksFindAnIdEndingInZero(t *testing.T) {
+	client := connect(t)
+	service := uniqueService(t)
+	cleanupRollups(t, client, service)
+
+	at := bucketStart()
+	producerTrace := uniqueTraceID(t)
+	producerTrace[15], producerTrace[14] = 0, 0
+	producer := serverSpanAt(service, at, producerTrace, 1, 20_000_000, model.StatusOK)
+	consumer := serverSpanAt(service, at.Add(time.Second), uniqueTraceID(t), 7, 50_000_000, model.StatusOK)
+	consumer.Kind = model.KindConsumer
+	consumer.Links = []model.Link{{TraceID: producerTrace, SpanID: producer.SpanID}}
+	writeSpans(t, client, []model.Span{producer, consumer})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	linked, err := chstore.NewQueries(client).LinkedFrom(ctx, producerTrace,
+		model.TimeRange{From: at, To: at.Add(model.LinkedFromWindow)})
+	if err != nil {
+		t.Fatalf("LinkedFrom: %v", err)
+	}
+	if len(linked) != 1 || linked[0].Target != producer.SpanID {
+		t.Fatalf("linked = %+v, want the consumer pointing at %s", linked, producer.SpanID)
+	}
+}
