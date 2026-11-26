@@ -28,6 +28,7 @@ import { formatClock, formatDuration, formatRelative, formatDecimal } from '../l
 import './admin/admin.css'
 import './alerts.css'
 import { severityLabel } from '../lib/severity'
+import { ruleTitle } from '../lib/ruleTitle'
 
 /*
  * What is firing, and what to do about it.
@@ -86,7 +87,7 @@ export function Alerts() {
 
   const { filtered, shown, page } = useFilteredPage(
     rows,
-    (alert) => [alert.service, alert.operation, alert.rule, alert.summary, alert.severity],
+    (alert) => [alert.service, alert.operation, alert.rule, ruleTitle(t, alert.rule), alert.summary, alert.severity],
     ALERTS_PER_PAGE,
   )
 
@@ -260,7 +261,7 @@ function AlertCard({
           nanoseconds masquerading as milliseconds. */}
       <p className="alert-summary">{say(alert.summary_phrase, alert.summary)}</p>
       <div className="alert-sub">
-        <span className="alert-rule">{alert.rule}</span>
+        <span className="alert-rule">{ruleTitle(t, alert.rule)}</span>
         {alert.acknowledged_by && (
           <span className="alert-ack" title={alert.acknowledged_at}>
             {t('alerts.acknowledgedBy', { who: alert.acknowledged_by })}
