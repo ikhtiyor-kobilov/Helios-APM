@@ -21,6 +21,7 @@ import { TX_LEVEL_HEALTH } from '../transactions/status'
 import { HEALTH_VAR } from '../lib/health'
 import { ExcludedTransactions } from '../transactions/ExcludedTransactions'
 import { ErrorRules } from '../transactions/ErrorRules'
+import { TierCount } from './TierCount'
 import '../transactions/transactions.css'
 import './routes.css'
 
@@ -129,6 +130,15 @@ export function Applications() {
     for (const app of allApps) out.set(app.name, totalsOf(aligned, app.services).calls)
     return out
   }, [trends.data, allApps])
+  // Which services took requests in the window, from the same read: a card
+  // then counts tiers as the application page does.
+  const active = useMemo(
+    () =>
+      trends.data
+        ? new Set(trends.data.trends.filter((trend) => (trend.points ?? []).some((point) => point.calls > 0)).map((trend) => trend.service))
+        : undefined,
+    [trends.data],
+  )
   const extras = useMemo(
     () =>
       appExtras(allApps, {
@@ -196,7 +206,13 @@ export function Applications() {
           <ul className="app-grid">
             {apps.slice(appPage.start, appPage.end).map((app) => (
               <li key={app.name}>
-                <AppCard app={app} extras={extras.get(app.name)} traffic={traffic.get(app.name)} search={search} />
+                <AppCard
+                  app={app}
+                  extras={extras.get(app.name)}
+                  traffic={traffic.get(app.name)}
+                  active={active}
+                  search={search}
+                />
               </li>
             ))}
           </ul>
@@ -232,14 +248,16 @@ function AppCard({
   app,
   extras,
   traffic,
+  active,
   search,
 }: {
   app: Application
   extras: AppExtras | undefined
   traffic: number[] | undefined
+  active: ReadonlySet<string> | undefined
   search: string
 }) {
-  const { t, tn } = useI18n()
+  const { t } = useI18n()
   const level = app.status.level
   const counts = app.transactions
   const shown = app.services.slice(0, 8)
@@ -253,7 +271,7 @@ function AppCard({
         </span>
         <div className="app-card-titles">
           <h2 className="app-card-name">{app.name}</h2>
-          <span className="app-card-sub">{tn('apps.tierCount', app.services.length)}</span>
+          <TierCount className="app-card-sub" members={app.services} active={active} />
         </div>
         <span className={`tx-verdict tx-verdict-${level}`}>
           <StatusDot health={TX_LEVEL_HEALTH[level]} />
