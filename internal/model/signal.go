@@ -251,6 +251,11 @@ type Issue struct {
 	Endpoint   string `json:"endpoint,omitempty"`
 	Dependency string `json:"dependency,omitempty"`
 	HTTPStatus uint16 `json:"http_status,omitempty"`
+	// LogMessage and Logs are ErrorClass's: what a sampled request wrote to
+	// its log when its spans recorded no exception and no message, or why
+	// there is no such line.
+	LogMessage string      `json:"log_message,omitempty"`
+	Logs       FailureLogs `json:"logs,omitempty"`
 
 	OccurrenceCount uint64    `json:"occurrence_count"`
 	FirstSeen       time.Time `json:"first_seen"`

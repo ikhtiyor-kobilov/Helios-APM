@@ -38,19 +38,20 @@ func (q *Queries) Errors(ctx context.Context, f model.ErrorFilter) ([]model.Erro
 		return nil, fmt.Errorf("query errors: %w", err)
 	}
 	defer rows.Close()
-	classes, err := scanErrorClasses(rows)
+	classes, spans, err := scanErrorClasses(rows)
 	if err != nil {
 		return nil, err
 	}
+	q.addErrorLogs(ctx, classes, spans, f.Range)
 	classes = mergeSpansOfOneFailure(classes)
 
 	// The links are an improvement to a list that is already right. A window
 	// this cannot read still has the list.
-	spans, err := q.errorChain(ctx, f)
+	chain, err := q.errorChain(ctx, f)
 	if err != nil {
 		return classes, nil
 	}
-	return linkCauses(classes, spans), nil
+	return linkCauses(classes, chain), nil
 }
 
 // errorRows is the part of a driver result set scanErrorClasses needs.
@@ -60,23 +61,25 @@ type errorRows interface {
 	Err() error
 }
 
-// scanErrorClasses reads the columns errorClassColumns selects.
-func scanErrorClasses(rows errorRows) ([]model.ErrorClass, error) {
-	classes := make([]model.ErrorClass, 0, 32)
+// scanErrorClasses reads the columns errorClassColumns selects. spans[i] is
+// row i's sampled span id, raw, for the log lookup.
+func scanErrorClasses(rows errorRows) (classes []model.ErrorClass, spans []string, err error) {
+	classes = make([]model.ErrorClass, 0, 32)
 	for rows.Next() {
 		var (
 			class                          model.ErrorClass
-			trace                          []byte
+			trace, span                    []byte
 			codeFile, codeFunction, codeLn string
 			sample                         string
 			statuses                       []uint16
 		)
 		if err := rows.Scan(&class.Service, &class.Operation, &class.Type, &class.Message,
-			&class.Occurrences, &class.FirstSeen, &class.LastSeen, &trace,
+			&class.Occurrences, &class.FirstSeen, &class.LastSeen, &trace, &span,
 			&class.Stack, &codeFile, &codeFunction, &codeLn, &class.Kind, &sample,
 			&statuses, &class.Target); err != nil {
-			return nil, fmt.Errorf("scan error class: %w", err)
+			return nil, nil, fmt.Errorf("scan error class: %w", err)
 		}
+		spans = append(spans, string(span))
 		copy(class.SampleTrace[:], trace)
 		class.Type = causal.ExceptionType(class.Type, sample, class.Stack)
 		place := errorPlaceOf(class.Stack, codeFile, codeFunction, codeLn)
@@ -95,7 +98,7 @@ func scanErrorClasses(rows errorRows) ([]model.ErrorClass, error) {
 		}
 		classes = append(classes, class)
 	}
-	return classes, rows.Err()
+	return classes, spans, rows.Err()
 }
 
 // worstStatus is the highest HTTP status a row recorded, and only for a row
@@ -229,6 +232,7 @@ func errorClassColumns() string {
 	min(timestamp) AS first_seen,
 	max(timestamp) AS last_seen,
 	argMax(trace_id, timestamp) AS sample_trace,
+	argMax(span_id, timestamp) AS sample_span,
 	argMax(%s, timestamp) AS stack,
 	argMax(%s, timestamp) AS code_file,
 	argMax(%s, timestamp) AS code_function,

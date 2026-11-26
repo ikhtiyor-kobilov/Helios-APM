@@ -6,7 +6,8 @@ import type { ErrorClass } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useAppWindowResolver, useQueryState } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
-import { ErrorEvidence, ErrorLocation } from '../analysis/ErrorLocation'
+import { ErrorEvidence, ErrorLocation, FailureMessage } from '../analysis/ErrorLocation'
+import { failureHeadline } from '../analysis/failureText'
 import { hasTrace, problemHref } from '../problem/problemLink'
 import '../problem/problem.css'
 import { DataTable } from '../ui/DataTable'
@@ -66,7 +67,7 @@ export function Errors() {
   const matching = useMemo(
     () =>
       all.filter(
-        (row) => (!service || row.service === service) && matchesName(query, row.type ?? '', row.message ?? '', row.operation, row.service),
+        (row) => (!service || row.service === service) && matchesName(query, row.type ?? '', row.message ?? '', row.log_message ?? '', row.operation, row.service),
       ),
     [all, service, query],
   )
@@ -85,14 +86,10 @@ export function Errors() {
           {/* A failure with no exception event still has an operation, and
               the row says what it can rather than showing a blank. */}
           <Link className="cell-name" to={problemHref(row, search)}>
-            {t(`advice.${row.advice ?? 'unknown'}.title`)}
+            {failureHeadline(t, row)}
           </Link>
           <code className="cell-sub">{row.type || row.operation}</code>
-          {row.message && (
-            <span className="cell-sub" title={row.sample_message ?? row.message}>
-              {row.message}
-            </span>
-          )}
+          <FailureMessage failure={row} className="cell-sub" />
           {row.caused_by && (
             <span className="errors-symptom-cause">
               {t('errorsPage.causedBy', {

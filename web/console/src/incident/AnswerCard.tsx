@@ -2,7 +2,7 @@ import { getBusiness } from '../lib/api'
 import type { Investigation } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useT } from '../i18n/I18nProvider'
-import { issueWithoutException } from './issueText'
+import { issueWithoutMessage } from './issueText'
 import { ImpactSentence } from '../analysis/BusinessImpact'
 import { ErrorLocation } from '../analysis/ErrorLocation'
 import { usePlaybookText, useSay } from '../i18n/phrase'
@@ -94,7 +94,7 @@ export function AnswerCard({ investigation: inv, service, from, to, environment 
             <dd>
               {issue.location ? <ErrorLocation failure={{ location: issue.location, in_library: issue.in_library }} /> : null}{' '}
               {t('answer.code.error', {
-                error: issue.exception || issue.message || issueWithoutException(t, issue),
+                error: issue.exception || issue.message || issueWithoutMessage(t, issue),
                 service: issue.service,
                 count: issue.occurrence_count,
               })}

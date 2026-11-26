@@ -1,6 +1,7 @@
 import { apiGet } from './client'
 import type { Phrase } from '../../i18n/phrase'
 import type { WindowParams } from './services'
+import type { FailureLogs } from './telemetry'
 import type { ChangeEvent, TimeRangeJSON } from './types'
 
 /* --- the causal engine: issues, anomalies, predictions --------------------- */
@@ -76,6 +77,10 @@ export interface Issue {
   endpoint?: string
   dependency?: string
   http_status?: number
+  /** ErrorClass's: the line a sampled request logged when its spans recorded
+   *  no exception and no message, or why there is none. */
+  log_message?: string
+  logs?: FailureLogs
   occurrence_count: number
   first_seen: string
   last_seen: string

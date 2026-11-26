@@ -12,7 +12,7 @@ import { EmptyState, ErrorState, Panel, Spinner } from '../ui/primitives'
 import { healthOf } from '../lib/health'
 import { formatCount, formatPercent, formatRelative, shortId, formatDecimal } from '../lib/format'
 import { severityLabel } from '../lib/severity'
-import { issueWithoutException } from './issueText'
+import { issueWithoutMessage } from './issueText'
 import './incident.css'
 import './center.css'
 
@@ -285,9 +285,9 @@ function IssueRow({ issue }: { issue: Issue }) {
       <span className="center-detail" title={issue.location}>
         {issue.exception ? `${issue.exception}: ` : ''}
         {issue.message}
-        {/* No exception and no message: say what the spans did record rather
-            than leave the row blank. */}
-        {!issue.exception && !issue.message && issueWithoutException(t, issue)}
+        {/* No exception and no message: the line the request logged, or
+            what the spans did record, rather than a blank row. */}
+        {!issue.exception && !issue.message && issueWithoutMessage(t, issue)}
       </span>
       {trace && (
         <Link className="center-time" to={`/traces/${trace}`}>

@@ -63,25 +63,36 @@ describe('the errors page', () => {
     expect(calls.some((url) => url.includes('/errors') && url.includes('app=shop'))).toBe(true)
   })
 
-  it('says what a failure with no exception recorded, and does not call it a code error', async () => {
-    // As on production: a client that recorded only the 502 it got back, and
-    // a server span marked failed with nothing else.
+  it('says what a failure with no exception recorded, in what it did record', async () => {
+    // As on production: a client that recorded only the 502 it got back, a
+    // server that answered 502 and logged why, and a span marked failed with
+    // nothing else.
     stub([
       failure({
         service: 'billing-api', operation: 'GET', type: '', message: '', kind: 'client', advice: 'error_response',
-        http_statuses: [502], target: '203.0.113.50:443/api/health',
+        http_statuses: [502], target: '203.0.113.50:443/api/health', logs: 'untraced',
       }),
-      failure({ service: 'edge', operation: 'GET /', type: '', message: '', kind: 'server', advice: 'no_detail', occurrences: 3 }),
+      failure({
+        service: 'billing-web', operation: 'GET /api/health', type: '', message: '', kind: 'server', advice: 'error_response',
+        http_statuses: [502], log_message: 'upstream answered 502 after 10012 ms', occurrences: 5,
+      }),
+      failure({ service: 'edge', operation: 'GET /', type: '', message: '', kind: 'server', advice: 'no_detail', logs: 'none', occurrences: 3 }),
     ])
     show('/errors?range=1h')
 
     const table = await screen.findByRole('table', { name: 'Errors & exceptions' })
-    expect(within(table).getByText('An error response, no exception recorded')).toBeInTheDocument()
-    expect(
-      within(table).getByText(/No exception was recorded, so there is no code line\. The span recorded HTTP 502\. It called 65\.108\.33\.50:443\/api\/health\./),
-    ).toBeInTheDocument()
+    // The headline is the status, on the side of the call it was on.
+    expect(within(table).getByRole('link', { name: 'Got HTTP 502 back from a call' })).toBeInTheDocument()
+    expect(within(table).getByRole('link', { name: 'Answered HTTP 502' })).toBeInTheDocument()
+    // The request's own log line is the message, tagged as a log line.
+    const logged = within(table).getByText('upstream answered 502 after 10012 ms')
+    expect(within(logged).getByText('log')).toBeInTheDocument()
+    // With no line, the row says why.
+    expect(within(table).getByText(/It called 65\.108\.33\.50:443\/api\/health\. The service's logs carry no trace id/)).toBeInTheDocument()
     expect(within(table).getByText('Marked failed, no reason recorded')).toBeInTheDocument()
-    expect(within(table).getByText(/the span is only marked failed/)).toBeInTheDocument()
+    expect(within(table).getByText(/The service sent no logs in this window/)).toBeInTheDocument()
+    // What was not recorded is not the headline.
+    expect(within(table).queryByText(/No exception/)).not.toBeInTheDocument()
     expect(within(table).queryByText('An exception with no rule yet')).not.toBeInTheDocument()
   })
 

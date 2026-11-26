@@ -1,0 +1,15 @@
+/* Where a failure's message came from when it is not the exception: a small
+   tag in front of the text, so a log line is never read as a throw. */
+.failure-source {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 6px;
+  border-radius: var(--radius-xs);
+  box-shadow: 0 0 0 1px var(--line) inset;
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+  font-weight: 520;
+  line-height: 1.5;
+  vertical-align: baseline;
+  white-space: nowrap;
+}
