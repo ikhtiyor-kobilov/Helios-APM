@@ -109,15 +109,25 @@ ORDER BY container, bucket`, db, p.where())
 // moment. Not scoped: it is compared with a limit and never shown, and a team
 // scoped to its own services must still learn that its container has no limit.
 // The slab states are already inside "used".
+//
+// One value per state and moment, and the window's median of the totals: the
+// maximum took any odd moment for the host's size. On prod a 7-day window read
+// node-01 above its 5.8 GiB, so two containers with no limit (Docker reports
+// the host's memory as theirs) were told to shrink "their 5.8 GiB limit",
+// while the 24-hour window said, correctly, that they have none.
 func buildHostMemoryQuery(db string, f model.ResourceFilter) (string, []any) {
 	p := &predicates{}
 	p.add("timestamp >= ? AND timestamp < ?", f.Range.From, f.Range.To)
 	p.add("metric_name = 'system.memory.usage'")
 	p.add("NOT startsWith(attrs['state'], 'slab')")
-	sql := fmt.Sprintf(`SELECT host, max(v) AS total
+	sql := fmt.Sprintf(`SELECT host, quantileExact(0.5)(v) AS total
 FROM (
-	SELECT %s AS host, timestamp, sum(value) AS v
-	FROM %s.metrics%s
+	SELECT host, timestamp, sum(sv) AS v
+	FROM (
+		SELECT %s AS host, timestamp, attrs['state'] AS state, max(value) AS sv
+		FROM %s.metrics%s
+		GROUP BY host, timestamp, state
+	)
 	GROUP BY host, timestamp
 )
 GROUP BY host`, hostExpr, db, p.where())

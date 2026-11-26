@@ -141,3 +141,72 @@ func TestQueries_ResourcesJudgeContainerCPUByTheLevelHeld(t *testing.T) {
 		t.Errorf("a third of the window at the limit was not saturation: CPU = %v", got[busy].CPU)
 	}
 }
+
+// Docker reports the host's memory as the limit of a container with none.
+// Prod node-01 (5.8 GiB) read larger over seven days, because the host's size
+// was the window's largest moment, and its unlimited containers were told to
+// shrink "their 5.8 GiB limit". Two agents writing the same moment, and one
+// odd moment, no longer make the host bigger.
+func TestQueries_ResourceFootprintsKnowAContainerWithNoLimit(t *testing.T) {
+	client := connect(t)
+	service := uniqueService(t)
+	host := service + "-host"
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		_ = client.Conn.Exec(ctx, "ALTER TABLE "+client.Database+".metrics DELETE WHERE service_name IN (?, ?)", service, "itest-agent")
+	})
+
+	const gib = 1 << 30
+	at := bucketStart()
+	hostRes := map[string]string{"host.name": host}
+	containerRes := map[string]string{"container.id": service + "-c1", "container.name": service + ".1", "host.name": host}
+	var points []model.MetricPoint
+	gauge := func(ts time.Time, svc, name string, res, attrs map[string]string, v float64) model.MetricPoint {
+		return model.MetricPoint{Timestamp: ts, Name: name, Unit: "By", Kind: model.PointGauge, ServiceName: svc,
+			ResourceAttributes: res, Attributes: attrs, Value: v}
+	}
+	for i := 0; i < 10; i++ {
+		ts := at.Add(time.Duration(i) * 30 * time.Second)
+		// The host: 6 GiB in two states, written twice at the same moment
+		// (two agents), and once a moment that reads three times its size.
+		writers := 1
+		if i%2 == 0 {
+			writers = 2
+		}
+		for w := 0; w < writers; w++ {
+			used, free := 4.0*gib, 2.0*gib
+			if i == 7 {
+				used = 16 * gib
+			}
+			points = append(points,
+				gauge(ts, "itest-agent", "system.memory.usage", hostRes, map[string]string{"state": "used"}, used),
+				gauge(ts, "itest-agent", "system.memory.usage", hostRes, map[string]string{"state": "free"}, free))
+		}
+		points = append(points,
+			gauge(ts, service, "container.memory.usage.total", containerRes, nil, 120*(1<<20)),
+			gauge(ts, service, "container.memory.usage.limit", containerRes, nil, 6*gib))
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	if err := chstore.NewMetricWriter(client).WriteMetrics(ctx, points); err != nil {
+		t.Fatalf("WriteMetrics: %v", err)
+	}
+
+	footprints, err := chstore.NewQueries(client).ResourceFootprints(ctx, model.ResourceFilter{
+		Range: model.TimeRange{From: at.Add(-time.Minute), To: at.Add(10 * time.Minute)},
+	})
+	if err != nil {
+		t.Fatalf("ResourceFootprints: %v", err)
+	}
+	for _, f := range footprints {
+		if f.Service != service {
+			continue
+		}
+		if len(f.Containers) != 1 || !f.Containers[0].Unlimited || f.Containers[0].MemoryLimitBytes != 0 {
+			t.Fatalf("containers = %+v, want one with no limit", f.Containers)
+		}
+		return
+	}
+	t.Fatalf("no footprint for %s", service)
+}
