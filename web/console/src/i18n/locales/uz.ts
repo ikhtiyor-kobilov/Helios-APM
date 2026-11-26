@@ -146,7 +146,7 @@ export const uz: Catalog = {
   'guide.map.link': 'Xizmatlar xaritasini ochish',
   'guide.rca.title': 'Nima boʻlgani emas, nega boʻlgani',
   'guide.rca.body':
-    'Biror narsa yomonlashganda HELIOS ehtimoliy sabablarni saralaydi va har bir baho ortidagi raqamlarni koʻrsatadi: birinchi yomon hodisa, taʼsir doirasi, vaqti mos keladigan deploy. Saralashga qoʻshilmasangiz, uni tekshira olasiz — barcha kirish maʼlumotlari sahifada turibdi. Insident bu ishni bir joyga toʻplaydi, undan keyin esa tahlil hisoboti (autopsy) qoladi.',
+    'Biror narsa yomonlashganda HELIOS sabablarni saralaydi va har bir baho ortidagi raqamlarni koʻrsatadi: birinchi yomon hodisa, taʼsir doirasi, vaqti mos keladigan deploy. Saralashga qoʻshilmasangiz, uni tekshira olasiz — barcha kirish maʼlumotlari sahifada turibdi. Insident bu ishni bir joyga toʻplaydi, undan keyin esa tahlil hisoboti (autopsy) qoladi.',
   'guide.rca.link': 'Insidentlarni ochish',
   'guide.changes.title': 'Nima oʻzgardi',
   'guide.changes.body':
@@ -1424,7 +1424,7 @@ export const uz: Catalog = {
   'center.anomalies.subtitle':
     'Aniqlangan, eʼlon qilinmagan. Bitta qatordagi bitta detektor hech qachon oʻzini “oʻrta” darajadan yuqoriga koʻtarmaydi.',
   'center.anomalies.empty': 'Bu oraliqda hech narsa odatdagi qiymatidan chiqmagan.',
-  'center.projections': 'Ehtimoliy nosozliklar',
+  'center.projections': 'Chegarasiga qarab oʻsayotganlar',
   'center.projections.subtitle':
     'Statistik prognoz: shiftga borib taqaladigan toʻgʻri chiziqlar va buni tasdiqlaydigan moslik.',
   'center.projections.empty': 'Hech narsa chegaraga qarab bormayapti.',
@@ -3046,10 +3046,11 @@ export const uz: Catalog = {
   'say.factor.user_impact': 'zarar koʻrgan foydalanuvchilar soni',
   'say.factor.recovery_outstanding': 'insident hali yopilmagani',
   'say.severityWhy.errorRate': 'Soʻrovlarning {rate} qismi xato bilan tugayapti, odatda bu {baseline}.',
-  'say.severityWhy.services': 'Taxminan {total} ta xizmatdan {count} tasi zarar koʻrgan.',
+  'say.severityWhy.services': 'Shu oraliqdagi {total} ta xizmatdan {count} tasi zarar koʻrgan.',
+  'say.severityWhy.servicesUncounted': '{count} ta xizmat zarar koʻrgan; bu oraliqdagi xizmatlarni sanab boʻlmadi.',
   'say.severityWhy.endpoints': '{count} ta endpoint zarar koʻrgan.',
   'say.severityWhy.latency': 'p95 javob vaqti odatdagidan {ratio_n} baravar koʻp.',
-  'say.severityWhy.users': 'Taxminan {count} nafar foydalanuvchining soʻrovi zarar koʻrgan.',
+  'say.severityWhy.users': '{count} nafar foydalanuvchining soʻrovi zarar koʻrgan.',
   'say.severityWhy.noUsers': 'Bu oraliq uchun foydalanuvchilar soni maʼlum emas.',
   'say.severityWhy.tier': 'Buzilgan komponent {tier}-tierʼda.',
   'say.severityWhy.noTier': 'Buzilgan komponentning xizmatlar reyestrida tierʼi yoʻq.',

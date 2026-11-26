@@ -1437,7 +1437,7 @@ export const en: Catalog = {
   'center.anomalies.subtitle':
     'Detected, not declared. One detector on one series never promotes itself past medium.',
   'center.anomalies.empty': 'Nothing outside its baseline in this window.',
-  'center.projections': 'Potential failures',
+  'center.projections': 'Rising toward a limit',
   'center.projections.subtitle':
     'Statistical projection: straight lines running into a ceiling, with the fit that says so.',
   'center.projections.empty': 'Nothing is trending into a limit.',
@@ -3075,10 +3075,11 @@ export const en: Catalog = {
   'say.factor.user_impact': 'how many users were hit',
   'say.factor.recovery_outstanding': 'the incident still being open',
   'say.severityWhy.errorRate': '{rate} of requests are failing, against a usual {baseline}.',
-  'say.severityWhy.services': '{count} of about {total} services are affected.',
+  'say.severityWhy.services': '{count} of the {total} services in this window are affected.',
+  'say.severityWhy.servicesUncounted': '{count} {count|service is|services are} affected; the services in this window could not be counted.',
   'say.severityWhy.endpoints': '{count} {count|endpoint is|endpoints are} affected.',
   'say.severityWhy.latency': 'p95 latency is {ratio} its usual level.',
-  'say.severityWhy.users': 'About {count} {count|user|users} made an affected request.',
+  'say.severityWhy.users': '{count} {count|user|users} made an affected request.',
   'say.severityWhy.noUsers': 'No user count was available for this window.',
   'say.severityWhy.tier': 'The failing component is tier {tier}.',
   'say.severityWhy.noTier': 'The failing component has no tier in the service registry.',

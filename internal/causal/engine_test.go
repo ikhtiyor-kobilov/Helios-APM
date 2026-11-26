@@ -359,3 +359,27 @@ func TestFormatGap(t *testing.T) {
 		}
 	}
 }
+
+// The score falls back to a fixed estate when the window's services were not
+// counted; that number was never measured, so no sentence prints it.
+func TestSeverityNamesTheServiceTotalOnlyWhenItWasCounted(t *testing.T) {
+	affected := func(grade model.IncidentSeverity) model.SeverityBreakdown {
+		for _, f := range grade.Factors {
+			if f.Factor == "affected_services" {
+				return f
+			}
+		}
+		t.Fatal("no affected_services factor")
+		return model.SeverityBreakdown{}
+	}
+
+	counted := affected(GradeSeverity(SeverityInput{Blast: model.BlastRadius{ServiceCount: 2}, TotalServices: 7, Tier: -1}))
+	if counted.Why != "2 of the 7 services in this window are affected" || counted.WhyPhrase.Key != "say.severityWhy.services" || counted.WhyPhrase.Args["total"] != 7 {
+		t.Errorf("counted: %q %+v", counted.Why, counted.WhyPhrase)
+	}
+
+	uncounted := affected(GradeSeverity(SeverityInput{Blast: model.BlastRadius{ServiceCount: 2}, Tier: -1}))
+	if strings.Contains(uncounted.Why, "10") || uncounted.WhyPhrase.Key != "say.severityWhy.servicesUncounted" || uncounted.WhyPhrase.Args["total"] != nil {
+		t.Errorf("uncounted: %q %+v, want no total", uncounted.Why, uncounted.WhyPhrase)
+	}
+}
