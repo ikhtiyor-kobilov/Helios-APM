@@ -135,16 +135,27 @@ func Predict(series model.Series, ceiling float64, opts PredictOptions) (model.P
 	default:
 		prediction.Severity = model.SeverityLow
 	}
+	// The sentence says what was measured: where the series started in the
+	// window, where it is, how fast it rose and how straight the line was. The
+	// time to the ceiling stays in the numbers above, where it grades the
+	// severity, and is not said as a forecast.
+	first := ys[0]
+	span := time.Duration(now * float64(time.Second))
+	since := origin
+	prediction.First = round4(first)
+	prediction.Since = &since
 	prediction.Summary = fmt.Sprintf(
-		"%s %s is at %s and rising; at this rate it reaches %s in about %s (fit R²=%.2f)",
-		subject, metric, formatValue(current), formatValue(ceiling),
-		formatGap(time.Duration(seconds)*time.Second), r2)
+		"%s %s rose from %s to %s in the last %s, %s per hour on a straight line (fit R²=%.2f); its ceiling is %s",
+		subject, metric, formatValue(first), formatValue(current), formatGap(span),
+		formatValue(slope*3600), r2, formatValue(ceiling))
+	firstArg, firstValue := metricValueArg(metric, "first", first)
 	currentArg, currentValue := metricValueArg(metric, "current", current)
+	riseArg, riseValue := metricValueArg(metric, "rise", slope*3600)
 	ceilingArg, ceilingValue := metricValueArg(metric, "ceiling", ceiling)
 	prediction.SummaryPhrase = model.Say("say.prediction",
 		"subject", subject, "metric", metricName(metric),
-		currentArg, currentValue, ceilingArg, ceilingValue,
-		"gap_ns", math.Round(seconds)*float64(time.Second), "r2", math.Round(r2*100)/100)
+		firstArg, firstValue, currentArg, currentValue, riseArg, riseValue, ceilingArg, ceilingValue,
+		"span_ns", float64(span.Round(time.Second)), "r2", math.Round(r2*100)/100)
 	return prediction, true
 }
 

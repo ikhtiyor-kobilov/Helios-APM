@@ -28,7 +28,7 @@ func narrate(symptom model.RCASymptom, shift model.ChangePoint, causes []model.R
 		return head + " No downstream candidate accounts for it."
 	}
 	top := causes[0]
-	return fmt.Sprintf("%s Most likely cause: %s (score %.2f). %s",
+	return fmt.Sprintf("%s Strongest evidence: %s (score %.2f). %s",
 		head, top.Subject(), top.Score, top.Summary)
 }
 

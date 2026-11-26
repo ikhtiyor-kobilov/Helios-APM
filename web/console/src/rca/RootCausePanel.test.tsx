@@ -99,7 +99,7 @@ const result = {
     },
   ],
   narrative:
-    'checkout p99 latency rose from 120ms to 380ms at 14:30:00 UTC. Most likely cause: payment (score 0.93).',
+    'checkout p99 latency rose from 120ms to 380ms at 14:30:00 UTC. Strongest evidence: payment (score 0.93).',
   notes: ['no change log is configured, so deploy proximity did not contribute to any score'],
 }
 
@@ -152,7 +152,7 @@ describe('the root cause panel', () => {
     stubRCA()
     renderPanel()
 
-    await waitFor(() => expect(screen.getByText(/Most likely cause: payment/)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/Strongest evidence: payment/)).toBeInTheDocument())
 
     const shift = within(screen.getByRole('group', { name: 'The shift being explained' }))
     expect(shift.getByText('120 ms')).toBeInTheDocument()
@@ -282,7 +282,7 @@ describe('the root cause panel', () => {
     stubRCA({ body: { ...result, causes: null, symptom_series: null, notes: null } })
     renderPanel()
 
-    await waitFor(() => expect(screen.getByText(/Most likely cause: payment/)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/Strongest evidence: payment/)).toBeInTheDocument())
     expect(screen.getByText('No downstream candidate accounts for it')).toBeInTheDocument()
   })
 })

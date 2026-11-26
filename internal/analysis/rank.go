@@ -130,7 +130,7 @@ func Rank(selection, baseline []Count, selectionTotal, baselineTotal uint64, top
 }
 
 func summarise(d model.AttributeDiff) string {
-	return fmt.Sprintf("%s=%s covers %s of the selection and %s of the baseline (%.1f× more likely)",
+	return fmt.Sprintf("%s=%s covers %s of the selection and %s of the baseline (%.1f× its baseline share)",
 		d.Key, d.Value, percent(d.SelectionShare), percent(d.BaselineShare), d.Lift)
 }
 

@@ -58,7 +58,7 @@ func certainty(candidates []model.RootCauseCandidate) Certainty {
 	if top.Score < strongScore {
 		if len(candidates) > 1 {
 			second := candidates[1]
-			return Certainty{CertaintyAmbiguous, fmt.Sprintf("%s leads at %.0f, short of a clear answer; %s (%.0f) may be a second, separate cause",
+			return Certainty{CertaintyAmbiguous, fmt.Sprintf("%s leads at %.0f, short of a clear answer; %s (%.0f) has evidence of its own and ranks second",
 				top.Component, top.Score, second.Component, second.Score),
 				model.Say("say.certainty.second", "component", top.Component, "score", round0(top.Score),
 					"second", second.Component, "second_score", round0(second.Score))}

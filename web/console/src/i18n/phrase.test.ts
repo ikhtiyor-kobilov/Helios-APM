@@ -72,13 +72,13 @@ describe('sayPhrase', () => {
     expect(sayPhrase('uz', phrase)).not.toContain('baravar')
   })
 
-  it('says a prediction with its span in words', () => {
+  it('says a measured rise with its span in words, and no arrival time', () => {
     const phrase: Phrase = {
       key: 'say.prediction',
-      args: { subject: 'order', metric: 'pool_utilisation', current: '94', ceiling: '100', gap_ns: 200e9, r2: 0.99 },
+      args: { subject: 'order', metric: 'pool_utilisation', first: '71', current: '94', rise: '345', ceiling: '100', span_ns: 240e9, r2: 0.99 },
     }
     expect(sayPhrase('uz', phrase)).toBe(
-      'order pool_utilisation: hozir 94 va oʻsyapti; shu surʼatda taxminan 3 daqiqa 20 soniya ichida 100ga yetadi (moslik R²=0,99)',
+      'order pool_utilisation: oxirgi 4 daqiqa ichida 71dan 94gacha oʻsdi, soatiga 345, toʻgʻri chiziq boʻylab (moslik R²=0,99); chegarasi 100',
     )
   })
 
