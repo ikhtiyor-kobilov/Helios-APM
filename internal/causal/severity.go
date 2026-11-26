@@ -84,7 +84,7 @@ func GradeSeverity(in SeverityInput) model.IncidentSeverity {
 				in.ErrorRate*100, in.BaselineErrorRate*100)),
 		factor("affected_services", in.Weights.AffectedServices,
 			saturating(float64(in.Blast.ServiceCount)/float64(estate), 0.5),
-			fmt.Sprintf("%d of about %d services are affected", in.Blast.ServiceCount, estate)),
+			servicesWhy(in.Blast.ServiceCount, in.TotalServices)),
 		factor("affected_endpoints", in.Weights.AffectedEndpoints,
 			saturating(float64(in.Blast.EndpointCount), 25),
 			fmt.Sprintf("%d endpoints are affected", in.Blast.EndpointCount)),
@@ -111,7 +111,7 @@ func GradeSeverity(in SeverityInput) model.IncidentSeverity {
 	phrases := map[string]*model.Phrase{
 		"error_rate": model.Say("say.severityWhy.errorRate",
 			"rate_ratio", in.ErrorRate, "baseline_ratio", in.BaselineErrorRate),
-		"affected_services":    model.Say("say.severityWhy.services", "count", in.Blast.ServiceCount, "total", estate),
+		"affected_services":    servicesPhrase(in.Blast.ServiceCount, in.TotalServices),
 		"affected_endpoints":   model.Say("say.severityWhy.endpoints", "count", in.Blast.EndpointCount),
 		"latency_degradation":  model.Say("say.severityWhy.latency", "ratio_x", math.Max(in.LatencyRatio, 0)),
 		"user_impact":          model.Say("say.severityWhy.users", "count", in.Blast.AffectedUsers),
@@ -188,7 +188,24 @@ func usersWhy(users uint64) string {
 	if users == 0 {
 		return "no user count was available for this window"
 	}
-	return fmt.Sprintf("about %d users made an affected request", users)
+	return fmt.Sprintf("%d users made an affected request", users)
+}
+
+// servicesWhy says how many services are affected, and out of how many only
+// when the window's services were counted: the fixed scale the score falls back
+// to is not a number anybody measured, so it is not printed as one.
+func servicesWhy(affected, total int) string {
+	if total <= 0 {
+		return fmt.Sprintf("%d services are affected; the services in this window could not be counted", affected)
+	}
+	return fmt.Sprintf("%d of the %d services in this window are affected", affected, total)
+}
+
+func servicesPhrase(affected, total int) *model.Phrase {
+	if total <= 0 {
+		return model.Say("say.severityWhy.servicesUncounted", "count", affected)
+	}
+	return model.Say("say.severityWhy.services", "count", affected, "total", total)
 }
 
 func recoveryValue(recovered bool) float64 {

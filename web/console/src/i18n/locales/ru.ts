@@ -1439,7 +1439,7 @@ export const ru: Catalog = {
   'center.anomalies.subtitle':
     'Обнаружено, а не объявлено. Один детектор на одном ряду никогда не поднимает себя выше среднего.',
   'center.anomalies.empty': 'В этом окне ничего не вышло за пределы базовой линии.',
-  'center.projections': 'Возможные сбои',
+  'center.projections': 'Растут к пределу',
   'center.projections.subtitle':
     'Статистический прогноз: прямые линии, упирающиеся в потолок, и подгонка, которая это подтверждает.',
   'center.projections.empty': 'Ничто не движется к пределу.',
@@ -3099,10 +3099,11 @@ export const ru: Catalog = {
   'say.factor.user_impact': 'число затронутых пользователей',
   'say.factor.recovery_outstanding': 'инцидент ещё не закрыт',
   'say.severityWhy.errorRate': 'Ошибкой завершаются {rate} запросов, обычно — {baseline}.',
-  'say.severityWhy.services': 'Затронуто {count} из примерно {total} сервисов.',
+  'say.severityWhy.services': 'Затронуто {count} из {total} сервисов этого окна.',
+  'say.severityWhy.servicesUncounted': 'Затронутых сервисов: {count}; сервисы этого окна посчитать не удалось.',
   'say.severityWhy.endpoints': 'Затронуто {count} {count|эндпоинт|эндпоинта|эндпоинтов}.',
   'say.severityWhy.latency': 'p95 времени ответа — {ratio} от обычного.',
-  'say.severityWhy.users': 'Затронутые запросы сделали около {count} {count|пользователя|пользователей|пользователей}.',
+  'say.severityWhy.users': 'Пользователей с затронутыми запросами: {count}.',
   'say.severityWhy.noUsers': 'Число пользователей за это окно неизвестно.',
   'say.severityWhy.tier': 'Сломавшийся компонент относится к tier {tier}.',
   'say.severityWhy.noTier': 'У сломавшегося компонента нет tier в реестре сервисов.',
