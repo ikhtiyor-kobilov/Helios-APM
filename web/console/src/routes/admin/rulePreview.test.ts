@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { describePreview, formatMetric, previewRule } from './rulePreview'
-import type { AlertRule, REDPoint } from '../../lib/api'
+import { describePreview, formatMetric, previewLogRule, previewRule } from './rulePreview'
+import type { AlertRule, LogVolumePoint, REDPoint } from '../../lib/api'
 import { translate } from '../../i18n/i18n'
 import { en } from '../../i18n/locales/en'
 import { uz } from '../../i18n/locales/uz'
@@ -89,6 +89,39 @@ describe('previewRule', () => {
     expect(preview.episodes).toBe(1)
   })
 
+})
+
+// A log rule has no RED series to be replayed on; it was replayed as a
+// baseline rule over latency and printed an answer about something else.
+describe('previewLogRule', () => {
+  const lines = (...totals: number[]): LogVolumePoint[] =>
+    totals.map((total, i) => ({ timestamp: new Date(Date.UTC(2026, 10, 27, 0, i * 5)).toISOString(), total, errors: total, warnings: 0 }))
+  const logRule = (comparator: '>' | '<', threshold: number, forSeconds = 300) =>
+    rule({ kind: 'log_match', for_seconds: forSeconds, definition: { comparator, threshold, search: 'prisma:error' } })
+
+  it('counts the runs of five-minute buckets over the threshold, as approximate', () => {
+    const preview = previewLogRule(logRule('>', 10), lines(0, 12, 40, 3, 0, 11), 300)
+    expect(preview).toEqual({ episodes: 2, worst: 40, approximate: true, supported: true })
+  })
+
+  it('needs the run to last the rule’s for window', () => {
+    expect(previewLogRule(logRule('>', 10, 600), lines(12, 0, 15, 20), 300).episodes).toBe(1)
+  })
+
+  it('fires a below rule on silence, as the evaluator does', () => {
+    expect(previewLogRule(logRule('<', 1), lines(3, 0, 0, 2), 300)).toEqual({ episodes: 1, worst: 0, approximate: true, supported: true })
+  })
+
+  it('is not replayed on the RED series', () => {
+    expect(previewRule(logRule('>', 10), [point(900), point(1200)], 60).supported).toBe(false)
+    expect(previewRule(rule({ kind: 'health' }), [point(900)], 60).supported).toBe(false)
+  })
+
+  it('names the worst count in lines', () => {
+    expect(describePreview(t, logRule('>', 10), { episodes: 2, worst: 40, approximate: true, supported: true })).toBe(
+      '≈ 2× in the last day, worst 40 lines in 5 min',
+    )
+  })
 })
 
 describe('describePreview', () => {

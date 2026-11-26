@@ -1,5 +1,5 @@
-import type { AlertRule, REDPoint } from '../../lib/api'
-import { formatDecimal } from '../../lib/format'
+import type { AlertRule, LogVolumePoint, REDPoint } from '../../lib/api'
+import { formatCount, formatDecimal } from '../../lib/format'
 
 /*
  * "What would this rule have done yesterday?"
@@ -48,8 +48,13 @@ function metricValue(metric: AlertRule['definition']['metric'], point: REDPoint)
   }
 }
 
+/** The kinds a service's RED series can replay. A health, synthetic or log
+ *  rule is not judged on it: replaying one as a baseline rule over latency
+ *  printed an answer about a different condition. */
+const RED_KINDS = new Set(['threshold', 'baseline_deviation', 'heartbeat'])
+
 export function previewRule(rule: AlertRule, points: REDPoint[], stepSeconds: number): RulePreview {
-  if (stepSeconds <= 0) return UNSUPPORTED
+  if (stepSeconds <= 0 || !RED_KINDS.has(rule.kind)) return UNSUPPORTED
 
   const breaches = points.map((point) => breached(rule, point, points))
   const values = points.map((point) => metricValue(rule.definition.metric, point))
@@ -113,6 +118,37 @@ function breached(rule: AlertRule, point: REDPoint, all: REDPoint[]): boolean {
   return Math.abs(value - mean) > sigma * deviation
 }
 
+/**
+ * A log_match rule replayed on the day's line counts. The evaluator counts
+ * the matching lines in a sliding five-minute window every thirty seconds;
+ * the preview counts them in fixed five-minute buckets (the volume endpoint
+ * with the rule's own search, level and attributes), so a burst that straddles
+ * two buckets can be split, and the answer is marked approximate. A bucket
+ * with no line is a zero, as it is for the evaluator: a "below" rule fires on
+ * silence.
+ */
+export function previewLogRule(rule: AlertRule, points: LogVolumePoint[], stepSeconds: number): RulePreview {
+  if (stepSeconds <= 0) return UNSUPPORTED
+  const threshold = rule.definition.threshold ?? 0
+  const below = rule.definition.comparator === '<'
+  const needed = Math.max(1, Math.ceil(rule.for_seconds / stepSeconds))
+
+  let episodes = 0
+  let run = 0
+  let worst: number | null = null
+  for (let index = 0; index <= points.length; index += 1) {
+    const count = index < points.length ? points[index]!.total : null
+    if (count !== null && (below ? count < threshold : count > threshold)) {
+      run += 1
+      if (run >= needed && (worst === null || (below ? count < worst : count > worst))) worst = count
+      continue
+    }
+    if (run >= needed) episodes += 1
+    run = 0
+  }
+  return { episodes, worst, approximate: true, supported: true }
+}
+
 /** The preview in the words the table shows it in. */
 export function describePreview(
   t: (key: string, params?: Record<string, string | number>) => string,
@@ -126,7 +162,10 @@ export function describePreview(
   return t('rules.preview.firedWorst', {
     approx,
     count: preview.episodes,
-    worst: formatMetric(rule.definition.metric, preview.worst),
+    worst:
+      rule.kind === 'log_match'
+        ? t('rules.preview.lines', { count: formatCount(preview.worst) })
+        : formatMetric(rule.definition.metric, preview.worst),
   })
 }
 

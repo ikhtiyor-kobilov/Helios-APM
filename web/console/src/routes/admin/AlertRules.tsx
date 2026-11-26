@@ -9,6 +9,7 @@ import {
   getAlertRules,
   getChannels,
   getRED,
+  getLogVolume,
   getSyntheticChecks,
   updateAlertRule,
 } from '../../lib/api'
@@ -23,7 +24,8 @@ import type {
   SyntheticCheck,
 } from '../../lib/api'
 import { HealthCriteriaEditor, describeCriteria, formatAmount } from './HealthCriteria'
-import { describePreview, previewRule } from './rulePreview'
+import { describePreview, previewLogRule, previewRule } from './rulePreview'
+import { fillLogVolume } from '../../charts/buckets'
 import type { RulePreview } from './rulePreview'
 import { NameSearch, useFilteredPage } from '../../ui/NameSearch'
 import { Pager } from '../../ui/Pager'
@@ -213,6 +215,25 @@ export function AlertRules() {
     const to = new Date()
     const from = new Date(to.getTime() - 24 * 60 * 60 * 1000)
     try {
+      if (rule.kind === 'log_match') {
+        // The same filter the evaluator counts with: the rule's search, its
+        // lowest level and its attributes, in five-minute buckets.
+        const d = rule.definition
+        const volume = await getLogVolume({
+          from: from.toISOString(),
+          to: to.toISOString(),
+          service: rule.service,
+          ...(rule.environment ? { env: rule.environment } : {}),
+          ...(d.search ? { q: d.search } : {}),
+          ...(d.level ? { level: d.level } : {}),
+          attr: Object.entries(d.attributes ?? {}).map(([key, value]) => `${key}=${value}`),
+          step: 300,
+        })
+        const result = previewLogRule(rule, fillLogVolume(volume), volume.step_seconds || 300)
+        setPreviews((current) => ({ ...current, [rule.id]: result }))
+        setError(null)
+        return
+      }
       const series = await getRED({
         from: from.toISOString(),
         to: to.toISOString(),
