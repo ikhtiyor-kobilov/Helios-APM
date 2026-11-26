@@ -1099,6 +1099,8 @@ export const en: Catalog = {
   'compare.answer.only-slow': '{call} happened only in this trace and cost {delta} — {share} of the difference.',
   'compare.answer.only-base': '{call} happened only in the typical run ({delta}); this trace took a different path.',
   'compare.answer.same': '{call} differs by only {delta}.',
+  'compare.answer.rest.faster': 'The other calls together were {rest} faster, so the whole trace differs by {total}.',
+  'compare.answer.rest.slower': 'The other calls together were {rest} slower, so the whole trace differs by {total}.',
   'compare.answer.none': 'The two traces made the same calls in the same time.',
   'compare.calls': 'Calls, by their share of the difference',
   'compare.calls.hint': 'Matched by call path from the root. Time is critical-path time, so the differences add up to the whole.',
@@ -1832,6 +1834,8 @@ export const en: Catalog = {
   'inv.playbook.matched': '{met} of {checked} conditions met',
   'inv.playbook.diagnose': 'Diagnose',
   'inv.playbook.remediate': 'Remediate',
+  'inv.playbook.metrics': 'Metrics to check',
+  'inv.playbook.metric.notSent': 'not among the metrics {service} sends',
   'inv.autopsy.subtitle':
     'The write-up, generated from the analysis above: what happened, what was missing, what to change.',
   'inv.autopsy.generate': 'Generate autopsy',

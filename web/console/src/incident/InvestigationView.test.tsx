@@ -244,6 +244,31 @@ describe('InvestigationView', () => {
       expect(card).toHaveTextContent('Raise the pool size, then find the slow query')
     })
 
+    it('links the playbook metrics the service sends and names the ones it does not', async () => {
+      stub([
+        {
+          match: '/incidents/7/investigation',
+          body: {
+            ...INVESTIGATION,
+            playbooks: [
+              {
+                ...INVESTIGATION.playbooks[0],
+                related_metrics: ['db.client.connection.count', 'db.client.connection.pending_requests'],
+              },
+            ],
+          },
+        },
+        { match: '/metrics/names', body: { names: ['db.client.connection.count', 'http.server.request.duration'] } },
+      ])
+      renderView()
+
+      const sent = await screen.findByRole('link', { name: 'db.client.connection.count' })
+      expect(sent).toHaveAttribute('href', '/metrics?name=db.client.connection.count&service=payments')
+      expect(screen.queryByRole('link', { name: 'db.client.connection.pending_requests' })).toBeNull()
+      expect(screen.getByText('not among the metrics payments sends')).toBeInTheDocument()
+      expect(calls.some((call) => call.url.includes('/metrics/names') && call.url.includes('service=payments'))).toBe(true)
+    })
+
     it('points at the code, the node and the request, and says when it started', async () => {
       stub([
         {

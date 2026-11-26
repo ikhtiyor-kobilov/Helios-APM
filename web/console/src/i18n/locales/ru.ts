@@ -1105,6 +1105,8 @@ export const ru: Catalog = {
   'compare.answer.only-slow': '{call} был только в этой трассе и стоил {delta} — {share} разницы.',
   'compare.answer.only-base': '{call} был только в обычном запуске ({delta}); эта трасса пошла другим путём.',
   'compare.answer.same': '{call} отличается всего на {delta}.',
+  'compare.answer.rest.faster': 'Остальные вызовы вместе были на {rest} быстрее, поэтому весь трейс отличается на {total}.',
+  'compare.answer.rest.slower': 'Остальные вызовы вместе были на {rest} медленнее, поэтому весь трейс отличается на {total}.',
   'compare.answer.none': 'Обе трассы сделали одни и те же вызовы за одно и то же время.',
   'compare.calls': 'Вызовы по доле в разнице',
   'compare.calls.hint': 'Сопоставлены по пути вызова от корня. Время — на критическом пути, поэтому разницы складываются в общую.',
@@ -1835,6 +1837,8 @@ export const ru: Catalog = {
   'inv.playbook.matched': 'выполнено условий: {met} из {checked}',
   'inv.playbook.diagnose': 'Диагностика',
   'inv.playbook.remediate': 'Устранение',
+  'inv.playbook.metrics': 'Метрики для проверки',
+  'inv.playbook.metric.notSent': 'нет среди метрик, которые присылает {service}',
   'inv.autopsy.subtitle':
     'Документ, составленный по анализу выше: что произошло, чего не хватало, что изменить.',
   'inv.autopsy.generate': 'Составить разбор',
