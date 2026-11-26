@@ -120,7 +120,7 @@ describe('alerts', () => {
 
     renderAlerts()
 
-    expect(await screen.findByText('firing for 2h0m')).toBeInTheDocument()
+    expect(await screen.findByText('firing for 2h')).toBeInTheDocument()
   })
 
   it('narrows to a name and pages what is left', async () => {

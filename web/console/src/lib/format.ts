@@ -11,14 +11,35 @@ const NS_PER_US = 1e3
 const NS_PER_MS = 1e6
 const NS_PER_S = 1e9
 const NS_PER_MIN = 60 * NS_PER_S
-const NS_PER_HOUR = 60 * NS_PER_MIN
 
-/** Renders how long something has lasted, in seconds: 42s, 10m, 3h15m, 2d0h. */
+/** A length of time's units in the reader's words, as the server's i18n.Span
+ *  writes them: an Uzbek page said "10m" (metres) and "3h15m" for how long an
+ *  incident lasted and how long a rule waits. */
+const SPAN: Record<string, { s: string; m: string; h: string; d: string }> = {
+  en: { s: 's', m: 'm', h: 'h', d: 'd' },
+  uz: { s: ' soniya', m: ' daqiqa', h: ' soat', d: ' kun' },
+  ru: { s: ' с', m: ' мин', h: ' ч', d: ' д' },
+}
+
+/** A whole number of seconds the way it is said: 42s, 1m 30s, 3h 15m, 2d 4h
+ *  (uz: 3 soat 15 daqiqa). Two units at most; past an hour seconds no longer
+ *  matter, past a day minutes do not. */
+export function formatSpan(seconds: number): string {
+  if (!Number.isFinite(seconds)) return '—'
+  const u = SPAN[documentLocale()] ?? SPAN.en!
+  const two = (a: number, ua: string, b: number, ub: string) => (b === 0 ? `${a}${ua}` : `${a}${ua} ${b}${ub}`)
+  const total = Math.max(0, Math.round(seconds))
+  if (total < 60) return `${total}${u.s}`
+  if (total < 3600) return two(Math.floor(total / 60), u.m, total % 60, u.s)
+  const minutes = Math.round(total / 60)
+  if (minutes < 1440) return two(Math.floor(minutes / 60), u.h, minutes % 60, u.m)
+  const hours = Math.round(total / 3600)
+  return two(Math.floor(hours / 24), u.d, hours % 24, u.h)
+}
+
+/** Renders how long something has lasted, in seconds. */
 export function formatDuration(seconds: number): string {
-  if (seconds < 60) return `${Math.max(0, Math.round(seconds))}s`
-  if (seconds < 3600) return `${Math.round(seconds / 60)}m`
-  if (seconds < 86_400) return `${Math.floor(seconds / 3600)}h${Math.round((seconds % 3600) / 60)}m`
-  return `${Math.floor(seconds / 86_400)}d${Math.round((seconds % 86_400) / 3600)}h`
+  return formatSpan(seconds)
 }
 
 /** Renders a nanosecond duration at three significant figures or better. */
@@ -30,16 +51,7 @@ export function formatDurationNs(ns: number): string {
   if (ns < NS_PER_MS) return `${decimal(trim(ns / NS_PER_US))} µs`
   if (ns < NS_PER_S) return `${decimal(trim(ns / NS_PER_MS))} ms`
   if (ns < NS_PER_MIN) return `${decimal(trim(ns / NS_PER_S))} s`
-
-  if (ns < NS_PER_HOUR) {
-    const minutes = Math.floor(ns / NS_PER_MIN)
-    const seconds = Math.round((ns - minutes * NS_PER_MIN) / NS_PER_S)
-    return seconds === 0 ? `${minutes}m` : `${minutes}m ${seconds}s`
-  }
-
-  const hours = Math.floor(ns / NS_PER_HOUR)
-  const minutes = Math.round((ns - hours * NS_PER_HOUR) / NS_PER_MIN)
-  return minutes === 0 ? `${hours}h` : `${hours}h ${minutes}m`
+  return formatSpan(ns / NS_PER_S)
 }
 
 /** Renders a per-second rate. Sub-unit rates keep two decimals; a service at

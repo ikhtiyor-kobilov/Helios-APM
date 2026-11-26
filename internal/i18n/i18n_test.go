@@ -27,7 +27,7 @@ func TestSayFillsATemplateInTheReadersLanguage(t *testing.T) {
 	if got := Say(EN, p, ""); got != "No telemetry for 3m (allowed 2 s)" {
 		t.Errorf("en = %q", got)
 	}
-	if got := Say(UZ, p, ""); got != "3m davomida telemetriya yoʻq (ruxsat 2 s)" {
+	if got := Say(UZ, p, ""); got != "3 daqiqa davomida telemetriya yoʻq (ruxsat 2 s)" {
 		t.Errorf("uz = %q", got)
 	}
 }
@@ -51,7 +51,7 @@ func TestSayFormatsEachValueByItsName(t *testing.T) {
 	}
 	// Russian: its own term, its own decimal comma and digit grouping, its own
 	// units on a long span.
-	want = "12% · 3,3× · 3,3 · 30/min · 17:13 UTC · 1 234,6 · 3 ч 20 мин · 1 мин 30 с · задержка p99"
+	want = "12% · 3,3× · 3,3 · 30/мин · 17:13 UTC · 1 234,6 · 3 ч 20 мин · 1 мин 30 с · задержка p99"
 	if got := Say(RU, p, ""); got != want {
 		t.Errorf("ru\n got %q\nwant %q", got, want)
 	}
@@ -69,6 +69,14 @@ func TestSayWritesTheDecimalMarkOnEveryUnit(t *testing.T) {
 	}
 	if got, want := Say(EN, p, ""), "1.2 s · 4.6% · 2.50/s · 42.7 ms"; got != want {
 		t.Errorf("en\n got %q\nwant %q", got, want)
+	}
+	// The rate's unit is the reader's word too (an Uzbek alert said "30/min").
+	q := model.Say("k", "p99_ns", 1.2e9, "share_ratio", 0.046, "calls_rate", 0.5, "brief_ns", 42.7e6)
+	if got, want := Say(UZ, q, ""), "1,2 s · 4,6% · 30/daq · 42,7 ms"; got != want {
+		t.Errorf("uz rate\n got %q\nwant %q", got, want)
+	}
+	if got, want := formatRate(RU, 1.0/86400/100), "<0.1/д"; got != want {
+		t.Errorf("ru daily rate = %q, want %q", got, want)
 	}
 	if got := Span(RU, 42*time.Millisecond+500*time.Microsecond); got != "42,5 ms" {
 		t.Errorf("ru span = %q", got)
@@ -154,6 +162,10 @@ func TestSpanSaysADurationInWords(t *testing.T) {
 		{UZ, 65 * time.Minute, "1 soat 5 daqiqa"},
 		{RU, 45 * time.Second, "45 с"},
 		{UZ, 2 * time.Hour, "2 soat"},
+		{EN, time.Hour + 30*time.Second, "1h 1m"},
+		{UZ, 26 * time.Hour, "1 kun 2 soat"},
+		{RU, 48*time.Hour + 10*time.Minute, "2 д"},
+		{EN, 59*time.Minute + 59*time.Second, "59m 59s"},
 	} {
 		if got := Span(c.locale, c.d); got != c.want {
 			t.Errorf("%s %s = %q, want %q", c.locale, c.d, got, c.want)

@@ -286,7 +286,7 @@ describe('alert rules', () => {
 
     renderPage(<AlertRules />)
 
-    expect(await screen.findByText('no data for 120s')).toBeInTheDocument()
+    expect(await screen.findByText('no data for 2m')).toBeInTheDocument()
     // Scoped to the table: the channel's name is also a checkbox label in the
     // form above it.
     expect(within(screen.getByRole('table')).getByText('oncall chat')).toBeInTheDocument()

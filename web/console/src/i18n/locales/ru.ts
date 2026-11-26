@@ -1845,7 +1845,7 @@ export const ru: Catalog = {
   'inv.statements.verdict.new': 'новый',
   'inv.chain.subtitle':
     'Как это распространялось. Только рёбра «вызвало» и «распространилось» утверждают причинность; остальное — контекст.',
-  'inv.chain.after': 'через {seconds}с',
+  'inv.chain.after': 'через {gap}',
   'inv.chain.noPath':
     'У графа есть рёбра, но нет единого пути через него: у симптома несколько способствующих причин, и они перечислены как кандидаты, а не соединены в линию.',
   'inv.chain.everyEdge': 'Все рёбра ({count})',
@@ -2203,7 +2203,7 @@ export const ru: Catalog = {
   'rules.log.count': 'Число строк',
   'rules.log.noPreview': 'считается по логам на каждой проверке',
   'rules.condition.log': '{query}: строк {comparator} {threshold} за 5 мин',
-  'rules.condition.heartbeat': 'нет данных {seconds}с',
+  'rules.condition.heartbeat': 'нет данных {span}',
   'channels.note':
     'Telegram работает через long polling, поэтому ему не нужен ни входящий порт, ни публичное DNS-имя — достаточно токена бота и ID чата. Секреты никогда не читаются обратно; поле со значением {marker} сохраняет то, что уже записано.',
   'channels.saved': '{channel} сохранён.',

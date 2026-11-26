@@ -10,13 +10,14 @@ import (
 // reads the same in a message as on the page it links to.
 
 const (
-	nsPerUS   = 1e3
-	nsPerMS   = 1e6
-	nsPerS    = 1e9
-	nsPerMin  = 60 * nsPerS
-	nsPerHour = 60 * nsPerMin
+	nsPerUS  = 1e3
+	nsPerMS  = 1e6
+	nsPerS   = 1e9
+	nsPerMin = 60 * nsPerS
 )
 
+// formatDurationNs is a duration under a minute at three significant figures;
+// formatArg says a longer one with Span, in words.
 func formatDurationNs(ns float64) string {
 	switch {
 	case math.IsNaN(ns) || math.IsInf(ns, 0) || ns < 0:
@@ -29,41 +30,44 @@ func formatDurationNs(ns float64) string {
 		return trim(ns/nsPerUS) + " µs"
 	case ns < nsPerS:
 		return trim(ns/nsPerMS) + " ms"
-	case ns < nsPerMin:
-		return trim(ns/nsPerS) + " s"
-	case ns < nsPerHour:
-		minutes := math.Floor(ns / nsPerMin)
-		seconds := math.Round((ns - minutes*nsPerMin) / nsPerS)
-		if seconds == 0 {
-			return itoa(minutes) + "m"
-		}
-		return itoa(minutes) + "m " + itoa(seconds) + "s"
 	}
-	hours := math.Floor(ns / nsPerHour)
-	minutes := math.Round((ns - hours*nsPerHour) / nsPerMin)
-	if minutes == 0 {
-		return itoa(hours) + "h"
-	}
-	return itoa(hours) + "h " + itoa(minutes) + "m"
+	return trim(ns/nsPerS) + " s"
 }
 
-func formatRate(perSec float64) string {
+// rateUnits are a rate's time units in the reader's words, as the console's
+// PER table writes them: an Uzbek alert said "30/min" beside "4,1σ".
+var rateUnits = map[Locale][4]string{
+	EN: {"/s", "/min", "/h", "/d"},
+	UZ: {"/s", "/daq", "/soat", "/kun"},
+	RU: {"/с", "/мин", "/ч", "/д"},
+}
+
+func formatRate(l Locale, perSec float64) string {
+	per, ok := rateUnits[l]
+	if !ok {
+		per = rateUnits[EN]
+	}
 	switch {
 	case math.IsNaN(perSec) || math.IsInf(perSec, 0) || perSec < 0:
 		return "—"
 	case perSec == 0:
-		return "0/s"
+		return "0" + per[0]
 	// Below one a second the unit grows instead of the decimals.
+	case perSec < 1.0/3600:
+		if perSec*86400 < 0.05 {
+			return "<0.1" + per[3]
+		}
+		return trimFixed(perSec*86400) + per[3]
 	case perSec < 1.0/60:
-		return trimFixed(perSec*3600) + "/h"
+		return trimFixed(perSec*3600) + per[2]
 	case perSec < 1:
-		return trimFixed(perSec*60) + "/min"
+		return trimFixed(perSec*60) + per[1]
 	case perSec < 10:
-		return strconv.FormatFloat(perSec, 'f', 2, 64) + "/s"
+		return strconv.FormatFloat(perSec, 'f', 2, 64) + per[0]
 	case perSec < 1000:
-		return strconv.FormatFloat(perSec, 'f', 1, 64) + "/s"
+		return strconv.FormatFloat(perSec, 'f', 1, 64) + per[0]
 	}
-	return formatCount(perSec) + "/s"
+	return formatCount(perSec) + per[0]
 }
 
 func formatCount(n float64) string {

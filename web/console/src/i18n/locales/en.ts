@@ -1842,7 +1842,7 @@ export const en: Catalog = {
   'inv.statements.verdict.new': 'new',
   'inv.chain.subtitle':
     'How it travelled. Only a caused or propagated edge asserts causation; the rest is context.',
-  'inv.chain.after': 'after {seconds}s',
+  'inv.chain.after': 'after {gap}',
   'inv.chain.noPath':
     'The graph has edges but no single path through it: the symptom has more than one contributing cause, and they are listed as candidates rather than joined into a line.',
   'inv.chain.everyEdge': 'Every edge ({count})',
@@ -2188,7 +2188,7 @@ export const en: Catalog = {
   'rules.log.count': 'Line count',
   'rules.log.noPreview': 'counted from logs each tick',
   'rules.condition.log': '{query}: lines {comparator} {threshold} in 5m',
-  'rules.condition.heartbeat': 'no data for {seconds}s',
+  'rules.condition.heartbeat': 'no data for {span}',
   'channels.note':
     'Telegram uses long polling, so it needs no inbound port and no public DNS name — a bot token and a chat ID are enough. Secrets are never read back; a field showing {marker} keeps what is stored.',
   'channels.saved': '{channel} was saved.',

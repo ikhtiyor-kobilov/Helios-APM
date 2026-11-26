@@ -10,6 +10,7 @@ import {
   formatRate,
   formatClock,
   formatRelative,
+  formatSpan,
   isSetTime,
   perMinuteUnit,
   shortId,
@@ -203,5 +204,32 @@ describe('formatDecimal', () => {
     expect(formatDecimal(0.987, 2)).toBe('0,99')
     expect(formatDecimal(-4.56, 1)).toBe('-4,6')
     expect(formatDecimal(12, 0)).toBe('12')
+  })
+})
+
+describe('formatSpan', () => {
+  afterEach(() => {
+    document.documentElement.lang = ''
+  })
+
+  it('says a length of time in two units at most', () => {
+    expect(formatSpan(42)).toBe('42s')
+    expect(formatSpan(90)).toBe('1m 30s')
+    expect(formatSpan(3599.6)).toBe('1h')
+    expect(formatSpan(3 * 3600 + 30 * 60 + 20)).toBe('3h 30m')
+    expect(formatSpan(86_400 - 10)).toBe('1d')
+    expect(formatSpan(2 * 86_400 + 4 * 3600)).toBe('2d 4h')
+    expect(formatSpan(-5)).toBe('0s')
+  })
+
+  it('uses the reader’s words, not English letters (an Uzbek page read "10m" as metres)', () => {
+    document.documentElement.lang = 'uz'
+    expect(formatSpan(600)).toBe('10 daqiqa')
+    expect(formatSpan(3 * 3600 + 15 * 60)).toBe('3 soat 15 daqiqa')
+    expect(formatSpan(2 * 86_400)).toBe('2 kun')
+    expect(formatDurationNs(90 * 1e9)).toBe('1 daqiqa 30 soniya')
+    document.documentElement.lang = 'ru'
+    expect(formatSpan(90)).toBe('1 мин 30 с')
+    expect(formatSpan(26 * 3600)).toBe('1 д 2 ч')
   })
 })
