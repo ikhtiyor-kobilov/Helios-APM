@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest'
 
 import { describePreview, formatMetric, previewRule } from './rulePreview'
 import type { AlertRule, REDPoint } from '../../lib/api'
+import { translate } from '../../i18n/i18n'
+import { en } from '../../i18n/locales/en'
+import { uz } from '../../i18n/locales/uz'
+
+const t = (key: string, params?: Record<string, string | number>) => translate({ en }, 'en', key, params)
 
 function point(p99Ms: number, calls = 100): REDPoint {
   return {
@@ -88,22 +93,35 @@ describe('previewRule', () => {
 
 describe('describePreview', () => {
   it('says what a quiet rule would have done', () => {
-    expect(describePreview(rule(), { episodes: 0, worst: null, approximate: false, supported: true })).toBe(
+    expect(describePreview(t, rule(), { episodes: 0, worst: null, approximate: false, supported: true })).toBe(
       'would not have fired',
     )
   })
 
   it('names the worst value in the metric’s own unit', () => {
-    expect(describePreview(rule(), { episodes: 1, worst: 2.4e9, approximate: false, supported: true })).toBe(
-      'once, worst 2.40s',
+    expect(describePreview(t, rule(), { episodes: 1, worst: 2.4e9, approximate: false, supported: true })).toBe(
+      '1× in the last day, worst 2.40s',
     )
   })
 
   it('marks an approximation as one', () => {
     const deviation = rule({ kind: 'baseline_deviation', definition: { metric: 'error_rate', sigma: 3 } })
-    expect(describePreview(deviation, { episodes: 3, worst: 0.042, approximate: true, supported: true })).toBe(
-      '≈ 3 times, worst 4.20%',
+    expect(describePreview(t, deviation, { episodes: 3, worst: 0.042, approximate: true, supported: true })).toBe(
+      '≈ 3× in the last day, worst 4.20%',
     )
+  })
+
+  // The sentence was English on every locale, and its numbers had a point.
+  it('says the replay in the reader’s language, with its decimal mark', () => {
+    document.documentElement.lang = 'uz'
+    try {
+      const tz = (key: string, params?: Record<string, string | number>) => translate({ en, uz }, 'uz', key, params)
+      expect(describePreview(tz, rule(), { episodes: 2, worst: 2.4e9, approximate: false, supported: true })).toBe(
+        'oxirgi kunda 2 marta, eng yomoni 2,40s',
+      )
+    } finally {
+      document.documentElement.lang = ''
+    }
   })
 })
 

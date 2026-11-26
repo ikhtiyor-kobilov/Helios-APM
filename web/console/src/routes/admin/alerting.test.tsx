@@ -424,7 +424,7 @@ describe('alert rules', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Preview' }))
 
-    expect(await screen.findByText('once, worst 2.00s')).toBeInTheDocument()
+    expect(await screen.findByText('1× in the last day, worst 2.00s')).toBeInTheDocument()
   })
 })
 

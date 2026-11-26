@@ -1,6 +1,6 @@
 import type { BusinessTransaction, TransactionLevel, TransactionReason } from '../lib/api'
 import type { Health } from '../lib/health'
-import { formatPercent } from '../lib/format'
+import { formatDecimal, formatPercent } from '../lib/format'
 
 /*
  * A transaction's verdict, as the console draws and says it.
@@ -44,7 +44,7 @@ export function reasonParams(reason: TransactionReason): Record<string, string> 
   switch (reason.code) {
     case 'latency_regression':
     case 'error_regression':
-      return { value: `${reason.value.toFixed(1)}×`, threshold: `${reason.threshold.toFixed(0)}×` }
+      return { value: `${formatDecimal(reason.value, 1)}×`, threshold: `${reason.threshold.toFixed(0)}×` }
     case 'low_traffic':
       return { value: String(reason.value), threshold: String(reason.threshold) }
     default:
