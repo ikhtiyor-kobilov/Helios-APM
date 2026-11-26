@@ -578,8 +578,7 @@ Whether each of a service's processes is leaking memory.
     {
       "instance": "orders-7d9f", "metric": "jvm.memory.used", "limit_bytes": 536870912,
       "floors": [{ "timestamp": "…", "bytes": 209715200 }],
-      "verdict": "leak", "slope_bytes_per_hour": 50331648, "growth": 0.62, "fit": 0.97,
-      "exhausted_at": "2026-10-30T21:40:00Z"
+      "verdict": "leak", "slope_bytes_per_hour": 50331648, "growth": 0.62, "fit": 0.97
     }
   ]
 }
@@ -599,8 +598,8 @@ reading of each is kept, and a least-squares line is fitted through them.
 | `stable` | it rose less than 5%, or fell |
 | `insufficient` | fewer than eight buckets, or less than half an hour |
 
-`exhausted_at` is when the line reaches the heap's limit, set only for a leak
-whose runtime reports a limit it reaches within a week. The verdict is
+There is no date the line "would" reach `limit_bytes`: that is a forecast, and
+the console shows the newest floor's share of the limit instead. The verdict is
 computed per request from the floors; a wider window asks a different
 question. Scope is the service's, as for `/instances`.
 

@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"net/http"
-	"time"
 
 	"github.com/helios-io/helios/internal/intelligence/leak"
 	"github.com/helios-io/helios/internal/model"
@@ -27,7 +26,6 @@ type memoryVerdict struct {
 	SlopeBytesPerHour float64      `json:"slope_bytes_per_hour"`
 	Growth            float64      `json:"growth"`
 	Fit               float64      `json:"fit"`
-	ExhaustedAt       *time.Time   `json:"exhausted_at,omitempty"`
 }
 
 // handleServiceMemory judges whether each of a service's processes is
@@ -83,10 +81,6 @@ func judge(series model.HeapSeries) memoryVerdict {
 		SlopeBytesPerHour: result.SlopePerHour,
 		Growth:            result.Growth,
 		Fit:               result.Fit,
-	}
-	if !result.ExhaustedAt.IsZero() {
-		at := result.ExhaustedAt
-		v.ExhaustedAt = &at
 	}
 	return v
 }

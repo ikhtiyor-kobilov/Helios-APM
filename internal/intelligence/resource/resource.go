@@ -204,11 +204,11 @@ func processFindings(language string, p model.ProcessFootprint) []model.Resource
 	return out
 }
 
-// clusterTask is the name Docker Cluster gives a task's container:
+// swarmTask is the name Docker Swarm gives a task's container:
 // <service>.<slot>.<task id> for a replicated service and
 // <service>.<node id>.<task id> for a global one, both ids 25 lowercase
 // letters and digits.
-var clusterTask = regexp.MustCompile(`^(.+)\.([0-9]+|[a-z0-9]{25})\.[a-z0-9]{25}$`)
+var swarmTask = regexp.MustCompile(`^(.+)\.([0-9]+|[a-z0-9]{25})\.[a-z0-9]{25}$`)
 
 // readableContainer names a container the way an operator does. A finding
 // that opened with "portainer_agent.dwgqz06ibgwjx208rhljnqxdr.jr7wdck9kq0i…"
@@ -216,7 +216,7 @@ var clusterTask = regexp.MustCompile(`^(.+)\.([0-9]+|[a-z0-9]{25})\.[a-z0-9]{25}
 // ids say which task, which the page's replica count already covers. A
 // replicated task keeps its slot (web.2), which an operator does use.
 func readableContainer(name string) string {
-	m := clusterTask.FindStringSubmatch(name)
+	m := swarmTask.FindStringSubmatch(name)
 	if m == nil {
 		return name
 	}
@@ -315,10 +315,16 @@ func memoryLeak(language, subject string, v leak.Result) model.ResourceFinding {
 	severity := model.FindingWarning
 	summary := fmt.Sprintf("%s's heap floor rose %.0f%%, %s an hour, and never came back", subject, v.Growth*100, bytesText(v.SlopePerHour))
 	phrase := model.Say("say.resource.memory_leak", "subject", subject, "growth_ratio", v.Growth, "slope_bytes", v.SlopePerHour)
+	// Critical when the measured slope would use up the headroom left within
+	// a week (leak.Analyze). The finding states the headroom, not the date.
 	if !v.ExhaustedAt.IsZero() {
 		severity = model.FindingCritical
-		summary = fmt.Sprintf("%s; at this rate it reaches its limit at %s", summary, v.ExhaustedAt.UTC().Format("2006-01-02 15:04 MST"))
-		phrase = model.Say("say.resource.memory_leak.exhausts", "subject", subject, "growth_ratio", v.Growth, "slope_bytes", v.SlopePerHour, "at", v.ExhaustedAt)
+	}
+	if v.Limit > 0 && v.Last > 0 {
+		share := v.Last / v.Limit
+		summary = fmt.Sprintf("%s; the floor is %.0f%% of its %s limit", summary, share*100, bytesText(v.Limit))
+		phrase = model.Say("say.resource.memory_leak.limit", "subject", subject, "growth_ratio", v.Growth, "slope_bytes", v.SlopePerHour,
+			"share_ratio", share, "limit_bytes", v.Limit)
 	}
 	return model.ResourceFinding{
 		Code: MemoryLeak, Severity: severity, Subject: subject, Summary: summary, SummaryPhrase: phrase,

@@ -67,8 +67,14 @@ type Result struct {
 	// Fit is the line's R²: 1 is every floor on the line, 0 a line that
 	// explains nothing.
 	Fit float64
+	// Last is the newest floor and Limit the heap's ceiling (zero for none):
+	// what a reader is told, the floor's share of the limit as measured.
+	Last  float64
+	Limit float64
 	// ExhaustedAt is when the fitted line reaches the heap's limit, set only
-	// for a leak with a known limit that it reaches within a week.
+	// for a leak with a known limit that it reaches within a week. It ranks a
+	// finding's severity and is not shown: a date the line would get there is
+	// a forecast, and what is shown is what was measured.
 	ExhaustedAt time.Time
 }
 
@@ -88,7 +94,7 @@ func Analyze(points []Point, limit float64) Result {
 	slope, intercept, fit := line(hours, points)
 	start := intercept
 	end := intercept + slope*hours[len(hours)-1]
-	result := Result{SlopePerHour: slope, Fit: fit}
+	result := Result{SlopePerHour: slope, Fit: fit, Last: points[len(points)-1].Floor, Limit: limit}
 	if start > 0 {
 		result.Growth = (end - start) / start
 	}
