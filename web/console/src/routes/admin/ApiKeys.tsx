@@ -10,6 +10,7 @@ import { useConfirm } from '../../ui/Confirm'
 import { useToast } from '../../ui/Toast'
 import { Select } from '../../ui/Select'
 import { CopyButton } from '../../ui/CopyButton'
+import { perMinuteUnit } from '../../lib/format'
 
 /*
  * API keys.
@@ -82,7 +83,7 @@ export function ApiKeys() {
   function describeQuota(key: ApiKey): string {
     const parts: string[] = []
     if (key.quota_rps) parts.push(`${key.quota_rps}/s`)
-    if (key.quota_bytes_per_minute) parts.push(`${Math.round(key.quota_bytes_per_minute / 1024)} KiB/min`)
+    if (key.quota_bytes_per_minute) parts.push(`${Math.round(key.quota_bytes_per_minute / 1024)} KiB${perMinuteUnit()}`)
     return parts.length ? parts.join(', ') : t('keys.unlimited')
   }
 

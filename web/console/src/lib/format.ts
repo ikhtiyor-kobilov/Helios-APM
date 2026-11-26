@@ -46,19 +46,33 @@ export function formatDurationNs(ns: number): string {
  *  0.02 calls a second is meaningfully different from one at zero. */
 export function formatRate(perSec: number): string {
   if (!Number.isFinite(perSec) || perSec < 0) return '—'
-  if (perSec === 0) return '0/s'
+  const per = PER[documentLocale()] ?? PER.en!
+  if (perSec === 0) return `0${per.s}`
   // Below one a second the unit grows instead of the decimals: a quiet
   // service read as "<0.01/s" or "0.02/s" says nothing a person can picture,
   // and "1.2/min" or "14/h" does.
   if (perSec < 1 / 3600) {
     const perDay = perSec * 86_400
-    return perDay < 0.05 ? `<${decimal('0.1')}/d` : `${trimFixed(perDay)}/d`
+    return perDay < 0.05 ? `<${decimal('0.1')}${per.d}` : `${trimFixed(perDay)}${per.d}`
   }
-  if (perSec < 1 / 60) return `${trimFixed(perSec * 3600)}/h`
-  if (perSec < 1) return `${trimFixed(perSec * 60)}/min`
-  if (perSec < 10) return `${decimal(perSec.toFixed(2))}/s`
-  if (perSec < 1000) return `${decimal(perSec.toFixed(1))}/s`
-  return `${formatCount(perSec)}/s`
+  if (perSec < 1 / 60) return `${trimFixed(perSec * 3600)}${per.h}`
+  if (perSec < 1) return `${trimFixed(perSec * 60)}${per.min}`
+  if (perSec < 10) return `${decimal(perSec.toFixed(2))}${per.s}`
+  if (perSec < 1000) return `${decimal(perSec.toFixed(1))}${per.s}`
+  return `${formatCount(perSec)}${per.s}`
+}
+
+/** A rate's time unit in the reader's words, the way RELATIVE says "ago":
+ *  the map labelled an edge "/daq" and the panel beside it "/min". */
+const PER: Record<string, { s: string; min: string; h: string; d: string }> = {
+  en: { s: '/s', min: '/min', h: '/h', d: '/d' },
+  uz: { s: '/s', min: '/daq', h: '/soat', d: '/kun' },
+  ru: { s: '/с', min: '/мин', h: '/ч', d: '/д' },
+}
+
+/** "/min" in the reader's language, for a figure already counted per minute. */
+export function perMinuteUnit(): string {
+  return (PER[documentLocale()] ?? PER.en!).min
 }
 
 function trimFixed(n: number): string {

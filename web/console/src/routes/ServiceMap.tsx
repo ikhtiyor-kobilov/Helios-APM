@@ -30,7 +30,7 @@ import { edgeKey } from '../flowmap/layout'
 import { useI18n } from '../i18n/I18nProvider'
 import { EmptyState, ErrorState, HealthBadge, Spinner } from '../ui/primitives'
 import { NameSearch } from '../ui/NameSearch'
-import { formatDurationNs, formatPercent, formatPerMinute } from '../lib/format'
+import { formatDurationNs, formatPercent, formatPerMinute, perMinuteUnit } from '../lib/format'
 import { edgeHealthOf, healthOf, HEALTH_VAR } from '../lib/health'
 import '../ui/Sections.css'
 import './map.css'
@@ -476,7 +476,7 @@ function Calls({
                 <button type="button" onClick={() => onSelect(edge[far])}>
                   <i style={{ background: HEALTH_VAR[health] }} />
                   <span className="map-calls-name">{edge[far]}</span>
-                  <span className="num">{formatPerMinute(edge.calls_per_sec * 60)}/min</span>
+                  <span className="num">{formatPerMinute(edge.calls_per_sec * 60)}{perMinuteUnit()}</span>
                   <span className={edge.error_rate > 0 ? 'num cell-bad' : 'num cell-sub'}>{formatPercent(edge.error_rate)}</span>
                   <span className="num cell-sub">{formatDurationNs(edge.latency.p95_ns)}</span>
                 </button>

@@ -8,7 +8,7 @@ import { useT } from '../i18n/I18nProvider'
 import { fillBuckets } from '../charts/buckets'
 import { TimeSeriesChart } from '../charts/TimeSeriesChart'
 import { EmptyState, ErrorState, Spinner } from '../ui/primitives'
-import { formatCount, formatDurationNs, formatPercent, formatRate, formatPerMinute } from '../lib/format'
+import { formatCount, formatDurationNs, formatPercent, formatRate, formatPerMinute, perMinuteUnit } from '../lib/format'
 import { TxHealthBar } from '../transactions/TxHealthBar'
 import { TX_STATE_VAR } from '../map/txHealth'
 
@@ -24,7 +24,7 @@ import { TX_STATE_VAR } from '../map/txHealth'
 export function EdgePanel({ edge }: { edge: TopologyEdge }) {
   const t = useT()
   const stats: [string, string, boolean][] = [
-    [t('map.edge.load'), `${formatPerMinute(edge.calls_per_sec * 60)}/min`, false],
+    [t('map.edge.load'), `${formatPerMinute(edge.calls_per_sec * 60)}${perMinuteUnit()}`, false],
     [t('map.edge.errors'), formatPercent(edge.error_rate), edge.error_rate > 0],
     [t('map.edge.timeouts'), formatPercent(edge.timeout_rate), edge.timeout_rate > 0],
     ['p50', formatDurationNs(edge.latency.p50_ns), false],
@@ -45,7 +45,7 @@ export function EdgePanel({ edge }: { edge: TopologyEdge }) {
       {edge.previous && (
         <p className="cell-sub edge-before">
           {t('map.edge.before', {
-            load: `${formatPerMinute(edge.previous.calls_per_sec * 60)}/min`,
+            load: `${formatPerMinute(edge.previous.calls_per_sec * 60)}${perMinuteUnit()}`,
             errors: formatPercent(edge.previous.error_rate),
             p95: formatDurationNs(edge.previous.latency.p95_ns),
           })}

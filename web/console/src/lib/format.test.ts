@@ -11,6 +11,7 @@ import {
   formatClock,
   formatRelative,
   isSetTime,
+  perMinuteUnit,
   shortId,
 } from './format'
 
@@ -143,6 +144,26 @@ describe('formatRelative in the reader language', () => {
 })
 
 
+describe('rate units in the reader language', () => {
+  afterEach(() => {
+    document.documentElement.lang = ''
+  })
+
+  // prod uz: the map said "/daq" and the panel beside it "/min".
+  it('names the time unit of a rate in the reader’s words', () => {
+    document.documentElement.lang = 'uz'
+    expect([formatRate(2.5), formatRate(0.02), formatRate(0.0005), formatRate(1 / 86_400), perMinuteUnit()]).toEqual([
+      '2,50/s', '1,2/daq', '1,8/soat', '1/kun', '/daq',
+    ])
+    document.documentElement.lang = 'ru'
+    expect([formatRate(2.5), formatRate(0.02), formatRate(0.0005), formatRate(1 / 86_400), perMinuteUnit()]).toEqual([
+      '2,50/с', '1,2/мин', '1,8/ч', '1/д', '/мин',
+    ])
+    document.documentElement.lang = 'en'
+    expect([formatRate(0.02), perMinuteUnit()]).toEqual(['1.2/min', '/min'])
+  })
+})
+
 describe('the decimal mark of the reader language', () => {
   afterEach(() => {
     document.documentElement.lang = ''
@@ -155,8 +176,8 @@ describe('the decimal mark of the reader language', () => {
       expect(formatBytes(1.67 * 1024 ** 3)).toBe('1,67 GiB')
       expect(formatPercent(0.046)).toBe('4,6%')
       expect(formatPercent(0.00001)).toBe('<0,01%')
-      expect(formatRate(2.5)).toBe('2,50/s')
-      expect(formatRate(0.02)).toBe('1,2/min')
+      expect(formatRate(2.5).startsWith('2,50/')).toBe(true)
+      expect(formatRate(0.02).startsWith('1,2/')).toBe(true)
       expect(formatCount(12_300)).toBe('12,3k')
     }
   })
