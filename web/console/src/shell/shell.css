@@ -1035,6 +1035,18 @@
     display: none;
   }
 
+  /* The avatar stands for the account here; the address stays the button's
+     name for a screen reader. On a 390px phone the address and "Saved views"
+     together pushed the page 72px wider than the screen (prod, /traces). */
+  .account-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   .topbar {
     position: static;
     margin: 0 calc(var(--sp-3) * -1);
