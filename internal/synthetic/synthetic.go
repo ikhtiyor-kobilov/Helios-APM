@@ -123,6 +123,13 @@ func refuseLinkLocal(ip net.IP) error {
 // The result is a named return so the deferred duration lands in what the
 // caller receives; on an unnamed one it would set a copy and always read 0.
 func (p *Prober) Probe(ctx context.Context, check Check) (result Result) {
+	// The clock starts before the deadline is set: started the other way
+	// round, a check that timed out read shorter than its own timeout by
+	// whatever ran in between (2.4 ms on a loaded CI runner under -race).
+	started := time.Now()
+	result = Result{CheckID: check.ID}
+	defer func() { result.DurationMS = float64(time.Since(started).Microseconds()) / 1000 }()
+
 	timeout := time.Duration(check.TimeoutMS) * time.Millisecond
 	if timeout <= 0 {
 		timeout = DefaultTimeout
@@ -134,9 +141,6 @@ func (p *Prober) Probe(ctx context.Context, check Check) (result Result) {
 	if method == "" {
 		method = http.MethodGet
 	}
-	result = Result{CheckID: check.ID}
-	started := time.Now()
-	defer func() { result.DurationMS = float64(time.Since(started).Microseconds()) / 1000 }()
 
 	req, err := http.NewRequestWithContext(ctx, method, check.URL, nil)
 	if err != nil {

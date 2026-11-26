@@ -65,9 +65,11 @@ func (s *Server) readiness(ctx context.Context) []readinessResult {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			// The clock starts before the deadline, so a check that timed
+			// out never reads shorter than readinessTimeout.
+			started := time.Now()
 			checkCtx, cancel := context.WithTimeout(ctx, readinessTimeout)
 			defer cancel()
-			started := time.Now()
 			err := check.Check(checkCtx)
 			results[i] = readinessResult{Name: check.Name, OK: err == nil, LatencyMS: float64(time.Since(started).Microseconds()) / 1000}
 			if err != nil {

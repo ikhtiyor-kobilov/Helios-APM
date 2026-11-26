@@ -67,8 +67,11 @@ func TestProbeMeasuresHowLongTheCheckTook(t *testing.T) {
 	}
 
 	timedOut := prober.Probe(context.Background(), Check{URL: url, TimeoutMS: 10})
-	if timedOut.OK || timedOut.DurationMS < 10 {
-		t.Errorf("a check that timed out after 10ms reads ok=%v %.3fms", timedOut.OK, timedOut.DurationMS)
+	// Asserting the error too: a check that failed early for another reason
+	// would read under 10ms for a different cause than the clock.
+	if timedOut.OK || timedOut.Error != "timeout" || timedOut.DurationMS < 10 {
+		t.Errorf("a check that timed out after 10ms reads ok=%v error=%q %.3fms",
+			timedOut.OK, timedOut.Error, timedOut.DurationMS)
 	}
 }
 
