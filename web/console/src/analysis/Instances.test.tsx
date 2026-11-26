@@ -24,12 +24,12 @@ function stub(body: Record<string, unknown>, memory: unknown[] = []) {
   )
 }
 
-function show() {
+function show(calls?: number) {
   return render(
     <MemoryRouter initialEntries={['/services/checkout?range=1h']}>
       <I18nProvider initial="en">
         <QueryProvider>
-          <Instances service="checkout" refreshMs={0} />
+          <Instances service="checkout" refreshMs={0} calls={calls} />
         </QueryProvider>
       </I18nProvider>
     </MemoryRouter>,
@@ -72,13 +72,25 @@ describe('the instances panel', () => {
 
   it('explains an empty list rather than implying the service has no processes', async () => {
     stub({ instances: [] })
-    show()
+    show(10_500)
 
     await waitFor(() =>
       expect(screen.getByText('No instance reported itself in this window')).toBeInTheDocument(),
     )
-    // And says what makes one appear, which is one resource attribute.
-    expect(screen.getByText(/service.instance.id/)).toBeInTheDocument()
+    // The fact, from the service's own count, and the one attribute that
+    // fixes it. Not "most SDKs set it": the Node, Python and Go SDKs do not
+    // (prod: onatili and runbook-api, thousands of calls, no instance).
+    expect(screen.getByText(/None of the 10.5k requests in this window carried service.instance.id/)).toBeInTheDocument()
+    expect(screen.getByText(/OTEL_RESOURCE_ATTRIBUTES=service.instance.id=/)).toBeInTheDocument()
+    expect(screen.queryByText(/most SDKs|usually/)).not.toBeInTheDocument()
+  })
+
+  it('says a quiet service took no requests, not that its spans lack an id', async () => {
+    stub({ instances: [] })
+    show(0)
+
+    await waitFor(() => expect(screen.getByText('The service took no requests in this window.')).toBeInTheDocument())
+    expect(screen.queryByText(/service.instance.id/)).not.toBeInTheDocument()
   })
 
   it('shows why a slow instance is slow when its runtime reports metrics', async () => {

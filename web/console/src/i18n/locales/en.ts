@@ -554,8 +554,9 @@ export const en: Catalog = {
   'instances.loading': 'Reading the instances',
   'instances.caption': 'Instances of {service}',
   'instances.none': 'No instance reported itself in this window',
-  'instances.none.hint':
-    'An instance appears here once its spans carry service.instance.id — most SDKs set it automatically, and a container platform usually sets it to the pod name.',
+  'instances.none.unidentified':
+    'None of the {calls} requests in this window carried service.instance.id, so they cannot be split by process. Set it on every process: OTEL_RESOURCE_ATTRIBUTES=service.instance.id=<host or pod name>.',
+  'instances.none.quiet': 'The service took no requests in this window.',
   'instances.column.instance': 'Instance',
   'instances.column.calls': 'Calls',
   'instances.column.failing': 'Failing',

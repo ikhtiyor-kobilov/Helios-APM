@@ -197,7 +197,7 @@ export function ServiceDetail() {
               { id: 'business', label: t('business.title'), content: <BusinessPanel service={name} refreshMs={refresh.ms} /> },
               // Every number elsewhere is the pool's, which hides one bad pod
               // among nineteen good ones.
-              { id: 'instances', label: t('instances.title'), content: <Instances service={name} refreshMs={refresh.ms} /> },
+              { id: 'instances', label: t('instances.title'), content: <Instances service={name} refreshMs={refresh.ms} calls={detail.data?.calls} /> },
               // A deploy blends two versions for minutes; this separates them.
               { id: 'releases', label: t('releases.title'), content: <Releases key={name} service={name} refreshMs={refresh.ms} /> },
               {
