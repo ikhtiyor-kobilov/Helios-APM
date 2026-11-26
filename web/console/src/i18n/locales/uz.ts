@@ -1089,6 +1089,8 @@ export const uz: Catalog = {
   'compare.answer.only-slow': '{call} faqat shu traceʼda boʻldi va {delta} vaqt oldi — farqning {share} qismi.',
   'compare.answer.only-base': '{call} faqat odatdagi ishda boʻldi ({delta}). Bu trace boshqa yoʻldan ketgan.',
   'compare.answer.same': '{call} atigi {delta} farq qiladi.',
+  'compare.answer.rest.faster': 'Qolgan chaqiruvlar birgalikda {rest} tezroq boʻldi, shuning uchun butun trace farqi {total}.',
+  'compare.answer.rest.slower': 'Qolgan chaqiruvlar birgalikda {rest} sekinroq boʻldi, shuning uchun butun trace farqi {total}.',
   'compare.answer.none': 'Ikkala trace bir xil chaqiruvlarni bir xil vaqtda qildi.',
   'compare.calls': 'Chaqiruvlar, farqdagi ulushi boʻyicha',
   'compare.calls.hint': 'Ildizdan boshlab chaqiruv yoʻli boʻyicha moslangan. Vaqt — kritik yoʻl vaqti, shuning uchun farqlar yigʻindisi umumiy farqqa teng.',
@@ -1819,6 +1821,8 @@ export const uz: Catalog = {
   'inv.playbook.matched': '{checked} ta shartdan {met} tasi bajarildi',
   'inv.playbook.diagnose': 'Tashxis',
   'inv.playbook.remediate': 'Bartaraf etish',
+  'inv.playbook.metrics': 'Tekshiriladigan metrikalar',
+  'inv.playbook.metric.notSent': '{service} yuboradigan metrikalar orasida yoʻq',
   'inv.autopsy.subtitle':
     'Yuqoridagi tahlildan tuzilgan hujjat: nima boʻldi, nima yetishmadi, nimani oʻzgartirish kerak.',
   'inv.autopsy.generate': 'Hujjatni tuzish',

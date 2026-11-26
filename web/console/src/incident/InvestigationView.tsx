@@ -5,6 +5,7 @@ import {
   ApiError,
   getAutopsy,
   getInvestigation,
+  getMetricNames,
   requestInvestigation,
 } from '../lib/api'
 import type {
@@ -211,7 +212,9 @@ export function InvestigationView({ incidentID, startedAt, endedAt, service, env
           )}
           {section.id === 'deployments' && <DeploymentSection investigation={data} />}
           {section.id === 'traces' && <TraceSection investigation={data} />}
-          {section.id === 'actions' && <ActionSection playbooks={data.playbooks ?? []} />}
+          {section.id === 'actions' && (
+            <ActionSection playbooks={data.playbooks ?? []} service={data.root_cause?.service ?? data.root_cause?.component} />
+          )}
           {section.id === 'autopsy' && <AutopsySection incidentID={incidentID} />}
         </section>
       ))}
@@ -795,9 +798,18 @@ function TraceSection({ investigation }: { investigation: Investigation }) {
 
 /* --- recommended actions and the autopsy ------------------------------------- */
 
-function ActionSection({ playbooks }: { playbooks: Playbook[] }) {
+function ActionSection({ playbooks, service }: { playbooks: Playbook[]; service?: string }) {
   const t = useT()
   const pb = usePlaybookText()
+  // Which of the playbooks' metrics this service actually sends. A link to a
+  // metric it never sent opens an empty chart, so those are named as not sent.
+  const wanted = playbooks.some((book) => (book.related_metrics?.length ?? 0) > 0)
+  const sent = useResource(
+    (signal) => (wanted && service ? getMetricNames({ service, limit: 1000 }, signal) : Promise.resolve({ names: [] })),
+    [wanted, service],
+    0,
+  )
+  const names = new Set(sent.data?.names ?? [])
 
   return (
     <Panel
@@ -823,6 +835,26 @@ function ActionSection({ playbooks }: { playbooks: Playbook[] }) {
 
           <StepList id={book.id} title={t('inv.playbook.diagnose')} steps={book.diagnostics} />
           <StepList id={book.id} title={t('inv.playbook.remediate')} steps={book.remediation} />
+          {service && (book.related_metrics?.length ?? 0) > 0 && sent.data && (
+            <div className="playbook-steps">
+              <h5>{t('inv.playbook.metrics')}</h5>
+              <ul className="playbook-metrics">
+                {book.related_metrics!.map((metric) => (
+                  <li key={metric}>
+                    {names.has(metric) ? (
+                      <Link to={`/metrics?name=${encodeURIComponent(metric)}&service=${encodeURIComponent(service)}`}>
+                        <code>{metric}</code>
+                      </Link>
+                    ) : (
+                      <>
+                        <code>{metric}</code> <span className="playbook-why">{t('inv.playbook.metric.notSent', { service })}</span>
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </article>
       ))}
     </Panel>

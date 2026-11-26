@@ -17,12 +17,12 @@ function at(ms: number): string {
   return new Date(Date.UTC(2026, 8, 2, 10, 0, 0) + ms).toISOString()
 }
 
-function trace(id: string, chargeMs: number) {
+function trace(id: string, chargeMs: number, selfMs = 20) {
   return {
     trace_id: id,
     start: at(0),
-    end: at(20 + chargeMs),
-    duration_ns: (20 + chargeMs) * 1e6,
+    end: at(selfMs + chargeMs),
+    duration_ns: (selfMs + chargeMs) * 1e6,
     root_service: 'edge-gateway',
     root_operation: 'POST /checkout',
     span_count: 2,
@@ -38,7 +38,7 @@ function trace(id: string, chargeMs: number) {
         operation: 'POST /checkout',
         kind: 'server',
         start: at(0),
-        duration_ns: (20 + chargeMs) * 1e6,
+        duration_ns: (selfMs + chargeMs) * 1e6,
         status: 'ok',
       },
       {
@@ -56,7 +56,7 @@ function trace(id: string, chargeMs: number) {
   }
 }
 
-function stubApi({ candidates }: { candidates: unknown[] }) {
+function stubApi({ candidates, slow = [900, 20] }: { candidates: unknown[]; slow?: [number, number] }) {
   const calls: string[] = []
   vi.stubGlobal(
     'fetch',
@@ -65,7 +65,7 @@ function stubApi({ candidates }: { candidates: unknown[] }) {
       calls.push(url)
       const json = (body: unknown) =>
         new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
-      if (url.startsWith(`/api/v1/traces/${SLOW}`)) return json(trace(SLOW, 900))
+      if (url.startsWith(`/api/v1/traces/${SLOW}`)) return json(trace(SLOW, slow[0], slow[1]))
       if (url.startsWith(`/api/v1/traces/${TYPICAL}`)) return json(trace(TYPICAL, 100))
       if (url.startsWith('/api/v1/traces')) return json({ range: { from: '', to: '' }, traces: candidates })
       if (url.startsWith('/api/v1/health')) return json({ status: 'ok', version: 'v2.4.1' })
@@ -118,6 +118,17 @@ describe('comparing a slow trace with a typical one', () => {
     const table = screen.getByRole('table')
     const charge = within(table).getByRole('link', { name: 'payment › POST /charge' })
     expect(charge).toHaveAttribute('href', `/traces/${SLOW}?span=0000000000000002`)
+  })
+
+  it('says the lead call moved more than the whole trace, and what the rest did', async () => {
+    // charge +30 ms, the gateway's own time -8 ms: the trace is +22 ms. The
+    // charge is 136% of the difference, not "100%", and the rest was faster.
+    stubApi({ candidates: [summary(SLOW, 142), summary(TYPICAL, 120)], slow: [130, 12] })
+    renderCompare(`a=${SLOW}`)
+
+    const answer = await screen.findByText(/payment › POST \/charge took 30 ms longer on the critical path/)
+    expect(answer.textContent).toMatch(/136(\.\d)?% of the difference/)
+    expect(answer.textContent).toContain('The other calls together were 8 ms faster, so the whole trace differs by +22 ms.')
   })
 
   it('asks for a trace to compare with when there is no typical run', async () => {

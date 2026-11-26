@@ -176,6 +176,18 @@ export function TraceCompare() {
   const rows = (all ? comparison.diffs : changed).slice(0, SHOWN)
   const lead = changed[0]
   const ratio = comparison.baseNs > 0 ? comparison.slowNs / comparison.baseNs : null
+  // The lead call's share is not capped: when it moved more than the whole
+  // trace did, the other calls moved the other way, and the sentence says by
+  // how much instead of calling 132% "100%".
+  const share = lead && comparison.deltaNs !== 0 ? lead.deltaNs / comparison.deltaNs : null
+  const restNs = lead ? comparison.deltaNs - lead.deltaNs : 0
+  const rest =
+    share !== null && (share > 1 || share < 0) && restNs !== 0
+      ? t(restNs < 0 ? 'compare.answer.rest.faster' : 'compare.answer.rest.slower', {
+          rest: formatDurationNs(Math.abs(restNs)),
+          total: `${comparison.deltaNs >= 0 ? '+' : '−'}${formatDurationNs(Math.abs(comparison.deltaNs))}`,
+        })
+      : null
 
   return (
     <>
@@ -198,10 +210,11 @@ export function TraceCompare() {
             {t(`compare.answer.${diffKind(lead)}`, {
               call: `${lead.service} › ${lead.operation}`,
               delta: formatDurationNs(Math.abs(lead.deltaNs)),
-              share: comparison.deltaNs !== 0 ? formatPercent(Math.min(1, Math.abs(lead.deltaNs / comparison.deltaNs))) : '—',
+              share: comparison.deltaNs !== 0 ? formatPercent(Math.abs(lead.deltaNs / comparison.deltaNs)) : '—',
               slowCalls: lead.slow?.calls ?? 0,
               baseCalls: lead.base?.calls ?? 0,
             })}
+            {rest && <> {rest}</>}
           </p>
         ) : (
           <p className="compare-answer">{t('compare.answer.none')}</p>
