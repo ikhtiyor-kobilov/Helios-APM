@@ -1,5 +1,5 @@
 import type { TierNodes, TopologyEdge, TopologyNode } from '../lib/api'
-import { formatCount, formatDurationNs, formatPercent } from '../lib/format'
+import { formatCount, formatDurationNs, formatPercent, formatPerMinute } from '../lib/format'
 import { HEALTH_VAR } from '../lib/health'
 import type { Health } from '../lib/health'
 import { identify } from '../map/technology'
@@ -265,7 +265,7 @@ export function HoverCard({
       <dl>
         <div>
           <dt>{t('map.hover.calls')}</dt>
-          <dd className="num">{formatCount(perMin)}</dd>
+          <dd className="num">{formatPerMinute(perMin)}</dd>
         </div>
         <div>
           <dt>{t('map.hover.time')}</dt>

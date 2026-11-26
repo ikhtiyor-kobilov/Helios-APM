@@ -10,7 +10,7 @@ import type { DashboardPanel, Heatmap as HeatmapData, PanelKind } from '../lib/a
 import { fillBuckets, metricChart } from '../charts/buckets'
 import type { Series } from '../charts/scale'
 import { fillRequestBuckets } from '../insight/grades'
-import { formatCount, formatDurationNs, formatPercent, formatRate } from '../lib/format'
+import { formatCount, formatDurationNs, formatPercent, formatRate, formatPerMinute } from '../lib/format'
 
 /*
  * What a panel asks, and how its answer is shaped for a chart.
@@ -409,7 +409,7 @@ async function loadRequests(panel: DashboardPanel, window: WindowArgs, signal?: 
   const base = { timestamps, rows, empty: totals.calls === 0 }
 
   if (measure === 'load') {
-    const format = (v: number) => `${formatCount(v)}/min`
+    const format = (v: number) => `${formatPerMinute(v)}/min`
     return { ...base, series: [{ id: 'load', label: 'requests/min', values: points.map((p) => perMin(p.calls)) }], stat: { value: format((totals.calls / seconds) * 60), label: 'requests/min' }, format }
   }
   if (measure === 'response') {
@@ -432,7 +432,7 @@ async function loadRequests(panel: DashboardPanel, window: WindowArgs, signal?: 
       ],
       colors: ['var(--grade-error)', 'var(--grade-4xx)'],
       stat: { value: formatPercent(totals.calls > 0 ? totals.errors / totals.calls : 0), label: 'failed' },
-      format: (v: number) => `${formatCount(v)}/min`,
+      format: (v: number) => `${formatPerMinute(v)}/min`,
     }
   }
   const grades = ['normal', 'slow', 'very_slow', 'stalled', 'errors'] as const

@@ -65,6 +65,17 @@ function trimFixed(n: number): string {
   return n < 10 ? decimal(n.toFixed(1).replace(/\.0$/, '')) : Math.round(n).toString()
 }
 
+/** A count per minute, without its unit. Below ten it keeps a decimal, and a
+ *  rate that rounds away is "<0.1", not 0: an edge that carried calls is not
+ *  idle (prod map: billing-web → postgresql read "0/min · 1.17 ms"). */
+export function formatPerMinute(perMin: number): string {
+  if (!Number.isFinite(perMin) || perMin < 0) return '—'
+  if (perMin === 0) return '0'
+  if (perMin < 0.05) return `<${decimal('0.1')}`
+  if (perMin < 10) return decimal(perMin.toFixed(1).replace(/.0$/, ''))
+  return formatCount(perMin)
+}
+
 /** Abbreviates a count. Exact below a thousand: call counts in the tens are
  *  read as numbers, not as magnitudes. */
 export function formatCount(n: number): string {

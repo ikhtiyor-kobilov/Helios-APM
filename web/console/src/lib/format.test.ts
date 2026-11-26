@@ -6,6 +6,7 @@ import {
   formatDecimal,
   formatDurationNs,
   formatPercent,
+  formatPerMinute,
   formatRate,
   formatClock,
   formatRelative,
@@ -58,6 +59,18 @@ describe('formatRate', () => {
     expect(formatRate(0.05)).toBe('3/min')
     expect(formatRate(2.5)).toBe('2.50/s')
     expect(formatRate(41.6)).toBe('41.6/s')
+  })
+})
+
+describe('formatPerMinute', () => {
+  it('keeps a decimal below ten and never rounds calls away to zero', () => {
+    expect(formatPerMinute(0)).toBe('0')
+    expect(formatPerMinute(0.4)).toBe('0.4')
+    expect(formatPerMinute(0.01)).toBe('<0.1')
+    expect(formatPerMinute(5)).toBe('5')
+    expect(formatPerMinute(9.48)).toBe('9.5')
+    expect(formatPerMinute(52)).toBe('52')
+    expect(formatPerMinute(12_300)).toBe('12.3k')
   })
 })
 

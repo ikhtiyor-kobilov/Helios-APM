@@ -1,5 +1,5 @@
 import type { TierNodes, TopologyEdge, TopologyNode } from '../lib/api'
-import { formatCount, formatDurationNs, formatPercent } from '../lib/format'
+import { formatDurationNs, formatPercent, formatPerMinute } from '../lib/format'
 import { edgeHealthOf, healthOf } from '../lib/health'
 import type { Health } from '../lib/health'
 
@@ -51,7 +51,7 @@ export function ringOf(tier: TierNodes | undefined): [number, number, number, nu
  *  failed (only when some did). */
 export function edgeFigures(edge: TopologyEdge): { calls: string; time: string; errors: string | null } {
   return {
-    calls: formatCount(edge.calls_per_sec * 60),
+    calls: formatPerMinute(edge.calls_per_sec * 60),
     time: formatDurationNs(edge.latency.p50_ns),
     errors: edge.error_rate > 0 ? formatPercent(edge.error_rate) : null,
   }
