@@ -372,3 +372,44 @@ func TestQueries_ANumericExceptionCodeIsNamedFromItsStack(t *testing.T) {
 		t.Fatalf("issues = %+v, want one TimeoutError", issues)
 	}
 }
+
+// Spans that failed with no exception, shaped as they arrived on production:
+// a client that recorded only the 503 it got back and where it sent the
+// request, and one whose instrumentation set error.type. The row says what
+// each recorded, and calls neither an error in the code.
+func TestQueries_AFailureWithNoExceptionSaysWhatTheSpanRecorded(t *testing.T) {
+	client := connect(t)
+	service := uniqueService(t)
+	cleanup(t, client, service)
+
+	at := bucketStart()
+	answered := serverSpanAt(service, at, uniqueTraceID(t), 1, 5_000_000, model.StatusError)
+	answered.Kind, answered.Name, answered.HTTPStatusCode = model.KindClient, "GET", 503
+	answered.Attributes = map[string]string{
+		"network.peer.address": "203.0.113.50", "server.port": "443", "url.path": "/api/health",
+	}
+	named := serverSpanAt(service, at, uniqueTraceID(t), 1, 5_000_000, model.StatusError)
+	named.Kind, named.Name = model.KindClient, "POST"
+	named.Attributes = map[string]string{"error.type": "java.net.SocketTimeoutException"}
+	writeSpans(t, client, []model.Span{answered, named})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	classes, err := chstore.NewQueries(client).Errors(ctx, model.ErrorFilter{Range: testRange(at), Service: service})
+	if err != nil {
+		t.Fatalf("Errors: %v", err)
+	}
+	byOp := map[string]model.ErrorClass{}
+	for _, class := range classes {
+		byOp[class.Operation] = class
+	}
+	got := byOp["GET"]
+	if got.Type != "" || len(got.HTTPStatuses) != 1 || got.HTTPStatuses[0] != 503 ||
+		got.Target != "203.0.113.50:443/api/health" || got.Advice != "error_response" {
+		t.Errorf("status-only row = %+v, want no type, 503, target 203.0.113.50:443/api/health, advice error_response", got)
+	}
+	got = byOp["POST"]
+	if got.Type != "java.net.SocketTimeoutException" || got.Advice != "timeout" {
+		t.Errorf("error.type row = %+v, want type java.net.SocketTimeoutException, advice timeout", got)
+	}
+}

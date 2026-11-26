@@ -69,10 +69,12 @@ func scanErrorClasses(rows errorRows) ([]model.ErrorClass, error) {
 			trace                          []byte
 			codeFile, codeFunction, codeLn string
 			sample                         string
+			statuses                       []uint16
 		)
 		if err := rows.Scan(&class.Service, &class.Operation, &class.Type, &class.Message,
 			&class.Occurrences, &class.FirstSeen, &class.LastSeen, &trace,
-			&class.Stack, &codeFile, &codeFunction, &codeLn, &class.Kind, &sample); err != nil {
+			&class.Stack, &codeFile, &codeFunction, &codeLn, &class.Kind, &sample,
+			&statuses, &class.Target); err != nil {
 			return nil, fmt.Errorf("scan error class: %w", err)
 		}
 		copy(class.SampleTrace[:], trace)
@@ -84,10 +86,25 @@ func scanErrorClasses(rows errorRows) ([]model.ErrorClass, error) {
 		if redacted := causal.RedactText(sample); redacted != class.Message {
 			class.SampleMessage = redacted
 		}
-		class.Advice = playbook.AdviceFor(class.Type, class.Message)
+		for _, status := range statuses {
+			class.HTTPStatuses = append(class.HTTPStatuses, int(status))
+		}
+		class.Advice = playbook.AdviceForSpan(class.Type, class.Message, worstStatus(class))
+		if class.Kind != model.KindClient.String() && class.Kind != model.KindProducer.String() {
+			class.Target = ""
+		}
 		classes = append(classes, class)
 	}
 	return classes, rows.Err()
+}
+
+// worstStatus is the highest HTTP status a row recorded, and only for a row
+// with no exception: an exception names the failure better than any status.
+func worstStatus(class model.ErrorClass) int {
+	if class.Type != "" || class.Stack != "" || len(class.HTTPStatuses) == 0 {
+		return 0
+	}
+	return class.HTTPStatuses[len(class.HTTPStatuses)-1]
 }
 
 // errorPlace is where a failure was thrown.
@@ -217,16 +234,35 @@ func errorClassColumns() string {
 	argMax(%s, timestamp) AS code_function,
 	argMax(%s, timestamp) AS code_line,
 	toString(any(span_kind)) AS kind,
-	argMax(trimBoth(%s), timestamp) AS sample_message`, fmt.Sprintf(transactionNameExpr, "toString(span_name)"), exceptionType, errorShapeExpr(message),
-		stack, attr("code.file.path", "code.filepath"), attr("code.function.name", "code.function"), attr("code.line.number", "code.lineno"), message)
+	argMax(trimBoth(%s), timestamp) AS sample_message,
+	arraySort(arrayFilter(code -> code > 0, groupUniqArray(4)(http_status_code))) AS http_statuses,
+	argMax(%s, timestamp) AS target`, fmt.Sprintf(transactionNameExpr, "toString(span_name)"), exceptionType, errorShapeExpr(message),
+		stack, attr("code.file.path", "code.filepath"), attr("code.function.name", "code.function"), attr("code.line.number", "code.lineno"), message, targetExpr)
 }
 
 // exceptionEventIndex is the position of a span's first exception event.
 const exceptionEventIndex = "arrayFirstIndex(name -> name = 'exception', event_name)"
 
+// errorTypeExpr is the exception type, or for a span with no exception event
+// the semantic-convention error.type attribute, which HTTP and RPC
+// instrumentations set to the error class they caught (`TimeoutError`,
+// `java.net.UnknownHostException`). A number there is the HTTP status, which
+// http_statuses already says, and `_OTHER` says nothing.
 func errorTypeExpr() string {
-	return fmt.Sprintf("if(%[1]s > 0, event_attrs[greatest(%[1]s, 1)]['exception.type'], '')", exceptionEventIndex)
+	return fmt.Sprintf("if(%[1]s > 0, event_attrs[greatest(%[1]s, 1)]['exception.type'], if(match(span_attrs['error.type'], '^[0-9]*$') OR span_attrs['error.type'] = '_OTHER', '', span_attrs['error.type']))", exceptionEventIndex)
 }
+
+// targetExpr is what a client span called: the peer's name or address, its
+// port, and the path. Only what the span recorded, nothing filled in.
+const targetExpr = `if(` + peerHostExpr + ` = '', '', concat(` + peerHostExpr + `,
+	multiIf(span_attrs['server.port'] != '', concat(':', span_attrs['server.port']),
+		span_attrs['network.peer.port'] != '', concat(':', span_attrs['network.peer.port']), ''),
+	span_attrs['url.path']))`
+
+// peerHostExpr is the called side's name, or its address when it has none.
+const peerHostExpr = `multiIf(peer_service != '', peer_service, net_peer_name != '', net_peer_name,
+	span_attrs['network.peer.address'] != '', span_attrs['network.peer.address'],
+	db_system != '', db_system, messaging_system)`
 
 func errorMessageExpr() string {
 	return fmt.Sprintf("if(%[1]s > 0, event_attrs[greatest(%[1]s, 1)]['exception.message'], status_message)", exceptionEventIndex)

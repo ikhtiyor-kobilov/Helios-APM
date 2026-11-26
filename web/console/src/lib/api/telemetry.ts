@@ -245,6 +245,10 @@ export interface ErrorClass {
   /** The only frame known is a library's. */
   in_library?: boolean
   kind?: string
+  /** HTTP statuses the spans recorded, smallest first. For a failure with no exception, all it says. */
+  http_statuses?: number[]
+  /** What a client span called: `host:port/path`, as recorded. */
+  target?: string
   /** One real message, secrets removed, when the shape hid part of it. */
   sample_message?: string
   /** What kind of bug this is: the key of its steps in the catalogues. */

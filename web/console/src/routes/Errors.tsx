@@ -6,7 +6,7 @@ import type { ErrorClass } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useAppWindowResolver, useQueryState } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
-import { ErrorLocation } from '../analysis/ErrorLocation'
+import { ErrorEvidence, ErrorLocation } from '../analysis/ErrorLocation'
 import { hasTrace, problemHref } from '../problem/problemLink'
 import '../problem/problem.css'
 import { DataTable } from '../ui/DataTable'
@@ -103,6 +103,7 @@ export function Errors() {
             </span>
           )}
           <ErrorLocation failure={row} withStack={false} />
+          <ErrorEvidence failure={row} />
         </span>
       ),
     },

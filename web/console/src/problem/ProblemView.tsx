@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 
+import { ErrorEvidence } from '../analysis/ErrorLocation'
 import { getCacheWriters, getChanges, getErrors } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useAppWindowResolver, useQueryState } from '../state/query'
@@ -158,6 +159,7 @@ export function ProblemView() {
           <code>{row.type || row.operation}</code>
         </p>
         {row.message && <p className="problem-message">{row.message}</p>}
+        <ErrorEvidence failure={row} />
         {row.sample_message && (
           <p className="problem-sample">
             <span>{t('problem.sample')}</span>
@@ -177,6 +179,12 @@ export function ProblemView() {
             <code>{row.operation}</code>
             {row.also_on && row.also_on.length > 0 && <em>{t('problem.alsoOn', { names: row.also_on.join(', ') })}</em>}
           </li>
+          {row.target && (
+            <li>
+              <span>{t('problem.target')}</span>
+              <code>{row.target}</code>
+            </li>
+          )}
           {row.location && (
             <li>
               <span>{t('problem.line')}</span>

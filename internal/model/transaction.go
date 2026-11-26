@@ -449,6 +449,14 @@ type ErrorClass struct {
 	InLibrary bool   `json:"in_library,omitempty"`
 	// Kind is the span kind the row was read from.
 	Kind string `json:"kind,omitempty"`
+	// HTTPStatuses are the HTTP status codes the row's spans recorded, at most
+	// four, smallest first. For a failure with no exception they are the only
+	// account of what went wrong.
+	HTTPStatuses []int `json:"http_statuses,omitempty"`
+	// Target is what a client span called — `payments:7000/charge`,
+	// `203.0.113.50:443/api/health` — as the most recent span recorded it.
+	// Empty for a server span, or when the span named nothing.
+	Target string `json:"target,omitempty"`
 	// SampleMessage is the most recent real message with its secrets removed,
 	// when the shape in Message hid part of it: which host, which port.
 	SampleMessage string `json:"sample_message,omitempty"`
