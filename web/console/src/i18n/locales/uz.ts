@@ -546,8 +546,9 @@ export const uz: Catalog = {
   'instances.loading': 'Nusxalar oʻqilmoqda',
   'instances.caption': '{service} nusxalari',
   'instances.none': 'Bu oraliqda birorta nusxa oʻzini bildirmadi',
-  'instances.none.hint':
-    'Nusxa spanʼlarida service.instance.id boʻlishi bilan shu yerda paydo boʻladi — koʻpchilik SDK uni oʻzi qoʻyadi, konteyner platformasi esa odatda pod nomini beradi.',
+  'instances.none.unidentified':
+    'Bu oraliqdagi {calls} ta soʻrovning birortasida service.instance.id yoʻq, shuning uchun ularni jarayonlarga ajratib boʻlmaydi. Uni har bir jarayonga qoʻying: OTEL_RESOURCE_ATTRIBUTES=service.instance.id=<host yoki pod nomi>.',
+  'instances.none.quiet': 'Bu oraliqda xizmat birorta ham soʻrov qabul qilmadi.',
   'instances.column.instance': 'Nusxa',
   'instances.column.calls': 'Chaqiruvlar',
   'instances.column.failing': 'Xatolar',

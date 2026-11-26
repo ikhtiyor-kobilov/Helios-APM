@@ -44,9 +44,13 @@ const GC_HEAVY = 0.1
 interface Props {
   service: string
   refreshMs: number
+  /** The service's server and consumer spans in the same window, from its
+   *  summary: an empty list then says which of two facts it is, a quiet
+   *  service or spans without service.instance.id. */
+  calls?: number
 }
 
-export function Instances({ service, refreshMs }: Props) {
+export function Instances({ service, refreshMs, calls }: Props) {
   const t = useT()
   const resolveWindow = useWindowResolver()
   const [picked, setPicked] = useState('')
@@ -78,7 +82,16 @@ export function Instances({ service, refreshMs }: Props) {
         {loaded.loading && instances.length === 0 ? (
           <Spinner label={t('instances.loading')} />
         ) : instances.length === 0 ? (
-          <EmptyState title={t('instances.none')} hint={t('instances.none.hint')} />
+          <EmptyState
+            title={t('instances.none')}
+            hint={
+              calls && calls > 0
+                ? t('instances.none.unidentified', { calls: formatCount(calls) })
+                : calls === 0
+                  ? t('instances.none.quiet')
+                  : undefined
+            }
+          />
         ) : (
           <div className="instances-scroll">
             <table className="instances-table">

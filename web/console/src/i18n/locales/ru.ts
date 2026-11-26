@@ -556,8 +556,9 @@ export const ru: Catalog = {
   'instances.loading': 'Читаем инстансы',
   'instances.caption': 'Инстансы {service}',
   'instances.none': 'В этом окне ни один инстанс о себе не сообщил',
-  'instances.none.hint':
-    'Инстанс появится здесь, как только в его спанах будет service.instance.id — большинство SDK ставят его сами, а платформа контейнеров обычно подставляет имя пода.',
+  'instances.none.unidentified':
+    'Ни в одном из {calls} запросов за это окно нет service.instance.id, поэтому их нельзя разделить по процессам. Задайте его каждому процессу: OTEL_RESOURCE_ATTRIBUTES=service.instance.id=<имя хоста или пода>.',
+  'instances.none.quiet': 'За это окно сервис не принял ни одного запроса.',
   'instances.column.instance': 'Инстанс',
   'instances.column.calls': 'Вызовы',
   'instances.column.failing': 'С ошибкой',
