@@ -228,7 +228,7 @@ func buildGradedRequests(db string, f model.RequestFilter, window model.TimeRang
 	p.addIf(f.Operation != "", "s.span_name = ?", f.Operation)
 	p.addScope("s.service_name", f.AllowedServices)
 	for _, key := range sortedKeys(f.Attributes) {
-		p.add("s.span_attrs[?] = ?", key, f.Attributes[key])
+		p.addSpanAttribute("s.", key, f.Attributes[key])
 	}
 
 	// The data collectors' values ride along with each request. The keys come

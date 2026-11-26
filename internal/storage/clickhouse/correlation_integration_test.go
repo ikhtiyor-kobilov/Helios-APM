@@ -76,3 +76,31 @@ func TestQueries_NewLogPatternsLeaveOutShapesSeenBefore(t *testing.T) {
 		t.Fatalf("without a lookback: %d patterns, %v; want both shapes", len(all), err)
 	}
 }
+
+// http.route is promoted to its own column at ingest, so it is not in the
+// attribute map: the filter has to find it anyway.
+func TestQueries_TracesFilterByAPromotedAttribute(t *testing.T) {
+	client := connect(t)
+	service := uniqueService(t)
+	cleanupRollups(t, client, service)
+
+	at := bucketStart()
+	report, other := uniqueTraceID(t), uniqueTraceID(t)
+	routed := serverSpanAt(service, at, report, 1, 10_000_000, model.StatusOK)
+	routed.HTTPRoute = "/api/health/report"
+	elsewhere := serverSpanAt(service, at.Add(time.Second), other, 1, 10_000_000, model.StatusOK)
+	elsewhere.HTTPRoute = "/api/other"
+	writeSpans(t, client, []model.Span{routed, elsewhere})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	traces, err := chstore.NewQueries(client).Traces(ctx, model.TraceFilter{
+		Range: testRange(at), Service: service, Attributes: map[string]string{"http.route": "/api/health/report"},
+	})
+	if err != nil {
+		t.Fatalf("Traces: %v", err)
+	}
+	if len(traces) != 1 || traces[0].TraceID != report {
+		t.Fatalf("got %d traces, want only %s", len(traces), report)
+	}
+}
