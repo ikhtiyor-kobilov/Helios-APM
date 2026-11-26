@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 
-import { ErrorEvidence } from '../analysis/ErrorLocation'
+import { ErrorEvidence, FailureMessage } from '../analysis/ErrorLocation'
+import { failureHeadline } from '../analysis/failureText'
 import { getCacheWriters, getChanges, getErrors } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useAppWindowResolver, useQueryState } from '../state/query'
@@ -108,6 +109,10 @@ export function ProblemView() {
     // A key nobody wrote comes back as itself: that is where the steps end.
     if (t(key) !== key) steps.push(t(key))
   }
+  // A failure that left no message anywhere is fixed in the telemetry first:
+  // the next one should arrive saying what it was.
+  if (!row.message && !row.log_message && row.logs) steps.push(t(`failure.logs.fix.${row.logs}`))
+  const noLine = !row.location && !row.stack
   const quiet = Date.now() - Date.parse(row.last_seen) > QUIET_MS
   const outcome = fixOutcome(row, deploys.data?.changes ?? [], Date.now())
   const cause = row.caused_by
@@ -116,7 +121,7 @@ export function ProblemView() {
   return (
     <div className="problem">
       <PageHeader
-        title={t(`advice.${advice}.title`)}
+        title={failureHeadline(t, row)}
         meta={
           <>
             <Pill>{row.service}</Pill>
@@ -158,7 +163,7 @@ export function ProblemView() {
         <p className="problem-type">
           <code>{row.type || row.operation}</code>
         </p>
-        {row.message && <p className="problem-message">{row.message}</p>}
+        <FailureMessage failure={row} className="problem-message" />
         <ErrorEvidence failure={row} />
         {row.sample_message && (
           <p className="problem-sample">
@@ -190,6 +195,12 @@ export function ProblemView() {
               <span>{t('problem.line')}</span>
               <code>{row.location}</code>
               {row.in_library && <em>{t('problem.inLibrary')}</em>}
+            </li>
+          )}
+          {noLine && (
+            <li>
+              <span>{t('problem.line')}</span>
+              <em>{t('problem.line.none')}</em>
             </li>
           )}
         </ul>

@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router'
 
+import { failureHeadline } from '../analysis/failureText'
 import { useT } from '../i18n/I18nProvider'
 import { formatCount, formatRelative } from '../lib/format'
 import { EmptyState } from '../ui/primitives'
@@ -22,10 +23,10 @@ function ProblemCard({ problem, lead }: { problem: RankedProblem; lead: boolean 
   return (
     <li className={lead ? 'problem-card problem-card-lead' : 'problem-card'}>
       <Link className="problem-card-title" to={problemHref(row, search)}>
-        {t(`advice.${advice}.title`)}
+        {failureHeadline(t, row)}
       </Link>
       <span className={live ? 'problem-card-state problem-live' : 'problem-card-state problem-quiet'}>
-        {live ? t('problem.state.live') : t('problem.state.quiet')}
+        {live ? t('problem.state.live') : t('problem.state.quiet', { ago: formatRelative(row.last_seen) })}
       </span>
       <code className="problem-card-type">{row.type || row.operation}</code>
       <p className="problem-card-where">
@@ -79,7 +80,7 @@ export function WorstProblem({ problems }: { problems: readonly RankedProblem[] 
     <p className="problem-worst" role="status">
       <strong>{t('problems.worst.count', { count: live.length })}</strong>
       <span>{t('problems.worst.first')}</span>
-      <Link to={problemHref(worst.row, search)}>{t(`advice.${worst.row.advice ?? 'unknown'}.title`)}</Link>
+      <Link to={problemHref(worst.row, search)}>{failureHeadline(t, worst.row)}</Link>
       <span className="cell-sub">
         {worst.row.service} · {formatCount(worst.harm)}
       </span>

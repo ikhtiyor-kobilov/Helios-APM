@@ -470,7 +470,30 @@ type ErrorClass struct {
 	CausedBy *ErrorCause `json:"caused_by,omitempty"`
 	// Stack is the most recent occurrence's stack trace, as it was recorded.
 	Stack string `json:"stack,omitempty"`
+	// LogMessage is the error the sampled request wrote to its own log, for a
+	// row whose spans recorded no exception and no message: a line of the same
+	// span first, then of the same service in the same trace, the earliest one.
+	// Secrets removed. A sample, never part of what groups the row.
+	LogMessage string `json:"log_message,omitempty"`
+	// Logs says why a row with no message from any source has none, one of
+	// the FailureLogs values. Empty when it has a message.
+	Logs FailureLogs `json:"logs,omitempty"`
 }
+
+// FailureLogs is what a service's logs could say about a failure that
+// recorded nothing else. Each has a different fix, so the console names it.
+type FailureLogs string
+
+const (
+	// FailureLogsNone: the service sent no log line in the window.
+	FailureLogsNone FailureLogs = "none"
+	// FailureLogsUntraced: it sent logs, and none carried a trace id, so no
+	// line can be tied to the request that failed.
+	FailureLogsUntraced FailureLogs = "untraced"
+	// FailureLogsNoError: its logs carry trace ids, and the failed request
+	// wrote no line at ERROR or above.
+	FailureLogsNoError FailureLogs = "no_error"
+)
 
 // ErrorFilter selects the failures a window contains.
 type ErrorFilter struct {

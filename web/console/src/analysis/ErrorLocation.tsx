@@ -1,6 +1,8 @@
 import type { ErrorClass } from '../lib/api'
 import { useT } from '../i18n/I18nProvider'
 import { CodeBlock } from '../ui/CodeBlock'
+import { failureMessage } from './failureText'
+import './failure.css'
 
 /*
  * Where in the code a failure was thrown: `OrderService.java:142 · place`,
@@ -34,23 +36,39 @@ export function ErrorLocation({ failure, withStack = true }: { failure: Pick<Err
 }
 
 /*
- * What a failure with no exception recorded instead of a line: the HTTP
- * statuses and, for a client span, the address it called. Nothing else is
- * known, and the row says so rather than naming a cause.
+ * The message a failure carries, with where it came from when that is not
+ * the exception: the span's status message, or the line the request wrote to
+ * its log. A log line read as an exception would claim a throw that never
+ * happened.
  */
-export function ErrorEvidence({ failure }: { failure: Pick<ErrorClass, 'type' | 'message' | 'location' | 'stack' | 'http_statuses' | 'target'> }) {
+export function FailureMessage({ failure, className }: { failure: Parameters<typeof failureMessage>[0] & Pick<ErrorClass, 'sample_message'>; className: string }) {
+  const t = useT()
+  const shown = failureMessage(failure)
+  if (!shown) return null
+  return (
+    <span className={className} title={shown.source === 'log' ? shown.text : (failure.sample_message ?? shown.text)}>
+      {shown.source !== 'exception' && <span className="failure-source">{t(`failure.source.${shown.source}`)}</span>}
+      {shown.text}
+    </span>
+  )
+}
+
+/*
+ * What else a failure with no exception recorded: for a client span, the
+ * address it called, and with no message from any source, why the logs had
+ * none, because each reason has its own fix.
+ */
+export function ErrorEvidence({ failure }: { failure: Pick<ErrorClass, 'type' | 'message' | 'location' | 'stack' | 'target' | 'log_message' | 'logs'> }) {
   const t = useT()
   if (failure.type || failure.location || failure.stack) return null
-  const statuses = failure.http_statuses ?? []
-  // A status message is already on the row, and is evidence of its own.
-  if (statuses.length === 0 && failure.message && !failure.target) return null
+  const silent = !failure.message && !failure.log_message && failure.logs
+  if (!failure.target && !silent) return null
 
   return (
     <span className="error-evidence">
-      {statuses.length > 0
-        ? t('errors.evidence.status', { codes: statuses.join(', ') })
-        : !failure.message && t('errors.evidence.none')}
-      {failure.target && <> {t('errors.evidence.target', { target: failure.target })}</>}
+      {failure.target && t('errors.evidence.target', { target: failure.target })}
+      {failure.target && silent && ' '}
+      {silent && t(`failure.logs.${failure.logs}`)}
     </span>
   )
 }

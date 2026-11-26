@@ -262,7 +262,15 @@ export interface ErrorClass {
   location?: string
   /** The most recent occurrence's stack trace, as recorded. */
   stack?: string
+  /** For a row with no exception and no message: the ERROR line the sampled
+   *  request wrote to its own log, secrets removed. */
+  log_message?: string
+  /** Why such a row has no line: the service sent no logs, its logs carry no
+   *  trace id, or the request logged no error. */
+  logs?: FailureLogs
 }
+
+export type FailureLogs = 'none' | 'untraced' | 'no_error'
 
 export interface ErrorsResponse {
   range: { from: string; to: string }

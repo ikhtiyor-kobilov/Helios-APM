@@ -335,6 +335,7 @@ func (q *Queries) Issues(ctx context.Context, f model.IssueFilter) ([]model.Issu
 		}
 		return out[i].Fingerprint < out[j].Fingerprint
 	})
+	q.addIssueLogs(ctx, out, f.Range)
 	return out, nil
 }
 

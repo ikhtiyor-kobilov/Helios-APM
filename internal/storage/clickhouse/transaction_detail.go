@@ -466,5 +466,10 @@ func (q *Queries) transactionErrors(ctx context.Context, f model.TransactionDeta
 		return nil, fmt.Errorf("query transaction errors: %w", err)
 	}
 	defer rows.Close()
-	return scanErrorClasses(rows)
+	classes, spans, err := scanErrorClasses(rows)
+	if err != nil {
+		return nil, err
+	}
+	q.addErrorLogs(ctx, classes, spans, model.TimeRange{From: f.Range.From.Add(-traceSpanMargin), To: f.Range.To.Add(traceSpanMargin)})
+	return classes, nil
 }
