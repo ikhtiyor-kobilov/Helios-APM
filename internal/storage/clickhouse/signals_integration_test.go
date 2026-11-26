@@ -336,3 +336,39 @@ func TestQueries_CacheWritersNameTheRequestAndTheType(t *testing.T) {
 		t.Fatalf("writers = %+v, want one SET string write under POST /checkout and no read", writers)
 	}
 }
+
+// A Node fetch that timed out is recorded with type "23", DOMException's
+// legacy code. The errors page and the issue name it as its stack does.
+func TestQueries_ANumericExceptionCodeIsNamedFromItsStack(t *testing.T) {
+	client := connect(t)
+	service := uniqueService(t)
+	cleanup(t, client, service)
+
+	at := bucketStart()
+	s := serverSpanAt(service, at, uniqueTraceID(t), 1, 5_000_000, model.StatusError)
+	s.Kind, s.Name = model.KindClient, "GET"
+	s.Events = []model.Event{{Timestamp: at, Name: "exception", Attributes: map[string]string{
+		"exception.type":       "23",
+		"exception.message":    "The operation was aborted due to timeout",
+		"exception.stacktrace": "TimeoutError: The operation was aborted due to timeout\n    at new DOMException (node:internal/per_context/domexception:76:18)",
+	}}}
+	writeSpans(t, client, []model.Span{s})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	queries := chstore.NewQueries(client)
+	classes, err := queries.Errors(ctx, model.ErrorFilter{Range: testRange(at), Service: service})
+	if err != nil {
+		t.Fatalf("Errors: %v", err)
+	}
+	if len(classes) != 1 || classes[0].Type != "TimeoutError" {
+		t.Fatalf("classes = %+v, want one TimeoutError", classes)
+	}
+	issues, err := queries.Issues(ctx, model.IssueFilter{Range: testRange(at), Service: service})
+	if err != nil {
+		t.Fatalf("Issues: %v", err)
+	}
+	if len(issues) != 1 || issues[0].Exception != "TimeoutError" {
+		t.Fatalf("issues = %+v, want one TimeoutError", issues)
+	}
+}

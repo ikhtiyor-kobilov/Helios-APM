@@ -214,6 +214,27 @@ func allEmpty(parts []string) bool {
 	return true
 }
 
+// ExceptionType is the exception's type as a person reads it.
+//
+// The OpenTelemetry JavaScript SDK records err.code as the type whenever the
+// error has one. For a string code that is the better name (UND_ERR_SOCKET,
+// ECONNREFUSED), but a DOMException's code is a legacy number: a fetch that
+// timed out is recorded as "23". Its name is the first line of its own stack,
+// `TimeoutError: The operation was aborted due to timeout`. So a type that is
+// only digits takes the name the stack gives, and only when that line carries
+// the same message: the stack is the evidence, nothing is looked up.
+func ExceptionType(typ, message, stack string) string {
+	if typ == "" || strings.Trim(typ, "0123456789") != "" {
+		return typ
+	}
+	first, _, _ := strings.Cut(strings.TrimSpace(stack), "\n")
+	name, rest, ok := strings.Cut(strings.TrimSpace(first), ": ")
+	if !ok || name == "" || strings.ContainsAny(name, " \t()") || strings.TrimSpace(rest) != strings.TrimSpace(message) {
+		return typ
+	}
+	return name
+}
+
 // Describe renders the issue as one sentence, the form a timeline and an alert
 // both need and neither should compose itself.
 func Describe(issue model.Issue) string {

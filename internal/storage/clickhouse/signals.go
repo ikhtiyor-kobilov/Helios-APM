@@ -249,6 +249,7 @@ func (q *Queries) Issues(ctx context.Context, f model.IssueFilter) ([]model.Issu
 			return nil, fmt.Errorf("scan issue: %w", err)
 		}
 
+		exception = causal.ExceptionType(exception, sampleMessage, sampleStack)
 		input := causal.FingerprintInput{
 			Service:   service,
 			Exception: exception,
