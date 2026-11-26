@@ -72,6 +72,7 @@ Tugma va ustun nomlarida qavs ishlatilmaydi.
 | latency | kechikish | |
 | throughput | oʻtkazuvchanlik | |
 | alert | ogohlantirish | |
+| firing (alert) | faol | `ishlamoqda` emas: “hech narsa ishlamayapti” buzilish deb oʻqiladi |
 | incident | insident | |
 | dashboard | boshqaruv paneli | |
 | health | holat | `Health qoidasi` → `Holat qoidasi` |

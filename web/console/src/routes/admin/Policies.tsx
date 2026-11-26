@@ -5,6 +5,7 @@ import { ApiError, deletePolicy, getChannels, getPolicies, savePolicy } from '..
 import type { AlertPolicy, AlertPolicyInput, NotificationChannel, RuleKind, Severity } from '../../lib/api'
 import { useConfirm } from '../../ui/Confirm'
 import { ListEmpty } from './ListEmpty'
+import { severityLabel } from '../../lib/severity'
 import './admin.css'
 import { useT } from '../../i18n/I18nProvider'
 import { useToast } from '../../ui/Toast'
@@ -17,7 +18,7 @@ import { useToast } from '../../ui/Toast'
  */
 
 const SEVERITIES: Severity[] = ['critical', 'warning', 'info']
-const KINDS: RuleKind[] = ['health', 'threshold', 'baseline_deviation', 'heartbeat', 'log_match']
+const KINDS: RuleKind[] = ['health', 'threshold', 'baseline_deviation', 'heartbeat', 'log_match', 'synthetic']
 
 function blank(): AlertPolicyInput {
   return { name: '', enabled: true, severities: [], services: [], environments: [], kinds: [], channel_ids: [] }
@@ -160,7 +161,7 @@ export function Policies() {
                   setDraft({ ...draft, severities: toggle(draft.severities, severity, event.target.checked) })
                 }
               />
-              {severity}
+              {severityLabel(t, severity)}
             </label>
           ))}
         </fieldset>
@@ -233,7 +234,7 @@ export function Policies() {
               {policies.map((policy) => (
                 <tr key={policy.id} className={policy.enabled ? undefined : 'admin-row-off'}>
                   <td>{policy.name}</td>
-                  <td>{policy.severities?.join(', ') || any}</td>
+                  <td>{policy.severities?.map((severity) => severityLabel(t, severity)).join(', ') || any}</td>
                   <td>{policy.services?.join(', ') || any}</td>
                   <td>{policy.environments?.join(', ') || any}</td>
                   <td>{policy.kinds?.map((kind) => t(`rules.kind.${kind}`)).join(', ') || any}</td>

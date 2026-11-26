@@ -22,7 +22,7 @@ import type {
   Severity,
   SyntheticCheck,
 } from '../../lib/api'
-import { HealthCriteriaEditor, describeCriteria } from './HealthCriteria'
+import { HealthCriteriaEditor, describeCriteria, formatAmount } from './HealthCriteria'
 import { describePreview, previewRule } from './rulePreview'
 import type { RulePreview } from './rulePreview'
 import { NameSearch, useFilteredPage } from '../../ui/NameSearch'
@@ -472,7 +472,7 @@ export function AlertRules() {
               label={t('rules.metric')}
               value={draft.definition.metric ?? 'latency_p99'}
               onChange={(value) => setDefinition({ metric: value as AlertMetric })}
-              options={METRICS.map((metric) => ({ value: metric, label: metric }))}
+              options={METRICS.map((metric) => ({ value: metric, label: t(`alert.metric.${metric}`) }))}
             />
             {draft.kind === 'threshold' ? (
               <>
@@ -679,6 +679,11 @@ export function AlertRules() {
   )
 }
 
+/** A rule metric by name; one the console does not know is shown as stored. */
+function metricWords(t: (key: string) => string, metric: AlertMetric | undefined): string {
+  return metric && UNIT[metric] ? t(`alert.metric.${metric}`) : (metric ?? 'value')
+}
+
 /** The condition in the words the rule was written in, so the table can be read
  *  without opening each rule. */
 function describeCondition(
@@ -689,12 +694,12 @@ function describeCondition(
   switch (rule.kind) {
     case 'threshold':
       return t('rules.condition.threshold', {
-        metric: metric ?? 'value',
+        metric: metricWords(t, metric),
         comparator: comparator ?? '>',
-        threshold: threshold ?? 0,
+        threshold: metric && UNIT[metric] ? formatAmount(UNIT[metric].toShown(threshold ?? 0)) + UNIT[metric].label : String(threshold ?? 0),
       })
     case 'baseline_deviation':
-      return t('rules.condition.baseline', { metric: metric ?? 'value', sigma: sigma ?? 3 })
+      return t('rules.condition.baseline', { metric: metricWords(t, metric), sigma: sigma ?? 3 })
     case 'heartbeat':
       return t('rules.condition.heartbeat', { seconds: stale_after_seconds ?? 300 })
     case 'synthetic':

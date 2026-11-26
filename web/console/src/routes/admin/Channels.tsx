@@ -16,6 +16,7 @@ import { useConfirm } from '../../ui/Confirm'
 import { ListEmpty } from './ListEmpty'
 import './admin.css'
 import { useT } from '../../i18n/I18nProvider'
+import { useTerm } from '../../i18n/phrase'
 import { useToast } from '../../ui/Toast'
 import { Select } from '../../ui/Select'
 
@@ -84,6 +85,7 @@ const KINDS = Object.keys(FIELDS) as NotificationChannel['kind'][]
 
 export function Channels() {
   const t = useT()
+  const term = useTerm()
   const [channels, setChannels] = useState<NotificationChannel[]>([])
   const [deliveries, setDeliveries] = useState<DeliveryReceipt[]>([])
   const toast = useToast()
@@ -255,7 +257,7 @@ export function Channels() {
                   <td>{channel.name}</td>
                   <td>{channel.kind}</td>
                   <td className="admin-faint">{describeDestination(channel)}</td>
-                  <td>{describeLastDelivery(t, channel.id, deliveries)}</td>
+                  <td>{describeLastDelivery(t, term, channel.id, deliveries)}</td>
                   <td className="admin-actions">
                     <button type="button" className="button" onClick={() => void sendTest(channel)}>
                       {t('channels.sendTest')}
@@ -286,7 +288,7 @@ export function Channels() {
             <thead>
               <tr>
                 <th scope="col">{t('admin.column.when')}</th>
-                <th scope="col">{t('channels.kind')}</th>
+                <th scope="col">{t('channels.name')}</th>
                 <th scope="col">{t('channels.column.notification')}</th>
                 <th scope="col">{t('admin.column.status')}</th>
                 <th scope="col">{t('channels.column.attempts')}</th>
@@ -298,8 +300,8 @@ export function Channels() {
                 <tr key={delivery.id}>
                   <td title={delivery.created_at}>{formatRelative(delivery.created_at)}</td>
                   <td>{channels.find((channel) => channel.id === delivery.channel_id)?.name ?? `#${delivery.channel_id}`}</td>
-                  <td>{delivery.notification}</td>
-                  <td className={`admin-status-${delivery.status}`}>{delivery.status}</td>
+                  <td>{term('channels.notification', delivery.notification)}</td>
+                  <td className={`admin-status-${delivery.status}`}>{term('channels.status', delivery.status)}</td>
                   <td className="num">{delivery.attempts}</td>
                   <td className="admin-faint">{delivery.last_error ?? ''}</td>
                 </tr>
@@ -339,10 +341,11 @@ function describeDestination(channel: NotificationChannel): string {
 
 function describeLastDelivery(
   t: (key: string) => string,
+  term: (prefix: string, value: string) => string,
   channelId: number,
   deliveries: DeliveryReceipt[],
 ): string {
   const last = deliveries.find((delivery) => delivery.channel_id === channelId)
   if (!last) return t('channels.neverTested')
-  return `${last.status} · ${formatRelative(last.created_at)}`
+  return `${term('channels.status', last.status)} · ${formatRelative(last.created_at)}`
 }

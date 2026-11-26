@@ -181,7 +181,7 @@ export function Users() {
           <thead>
             <tr>
               <th scope="col">{t('admin.column.email')}</th>
-              <th scope="col">{t('admin.column.name')}</th>
+              <th scope="col">{t('users.column.name')}</th>
               <th scope="col">{t('admin.column.role')}</th>
               <th scope="col">{t('admin.column.state')}</th>
               <th scope="col">{t('users.column.sees')}</th>

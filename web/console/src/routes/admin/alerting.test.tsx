@@ -342,6 +342,37 @@ describe('alert rules', () => {
     expect(within(screen.getByRole('table')).getByText('two')).toBeInTheDocument()
   })
 
+  // The stored definition is in base units — a ratio, nanoseconds — and
+  // "error_rate > 0.05" asks the reader to convert. The table says it as the
+  // form does.
+  it('states a condition with the metric named and the threshold in its unit', async () => {
+    const base = {
+      environment: 'production', severity: 'warning', enabled: true, for_seconds: 300,
+      escalate_after_seconds: 600, channel_ids: [], escalation_channel_ids: [], service: 'cart',
+    }
+    stub([
+      {
+        match: '/alert-rules',
+        method: 'GET',
+        body: {
+          rules: [
+            { ...base, id: 1, name: 'errors', kind: 'threshold', definition: { metric: 'error_rate', comparator: '>', threshold: 0.05 } },
+            { ...base, id: 2, name: 'slow', kind: 'threshold', definition: { metric: 'latency_p99', comparator: '>', threshold: 1.5e9 } },
+            { ...base, id: 3, name: 'drift', kind: 'baseline_deviation', definition: { metric: 'latency_p99', sigma: 3 } },
+          ],
+        },
+      },
+      { match: '/channels', method: 'GET', body: { channels: [] } },
+    ])
+
+    renderPage(<AlertRules />)
+
+    const table = await screen.findByRole('table')
+    expect(within(table).getByText('Error rate > 5%')).toBeInTheDocument()
+    expect(within(table).getByText('p99 latency > 1500ms')).toBeInTheDocument()
+    expect(within(table).getByText('p99 latency outside 3σ')).toBeInTheDocument()
+  })
+
   it('replays the last day for one rule and says how often it would have fired', async () => {
     const bucket = (p99Ms: number) => ({
       timestamp: '2026-09-03T00:00:00Z',
@@ -411,7 +442,7 @@ describe('policies', () => {
 
     await user.type(await screen.findByLabelText('Policy name'), 'critical pages')
     await user.type(screen.getByLabelText('Services'), 'checkout, pay*')
-    await user.click(screen.getByRole('checkbox', { name: 'critical' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Critical' }))
     await user.click(screen.getByRole('checkbox', { name: /oncall chat/ }))
     await user.click(screen.getByRole('button', { name: 'Add policy' }))
 
@@ -441,6 +472,25 @@ describe('policies', () => {
 
     expect(await screen.findByText('everything')).toBeInTheDocument()
     expect(screen.getAllByText('any')).toHaveLength(4)
+  })
+
+  // A severity is shown in the reader's words, in the form and in the table,
+  // and a policy can route synthetic-check alerts like any other kind.
+  it('names severities in words and offers every rule kind', async () => {
+    stub([
+      {
+        match: '/alert-policies',
+        method: 'GET',
+        body: { policies: [{ id: 1, name: 'pages', enabled: true, severities: ['critical', 'warning'], services: null, environments: null, kinds: ['synthetic'], channel_ids: [5] }] },
+      },
+      { match: '/channels', method: 'GET', body: { channels: [telegram] } },
+    ])
+
+    renderPage(<Policies />)
+
+    expect(await screen.findByText('Critical, Warning')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Info' })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Synthetic' })).toBeInTheDocument()
   })
 })
 
@@ -578,6 +628,32 @@ describe('channels', () => {
     await pickOption('Channel kind', 'opsgenie', user)
     expect(screen.getByLabelText('API key')).toBeInTheDocument()
     expect(screen.getByLabelText('Region')).toBeInTheDocument()
+  })
+
+  // A receipt is read by somebody checking why a page did not arrive: the
+  // notification and its outcome are words, and the channel column names it.
+  it('names what each delivery was and how it went', async () => {
+    stub([
+      { match: '/channels', method: 'GET', body: { channels: [telegram] } },
+      {
+        match: '/notifications',
+        method: 'GET',
+        body: {
+          deliveries: [
+            { id: 2, channel_id: 5, notification: 'resolved', status: 'failed', attempts: 3, last_error: 'chat not found', created_at: '2026-09-03T09:00:00Z' },
+            { id: 1, channel_id: 5, notification: 'firing', status: 'sent', attempts: 1, created_at: '2026-09-03T08:00:00Z' },
+          ],
+        },
+      },
+    ])
+
+    renderPage(<Channels />)
+
+    const table = (await screen.findByText('Back to normal')).closest('table')!
+    expect(within(table).getByText('Alert fired')).toBeInTheDocument()
+    expect(within(table).getByText('Sent')).toBeInTheDocument()
+    expect(within(table).getByRole('columnheader', { name: 'Channel name' })).toBeInTheDocument()
+    expect(screen.getByText(/^Failed · /)).toBeInTheDocument()
   })
 
   it('says a channel has never been tested rather than leaving the cell empty', async () => {

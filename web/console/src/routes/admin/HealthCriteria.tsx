@@ -1,4 +1,5 @@
 import type { HealthCondition, HealthCriteria, HealthMetric, HealthScope } from '../../lib/api'
+import { formatDecimal } from '../../lib/format'
 import { useT } from '../../i18n/I18nProvider'
 import { Select } from '../../ui/Select'
 
@@ -179,14 +180,21 @@ export function HealthCriteriaEditor({ level, scope, value, onChange }: Props) {
 }
 
 /** One level in words, for the rule table. */
+/** A threshold as the form shows it: four significant digits, the reader's
+ *  decimal mark (`0,5%` in uz/ru, not `0.5%`). */
+export function formatAmount(shown: number): string {
+  const amount = Number(shown.toPrecision(4))
+  const digits = Math.min((String(amount).split('.')[1] ?? '').length, 4)
+  return formatDecimal(amount, digits)
+}
+
 export function describeCriteria(
   t: (key: string, params?: Record<string, string | number>) => string,
   criteria: HealthCriteria,
 ): string {
   const parts = criteria.conditions.map((condition) => {
     const unit = unitOf(condition)
-    const amount = Number(unit.toShown(condition.threshold).toPrecision(4))
-    return `${t(`rules.health.metric.${condition.metric}`)} ${condition.comparator} ${amount}${unit.label}`
+    return `${t(`rules.health.metric.${condition.metric}`)} ${condition.comparator} ${formatAmount(unit.toShown(condition.threshold))}${unit.label}`
   })
   return parts.join(criteria.match === 'all' ? ` ${t('rules.health.and')} ` : ` ${t('rules.health.or')} `)
 }
