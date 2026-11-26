@@ -76,6 +76,7 @@ func scanErrorClasses(rows errorRows) ([]model.ErrorClass, error) {
 			return nil, fmt.Errorf("scan error class: %w", err)
 		}
 		copy(class.SampleTrace[:], trace)
+		class.Type = causal.ExceptionType(class.Type, sample, class.Stack)
 		place := errorPlaceOf(class.Stack, codeFile, codeFunction, codeLn)
 		class.Location, class.File, class.Line, class.InLibrary = place.location, place.file, place.line, place.library
 		// The shape groups the row and hides what it replaced: which host, which

@@ -177,3 +177,27 @@ func TestDescribe(t *testing.T) {
 		t.Fatalf("Describe() = %q, want %q", got, want)
 	}
 }
+
+// The JavaScript SDK records a DOMException's legacy numeric code as its
+// type. The name is in the stack; anything short of that evidence is kept.
+func TestExceptionTypeNamesANumericCodeFromItsStack(t *testing.T) {
+	const timeout = "The operation was aborted due to timeout"
+	stack := "TimeoutError: " + timeout + "\n    at new DOMException (node:internal/per_context/domexception:76:18)"
+	cases := []struct {
+		name, typ, message, stack, want string
+	}{
+		{"numeric code, stack names it", "23", timeout, stack, "TimeoutError"},
+		{"a string code is already a name", "UND_ERR_SOCKET", "other side closed", "SocketError: other side closed", "UND_ERR_SOCKET"},
+		{"no stack", "23", timeout, "", "23"},
+		{"the stack is about another message", "23", "something else", stack, "23"},
+		{"first line is not Name: message", "23", timeout, "    at foo (bar.js:1:1)", "23"},
+		{"empty type stays empty", "", timeout, stack, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := ExceptionType(c.typ, c.message, c.stack); got != c.want {
+				t.Errorf("ExceptionType(%q) = %q, want %q", c.typ, got, c.want)
+			}
+		})
+	}
+}
