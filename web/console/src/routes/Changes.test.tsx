@@ -200,6 +200,33 @@ describe('the deploy timeline', () => {
     )
   })
 
+  // No pipeline on prod posts its deploys; the version watcher writes the ones
+  // the spans show, and the row names that evidence instead of a raw source.
+  it('says a deploy was found in the telemetry and links its first trace', async () => {
+    const found = {
+      id: 13,
+      kind: 'deploy',
+      service: 'edgeproof-api',
+      environment: 'production',
+      version: '9c41e0aa',
+      previous_version: '17b8df8c',
+      source: 'telemetry',
+      metadata: { detected_from: 'service.version', first_trace_id: '4bf92f3577b34da6a3ce929d0e0e4736' },
+      occurred_at: earlier.toISOString(),
+    }
+    stubApi({ body: { range: { from: '', to: '' }, changes: [found] } })
+    renderChanges()
+
+    await waitFor(() => expect(screen.getByText('17b8df8c → 9c41e0aa')).toBeInTheDocument())
+    expect(screen.getByText(/No pipeline reported it: Helios saw the first span with this version/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'first trace' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/traces/4bf92f3577b34da6a3ce929d0e0e4736'),
+    )
+    // The raw source is not printed beside the environment.
+    expect(screen.getByText('production')).toBeInTheDocument()
+  })
+
   it('keeps the commit and the links out of the way until they are asked for', async () => {
     const user = userEvent.setup()
     stubApi()

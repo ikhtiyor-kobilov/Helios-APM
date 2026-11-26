@@ -1336,6 +1336,19 @@ unknown field is rejected rather than dropped: a deploy job runs unattended, and
 a misspelled `commit_sha` should fail on the first run instead of going missing
 for a year. The response is the stored event, including its id.
 
+A deploy nobody posts is recorded anyway when the spans show it
+(`internal/versionwatch`): every two minutes Helios reads the last two hours
+of server and consumer rollups for a `service.version` that the service did not
+send in the hour before its first minute, while another build did. It is
+written as `kind: deploy`, `source: telemetry`, at the build's first span,
+with `previous_version` the build that served most in that hour and
+`metadata.first_trace_id` the trace of that span. A deploy of the same build
+already in the log within an hour of it (a pipeline's, or an earlier tick's)
+is not written again. A service whose spans carry no
+`deployment.environment` is skipped, because the log would file it under
+production; one that was silent for the hour before has nothing to compare
+and is skipped too.
+
 Both change endpoints need the control-plane database. Without PostgreSQL they
 answer 503.
 

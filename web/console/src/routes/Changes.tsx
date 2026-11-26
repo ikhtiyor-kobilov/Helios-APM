@@ -195,7 +195,8 @@ function ChangeRow({ change, search }: { change: ChangeEvent; search: string }) 
   const t = useT()
   const detail = [
     change.author && t('changes.by', { author: change.author }),
-    change.source,
+    // A deploy found in the telemetry says so in words below, with its trace.
+    change.source !== 'telemetry' && change.source,
     change.environment,
   ]
     .filter(Boolean)
@@ -234,6 +235,17 @@ function ChangeRow({ change, search }: { change: ChangeEvent; search: string }) 
 
         {change.title && <p className="timeline-title">{change.title}</p>}
         {detail && <p className="timeline-detail">{detail}</p>}
+        {change.source === 'telemetry' && (
+          <p className="timeline-detail">
+            {t('changes.fromTelemetry')}
+            {change.metadata?.first_trace_id && (
+              <>
+                {' · '}
+                <Link to={{ pathname: `/traces/${change.metadata.first_trace_id}`, search }}>{t('changes.firstTrace')}</Link>
+              </>
+            )}
+          </p>
+        )}
 
         {(change.description || change.commit_sha || hasLinks(change) || hasReasons(change)) && (
           <>

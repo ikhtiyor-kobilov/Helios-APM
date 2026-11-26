@@ -902,7 +902,7 @@ export const ru: Catalog = {
     'Change Intelligence требует базу управляющего слоя. Запустите PostgreSQL и перезапустите API — каждый деплой, отправленный на /api/v1/ingest/changes, появится здесь.',
   'changes.empty.title': 'В этом окне не записано ни одного изменения',
   'changes.empty.hint':
-    'Конвейер записывает деплой через POST /api/v1/ingest/changes. Пока этого никто не делает, RCA оценивает кандидатов без слагаемого деплоя.',
+    'Конвейер записывает деплой через POST /api/v1/ingest/changes. Helios записывает деплой и сам, когда в спанах сервиса появляется service.version, которой не было в предыдущий час. Пока нет ни того ни другого, RCA оценивает кандидатов без слагаемого деплоя.',
   'changes.day.today': 'Сегодня',
   'changes.day.yesterday': 'Вчера',
   'changes.day.unknown': 'Неизвестно',
@@ -916,6 +916,8 @@ export const ru: Catalog = {
   'changes.kind': 'тип: {kind}',
   'changes.by': 'автор: {author}',
   'changes.commit': 'коммит {sha}',
+  'changes.fromTelemetry': 'Конвейер о нём не сообщил: Helios увидел первый спан с этой версией',
+  'changes.firstTrace': 'первый трейс',
   'changes.more': 'Подробнее',
   'changes.less': 'Свернуть',
   'changes.verdict.regressed': 'Стало хуже',

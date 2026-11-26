@@ -307,6 +307,11 @@ muvaffaqiyatli"*. 99.9% / 30 kun = 43 daqiqa xato ruxsati.
 - **Change ingest**: `POST /api/v1/ingest/changes` — pipeline deployni
   yozadi. Turlar: `deploy`, `rollback`, `config`, `feature_flag`, `scale`,
   `infrastructure`, `manual`. Noma'lum maydon rad etiladi.
+- **Telemetriyadan deploy** (`internal/versionwatch`): pipeline yozmasa ham,
+  xizmat span'larida oldingi bir soatda bo'lmagan `service.version` paydo
+  bo'lsa (o'sha soatda boshqa build xizmat qilgan), `source: telemetry` deploy
+  yoziladi: vaqti birinchi span, `previous_version`, `metadata.first_trace_id`.
+  `deployment.environment` yo'q yoki oldin jim bo'lgan xizmat o'tkaziladi.
 - **Deploy verdict** (`internal/deploywatch`): har bir deploy 15 daqiqadan
   keyin avtomatik baholanadi — yangi build eskisi bilan operatsiyama-operatsiya
   solishtiriladi (`service.version` bo'lmasa vaqt bo'yicha). Natija:
