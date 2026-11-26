@@ -15,6 +15,9 @@ func TestAdviceForRealExceptions(t *testing.T) {
 		{"psycopg.errors.UniqueViolation", "duplicate key value violates unique constraint", AdviceDuplicateKey},
 		{"KafkaError", "SASL authentication failed", AdviceAuthFailed},
 		{"", "connect ECONNREFUSED 10.0.0.1:5432", AdviceConnectionRefused},
+		// Both from production (edgeproof-bot, 2026-11).
+		{"httpx.ConnectError", "[Errno -3] Temporary failure in name resolution", AdviceConnectionRefused},
+		{"ENOTFOUND", "getaddrinfo ENOTFOUND api", AdviceConnectionRefused},
 		{"MyBusinessError", "the moon is not in the right phase", AdviceUnknown},
 	}
 	for _, c := range cases {
