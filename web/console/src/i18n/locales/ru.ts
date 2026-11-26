@@ -804,6 +804,7 @@ export const ru: Catalog = {
 
   /* --- the metric explorer --- */
   'metrics.title': 'Метрики',
+  'metrics.chart.label': '{name} во времени',
   'metrics.meta': 'Показатели инфраструктуры и рантайма, рядом с трассировками.',
   'metrics.filter': 'Фильтр метрик по имени',
   'metrics.filter.placeholder': 'Фильтр по имени',
@@ -2258,6 +2259,7 @@ export const ru: Catalog = {
 
   /* --- root cause analysis, the code panel, the distribution, quick setup --- */
   'rca.metric.latency_p99': 'задержка p99',
+  'rca.chart.label': '{metric} для {subject} и {symptom}',
   'rca.metric.latency_p50': 'задержка p50',
   'rca.metric.error_rate': 'доля ошибок',
   'rca.metric.rate': 'пропускная способность',

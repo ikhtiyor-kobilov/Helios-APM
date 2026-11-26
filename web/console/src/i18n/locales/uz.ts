@@ -794,6 +794,7 @@ export const uz: Catalog = {
 
   /* --- the metric explorer --- */
   'metrics.title': 'Metrikalar',
+  'metrics.chart.label': '{name} vaqt boʻyicha',
   'metrics.meta': 'Infratuzilma va runtime koʻrsatkichlari, traceʼlar yonida.',
   'metrics.filter': 'Metrikalarni nomi boʻyicha filtrlash',
   'metrics.filter.placeholder': 'Nomi boʻyicha filtr',
@@ -2222,6 +2223,7 @@ export const uz: Catalog = {
 
   /* --- root cause analysis, the code panel, the distribution, quick setup --- */
   'rca.metric.latency_p99': 'p99 kechikish',
+  'rca.chart.label': '{subject}: {metric} va {symptom}',
   'rca.metric.latency_p50': 'p50 kechikish',
   'rca.metric.error_rate': 'xato ulushi',
   'rca.metric.rate': 'oʻtkazuvchanlik',

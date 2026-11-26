@@ -303,7 +303,7 @@ function Cause({
           {chart.timestamps.length > 0 && (
             <div className="rca-chart">
               <TimeSeriesChart
-                label={`${metricLabel(t, cause.metric)} of ${subject} against ${symptomLabel}`}
+                label={t('rca.chart.label', { metric: metricLabel(t, cause.metric), subject, symptom: symptomLabel })}
                 height={150}
                 timestamps={chart.timestamps}
                 format={(value) => formatMetricValue(cause.metric, value)}

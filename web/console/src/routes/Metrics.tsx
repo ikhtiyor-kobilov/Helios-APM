@@ -285,7 +285,7 @@ export function Metrics() {
                   />
                 ) : (
                   <TimeSeriesChart
-                    label={`${name} over time`}
+                    label={t('metrics.chart.label', { name })}
                     timestamps={timestamps}
                     format={(value) => formatMetricValue(value, unit)}
                     height={240}
