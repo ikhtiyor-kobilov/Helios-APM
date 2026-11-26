@@ -256,7 +256,7 @@ bir xil dalil → bir xil maslahat. `/services/{name}/playbook`,
 ### 6.9 Alerting
 
 Qoida turlari: `threshold`, `baseline_deviation` (Holt-Winters bandidan
-og'ish), `heartbeat` (servis jim bo'lib qoldi), `slo_burn`.
+og'ish), `heartbeat` (servis jim bo'lib qoldi), `health`, `log_match`, `synthetic`.
 
 Holat mashinasi: `ok → pending → firing → resolved`, faqat `firing`
 xabar yuboradi. Atrofidagilar:
@@ -307,12 +307,6 @@ muvaffaqiyatli"*. 99.9% / 30 kun = 43 daqiqa xato ruxsati.
 - **Change ingest**: `POST /api/v1/ingest/changes` — pipeline deployni
   yozadi. Turlar: `deploy`, `rollback`, `config`, `feature_flag`, `scale`,
   `infrastructure`, `manual`. Noma'lum maydon rad etiladi.
-- **Deploy gate**: `GET /api/v1/deploy-gate?service=...&env=...` →
-  `allow` / `warn` / `block`. Budget tugagan yoki kritik burn — block;
-  chorakdan kam qolgan — warn. Rollback har doim o'tadi.
-  `HELIOS_GATE_OVERRIDE="<sabab>"` — blokni sabab bilan aylanib o'tish.
-  HELIOS javob bermasa gate ochiq (fail-open). Skript:
-  `scripts/deploy-gate.sh` (POSIX sh + curl).
 - **Deploy verdict** (`internal/deploywatch`): har bir deploy 15 daqiqadan
   keyin avtomatik baholanadi — yangi build eskisi bilan operatsiyama-operatsiya
   solishtiriladi (`service.version` bo'lmasa vaqt bo'yicha). Natija:

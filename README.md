@@ -7,8 +7,6 @@ around the why:
 
 - **Causal RCA** — ranked root causes with the numbers behind every score, not a
   wall of dashboards to correlate by eye.
-- **SLO-native** — error budgets and multi-window burn rates are first-class,
-  not a plugin.
 - **Change Intelligence** — every regression is joined automatically to the
   deploy or config change that caused it.
 
@@ -47,7 +45,7 @@ store, no RAG. Every diagnosis is deterministic and explainable.
 | 10 | Identity, RBAC, service scoping, audit log | done |
 | 11 | Admin panel, service registry, quick setup onboarding | done |
 | 12 | Alerting, notifications, Telegram with inline Ack and Silence | done |
-| 13 | SLOs, error budgets, burn-rate alerting | done |
+| 13 | SLOs, error budgets, burn-rate alerting, deploy gate | removed 2026-11-07 |
 | 14 | Logs and metrics: the other two pillars, trace↔log correlation, patterns | done |
 | 15 | Incidents, timelines, postmortems, chart annotations | done |
 | 16 | Latency heatmap, attribute diffing, tail sampling (continuous profiling removed 2026-10-16) | done |
@@ -55,7 +53,7 @@ store, no RAG. Every diagnosis is deterministic and explainable.
 | 18 | Hardening: tiered retention, per-key quotas, self-monitoring, Helm chart | done |
 | 19 | Deterministic RCA, incident engineering, playbooks, autopsies | done |
 | 20 | Code intelligence: repository indexing, runtime-to-source mapping, blame | removed 2026-10-16 |
-| 21 | Default protection: a discovered service is given an SLO and three rules | done |
+| 21 | Default protection: a discovered service is given three rules (its SLO removed 2026-11-07) | done |
 | 21 | Measured hotspots, proofs, the incident code panel, the repositories screen | removed 2026-10-16 |
 | 22 | Trace replay (span → source removed 2026-10-16) | done |
 
@@ -172,7 +170,6 @@ The views, reading the API below:
 | Trace waterfall | one trace: every span in time and depth, with the attributes behind a slow or failed call |
 | Changes | the deploy and config timeline, grouped by day, filterable by kind |
 | Alerts | what is firing, the cause frozen when it fired, and the silences in force |
-| SLOs | every objective ranked by budget remaining, and the burndown behind one |
 | Logs | the stream with its volume histogram, and the patterns a million lines collapse into |
 | Metrics | a metric picker and one chart, broken down by any attribute the series carry |
 | Incidents | the Incident Center — critical services, anomalies, potential failures, top root causes, recent deployments — over what is broken now, least handled first |
@@ -302,7 +299,6 @@ GET /api/v1/metrics/red               a rate/error/duration time series
 POST /api/v1/rca                      ranked causes, with the evidence for each
 GET /api/v1/changes                   the deploy and config timeline
 POST /api/v1/ingest/changes           record what a pipeline just did
-GET /api/v1/deploy-gate               may this service ship now? (error budget policy)
 GET /api/v1/stream                    live updates, as server-sent events
 
 GET  /api/v1/alerts                   firing and recent alerts
@@ -322,9 +318,6 @@ GET /api/v1/metrics/names             the metrics that have reported
 GET /api/v1/metrics/series            the series of one metric, with their attributes
 GET /api/v1/metrics/query             one chart: bucketed, grouped, aggregated
 
-GET|POST /api/v1/slos                 objectives, each with its budget
-PUT|DELETE /api/v1/slos/{id}          edit or remove one
-GET  /api/v1/slos/{id}/burndown       the budget remaining over the window
 ```
 
 Every endpoint takes `from` and `to` (RFC 3339 or a Unix timestamp) and `env`,
@@ -394,9 +387,7 @@ A rule fires when its condition holds for its whole `for` window: one scrape
 over a bound is a spike, five minutes over it is a problem. Three kinds are
 evaluated today — a `threshold` on a metric, a `baseline_deviation` from the
 band the Holt-Winters model predicts, and a `heartbeat` for a service that was
-reporting and stopped, which is the failure a threshold cannot see. `slo_burn`
-is in the schema and refused by the evaluator until phase 13 fills
-`internal/slo/`.
+reporting and stopped, which is the failure a threshold cannot see.
 
 The state machine is `ok → pending → firing → resolved`, and only the firing
 transition notifies. What keeps that survivable is everything around it:
@@ -461,59 +452,6 @@ recovers.
 logged, a maintenance window, a load test. They are drawn under the latency and
 error charts as a hairline, or as a band when they have an end. Change events
 stay their own store and are drawn beside them: neither owns the other.
-
-## SLOs and error budgets
-
-An SLO is a sentence — *99.9% of checkout requests succeed in under 300ms over
-30 days* — and everything else is arithmetic on it. 99.9% over 30 days is 43
-minutes of failure; a **burn rate** says how fast that allowance is going. Rate
-1 spends it exactly over the window, rate 14.4 spends it in two days.
-
-Two kinds of indicator are measured:
-
-- **availability** — a request that did not fail.
-- **latency** — and finished inside a threshold. An error is never good however
-  fast it was: a request that fails in 4ms served nobody.
-
-and about two kinds of subject:
-
-- **a service** — what that service itself served.
-- **a transaction** — one entry point end to end, across every service it
-  crosses. Eight services each holding 99.9% multiply out to 99.2% for a
-  checkout that crosses all eight: one failure in a hundred and twenty, with
-  every service objective met while it happens. A promise that can only name a
-  service can only promise something nobody asked for.
-
-A latency threshold must be one of a fixed ladder (5ms … 10s). The counts
-behind it are pre-aggregated per minute at write time, which is the only way to
-answer "how many requests were under 300ms" over thirty days when raw spans are
-kept for seven; interpolating between rungs would put an estimate inside a
-number people freeze releases on, so the console offers a dropdown instead.
-
-The console ranks objectives by **budget remaining**, not by name — during an
-incident the only question is which promise is closest to broken — and each row
-carries its SLI, its current burn rate and, when the rate is one the window
-cannot absorb, when the budget runs out at it. Opening one draws the burndown:
-budget consumed across the window, with a line at the point it is exhausted.
-That shape is what says whether an incident was survived or is still being paid
-for.
-
-The **deploy gate** makes the budget a policy rather than a chart. A pipeline
-asks `GET /api/v1/deploy-gate?service=checkout&env=production` before it ships
-(`scripts/deploy-gate.sh` is that step, POSIX sh and curl only) and gets
-`allow`, `warn` or `block` with the numbers behind it: a spent budget or a
-critical burn pair blocks, less than a quarter left or a warning pair warns. A
-rollback is always let through — it is how a burning service gets fixed — and
-`HELIOS_GATE_OVERRIDE="<why>"` ships through a block with the reason in the
-job log. If HELIOS cannot be reached the gate opens, so an observability outage
-never becomes a deploy freeze.
-
-Alerting on a budget is **multi-window, multi-burn-rate**: four pairs, each a
-long window that says the burn is real and a short one that says it is still
-happening, at 14.4x, 6x, 3x and 1x. Both windows must exceed the factor, which
-is what stops an alert firing for an hour after the incident ended. A phase 12
-`slo_burn` rule points at an objective and ignores its own `for` window — the
-short half of the pair already is that delay.
 
 ## Why, not just what
 
@@ -632,7 +570,7 @@ Two Go binaries and three infrastructure containers.
 your services --OTLP--> helios-collector --> ClickHouse --> helios --> console
                         ring buffer + WAL   spans          REST/SSE   React SPA
                         tail sampler        trace_index    RCA
-                        service graph       RED rollups    SLO
+                        service graph       RED rollups
                                             PostgreSQL (control plane)
 ```
 
@@ -679,7 +617,6 @@ make bench   # the per-span and per-question paths, for comparison
 | `internal/storage/` | ClickHouse and PostgreSQL, plus shared migrations |
 | `internal/intelligence/` | baseline, change-point, correlation, RCA |
 | `internal/alerting/` | rule kinds, the state machine, silences, grouping, the evaluator |
-| `internal/slo/` | error budgets, burn rates, the multi-window pairs |
 | `internal/incident/` | the incident lifecycle, its timeline, the postmortem |
 | `internal/logs/` | log pattern templating, computed at ingest |
 | `internal/notify/` | delivery channels: Telegram, webhook, Slack, email |
