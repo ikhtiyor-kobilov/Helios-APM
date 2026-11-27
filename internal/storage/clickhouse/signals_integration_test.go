@@ -305,6 +305,65 @@ func TestQueries_TraceSpansCarryTheExceptionEvent(t *testing.T) {
 	}
 }
 
+// A failed span in a trace opens the problem card the errors page has for it,
+// so it must carry that row's key exactly as the errors query builds it, and
+// the place the code failed the way the errors page names it.
+func TestQueries_TraceFailureNamesItsErrorClass(t *testing.T) {
+	client := connect(t)
+	service := uniqueService(t)
+	cleanup(t, client, service)
+
+	at := bucketStart()
+	trace := uniqueTraceID(t)
+	failed := sdkFailure(service, at, trace, 1)
+	failed.Name = "GET /product/8412"
+	ok := serverSpanAt(service, at, trace, 2, 1_000_000, model.StatusOK)
+	ok.ParentSpanID = failed.SpanID
+	writeSpans(t, client, []model.Span{failed, ok})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	queries := chstore.NewQueries(client)
+	got, err := queries.Trace(ctx, trace)
+	if err != nil {
+		t.Fatalf("Trace: %v", err)
+	}
+	classes, err := queries.Errors(ctx, model.ErrorFilter{Range: testRange(at), Service: service})
+	if err != nil {
+		t.Fatalf("Errors: %v", err)
+	}
+	if len(classes) != 1 {
+		t.Fatalf("error classes = %d, want 1", len(classes))
+	}
+	class := classes[0]
+
+	var failure *model.SpanFailure
+	for _, span := range got.Spans {
+		switch span.SpanID {
+		case failed.SpanID:
+			failure = span.Failure
+		case ok.SpanID:
+			if span.Failure != nil {
+				t.Errorf("a span that did not fail has a failure: %+v", span.Failure)
+			}
+		}
+	}
+	if failure == nil {
+		t.Fatal("the failed span has no failure")
+	}
+	want := model.ProblemKey{Operation: class.Operation, Type: class.Type, Message: class.Message}
+	if failure.Problem != want {
+		t.Errorf("problem = %+v, want the errors row's key %+v", failure.Problem, want)
+	}
+	if failure.Problem.Operation != "GET /product/{id}" {
+		t.Errorf("operation = %q, want the name the errors page groups by", failure.Problem.Operation)
+	}
+	if failure.Type != "redis.exceptions.ResponseError" || failure.Location != "app.py:48 · product" ||
+		failure.File != "/app/app.py" || failure.Line != 48 || failure.InLibrary {
+		t.Errorf("failure = %+v, want the exception's type and the application's own frame", failure)
+	}
+}
+
 // A WRONGTYPE leaves the write that caused it to be found: the cache writes
 // of the service, under the request that made each one, with the type each
 // command stores.

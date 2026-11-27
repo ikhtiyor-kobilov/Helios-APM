@@ -11,7 +11,7 @@ import { CodeBlock } from '../ui/CodeBlock'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { formatCount, formatRelative } from '../lib/format'
 import { SourceView } from './SourceView'
-import { hasTrace, problemHref } from './problemLink'
+import { findProblemRow, hasTrace, problemHref } from './problemLink'
 import { QUIET_MS, fixOutcome } from './rank'
 import './problem.css'
 
@@ -45,11 +45,21 @@ export function ProblemView() {
   const message = params.get('message') ?? ''
 
   const loaded = useResource((signal) => getErrors({ ...resolveWindow(), limit: 100 }, signal), [range.id, env, app], refresh.ms)
-  const all = useMemo(() => loaded.data?.errors ?? [], [loaded.data])
-  const row = useMemo(
-    () => all.find((c) => c.service === service && c.operation === operation && (c.type ?? '') === type && (c.message ?? '') === message),
-    [all, service, operation, type, message],
+  const listed = useMemo(() => loaded.data?.errors ?? [], [loaded.data])
+  const address = { service, operation, type, message }
+  const inList = useMemo(() => findProblemRow(listed, { service, operation, type, message }), [listed, service, operation, type, message])
+  // A card opened from a trace can be a rare failure, past the hundred most
+  // frequent rows of the whole window. Asked again for its service alone;
+  // the whole-window list stays the first read, since only it links a symptom
+  // to a cause in another service.
+  const missing = Boolean(loaded.data) && !inList && Boolean(service)
+  const own = useResource(
+    (signal) => (missing ? getErrors({ ...resolveWindow(), service, limit: 100 }, signal) : Promise.resolve(null)),
+    [missing, service, range.id, env, app],
+    refresh.ms,
   )
+  const all = useMemo(() => (inList ? listed : [...listed, ...(own.data?.errors ?? [])]), [inList, listed, own.data])
+  const row = inList ?? findProblemRow(own.data?.errors ?? [], address)
   const earlier = useMemo(() => {
     if (!row) return []
     return all
@@ -83,7 +93,7 @@ export function ProblemView() {
     refresh.ms,
   )
 
-  if (loaded.loading && !loaded.data) {
+  if ((loaded.loading && !loaded.data) || (missing && own.loading && !own.data)) {
     return (
       <Panel>
         <Spinner />

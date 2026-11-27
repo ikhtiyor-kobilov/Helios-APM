@@ -170,6 +170,21 @@ export interface TraceSpan {
   /** Spans in other traces this one continues: the message a consumer
    *  processed. Absent when it continues none. */
   links?: SpanLink[] | null
+  /** On a failed span only: what failed and where, read the way the errors
+   *  page reads it, with the key of that page's row. */
+  failure?: SpanFailure
+}
+
+export interface SpanFailure {
+  type?: string
+  /** Where the code failed, `app.py:48 · product`. Absent without a stack or
+   *  code attributes. */
+  location?: string
+  file?: string
+  line?: number
+  in_library?: boolean
+  /** The errors row this failure is counted in: its problem card. */
+  problem: { operation: string; type: string; message: string }
 }
 
 export interface SpanLink {

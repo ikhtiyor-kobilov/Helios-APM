@@ -41,6 +41,13 @@ const spans = [
     status: 'error',
     status_message: 'upstream timeout',
     attributes: { 'retry.count': '2' },
+    failure: {
+      type: 'TimeoutError',
+      location: 'charge.ts:88 · charge',
+      file: '/app/src/charge.ts',
+      line: 88,
+      problem: { operation: 'POST /charge', type: 'TimeoutError', message: 'upstream timeout' },
+    },
   },
   {
     span_id: '0000000000000003',
@@ -170,6 +177,42 @@ describe('the trace waterfall', () => {
     await user.click(screen.getByRole('button', { name: /POST \/charge, 180 ms, failed/ }))
 
     expect(screen.getByText('upstream timeout')).toBeInTheDocument()
+  })
+
+  // A trace is one request; the errors page's card is every request that
+  // failed this way, with why and what to do. The failed span opens it.
+  it('names what failed and where, and opens the card with its cause and fix', async () => {
+    stubApi()
+    const user = userEvent.setup()
+    renderTrace()
+
+    await waitFor(() => expect(screen.getByText('POST /charge')).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /POST \/charge, 180 ms, failed/ }))
+
+    const detail = screen.getByRole('complementary')
+    expect(within(detail).getByText('TimeoutError')).toBeInTheDocument()
+    expect(within(detail).getByText('charge.ts:88 · charge')).toBeInTheDocument()
+    const card = new URL(within(detail).getByRole('link', { name: 'Cause and what to do' }).getAttribute('href')!, 'http://x')
+    expect(card.pathname).toBe('/problem')
+    expect(Object.fromEntries(card.searchParams)).toMatchObject({
+      service: 'payment',
+      operation: 'POST /charge',
+      type: 'TimeoutError',
+      message: 'upstream timeout',
+      // The trace is older than the page's window: the card is read from it.
+      range: 'abs',
+    })
+  })
+
+  it('has no failure section on a span that did not fail', async () => {
+    stubApi()
+    const user = userEvent.setup()
+    renderTrace()
+
+    await waitFor(() => expect(screen.getByText('SELECT ledger')).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /SELECT ledger, 20 ms/ }))
+
+    expect(within(screen.getByRole('complementary')).queryByRole('link', { name: 'Cause and what to do' })).not.toBeInTheDocument()
   })
 
   it('hides the calls under a span that was collapsed', async () => {

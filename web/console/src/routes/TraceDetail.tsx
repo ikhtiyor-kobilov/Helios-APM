@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 
 import { ApiError, getTrace } from '../lib/api'
-import type { Trace } from '../lib/api'
+import type { SpanFailure, Trace, TraceSpan } from '../lib/api'
+import { failureSearch, problemHref } from '../problem/problemLink'
+import { useWindowResolver } from '../state/query'
 import { useResource } from '../hooks/useResource'
 import { useI18n, useT } from '../i18n/I18nProvider'
 import { buildWaterfall, completeness, visibleRows } from '../trace/waterfall'
@@ -522,6 +524,8 @@ function SpanDetail({
         {span.status_message && <p className="trace-detail-message">{span.status_message}</p>}
       </header>
 
+      {span.failure && <FailureSection span={span} failure={span.failure} search={search} />}
+
       <dl className="trace-detail-grid">
         <Field label={t('trace.stat.duration')} value={formatDurationNs(span.duration_ns)} />
         <Field label={t('trace.field.selfTime')} value={formatDurationNs(row.selfNs)} />
@@ -609,6 +613,38 @@ function SpanDetail({
         </Section>
       )}
     </>
+  )
+}
+
+/*
+ * What failed and where, and the way to its cause and fix: the errors page's
+ * card for this failure. The span is one request; the card is every request
+ * that failed this way, with why it happens and what to do.
+ */
+function FailureSection({ span, failure, search }: { span: TraceSpan; failure: SpanFailure; search: string }) {
+  const t = useT()
+  const resolveWindow = useWindowResolver()
+  const card = problemHref(
+    { service: span.service, ...failure.problem },
+    failureSearch(search, span.start, resolveWindow().from, Date.now()),
+  )
+  return (
+    <section className="trace-section trace-failure">
+      <h3 className="trace-section-title">{t('trace.section.failure')}</h3>
+      <dl className="trace-detail-grid">
+        {failure.type && <Field label={t('trace.failure.type')} value={failure.type} mono />}
+        <div className="trace-field">
+          <dt>{t('problem.line')}</dt>
+          <dd className="mono">
+            {failure.location || t('trace.failure.noLine')}
+            {failure.location && failure.in_library && <em className="trace-failure-note"> {t('problem.inLibrary')}</em>}
+          </dd>
+        </div>
+      </dl>
+      <Link className="button trace-failure-open" to={card}>
+        {t('trace.failure.open')}
+      </Link>
+    </section>
   )
 }
 
