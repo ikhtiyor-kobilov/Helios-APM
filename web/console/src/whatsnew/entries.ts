@@ -32,6 +32,10 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
+  { id: 17, slug: 'profiles', date: '2026-11-27', kind: 'feature', highlight: true },
+  { id: 16, slug: 'deploysFromSpans', date: '2026-11-27', kind: 'feature', link: '/events' },
+  { id: 15, slug: 'logRulePreview', date: '2026-11-27', kind: 'feature', requires: 'alerts:write', link: '/admin/rules' },
+  { id: 14, slug: 'resourceAttrFilter', date: '2026-11-27', kind: 'fix', link: '/traces' },
   { id: 13, slug: 'resources', date: '2026-11-07', kind: 'feature', highlight: true, link: '/resources' },
   { id: 12, slug: 'problemCards', date: '2026-11-07', kind: 'feature', highlight: true, link: '/applications' },
   { id: 11, slug: 'preferences', date: '2026-11-07', kind: 'feature', link: '/account' },

@@ -2686,6 +2686,14 @@ export const uz: Catalog = {
   'resources.calm.other': 'Oʻzgartirish kerak boʻlmagan {count} ta xizmat',
   'whatsnew.entry.resources.title': 'Har bir xizmat mashinadan qancha resurs olgani va nega',
   'whatsnew.entry.resources.body': 'Yangi Resurslar sahifasi har qanday dasturlash tilidagi xizmat uchun ishlaydi. U xizmat keragiga nisbatan qancha xotira va CPU ushlab turganini, raqamlar sabab haqida nima deyishini va qaysi sozlamani oʻzgartirish kerakligini koʻrsatadi.',
+  'whatsnew.entry.profiles.title': 'Profillar: xizmat vaqtini qaysi funksiyalarda oʻtkazadi',
+  'whatsnew.entry.profiles.body': 'pprof fayllarini /api/v1/ingest/profiles manziliga yuboring: xizmatning Profillar boʻlimi funksiyalarni oʻz vaqti va umumiy vaqti boʻyicha file:line darajasigacha saralaydi. CPU, xotira va kutish vaqti alohida koʻrsatiladi.',
+  'whatsnew.entry.logRulePreview.title': 'Log qoidasini oldindan koʻrish endi oʻz qatorlarini sanaydi',
+  'whatsnew.entry.logRulePreview.body': 'Log qoidasida “Oldindan koʻrish” oxirgi kundagi mos qatorlarni 5 daqiqalik boʻlaklarda qayta oʻynaydi: qoida necha marta ishga tushgan boʻlardi va eng koʻp nechta qator koʻrilgan. Avval u xizmatning kechikishini qayta oʻynar edi.',
+  'whatsnew.entry.deploysFromSpans.title': 'Pipeline xabar bermagan deployʼlar ham koʻrinadi',
+  'whatsnew.entry.deploysFromSpans.body': 'Xizmat yangi service.version yubora boshlasa, deploy birinchi span vaqti bilan yoziladi, oʻrniga kelgan build ham koʻrsatiladi. “Nima oʻzgardi”, deploy xulosasi va ildiz sabab tahlili endi uni koʻradi.',
+  'whatsnew.entry.resourceAttrFilter.title': 'Atribut filtri service.version va host.nameʼni topadi',
+  'whatsnew.entry.resourceAttrFilter.body': 'Trace yoki loglarni SDK resourceʼga qoʻyadigan atribut (service.version, host.name, k8s.pod.name) boʻyicha filtrlash hech narsa topmas edi. Endi topadi.',
 
   /* --- infrastructure --- */
   'nav.infrastructure': 'Infratuzilma',

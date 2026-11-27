@@ -119,7 +119,7 @@ describe('the card', () => {
     renderConsole()
 
     expect(await screen.findByRole('status', { name: 'What’s new' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'See what each service holds of its machine, and why' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: catalogs.en![`whatsnew.entry.${HEADLINE.slug}.title`] })).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
 
