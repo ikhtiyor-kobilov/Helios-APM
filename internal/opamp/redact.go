@@ -1,53 +1,105 @@
 package opamp
 
 import (
+	"bytes"
 	"regexp"
 	"strings"
+
+	"go.yaml.in/yaml/v3"
 )
 
 // The effective configuration an agent reports is what it runs, and what it
 // runs includes the credentials it exports with: an Authorization header, a
-// database password for a receiver, the HELIOS key itself when the agent
-// expanded it from the environment. Those values are replaced before the text
-// is stored, because the console shows it to everyone who may read settings.
+// database password or DSN for a receiver, the HELIOS key itself once the
+// agent has expanded it from the environment. Those values are replaced
+// before the text is stored, because the console shows it to everyone who may
+// read settings.
 //
-// A value that only names where the secret comes from (${env:HELIOS_API_KEY})
-// is kept: it says how the agent is configured and holds nothing.
+// The configuration is read as YAML and walked, not matched line by line: a
+// block scalar ("private_key: |") continues on lines that carry no key, and a
+// secret under a secret-named mapping ("credentials:") is nested. Whatever is
+// under a secret-named key is replaced whole, except a value that is only a
+// reference to where the secret comes from (${env:HELIOS_API_KEY}): that says
+// how the agent is configured and holds nothing. Every other string is still
+// scrubbed of what looks like a credential wherever it sits: bearer tokens,
+// HELIOS keys, a URL's password, key=value secrets.
+//
+// A file that is not YAML is not stored at all: there is no telling where its
+// secrets are.
 
 const redacted = "[REDACTED]"
 
 var (
-	// A YAML key whose name says it holds a secret, and its value.
-	secretLine = regexp.MustCompile(`(?i)^(\s*(?:-\s+)?["']?[\w.\-]*(?:password|passwd|secret|token|api[_-]?key|apikey|authorization|credential|private[_-]?key|bearer)[\w.\-]*["']?\s*:\s*)(\S.*)$`)
-	// A bearer credential anywhere, whatever key it sits under.
-	bearer = regexp.MustCompile(`(?i)(bearer\s+)[^\s"']+`)
-	// A HELIOS API key anywhere: hlsk_<8>_<secret>.
-	heliosKey = regexp.MustCompile(`hlsk_[A-Za-z0-9]{8}_[A-Za-z0-9_\-]{20,}`)
-	// A value that is only a reference to the environment or a file.
-	reference = regexp.MustCompile(`^["']?\$\{[^}]+\}["']?\s*(#.*)?$`)
+	secretKey  = regexp.MustCompile(`(?i)(password|passwd|pwd|secret|token|api[_-]?key|apikey|authorization|credential|private[_-]?key|bearer|pem|dsn|datasource|connection[_-]?string|conn[_-]?str)`)
+	reference  = regexp.MustCompile(`^\$\{[^}]+\}$`)
+	bearer     = regexp.MustCompile(`(?i)(bearer\s+)[^\s"']+`)
+	heliosKey  = regexp.MustCompile(`hlsk_[A-Za-z0-9]{8}_[A-Za-z0-9_\-]{20,}`)
+	urlUser    = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.\-]*://[^/@\s:]+):[^/@\s]+@`)
+	pairSecret = regexp.MustCompile(`(?i)\b(password|passwd|pwd|secret|token|api[_-]?key|apikey)=([^&\s;,'"]+)`)
 )
 
-// Redact replaces the secret values in a configuration's text.
-func Redact(config string) string {
-	lines := strings.Split(config, "\n")
-	for i, line := range lines {
-		if m := secretLine.FindStringSubmatch(line); m != nil {
-			value := strings.TrimSpace(m[2])
-			// A block or an empty mapping opens nested keys, which are judged
-			// line by line themselves; a reference holds no secret.
-			if value != "|" && value != ">" && value != "{}" && !reference.MatchString(value) && !strings.Contains(value, "${") {
-				line = m[1] + redacted
-			}
-		}
-		line = bearer.ReplaceAllStringFunc(line, func(match string) string {
-			scheme := bearer.FindStringSubmatch(match)[1]
-			if strings.HasPrefix(match[len(scheme):], "${") {
-				return match
-			}
-			return scheme + redacted
-		})
-		line = heliosKey.ReplaceAllString(line, redacted)
-		lines[i] = line
+// Redact returns the configuration with its secrets replaced, and false when
+// it is not YAML and so cannot be redacted.
+func Redact(config string) (string, bool) {
+	if strings.TrimSpace(config) == "" {
+		return "", true
 	}
-	return strings.Join(lines, "\n")
+	var doc yaml.Node
+	if err := yaml.Unmarshal([]byte(config), &doc); err != nil {
+		return "", false
+	}
+	// A collector configuration is a mapping. Text of another shape still
+	// parses (a TOML line "password = hunter2" is one plain YAML string), but
+	// it has no keys to tell a secret by.
+	if len(doc.Content) != 1 || doc.Content[0].Kind != yaml.MappingNode {
+		return "", false
+	}
+	walk(&doc, false)
+	var out bytes.Buffer
+	enc := yaml.NewEncoder(&out)
+	enc.SetIndent(2)
+	if err := enc.Encode(&doc); err != nil {
+		return "", false
+	}
+	_ = enc.Close()
+	return out.String(), true
+}
+
+// walk replaces secrets in place. Under a secret-named key every scalar is
+// replaced, however deep.
+func walk(n *yaml.Node, secret bool) {
+	switch n.Kind {
+	case yaml.DocumentNode, yaml.SequenceNode:
+		for _, child := range n.Content {
+			walk(child, secret)
+		}
+	case yaml.MappingNode:
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			key, value := n.Content[i], n.Content[i+1]
+			walk(value, secret || secretKey.MatchString(key.Value))
+		}
+	case yaml.ScalarNode:
+		value := strings.TrimSpace(n.Value)
+		switch {
+		case secret && value != "" && !reference.MatchString(value):
+			n.Value, n.Style, n.Tag = redacted, 0, "!!str"
+		default:
+			n.Value = scrub(n.Value)
+		}
+	}
+}
+
+// scrub replaces what looks like a credential inside an ordinary string.
+func scrub(s string) string {
+	s = bearer.ReplaceAllStringFunc(s, func(match string) string {
+		scheme := bearer.FindStringSubmatch(match)[1]
+		if reference.MatchString(match[len(scheme):]) {
+			return match
+		}
+		return scheme + redacted
+	})
+	s = heliosKey.ReplaceAllString(s, redacted)
+	s = urlUser.ReplaceAllString(s, "${1}:"+redacted+"@")
+	s = pairSecret.ReplaceAllString(s, "${1}="+redacted)
+	return s
 }

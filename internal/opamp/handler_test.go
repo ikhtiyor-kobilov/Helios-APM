@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -33,6 +34,8 @@ func (m *memoryStore) Agent(_ context.Context, uid string) (model.Agent, error) 
 	}
 	return agent, nil
 }
+
+func (m *memoryStore) CountAgents(context.Context) (int, error) { return len(m.agents), nil }
 
 func (m *memoryStore) SaveAgent(_ context.Context, agent model.Agent) error {
 	m.agents[agent.InstanceUID] = agent
@@ -128,7 +131,7 @@ func TestAFirstReportIsKeptAsTheAgentSentIt(t *testing.T) {
 	if exporter.Healthy || exporter.LastError != "503 Service Unavailable" {
 		t.Errorf("nested component = %+v, want its own failure kept", exporter)
 	}
-	if strings.Contains(agent.EffectiveConfig, "hlsk_") || !strings.Contains(agent.EffectiveConfig, "Authorization: [REDACTED]") {
+	if strings.Contains(agent.EffectiveConfig, "hlsk_") || !strings.Contains(agent.EffectiveConfig, "Authorization: '[REDACTED]'") {
 		t.Errorf("the key reached the store:\n%s", agent.EffectiveConfig)
 	}
 	want := []string{"reports_status", "reports_effective_config", "reports_health"}
@@ -201,12 +204,34 @@ func TestWhatIsNotAReportIsRefused(t *testing.T) {
 	}
 }
 
+// Without a key the path is open, and every new instance_uid is a row.
+func TestNewAgentsStopAtTheLimitAndKnownOnesKeepReporting(t *testing.T) {
+	store := &memoryStore{agents: map[string]model.Agent{}}
+	h := newHandler(store)
+	post(t, h, fullReport(0), false)
+	for i := 1; len(store.agents) < maxAgents; i++ {
+		store.agents[fmt.Sprintf("filler-%d", i)] = model.Agent{}
+	}
+
+	stranger := fullReport(0)
+	stranger.InstanceUid = []byte{0xff, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15}
+	if rec, _ := post(t, h, stranger, false); rec.Code != http.StatusTooManyRequests {
+		t.Errorf("agent past the limit = %d, want 429", rec.Code)
+	}
+	if rec, _ := post(t, h, &protobufs.AgentToServer{InstanceUid: uid, SequenceNum: 1}, false); rec.Code != http.StatusOK {
+		t.Errorf("a known agent at the limit = %d, want 200", rec.Code)
+	}
+}
+
 func TestRedactKeepsWhereASecretComesFromAndDropsTheSecret(t *testing.T) {
 	in := strings.Join([]string{
 		"receivers:",
 		"  postgresql:",
 		"    password: hunter2",
 		"    username: helios",
+		"    endpoint: postgres://helios:s3cretpass@db:5432/helios?sslmode=disable",
+		"  sqlquery:",
+		"    datasource: host=db user=helios password=dsnpass dbname=helios",
 		"exporters:",
 		"  otlphttp:",
 		"    headers:",
@@ -214,18 +239,48 @@ func TestRedactKeepsWhereASecretComesFromAndDropsTheSecret(t *testing.T) {
 		"      X-Token: abc123",
 		"    api_key: ${env:DD_API_KEY}",
 		"    endpoint: http://127.0.0.1:4318",
+		"  kafka:",
+		"    auth:",
+		"      credentials:",
+		"        user: svc",
+		"        pass: nestedpass",
+		"    brokers: [\"kafka:9092?token=urltoken\"]",
 		"tls:",
 		"  private_key: |",
+		"    -----BEGIN PRIVATE KEY-----",
+		"    MIIEblockbody",
+		"    -----END PRIVATE KEY-----",
+		"  ca_file: /etc/ssl/ca.pem",
 	}, "\n")
-	out := Redact(in)
-	for _, gone := range []string{"hunter2", "abc123"} {
+	out, ok := Redact(in)
+	if !ok {
+		t.Fatalf("the YAML was not read")
+	}
+	for _, gone := range []string{"hunter2", "abc123", "s3cretpass", "dsnpass", "nestedpass", "svc", "urltoken", "MIIEblockbody", "BEGIN PRIVATE KEY", "HELIOS_API_KEY"} {
 		if strings.Contains(out, gone) {
 			t.Errorf("%q survived:\n%s", gone, out)
 		}
 	}
-	for _, kept := range []string{"username: helios", "Bearer ${env:HELIOS_API_KEY}", "api_key: ${env:DD_API_KEY}", "endpoint: http://127.0.0.1:4318", "private_key: |"} {
+	for _, kept := range []string{"username: helios", "api_key: ${env:DD_API_KEY}", "endpoint: http://127.0.0.1:4318",
+		"postgres://helios:[REDACTED]@db:5432", "ca_file: /etc/ssl/ca.pem", "kafka:9092?token=[REDACTED]"} {
 		if !strings.Contains(out, kept) {
 			t.Errorf("%q was lost:\n%s", kept, out)
 		}
+	}
+}
+
+// A file that is not YAML has no telling where its secrets are.
+func TestAConfigurationThatIsNotYAMLIsNotKept(t *testing.T) {
+	// The TOML line parses as YAML too, as one plain string with no keys.
+	for _, in := range []string{"password = hunter2", "receivers: [unclosed", "- password\n- hunter2"} {
+		if _, ok := Redact(in); ok {
+			t.Errorf("%q was redacted as if it were a configuration", in)
+		}
+	}
+	text := configText(&protobufs.EffectiveConfig{ConfigMap: &protobufs.AgentConfigMap{ConfigMap: map[string]*protobufs.AgentConfigObject{
+		"agent.toml": {Body: []byte("[auth]\npassword = \"hunter2\"\n")},
+	}}})
+	if strings.Contains(text, "hunter2") || !strings.Contains(text, "not kept") {
+		t.Errorf("config text = %q", text)
 	}
 }

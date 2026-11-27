@@ -42,13 +42,22 @@ const (
 	maxConfig = 256 << 10
 	// maxComponents bounds the component health kept for one agent.
 	maxComponents = 200
+	// maxAgents bounds how many agents are kept. The path takes reports
+	// without a key when keys are optional, and every new instance_uid is a
+	// row: without a bound anybody could fill the table.
+	maxAgents = 1000
 )
+
+// errTooManyAgents refuses a new agent past maxAgents.
+var errTooManyAgents = errors.New("opamp: the agent limit is reached")
 
 // Store keeps the latest report of each agent.
 type Store interface {
 	// Agent returns one agent, or model.ErrNotFound.
 	Agent(ctx context.Context, instanceUID string) (model.Agent, error)
 	SaveAgent(ctx context.Context, agent model.Agent) error
+	// CountAgents is how many agents are kept.
+	CountAgents(ctx context.Context) (int, error)
 }
 
 // Handler serves the OpAMP HTTP transport.
@@ -93,6 +102,11 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	reply, err := h.handle(r.Context(), &msg, otlp.KeyPrefixFromContext(r.Context()))
+	if errors.Is(err, errTooManyAgents) {
+		h.logger.Warn("opamp agent refused: the agent limit is reached", "limit", maxAgents)
+		http.Error(w, err.Error(), http.StatusTooManyRequests)
+		return
+	}
 	if err != nil {
 		// The control plane did not answer. 503 makes the agent retry with
 		// the same message rather than move on as if it had been kept.
@@ -138,6 +152,15 @@ func (h *Handler) handle(ctx context.Context, msg *protobufs.AgentToServer, keyP
 	known := err == nil
 	if err != nil && !errors.Is(err, model.ErrNotFound) {
 		return nil, err
+	}
+	if !known {
+		n, err := h.store.CountAgents(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if n >= maxAgents {
+			return nil, errTooManyAgents
+		}
 	}
 	now := h.now().UTC()
 	full := Apply(&agent, msg, known, now)
@@ -272,12 +295,18 @@ func configText(config *protobufs.EffectiveConfig) string {
 		if len(files) > 1 {
 			fmt.Fprintf(&b, "# %s\n", name)
 		}
-		b.Write(files[name].GetBody())
+		// Each file on its own: one that is not YAML cannot be redacted, and
+		// is left out rather than kept with whatever secrets it holds.
+		clean, ok := Redact(string(files[name].GetBody()))
+		if !ok {
+			clean = "# not kept: HELIOS could not read this file as YAML, so it could not take its secrets out\n"
+		}
+		b.WriteString(clean)
 		if b.Len() > 0 && !strings.HasSuffix(b.String(), "\n") {
 			b.WriteByte('\n')
 		}
 	}
-	text := Redact(b.String())
+	text := b.String()
 	if len(text) > maxConfig {
 		text = text[:maxConfig] + "\n# … cut at 256 KiB\n"
 	}

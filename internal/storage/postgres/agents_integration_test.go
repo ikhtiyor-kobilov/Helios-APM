@@ -46,6 +46,10 @@ func TestAgentStore_KeepsTheLatestReport(t *testing.T) {
 		t.Fatalf("SaveAgent: %v", err)
 	}
 
+	if n, err := store.CountAgents(ctx); err != nil || n < 1 {
+		t.Fatalf("CountAgents = %d, %v; want the saved agent counted", n, err)
+	}
+
 	got, err := store.Agent(ctx, uid)
 	if err != nil {
 		t.Fatalf("Agent: %v", err)
