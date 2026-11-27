@@ -2711,6 +2711,14 @@ export const en: Catalog = {
   'resources.calm.other': '{count} services with nothing to change',
   'whatsnew.entry.resources.title': 'See what each service holds of its machine, and why',
   'whatsnew.entry.resources.body': 'A new Resources page, for every language: how much memory and CPU a service holds against what it needs, what the numbers say about the cause, and the setting to change.',
+  'whatsnew.entry.profiles.title': 'Profiles: the functions a service spends its time in',
+  'whatsnew.entry.profiles.body': 'Send pprof files to /api/v1/ingest/profiles and the service\'s Profiles tab ranks its functions by their own time and their total, down to file:line. CPU, memory and waiting time each have a view of their own.',
+  'whatsnew.entry.logRulePreview.title': 'A log rule\'s preview counts its own lines',
+  'whatsnew.entry.logRulePreview.body': 'Preview on a log rule replays the last day of the lines it matches, five minutes at a time, and says how often it would have fired and the most lines it saw. It used to replay the service\'s latency instead.',
+  'whatsnew.entry.deploysFromSpans.title': 'Deploys show up even when no pipeline reports them',
+  'whatsnew.entry.deploysFromSpans.body': 'When a service starts sending a new service.version, the deploy is recorded at its first span, with the build it replaced. What changed, the deploy verdict and root-cause analysis now see it.',
+  'whatsnew.entry.resourceAttrFilter.title': 'Attribute filters find service.version and host.name',
+  'whatsnew.entry.resourceAttrFilter.body': 'Filtering traces or logs by an attribute the SDK puts on the resource, such as service.version, host.name or k8s.pod.name, found nothing. It matches now.',
 
   /* --- infrastructure --- */
   'nav.infrastructure': 'Infrastructure',

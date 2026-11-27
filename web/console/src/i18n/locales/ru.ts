@@ -2730,6 +2730,14 @@ export const ru: Catalog = {
   'resources.calm.many': '{count} сервисов, менять нечего',
   'whatsnew.entry.resources.title': 'Сколько ресурсов держит каждый сервис и почему',
   'whatsnew.entry.resources.body': 'Новая страница «Ресурсы» для всех языков: сколько памяти и CPU сервис держит относительно нужного, что цифры говорят о причине и какую настройку изменить.',
+  'whatsnew.entry.profiles.title': 'Профили: в каких функциях сервис тратит время',
+  'whatsnew.entry.profiles.body': 'Отправляйте файлы pprof на /api/v1/ingest/profiles, и вкладка «Профили» сервиса упорядочит его функции по собственному и общему времени, вплоть до file:line. CPU, память и ожидание показываются отдельно.',
+  'whatsnew.entry.logRulePreview.title': 'Предпросмотр лог-правила считает его собственные строки',
+  'whatsnew.entry.logRulePreview.body': 'Предпросмотр лог-правила проигрывает подходящие строки за последние сутки шагами по 5 минут и показывает, сколько раз оно сработало бы и сколько строк было больше всего. Раньше он проигрывал задержку сервиса.',
+  'whatsnew.entry.deploysFromSpans.title': 'Деплои видны, даже если пайплайн о них не сообщил',
+  'whatsnew.entry.deploysFromSpans.body': 'Когда сервис начинает присылать новую service.version, деплой записывается временем первого спана вместе со сборкой, которую он заменил. «Что изменилось», вердикт деплоя и анализ первопричины теперь его видят.',
+  'whatsnew.entry.resourceAttrFilter.title': 'Фильтр по атрибуту находит service.version и host.name',
+  'whatsnew.entry.resourceAttrFilter.body': 'Фильтр трейсов и логов по атрибуту, который SDK ставит на ресурс (service.version, host.name, k8s.pod.name), ничего не находил. Теперь находит.',
 
   /* --- infrastructure --- */
   'nav.infrastructure': 'Инфраструктура',
