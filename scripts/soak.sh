@@ -71,7 +71,8 @@ curl -sf "$URL/health" >/dev/null || { echo "collector did not start"; docker lo
 
 echo "== soak: $RATE traces/s ($((RATE * 7)) spans/s, $((RATE * 3)) logs/s) for ${SECONDS_TOTAL}s, sampled every ${INTERVAL}s"
 echo "   samples: $OUT/samples.csv"
-python3 "$ROOT/scripts/lib/soak-load.py" "$URL" "$PREFIX" "$RATE" "$SECONDS_TOTAL" >"$OUT/sent.json" &
+# sent.json is rewritten every minute: a run killed part way still has its count.
+python3 "$ROOT/scripts/lib/soak-load.py" "$URL" "$PREFIX" "$RATE" "$SECONDS_TOTAL" "$OUT/sent.json" &
 LOADER=$!
 
 mib() { # "123.4MiB / 7.6GiB" -> 123.4
@@ -105,6 +106,7 @@ check() { # name want got
 }
 SENT=$(cat "$OUT/sent.json")
 echo "loader: $SENT"
+check "loader ran to the end" True "$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["done"])' "$SENT")"
 want_spans=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["spans"])' "$SENT")
 want_logs=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["logs"])' "$SENT")
 svc="service_name IN ('soak-web','soak-api','soak-worker')"

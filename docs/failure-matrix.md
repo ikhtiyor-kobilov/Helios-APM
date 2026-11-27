@@ -30,8 +30,18 @@ Last drill run: 2026-10-20, all five drill scenarios held (4 min 17 s on the
 
 ## Not covered
 
-- **24–72 hour soak.** Not run: this host is 4 cores and 8 GB, and the user's
-  rule is that the stack stays down while coding. Needs a dedicated host.
+- **24–72 hour soak.** Not run. A 6-hour `make soak` (2026-11-27, 50 traces/s =
+  350 spans/s + 150 logs/s, image at `88fd6dd`) was killed with its host shell
+  after 3 h 0 min (03:16:30 → 06:16:34 UTC); the cause was not recorded. What it
+  stored, read from its ClickHouse afterwards: every full 30-minute window holds
+  exactly 630 000 spans, 90 000 traces and 270 000 log lines, every one of the
+  540 250 traces has its 7 spans, no span id twice; collector restarts 0.
+  Growth (first quarter → last, median): collector RSS 51 → 121 MiB (one step
+  after a 30-minute stall of the sampler near 04:40, flat for the second half:
+  125 → 121), heap in use 37 → 49 MiB (second half 53 → 48), goroutines 20 → 20,
+  ClickHouse active parts 55 → 65 (max 79). Since then the loader rewrites
+  `sent.json` every minute, so a run killed part way still has its count.
+  A 24-hour run needs a host that stays up that long.
 - **Staging.** There is no staging environment; production is the cluster.
 - **Two real API replicas** contending for the advisory locks.
 - **A full restore drill** (`make backup` → `make reset` → `make restore`) on
