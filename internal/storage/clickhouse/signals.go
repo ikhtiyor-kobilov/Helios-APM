@@ -691,15 +691,18 @@ func buildResourceQuery(db string, f model.SignalFilter) (string, []any) {
 	//
 	// A connection pool splits its count into used and idle too, under
 	// db.client.connection.state in the settled conventions and state before
-	// them; either is read as the state.
+	// them; either is read as the state. Its pool name stays in the key too
+	// (db.client.connection.pool.name, pool.name before): two pools folded
+	// together divided the small one's count by the large one's maximum.
 	//
 	// The quartiles are for CPU, which bursts: see resourceRow.
 	p.add("attrs['mode'] != 'ro'")
 	sql := fmt.Sprintf(`SELECT service_name, resource_attrs['container.id'] AS container, metric_name, unit,
        if(attrs['state'] != '', attrs['state'], attrs['db.client.connection.state']) AS state,
+       if(attrs['db.client.connection.pool.name'] != '', attrs['db.client.connection.pool.name'], attrs['pool.name']) AS pool,
        max(value) AS peak, min(value) AS trough, quantiles(0.25, 0.75)(value) AS quartiles
 FROM %s.metrics%s
-GROUP BY service_name, container, metric_name, unit, state`, db, p.where())
+GROUP BY service_name, container, metric_name, unit, state, pool`, db, p.where())
 	return sql, p.args
 }
 
@@ -717,7 +720,7 @@ func (q *Queries) Resources(ctx context.Context, f model.SignalFilter) (map[stri
 	for rows.Next() {
 		var r resourceRow
 		var quartiles []float64
-		if err := rows.Scan(&r.service, &r.container, &r.metric, &r.unit, &r.state, &r.peak, &r.trough, &quartiles); err != nil {
+		if err := rows.Scan(&r.service, &r.container, &r.metric, &r.unit, &r.state, &r.pool, &r.peak, &r.trough, &quartiles); err != nil {
 			return nil, fmt.Errorf("scan resource: %w", err)
 		}
 		r.setQuartiles(quartiles)
@@ -750,7 +753,7 @@ func buildHostQuery(db string, f model.SignalFilter) (string, []any) {
 	p.add("attrs['mode'] != 'ro'")
 
 	sql := fmt.Sprintf(`SELECT if(resource_attrs['host.name'] != '', resource_attrs['host.name'], service_name) AS host,
-       '' AS container, metric_name, unit, attrs['state'] AS state,
+       '' AS container, metric_name, unit, attrs['state'] AS state, '' AS pool,
        max(value) AS peak, min(value) AS trough, quantiles(0.25, 0.75)(value) AS quartiles
 FROM %s.metrics%s
 GROUP BY host, metric_name, unit, state`, db, p.where())
@@ -770,7 +773,7 @@ func (q *Queries) Hosts(ctx context.Context, f model.SignalFilter) (map[string]m
 	for rows.Next() {
 		var r resourceRow
 		var quartiles []float64
-		if err := rows.Scan(&r.service, &r.container, &r.metric, &r.unit, &r.state, &r.peak, &r.trough, &quartiles); err != nil {
+		if err := rows.Scan(&r.service, &r.container, &r.metric, &r.unit, &r.state, &r.pool, &r.peak, &r.trough, &quartiles); err != nil {
 			return nil, fmt.Errorf("scan host: %w", err)
 		}
 		r.setQuartiles(quartiles)
@@ -794,8 +797,10 @@ func (q *Queries) Hosts(ctx context.Context, f model.SignalFilter) (map[string]m
 // least that long, the same quarter the throttled share is judged against.
 type resourceRow struct {
 	service, container, metric, unit, state string
-	peak, trough                            float64
-	upper, lower                            float64
+	// pool is the client connection pool's name, empty for anything else.
+	pool         string
+	peak, trough float64
+	upper, lower float64
 }
 
 // setQuartiles takes quantiles(0.25, 0.75) as the query returns them. Without
@@ -854,8 +859,9 @@ func snapshotsFrom(rows []resourceRow) map[string]model.ResourceSnapshot {
 	out := map[string]model.ResourceSnapshot{}
 	backends := map[string]float64{}
 	limits := map[string]float64{}
-	poolUsed := map[string]float64{}
-	poolMax := map[string]float64{}
+	type poolKey struct{ service, pool string }
+	poolUsed := map[poolKey]float64{}
+	poolMax := map[poolKey]float64{}
 	type containerKey struct{ service, container string }
 	containers := map[containerKey]*containerCPU{}
 	container := func(r resourceRow) *containerCPU {
@@ -881,10 +887,12 @@ func snapshotsFrom(rows []resourceRow) map[string]model.ResourceSnapshot {
 		// before them. Only the used series is load; idle is headroom.
 		case "db.client.connection.count", "db.client.connections.usage":
 			if r.state == "used" {
-				poolUsed[r.service] = maxFloat(poolUsed[r.service], r.peak)
+				key := poolKey{r.service, r.pool}
+				poolUsed[key] = maxFloat(poolUsed[key], r.peak)
 			}
 		case "db.client.connection.max", "db.client.connections.max":
-			poolMax[r.service] = maxFloat(poolMax[r.service], r.peak)
+			key := poolKey{r.service, r.pool}
+			poolMax[key] = maxFloat(poolMax[key], r.peak)
 		case "db.client.connection.pending_requests", "db.client.connections.pending_requests":
 			snapshot := out[r.service]
 			snapshot.WaitingConnections = maxFloat(snapshot.WaitingConnections, r.peak)
@@ -917,10 +925,15 @@ func snapshotsFrom(rows []resourceRow) map[string]model.ResourceSnapshot {
 		}
 	}
 	pair(backends, limits)
-	// A service with two pools is judged by its fullest count against its
-	// largest limit, which can understate the smaller pool: the rows are not
-	// split by pool name.
-	pair(poolUsed, poolMax)
+	// Each pool against its own maximum; the service is as full as its
+	// fullest pool.
+	for key, limit := range poolMax {
+		if n := poolUsed[key]; n > 0 && limit > 0 {
+			snapshot := out[key.service]
+			snapshot.PoolUtilisation = maxFloat(snapshot.PoolUtilisation, clampShare(n/limit))
+			out[key.service] = snapshot
+		}
+	}
 	for key, c := range containers {
 		snapshot := out[key.service]
 		if cpu, ok := c.share(); ok {
