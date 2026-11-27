@@ -70,3 +70,30 @@ func TestResourceQueryReadsThePoolStateAttribute(t *testing.T) {
 		t.Fatalf("the query does not read db.client.connection.state:\n%s", sql)
 	}
 }
+
+// Two pools in one service, a small one full and a large one quiet. Folded by
+// service the full pool's 5 was divided by the large pool's 50 and read as a
+// tenth: each pool is now divided by its own maximum.
+func TestEachPoolIsJudgedAgainstItsOwnMaximum(t *testing.T) {
+	got := snapshotsFrom([]resourceRow{
+		{service: "orders", metric: "db.client.connection.count", pool: "reports", state: "used", peak: 5},
+		{service: "orders", metric: "db.client.connection.max", pool: "reports", peak: 5, trough: 5},
+		{service: "orders", metric: "db.client.connection.count", pool: "main", state: "used", peak: 6},
+		{service: "orders", metric: "db.client.connection.max", pool: "main", peak: 50, trough: 50},
+	})
+	if u := got["orders"].PoolUtilisation; u != 1 {
+		t.Errorf("pool utilisation = %v, want 1: the reports pool used 5 of its 5", u)
+	}
+}
+
+// The pool's name is db.client.connection.pool.name in the settled
+// conventions and pool.name before them.
+func TestResourceQueryKeepsPoolsApart(t *testing.T) {
+	sql, args := buildResourceQuery("helios", model.SignalFilter{Range: window})
+	assertBindable(t, sql, args)
+	for _, want := range []string{"attrs['db.client.connection.pool.name']", "attrs['pool.name']", "AS pool", ", pool"} {
+		if !strings.Contains(sql, want) {
+			t.Errorf("the query lacks %q:\n%s", want, sql)
+		}
+	}
+}
