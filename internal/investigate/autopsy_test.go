@@ -200,6 +200,25 @@ func TestAutopsyLeavesAHumansWordsUntranslated(t *testing.T) {
 	}
 }
 
+// Production incident 78 (2026-11-27): the ranking found its leader too weak
+// to name, and the autopsy wrote that leader's summary down as the root cause.
+func TestAutopsyNamesNoRootCauseTheEvidenceDoesNotSupport(t *testing.T) {
+	inv := investigationForAutopsy(t)
+	inv.RootCause.Component, inv.RootCause.Score = "webshop", 30.8
+	inv.RootCause.Summary = "webshop: 31/100. The strongest evidence: it is one of the affected services."
+	inv.Certainty = certainty([]model.RootCauseCandidate{*inv.RootCause})
+
+	report := GenerateAutopsy(AutopsyInput{Investigation: inv, Title: "Latency above baseline"})
+	if strings.Contains(report.RootCause, "strongest evidence") {
+		t.Errorf("root cause = %q, want no candidate written down as the cause", report.RootCause)
+	}
+	if report.RootCause != "No root cause was established: the strongest candidate, webshop, scores only 31 of 100." ||
+		report.RootCausePhrase == nil || report.RootCausePhrase.Key != "say.autopsy.unproven" ||
+		report.RootCausePhrase.Args["component"] != "webshop" {
+		t.Errorf("root cause = %q %+v, want the sentence that says none was established and why", report.RootCause, report.RootCausePhrase)
+	}
+}
+
 func TestAutopsyOfAnEmptyInvestigation(t *testing.T) {
 	report := GenerateAutopsy(AutopsyInput{Investigation: Investigation{}, Title: "nothing happened"})
 	if report.RootCause == "" || report.FirstBadEvent == "" {

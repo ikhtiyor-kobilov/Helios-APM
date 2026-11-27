@@ -3101,6 +3101,7 @@ export const uz: Catalog = {
   'say.unit.ratio': 'baravar',
 
   'say.autopsy.noRootCause': 'Ildiz sabab aniqlanmadi: bu oraliqda unga bogʻlash mumkin boʻlgan tasdiqlangan nosozlik yoʻq.',
+  'say.autopsy.unproven': 'Ildiz sabab aniqlanmadi: eng kuchli nomzod {component}, lekin uning bahosi atigi {score}/100.',
   'say.autopsy.noFirstBad': 'Birinchi nosoz hodisa aniqlanmadi.',
   'say.autopsy.firstBad': '{at} — {reason}',
   'say.autopsy.noPlaybook': 'Bu insident dalillariga hech qaysi playbook mos kelmadi. Oldini olish choralarini mutaxassis hal qiladi.',

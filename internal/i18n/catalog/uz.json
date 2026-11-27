@@ -110,6 +110,7 @@
   "say.autopsy.noPlaybook": "Bu insident dalillariga hech qaysi playbook mos kelmadi. Oldini olish choralarini mutaxassis hal qiladi.",
   "say.autopsy.noResilience": "Hech qanday mexanizm tavsiya etilmaydi: bu insident dalillariga hech qaysi playbook mos kelmadi",
   "say.autopsy.noRootCause": "Ildiz sabab aniqlanmadi: bu oraliqda unga bogʻlash mumkin boʻlgan tasdiqlangan nosozlik yoʻq.",
+  "say.autopsy.unproven": "Ildiz sabab aniqlanmadi: eng kuchli nomzod {component}, lekin uning bahosi atigi {score}/100.",
   "say.blast": "{services} ta xizmat va {endpoints} ta endpoint",
   "say.blast.errors": "{services} ta xizmat, {endpoints} ta endpoint, {errors} ta xato",
   "say.blast.errorsTimeouts": "{services} ta xizmat, {endpoints} ta endpoint, {errors} ta xato va {timeouts} ta timeout",
