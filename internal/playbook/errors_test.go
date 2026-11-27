@@ -25,6 +25,12 @@ func TestAdviceForRealExceptions(t *testing.T) {
 		{"TypeError", "fetch failed", AdviceRequestFailed},
 		{"Error", "socket hang up", AdviceRequestFailed},
 		{"SocketError", "other side closed", AdviceRequestFailed},
+		// Production, edgeproof-bot and edgeproof-robot, 2026-11.
+		{"httpx.RemoteProtocolError", "Server disconnected without sending a response.", AdviceRequestFailed},
+		{"EOFError", "connection closed by peer", AdviceRequestFailed},
+		// The stream may have been closed by this code: nothing says the
+		// other side did it.
+		{"EOFError", "stream has been closed", AdviceUnknown},
 		// A TypeError says nothing more on its own: in JavaScript it is most
 		// often a bug in the code, not a value from a request.
 		{"TypeError", "items.map is not a function", AdviceUnknown},
