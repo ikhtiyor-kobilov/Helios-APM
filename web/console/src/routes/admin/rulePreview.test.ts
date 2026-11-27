@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { describePreview, formatMetric, previewLogRule, previewRule } from './rulePreview'
-import type { AlertRule, LogVolumePoint, REDPoint } from '../../lib/api'
+import { describePreview, formatMetric, previewLogRule, previewRule, previewSyntheticRule } from './rulePreview'
+import type { AlertRule, LogVolumePoint, REDPoint, SyntheticResult } from '../../lib/api'
 import { translate } from '../../i18n/i18n'
 import { en } from '../../i18n/locales/en'
 import { uz } from '../../i18n/locales/uz'
@@ -121,6 +121,48 @@ describe('previewLogRule', () => {
     expect(describePreview(t, logRule('>', 10), { episodes: 2, worst: 40, approximate: true, supported: true })).toBe(
       '≈ 2× in the last day, worst 40 lines in 5 min',
     )
+  })
+})
+
+// A synthetic rule is judged on the share of its check's runs that passed in
+// the evaluator's five-minute window, so that is what it is replayed on.
+describe('previewSyntheticRule', () => {
+  const from = new Date(Date.UTC(2026, 10, 27, 0, 0))
+  // One run a minute from midnight; `pattern` is pass (.) or fail (x).
+  const runs = (pattern: string): SyntheticResult[] =>
+    [...pattern]
+      .map((c, i) => ({ check_id: 4, at: new Date(from.getTime() + (i + 1) * 60_000).toISOString(), ok: c === '.', duration_ms: 80 }))
+      .reverse() // the API's order, newest first
+  const syntheticRule = (threshold: number, forSeconds = 120) =>
+    rule({ kind: 'synthetic', for_seconds: forSeconds, definition: { check_id: 4, threshold } })
+
+  it('fires once the window’s pass share stays under the floor for the for window', () => {
+    // From the third failure on, the five-minute window is at most 2/5 passed.
+    const preview = previewSyntheticRule(syntheticRule(0.9), runs('.....xxxx.....'), from, false)
+    expect(preview).toEqual({ episodes: 1, worst: 0.2, approximate: true, supported: true })
+  })
+
+  // One failure stays in the five-minute window for four more runs, so it
+  // breaches for four minutes: a two-minute rule fires on it, a five-minute
+  // one does not. The evaluator reads the same window.
+  it('holds one failure for the window, and needs the for window on top', () => {
+    expect(previewSyntheticRule(syntheticRule(0.9, 120), runs('.....x.....'), from, false).episodes).toBe(1)
+    expect(previewSyntheticRule(syntheticRule(0.9, 300), runs('.....x.....'), from, false).episodes).toBe(0)
+  })
+
+  it('reads no floor as every run must pass, as the evaluator does', () => {
+    expect(previewSyntheticRule(syntheticRule(0, 0), runs('....x....'), from, false).episodes).toBe(1)
+  })
+
+  it('says the check never ran rather than that the rule would not fire', () => {
+    const preview = previewSyntheticRule(syntheticRule(0.9), [], from, false)
+    expect(describePreview(t, syntheticRule(0.9), preview)).toBe('the check recorded no run in the last day')
+  })
+
+  it('says from when when the API stopped before the day began', () => {
+    const preview = previewSyntheticRule(syntheticRule(0.9), runs('.....xxxx.....'), from, true)
+    expect(preview.since).toBe(new Date(from.getTime() + 60_000).toISOString())
+    expect(describePreview(t, syntheticRule(0.9), preview)).toMatch(/^≈ 1× since .+, worst 20% passed$/)
   })
 })
 

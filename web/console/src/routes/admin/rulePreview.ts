@@ -1,5 +1,5 @@
-import type { AlertRule, LogVolumePoint, REDPoint } from '../../lib/api'
-import { formatCount, formatDecimal } from '../../lib/format'
+import type { AlertRule, LogVolumePoint, REDPoint, SyntheticResult } from '../../lib/api'
+import { formatClock, formatCount, formatDecimal } from '../../lib/format'
 
 /*
  * "What would this rule have done yesterday?"
@@ -27,6 +27,10 @@ export interface RulePreview {
   approximate: boolean
   /** False for a kind this cannot replay at all. */
   supported: boolean
+  /** A synthetic rule whose check recorded no run in the day. */
+  noRuns?: boolean
+  /** Set when the replay covers less than the day: the oldest run it had. */
+  since?: string
 }
 
 const UNSUPPORTED: RulePreview = { episodes: 0, worst: null, approximate: false, supported: false }
@@ -149,6 +153,74 @@ export function previewLogRule(rule: AlertRule, points: LogVolumePoint[], stepSe
   return { episodes, worst, approximate: true, supported: true }
 }
 
+/** The window the evaluator measures a check's availability over
+ *  (`internal/alerting` defaultWindow). */
+const SYNTHETIC_WINDOW_MS = 5 * 60 * 1000
+
+/**
+ * A synthetic rule replayed on its check's recorded runs. At each run the
+ * share of runs that passed in the five minutes before it is compared with the
+ * rule's floor (no floor: every run must pass), and a run of breaches that
+ * lasts the rule's `for` window is one episode. The evaluator asks the same
+ * question every thirty seconds; the preview asks it once a run, so it is
+ * marked approximate.
+ *
+ * `truncated` says the API stopped at its limit before `from`: the preview
+ * then covers only from the oldest run it got, and says so in `since`.
+ */
+export function previewSyntheticRule(
+  rule: AlertRule,
+  results: readonly SyntheticResult[],
+  from: Date,
+  truncated: boolean,
+): RulePreview {
+  const runs = results
+    .map((result) => ({ at: Date.parse(result.at), ok: result.ok }))
+    .filter((run) => Number.isFinite(run.at) && run.at >= from.getTime())
+    .sort((a, b) => a.at - b.at)
+  if (runs.length === 0) return { episodes: 0, worst: null, approximate: false, supported: true, noRuns: true }
+
+  const threshold = rule.definition.threshold ?? 0
+  const floor = threshold > 0 ? threshold : 1
+  const forMs = rule.for_seconds * 1000
+
+  let episodes = 0
+  let worst: number | null = null
+  let oldest = 0
+  let passed = 0
+  let breachSince: number | null = null
+  let fired = false
+  for (let index = 0; index < runs.length; index += 1) {
+    const run = runs[index]!
+    if (run.ok) passed += 1
+    while (runs[oldest]!.at <= run.at - SYNTHETIC_WINDOW_MS) {
+      if (runs[oldest]!.ok) passed -= 1
+      oldest += 1
+    }
+    const share = passed / (index - oldest + 1)
+    if (share < floor) {
+      if (breachSince === null) breachSince = run.at
+      if (run.at - breachSince >= forMs) {
+        fired = true
+        if (worst === null || share < worst) worst = share
+      }
+      continue
+    }
+    if (fired) episodes += 1
+    breachSince = null
+    fired = false
+  }
+  if (fired) episodes += 1
+
+  return {
+    episodes,
+    worst,
+    approximate: true,
+    supported: true,
+    ...(truncated ? { since: new Date(runs[0]!.at).toISOString() } : {}),
+  }
+}
+
 /** The preview in the words the table shows it in. */
 export function describePreview(
   t: (key: string, params?: Record<string, string | number>) => string,
@@ -156,16 +228,23 @@ export function describePreview(
   preview: RulePreview,
 ): string {
   if (!preview.supported) return t('rules.preview.unsupported')
-  if (preview.episodes === 0) return t('rules.preview.never')
+  if (preview.noRuns) return t('rules.preview.noRuns')
+  // A replay shorter than the day says from when, not "in the last day".
+  const since = preview.since ? 'Since' : ''
+  const at: Record<string, string> = preview.since ? { at: formatClock(preview.since) } : {}
+  if (preview.episodes === 0) return t(`rules.preview.never${since}`, at)
   const approx = preview.approximate ? '≈ ' : ''
-  if (preview.worst === null) return t('rules.preview.fired', { approx, count: preview.episodes })
-  return t('rules.preview.firedWorst', {
+  if (preview.worst === null) return t(`rules.preview.fired${since}`, { approx, count: preview.episodes, ...at })
+  return t(`rules.preview.firedWorst${since}`, {
     approx,
     count: preview.episodes,
+    ...at,
     worst:
       rule.kind === 'log_match'
         ? t('rules.preview.lines', { count: formatCount(preview.worst) })
-        : formatMetric(rule.definition.metric, preview.worst),
+        : rule.kind === 'synthetic'
+          ? t('rules.preview.passed', { share: `${formatDecimal(preview.worst * 100, 0)}%` })
+          : formatMetric(rule.definition.metric, preview.worst),
   })
 }
 

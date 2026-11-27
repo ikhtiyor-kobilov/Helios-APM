@@ -305,6 +305,14 @@ export function deleteSyntheticCheck(id: number): Promise<void> {
   return apiDelete<void>(`/synthetic-checks/${id}`)
 }
 
+/** A check's recorded runs, newest first; the API returns at most 1000. */
+export function getSyntheticResults(id: number, limit: number, signal?: AbortSignal): Promise<{ results: SyntheticResult[] | null }> {
+  return apiGet<{ results: SyntheticResult[] | null }>(`/synthetic-checks/${id}/results`, {
+    params: { limit: String(limit) },
+    ...(signal ? { signal } : {}),
+  })
+}
+
 /** Runs the check now and records it like a scheduled run. */
 export function runSyntheticCheck(id: number): Promise<SyntheticResult> {
   return apiPost<SyntheticResult>(`/synthetic-checks/${id}/run`, {})
