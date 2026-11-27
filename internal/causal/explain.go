@@ -73,8 +73,8 @@ func Explain(in ExplainInput) model.Explanation {
 
 	if in.Cause != nil {
 		what := in.Cause.Type
-		if in.Cause.Message != "" {
-			what = strings.TrimSpace(what + ": " + in.Cause.Message)
+		if text := in.Cause.Text(); text != "" {
+			what = strings.TrimSpace(what + ": " + text)
 		}
 		say(fmt.Sprintf("%.0f%% of these errors come from %s: %s.", in.Cause.Share*100, in.Cause.Service, what),
 			model.Say("say.reason.causedBy", "share_ratio", in.Cause.Share, "service", in.Cause.Service, "what", what))

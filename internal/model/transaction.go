@@ -612,10 +612,23 @@ type ErrorCause struct {
 	Service   string `json:"service"`
 	Operation string `json:"operation,omitempty"`
 	Type      string `json:"type,omitempty"`
-	Message   string `json:"message,omitempty"`
-	Location  string `json:"location,omitempty"`
+	// Message is the cause's row key: its message with the numbers and ids
+	// made `?`, so it groups and is not for reading.
+	Message string `json:"message,omitempty"`
+	// SampleMessage is the cause row's most recent real message, secrets out.
+	SampleMessage string `json:"sample_message,omitempty"`
+	Location      string `json:"location,omitempty"`
 	// Share is the fraction of the symptom's traces that end in this failure.
 	Share float64 `json:"share"`
+}
+
+// Text is the cause's message to show: a real one when the row kept it.
+// `connect ECONNREFUSED ?.?.?.?:?` says less than the address it replaced.
+func (c ErrorCause) Text() string {
+	if c.SampleMessage != "" {
+		return c.SampleMessage
+	}
+	return c.Message
 }
 
 // CacheWriterFilter selects one service's writes to a cache.

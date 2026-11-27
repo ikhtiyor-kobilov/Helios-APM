@@ -1548,7 +1548,6 @@ export const en: Catalog = {
   'problem.state.live': 'Still happening',
   'problem.state.quiet': 'Stopped, last seen {ago}',
   'problem.what': 'What broke',
-  'problem.sample': 'The last real message',
   'problem.where': 'Where',
   'problem.endpoint': 'Endpoint',
   'problem.alsoOn': 'also recorded on {names}',

@@ -44,6 +44,7 @@ func TestRowNamesTheFailureItReports(t *testing.T) {
 		row("orders", "GET /products/<pid>", "server", "ResponseError", wrong, 335),
 	}
 	classes[1].Location = "app.py:48 · product"
+	classes[1].SampleMessage = "WRONGTYPE on key product:42"
 	spans := []errorSpan{
 		{trace: "t1", span: "a", service: "gateway", operation: "GET"},
 		{trace: "t1", span: "b", parent: "a", service: "orders", operation: "GET /products/<pid>", kind: "ResponseError", message: wrong},
@@ -63,6 +64,11 @@ func TestRowNamesTheFailureItReports(t *testing.T) {
 	}
 	if cause.Share != 1 {
 		t.Errorf("share = %v", cause.Share)
+	}
+	// The key is the shape, `?` for every number; what is shown is the real
+	// message the cause's row kept.
+	if cause.Message != wrong || cause.Text() != "WRONGTYPE on key product:42" {
+		t.Errorf("cause message = %q, shown %q", cause.Message, cause.Text())
 	}
 }
 

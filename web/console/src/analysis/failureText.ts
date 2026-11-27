@@ -1,9 +1,9 @@
 import type { Params } from '../i18n/i18n'
-import type { ErrorClass } from '../lib/api'
+import type { ErrorCause, ErrorClass } from '../lib/api'
 
 type Translate = (key: string, params?: Params) => string
 
-type Failure = Pick<ErrorClass, 'advice' | 'kind' | 'http_statuses' | 'type' | 'message' | 'log_message'>
+type Failure = Pick<ErrorClass, 'advice' | 'kind' | 'http_statuses' | 'type' | 'message' | 'log_message' | 'sample_message'>
 
 /** Where the message a row shows came from. An exception's is the default and
  *  carries no tag; the others say so, so a log line is never read as one. */
@@ -25,9 +25,22 @@ export function failureHeadline(t: Translate, failure: Failure): string {
 }
 
 /** The message to show, best source first: the exception's, the span's own
- *  status message, then the line the request wrote to its log. */
+ *  status message, then the line the request wrote to its log.
+ *
+ *  The row's `message` is its key, every number and id made `?` so that
+ *  `connect ECONNREFUSED 10.0.3.9:4000` and `...10.0.3.7:4000` are one row;
+ *  read, `?.?.?.?:?` says nothing. The real message the row kept is shown. */
 export function failureMessage(failure: Failure): { text: string; source: MessageSource } | null {
-  if (failure.message) return { text: failure.message, source: failure.type ? 'exception' : 'status' }
+  if (failure.message) return { text: failure.sample_message || failure.message, source: failure.type ? 'exception' : 'status' }
   if (failure.log_message) return { text: failure.log_message, source: 'log' }
   return null
+}
+
+/** What a symptom's cause was: its type and real message, the type once when
+ *  the message already names it (`ECONNREFUSED connect ECONNREFUSED ...`). */
+export function causeText(cause: Pick<ErrorCause, 'type' | 'message' | 'sample_message'>): string {
+  const type = cause.type ?? ''
+  const text = cause.sample_message || cause.message || ''
+  if (!type || text.includes(type)) return text || type
+  return text ? `${type}: ${text}` : type
 }
