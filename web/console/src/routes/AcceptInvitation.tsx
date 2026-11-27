@@ -76,11 +76,13 @@ export function AcceptInvitation() {
           <p className="login-note">
             {tx('invite.invitedAs', {
               email: <strong>{invitation.email}</strong>,
-              role: invitation.role,
+              role: t(`role.${invitation.role}`),
             })}
           </p>
         ) : (
-          <p className="login-note">{t('invite.checking')}</p>
+          // Only while the answer is out: a link the API refused said
+          // "Checking the link…" under its own error for good.
+          !error && <p className="login-note">{t('invite.checking')}</p>
         )}
 
         {error && (

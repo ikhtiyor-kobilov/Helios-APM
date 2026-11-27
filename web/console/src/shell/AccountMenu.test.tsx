@@ -45,7 +45,7 @@ describe('the account menu', () => {
 
     const menu = screen.getByRole('group', { name: /account|hisob/i })
     expect(menu).toHaveTextContent('oncall@example.com')
-    expect(menu).toHaveTextContent('owner')
+    expect(menu).toHaveTextContent('Owner')
     expect(menu).toHaveTextContent('1.4.0')
   })
 
