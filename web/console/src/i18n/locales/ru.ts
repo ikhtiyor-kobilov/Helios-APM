@@ -1297,6 +1297,7 @@ export const ru: Catalog = {
   'alert.synthetic': 'Синтетическая проверка прошла в {passed_ratio} запусков (ожидалось {floor_ratio})',
   'alert.baseline': '{metric}: {value}, обычно {expected} в это время ({sigma}σ)',
   'alert.baseline.none': 'Для этого ряда ещё не построена базовая линия',
+  'alert.fewCalls': '{metric}: в окне всего {calls} вызовов, нужно не меньше {needed}',
   'alert.heartbeat': 'Нет телеметрии {silent_ns} (допустимо {allowed_ns})',
   'alert.heartbeat.never': 'Этот сервис ни разу не присылал данные',
   'alert.side.above': 'выше',

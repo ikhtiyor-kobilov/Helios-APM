@@ -154,6 +154,10 @@ type Sample struct {
 	// same as a zero: no requests is not an error rate of zero, and treating
 	// it as one fires every quiet Sunday.
 	Missing bool
+	// Calls is how many calls the value was computed from, zero when the
+	// source does not count them. A percentile is only judged on enough of
+	// them: see minCallsFor.
+	Calls uint64
 	// Baseline is the model's prediction, when there is one.
 	Baseline *Band
 	At       time.Time
@@ -203,6 +207,37 @@ func (r Rule) Evaluate(s Sample, now time.Time) Breach {
 	}
 }
 
+// minCallsFor is the fewest calls a percentile means anything over: below
+// 1/(1-q) of them the slowest call is the percentile. p99 of 35 calls is
+// their maximum, and one slow request paged somebody for it.
+func minCallsFor(metric Metric) uint64 {
+	switch metric {
+	case MetricLatencyP99:
+		return 100
+	case MetricLatencyP95:
+		return 20
+	case MetricLatencyP50:
+		return 2
+	default:
+		return 0
+	}
+}
+
+// tooFewCalls is the verdict on a percentile measured over too few calls: not
+// firing, and saying why, rather than judging one slow request as a p99.
+func (r Rule) tooFewCalls(s Sample) (Breach, bool) {
+	need := minCallsFor(r.Definition.Metric)
+	if need == 0 || s.Calls == 0 || s.Calls >= need {
+		return Breach{}, false
+	}
+	return Breach{
+		Value: s.Value,
+		Summary: fmt.Sprintf("%s: only %d calls in the window, at least %d needed",
+			metricLabel(r.Definition.Metric), s.Calls, need),
+		Phrase: model.Say("alert.fewCalls", "metric", metricTerm(r.Definition.Metric), "calls", s.Calls, "needed", need),
+	}, true
+}
+
 func (r Rule) evaluateThreshold(s Sample) Breach {
 	if r.Definition.Metric == "" {
 		return Breach{Err: fmt.Errorf("alerting: rule %q has no metric", r.Name)}
@@ -212,6 +247,9 @@ func (r Rule) evaluateThreshold(s Sample) Breach {
 	// are for instead.
 	if s.Missing {
 		return Breach{}
+	}
+	if b, few := r.tooFewCalls(s); few {
+		return b
 	}
 
 	firing := s.Value > r.Definition.Threshold
@@ -312,6 +350,9 @@ func (r Rule) evaluateBaseline(s Sample) Breach {
 		// seasonal model yet, and saying so is better than firing on a
 		// prediction that does not exist.
 		return Breach{Summary: "no baseline has been fitted for this series yet", Phrase: model.Say("alert.baseline.none")}
+	}
+	if b, few := r.tooFewCalls(s); few {
+		return b
 	}
 	sigma := r.Definition.Sigma
 	if sigma <= 0 {

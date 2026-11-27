@@ -1295,6 +1295,7 @@ export const en: Catalog = {
   'alert.synthetic': 'The synthetic check passed {passed_ratio} of runs ({floor_ratio} expected)',
   'alert.baseline': '{metric} is {value}, usually {expected} at this time ({sigma}σ)',
   'alert.baseline.none': 'No baseline has been fitted for this series yet',
+  'alert.fewCalls': '{metric}: only {calls} calls in the window, at least {needed} needed',
   'alert.heartbeat': 'No telemetry for {silent_ns} (allowed {allowed_ns})',
   'alert.heartbeat.never': 'This service has never reported',
   'alert.side.above': 'above',

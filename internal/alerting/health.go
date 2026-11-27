@@ -190,6 +190,11 @@ func metricOf(metric Metric, red model.RED, health *model.TransactionHealth) (fl
 	if red.Calls == 0 {
 		return 0, false
 	}
+	// A percentile of fewer calls than it needs is their slowest one, not a
+	// percentile: unmeasured, like a latency with no calls.
+	if red.Calls < minCallsFor(metric) {
+		return 0, false
+	}
 	switch metric {
 	case MetricLatencyP50:
 		return float64(red.Latency.P50), true

@@ -172,6 +172,47 @@ func TestBaselineDeviationNeedsAModel(t *testing.T) {
 	}
 }
 
+// A p99 of 35 calls is the slowest of them. On prod (incident 77, onatili,
+// 2026-11-26) one 53ms request among ~35 in five minutes read as "+7.9σ",
+// held the five-minute For by sitting in the five-minute window, fired and
+// resolved 30s later: eight of the fortnight's 43 incidents were this.
+func TestAPercentileIsNotJudgedOnTooFewCalls(t *testing.T) {
+	baseline := alerting.Rule{
+		ID: 2, Name: "unusual", Kind: alerting.KindBaselineDeviation,
+		Definition: alerting.Definition{Metric: alerting.MetricLatencyP99, Sigma: 3},
+	}
+	sample := alerting.Sample{Value: 400, Calls: 35, Baseline: &alerting.Band{Expected: 100, StdDev: 50}}
+	breach := baseline.Evaluate(sample, at(0))
+	if breach.Firing {
+		t.Error("a p99 of 35 calls fired: it is their maximum, not a percentile")
+	}
+	if breach.Phrase == nil || breach.Phrase.Key != "alert.fewCalls" {
+		t.Errorf("phrase = %+v, want alert.fewCalls saying why it was not judged", breach.Phrase)
+	}
+	sample.Calls = 100
+	if !baseline.Evaluate(sample, at(0)).Firing {
+		t.Error("100 calls are enough for a p99, and six sigma did not fire")
+	}
+
+	threshold := thresholdRule()
+	threshold.Definition.Metric = alerting.MetricLatencyP95
+	slow := alerting.Sample{Service: "checkout", Value: float64(900 * time.Millisecond), Calls: 19}
+	if threshold.Evaluate(slow, at(0)).Firing {
+		t.Error("a p95 of 19 calls fired")
+	}
+	slow.Calls = 20
+	if !threshold.Evaluate(slow, at(0)).Firing {
+		t.Error("a p95 of 20 calls did not fire")
+	}
+
+	// An error rate or a rate is a count, meaningful at any size.
+	threshold.Definition.Metric = alerting.MetricErrorRate
+	threshold.Definition.Threshold = 0.05
+	if !threshold.Evaluate(alerting.Sample{Service: "checkout", Value: 0.5, Calls: 4}, at(0)).Firing {
+		t.Error("two failures in four calls did not fire an error-rate rule")
+	}
+}
+
 func TestHeartbeatFiresOnSilenceButNotOnAServiceThatNeverReported(t *testing.T) {
 	rule := alerting.Rule{
 		ID: 3, Name: "checkout is alive", Kind: alerting.KindHeartbeat,

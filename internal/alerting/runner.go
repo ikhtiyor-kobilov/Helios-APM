@@ -481,6 +481,7 @@ func (r *Runner) sample(ctx context.Context, rule Rule, byService map[string]mod
 	// A rollup with no calls in the window has no latency and no error rate;
 	// reading its zeroes as measurements is how a quiet service pages somebody.
 	sample.Missing = summary.Calls == 0
+	sample.Calls = summary.Calls
 
 	if rule.Kind == KindBaselineDeviation && !sample.Missing {
 		sample.Baseline = r.fitBaseline(ctx, rule, now)

@@ -60,7 +60,13 @@ const RED_KINDS = new Set(['threshold', 'baseline_deviation', 'heartbeat'])
 export function previewRule(rule: AlertRule, points: REDPoint[], stepSeconds: number): RulePreview {
   if (stepSeconds <= 0 || !RED_KINDS.has(rule.kind)) return UNSUPPORTED
 
-  const breaches = points.map((point) => breached(rule, point, points))
+  // The evaluator reads a five-minute window, so a percentile is judged on
+  // the calls of the buckets that window covers.
+  const span = Math.max(1, Math.round(EVAL_WINDOW_SECONDS / stepSeconds))
+  const windowCalls = points.map((_, index) =>
+    points.slice(Math.max(0, index - span + 1), index + 1).reduce((total, p) => total + p.calls, 0),
+  )
+  const breaches = points.map((point, index) => breached(rule, point, points, windowCalls[index]!))
   const values = points.map((point) => metricValue(rule.definition.metric, point))
 
   // A bucket is one sample of a condition; an episode is the condition holding
@@ -94,12 +100,29 @@ export function previewRule(rule: AlertRule, points: REDPoint[], stepSeconds: nu
   }
 }
 
-function breached(rule: AlertRule, point: REDPoint, all: REDPoint[]): boolean {
+/** The evaluator's window (`internal/alerting` defaultWindow). */
+const EVAL_WINDOW_SECONDS = 300
+
+/** The fewest calls a percentile is judged on, as `alerting.minCallsFor`:
+ *  below 1/(1-q) of them the slowest call is the percentile. */
+function minCallsFor(metric: AlertRule['definition']['metric']): number {
+  switch (metric) {
+    case 'latency_p99':
+      return 100
+    case 'latency_p50':
+      return 2
+    default:
+      return 0
+  }
+}
+
+function breached(rule: AlertRule, point: REDPoint, all: REDPoint[], windowCalls: number): boolean {
   if (rule.kind === 'heartbeat') return point.calls === 0
   // No traffic is not a breach of a threshold: there is no measurement to
   // compare, and treating an empty bucket as a zero would fire every rule with
   // a `below` comparator every night.
   if (point.calls === 0) return false
+  if (windowCalls < minCallsFor(rule.definition.metric)) return false
 
   const value = metricValue(rule.definition.metric, point)
   if (rule.kind === 'threshold') {

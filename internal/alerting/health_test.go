@@ -77,6 +77,22 @@ func TestEvaluateHealth_LowTrafficIsNotJudged(t *testing.T) {
 	}
 }
 
+// A p95 over 12 calls is the slowest of them, whatever min_calls says.
+func TestEvaluateHealth_APercentileOfTooFewCallsIsUnmeasured(t *testing.T) {
+	rule := alerting.Rule{Definition: alerting.Definition{
+		Scope: alerting.ScopeService,
+		Critical: &alerting.Criteria{Match: alerting.MatchAll, Conditions: []alerting.Condition{
+			{Metric: alerting.MetricLatencyP95, Comparator: alerting.Above, Threshold: float64(500 * time.Millisecond)},
+		}},
+	}}
+	if got := rule.EvaluateHealth(alerting.Subject{Service: "a", Now: red(12, 0, time.Second)}); got.Level != "" {
+		t.Errorf("a p95 of 12 calls = %+v, want no verdict", got)
+	}
+	if got := rule.EvaluateHealth(alerting.Subject{Service: "a", Now: red(20, 0, time.Second)}); got.Level != alerting.SeverityCritical {
+		t.Errorf("a p95 of 20 calls = %+v, want critical", got)
+	}
+}
+
 func TestEvaluateHealth_SlowShareReadsTheScorecard(t *testing.T) {
 	rule := alerting.Rule{Definition: alerting.Definition{
 		Scope: alerting.ScopeTransaction,

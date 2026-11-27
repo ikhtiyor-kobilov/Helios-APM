@@ -1,6 +1,7 @@
 {
   "alert.baseline": "{metric} is {value}, usually {expected} at this time ({sigma}σ)",
   "alert.baseline.none": "No baseline has been fitted for this series yet",
+  "alert.fewCalls": "{metric}: only {calls} calls in the window, at least {needed} needed",
   "alert.heartbeat": "No telemetry for {silent_ns} (allowed {allowed_ns})",
   "alert.heartbeat.never": "This service has never reported",
   "alert.logs": "{count} log lines matched {query} ({side} the threshold of {threshold})",
