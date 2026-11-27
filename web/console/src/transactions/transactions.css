@@ -900,3 +900,23 @@
 .tx-unrouted details {
   margin-top: 8px;
 }
+
+/* The hotspot table read out in one line, above the rows it was read from. */
+.tx-reading {
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--line-soft);
+  overflow-wrap: anywhere;
+}
+
+.tx-reading p {
+  margin: 0;
+}
+
+.tx-reading-what {
+  font-weight: 600;
+}
+
+.tx-reading .tx-reading-fix {
+  margin-top: var(--sp-1);
+  color: var(--fg-muted);
+}

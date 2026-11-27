@@ -27,6 +27,7 @@ import { TX_LEVEL_HEALTH, backendHref, levelOf, reasonParams } from '../transact
 import { txSegments } from '../map/txHealth'
 import { Sections } from '../ui/Sections'
 import { SlowMethods } from '../transactions/SlowMethods'
+import { REPEATED_CALLS, hotspotReading } from '../transactions/hotspotReading'
 import '../transactions/transactions.css'
 import './routes.css'
 
@@ -345,6 +346,7 @@ export function TransactionView() {
                     </Panel>
                     {detail.data && detail.data.sampled > 0 && (
                       <Panel title={t('map.txdetail.hotspots')} subtitle={t('txv.hotspots.hint')} flush>
+                        <HotspotVerdict rows={detail.data.hotspots} search={serviceSearch} />
                         <HotspotTable rows={detail.data.hotspots} search={serviceSearch} />
                       </Panel>
                     )}
@@ -443,6 +445,57 @@ function SeriesBody({
   return <>{children}</>
 }
 
+/*
+ * The breakdown read out: the place that holds most of the time, which side it
+ * is on, and what to do there. Nothing when no place holds most of it.
+ */
+function HotspotVerdict({ rows, search }: { rows: TransactionHotspot[]; search: string }) {
+  const t = useT()
+  const { search: here } = useLocation()
+  const reading = hotspotReading(rows)
+  if (!reading) return null
+  const { row } = reading
+  const share = formatPercent(row.share)
+  const snapshots = new URLSearchParams(here)
+  snapshots.set('tab', 'snapshots')
+
+  let text: string
+  let next: { to: string | { pathname: string; search: string }; label: string }
+  switch (reading.kind) {
+    case 'repeated':
+      text = t('txv.reading.repeated', { operation: row.operation, service: row.service, count: timesOf(row.per_transaction), share })
+      next = { to: `?${snapshots.toString()}`, label: t('map.tab.snapshots') }
+      break
+    case 'waiting': {
+      const target = row.backend || row.service
+      text = t('txv.reading.waiting', { share, target, operation: row.operation })
+      next = {
+        to: row.backend ? backendHref(row.backend, search) : { pathname: `/services/${encodeURIComponent(row.service)}`, search },
+        label: `${t('txv.reading.open')} ${target}`,
+      }
+      break
+    }
+    default:
+      text = t('txv.reading.own', { share, operation: row.operation })
+      next = { to: `?${snapshots.toString()}`, label: t('map.tab.snapshots') }
+  }
+
+  return (
+    <div className="tx-reading" role="note">
+      <p className="tx-reading-what">{text}</p>
+      <p className="tx-reading-fix">
+        {t(`txv.reading.${reading.kind}.fix`)} <Link to={next.to}>{next.label}</Link>
+      </p>
+    </div>
+  )
+}
+
+/** "25 times", "2,5 times": the decimal only where there is one. */
+function timesOf(count: number): string {
+  const tenths = Math.round(count * 10) / 10
+  return Number.isInteger(tenths) ? formatCount(tenths) : formatDecimal(tenths, 1)
+}
+
 function HotspotTable({ rows, search }: { rows: TransactionHotspot[]; search: string }) {
   const t = useT()
   if (rows.length === 0) return <EmptyState title={t('txv.hotspots.none')} />
@@ -499,7 +552,7 @@ function HotspotTable({ rows, search }: { rows: TransactionHotspot[]; search: st
       align: 'right',
       compare: (a, b) => a.per_transaction - b.per_transaction,
       render: (row) => (
-        <span className={row.per_transaction >= 10 ? 'tx-loop' : undefined} title={row.per_transaction >= 10 ? t('txv.hotspots.loop') : undefined}>
+        <span className={row.per_transaction >= REPEATED_CALLS ? 'tx-loop' : undefined} title={row.per_transaction >= REPEATED_CALLS ? t('txv.hotspots.loop') : undefined}>
           {formatDecimal(row.per_transaction, 1)}×
         </span>
       ),
