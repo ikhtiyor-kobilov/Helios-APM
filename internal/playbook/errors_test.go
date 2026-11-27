@@ -19,6 +19,16 @@ func TestAdviceForRealExceptions(t *testing.T) {
 		{"httpx.ConnectError", "[Errno -3] Temporary failure in name resolution", AdviceConnectionRefused},
 		{"ENOTFOUND", "getaddrinfo ENOTFOUND api", AdviceConnectionRefused},
 		{"MyBusinessError", "the moon is not in the right phase", AdviceUnknown},
+		// Node's fetch wraps every network failure in a TypeError (production,
+		// runbook-web 2026-11-27: the cause was ECONNREFUSED to api:4000).
+		// Calling it bad input sent the reader to validate a value.
+		{"TypeError", "fetch failed", AdviceRequestFailed},
+		{"Error", "socket hang up", AdviceRequestFailed},
+		{"SocketError", "other side closed", AdviceRequestFailed},
+		// A TypeError says nothing more on its own: in JavaScript it is most
+		// often a bug in the code, not a value from a request.
+		{"TypeError", "items.map is not a function", AdviceUnknown},
+		{"ValueError", "invalid literal for int() with base 10: 'abc'", AdviceBadInput},
 	}
 	for _, c := range cases {
 		if got := AdviceFor(c.exception, c.message); got != c.want {
