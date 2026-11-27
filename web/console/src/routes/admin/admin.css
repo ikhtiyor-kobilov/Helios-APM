@@ -822,3 +822,42 @@
   gap: var(--sp-3);
   align-items: end;
 }
+
+/* The agents page (OpAMP). A quiet agent is not called down — over HTTP an
+   agent that stops says nothing — so the last report is only coloured. */
+.admin-warn { color: var(--warn); }
+
+.agent-detail {
+  display: grid;
+  gap: var(--sp-3);
+  padding: var(--sp-2) 0;
+}
+
+.agent-attributes {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--sp-1) var(--sp-3);
+  margin: 0;
+}
+
+.agent-attributes dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.agent-components caption {
+  text-align: left;
+  font-weight: 600;
+  padding-bottom: var(--sp-1);
+}
+
+.agent-config {
+  max-height: 28rem;
+  overflow: auto;
+  margin: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  white-space: pre;
+}

@@ -363,6 +363,32 @@ counted once per sample however deep it recurses) and `lines` (the leaf frames
 by function and `file:line`). `limit` caps both lists (default 50, at most
 500).
 
+### `POST /v1/opamp` (collector) — `ingest:write`
+
+OpAMP over HTTP, on the collector beside the OTLP paths and behind the same key
+check: an agent (an OpenTelemetry Collector with its `opamp` extension) POSTs
+`AgentToServer` as protobuf, gzip or not, up to 4 MiB, and gets `ServerToAgent`
+back. HELIOS keeps the latest description, capabilities, health (with every
+component) and effective configuration of each `instance_uid`; passwords,
+tokens, keys and bearer credentials in the configuration are replaced by
+`[REDACTED]` before it is stored, a `${env:…}` reference is kept. It answers
+with `AcceptsStatus | AcceptsEffectiveConfig` and never offers remote
+configuration or packages. A delta from an agent it has no description of, or
+after a gap in `sequence_num`, is answered with `ReportFullState`. `503` when
+the control plane is down, so the agent sends the message again.
+
+### `GET /api/v1/agents` — `settings:read`
+
+Every agent, the most recently heard from first, without its configuration:
+`instance_uid`, `identifying` and `non_identifying` attributes, `capabilities`
+(names), `healthy` (absent until reported), `health_status`, `last_error`,
+`started_at`, `components`, `first_seen_at`, `last_seen_at`, `disconnected_at`
+(only when the agent said goodbye; over HTTP it does not), and the server's `now`.
+
+### `GET /api/v1/agents/{uid}` — `settings:read`
+
+One agent, with `effective_config` (secrets replaced) and `config_reported_at`.
+
 ### `GET /api/v1/resources` — `telemetry:read`
 
 For every service in the window: how much of its machine it holds, why, and what

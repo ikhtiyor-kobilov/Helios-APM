@@ -91,6 +91,19 @@ processors:
     limit_mib: 100
   batch: {}
 
+extensions:
+  # Reports this agent to HELIOS over OpAMP (Administration → Agents): what it
+  # is, where it runs, its health and the configuration it runs. HELIOS
+  # replaces passwords, tokens and keys before it stores the configuration,
+  # and sends nothing back: it never changes this agent.
+  opamp:
+    server:
+      http:
+        endpoint: ${env:HELIOS_OTLP_ENDPOINT}/v1/opamp
+        headers:
+          X-Helios-Api-Key: ${env:HELIOS_API_KEY}
+        polling_interval: 30s
+
 exporters:
   otlphttp:
     endpoint: ${env:HELIOS_OTLP_ENDPOINT}
@@ -100,6 +113,7 @@ exporters:
       X-Helios-Api-Key: ${env:HELIOS_API_KEY}
 
 service:
+  extensions: [opamp]
   telemetry:
     logs:
       level: warn

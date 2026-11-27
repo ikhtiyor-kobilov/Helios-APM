@@ -25,6 +25,7 @@ import (
 	"github.com/helios-io/helios/internal/config"
 	"github.com/helios-io/helios/internal/ingest"
 	"github.com/helios-io/helios/internal/model"
+	"github.com/helios-io/helios/internal/opamp"
 	"github.com/helios-io/helios/internal/otlp"
 	"github.com/helios-io/helios/internal/pipeline"
 	"github.com/helios-io/helios/internal/provision"
@@ -376,9 +377,15 @@ func run(logger *slog.Logger) error {
 		return fmt.Errorf("listen %s: %w", cfg.Collector.OTLPGRPCAddr, err)
 	}
 
+	// OpAMP beside OTLP: an agent reports its status to the address and with
+	// the key it already exports with, behind the same guard.
+	httpMux := http.NewServeMux()
+	httpMux.Handle(opamp.Path, opamp.NewHandler(postgres.NewAgentStore(pgClient), logger))
+	httpMux.Handle("/", otlp.NewHTTPHandler(receiverOpts))
+
 	httpServer := &http.Server{
 		Addr:              cfg.Collector.OTLPHTTPAddr,
-		Handler:           ingest.Guard(otlp.NewHTTPHandler(receiverOpts), guardOpts),
+		Handler:           ingest.Guard(httpMux, guardOpts),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,
