@@ -128,6 +128,22 @@ HELIOS uni oynada kamida 300 ta davr (100ms'lik davrda 30 soniya ishlash)
 bo'lgandagina baholaydi: bo'sh turgan konteyner bir necha o'nta davr ishlaydi,
 va 22 tadan 4 tasi throttle bo'lgani hech narsa demaydi.
 
+## 5a. Agentning o'zi (OpAMP)
+
+Agent `opamp` kengaytmasi bilan o'zi haqida ham hisobot beradi: versiyasi,
+qaysi host'da ishlashi, sog'lig'i (har pipeline va komponent bo'yicha) va
+amaldagi konfiguratsiyasi. Hisobot OTLP bilan bir manzilga (`/v1/opamp`) va
+bir kalit bilan boradi; konsolda **Administration → Agentlar**. HELIOS
+konfiguratsiyadagi parol, token va kalitlarni saqlashdan oldin `[REDACTED]`
+bilan almashtiradi va agentga hech narsa yubormaydi — uning konfiguratsiyasini
+o'zgartirmaydi. HTTP orqali agent to'xtaganda xabar bermaydi, shuning uchun
+sahifa "o'chdi" demaydi, oxirgi hisobot vaqtini ko'rsatadi.
+
+Agent yangi konfiguratsiya bilan qayta ishga tushirilgandan keyin
+(`docker compose up -d`) bir daqiqa ichida ro'yxatda paydo bo'ladi. HELIOS
+collector'i bu versiyadan eski bo'lsa, agent log'ida `/v1/opamp` uchun 404
+ko'rinadi; metrikalar baribir ketaveradi.
+
 ## 6. RCA'da host
 
 Incident'da **hamma yo'l birdek sekinlashsa** va xato ham, to'lgan servis

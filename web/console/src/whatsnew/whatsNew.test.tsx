@@ -17,7 +17,10 @@ import { useWhatsNew, WhatsNewProvider } from './WhatsNewProvider'
  */
 
 const NEWEST = WHATS_NEW[0]!.id
-const HEADLINE = WHATS_NEW.find((entry) => entry.highlight)!
+// These readers hold no permission, so they are told only about entries that
+// need none: the newest of those, and the newest headline among them.
+const NEWEST_OPEN = WHATS_NEW.find((entry) => !entry.requires)!.id
+const HEADLINE = WHATS_NEW.find((entry) => entry.highlight && !entry.requires)!
 
 function jsonResponse(status: number, body: unknown): Response {
   return { ok: status < 400, status, statusText: String(status), json: async () => body } as Response
@@ -115,7 +118,7 @@ describe('the entries', () => {
 
 describe('the card', () => {
   it('tells the headline once to somebody who has not seen it', async () => {
-    stub({ seen: NEWEST - 1 })
+    stub({ seen: NEWEST_OPEN - 1 })
     renderConsole()
 
     expect(await screen.findByRole('status', { name: 'What’s new' })).toBeInTheDocument()
@@ -212,7 +215,7 @@ describe('the card', () => {
 
 describe('the page', () => {
   it('puts the bell out by being opened, and keeps the marks for the visit', async () => {
-    stub({ seen: NEWEST - 1, permissions: [] })
+    stub({ seen: NEWEST_OPEN - 1, permissions: [] })
     renderConsole('/whats-new')
 
     await waitFor(() => expect(marks).toEqual([NEWEST]))

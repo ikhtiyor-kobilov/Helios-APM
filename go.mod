@@ -6,6 +6,7 @@ require (
 	github.com/ClickHouse/clickhouse-go/v2 v2.48.0
 	github.com/google/pprof v0.0.0-20261118010117-084b33a85f63
 	github.com/jackc/pgx/v5 v5.10.0
+	github.com/open-telemetry/opamp-go v0.25.0
 	go.opentelemetry.io/proto/otlp v1.11.0
 	golang.org/x/crypto v0.58.0
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260819154853-08b0e4226688

@@ -335,7 +335,9 @@ type Options struct {
 	// Synthetics is the synthetic checks and their results; Prober runs one
 	// on demand. Absent, the endpoints are not offered.
 	Synthetics SyntheticChecks
-	Prober     synthetic.Probe
+	// Agents is what the OpAMP agents last reported.
+	Agents Agents
+	Prober synthetic.Probe
 	// TransactionThresholds are the static slow/very slow/stall thresholds
 	// operators set per transaction. Absent, every transaction is graded
 	// against its baseline.
@@ -414,6 +416,7 @@ type Server struct {
 	transactionRules      TransactionRules
 	errorRules            ErrorRules
 	synthetics            SyntheticChecks
+	agents                Agents
 	prober                synthetic.Probe
 	databaseActivity      DatabaseActivity
 	transactionThresholds TransactionThresholdStore
@@ -478,6 +481,7 @@ func NewServer(opts Options) (*Server, error) {
 		transactionRules:      opts.TransactionRules,
 		errorRules:            opts.ErrorRules,
 		synthetics:            opts.Synthetics,
+		agents:                opts.Agents,
 		prober:                opts.Prober,
 		databaseActivity:      opts.DatabaseActivity,
 		transactionThresholds: opts.TransactionThresholds,
@@ -593,6 +597,7 @@ func (s *Server) routes() http.Handler {
 	s.transactionRuleRoutes(mux)
 	s.errorRuleRoutes(mux)
 	s.syntheticRoutes(mux)
+	s.agentRoutes(mux)
 	s.databaseActivityRoutes(mux)
 	s.transactionThresholdRoutes(mux)
 	s.systemRoutes(mux)
