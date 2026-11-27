@@ -1282,6 +1282,7 @@ export const uz: Catalog = {
   'alert.synthetic': 'Sintetik tekshiruv ishga tushirishlarning {passed_ratio} qismida oʻtdi ({floor_ratio} kutilgan)',
   'alert.baseline': '{metric}: {value}, bu vaqtda odatda {expected} ({sigma}σ)',
   'alert.baseline.none': 'Bu qator uchun odatdagi qiymat hali hisoblanmagan',
+  'alert.fewCalls': '{metric}: oynada atigi {calls} ta chaqiruv, kamida {needed} ta kerak',
   'alert.heartbeat': '{silent_ns}dan beri telemetriya yoʻq (ruxsat {allowed_ns})',
   'alert.heartbeat.never': 'Bu xizmat hech qachon maʼlumot yubormagan',
   'alert.side.above': 'undan yuqori',

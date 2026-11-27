@@ -124,6 +124,20 @@ describe('previewLogRule', () => {
   })
 })
 
+// The evaluator does not judge a p99 of fewer than 100 calls in its
+// five-minute window (alerting.minCallsFor), so neither does the replay.
+describe('a percentile of too few calls', () => {
+  it('does not fire a p99 rule on a service taking seven calls a minute', () => {
+    const quiet = [point(10, 7), point(10, 7), point(2000, 7), point(2000, 7), point(2000, 7), point(2000, 7), point(2000, 7)]
+    expect(previewRule(rule({ for_seconds: 60 }), quiet, 60).episodes).toBe(0)
+  })
+
+  it('fires once the window holds a hundred', () => {
+    const busy = [point(10, 30), point(10, 30), point(2000, 30), point(2000, 30), point(2000, 30), point(2000, 30)]
+    expect(previewRule(rule({ for_seconds: 60 }), busy, 60).episodes).toBe(1)
+  })
+})
+
 // A synthetic rule is judged on the share of its check's runs that passed in
 // the evaluator's five-minute window, so that is what it is replayed on.
 describe('previewSyntheticRule', () => {
