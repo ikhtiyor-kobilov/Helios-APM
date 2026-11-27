@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router'
 import type { ReactNode } from 'react'
 
 import { useT } from '../i18n/I18nProvider'
@@ -63,6 +64,18 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     setPending(null)
     asked?.settle(answer)
   }, [])
+
+  // A question is about something on the page that asked it. The provider is
+  // above the routes, so without this it outlived that page: a sign-out
+  // redirected to /login under the open dialog's backdrop, and whoever signed
+  // in next could answer it with their own session. Leaving the page is no.
+  const { pathname } = useLocation()
+  useEffect(
+    () => () => {
+      if (current.current) close(false)
+    },
+    [pathname, close],
+  )
 
   const ask = useCallback<Ask>((request) => {
     return new Promise<boolean>((resolve) => {
