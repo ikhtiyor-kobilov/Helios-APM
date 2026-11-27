@@ -493,6 +493,19 @@ describe('users', () => {
   })
 
   /*
+   * AdminLayout already prints the page's one h1 ("Administration"). Users
+   * printed a second, so a screen reader's heading list showed two top-level
+   * headings on /admin/users and on no other admin page (prod audit, 2026-11-27).
+   */
+  it('leaves the h1 to the admin layout', async () => {
+    stub([{ match: '/admin/users', body: { users: [] } }])
+    renderPage(<Users />)
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Users' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument()
+  })
+
+  /*
    * Deleting a user used to be `window.confirm`, which is drawn by the browser
    * and therefore untranslatable, unstyleable, and — in a headless test —
    * unanswerable. These two say the question is the console's own now: it can
