@@ -507,6 +507,7 @@ export const ru: Catalog = {
   'answer.impact.none': 'Масштаб ещё не измерен.',
   'answer.do': 'Что делать',
   'answer.do.none': 'Подходящий плейбук не найден; начните с доказательств ниже.',
+  'answer.do.find': 'Чтобы найти причину:',
   'answer.do.all': 'Все шаги ↓',
   'answer.when': 'Когда началось',
   'answer.when.at': 'В {clock} ({ago}).',

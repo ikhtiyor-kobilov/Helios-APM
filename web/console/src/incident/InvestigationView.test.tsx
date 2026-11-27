@@ -244,6 +244,42 @@ describe('InvestigationView', () => {
       expect(note.closest('[role="note"]')).toHaveTextContent('Not a clear answer.')
     })
 
+    // Production incident 78 (2026-11-27): the leading candidate scored 31/100
+    // for being one of the affected services, and the card named it as the
+    // answer while the root-cause section said the evidence was too thin.
+    it('says what was measured and how to find the cause when the evidence names none', async () => {
+      stub([
+        {
+          match: '/incidents/7/investigation',
+          body: {
+            ...INVESTIGATION,
+            explanation: { ...INVESTIGATION.explanation, summary: 'the strongest evidence points to payments-db (score 31/100)' },
+            certainty: { level: 'insufficient', reason: 'The strongest candidate is payments-db, but it scores only 31/100.' },
+          },
+        },
+      ])
+      render(
+        <MemoryRouter>
+          <AuthProvider>
+            <InvestigationView
+              incidentID={7}
+              startedAt="2026-09-06T10:00:00Z"
+              environment="production"
+              trigger="p99 latency is 45.1 ms, usually 17.9 ms at this time (3.9σ)"
+            />
+          </AuthProvider>
+        </MemoryRouter>,
+      )
+      const card = await screen.findByRole('region', { name: 'The answer' })
+
+      expect(card).toHaveTextContent('p99 latency is 45.1 ms, usually 17.9 ms at this time (3.9σ)')
+      expect(card).toHaveTextContent('Too little evidence to name a cause. The strongest candidate is payments-db, but it scores only 31/100.')
+      expect(card).not.toHaveTextContent('points to payments-db')
+      // Nothing to fix yet: the first step finds the cause.
+      expect(card).toHaveTextContent('To find the cause: Check the pool size against concurrency')
+      expect(card).not.toHaveTextContent('Raise the pool size')
+    })
+
     it('answers the questions before any section', async () => {
       renderView()
       const card = await screen.findByRole('region', { name: 'The answer' })

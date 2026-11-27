@@ -209,6 +209,48 @@ describe('one incident', () => {
     expect(await screen.findByRole('button', { name: 'Reopen' })).toBeTruthy()
   })
 
+  it('answers "what happened" with the measurement that opened it when no cause is named', async () => {
+    stub([
+      {
+        match: '/incidents/1/timeline',
+        body: {
+          events: [
+            { id: 2, kind: 'status', actor: 'helios', text: 'the alert recovered, so the incident was resolved', occurred_at: '2026-11-27T05:09:11Z' },
+            { id: 1, kind: 'detected', actor: 'helios', text: 'p99 latency is 45.1 ms, usually 17.9 ms at this time (3.9σ)', occurred_at: '2026-11-27T05:07:41Z' },
+          ],
+        },
+      },
+      {
+        match: '/incidents/1/investigation',
+        body: {
+          incident_id: 1,
+          range: { from: '2026-11-27T04:52:00Z', to: '2026-11-27T05:10:00Z' },
+          engine: 'deterministic-v1',
+          source: 'worker',
+          computed_at: '2026-11-27T05:10:00Z',
+          certainty: { level: 'insufficient', reason: 'The strongest candidate is checkout, but it scores only 31/100.' },
+          candidates: [],
+          weights: {},
+          explanation: { subject: 'checkout', reasons: [], summary: 'the strongest evidence points to checkout (score 31/100)' },
+          causal_graph: { events: [], edges: [], chain: [] },
+          blast_radius: { services: ['checkout'], endpoints: [], dependencies: [], service_count: 1, endpoint_count: 0, trace_count: 0, request_count: 0, error_count: 0, timeout_count: 0, summary: '1 service and 0 endpoints' },
+          severity: { level: 'warning', score: 30, factors: [], summary: '' },
+          timeline: [],
+          issues: [],
+          anomalies: [],
+          deployments: [],
+          playbooks: [],
+        },
+      },
+      { match: '/incidents/1', body: incident(1) },
+    ])
+    renderDetail()
+
+    const card = await screen.findByRole('region', { name: 'The answer' })
+    expect(card).toHaveTextContent('p99 latency is 45.1 ms, usually 17.9 ms at this time (3.9σ)')
+    expect(card).toHaveTextContent('Too little evidence to name a cause.')
+  })
+
   it('posts a comment onto the timeline', async () => {
     stub([
       { match: '/incidents/1/comments', method: 'POST', body: { id: 2, kind: 'comment' }, status: 201 },
