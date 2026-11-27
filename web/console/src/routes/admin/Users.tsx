@@ -151,7 +151,7 @@ export function Users() {
           label={t('users.field.role')}
           value={role}
           onChange={(value) => setRole(value as Role)}
-          options={ROLES.map((name) => ({ value: name, label: name }))}
+          options={ROLES.map((name) => ({ value: name, label: t(`role.${name}`) }))}
         />
         <label className="users-field">
           <span>{t('users.field.password')}</span>
@@ -208,7 +208,7 @@ export function Users() {
                       value={user.role}
                       disabled={isSelf}
                       onChange={(value) => void change(user, { role: value as Role })}
-                      options={ROLES.map((name) => ({ value: name, label: name }))}
+                      options={ROLES.map((name) => ({ value: name, label: t(`role.${name}`) }))}
                     />
                   </td>
                   <td>

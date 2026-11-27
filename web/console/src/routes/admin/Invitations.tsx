@@ -112,7 +112,7 @@ export function Invitations() {
           label={t('admin.column.role')}
           value={role}
           onChange={(value) => setRole(value as Role)}
-          options={ROLES.map((name) => ({ value: name, label: name }))}
+          options={ROLES.map((name) => ({ value: name, label: t(`role.${name}`) }))}
         />
         <button className="button button-primary" type="submit" disabled={busy}>
           {busy ? t('invitations.inviting') : t('invitations.invite')}
@@ -141,7 +141,7 @@ export function Invitations() {
               {invitations.map((invitation) => (
                 <tr key={invitation.id}>
                   <td>{invitation.email}</td>
-                  <td>{invitation.role}</td>
+                  <td>{t(`role.${invitation.role}`)}</td>
                   <td className={`admin-status-${invitation.status}`}>{invitation.status}</td>
                   <td>{invitation.expires_at.slice(0, 10)}</td>
                   <td className="admin-actions">

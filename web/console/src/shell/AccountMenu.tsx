@@ -133,7 +133,7 @@ export function AccountMenu({
               <p className="account-email" title={user.email}>
                 {user.email}
               </p>
-              {user.role && <span className="role-badge">{user.role}</span>}
+              {user.role && <span className="role-badge">{t(`role.${user.role}`)}</span>}
             </div>
           )}
 
