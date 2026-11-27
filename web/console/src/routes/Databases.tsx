@@ -20,6 +20,7 @@ import { Sections } from '../ui/Sections'
 import '../transactions/transactions.css'
 import './routes.css'
 import { Highlighted } from '../ui/CodeBlock'
+import { REPEATED_CALLS } from '../transactions/hotspotReading'
 
 /*
  * Databases: where the estate's database time goes, statement by statement.
@@ -38,10 +39,6 @@ import { Highlighted } from '../ui/CodeBlock'
 const GRADED = ['stalled', 'very_slow', 'slow'] as const
 
 const VERDICTS: StatementVerdict[] = ['amplified', 'repeated', 'slower', 'failing', 'new']
-
-/** Ten calls per request is where a repeated statement stops being a design
- *  and starts being a loop. */
-const LOOP_CALLS = 10
 
 export function Databases() {
   const t = useT()
@@ -73,7 +70,7 @@ export function Databases() {
     }
     return { time, calls, errors, rate }
   }, [databases])
-  const loops = statements.filter((statement) => statement.calls_per_request >= LOOP_CALLS).length
+  const loops = statements.filter((statement) => statement.calls_per_request >= REPEATED_CALLS).length
 
   const shown = verdict ? statements.filter((statement) => statement.verdicts?.includes(verdict)) : statements
 
@@ -128,7 +125,7 @@ export function Databases() {
             <Stat
               label={t('dbs.loops')}
               value={formatCount(loops)}
-              hint={t('dbs.loops.hint', { count: LOOP_CALLS })}
+              hint={t('dbs.loops.hint', { count: REPEATED_CALLS })}
               tone={loops > 0 ? 'warn' : 'ok'}
             />
             <Stat
@@ -391,8 +388,8 @@ function StatementTable({ rows, search }: { rows: DatabaseStatement[]; search: s
       compare: (a, b) => a.calls_per_request - b.calls_per_request,
       render: (row) => (
         <span
-          className={row.calls_per_request >= LOOP_CALLS ? 'tx-loop' : undefined}
-          title={row.calls_per_request >= LOOP_CALLS ? t('txv.hotspots.loop') : undefined}
+          className={row.calls_per_request >= REPEATED_CALLS ? 'tx-loop' : undefined}
+          title={row.calls_per_request >= REPEATED_CALLS ? t('txv.hotspots.loop') : undefined}
         >
           {formatDecimal(row.calls_per_request, 1)}×
         </span>

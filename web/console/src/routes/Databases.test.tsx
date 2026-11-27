@@ -63,7 +63,7 @@ describe('the databases page', () => {
 
     await waitFor(() => expect(screen.getByTitle('SELECT * FROM items WHERE order_id = ?')).toBeInTheDocument())
     // Forty per request is flagged as a loop.
-    expect(screen.getByTitle(/N\+1/)).toHaveTextContent('40.0×')
+    expect(screen.getByTitle(/repeated within one request/)).toHaveTextContent('40.0×')
     // The pool is full, and the database table on the dashboard says so.
     await user.click(screen.getByRole('tab', { name: /Dashboard/ }))
     const dbs = screen.getByRole('table', { name: 'Databases' })
