@@ -27,6 +27,11 @@ const (
 	AdviceOutOfMemory       = "out_of_memory"
 	AdviceAuthFailed        = "auth_failed"
 	AdviceBadInput          = "bad_input"
+	// AdviceRequestFailed is a call that got no answer, reported by a client
+	// that names only that: Node's fetch says "fetch failed" for a refused
+	// connection, a name that did not resolve, a TLS error and a dropped
+	// socket alike, and keeps the reason in the error's cause.
+	AdviceRequestFailed = "request_failed"
 	// AdviceErrorResponse is a span with no exception that recorded an HTTP
 	// error status: the status is all the evidence there is, and it says the
 	// failure was an answer, not a line of this code.
@@ -55,8 +60,11 @@ var adviceRules = []struct {
 	{AdviceAuthFailed, []string{"authentication failed", "password authentication", "sasl", "unauthorized", "permission denied", "access denied", "invalid token"}},
 	{AdviceTimeout, []string{"timeout", "timed out", "deadline exceeded", "deadlineexceeded"}},
 	{AdviceConnectionRefused, []string{"connection refused", "econnrefused", "connection reset", "econnreset", "no route to host", "name or service not known", "connectionerror", "connecterror", "broken pipe", "enotfound", "getaddrinfo", "eai_again", "name resolution", "nodename nor servname"}},
+	{AdviceRequestFailed, []string{"fetch failed", "socket hang up", "other side closed"}},
 	{AdviceMissingKey, []string{"keyerror", "indexerror", "index out of", "out of range", "nosuchelement", "stopiteration"}},
-	{AdviceBadInput, []string{"valueerror", "typeerror", "illegalargument", "invalid input", "jsondecodeerror", "numberformat"}},
+	// Not "typeerror": in JavaScript that is most often a bug in the code
+	// ("is not a function"), and the specific TypeErrors are matched above.
+	{AdviceBadInput, []string{"valueerror", "illegalargument", "invalid input", "jsondecodeerror", "numberformat"}},
 }
 
 // AdviceFor names what kind of bug an exception is.
