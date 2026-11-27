@@ -53,6 +53,15 @@ const EVENT_KEY: Record<IncidentEvent['kind'], string> = {
   note: 'incident.event.note',
 }
 
+/** What opened the incident: its earliest detection or alert row, which
+ *  carries the measurement that crossed the line. */
+function triggerOf(events: IncidentEvent[], text: (event: IncidentEvent) => string): string | undefined {
+  const opening = events
+    .filter((event) => event.kind === 'detected' || event.kind === 'alert')
+    .sort((a, b) => Date.parse(a.occurred_at) - Date.parse(b.occurred_at))[0]
+  return opening ? text(opening) || undefined : undefined
+}
+
 export function IncidentDetail() {
   const t = useT()
   const say = useSay()
@@ -213,6 +222,7 @@ export function IncidentDetail() {
             endedAt={one.resolved_at ?? endOfNow}
             service={one.service || undefined}
             environment={one.environment}
+            trigger={triggerOf(timeline.data?.events ?? [], (event) => eventText(t, say, event))}
           />
 
           {one.rca_snapshot && (

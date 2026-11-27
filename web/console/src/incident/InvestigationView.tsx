@@ -60,9 +60,11 @@ export interface InvestigationViewProps {
   endedAt?: string
   service?: string
   environment?: string
+  /** What opened the incident, from its timeline. */
+  trigger?: string
 }
 
-export function InvestigationView({ incidentID, startedAt, endedAt, service, environment }: InvestigationViewProps) {
+export function InvestigationView({ incidentID, startedAt, endedAt, service, environment, trigger }: InvestigationViewProps) {
   const t = useT()
   const say = useSay()
   const { can } = useAuth()
@@ -141,10 +143,16 @@ export function InvestigationView({ incidentID, startedAt, endedAt, service, env
         from={startedAt}
         to={endedAt ?? new Date(Math.ceil(Date.now() / 60000) * 60000).toISOString()}
         environment={environment}
+        trigger={trigger}
       />
       <Panel
         title={t('inv.title')}
-        subtitle={say(data.explanation?.summary_phrase, data.explanation?.summary) || t('inv.defaultSummary')}
+        subtitle={
+          // Written around the leading candidate, which is no cause when the
+          // evidence is too thin: the card above says so instead.
+          (data.certainty?.level !== 'insufficient' && say(data.explanation?.summary_phrase, data.explanation?.summary)) ||
+          t('inv.defaultSummary')
+        }
         actions={
           <div className="investigation-head">
             <Pill title={t('inv.engine.hint')}>{data.engine}</Pill>

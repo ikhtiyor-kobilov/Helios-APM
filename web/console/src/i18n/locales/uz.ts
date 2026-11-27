@@ -497,6 +497,7 @@ export const uz: Catalog = {
   'answer.impact.none': 'Taʼsir doirasi hali oʻlchanmagan.',
   'answer.do': 'Nima qilish kerak',
   'answer.do.none': 'Mos playbook topilmadi — quyidagi dalillardan boshlang.',
+  'answer.do.find': 'Sababni topish uchun:',
   'answer.do.all': 'Barcha qadamlar ↓',
   'answer.when': 'Qachon boshlandi',
   'answer.when.at': '{clock} vaqtida ({ago}).',

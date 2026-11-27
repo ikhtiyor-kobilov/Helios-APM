@@ -505,6 +505,7 @@ export const en: Catalog = {
   'answer.impact.none': 'The spread has not been measured.',
   'answer.do': 'What to do',
   'answer.do.none': 'No playbook matched; start from the evidence below.',
+  'answer.do.find': 'To find the cause:',
   'answer.do.all': 'All steps ↓',
   'answer.when': 'When it started',
   'answer.when.at': 'At {clock} ({ago}).',
