@@ -426,6 +426,47 @@ describe('alert rules', () => {
 
     expect(await screen.findByText('1× in the last day, worst 2.00s')).toBeInTheDocument()
   })
+
+  /*
+   * The log replay (f800815) shipped behind a cell that still printed
+   * "counted from logs each tick" for every log rule, and a synthetic rule
+   * said "read from the check's runs": neither had a Preview button to press.
+   */
+  it('offers the preview on a log rule and a synthetic rule, and replays the check’s runs', async () => {
+    const minute = (i: number) => new Date(Date.now() - (30 - i) * 60_000).toISOString()
+    const base = { service: 'checkout', environment: 'production', severity: 'warning', enabled: true,
+      escalate_after_seconds: 900, channel_ids: [], escalation_channel_ids: [] }
+    stub([
+      {
+        match: '/synthetic-checks/4/results',
+        method: 'GET',
+        body: { results: [...'.....xxxx.....'].map((c, i) => ({ check_id: 4, at: minute(i), ok: c === '.', duration_ms: 80 })).reverse() },
+      },
+      {
+        match: '/alert-rules',
+        method: 'GET',
+        body: {
+          rules: [
+            { ...base, id: 5, name: 'prisma errors', kind: 'log_match', for_seconds: 300,
+              definition: { comparator: '>', threshold: 10, search: 'prisma:error' } },
+            { ...base, id: 6, name: 'home page up', kind: 'synthetic', for_seconds: 120,
+              definition: { check_id: 4, threshold: 0.9 } },
+          ],
+        },
+      },
+      { match: '/channels', method: 'GET', body: { channels: [] } },
+    ])
+
+    const user = userEvent.setup()
+    renderPage(<AlertRules />)
+
+    const buttons = await screen.findAllByRole('button', { name: 'Preview' })
+    expect(buttons).toHaveLength(2)
+    await user.click(buttons[1]!)
+
+    expect(await screen.findByText('≈ 1× in the last day, worst 20% passed')).toBeInTheDocument()
+    expect(calls.some((call) => call.url.includes('/synthetic-checks/4/results?limit=1000'))).toBe(true)
+  })
 })
 
 

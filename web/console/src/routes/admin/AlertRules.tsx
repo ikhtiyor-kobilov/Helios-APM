@@ -10,6 +10,7 @@ import {
   getChannels,
   getRED,
   getLogVolume,
+  getSyntheticResults,
   getSyntheticChecks,
   updateAlertRule,
 } from '../../lib/api'
@@ -24,7 +25,7 @@ import type {
   SyntheticCheck,
 } from '../../lib/api'
 import { HealthCriteriaEditor, describeCriteria, formatAmount } from './HealthCriteria'
-import { describePreview, previewLogRule, previewRule } from './rulePreview'
+import { describePreview, previewLogRule, previewRule, previewSyntheticRule } from './rulePreview'
 import { fillLogVolume } from '../../charts/buckets'
 import type { RulePreview } from './rulePreview'
 import { NameSearch, useFilteredPage } from '../../ui/NameSearch'
@@ -50,6 +51,9 @@ import { formatSpan } from '../../lib/format'
 
 /* Values only. The label and its hint are looked up at render, because a
    module constant is built before a locale has been resolved. */
+/** The most runs the results endpoint returns. */
+const SYNTHETIC_RUNS = 1000
+
 const KINDS: RuleKind[] = ['health', 'threshold', 'baseline_deviation', 'heartbeat', 'log_match', 'synthetic']
 
 /** What a new health rule starts as: every tier, critical past 10% errors,
@@ -215,6 +219,17 @@ export function AlertRules() {
     const to = new Date()
     const from = new Date(to.getTime() - 24 * 60 * 60 * 1000)
     try {
+      if (rule.kind === 'synthetic' && rule.definition.check_id) {
+        // The check's own recorded runs. The API stops at SYNTHETIC_RUNS; a check
+        // that ran more often than that in a day is replayed from its oldest run
+        // returned, and the preview says from when.
+        const { results } = await getSyntheticResults(rule.definition.check_id, SYNTHETIC_RUNS)
+        const runs = results ?? []
+        const result = previewSyntheticRule(rule, runs, from, runs.length >= SYNTHETIC_RUNS)
+        setPreviews((current) => ({ ...current, [rule.id]: result }))
+        setError(null)
+        return
+      }
       if (rule.kind === 'log_match') {
         // The same filter the evaluator counts with: the rule's search, its
         // lowest level and its attributes, in five-minute buckets.
@@ -665,10 +680,6 @@ export function AlertRules() {
                   <td className="admin-faint">
                     {rule.kind === 'health' ? (
                       t('rules.health.noPreview')
-                    ) : rule.kind === 'log_match' ? (
-                      t('rules.log.noPreview')
-                    ) : rule.kind === 'synthetic' ? (
-                      t('rules.synthetic.noPreview')
                     ) : previews[rule.id] === undefined ? (
                       <button type="button" className="button" onClick={() => void preview(rule)}>
                         {t('rules.preview')}
