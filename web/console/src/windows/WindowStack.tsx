@@ -57,6 +57,27 @@ export function windowLocation(entry: string, pageSearch: string): Pick<Path, 'p
   return { pathname, search: search ? `?${search}` : '' }
 }
 
+const TIME = ['range', 'from', 'to']
+
+/**
+ * The page's address with the time range a link or a zoom inside a window asked
+ * for, or null when it asked for none other than the page's. The range is the
+ * console's, so a window cannot keep one of its own; dropped instead, a card
+ * opened at a failure's moment read the last minutes and said it was not there.
+ */
+export function pageTime(asked: string, pageSearch: string): URLSearchParams | null {
+  const to = new URLSearchParams(asked)
+  if (!to.has('range')) return null
+  const page = new URLSearchParams(pageSearch)
+  if (TIME.every((key) => to.get(key) === page.get(key))) return null
+  for (const key of TIME) {
+    const value = to.get(key)
+    if (value === null) page.delete(key)
+    else page.set(key, value)
+  }
+  return page
+}
+
 /** Parses what a navigator is handed, which may be a string or a partial path. */
 export function toParts(to: To, current: Pick<Path, 'pathname'>): { pathname: string; search: string } {
   if (typeof to === 'string') {
@@ -118,8 +139,8 @@ export function WindowsProvider({ children }: { children: ReactNode }) {
   const stack = useMemo(() => new URLSearchParams(search).getAll(PARAM), [search])
 
   const write = useCallback(
-    (entries: string[], replace: boolean) => {
-      const next = new URLSearchParams(latest.current.search)
+    (entries: string[], replace: boolean, asked?: string) => {
+      const next = (asked !== undefined && pageTime(asked, latest.current.search)) || new URLSearchParams(latest.current.search)
       next.delete(PARAM)
       for (const entry of entries) next.append(PARAM, entry)
       const out = next.toString()
@@ -133,11 +154,11 @@ export function WindowsProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Windows>(
     () => ({
       stack,
-      open: (to) => write([...current(), encodeEntry(to)], false),
+      open: (to) => write([...current(), encodeEntry(to)], false, to.search),
       replaceAt: (depth, to) => {
         const entries = current()
         entries[depth] = encodeEntry(to)
-        write(entries, true)
+        write(entries, true, to.search)
       },
       // Through the history when it can be, so forward works as it does
       // everywhere else; a window opened by a pasted link has nothing behind it.
