@@ -1135,6 +1135,24 @@ fails the trace is still returned, with `linked_from` empty and
 `linked_from_unavailable: true`, so an empty list is never a guess. A scoped
 caller sees only linking spans of services in their scope.
 
+A failed span carries `failure`, read with the expressions `GET /api/v1/errors`
+groups by: `type` (exception type, or the instrumentation's `error.type`),
+`location`, `file`, `line` and `in_library` (where the code failed, as the
+errors page names it; empty without a stack or code attributes), and `problem`
+(`operation`, `type`, `message`), the key of the errors row this failure is
+counted in. A span that did not fail has no `failure`.
+
+```json
+"failure": {
+  "type": "redis.exceptions.ResponseError",
+  "location": "app.py:48 · product",
+  "file": "/app/app.py",
+  "line": 48,
+  "problem": {"operation": "GET /product/{id}", "type": "redis.exceptions.ResponseError",
+              "message": "WRONGTYPE Operation against a key holding the wrong kind of value"}
+}
+```
+
 ### `GET /api/v1/traces/{id}/callgraph` — `telemetry:read`
 
 The trace as a call tree, AppDynamics' transaction snapshot: every call with

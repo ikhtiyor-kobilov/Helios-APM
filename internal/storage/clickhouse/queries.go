@@ -934,13 +934,14 @@ func buildTraceSpansQuery(db string, id model.TraceID, window model.TimeRange) (
 	db_system, db_operation, db_statement,
 	peer_service, %s,
 	arrayMap(x -> lower(hex(x)), link_trace_id),
-	arrayMap(x -> lower(hex(x)), link_span_id)
+	arrayMap(x -> lower(hex(x)), link_span_id),
+	%s
 FROM %s.spans
 WHERE trace_id = ?
   AND timestamp >= fromUnixTimestamp64Nano(?)
   AND timestamp <= fromUnixTimestamp64Nano(?)
 ORDER BY timestamp
-LIMIT ?`, traceSpanAttrs, db)
+LIMIT ?`, traceSpanAttrs, traceFailureColumns(), db)
 
 	// The bounds go over the wire as nanoseconds rather than as time values.
 	// A time parameter binds as DateTime, and comparing that against the
@@ -987,6 +988,7 @@ func (q *Queries) Trace(ctx context.Context, id model.TraceID) (model.Trace, err
 			s                     model.TraceSpan
 			spanID, parentID      []byte
 			linkTraces, linkSpans []string
+			failure               traceFailure
 		)
 		err := rows.Scan(&spanID, &parentID,
 			&s.Service, &s.ServiceVersion, &s.Operation, &s.Kind,
@@ -995,13 +997,15 @@ func (q *Queries) Trace(ctx context.Context, id model.TraceID) (model.Trace, err
 			&s.HTTPMethod, &s.HTTPRoute, &s.HTTPStatusCode,
 			&s.DBSystem, &s.DBOperation, &s.DBStatement,
 			&s.PeerService, &s.Attributes,
-			&linkTraces, &linkSpans)
+			&linkTraces, &linkSpans,
+			&failure.operation, &failure.typ, &failure.shape, &failure.message)
 		if err != nil {
 			return model.Trace{}, fmt.Errorf("scan trace span: %w", err)
 		}
 		copy(s.SpanID[:], spanID)
 		copy(s.ParentSpanID[:], parentID)
 		s.Links = parseLinks(linkTraces, linkSpans)
+		s.Failure = spanFailure(s, failure)
 		trace.Spans = append(trace.Spans, s)
 	}
 	return trace, rows.Err()

@@ -318,6 +318,22 @@
   border-top: 1px solid var(--line-soft);
 }
 
+/* The failure comes first under the head, and is the one section with a way
+   out: its card says why and what to do. */
+.trace-failure .trace-section-title {
+  color: var(--error);
+}
+
+.trace-failure-note {
+  color: var(--fg-muted);
+  font-family: inherit;
+  font-style: normal;
+}
+
+.trace-failure-open {
+  margin-top: var(--sp-2);
+}
+
 .trace-section-title {
   margin: 0;
   color: var(--fg-muted);

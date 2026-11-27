@@ -426,6 +426,31 @@ type TraceSpan struct {
 	// consumer span processed, the requests a batch span gathered. Without
 	// them a queue cuts every flow through it into two traces nobody can join.
 	Links []Link `json:"links,omitempty"`
+
+	// Failure is set on a failed span only: what failed and where, read the
+	// way the errors page reads it, so the span opens that page's problem card.
+	Failure *SpanFailure `json:"failure,omitempty"`
+}
+
+// SpanFailure is one failed span's failure.
+type SpanFailure struct {
+	// Type is the exception type, or the error.type the instrumentation set.
+	Type string `json:"type,omitempty"`
+	// Location is where the code failed: "app.py:48 · product". Empty when the
+	// span carried no stack and no code attributes.
+	Location  string `json:"location,omitempty"`
+	File      string `json:"file,omitempty"`
+	Line      int    `json:"line,omitempty"`
+	InLibrary bool   `json:"in_library,omitempty"`
+	// Problem is the key of the errors page row this failure is counted in.
+	Problem ProblemKey `json:"problem"`
+}
+
+// ProblemKey names one error class: the row of the errors page and its card.
+type ProblemKey struct {
+	Operation string `json:"operation"`
+	Type      string `json:"type"`
+	Message   string `json:"message"`
 }
 
 // LinkedSpan is a span in another trace that names a span of this one as its

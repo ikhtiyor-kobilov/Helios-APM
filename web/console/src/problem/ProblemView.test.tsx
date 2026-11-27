@@ -98,3 +98,35 @@ describe('a cache WRONGTYPE problem', () => {
     expect(screen.queryByText(/Lines in the code/)).toBeNull()
   })
 })
+
+/*
+ * A card opened from a trace: the failure can be rarer than the hundred most
+ * frequent rows of the window, and the trace's span can be a call the errors
+ * page folded into its endpoint's row.
+ */
+describe('a card opened from one failed span', () => {
+  it('asks for the service alone when the row is not in the window list, and finds the row the span was folded into', async () => {
+    calls.length = 0
+    const endpoint = { ...wrongType, operation: 'GET /product/{id}', kind: 'server', also_on: ['HGETALL'], advice: 'unknown' }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        calls.push(url)
+        let body: unknown = {}
+        if (url.includes('/errors/source')) body = { available: false, reason: 'not_configured' }
+        else if (url.includes('/errors?')) {
+          const own = new URL(url, 'http://x').searchParams.get('service') === 'orders'
+          body = { range: { from: '', to: '' }, errors: own ? [endpoint] : [] }
+        }
+        return { ok: true, status: 200, statusText: '200', json: async () => body }
+      }) as unknown as typeof fetch,
+    )
+    show()
+
+    expect(await screen.findByText('GET /product/{id}', { selector: 'code' })).toBeInTheDocument()
+    expect(screen.queryByText(/not in the selected time range/)).toBeNull()
+    const asked = calls.filter((url) => url.includes('/errors?')).map((url) => new URL(url, 'http://x').searchParams.get('service'))
+    expect(asked).toEqual([null, 'orders'])
+  })
+})
