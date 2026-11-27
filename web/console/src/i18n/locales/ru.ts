@@ -1551,7 +1551,6 @@ export const ru: Catalog = {
   'problem.state.live': 'Всё ещё происходит',
   'problem.state.quiet': 'Прекратилось, последний раз {ago}',
   'problem.what': 'Что сломалось',
-  'problem.sample': 'Последнее настоящее сообщение',
   'problem.where': 'Где',
   'problem.endpoint': 'Эндпоинт',
   'problem.alsoOn': 'также записано на {names}',

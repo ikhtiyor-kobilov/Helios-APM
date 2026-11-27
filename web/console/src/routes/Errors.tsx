@@ -7,7 +7,7 @@ import { useResource } from '../hooks/useResource'
 import { useAppWindowResolver, useQueryState } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
 import { ErrorEvidence, ErrorLocation, FailureMessage } from '../analysis/ErrorLocation'
-import { failureHeadline } from '../analysis/failureText'
+import { causeText, failureHeadline } from '../analysis/failureText'
 import { hasTrace, problemHref } from '../problem/problemLink'
 import '../problem/problem.css'
 import { DataTable } from '../ui/DataTable'
@@ -95,7 +95,7 @@ export function Errors() {
               {t('errorsPage.causedBy', {
                 share: Math.round(row.caused_by.share * 100),
                 service: row.caused_by.service,
-                what: row.caused_by.type || row.caused_by.message || '',
+                what: row.caused_by.type || causeText(row.caused_by),
               })}
             </span>
           )}

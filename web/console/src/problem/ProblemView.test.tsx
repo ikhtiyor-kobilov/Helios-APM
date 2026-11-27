@@ -130,3 +130,53 @@ describe('a card opened from one failed span', () => {
     expect(asked).toEqual([null, 'orders'])
   })
 })
+
+/*
+ * billing-web's fetch failed because the API refused the connection. The row
+ * and its cause are keyed by shapes, `?` for every number; the card reads the
+ * real messages, as the user asked "what are the question marks".
+ */
+describe('a card for a symptom of a failure further down', () => {
+  it('names the cause and the failure by their real messages', async () => {
+    const fetchFailed = {
+      ...wrongType,
+      service: 'orders',
+      operation: 'HGETALL',
+      type: 'TypeError',
+      message: 'fetch failed ?',
+      sample_message: 'fetch failed 7',
+      advice: 'request_failed',
+      caused_by: {
+        service: 'orders',
+        type: 'ECONNREFUSED',
+        message: 'connect ECONNREFUSED ?.?.?.?:?',
+        sample_message: 'connect ECONNREFUSED 10.0.3.9:4000',
+        share: 1,
+      },
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        let body: unknown = {}
+        if (url.includes('/errors/source')) body = { available: false, reason: 'not_configured' }
+        else if (url.includes('/errors?')) body = { range: { from: '', to: '' }, errors: [fetchFailed] }
+        return { ok: true, status: 200, statusText: '200', json: async () => body }
+      }) as unknown as typeof fetch,
+    )
+    const search = new URLSearchParams({ service: 'orders', operation: 'HGETALL', type: 'TypeError', message: 'fetch failed ?', range: '1h' })
+    render(
+      <MemoryRouter initialEntries={[`/problem?${search.toString()}`]}>
+        <I18nProvider initial="en">
+          <QueryProvider>
+            <ProblemView />
+          </QueryProvider>
+        </I18nProvider>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('connect ECONNREFUSED 10.0.3.9:4000')).toBeInTheDocument()
+    expect(screen.getByText('fetch failed 7')).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/\?\.\?|failed \?/)
+  })
+})

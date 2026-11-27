@@ -1536,7 +1536,6 @@ export const uz: Catalog = {
   'problem.state.live': 'Hali ham takrorlanyapti',
   'problem.state.quiet': 'Toʻxtagan, oxirgi marta {ago}',
   'problem.what': 'Nima buzildi',
-  'problem.sample': 'Oxirgi haqiqiy xabar',
   'problem.where': 'Qayerda',
   'problem.endpoint': 'Endpoint',
   'problem.alsoOn': 'shu xato {names} chaqiruvida ham yozilgan',

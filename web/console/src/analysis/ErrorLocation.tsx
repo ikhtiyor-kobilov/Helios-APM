@@ -41,12 +41,12 @@ export function ErrorLocation({ failure, withStack = true }: { failure: Pick<Err
  * its log. A log line read as an exception would claim a throw that never
  * happened.
  */
-export function FailureMessage({ failure, className }: { failure: Parameters<typeof failureMessage>[0] & Pick<ErrorClass, 'sample_message'>; className: string }) {
+export function FailureMessage({ failure, className }: { failure: Parameters<typeof failureMessage>[0]; className: string }) {
   const t = useT()
   const shown = failureMessage(failure)
   if (!shown) return null
   return (
-    <span className={className} title={shown.source === 'log' ? shown.text : (failure.sample_message ?? shown.text)}>
+    <span className={className} title={shown.text}>
       {shown.source !== 'exception' && <span className="failure-source">{t(`failure.source.${shown.source}`)}</span>}
       {shown.text}
     </span>

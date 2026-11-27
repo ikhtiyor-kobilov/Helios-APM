@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { catalogs } from '../i18n/catalogs'
 import { translate } from '../i18n/i18n'
 import type { Params } from '../i18n/i18n'
-import { failureHeadline, failureMessage } from './failureText'
+import { causeText, failureHeadline, failureMessage } from './failureText'
 
 const t = (key: string, params?: Params) => translate(catalogs, 'en', key, params)
 
@@ -25,5 +25,24 @@ describe('a failure message', () => {
     expect(failureMessage({ message: 'upstream returned 502', log_message: 'x' })).toEqual({ text: 'upstream returned 502', source: 'status' })
     expect(failureMessage({ log_message: 'payment declined' })).toEqual({ text: 'payment declined', source: 'log' })
     expect(failureMessage({})).toBeNull()
+  })
+
+  // The row's message is its key: `?` for every number. A user read
+  // "ECONNREFUSED ?.?.?.?:?" and asked what the question marks were.
+  it('shows the real message the row kept, not the key that groups it', () => {
+    const row = { type: 'TypeError', message: 'connect ECONNREFUSED ?.?.?.?:?', sample_message: 'connect ECONNREFUSED 10.0.3.9:4000' }
+    expect(failureMessage(row)).toEqual({ text: 'connect ECONNREFUSED 10.0.3.9:4000', source: 'exception' })
+    expect(failureMessage({ type: 'KeyError', message: "'sku'" })?.text).toBe("'sku'")
+  })
+})
+
+describe('a cause', () => {
+  it('reads as its real message, with the type once', () => {
+    expect(causeText({ type: 'ECONNREFUSED', message: 'connect ECONNREFUSED ?.?.?.?:?', sample_message: 'connect ECONNREFUSED 10.0.3.9:4000' })).toBe(
+      'connect ECONNREFUSED 10.0.3.9:4000',
+    )
+    expect(causeText({ type: 'ResponseError', message: 'WRONGTYPE Operation', sample_message: '' })).toBe('ResponseError: WRONGTYPE Operation')
+    expect(causeText({ type: 'Timeout' })).toBe('Timeout')
+    expect(causeText({ message: 'too many clients' })).toBe('too many clients')
   })
 })

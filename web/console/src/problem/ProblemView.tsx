@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 
 import { ErrorEvidence, FailureMessage } from '../analysis/ErrorLocation'
-import { failureHeadline } from '../analysis/failureText'
+import { causeText, failureHeadline } from '../analysis/failureText'
 import { getCacheWriters, getChanges, getErrors, type KeyWrites } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useAppWindowResolver, useQueryState } from '../state/query'
@@ -146,9 +146,7 @@ export function ProblemView() {
       {cause && (
         <div className="problem-cause" role="note">
           <strong>{t('problem.symptom', { share: Math.round(cause.share * 100), service: cause.service })}</strong>
-          <span>
-            {cause.type} {cause.message}
-          </span>
+          <span>{causeText(cause)}</span>
           {causeRow && <Link to={problemHref(causeRow, search)}>{t('problem.symptom.open')}</Link>}
         </div>
       )}
@@ -178,12 +176,6 @@ export function ProblemView() {
         </p>
         <FailureMessage failure={row} className="problem-message" />
         <ErrorEvidence failure={row} />
-        {row.sample_message && (
-          <p className="problem-sample">
-            <span>{t('problem.sample')}</span>
-            <code>{row.sample_message}</code>
-          </p>
-        )}
       </Panel>
 
       <Panel title={t('problem.where')}>

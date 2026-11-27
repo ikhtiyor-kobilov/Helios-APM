@@ -224,7 +224,10 @@ export interface ErrorCause {
   service: string
   operation?: string
   type?: string
+  /** The cause row's key: numbers and ids made `?`. Groups; not for reading. */
   message?: string
+  /** The cause row's most recent real message, secrets removed. */
+  sample_message?: string
   location?: string
   /** The fraction of the symptom's traces that end in this failure. */
   share: number
