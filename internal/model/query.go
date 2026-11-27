@@ -442,6 +442,9 @@ type SpanFailure struct {
 	File      string `json:"file,omitempty"`
 	Line      int    `json:"line,omitempty"`
 	InLibrary bool   `json:"in_library,omitempty"`
+	// Plain is the failure in words when the runtime reported a network code,
+	// as ErrorClass.Plain.
+	Plain *Phrase `json:"plain,omitempty"`
 	// Problem is the key of the errors page row this failure is counted in.
 	Problem ProblemKey `json:"problem"`
 }

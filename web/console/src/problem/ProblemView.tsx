@@ -7,6 +7,7 @@ import { getCacheWriters, getChanges, getErrors, type KeyWrites } from '../lib/a
 import { useResource } from '../hooks/useResource'
 import { useAppWindowResolver, useQueryState } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
+import { useSay } from '../i18n/phrase'
 import { CodeBlock } from '../ui/CodeBlock'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { formatCount, formatRelative } from '../lib/format'
@@ -34,6 +35,7 @@ const MAX_STEPS = 6
 
 export function ProblemView() {
   const t = useT()
+  const say = useSay()
   const { search } = useLocation()
   const [params] = useSearchParams()
   const resolveWindow = useAppWindowResolver()
@@ -145,8 +147,15 @@ export function ProblemView() {
 
       {cause && (
         <div className="problem-cause" role="note">
-          <strong>{t('problem.symptom', { share: Math.round(cause.share * 100), service: cause.service })}</strong>
-          <span>{causeText(cause)}</span>
+          {/* "Start at that service" would send the reader to this same
+              service when the cause is a deeper span of it; the share and
+              what happened are what the traces showed. */}
+          <strong>
+            {cause.service === row.service
+              ? t('problem.cause.same', { share: Math.round(cause.share * 100) })
+              : t('problem.cause.in', { share: Math.round(cause.share * 100), service: cause.service })}
+          </strong>
+          <span>{cause.plain ? say(cause.plain) : causeText(cause)}</span>
           {causeRow && <Link to={problemHref(causeRow, search)}>{t('problem.symptom.open')}</Link>}
         </div>
       )}
@@ -171,6 +180,14 @@ export function ProblemView() {
       </dl>
 
       <Panel title={t('problem.what')}>
+        {/* A network code is said in words first; the error as recorded
+            follows as the evidence the sentence was read from. */}
+        {row.plain && (
+          <>
+            <p className="problem-plain">{say(row.plain)}</p>
+            <p className="problem-proof">{t('problem.evidence')}</p>
+          </>
+        )}
         <p className="problem-type">
           <code>{row.type || row.operation}</code>
         </p>
@@ -198,7 +215,10 @@ export function ProblemView() {
           {row.location && (
             <li>
               <span>{t('problem.line')}</span>
-              <code>{row.location}</code>
+              {/* A runtime's or a library's own frame: its file and line say
+                  where, the internal function name after it says nothing to
+                  the reader and stays in the stack below. */}
+              <code>{row.in_library ? row.location.split(' · ')[0] : row.location}</code>
               {row.in_library && <em>{t('problem.inLibrary')}</em>}
             </li>
           )}
