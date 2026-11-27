@@ -423,7 +423,13 @@ func TestQueries_REDSeriesBucketsAtTheRequestedStep(t *testing.T) {
 	service := uniqueService(t)
 	cleanupRollups(t, client, service)
 
+	// The two spans are a minute apart and hour buckets start on the clock's
+	// hour, so the first at :59 put them in two hours: pipeline 353 ran at
+	// 03:02, wrote 02:59 and 03:00, and read two points.
 	at := bucketStart()
+	if at.Minute() == 59 {
+		at = at.Add(-time.Minute)
+	}
 	trace := uniqueTraceID(t)
 	writeSpans(t, client, []model.Span{
 		serverSpanAt(service, at, trace, 1, 20_000_000, model.StatusOK),
