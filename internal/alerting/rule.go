@@ -207,20 +207,10 @@ func (r Rule) Evaluate(s Sample, now time.Time) Breach {
 	}
 }
 
-// minCallsFor is the fewest calls a percentile means anything over: below
-// 1/(1-q) of them the slowest call is the percentile. p99 of 35 calls is
-// their maximum, and one slow request paged somebody for it.
+// minCallsFor is model.MinCallsFor for a rule's metric: the investigation's
+// detectors and the alert rules judge a percentile on the same floor.
 func minCallsFor(metric Metric) uint64 {
-	switch metric {
-	case MetricLatencyP99:
-		return 100
-	case MetricLatencyP95:
-		return 20
-	case MetricLatencyP50:
-		return 2
-	default:
-		return 0
-	}
+	return model.MinCallsFor(model.MetricKind(metric))
 }
 
 // tooFewCalls is the verdict on a percentile measured over too few calls: not

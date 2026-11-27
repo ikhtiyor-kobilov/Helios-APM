@@ -269,7 +269,7 @@ func (e *Engine) Health(ctx context.Context, service, environment string, window
 		// other measure on this list.
 		SuccessRate:       answeredShare(current, window),
 		LatencyP95NS:      detail.Latency.P95,
-		BaselineP95NS:     uint64(meanOf(reference.Metric(model.MetricLatencyP99).Values())),
+		BaselineP95NS:     uint64(meanOf(reference.Metric(model.MetricLatencyP95).Values())),
 		ErrorRate:         detail.ErrorRate,
 		BaselineErrorRate: meanOf(reference.Metric(model.MetricErrorRate).Values()),
 		DependencyHealth:  dependencyHealth(detail),

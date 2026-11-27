@@ -87,11 +87,31 @@ func (s Series) Values() []float64 {
 	return out
 }
 
+// MinCallsFor is the fewest calls a percentile means anything over: below
+// 1/(1-q) of them the slowest call is the percentile. A p99 of 35 calls is
+// their maximum, and on prod one 53ms request among them read as +7.9σ.
+// Zero for a measure that is a count or a share, meaningful at any size.
+func MinCallsFor(m MetricKind) uint64 {
+	switch m {
+	case MetricLatencyP99:
+		return 100
+	case MetricLatencyP95:
+		return 20
+	case MetricLatencyP50:
+		return 2
+	default:
+		return 0
+	}
+}
+
 // Metric projects one measure out of a RED series.
 //
 // A bucket in which nothing was called carries no measurement — an error rate
 // of zero over zero calls is not an observation — so those buckets are left
 // out rather than emitted as zeroes that a correlation would treat as data.
+// So is a percentile of a bucket with fewer calls than MinCallsFor: it is the
+// bucket's slowest call, and a detector would read one slow request as a
+// shift.
 func (s REDSeries) Metric(m MetricKind) Series {
 	subject := s.Service
 	if s.Operation != "" {
@@ -105,8 +125,9 @@ func (s REDSeries) Metric(m MetricKind) Series {
 		StepSeconds: s.StepSeconds,
 		Points:      make([]SeriesPoint, 0, len(s.Points)),
 	}
+	floor := MinCallsFor(m)
 	for _, p := range s.Points {
-		if p.Calls == 0 {
+		if p.Calls == 0 || p.Calls < floor {
 			continue
 		}
 		var v float64
