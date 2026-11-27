@@ -108,7 +108,7 @@ Oldingi batafsil audit: `docs/audit/2026-10-20-baseline.md`,
 | CI pipeline amalda | BLOCKED | GitLab pipeline hali ishlamagan — runner va PAT kerak |
 | Staging | BLOCKED | staging muhit yo'q |
 | Production deploy | BLOCKED | egasining ruxsati va GitLab pipeline kerak; avval `make backup` + `backup-verify` |
-| 24–72 soatlik soak, yangi load test | MISSING | eski o'lchov `docs/operations.md` Capacity; yangisi qilinmagan |
+| 24–72 soatlik soak, yangi load test | PARTIAL | `make soak` bor; 2026-11-27 3 soat 350 span/s: yo'qotish 0, leak belgisi yo'q (`docs/failure-matrix.md`); 24 soat host kutadi |
 
 ### Hujjatlar (faza 15)
 

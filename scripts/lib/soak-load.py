@@ -4,13 +4,14 @@ each request a trace of seven spans over three services and three log lines,
 rollups, service graph and retention see what a live estate sends.
 
 Every span id is unique to the run (PREFIX in its top byte), so the soak can
-count exactly what was stored. Prints one JSON line when done:
-{"traces": .., "spans": .., "logs": .., "failed_requests": .., "late_ticks": ..}
+count exactly what was stored. Writes one JSON line to OUT, every minute and
+when done, so a run that is killed still says what it had sent:
+{"traces": .., "spans": .., "logs": .., "failed_requests": .., "late_ticks": .., "done": ..}
 
-usage: soak-load.py URL PREFIX RATE SECONDS"""
-import json, sys, time, urllib.request
+usage: soak-load.py URL PREFIX RATE SECONDS OUT"""
+import json, os, sys, time, urllib.request
 
-url, prefix, rate, seconds = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
+url, prefix, rate, seconds, out = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), sys.argv[5]
 ROUTES = ["/api/orders", "/api/orders/{id}", "/api/cart", "/api/checkout", "/api/products",
           "/api/products/{id}", "/api/search", "/api/users/{id}", "/health", "/api/payments"]
 
@@ -46,6 +47,14 @@ def post(path, body):
         except Exception:
             time.sleep(1)
     return False
+
+
+def record(done):
+    # Through a rename, so a reader never sees half a line.
+    with open(out + ".tmp", "w") as f:
+        f.write(json.dumps({"traces": traces, "spans": sent_spans, "logs": sent_logs,
+                            "failed_requests": failed, "late_ticks": late, "done": done}) + "\n")
+    os.replace(out + ".tmp", out)
 
 
 counter = 0
@@ -98,10 +107,12 @@ while tick < seconds:
     else:
         failed += 1
     tick += 1
+    if tick % 60 == 0:
+        record(False)
     wait = start_wall + tick - time.time()
     if wait > 0:
         time.sleep(wait)
     else:
         late += 1
 
-print(json.dumps({"traces": traces, "spans": sent_spans, "logs": sent_logs, "failed_requests": failed, "late_ticks": late}))
+record(True)
