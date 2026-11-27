@@ -364,6 +364,7 @@
 
 .state-hint {
   margin: var(--sp-2) auto 0;
+  overflow-wrap: anywhere;
   max-width: 46ch;
   font-size: var(--text-sm);
 }
@@ -482,7 +483,9 @@
 /* The one large thing on a page: heavy and tight, and plain — the data
    under it is what should catch the eye. */
 .page-title {
+  min-width: 0;
   margin: 0;
+  overflow-wrap: anywhere;
   font-size: clamp(22px, 0.6vw + 16px, 27px);
   line-height: 1.15;
   font-weight: 680;

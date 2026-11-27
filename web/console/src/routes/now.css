@@ -69,6 +69,8 @@
 }
 
 .now-detail {
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--fg-muted);
 }
 

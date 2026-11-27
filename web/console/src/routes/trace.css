@@ -286,6 +286,7 @@
 
 .trace-detail-message {
   margin: var(--sp-2) 0 0;
+  overflow-wrap: anywhere;
   color: var(--error);
   font-size: var(--text-sm);
   line-height: 1.5;

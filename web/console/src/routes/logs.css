@@ -461,12 +461,29 @@
   scroll-margin-top: var(--sp-5);
 }
 
+/* What this panel prints is telemetry: a JSON log body, a URL, a file path, a
+   stack frame. One of those is a single word wider than a phone, and a word
+   that cannot break sets the panel's narrowest width, so on a phone it pushed
+   the panel, and the window around it, sideways. Here a word breaks where it
+   has to. */
+.lrc {
+  overflow-wrap: anywhere;
+}
+
 .lrc-head {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   gap: var(--sp-4);
   margin-bottom: var(--sp-4);
+}
+
+.lrc-head > div {
+  min-width: 0;
+}
+
+.lrc-head > .button {
+  flex: none;
 }
 
 .lrc-title {

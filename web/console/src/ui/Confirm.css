@@ -34,6 +34,7 @@
 
 .confirm-body {
   margin: 0;
+  overflow-wrap: anywhere;
   font-size: var(--text-sm);
   line-height: 1.55;
   color: var(--fg-muted);

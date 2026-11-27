@@ -222,6 +222,7 @@
 
 .rca-term-detail {
   display: block;
+  overflow-wrap: anywhere;
   color: var(--fg-muted);
 }
 
