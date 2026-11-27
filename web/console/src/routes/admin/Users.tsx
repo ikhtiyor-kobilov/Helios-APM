@@ -108,7 +108,7 @@ export function Users() {
   return (
     <section className="users">
       <header className="users-header">
-        <h1>{t('users.title')}</h1>
+        <h2>{t('users.title')}</h2>
         <p className="users-note">{t('users.note')}</p>
       </header>
 
