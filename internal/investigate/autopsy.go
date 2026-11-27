@@ -189,11 +189,20 @@ func rootCauseSentence(in AutopsyInput) (string, *model.Phrase) {
 	if strings.TrimSpace(in.RootCause) != "" {
 		return strings.TrimSpace(in.RootCause), nil
 	}
-	if in.Investigation.RootCause == nil {
+	inv := in.Investigation
+	if inv.RootCause == nil {
 		return "No root cause was established: the window held no confirmed failure to attribute.",
 			model.Say("say.autopsy.noRootCause")
 	}
-	return in.Investigation.RootCause.Summary, in.Investigation.RootCause.SummaryPhrase
+	// A leader the ranking itself found too weak to name is not a root cause,
+	// and a postmortem is where a guess written down becomes the record.
+	if inv.Certainty.Level == CertaintyInsufficient {
+		score := round0(inv.RootCause.Score)
+		return fmt.Sprintf("No root cause was established: the strongest candidate, %s, scores only %.0f of 100.",
+				inv.RootCause.Component, score),
+			model.Say("say.autopsy.unproven", "component", inv.RootCause.Component, "score", score)
+	}
+	return inv.RootCause.Summary, inv.RootCause.SummaryPhrase
 }
 
 func firstBadSentence(inv Investigation) (string, *model.Phrase) {

@@ -112,6 +112,7 @@
   "say.autopsy.noPlaybook": "Ни один плейбук не совпал с данными этого инцидента; профилактика остаётся на усмотрение команды.",
   "say.autopsy.noResilience": "Механизм не рекомендован: ни один плейбук не совпал с данными этого инцидента",
   "say.autopsy.noRootCause": "Первопричина не установлена: в этом окне нет подтверждённого сбоя, которому её можно приписать.",
+  "say.autopsy.unproven": "Первопричина не установлена: самый сильный кандидат, {component}, набирает лишь {score} из 100.",
   "say.blast": "{services} {services|сервис|сервиса|сервисов} и {endpoints} {endpoints|эндпоинт|эндпоинта|эндпоинтов}",
   "say.blast.errors": "{services} {services|сервис|сервиса|сервисов}, {endpoints} {endpoints|эндпоинт|эндпоинта|эндпоинтов}, {errors} {errors|ошибка|ошибки|ошибок}",
   "say.blast.errorsTimeouts": "{services} {services|сервис|сервиса|сервисов}, {endpoints} {endpoints|эндпоинт|эндпоинта|эндпоинтов}, {errors} {errors|ошибка|ошибки|ошибок} и {timeouts} {timeouts|таймаут|таймаута|таймаутов}",

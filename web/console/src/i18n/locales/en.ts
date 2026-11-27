@@ -3129,6 +3129,7 @@ export const en: Catalog = {
   'say.unit.ratio': 'times',
 
   'say.autopsy.noRootCause': 'No root cause was established: the window held no confirmed failure to attribute.',
+  'say.autopsy.unproven': 'No root cause was established: the strongest candidate, {component}, scores only {score} of 100.',
   'say.autopsy.noFirstBad': 'No first bad event was identified.',
   'say.autopsy.firstBad': '{at} — {reason}',
   'say.autopsy.noPlaybook': 'No playbook matched this incident’s evidence; the prevention is a judgement call.',

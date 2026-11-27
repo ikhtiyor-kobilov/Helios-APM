@@ -3151,6 +3151,7 @@ export const ru: Catalog = {
   'say.unit.ratio': 'раз',
 
   'say.autopsy.noRootCause': 'Первопричина не установлена: в этом окне нет подтверждённого сбоя, которому её можно приписать.',
+  'say.autopsy.unproven': 'Первопричина не установлена: самый сильный кандидат, {component}, набирает лишь {score} из 100.',
   'say.autopsy.noFirstBad': 'Первое сбойное событие не найдено.',
   'say.autopsy.firstBad': '{at} — {reason}',
   'say.autopsy.noPlaybook': 'Ни один плейбук не совпал с данными этого инцидента; профилактика остаётся на усмотрение команды.',
