@@ -151,7 +151,8 @@ describe('a card for a symptom of a failure further down', () => {
         type: 'ECONNREFUSED',
         message: 'connect ECONNREFUSED ?.?.?.?:?',
         sample_message: 'connect ECONNREFUSED 10.0.3.9:4000',
-        share: 1,
+        plain: { key: 'say.failure.refused.at', args: { target: 'api:4000', address: '10.0.3.9:4000' } },
+        share: 0.67,
       },
     }
     vi.stubGlobal(
@@ -175,8 +176,56 @@ describe('a card for a symptom of a failure further down', () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByText('connect ECONNREFUSED 10.0.3.9:4000')).toBeInTheDocument()
+    // What happened, in words, from the code and the address the cause recorded.
+    expect(await screen.findByText('api:4000 (10.0.3.9:4000) refused the connection: nothing was accepting connections on that port.')).toBeInTheDocument()
+    // The cause is a deeper span of this same service: not "start at orders",
+    // which is this card.
+    expect(screen.getByText('The cause of 67% of these was found in their traces:')).toBeInTheDocument()
     expect(screen.getByText('fetch failed 7')).toBeInTheDocument()
-    expect(document.body.textContent).not.toMatch(/\?\.\?|failed \?/)
+    expect(document.body.textContent).not.toMatch(/\?\.\?|failed \?|ECONNREFUSED/)
+  })
+
+  it('says a network code in words first, and keeps the error as recorded as its evidence', async () => {
+    const refused = {
+      ...wrongType,
+      operation: 'GET',
+      kind: 'client',
+      type: 'ECONNREFUSED',
+      message: 'connect ECONNREFUSED ?.?.?.?:?',
+      sample_message: 'connect ECONNREFUSED 10.0.3.9:4000',
+      plain: { key: 'say.failure.refused.at', args: { target: 'api:4000', address: '10.0.3.9:4000' } },
+      advice: 'connection_refused',
+      location: 'node:net:2083 · TCPConnectWrap.afterConnect [as oncomplete]',
+      in_library: true,
+      file: undefined,
+      line: undefined,
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        let body: unknown = {}
+        if (url.includes('/errors?')) body = { range: { from: '', to: '' }, errors: [refused] }
+        return { ok: true, status: 200, statusText: '200', json: async () => body }
+      }) as unknown as typeof fetch,
+    )
+    const search = new URLSearchParams({ service: 'orders', operation: 'GET', type: 'ECONNREFUSED', message: refused.message, range: '1h' })
+    render(
+      <MemoryRouter initialEntries={[`/problem?${search.toString()}`]}>
+        <I18nProvider initial="en">
+          <QueryProvider>
+            <ProblemView />
+          </QueryProvider>
+        </I18nProvider>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('api:4000 (10.0.3.9:4000) refused the connection: nothing was accepting connections on that port.')).toBeInTheDocument()
+    expect(screen.getByText('Evidence — the error as recorded')).toBeInTheDocument()
+    expect(screen.getByText('connect ECONNREFUSED 10.0.3.9:4000')).toBeInTheDocument()
+    // A runtime's own frame: its file and line, not its internal function name.
+    expect(screen.getByText('node:net:2083')).toBeInTheDocument()
+    expect(screen.queryByText(/TCPConnectWrap/)).toBeNull()
+    expect(document.body.textContent).not.toMatch(/\?\.\?/)
   })
 })

@@ -5,6 +5,7 @@ import (
 
 	"github.com/helios-io/helios/internal/causal"
 	"github.com/helios-io/helios/internal/model"
+	"github.com/helios-io/helios/internal/playbook"
 )
 
 // traceFailureColumns are the four values a failed span's failure is built
@@ -54,6 +55,35 @@ func spanFailure(span model.TraceSpan, f traceFailure) *model.SpanFailure {
 		File:      place.file,
 		Line:      place.line,
 		InLibrary: place.library,
+		Plain:     playbook.PlainFailure(typ, f.shape, causal.RedactText(f.message), spanTarget(span)),
 		Problem:   model.ProblemKey{Operation: f.operation, Type: typ, Message: f.shape},
 	}
+}
+
+// spanTarget is what a client or producer span called, `host:port`, from its
+// attributes as targetExpr reads them for the errors page. Empty for any other
+// span: a server span's peer is its caller.
+func spanTarget(span model.TraceSpan) string {
+	if span.Kind != model.KindClient.String() && span.Kind != model.KindProducer.String() {
+		return ""
+	}
+	first := func(keys ...string) string {
+		for _, key := range keys {
+			if v := span.Attributes[key]; v != "" {
+				return v
+			}
+		}
+		return ""
+	}
+	host := span.PeerService
+	if host == "" {
+		host = first("server.address", "net.peer.name", "network.peer.address")
+	}
+	if host == "" {
+		return ""
+	}
+	if port := first("server.port", "net.peer.port", "network.peer.port"); port != "" {
+		return host + ":" + port
+	}
+	return host
 }

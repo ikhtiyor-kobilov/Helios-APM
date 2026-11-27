@@ -183,6 +183,8 @@ export interface SpanFailure {
   file?: string
   line?: number
   in_library?: boolean
+  /** The failure in words when the runtime reported a network code. */
+  plain?: Phrase
   /** The errors row this failure is counted in: its problem card. */
   problem: { operation: string; type: string; message: string }
 }

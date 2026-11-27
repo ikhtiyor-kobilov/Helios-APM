@@ -96,6 +96,7 @@ func scanErrorClasses(rows errorRows) (classes []model.ErrorClass, spans []strin
 		if class.Kind != model.KindClient.String() && class.Kind != model.KindProducer.String() {
 			class.Target = ""
 		}
+		class.Plain = playbook.PlainFailure(class.Type, class.Message, class.SampleMessage, class.Target)
 		classes = append(classes, class)
 	}
 	return classes, spans, rows.Err()

@@ -2,6 +2,7 @@ import { apiGet, apiPost } from './client'
 import type { StatementVerdict } from './incidents'
 import type { TransactionHealth } from './services'
 import type { Quantiles, RED, TimeRangeJSON } from './types'
+import type { Phrase } from '../../i18n/phrase'
 
 /** One place a transaction's time goes, measured exclusively: a span's own
  *  duration minus what its children took. Inclusive time would rank the entry
@@ -228,6 +229,8 @@ export interface ErrorCause {
   message?: string
   /** The cause row's most recent real message, secrets removed. */
   sample_message?: string
+  /** The cause row's plain sentence. */
+  plain?: Phrase
   location?: string
   /** The fraction of the symptom's traces that end in this failure. */
   share: number
@@ -258,6 +261,9 @@ export interface ErrorClass {
   target?: string
   /** One real message, secrets removed, when the shape hid part of it. */
   sample_message?: string
+  /** What happened, in words, for a failure reported by a network code
+   *  (ECONNREFUSED...): the code's meaning with what the row recorded. */
+  plain?: Phrase
   /** What kind of bug this is: the key of its steps in the catalogues. */
   advice?: string
   /** The client spans that recorded this same failure. */

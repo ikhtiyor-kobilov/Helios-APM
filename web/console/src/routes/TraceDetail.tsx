@@ -7,6 +7,7 @@ import { failureSearch, problemHref } from '../problem/problemLink'
 import { useWindowResolver } from '../state/query'
 import { useResource } from '../hooks/useResource'
 import { useI18n, useT } from '../i18n/I18nProvider'
+import { useSay } from '../i18n/phrase'
 import { buildWaterfall, completeness, visibleRows } from '../trace/waterfall'
 import type { WaterfallRow } from '../trace/waterfall'
 import { serviceColors } from '../trace/colors'
@@ -623,6 +624,7 @@ function SpanDetail({
  */
 function FailureSection({ span, failure, search }: { span: TraceSpan; failure: SpanFailure; search: string }) {
   const t = useT()
+  const say = useSay()
   const resolveWindow = useWindowResolver()
   const card = problemHref(
     { service: span.service, ...failure.problem },
@@ -631,6 +633,7 @@ function FailureSection({ span, failure, search }: { span: TraceSpan; failure: S
   return (
     <section className="trace-section trace-failure">
       <h3 className="trace-section-title">{t('trace.section.failure')}</h3>
+      {failure.plain && <p className="trace-failure-plain">{say(failure.plain)}</p>}
       <dl className="trace-detail-grid">
         {failure.type && <Field label={t('trace.failure.type')} value={failure.type} mono />}
         <div className="trace-field">

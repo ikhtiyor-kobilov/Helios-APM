@@ -6,6 +6,7 @@ import type { ErrorClass } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useAppWindowResolver, useQueryState } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
+import { useSay } from '../i18n/phrase'
 import { ErrorEvidence, ErrorLocation, FailureMessage } from '../analysis/ErrorLocation'
 import { causeText, failureHeadline } from '../analysis/failureText'
 import { hasTrace, problemHref } from '../problem/problemLink'
@@ -38,6 +39,7 @@ function key(row: ErrorClass): string {
 
 export function Errors() {
   const t = useT()
+  const say = useSay()
   const { search } = useLocation()
   const resolveWindow = useAppWindowResolver()
   const { range, env, app, refresh } = useQueryState()
@@ -89,13 +91,20 @@ export function Errors() {
             {failureHeadline(t, row)}
           </Link>
           <code className="cell-sub">{row.type || row.operation}</code>
-          <FailureMessage failure={row} className="cell-sub cell-clamp" />
+          {/* A network code in words; the error as recorded is the title. */}
+          {row.plain ? (
+            <span className="cell-sub cell-clamp" title={row.sample_message || row.message}>
+              {say(row.plain)}
+            </span>
+          ) : (
+            <FailureMessage failure={row} className="cell-sub cell-clamp" />
+          )}
           {row.caused_by && (
             <span className="errors-symptom-cause">
               {t('errorsPage.causedBy', {
                 share: Math.round(row.caused_by.share * 100),
                 service: row.caused_by.service,
-                what: row.caused_by.type || causeText(row.caused_by),
+                what: row.caused_by.plain ? say(row.caused_by.plain) : row.caused_by.type || causeText(row.caused_by),
               })}
             </span>
           )}

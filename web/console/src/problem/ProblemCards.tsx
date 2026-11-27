@@ -2,6 +2,7 @@ import { Link, useLocation } from 'react-router'
 
 import { failureHeadline } from '../analysis/failureText'
 import { useT } from '../i18n/I18nProvider'
+import { useSay } from '../i18n/phrase'
 import { formatCount, formatRelative } from '../lib/format'
 import { EmptyState } from '../ui/primitives'
 import { problemHref } from './problemLink'
@@ -16,6 +17,7 @@ import './problem.css'
 
 function ProblemCard({ problem, lead }: { problem: RankedProblem; lead: boolean }) {
   const t = useT()
+  const say = useSay()
   const { search } = useLocation()
   const { row, live, symptoms, operations, occurrences } = problem
   const advice = row.advice ?? 'unknown'
@@ -29,6 +31,7 @@ function ProblemCard({ problem, lead }: { problem: RankedProblem; lead: boolean 
         {live ? t('problem.state.live') : t('problem.state.quiet', { ago: formatRelative(row.last_seen) })}
       </span>
       <code className="problem-card-type">{row.type || row.operation}</code>
+      {row.plain && <p className="problem-card-plain">{say(row.plain)}</p>}
       <p className="problem-card-where">
         <strong>{row.service}</strong> · {operations.slice(0, 3).join(', ')}
         {operations.length > 3 && ` +${operations.length - 3}`}

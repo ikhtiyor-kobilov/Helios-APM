@@ -465,6 +465,10 @@ type ErrorClass struct {
 	// SampleMessage is the most recent real message with its secrets removed,
 	// when the shape in Message hid part of it: which host, which port.
 	SampleMessage string `json:"sample_message,omitempty"`
+	// Plain says what happened in words, for a failure the runtime reported by
+	// an operating-system code (ECONNREFUSED, ENOTFOUND...): the code's meaning
+	// with the address and name the row recorded. Nil when there is no code.
+	Plain *Phrase `json:"plain,omitempty"`
 	// Advice is what kind of bug this is, the key of its steps in the console's
 	// catalogues.
 	Advice string `json:"advice,omitempty"`
@@ -617,7 +621,9 @@ type ErrorCause struct {
 	Message string `json:"message,omitempty"`
 	// SampleMessage is the cause row's most recent real message, secrets out.
 	SampleMessage string `json:"sample_message,omitempty"`
-	Location      string `json:"location,omitempty"`
+	// Plain is the cause row's Plain.
+	Plain    *Phrase `json:"plain,omitempty"`
+	Location string  `json:"location,omitempty"`
 	// Share is the fraction of the symptom's traces that end in this failure.
 	Share float64 `json:"share"`
 }
