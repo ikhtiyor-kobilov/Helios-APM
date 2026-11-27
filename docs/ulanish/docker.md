@@ -134,8 +134,10 @@ Agent `opamp` kengaytmasi bilan o'zi haqida ham hisobot beradi: versiyasi,
 qaysi host'da ishlashi, sog'lig'i (har pipeline va komponent bo'yicha) va
 amaldagi konfiguratsiyasi. Hisobot OTLP bilan bir manzilga (`/v1/opamp`) va
 bir kalit bilan boradi; konsolda **Administration → Agentlar**. HELIOS
-konfiguratsiyadagi parol, token va kalitlarni saqlashdan oldin `[REDACTED]`
-bilan almashtiradi va agentga hech narsa yubormaydi — uning konfiguratsiyasini
+konfiguratsiyadagi parol, token, kalit, DSN va URL ichidagi parolni (ichma-ich
+yoki ko'p qatorli bo'lsa ham) saqlashdan oldin `[REDACTED]` bilan almashtiradi;
+YAML bo'lmagan fayl umuman saqlanmaydi. Ko'pi bilan 1000 ta agent saqlanadi
+(yangisiga `429`). HELIOS agentga hech narsa yubormaydi — uning konfiguratsiyasini
 o'zgartirmaydi. HTTP orqali agent to'xtaganda xabar bermaydi, shuning uchun
 sahifa "o'chdi" demaydi, oxirgi hisobot vaqtini ko'rsatadi.
 

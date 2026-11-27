@@ -369,9 +369,13 @@ OpAMP over HTTP, on the collector beside the OTLP paths and behind the same key
 check: an agent (an OpenTelemetry Collector with its `opamp` extension) POSTs
 `AgentToServer` as protobuf, gzip or not, up to 4 MiB, and gets `ServerToAgent`
 back. HELIOS keeps the latest description, capabilities, health (with every
-component) and effective configuration of each `instance_uid`; passwords,
-tokens, keys and bearer credentials in the configuration are replaced by
-`[REDACTED]` before it is stored, a `${env:…}` reference is kept. It answers
+component) and effective configuration of each `instance_uid`. The
+configuration is read as YAML: everything under a key that names a secret
+(password, token, key, credentials, DSN, private key, nested or block) is
+replaced by `[REDACTED]`, and so are bearer tokens, HELIOS keys, a URL's
+password and `password=` pairs anywhere; a `${env:…}` reference is kept. A file
+that is not a YAML mapping is not stored at all. At most 1000 agents are kept:
+a new `instance_uid` past that gets `429`, known agents keep reporting. It answers
 with `AcceptsStatus | AcceptsEffectiveConfig` and never offers remote
 configuration or packages. A delta from an agent it has no description of, or
 after a gap in `sequence_num`, is answered with `ReportFullState`. `503` when

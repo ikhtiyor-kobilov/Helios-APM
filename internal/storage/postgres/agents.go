@@ -56,6 +56,15 @@ func (s *AgentStore) Agents(ctx context.Context) ([]model.Agent, error) {
 	return agents, rows.Err()
 }
 
+// CountAgents is how many agents are kept.
+func (s *AgentStore) CountAgents(ctx context.Context) (int, error) {
+	var n int
+	if err := s.client.Pool.QueryRow(ctx, "SELECT count(*) FROM agents").Scan(&n); err != nil {
+		return 0, fmt.Errorf("count agents: %w", err)
+	}
+	return n, nil
+}
+
 // SaveAgent writes an agent's report whole: the handler has already folded
 // the newest message into what was stored.
 func (s *AgentStore) SaveAgent(ctx context.Context, agent model.Agent) error {
