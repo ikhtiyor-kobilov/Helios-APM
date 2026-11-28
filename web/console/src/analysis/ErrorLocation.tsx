@@ -22,7 +22,10 @@ export function ErrorLocation({ failure, withStack = true }: { failure: Pick<Err
     <span className="error-location">
       {failure.location && (
         <code className="error-location-line" title={failure.in_library ? t('problem.inLibrary') : t('errors.location')}>
-          {failure.location}
+          {/* A runtime's or a library's own frame: its file and line, not the
+              internal function name after them, which says nothing to the
+              reader and stays in the stack. */}
+          {failure.in_library ? failure.location.split(' · ')[0] : failure.location}
         </code>
       )}
       {stack && (

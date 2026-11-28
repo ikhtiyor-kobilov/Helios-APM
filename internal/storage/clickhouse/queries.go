@@ -998,7 +998,7 @@ func (q *Queries) Trace(ctx context.Context, id model.TraceID) (model.Trace, err
 			&s.DBSystem, &s.DBOperation, &s.DBStatement,
 			&s.PeerService, &s.Attributes,
 			&linkTraces, &linkSpans,
-			&failure.operation, &failure.typ, &failure.shape, &failure.message)
+			&failure.operation, &failure.typ, &failure.shape, &failure.message, &failure.target)
 		if err != nil {
 			return model.Trace{}, fmt.Errorf("scan trace span: %w", err)
 		}

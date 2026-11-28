@@ -1537,6 +1537,7 @@ export const ru: Catalog = {
   'window.close': 'Закрыть окно',
   'window.fullPage': 'Открыть на всю страницу',
   'errorsPage.causedBy': '{share}% из них падают из-за {service}: {what}',
+  'errorsPage.causedBy.same': 'Причина {share}% из них найдена в их трейсах: {what}',
   'errorsPage.symptoms': 'Последствия ошибок выше',
   'errorsPage.symptoms.hint': 'Эти строки лишь передают ошибку снизу. Исправьте причину, и они исчезнут.',
   'problem.gone': 'Этой проблемы нет в выбранном интервале',
