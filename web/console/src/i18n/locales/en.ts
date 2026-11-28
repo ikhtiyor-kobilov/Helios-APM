@@ -1534,6 +1534,7 @@ export const en: Catalog = {
   'window.close': 'Close window',
   'window.fullPage': 'Open as a full page',
   'errorsPage.causedBy': '{share}% of these fail because of {service}: {what}',
+  'errorsPage.causedBy.same': 'The cause of {share}% of these, found in their traces: {what}',
   'errorsPage.symptoms': 'Symptoms of the errors above',
   'errorsPage.symptoms.hint': 'These rows report a failure from further down. Fix the cause and they go with it.',
   'problem.gone': 'This problem is not in the selected time range',

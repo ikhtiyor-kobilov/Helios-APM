@@ -101,7 +101,9 @@ export function Errors() {
           )}
           {row.caused_by && (
             <span className="errors-symptom-cause">
-              {t('errorsPage.causedBy', {
+              {/* A deeper span of the same service is not "because of" that
+                  service: the row is already its. */}
+              {t(row.caused_by.service === row.service ? 'errorsPage.causedBy.same' : 'errorsPage.causedBy', {
                 share: Math.round(row.caused_by.share * 100),
                 service: row.caused_by.service,
                 what: row.caused_by.plain ? say(row.caused_by.plain) : row.caused_by.type || causeText(row.caused_by),

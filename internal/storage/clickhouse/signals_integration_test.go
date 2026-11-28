@@ -4,6 +4,7 @@ package clickhouse_test
 
 import (
 	"context"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -361,6 +362,47 @@ func TestQueries_TraceFailureNamesItsErrorClass(t *testing.T) {
 	if failure.Type != "redis.exceptions.ResponseError" || failure.Location != "app.py:48 · product" ||
 		failure.File != "/app/app.py" || failure.Line != 48 || failure.InLibrary {
 		t.Errorf("failure = %+v, want the exception's type and the application's own frame", failure)
+	}
+}
+
+// A refused connection reads as a sentence on the errors page and in the
+// trace alike, naming the side called as it was recorded: its name is in the
+// net_peer_name column, not in the span's attributes.
+func TestQueries_ARefusedConnectionIsSaidTheSameOnBothPages(t *testing.T) {
+	client := connect(t)
+	service := uniqueService(t)
+	cleanup(t, client, service)
+
+	at := bucketStart()
+	trace := uniqueTraceID(t)
+	call := serverSpanAt(service, at, trace, 1, 2_000_000, model.StatusError)
+	call.Name, call.Kind, call.HTTPRoute = "GET", model.KindClient, ""
+	call.NetPeerName = "api"
+	call.Attributes = map[string]string{"server.port": "4000", "url.path": "/api/health/report"}
+	call.Events = []model.Event{{Timestamp: at, Name: "exception", Attributes: map[string]string{
+		"exception.type":    "ECONNREFUSED",
+		"exception.message": "connect ECONNREFUSED 10.0.3.9:4000",
+	}}}
+	writeSpans(t, client, []model.Span{call})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	queries := chstore.NewQueries(client)
+	classes, err := queries.Errors(ctx, model.ErrorFilter{Range: testRange(at), Service: service})
+	if err != nil || len(classes) != 1 {
+		t.Fatalf("Errors: %v, %d rows", err, len(classes))
+	}
+	got, err := queries.Trace(ctx, trace)
+	if err != nil || len(got.Spans) != 1 || got.Spans[0].Failure == nil {
+		t.Fatalf("Trace: %v, %+v", err, got.Spans)
+	}
+
+	want := model.Say("say.failure.refused.at", "target", "api:4000", "address", "10.0.3.9:4000")
+	if !reflect.DeepEqual(classes[0].Plain, want) {
+		t.Errorf("errors page plain = %+v, want %+v", classes[0].Plain, want)
+	}
+	if !reflect.DeepEqual(got.Spans[0].Failure.Plain, want) {
+		t.Errorf("trace plain = %+v, want %+v", got.Spans[0].Failure.Plain, want)
 	}
 }
 

@@ -102,4 +102,30 @@ describe('the errors page', () => {
     await waitFor(() => expect(screen.getByText('KeyError')).toBeInTheDocument())
     expect(screen.queryByText('TimeoutError')).not.toBeInTheDocument()
   })
+
+  // Prod, runbook-web: the rows read "ECONNREFUSED ?.?.?.?:?", a Node frame
+  // "TCPConnectWrap.afterConnect [as oncomplete]", and "because of runbook-web"
+  // on a runbook-web row.
+  it('says a network failure in words, without the runtime internals or its own service as the cause', async () => {
+    const refused = { key: 'say.failure.refused.at', args: { target: 'api:4000', address: '10.0.3.9:4000' } }
+    stub([
+      failure({
+        service: 'runbook-web', operation: 'GET', kind: 'client', type: 'ECONNREFUSED',
+        message: 'connect ECONNREFUSED ?.?.?.?:?', sample_message: 'connect ECONNREFUSED 10.0.3.9:4000', plain: refused,
+        location: 'node:net:2083 · TCPConnectWrap.afterConnect [as oncomplete]', in_library: true, occurrences: 4,
+      }),
+      failure({
+        service: 'runbook-web', operation: 'fetch GET http://api:4000/api/health/report', kind: 'client', type: 'TypeError', message: 'fetch failed',
+        occurrences: 6,
+        caused_by: { service: 'runbook-web', type: 'ECONNREFUSED', message: 'connect ECONNREFUSED ?.?.?.?:?', plain: refused, share: 0.67 },
+      }),
+    ])
+    show('/errors?range=7d')
+
+    const sentence = 'api:4000 (10.0.3.9:4000) refused the connection: nothing was accepting connections on that port.'
+    expect(await screen.findByText(sentence)).toBeInTheDocument()
+    expect(screen.getByText('node:net:2083')).toBeInTheDocument()
+    expect(screen.getByText(`The cause of 67% of these, found in their traces: ${sentence}`)).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/\?\.\?|TCPConnectWrap|because of runbook-web/)
+  })
 })

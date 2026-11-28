@@ -8,7 +8,7 @@ import (
 	"github.com/helios-io/helios/internal/playbook"
 )
 
-// traceFailureColumns are the four values a failed span's failure is built
+// traceFailureColumns are the five values a failed span's failure is built
 // from, selected next to the trace's spans. They are the errors query's own
 // expressions (errorClassColumns), so the key a span carries is the key of the
 // errors page row it was counted in, and its card opens from the trace.
@@ -18,17 +18,23 @@ import (
 func traceFailureColumns() string {
 	failed := func(expr string) string { return fmt.Sprintf("if(status_code = 'error', %s, '')", expr) }
 	message := errorMessageExpr()
-	return fmt.Sprintf("%s,\n\t%s,\n\t%s,\n\t%s",
+	return fmt.Sprintf("%s,\n\t%s,\n\t%s,\n\t%s,\n\t%s",
 		failed(fmt.Sprintf(transactionNameExpr, "toString(span_name)")),
 		failed(errorTypeExpr()),
 		failed("trimBoth("+errorShapeExpr(message)+")"),
 		failed("trimBoth("+message+")"),
+		// The called side's name is a column of its own (net_peer_name), not
+		// in the span's attributes: read it as the errors page does, so the
+		// trace and the card name the same `api:4000`.
+		failed(targetExpr),
 	)
 }
 
 // traceFailure holds what traceFailureColumns selected for one span.
 type traceFailure struct {
 	operation, typ, shape, message string
+	// target is what the span called, as the errors page reads it.
+	target string
 }
 
 // spanFailure finishes a failed span's failure the way scanErrorClasses
@@ -55,35 +61,16 @@ func spanFailure(span model.TraceSpan, f traceFailure) *model.SpanFailure {
 		File:      place.file,
 		Line:      place.line,
 		InLibrary: place.library,
-		Plain:     playbook.PlainFailure(typ, f.shape, causal.RedactText(f.message), spanTarget(span)),
+		Plain:     playbook.PlainFailure(typ, f.shape, causal.RedactText(f.message), calledBy(span, f.target)),
 		Problem:   model.ProblemKey{Operation: f.operation, Type: typ, Message: f.shape},
 	}
 }
 
-// spanTarget is what a client or producer span called, `host:port`, from its
-// attributes as targetExpr reads them for the errors page. Empty for any other
-// span: a server span's peer is its caller.
-func spanTarget(span model.TraceSpan) string {
+// calledBy is a client or producer span's target, as the errors page keeps
+// it: a server span's peer is its caller, not what it called.
+func calledBy(span model.TraceSpan, target string) string {
 	if span.Kind != model.KindClient.String() && span.Kind != model.KindProducer.String() {
 		return ""
 	}
-	first := func(keys ...string) string {
-		for _, key := range keys {
-			if v := span.Attributes[key]; v != "" {
-				return v
-			}
-		}
-		return ""
-	}
-	host := span.PeerService
-	if host == "" {
-		host = first("server.address", "net.peer.name", "network.peer.address")
-	}
-	if host == "" {
-		return ""
-	}
-	if port := first("server.port", "net.peer.port", "network.peer.port"); port != "" {
-		return host + ":" + port
-	}
-	return host
+	return target
 }

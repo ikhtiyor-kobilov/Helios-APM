@@ -1522,6 +1522,7 @@ export const uz: Catalog = {
   'window.close': 'Oynani yopish',
   'window.fullPage': 'Toʻliq sahifada ochish',
   'errorsPage.causedBy': 'Bularning {share}% {service} xizmatidagi xato sababli yiqilyapti: {what}',
+  'errorsPage.causedBy.same': 'Bularning {share}% qismining sababi traceʼlarida topildi: {what}',
   'errorsPage.symptoms': 'Yuqoridagi xatolarning oqibati',
   'errorsPage.symptoms.hint': 'Bu qatorlar pastroqdagi xatoni yuqoriga uzatadi, xolos. Sababi tuzatilsa, ular ham yoʻqoladi.',
   'problem.gone': 'Bu muammo tanlangan vaqt oraligʻida yoʻq',
