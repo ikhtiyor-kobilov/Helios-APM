@@ -23,10 +23,25 @@ import (
 // token, and no secret is sent as an int.
 func storedValue(key string, v *commonv1.AnyValue) string {
 	value := attributeValue(v)
-	if value == "" || !textValue(v) || !sensitive(key) {
+	if value == "" || !textValue(v) {
 		return value
 	}
-	return causal.Redact(key, value)
+	if sensitive(key) {
+		return causal.Redact(key, value)
+	}
+	// An exception's message and stack are free text the application wrote,
+	// and a failed connection writes its connection string into them:
+	// `connect postgres://app:hunter2@db:5432` is in both. Only failing spans
+	// carry them, so the full text redaction costs nothing on the hot path.
+	if freeText(key) {
+		return causal.RedactText(value)
+	}
+	return value
+}
+
+// freeText says an attribute is an error's own words, redacted as text.
+func freeText(key string) bool {
+	return key == "exception.message" || key == "exception.stacktrace"
 }
 
 // sensitiveKeys remembers SensitiveKey's answer per attribute key. The same
