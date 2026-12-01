@@ -281,3 +281,26 @@ func TestRUMRead_ResolvesTheAppAndItsSlices(t *testing.T) {
 		}
 	}
 }
+
+func TestRUMApps_ScopedViewerSeesOnlyTheirApps(t *testing.T) {
+	store := &memoryRUMApps{apps: map[int64]rum.App{
+		1: {ID: 1, Name: "shop-web", Platform: rum.PlatformWeb, Enabled: true},
+		2: {ID: 2, Name: "payroll-web", Platform: rum.PlatformWeb, Enabled: true},
+	}, nextID: 2}
+	h := newAuthServerWith(t, authTestConfig(), func(o *api.Options) { o.RUMApps = store })
+	token, csrf := h.scopedSession(t, "guest@example.com", "shop-web")
+	guest := withSession(token, csrf)
+
+	rec := request(t, h.handler, http.MethodGet, "/api/v1/rum/apps", "", guest)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"shop-web"`) ||
+		strings.Contains(rec.Body.String(), "payroll-web") {
+		t.Fatalf("scoped list = %d %s", rec.Code, rec.Body)
+	}
+	if rec := request(t, h.handler, http.MethodGet, "/api/v1/rum/apps/1", "", guest); rec.Code != http.StatusOK {
+		t.Errorf("own app = %d, want 200", rec.Code)
+	}
+	rec = request(t, h.handler, http.MethodGet, "/api/v1/rum/apps/2", "", guest)
+	if rec.Code != http.StatusNotFound || strings.Contains(rec.Body.String(), "payroll") {
+		t.Errorf("foreign app = %d %s, want a bare 404", rec.Code, rec.Body)
+	}
+}

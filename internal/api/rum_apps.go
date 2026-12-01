@@ -42,7 +42,15 @@ func (s *Server) handleRUMApps(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"apps": apps})
+	// An app is named like the service it reports for, so a caller scoped to
+	// some services sees only their apps, as on every other read.
+	visible := make([]rum.App, 0, len(apps))
+	for _, app := range apps {
+		if requireServiceInScope(r, app.Name) == nil {
+			visible = append(visible, app)
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"apps": visible})
 	return nil
 }
 
@@ -52,6 +60,11 @@ func (s *Server) handleRUMApp(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	app, err := s.rumApps.RUMApp(r.Context(), id)
+	if err == nil && requireServiceInScope(r, app.Name) != nil {
+		// Out of scope answers as missing: saying it is there but not yours
+		// says it is there.
+		err = model.ErrNotFound
+	}
 	if err != nil {
 		return rumAppError(err)
 	}

@@ -2227,7 +2227,8 @@ pillar.
 
 ### `GET /api/v1/rum/apps` — `telemetry:read`
 
-Every RUM app: `id`, `name`, `platform` (`web`, `android`, `ios`),
+Every RUM app the caller may see (an account scoped to some services sees the
+apps named like them): `id`, `name`, `platform` (`web`, `android`, `ios`),
 `public_key`, `allowed_origins`, `sample_rate`, `enabled`, `console`,
 `created_at`, `created_by`. The keys are public by design.
 
@@ -2239,6 +2240,8 @@ Creates one from `name`, `platform`, `allowed_origins` (web only; each
 name.
 
 ### `GET /api/v1/rum/apps/{id}` — `telemetry:read`
+
+One app; 404 for an app the caller may not see, as for one that does not exist.
 
 ### `PATCH /api/v1/rum/apps/{id}` — `settings:write`
 
