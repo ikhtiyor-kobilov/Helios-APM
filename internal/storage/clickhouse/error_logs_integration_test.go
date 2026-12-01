@@ -60,6 +60,43 @@ func TestQueries_AFailureWithNoMessageShowsTheRequestsOwnLogLine(t *testing.T) {
 	}
 }
 
+// A line that names a network code says it in words, with only the address
+// the line itself recorded. Production: runbook-web answered 503 and logged
+// "[health] api report failed [TypeError: fetch failed] connect ECONNREFUSED".
+func TestQueries_ALogLineWithANetworkCodeIsSaidInWords(t *testing.T) {
+	client := connect(t)
+	service := uniqueService(t)
+	cleanup(t, client, service)
+
+	at := bucketStart()
+	trace := uniqueTraceID(t)
+	failed := serverSpanAt(service, at, trace, 1, 5_000_000, model.StatusError)
+	failed.HTTPStatusCode = 503
+	writeSpans(t, client, []model.Span{failed})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	if err := chstore.NewLogWriter(client).WriteLogs(ctx, []model.LogRecord{{
+		Timestamp: at.Add(time.Millisecond), ObservedTimestamp: at.Add(time.Millisecond), TraceID: trace, SpanID: failed.SpanID,
+		SeverityNumber: model.SeverityError, ServiceName: service, DeploymentEnv: "itest",
+		Body: "[health] api report failed [TypeError: fetch failed] connect ECONNREFUSED 10.0.3.9:4000",
+	}}); err != nil {
+		t.Fatalf("WriteLogs: %v", err)
+	}
+
+	classes, err := chstore.NewQueries(client).Errors(ctx, model.ErrorFilter{Range: testRange(at), Service: service})
+	if err != nil {
+		t.Fatalf("Errors: %v", err)
+	}
+	if len(classes) != 1 || classes[0].Advice != "connection_refused" {
+		t.Fatalf("classes = %+v, want one connection_refused row", classes)
+	}
+	plain := classes[0].Plain
+	if plain == nil || plain.Key != "say.failure.refused" || plain.Args["target"] != "10.0.3.9:4000" {
+		t.Fatalf("plain = %+v, want the refused sentence with the logged address", plain)
+	}
+}
+
 // With no line to show, the row says why: no logs at all, or logs that carry
 // no trace id. Each has its own fix.
 func TestQueries_AFailureWithNoLogLineSaysWhy(t *testing.T) {
