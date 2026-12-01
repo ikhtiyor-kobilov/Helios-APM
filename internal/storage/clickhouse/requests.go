@@ -8,6 +8,7 @@ import (
 
 	"github.com/helios-io/helios/internal/causal"
 	"github.com/helios-io/helios/internal/model"
+	"github.com/helios-io/helios/internal/playbook"
 )
 
 const (
@@ -172,6 +173,7 @@ func (q *Queries) requestProblems(ctx context.Context, f model.RequestFilter) ([
 		}
 		copy(p.SampleTrace[:], id)
 		p.Message = causal.RedactText(p.Message)
+		p.Plain = playbook.PlainFailure("", p.Message, "", "")
 		out = append(out, p)
 	}
 	return out, rows.Err()

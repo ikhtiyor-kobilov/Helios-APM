@@ -133,6 +133,24 @@ describe('the console shell', () => {
     expect(summary.searchParams.has('services')).toBe(false)
   })
 
+  it('says a request problem with a network code in words', async () => {
+    summary.problems = [
+      {
+        category: '5xx', service: 'runbook-web', operation: 'GET /api/health', http_status: 503,
+        message: 'connect ECONNREFUSED 10.0.3.9:4000', count: 5, last_seen: new Date().toISOString(),
+        sample_trace_id: 'a'.repeat(32),
+        plain: { key: 'say.failure.refused', args: { target: '10.0.3.9:4000' } },
+      },
+    ] as never[]
+    try {
+      stubApi()
+      renderApp('/services?range=1h')
+      expect(await screen.findByText('10.0.3.9:4000 refused the connection: nothing was accepting connections on that port.')).toBeInTheDocument()
+    } finally {
+      summary.problems = []
+    }
+  })
+
   it('asks for the window named in the URL', async () => {
     const calls = stubApi()
     renderApp('/services?range=1h&env=production')

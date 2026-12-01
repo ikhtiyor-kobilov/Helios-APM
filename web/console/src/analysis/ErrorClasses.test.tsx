@@ -121,4 +121,30 @@ describe('what is failing', () => {
 
     await waitFor(() => expect(screen.getByText('Nothing failed in this window')).toBeInTheDocument())
   })
+  // The service page listed "connect ECONNREFUSED ?.?.?.?:?": the row's key.
+  it('says a network failure in words and by its real message, not its key', async () => {
+    stub({
+      errors: [
+        {
+          service: 'runbook-web',
+          operation: 'GET',
+          kind: 'client',
+          type: 'ECONNREFUSED',
+          message: 'connect ECONNREFUSED ?.?.?.?:?',
+          sample_message: 'connect ECONNREFUSED 10.0.3.9:4000',
+          plain: { key: 'say.failure.refused.at', args: { target: 'api:4000', address: '10.0.3.9:4000' } },
+          occurrences: 5,
+          first_seen: '2026-09-16T03:00:00Z',
+          last_seen: '2026-09-16T03:59:00Z',
+          sample_trace: 'abc123',
+        },
+      ],
+    })
+
+    show()
+
+    expect(await screen.findByText('api:4000 (10.0.3.9:4000) refused the connection: nothing was accepting connections on that port.')).toBeInTheDocument()
+    expect(screen.getByText('connect ECONNREFUSED 10.0.3.9:4000')).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/\?\.\?/)
+  })
 })

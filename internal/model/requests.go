@@ -129,11 +129,14 @@ type RequestBucket struct {
 // operation, a status and a message: the line an operator reads to decide
 // whether forty errors are one bug or forty.
 type RequestProblem struct {
-	Category    string    `json:"category"`
-	Service     string    `json:"service"`
-	Operation   string    `json:"operation"`
-	HTTPStatus  uint16    `json:"http_status"`
-	Message     string    `json:"message"`
+	Category   string `json:"category"`
+	Service    string `json:"service"`
+	Operation  string `json:"operation"`
+	HTTPStatus uint16 `json:"http_status"`
+	Message    string `json:"message"`
+	// Plain says a network code in the message in words, as the errors
+	// page does. Nil when the message names none.
+	Plain       *Phrase   `json:"plain,omitempty"`
 	Count       uint64    `json:"count"`
 	LastSeen    time.Time `json:"last_seen"`
 	SampleTrace TraceID   `json:"sample_trace_id"`

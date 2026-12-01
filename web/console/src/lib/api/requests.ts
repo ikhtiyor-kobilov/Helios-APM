@@ -1,3 +1,4 @@
+import type { Phrase } from '../../i18n/phrase'
 import { apiGet } from './client'
 import type { TimeRangeJSON } from './types'
 import type { WindowParams } from './services'
@@ -40,6 +41,8 @@ export interface RequestProblem {
   operation: string
   http_status: number
   message: string
+  /** The message's network code in words. */
+  plain?: Phrase
   count: number
   last_seen: string
   sample_trace_id: string
