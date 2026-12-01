@@ -105,6 +105,34 @@ func TestQueries_ALogLineWithANetworkCodeIsSaidInWords(t *testing.T) {
 	}
 }
 
+// An exception raised with no message, whose span status is only its name
+// ("ConnectTimeout: ", as Python's OpenTelemetry writes it), has no message.
+func TestQueries_AnIssueWhoseMessageIsItsTypeHasNone(t *testing.T) {
+	client := connect(t)
+	service := uniqueService(t)
+	cleanup(t, client, service)
+
+	at := bucketStart()
+	call := serverSpanAt(service, at, uniqueTraceID(t), 1, 5_000_000, model.StatusError)
+	call.Kind = model.KindClient
+	call.Name = "GET"
+	call.StatusMessage = "ConnectTimeout: "
+	call.Events = []model.Event{{Timestamp: at, Name: "exception", Attributes: map[string]string{
+		"exception.type": "httpx.ConnectTimeout", "exception.message": "",
+	}}}
+	writeSpans(t, client, []model.Span{call})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	issues, err := chstore.NewQueries(client).Issues(ctx, model.IssueFilter{Range: testRange(at), Service: service})
+	if err != nil {
+		t.Fatalf("Issues: %v", err)
+	}
+	if len(issues) != 1 || issues[0].Exception != "httpx.ConnectTimeout" || issues[0].Message != "" || issues[0].SampleMessage != "" {
+		t.Fatalf("issues = %+v, want the type and no message", issues)
+	}
+}
+
 // An issue is read by its real message and in words, not by its shape with
 // `?` for every number: the incident pages showed "connect ECONNREFUSED ?.?.?.?:?".
 func TestQueries_AnIssueSaysItsRealMessageInWords(t *testing.T) {

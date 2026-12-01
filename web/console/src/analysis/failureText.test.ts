@@ -73,6 +73,16 @@ describe('what to say about a failure', () => {
     expect(adviceText(t, {}, 'why')).toBe(t('advice.unknown.why'))
   })
 
+  // The steps render as plain text: a backtick shows as a backtick. Prod
+  // showed "(`docker ps`, `ss -ltnp`)".
+  it('writes advice with no markup the page would print as it is', () => {
+    for (const locale of ['en', 'ru', 'uz'] as const) {
+      for (const [key, value] of Object.entries(catalogs[locale] ?? {})) {
+        if (key.startsWith('advice.') && typeof value === 'string') expect(value, `${locale} ${key}`).not.toContain('`')
+      }
+    }
+  })
+
   it('has every code the server can name, in every language', () => {
     for (const code of ['refused', 'not_found', 'dns_timeout', 'reset', 'connect_timeout', 'unreachable', 'closed']) {
       for (const locale of ['en', 'ru', 'uz'] as const) {

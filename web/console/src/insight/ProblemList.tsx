@@ -51,7 +51,7 @@ export function ProblemList({ limit = 8, compact = false }: { limit?: number; co
                 <span className="problem-op">{problem.operation}</span>
                 <span className="problem-service">{problem.service}</span>
               </span>
-              <span className="problem-message" title={problem.message}>
+              <span className="request-problem-message" title={problem.message}>
                 {problem.plain ? say(problem.plain) : problem.message || t('insight.problems.noMessage')}
               </span>
               <span className="problem-count num">{formatCount(problem.count)}</span>
@@ -105,7 +105,7 @@ export function ProblemList({ limit = 8, compact = false }: { limit?: number; co
                       <span className="problem-op">{problem.operation}</span>
                       <span className="problem-service">{problem.service}</span>
                     </span>
-                    <span className="problem-message" title={problem.message}>
+                    <span className="request-problem-message" title={problem.message}>
                       {problem.plain ? say(problem.plain) : problem.message || t('insight.problems.noMessage')}
                     </span>
                   </button>

@@ -101,6 +101,19 @@ func NormalizeMessage(message string) string {
 	return template
 }
 
+// TypeOnlyMessage says a message is no more than its exception's name, with
+// or without the separator after it. Python's OpenTelemetry sets a span's
+// status to "ConnectTimeout: " when httpx raised with no message: shown after
+// the type, it reads the type twice and says nothing.
+func TypeOnlyMessage(exception, message string) bool {
+	text := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(message), ":"))
+	if text == "" || exception == "" {
+		return false
+	}
+	short := exception[strings.LastIndexAny(exception, ".$")+1:]
+	return text == exception || text == short
+}
+
 // StackSignature reduces a stack trace to its shape.
 //
 // Line numbers, addresses, argument values and directory prefixes are removed,

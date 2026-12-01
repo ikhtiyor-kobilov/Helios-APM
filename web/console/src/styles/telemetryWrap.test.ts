@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
@@ -26,6 +26,7 @@ const PRINTS_TELEMETRY: [string, string][] = [
   ['routes/now.css', '.now-detail'],
   ['routes/changes.css', '.deploy-verdict-op'],
   ['ui/Confirm.css', '.confirm-body'],
+  ['problem/problem.css', '.problem-message'],
 ]
 
 function declarations(file: string, selector: string): string {
@@ -41,3 +42,30 @@ describe('elements that print telemetry text', () => {
     expect(declarations(file, selector)).toMatch(/overflow-wrap:\s*anywhere/)
   })
 })
+
+/** Every stylesheet's text, comments out. They are one bundle in production. */
+function allStylesheets(): [string, string][] {
+  const out: [string, string][] = []
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(ROOT + dir, { withFileTypes: true })) {
+      const path = dir ? `${dir}/${entry.name}` : entry.name
+      if (entry.isDirectory()) walk(path)
+      else if (entry.name.endsWith('.css')) out.push([path, readFileSync(ROOT + path, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')])
+    }
+  }
+  walk('')
+  return out
+}
+
+// Production: the problem card's log line ran past its card. Another page's
+// stylesheet had a bare `.problem-message` rule with `white-space: nowrap`,
+// and every stylesheet is in the one bundle.
+describe('a class that prints telemetry text', () => {
+  it.each(PRINTS_TELEMETRY)('%s %s is not restyled by a bare rule of the same name elsewhere', (file, selector) => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const bare = new RegExp(`(?:^|[},]\\s*)${escaped}\\s*[,{]`)
+    const others = allStylesheets().filter(([path, css]) => path !== file && bare.test(css)).map(([path]) => path)
+    expect(others).toEqual([])
+  })
+})
+
