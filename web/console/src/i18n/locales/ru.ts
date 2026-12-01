@@ -1545,7 +1545,6 @@ export const ru: Catalog = {
   'problem.gone.hint': 'В этом интервале этого не было. Расширьте интервал, чтобы увидеть, когда это было в последний раз.',
   'problem.cause.same': 'Причина {share}% этих ошибок найдена в их трейсах:',
   'problem.cause.in': 'Причина {share}% этих ошибок найдена в их трейсах, в {service}:',
-  'problem.evidence': 'Доказательство — ошибка, как она записана',
   'problem.symptom.open': 'Открыть причину',
   'problem.count': 'Сколько раз',
   'problem.since': 'Впервые',

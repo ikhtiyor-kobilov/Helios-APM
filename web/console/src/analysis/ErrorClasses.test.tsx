@@ -122,7 +122,7 @@ describe('what is failing', () => {
     await waitFor(() => expect(screen.getByText('Nothing failed in this window')).toBeInTheDocument())
   })
   // The service page listed "connect ECONNREFUSED ?.?.?.?:?": the row's key.
-  it('says a network failure in words and by its real message, not its key', async () => {
+  it('shows a network failure as the service recorded it, by its real message, not its key', async () => {
     stub({
       errors: [
         {
@@ -143,8 +143,10 @@ describe('what is failing', () => {
 
     show()
 
-    expect(await screen.findByText('api:4000 (10.0.3.9:4000) refused the connection: nothing was accepting connections on that port.')).toBeInTheDocument()
-    expect(screen.getByText('connect ECONNREFUSED 10.0.3.9:4000')).toBeInTheDocument()
+    expect(await screen.findByText('connect ECONNREFUSED 10.0.3.9:4000')).toBeInTheDocument()
+    expect(screen.getByText('ECONNREFUSED')).toBeInTheDocument()
+    // A sentence written about the error is not shown in its place.
+    expect(document.body.textContent).not.toMatch(/refused the connection/)
     expect(document.body.textContent).not.toMatch(/\?\.\?/)
   })
 })

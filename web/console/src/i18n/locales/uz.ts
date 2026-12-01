@@ -1530,7 +1530,6 @@ export const uz: Catalog = {
   'problem.gone.hint': 'Bu oraliqda boʻlmagan. Oxirgi marta qachon boʻlganini koʻrish uchun oraliqni kengaytiring.',
   'problem.cause.same': 'Bu xatolarning {share}% qismida asl sabab traceʼlarda topildi:',
   'problem.cause.in': 'Bu xatolarning {share}% qismida asl sabab traceʼlarda, {service} xizmatida topildi:',
-  'problem.evidence': 'Dalil: dastur yozgan asl xato matni',
   'problem.symptom.open': 'Sababini ochish',
   'problem.count': 'Necha marta',
   'problem.since': 'Birinchi marta',

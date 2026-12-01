@@ -4,7 +4,6 @@ import { Link, useLocation } from 'react-router'
 import { useInsight } from './RequestInsight'
 import { GRADE_VAR } from './grades'
 import { useT } from '../i18n/I18nProvider'
-import { useSay } from '../i18n/phrase'
 import { EmptyState } from '../ui/primitives'
 import { formatCount, formatRelative } from '../lib/format'
 import type { RequestProblem } from '../lib/api'
@@ -17,7 +16,6 @@ import type { RequestProblem } from '../lib/api'
 
 export function ProblemList({ limit = 8, compact = false }: { limit?: number; compact?: boolean }) {
   const t = useT()
-  const say = useSay()
   const { search } = useLocation()
   const { summary, open } = useInsight()
   const problems = (summary.data?.problems ?? []).slice(0, limit)
@@ -52,7 +50,7 @@ export function ProblemList({ limit = 8, compact = false }: { limit?: number; co
                 <span className="problem-service">{problem.service}</span>
               </span>
               <span className="request-problem-message" title={problem.message}>
-                {problem.plain ? say(problem.plain) : problem.message || t('insight.problems.noMessage')}
+                {problem.message || t('insight.problems.noMessage')}
               </span>
               <span className="problem-count num">{formatCount(problem.count)}</span>
               <span className="problem-seen cell-sub">{formatRelative(problem.last_seen)}</span>
@@ -106,7 +104,7 @@ export function ProblemList({ limit = 8, compact = false }: { limit?: number; co
                       <span className="problem-service">{problem.service}</span>
                     </span>
                     <span className="request-problem-message" title={problem.message}>
-                      {problem.plain ? say(problem.plain) : problem.message || t('insight.problems.noMessage')}
+                      {problem.message || t('insight.problems.noMessage')}
                     </span>
                   </button>
                 </td>

@@ -133,7 +133,7 @@ describe('the console shell', () => {
     expect(summary.searchParams.has('services')).toBe(false)
   })
 
-  it('says a request problem with a network code in words', async () => {
+  it('shows a request problem by the message it recorded, not a sentence about it', async () => {
     summary.problems = [
       {
         category: '5xx', service: 'billing-web', operation: 'GET /api/health', http_status: 503,
@@ -145,7 +145,8 @@ describe('the console shell', () => {
     try {
       stubApi()
       renderApp('/services?range=1h')
-      expect(await screen.findByText('10.0.3.9:4000 refused the connection: nothing was accepting connections on that port.')).toBeInTheDocument()
+      expect(await screen.findByText('connect ECONNREFUSED 10.0.3.9:4000')).toBeInTheDocument()
+      expect(document.body.textContent).not.toMatch(/refused the connection/)
     } finally {
       summary.problems = []
     }

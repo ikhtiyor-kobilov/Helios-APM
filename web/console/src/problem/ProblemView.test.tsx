@@ -176,16 +176,17 @@ describe('a card for a symptom of a failure further down', () => {
       </MemoryRouter>,
     )
 
-    // What happened, in words, from the code and the address the cause recorded.
-    expect(await screen.findByText('api:4000 (10.0.3.9:4000) refused the connection: nothing was accepting connections on that port.')).toBeInTheDocument()
+    // The cause as its span recorded it, word for word: no sentence about it.
+    expect(await screen.findByText('connect ECONNREFUSED 10.0.3.9:4000')).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/refused the connection/)
     // The cause is a deeper span of this same service: not "start at orders",
     // which is this card.
     expect(screen.getByText('The cause of 67% of these was found in their traces:')).toBeInTheDocument()
     expect(screen.getByText('fetch failed 7')).toBeInTheDocument()
-    expect(document.body.textContent).not.toMatch(/\?\.\?|failed \?|ECONNREFUSED/)
+    expect(document.body.textContent).not.toMatch(/\?\.\?|failed \?/)
   })
 
-  it('says a network code in words first, and keeps the error as recorded as its evidence', async () => {
+  it('leads with the error as the service recorded it, and keeps the advice for that code', async () => {
     const refused = {
       ...wrongType,
       operation: 'GET',
@@ -220,9 +221,10 @@ describe('a card for a symptom of a failure further down', () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByText('api:4000 (10.0.3.9:4000) refused the connection: nothing was accepting connections on that port.')).toBeInTheDocument()
-    expect(screen.getByText('Evidence — the error as recorded')).toBeInTheDocument()
+    // Named by the exception's own type, its message word for word under it.
+    expect(await screen.findByRole('heading', { name: 'ECONNREFUSED' })).toBeInTheDocument()
     expect(screen.getByText('connect ECONNREFUSED 10.0.3.9:4000')).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/refused the connection|Evidence/)
     // A runtime's own frame: its file and line, not its internal function name.
     expect(screen.getByText('node:net:2083')).toBeInTheDocument()
     expect(screen.queryByText(/TCPConnectWrap/)).toBeNull()

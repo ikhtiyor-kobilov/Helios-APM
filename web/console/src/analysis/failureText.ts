@@ -9,18 +9,25 @@ type Failure = Pick<ErrorClass, 'advice' | 'kind' | 'http_statuses' | 'type' | '
  *  carries no tag; the others say so, so a log line is never read as one. */
 export type MessageSource = 'exception' | 'status' | 'log'
 
-/** The headline of a failure, in plain words.
+/** The headline of a failure: what the service itself recorded.
  *
- *  A failure that recorded only an HTTP status is named by that status and by
- *  which side of the call it was on: a server that answered 502, a call that
- *  got 502 back. Every other kind is named by its advice. */
+ *  As an error tracker names an issue, by the exception's own type
+ *  (`TypeError`, `httpx.ConnectTimeout`), with its message under it word for
+ *  word. A failure with no exception is named by its HTTP status and by which
+ *  side of the call it was on, or by the span's own status message. Only a
+ *  failure that recorded none of these falls back to its advice's title. A
+ *  sentence written about the error is not the error: the reader searches
+ *  logs, code and the web with what the service said. */
 export function failureHeadline(t: Translate, failure: Failure): string {
+  if (failure.type) return failure.type
   const advice = failure.advice ?? 'unknown'
   const codes = failure.http_statuses ?? []
   if (advice === 'error_response' && codes.length > 0) {
     const outbound = failure.kind === 'client' || failure.kind === 'producer'
     return t(outbound ? 'failure.headline.got' : 'failure.headline.answered', { codes: codes.join(', ') })
   }
+  const shown = failureMessage(failure)
+  if (shown?.source === 'status') return shown.text
   return t(`advice.${advice}.title`)
 }
 

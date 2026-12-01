@@ -1542,7 +1542,6 @@ export const en: Catalog = {
   'problem.gone.hint': 'It did not happen in this range. Widen the range to see when it last did.',
   'problem.cause.same': 'The cause of {share}% of these was found in their traces:',
   'problem.cause.in': 'The cause of {share}% of these was found in their traces, in {service}:',
-  'problem.evidence': 'Evidence — the error as recorded',
   'problem.symptom.open': 'Open the cause',
   'problem.count': 'How many times',
   'problem.since': 'First seen',

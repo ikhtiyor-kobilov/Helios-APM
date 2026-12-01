@@ -107,7 +107,6 @@ export function AnswerCard({ investigation: inv, service, from, to, environment,
           <div className="answer-row">
             <dt>{t('answer.code')}</dt>
             <dd>
-              {issue.plain && <span className="answer-plain">{say(issue.plain)} </span>}
               {issue.location ? <ErrorLocation failure={{ location: issue.location, in_library: issue.in_library }} /> : null}{' '}
               {t('answer.code.error', {
                 error: issue.exception || issue.sample_message || issue.message || issueWithoutMessage(t, issue),

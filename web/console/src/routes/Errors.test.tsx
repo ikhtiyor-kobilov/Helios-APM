@@ -106,7 +106,7 @@ describe('the errors page', () => {
   // Prod, billing-web: the rows read "ECONNREFUSED ?.?.?.?:?", a Node frame
   // "TCPConnectWrap.afterConnect [as oncomplete]", and "because of billing-web"
   // on a billing-web row.
-  it('says a network failure in words, without the runtime internals or its own service as the cause', async () => {
+  it('shows a network failure as recorded, without the runtime internals or its own service as the cause', async () => {
     const refused = { key: 'say.failure.refused.at', args: { target: 'api:4000', address: '10.0.3.9:4000' } }
     stub([
       failure({
@@ -117,15 +117,19 @@ describe('the errors page', () => {
       failure({
         service: 'billing-web', operation: 'fetch GET http://api:4000/api/health/report', kind: 'client', type: 'TypeError', message: 'fetch failed',
         occurrences: 6,
-        caused_by: { service: 'billing-web', type: 'ECONNREFUSED', message: 'connect ECONNREFUSED ?.?.?.?:?', plain: refused, share: 0.67 },
+        caused_by: {
+          service: 'billing-web', type: 'ECONNREFUSED', message: 'connect ECONNREFUSED ?.?.?.?:?',
+          sample_message: 'connect ECONNREFUSED 10.0.3.9:4000', plain: refused, share: 0.67,
+        },
       }),
     ])
     show('/errors?range=7d')
 
-    const sentence = 'api:4000 (10.0.3.9:4000) refused the connection: nothing was accepting connections on that port.'
-    expect(await screen.findByText(sentence)).toBeInTheDocument()
+    // Named by its type, its real message word for word under it.
+    expect(await screen.findByText('connect ECONNREFUSED 10.0.3.9:4000', { selector: '.cell-clamp' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'ECONNREFUSED' })).toBeInTheDocument()
     expect(screen.getByText('node:net:2083')).toBeInTheDocument()
-    expect(screen.getByText(`The cause of 67% of these, found in their traces: ${sentence}`)).toBeInTheDocument()
-    expect(document.body.textContent).not.toMatch(/\?\.\?|TCPConnectWrap|because of billing-web/)
+    expect(screen.getByText('The cause of 67% of these, found in their traces: connect ECONNREFUSED 10.0.3.9:4000')).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/\?\.\?|TCPConnectWrap|because of billing-web|refused the connection/)
   })
 })

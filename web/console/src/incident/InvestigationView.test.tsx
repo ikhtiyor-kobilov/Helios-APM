@@ -352,7 +352,7 @@ describe('InvestigationView', () => {
 
     // The answer card showed "connect ECONNREFUSED ?.?.?.?:?": the issue's
     // shape. It says it in words, then the error as recorded.
-    it('says a network failure in words and by its real message, not its shape', async () => {
+    it('shows a network failure by its real message, not its shape or a sentence about it', async () => {
       stub([
         {
           match: '/incidents/7/investigation',
@@ -373,9 +373,8 @@ describe('InvestigationView', () => {
       renderView()
       const card = await screen.findByRole('region', { name: 'The answer' })
 
-      expect(card).toHaveTextContent('api (10.0.3.9:4000) refused the connection: nothing was accepting connections on that port.')
       expect(card).toHaveTextContent('connect ECONNREFUSED 10.0.3.9:4000 in billing-web, 5×.')
-      expect(card.textContent).not.toMatch(/\?\.\?/)
+      expect(card.textContent).not.toMatch(/\?\.\?|refused the connection/)
     })
 
     it('names the statement that moved, against its own baseline', async () => {
