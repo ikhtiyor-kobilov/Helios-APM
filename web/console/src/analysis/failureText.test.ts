@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { catalogs } from '../i18n/catalogs'
 import { translate } from '../i18n/i18n'
 import type { Params } from '../i18n/i18n'
-import { causeText, failureHeadline, failureMessage, shownPlace } from './failureText'
+import { adviceText, causeText, failureHeadline, failureMessage, shownPlace } from './failureText'
 
 const t = (key: string, params?: Params) => translate(catalogs, 'en', key, params)
 
@@ -52,5 +52,35 @@ describe('where a failure was thrown', () => {
     expect(shownPlace('node:net:2083 · TCPConnectWrap.afterConnect [as oncomplete]', true)).toBe('node:net:2083')
     expect(shownPlace('src/pay.ts:42 · charge', false)).toBe('src/pay.ts:42 · charge')
     expect(shownPlace('src/pay.ts:42 · charge')).toBe('src/pay.ts:42 · charge')
+  })
+})
+
+describe('what to say about a failure', () => {
+  const refused = { advice: 'connection_refused', plain: { key: 'say.failure.refused.at', args: { target: 'api:4000', address: '10.0.3.9:4000' } } }
+
+  it("uses a network code's own reasons and steps, all of them", () => {
+    expect(adviceText(t, refused, 'why')).toBe(t('advice.net.refused.why'))
+    expect(adviceText(t, refused, 'fix3')).toBe(t('advice.net.refused.fix3'))
+    expect(adviceText(t, refused, 'verify')).toBe(t('advice.connection_refused.verify'))
+    // The code has three steps: none is borrowed from the general advice.
+    expect(adviceText(t, refused, 'fix4')).toBeUndefined()
+  })
+
+  it('falls back to the advice when no code was named, or the code has no words', () => {
+    expect(adviceText(t, { advice: 'connection_refused' }, 'why')).toBe(t('advice.connection_refused.why'))
+    expect(adviceText(t, { advice: 'timeout', plain: { key: 'say.failure.peer', args: {} } }, 'why')).toBe(t('advice.timeout.why'))
+    expect(adviceText(t, { advice: 'timeout', plain: { key: 'say.failure.nosuch', args: {} } }, 'fix1')).toBe(t('advice.timeout.fix1'))
+    expect(adviceText(t, {}, 'why')).toBe(t('advice.unknown.why'))
+  })
+
+  it('has every code the server can name, in every language', () => {
+    for (const code of ['refused', 'not_found', 'dns_timeout', 'reset', 'connect_timeout', 'unreachable', 'closed']) {
+      for (const locale of ['en', 'ru', 'uz'] as const) {
+        for (const part of ['why', 'fix1', 'verify']) {
+          const key = `advice.net.${code}.${part}`
+          expect(translate(catalogs, locale, key), `${locale} ${key}`).not.toBe(key)
+        }
+      }
+    }
   })
 })

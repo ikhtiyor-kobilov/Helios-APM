@@ -227,5 +227,11 @@ describe('a card for a symptom of a failure further down', () => {
     expect(screen.getByText('node:net:2083')).toBeInTheDocument()
     expect(screen.queryByText(/TCPConnectWrap/)).toBeNull()
     expect(document.body.textContent).not.toMatch(/\?\.\?/)
+    // Why and what to do are the refused connection's own: a host that
+    // answered with nothing on the port, not four things it might have been.
+    expect(screen.getByText(/said nothing was listening on that port/)).toBeInTheDocument()
+    expect(screen.getByText(/check that the process is running and listening on that port/)).toBeInTheDocument()
+    expect(screen.queryByText(/a network rule is blocking it/)).toBeNull()
+    expect(screen.queryByText(/Check for a network rule that changed/)).toBeNull()
   })
 })

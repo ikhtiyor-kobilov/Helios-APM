@@ -52,3 +52,24 @@ export function causeText(cause: Pick<ErrorCause, 'type' | 'message' | 'sample_m
 export function shownPlace(location: string, inLibrary?: boolean): string {
   return inLibrary ? (location.split(' · ')[0] ?? location) : location
 }
+
+// A network code the failure's plain sentence named (`say.failure.refused.at`
+// → `refused`): each has one meaning, so its reasons and steps are its own.
+const NET_CODE = /^say\.failure\.([a-z_]+?)(?:\.at)?$/
+
+/** One part of what to say about a failure (`why`, `fix1`, `verify`), or
+ *  undefined when that part is not written (where the steps end).
+ *
+ *  A failure whose plain sentence named a network code is told in that code's
+ *  words, all of them: a refused connection is a host that answered with
+ *  nothing on the port, not "down, restarting, elsewhere or blocked". Steps
+ *  are never mixed from two sets; the code's are used whole when it has any. */
+export function adviceText(t: Translate, failure: Pick<ErrorClass, 'advice' | 'plain'>, part: string): string | undefined {
+  const code = NET_CODE.exec(failure.plain?.key ?? '')?.[1]
+  const net = code && code !== 'peer' ? `advice.net.${code}` : ''
+  // A key nobody wrote comes back as itself.
+  const prefix = net && t(`${net}.why`) !== `${net}.why` ? net : `advice.${failure.advice ?? 'unknown'}`
+  const key = `${prefix}.${part}`
+  const text = t(key)
+  return text === key ? undefined : text
+}
