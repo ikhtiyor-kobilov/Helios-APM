@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/helios-io/helios/internal/api"
 	"github.com/helios-io/helios/internal/auth"
@@ -196,5 +197,87 @@ func TestRUMApps_CreateValidateRotateAndConsole(t *testing.T) {
 	}
 	if rec := request(t, h.handler, http.MethodGet, "/api/v1/rum/apps/1", "", admin); rec.Code != http.StatusNotFound {
 		t.Errorf("deleted app read = %d, want 404", rec.Code)
+	}
+}
+
+type fakeRUMReader struct{ lastFilter rum.Filter }
+
+func (f *fakeRUMReader) Summaries(_ context.Context, apps []string, _, _ time.Time) (map[string]rum.Summary, error) {
+	out := map[string]rum.Summary{}
+	for _, a := range apps {
+		out[a] = rum.Summary{Sessions: 7, PageViews: 21}
+	}
+	return out, nil
+}
+func (f *fakeRUMReader) Overview(_ context.Context, flt rum.Filter) (rum.Overview, error) {
+	f.lastFilter = flt
+	return rum.Overview{Summary: rum.Summary{App: flt.App, Sessions: 7}}, nil
+}
+func (f *fakeRUMReader) Pages(context.Context, rum.Filter, bool, int) ([]rum.PageRow, error) {
+	return []rum.PageRow{{Route: "/orders/{id}", Views: 3}}, nil
+}
+func (f *fakeRUMReader) Errors(context.Context, rum.Filter, int) ([]rum.ErrorGroup, error) {
+	return []rum.ErrorGroup{{Fingerprint: "42", Count: 2}}, nil
+}
+func (f *fakeRUMReader) ErrorDetail(_ context.Context, _ rum.Filter, fp uint64) (rum.ErrorDetail, bool, error) {
+	return rum.ErrorDetail{Group: rum.ErrorGroup{Fingerprint: "42"}}, fp == 42, nil
+}
+func (f *fakeRUMReader) Requests(context.Context, rum.Filter, int) ([]rum.RequestRow, error) {
+	return []rum.RequestRow{}, nil
+}
+func (f *fakeRUMReader) Sessions(context.Context, rum.Filter, bool, int) ([]rum.SessionRow, error) {
+	return []rum.SessionRow{}, nil
+}
+func (f *fakeRUMReader) Session(_ context.Context, _ rum.Filter, id string) (rum.Session, bool, error) {
+	return rum.Session{Session: rum.SessionRow{ID: id}, Timeline: []rum.TimelineItem{}}, id == "s-1", nil
+}
+func (f *fakeRUMReader) Environments(context.Context, rum.Filter) (rum.Environments, error) {
+	return rum.Environments{}, nil
+}
+func (f *fakeRUMReader) AppStarts(context.Context, rum.Filter) ([]rum.AppStartRow, error) {
+	return []rum.AppStartRow{}, nil
+}
+
+func TestRUMRead_ResolvesTheAppAndItsSlices(t *testing.T) {
+	store := &memoryRUMApps{apps: map[int64]rum.App{
+		1: {ID: 1, Name: "shop-web", Platform: rum.PlatformWeb, Enabled: true},
+		2: {ID: 2, Name: "shop-android", Platform: rum.PlatformAndroid, Enabled: true},
+	}, nextID: 2}
+	reader := &fakeRUMReader{}
+	h := newAuthServerWith(t, authTestConfig(), func(o *api.Options) { o.RUMApps, o.RUMReader = store, reader })
+	token, csrf := h.seed(t, "viewer@example.com", auth.RoleViewer)
+	viewer := withSession(token, csrf)
+
+	rec := request(t, h.handler, http.MethodGet, "/api/v1/rum/summary", "", viewer)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"platform":"android"`) ||
+		!strings.Contains(rec.Body.String(), `"sessions":7`) {
+		t.Fatalf("summary = %d %s", rec.Code, rec.Body)
+	}
+
+	rec = request(t, h.handler, http.MethodGet,
+		"/api/v1/rum/overview?app=shop-web&browser=Firefox&route=%2Fcart&version=2.4.1", "", viewer)
+	if rec.Code != http.StatusOK || reader.lastFilter.Browser != "Firefox" || reader.lastFilter.Route != "/cart" ||
+		reader.lastFilter.AppVersion != "2.4.1" || !strings.Contains(rec.Body.String(), `"platform":"web"`) {
+		t.Fatalf("overview = %d %s, filter %+v", rec.Code, rec.Body, reader.lastFilter)
+	}
+
+	for path, want := range map[string]int{
+		"/api/v1/rum/overview":                          http.StatusBadRequest,
+		"/api/v1/rum/overview?app=nobody":               http.StatusNotFound,
+		"/api/v1/rum/errors/42?app=shop-web":            http.StatusOK,
+		"/api/v1/rum/errors/7?app=shop-web":             http.StatusNotFound,
+		"/api/v1/rum/errors/abc?app=shop-web":           http.StatusBadRequest,
+		"/api/v1/rum/sessions/s-1?app=shop-web":         http.StatusOK,
+		"/api/v1/rum/sessions/s-9?app=shop-web":         http.StatusNotFound,
+		"/api/v1/rum/app-starts?app=shop-web":           http.StatusBadRequest,
+		"/api/v1/rum/app-starts?app=shop-android":       http.StatusOK,
+		"/api/v1/rum/pages?app=shop-web":                http.StatusOK,
+		"/api/v1/rum/requests?app=shop-web":             http.StatusOK,
+		"/api/v1/rum/environments?app=shop-web":         http.StatusOK,
+		"/api/v1/rum/sessions?app=shop-web&errors=true": http.StatusOK,
+	} {
+		if rec := request(t, h.handler, http.MethodGet, path, "", viewer); rec.Code != want {
+			t.Errorf("%s = %d, want %d: %s", path, rec.Code, want, rec.Body)
+		}
 	}
 }
