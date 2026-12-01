@@ -288,12 +288,19 @@ func (q *Queries) Issues(ctx context.Context, f model.IssueFilter) ([]model.Issu
 			// library frame marked as one. Nothing at all leaves it empty: a
 			// route is where the request went, not where the code failed.
 			place := errorPlaceOf(sampleStack, codeFile, codeFunction, codeLine)
+			// A message that is only the exception's name says nothing more:
+			// Python's OpenTelemetry sets the status to "ConnectTimeout: " when
+			// httpx raised with no message, and the row read the type twice.
+			shown := sampleMessage
+			if causal.TypeOnlyMessage(exception, sampleMessage) {
+				shown = ""
+			}
 			issue := &model.Issue{
 				Fingerprint: fingerprint,
 				Service:     service,
 				Environment: environment,
 				Exception:   exception,
-				Message:     causal.NormalizeMessage(sampleMessage),
+				Message:     causal.NormalizeMessage(shown),
 				Location:    place.location,
 				File:        place.file,
 				Line:        place.line,
@@ -307,7 +314,7 @@ func (q *Queries) Issues(ctx context.Context, f model.IssueFilter) ([]model.Issu
 			// The shape groups and hides what it replaced; one real message,
 			// secrets out, says which host and port, and the sentence says
 			// what the code in it means.
-			if redacted := causal.RedactText(sampleMessage); redacted != issue.Message {
+			if redacted := causal.RedactText(shown); redacted != issue.Message {
 				issue.SampleMessage = redacted
 			}
 			issue.Plain = playbook.PlainFailure(exception, issue.Message, issue.SampleMessage, dependency)

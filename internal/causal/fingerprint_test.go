@@ -178,6 +178,29 @@ func TestDescribe(t *testing.T) {
 	}
 }
 
+// Production: edgeproof-bot's httpx.ConnectTimeout carried the status
+// "ConnectTimeout: " and the incident list read "httpx.ConnectTimeout:
+// ConnectTimeout:".
+func TestTypeOnlyMessage(t *testing.T) {
+	cases := []struct {
+		exception, message string
+		want               bool
+	}{
+		{"httpx.ConnectTimeout", "ConnectTimeout: ", true},
+		{"httpx.ConnectTimeout", "httpx.ConnectTimeout", true},
+		{"Outer$Inner", "Inner:", true},
+		{"httpx.ReadTimeout", "The read operation timed out", false},
+		{"httpx.ConnectError", "", false},
+		{"", "ConnectError:", false},
+		{"ValueError", "ValueError: bad sku", false},
+	}
+	for _, c := range cases {
+		if got := TypeOnlyMessage(c.exception, c.message); got != c.want {
+			t.Errorf("TypeOnlyMessage(%q, %q) = %v, want %v", c.exception, c.message, got, c.want)
+		}
+	}
+}
+
 // With no exception an issue is named by its real message, never by the
 // shape that groups it.
 func TestDescribeNamesAnIssueByItsRealMessage(t *testing.T) {

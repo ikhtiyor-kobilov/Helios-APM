@@ -358,7 +358,7 @@
   font-size: var(--text-xs);
 }
 
-.problem-table .problem-message {
+.problem-table .request-problem-message {
   margin-top: 1px;
   color: var(--fg-muted);
   font-family: var(--font-mono);
@@ -440,7 +440,7 @@
   grid-area: what;
 }
 
-.problem-list-compact .problem-message {
+.problem-list-compact .request-problem-message {
   grid-area: message;
 }
 
@@ -465,7 +465,7 @@
 }
 
 .problem-op,
-.problem-message,
+.request-problem-message,
 .request-op,
 .request-message {
   overflow: hidden;
@@ -479,7 +479,7 @@
   color: var(--fg-faint);
 }
 
-.problem-message {
+.request-problem-message {
   color: var(--fg-muted);
   font-size: var(--text-xs);
 }
