@@ -28,6 +28,8 @@ func TestFirstFrame(t *testing.T) {
 		"0  Shop  0x0000000100a1b2c4 Cart.add + 120 (Cart.swift:42)":                                                        "Cart.swift:42",
 		// An inline script: the location is the page, with a port and no extension.
 		"ReferenceError: f is not defined\n    at http://localhost:5555/orders/1842:21:9": "http://localhost:5555/orders/1842:21",
+		// A versioned script: where it happened is the file, not its query.
+		"TypeError: x\n    at f (https://shop.example/app.js?v=3&t=secret:4:7)": "https://shop.example/app.js:4",
 		"no frames here": "",
 	} {
 		if got := FirstFrame(stack); got != want {
@@ -78,6 +80,21 @@ func TestParseUserAgent(t *testing.T) {
 	} {
 		if got := ParseUserAgent(ua); got != want {
 			t.Errorf("ParseUserAgent(%q)\n got %+v\nwant %+v", ua, got, want)
+		}
+	}
+}
+
+func TestScrubURLs(t *testing.T) {
+	for in, want := range map[string]string{
+		"Failed to fetch https://api.shop.example/orders?token=secret#x":           "Failed to fetch https://api.shop.example/orders",
+		"    at f (https://shop.example/app.js?v=3&t=secret:4:7)":                  "    at f (https://shop.example/app.js:4:7)",
+		"f@https://shop.example/app.js#frag:12:5\ng@https://shop.example/b.js:1:2": "f@https://shop.example/app.js:12:5\ng@https://shop.example/b.js:1:2",
+		"GET https://ali:hunter2@shop.example/a?q=1":                               "GET https://shop.example/a",
+		"no address here":                  "no address here",
+		"https://shop.example/orders/1842": "https://shop.example/orders/1842",
+	} {
+		if got := ScrubURLs(in); got != want {
+			t.Errorf("ScrubURLs(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

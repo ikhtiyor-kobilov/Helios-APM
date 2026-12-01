@@ -221,10 +221,13 @@ func (d *Door) traces(w http.ResponseWriter, r *http.Request, app App, body []by
 					continue
 				}
 				moveSession(s.Attributes)
+				s.Name = ScrubURLs(s.Name)
+				s.Attributes = scrubAttrs(s.Attributes)
 				s.StartTimeUnixNano = shift(s.StartTimeUnixNano, skew, now)
 				s.EndTimeUnixNano = shift(s.EndTimeUnixNano, skew, now)
 				for _, ev := range s.Events {
 					if ev != nil {
+						ev.Attributes = scrubAttrs(ev.Attributes)
 						ev.TimeUnixNano = shift(ev.TimeUnixNano, skew, now)
 					}
 				}
@@ -262,6 +265,10 @@ func (d *Door) logs(w http.ResponseWriter, r *http.Request, app App, body []byte
 			for _, lr := range sl.LogRecords {
 				if lr != nil {
 					moveSession(lr.Attributes)
+					lr.Attributes = scrubAttrs(lr.Attributes)
+					if body, ok := lr.Body.GetValue().(*commonv1.AnyValue_StringValue); ok {
+						body.StringValue = ScrubURLs(body.StringValue)
+					}
 					lr.TimeUnixNano = shift(lr.TimeUnixNano, skew, now)
 					lr.ObservedTimeUnixNano = shift(lr.ObservedTimeUnixNano, skew, now)
 				}
@@ -405,6 +412,30 @@ func moveSession(attrs []*commonv1.KeyValue) {
 			kv.Key = SessionAttribute
 		}
 	}
+}
+
+// scrubAttrs keeps query strings, fragments and credentials in URLs out of
+// storage whatever sent them: the browser agent drops them in the page, but a
+// phone SDK or a hand-written exporter need not. url.query and url.fragment go
+// whole; a path keeps only its path; any other text loses them from every URL
+// it holds.
+func scrubAttrs(attrs []*commonv1.KeyValue) []*commonv1.KeyValue {
+	kept := attrs[:0]
+	for _, kv := range attrs {
+		if kv == nil || kv.Key == "url.query" || kv.Key == "url.fragment" {
+			continue
+		}
+		if sv, ok := kv.Value.GetValue().(*commonv1.AnyValue_StringValue); ok {
+			switch kv.Key {
+			case "url.path", "http.target":
+				sv.StringValue = StripQuery(sv.StringValue)
+			default:
+				sv.StringValue = ScrubURLs(sv.StringValue)
+			}
+		}
+		kept = append(kept, kv)
+	}
+	return kept
 }
 
 func stringAttr(key, value string) *commonv1.KeyValue {
