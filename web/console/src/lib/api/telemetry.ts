@@ -359,6 +359,9 @@ export interface ExceptionGroup {
   /** `log` when every occurrence was an ERROR line no failed span is behind. */
   source?: 'log'
   occurrences: number
+  /** How many of them an error rule said are not errors: still listed,
+   *  never counted against an endpoint. */
+  ignored?: number
   per_minute: number
   /** How many endpoints (or loggers) it was thrown on. */
   operations: number

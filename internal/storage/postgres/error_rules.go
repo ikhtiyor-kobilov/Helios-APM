@@ -25,7 +25,7 @@ const maxErrorRules = 200
 // that matches a span is the one recorded on it.
 func (s *ErrorRuleStore) ErrorRules(ctx context.Context) ([]model.ErrorRule, error) {
 	rows, err := s.client.Pool.Query(ctx, `
-SELECT id, service_name, kind, match, note, created_by, created_at
+SELECT id, service_name, kind, match, message, note, created_by, created_at
 FROM error_rules ORDER BY id`)
 	if err != nil {
 		return nil, fmt.Errorf("list error rules: %w", err)
@@ -35,7 +35,7 @@ FROM error_rules ORDER BY id`)
 	rules := []model.ErrorRule{}
 	for rows.Next() {
 		var rule model.ErrorRule
-		if err := rows.Scan(&rule.ID, &rule.Service, &rule.Kind, &rule.Match, &rule.Note,
+		if err := rows.Scan(&rule.ID, &rule.Service, &rule.Kind, &rule.Match, &rule.Message, &rule.Note,
 			&rule.CreatedBy, &rule.CreatedAt); err != nil {
 			return nil, fmt.Errorf("scan error rule: %w", err)
 		}
@@ -62,12 +62,12 @@ func (s *ErrorRuleStore) CreateErrorRule(ctx context.Context, rule model.ErrorRu
 
 	var saved model.ErrorRule
 	err := s.client.Pool.QueryRow(ctx, `
-INSERT INTO error_rules (service_name, kind, match, note, created_by)
-VALUES ($1, $2, $3, $4, $5)
-ON CONFLICT (service_name, kind, match) DO UPDATE SET note = error_rules.note
-RETURNING id, service_name, kind, match, note, created_by, created_at`,
-		rule.Service, rule.Kind, rule.Match, rule.Note, rule.CreatedBy).
-		Scan(&saved.ID, &saved.Service, &saved.Kind, &saved.Match, &saved.Note, &saved.CreatedBy, &saved.CreatedAt)
+INSERT INTO error_rules (service_name, kind, match, message, note, created_by)
+VALUES ($1, $2, $3, $4, $5, $6)
+ON CONFLICT (service_name, kind, match, message) DO UPDATE SET note = error_rules.note
+RETURNING id, service_name, kind, match, message, note, created_by, created_at`,
+		rule.Service, rule.Kind, rule.Match, rule.Message, rule.Note, rule.CreatedBy).
+		Scan(&saved.ID, &saved.Service, &saved.Kind, &saved.Match, &saved.Message, &saved.Note, &saved.CreatedBy, &saved.CreatedAt)
 	if err != nil {
 		return model.ErrorRule{}, fmt.Errorf("create error rule: %w", err)
 	}

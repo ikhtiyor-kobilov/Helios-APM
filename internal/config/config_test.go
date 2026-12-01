@@ -311,3 +311,25 @@ func TestLoad_SelfMetricsAreOffByDefault(t *testing.T) {
 		t.Fatal("HELIOS_SELF_METRICS_ENABLED=true was ignored")
 	}
 }
+
+// AppDynamics' default HTTP error range unless set; off turns it off; a
+// range that is not one is refused rather than silently ignored.
+func TestLoad_HTTPErrorStatus(t *testing.T) {
+	load := func(v string) (Config, error) {
+		return Load(func(k string) (string, bool) {
+			if k == "HELIOS_ERROR_HTTP_STATUS" {
+				return v, true
+			}
+			return "", false
+		})
+	}
+	if cfg, err := load(""); err != nil || cfg.Collector.HTTPErrors.String() != "400-505" {
+		t.Errorf("empty = %v, %v; want 400-505", cfg.Collector.HTTPErrors, err)
+	}
+	if cfg, err := load("off"); err != nil || cfg.Collector.HTTPErrors.String() != "off" {
+		t.Errorf("off = %v, %v", cfg.Collector.HTTPErrors, err)
+	}
+	if _, err := load("4xx"); err == nil || !strings.Contains(err.Error(), "HELIOS_ERROR_HTTP_STATUS") {
+		t.Errorf("4xx was accepted: %v", err)
+	}
+}

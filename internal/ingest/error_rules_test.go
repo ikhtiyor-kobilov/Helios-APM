@@ -117,3 +117,19 @@ func TestErrorRuleFilter_RunRefreshesUntilStopped(t *testing.T) {
 	cancel()
 	<-done
 }
+
+// AppDynamics' HTTP error detection runs before the rules: a server 404 the
+// SDK left unset reaches the next stage as an error, and a 500 a rule has not
+// touched stays one.
+func TestErrorRuleFilter_CountsServerStatusesBeforeTheRules(t *testing.T) {
+	next := &capture{}
+	filter := ingest.NewErrorRuleFilter(ingest.ErrorRuleFilterOptions{
+		Next: next, Source: &ruleSource{}, HTTPErrors: model.DefaultHTTPErrorRange,
+	})
+	if err := filter.Push([]model.Span{{Kind: model.KindServer, HTTPStatusCode: 404}}); err != nil {
+		t.Fatalf("push: %v", err)
+	}
+	if len(next.spans) != 1 || !next.spans[0].IsError() || next.spans[0].Attributes[model.ErrorDetectedAttribute] != "http_status" {
+		t.Fatalf("the next stage saw %+v, want the 404 as an error", next.spans)
+	}
+}

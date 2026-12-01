@@ -47,6 +47,7 @@ x-helios-env: &helios-env
   HELIOS_LOGS_ENABLED: "${HELIOS_LOGS_ENABLED}"
   HELIOS_METRICS_ENABLED: "${HELIOS_METRICS_ENABLED}"
   HELIOS_AUTO_PROVISION: "${HELIOS_AUTO_PROVISION}"
+  HELIOS_ERROR_HTTP_STATUS: "${HELIOS_ERROR_HTTP_STATUS:-400-505}"
 
 # Every HELIOS container says so. The host agent (deploy/agent) reads this
 # label and leaves these containers out: HELIOS reports on the applications

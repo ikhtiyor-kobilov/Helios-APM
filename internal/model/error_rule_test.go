@@ -108,3 +108,35 @@ func TestErrorRules_Apply(t *testing.T) {
 		t.Fatalf("no rules applied %d", n)
 	}
 }
+
+// AppDynamics' message condition: a type is expected only with a given
+// message, read from the root exception when the stack names one.
+func TestErrorRules_MatchesAMessageOfTheRootCause(t *testing.T) {
+	rules := model.CompileErrorRules([]model.ErrorRule{
+		{ID: 7, Kind: model.ErrorRuleException, Match: "java.lang.RuntimeException", Message: "format"},
+	})
+	thrown := func(message, stack string) *model.Span {
+		return &model.Span{StatusCode: model.StatusError, Events: []model.Event{{Name: "exception", Attributes: map[string]string{
+			"exception.type": "java.lang.RuntimeException", "exception.message": message, "exception.stacktrace": stack,
+		}}}}
+	}
+
+	wrapped := "java.lang.RuntimeException: request failed\n\tat a.B.c(B.java:1)\nCaused by: java.sql.SQLException: invalid format\n\tat d.E.f(E.java:2)"
+	if got := rules.Match(thrown("request failed", wrapped)); got != 7 {
+		t.Errorf("wrapped invalid format: rule %d, want 7 (the root cause's message)", got)
+	}
+	if got := rules.Match(thrown("bad format here", "")); got != 7 {
+		t.Errorf("own message: rule %d, want 7", got)
+	}
+	other := "java.lang.RuntimeException: invalid format\nCaused by: java.net.ConnectException: Connection refused"
+	if got := rules.Match(thrown("invalid format", other)); got != 0 {
+		t.Errorf("root cause connection refused: rule %d, want 0 — the root's message decides", got)
+	}
+}
+
+func TestErrorRule_OnlyAnExceptionRuleHasAMessage(t *testing.T) {
+	rule := model.ErrorRule{Kind: model.ErrorRuleHTTPStatus, Match: "404", Message: "not found"}
+	if rule.Validate() == nil {
+		t.Error("an HTTP status rule with a message validated")
+	}
+}

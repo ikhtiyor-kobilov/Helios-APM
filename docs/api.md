@@ -751,6 +751,7 @@ rule says once that a status, a status class or an exception type is expected.
 | `service` | One service's spans. Empty is every service; a caller scoped to some services must name one of theirs. |
 | `kind` | `http_status` or `exception`. |
 | `match` | For `http_status`, a code from 200 to 599 or a class (`4xx`, `5xx`). For `exception`, the `exception.type` of the span's exception events, `*` for any run of characters; every exception the span recorded must match. |
+| `message` | Optional, `exception` only: text the exception's message must contain, read from its root cause (the last `Caused by: Type: message` line of its stack) when there is one, as AppDynamics' message condition. Empty is any message; a type with two messages is two rules. |
 | `note` | Why, for whoever reads the list next. |
 
 The collector applies the rules as spans arrive, before the tail sampler and
@@ -760,6 +761,17 @@ service graph, the sampler and the request grading agree. It reads the rules
 every 30 seconds and keeps the last ones it read while the control plane is
 unreachable. A rule works forward only — spans already stored keep their
 status. Saving the same rule twice returns the first; at most 200 rules.
+
+Before the rules run, the collector counts a server span that answered a status
+in `HELIOS_ERROR_HTTP_STATUS` (default `400-505`, AppDynamics' default; `off`
+for OpenTelemetry's statuses alone) as an error when the SDK left its status
+unset, and marks it `helios.error.detected=http_status`. A span the application
+set OK is left alone. A status that is expected is taken back out with a rule
+(`404`, `4xx`), the way AppDynamics disables a code.
+
+A failure a rule took out is still listed in `GET /api/v1/errors/exceptions`,
+counted in its row's `ignored`, as AppDynamics keeps an ignored exception in its
+Exceptions view.
 
 ### `GET /api/v1/databases/{name}/activity` — `telemetry:read`
 

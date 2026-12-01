@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/helios-io/helios/internal/model"
 )
 
 // LookupFunc resolves an environment variable. os.LookupEnv satisfies it; tests
@@ -241,6 +243,11 @@ type CollectorConfig struct {
 	// the week a new service is most likely to break. Turning it off provisions
 	// nothing and leaves what was already written in place.
 	AutoProvision bool
+
+	// HTTPErrors is the server response statuses counted as errors, as
+	// AppDynamics counts them: 400-505 by default, `off` for OpenTelemetry's
+	// statuses alone (HELIOS_ERROR_HTTP_STATUS).
+	HTTPErrors model.HTTPErrorRange
 }
 
 func Load(lookup LookupFunc) (Config, error) {
@@ -298,6 +305,7 @@ func Load(lookup LookupFunc) (Config, error) {
 
 			SelfMetricsEnabled:     l.boolean("HELIOS_SELF_METRICS_ENABLED", false),
 			AutoProvision:          l.boolean("HELIOS_AUTO_PROVISION", true),
+			HTTPErrors:             l.httpErrors("HELIOS_ERROR_HTTP_STATUS"),
 			SelfMetricsEnvironment: l.str("HELIOS_SELF_METRICS_ENVIRONMENT", "production"),
 
 			ServiceGraphWindow:     l.dur("HELIOS_SERVICE_GRAPH_WINDOW", 30*time.Second),
@@ -521,6 +529,16 @@ func (l *loader) float(key string, def float64) float64 {
 		return def
 	}
 	return f
+}
+
+func (l *loader) httpErrors(key string) model.HTTPErrorRange {
+	v, _ := l.raw(key)
+	r, err := model.ParseHTTPErrorRange(v)
+	if err != nil {
+		l.problems = append(l.problems, fmt.Sprintf("%s: %v", key, err))
+		return model.DefaultHTTPErrorRange
+	}
+	return r
 }
 
 func (l *loader) dur(key string, def time.Duration) time.Duration {

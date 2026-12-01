@@ -96,7 +96,14 @@ export function ExceptionsTable({ service, query }: { service: string; query: st
       compare: (a, b) => a.occurrences - b.occurrences,
       magnitude: (row) => row.occurrences,
       magnitudeColor: () => 'var(--error)',
-      render: (row) => formatCount(row.occurrences),
+      render: (row) => (
+        <span className="tx-row-text">
+          {formatCount(row.occurrences)}
+          {/* Listed as AppDynamics lists an ignored exception: a rule said it
+              is not an error, so it is not counted against an endpoint. */}
+          {(row.ignored ?? 0) > 0 && <span className="cell-sub">{t('exceptions.ignored', { count: formatCount(row.ignored ?? 0) })}</span>}
+        </span>
+      ),
     },
     {
       key: 'rate',
