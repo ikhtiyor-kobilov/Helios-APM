@@ -18,6 +18,8 @@ func TestAdviceForRealExceptions(t *testing.T) {
 		// Both from production (edgeproof-bot, 2026-11).
 		{"httpx.ConnectError", "[Errno -3] Temporary failure in name resolution", AdviceConnectionRefused},
 		{"ENOTFOUND", "getaddrinfo ENOTFOUND api", AdviceConnectionRefused},
+		// Prisma on production: the database connection dropped under it.
+		{"", `prisma:error Error in PostgreSQL connection: Error { kind: Io, cause: Some(Os { code: 107, kind: NotConnected, message: "Socket not connected" }) }`, AdviceConnectionRefused},
 		{"MyBusinessError", "the moon is not in the right phase", AdviceUnknown},
 		// Node's fetch wraps every network failure in a TypeError (production,
 		// billing-web 2026-11-27: the cause was ECONNREFUSED to api:4000).

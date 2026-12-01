@@ -40,7 +40,10 @@ const (
 	// AdviceNoDetail is a span marked failed with nothing else: no exception,
 	// no status message, no HTTP status.
 	AdviceNoDetail = "no_detail"
-	AdviceUnknown  = "unknown"
+	// AdviceLogged is an ERROR line no failed span accounts for, whose text no
+	// rule names: the line is all there is, and often no trace to open.
+	AdviceLogged  = "logged"
+	AdviceUnknown = "unknown"
 )
 
 // adviceRules are tried in order, so the specific come before the general: a
@@ -60,7 +63,7 @@ var adviceRules = []struct {
 	{AdviceOutOfMemory, []string{"outofmemory", "memoryerror", "out of memory", "oomkilled"}},
 	{AdviceAuthFailed, []string{"authentication failed", "password authentication", "sasl", "unauthorized", "permission denied", "access denied", "invalid token"}},
 	{AdviceTimeout, []string{"timeout", "timed out", "deadline exceeded", "deadlineexceeded"}},
-	{AdviceConnectionRefused, []string{"connection refused", "econnrefused", "connection reset", "econnreset", "no route to host", "name or service not known", "connectionerror", "connecterror", "broken pipe", "enotfound", "getaddrinfo", "eai_again", "name resolution", "nodename nor servname"}},
+	{AdviceConnectionRefused, []string{"connection refused", "econnrefused", "connection reset", "econnreset", "socket not connected", "enotconn", "no route to host", "name or service not known", "connectionerror", "connecterror", "broken pipe", "enotfound", "getaddrinfo", "eai_again", "name resolution", "nodename nor servname"}},
 	{AdviceRequestFailed, []string{"fetch failed", "socket hang up", "other side closed", "server disconnected", "closed by peer"}},
 	{AdviceMissingKey, []string{"keyerror", "indexerror", "index out of", "out of range", "nosuchelement", "stopiteration"}},
 	// Not "typeerror": in JavaScript that is most often a bug in the code

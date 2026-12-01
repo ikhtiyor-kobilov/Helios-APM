@@ -69,6 +69,11 @@ func loggedErrorClass(class model.ErrorClass, trace []byte, sample, codeFile, co
 		text = class.Message
 	}
 	class.Advice = playbook.AdviceForSpan(class.Type, text, 0)
+	if class.Advice == playbook.AdviceUnknown || class.Advice == playbook.AdviceNoDetail {
+		// What a line no rule names calls for: its own steps, which do not
+		// send the reader to a trace or a thrown line it may not have.
+		class.Advice = playbook.AdviceLogged
+	}
 	class.Plain = playbook.PlainFailure(class.Type, class.Message, class.SampleMessage, "")
 	return class
 }
