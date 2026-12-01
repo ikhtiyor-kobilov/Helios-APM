@@ -452,6 +452,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		Synthetics:            syntheticStore(synthetics),
 		Agents:                agentStore(agents),
 		RUMApps:               rumAppStore(rumApps),
+		RUMReader:             clickhouse.NewRUMReader(chClient),
 		Prober:                synthetic.NewProber(),
 		DatabaseActivity:      queries,
 		TransactionThresholds: transactionThresholdStore(transactionRules),

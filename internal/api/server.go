@@ -342,7 +342,9 @@ type Options struct {
 	// RUMApps are the real-user-monitoring apps. Absent, the endpoints are
 	// not offered.
 	RUMApps RUMApps
-	Prober  synthetic.Probe
+	// RUMReader reads the Experience pages from ClickHouse.
+	RUMReader RUMReader
+	Prober    synthetic.Probe
 	// TransactionThresholds are the static slow/very slow/stall thresholds
 	// operators set per transaction. Absent, every transaction is graded
 	// against its baseline.
@@ -423,6 +425,7 @@ type Server struct {
 	synthetics            SyntheticChecks
 	agents                Agents
 	rumApps               RUMApps
+	rumReader             RUMReader
 	prober                synthetic.Probe
 	databaseActivity      DatabaseActivity
 	transactionThresholds TransactionThresholdStore
@@ -489,6 +492,7 @@ func NewServer(opts Options) (*Server, error) {
 		synthetics:            opts.Synthetics,
 		agents:                opts.Agents,
 		rumApps:               opts.RUMApps,
+		rumReader:             opts.RUMReader,
 		prober:                opts.Prober,
 		databaseActivity:      opts.DatabaseActivity,
 		transactionThresholds: opts.TransactionThresholds,
@@ -607,6 +611,7 @@ func (s *Server) routes() http.Handler {
 	s.syntheticRoutes(mux)
 	s.agentRoutes(mux)
 	s.rumAppRoutes(mux)
+	s.rumReadRoutes(mux)
 	s.databaseActivityRoutes(mux)
 	s.transactionThresholdRoutes(mux)
 	s.systemRoutes(mux)
