@@ -117,6 +117,18 @@ const WATCH: Item[] = [
     ),
   },
   {
+    /* A screen with a person in front of it: what the users lived through. */
+    to: '/experience',
+    labelKey: 'nav.experience',
+    icon: (
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <rect x="1.6" y="2.2" width="12.8" height="8.4" rx="1.4" />
+        <circle cx="8" cy="5.6" r="1.5" />
+        <path d="M5.4 9c.6-1.2 1.5-1.8 2.6-1.8s2 .6 2.6 1.8M5 13.8h6M8 10.6v3.2" />
+      </svg>
+    ),
+  },
+  {
     /* A cylinder: the one shape every operator reads as "the database". The
        page holds every other backend too — caches, brokers, outside APIs. */
     to: '/databases',
