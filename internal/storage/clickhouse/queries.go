@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/helios-io/helios/internal/causal"
 	"github.com/helios-io/helios/internal/model"
 	"github.com/helios-io/helios/internal/parallel"
 )
@@ -1008,6 +1009,7 @@ func (q *Queries) Trace(ctx context.Context, id model.TraceID) (model.Trace, err
 		copy(s.SpanID[:], spanID)
 		copy(s.ParentSpanID[:], parentID)
 		s.Links = parseLinks(linkTraces, linkSpans)
+		redactFreeText(&s)
 		s.Failure = spanFailure(s, failure)
 		if s.Failure != nil && needsLog(s.Failure.Type, failure.message) {
 			silent = append(silent, len(trace.Spans))
@@ -1019,6 +1021,19 @@ func (q *Queries) Trace(ctx context.Context, id model.TraceID) (model.Trace, err
 	}
 	q.addSpanFailureLogs(ctx, id, trace.Spans, silent, model.TimeRange{From: summary.Start, To: summary.End})
 	return trace, nil
+}
+
+// redactFreeText redacts a span's error text as ingest now does, for the spans
+// stored before it did: the status message and the exception's message and
+// stack, which quote a failed connection's connection string. Redacting text
+// already redacted changes nothing.
+func redactFreeText(s *model.TraceSpan) {
+	s.StatusMessage = causal.RedactText(s.StatusMessage)
+	for _, key := range []string{"exception.message", "exception.stacktrace"} {
+		if v, ok := s.Attributes[key]; ok {
+			s.Attributes[key] = causal.RedactText(v)
+		}
+	}
 }
 
 // parseLinks pairs the two parallel link columns back into links. The writer

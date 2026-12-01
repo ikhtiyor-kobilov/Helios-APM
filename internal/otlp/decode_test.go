@@ -476,12 +476,20 @@ func TestDecode_RedactsCredentialsBeforeStorage(t *testing.T) {
 		intAttr("gen_ai.usage.input_tokens", 812),
 		strAttr("http.route", "/login"),
 	}
-	span.Events = []*tracev1.Span_Event{{Name: "exception", Attributes: []*commonv1.KeyValue{strAttr("session.token", "hunter2xyz")}}}
+	span.Events = []*tracev1.Span_Event{{Name: "exception", Attributes: []*commonv1.KeyValue{
+		strAttr("session.token", "hunter2xyz"),
+		// A failed connection quotes its connection string in the message,
+		// the stack and the span status alike.
+		strAttr("exception.message", "connect failed: postgres://app:hunter2xyz@db:5432/app"),
+		strAttr("exception.stacktrace", "Error: connect failed: postgres://app:hunter2xyz@db:5432/app\n    at connect (db.js:12:3)"),
+	}}}
+	span.Status = &tracev1.Status{Code: tracev1.Status_STATUS_CODE_ERROR, Message: "connect failed: postgres://app:hunter2xyz@db:5432/app"}
 
 	got := decodeOne(t, []*commonv1.KeyValue{strAttr("service.name", "auth"), strAttr("db.password", "hunter2xyz")}, span)
 
 	all := []string{got.DBStatement, got.HTTPURL, got.Attributes["http.request.header.authorization"],
-		got.ResourceAttributes["db.password"], got.Events[0].Attributes["session.token"]}
+		got.ResourceAttributes["db.password"], got.Events[0].Attributes["session.token"],
+		got.Events[0].Attributes["exception.message"], got.Events[0].Attributes["exception.stacktrace"], got.StatusMessage}
 	for _, value := range all {
 		if strings.Contains(value, "hunter2xyz") || strings.Contains(value, "abcdefghijklmnop") {
 			t.Errorf("a credential survived decoding: %q", value)
@@ -489,6 +497,9 @@ func TestDecode_RedactsCredentialsBeforeStorage(t *testing.T) {
 	}
 	if !strings.Contains(got.HTTPURL, "page=2") || got.HTTPRoute != "/login" {
 		t.Errorf("redaction took more than the secret: url %q route %q", got.HTTPURL, got.HTTPRoute)
+	}
+	if !strings.Contains(got.StatusMessage, "db:5432") || !strings.Contains(got.Events[0].Attributes["exception.stacktrace"], "db.js:12:3") {
+		t.Errorf("redaction took more than the secret: status %q", got.StatusMessage)
 	}
 	if got.Attributes["gen_ai.usage.input_tokens"] != "812" {
 		t.Errorf("a token count was redacted: %q", got.Attributes["gen_ai.usage.input_tokens"])

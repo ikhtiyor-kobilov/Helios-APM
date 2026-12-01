@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/helios-io/helios/internal/causal"
 	"github.com/helios-io/helios/internal/model"
 )
 
@@ -102,6 +103,8 @@ func (q *Queries) Requests(ctx context.Context, f model.RequestFilter) ([]model.
 			return nil, fmt.Errorf("scan request: %w", err)
 		}
 		copy(sample.TraceID[:], id)
+		// Stored before ingest redacted status messages: redacted on read too.
+		sample.Message = causal.RedactText(sample.Message)
 		if len(sample.Collected) == 0 {
 			sample.Collected = nil
 		}
@@ -168,6 +171,7 @@ func (q *Queries) requestProblems(ctx context.Context, f model.RequestFilter) ([
 			return nil, fmt.Errorf("scan request problem: %w", err)
 		}
 		copy(p.SampleTrace[:], id)
+		p.Message = causal.RedactText(p.Message)
 		out = append(out, p)
 	}
 	return out, rows.Err()

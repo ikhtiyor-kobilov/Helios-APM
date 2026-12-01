@@ -11,6 +11,7 @@ import (
 	commonv1 "go.opentelemetry.io/proto/otlp/common/v1"
 	tracev1 "go.opentelemetry.io/proto/otlp/trace/v1"
 
+	"github.com/helios-io/helios/internal/causal"
 	"github.com/helios-io/helios/internal/model"
 )
 
@@ -138,7 +139,9 @@ func decodeSpan(s *tracev1.Span, res resource, scopeName, scopeVersion string) (
 
 	if s.Status != nil {
 		span.StatusCode = decodeStatus(s.Status.Code)
-		span.StatusMessage = s.Status.Message
+		// Free text like an exception's message, and as likely to quote a
+		// connection string: redacted before anything stores it.
+		span.StatusMessage = causal.RedactText(s.Status.Message)
 	}
 
 	span.Attributes = make(map[string]string, len(s.Attributes))
