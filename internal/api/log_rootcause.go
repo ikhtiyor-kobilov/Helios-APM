@@ -10,8 +10,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/helios-io/helios/internal/causal"
 	"github.com/helios-io/helios/internal/logs"
 	"github.com/helios-io/helios/internal/model"
+	"github.com/helios-io/helios/internal/playbook"
 )
 
 /*
@@ -71,6 +73,9 @@ type rootCauseVerdict struct {
 	Message   string `json:"message,omitempty"`
 	// Confidence is low, medium or high, from how direct the evidence is.
 	Confidence string `json:"confidence"`
+	// Plain says a network code in words, as the failure's card does: the
+	// origin span's, else the picked line's own. Nil when neither names one.
+	Plain *model.Phrase `json:"plain,omitempty"`
 }
 
 type originSpan struct {
@@ -315,6 +320,7 @@ func (s *Server) handleLogRootCause(w http.ResponseWriter, r *http.Request) erro
 	}
 
 	out.Verdict = verdictFor(req, out, first)
+	out.Verdict.Plain = verdictPlain(req, out)
 	if len(out.Missing) == 0 {
 		out.Missing = nil
 	}
@@ -465,6 +471,23 @@ func verdictFor(req rootCauseRequest, out rootCauseResponse, first time.Time) ro
 		}
 	}
 	return rootCauseVerdict{Kind: "unknown", Service: req.Service, Confidence: "low"}
+}
+
+// verdictPlain is the verdict's network code in words: the origin span's
+// when the verdict rests on it, else the picked line's own, with only the
+// address each recorded.
+func verdictPlain(req rootCauseRequest, out rootCauseResponse) *model.Phrase {
+	if out.Verdict.Kind == "span" && out.Origin != nil {
+		attrs := out.Origin.Attributes
+		message := attrs["exception.message"]
+		if message == "" {
+			message = out.Origin.StatusMessage
+		}
+		if phrase := playbook.PlainFailure(attrs["exception.type"], message, "", ""); phrase != nil {
+			return phrase
+		}
+	}
+	return playbook.PlainFailure("", causal.RedactText(req.Body), "", "")
 }
 
 func absDuration(d time.Duration) time.Duration {

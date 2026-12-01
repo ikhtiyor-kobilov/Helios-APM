@@ -70,6 +70,28 @@ func TestLogRootCause_FollowsTheTraceToTheDeepestFailure(t *testing.T) {
 	}
 }
 
+// A line that names a network code is said in words, as the failure card says
+// it. Production: runbook-web logged its call to api refused, with no trace.
+func TestLogRootCause_SaysALinesNetworkCodeInWords(t *testing.T) {
+	srv := newSignalServer(t, &fakeLogs{}, nil)
+	rec := post(t, srv, "/api/v1/logs/root-cause", `{"service":"runbook-web","pattern_hash":"42",
+		"body":"[health] api report failed [TypeError: fetch failed] connect ECONNREFUSED 10.0.3.9:4000","timestamp":"`+now.Format(time.RFC3339)+`"}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+	var got struct {
+		Verdict struct {
+			Plain *model.Phrase
+		}
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Verdict.Plain == nil || got.Verdict.Plain.Key != "say.failure.refused" || got.Verdict.Plain.Args["target"] != "10.0.3.9:4000" {
+		t.Fatalf("plain = %+v, want the refused sentence", got.Verdict.Plain)
+	}
+}
+
 func TestLogRootCause_RequiresAService(t *testing.T) {
 	srv := newSignalServer(t, &fakeLogs{}, nil)
 	if rec := post(t, srv, "/api/v1/logs/root-cause", `{"body":"x"}`); rec.Code != http.StatusBadRequest {

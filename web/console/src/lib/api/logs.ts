@@ -1,6 +1,7 @@
 import { apiGet, apiPost } from './client'
 import type { WindowParams } from './services'
 import type { ChangeEvent, TimeRangeJSON } from './types'
+import type { Phrase } from '../../i18n/phrase'
 
 /* --- logs ----------------------------------------------------------------- */
 
@@ -151,6 +152,8 @@ export interface LogRootCause {
     operation?: string
     message?: string
     confidence: 'low' | 'medium' | 'high'
+    /** A network code in words: the origin span's, else the picked line's. */
+    plain?: Phrase
   }
   origin?: OriginSpan
   chain?: OriginSpan[] | null
