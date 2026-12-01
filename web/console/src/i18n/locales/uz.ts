@@ -3734,4 +3734,6 @@ export const uz: Catalog = {
   'rumApps.delete.body': 'Uning kaliti ishlamay qoladi. Allaqachon yuborilgan maʼlumot saqlash muddati tugaguncha qoladi.',
   'rumApps.error.read': 'RUM ilovalarini oʻqib boʻlmadi',
   'rumApps.error.save': 'Oʻzgarish saqlanmadi',
+  'whatsnew.entry.rum.title': 'Foydalanuvchi tajribasi: foydalanuvchi nimani koʻradi',
+  'whatsnew.entry.rum.body': 'Yangi “Foydalanuvchi tajribasi” boʻlimi ilovalarni brauzer va telefonda oʻlchaydi, a classic APM EUM kabi: sahifa ochilishi va Core Web Vitals, stack bilan skript xatolari, ilova yopilib yoki qotib qolishi, sessiyalar qadamma-qadam va har bir soʻrov oʻzi boshlagan server traceʼiga ulangan. Ilovani Boshqaruv → RUM ilovalari boʻlimida qoʻshing.',
 }
