@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router'
 
-import { failureHeadline } from '../analysis/failureText'
+import { adviceText, failureHeadline } from '../analysis/failureText'
 import { useT } from '../i18n/I18nProvider'
 import { useSay } from '../i18n/phrase'
 import { formatCount, formatRelative } from '../lib/format'
@@ -20,7 +20,6 @@ function ProblemCard({ problem, lead }: { problem: RankedProblem; lead: boolean 
   const say = useSay()
   const { search } = useLocation()
   const { row, live, symptoms, operations, occurrences } = problem
-  const advice = row.advice ?? 'unknown'
 
   return (
     <li className={lead ? 'problem-card problem-card-lead' : 'problem-card'}>
@@ -49,7 +48,7 @@ function ProblemCard({ problem, lead }: { problem: RankedProblem; lead: boolean 
         {t('problems.card.since', { when: formatRelative(row.first_seen) })}
       </p>
       <p className="problem-card-fix">
-        <span>{t('problems.card.first')}</span> {t(`advice.${advice}.fix1`)}
+        <span>{t('problems.card.first')}</span> {adviceText(t, row, 'fix1')}
       </p>
     </li>
   )

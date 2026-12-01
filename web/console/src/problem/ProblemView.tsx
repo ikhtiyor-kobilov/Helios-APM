@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 
 import { ErrorEvidence, FailureMessage } from '../analysis/ErrorLocation'
-import { causeText, failureHeadline, shownPlace } from '../analysis/failureText'
+import { adviceText, causeText, failureHeadline, shownPlace } from '../analysis/failureText'
 import { getCacheWriters, getChanges, getErrors, type KeyWrites } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useAppWindowResolver, useQueryState } from '../state/query'
@@ -120,9 +120,8 @@ export function ProblemView() {
   const advice = row.advice ?? 'unknown'
   const steps: string[] = []
   for (let n = 1; n <= MAX_STEPS; n++) {
-    const key = `advice.${advice}.fix${n}`
-    // A key nobody wrote comes back as itself: that is where the steps end.
-    if (t(key) !== key) steps.push(t(key))
+    const step = adviceText(t, row, `fix${n}`)
+    if (step) steps.push(step)
   }
   // A failure that left no message anywhere is fixed in the telemetry first:
   // the next one should arrive saying what it was.
@@ -251,7 +250,7 @@ export function ProblemView() {
       )}
 
       <Panel title={t('problem.why')}>
-        <p>{t(`advice.${advice}.why`)}</p>
+        <p>{adviceText(t, row, 'why')}</p>
 
         {advice === 'cache_wrong_type' && code && readType && <CodeWrites code={code} type={readType} />}
         {advice === 'cache_wrong_type' && readType && (writers.data?.writers?.length ?? 0) === 0 && !writers.loading && (
@@ -307,7 +306,7 @@ export function ProblemView() {
             {outcome.deploy.verdict && ` ${t('problem.outcome.verdict', { verdict: t(`releases.verdict.${outcome.deploy.verdict.verdict}`) })}`}
           </p>
         )}
-        <p>{t(`advice.${advice}.verify`)}</p>
+        <p>{adviceText(t, row, 'verify')}</p>
         <p className="problem-note">{t('problem.verify.note')}</p>
       </Panel>
     </div>
