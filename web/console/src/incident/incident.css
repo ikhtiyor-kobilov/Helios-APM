@@ -751,6 +751,11 @@
   line-height: 1.5;
 }
 
+.answer-plain {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 .answer-faint {
   color: var(--fg-faint);
 }

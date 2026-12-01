@@ -237,7 +237,14 @@ type Issue struct {
 	// Exception is the type name where one was reported, and the normalised
 	// message shape where it was not.
 	Exception string `json:"exception,omitempty"`
-	Message   string `json:"message,omitempty"`
+	// Message is the identity's shape, every number and id made `?`: it
+	// groups, it is not for reading.
+	Message string `json:"message,omitempty"`
+	// SampleMessage is one real message of it with secrets removed, when the
+	// shape hid part of it: which host, which port. As ErrorClass's.
+	SampleMessage string `json:"sample_message,omitempty"`
+	// Plain says it in words when it names a network code, as ErrorClass's.
+	Plain *Phrase `json:"plain,omitempty"`
 	// Location is where in the code it was thrown, `app.py:48 · product`: the
 	// application's own innermost frame of the most recent stack, or the span's
 	// code.* attributes. Empty when the telemetry said neither; the endpoint is

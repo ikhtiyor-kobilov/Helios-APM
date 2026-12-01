@@ -178,6 +178,21 @@ func TestDescribe(t *testing.T) {
 	}
 }
 
+// With no exception an issue is named by its real message, never by the
+// shape that groups it.
+func TestDescribeNamesAnIssueByItsRealMessage(t *testing.T) {
+	issue := model.Issue{
+		Service: "web", Message: "upstream ? answered ?", SampleMessage: "upstream api:4000 answered 502",
+		Endpoint: "/api/health", OccurrenceCount: 3,
+	}
+	if got, want := Describe(issue), "upstream api:4000 answered 502 in web at /api/health, 3 times"; got != want {
+		t.Fatalf("Describe() = %q, want %q", got, want)
+	}
+	if got := DescribePhrase(issue).Args["error"]; got != "upstream api:4000 answered 502" {
+		t.Fatalf("DescribePhrase error = %v", got)
+	}
+}
+
 // The JavaScript SDK records a DOMException's legacy numeric code as its
 // type. The name is in the stack; anything short of that evidence is kept.
 func TestExceptionTypeNamesANumericCodeFromItsStack(t *testing.T) {

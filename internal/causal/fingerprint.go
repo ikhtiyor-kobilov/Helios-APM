@@ -235,13 +235,22 @@ func ExceptionType(typ, message, stack string) string {
 	return name
 }
 
+// issueSubject names an issue: its exception, else its real message, never
+// the shape with `?` for every number.
+func issueSubject(issue model.Issue) string {
+	switch {
+	case issue.Exception != "":
+		return issue.Exception
+	case issue.SampleMessage != "":
+		return issue.SampleMessage
+	}
+	return issue.Message
+}
+
 // Describe renders the issue as one sentence, the form a timeline and an alert
 // both need and neither should compose itself.
 func Describe(issue model.Issue) string {
-	subject := issue.Exception
-	if subject == "" {
-		subject = issue.Message
-	}
+	subject := issueSubject(issue)
 	if subject == "" {
 		subject = "an error"
 	}
@@ -258,10 +267,7 @@ func Describe(issue model.Issue) string {
 // DescribePhrase is Describe for the console. The exception, the code
 // location and the endpoint are names and stay as they were reported.
 func DescribePhrase(issue model.Issue) *model.Phrase {
-	subject := issue.Exception
-	if subject == "" {
-		subject = issue.Message
-	}
+	subject := issueSubject(issue)
 	where := issue.Location
 	if where == "" {
 		where = issue.Endpoint

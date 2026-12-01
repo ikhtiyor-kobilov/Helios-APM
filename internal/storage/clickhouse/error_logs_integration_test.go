@@ -95,6 +95,47 @@ func TestQueries_ALogLineWithANetworkCodeIsSaidInWords(t *testing.T) {
 	if plain == nil || plain.Key != "say.failure.refused" || plain.Args["target"] != "10.0.3.9:4000" {
 		t.Fatalf("plain = %+v, want the refused sentence with the logged address", plain)
 	}
+	// The incident pages read issues: the same line, the same sentence.
+	issues, err := chstore.NewQueries(client).Issues(ctx, model.IssueFilter{Range: testRange(at), Service: service})
+	if err != nil {
+		t.Fatalf("Issues: %v", err)
+	}
+	if len(issues) != 1 || issues[0].Plain == nil || issues[0].Plain.Key != "say.failure.refused" {
+		t.Fatalf("issues = %+v, want the refused sentence", issues)
+	}
+}
+
+// An issue is read by its real message and in words, not by its shape with
+// `?` for every number: the incident pages showed "connect ECONNREFUSED ?.?.?.?:?".
+func TestQueries_AnIssueSaysItsRealMessageInWords(t *testing.T) {
+	client := connect(t)
+	service := uniqueService(t)
+	cleanup(t, client, service)
+
+	at := bucketStart()
+	call := serverSpanAt(service, at, uniqueTraceID(t), 1, 5_000_000, model.StatusError)
+	call.Kind = model.KindClient
+	call.Name = "GET"
+	call.NetPeerName = "api"
+	call.StatusMessage = "connect ECONNREFUSED 10.0.3.9:4000"
+	writeSpans(t, client, []model.Span{call})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	issues, err := chstore.NewQueries(client).Issues(ctx, model.IssueFilter{Range: testRange(at), Service: service})
+	if err != nil {
+		t.Fatalf("Issues: %v", err)
+	}
+	if len(issues) != 1 {
+		t.Fatalf("issues = %+v, want one", issues)
+	}
+	issue := issues[0]
+	if issue.SampleMessage != "connect ECONNREFUSED 10.0.3.9:4000" {
+		t.Fatalf("sample message = %q (shape %q), want the real one", issue.SampleMessage, issue.Message)
+	}
+	if issue.Plain == nil || issue.Plain.Key != "say.failure.refused.at" || issue.Plain.Args["target"] != "api" || issue.Plain.Args["address"] != "10.0.3.9:4000" {
+		t.Fatalf("plain = %+v, want api (10.0.3.9:4000) refused", issue.Plain)
+	}
 }
 
 // The trace's span panel says what the errors page says about the same span:

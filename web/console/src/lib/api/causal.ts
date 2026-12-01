@@ -67,7 +67,12 @@ export interface Issue {
   service: string
   environment?: string
   exception?: string
+  /** The identity's shape, every number and id made `?`: groups, not for reading. */
   message?: string
+  /** One real message, secrets removed, when the shape hid part of it. */
+  sample_message?: string
+  /** The issue in words when it names a network code. */
+  plain?: Phrase
   /** Where the code threw: `app.py:48 · product`. Absent when no stack or code.* attribute said. */
   location?: string
   file?: string
