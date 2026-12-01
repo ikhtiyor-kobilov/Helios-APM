@@ -26,6 +26,8 @@ func TestFirstFrame(t *testing.T) {
 		"add@https://shop.example/assets/index.js:12:5\n":                                                                   "https://shop.example/assets/index.js:12",
 		"java.lang.IllegalStateException: boom\n\tat com.shop.Cart.add(Cart.java:42)\n":                                     "Cart.java:42",
 		"0  Shop  0x0000000100a1b2c4 Cart.add + 120 (Cart.swift:42)":                                                        "Cart.swift:42",
+		// An inline script: the location is the page, with a port and no extension.
+		"ReferenceError: f is not defined\n    at http://localhost:5555/orders/1842:21:9": "http://localhost:5555/orders/1842:21",
 		"no frames here": "",
 	} {
 		if got := FirstFrame(stack); got != want {
