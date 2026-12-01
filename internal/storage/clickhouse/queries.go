@@ -983,6 +983,9 @@ func (q *Queries) Trace(ctx context.Context, id model.TraceID) (model.Trace, err
 	defer rows.Close()
 
 	trace := model.Trace{TraceSummary: summary, Spans: make([]model.TraceSpan, 0, summary.SpanCount)}
+	// silent are the failed spans with no message of their own: their
+	// request's log line is looked up after, as the errors page does.
+	var silent []int
 	for rows.Next() {
 		var (
 			s                     model.TraceSpan
@@ -1006,9 +1009,16 @@ func (q *Queries) Trace(ctx context.Context, id model.TraceID) (model.Trace, err
 		copy(s.ParentSpanID[:], parentID)
 		s.Links = parseLinks(linkTraces, linkSpans)
 		s.Failure = spanFailure(s, failure)
+		if s.Failure != nil && needsLog(s.Failure.Type, failure.message) {
+			silent = append(silent, len(trace.Spans))
+		}
 		trace.Spans = append(trace.Spans, s)
 	}
-	return trace, rows.Err()
+	if err := rows.Err(); err != nil {
+		return model.Trace{}, err
+	}
+	q.addSpanFailureLogs(ctx, id, trace.Spans, silent, model.TimeRange{From: summary.Start, To: summary.End})
+	return trace, nil
 }
 
 // parseLinks pairs the two parallel link columns back into links. The writer

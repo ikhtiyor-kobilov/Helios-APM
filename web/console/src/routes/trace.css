@@ -330,6 +330,13 @@
   overflow-wrap: anywhere;
 }
 
+.trace-failure-log {
+  display: block;
+  margin: 0 0 var(--sp-2);
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
 .trace-failure-note {
   color: var(--fg-muted);
   font-family: inherit;

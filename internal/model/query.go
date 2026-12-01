@@ -445,6 +445,12 @@ type SpanFailure struct {
 	// Plain is the failure in words when the runtime reported a network code,
 	// as ErrorClass.Plain.
 	Plain *Phrase `json:"plain,omitempty"`
+	// LogMessage is the ERROR line the request wrote to its log, for a span
+	// that recorded no exception and no message, found as ErrorClass's is: the
+	// span's own line first, then its service's in the same trace.
+	LogMessage string `json:"log_message,omitempty"`
+	// Logs says why such a span has no line, as ErrorClass.Logs.
+	Logs FailureLogs `json:"logs,omitempty"`
 	// Problem is the key of the errors page row this failure is counted in.
 	Problem ProblemKey `json:"problem"`
 }

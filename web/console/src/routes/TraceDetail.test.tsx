@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { App } from '../App'
+import { en } from '../i18n/locales/en'
 
 /*
  * The waterfall end to end: the trace the API returns, the tree the page
@@ -237,6 +238,41 @@ describe('the trace waterfall', () => {
     expect(within(detail).getByText('api:4000 (10.0.3.9:4000) refused the connection: nothing was accepting connections on that port.')).toBeInTheDocument()
     expect(within(detail).getByText('node:net:2083')).toBeInTheDocument()
     expect(detail.textContent).not.toMatch(/TCPConnectWrap/)
+  })
+
+  // Prod: billing-web answered 503 with nothing on the span and logged why.
+  // The errors page showed the line; the span panel said only "no line".
+  it("shows a silent span's own log line, in words, or why there is none", async () => {
+    const silent = (failure: Record<string, unknown>) => ({
+      ...trace,
+      spans: trace.spans.map((span) =>
+        span.span_id === '0000000000000002'
+          ? { ...span, failure: { problem: { operation: 'POST /charge', type: '', message: '' }, ...failure } }
+          : span,
+      ),
+    })
+    stubApi({
+      body: silent({
+        log_message: '[health] api report failed [TypeError: fetch failed] connect ECONNREFUSED 10.0.3.9:4000',
+        plain: { key: 'say.failure.refused', args: { target: '10.0.3.9:4000' } },
+      }),
+    })
+    const user = userEvent.setup()
+    const { unmount } = renderTrace()
+
+    await waitFor(() => expect(screen.getByText('POST /charge')).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /POST \/charge, 180 ms, failed/ }))
+    const detail = screen.getByRole('complementary')
+    expect(within(detail).getByText('10.0.3.9:4000 refused the connection: nothing was accepting connections on that port.')).toBeInTheDocument()
+    expect(within(detail).getByText(/connect ECONNREFUSED 10\.0\.3\.9:4000/)).toBeInTheDocument()
+    expect(within(detail).getByText('log')).toBeInTheDocument()
+    unmount()
+
+    stubApi({ body: silent({ logs: 'untraced' }) })
+    renderTrace()
+    await waitFor(() => expect(screen.getByText('POST /charge')).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /POST \/charge, 180 ms, failed/ }))
+    expect(within(screen.getByRole('complementary')).getByText(en['failure.logs.untraced'] as string)).toBeInTheDocument()
   })
 
   it('has no failure section on a span that did not fail', async () => {

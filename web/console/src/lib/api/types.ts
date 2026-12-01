@@ -1,5 +1,6 @@
 import type { Phrase } from '../../i18n/phrase'
 import type { TransactionHealth } from './services'
+import type { FailureLogs } from './telemetry'
 
 /* --- wire types ----------------------------------------------------------- */
 
@@ -185,6 +186,11 @@ export interface SpanFailure {
   in_library?: boolean
   /** The failure in words when the runtime reported a network code. */
   plain?: Phrase
+  /** The ERROR line the request wrote to its log, for a span with no
+   *  exception and no message: as the errors row's. */
+  log_message?: string
+  /** Why such a span has no line, as the errors row's `logs`. */
+  logs?: FailureLogs
   /** The errors row this failure is counted in: its problem card. */
   problem: { operation: string; type: string; message: string }
 }
