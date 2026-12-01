@@ -61,7 +61,7 @@ type App struct {
 // recognisable for what it is.
 const KeyPrefix = "hrum_"
 
-const keyAlphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+const base62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
 // NewKey returns a fresh public key: the prefix and 24 base62 characters,
 // about 143 bits — enough that keys are never guessed, since a guessed key
@@ -69,13 +69,13 @@ const keyAlphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvw
 func NewKey() (string, error) {
 	var b strings.Builder
 	b.WriteString(KeyPrefix)
-	max := big.NewInt(int64(len(keyAlphabet)))
+	max := big.NewInt(int64(len(base62)))
 	for range 24 {
 		n, err := rand.Int(rand.Reader, max)
 		if err != nil {
 			return "", fmt.Errorf("rum: key: %w", err)
 		}
-		b.WriteByte(keyAlphabet[n.Int64()])
+		b.WriteByte(base62[n.Int64()])
 	}
 	return b.String(), nil
 }
@@ -87,7 +87,7 @@ func LooksLikeKey(s string) bool {
 		return false
 	}
 	for _, c := range s[len(KeyPrefix):] {
-		if !strings.ContainsRune(keyAlphabet, c) {
+		if !strings.ContainsRune(base62, c) {
 			return false
 		}
 	}
