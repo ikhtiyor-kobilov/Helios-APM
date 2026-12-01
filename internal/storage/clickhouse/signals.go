@@ -9,6 +9,7 @@ import (
 
 	"github.com/helios-io/helios/internal/causal"
 	"github.com/helios-io/helios/internal/model"
+	"github.com/helios-io/helios/internal/playbook"
 )
 
 // The queries behind incident engineering.
@@ -303,6 +304,13 @@ func (q *Queries) Issues(ctx context.Context, f model.IssueFilter) ([]model.Issu
 				FirstSeen:   firstSeen.UTC(),
 				LastSeen:    lastSeen.UTC(),
 			}
+			// The shape groups and hides what it replaced; one real message,
+			// secrets out, says which host and port, and the sentence says
+			// what the code in it means.
+			if redacted := causal.RedactText(sampleMessage); redacted != issue.Message {
+				issue.SampleMessage = redacted
+			}
+			issue.Plain = playbook.PlainFailure(exception, issue.Message, issue.SampleMessage, dependency)
 			merged[fingerprint] = issue
 			order = append(order, fingerprint)
 			existing = issue

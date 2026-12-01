@@ -350,6 +350,34 @@ describe('InvestigationView', () => {
       expect(card).toHaveTextContent('Which SQL')
     })
 
+    // The answer card showed "connect ECONNREFUSED ?.?.?.?:?": the issue's
+    // shape. It says it in words, then the error as recorded.
+    it('says a network failure in words and by its real message, not its shape', async () => {
+      stub([
+        {
+          match: '/incidents/7/investigation',
+          body: {
+            ...INVESTIGATION,
+            explanation: {
+              ...INVESTIGATION.explanation,
+              issue: {
+                fingerprint: 'f2', service: 'billing-web', message: 'connect ECONNREFUSED ?.?.?.?:?',
+                sample_message: 'connect ECONNREFUSED 10.0.3.9:4000',
+                plain: { key: 'say.failure.refused.at', args: { target: 'api', address: '10.0.3.9:4000' } },
+                occurrence_count: 5, first_seen: '2026-09-06T10:02:00Z', last_seen: '2026-09-06T10:20:00Z',
+              },
+            },
+          },
+        },
+      ])
+      renderView()
+      const card = await screen.findByRole('region', { name: 'The answer' })
+
+      expect(card).toHaveTextContent('api (10.0.3.9:4000) refused the connection: nothing was accepting connections on that port.')
+      expect(card).toHaveTextContent('connect ECONNREFUSED 10.0.3.9:4000 in billing-web, 5×.')
+      expect(card.textContent).not.toMatch(/\?\.\?/)
+    })
+
     it('names the statement that moved, against its own baseline', async () => {
       renderView()
       const section = await screen.findByRole('region', { name: 'Database statements' })

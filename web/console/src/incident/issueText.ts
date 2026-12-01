@@ -15,3 +15,11 @@ export function issueWithoutMessage(t: Translate, issue: Issue): string {
       : t('advice.no_detail.title')
   return where ? `${text} · ${where}` : text
 }
+
+/** What an issue recorded, as recorded: its exception and its real message
+ *  (never the shape with `?` for every number), else what it says instead. */
+export function issueRecorded(t: Translate, issue: Issue): string {
+  const message = issue.sample_message || issue.message || ''
+  if (issue.exception && message) return `${issue.exception}: ${message}`
+  return issue.exception || message || issueWithoutMessage(t, issue)
+}

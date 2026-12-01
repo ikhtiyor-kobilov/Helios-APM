@@ -165,6 +165,9 @@ func (q *Queries) addIssueLogs(ctx context.Context, issues []model.Issue, window
 		issue := &issues[owner[n]]
 		if issue.LogMessage == "" && found[n] != "" {
 			issue.LogMessage = found[n]
+			if issue.Plain == nil {
+				issue.Plain = logLinePlain(found[n])
+			}
 		}
 	}
 	for i := range issues {
