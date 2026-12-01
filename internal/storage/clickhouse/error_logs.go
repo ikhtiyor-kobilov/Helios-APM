@@ -86,6 +86,14 @@ func (q *Queries) addErrorLogs(ctx context.Context, classes []model.ErrorClass, 
 			if advice := playbook.AdviceFor("", message); advice != playbook.AdviceUnknown {
 				class.Advice = advice
 			}
+			// A line that names a network code is said in words like an
+			// exception that does: `connect ECONNREFUSED 10.0.3.9:4000` in the
+			// log of a request that answered 503 is a refused connection to
+			// that address. Only what the line names: it may be about another
+			// call of the request than the one this span made.
+			if class.Plain == nil {
+				class.Plain = playbook.PlainFailure("", message, "", "")
+			}
 			continue
 		}
 		class.Logs = coverage[class.Service]
