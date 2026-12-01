@@ -275,7 +275,6 @@ export function PredictionRow({ prediction }: { prediction: Prediction }) {
 
 function IssueRow({ issue }: { issue: Issue }) {
   const t = useT()
-  const say = useSay()
   const trace = (issue.affected_traces ?? [])[0]
   const recorded = issueRecorded(t, issue)
   return (
@@ -284,11 +283,10 @@ function IssueRow({ issue }: { issue: Issue }) {
       <Link className="center-name" to={`/services/${encodeURIComponent(issue.service)}`}>
         {issue.service}
       </Link>
-      {/* A network code in words, the error as recorded on hover; else the
-          error as recorded: its real message, or with none, the line the
-          request logged or what the spans did record. */}
+      {/* The error as recorded: its real message, or with none, the line
+          the request logged or what the spans did record. */}
       <span className="center-detail" title={[recorded, issue.location].filter(Boolean).join(' · ')}>
-        {issue.plain ? say(issue.plain) : recorded}
+        {recorded}
       </span>
       {trace && (
         <Link className="center-time" to={`/traces/${trace}`}>

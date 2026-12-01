@@ -10,7 +10,6 @@ import { useAuth } from '../auth/AuthProvider'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { sampleLabel } from '../transactions/sampleLabel'
 import { useT } from '../i18n/I18nProvider'
-import { useSay } from '../i18n/phrase'
 import { TimeSeriesChart } from '../charts/TimeSeriesChart'
 import { ErrorLocation } from '../analysis/ErrorLocation'
 import { DataTable } from '../ui/DataTable'
@@ -638,7 +637,6 @@ function SnapshotTable({ rows }: { rows: TransactionSnapshot[] }) {
 
 function ErrorTable({ rows }: { rows: ErrorClass[] }) {
   const t = useT()
-  const say = useSay()
   if (rows.length === 0) return <EmptyState title={t('txv.errorClasses.none')} />
 
   const columns: Column<ErrorClass>[] = [
@@ -651,10 +649,10 @@ function ErrorTable({ rows }: { rows: ErrorClass[] }) {
         <span className="tx-error">
           <span className="cell-name">{row.type || t('txv.errorClasses.untyped')}</span>
           {/* The row's message is its key, a ? for every number: what is
-              shown is the code in words, or the real message the row kept. */}
-          {(row.plain || row.message) && (
+              shown is the real message the row kept, word for word. */}
+          {row.message && (
             <span className="cell-sub tx-error-message" title={row.sample_message || row.message}>
-              {row.plain ? say(row.plain) : row.sample_message || row.message}
+              {row.sample_message || row.message}
             </span>
           )}
           <ErrorLocation failure={row} withStack={false} />

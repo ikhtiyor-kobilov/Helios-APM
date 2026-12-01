@@ -7,7 +7,6 @@ import { getCacheWriters, getChanges, getErrors, type KeyWrites } from '../lib/a
 import { useResource } from '../hooks/useResource'
 import { useAppWindowResolver, useQueryState } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
-import { useSay } from '../i18n/phrase'
 import { CodeBlock } from '../ui/CodeBlock'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { formatCount, formatRelative } from '../lib/format'
@@ -35,7 +34,6 @@ const MAX_STEPS = 6
 
 export function ProblemView() {
   const t = useT()
-  const say = useSay()
   const { search } = useLocation()
   const [params] = useSearchParams()
   const resolveWindow = useAppWindowResolver()
@@ -154,7 +152,7 @@ export function ProblemView() {
               ? t('problem.cause.same', { share: Math.round(cause.share * 100) })
               : t('problem.cause.in', { share: Math.round(cause.share * 100), service: cause.service })}
           </strong>
-          <span>{cause.plain ? say(cause.plain) : causeText(cause)}</span>
+          <code>{causeText(cause)}</code>
           {causeRow && <Link to={problemHref(causeRow, search)}>{t('problem.symptom.open')}</Link>}
         </div>
       )}
@@ -179,14 +177,8 @@ export function ProblemView() {
       </dl>
 
       <Panel title={t('problem.what')}>
-        {/* A network code is said in words first; the error as recorded
-            follows as the evidence the sentence was read from. */}
-        {row.plain && (
-          <>
-            <p className="problem-plain">{say(row.plain)}</p>
-            <p className="problem-proof">{t('problem.evidence')}</p>
-          </>
-        )}
+        {/* The error as the service recorded it, word for word: the type
+            it threw, then its message or the line its request logged. */}
         <p className="problem-type">
           <code>{row.type || row.operation}</code>
         </p>

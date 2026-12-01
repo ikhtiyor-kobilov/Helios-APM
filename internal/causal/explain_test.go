@@ -34,3 +34,28 @@ func TestExplainSaysADurationOnceAndInItsUnit(t *testing.T) {
 		t.Errorf("latency reasons = %d, want 1: %v", latency, got.Reasons)
 	}
 }
+
+// A cause is said as its service recorded it, word for word, even when a
+// network code in it has a sentence: the reader searches logs, code and the
+// web with `connect ECONNREFUSED 10.0.3.9:4000`, not with words about it.
+func TestExplainSaysTheCauseAsRecorded(t *testing.T) {
+	got := Explain(ExplainInput{
+		Subject: "runbook-web",
+		Cause: &model.ErrorCause{
+			Service:       "api",
+			Type:          "ECONNREFUSED",
+			Message:       "connect ECONNREFUSED ?.?.?.?:?",
+			SampleMessage: "connect ECONNREFUSED 10.0.3.9:4000",
+			Plain:         &model.Phrase{Key: "say.failure.refused.at", Args: map[string]any{"target": "api:4000", "address": "10.0.3.9:4000"}},
+			Share:         0.67,
+		},
+	})
+
+	want := "67% of these errors come from api: connect ECONNREFUSED 10.0.3.9:4000."
+	if len(got.Reasons) == 0 || got.Reasons[0] != want {
+		t.Fatalf("reasons = %q, want first %q", got.Reasons, want)
+	}
+	if len(got.ReasonPhrases) == 0 || got.ReasonPhrases[0].Key != "say.reason.causedBy" {
+		t.Errorf("phrases = %v, want say.reason.causedBy first", got.ReasonPhrases)
+	}
+}

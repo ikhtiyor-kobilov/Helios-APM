@@ -58,19 +58,7 @@
   color: var(--ok);
 }
 
-.problem-plain {
-  margin: 0 0 12px;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-}
 
-.problem-proof {
-  margin: 0 0 4px;
-  font-size: 12.5px;
-  color: var(--fg-muted);
-}
 
 .problem-type {
   margin: 0 0 4px;
@@ -308,8 +296,7 @@
   white-space: nowrap;
 }
 
-.problem-card-type,
-.problem-card-plain,
+.problem-card-message,
 .problem-card-where,
 .problem-card-numbers,
 .problem-card-fix {
@@ -318,11 +305,22 @@
   overflow-wrap: anywhere;
 }
 
-.problem-card-type,
 .problem-card-where,
 .problem-card-numbers {
   font-size: var(--text-sm);
   color: var(--fg-muted);
+}
+
+/* What the service recorded, word for word: three lines at most, so a long
+   log line keeps the card's height; the whole of it is on hover and in the
+   card's window. */
+.problem-card-message {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .problem-card-fix {

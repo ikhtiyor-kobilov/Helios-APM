@@ -6,7 +6,6 @@ import type { ErrorClass } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useWindowResolver } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
-import { useSay } from '../i18n/phrase'
 import { EmptyState, Panel, Spinner } from '../ui/primitives'
 import { formatCount, formatRelative } from '../lib/format'
 import { ErrorLocation, FailureMessage } from './ErrorLocation'
@@ -68,7 +67,6 @@ function rowKey(failure: ErrorClass): string {
 
 function ErrorRow({ failure }: { failure: ErrorClass }) {
   const t = useT()
-  const say = useSay()
   const { search } = useLocation()
   // A failure with no exception event — a returned error, a 500 with nothing
   // thrown — has no type. It still has a message and it is still the thing
@@ -86,11 +84,10 @@ function ErrorRow({ failure }: { failure: ErrorClass }) {
           {t('errors.occurrences', { count: formatCount(failure.occurrences) })}
         </span>
       </span>
-      {/* As on the errors page: a network code in words, then the error as
-          recorded — the real message, never the row's key with `?` for every
-          number — or the line the request logged. */}
-      {failure.plain && <span className="error-class-plain">{say(failure.plain)}</span>}
-      <FailureMessage failure={failure} className="error-class-message" />
+      {/* As on the errors page: the error as recorded — the real message,
+          never the row's key with `?` for every number — or the line the
+          request logged. */}
+      <FailureMessage failure={failure} className="error-class-message" besides={title} />
       <ErrorLocation failure={failure} />
       <span className="error-class-meta">
         <span>{failure.operation}</span>

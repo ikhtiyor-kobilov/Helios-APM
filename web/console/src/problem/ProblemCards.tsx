@@ -1,8 +1,8 @@
 import { Link, useLocation } from 'react-router'
 
+import { FailureMessage } from '../analysis/ErrorLocation'
 import { adviceText, failureHeadline } from '../analysis/failureText'
 import { useT } from '../i18n/I18nProvider'
-import { useSay } from '../i18n/phrase'
 import { formatCount, formatRelative } from '../lib/format'
 import { EmptyState } from '../ui/primitives'
 import { problemHref } from './problemLink'
@@ -17,7 +17,6 @@ import './problem.css'
 
 function ProblemCard({ problem, lead }: { problem: RankedProblem; lead: boolean }) {
   const t = useT()
-  const say = useSay()
   const { search } = useLocation()
   const { row, live, symptoms, operations, occurrences } = problem
 
@@ -29,8 +28,8 @@ function ProblemCard({ problem, lead }: { problem: RankedProblem; lead: boolean 
       <span className={live ? 'problem-card-state problem-live' : 'problem-card-state problem-quiet'}>
         {live ? t('problem.state.live') : t('problem.state.quiet', { ago: formatRelative(row.last_seen) })}
       </span>
-      <code className="problem-card-type">{row.type || row.operation}</code>
-      {row.plain && <p className="problem-card-plain">{say(row.plain)}</p>}
+      {/* What the service recorded, word for word, under its type. */}
+      <FailureMessage failure={row} className="problem-card-message" besides={failureHeadline(t, row)} />
       <p className="problem-card-where">
         <strong>{row.service}</strong> · {operations.slice(0, 3).join(', ')}
         {operations.length > 3 && ` +${operations.length - 3}`}

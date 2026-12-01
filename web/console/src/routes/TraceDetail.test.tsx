@@ -207,7 +207,7 @@ describe('the trace waterfall', () => {
 
   // Prod trace 2712563c: the span read "node:net:2083 · TCPConnectWrap.afterConnect
   // [as oncomplete]" under a sentence that already said what happened.
-  it('says a network failure in words, and a runtime frame by its file and line', async () => {
+  it('names a network failure by its type, and a runtime frame by its file and line', async () => {
     const refused = {
       ...trace,
       spans: trace.spans.map((span) =>
@@ -235,14 +235,14 @@ describe('the trace waterfall', () => {
     await user.click(screen.getByRole('button', { name: /POST \/charge, 180 ms, failed/ }))
 
     const detail = screen.getByRole('complementary')
-    expect(within(detail).getByText('api:4000 (10.0.3.9:4000) refused the connection: nothing was accepting connections on that port.')).toBeInTheDocument()
+    expect(within(detail).getByText('ECONNREFUSED')).toBeInTheDocument()
     expect(within(detail).getByText('node:net:2083')).toBeInTheDocument()
-    expect(detail.textContent).not.toMatch(/TCPConnectWrap/)
+    expect(detail.textContent).not.toMatch(/TCPConnectWrap|refused the connection/)
   })
 
   // Prod: runbook-web answered 503 with nothing on the span and logged why.
   // The errors page showed the line; the span panel said only "no line".
-  it("shows a silent span's own log line, in words, or why there is none", async () => {
+  it("shows a silent span's own log line word for word, or why there is none", async () => {
     const silent = (failure: Record<string, unknown>) => ({
       ...trace,
       spans: trace.spans.map((span) =>
@@ -263,8 +263,8 @@ describe('the trace waterfall', () => {
     await waitFor(() => expect(screen.getByText('POST /charge')).toBeInTheDocument())
     await user.click(screen.getByRole('button', { name: /POST \/charge, 180 ms, failed/ }))
     const detail = screen.getByRole('complementary')
-    expect(within(detail).getByText('10.0.3.9:4000 refused the connection: nothing was accepting connections on that port.')).toBeInTheDocument()
     expect(within(detail).getByText(/connect ECONNREFUSED 10\.0\.3\.9:4000/)).toBeInTheDocument()
+    expect(detail.textContent).not.toMatch(/refused the connection/)
     expect(within(detail).getByText('log')).toBeInTheDocument()
     unmount()
 

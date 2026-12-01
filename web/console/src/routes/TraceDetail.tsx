@@ -9,7 +9,6 @@ import { FailureMessage } from '../analysis/ErrorLocation'
 import { useWindowResolver } from '../state/query'
 import { useResource } from '../hooks/useResource'
 import { useI18n, useT } from '../i18n/I18nProvider'
-import { useSay } from '../i18n/phrase'
 import { buildWaterfall, completeness, visibleRows } from '../trace/waterfall'
 import type { WaterfallRow } from '../trace/waterfall'
 import { serviceColors } from '../trace/colors'
@@ -626,7 +625,6 @@ function SpanDetail({
  */
 function FailureSection({ span, failure, search }: { span: TraceSpan; failure: SpanFailure; search: string }) {
   const t = useT()
-  const say = useSay()
   const resolveWindow = useWindowResolver()
   const card = problemHref(
     { service: span.service, ...failure.problem },
@@ -635,7 +633,6 @@ function FailureSection({ span, failure, search }: { span: TraceSpan; failure: S
   return (
     <section className="trace-section trace-failure">
       <h3 className="trace-section-title">{t('trace.section.failure')}</h3>
-      {failure.plain && <p className="trace-failure-plain">{say(failure.plain)}</p>}
       {/* A span with no exception and no message: the line its request
           logged, or why there is none, as on the errors page. */}
       <FailureMessage failure={{ log_message: failure.log_message }} className="trace-failure-log" />

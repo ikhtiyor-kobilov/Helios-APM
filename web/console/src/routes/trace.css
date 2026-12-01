@@ -324,11 +324,6 @@
   color: var(--error);
 }
 
-.trace-failure-plain {
-  margin: var(--sp-1) 0 var(--sp-2);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
 
 .trace-failure-log {
   display: block;

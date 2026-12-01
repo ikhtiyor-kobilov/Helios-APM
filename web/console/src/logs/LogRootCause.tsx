@@ -6,7 +6,6 @@ import { getLogRootCause } from '../lib/api'
 import type { LogLine, LogRootCause as RootCause, OriginSpan, StackFrame } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useT } from '../i18n/I18nProvider'
-import { useSay } from '../i18n/phrase'
 import { Sparkline } from '../charts/Sparkline'
 import { fillLogVolume } from '../charts/buckets'
 import { ErrorState, Pill, Spinner } from '../ui/primitives'
@@ -57,7 +56,6 @@ export function LogRootCause({ line, onClose }: { line: LogLine; onClose: () => 
 
 function RootCauseBody({ data, line }: { data: RootCause; line: LogLine }) {
   const t = useT()
-  const say = useSay()
   const missing = data.missing ?? {}
   const verdict = data.verdict
 
@@ -68,8 +66,7 @@ function RootCauseBody({ data, line }: { data: RootCause; line: LogLine }) {
           <strong>{verdictTitle(t, data)}</strong>
           <Pill title={t('logs.rc.confidence.hint')}>{t(`logs.rc.confidence.${verdict.confidence}`)}</Pill>
         </div>
-        {/* A network code in words first, the error as recorded after it. */}
-        {verdict.plain && <p className="lrc-plain">{say(verdict.plain)}</p>}
+        {/* The error as the service recorded it, word for word. */}
         {verdict.message && <code className="lrc-message">{clipText(verdict.message, 400)}</code>}
         <p className="lrc-advice">{t(`logs.rc.advice.${verdict.kind}`)}</p>
       </div>

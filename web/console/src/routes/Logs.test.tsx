@@ -175,13 +175,14 @@ describe('Logs', () => {
     expect(screen.getByText('no stack trace or code location on the line or its trace')).toBeInTheDocument()
   })
 
-  it('says a network failure in words before the error as recorded', async () => {
+  it('shows the root cause by the error as recorded, not a sentence about it', async () => {
     stub([
       {
         match: '/logs/root-cause',
         body: {
           verdict: {
             kind: 'unknown', service: 'runbook-web', confidence: 'low',
+            message: 'connect ECONNREFUSED 10.0.3.9:4000',
             plain: { key: 'say.failure.refused', args: { target: '10.0.3.9:4000' } },
           },
         },
@@ -196,7 +197,8 @@ describe('Logs', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select this line' }))
     await userEvent.click(screen.getByRole('button', { name: 'Find root cause' }))
 
-    expect(await screen.findByText('10.0.3.9:4000 refused the connection: nothing was accepting connections on that port.')).toBeInTheDocument()
+    expect(await screen.findByText('connect ECONNREFUSED 10.0.3.9:4000', { selector: '.lrc-message' })).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/refused the connection/)
   })
 
   it('filters by an attribute value, in the URL, and lets it go again', async () => {

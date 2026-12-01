@@ -6,7 +6,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/helios-io/helios/internal/i18n"
 	"github.com/helios-io/helios/internal/model"
 )
 
@@ -73,21 +72,21 @@ func Explain(in ExplainInput) model.Explanation {
 	}
 
 	if in.Cause != nil {
+		// The type once when the message already names it, as the console
+		// says it: not `ECONNREFUSED: connect ECONNREFUSED ...`.
 		what := in.Cause.Type
 		if text := in.Cause.Text(); text != "" {
-			what = strings.TrimSpace(what + ": " + text)
+			if what == "" || strings.Contains(text, what) {
+				what = text
+			} else {
+				what = what + ": " + text
+			}
 		}
-		// A network code said in words, when the cause was one: the reader
-		// gets what happened rather than ECONNREFUSED. The sentence is whole,
-		// so it follows the share rather than ending a clause.
-		if in.Cause.Plain != nil {
-			plain := i18n.Say(i18n.EN, in.Cause.Plain, what)
-			say(fmt.Sprintf("%.0f%% of these errors come from %s. %s", in.Cause.Share*100, in.Cause.Service, plain),
-				model.Say("say.reason.causedBy.plain", "share_ratio", in.Cause.Share, "service", in.Cause.Service, "what", in.Cause.Plain))
-		} else {
-			say(fmt.Sprintf("%.0f%% of these errors come from %s: %s.", in.Cause.Share*100, in.Cause.Service, what),
-				model.Say("say.reason.causedBy", "share_ratio", in.Cause.Share, "service", in.Cause.Service, "what", what))
-		}
+		// The cause as its service recorded it, word for word: the reader
+		// searches logs and code with `connect ECONNREFUSED 10.0.3.9:4000`,
+		// not with a sentence written about it.
+		say(fmt.Sprintf("%.0f%% of these errors come from %s: %s.", in.Cause.Share*100, in.Cause.Service, what),
+			model.Say("say.reason.causedBy", "share_ratio", in.Cause.Share, "service", in.Cause.Service, "what", what))
 	}
 
 	// 1 and 2: what measurably changed, worst first. This is what the question

@@ -44,10 +44,20 @@ export function ErrorLocation({ failure, withStack = true }: { failure: Pick<Err
  * its log. A log line read as an exception would claim a throw that never
  * happened.
  */
-export function FailureMessage({ failure, className }: { failure: Parameters<typeof failureMessage>[0]; className: string }) {
+export function FailureMessage({
+  failure,
+  className,
+  besides,
+}: {
+  failure: Parameters<typeof failureMessage>[0]
+  className: string
+  /** The headline above it: a message that is already the headline (a span
+   *  status message with no exception) is not said twice. */
+  besides?: string
+}) {
   const t = useT()
   const shown = failureMessage(failure)
-  if (!shown) return null
+  if (!shown || shown.text === besides) return null
   return (
     <span className={className} title={shown.text}>
       {shown.source !== 'exception' && <span className="failure-source">{t(`failure.source.${shown.source}`)}</span>}
