@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 
 import { ErrorEvidence, FailureMessage } from '../analysis/ErrorLocation'
-import { causeText, failureHeadline } from '../analysis/failureText'
+import { causeText, failureHeadline, shownPlace } from '../analysis/failureText'
 import { getCacheWriters, getChanges, getErrors, type KeyWrites } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useAppWindowResolver, useQueryState } from '../state/query'
@@ -218,7 +218,7 @@ export function ProblemView() {
               {/* A runtime's or a library's own frame: its file and line say
                   where, the internal function name after it says nothing to
                   the reader and stays in the stack below. */}
-              <code>{row.in_library ? row.location.split(' · ')[0] : row.location}</code>
+              <code>{shownPlace(row.location, row.in_library)}</code>
               {row.in_library && <em>{t('problem.inLibrary')}</em>}
             </li>
           )}

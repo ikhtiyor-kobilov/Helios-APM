@@ -44,3 +44,11 @@ export function causeText(cause: Pick<ErrorCause, 'type' | 'message' | 'sample_m
   if (!type || text.includes(type)) return text || type
   return text ? `${type}: ${text}` : type
 }
+
+/** Where a failure was thrown, as shown: a runtime's or a library's own frame
+ *  keeps its file and line (`node:net:2083`); the internal function after it
+ *  (`TCPConnectWrap.afterConnect [as oncomplete]`) says nothing to the reader
+ *  and stays in the stack. The application's own frame is shown whole. */
+export function shownPlace(location: string, inLibrary?: boolean): string {
+  return inLibrary ? (location.split(' · ')[0] ?? location) : location
+}

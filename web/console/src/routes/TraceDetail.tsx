@@ -4,6 +4,7 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { ApiError, getTrace } from '../lib/api'
 import type { SpanFailure, Trace, TraceSpan } from '../lib/api'
 import { failureSearch, problemHref } from '../problem/problemLink'
+import { shownPlace } from '../analysis/failureText'
 import { useWindowResolver } from '../state/query'
 import { useResource } from '../hooks/useResource'
 import { useI18n, useT } from '../i18n/I18nProvider'
@@ -639,7 +640,7 @@ function FailureSection({ span, failure, search }: { span: TraceSpan; failure: S
         <div className="trace-field">
           <dt>{t('problem.line')}</dt>
           <dd className="mono">
-            {failure.location || t('trace.failure.noLine')}
+            {failure.location ? shownPlace(failure.location, failure.in_library) : t('trace.failure.noLine')}
             {failure.location && failure.in_library && <em className="trace-failure-note"> {t('problem.inLibrary')}</em>}
           </dd>
         </div>

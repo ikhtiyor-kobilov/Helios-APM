@@ -204,6 +204,41 @@ describe('the trace waterfall', () => {
     })
   })
 
+  // Prod trace 2712563c: the span read "node:net:2083 · TCPConnectWrap.afterConnect
+  // [as oncomplete]" under a sentence that already said what happened.
+  it('says a network failure in words, and a runtime frame by its file and line', async () => {
+    const refused = {
+      ...trace,
+      spans: trace.spans.map((span) =>
+        span.span_id === '0000000000000002'
+          ? {
+              ...span,
+              failure: {
+                type: 'ECONNREFUSED',
+                location: 'node:net:2083 · TCPConnectWrap.afterConnect [as oncomplete]',
+                file: 'node:net',
+                line: 2083,
+                in_library: true,
+                plain: { key: 'say.failure.refused.at', args: { target: 'api:4000', address: '10.0.3.9:4000' } },
+                problem: { operation: 'GET', type: 'ECONNREFUSED', message: 'connect ECONNREFUSED ?.?.?.?:?' },
+              },
+            }
+          : span,
+      ),
+    }
+    stubApi({ body: refused })
+    const user = userEvent.setup()
+    renderTrace()
+
+    await waitFor(() => expect(screen.getByText('POST /charge')).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /POST \/charge, 180 ms, failed/ }))
+
+    const detail = screen.getByRole('complementary')
+    expect(within(detail).getByText('api:4000 (10.0.3.9:4000) refused the connection: nothing was accepting connections on that port.')).toBeInTheDocument()
+    expect(within(detail).getByText('node:net:2083')).toBeInTheDocument()
+    expect(detail.textContent).not.toMatch(/TCPConnectWrap/)
+  })
+
   it('has no failure section on a span that did not fail', async () => {
     stubApi()
     const user = userEvent.setup()

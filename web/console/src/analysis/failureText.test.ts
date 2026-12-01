@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { catalogs } from '../i18n/catalogs'
 import { translate } from '../i18n/i18n'
 import type { Params } from '../i18n/i18n'
-import { causeText, failureHeadline, failureMessage } from './failureText'
+import { causeText, failureHeadline, failureMessage, shownPlace } from './failureText'
 
 const t = (key: string, params?: Params) => translate(catalogs, 'en', key, params)
 
@@ -44,5 +44,13 @@ describe('a cause', () => {
     expect(causeText({ type: 'ResponseError', message: 'WRONGTYPE Operation', sample_message: '' })).toBe('ResponseError: WRONGTYPE Operation')
     expect(causeText({ type: 'Timeout' })).toBe('Timeout')
     expect(causeText({ message: 'too many clients' })).toBe('too many clients')
+  })
+})
+
+describe('where a failure was thrown', () => {
+  it("shows a runtime's frame by its file and line, and the application's own frame whole", () => {
+    expect(shownPlace('node:net:2083 · TCPConnectWrap.afterConnect [as oncomplete]', true)).toBe('node:net:2083')
+    expect(shownPlace('src/pay.ts:42 · charge', false)).toBe('src/pay.ts:42 · charge')
+    expect(shownPlace('src/pay.ts:42 · charge')).toBe('src/pay.ts:42 · charge')
   })
 })
