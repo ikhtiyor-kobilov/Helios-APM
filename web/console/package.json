@@ -19,7 +19,7 @@
     "@fontsource-variable/unbounded": "^5.3.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-router": "^7.9.1",
+    "react-router": "^7.18.7",
     "three": "^0.186.1"
   },
   "devDependencies": {
