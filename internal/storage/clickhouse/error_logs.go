@@ -86,17 +86,49 @@ func (q *Queries) addErrorLogs(ctx context.Context, classes []model.ErrorClass, 
 			if advice := playbook.AdviceFor("", message); advice != playbook.AdviceUnknown {
 				class.Advice = advice
 			}
-			// A line that names a network code is said in words like an
-			// exception that does: `connect ECONNREFUSED 10.0.3.9:4000` in the
-			// log of a request that answered 503 is a refused connection to
-			// that address. Only what the line names: it may be about another
-			// call of the request than the one this span made.
 			if class.Plain == nil {
-				class.Plain = playbook.PlainFailure("", message, "", "")
+				class.Plain = logLinePlain(message)
 			}
 			continue
 		}
 		class.Logs = coverage[class.Service]
+	}
+}
+
+// logLinePlain says a log line's network code in words, like an exception's:
+// `connect ECONNREFUSED 10.0.3.9:4000` in the log of a request that answered
+// 503 is a refused connection to that address. Only what the line names: it
+// may be about another call of the request than the one the span made.
+func logLinePlain(line string) *model.Phrase {
+	return playbook.PlainFailure("", line, "", "")
+}
+
+// addSpanFailureLogs is addErrorLogs for one trace's failed spans, so that the
+// span panel shows the line, or the reason there is none, that the errors page
+// shows for the same span. silent indexes the spans with no message of their
+// own. A read that fails leaves them as they were.
+func (q *Queries) addSpanFailureLogs(ctx context.Context, trace model.TraceID, spans []model.TraceSpan, silent []int, window model.TimeRange) {
+	if len(silent) == 0 {
+		return
+	}
+	refs := make([]errorLogRef, 0, len(silent))
+	for _, i := range silent {
+		refs = append(refs, errorLogRef{trace: string(trace[:]), span: string(spans[i].SpanID[:]), service: spans[i].Service})
+	}
+	found, coverage, err := q.errorLogs(ctx, refs, window)
+	if err != nil {
+		return
+	}
+	for n, i := range silent {
+		failure := spans[i].Failure
+		if message := found[n]; message != "" {
+			failure.LogMessage = message
+			if failure.Plain == nil {
+				failure.Plain = logLinePlain(message)
+			}
+			continue
+		}
+		failure.Logs = coverage[spans[i].Service]
 	}
 }
 

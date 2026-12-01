@@ -97,6 +97,58 @@ func TestQueries_ALogLineWithANetworkCodeIsSaidInWords(t *testing.T) {
 	}
 }
 
+// The trace's span panel says what the errors page says about the same span:
+// its request's log line, in words when it names a network code, and with no
+// line, why there is none.
+func TestQueries_ATraceSpanWithNoMessageShowsTheRequestsOwnLogLine(t *testing.T) {
+	client := connect(t)
+	service := uniqueService(t)
+	cleanup(t, client, service)
+
+	at := bucketStart()
+	logged := uniqueTraceID(t)
+	failed := serverSpanAt(service, at, logged, 1, 5_000_000, model.StatusError)
+	failed.HTTPStatusCode = 503
+	quiet := uniqueTraceID(t)
+	unlogged := serverSpanAt(service, at, quiet, 2, 5_000_000, model.StatusError)
+	unlogged.HTTPStatusCode = 503
+	writeSpans(t, client, []model.Span{failed, unlogged})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	if err := chstore.NewLogWriter(client).WriteLogs(ctx, []model.LogRecord{{
+		Timestamp: at.Add(time.Millisecond), ObservedTimestamp: at.Add(time.Millisecond), TraceID: logged, SpanID: failed.SpanID,
+		SeverityNumber: model.SeverityError, ServiceName: service, DeploymentEnv: "itest",
+		Body: "[health] api report failed [TypeError: fetch failed] connect ECONNREFUSED 10.0.3.9:4000",
+	}}); err != nil {
+		t.Fatalf("WriteLogs: %v", err)
+	}
+
+	queries := chstore.NewQueries(client)
+	trace, err := queries.Trace(ctx, logged)
+	if err != nil {
+		t.Fatalf("Trace: %v", err)
+	}
+	if len(trace.Spans) != 1 || trace.Spans[0].Failure == nil {
+		t.Fatalf("spans = %+v, want one failed span", trace.Spans)
+	}
+	failure := trace.Spans[0].Failure
+	if failure.LogMessage != "[health] api report failed [TypeError: fetch failed] connect ECONNREFUSED 10.0.3.9:4000" || failure.Logs != "" {
+		t.Fatalf("failure = %+v, want the span's ERROR line", failure)
+	}
+	if failure.Plain == nil || failure.Plain.Key != "say.failure.refused" || failure.Plain.Args["target"] != "10.0.3.9:4000" {
+		t.Fatalf("plain = %+v, want the refused sentence with the logged address", failure.Plain)
+	}
+
+	other, err := queries.Trace(ctx, quiet)
+	if err != nil {
+		t.Fatalf("Trace: %v", err)
+	}
+	if len(other.Spans) != 1 || other.Spans[0].Failure == nil || other.Spans[0].Failure.LogMessage != "" || other.Spans[0].Failure.Logs != model.FailureLogsNoError {
+		t.Fatalf("failure = %+v, want no line and logs %q", other.Spans[0].Failure, model.FailureLogsNoError)
+	}
+}
+
 // With no line to show, the row says why: no logs at all, or logs that carry
 // no trace id. Each has its own fix.
 func TestQueries_AFailureWithNoLogLineSaysWhy(t *testing.T) {

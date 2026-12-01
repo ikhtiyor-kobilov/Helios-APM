@@ -5,6 +5,7 @@ import { ApiError, getTrace } from '../lib/api'
 import type { SpanFailure, Trace, TraceSpan } from '../lib/api'
 import { failureSearch, problemHref } from '../problem/problemLink'
 import { shownPlace } from '../analysis/failureText'
+import { FailureMessage } from '../analysis/ErrorLocation'
 import { useWindowResolver } from '../state/query'
 import { useResource } from '../hooks/useResource'
 import { useI18n, useT } from '../i18n/I18nProvider'
@@ -635,6 +636,10 @@ function FailureSection({ span, failure, search }: { span: TraceSpan; failure: S
     <section className="trace-section trace-failure">
       <h3 className="trace-section-title">{t('trace.section.failure')}</h3>
       {failure.plain && <p className="trace-failure-plain">{say(failure.plain)}</p>}
+      {/* A span with no exception and no message: the line its request
+          logged, or why there is none, as on the errors page. */}
+      <FailureMessage failure={{ log_message: failure.log_message }} className="trace-failure-log" />
+      {!failure.log_message && failure.logs && <p className="trace-failure-note">{t(`failure.logs.${failure.logs}`)}</p>}
       <dl className="trace-detail-grid">
         {failure.type && <Field label={t('trace.failure.type')} value={failure.type} mono />}
         <div className="trace-field">
