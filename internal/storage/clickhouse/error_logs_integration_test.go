@@ -349,7 +349,11 @@ func TestQueries_ExceptionsGroupByTypeAndService(t *testing.T) {
 	}
 	status := serverSpanAt(service, at, uniqueTraceID(t), 3, 5_000_000, model.StatusError)
 	status.HTTPStatusCode = 503
-	writeSpans(t, client, []model.Span{thrown(1, "GET /a"), thrown(2, "GET /b"), status})
+	// A rule said this one is not an error: still listed, counted as ignored.
+	ignored := thrown(4, "GET /c")
+	ignored.StatusCode = model.StatusUnset
+	ignored.Attributes = map[string]string{model.ErrorRuleAttribute: "7"}
+	writeSpans(t, client, []model.Span{thrown(1, "GET /a"), thrown(2, "GET /b"), status, ignored})
 
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -368,8 +372,8 @@ func TestQueries_ExceptionsGroupByTypeAndService(t *testing.T) {
 	for _, group := range groups {
 		byKey[group.Type+"|"+group.Logger] = group
 	}
-	if g := byKey["TimeoutError|"]; g.Occurrences != 2 || g.Operations != 2 || g.SampleMessage != "deadline exceeded" {
-		t.Errorf("TimeoutError = %+v, want 2 over 2 endpoints", g)
+	if g := byKey["TimeoutError|"]; g.Occurrences != 3 || g.Ignored != 1 || g.Operations != 3 || g.SampleMessage != "deadline exceeded" {
+		t.Errorf("TimeoutError = %+v, want 3 over 3 endpoints, 1 of them ignored by a rule", g)
 	}
 	if g := byKey["HTTP 503|"]; g.Occurrences != 1 {
 		t.Errorf("HTTP 503 = %+v, want 1", g)

@@ -531,12 +531,16 @@ type ExceptionGroup struct {
 	Logger string `json:"logger,omitempty"`
 	// Source is "log" when every occurrence was an ERROR line with no failed
 	// span behind it.
-	Source      string    `json:"source,omitempty"`
-	Occurrences uint64    `json:"occurrences"`
-	PerMinute   float64   `json:"per_minute"`
-	Operations  uint64    `json:"operations"`
-	FirstSeen   time.Time `json:"first_seen"`
-	LastSeen    time.Time `json:"last_seen"`
+	Source      string `json:"source,omitempty"`
+	Occurrences uint64 `json:"occurrences"`
+	// Ignored is how many of them an error rule took out of the error count:
+	// listed, as a classic APM lists an ignored exception, never counted
+	// against an endpoint.
+	Ignored    uint64    `json:"ignored,omitempty"`
+	PerMinute  float64   `json:"per_minute"`
+	Operations uint64    `json:"operations"`
+	FirstSeen  time.Time `json:"first_seen"`
+	LastSeen   time.Time `json:"last_seen"`
 	// SampleMessage is the most recent real message, secrets removed.
 	SampleMessage string `json:"sample_message,omitempty"`
 }

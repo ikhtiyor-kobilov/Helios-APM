@@ -23,6 +23,9 @@ type ErrorRuleFilterOptions struct {
 	// console is in force within one interval; 30s by default.
 	Interval time.Duration
 	Logger   *slog.Logger
+	// HTTPErrors is the server response statuses counted as errors before the
+	// rules run, as a classic APM counts them; the zero value counts none.
+	HTTPErrors model.HTTPErrorRange
 }
 
 // ErrorRuleFilter applies the error detection rules to spans as they arrive.
@@ -38,11 +41,12 @@ type ErrorRuleFilterOptions struct {
 // stay in force — a control-plane restart must not turn every expected 404
 // back into an error, page somebody, and burn an objective in the meantime.
 type ErrorRuleFilter struct {
-	next     otlp.Consumer
-	source   ErrorRuleSource
-	interval time.Duration
-	logger   *slog.Logger
-	rules    atomic.Pointer[model.ErrorRules]
+	next       otlp.Consumer
+	source     ErrorRuleSource
+	interval   time.Duration
+	logger     *slog.Logger
+	httpErrors model.HTTPErrorRange
+	rules      atomic.Pointer[model.ErrorRules]
 }
 
 func NewErrorRuleFilter(opts ErrorRuleFilterOptions) *ErrorRuleFilter {
@@ -52,13 +56,16 @@ func NewErrorRuleFilter(opts ErrorRuleFilterOptions) *ErrorRuleFilter {
 	if opts.Logger == nil {
 		opts.Logger = slog.Default()
 	}
-	f := &ErrorRuleFilter{next: opts.Next, source: opts.Source, interval: opts.Interval, logger: opts.Logger}
+	f := &ErrorRuleFilter{next: opts.Next, source: opts.Source, interval: opts.Interval, logger: opts.Logger, httpErrors: opts.HTTPErrors}
 	f.rules.Store(&model.ErrorRules{})
 	return f
 }
 
-// Push reclassifies what the rules match and hands the batch on.
+// Push counts the HTTP statuses that are errors, then reclassifies what the
+// rules match, and hands the batch on. The order is a classic APM's: a status in
+// the range is an error unless a rule says it is not.
 func (f *ErrorRuleFilter) Push(spans []model.Span) error {
+	f.httpErrors.Apply(spans)
 	f.rules.Load().Apply(spans)
 	return f.next.Push(spans)
 }

@@ -40,10 +40,17 @@ export function ErrorRules({
   const [kind, setKind] = useState<ErrorRuleKind>('http_status')
   const [service, setService] = useState('')
   const [match, setMatch] = useState('')
+  const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
 
-  const describe = (rule: Pick<ErrorRule, 'kind' | 'match'>) =>
-    rule.kind === 'http_status' ? t('errrules.http', { match: rule.match }) : rule.match
+  // An exception rule with a message condition says both: the type, and the
+  // text its root cause's message must hold.
+  const describe = (rule: Pick<ErrorRule, 'kind' | 'match' | 'message'>) =>
+    rule.kind === 'http_status'
+      ? t('errrules.http', { match: rule.match })
+      : rule.message
+        ? t('errrules.withMessage', { match: rule.match, message: rule.message })
+        : rule.match
 
   async function add(event: FormEvent) {
     event.preventDefault()
@@ -51,10 +58,12 @@ export function ErrorRules({
     if (!value) return
     setBusy(true)
     try {
-      await createErrorRule({ service, kind, match: value })
+      const text = kind === 'exception' ? message.trim() : ''
+      await createErrorRule({ service, kind, match: value, ...(text ? { message: text } : {}) })
       setMatch('')
+      setMessage('')
       onChange()
-      toast.ok(t('errrules.added', { match: describe({ kind, match: value }) }))
+      toast.ok(t('errrules.added', { match: describe({ kind, match: value, message: text }) }))
     } catch (failure) {
       toast.error(failure instanceof ApiError ? failure.message : t('errrules.error'))
     } finally {
@@ -122,6 +131,16 @@ export function ErrorRules({
               aria-label={t(`errrules.match.${kind}`)}
               onChange={(event) => setMatch(event.target.value)}
             />
+            {kind === 'exception' && (
+              <input
+                type="text"
+                maxLength={256}
+                value={message}
+                placeholder={t('errrules.message.placeholder')}
+                aria-label={t('errrules.message')}
+                onChange={(event) => setMessage(event.target.value)}
+              />
+            )}
             <SelectField
               label={t('common.service')}
               value={service}

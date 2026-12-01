@@ -18,6 +18,11 @@ import (
 // endpoint and message shape. A failure with no exception is counted by its
 // HTTP status (`HTTP 503`); an ERROR line no failed span accounts for by the
 // exception type its logger recorded, else by the logger itself.
+//
+// A failure an error rule took out of the error count is still listed, and
+// counted in Ignored: a classic APM keeps an ignored exception in its Exceptions
+// view and only stops it marking the transaction as an error, so whoever wrote
+// the rule can still see how often it fires.
 func (q *Queries) Exceptions(ctx context.Context, f model.ErrorFilter) ([]model.ExceptionGroup, error) {
 	limit := errorClassLimit(f.Limit)
 	spans, err := q.readExceptionGroups(ctx, buildSpanExceptionsQuery(q.db(), f, limit), "")
@@ -48,7 +53,7 @@ func (q *Queries) readExceptionGroups(ctx context.Context, read query, source st
 			group         model.ExceptionGroup
 			sample, stack string
 		)
-		if err := rows.Scan(&group.Service, &group.Type, &group.Logger, &group.Occurrences, &group.Operations,
+		if err := rows.Scan(&group.Service, &group.Type, &group.Logger, &group.Occurrences, &group.Ignored, &group.Operations,
 			&group.FirstSeen, &group.LastSeen, &sample, &stack); err != nil {
 			return nil, fmt.Errorf("scan exception: %w", err)
 		}
@@ -62,7 +67,8 @@ func (q *Queries) readExceptionGroups(ctx context.Context, read query, source st
 
 func buildSpanExceptionsQuery(db string, f model.ErrorFilter, limit int) query {
 	p := &predicates{}
-	p.add("status_code = 'error'")
+	// The failures, and those a rule said are not errors (they keep its id).
+	p.add(fmt.Sprintf("(status_code = 'error' OR span_attrs['%s'] != '')", model.ErrorRuleAttribute))
 	p.add("timestamp >= ? AND timestamp < ?", f.Range.From, f.Range.To)
 	p.addIf(f.Service != "", "service_name = ?", f.Service)
 	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
@@ -75,6 +81,7 @@ func buildSpanExceptionsQuery(db string, f model.ErrorFilter, limit int) query {
 	%s AS type,
 	'' AS logger,
 	count() AS occurrences,
+	countIf(status_code != 'error') AS ignored,
 	uniqExact(%s) AS operations,
 	min(timestamp) AS first_seen,
 	max(timestamp) AS last_seen,
@@ -95,6 +102,7 @@ func buildLogExceptionsQuery(db string, f model.ErrorFilter, limit int) query {
 	log_attrs['exception.type'] AS type,
 	if(type = '', toString(scope_name), '') AS logger,
 	count() AS occurrences,
+	toUInt64(0) AS ignored,
 	uniqExact(toString(scope_name)) AS operations,
 	min(timestamp) AS first_seen,
 	max(timestamp) AS last_seen,
@@ -123,6 +131,7 @@ func rankExceptionGroups(groups []model.ExceptionGroup, window model.TimeRange, 
 		}
 		into := &out[i]
 		into.Occurrences += group.Occurrences
+		into.Ignored += group.Ignored
 		into.Operations += group.Operations
 		if group.FirstSeen.Before(into.FirstSeen) {
 			into.FirstSeen = group.FirstSeen

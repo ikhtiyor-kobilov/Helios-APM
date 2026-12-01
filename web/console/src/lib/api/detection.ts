@@ -64,6 +64,9 @@ export interface ErrorRule {
   /** `404` or `4xx` for a status; an exception type, `*` for any run of
    *  characters, for an exception. */
   match: string
+  /** For an exception rule: text the root exception's message must contain,
+   *  as a classic APM's message condition. Absent is any message. */
+  message?: string
   note: string
   created_by?: number
   created_at: string
@@ -75,7 +78,7 @@ export function getErrorRules(signal?: AbortSignal): Promise<{ rules: ErrorRule[
   return apiGet('/error-rules', signal ? { signal } : {})
 }
 
-export function createErrorRule(rule: { service: string; kind: ErrorRuleKind; match: string; note?: string }): Promise<ErrorRule> {
+export function createErrorRule(rule: { service: string; kind: ErrorRuleKind; match: string; message?: string; note?: string }): Promise<ErrorRule> {
   return apiPost<ErrorRule>('/error-rules', rule)
 }
 

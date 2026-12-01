@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -60,5 +61,31 @@ func TestErrorRules_CreateIsIdempotentAndDeleteRemoves(t *testing.T) {
 	}
 	if err := store.DeleteErrorRule(ctx, first.ID); !errors.Is(err, model.ErrNotFound) {
 		t.Errorf("deleting twice: err = %v, want ErrNotFound", err)
+	}
+}
+
+// A message condition is part of a rule: the same type with two expected
+// messages is two rules, each kept with its message.
+func TestErrorRules_AMessageMakesItsOwnRule(t *testing.T) {
+	store := pgstore.NewErrorRuleStore(connectClient(t))
+	ctx := context.Background()
+	service := fmt.Sprintf("errors-msg-%d", time.Now().UnixNano())
+
+	var ids []int64
+	for _, message := range []string{"", " invalid format "} {
+		rule, err := store.CreateErrorRule(ctx, model.ErrorRule{
+			Service: service, Kind: model.ErrorRuleException, Match: "java.lang.RuntimeException", Message: message,
+		})
+		if err != nil {
+			t.Fatalf("CreateErrorRule(%q): %v", message, err)
+		}
+		ids = append(ids, rule.ID)
+		t.Cleanup(func() { _ = store.DeleteErrorRule(context.Background(), rule.ID) })
+		if want := strings.TrimSpace(message); rule.Message != want {
+			t.Errorf("message = %q, want %q", rule.Message, want)
+		}
+	}
+	if ids[0] == ids[1] {
+		t.Errorf("a type with and without a message is one rule (%d)", ids[0])
 	}
 }

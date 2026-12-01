@@ -13,7 +13,7 @@ import (
 func TestBuildSpanExceptionsQuery_GroupsByTypeAndService(t *testing.T) {
 	read := buildSpanExceptionsQuery("helios", model.ErrorFilter{Range: window}, 25)
 	assertBindable(t, read.sql, read.args)
-	for _, want := range []string{"GROUP BY service, type", "concat('HTTP ', toString(http_status_code))", "status_code = 'error'", "uniqExact("} {
+	for _, want := range []string{"GROUP BY service, type", "concat('HTTP ', toString(http_status_code))", "status_code = 'error' OR span_attrs['helios.error.rule'] != ''", "countIf(status_code != 'error') AS ignored", "uniqExact("} {
 		if !strings.Contains(read.sql, want) {
 			t.Errorf("query lacks %q:\n%s", want, read.sql)
 		}

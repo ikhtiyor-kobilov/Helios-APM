@@ -171,8 +171,10 @@ yaqinlashtiradi (Back qaytaradi).
 - **Ring buffer + WAL**: collector qayta ishga tushsa ham ma'lumot yo'qolmaydi;
   backpressure bor.
 - **Kvota**: har bir API kalitga alohida limit (`internal/ingest/quota.go`).
-- **Error rules**: "404 xato emas", "falon exception xato emas" — collector'da
-  qo'llanadi, konsolda Applications → "Not errors" (`/api/v1/error-rules`).
+- **Error rules**: "404 xato emas", "falon exception xato emas" (ixtiyoriy xabar sharti bilan) —
+  collector'da qo'llanadi, konsolda Applications → "Not errors" (`/api/v1/error-rules`).
+  Undan oldin server javobi `HELIOS_ERROR_HTTP_STATUS` (standart `400-505`, klassik APM kabi)
+  oralig'ida bo'lsa span xato deb belgilanadi (`helios.error.detected=http_status`).
 - **Tail sampling** (`internal/sampler`): qaror trace tugagandan keyin
   qilinadi — xatolar va sekinlar saqlanadi, bir xil muvaffaqiyatlilar
   kamaytiriladi.

@@ -76,6 +76,24 @@ describe('ErrorRules', () => {
     expect(post.body).toEqual({ service: 'checkout', kind: 'exception', match: 'app.NotFound' })
   })
 
+  // a classic APM's message condition: the type only with this text in its
+  // root cause's message.
+  it('adds an exception rule with a message condition, and says both', async () => {
+    stub()
+    const onChange = show([{ ...notFound, id: 5, kind: 'exception', match: 'java.lang.RuntimeException', message: 'invalid format' }])
+    await userEvent.click(screen.getByText('Not errors'))
+    expect(screen.getByText('java.lang.RuntimeException with “invalid format”')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'What to match' }))
+    await userEvent.click(screen.getByRole('option', { name: 'Exception type' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Exception type or pattern' }), 'app.Rejected')
+    await userEvent.type(screen.getByRole('textbox', { name: 'Message contains (optional)' }), 'card expired')
+    await userEvent.click(screen.getByRole('button', { name: 'Not an error' }))
+
+    await waitFor(() => expect(onChange).toHaveBeenCalled())
+    expect(calls.find((c) => c.method === 'POST')!.body).toEqual({ service: '', kind: 'exception', match: 'app.Rejected', message: 'card expired' })
+  })
+
   it('removes a rule', async () => {
     stub()
     const onChange = show([notFound])

@@ -326,8 +326,9 @@ func run(logger *slog.Logger) error {
 	// red by the service graph. Its refresh loop stops with the receivers'
 	// context; the rules it last read stay in force for the shutdown drain.
 	filter := ingest.NewErrorRuleFilter(ingest.ErrorRuleFilterOptions{
-		Next: spanConsumer, Source: errorRules, Logger: logger,
+		Next: spanConsumer, Source: errorRules, Logger: logger, HTTPErrors: cfg.Collector.HTTPErrors,
 	})
+	logger.Info("error detection", "http_status", cfg.Collector.HTTPErrors.String())
 	spanConsumer = filter
 	go filter.Run(ctx)
 

@@ -30,7 +30,12 @@ type ErrorRule struct {
 	// Kind is what Match is matched against; see the ErrorRule* constants.
 	Kind  string `json:"kind"`
 	Match string `json:"match"`
-	Note  string `json:"note"`
+	// Message, for an exception rule, is text the exception's message must
+	// contain, read from its root cause when the stack names one (`Caused
+	// by: ...`), as a classic APM's "match condition for exception message".
+	// Empty is any message.
+	Message string `json:"message,omitempty"`
+	Note    string `json:"note"`
 
 	CreatedBy *int64    `json:"created_by,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
@@ -58,6 +63,7 @@ func (r *ErrorRule) Normalize() {
 	r.Service = strings.TrimSpace(r.Service)
 	r.Kind = strings.TrimSpace(r.Kind)
 	r.Match = strings.TrimSpace(r.Match)
+	r.Message = strings.TrimSpace(r.Message)
 	r.Note = strings.TrimSpace(r.Note)
 	if r.Kind == ErrorRuleHTTPStatus {
 		r.Match = strings.ToLower(r.Match)
@@ -73,6 +79,10 @@ func (r ErrorRule) Validate() error {
 		return fmt.Errorf("%w: a rule needs something to match", ErrInvalid)
 	case len(r.Match) > maxErrorRuleMatch:
 		return fmt.Errorf("%w: a match is at most %d characters", ErrInvalid, maxErrorRuleMatch)
+	case len(r.Message) > maxErrorRuleMatch:
+		return fmt.Errorf("%w: a message is at most %d characters", ErrInvalid, maxErrorRuleMatch)
+	case r.Message != "" && r.Kind != ErrorRuleException:
+		return fmt.Errorf("%w: only an exception rule has a message", ErrInvalid)
 	}
 	if r.Kind == ErrorRuleHTTPStatus {
 		if _, _, ok := statusRange(r.Match); !ok {
@@ -114,6 +124,7 @@ type compiledErrorRule struct {
 	kind    string
 	lo, hi  uint16
 	pattern string
+	message string
 }
 
 // CompileErrorRules prepares rules for Match. A rule that does not validate
@@ -126,7 +137,7 @@ func CompileErrorRules(rules []ErrorRule) ErrorRules {
 		if r.Validate() != nil {
 			continue
 		}
-		c := compiledErrorRule{id: r.ID, service: r.Service, kind: r.Kind, pattern: r.Match}
+		c := compiledErrorRule{id: r.ID, service: r.Service, kind: r.Kind, pattern: r.Match, message: r.Message}
 		if r.Kind == ErrorRuleHTTPStatus {
 			c.lo, c.hi, _ = statusRange(r.Match)
 		}
@@ -158,7 +169,7 @@ func (rs ErrorRules) Match(span *Span) int64 {
 				return r.id
 			}
 		case ErrorRuleException:
-			if everyException(span, r.pattern) {
+			if everyException(span, r.pattern, r.message) {
 				return r.id
 			}
 		}
@@ -166,7 +177,7 @@ func (rs ErrorRules) Match(span *Span) int64 {
 	return 0
 }
 
-func everyException(span *Span, pattern string) bool {
+func everyException(span *Span, pattern, message string) bool {
 	seen := false
 	for _, event := range span.Events {
 		if event.Name != "exception" {
@@ -176,8 +187,34 @@ func everyException(span *Span, pattern string) bool {
 		if !globMatch(pattern, event.Attributes["exception.type"]) {
 			return false
 		}
+		if message != "" && !strings.Contains(rootMessage(event.Attributes), message) {
+			return false
+		}
 	}
 	return seen
+}
+
+// rootMessage is the message of an exception's root cause: the last `Caused
+// by: Type: message` line of its stack, the way the JVM prints a chain, else
+// the exception's own message. a classic APM matches a message condition
+// against the root exception, because the wrapper's message is usually the
+// cause's repeated or a generic "request failed".
+func rootMessage(attrs map[string]string) string {
+	root := attrs["exception.message"]
+	for _, line := range strings.Split(attrs["exception.stacktrace"], "\n") {
+		cause, ok := strings.CutPrefix(strings.TrimSpace(line), "Caused by: ")
+		if !ok {
+			continue
+		}
+		// `java.sql.SQLException: invalid format`: the message is after the
+		// type; a cause with no message has none.
+		if _, text, found := strings.Cut(cause, ": "); found {
+			root = text
+		} else {
+			root = ""
+		}
+	}
+	return root
 }
 
 // Apply reclassifies, in place, every span a rule matches: its status becomes
@@ -197,6 +234,9 @@ func (rs ErrorRules) Apply(spans []Span) int {
 			spans[i].Attributes = make(map[string]string, 1)
 		}
 		spans[i].Attributes[ErrorRuleAttribute] = strconv.FormatInt(id, 10)
+		// A status Helios itself had counted (HTTPErrorRange) is not one any
+		// more: the mark would say otherwise.
+		delete(spans[i].Attributes, ErrorDetectedAttribute)
 		changed++
 	}
 	return changed
