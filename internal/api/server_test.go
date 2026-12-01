@@ -66,8 +66,9 @@ type fakeStore struct {
 	instanceFilter model.InstanceFilter
 	instances      []model.ServiceInstance
 
-	errorFilter  model.ErrorFilter
-	errorClasses []model.ErrorClass
+	errorFilter     model.ErrorFilter
+	errorClasses    []model.ErrorClass
+	exceptionGroups []model.ExceptionGroup
 
 	backendFilter model.BackendFilter
 	backends      []model.Backend
@@ -165,6 +166,11 @@ func (f *fakeStore) TransactionSeries(_ context.Context, filter model.Transactio
 func (f *fakeStore) Errors(_ context.Context, filter model.ErrorFilter) ([]model.ErrorClass, error) {
 	f.errorFilter = filter
 	return f.errorClasses, f.err
+}
+
+func (f *fakeStore) Exceptions(_ context.Context, filter model.ErrorFilter) ([]model.ExceptionGroup, error) {
+	f.errorFilter = filter
+	return f.exceptionGroups, f.err
 }
 
 func (f *fakeStore) Instances(_ context.Context, filter model.InstanceFilter) ([]model.ServiceInstance, error) {

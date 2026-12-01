@@ -12,14 +12,18 @@ import { QueryProvider } from '../state/query'
 
 const calls: string[] = []
 
-function stub(errors: unknown[]) {
+function stub(errors: unknown[], exceptions: unknown[] = []) {
   calls.length = 0
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
       calls.push(url)
-      const body = url.includes('/errors') ? { range: { from: '', to: '' }, errors } : {}
+      const body = url.includes('/errors/exceptions')
+        ? { range: { from: '', to: '' }, exceptions }
+        : url.includes('/errors')
+          ? { range: { from: '', to: '' }, errors }
+          : {}
       return { ok: true, status: 200, statusText: '200', json: async () => body }
     }) as unknown as typeof fetch,
   )
@@ -131,5 +135,41 @@ describe('the errors page', () => {
     expect(screen.getByText('node:net:2083')).toBeInTheDocument()
     expect(screen.getByText('The cause of 67% of these, found in their traces: connect ECONNREFUSED 10.0.3.9:4000')).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/\?\.\?|TCPConnectWrap|because of runbook-web|refused the connection/)
+  })
+
+  // AppDynamics counts an ERROR line as an error of its own, with no failed
+  // span behind it: named by what the line said, by the logger that wrote it.
+  it('lists an error only a log said, named by its line and its logger', async () => {
+    stub([
+      failure({
+        service: 'worker', operation: 'billing', source: 'log', type: undefined,
+        message: 'charge ? declined by bank', sample_message: 'charge 8412 declined by bank', occurrences: 2,
+      }),
+    ])
+    show('/errors?range=1h')
+
+    expect(await screen.findByRole('link', { name: 'charge 8412 declined by bank' })).toBeInTheDocument()
+    expect(screen.getByText('log · billing')).toBeInTheDocument()
+  })
+
+  // AppDynamics' Exceptions tab: one row per type and service over every
+  // endpoint, with its rate; a logged error by its logger.
+  it('lists exceptions by type and service in their own tab', async () => {
+    const now = new Date().toISOString()
+    stub(
+      [failure({})],
+      [
+        { service: 'orders', type: 'TimeoutError', occurrences: 120, per_minute: 2, operations: 3, first_seen: now, last_seen: now, sample_message: 'deadline exceeded' },
+        { service: 'worker', logger: 'billing', source: 'log', occurrences: 4, per_minute: 0.07, operations: 1, first_seen: now, last_seen: now },
+      ],
+    )
+    show('/errors?range=1h&tab=exceptions')
+
+    const timeout = await screen.findByRole('link', { name: 'TimeoutError' })
+    expect(timeout.getAttribute('href')).toContain('q=TimeoutError')
+    expect(screen.getByText('3 endpoints')).toBeInTheDocument()
+    expect(screen.getByText('2.00')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'log · billing' })).toBeInTheDocument()
+    expect(calls.some((url) => url.includes('/errors/exceptions'))).toBe(true)
   })
 })

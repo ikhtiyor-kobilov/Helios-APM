@@ -193,7 +193,8 @@ export function ProblemView() {
             <Link to={{ pathname: `/services/${encodeURIComponent(row.service)}`, search }}>{row.service}</Link>
           </li>
           <li>
-            <span>{t('problem.endpoint')}</span>
+            {/* A logged error has no endpoint: the logger that wrote it. */}
+            <span>{t(row.source === 'log' ? 'problem.logger' : 'problem.endpoint')}</span>
             <code>{row.operation}</code>
             {row.also_on && row.also_on.length > 0 && <em>{t('problem.alsoOn', { names: row.also_on.join(', ') })}</em>}
           </li>
