@@ -52,13 +52,23 @@ func MaskRoute(path string) string {
 //	fn@https://shop.example/assets/index.js:1:2345                 Firefox, Safari
 //	at com.shop.Cart.add(Cart.java:42)                             JVM
 //	0  Shop  0x0000000100a1b2c4 Cart.add + 120 (Cart.swift:42)     Swift
-var frameLocation = regexp.MustCompile(`((?:[A-Za-z][A-Za-z0-9+.-]*://|/)?[^\s()@]+\.[A-Za-z0-9]+):(\d+)(?::(\d+))?`)
+var (
+	// A URL frame always carries line and column; the URL may have no file
+	// extension (an inline script's location is the page) and may hold a
+	// port, so the last :line:column is taken.
+	urlFrame = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.-]*://[^\s()@]+):(\d+):(\d+)`)
+	// Otherwise a file with an extension: Cart.java:42, Cart.swift:42.
+	fileFrame = regexp.MustCompile(`(/?[^\s()@:]+\.[A-Za-z0-9]+):(\d+)(?::(\d+))?`)
+)
 
 // FirstFrame is the first file:line a stack names, as written: what the
 // error card shows as where it happened.
 func FirstFrame(stack string) string {
 	for _, line := range strings.Split(stack, "\n") {
-		if m := frameLocation.FindStringSubmatch(line); m != nil {
+		if m := urlFrame.FindStringSubmatch(line); m != nil {
+			return m[1] + ":" + m[2]
+		}
+		if m := fileFrame.FindStringSubmatch(line); m != nil {
 			return m[1] + ":" + m[2]
 		}
 	}
