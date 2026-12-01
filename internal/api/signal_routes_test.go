@@ -272,3 +272,26 @@ func TestMetricNames_ReachTheStore(t *testing.T) {
 		t.Errorf("names = %v", body.Names)
 	}
 }
+
+// Production: the logs page asked for seven days of volume with no step; the
+// default minute made 10080 points and the chart failed with "widen the step".
+// A step left out is widened to fit the window; one given is kept as it is.
+func TestLogVolume_AStepLeftOutFitsTheWindow(t *testing.T) {
+	logs := &fakeLogs{}
+	srv := newSignalServer(t, logs, nil)
+	to := now.UTC()
+	week := "from=" + to.Add(-7*24*time.Hour).Format(time.RFC3339) + "&to=" + to.Format(time.RFC3339)
+
+	assertStatus(t, get(t, srv, "/api/v1/logs/volume?"+week), http.StatusOK)
+	if logs.step != 10*time.Minute {
+		t.Fatalf("step over a week = %s, want 10m", logs.step)
+	}
+
+	hour := "from=" + to.Add(-time.Hour).Format(time.RFC3339) + "&to=" + to.Format(time.RFC3339)
+	assertStatus(t, get(t, srv, "/api/v1/logs/volume?"+hour), http.StatusOK)
+	if logs.step != time.Minute {
+		t.Fatalf("step over an hour = %s, want the default minute", logs.step)
+	}
+
+	assertStatus(t, get(t, srv, "/api/v1/logs/volume?step=60&"+week), http.StatusBadRequest)
+}

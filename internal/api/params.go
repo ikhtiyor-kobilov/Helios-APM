@@ -128,6 +128,32 @@ func checkBuckets(window model.TimeRange, step time.Duration) error {
 	return nil
 }
 
+// niceSteps are the widths a step left to the server is chosen from.
+var niceSteps = []time.Duration{
+	time.Minute, 2 * time.Minute, 5 * time.Minute, 10 * time.Minute, 15 * time.Minute, 30 * time.Minute,
+	time.Hour, 2 * time.Hour, 6 * time.Hour, 12 * time.Hour, 24 * time.Hour,
+}
+
+// autoStepBuckets is how many points a step the caller left out may make:
+// a minute a point for a day, and wider beyond.
+const autoStepBuckets = 1440
+
+// stepFor is the request's step, or with none given, the default minute
+// widened to the first nice width that keeps the window within
+// autoStepBuckets. Production: the logs page sent no step over seven days,
+// the minute made 10080 points and the chart failed with "widen the step".
+func stepFor(q url.Values, window model.TimeRange) (time.Duration, error) {
+	if q.Get("step") != "" {
+		return parseStep(q)
+	}
+	for _, step := range niceSteps {
+		if int64(window.Duration()/step) <= autoStepBuckets {
+			return step, nil
+		}
+	}
+	return niceSteps[len(niceSteps)-1], nil
+}
+
 func parseStep(q url.Values) (time.Duration, error) {
 	raw := q.Get("step")
 	if raw == "" {
