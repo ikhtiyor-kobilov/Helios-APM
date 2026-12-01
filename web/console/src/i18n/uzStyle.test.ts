@@ -78,6 +78,12 @@ describe('the Uzbek catalogue', () => {
     [/\bbarobar/i, 'baravar'],
     [/\boʻnlab vaqt/i, 'oʻn ikkita (a dozen)'],
     [/\bdvigatel/i, 'the engine: say what it did'],
+    // The 2026-12-01 production read: word-for-word English the user could
+    // not follow ("Bogʻliqlikka ulanib boʻlmadi").
+    [/\bbogʻliqlik/i, 'chaqirilgan xizmat (dependency)'],
+    [/\bulanishni rad et/i, 'ulanishni qabul qilmadi'],
+    [/\boʻsishdan toʻxta/i, 'xatolar soni boshqa koʻpaymaydi'],
+    [/\bnarigi tomon/i, 'chaqirilgan xizmat'],
   ]
 
   // The terms the standard keeps (section 3): writing them in Uzbek hides
