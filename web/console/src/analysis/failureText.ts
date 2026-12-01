@@ -3,7 +3,7 @@ import type { ErrorCause, ErrorClass } from '../lib/api'
 
 type Translate = (key: string, params?: Params) => string
 
-type Failure = Pick<ErrorClass, 'advice' | 'kind' | 'http_statuses' | 'type' | 'message' | 'log_message' | 'sample_message'>
+type Failure = Pick<ErrorClass, 'advice' | 'kind' | 'http_statuses' | 'type' | 'message' | 'log_message' | 'sample_message' | 'source'>
 
 /** Where the message a row shows came from. An exception's is the default and
  *  carries no tag; the others say so, so a log line is never read as one. */
@@ -26,8 +26,10 @@ export function failureHeadline(t: Translate, failure: Failure): string {
     const outbound = failure.kind === 'client' || failure.kind === 'producer'
     return t(outbound ? 'failure.headline.got' : 'failure.headline.answered', { codes: codes.join(', ') })
   }
+  // A span's status message, or a line no failed span is behind: what the
+  // service said is the name.
   const shown = failureMessage(failure)
-  if (shown?.source === 'status') return shown.text
+  if (shown?.source === 'status' || (shown && failure.source === 'log')) return shown.text
   return t(`advice.${advice}.title`)
 }
 
@@ -37,7 +39,9 @@ export function failureHeadline(t: Translate, failure: Failure): string {
  *  The row's `message` is its key, every number and id made `?` so that
  *  `connect ECONNREFUSED 10.0.3.9:4000` and `...10.0.3.7:4000` are one row;
  *  read, `?.?.?.?:?` says nothing. The real message the row kept is shown. */
-export function failureMessage(failure: Failure): { text: string; source: MessageSource } | null {
+export function failureMessage(failure: Pick<Failure, 'type' | 'message' | 'log_message' | 'sample_message' | 'source'>): { text: string; source: MessageSource } | null {
+  // A row read from the log alone: its message is the line's.
+  if (failure.source === 'log' && failure.message) return { text: failure.sample_message || failure.message, source: 'log' }
   if (failure.message) return { text: failure.sample_message || failure.message, source: failure.type ? 'exception' : 'status' }
   if (failure.log_message) return { text: failure.log_message, source: 'log' }
   return null

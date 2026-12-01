@@ -243,6 +243,10 @@ export interface ErrorClass {
    *  error, a 500 with nothing thrown. Those group by their status message. */
   type?: string
   message?: string
+  /** `log` for a row read from ERROR lines alone, with no failed span behind
+   *  them, as a classic APM lists logged errors: `operation` is then the logger
+   *  that wrote them and `message` the line's shape. */
+  source?: 'log'
   occurrences: number
   first_seen: string
   last_seen: string
@@ -342,6 +346,37 @@ export interface CacheWriters {
 
 export function getCacheWriters(params: Record<string, string | number | undefined>, signal?: AbortSignal): Promise<CacheWriters> {
   return apiGet<CacheWriters>('/errors/cache-writers', { params, ...(signal ? { signal } : {}) })
+}
+
+/** One kind of exception in one service over every endpoint, as
+ *  a classic APM's Exceptions tab lists them. `type` is `HTTP 503` for a failure
+ *  that recorded only a status; `logger` names an ERROR line's logger when the
+ *  line carried no exception type. */
+export interface ExceptionGroup {
+  service: string
+  type?: string
+  logger?: string
+  /** `log` when every occurrence was an ERROR line no failed span is behind. */
+  source?: 'log'
+  occurrences: number
+  per_minute: number
+  /** How many endpoints (or loggers) it was thrown on. */
+  operations: number
+  first_seen: string
+  last_seen: string
+  sample_message?: string
+}
+
+export interface ExceptionsResponse {
+  range: { from: string; to: string }
+  exceptions: ExceptionGroup[]
+}
+
+export function getExceptions(
+  params: Record<string, string | number | undefined>,
+  signal?: AbortSignal,
+): Promise<ExceptionsResponse> {
+  return apiGet<ExceptionsResponse>('/errors/exceptions', { params, ...(signal ? { signal } : {}) })
 }
 
 export function getErrors(

@@ -49,6 +49,8 @@ type Store interface {
 	// slow-methods panel; f.Sample is how many.
 	SlowTraces(ctx context.Context, f model.TransactionDetailFilter) ([]model.Trace, error)
 	Errors(ctx context.Context, f model.ErrorFilter) ([]model.ErrorClass, error)
+	// Exceptions is the same window's failures by exception type and service.
+	Exceptions(ctx context.Context, f model.ErrorFilter) ([]model.ExceptionGroup, error)
 	Instances(ctx context.Context, f model.InstanceFilter) ([]model.ServiceInstance, error)
 	Backends(ctx context.Context, f model.BackendFilter) ([]model.Backend, error)
 	BackendDetail(ctx context.Context, f model.BackendFilter) (model.BackendDetail, error)
@@ -558,6 +560,7 @@ func (s *Server) routes() http.Handler {
 	s.route(mux, http.MethodGet, "/api/v1/transactions/detail", auth.PermTelemetryRead, s.handleTransactionDetail)
 	s.route(mux, http.MethodGet, "/api/v1/transactions/series", auth.PermTelemetryRead, s.handleTransactionSeries)
 	s.route(mux, http.MethodGet, "/api/v1/errors", auth.PermTelemetryRead, s.handleErrors)
+	s.route(mux, http.MethodGet, "/api/v1/errors/exceptions", auth.PermTelemetryRead, s.handleExceptions)
 	s.route(mux, http.MethodGet, "/api/v1/errors/source", auth.PermTelemetryRead, s.handleErrorSource)
 	s.route(mux, http.MethodGet, "/api/v1/errors/cache-writers", auth.PermTelemetryRead, s.handleCacheWriters)
 	s.route(mux, http.MethodGet, "/api/v1/requests", auth.PermTelemetryRead, s.handleRequests)

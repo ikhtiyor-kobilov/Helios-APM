@@ -553,6 +553,49 @@ func (s *Server) handleErrors(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+// handleExceptions is the errors page's Exceptions view: the window's
+// failures by exception type and service, summed over every endpoint, with
+// their rate, as a classic APM's Exceptions tab lists them.
+func (s *Server) handleExceptions(w http.ResponseWriter, r *http.Request) error {
+	q := r.URL.Query()
+	window, err := parseTimeRange(q, s.now())
+	if err != nil {
+		return err
+	}
+	limit, err := parseLimit(q)
+	if err != nil {
+		return err
+	}
+	service := q.Get("service")
+	if service != "" {
+		if err := requireServiceInScope(r, service); err != nil {
+			return err
+		}
+	}
+	view, err := s.viewServices(r)
+	if err != nil {
+		return err
+	}
+	groups, err := s.store.Exceptions(r.Context(), model.ErrorFilter{
+		Range:           window,
+		Service:         service,
+		Environment:     q.Get("env"),
+		Limit:           limit,
+		AllowedServices: view,
+	})
+	if err != nil {
+		return err
+	}
+	if groups == nil {
+		groups = []model.ExceptionGroup{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"range":      window,
+		"exceptions": groups,
+	})
+	return nil
+}
+
 // handleBackends lists what the estate calls but does not run.
 //
 // A database is usually the busiest thing in a system and the only one with no

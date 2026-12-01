@@ -9,6 +9,7 @@ import { useT } from '../i18n/I18nProvider'
 import { EmptyState, Panel, Spinner } from '../ui/primitives'
 import { formatCount, formatRelative } from '../lib/format'
 import { ErrorLocation, FailureMessage } from './ErrorLocation'
+import { failureHeadline } from './failureText'
 
 /*
  * What is failing, as opposed to how much is failing.
@@ -71,7 +72,7 @@ function ErrorRow({ failure }: { failure: ErrorClass }) {
   // A failure with no exception event — a returned error, a 500 with nothing
   // thrown — has no type. It still has a message and it is still the thing
   // going wrong, so the row says what it can rather than showing a blank.
-  const title = failure.type || failure.operation
+  const title = failure.type || (failure.source === 'log' ? failureHeadline(t, failure) : failure.operation)
 
   return (
     <li className="error-class">

@@ -246,8 +246,138 @@ func TestQueries_AFailureWithNoLogLineSaysWhy(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Errors: %v", err)
 		}
-		if len(classes) != 1 || classes[0].Logs != want || classes[0].LogMessage != "" {
-			t.Errorf("%s: classes = %+v, want logs %q", service, classes, want)
+		// The untraced line is an error of its own too, a logged one: it is
+		// not this span's, nothing ties them.
+		var spans, logged int
+		for _, class := range classes {
+			if class.Source == chstore.SourceLog {
+				logged++
+				continue
+			}
+			spans++
+			if class.Logs != want || class.LogMessage != "" {
+				t.Errorf("%s: class = %+v, want logs %q", service, class, want)
+			}
 		}
+		wantLogged := 0
+		if service == untraced {
+			wantLogged = 1
+		}
+		if spans != 1 || logged != wantLogged {
+			t.Errorf("%s: classes = %+v, want 1 span row and %d logged", service, classes, wantLogged)
+		}
+	}
+}
+
+// An ERROR line with no failed span behind it is an error of its own, like
+// a classic APM's logged errors: one in a request that answered 200, one with no
+// trace at all. The failed span's own line stays that span's.
+func TestQueries_AnErrorOnlyALogSaidIsListed(t *testing.T) {
+	client := connect(t)
+	service := uniqueService(t)
+	cleanup(t, client, service)
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		_ = client.Conn.Exec(ctx, "ALTER TABLE "+client.Database+".logs DELETE WHERE service_name = ?", service)
+	})
+
+	at := bucketStart()
+	okTrace, failedTrace := uniqueTraceID(t), uniqueTraceID(t)
+	failedTrace[0] ^= 0xff
+	ok := serverSpanAt(service, at, okTrace, 1, 5_000_000, model.StatusOK)
+	failed := serverSpanAt(service, at, failedTrace, 2, 5_000_000, model.StatusError)
+	failed.HTTPStatusCode = 502
+	writeSpans(t, client, []model.Span{ok, failed})
+
+	line := func(trace model.TraceID, span model.SpanID, body string) model.LogRecord {
+		return model.LogRecord{
+			Timestamp: at.Add(time.Millisecond), ObservedTimestamp: at.Add(time.Millisecond), TraceID: trace, SpanID: span,
+			SeverityNumber: model.SeverityError, ServiceName: service, DeploymentEnv: "itest", ScopeName: "billing", Body: body,
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	if err := chstore.NewLogWriter(client).WriteLogs(ctx, []model.LogRecord{
+		line(okTrace, ok.SpanID, "charge 8412 declined by bank"),
+		line(model.TraceID{}, model.SpanID{}, "charge 8413 declined by bank"),
+		line(failedTrace, failed.SpanID, "upstream answered 502"),
+	}); err != nil {
+		t.Fatalf("WriteLogs: %v", err)
+	}
+
+	classes, err := chstore.NewQueries(client).Errors(ctx, model.ErrorFilter{Range: testRange(at), Service: service})
+	if err != nil {
+		t.Fatalf("Errors: %v", err)
+	}
+	var logged, spans []model.ErrorClass
+	for _, class := range classes {
+		if class.Source == chstore.SourceLog {
+			logged = append(logged, class)
+		} else {
+			spans = append(spans, class)
+		}
+	}
+	if len(spans) != 1 || spans[0].LogMessage != "upstream answered 502" {
+		t.Fatalf("span rows = %+v, want the 502 with its own line", spans)
+	}
+	if len(logged) != 1 || logged[0].Occurrences != 2 || logged[0].Operation != "billing" || logged[0].SampleMessage == "" {
+		t.Fatalf("logged rows = %+v, want one row of the two declined lines, by logger billing", logged)
+	}
+}
+
+// The Exceptions view: one row per type and service over every endpoint, a
+// status-only failure by its status, a logged error by its logger.
+func TestQueries_ExceptionsGroupByTypeAndService(t *testing.T) {
+	client := connect(t)
+	service := uniqueService(t)
+	cleanup(t, client, service)
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		_ = client.Conn.Exec(ctx, "ALTER TABLE "+client.Database+".logs DELETE WHERE service_name = ?", service)
+	})
+
+	at := bucketStart()
+	thrown := func(span byte, name string) model.Span {
+		s := serverSpanAt(service, at, uniqueTraceID(t), span, 5_000_000, model.StatusError)
+		s.Name = name
+		s.Events = []model.Event{{Timestamp: at, Name: "exception", Attributes: map[string]string{
+			"exception.type": "TimeoutError", "exception.message": "deadline exceeded",
+		}}}
+		return s
+	}
+	status := serverSpanAt(service, at, uniqueTraceID(t), 3, 5_000_000, model.StatusError)
+	status.HTTPStatusCode = 503
+	writeSpans(t, client, []model.Span{thrown(1, "GET /a"), thrown(2, "GET /b"), status})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	if err := chstore.NewLogWriter(client).WriteLogs(ctx, []model.LogRecord{{
+		Timestamp: at, ObservedTimestamp: at, SeverityNumber: model.SeverityError,
+		ServiceName: service, DeploymentEnv: "itest", ScopeName: "billing", Body: "charge declined",
+	}}); err != nil {
+		t.Fatalf("WriteLogs: %v", err)
+	}
+
+	groups, err := chstore.NewQueries(client).Exceptions(ctx, model.ErrorFilter{Range: testRange(at), Service: service})
+	if err != nil {
+		t.Fatalf("Exceptions: %v", err)
+	}
+	byKey := map[string]model.ExceptionGroup{}
+	for _, group := range groups {
+		byKey[group.Type+"|"+group.Logger] = group
+	}
+	if g := byKey["TimeoutError|"]; g.Occurrences != 2 || g.Operations != 2 || g.SampleMessage != "deadline exceeded" {
+		t.Errorf("TimeoutError = %+v, want 2 over 2 endpoints", g)
+	}
+	if g := byKey["HTTP 503|"]; g.Occurrences != 1 {
+		t.Errorf("HTTP 503 = %+v, want 1", g)
+	}
+	if g := byKey["|billing"]; g.Occurrences != 1 || g.Source != chstore.SourceLog {
+		t.Errorf("billing = %+v, want the logged line", g)
+	}
+	if len(groups) != 3 {
+		t.Errorf("groups = %+v, want 3", groups)
 	}
 }

@@ -8,6 +8,7 @@ import { useAppWindowResolver, useQueryState } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
 import { ErrorEvidence, ErrorLocation, FailureMessage } from '../analysis/ErrorLocation'
 import { causeText, failureHeadline } from '../analysis/failureText'
+import { ExceptionsTable } from '../analysis/ExceptionsTable'
 import { hasTrace, problemHref } from '../problem/problemLink'
 import '../problem/problem.css'
 import { DataTable } from '../ui/DataTable'
@@ -15,6 +16,7 @@ import type { Column } from '../ui/DataTable'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner, Stat } from '../ui/primitives'
 import { SelectField } from '../ui/Field'
 import { NameSearch, matchesName, useNameQuery } from '../ui/NameSearch'
+import { Sections } from '../ui/Sections'
 import { formatCount, formatRelative } from '../lib/format'
 import '../transactions/transactions.css'
 import './routes.css'
@@ -67,13 +69,23 @@ export function Errors() {
   const matching = useMemo(
     () =>
       all.filter(
-        (row) => (!service || row.service === service) && matchesName(query, row.type ?? '', row.message ?? '', row.log_message ?? '', row.operation, row.service),
+        (row) =>
+          (!service || row.service === service) && matchesName(query, row.type ?? '', row.message ?? '', row.log_message ?? '', row.operation, row.service),
       ),
     [all, service, query],
   )
   const shown = useMemo(() => matching.filter((row) => !row.caused_by), [matching])
   const symptoms = useMemo(() => matching.filter((row) => row.caused_by), [matching])
   const total = useMemo(() => causes.reduce((sum, row) => sum + row.occurrences, 0), [causes])
+
+  const serviceField = (
+    <SelectField
+      label={t('common.service')}
+      value={service}
+      onChange={setService}
+      options={[{ value: '', label: t('common.any') }, ...services.map((name) => ({ value: name, label: name }))]}
+    />
+  )
 
   const columns: Column<ErrorClass>[] = [
     {
@@ -114,7 +126,8 @@ export function Errors() {
       render: (row) => (
         <span className="tx-row-text">
           <Link to={{ pathname: `/services/${encodeURIComponent(row.service)}`, search }}>{row.service}</Link>
-          <span className="cell-sub">{row.operation}</span>
+          {/* A logged error's operation is the logger that wrote it. */}
+          <span className="cell-sub">{row.source === 'log' ? [t('failure.source.log'), row.operation].filter(Boolean).join(' · ') : row.operation}</span>
         </span>
       ),
     },
@@ -198,45 +211,63 @@ export function Errors() {
             <Stat label={t('errorsPage.stat.services')} value={formatCount(services.length)} hint={t('errorsPage.stat.services.hint')} />
           </div>
 
-          <Panel
-            title={t('errorsPage.title')}
-            subtitle={all.length >= LIMIT ? t('txs.truncated', { count: LIMIT }) : t('errors.hint')}
-            actions={
-              <SelectField
-                label={t('common.service')}
-                value={service}
-                onChange={setService}
-                options={[{ value: '', label: t('common.any') }, ...services.map((name) => ({ value: name, label: name }))]}
-              />
-            }
-            flush
-          >
-            {shown.length === 0 ? (
-              <EmptyState title={t('errorsPage.filtered.none')} />
-            ) : (
-              <DataTable
-                caption={t('errorsPage.title')}
-                columns={columns}
-                rows={shown}
-                rowKey={key}
-                initialSort={{ key: 'count', direction: 'desc' }}
-                pageSize={50}
-              />
-            )}
-          </Panel>
+          {/* As a classic APM's Errors page: the failures by where they
+              happened, and the exceptions by type over every endpoint. */}
+          <Sections
+            label={t('errorsPage.title')}
+            sections={[
+              {
+                id: 'errors',
+                label: t('exceptions.tab.errors'),
+                count: shown.length,
+                content: (
+                  <>
+                    <Panel
+                      title={t('errorsPage.title')}
+                      subtitle={all.length >= LIMIT ? t('txs.truncated', { count: LIMIT }) : t('errors.hint')}
+                      actions={serviceField}
+                      flush
+                    >
+                      {shown.length === 0 ? (
+                        <EmptyState title={t('errorsPage.filtered.none')} />
+                      ) : (
+                        <DataTable
+                          caption={t('errorsPage.title')}
+                          columns={columns}
+                          rows={shown}
+                          rowKey={key}
+                          initialSort={{ key: 'count', direction: 'desc' }}
+                          pageSize={50}
+                        />
+                      )}
+                    </Panel>
 
-          {symptoms.length > 0 && (
-            <Panel title={t('errorsPage.symptoms')} subtitle={t('errorsPage.symptoms.hint')} flush>
-              <DataTable
-                caption={t('errorsPage.symptoms')}
-                columns={columns}
-                rows={symptoms}
-                rowKey={key}
-                initialSort={{ key: 'count', direction: 'desc' }}
-                pageSize={20}
-              />
-            </Panel>
-          )}
+                    {symptoms.length > 0 && (
+                      <Panel title={t('errorsPage.symptoms')} subtitle={t('errorsPage.symptoms.hint')} flush>
+                        <DataTable
+                          caption={t('errorsPage.symptoms')}
+                          columns={columns}
+                          rows={symptoms}
+                          rowKey={key}
+                          initialSort={{ key: 'count', direction: 'desc' }}
+                          pageSize={20}
+                        />
+                      </Panel>
+                    )}
+                  </>
+                ),
+              },
+              {
+                id: 'exceptions',
+                label: t('exceptions.title'),
+                content: (
+                  <Panel title={t('exceptions.title')} subtitle={t('exceptions.hint')} actions={serviceField} flush>
+                    <ExceptionsTable service={service} query={query} />
+                  </Panel>
+                ),
+              },
+            ]}
+          />
         </>
       )}
     </>

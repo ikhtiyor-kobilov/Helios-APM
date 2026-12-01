@@ -47,11 +47,27 @@ func (q *Queries) Errors(ctx context.Context, f model.ErrorFilter) ([]model.Erro
 
 	// The links are an improvement to a list that is already right. A window
 	// this cannot read still has the list.
-	chain, err := q.errorChain(ctx, f)
-	if err != nil {
-		return classes, nil
+	if chain, err := q.errorChain(ctx, f); err == nil {
+		classes = linkCauses(classes, chain)
 	}
-	return linkCauses(classes, chain), nil
+	// So are the errors only a log said: a log store that cannot be read
+	// leaves the spans' list as it was.
+	limit := errorClassLimit(f.Limit)
+	if logged, err := q.loggedErrors(ctx, f, limit); err == nil {
+		classes = withLoggedErrors(classes, logged, limit)
+	}
+	return classes, nil
+}
+
+// errorClassLimit is the number of rows a list asks for, defaulted and capped.
+func errorClassLimit(n int) int {
+	switch {
+	case n <= 0:
+		return defaultErrorClassLimit
+	case n > maxErrorClassLimit:
+		return maxErrorClassLimit
+	}
+	return n
 }
 
 // errorRows is the part of a driver result set scanErrorClasses needs.
@@ -174,13 +190,7 @@ func buildErrorsQuery(db string, f model.ErrorFilter) (string, []any) {
 	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
 	p.addScope("service_name", f.AllowedServices)
 
-	limit := f.Limit
-	switch {
-	case limit <= 0:
-		limit = defaultErrorClassLimit
-	case limit > maxErrorClassLimit:
-		limit = maxErrorClassLimit
-	}
+	limit := errorClassLimit(f.Limit)
 
 	sql := fmt.Sprintf(`SELECT
 %s

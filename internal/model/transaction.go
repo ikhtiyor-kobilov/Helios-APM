@@ -433,6 +433,10 @@ type ErrorClass struct {
 	// instead.
 	Type    string `json:"type,omitempty"`
 	Message string `json:"message,omitempty"`
+	// Source is "log" for a row read from ERROR lines alone, no failed span
+	// behind them: Operation is then the logger that wrote them and Message
+	// the line's shape. Empty for a row of failed spans.
+	Source string `json:"source,omitempty"`
 
 	Occurrences uint64    `json:"occurrences"`
 	FirstSeen   time.Time `json:"first_seen"`
@@ -512,6 +516,29 @@ type ErrorFilter struct {
 	Limit       int
 
 	AllowedServices []string
+}
+
+// ExceptionGroup is one kind of exception in one service, over every endpoint
+// and message it was thrown with: a row of the errors page's Exceptions view,
+// as a classic APM's Exceptions tab lists them.
+type ExceptionGroup struct {
+	Service string `json:"service"`
+	// Type is the exception type, `HTTP 503` for a failure that recorded only
+	// a status, empty for one that recorded neither.
+	Type string `json:"type,omitempty"`
+	// Logger names an ERROR line's logger when the line carried no exception
+	// type: a logged error is grouped by who wrote it.
+	Logger string `json:"logger,omitempty"`
+	// Source is "log" when every occurrence was an ERROR line with no failed
+	// span behind it.
+	Source      string    `json:"source,omitempty"`
+	Occurrences uint64    `json:"occurrences"`
+	PerMinute   float64   `json:"per_minute"`
+	Operations  uint64    `json:"operations"`
+	FirstSeen   time.Time `json:"first_seen"`
+	LastSeen    time.Time `json:"last_seen"`
+	// SampleMessage is the most recent real message, secrets removed.
+	SampleMessage string `json:"sample_message,omitempty"`
 }
 
 // --- the processes behind a service -----------------------------------------
