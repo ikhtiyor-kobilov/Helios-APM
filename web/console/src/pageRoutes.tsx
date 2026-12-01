@@ -72,6 +72,9 @@ const AlertRules = lazy(() => import('./routes/admin/AlertRules').then((m) => ({
 const Policies = lazy(() => import('./routes/admin/Policies').then((m) => ({ default: m.Policies })))
 const Synthetics = lazy(() => import('./routes/admin/Synthetics').then((m) => ({ default: m.Synthetics })))
 const Agents = lazy(() => import('./routes/admin/Agents').then((m) => ({ default: m.Agents })))
+const RumApps = lazy(() => import('./routes/admin/RumApps').then((m) => ({ default: m.RumApps })))
+const Experience = lazy(() => import('./rum/Experience').then((m) => ({ default: m.Experience })))
+const ExperienceApp = lazy(() => import('./rum/ExperienceApp').then((m) => ({ default: m.ExperienceApp })))
 const SystemHealth = lazy(() => import('./routes/admin/System').then((m) => ({ default: m.System })))
 const Channels = lazy(() => import('./routes/admin/Channels').then((m) => ({ default: m.Channels })))
 const ProblemView = lazy(() => import('./problem/ProblemView').then((m) => ({ default: m.ProblemView })))
@@ -109,6 +112,9 @@ export const pageRoutes = (
       page still ends with the same section. */}
   <Route path="backends" element={<SectionGate><RemoteServices /></SectionGate>} />
   <Route path="errors" element={<SectionGate><Errors /></SectionGate>} />
+  {/* What the users lived through, in their browser or on their phone. */}
+  <Route path="experience" element={<SectionGate><Experience /></SectionGate>} />
+  <Route path="experience/:app" element={<SectionGate><ExperienceApp /></SectionGate>} />
     <Route path="problem" element={<SectionGate><ProblemView /></SectionGate>} />
   <Route path="performance" element={<SectionGate><Performance /></SectionGate>} />
   <Route path="databases" element={<SectionGate><Databases /></SectionGate>} />
@@ -152,6 +158,7 @@ export const pageRoutes = (
     <Route path="policies" element={<Policies />} />
     <Route path="synthetics" element={<Synthetics />} />
     <Route path="agents" element={<Agents />} />
+    <Route path="rum" element={<RumApps />} />
     <Route path="channels" element={<Channels />} />
     <Route path="audit" element={<Audit />} />
     <Route path="system" element={<SystemHealth />} />
