@@ -2192,6 +2192,92 @@ Owner only.
 
 Removes one, and its panels with it. Owner only.
 
+## Real user monitoring (RUM)
+
+What an application's users lived through in their browser or on their phone
+(AppDynamics' End User Monitoring). Setup and the agent:
+[docs/ulanish/rum.md](ulanish/rum.md).
+
+### Ingest: `POST /v1/rum/traces`, `POST /v1/rum/logs` (collector)
+
+OTLP over HTTP, outside the API-key guard. Admitted by a RUM app's public key,
+`?key=hrum_…` or `X-Helios-Rum-Key`. JSON as `application/json` or
+`text/plain` (a CORS simple request, so `sendBeacon` works), or
+`application/x-protobuf`; gzip allowed; 1 MiB per request. `OPTIONS` answers
+CORS per origin.
+
+| Status | Meaning |
+|---|---|
+| 200 | stored (`{}` or an empty protobuf response) |
+| 401 | no key, not a RUM key, or unknown (rotated, deleted) |
+| 403 | the app is turned off, or `Origin` is not in its list |
+| 413 | body over 1 MiB |
+| 415 | another content type |
+| 429 | over 50 requests a second for the app (burst 500); `Retry-After` |
+| 503 | the app list was never read (control plane down at start), or the pipeline is full; retry |
+
+The app is the key's: `service.name` is overwritten with the app's name and
+`helios.rum.platform` is set; any other `helios.*` resource key is dropped. A
+batch's `helios.rum.sent_at` (epoch ms) corrects a device clock more than 2 s
+off. `session.id` is stored as `rum.session.id`. Spans join the span pipeline;
+log records with an event name (`browser.page_view`, `browser.web_vital`,
+`exception`, `app.crash`, `device.crash`, `device.anr`, `app.jank`,
+`session.start`, …) are stored as RUM events; other log records go to the log
+pillar.
+
+### `GET /api/v1/rum/apps` — `telemetry:read`
+
+Every RUM app: `id`, `name`, `platform` (`web`, `android`, `ios`),
+`public_key`, `allowed_origins`, `sample_rate`, `enabled`, `console`,
+`created_at`, `created_by`. The keys are public by design.
+
+### `POST /api/v1/rum/apps` — `settings:write`
+
+Creates one from `name`, `platform`, `allowed_origins` (web only; each
+`scheme://host[:port]`, empty means any), `sample_rate` (0 < r ≤ 1, default 1),
+`enabled` (default true) and `console`. The key is generated. 409 for a taken
+name.
+
+### `GET /api/v1/rum/apps/{id}` — `telemetry:read`
+
+### `PATCH /api/v1/rum/apps/{id}` — `settings:write`
+
+Changes `allowed_origins`, `sample_rate`, `enabled`, `console`; a field left
+out keeps its value. The name and platform are fixed. Claiming `console` takes
+it from the app that had it.
+
+### `DELETE /api/v1/rum/apps/{id}` — `settings:write`
+
+The key stops working; stored data stays until it expires.
+
+### `POST /api/v1/rum/apps/{id}/rotate-key` — `settings:write`
+
+A new key. The collector stops admitting the old one within 30 seconds.
+
+### `GET /api/v1/rum/console` — `telemetry:read`
+
+`{"enabled":false}`, or the console app's `app`, `key` and `sample_rate`, which
+the console starts its own agent with.
+
+### Experience reads — `telemetry:read`, section `experience`
+
+Every one takes `app` (the app's name), `from` and `to`, and optionally `env`,
+`route`, `browser`, `os`, `device_type`, `version`. A figure nothing measured is
+`null`.
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/v1/rum/summary` | every app's sessions, page views, errors, sessions with an error, crashes, ANRs, p75 load/LCP/INP/CLS/FCP/TTFB, requests and failed requests (no `app`) |
+| `GET /api/v1/rum/overview` | one app's summary, each vital's good/needs-improvement/poor counts, and a series |
+| `GET /api/v1/rum/pages` | per route (web) or screen (phone): views, sessions, errors, p75 vitals |
+| `GET /api/v1/rum/errors` | errors, crashes and ANRs grouped by fingerprint |
+| `GET /api/v1/rum/errors/{fingerprint}` | one group: stack, breakdowns, the latest 50 occurrences with session and trace |
+| `GET /api/v1/rum/requests` | the app's own requests by method, host and masked path: calls, failed, p50, p95, statuses, the slowest trace |
+| `GET /api/v1/rum/sessions` | the latest sessions (`errors=true`: only those with an error) |
+| `GET /api/v1/rum/sessions/{id}` | one session's events and spans in time order (500 at most) |
+| `GET /api/v1/rum/environments` | by browser, system, device type, version and model |
+| `GET /api/v1/rum/app-starts` | phone apps: start spans by start type, p50, p90, the slowest trace |
+
 ## Headers
 
 Every response carries `X-Content-Type-Options: nosniff`, `Referrer-Policy:

@@ -3765,4 +3765,6 @@ export const en: Catalog = {
   'rumApps.delete.body': 'Its key stops working. What it already sent stays until its retention ends.',
   'rumApps.error.read': 'RUM apps could not be read',
   'rumApps.error.save': 'The change was not saved',
+  'whatsnew.entry.rum.title': 'User experience: what your users see',
+  'whatsnew.entry.rum.body': 'The new User Experience tab measures your applications in the browser and on the phone, as AppDynamics EUM does: page loads and Core Web Vitals, script errors with their stack, crashes and freezes, sessions step by step, and every request joined to the server trace it started. Add an app in Administration → RUM apps.',
 }
