@@ -85,7 +85,10 @@ o'zicha qo'shmaydi.
 Server sahifani o'zi chizsa, `<meta name="traceparent" content="00-...-...-01">`
 tegi sahifa ochilishini o'sha server so'rovining trace'iga ulaydi.
 
-**Maxfiylik.** URL'ning query va fragment qismi brauzerdan chiqmaydi. Yo'ldagi
+**Maxfiylik.** URL'ning query va fragment qismi brauzerdan chiqmaydi. Telefon
+SDK'si yoki boshqa yuboruvchi ularni yuborsa ham, Helios saqlashdan oldin har
+bir URL'dan (xato matni, stack, span nomi va atributlari ichidagilardan ham)
+query, fragment va `login:parol@` qismini olib tashlaydi. Yo'ldagi
 raqam, UUID va uzun hex identifikatorlar `{id}` bilan almashtiriladi
 (`/orders/1842` → `/orders/{id}`). Foydalanuvchining IP manzili saqlanmaydi.
 `enduser.id` faqat `setUser` bilan berilganda yoziladi.

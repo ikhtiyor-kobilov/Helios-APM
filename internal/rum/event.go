@@ -164,15 +164,15 @@ func FromLog(rec *model.LogRecord, app App, userAgent string, now time.Time) Eve
 		ev.Value = number(a[attrJankFrames])
 	case EventException, EventAppCrash, EventDeviceCrash, EventANR:
 		ev.ErrorType = a[attrExcType]
-		ev.Message = a[attrExcMessage]
-		ev.Stack = a[attrExcStack]
+		ev.Message = ScrubURLs(a[attrExcMessage])
+		ev.Stack = ScrubURLs(a[attrExcStack])
 		if ev.Name == EventANR && ev.ErrorType == "" {
 			// An ANR is the main thread not answering; the SDK sends only
 			// its stack, and the name says what it was.
 			ev.ErrorType = "ANR"
 		}
 		if ev.Message == "" && ev.ErrorType == "" && rec.Body != ev.Name {
-			ev.Message = rec.Body
+			ev.Message = ScrubURLs(rec.Body)
 		}
 		ev.Source = FirstFrame(ev.Stack)
 		ev.Fingerprint = Fingerprint(ev.ErrorType, ev.Message, ev.Stack)

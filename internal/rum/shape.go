@@ -17,6 +17,39 @@ func StripQuery(u string) string {
 }
 
 var (
+	// A URL in free text: a stack frame, an error message, a span name.
+	textURL = regexp.MustCompile("[A-Za-z][A-Za-z0-9+.-]*://[^\\s()<>'\"`]+")
+	// What a stack frame prints after its URL.
+	frameLineCol = regexp.MustCompile(`:\d+:\d+$`)
+)
+
+// ScrubURLs drops the query, the fragment and any user:password@ of every URL
+// in text, keeping a stack frame's trailing :line:column. An error thrown by a
+// fetch prints the URL it asked for, a stack names the script with its ?v=
+// and whatever else, and both are stored and shown.
+func ScrubURLs(text string) string {
+	if !strings.Contains(text, "://") {
+		return text
+	}
+	return textURL.ReplaceAllStringFunc(text, scrubURL)
+}
+
+func scrubURL(u string) string {
+	scheme, rest, _ := strings.Cut(u, "://")
+	hostEnd := strings.IndexAny(rest, "/?#")
+	if hostEnd < 0 {
+		hostEnd = len(rest)
+	}
+	if at := strings.LastIndexByte(rest[:hostEnd], '@'); at >= 0 {
+		rest = rest[at+1:]
+	}
+	if i := strings.IndexAny(rest, "?#"); i >= 0 {
+		rest = rest[:i] + frameLineCol.FindString(rest[i:])
+	}
+	return scheme + "://" + rest
+}
+
+var (
 	uuidSegment = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 	hexSegment  = regexp.MustCompile(`^[0-9a-fA-F]{12,}$`)
 	numSegment  = regexp.MustCompile(`^[0-9][0-9_.,-]*$`)
@@ -55,8 +88,9 @@ func MaskRoute(path string) string {
 var (
 	// A URL frame always carries line and column; the URL may have no file
 	// extension (an inline script's location is the page) and may hold a
-	// port, so the last :line:column is taken.
-	urlFrame = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.-]*://[^\s()@]+):(\d+):(\d+)`)
+	// port, so the last :line:column is taken. A query or fragment is
+	// skipped: where it happened is the script, not its ?v=.
+	urlFrame = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.-]*://[^\s()@?#]+)(?:[?#][^\s()@]*?)?:(\d+):(\d+)`)
 	// Otherwise a file with an extension: Cart.java:42, Cart.swift:42.
 	fileFrame = regexp.MustCompile(`(/?[^\s()@:]+\.[A-Za-z0-9]+):(\d+)(?::(\d+))?`)
 )

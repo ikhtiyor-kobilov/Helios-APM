@@ -136,8 +136,9 @@ func browserLogs() string {
 			{"key":"url.path","value":{"stringValue":"/orders/1842"}},
 			{"key":"exception.type","value":{"stringValue":"TypeError"}},
 			{"key":"exception.message","value":{"stringValue":"Cannot read properties of undefined (reading 'id')"}},
-			{"key":"exception.stacktrace","value":{"stringValue":"TypeError: Cannot read properties of undefined (reading 'id')\n    at render (https://shop.example.com/assets/index-D7zvQ9LB.js:1:2345)"}}]},
-		{"timeUnixNano":"` + at(-2*time.Second) + `","body":{"stringValue":"a plain console line"}}
+			{"key":"exception.stacktrace","value":{"stringValue":"TypeError: Cannot read properties of undefined (reading 'id')\n    at render (https://shop.example.com/assets/index-D7zvQ9LB.js?v=7&session=secret:1:2345)"}}]},
+		{"timeUnixNano":"` + at(-2*time.Second) + `","body":{"stringValue":"a plain console line about https://shop.example.com/a?token=secret"},
+			"attributes":[{"key":"url.query","value":{"stringValue":"token=secret"}}]}
 	]}]}]}`
 }
 
@@ -180,8 +181,12 @@ func TestDoorStoresBrowserEventsAsTheAppAndOnOurClock(t *testing.T) {
 		t.Errorf("vital = %+v", vital)
 	}
 	if exc.ErrorType != "TypeError" || exc.Source != "https://shop.example.com/assets/index-D7zvQ9LB.js:1" ||
-		exc.Fingerprint == 0 || exc.TraceID.IsZero() || !strings.Contains(exc.Stack, "at render") {
+		exc.Fingerprint == 0 || exc.TraceID.IsZero() || !strings.Contains(exc.Stack, "at render") ||
+		!strings.Contains(exc.Stack, "index-D7zvQ9LB.js:1:2345") || strings.Contains(exc.Stack, "secret") {
 		t.Errorf("exception = %+v", exc)
+	}
+	if line := h.logs.records[0]; strings.Contains(line.Body, "secret") || line.Attributes["url.query"] != "" {
+		t.Errorf("a query string reached storage in a plain line: %q %v", line.Body, line.Attributes)
 	}
 	if len(h.obs.accepted) != 1 || !strings.Contains(h.obs.accepted[0], " rum shop-web 4") {
 		t.Errorf("observer = %v; want one RUM acceptance of 4 records", h.obs.accepted)
@@ -195,10 +200,14 @@ func TestDoorTracesJoinTheSpanPipelineAsTheApp(t *testing.T) {
 		{"key":"service.name","value":{"stringValue":"checkout-api"}},
 		{"key":"helios.rum.sent_at","value":{"stringValue":"` + fmt.Sprint(sentAt) + `"}}]},
 	"scopeSpans":[{"spans":[{"traceId":"0af7651916cd43dd8448eb211c80319c","spanId":"b7ad6b7169203331",
-		"name":"POST /api/orders","kind":3,"startTimeUnixNano":"` + fmt.Sprint(start) + `",
+		"name":"POST https://shop.example.com/api/orders?token=secret","kind":3,"startTimeUnixNano":"` + fmt.Sprint(start) + `",
 		"endTimeUnixNano":"` + fmt.Sprint(start+int64(420*time.Millisecond)) + `",
 		"attributes":[{"key":"http.request.method","value":{"stringValue":"POST"}},
-		{"key":"http.response.status_code","value":{"intValue":"502"}}]}]}]}]}`
+		{"key":"http.response.status_code","value":{"intValue":"502"}},
+		{"key":"url.full","value":{"stringValue":"https://shop.example.com/api/orders?token=secret"}},
+		{"key":"url.query","value":{"stringValue":"token=secret"}}],
+		"events":[{"name":"exception","attributes":[
+			{"key":"exception.message","value":{"stringValue":"502 from https://shop.example.com/api/orders?token=secret"}}]}]}]}]}]}`
 	rec := h.post("/v1/rum/traces", "application/json", []byte(body),
 		map[string]string{KeyHeader: webKey, "Origin": pageOrigin, "User-Agent": chromeUA})
 	if rec.Code != http.StatusOK {
@@ -211,6 +220,10 @@ func TestDoorTracesJoinTheSpanPipelineAsTheApp(t *testing.T) {
 	if s.ServiceName != "shop-web" || s.ResourceAttributes[PlatformAttribute] != "web" ||
 		s.ResourceAttributes[attrUserAgent] != chromeUA {
 		t.Errorf("span identity = %s %v", s.ServiceName, s.ResourceAttributes)
+	}
+	if strings.Contains(fmt.Sprintf("%s %s %v %v", s.Name, s.HTTPURL, s.Attributes, s.Events), "secret") ||
+		s.HTTPURL != "https://shop.example.com/api/orders" {
+		t.Errorf("a query string reached storage in a span: %s %s %v %v", s.Name, s.HTTPURL, s.Attributes, s.Events)
 	}
 	if _, kept := s.ResourceAttributes[SentAtAttribute]; kept {
 		t.Error("the agent's clock reading was stored")
