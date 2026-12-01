@@ -97,7 +97,7 @@ func parseRCARequest(w http.ResponseWriter, r *http.Request, now time.Time) (mod
 
 	step := time.Duration(body.StepSeconds) * time.Second
 	if step <= 0 {
-		if step, err = parseStep(q); err != nil {
+		if step, err = stepFor(q, window); err != nil {
 			return model.RCARequest{}, err
 		}
 	}

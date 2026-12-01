@@ -698,7 +698,7 @@ func (s *Server) handleTransactionSeries(w http.ResponseWriter, r *http.Request)
 	if err != nil {
 		return err
 	}
-	step, err := parseStep(q)
+	step, err := stepFor(q, window)
 	if err != nil {
 		return err
 	}
@@ -937,7 +937,7 @@ func (s *Server) handleRED(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	step, err := parseStep(q)
+	step, err := stepFor(q, window)
 	if err != nil {
 		return err
 	}

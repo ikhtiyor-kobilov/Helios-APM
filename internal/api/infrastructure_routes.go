@@ -34,7 +34,7 @@ func (s *Server) handleInfrastructure(w http.ResponseWriter, r *http.Request) er
 	if err != nil {
 		return err
 	}
-	step, err := parseStep(q)
+	step, err := stepFor(q, window)
 	if err != nil {
 		return err
 	}

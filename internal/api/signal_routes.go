@@ -127,7 +127,7 @@ func (s *Server) handleLogVolume(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	step, err := parseStep(r.URL.Query())
+	step, err := stepFor(r.URL.Query(), filter.Range)
 	if err != nil {
 		return err
 	}
@@ -522,7 +522,7 @@ func (s *Server) handleMetricQuery(w http.ResponseWriter, r *http.Request) error
 	if err != nil {
 		return err
 	}
-	step, err := parseStep(q)
+	step, err := stepFor(q, window)
 	if err != nil {
 		return err
 	}

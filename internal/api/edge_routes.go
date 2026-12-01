@@ -44,7 +44,7 @@ func (s *Server) handleEdgeRED(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	step, err := parseStep(q)
+	step, err := stepFor(q, window)
 	if err != nil {
 		return err
 	}
