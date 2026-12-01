@@ -57,3 +57,12 @@ func TestWithLoggedErrors_SortsByCountAndKeepsTheLimit(t *testing.T) {
 		t.Errorf("got %+v, want a then log, cut to 2", got)
 	}
 }
+
+// A line no rule names gets the logged error's own steps, which do not send
+// the reader to a trace it may not have.
+func TestLoggedErrorClass_AnUnnamedLineIsALoggedError(t *testing.T) {
+	class := loggedErrorClass(model.ErrorClass{Service: "worker", Message: "nightly export ? skipped"}, nil, "nightly export 12 skipped", "", "", "")
+	if class.Advice != "logged" {
+		t.Errorf("advice = %q, want logged", class.Advice)
+	}
+}

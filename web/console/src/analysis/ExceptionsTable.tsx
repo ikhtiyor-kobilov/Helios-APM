@@ -84,7 +84,10 @@ export function ExceptionsTable({ service, query }: { service: string; query: st
       render: (row) => (
         <span className="tx-row-text">
           <Link to={{ pathname: `/services/${encodeURIComponent(row.service)}`, search }}>{row.service}</Link>
-          <span className="cell-sub">{t('exceptions.operations', { count: formatCount(row.operations) })}</span>
+          {/* A logged error's "operations" are the loggers that wrote it. */}
+          <span className="cell-sub">
+            {t(row.source === 'log' || row.logger ? 'exceptions.loggers' : 'exceptions.operations', { count: formatCount(row.operations) })}
+          </span>
         </span>
       ),
     },
