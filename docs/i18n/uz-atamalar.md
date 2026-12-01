@@ -125,6 +125,12 @@ Tugma va ustun nomlarida qavs ishlatilmaydi.
 | event | hodisa | |
 | retire (xizmat) | arxivlash | `nafaqaga chiqarish` emas; restore — `arxivdan qaytarish` |
 | purge | butunlay tozalash | |
+| dependency | chaqirilgan xizmat; roʻyxat nomi: `Chaqiradigan xizmatlari` | `bogʻliqlik` emas: foydalanuvchi tushunmadi (2026-12-01) |
+| process (OS) | dastur; xizmatning bittasi: nusxa | `jarayon` emas; `sozlash jarayoni` kabi umumiy maʼnoda qoladi |
+| refused (connection) | qabul qilmadi | `rad etdi` emas |
+| the other side | chaqirilgan xizmat | `narigi tomon` emas |
+| symptom | koʻrinib turgan muammo, natija | `alomat` emas |
+| the count stops rising | xatolar soni boshqa koʻpaymaydi | `son oʻsishdan toʻxtaydi` emas |
 
 ## 4. Uslub
 
@@ -134,6 +140,11 @@ Tugma va ustun nomlarida qavs ishlatilmaydi.
 - Sarlavha — qisqa ot birikmasi, oxirida nuqta yoʻq.
 - Bitta gap — bitta fikr. Inglizcha gap tuzilishini koʻchirmang: avval
   nima boʻlganini, keyin nima qilishni ayting.
+- Hamkasbingizga ogʻzaki qanday aytsangiz, shunday yozing. Inglizcha soʻzni
+  soʻzma-soʻz tarjima qilmang: `nothing was accepting connections on that
+  port` → `bu portda hech qanday dastur ishlamayotgan edi`, `ulanish qabul
+  qiladigan jarayon yoʻq edi` emas. Kerak boʻlsa, “Yaʼni …” bilan oddiy
+  maʼnosini qoʻshing. Yangi matnni qoʻshishdan oldin uni ovoz chiqarib oʻqing.
 - Kod, buyruq, atribut nomi va konfiguratsiya kaliti oʻzgarmaydi va
   tarjima qilinmaydi: `service.instance.id`, `HELIOS_SELF_METRICS_ENABLED=true`.
 - `{placeholder}`lar oʻzgarmaydi; soʻz tartibi oʻzbekchaga mos joylashtiriladi.
