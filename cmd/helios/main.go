@@ -200,6 +200,8 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		synthetics *postgres.SyntheticStore
 		// What the OpAMP agents last reported; the collector writes it.
 		agents *postgres.AgentStore
+		// The real-user-monitoring apps and their public keys.
+		rumApps *postgres.RUMAppStore
 		// changeStore is the concrete change log, for the deploy watcher's
 		// verdicts, which the API's ChangeLog interface does not carry.
 		changeStore *postgres.ChangeStore
@@ -233,6 +235,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		errorRules = postgres.NewErrorRuleStore(pgClient)
 		synthetics = postgres.NewSyntheticStore(pgClient)
 		agents = postgres.NewAgentStore(pgClient)
+		rumApps = postgres.NewRUMAppStore(pgClient)
 
 		// One dispatcher, shared by the evaluator and the channel test
 		// endpoint: a test that took a different path would prove the wrong
@@ -448,6 +451,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		ErrorRules:            errorRuleStore(errorRules),
 		Synthetics:            syntheticStore(synthetics),
 		Agents:                agentStore(agents),
+		RUMApps:               rumAppStore(rumApps),
 		Prober:                synthetic.NewProber(),
 		DatabaseActivity:      queries,
 		TransactionThresholds: transactionThresholdStore(transactionRules),
@@ -875,6 +879,13 @@ func transactionRuleStore(store *postgres.TransactionRuleStore) api.TransactionR
 // The two below keep a nil store a nil interface: a typed nil would register
 // the routes and read the rule, and panic on the first call.
 func agentStore(store *postgres.AgentStore) api.Agents {
+	if store == nil {
+		return nil
+	}
+	return store
+}
+
+func rumAppStore(store *postgres.RUMAppStore) api.RUMApps {
 	if store == nil {
 		return nil
 	}
