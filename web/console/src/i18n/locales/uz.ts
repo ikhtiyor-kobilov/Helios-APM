@@ -1340,7 +1340,7 @@ export const uz: Catalog = {
   'window.close': 'Oynani yopish',
   'window.fullPage': 'Toʻliq sahifada ochish',
   'errx.overview': 'Xatolar xulosasi',
-  'errx.stat.live': 'Hozir ham davom etyapti',
+  'errx.stat.live': 'Hozir davom etyapti',
   'errx.stat.live.hint': 'oraliqning oxirgi boʻlagida ham koʻrilgan xato turlari',
   'errx.trend.title': 'Xatolar vaqt boʻyicha',
   'errx.trend.all': 'Oraliq boʻyicha {count} ta xato',
