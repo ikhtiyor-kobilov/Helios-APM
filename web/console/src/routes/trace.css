@@ -113,7 +113,7 @@
   border: 0;
   border-radius: var(--radius-xs);
   color: var(--fg-faint);
-  font-size: 10px;
+  font-size: var(--text-xs);
   line-height: 1;
   cursor: pointer;
 }

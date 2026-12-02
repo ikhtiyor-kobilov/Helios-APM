@@ -15,6 +15,15 @@
   color: var(--fg-faint);
   font-size: 10px;
   line-height: 1;
+  position: relative;
+}
+
+/* The glyph stays 15px so it fits a heading's line; the press target around it
+   is 25px, past the 24px WCAG 2.2 asks of a pointer target. */
+.explain__button::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
 }
 
 .explain__button:hover,
