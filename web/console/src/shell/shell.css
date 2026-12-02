@@ -583,7 +583,7 @@
 .nav-group-title {
   margin: 0 0 4px;
   padding: 0 12px;
-  font-size: 10.5px;
+  font-size: var(--text-xs);
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1094,7 +1094,7 @@
   border: 1px solid var(--line);
   border-radius: 999px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--text-xs);
   letter-spacing: 0.005em;
   color: var(--fg-muted);
 }

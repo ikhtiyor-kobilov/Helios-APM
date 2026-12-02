@@ -169,7 +169,7 @@
   grid-column: 1 / -1;
   margin: var(--sp-3) 0 var(--sp-2);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--text-xs);
   letter-spacing: 0.005em;
   color: var(--fg-faint);
 }
@@ -200,7 +200,7 @@
   padding: 1px 8px;
   border-radius: var(--radius-xs);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--text-xs);
   letter-spacing: 0.04em;
   color: var(--mark);
   background: color-mix(in srgb, var(--mark) 12%, transparent);

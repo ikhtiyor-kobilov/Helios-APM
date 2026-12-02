@@ -225,7 +225,7 @@
   --font-ui: var(--font-sans);
   --font-label: var(--font-mono);
 
-  --text-xs: 11.5px;
+  --text-xs: 12px;
   --text-sm: 12.5px;
   --text-base: 13.5px;
   --text-md: 15px;

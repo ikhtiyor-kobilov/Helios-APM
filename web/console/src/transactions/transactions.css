@@ -362,7 +362,7 @@
 .tx-flow-edge-label {
   fill: var(--fg-muted);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--text-xs);
   paint-order: stroke;
   stroke: var(--bg-panel);
   stroke-width: 4px;
@@ -411,13 +411,13 @@
 
 .tx-flow-sub {
   fill: var(--fg-faint);
-  font-size: 10.5px;
+  font-size: var(--text-xs);
   font-family: var(--font-mono);
 }
 
 .tx-flow-share {
   fill: var(--solar-300);
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 600;
   font-family: var(--font-mono);
 }
@@ -815,7 +815,7 @@
 
 .txth-step dt {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--text-xs);
   letter-spacing: 0.005em;
   color: var(--fg-faint);
 }

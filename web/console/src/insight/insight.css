@@ -122,7 +122,7 @@
   padding: 6px var(--sp-2);
   border-bottom: 1px solid var(--line);
   color: var(--fg-faint);
-  font-size: 11.5px;
+  font-size: var(--text-xs);
   font-weight: 560;
   text-align: left;
   white-space: nowrap;
@@ -272,7 +272,7 @@
   padding: 8px var(--sp-3);
   border-bottom: 1px solid var(--line);
   color: var(--fg-faint);
-  font-size: 11.5px;
+  font-size: var(--text-xs);
   font-weight: 560;
   text-align: left;
   white-space: nowrap;
@@ -362,7 +362,7 @@
   margin-top: 1px;
   color: var(--fg-muted);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 .problem-count-cell {

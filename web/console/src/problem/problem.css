@@ -225,7 +225,7 @@
 .source-flag span {
   padding: 1px 7px;
   font-family: inherit;
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 600;
   color: var(--bg-base);
   background: var(--error);
