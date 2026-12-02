@@ -34,6 +34,7 @@ import { formatDurationNs, formatPercent, formatPerMinute, perMinuteUnit } from 
 import { edgeHealthOf, healthOf, HEALTH_VAR } from '../lib/health'
 import '../ui/Sections.css'
 import './map.css'
+import { WidenRange } from '../ui/WidenRange'
 
 /*
  * The service map.
@@ -292,6 +293,7 @@ export function ServiceMap() {
                   <EmptyState
                     title={query || unhealthyOnly ? t('map.filter.none') : t('map.empty.title')}
                     hint={query || unhealthyOnly ? t('map.roster.hint') : t('map.empty.hint')}
+                    action={query || unhealthyOnly ? undefined : <WidenRange />}
                   />
                 ) : (
                   <>

@@ -20,6 +20,7 @@ import {
   metricLabel,
 } from './evidence'
 import './rca.css'
+import { WidenRange } from '../ui/WidenRange'
 
 /*
  * The answer to "why", with its working shown.
@@ -118,7 +119,7 @@ function PanelBody({
       return (
         <EmptyState
           title={t('rca.tooShort', { service })}
-          hint={t('rca.tooShort.hint')}
+          hint={t('rca.tooShort.hint')} action={<WidenRange />}
         />
       )
     }

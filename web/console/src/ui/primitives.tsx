@@ -165,11 +165,12 @@ export function Spinner({ label }: { label?: string }) {
   )
 }
 
-export function EmptyState({ title, hint }: { title: string; hint?: ReactNode }) {
+export function EmptyState({ title, hint, action }: { title: string; hint?: ReactNode; action?: ReactNode }) {
   return (
     <div className="state-block">
       <p className="state-title">{title}</p>
       {hint && <p className="state-hint">{hint}</p>}
+      {action}
     </div>
   )
 }

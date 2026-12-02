@@ -11,6 +11,7 @@ import { EmptyState, ErrorState, Spinner } from '../ui/primitives'
 import { formatCount, formatDurationNs, formatPercent, formatRate, formatPerMinute, perMinuteUnit } from '../lib/format'
 import { TxHealthBar } from '../transactions/TxHealthBar'
 import { TX_STATE_VAR } from '../map/txHealth'
+import { WidenRange } from '../ui/WidenRange'
 
 /*
  * One line of the map, picked: the calls one node made to another.
@@ -95,7 +96,7 @@ export function EdgeCharts({ client, server, connectionType }: { client?: string
   const names = { client: client ?? t('map.edge.everyCaller'), server }
   if (series.loading && !series.data) return <Spinner label={t('series.loading')} />
   if (series.error) return <ErrorState error={series.error} onRetry={series.reload} />
-  if (chart.timestamps.length === 0) return <EmptyState title={t('series.empty.title')} hint={t('series.empty.hint')} />
+  if (chart.timestamps.length === 0) return <EmptyState title={t('series.empty.title')} hint={t('series.empty.hint')} action={<WidenRange />} />
   return (
     <div className="edge-charts">
       {series.data?.grades && <EdgeGrades grades={series.data.grades} />}

@@ -2271,6 +2271,8 @@ export const en: Catalog = {
   'range.6h': 'Last 6 hours',
   'range.24h': 'Last 24 hours',
   'range.7d': 'Last 7 days',
+  'range.widen.24h': 'Show the last 24 hours',
+  'range.widen.7d': 'Show the last 7 days',
   'events.kind.alert': 'Alert',
   'events.kind.incident': 'Incident',
   'events.kind.anomaly': 'Anomaly',

@@ -14,6 +14,7 @@ import { formatClock, formatCount, formatDurationNs, shortId } from '../lib/form
 import { SamplingNote } from '../ui/SamplingNote'
 import { useT } from '../i18n/I18nProvider'
 import './routes.css'
+import { WidenRange } from '../ui/WidenRange'
 
 /*
  * The trace list.
@@ -261,7 +262,7 @@ export function Traces() {
         ) : traces.error ? (
           <ErrorState error={traces.error} onRetry={traces.reload} />
         ) : rows.length === 0 ? (
-          <EmptyState title={t('empty.traces.title')} hint={t('empty.traces.hint')} />
+          <EmptyState title={t('empty.traces.title')} hint={t('empty.traces.hint')} action={<WidenRange />} />
         ) : (
           <>
             {traces.data?.range && (

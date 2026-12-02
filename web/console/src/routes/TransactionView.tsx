@@ -30,6 +30,7 @@ import { SlowMethods } from '../transactions/SlowMethods'
 import { REPEATED_CALLS, hotspotReading } from '../transactions/hotspotReading'
 import '../transactions/transactions.css'
 import './routes.css'
+import { WidenRange } from '../ui/WidenRange'
 
 /*
  * One business transaction: the verdict and its numbers on top, and a tab per
@@ -200,7 +201,7 @@ export function TransactionView() {
         </Panel>
       ) : !tx ? (
         <Panel>
-          <EmptyState title={t('txv.none', { name })} hint={t('txv.none.hint')} />
+          <EmptyState title={t('txv.none', { name })} hint={t('txv.none.hint')} action={<WidenRange />} />
         </Panel>
       ) : (
         <>
@@ -440,7 +441,7 @@ function SeriesBody({
   if (resource.loading && !resource.data) return <Spinner label={t('series.loading')} />
   if (resource.error) return <ErrorState error={resource.error} onRetry={resource.reload} />
   if ((resource.data?.points.length ?? 0) === 0) {
-    return <EmptyState title={t('series.empty.title')} hint={t('series.empty.hint')} />
+    return <EmptyState title={t('series.empty.title')} hint={t('series.empty.hint')} action={<WidenRange />} />
   }
   return <>{children}</>
 }

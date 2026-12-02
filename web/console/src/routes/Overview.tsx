@@ -33,6 +33,7 @@ import { RequestCharts } from '../insight/RequestCharts'
 import { ProblemList } from '../insight/ProblemList'
 import { NowBand } from './Now'
 import './routes.css'
+import { WidenRange } from '../ui/WidenRange'
 
 /*
  * The list every incident starts on: what is running, and which of it is
@@ -311,6 +312,7 @@ export function Overview() {
             hint={tx('overview.empty.hint', {
               link: <Link to="/setup">{t('overview.empty.connect')}</Link>,
             })}
+            action={<WidenRange />}
           />
         ) : (
           <DataTable

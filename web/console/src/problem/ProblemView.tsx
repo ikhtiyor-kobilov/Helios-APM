@@ -14,6 +14,7 @@ import { SourceView } from './SourceView'
 import { findProblemRow, hasTrace, problemHref } from './problemLink'
 import { QUIET_MS, fixOutcome } from './rank'
 import './problem.css'
+import { WidenRange } from '../ui/WidenRange'
 
 /*
  * One problem, whole: what broke, where, since when and how often, why, what to
@@ -110,7 +111,7 @@ export function ProblemView() {
   if (!row) {
     return (
       <Panel>
-        <EmptyState title={t('problem.gone')} hint={t('problem.gone.hint')} />
+        <EmptyState title={t('problem.gone')} hint={t('problem.gone.hint')} action={<WidenRange />} />
       </Panel>
     )
   }

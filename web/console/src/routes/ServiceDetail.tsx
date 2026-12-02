@@ -34,6 +34,7 @@ import {
 import { formatCount, formatDurationNs, formatPercent, formatRate, formatRelative } from '../lib/format'
 import { healthOf } from '../lib/health'
 import './routes.css'
+import { WidenRange } from '../ui/WidenRange'
 
 /*
  * One service: its numbers on every tab, and one tab per question after them —
@@ -91,7 +92,7 @@ export function ServiceDetail() {
           <Panel>
             <EmptyState
               title={t('service.empty.title', { name })}
-              hint={t('service.empty.hint')}
+              hint={t('service.empty.hint')} action={<WidenRange />}
             />
           </Panel>
         ) : (
