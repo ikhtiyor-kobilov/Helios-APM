@@ -1808,7 +1808,7 @@ The stream, newest first.
 | `pattern` | A pattern hash, as a decimal string. This is what the pattern list drills into. |
 | `attr` | Repeatable `key=value`, matched exactly against the log attributes. |
 | `before` | A timestamp cursor for paging backwards. Not an offset: an offset over a table still being written to skips or repeats lines. |
-| `limit` | Up to 2000, defaulting to 200. |
+| `limit` | At most 1000, defaulting to 200. Past that the API answers 400. |
 
 `pattern_hash` is a string in JSON. It is a 64-bit value, and a JavaScript
 number loses the low bits above 2^53, which would make two patterns look like
