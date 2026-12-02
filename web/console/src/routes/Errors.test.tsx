@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router'
 
@@ -7,23 +7,30 @@ import { I18nProvider } from '../i18n/I18nProvider'
 import { QueryProvider } from '../state/query'
 
 /*
- * Errors & exceptions: every service's kinds of failure in one table.
+ * Errors: every service's failures as a list beside the selected one's
+ * detail (what it said, where, when), with slow requests and slow SQL in
+ * their own tabs.
  */
 
 const calls: string[] = []
 
-function stub(errors: unknown[], exceptions: unknown[] = []) {
+function stub(errors: unknown[], extra: { exceptions?: unknown[]; requests?: Record<string, unknown[]>; statements?: unknown[] } = {}) {
   calls.length = 0
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
       calls.push(url)
+      const category = new URL(url, 'http://x').searchParams.get('category') ?? ''
       const body = url.includes('/errors/exceptions')
-        ? { range: { from: '', to: '' }, exceptions }
+        ? { range: { from: '', to: '' }, exceptions: extra.exceptions ?? [] }
         : url.includes('/errors')
-          ? { range: { from: '', to: '' }, errors }
-          : {}
+          ? { range: { from: '2026-12-02T08:00:00Z', to: '2026-12-02T09:00:00Z' }, errors }
+          : url.includes('/requests')
+            ? { range: { from: '', to: '' }, requests: extra.requests?.[category] ?? [] }
+            : url.includes('/databases')
+              ? { range: { from: '', to: '' }, databases: [], statements: extra.statements ?? [] }
+              : {}
       return { ok: true, status: 200, statusText: '200', json: async () => body }
     }) as unknown as typeof fetch,
   )
@@ -49,68 +56,104 @@ function show(path: string) {
   )
 }
 
+const list = () => screen.findByRole('list', { name: 'Failures, most frequent first' })
+const detail = () => screen.getByRole('article')
+
 describe('the errors page', () => {
-  it('lists failures for the selected application, with a trace only where one was kept', async () => {
+  it('shows where a failure happened: service, transaction, endpoint, URL, host, status and line', async () => {
     stub([
-      failure({ location: 'orders.py:12 · place' }),
-      failure({ service: 'cart', type: '', operation: 'GET /cart', occurrences: 2, sample_trace: '00000000' }),
+      failure({
+        kind: 'client', operation: 'POST', type: 'httpx.ReadTimeout', message: 'timed out', http_statuses: [504],
+        url: 'http://payments:7000/charge', hosts: ['web-2'], location: 'orders.py:12 · place',
+        transaction: { service: 'gateway', name: 'POST /checkout/{id}' }, trend: [0, 0, 3, 37],
+      }),
+      failure({ service: 'cart', type: '', message: '', operation: 'GET /cart', occurrences: 2, sample_trace: '00000000', advice: 'no_detail', logs: 'none' }),
     ])
     show('/errors?range=1h&app=shop')
 
-    const table = await screen.findByRole('table', { name: 'Errors & exceptions' })
-    expect(within(table).getByText('TimeoutError')).toBeInTheDocument()
-    // Where in the code it was thrown, beside what was thrown.
-    expect(within(table).getByText('orders.py:12 · place')).toBeInTheDocument()
-    // No exception type: the row names the operation instead of a blank.
-    expect(within(table).getAllByText('GET /cart').length).toBeGreaterThan(0)
-    expect(within(table).getAllByRole('link', { name: 'Open a trace' })).toHaveLength(1)
+    const rows = await list()
+    expect(within(rows).getByRole('button', { name: /httpx\.ReadTimeout/ })).toHaveAttribute('aria-pressed', 'true')
+    // The row says where in one line: side, service, endpoint and URL, transaction, host.
+    expect(within(rows).getByText('POST · http://payments:7000/charge')).toBeInTheDocument()
+    expect(within(rows).getByText('POST /checkout/{id}')).toBeInTheDocument()
+    expect(within(rows).getByText('web-2')).toBeInTheDocument()
+
+    // The first row is open beside the list, every fact labelled.
+    const open = detail()
+    expect(within(open).getByText('timed out', { selector: 'pre' })).toBeInTheDocument()
+    expect(within(open).getByText('http://payments:7000/charge')).toBeInTheDocument()
+    expect(within(open).getByRole('link', { name: /POST \/checkout\/\{id\}/ }).getAttribute('href')).toContain('/transactions/view')
+    expect(within(open).getByText('orders.py:12 · place')).toBeInTheDocument()
+    expect(within(open).getByText('Still happening')).toBeInTheDocument()
+    expect(within(open).getByRole('link', { name: 'Open the trace' }).getAttribute('href')).toContain('/traces/abc123')
+    // The logs link opens that request's own lines.
+    expect(within(open).getByRole('link', { name: 'Open the logs' }).getAttribute('href')).toContain('trace_id=abc123')
     expect(calls.some((url) => url.includes('/errors') && url.includes('app=shop'))).toBe(true)
+
+    // A row without a kept trace has no trace link, and says what it lacks.
+    fireEvent.click(within(rows).getByRole('button', { name: /GET \/cart/ }))
+    const other = detail()
+    expect(within(other).queryByRole('link', { name: 'Open the trace' })).not.toBeInTheDocument()
+    expect(within(other).getByText('the span recorded no URL')).toBeInTheDocument()
+    expect(within(other).getByText('not sent (no host.name)')).toBeInTheDocument()
+    expect(within(other).getByText(/The service sent no logs in this window/)).toBeInTheDocument()
+    expect(within(other).getByRole('link', { name: 'Open the logs' }).getAttribute('href')).toContain('level=error')
   })
 
   it('says what a failure with no exception recorded, in what it did record', async () => {
-    // As on production: a client that recorded only the 502 it got back, a
-    // server that answered 502 and logged why, and a span marked failed with
-    // nothing else.
     stub([
       failure({
         service: 'runbook-api', operation: 'GET', type: '', message: '', kind: 'client', advice: 'error_response',
-        http_statuses: [502], target: '203.0.113.50:443/api/health', logs: 'untraced',
+        http_statuses: [502], target: '203.0.113.50:443/api/health', logs: 'untraced', occurrences: 9,
       }),
       failure({
         service: 'runbook-web', operation: 'GET /api/health', type: '', message: '', kind: 'server', advice: 'error_response',
         http_statuses: [502], log_message: 'upstream answered 502 after 10012 ms', occurrences: 5,
       }),
-      failure({ service: 'edge', operation: 'GET /', type: '', message: '', kind: 'server', advice: 'no_detail', logs: 'none', occurrences: 3 }),
     ])
     show('/errors?range=1h')
 
-    const table = await screen.findByRole('table', { name: 'Errors & exceptions' })
+    const rows = await list()
     // The headline is the status, on the side of the call it was on.
-    expect(within(table).getByRole('link', { name: 'Got HTTP 502 back from a call' })).toBeInTheDocument()
-    expect(within(table).getByRole('link', { name: 'Answered HTTP 502' })).toBeInTheDocument()
+    expect(within(rows).getByText('Got HTTP 502 back from a call')).toBeInTheDocument()
+    expect(within(rows).getByText('Answered HTTP 502')).toBeInTheDocument()
     // The request's own log line is the message, tagged as a log line.
-    const logged = within(table).getByText('upstream answered 502 after 10012 ms')
+    const logged = within(rows).getByText('upstream answered 502 after 10012 ms')
     expect(within(logged).getByText('log')).toBeInTheDocument()
-    // With no line, the row says why.
-    expect(within(table).getByText(/It called 65\.108\.33\.50:443\/api\/health\. The service's logs carry no trace id/)).toBeInTheDocument()
-    expect(within(table).getByText('Marked failed, no reason recorded')).toBeInTheDocument()
-    expect(within(table).getByText(/The service sent no logs in this window/)).toBeInTheDocument()
-    // What was not recorded is not the headline.
-    expect(within(table).queryByText(/No exception/)).not.toBeInTheDocument()
-    expect(within(table).queryByText('An exception with no rule yet')).not.toBeInTheDocument()
+
+    const open = detail()
+    expect(within(open).getByText('203.0.113.50:443/api/health')).toBeInTheDocument()
+    expect(within(open).getByText(/The service's logs carry no trace id/)).toBeInTheDocument()
+
+    fireEvent.click(within(rows).getByRole('button', { name: /Answered HTTP 502/ }))
+    expect(within(detail()).getByRole('heading', { name: 'Error log' })).toBeInTheDocument()
+    expect(within(detail()).getByText('upstream answered 502 after 10012 ms', { selector: 'pre' })).toBeInTheDocument()
+  })
+
+  it('filters by what was recorded, and narrows to one service from the URL', async () => {
+    stub([
+      failure({}),
+      failure({ service: 'cart', type: '', message: '', operation: 'GET /cart', kind: 'server', advice: 'error_response', http_statuses: [503] }),
+      failure({ service: 'cart', type: 'KeyError', operation: 'GET /cart/item' }),
+    ])
+    show('/errors?range=1h')
+    const rows = await list()
+    fireEvent.click(screen.getByRole('button', { name: /HTTP 5xx/ }))
+    expect(within(rows).getAllByRole('button')).toHaveLength(1)
+    expect(within(rows).getByText('Answered HTTP 503')).toBeInTheDocument()
   })
 
   it('narrows to one service from the URL', async () => {
     stub([failure({}), failure({ service: 'cart', type: 'KeyError' })])
     show('/errors?range=1h&service=cart')
-    await waitFor(() => expect(screen.getByText('KeyError')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getAllByText('KeyError').length).toBeGreaterThan(0))
     expect(screen.queryByText('TimeoutError')).not.toBeInTheDocument()
   })
 
   // Prod, runbook-web: the rows read "ECONNREFUSED ?.?.?.?:?", a Node frame
   // "TCPConnectWrap.afterConnect [as oncomplete]", and "because of runbook-web"
   // on a runbook-web row.
-  it('shows a network failure as recorded, without the runtime internals or its own service as the cause', async () => {
+  it('shows a network failure as recorded, and its symptoms only when asked', async () => {
     const refused = { key: 'say.failure.refused.at', args: { target: 'api:4000', address: '10.0.3.9:4000' } }
     stub([
       failure({
@@ -129,11 +172,14 @@ describe('the errors page', () => {
     ])
     show('/errors?range=7d')
 
-    // Named by its type, its real message word for word under it.
-    expect(await screen.findByText('connect ECONNREFUSED 10.0.3.9:4000', { selector: '.cell-clamp' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'ECONNREFUSED' })).toBeInTheDocument()
-    expect(screen.getByText('node:net:2083')).toBeInTheDocument()
-    expect(screen.getByText('The cause of 67% of these, found in their traces: connect ECONNREFUSED 10.0.3.9:4000')).toBeInTheDocument()
+    const rows = await list()
+    expect(within(rows).getAllByRole('button')).toHaveLength(1)
+    expect(within(detail()).getByText('connect ECONNREFUSED 10.0.3.9:4000', { selector: 'pre' })).toBeInTheDocument()
+    expect(within(detail()).getByText('node:net:2083')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /Show symptoms too \(1\)/ }))
+    fireEvent.click(within(rows).getByRole('button', { name: /TypeError/ }))
+    expect(within(detail()).getByText(/connect ECONNREFUSED 10\.0\.3\.9:4000/, { selector: 'code' })).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/\?\.\?|TCPConnectWrap|because of runbook-web|refused the connection/)
   })
 
@@ -148,21 +194,23 @@ describe('the errors page', () => {
     ])
     show('/errors?range=1h')
 
-    expect(await screen.findByRole('link', { name: 'charge 8412 declined by bank' })).toBeInTheDocument()
-    expect(screen.getByText('log · billing')).toBeInTheDocument()
+    const rows = await list()
+    expect(within(rows).getByText('charge 8412 declined by bank')).toBeInTheDocument()
+    expect(within(rows).getByText('Log line')).toBeInTheDocument()
+    expect(within(detail()).getByText('Logger')).toBeInTheDocument()
+    expect(within(detail()).getByText('billing')).toBeInTheDocument()
   })
 
   // AppDynamics' Exceptions tab: one row per type and service over every
   // endpoint, with its rate; a logged error by its logger.
   it('lists exceptions by type and service in their own tab', async () => {
     const now = new Date().toISOString()
-    stub(
-      [failure({})],
-      [
+    stub([failure({})], {
+      exceptions: [
         { service: 'orders', type: 'TimeoutError', occurrences: 120, per_minute: 2, operations: 3, first_seen: now, last_seen: now, sample_message: 'deadline exceeded' },
         { service: 'worker', logger: 'billing', source: 'log', occurrences: 4, per_minute: 0.07, operations: 1, first_seen: now, last_seen: now },
       ],
-    )
+    })
     show('/errors?range=1h&tab=exceptions')
 
     const timeout = await screen.findByRole('link', { name: 'TimeoutError' })
@@ -171,5 +219,42 @@ describe('the errors page', () => {
     expect(screen.getByText('2.00')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'log · billing' })).toBeInTheDocument()
     expect(calls.some((url) => url.includes('/errors/exceptions'))).toBe(true)
+  })
+
+  it('lists slow requests, slowest first, against their own threshold', async () => {
+    const at = '2026-12-02T08:30:00Z'
+    stub([failure({})], {
+      requests: {
+        slow: [{ trace_id: 't1', ts: at, service: 'orders', operation: 'GET /orders', duration_ns: 900e6, status: 'ok', category: 'slow', slow_ns: 300e6, http_status: 200 }],
+        stalled: [{ trace_id: 't2', ts: at, service: 'cart', operation: 'POST /cart', duration_ns: 31e9, status: 'error', category: 'stalled', http_status: 504, message: 'upstream timeout' }],
+      },
+    })
+    show('/errors?range=1h&tab=slow')
+
+    const table = await screen.findByRole('table', { name: 'Slow requests' })
+    const links = within(table).getAllByRole('link')
+    expect(links[0]).toHaveTextContent('POST /cart')
+    expect(links[0]!.getAttribute('href')).toContain('/traces/t2')
+    expect(within(table).getByText('504')).toBeInTheDocument()
+    expect(within(table).getByText('upstream timeout')).toBeInTheDocument()
+    expect(within(table).getByText('slow above 300 ms')).toBeInTheDocument()
+    expect(['slow', 'very_slow', 'stalled'].every((c) => calls.some((url) => url.includes(`category=${c}`)))).toBe(true)
+  })
+
+  it('lists slow SQL statements, the ones with stalled calls first', async () => {
+    const statement = (over: Record<string, unknown>) => ({
+      service: 'orders', dependency: 'postgres', statement: 'SELECT 1', calls: 10, errors: 0, traces: 5, p95_ns: 5e6,
+      baseline_calls: 0, baseline_errors: 0, baseline_traces: 0, baseline_p95_ns: 0, first_at: '', slow: 0, very_slow: 0, stalled: 0,
+      calls_per_request: 1, error_rate: 0, ...over,
+    })
+    stub([failure({})], {
+      statements: [statement({ statement: 'SELECT * FROM orders WHERE id = ?', p95_ns: 90e6 }), statement({ statement: 'UPDATE stock SET n = n - ?', stalled: 2 })],
+    })
+    show('/errors?range=1h&tab=sql')
+
+    const table = await screen.findByRole('table')
+    const rows = within(table).getAllByRole('row')
+    expect(rows[1]).toHaveTextContent('UPDATE stock')
+    expect(screen.getByRole('link', { name: 'All databases' }).getAttribute('href')).toContain('/databases')
   })
 })

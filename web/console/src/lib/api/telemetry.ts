@@ -285,6 +285,16 @@ export interface ErrorClass {
   /** Why such a row has no line: the service sent no logs, its logs carry no
    *  trace id, or the request logged no error. */
   logs?: FailureLogs
+  /** The URL the most recent span recorded: what a client called, or the
+   *  path a server was asked. No query string. */
+  url?: string
+  /** host.name values the row's spans or lines carried, at most three. */
+  hosts?: string[]
+  /** Occurrences in equal slices of the window, oldest first. */
+  trend?: number[]
+  /** The root of the most recent occurrence's trace: the business
+   *  transaction it happened in. */
+  transaction?: { service: string; name: string; path?: string }
 }
 
 export type FailureLogs = 'none' | 'untraced' | 'no_error'

@@ -1,46 +1,50 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { KeyboardEvent, ReactNode } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 
-import { getErrors } from '../lib/api'
+import { getDatabases, getErrors } from '../lib/api'
 import type { ErrorClass } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useAppWindowResolver, useQueryState } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
-import { ErrorEvidence, ErrorLocation, FailureMessage } from '../analysis/ErrorLocation'
-import { causeText, failureHeadline } from '../analysis/failureText'
+import { failureHeadline, failureMessage } from '../analysis/failureText'
 import { ExceptionsTable } from '../analysis/ExceptionsTable'
-import { hasTrace, problemHref } from '../problem/problemLink'
-import '../problem/problem.css'
-import { DataTable } from '../ui/DataTable'
-import type { Column } from '../ui/DataTable'
-import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner, Stat } from '../ui/primitives'
+import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { SelectField } from '../ui/Field'
 import { NameSearch, matchesName, useNameQuery } from '../ui/NameSearch'
 import { Sections } from '../ui/Sections'
-import { formatCount, formatRelative } from '../lib/format'
+import { formatClock, formatCount, formatRelative } from '../lib/format'
+import { ErrorDetail } from '../errors/ErrorDetail'
+import { Chip, SlowRequests } from '../errors/SlowRequests'
+import { TrendBars } from '../errors/TrendBars'
+import { FACETS, addressOf, errorKey, hasFacet, isLive, sideOf, statusClass, sumTrends, transactionLabel, worstStatus } from '../errors/facets'
+import type { Facet } from '../errors/facets'
+import { StatementTable } from './Databases'
+import '../problem/problem.css'
 import '../transactions/transactions.css'
+import '../errors/errors.css'
 import './routes.css'
 
 /*
- * Errors & exceptions: the kinds of failure the selected application (or the
- * estate) had, most frequent first.
+ * Errors: what is failing, where, and since when — and, beside it, what is
+ * slow, because "the page is broken" is one of the two as often as the other.
  *
- * The service page lists its own dozen; this is every service's, in one
- * table, because during an incident the question is "what is everybody
- * failing with", and the answer is often one exception type thrown in four
- * tiers by the one library they share. Rows are kinds, not occurrences: the
- * exception type and the shape of its message, as the API groups them.
+ * The failures are an error tracker's list and detail side by side (Sentry,
+ * Datadog Error Tracking): the list is one line of what the service said and
+ * one of where, with a bar per slice of the window; the detail is the whole
+ * row — message word for word, service, endpoint, URL, host, status, line of
+ * code, stack — with the trace, the logs and the cause-and-fix card one
+ * click away. Nothing needs a page of its own to be read.
  */
 
 const LIMIT = 500
 
-function key(row: ErrorClass): string {
-  return `${row.service}|${row.operation}|${row.type ?? ''}|${row.message ?? ''}`
-}
+/** Wide enough for the list and the detail side by side. Narrower, the
+ *  detail opens under the row it belongs to. */
+const SPLIT_QUERY = '(min-width: 1180px)'
 
 export function Errors() {
   const t = useT()
-  const { search } = useLocation()
   const resolveWindow = useAppWindowResolver()
   const { range, env, app, refresh } = useQueryState()
   const [query] = useNameQuery()
@@ -62,21 +66,15 @@ export function Errors() {
 
   const loaded = useResource((signal) => getErrors({ ...resolveWindow(), limit: LIMIT }, signal), [range.id, env, app], refresh.ms)
   const all = useMemo(() => [...(loaded.data?.errors ?? [])].sort((a, b) => b.occurrences - a.occurrences), [loaded.data])
-  // A row that only reports a failure from further down is that failure again,
-  // so it is not a kind of failure, and its count is not more failures.
+  // A row that only reports a failure from further down is that failure
+  // again: not a kind of failure, and its count is not more failures.
   const causes = useMemo(() => all.filter((row) => !row.caused_by), [all])
   const services = useMemo(() => [...new Set(all.map((row) => row.service))].sort(), [all])
-  const matching = useMemo(
-    () =>
-      all.filter(
-        (row) =>
-          (!service || row.service === service) && matchesName(query, row.type ?? '', row.message ?? '', row.log_message ?? '', row.operation, row.service),
-      ),
-    [all, service, query],
-  )
-  const shown = useMemo(() => matching.filter((row) => !row.caused_by), [matching])
-  const symptoms = useMemo(() => matching.filter((row) => row.caused_by), [matching])
   const total = useMemo(() => causes.reduce((sum, row) => sum + row.occurrences, 0), [causes])
+  const live = useMemo(() => causes.filter(isLive).length, [causes])
+  const trend = useMemo(() => sumTrends(causes), [causes])
+  const from = loaded.data?.range.from
+  const to = loaded.data?.range.to
 
   const serviceField = (
     <SelectField
@@ -87,91 +85,6 @@ export function Errors() {
     />
   )
 
-  const columns: Column<ErrorClass>[] = [
-    {
-      key: 'type',
-      grow: true,
-      header: t('errorsPage.column.failure'),
-      compare: (a, b) => (a.type || a.operation).localeCompare(b.type || b.operation),
-      render: (row) => (
-        <span className="tx-row-text">
-          {/* A failure with no exception event still has an operation, and
-              the row says what it can rather than showing a blank. */}
-          <Link className="cell-name" to={problemHref(row, search)}>
-            {failureHeadline(t, row)}
-          </Link>
-          {/* What the service recorded, word for word: the exception's
-              message, the span's status or the line its request logged. */}
-          <FailureMessage failure={row} className="cell-sub cell-clamp" besides={failureHeadline(t, row)} />
-          {row.caused_by && (
-            <span className="errors-symptom-cause">
-              {/* A deeper span of the same service is not "because of" that
-                  service: the row is already its. */}
-              {t(row.caused_by.service === row.service ? 'errorsPage.causedBy.same' : 'errorsPage.causedBy', {
-                share: Math.round(row.caused_by.share * 100),
-                service: row.caused_by.service,
-                what: causeText(row.caused_by),
-              })}
-            </span>
-          )}
-          <ErrorLocation failure={row} withStack={false} />
-          <ErrorEvidence failure={row} />
-        </span>
-      ),
-    },
-    {
-      key: 'service',
-      header: t('common.service'),
-      compare: (a, b) => a.service.localeCompare(b.service),
-      render: (row) => (
-        <span className="tx-row-text">
-          <Link to={{ pathname: `/services/${encodeURIComponent(row.service)}`, search }}>{row.service}</Link>
-          {/* A logged error's operation is the logger that wrote it. */}
-          <span className="cell-sub">{row.source === 'log' ? [t('failure.source.log'), row.operation].filter(Boolean).join(' · ') : row.operation}</span>
-        </span>
-      ),
-    },
-    {
-      key: 'count',
-      header: t('errorsPage.column.count'),
-      numeric: true,
-      align: 'right',
-      compare: (a, b) => a.occurrences - b.occurrences,
-      magnitude: (row) => row.occurrences,
-      magnitudeColor: () => 'var(--error)',
-      render: (row) => formatCount(row.occurrences),
-    },
-    {
-      key: 'first',
-      drop: 1,
-      header: t('errorsPage.column.first'),
-      numeric: true,
-      align: 'right',
-      compare: (a, b) => Date.parse(a.first_seen) - Date.parse(b.first_seen),
-      render: (row) => formatRelative(row.first_seen),
-    },
-    {
-      key: 'last',
-      header: t('errorsPage.column.last'),
-      numeric: true,
-      align: 'right',
-      compare: (a, b) => Date.parse(a.last_seen) - Date.parse(b.last_seen),
-      render: (row) => formatRelative(row.last_seen),
-    },
-    {
-      key: 'trace',
-      header: <span className="sr-only">{t('errors.openTrace')}</span>,
-      render: (row) =>
-        hasTrace(row) ? (
-          <Link to={{ pathname: `/traces/${row.sample_trace}`, search }}>{t('errors.openTrace')}</Link>
-        ) : (
-          <span className="cell-sub" title={t('errorsPage.noTrace')}>
-            —
-          </span>
-        ),
-    },
-  ]
-
   return (
     <>
       <PageHeader
@@ -180,96 +93,334 @@ export function Errors() {
           <>
             <span>{range.label.toLowerCase()}</span>
             {env && <Pill>{env}</Pill>}
-            {loaded.data && <span>{t('common.shown', { count: shown.length })}</span>}
           </>
         }
         actions={<NameSearch />}
       />
 
-      {loaded.loading && !loaded.data ? (
-        <Panel>
-          <Spinner label={t('errors.loading')} />
-        </Panel>
-      ) : loaded.error ? (
-        <Panel>
-          <ErrorState error={loaded.error} onRetry={loaded.reload} />
-        </Panel>
-      ) : all.length === 0 ? (
-        <Panel>
-          <EmptyState title={t('errors.none')} hint={t('errors.none.hint')} />
-        </Panel>
-      ) : (
-        <>
-          <div className="stat-row">
-            <Stat label={t('errorsPage.stat.kinds')} value={formatCount(causes.length)} hint={t('errorsPage.stat.kinds.hint')} />
-            <Stat
-              label={t('errorsPage.stat.occurrences')}
-              value={formatCount(total)}
-              hint={t('errorsPage.stat.occurrences.hint')}
-              tone={total > 0 ? 'error' : 'ok'}
-            />
-            <Stat label={t('errorsPage.stat.services')} value={formatCount(services.length)} hint={t('errorsPage.stat.services.hint')} />
-          </div>
-
-          {/* As AppDynamics' Errors page: the failures by where they
-              happened, and the exceptions by type over every endpoint. */}
-          <Sections
-            label={t('errorsPage.title')}
-            sections={[
-              {
-                id: 'errors',
-                label: t('exceptions.tab.errors'),
-                count: shown.length,
-                content: (
-                  <>
-                    <Panel
-                      title={t('errorsPage.title')}
-                      subtitle={all.length >= LIMIT ? t('txs.truncated', { count: LIMIT }) : t('errors.hint')}
-                      actions={serviceField}
-                      flush
-                    >
-                      {shown.length === 0 ? (
-                        <EmptyState title={t('errorsPage.filtered.none')} />
-                      ) : (
-                        <DataTable
-                          caption={t('errorsPage.title')}
-                          columns={columns}
-                          rows={shown}
-                          rowKey={key}
-                          initialSort={{ key: 'count', direction: 'desc' }}
-                          pageSize={50}
-                        />
-                      )}
-                    </Panel>
-
-                    {symptoms.length > 0 && (
-                      <Panel title={t('errorsPage.symptoms')} subtitle={t('errorsPage.symptoms.hint')} flush>
-                        <DataTable
-                          caption={t('errorsPage.symptoms')}
-                          columns={columns}
-                          rows={symptoms}
-                          rowKey={key}
-                          initialSort={{ key: 'count', direction: 'desc' }}
-                          pageSize={20}
-                        />
-                      </Panel>
-                    )}
-                  </>
-                ),
-              },
-              {
-                id: 'exceptions',
-                label: t('exceptions.title'),
-                content: (
-                  <Panel title={t('exceptions.title')} subtitle={t('exceptions.hint')} actions={serviceField} flush>
-                    <ExceptionsTable service={service} query={query} />
-                  </Panel>
-                ),
-              },
-            ]}
-          />
-        </>
+      {/* The failures' own read gates only what is made of it: the slow
+          requests and statements are other reads, and open while it loads. */}
+      {loaded.data && (
+        <section className="errx-overview" aria-label={t('errx.overview')}>
+          <dl className="errx-kpis">
+            <Kpi label={t('errorsPage.stat.occurrences')} value={formatCount(total)} tone={total > 0 ? 'bad' : undefined} hint={t('errorsPage.stat.occurrences.hint')} />
+            <Kpi label={t('errorsPage.stat.kinds')} value={formatCount(causes.length)} hint={t('errorsPage.stat.kinds.hint')} />
+            <Kpi label={t('errx.stat.live')} value={formatCount(live)} tone={live > 0 ? 'bad' : 'ok'} hint={t('errx.stat.live.hint')} />
+            <Kpi label={t('errorsPage.stat.services')} value={formatCount(services.length)} hint={t('errorsPage.stat.services.hint')} />
+          </dl>
+          {trend.length > 1 && (
+            <figure className="errx-overview-trend">
+              <figcaption>{t('errx.trend.title')}</figcaption>
+              <TrendBars values={trend} height={48} label={t('errx.trend.all', { count: formatCount(total) })} />
+              {from && to && (
+                <div className="errx-axis">
+                  <span>{formatClock(from)}</span>
+                  <span>{formatClock(to)}</span>
+                </div>
+              )}
+            </figure>
+          )}
+        </section>
       )}
+
+      <Sections
+        label={t('errorsPage.title')}
+        sections={[
+          {
+            id: 'errors',
+            label: t('errx.tab.errors'),
+            count: causes.length,
+            content:
+              loaded.loading && !loaded.data ? (
+                <Panel>
+                  <Spinner label={t('errors.loading')} />
+                </Panel>
+              ) : loaded.error ? (
+                <Panel>
+                  <ErrorState error={loaded.error} onRetry={loaded.reload} />
+                </Panel>
+              ) : all.length === 0 ? (
+                <Panel>
+                  <EmptyState title={t('errors.none')} hint={t('errors.none.hint')} />
+                </Panel>
+              ) : (
+                <ErrorBrowser rows={all} service={service} query={query} serviceField={serviceField} from={from} to={to} truncated={all.length >= LIMIT} />
+              ),
+          },
+          {
+            id: 'exceptions',
+            label: t('exceptions.title'),
+            content: (
+              <Panel title={t('exceptions.title')} subtitle={t('exceptions.hint')} actions={serviceField} flush>
+                <ExceptionsTable service={service} query={query} />
+              </Panel>
+            ),
+          },
+          {
+            id: 'slow',
+            label: t('errx.tab.slow'),
+            content: (
+              <Panel title={t('errx.tab.slow')} subtitle={t('errx.slow.hint')} actions={serviceField} flush>
+                <SlowRequests service={service} query={query} />
+              </Panel>
+            ),
+          },
+          {
+            id: 'sql',
+            label: t('errx.tab.sql'),
+            content: <SlowSql service={service} query={query} serviceField={serviceField} />,
+          },
+        ]}
+      />
     </>
   )
+}
+
+function Kpi({ label, value, hint, tone }: { label: string; value: string; hint: string; tone?: 'bad' | 'ok' }) {
+  return (
+    <div className={tone ? `errx-kpi is-${tone}` : 'errx-kpi'} title={hint}>
+      <dt>{label}</dt>
+      <dd className="num">{value}</dd>
+    </div>
+  )
+}
+
+/*
+ * The failures, filtered, as a list beside the selected one's detail.
+ */
+function ErrorBrowser({
+  rows,
+  service,
+  query,
+  serviceField,
+  from,
+  to,
+  truncated,
+}: {
+  rows: ErrorClass[]
+  service: string
+  query: string
+  serviceField: ReactNode
+  from?: string
+  to?: string
+  truncated: boolean
+}) {
+  const t = useT()
+  const wide = useMedia(SPLIT_QUERY)
+  const [facet, setFacet] = useState<Facet | ''>('')
+  const [withSymptoms, setWithSymptoms] = useState(false)
+  const [picked, setPicked] = useState('')
+
+  const matching = useMemo(
+    () =>
+      rows.filter(
+        (row) =>
+          (!service || row.service === service) &&
+          matchesName(
+            query,
+            row.type ?? '',
+            row.message ?? '',
+            row.sample_message ?? '',
+            row.log_message ?? '',
+            row.operation,
+            row.service,
+            row.url ?? '',
+            row.target ?? '',
+            ...(row.hosts ?? []),
+          ),
+      ),
+    [rows, service, query],
+  )
+  const symptoms = useMemo(() => matching.filter((row) => row.caused_by).length, [matching])
+  const base = useMemo(() => (withSymptoms ? matching : matching.filter((row) => !row.caused_by)), [matching, withSymptoms])
+  const shown = useMemo(() => (facet ? base.filter((row) => hasFacet(row, facet)) : base), [base, facet])
+
+  // On a wide screen something is always open: the first row until another is
+  // picked. Narrow, nothing opens until a row is tapped.
+  const selected = shown.find((row) => errorKey(row) === picked) ?? (wide ? shown[0] : undefined)
+
+  const onKey = (event: KeyboardEvent<HTMLUListElement>) => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    event.preventDefault()
+    const at = selected ? shown.indexOf(selected) : -1
+    const next = shown[Math.min(shown.length - 1, Math.max(0, at + (event.key === 'ArrowDown' ? 1 : -1)))]
+    if (!next) return
+    setPicked(errorKey(next))
+    document.getElementById(rowId(next))?.focus()
+  }
+
+  return (
+    <div className="errx-browser">
+      <div className="errx-toolbar">
+        <div className="errx-chips-row" role="group" aria-label={t('errx.filter.label')}>
+          <Chip active={facet === ''} onClick={() => setFacet('')} label={t('errx.filter.all')} count={base.length} />
+          {FACETS.map((f) => {
+            const count = base.filter((row) => hasFacet(row, f)).length
+            return count > 0 || facet === f ? <Chip key={f} active={facet === f} onClick={() => setFacet(f)} label={t(`errx.filter.${f}`)} count={count} /> : null
+          })}
+          {symptoms > 0 && (
+            <label className="errx-toggle">
+              <input type="checkbox" checked={withSymptoms} onChange={(event) => setWithSymptoms(event.target.checked)} />
+              {t('errx.symptoms.show', { count: symptoms })}
+            </label>
+          )}
+        </div>
+        {serviceField}
+      </div>
+      {truncated && <p className="errx-note">{t('txs.truncated', { count: rows.length })}</p>}
+
+      {shown.length === 0 ? (
+        <Panel>
+          <EmptyState title={t('errorsPage.filtered.none')} />
+        </Panel>
+      ) : (
+        <div className={wide ? 'errx-split' : 'errx-split is-stacked'}>
+          <ul className="errx-list" aria-label={t('errx.list.label')} onKeyDown={onKey}>
+            {shown.map((row) => {
+              const key = errorKey(row)
+              const active = selected === row
+              return (
+                <li key={key} className={active ? 'errx-item is-active' : 'errx-item'}>
+                  <ErrorRow row={row} active={active} onPick={() => setPicked(active && !wide ? '' : key)} />
+                  {active && !wide && (
+                    <div className="errx-inline">
+                      <ErrorDetail row={row} from={from} to={to} />
+                    </div>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+          {wide && selected && (
+            <aside className="errx-aside">
+              <ErrorDetail row={selected} from={from} to={to} />
+            </aside>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function rowId(row: ErrorClass): string {
+  return `errx-${hash(errorKey(row))}`
+}
+
+function hash(text: string): string {
+  let h = 0
+  for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) | 0
+  return (h >>> 0).toString(36)
+}
+
+/*
+ * One failure in the list: what the service said on the first line, where on
+ * the second, how often and how recently on the right.
+ */
+function ErrorRow({ row, active, onPick }: { row: ErrorClass; active: boolean; onPick: () => void }) {
+  const t = useT()
+  const headline = failureHeadline(t, row)
+  const shown = failureMessage(row)
+  const status = worstStatus(row)
+  const side = sideOf(row)
+  const address = addressOf(row)
+  const message = shown && shown.text !== headline ? shown.text : ''
+
+  return (
+    <button type="button" id={rowId(row)} className="errx-row" aria-pressed={active} onClick={onPick}>
+      <span className="errx-row-main">
+        <span className="errx-row-head">
+          {status > 0 && <span className={statusClass(status)}>{status}</span>}
+          <span className="errx-row-title">{headline}</span>
+          {row.caused_by && <span className="errx-tag">{t('errx.symptom')}</span>}
+        </span>
+        {message && (
+          <span className="errx-row-msg" title={message}>
+            {shown?.source === 'log' && <span className="failure-source">{t('failure.source.log')}</span>}
+            {message}
+          </span>
+        )}
+        <span className="errx-row-where">
+          <span className={`errx-side errx-side-${side}`}>{t(`errx.kind.${side}`)}</span>
+          <span className="errx-svc">{row.service}</span>
+          <span className="errx-op" title={address || row.operation}>
+            {address && row.operation !== address ? `${row.operation} · ${address}` : row.operation}
+          </span>
+          {row.transaction && transactionLabel(row.transaction) !== row.operation && (
+            <span className="errx-txn" title={t('errx.detail.transaction')}>
+              {transactionLabel(row.transaction)}
+            </span>
+          )}
+          {row.hosts && row.hosts.length > 0 && <span className="errx-host">{row.hosts.join(', ')}</span>}
+          {row.location && <span className="errx-loc">{row.location.split(' · ')[0]}</span>}
+        </span>
+      </span>
+      <span className="errx-row-side">
+        <span className="errx-count num">{formatCount(row.occurrences)}</span>
+        {row.trend && row.trend.length > 1 && (
+          <TrendBars values={row.trend} height={18} className="errx-row-trend" label={t('errx.trend.row', { count: formatCount(row.occurrences) })} />
+        )}
+        <span className="errx-when">{formatRelative(row.last_seen)}</span>
+      </span>
+    </button>
+  )
+}
+
+/*
+ * The database statements, slowest first, as the Databases page grades them:
+ * the slow SQL beside the errors it so often causes.
+ */
+function SlowSql({ service, query, serviceField }: { service: string; query: string; serviceField: ReactNode }) {
+  const t = useT()
+  const { search } = useLocation()
+  const resolveWindow = useAppWindowResolver()
+  const { range, env, app, refresh } = useQueryState()
+  const loaded = useResource((signal) => getDatabases(resolveWindow(), signal), [range.id, env, app], refresh.ms)
+  const rows = useMemo(
+    () =>
+      (loaded.data?.statements ?? [])
+        .filter((row) => (!service || row.service === service) && matchesName(query, row.statement, row.service, row.dependency))
+        .sort((a, b) => b.stalled - a.stalled || b.very_slow - a.very_slow || b.slow - a.slow || b.p95_ns - a.p95_ns),
+    [loaded.data, service, query],
+  )
+  return (
+    <Panel
+      title={t('errx.tab.sql')}
+      subtitle={t('errx.sql.hint')}
+      actions={
+        <>
+          <Link className="button" to={{ pathname: '/databases', search }}>
+            {t('errx.sql.more')}
+          </Link>
+          {serviceField}
+        </>
+      }
+      flush
+    >
+      {loaded.loading && !loaded.data ? (
+        <Spinner />
+      ) : loaded.error ? (
+        <ErrorState error={loaded.error} onRetry={loaded.reload} />
+      ) : rows.length === 0 ? (
+        <EmptyState title={t('errx.sql.none')} hint={t('errx.sql.none.hint')} />
+      ) : (
+        <StatementTable rows={rows} search={search} />
+      )}
+    </Panel>
+  )
+}
+
+/** Whether a media query matches, kept current. Without matchMedia (a test,
+ *  an old engine) the wide layout is assumed. */
+function useMedia(query: string): boolean {
+  const get = () => (typeof window.matchMedia === 'function' ? window.matchMedia(query).matches : true)
+  const [matches, setMatches] = useState(get)
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
+    const list = window.matchMedia(query)
+    const update = () => setMatches(list.matches)
+    update()
+    list.addEventListener('change', update)
+    return () => list.removeEventListener('change', update)
+  }, [query])
+  return matches
 }

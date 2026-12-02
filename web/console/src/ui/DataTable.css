@@ -98,6 +98,12 @@
   white-space: nowrap;
 }
 
+/* A link inside a sub-line (`orders → postgresql`) is part of that line, not a
+   line of its own. */
+.data-table td.col-grow .cell-sub .cell-link {
+  display: inline;
+}
+
 /* A message whose point is often at its end (a log line ends in
    "connect ECONNREFUSED 10.0.3.9:4000"): three lines, enough to reach it
    in the narrowest grow column (275px, the symptoms table at 1536px).

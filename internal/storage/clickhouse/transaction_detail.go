@@ -459,7 +459,7 @@ WHERE status_code = 'error'
   AND timestamp >= ? AND timestamp < ?
 GROUP BY service, operation, type, message
 ORDER BY occurrences DESC
-LIMIT %d`, sample, errorClassColumns(), db, maxTransactionErrors)
+LIMIT %d`, sample, errorClassColumns(f.Range), db, maxTransactionErrors)
 
 	args := append([]any{}, sampleArgs...)
 	args = append(args, from, to)
