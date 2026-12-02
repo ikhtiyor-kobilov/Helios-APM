@@ -28,11 +28,10 @@
   border-left: 2px solid var(--line-strong);
 }
 .errx-kpi dt {
+  /* A long label (uz, ru) wraps rather than being cut. */
   font-size: var(--text-xs);
+  line-height: 1.3;
   color: var(--fg-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .errx-kpi dd {
   margin: 2px 0 0;
