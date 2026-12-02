@@ -74,7 +74,12 @@ export function AppShell() {
             inside the shell, which only renders for somebody already signed in. */}
         <Tour />
         <WhatsNewCard />
-        <Header menuOpen={menu} onMenu={() => setMenuAt(menu ? null : pathname)} />
+        {/* The window, environment and application pickers ride in the header
+            rather than in a bar of their own under it: one row instead of two,
+            which on a laptop's 700-pixel-tall window is a table row more. */}
+        <Header menuOpen={menu} onMenu={() => setMenuAt(menu ? null : pathname)}>
+          {usesWindow(pathname) && <TopBar />}
+        </Header>
         {/* With an application open the rail is its parts: each one is opened
             over it, not instead of it. */}
         <OpensWindows enabled={Boolean(app)}>
@@ -84,9 +89,6 @@ export function AppShell() {
         {/* tabIndex -1 so the skip link has something to move the focus to: a
             <main> is not focusable on its own. */}
         <main className="shell-main" id="content" tabIndex={-1} ref={main}>
-          {/* Inside the scrolling column and sticky in it, so the content slides
-              under the glass instead of stopping at a ruled edge. */}
-          {usesWindow(pathname) && <TopBar />}
           <Breadcrumbs />
           {/* Around the routed page rather than around the shell: a page that
               throws must leave the rail and the top bar standing, so the way out

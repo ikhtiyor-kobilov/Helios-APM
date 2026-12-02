@@ -331,7 +331,7 @@
 
 .backends-section {
   margin-top: var(--sp-6);
-  scroll-margin-top: calc(var(--shell-topbar) + var(--sp-4));
+  scroll-margin-top: var(--sp-4);
 }
 
 .section-title {

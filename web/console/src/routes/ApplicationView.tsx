@@ -4,7 +4,6 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { getApplication, getErrors } from '../lib/api'
 import { ProblemCards, WorstProblem } from '../problem/ProblemCards'
 import { rankProblems } from '../problem/rank'
-import { QuickOpen, applicationLinks } from '../windows/QuickOpen'
 import { UnroutedNote } from '../transactions/UnroutedNote'
 import type { BusinessTransaction, ServiceSummary } from '../lib/api'
 import { ApiError } from '../lib/api'
@@ -28,7 +27,7 @@ import { TX_LEVEL_HEALTH, txKey } from '../transactions/status'
 import { AppPathSync } from './AppGate'
 import { TierCount } from './TierCount'
 import { appDecor } from '../map/appDecor'
-import { appTarget, withoutApp } from '../lib/app'
+import { appTarget } from '../lib/app'
 import { Sections } from '../ui/Sections'
 import '../transactions/transactions.css'
 import './routes.css'
@@ -155,12 +154,6 @@ export function ApplicationView() {
         }
         actions={
           <>
-            <Link className="button" to={{ pathname: '/applications', search: withoutApp(withoutParam(search, 'service')) }}>
-              {t('apps.all')}
-            </Link>
-            <Link className="button" to={{ pathname: '/map', search: withParam(search, 'app', app.name) }}>
-              {t('apps.openMap')}
-            </Link>
             {can('services:write') && (
               <Link className="button" to="/admin/registry">
                 {t('apps.assign')}
@@ -171,7 +164,6 @@ export function ApplicationView() {
       />
 
       <WorstProblem problems={problems} />
-      <QuickOpen links={applicationLinks(app.name, app.tiers.length, app.business_transactions.length)} />
 
       {/* AppDynamics' shape: a dashboard that fits the window, and every
           other question one tab away rather than one screen further down. */}
@@ -303,13 +295,6 @@ function withParam(search: string, key: string, value: string): string {
   const next = new URLSearchParams(search)
   next.set(key, value)
   return `?${next.toString()}`
-}
-
-function withoutParam(search: string, key: string): string {
-  const next = new URLSearchParams(search)
-  next.delete(key)
-  const out = next.toString()
-  return out ? `?${out}` : ''
 }
 
 function TierTable({ rows, search }: { rows: ServiceSummary[]; search: string }) {

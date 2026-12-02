@@ -54,7 +54,7 @@ export function TopBar() {
   const fixed = isAbsolute(range)
 
   return (
-    <header className="topbar">
+    <div className="topbar">
       <div className="topbar-controls">
         {/* The window first: it is the one control every number on the page
             depends on, and the one changed most during an incident. */}
@@ -126,6 +126,6 @@ export function TopBar() {
         </div>
       </div>
 
-    </header>
+    </div>
   )
 }

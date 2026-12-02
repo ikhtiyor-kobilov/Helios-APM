@@ -15,7 +15,6 @@ export interface QuickLink {
   pathname: string
   /** The page's own filters, on top of the console's time range and application. */
   params?: Record<string, string>
-  count?: number
 }
 
 const CONSOLE_WIDE = ['app', 'env', 'range', 'from', 'to', 'refresh']
@@ -41,23 +40,10 @@ export function QuickOpen({ links }: { links: readonly QuickLink[] }) {
       {links.filter((link) => canSee(sectionOfPage(link.pathname))).map((link) => (
         <Link key={link.labelKey} className="quick-open-item" to={{ pathname: link.pathname, search: quickSearch(search, link.params) }}>
           {t(link.labelKey)}
-          {link.count !== undefined && <span className="quick-open-count num">{link.count}</span>}
         </Link>
       ))}
     </nav>
   )
-}
-
-/** What an application is made of. */
-export function applicationLinks(app: string, tiers: number, transactions: number): QuickLink[] {
-  const params = { app }
-  return [
-    { labelKey: 'quick.errors', pathname: '/errors', params },
-    { labelKey: 'quick.slow', pathname: '/transactions', params: { ...params, problem: 'slow' } },
-    { labelKey: 'quick.databases', pathname: '/databases', params },
-    { labelKey: 'quick.tiers', pathname: '/tiers', params, count: tiers },
-    { labelKey: 'quick.transactions', pathname: '/transactions', params, count: transactions },
-  ]
 }
 
 /** What one service answers for. */
