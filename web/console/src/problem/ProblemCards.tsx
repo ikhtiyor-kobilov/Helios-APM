@@ -8,6 +8,7 @@ import { EmptyState } from '../ui/primitives'
 import { problemHref } from './problemLink'
 import type { RankedProblem } from './rank'
 import './problem.css'
+import { WidenRange } from '../ui/WidenRange'
 
 /*
  * What is wrong with this application, one card a problem, the most harmful
@@ -55,7 +56,7 @@ function ProblemCard({ problem, lead }: { problem: RankedProblem; lead: boolean 
 
 export function ProblemCards({ problems, limit }: { problems: readonly RankedProblem[]; limit?: number }) {
   const t = useT()
-  if (problems.length === 0) return <EmptyState title={t('problems.none')} hint={t('problems.none.hint')} />
+  if (problems.length === 0) return <EmptyState title={t('problems.none')} hint={t('problems.none.hint')} action={<WidenRange />} />
   const shown = limit ? problems.slice(0, limit) : problems
   return (
     <ol className="problem-cards">

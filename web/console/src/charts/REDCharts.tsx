@@ -12,6 +12,7 @@ import type { ChartMarker } from './TimeSeriesChart'
 import { EmptyState, ErrorState, Panel, Spinner } from '../ui/primitives'
 import { formatDurationNs, formatPercent, formatRate } from '../lib/format'
 import { HEALTH_THRESHOLDS } from '../lib/health'
+import { WidenRange } from '../ui/WidenRange'
 
 /*
  * Load, errors and response time over the window — the three charts every
@@ -171,7 +172,7 @@ function ChartBody({
   if (resource.loading) return <Spinner label={t('series.loading')} />
   if (resource.error) return <ErrorState error={resource.error} onRetry={resource.reload} />
   if ((resource.data?.points.length ?? 0) === 0) {
-    return <EmptyState title={t('series.empty.title')} hint={t('series.empty.hint')} />
+    return <EmptyState title={t('series.empty.title')} hint={t('series.empty.hint')} action={<WidenRange />} />
   }
   return <>{children}</>
 }

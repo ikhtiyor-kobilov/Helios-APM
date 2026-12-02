@@ -11,6 +11,7 @@ import { useT } from '../i18n/I18nProvider'
 import { SelectField } from '../ui/Field'
 import { EmptyState, ErrorState, Panel, Spinner } from '../ui/primitives'
 import { formatCount, formatDurationNs, formatPerMinute, perMinuteUnit } from '../lib/format'
+import { WidenRange } from '../ui/WidenRange'
 
 /*
  * The four charts every performance screen needs, drawn from one summary:
@@ -76,7 +77,7 @@ export function RequestCharts({
   if (summary.loading && !summary.data) return <Spinner label={t('insight.loading')} />
   if (summary.error && !summary.data) return <ErrorState error={summary.error} onRetry={summary.reload} />
   if (!view || view.points.length === 0) {
-    return <EmptyState title={t('series.empty.title')} hint={t('series.empty.hint')} />
+    return <EmptyState title={t('series.empty.title')} hint={t('series.empty.hint')} action={<WidenRange />} />
   }
 
   const pickWith = (category: (b: RequestBucket) => ReturnType<typeof worstCategory>) => (pick: ChartPick) => {

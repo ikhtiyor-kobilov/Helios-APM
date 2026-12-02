@@ -2284,6 +2284,8 @@ export const ru: Catalog = {
   'range.6h': 'Последние 6 часов',
   'range.24h': 'Последние 24 часа',
   'range.7d': 'Последние 7 дней',
+  'range.widen.24h': 'Показать последние 24 часа',
+  'range.widen.7d': 'Показать последние 7 дней',
   'events.kind.alert': 'Оповещение',
   'events.kind.incident': 'Инцидент',
   'events.kind.anomaly': 'Аномалия',

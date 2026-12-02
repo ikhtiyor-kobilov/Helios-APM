@@ -13,6 +13,7 @@ import { EmptyState, ErrorState, Panel, Spinner } from '../ui/primitives'
 import { formatClock, formatCount, formatDurationNs, formatPercent, shortId, formatDecimal } from '../lib/format'
 import './analysis.css'
 import { useT } from '../i18n/I18nProvider'
+import { WidenRange } from '../ui/WidenRange'
 
 /*
  * The distribution, the traces inside it, and what makes them different.
@@ -110,7 +111,7 @@ export function LatencyPanel({ service, operation }: LatencyPanelProps) {
       ) : (heatmap.data?.cells ?? []).length === 0 ? (
         <EmptyState
           title={t('latency.empty.title')}
-          hint={t('latency.empty.hint')}
+          hint={t('latency.empty.hint')} action={<WidenRange />}
         />
       ) : (
         <div className="latency-panel">

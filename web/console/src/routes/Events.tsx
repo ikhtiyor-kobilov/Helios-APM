@@ -16,6 +16,7 @@ import { EmptyState, ErrorState, PageHeader, Panel, Spinner } from '../ui/primit
 import { EVENT_TYPES, buildEvents, countByType, density, inApplication } from '../events/events'
 import type { EventSources, EventType, StreamEvent } from '../events/events'
 import '../events/events.css'
+import { WidenRange } from '../ui/WidenRange'
 
 /*
  * Events: what fired, what shipped, what was declared and what looked strange,
@@ -171,7 +172,7 @@ export function Events() {
           <>
             <Density bins={bins} label={t('events.density')} />
             {shown.length === 0 ? (
-              <EmptyState title={t('events.none')} hint={t('events.none.hint')} />
+              <EmptyState title={t('events.none')} hint={t('events.none.hint')} action={<WidenRange />} />
             ) : named.filtered.length === 0 ? (
               <EmptyState title={t('list.filter.none')} />
             ) : (

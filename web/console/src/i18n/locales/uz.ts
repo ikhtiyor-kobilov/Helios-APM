@@ -2251,6 +2251,8 @@ export const uz: Catalog = {
   'range.6h': 'Oxirgi 6 soat',
   'range.24h': 'Oxirgi 24 soat',
   'range.7d': 'Oxirgi 7 kun',
+  'range.widen.24h': 'Oxirgi 24 soatni koʻrsatish',
+  'range.widen.7d': 'Oxirgi 7 kunni koʻrsatish',
   'events.kind.alert': 'Ogohlantirish',
   'events.kind.incident': 'Insident',
   'events.kind.anomaly': 'Anomaliya',

@@ -23,6 +23,7 @@ import {
 } from '../logs/selection'
 import './logs.css'
 import { copyText } from '../lib/clipboard'
+import { WidenRange } from '../ui/WidenRange'
 
 /*
  * The log stream.
@@ -481,7 +482,7 @@ export function Logs() {
             ) : lines.length === 0 ? (
               <EmptyState
                 title={t('logs.empty.title')}
-                hint={t('logs.empty.hint')}
+                hint={t('logs.empty.hint')} action={<WidenRange />}
               />
             ) : (
               <>
