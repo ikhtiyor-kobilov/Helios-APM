@@ -3,6 +3,7 @@ package otlp
 import (
 	logsv1 "go.opentelemetry.io/proto/otlp/logs/v1"
 
+	"github.com/helios-io/helios/internal/causal"
 	"github.com/helios-io/helios/internal/logs"
 	"github.com/helios-io/helios/internal/model"
 )
@@ -61,6 +62,11 @@ func decodeLogRecord(
 	if body == "" && lr.EventName != "" {
 		body = lr.EventName
 	}
+	// A log line is where a failed driver prints its connection string and a
+	// client the header it sent. Redacted here, as span attributes are, so no
+	// store, page or pattern ever holds the secret; the rest of the line is
+	// kept as the service wrote it.
+	body = causal.RedactText(body)
 
 	record := model.LogRecord{
 		Timestamp:         unixNano(lr.TimeUnixNano),

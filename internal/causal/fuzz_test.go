@@ -44,3 +44,18 @@ func FuzzNormalizeMessage(f *testing.F) {
 		}
 	})
 }
+
+// FuzzRedactValueGuards: the guards in front of each pattern only skip work.
+// Whatever the value, redacting with them gives what redacting without them
+// gives (redactUnguarded, in redact_test.go).
+func FuzzRedactValueGuards(f *testing.F) {
+	f.Add("connect postgres://app:hunter2@db:5432/app")
+	f.Add("Authorization: Bearer abcdef1234567890")
+	f.Add("DB_PASSWORD=x AKIAIOSFODNN7EXAMPLE ada@example.com")
+	f.Add("charge 4111 1111 1111 1111")
+	f.Fuzz(func(t *testing.T, value string) {
+		if got, want := RedactValue(value), redactUnguarded(value); got != want {
+			t.Fatalf("RedactValue(%q)\n got %q\nwant %q", value, got, want)
+		}
+	})
+}

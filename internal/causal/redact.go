@@ -86,32 +86,72 @@ func SensitiveKey(key string) bool {
 // The value patterns, in the order they are applied. Order is the design: a
 // JWT is also a run of base64, and a bearer header contains one, so the most
 // specific pattern must claim its text first.
+//
+// Each pattern carries a guard: a plain string test that every match must
+// pass. A value that fails it cannot match, so the regular expression is not
+// run. Log bodies go through here once per line, and without the guards
+// redacting them cost more than decoding them.
 var valuePatterns = []struct {
+	may     func(value, lower string) bool
 	pattern *regexp.Regexp
 	with    string
 }{
 	// A PEM block, however much of it made it into one field.
-	{regexp.MustCompile(`(?s)-----BEGIN[^-]*-----.*?-----END[^-]*-----`), placeholder("pem")},
-	{regexp.MustCompile(`(?s)-----BEGIN[^-]*-----.*`), placeholder("pem")},
+	{hasAll("-----BEGIN"), regexp.MustCompile(`(?s)-----BEGIN[^-]*-----.*?-----END[^-]*-----`), placeholder("pem")},
+	{hasAll("-----BEGIN"), regexp.MustCompile(`(?s)-----BEGIN[^-]*-----.*`), placeholder("pem")},
 	// A JWT: three base64url segments, the first of which decodes to a JSON
 	// header and therefore always begins `eyJ`.
-	{regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*`), placeholder("jwt")},
+	{hasAll("eyJ", "."), regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*`), placeholder("jwt")},
 	// An HTTP authorization value, whichever scheme.
-	{regexp.MustCompile(`(?i)\b(bearer|basic|digest)\s+[A-Za-z0-9._~+/=-]{8,}`), placeholder("bearer")},
+	{lowerHasAny("bearer", "basic", "digest"), regexp.MustCompile(`(?i)\b(bearer|basic|digest)\s+[A-Za-z0-9._~+/=-]{8,}`), placeholder("bearer")},
 	// Provider-shaped keys. They are worth their own placeholders because
 	// knowing *which* credential leaked is the first question afterwards.
-	{regexp.MustCompile(`\bAKIA[0-9A-Z]{16}\b`), placeholder("aws_key")},
-	{regexp.MustCompile(`\bgh[pousr]_[A-Za-z0-9]{20,}\b`), placeholder("token")},
-	{regexp.MustCompile(`\bxox[baprs]-[A-Za-z0-9-]{10,}\b`), placeholder("token")},
+	{hasAll("AKIA"), regexp.MustCompile(`\bAKIA[0-9A-Z]{16}\b`), placeholder("aws_key")},
+	{hasAll("gh", "_"), regexp.MustCompile(`\bgh[pousr]_[A-Za-z0-9]{20,}\b`), placeholder("token")},
+	{hasAll("xox", "-"), regexp.MustCompile(`\bxox[baprs]-[A-Za-z0-9-]{10,}\b`), placeholder("token")},
 	// A password in a connection string: postgresql://shop:hunter2@db:5432/shop.
 	// The user and the host stay, because which database is the useful part.
-	{regexp.MustCompile(`\b([a-zA-Z][a-zA-Z0-9+.-]*://[^\s:/@"']+):[^\s/@"']+@`), "${1}:" + placeholder("password") + "@"},
+	{hasAll("://", "@"), regexp.MustCompile(`\b([a-zA-Z][a-zA-Z0-9+.-]*://[^\s:/@"']+):[^\s/@"']+@`), "${1}:" + placeholder("password") + "@"},
 	// `password=hunter2`, `token: abc`, `api-key=…`, in a log body or a query
 	// string. The key is kept and the value goes. No word boundary before the
 	// key: `DB_PASSWORD=…` and `x-api-key: …` are the common spellings, and an
 	// underscore or a letter in front is still a credential.
-	{regexp.MustCompile(`(?i)(password|passwd|pwd|passphrase|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|authorization|credential)s?\s*[=:]\s*"?[^"\s,;&)}\]]+"?`),
+	{assignment, regexp.MustCompile(`(?i)(password|passwd|pwd|passphrase|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|authorization|credential)s?\s*[=:]\s*"?[^"\s,;&)}\]]+"?`),
 		"${1}=" + placeholder("value")},
+}
+
+// hasAll is a guard for text a pattern always contains, in its own case.
+func hasAll(needles ...string) func(value, lower string) bool {
+	return func(value, _ string) bool {
+		for _, needle := range needles {
+			if !strings.Contains(value, needle) {
+				return false
+			}
+		}
+		return true
+	}
+}
+
+// lowerHasAny is a guard for a case-insensitive pattern: one of its words, in
+// the lowered value.
+func lowerHasAny(words ...string) func(value, lower string) bool {
+	return func(_, lower string) bool {
+		for _, word := range words {
+			if strings.Contains(lower, word) {
+				return true
+			}
+		}
+		return false
+	}
+}
+
+// assignmentWords are the stems of every key the assignment pattern names:
+// "pass" for password, passwd and passphrase, "api" for every api-key spelling.
+var assignmentWords = lowerHasAny("pass", "pwd", "secret", "token", "api", "access", "private", "authorization", "credential")
+
+// assignment guards the key=value pattern: a separator and a key's stem.
+func assignment(value, lower string) bool {
+	return strings.ContainsAny(value, "=:") && assignmentWords(value, lower)
 }
 
 // A base64-ish run long enough, and mixed enough, to be a credential rather
@@ -136,11 +176,34 @@ func RedactValue(value string) string {
 		return value
 	}
 	out := value
+	lower := strings.ToLower(out)
 	for _, p := range valuePatterns {
-		out = p.pattern.ReplaceAllString(out, p.with)
+		// The guard reads the value as it stands now: an earlier pattern may
+		// have taken the text a later one would have matched.
+		if !p.may(out, lower) {
+			continue
+		}
+		if next := p.pattern.ReplaceAllString(out, p.with); next != out {
+			out = next
+			lower = strings.ToLower(out)
+		}
 	}
 
-	out = cardCandidate.ReplaceAllStringFunc(out, func(match string) string {
+	if digits(out) >= 13 {
+		out = redactCards(out)
+	}
+	if strings.Contains(out, "@") {
+		out = emailRe.ReplaceAllString(out, placeholder("email"))
+	}
+	if longestTokenRun(out) >= 40 {
+		out = redactLongTokens(out)
+	}
+	return out
+}
+
+// redactCards replaces the digit runs that pass the Luhn check.
+func redactCards(out string) string {
+	return cardCandidate.ReplaceAllStringFunc(out, func(match string) string {
 		if luhn(match) {
 			return placeholder("card")
 		}
@@ -149,10 +212,11 @@ func RedactValue(value string) string {
 		// needs, so it stays.
 		return match
 	})
+}
 
-	out = emailRe.ReplaceAllString(out, placeholder("email"))
-
-	out = longToken.ReplaceAllStringFunc(out, func(match string) string {
+// redactLongTokens replaces the long mixed runs that read as a credential.
+func redactLongTokens(out string) string {
+	return longToken.ReplaceAllStringFunc(out, func(match string) string {
 		// Mixed case and digits, or it is far more likely to be a hash, a
 		// hex id or a base64-encoded payload somebody will want to read.
 		if hasUpper.MatchString(match) && hasLower.MatchString(match) && hasDigit.MatchString(match) {
@@ -160,8 +224,34 @@ func RedactValue(value string) string {
 		}
 		return match
 	})
+}
 
-	return out
+// digits counts the decimal digits in s: a card needs thirteen.
+func digits(s string) int {
+	n := 0
+	for i := 0; i < len(s); i++ {
+		if s[i] >= '0' && s[i] <= '9' {
+			n++
+		}
+	}
+	return n
+}
+
+// longestTokenRun is the longest run of the characters longToken matches.
+func longestTokenRun(s string) int {
+	best, run := 0, 0
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '+' || c == '/' {
+			run++
+			if run > best {
+				best = run
+			}
+		} else {
+			run = 0
+		}
+	}
+	return best
 }
 
 // Redact returns what may be stored for one key/value pair.

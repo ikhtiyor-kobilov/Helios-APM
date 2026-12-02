@@ -1,6 +1,7 @@
 package otlp
 
 import (
+	"strings"
 	"testing"
 
 	commonv1 "go.opentelemetry.io/proto/otlp/common/v1"
@@ -166,5 +167,39 @@ func TestDecodeLogsKeepsTheEventName(t *testing.T) {
 	}
 	if records[1].Body != "checked out" {
 		t.Errorf("a body was replaced by the event name: %q", records[1].Body)
+	}
+}
+
+// A log line is where a connection string or a token most often lands: the
+// driver prints the DSN it failed on, a client logs the header it sent. Span
+// attributes were redacted at ingest and log bodies were not, so the Logs page
+// showed the password the trace page had hidden. The line is kept, the secret
+// is not, and the pattern is built from what is stored.
+func TestDecodeLogsRedactsSecretsInTheBody(t *testing.T) {
+	records := DecodeLogs(resourceLogs(
+		&logsv1.LogRecord{Body: stringValue("connect postgres://shop:hunter2@db:5432/shop failed: timeout")},
+		&logsv1.LogRecord{Body: stringValue("retrying with password=hunter2 after 3 attempts")},
+		&logsv1.LogRecord{Body: stringValue("order 8812 failed after 250ms")},
+		&logsv1.LogRecord{Body: stringValue("no account for ada@example.com")},
+	))
+	if len(records) != 4 {
+		t.Fatalf("decoded %d records, want 4", len(records))
+	}
+	for _, rec := range records[:2] {
+		if strings.Contains(rec.Body, "hunter2") || strings.Contains(rec.PatternTemplate, "hunter2") {
+			t.Errorf("secret stored: body %q, pattern %q", rec.Body, rec.PatternTemplate)
+		}
+	}
+	// Which database is the useful part, and it stays.
+	if want := "connect postgres://shop:<redacted:password>@db:5432/shop failed: timeout"; records[0].Body != want {
+		t.Errorf("body = %q, want %q", records[0].Body, want)
+	}
+	// A line with nothing to hide is stored exactly as it was written.
+	if records[2].Body != "order 8812 failed after 250ms" {
+		t.Errorf("clean body changed: %q", records[2].Body)
+	}
+	// The same text the error card shows when it reads the line.
+	if records[3].Body != "no account for <redacted:email>" {
+		t.Errorf("email kept: %q", records[3].Body)
 	}
 }
