@@ -6,7 +6,10 @@
 #    them;
 #  - helios_dev, the development and CI password for throwaway databases
 #    (.env and the integration jobs), which is public on purpose;
-#  - practice/README.md, whose `PRICING_DELAY_MS=700 docker ...` reads as a key.
+#  - practice/README.md, whose `PRICING_DELAY_MS=700 docker ...` reads as a key;
+#  - the base62 alphabet the removed RUM keys were drawn from, which 9735378
+#    named keyAlphabet: the digits and the two cases, not a key. RUM is gone
+#    (cb589e1), but the scan reads every commit and that one keeps it.
 # Anything else that matches is a real finding.
 [extend]
 useDefault = true
@@ -21,4 +24,5 @@ paths = [
 ]
 regexes = [
   '''helios_dev''',
+  '''0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz''',
 ]
