@@ -83,11 +83,6 @@ describe("an application's sections ask about the application", () => {
     expect((await waitAsked('/api/v1/traces')).every((url) => url.searchParams.get('app') === 'shop')).toBe(true)
   })
 
-  it("narrows the metric pickers, not only the chart", async () => {
-    open('/metrics?app=shop')
-    expect((await waitAsked('/api/v1/metrics/names')).every((url) => url.searchParams.get('app') === 'shop')).toBe(true)
-  })
-
   it('narrows the live tail', async () => {
     open('/logs?app=shop')
     fireEvent.click(await screen.findByRole('checkbox', { name: /live/i }))

@@ -31,7 +31,6 @@ const ApplicationView = lazy(() => import('./routes/ApplicationView').then((m) =
 const Transactions = lazy(() => import('./routes/Transactions').then((m) => ({ default: m.Transactions })))
 const Errors = lazy(() => import('./routes/Errors').then((m) => ({ default: m.Errors })))
 const Performance = lazy(() => import('./routes/Performance').then((m) => ({ default: m.Performance })))
-const RemoteServices = lazy(() => import('./routes/RemoteServices').then((m) => ({ default: m.RemoteServices })))
 const Tiers = lazy(() => import('./routes/Tiers').then((m) => ({ default: m.Tiers })))
 const TransactionView = lazy(() => import('./routes/TransactionView').then((m) => ({ default: m.TransactionView })))
 const Infrastructure = lazy(() => import('./routes/Infrastructure').then((m) => ({ default: m.Infrastructure })))
@@ -39,14 +38,12 @@ const Resources = lazy(() => import('./routes/Resources').then((m) => ({ default
 const Databases = lazy(() => import('./routes/Databases').then((m) => ({ default: m.Databases })))
 const Traces = lazy(() => import('./routes/Traces').then((m) => ({ default: m.Traces })))
 const Logs = lazy(() => import('./routes/Logs').then((m) => ({ default: m.Logs })))
-const Metrics = lazy(() => import('./routes/Metrics').then((m) => ({ default: m.Metrics })))
 const Changes = lazy(() => import('./routes/Changes').then((m) => ({ default: m.Changes })))
 const Alerts = lazy(() => import('./routes/Alerts').then((m) => ({ default: m.Alerts })))
 const Events = lazy(() => import('./routes/Events').then((m) => ({ default: m.Events })))
 const Incidents = lazy(() => import('./routes/Incidents').then((m) => ({ default: m.Incidents })))
 const IncidentDetail = lazy(() => import('./routes/IncidentDetail').then((m) => ({ default: m.IncidentDetail })))
 const TraceDetail = lazy(() => import('./routes/TraceDetail').then((m) => ({ default: m.TraceDetail })))
-const TraceCompare = lazy(() => import('./routes/TraceCompare').then((m) => ({ default: m.TraceCompare })))
 const ServiceDetail = lazy(() => import('./routes/ServiceDetail').then((m) => ({ default: m.ServiceDetail })))
 const Setup = lazy(() => import('./routes/Setup').then((m) => ({ default: m.Setup })))
 const Guide = lazy(() => import('./routes/Guide').then((m) => ({ default: m.Guide })))
@@ -103,7 +100,6 @@ export const pageRoutes = (
   <Route path="transactions/view" element={<SectionGate><TransactionView /></SectionGate>} />
   {/* Everything called but not run, on its own page; the databases
       page still ends with the same section. */}
-  <Route path="backends" element={<SectionGate><RemoteServices /></SectionGate>} />
   <Route path="errors" element={<SectionGate><Errors /></SectionGate>} />
     <Route path="problem" element={<SectionGate><ProblemView /></SectionGate>} />
   <Route path="performance" element={<SectionGate><Performance /></SectionGate>} />
@@ -112,13 +108,11 @@ export const pageRoutes = (
   <Route path="resources" element={<SectionGate><Resources /></SectionGate>} />
   <Route path="traces" element={<SectionGate><Traces /></SectionGate>} />
   <Route path="logs" element={<SectionGate><Logs /></SectionGate>} />
-  <Route path="metrics" element={<SectionGate><Metrics /></SectionGate>} />
   <Route path="changes" element={<SectionGate><Changes /></SectionGate>} />
   <Route path="events" element={<SectionGate><Events /></SectionGate>} />
   <Route path="alerts" element={<SectionGate><Alerts /></SectionGate>} />
   <Route path="incidents" element={<SectionGate><Incidents /></SectionGate>} />
   <Route path="incidents/:id" element={<SectionGate><IncidentDetail /></SectionGate>} />
-  <Route path="traces/compare" element={<SectionGate><TraceCompare /></SectionGate>} />
   <Route path="traces/:traceId" element={<SectionGate><TraceDetail /></SectionGate>} />
   {/* The list of services, narrowed to the selected application. */}
   <Route path="services" element={<Overview />} />

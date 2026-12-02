@@ -254,3 +254,48 @@ function trim(value: number): string {
   const decimals = value < 10 ? 2 : value < 100 ? 1 : 0
   return String(Number(value.toFixed(decimals)))
 }
+
+/**
+ * Renders a value with the unit the metric declared.
+ *
+ * Only bytes and seconds are special-cased. They are the two UCUM units where
+ * the raw number is unreadable — 4294967296 and 0.0032 — and inventing a
+ * conversion for a unit HELIOS does not understand would be worse than showing
+ * the number the exporter sent.
+ */
+export function formatMetricReading(value: number, unit: string, name = ''): string {
+  if (!Number.isFinite(value)) return '—'
+
+  // A *.utilization metric is a 0..1 share by the semantic conventions: the
+  // instances table said "0,84%" and the chart beside it "0,0084".
+  if (name.endsWith('utilization') && (unit === '1' || unit === '')) return formatPercent(value)
+
+  if (unit === 'By' || unit === 'bytes') {
+    const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB']
+    let scaled = Math.abs(value)
+    let index = 0
+    while (scaled >= 1024 && index < units.length - 1) {
+      scaled /= 1024
+      index += 1
+    }
+    return `${formatDecimal(value < 0 ? -scaled : scaled, index === 0 ? 0 : 1)} ${units[index]}`
+  }
+
+  if (unit === 's') {
+    if (Math.abs(value) < 1) return `${formatDecimal(value * 1000, 1)} ms`
+    return `${formatDecimal(value, 2)} s`
+  }
+
+  const magnitude = Math.abs(value)
+  if (magnitude >= 1000) return value.toFixed(0)
+  // Trailing zeros dropped here too: a thread count of 15 read "15,00".
+  if (magnitude >= 1) {
+    const shown = Number(value.toFixed(2))
+    return formatDecimal(shown, (String(shown).split('.')[1] ?? '').length)
+  }
+  if (magnitude === 0) return '0'
+  // Number() drops the trailing zeros toPrecision leaves behind: 0.42 is the
+  // value the exporter sent, and "0.420" claims a precision it never had.
+  const shown = Number(value.toPrecision(3))
+  return formatDecimal(shown, Math.min((String(shown).split('.')[1] ?? '').length, 6))
+}

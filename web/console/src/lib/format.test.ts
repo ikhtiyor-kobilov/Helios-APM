@@ -6,6 +6,7 @@ import {
   formatDay,
   formatDecimal,
   formatDurationNs,
+  formatMetricReading,
   formatPercent,
   formatPerMinute,
   formatRate,
@@ -249,5 +250,37 @@ describe('formatDay', () => {
     expect(formatDay(new Date(2026, 0, 4), true)).toBe('Yak, 4-yan')
     document.documentElement.lang = 'ru'
     expect(formatDay(thursday)).toMatch(/^26 нояб/)
+  })
+})
+
+describe('formatMetricReading', () => {
+  it('scales bytes to the unit a person reads', () => {
+    expect(formatMetricReading(512, 'By')).toBe('512 B')
+    expect(formatMetricReading(4 * 1024 * 1024 * 1024, 'By')).toBe('4.0 GiB')
+  })
+
+  it('shows sub-second durations in milliseconds', () => {
+    expect(formatMetricReading(0.0032, 's')).toBe('3.2 ms')
+    expect(formatMetricReading(2.5, 's')).toBe('2.50 s')
+  })
+
+  it('leaves a unit it does not understand alone', () => {
+    // Inventing a conversion for an unknown unit would be worse than the raw
+    // number: the reader can at least check the raw one against the exporter.
+    expect(formatMetricReading(0.42, 'ratio')).toBe('0.42')
+    expect(formatMetricReading(1500, '{requests}')).toBe('1500')
+  })
+
+  // prod edgeproof-robot: the threads axis read "15,00" and the CPU axis
+  // "0,015" beside a table that said "0,84%".
+  it('drops trailing zeros and says a utilization as a share', () => {
+    expect(formatMetricReading(15, '{thread}')).toBe('15')
+    expect(formatMetricReading(11.25, '{thread}')).toBe('11.25')
+    expect(formatMetricReading(0.0084, '1', 'process.cpu.utilization')).toBe('0.84%')
+    expect(formatMetricReading(0.0084, '1', 'process.cpu.time')).toBe('0.0084')
+  })
+
+  it('renders a value that is not a number as an em dash', () => {
+    expect(formatMetricReading(Number.NaN, '')).toBe('—')
   })
 })

@@ -4,17 +4,6 @@ import type { TimeRangeJSON } from './types'
 
 /* --- metrics -------------------------------------------------------------- */
 
-export interface MetricSeriesInfo {
-  name: string
-  service: string
-  environment: string
-  unit: string
-  kind: string
-  description: string
-  attributes: Record<string, string> | null
-  last_seen: string
-}
-
 export interface MetricSample {
   timestamp: string
   value: number
@@ -55,16 +44,6 @@ export function getMetricNames(
   signal?: AbortSignal,
 ): Promise<{ names: string[] | null }> {
   return apiGet<{ names: string[] | null }>('/metrics/names', {
-    params: { ...query },
-    ...(signal ? { signal } : {}),
-  })
-}
-
-export function getMetricSeries(
-  query: { name?: string; q?: string; service?: string; app?: string; limit?: number },
-  signal?: AbortSignal,
-): Promise<{ series: MetricSeriesInfo[] | null }> {
-  return apiGet<{ series: MetricSeriesInfo[] | null }>('/metrics/series', {
     params: { ...query },
     ...(signal ? { signal } : {}),
   })

@@ -41,7 +41,6 @@ const SECTIONS: Record<string, string> = {
   '/transactions': 'nav.transactions',
   '/traces': 'nav.traces',
   '/databases': 'nav.databases',
-  '/backends': 'nav.remote',
   '/errors': 'nav.errors',
   '/problem': 'problem.crumb',
   '/performance': 'nav.performance',
@@ -49,7 +48,6 @@ const SECTIONS: Record<string, string> = {
   '/alerts': 'nav.alerts',
   '/changes': 'nav.changes',
   '/logs': 'nav.logs',
-  '/metrics': 'nav.metrics',
   '/services': 'nav.services',
   '/incidents': 'nav.incidents',
   '/infrastructure': 'nav.infrastructure',
@@ -80,12 +78,6 @@ export function crumbs(pathname: string, search: string): Crumb[] {
     out.push({ label: 'nav.transactions', to: `/transactions${keep}` })
     const name = params.get('name')
     if (name) out.push({ label: name, literal: true })
-    return last(out)
-  }
-  if (section === '/traces' && second === 'compare') {
-    // A fixed page under /traces, not a trace id: its own name, not "compare".
-    out.push({ label: 'nav.traces', to: `/traces${keep}` })
-    out.push({ label: 'compare.title' })
     return last(out)
   }
   const key = SECTIONS[section]

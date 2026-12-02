@@ -403,8 +403,7 @@ input:-webkit-autofill:focus {
   .app-grid > li,
   .stat-row > *,
   .chart-grid-2 > *,
-  .center-grid > *,
-  .report-stats > * {
+  .center-grid > * {
     animation: settle-in linear both;
     animation-timeline: view();
     animation-range: entry 0% entry 55%;

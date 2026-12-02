@@ -309,8 +309,9 @@ describe('InvestigationView', () => {
       ])
       renderView()
 
-      const sent = await screen.findByRole('link', { name: 'db.client.connection.count' })
-      expect(sent).toHaveAttribute('href', '/metrics?name=db.client.connection.count&service=payments')
+      // A metric the service sends is named plainly; one it does not send says so.
+      const sent = await screen.findByText('db.client.connection.count')
+      expect(sent.closest('a')).toBeNull()
       expect(screen.queryByRole('link', { name: 'db.client.connection.pending_requests' })).toBeNull()
       expect(screen.getByText('not among the metrics payments sends')).toBeInTheDocument()
       expect(calls.some((call) => call.url.includes('/metrics/names') && call.url.includes('service=payments'))).toBe(true)

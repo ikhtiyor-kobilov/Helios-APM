@@ -54,7 +54,6 @@ export function applicationLinks(app: string, tiers: number, transactions: numbe
   return [
     { labelKey: 'quick.errors', pathname: '/errors', params },
     { labelKey: 'quick.slow', pathname: '/transactions', params: { ...params, problem: 'slow' } },
-    { labelKey: 'quick.connections', pathname: '/backends', params },
     { labelKey: 'quick.databases', pathname: '/databases', params },
     { labelKey: 'quick.tiers', pathname: '/tiers', params, count: tiers },
     { labelKey: 'quick.transactions', pathname: '/transactions', params, count: transactions },
@@ -66,7 +65,7 @@ export function serviceLinks(service: string): QuickLink[] {
   return [
     { labelKey: 'quick.errors', pathname: '/errors', params: { service } },
     { labelKey: 'quick.slow', pathname: '/transactions', params: { entry: service, problem: 'slow' } },
-    { labelKey: 'quick.connections', pathname: '/backends' },
+    { labelKey: 'quick.connections', pathname: '/databases' },
     { labelKey: 'quick.tiers', pathname: '/tiers', params: { tier: service } },
     { labelKey: 'quick.transactions', pathname: '/transactions', params: { entry: service } },
     { labelKey: 'quick.logs', pathname: '/logs', params: { service } },
@@ -79,7 +78,7 @@ export function transactionLinks(service: string, name: string): QuickLink[] {
     { labelKey: 'quick.errors', pathname: '/errors', params: { service, q: name } },
     { labelKey: 'quick.traces', pathname: '/traces', params: { service, operation: name } },
     { labelKey: 'quick.failedTraces', pathname: '/traces', params: { service, operation: name, status: 'error' } },
-    { labelKey: 'quick.connections', pathname: '/backends' },
+    { labelKey: 'quick.connections', pathname: '/databases' },
     { labelKey: 'quick.tiers', pathname: '/tiers', params: { tier: service } },
     { labelKey: 'quick.logs', pathname: '/logs', params: { service } },
   ]

@@ -170,7 +170,6 @@ The views, reading the API below:
 | Changes | the deploy and config timeline, grouped by day, filterable by kind |
 | Alerts | what is firing, the cause frozen when it fired, and the silences in force |
 | Logs | the stream with its volume histogram, and the patterns a million lines collapse into |
-| Metrics | a metric picker and one chart, broken down by any attribute the series carry |
 | Incidents | the Incident Center — critical services, anomalies, potential failures, top root causes, recent deployments — over what is broken now, least handled first |
 | Incident | one outage: the investigation — root cause, why, first bad event, evidence, causal chain, blast radius, timeline, deployments, traces, actions, autopsy — beside the frozen analysis and the postmortem |
 

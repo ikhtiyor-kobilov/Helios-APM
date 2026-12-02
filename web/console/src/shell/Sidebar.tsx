@@ -62,23 +62,8 @@ interface Group {
   items: Item[]
 }
 
-/* What the services call but do not run: a node with lines leaving it. */
-const REMOTE: Item = {
-  to: '/backends',
-  labelKey: 'nav.remote',
-  icon: (
-    <svg viewBox="0 0 16 16" aria-hidden="true">
-      <circle cx="4" cy="8" r="2.2" />
-      <path d="M6.2 8h3.6M8.6 4.4l3 0M8.6 11.6h3" />
-      <circle cx="13" cy="4.4" r="1.4" />
-      <circle cx="13" cy="11.6" r="1.4" />
-    </svg>
-  ),
-}
-
 /* What is running. The applications are the front door; the service list is
-   the same fleet one service at a time, and a dashboard is either of those
-   with the questions already chosen. The map is not here: it is always one
+   the same fleet one service at a time. The map is not here: it is always one
    application's, so it lives in that application's group (navGroups). */
 const WATCH: Item[] = [
   {
@@ -129,7 +114,6 @@ const WATCH: Item[] = [
       </svg>
     ),
   },
-  REMOTE,
   {
     /* A rack of two machines: what the services run on. */
     to: '/infrastructure',
@@ -179,17 +163,6 @@ const INVESTIGATE: Item[] = [
     icon: (
       <svg viewBox="0 0 16 16" aria-hidden="true">
         <path d="M2.6 3.6h10.8M2.6 6.6h7.6M2.6 9.6h10.8M2.6 12.6h5.4" />
-      </svg>
-    ),
-  },
-  {
-    to: '/metrics',
-    labelKey: 'nav.metrics',
-    pillar: 'metrics',
-    icon: (
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <path d="M1.8 12.4 5.4 7.6l3 2.6 5.8-6.6" />
-        <path d="M1.8 14.2h12.4" />
       </svg>
     ),
   },
@@ -374,13 +347,12 @@ export function navGroups(app: string): Group[] {
     // nodes beneath them.
     APP_TIERS,
     ...['/transactions', '/traces', '/databases'].map(navItem),
-    REMOTE,
     APP_ERRORS,
     APP_PERFORMANCE,
     // The estate's event stream, narrowed to the application: deploys,
     // alerts, incidents and anomalies on one list.
     { ...navItem('/events'), labelKey: 'nav.problems' },
-    ...['/alerts', '/changes', '/logs', '/metrics'].map(navItem),
+    ...['/alerts', '/changes', '/logs'].map(navItem),
   ]
   const general = [
     { ...navItem('/applications'), clearApp: true },
