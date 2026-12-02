@@ -819,6 +819,21 @@
   margin: var(--sp-6) auto 0;
 }
 
+/* The header's one row holds the page controls (about 700px) and the
+   console's icons and account (about 300px). Below that, the controls take a
+   row of their own under the icons rather than running into them. */
+@media (max-width: 1100px) {
+  .appbar {
+    flex-wrap: wrap;
+  }
+
+  .appbar-controls {
+    order: 3;
+    flex-basis: 100%;
+    padding-bottom: var(--sp-1);
+  }
+}
+
 @media (max-width: 900px) {
   .shell,
   :root[data-rail='collapsed'] .shell {
@@ -842,14 +857,7 @@
   }
 
   .appbar {
-    flex-wrap: wrap;
     padding-inline: var(--sp-4);
-  }
-
-  .appbar-controls {
-    order: 3;
-    flex-basis: 100%;
-    padding-bottom: var(--sp-1);
   }
 
   .topbar-controls {
