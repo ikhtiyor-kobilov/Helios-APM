@@ -2622,6 +2622,8 @@ export const uz: Catalog = {
   'whatsnew.entry.resources.body': 'Yangi Resurslar sahifasi har qanday dasturlash tilidagi xizmat uchun ishlaydi. U xizmat keragiga nisbatan qancha xotira va CPU ushlab turganini, raqamlar sabab haqida nima deyishini va qaysi sozlamani oʻzgartirish kerakligini koʻrsatadi.',
   'whatsnew.entry.agents.title': 'Har bir host agenti: versiyasi, holati va konfiguratsiyasi',
   'whatsnew.entry.agents.body': 'OpAMP orqali hisobot beradigan agentlar Administration → Agentlar boʻlimida: har pipelineʼning holati, oxirgi xatosi va amaldagi konfiguratsiyasi (sirlar yashirilgan). deploy/agentʼdagi host agenti yangi konfiguratsiya bilan qayta ishga tushirilgach hisobot beradi.',
+  'whatsnew.entry.errorsWhere.title': 'Xatolar qayerda boʻlgani koʻrinadi, sekin soʻrovlar ham shu yerda',
+  'whatsnew.entry.errorsWhere.body': 'Xatoni tanlang: xizmat yozgan xabar soʻzma-soʻz, xizmat, tranzaksiya, endpoint, URL, host, HTTP status va kod qatori, oraliq boʻyicha takrorlanish chizigʻi bilan. Sekin soʻrovlar va sekin SQL shu sahifaning alohida tablarida.',
   'whatsnew.entry.profiles.title': 'Profillar: xizmat vaqtini qaysi funksiyalarda oʻtkazadi',
   'whatsnew.entry.profiles.body': 'pprof fayllarini /api/v1/ingest/profiles manziliga yuboring: xizmatning Profillar boʻlimi funksiyalarni oʻz vaqti va umumiy vaqti boʻyicha file:line darajasigacha saralaydi. CPU, xotira va kutish vaqti alohida koʻrsatiladi.',
   'whatsnew.entry.logRulePreview.title': 'Log va sintetik qoidalarni oldindan koʻrish oʻz maʼlumotida ishlaydi',
