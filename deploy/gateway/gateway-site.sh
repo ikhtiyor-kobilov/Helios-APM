@@ -12,9 +12,12 @@
 # previous site.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-domain=apm.example.com
+# HELIOS_DOMAIN and HELIOS_GATEWAY_IP override the defaults below. The nginx
+# site is read from "$domain.conf" next to this script: copy it under your own
+# domain and set the swarm node addresses in it before running.
+domain=${HELIOS_DOMAIN:-apm.example.com}
 zone=${domain#*.}
-ip=192.0.2.1
+ip=${HELIOS_GATEWAY_IP:-192.0.2.1}
 creds=/root/.secrets/cloudflare.ini
 
 # --- DNS -----------------------------------------------------------------------
