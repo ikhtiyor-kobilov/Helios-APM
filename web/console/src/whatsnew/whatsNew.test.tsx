@@ -171,7 +171,10 @@ describe('the card', () => {
   })
 
   it('counts what else is unread beside the headline', async () => {
-    stub({ seen: HEADLINE.id - 2 })
+    // Unread: the headline and the open entry before it. An entry this reader
+    // lacks the permission for is not news to them and is not counted.
+    const before = WHATS_NEW.find((entry) => !entry.requires && entry.id < HEADLINE.id)!
+    stub({ seen: before.id - 1 })
     renderConsole()
 
     expect(await screen.findByRole('status', { name: 'What’s new' })).toBeInTheDocument()

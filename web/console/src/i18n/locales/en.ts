@@ -2646,6 +2646,8 @@ export const en: Catalog = {
   'whatsnew.entry.resources.body': 'A new Resources page, for every language: how much memory and CPU a service holds against what it needs, what the numbers say about the cause, and the setting to change.',
   'whatsnew.entry.agents.title': 'See every host agent: its version, health and configuration',
   'whatsnew.entry.agents.body': 'Agents that report over OpAMP are listed under Administration → Agents, with each pipeline\'s health, its last error and the configuration it runs, secrets replaced. The host agent in deploy/agent reports once it is restarted with the new configuration.',
+  'whatsnew.entry.errorsWhere.title': 'Errors show where they happened, and what is slow beside them',
+  'whatsnew.entry.errorsWhere.body': 'Pick an error to see the message as the service wrote it, with its service, transaction, endpoint, URL, host, HTTP status and line of code, and a bar for each slice of the window. Slow requests and slow SQL have their own tabs on the same page.',
   'whatsnew.entry.profiles.title': 'Profiles: the functions a service spends its time in',
   'whatsnew.entry.profiles.body': 'Send pprof files to /api/v1/ingest/profiles and the service\'s Profiles tab ranks its functions by their own time and their total, down to file:line. CPU, memory and waiting time each have a view of their own.',
   'whatsnew.entry.logRulePreview.title': 'Preview replays log and synthetic rules on their own data',
