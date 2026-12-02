@@ -112,8 +112,10 @@ func TestMigrations_AreAdditive(t *testing.T) {
 	// The reviewed exceptions, each one statement in one migration.
 	// 035: real user monitoring was taken out of HELIOS on 2026-12-02 at the
 	// owner's request, and its table with it.
+	// 036: dashboards and saved views went the same day, for the same reason.
 	allowed := map[int]string{
 		35: "DROP TABLE IF EXISTS rum_apps",
+		36: "DROP TABLE IF EXISTS dashboard_panels, dashboards, saved_views",
 	}
 	for _, m := range parsedMigrations(t) {
 		for _, stmt := range m.Statements {
