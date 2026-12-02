@@ -10,6 +10,25 @@ around the why:
 - **Change Intelligence** — every regression is joined automatically to the
   deploy or config change that caused it.
 
+![An application's overview: the flow between its tiers, load, response time and the share of failed requests](docs/screenshots/application-overview.png)
+
+## Screenshots
+
+The pictures below come from a local `docker compose up -d` with a small
+three-service shop (gateway → orders → payments, PostgreSQL and Redis behind
+them) sending its traces and logs over OTLP.
+
+| | |
+|---|---|
+| ![Applications](docs/screenshots/applications.png) | ![Errors and exceptions](docs/screenshots/errors.png) |
+| **Applications** — every application with its load, error rate and open incidents. | **Errors & exceptions** — each failure as the service recorded it, with where it happened and how often. |
+| ![Traces](docs/screenshots/traces.png) | ![Trace waterfall](docs/screenshots/trace-waterfall.png) |
+| **Traces** — duration against time, filtered by service, status or span attribute. | **Trace waterfall** — every span, the critical-path hotspot and a replay of the request. |
+| ![Incidents](docs/screenshots/incidents.png) | ![Logs](docs/screenshots/logs.png) |
+| **Incidents** — critical services, anomalies against their baseline and the top root causes. | **Logs** — search, volume by level and the stream, joined to the traces they came from. |
+| ![Sign in](docs/screenshots/login.png) | |
+| **Sign in** — accounts are created by invitation. | |
+
 ## Status
 
 Every phase is built. All three pillars are stored, correlated and queryable, and
@@ -67,7 +86,7 @@ else here.
 ## Quick start
 
 ```bash
-git clone https://github.com/Helios-APM/helios.git && cd helios
+git clone https://github.com/ikhtiyor-kobilov/Helios-APM.git && cd Helios-APM
 docker compose up -d
 ```
 
