@@ -15,8 +15,14 @@ import { App } from '../App'
 
 const now = new Date()
 
-/** Today, far enough back that the row reads as history rather than "just now". */
-const earlier = new Date(now.getTime() - 90_000)
+/** Today, far enough back that the row reads as history rather than "just now".
+ *  In the first 90 seconds after midnight that would be yesterday, and the
+ *  day grouping test would see two yesterdays (CI ran at 00:00:11 once), so
+ *  then it is now itself: the day is what the tests read, not the minutes. */
+const earlier = (() => {
+  const date = new Date(now.getTime() - 90_000)
+  return date.toDateString() === now.toDateString() ? date : new Date(now)
+})()
 
 /** Yesterday at a fixed hour, so the day heading does not depend on the clock
  *  the test happens to run at. */
