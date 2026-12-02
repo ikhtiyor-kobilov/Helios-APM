@@ -257,7 +257,6 @@ Har bir til uchun alohida qo'llanma:
 | Collector / Compose / Kubernetes | [collector.md](collector.md) | yo'q |
 | PostgreSQL'ning o'z metrikalari | [postgresql.md](postgresql.md) | yo'q — Collector receiver |
 | Docker konteynerlari va host | [docker.md](docker.md) | yo'q — tayyor agent: `deploy/agent` |
-| Brauzer va telefon (RUM / EUM) | [rum.md](rum.md) | sayt: bitta `<script>` tegi; telefon: OpenTelemetry SDK |
 
 Quyidagi 4 qadam hamma tilga birdek tegishli — Compose'siz (systemd, VM,
 boshqa host) ulayotganda til faylini ochishdan oldin shularni bajaring.

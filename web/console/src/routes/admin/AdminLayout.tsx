@@ -57,7 +57,6 @@ const groups: Group[] = [
       { to: '/admin/audit', labelKey: 'admin.tab.audit', permission: 'audit:read' },
       { to: '/admin/system', labelKey: 'admin.tab.system', permission: 'settings:read' },
       { to: '/admin/agents', labelKey: 'admin.tab.agents', permission: 'settings:read' },
-      { to: '/admin/rum', labelKey: 'admin.tab.rum', permission: 'settings:read' },
     ],
   },
 ]

@@ -29,7 +29,6 @@ import (
 	"github.com/helios-io/helios/internal/otlp"
 	"github.com/helios-io/helios/internal/pipeline"
 	"github.com/helios-io/helios/internal/provision"
-	"github.com/helios-io/helios/internal/rum"
 	"github.com/helios-io/helios/internal/sampler"
 	"github.com/helios-io/helios/internal/servicegraph"
 	"github.com/helios-io/helios/internal/storage/clickhouse"
@@ -179,20 +178,6 @@ func run(logger *slog.Logger) error {
 		}
 		streams = append(streams, metrics)
 	}
-	// RUM events: their own stream, so a flood of page views from a busy site
-	// cannot push the traces an incident is diagnosed from out of a buffer.
-	rumEvents, err := newStream(streamOptions[rum.Event]{
-		Kind:   "rum",
-		Dir:    filepath.Join(cfg.Collector.WALDir, "rum"),
-		Config: cfg.Collector,
-		Sink:   pipeline.SinkFunc[rum.Event](clickhouse.NewRUMWriter(chClient).WriteRUM),
-		Logger: logger,
-	})
-	if err != nil {
-		return err
-	}
-	streams = append(streams, rumEvents)
-
 	defer func() {
 		for _, s := range streams {
 			s.close()
@@ -212,7 +197,6 @@ func run(logger *slog.Logger) error {
 	if metrics != nil {
 		metrics.run(pipelineCtx, &workers)
 	}
-	rumEvents.run(pipelineCtx, &workers)
 
 	workers.Add(2)
 	go func() { defer workers.Done(); runGraphExpiryLoop(pipelineCtx, graph) }()
@@ -400,22 +384,9 @@ func run(logger *slog.Logger) error {
 	httpMux.Handle(opamp.Path, opamp.NewHandler(postgres.NewAgentStore(pgClient), logger))
 	httpMux.Handle("/", otlp.NewHTTPHandler(receiverOpts))
 
-	// The RUM door is outside the API-key guard: it admits an app's public
-	// key instead (internal/rum). Its keys are read from the control plane
-	// every 30 seconds and kept when it is down.
-	rumKeys := rum.NewKeys(postgres.NewRUMAppStore(pgClient), 30*time.Second, logger)
-	go rumKeys.Run(ctx)
-	rumDoor := rum.NewDoor(rum.DoorOptions{
-		Keys: rumKeys, Spans: spanConsumer, Events: rumEvents.ingress, Logs: receiverOpts.LogConsumer,
-		Observer: recorder, Logger: logger,
-	})
-	rootMux := http.NewServeMux()
-	rootMux.Handle(rum.PathPrefix, rumDoor)
-	rootMux.Handle("/", ingest.Guard(httpMux, guardOpts))
-
 	httpServer := &http.Server{
 		Addr:              cfg.Collector.OTLPHTTPAddr,
-		Handler:           rootMux,
+		Handler:           ingest.Guard(httpMux, guardOpts),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,

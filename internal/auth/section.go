@@ -30,9 +30,6 @@ const (
 	SectionIncidents      Section = "incidents"
 	SectionDashboards     Section = "dashboards"
 	SectionRCA            Section = "rca"
-	// SectionExperience is real user monitoring: what people lived through in
-	// their browser or on their phone (AppDynamics' End User Monitoring).
-	SectionExperience Section = "experience"
 )
 
 // AllSections lists every section in the order the console shows them.
@@ -40,7 +37,7 @@ func AllSections() []Section {
 	return []Section{
 		SectionMap, SectionTransactions, SectionTraces, SectionErrors, SectionPerformance,
 		SectionDatabases, SectionLogs, SectionMetrics, SectionInfrastructure, SectionChanges,
-		SectionAlerts, SectionIncidents, SectionDashboards, SectionRCA, SectionExperience,
+		SectionAlerts, SectionIncidents, SectionDashboards, SectionRCA,
 	}
 }
 
@@ -116,12 +113,6 @@ var sectionRoutes = []struct {
 
 	{"dashboards", SectionDashboards},
 	{"panel-sources", SectionDashboards},
-
-	// The app list and the console's own agent settings are part of no
-	// section: Administration and every page's start-up read them.
-	{"rum/apps", ""},
-	{"rum/console", ""},
-	{"rum/", SectionExperience},
 }
 
 // SectionOfRoute names the section an API route pattern is part of, or "" for a

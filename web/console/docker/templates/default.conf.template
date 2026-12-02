@@ -68,20 +68,6 @@ server {
         try_files $uri =404;
     }
 
-    # The RUM browser agent, for any site to load with a script tag. Other
-    # origins load it, so it is served to them (CORS, CORP) and none of the
-    # console document's own headers apply. Its name has no content hash —
-    # it is the URL sites paste — so it is cached for five minutes, not
-    # forever: a new agent reaches every site within that.
-    location ^~ /rum/ {
-        include /etc/nginx/snippets/static-only.conf;
-        add_header Access-Control-Allow-Origin "*" always;
-        add_header Cross-Origin-Resource-Policy "cross-origin" always;
-        add_header X-Content-Type-Options "nosniff" always;
-        add_header Cache-Control "public, max-age=300" always;
-        try_files $uri =404;
-    }
-
     # Every route of the app is the same document, and that document names
     # the hashed bundles, so it is revalidated on every load and is never
     # held past a deploy.
