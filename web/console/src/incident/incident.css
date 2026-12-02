@@ -13,7 +13,7 @@
 }
 
 .investigation-section {
-  scroll-margin-top: calc(var(--shell-topbar) + var(--sp-4));
+  scroll-margin-top: var(--sp-4);
 }
 
 .investigation-head {

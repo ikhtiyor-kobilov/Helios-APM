@@ -233,7 +233,7 @@
 
 .trace-detail {
   position: sticky;
-  top: calc(var(--shell-topbar) + var(--sp-4));
+  top: var(--sp-4);
   padding: var(--sp-4);
   background: var(--bg-panel);
   border: 1px solid var(--line);

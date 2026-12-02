@@ -129,14 +129,6 @@
   border-color: var(--line-strong);
 }
 
-.quick-open-count {
-  padding: 0 6px;
-  font-size: var(--text-xs);
-  color: var(--fg-muted);
-  background: var(--bg-raised);
-  border-radius: 999px;
-}
-
 @keyframes win-in {
   from {
     opacity: 0;

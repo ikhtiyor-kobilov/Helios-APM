@@ -351,11 +351,13 @@ export function navGroups(app: string): Group[] {
     APP_PERFORMANCE,
     // The estate's event stream, narrowed to the application: deploys,
     // alerts, incidents and anomalies on one list.
-    { ...navItem('/events'), labelKey: 'nav.problems' },
+    navItem('/events'),
     ...['/alerts', '/changes', '/logs'].map(navItem),
   ]
   const general = [
-    { ...navItem('/applications'), clearApp: true },
+    // Only on the list itself: on one application's page the rail's own
+    // overview is the open one, and two lit items say neither.
+    { ...navItem('/applications'), clearApp: true, end: true },
     ...['/infrastructure', '/resources', '/incidents', '/setup', '/guide', '/admin'].map(navItem),
   ]
   return [

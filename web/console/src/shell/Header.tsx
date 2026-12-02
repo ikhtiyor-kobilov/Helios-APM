@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 
 import { useAuth } from '../auth/AuthProvider'
@@ -5,23 +6,22 @@ import { useQueryState } from '../state/query'
 import { withoutApp } from '../lib/app'
 import { formatClock } from '../lib/format'
 import { useI18n } from '../i18n/I18nProvider'
-import { NAV_GROUPS, visibleGroups } from './Sidebar'
 import { AccountMenu } from './AccountMenu'
 import { withoutPages } from '../ui/Pager'
 import { useWhatsNew } from '../whatsnew/WhatsNewProvider'
 import '../whatsnew/whatsNew.css'
 
 /*
- * The sections, in the classic APM Controller's order. Settings has no tab:
- * the header's gear and help icons open it.
+ * The parts of the console, by the pages in each. The header draws no tab for
+ * them any more; the settings icon reads it to light up on its own pages.
  */
 const SECTIONS = [
-  { id: 'applications', labelKey: 'nav.applications', paths: ['/applications', '/services', '/transactions'] },
-  { id: 'databases', labelKey: 'nav.databases', paths: ['/databases'] },
-  { id: 'servers', labelKey: 'nav.servers', paths: ['/infrastructure', '/resources'] },
-  { id: 'analytics', labelKey: 'nav.analytics', paths: ['/traces', '/logs', '/changes'] },
-  { id: 'alerts', labelKey: 'nav.alertRespond', paths: ['/events', '/alerts', '/incidents'] },
-  { id: 'settings', labelKey: 'nav.settings', paths: ['/setup', '/admin', '/guide', '/glossary', '/whats-new', '/account'], tab: false },
+  { id: 'applications', paths: ['/applications', '/services', '/transactions'] },
+  { id: 'databases', paths: ['/databases'] },
+  { id: 'servers', paths: ['/infrastructure', '/resources'] },
+  { id: 'analytics', paths: ['/traces', '/logs', '/changes'] },
+  { id: 'alerts', paths: ['/events', '/alerts', '/incidents'] },
+  { id: 'settings', paths: ['/setup', '/admin', '/guide', '/glossary', '/whats-new', '/account'] },
 ]
 
 /** The section a page belongs to. With an application picked every page is
@@ -33,28 +33,24 @@ export function sectionOf(pathname: string, app: string): string {
 }
 
 /*
- * The Controller's header, as a classic APM draws it: one tab per
- * section, and on the right what is about the console rather than the page —
- * whether the numbers are live, help, settings and the account.
+ * The console's header: on the left the controls every page is read through
+ * (the window, the environment, the application, the refresh), on the right
+ * what is about the console rather than the page — whether the numbers are
+ * live, help, settings and the account.
  *
- * A tab leaves the selected application, and the Applications tab clicked
- * while one is open goes back to the list of them: with a hundred
- * applications, switching is two clicks, never a hunt for "none".
+ * It carries no section tabs. The rail is the one way between pages: a second
+ * row of links over it named the same places twice (Servers here,
+ * Infrastructure there) and left a reader asking which of the two to press.
  */
-export function Header({ menuOpen, onMenu }: { menuOpen: boolean; onMenu: () => void }) {
+export function Header({ menuOpen, onMenu, children }: { menuOpen: boolean; onMenu: () => void; children?: ReactNode }) {
   const { t, tn } = useI18n()
   const { unseen } = useWhatsNew()
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
-  const { principal, logout, can, canSee } = useAuth()
+  const { principal, logout } = useAuth()
   const { app, services, health } = useQueryState()
 
   const open = sectionOf(pathname, app)
-  // A tab opens its first link this principal can reach, and goes when none.
-  const reachable = new Set(visibleGroups(NAV_GROUPS, can, health.data?.pillars, canSee).flatMap((group) => group.items.map((item) => item.to)))
-  const tabs = SECTIONS.filter((section) => section.tab !== false)
-    .map((section) => ({ ...section, to: section.paths.find((to) => reachable.has(to)) }))
-    .filter((section) => section.to)
   const away = withoutPages(withoutApp(search))
 
   const version = health.data?.version
@@ -77,18 +73,7 @@ export function Header({ menuOpen, onMenu }: { menuOpen: boolean; onMenu: () => 
         </svg>
       </button>
 
-      <nav className="appbar-tabs" aria-label={t('shell.sectionNav')}>
-        {tabs.map((section) => (
-          <Link
-            key={section.id}
-            className={section.id === open ? 'appbar-tab is-active' : 'appbar-tab'}
-            aria-current={section.id === open ? 'page' : undefined}
-            to={{ pathname: section.to, search: away }}
-          >
-            {t(section.labelKey)}
-          </Link>
-        ))}
-      </nav>
+      <div className="appbar-controls">{children}</div>
 
       <div className="topbar-right">
         {/* Nothing while all is well. The one thing worth saying up here is that

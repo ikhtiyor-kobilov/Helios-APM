@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { MemoryRouter } from 'react-router'
 
 import { I18nProvider } from '../i18n/I18nProvider'
-import { QuickOpen, applicationLinks, quickSearch, serviceLinks, transactionLinks } from './QuickOpen'
+import { QuickOpen, quickSearch, serviceLinks, transactionLinks } from './QuickOpen'
 import { opensInWindow } from './WindowStack'
 
 describe('the buttons that open an application in windows', () => {
@@ -14,23 +14,21 @@ describe('the buttons that open an application in windows', () => {
   /* Every one of them has to arrive as a window, or the button is a way to lose
      the page it was pressed on. */
   it.each([
-    ['application', applicationLinks('shop', 2, 3)],
     ['service', serviceLinks('orders')],
     ['transaction', transactionLinks('orders', 'GET /x')],
   ])('sends a %s only to pages that open as windows', (_, links) => {
     for (const link of links) expect(opensInWindow(link.pathname), link.pathname).toBe(true)
   })
 
-  it('narrows to the application, and says how many there are', () => {
+  it('narrows to the service and keeps the window', () => {
     render(
-      <MemoryRouter initialEntries={['/applications/shop?range=1h&tab=trends']}>
+      <MemoryRouter initialEntries={['/services/orders?range=1h&tab=trends']}>
         <I18nProvider initial="en">
-          <QuickOpen links={applicationLinks('shop', 2, 3)} />
+          <QuickOpen links={serviceLinks('orders')} />
         </I18nProvider>
       </MemoryRouter>,
     )
-    expect(screen.getByRole('link', { name: 'Errors' })).toHaveAttribute('href', '/errors?range=1h&app=shop')
-    expect(screen.getByRole('link', { name: /Tiers/ })).toHaveTextContent('2')
-    expect(screen.getByRole('link', { name: 'Slow requests' })).toHaveAttribute('href', '/transactions?range=1h&app=shop&problem=slow')
+    expect(screen.getByRole('link', { name: 'Errors' })).toHaveAttribute('href', '/errors?range=1h&service=orders')
+    expect(screen.getByRole('link', { name: 'Slow requests' })).toHaveAttribute('href', '/transactions?range=1h&entry=orders&problem=slow')
   })
 })

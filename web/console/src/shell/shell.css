@@ -423,41 +423,27 @@
   border-bottom: none;
 }
 
-/* Tabs as the Controller draws them: plain words, the open one underlined. */
-.appbar-tabs {
-  display: flex;
-  align-self: stretch;
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.appbar-tab {
+/* The page controls, on the header's left. The bar they used to sit in under
+   the header kept its own glass, rule and stickiness; here the header has all
+   three already, so the bar is only a row of controls. */
+.appbar-controls {
   display: flex;
   align-items: center;
-  flex: none;
-  padding: 0 var(--sp-3);
-  border-bottom: 2px solid transparent;
-  color: var(--fg-muted);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  white-space: nowrap;
-  text-decoration: none;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
-.appbar-tab:hover {
-  color: var(--fg);
-  text-decoration: none;
-}
-
-.appbar-tab.is-active {
-  color: var(--fg);
-  border-bottom-color: var(--solar-500);
-}
-
-.appbar-tab:focus-visible {
-  outline-offset: -2px;
+.appbar .topbar {
+  position: static;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom: none;
 }
 
 .appbar-icon {
@@ -816,11 +802,9 @@
   display: flex;
   flex-direction: column;
   overflow: auto;
-  /* No top padding: the bar is the first thing in the column and has to sit
-     flush with its top edge, which a sticky element inside padding does not. */
-  padding: 0 var(--sp-5) var(--sp-6);
+  padding: var(--sp-4) var(--sp-5) var(--sp-6);
   min-width: 0;
-  scroll-padding-top: calc(var(--shell-topbar) + var(--sp-4));
+  scroll-padding-top: var(--sp-4);
 }
 
 /* The routed page: one column of blocks, capped so a 4K wall display does
@@ -862,10 +846,10 @@
     padding-inline: var(--sp-4);
   }
 
-  .appbar-tabs {
+  .appbar-controls {
     order: 3;
     flex-basis: 100%;
-    min-height: 40px;
+    padding-bottom: var(--sp-1);
   }
 
   .topbar-controls {
@@ -963,7 +947,7 @@
   }
 
   .shell-main {
-    padding: 0 var(--sp-4) var(--sp-5);
+    padding: var(--sp-3) var(--sp-4) var(--sp-5);
   }
 
   .page-enter {
@@ -1067,7 +1051,7 @@
   }
 
   .shell-main {
-    padding: 0 var(--sp-3) var(--sp-5);
+    padding: var(--sp-3) var(--sp-3) var(--sp-5);
   }
 }
 
