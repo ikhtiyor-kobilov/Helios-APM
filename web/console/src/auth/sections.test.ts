@@ -9,7 +9,6 @@ describe('the section a page is part of', () => {
     expect(sectionOfPage('/transactions/view')).toBe('transactions')
     expect(sectionOfPage('/incidents/4')).toBe('incidents')
     expect(sectionOfPage('/problem')).toBe('errors')
-    expect(sectionOfPage('/backends')).toBe('databases')
   })
 
   it('is none for what every account needs', () => {

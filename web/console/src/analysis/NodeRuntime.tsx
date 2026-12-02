@@ -6,8 +6,7 @@ import { useWindowResolver } from '../state/query'
 import { useT } from '../i18n/I18nProvider'
 import { TimeSeriesChart } from '../charts/TimeSeriesChart'
 import { EmptyState, ErrorState, Panel, Spinner } from '../ui/primitives'
-import { formatMetricValue } from '../routes/Metrics'
-import { perSecondUnit } from '../lib/format'
+import { formatMetricReading, perSecondUnit } from '../lib/format'
 
 /*
  * One node's runtime over time: the AppDynamics node dashboard.
@@ -200,7 +199,7 @@ function NodeChart({ title, result }: { title: string; result: MetricResult }) {
       <TimeSeriesChart
         label={title}
         timestamps={timestamps}
-        format={(value) => formatMetricValue(value, result.unit, result.name) + perSecond}
+        format={(value) => formatMetricReading(value, result.unit, result.name) + perSecond}
         height={160}
         series={lines.map((line, index) => {
           const label =

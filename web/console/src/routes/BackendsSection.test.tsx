@@ -38,7 +38,7 @@ function stub(bodies: { match: string; body: unknown }[]) {
 
 function show() {
   return render(
-    <MemoryRouter initialEntries={['/backends?range=1h']}>
+    <MemoryRouter initialEntries={['/databases?range=1h']}>
       <I18nProvider initial="en">
         <QueryProvider>
           <Backends />

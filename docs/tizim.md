@@ -141,12 +141,10 @@ yaqinlashtiradi (Back qaytaradi).
 | Applications | `/applications`, `/applications/:name` | Servislar `service.namespace` bo'yicha guruhlangan; ichida flow map, request scorecard, grafiklar, biznes tranzaksiyalar, muammolar. Ilovasiz yozuvlar "general" deb belgilanadi |
 | Service map | `/map` | WebGL flow map: chapdan o'ngga, chiziqda so'rovlar harakatlanadi (soni = throughput, tezligi = latency, qizil = xato). 120+ tugunda ilova va texnologiya bo'yicha guruhlanadi. Tugun → baholangan so'rovlar va "nega qizil"; chiziq → shu chaqiruvlar seriyasi. Alert va deploy belgilari tugunda |
 | Transactions | `/transactions`, `/transactions/view` | Biznes tranzaksiyalar: vaqt qayerga ketadi (exclusive time), ochish kerak bo'lgan trace'lar, xaritada yo'li |
-| Databases | `/databases` | DB vaqti statement bo'yicha; vaqt seriyasi; PostgreSQL query plan va wait state'lar |
-| Backends | `/backends` | Biz ishlatmaydigan, lekin chaqiradigan hamma narsa (DB, kesh, broker, tashqi API) — kutish vaqti bo'yicha saralangan; kim chaqiradi, nima so'raydi |
+| Databases | `/databases` | DB vaqti statement bo'yicha; vaqt seriyasi; PostgreSQL query plan va wait state'lar; oxirida biz chaqiradigan, lekin ishlatmaydigan hamma narsa (kesh, broker, tashqi API) |
 | Infrastructure | `/infrastructure` | Host va konteyner metrikalari (swarm agent / Collector orqali) |
 | Traces | `/traces`, `/traces/:traceId` | Trace ro'yxati va waterfall: har bir span vaqt va chuqurlikda, atributlari bilan |
 | Logs | `/logs` | Log oqimi, hajm gistogrammasi, pattern'lar (million qator bir necha shaklga), live tail |
-| Metrics | `/metrics` | Metrika tanlash, bitta grafik, istalgan atribut bo'yicha bo'lish |
 | Events / Changes | `/events`, `/changes` | Deploy va config xronologiyasi, deploy verdict belgisi bilan |
 | Alerts | `/alerts` | Nima yonyapti, yonganda muzlatilgan sabab, silence'lar |
 | SLOs | `/slos` | Maqsadlar qolgan budget bo'yicha saralangan, burndown |

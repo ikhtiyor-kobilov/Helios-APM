@@ -853,9 +853,7 @@ function ActionSection({ playbooks, service }: { playbooks: Playbook[]; service?
                 {book.related_metrics!.map((metric) => (
                   <li key={metric}>
                     {names.has(metric) ? (
-                      <Link to={`/metrics?name=${encodeURIComponent(metric)}&service=${encodeURIComponent(service)}`}>
-                        <code>{metric}</code>
-                      </Link>
+                      <code>{metric}</code>
                     ) : (
                       <>
                         <code>{metric}</code> <span className="playbook-why">{t('inv.playbook.metric.notSent', { service })}</span>

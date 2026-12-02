@@ -14,16 +14,15 @@ describe('the navigation rail', () => {
   /*
    * The rail was fourteen links in one column, which is a list that can only
    * be used by somebody who has already learnt it. These say the grouping is
-   * the grouping and not an arbitrary reordering: the four ways of asking why
+   * the grouping and not an arbitrary reordering: the ways of asking why
    * a service is slow belong together, and what shipped belongs with them
    * rather than eight links away from the traces it explains.
    */
-  it('puts the three readings of one system in one group, with the change log', () => {
+  it('puts the readings of one system in one group, with the change log', () => {
     const investigate = NAV_GROUPS.find((group) => group.labelKey === 'nav.group.investigate')
     expect(investigate?.items.map((item) => item.to)).toEqual([
       '/traces',
       '/logs',
-      '/metrics',
       '/changes',
     ])
   })
@@ -34,7 +33,6 @@ describe('the navigation rail', () => {
         '/admin',
         '/applications',
         '/alerts',
-        '/backends',
         '/changes',
         '/databases',
         '/events',
@@ -42,7 +40,6 @@ describe('the navigation rail', () => {
         '/incidents',
         '/infrastructure',
         '/logs',
-        '/metrics',
         '/resources',
         '/services',
         '/setup',
@@ -81,10 +78,10 @@ describe('the navigation rail', () => {
 
   it('offers no pillar this instance does not store', () => {
     const shown = links(
-      visibleGroups(NAV_GROUPS, all, { logs: true, metrics: false }),
+      visibleGroups(NAV_GROUPS, all, { logs: false, metrics: true }),
     )
-    expect(shown).toContain('/logs')
-    expect(shown).not.toContain('/metrics')
+    expect(shown).not.toContain('/logs')
+    expect(shown).toContain('/traces')
   })
 
   // An older API does not report them at all, and hiding a working view is
@@ -92,7 +89,6 @@ describe('the navigation rail', () => {
   it('assumes every pillar when the API does not say', () => {
     const shown = links(visibleGroups(NAV_GROUPS, all, undefined))
     expect(shown).toContain('/logs')
-    expect(shown).toContain('/metrics')
   })
 
   /*

@@ -1171,8 +1171,7 @@ docker logs helios-collector 2>&1 | grep 'pipeline stats' | tail -3
 
 Set `HELIOS_SELF_METRICS_ENABLED=true` to have the collector ingest them **as a
 service like any other**, under the name `helios`, through the same metrics
-ingress every exporter uses — then the metric explorer draws them, a dashboard
-panel charts them, and an alert rule fires on them.
+ingress every exporter uses — then an alert rule can fire on them.
 
 | Series | Kind | What it says |
 | ------ | ---- | ------------ |

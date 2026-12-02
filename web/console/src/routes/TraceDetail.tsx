@@ -200,9 +200,6 @@ export function TraceDetail() {
                 {t('trace.hotspot')}
               </button>
             )}
-            <Link className="button" to={`/traces/compare?${new URLSearchParams({ a: traceId })}`}>
-              {t('trace.compare')}
-            </Link>
             <Link
               className="button"
               to={{ pathname: '/traces', search: search || undefined }}
