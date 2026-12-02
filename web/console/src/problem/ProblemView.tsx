@@ -224,7 +224,7 @@ export function ProblemView() {
         </ul>
         <div className="problem-links">
           {hasTrace(row) && <Link to={{ pathname: `/traces/${row.sample_trace}`, search }}>{t('problem.open.trace')}</Link>}
-          <Link to={{ pathname: '/logs', search: withParams(search, { service: row.service, severity: 'error' }) }}>{t('problem.open.logs')}</Link>
+          <Link to={{ pathname: '/logs', search: withParams(search, { service: row.service, level: 'error' }) }}>{t('problem.open.logs')}</Link>
         </div>
       </Panel>
 

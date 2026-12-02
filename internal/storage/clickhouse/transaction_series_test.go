@@ -124,7 +124,7 @@ func TestBuildTransactionErrorsQuery_IsTheSampleNotTheWindow(t *testing.T) {
 		t.Errorf("errors are not the sample's failures:\n%s", sql)
 	}
 	// The same columns as the window-wide list, so one scanner reads both.
-	if !strings.Contains(sql, errorClassColumns()) {
+	if !strings.Contains(sql, errorClassColumns(detailFilter().Range)) {
 		t.Errorf("the select list differs from the error list's:\n%s", sql)
 	}
 }
@@ -133,8 +133,8 @@ func TestBuildTransactionErrorsQuery_IsTheSampleNotTheWindow(t *testing.T) {
 // kind of failure, and a hotspot is one place whatever the order id was.
 func TestOperationsAreNamedTheWayTransactionsAre(t *testing.T) {
 	normalized := fmt.Sprintf(transactionNameExpr, "toString(span_name)")
-	if !strings.Contains(errorClassColumns(), normalized+" AS operation") {
-		t.Errorf("error classes group by the raw span name:\n%s", errorClassColumns())
+	if !strings.Contains(errorClassColumns(model.TimeRange{}), normalized+" AS operation") {
+		t.Errorf("error classes group by the raw span name:\n%s", errorClassColumns(model.TimeRange{}))
 	}
 	sql, args := buildTransactionHotspotsQuery("helios", detailFilter())
 	assertBindable(t, sql, args)

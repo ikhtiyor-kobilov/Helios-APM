@@ -56,6 +56,7 @@ func (q *Queries) Errors(ctx context.Context, f model.ErrorFilter) ([]model.Erro
 	if logged, err := q.loggedErrors(ctx, f, limit); err == nil {
 		classes = withLoggedErrors(classes, logged, limit)
 	}
+	q.addErrorTransactions(ctx, classes, f.Range)
 	return classes, nil
 }
 
@@ -92,9 +93,10 @@ func scanErrorClasses(rows errorRows) (classes []model.ErrorClass, spans []strin
 		if err := rows.Scan(&class.Service, &class.Operation, &class.Type, &class.Message,
 			&class.Occurrences, &class.FirstSeen, &class.LastSeen, &trace, &span,
 			&class.Stack, &codeFile, &codeFunction, &codeLn, &class.Kind, &sample,
-			&statuses, &class.Target); err != nil {
+			&statuses, &class.Target, &class.URL, &class.Hosts, &class.Trend); err != nil {
 			return nil, nil, fmt.Errorf("scan error class: %w", err)
 		}
+		class.URL = causal.RedactText(class.URL)
 		spans = append(spans, string(span))
 		copy(class.SampleTrace[:], trace)
 		class.Type = causal.ExceptionType(class.Type, sample, class.Stack)
@@ -197,7 +199,7 @@ func buildErrorsQuery(db string, f model.ErrorFilter) (string, []any) {
 FROM %s.spans%s
 GROUP BY service, operation, type, message
 ORDER BY occurrences DESC
-LIMIT %d`, errorClassColumns(), db, p.where(), limit)
+LIMIT %d`, errorClassColumns(f.Range), db, p.where(), limit)
 
 	return sql, p.args
 }
@@ -218,7 +220,7 @@ LIMIT %d`, errorClassColumns(), db, p.where(), limit)
 // and both branches of an if() are evaluated, so `event_attrs[0]` on a span
 // with no exception event raises rather than taking the other branch; an
 // out-of-range positive index is simply a default value.
-func errorClassColumns() string {
+func errorClassColumns(window model.TimeRange) string {
 	const first = exceptionEventIndex
 	at := fmt.Sprintf("greatest(%s, 1)", first)
 	exceptionType := errorTypeExpr()
@@ -251,8 +253,33 @@ func errorClassColumns() string {
 	toString(any(span_kind)) AS kind,
 	argMax(trimBoth(%s), timestamp) AS sample_message,
 	arraySort(arrayFilter(code -> code > 0, groupUniqArray(4)(http_status_code))) AS http_statuses,
-	argMax(%s, timestamp) AS target`, fmt.Sprintf(transactionNameExpr, "toString(span_name)"), exceptionType, errorShapeExpr(message),
-		stack, attr("code.file.path", "code.filepath"), attr("code.function.name", "code.function"), attr("code.line.number", "code.lineno"), message, targetExpr)
+	argMax(%s, timestamp) AS target,
+	argMaxIf(%s, timestamp, %s != '') AS url,
+	%s AS hosts,
+	%s AS trend`, fmt.Sprintf(transactionNameExpr, "toString(span_name)"), exceptionType, errorShapeExpr(message),
+		stack, attr("code.file.path", "code.filepath"), attr("code.function.name", "code.function"), attr("code.line.number", "code.lineno"), message, targetExpr,
+		urlExpr, urlExpr, hostsExpr, trendExpr(window))
+}
+
+// urlExpr is the address a span was about, without its query string or
+// fragment: url.full / http.url as hoisted, else the path a server was asked.
+const urlExpr = `cutFragment(cutQueryString(multiIf(http_url != '', http_url,
+	span_attrs['url.path'] != '', span_attrs['url.path'], span_attrs['http.target'])))`
+
+// hostsExpr is up to three host names a group's rows carried.
+const hostsExpr = `groupUniqArrayIf(3)(resource_attrs['host.name'], resource_attrs['host.name'] != '')`
+
+// trendExpr counts a group's rows in model.TrendBuckets equal slices of the
+// window. The slice is a whole number of seconds, so the last one can reach
+// past the window's end; nothing is read there.
+func trendExpr(window model.TimeRange) string {
+	from := window.From.Unix()
+	span := window.To.Unix() - from
+	step := (span + model.TrendBuckets - 1) / model.TrendBuckets
+	if step < 1 {
+		step = 1
+	}
+	return fmt.Sprintf("countResample(%d, %d, %d)(toInt64(toUnixTimestamp(timestamp)))", from, from+step*model.TrendBuckets, step)
 }
 
 // exceptionEventIndex is the position of a span's first exception event.

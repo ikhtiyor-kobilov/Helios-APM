@@ -340,7 +340,7 @@ function DatabaseTable({ rows, search }: { rows: Database[]; search: string }) {
   )
 }
 
-function StatementTable({ rows, search }: { rows: DatabaseStatement[]; search: string }) {
+export function StatementTable({ rows, search }: { rows: DatabaseStatement[]; search: string }) {
   const t = useT()
   const columns: Column<DatabaseStatement>[] = [
     {

@@ -491,7 +491,34 @@ type ErrorClass struct {
 	// Logs says why a row with no message from any source has none, one of
 	// the FailureLogs values. Empty when it has a message.
 	Logs FailureLogs `json:"logs,omitempty"`
+	// URL is the address the most recent span that recorded one was about:
+	// the URL a client called, or the path a server was asked for. Query
+	// string and fragment cut, since that is where tokens travel.
+	URL string `json:"url,omitempty"`
+	// Hosts are the host.name values the row's spans or lines carried, at
+	// most three. Empty when the telemetry named no host.
+	Hosts []string `json:"hosts,omitempty"`
+	// Trend is the row's occurrences in TrendBuckets equal slices of the
+	// window, oldest first: whether it is still happening, and since when.
+	Trend []uint64 `json:"trend,omitempty"`
+	// Transaction is the business transaction the most recent occurrence's
+	// trace was: its root span's service and name. Nil when no trace was kept
+	// or its root was not.
+	Transaction *ErrorTransaction `json:"transaction,omitempty"`
 }
+
+// ErrorTransaction is the root of a failure's trace: the request the system
+// was asked, in which the failure happened.
+type ErrorTransaction struct {
+	Service string `json:"service"`
+	Name    string `json:"name"`
+	// Path is the root span's route, or its path without query string, for a
+	// root named by its method alone (`GET`).
+	Path string `json:"path,omitempty"`
+}
+
+// TrendBuckets is how many slices an error row's trend splits its window into.
+const TrendBuckets = 24
 
 // FailureLogs is what a service's logs could say about a failure that
 // recorded nothing else. Each has a different fix, so the console names it.
