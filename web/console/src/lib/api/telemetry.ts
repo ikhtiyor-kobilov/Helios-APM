@@ -1,4 +1,4 @@
-import { apiGet, apiPost } from './client'
+import { apiGet } from './client'
 import type { StatementVerdict } from './incidents'
 import type { TransactionHealth } from './services'
 import type { Quantiles, RED, TimeRangeJSON } from './types'
@@ -507,25 +507,6 @@ export function getBusiness(
   signal?: AbortSignal,
 ): Promise<{ report: BusinessReport }> {
   return apiGet(`/services/${encodeURIComponent(service)}/business`, { params, ...(signal ? { signal } : {}) })
-}
-
-export interface WeeklyReport {
-  from: string
-  to: string
-  services: number
-  calls: number
-  worse: { service: string; why: string }[]
-  incidents: { opened: number; resolved: number; still_open: number; mttr_minutes: number }
-}
-
-export function getWeeklyReport(
-  signal?: AbortSignal,
-): Promise<{ report: WeeklyReport; text: string; scheduled: boolean }> {
-  return apiGet('/reports/weekly', signal ? { signal } : {})
-}
-
-export function sendWeeklyReport(): Promise<{ sent: boolean }> {
-  return apiPost('/reports/weekly/send', {})
 }
 
 /*

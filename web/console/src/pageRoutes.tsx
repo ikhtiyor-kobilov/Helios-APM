@@ -13,7 +13,7 @@ import { Home, ListGate, MapGate } from './routes/AppGate'
  *
  * The console shipped as one 732KB bundle, so the login form could not be
  * drawn until the browser had also downloaded the map's WebGL renderer, the
- * flamegraph, the dashboard editor and all ten administration screens — none
+ * flamegraph and all ten administration screens — none
  * of which a person signing in is about to look at, and half of which most
  * accounts are not allowed to open at all.
  *
@@ -37,7 +37,6 @@ const TransactionView = lazy(() => import('./routes/TransactionView').then((m) =
 const Infrastructure = lazy(() => import('./routes/Infrastructure').then((m) => ({ default: m.Infrastructure })))
 const Resources = lazy(() => import('./routes/Resources').then((m) => ({ default: m.Resources })))
 const Databases = lazy(() => import('./routes/Databases').then((m) => ({ default: m.Databases })))
-const WeeklyReport = lazy(() => import('./routes/WeeklyReport').then((m) => ({ default: m.WeeklyReport })))
 const Traces = lazy(() => import('./routes/Traces').then((m) => ({ default: m.Traces })))
 const Logs = lazy(() => import('./routes/Logs').then((m) => ({ default: m.Logs })))
 const Metrics = lazy(() => import('./routes/Metrics').then((m) => ({ default: m.Metrics })))
@@ -50,9 +49,6 @@ const TraceDetail = lazy(() => import('./routes/TraceDetail').then((m) => ({ def
 const TraceCompare = lazy(() => import('./routes/TraceCompare').then((m) => ({ default: m.TraceCompare })))
 const ServiceDetail = lazy(() => import('./routes/ServiceDetail').then((m) => ({ default: m.ServiceDetail })))
 const Setup = lazy(() => import('./routes/Setup').then((m) => ({ default: m.Setup })))
-const Dashboards = lazy(() => import('./dashboard/Dashboards').then((m) => ({ default: m.Dashboards })))
-const DashboardView = lazy(() => import('./dashboard/DashboardView').then((m) => ({ default: m.DashboardView })))
-const DashboardEditor = lazy(() => import('./dashboard/DashboardEditor').then((m) => ({ default: m.DashboardEditor })))
 const Guide = lazy(() => import('./routes/Guide').then((m) => ({ default: m.Guide })))
 const Glossary = lazy(() => import('./routes/Glossary').then((m) => ({ default: m.Glossary })))
 const WhatsNew = lazy(() => import('./routes/WhatsNew').then((m) => ({ default: m.WhatsNew })))
@@ -114,7 +110,6 @@ export const pageRoutes = (
   <Route path="databases" element={<SectionGate><Databases /></SectionGate>} />
   <Route path="infrastructure" element={<SectionGate><Infrastructure /></SectionGate>} />
   <Route path="resources" element={<SectionGate><Resources /></SectionGate>} />
-  <Route path="report" element={<WeeklyReport />} />
   <Route path="traces" element={<SectionGate><Traces /></SectionGate>} />
   <Route path="logs" element={<SectionGate><Logs /></SectionGate>} />
   <Route path="metrics" element={<SectionGate><Metrics /></SectionGate>} />
@@ -128,11 +123,6 @@ export const pageRoutes = (
   {/* The list of services, narrowed to the selected application. */}
   <Route path="services" element={<Overview />} />
   <Route path="services/:name" element={<ServiceDetail />} />
-  <Route path="dashboards" element={<SectionGate><Dashboards /></SectionGate>} />
-  {/* The editor is its own route rather than a mode flag: a half-built
-      dashboard is a URL somebody comes back to. */}
-  <Route path="dashboards/:id" element={<SectionGate><DashboardView /></SectionGate>} />
-  <Route path="dashboards/:id/edit" element={<SectionGate><DashboardEditor /></SectionGate>} />
   <Route path="setup" element={<Setup />} />
   <Route path="guide" element={<Guide />} />
   <Route path="glossary" element={<Glossary />} />

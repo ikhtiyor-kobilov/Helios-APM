@@ -44,7 +44,7 @@ postgres:
 api:
   replicaCount: 1
   # Every background loop in the API — the alert evaluator, the investigation
-  # worker, the weekly report — elects itself with an advisory lock in
+  # worker, the deploy watcher — elects itself with an advisory lock in
   # PostgreSQL, and sessions live there too, so more than one replica is safe:
   # exactly one of them evaluates, and any of them can serve any request.
   service:

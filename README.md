@@ -49,7 +49,7 @@ store, no RAG. Every diagnosis is deterministic and explainable.
 | 14 | Logs and metrics: the other two pillars, trace↔log correlation, patterns | done |
 | 15 | Incidents, timelines, postmortems, chart annotations | done |
 | 16 | Latency heatmap, attribute diffing, tail sampling (continuous profiling removed 2026-10-16) | done |
-| 17 | New-user experience: translation, glossary, command palette, saved views, dashboards | done |
+| 17 | New-user experience: translation, glossary, command palette (saved views and dashboards removed 2026-12-02) | done |
 | 18 | Hardening: tiered retention, per-key quotas, self-monitoring, Helm chart | done |
 | 19 | Deterministic RCA, incident engineering, playbooks, autopsies | done |
 | 20 | Code intelligence: repository indexing, runtime-to-source mapping, blame | removed 2026-10-16 |
@@ -165,7 +165,6 @@ The views, reading the API below:
 | Service map | the discovered graph as a left-to-right flow map drawn by WebGL, requests moving along every line (count = throughput, speed = latency, red = failures); above 120 nodes grouped by application and backend technology, a click opens a group; pick a node for its graded requests and why it is red, or a line for the calls along it |
 | Service detail | one service: throughput, errors and latency over time, the latency heatmap with the traces and attributes behind a slow band, the kinds of failure it is producing, the instances answering for it (pick one for its runtime over time: CPU, heap by pool, GC, threads, event loop, DB connection pool), its operations and its neighbours |
 | Databases & backends | where the database time goes, statement by statement, and every database, cache, broker and third-party API the estate calls but does not run, ranked by time spent waiting, with who calls one and what they ask it to do |
-| Dashboards | panels anybody builds from the same sources the pages read: requests by grade, RED, metrics, heatmaps, error budgets, log patterns, incidents |
 | Traces | the trace list, filterable by service and status |
 | Trace waterfall | one trace: every span in time and depth, with the attributes behind a slow or failed call |
 | Changes | the deploy and config timeline, grouped by day, filterable by kind |

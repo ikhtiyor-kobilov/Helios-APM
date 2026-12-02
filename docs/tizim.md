@@ -50,7 +50,7 @@ sizning servislaringiz --OTLP--> helios-collector --> ClickHouse --> helios --> 
 | Komponent | Vazifasi |
 |-----------|----------|
 | `helios-collector` | OTLP qabul qiladi (HTTP `:4318`, gRPC `:4317`), WAL'ga yozadi, tail sampling, service graph, error rule'larni qo'llaydi, ClickHouse'ga yozadi. So'rov holatini saqlamaydi |
-| `helios serve` | REST API (`:8080`), alert evaluator, investigation worker, deploy verdict, haftalik hisobot. Sxemani faqat u o'zgartiradi |
+| `helios serve` | REST API (`:8080`), alert evaluator, investigation worker, deploy verdict. Sxemani faqat u o'zgartiradi |
 | `helios-console` | nginx: konsol SPA'si (`:8081`) va `/api/` → API proxy. O'z image'i (`web/console/Dockerfile`), root'siz, read-only |
 | `helios migrate` | ClickHouse va PostgreSQL migratsiyalarini qo'llaydi (bir martalik konteyner) |
 | `helios bootstrap` | Birinchi owner'ni yaratadi; `--reset-password` — parolni tiklash |
@@ -147,12 +147,10 @@ yaqinlashtiradi (Back qaytaradi).
 | Traces | `/traces`, `/traces/:traceId` | Trace ro'yxati va waterfall: har bir span vaqt va chuqurlikda, atributlari bilan |
 | Logs | `/logs` | Log oqimi, hajm gistogrammasi, pattern'lar (million qator bir necha shaklga), live tail |
 | Metrics | `/metrics` | Metrika tanlash, bitta grafik, istalgan atribut bo'yicha bo'lish |
-| Dashboards | `/dashboards` | O'z panellaringiz: so'rovlar baho bo'yicha, RED, metrikalar, heatmap, error budget, log pattern, incidentlar |
 | Events / Changes | `/events`, `/changes` | Deploy va config xronologiyasi, deploy verdict belgisi bilan |
 | Alerts | `/alerts` | Nima yonyapti, yonganda muzlatilgan sabab, silence'lar |
 | SLOs | `/slos` | Maqsadlar qolgan budget bo'yicha saralangan, burndown |
 | Incidents | `/incidents`, `/incidents/:id` | Incident Center va bitta incident tergovi (6-bo'limga qarang) |
-| Report | `/report` | Haftalik hisobot |
 | Glossary, Guide | `/glossary`, `/guide` | Atamalar lug'ati va qo'llanma |
 
 ### Admin (`/admin/...`)
@@ -343,16 +341,6 @@ muvaffaqiyatli"*. 99.9% / 30 kun = 43 daqiqa xato ruxsati.
 izoh. `Last-Event-ID` qo'llab-quvvatlanadi. Ulanish bo'lsa sarlavhada
 **live** yoziladi.
 
-### 6.16 Haftalik hisobot
-
-`internal/report`: dushanba ertalab qisqa xabar — nima yomonlashdi, nima
-buzildi, nima hali buzuq. `/api/v1/reports/weekly`, `/send`.
-
-### 6.17 Dashboardlar va saqlangan ko'rinishlar
-
-`/api/v1/dashboards` — panel manbalari `/api/v1/panel-sources`.
-`/api/v1/views` — saqlangan ko'rinishlar. Command palette bilan tez o'tish.
-
 ### 6.18 Servis hayot sikli
 
 - **Retire** — qaytariladigan, servisni yashiradi (`/registry/{name}`,
@@ -425,7 +413,6 @@ buzildi, nima hali buzuq. `/api/v1/reports/weekly`, `/send`.
 | `internal/logs` | Log pattern'lari |
 | `internal/deploywatch` | Deploy verdict |
 | `internal/provision` | Yangi servisga SLO va qoidalar |
-| `internal/report` | Haftalik hisobot |
 | `internal/setup` | Quick setup snippet va holat |
 | `internal/parallel` | Mustaqil o'qishlarni parallel bajarish |
 | `internal/telemetry` | HELIOS'ning o'z observability'si |

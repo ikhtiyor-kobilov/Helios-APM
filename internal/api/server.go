@@ -22,7 +22,6 @@ import (
 	"github.com/helios-io/helios/internal/model"
 	"github.com/helios-io/helios/internal/notify"
 	"github.com/helios-io/helios/internal/playbook"
-	"github.com/helios-io/helios/internal/report"
 	"github.com/helios-io/helios/internal/source"
 	"github.com/helios-io/helios/internal/synthetic"
 	"github.com/helios-io/helios/internal/telemetry"
@@ -276,10 +275,6 @@ type Options struct {
 	Profiles                Profiles
 	BusinessValueAttributes []string
 	BusinessUserAttributes  []string
-	// ReportSources and ReportSender back the weekly report. Nil sources
-	// removes the routes; a nil sender leaves the report readable only.
-	ReportSources *report.Sources
-	ReportSender  ReportSender
 
 	// Auth resolves credentials. It is optional, and a nil one serves every
 	// route unauthenticated — which is what the existing handler tests and
@@ -318,14 +313,6 @@ type Options struct {
 	Investigator       Investigator
 	Investigations     Investigations
 	InvestigationQueue InvestigationQueue
-	// Views is phase 17's saved filter sets. Absent — an instance with no
-	// control plane — the endpoints are not registered, because a view that
-	// cannot be stored is worse than one that was never offered.
-	Views Views
-	// Dashboards is phase 17's dashboard builder. Optional for the same reason
-	// Views is: a dashboard that cannot be stored is worse than one that was
-	// never offered.
-	Dashboards Dashboards
 	// TransactionRules is transaction detection: what the transaction list
 	// leaves out. Absent, every entry point is listed.
 	TransactionRules TransactionRules
@@ -392,9 +379,6 @@ type Server struct {
 	businessValueAttrs []string
 	businessUserAttrs  []string
 
-	reportSources *report.Sources
-	reportSender  ReportSender
-
 	auth         *auth.Authenticator
 	directory    auth.Directory
 	registry     Registry
@@ -413,8 +397,6 @@ type Server struct {
 	investigator          Investigator
 	investigations        Investigations
 	investigationQueue    InvestigationQueue
-	views                 Views
-	dashboards            Dashboards
 	transactionRules      TransactionRules
 	errorRules            ErrorRules
 	synthetics            SyntheticChecks
@@ -478,8 +460,6 @@ func NewServer(opts Options) (*Server, error) {
 		investigator:          opts.Investigator,
 		investigations:        opts.Investigations,
 		investigationQueue:    opts.InvestigationQueue,
-		views:                 opts.Views,
-		dashboards:            opts.Dashboards,
 		transactionRules:      opts.TransactionRules,
 		errorRules:            opts.ErrorRules,
 		synthetics:            opts.Synthetics,
@@ -511,10 +491,8 @@ func NewServer(opts Options) (*Server, error) {
 		businessValueAttrs: opts.BusinessValueAttributes,
 		businessUserAttrs:  opts.BusinessUserAttributes,
 
-		reportSources: opts.ReportSources,
-		reportSender:  opts.ReportSender,
-		readyChecks:   opts.Readiness,
-		sampling:      opts.Sampling,
+		readyChecks: opts.Readiness,
+		sampling:    opts.Sampling,
 
 		workers:           opts.Workers,
 		storageStats:      opts.StorageStats,
@@ -594,9 +572,6 @@ func (s *Server) routes() http.Handler {
 	s.callGraphRoutes(mux)
 	s.investigationRoutes(mux)
 	s.businessRoutes(mux)
-	s.reportRoutes(mux)
-	s.viewRoutes(mux)
-	s.dashboardRoutes(mux)
 	s.transactionRuleRoutes(mux)
 	s.errorRuleRoutes(mux)
 	s.syntheticRoutes(mux)

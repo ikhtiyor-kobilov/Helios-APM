@@ -14,9 +14,6 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
-	// The weekly report is scheduled in a named zone; a binary run outside the
-	// image, on a host with no zoneinfo, must still know what Asia/Tashkent is.
-	_ "time/tzdata"
 
 	"github.com/helios-io/helios/internal/alerting"
 	"github.com/helios-io/helios/internal/api"
@@ -28,7 +25,6 @@ import (
 	"github.com/helios-io/helios/internal/investigate"
 	"github.com/helios-io/helios/internal/model"
 	"github.com/helios-io/helios/internal/notify"
-	"github.com/helios-io/helios/internal/report"
 	"github.com/helios-io/helios/internal/source"
 	"github.com/helios-io/helios/internal/storage/clickhouse"
 	"github.com/helios-io/helios/internal/storage/migrate"
@@ -186,12 +182,6 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		// control-plane dependency is: a typed nil in an interface is not nil,
 		// and the API's absent-dependency checks are what remove routes.
 		investigationStore *postgres.InvestigationStore
-		// The same reasoning for phase 17's saved views: no control plane, no
-		// place to put them, so the endpoints do not exist.
-		views *postgres.ViewStore
-		// And phase 17's dashboards, for the same reason: a dashboard that
-		// cannot be stored is worse than one that was never offered.
-		dashboards *postgres.DashboardStore
 		// Transaction detection rules live in the control plane too.
 		transactionRules *postgres.TransactionRuleStore
 		// Error detection rules: kept here, applied by the collector.
@@ -227,8 +217,6 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		alertStore = postgres.NewAlertStore(pgClient)
 		incidentStore = postgres.NewIncidentStore(pgClient)
 		investigationStore = postgres.NewInvestigationStore(pgClient)
-		views = postgres.NewViewStore(pgClient)
-		dashboards = postgres.NewDashboardStore(pgClient)
 		transactionRules = postgres.NewTransactionRuleStore(pgClient)
 		errorRules = postgres.NewErrorRuleStore(pgClient)
 		synthetics = postgres.NewSyntheticStore(pgClient)
@@ -337,55 +325,6 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		resources = queries
 	}
 
-	// The weekly report reads whatever this instance has: the span store
-	// always, incidents when the control plane is up.
-	reportSources := &report.Sources{Services: queries.Services}
-	if incidentStore != nil {
-		reportSources.Incidents = incidentStore.Incidents
-	}
-	reportZone, err := time.LoadLocation(cfg.Report.Timezone)
-	if err != nil {
-		return fmt.Errorf("HELIOS_REPORT_TIMEZONE: %w", err)
-	}
-	reportSchedule, err := report.ParseSchedule(cfg.Report.Schedule, reportZone)
-	if err != nil {
-		return fmt.Errorf("HELIOS_REPORT_SCHEDULE: %w", err)
-	}
-	var reportRunner *report.Runner
-	if alertStore != nil && dispatcher != nil {
-		settingsStore, _ := settings.(*postgres.SettingsStore)
-		reportRunner = report.NewRunner(report.RunnerOptions{
-			Sources:      *reportSources,
-			Schedule:     reportSchedule,
-			ChannelNames: cfg.Report.Channels,
-			Channels:     alertStore,
-			Dispatch:     dispatcher,
-			Lock:         alertStore.ReportLock(),
-			Logger:       logger,
-			Observe:      workers.Observer("weekly-report"),
-			Language: func(ctx context.Context) string {
-				if settingsStore == nil {
-					return ""
-				}
-				current, err := settingsStore.Settings(ctx)
-				if err != nil {
-					return ""
-				}
-				return current.NotificationLanguage
-			},
-			ConsoleURL: func(ctx context.Context) string {
-				if settingsStore == nil {
-					return ""
-				}
-				current, err := settingsStore.Settings(ctx)
-				if err != nil {
-					return ""
-				}
-				return current.ConsoleURL
-			},
-		})
-	}
-
 	sources, err := source.Parse(cfg.Source.Map, cfg.Source.GitLabToken)
 	if err != nil {
 		return err
@@ -399,8 +338,6 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		CORSOrigins: cfg.API.CORSOrigins,
 
 		TrustedProxies: cfg.API.TrustedProxies,
-		ReportSources:  reportSources,
-		ReportSender:   reportSenderOrNil(reportRunner),
 		Business:       queries,
 		Infrastructure: infraStore,
 		Resources:      resources,
@@ -442,8 +379,6 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		Investigator:          engine,
 		Investigations:        investigateStore(investigationStore),
 		InvestigationQueue:    investigationQueue(investigationWorker),
-		Views:                 viewStore(views),
-		Dashboards:            dashboardStore(dashboards),
 		TransactionRules:      transactionRuleStore(transactionRules),
 		ErrorRules:            errorRuleStore(errorRules),
 		Synthetics:            syntheticStore(synthetics),
@@ -579,9 +514,6 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 			versions.Lock = alertStore.VersionLock()
 		}
 		go versionwatch.New(versions).Run(ctx)
-	}
-	if reportRunner != nil {
-		go reportRunner.Run(ctx)
 	}
 	// Synthetic checks run whether or not anybody opens their page: the
 	// point is a signal at 03:00 when no real request arrives.
@@ -853,16 +785,9 @@ func alertingIncidents(store *postgres.IncidentStore) alerting.Incidents {
 	return incident.NewTracker(store, slog.Default())
 }
 
-// viewStore turns a possibly-nil concrete store into an interface value that
-// is nil when the store is. A typed nil inside an interface is not nil, and
-// the API removes routes by checking for nil.
-func viewStore(store *postgres.ViewStore) api.Views {
-	if store == nil {
-		return nil
-	}
-	return store
-}
-
+// transactionRuleStore turns a possibly-nil concrete store into an interface
+// value that is nil when the store is. A typed nil inside an interface is not
+// nil, and the API removes routes by checking for nil.
 func transactionRuleStore(store *postgres.TransactionRuleStore) api.TransactionRules {
 	if store == nil {
 		return nil
@@ -924,21 +849,6 @@ func transactionThresholdStore(store *postgres.TransactionRuleStore) api.Transac
 }
 
 func transactionThresholdSource(store *postgres.TransactionRuleStore) alerting.TransactionThresholdSource {
-	if store == nil {
-		return nil
-	}
-	return store
-}
-
-func reportSenderOrNil(runner *report.Runner) api.ReportSender {
-	if runner == nil {
-		return nil
-	}
-	return runner
-}
-
-// dashboardStore does the same for dashboards.
-func dashboardStore(store *postgres.DashboardStore) api.Dashboards {
 	if store == nil {
 		return nil
 	}

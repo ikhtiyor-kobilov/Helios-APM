@@ -69,14 +69,14 @@ describe('translate', () => {
 
 describe('translatePlural', () => {
   it('picks the form the locale needs', () => {
-    expect(translatePlural(catalogs, 'ru', 'views.count', 1)).toBe('1 сохранённый вид')
-    expect(translatePlural(catalogs, 'ru', 'views.count', 3)).toBe('3 сохранённых вида')
-    expect(translatePlural(catalogs, 'ru', 'views.count', 7)).toBe('7 сохранённых видов')
+    expect(translatePlural(catalogs, 'ru', 'whatsnew.more', 1)).toBe('ещё 1 обновление')
+    expect(translatePlural(catalogs, 'ru', 'whatsnew.more', 3)).toBe('ещё 3 обновления')
+    expect(translatePlural(catalogs, 'ru', 'whatsnew.more', 7)).toBe('ещё 7 обновлений')
   })
 
   it('falls back to the catalogue’s one form when a language has only one', () => {
-    expect(translatePlural(catalogs, 'uz', 'views.count', 5)).toBe('5 ta saqlangan koʻrinish')
-    expect(translatePlural(catalogs, 'uz', 'views.count', 1)).toBe('1 ta saqlangan koʻrinish')
+    expect(translatePlural(catalogs, 'uz', 'whatsnew.more', 5)).toBe('Yana 5 ta yangilik')
+    expect(translatePlural(catalogs, 'uz', 'whatsnew.more', 1)).toBe('Yana 1 ta yangilik')
   })
 })
 

@@ -155,18 +155,6 @@ const WATCH: Item[] = [
       </svg>
     ),
   },
-  {
-    to: '/dashboards',
-    labelKey: 'nav.dashboards',
-    icon: (
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <rect x="1.8" y="2.2" width="5.6" height="5.2" rx="1" />
-        <rect x="8.8" y="2.2" width="5.4" height="3" rx="1" />
-        <rect x="1.8" y="8.8" width="5.6" height="5" rx="1" />
-        <rect x="8.8" y="6.6" width="5.4" height="7.2" rx="1" />
-      </svg>
-    ),
-  },
 ]
 
 /* Why it is doing that. Four readings of one system, and the log of what was
@@ -252,18 +240,6 @@ const RESPOND: Item[] = [
       <svg viewBox="0 0 16 16" aria-hidden="true">
         <path d="M8 2.2 14.4 13.4H1.6L8 2.2Z" />
         <path d="M8 6.4v3.2M8 11.4v.2" />
-      </svg>
-    ),
-  },
-  {
-    to: '/report',
-    labelKey: 'nav.report',
-    permission: 'settings:read',
-    icon: (
-      /* A page with lines: the week, written down. */
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <rect x="3" y="1.5" width="10" height="13" rx="1.2" />
-        <path d="M5.5 5h5M5.5 8h5M5.5 11h3" />
       </svg>
     ),
   },
@@ -408,7 +384,7 @@ export function navGroups(app: string): Group[] {
   ]
   const general = [
     { ...navItem('/applications'), clearApp: true },
-    ...['/infrastructure', '/resources', '/incidents', '/dashboards', '/report', '/setup', '/guide', '/admin'].map(navItem),
+    ...['/infrastructure', '/resources', '/incidents', '/setup', '/guide', '/admin'].map(navItem),
   ]
   return [
     unassigned ? { labelKey: 'nav.group.unassigned', items: own } : { label: app, items: own },

@@ -14,7 +14,7 @@ function Probe() {
   return (
     <div>
       <p>{t('nav.incidents')}</p>
-      <p>{tn('views.count', 3)}</p>
+      <p>{tn('whatsnew.more', 3)}</p>
       <p data-testid="locale">{locale}</p>
       {locales.map((code) => (
         <button key={code} type="button" onClick={() => setLocale(code)}>
@@ -40,7 +40,7 @@ describe('I18nProvider', () => {
 
     expect(screen.getByText('Инциденты')).toBeInTheDocument()
     // Russian's plural rules apply, not English's.
-    expect(screen.getByText('3 сохранённых вида')).toBeInTheDocument()
+    expect(screen.getByText('ещё 3 обновления')).toBeInTheDocument()
     expect(window.localStorage.getItem('helios.locale')).toBe('ru')
     // A screen reader and the browser's hyphenation both read this.
     expect(document.documentElement.lang).toBe('ru')
@@ -53,7 +53,7 @@ describe('I18nProvider', () => {
       </I18nProvider>,
     )
     expect(screen.getByText('Insidentlar')).toBeInTheDocument()
-    expect(screen.getByText('3 ta saqlangan koʻrinish')).toBeInTheDocument()
+    expect(screen.getByText('Yana 3 ta yangilik')).toBeInTheDocument()
   })
 
   it('falls back to English outside a provider rather than rendering key names', () => {
