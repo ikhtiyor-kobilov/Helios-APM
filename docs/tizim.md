@@ -321,6 +321,10 @@ muvaffaqiyatli"*. 99.9% / 30 kun = 43 daqiqa xato ruxsati.
 
 - Loglar OTLP orqali; **trace ↔ log** bog'lanishi (trace_id bo'yicha).
 - **Pattern'lar** ingest vaqtida hisoblanadi (`internal/logs`).
+- Log matnidagi parol, token, ulanish satridagi parol, karta raqami va email
+  bazaga yozilishidan **oldin** `<redacted:password>` kabi belgiga almashadi
+  (span atributlari bilan bir xil qoida, `internal/causal/redact.go`). Qatorning
+  qolgani servis yozganicha qoladi.
 - `/logs/root-cause` — logdan sabab izlash; `/logs/tail` — SSE live tail.
 - Metrikalar: nomlar, seriyalar, agregatsiya (avg, median, quantile...),
   atribut bo'yicha guruhlash.

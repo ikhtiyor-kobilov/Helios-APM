@@ -172,3 +172,61 @@ func TestRedactValue_PrefixedCredentialKeys(t *testing.T) {
 		}
 	}
 }
+
+// redactUnguarded is RedactValue as it was before the guards: every pattern on
+// every value. The guards are a speed-up only, so the two must agree.
+func redactUnguarded(value string) string {
+	if value == "" {
+		return value
+	}
+	out := value
+	for _, p := range valuePatterns {
+		out = p.pattern.ReplaceAllString(out, p.with)
+	}
+	out = redactCards(out)
+	out = emailRe.ReplaceAllString(out, placeholder("email"))
+	return redactLongTokens(out)
+}
+
+func TestRedactValue_GuardsChangeNothing(t *testing.T) {
+	values := []string{
+		"",
+		"order 8812 failed after 250ms",
+		"connect postgres://shop:hunter2@db:5432/shop failed",
+		"mysql://root:pa55@10.0.0.4/app and redis://:s3cret@cache:6379",
+		"DB_PASSWORD=hunter2 PGPASSWD: x Passphrase = \"long one\"",
+		"X-Api-Key: abc123 access_key=AKIAIOSFODNN7EXAMPLE private-key=zzz",
+		"Authorization: Bearer abcdef1234567890 then BASIC dXNlcjpwYXNz",
+		"digest   0123456789abcdef and a basic idea",
+		"token=eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.dBjftJeZ4CVPmB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+		"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.dBjftJeZ4CVPmB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+		"ghp_16CharactersXXXXXXXXXXXXXXXXXXXXXX xoxb-1234567890-abc",
+		"-----BEGIN RSA PRIVATE KEY-----\nMIIE\n-----END RSA PRIVATE KEY----- tail",
+		"-----BEGIN CERTIFICATE----- truncated",
+		"charge declined for 4111 1111 1111 1111 order 4111111111111112",
+		"mail ada@example.com about user@host failed",
+		"blob QWxhZGRpbjpvcGVuIHNlc2FtZQ9xYzQ5ZmFkZTk4ZWQxMjM0NTY3ODkwYWJj end",
+		"hash 4bf92f3577b34da6a3ce929d0e0e47364bf92f3577b34da6a3ce929d0e0e4736",
+		"2026-12-02T06:48:29Z INFO order=8812 user=4410 status=paid",
+		"prisma:error Error in PostgreSQL connection: Error { kind: Io }",
+		"KELVIN Key: x and İ token: y",
+	}
+	for _, value := range values {
+		if got, want := RedactValue(value), redactUnguarded(value); got != want {
+			t.Errorf("RedactValue(%q)\n got %q\nwant %q", value, got, want)
+		}
+	}
+}
+
+func BenchmarkRedactValue(b *testing.B) {
+	lines := []string{
+		"GET /api/orders/8812 200 12ms",
+		"2026-12-02T06:48:29Z INFO order=8812 user=4410 status=paid amount=129.90",
+		"prisma:error Error in PostgreSQL connection: Error { kind: Io, cause: Some(Os { code: 111 }) }",
+		"cache miss for key orders:8812, loading from database",
+	}
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		RedactValue(lines[i%len(lines)])
+	}
+}

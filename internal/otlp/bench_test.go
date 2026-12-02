@@ -9,6 +9,7 @@ import (
 
 	coltracev1 "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	commonv1 "go.opentelemetry.io/proto/otlp/common/v1"
+	logsv1 "go.opentelemetry.io/proto/otlp/logs/v1"
 	resourcev1 "go.opentelemetry.io/proto/otlp/resource/v1"
 	tracev1 "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/proto"
@@ -105,4 +106,30 @@ func BenchmarkHTTPHandler_Protobuf(b *testing.B) {
 			b.Fatalf("status %d", w.Code)
 		}
 	}
+}
+
+// BenchmarkDecodeLogs is the log side of the receive path, with bodies shaped
+// like real ones: most carry a timestamp or a key=value pair, so they reach the
+// redaction patterns rather than skipping them.
+func BenchmarkDecodeLogs(b *testing.B) {
+	bodies := []string{
+		"GET /api/orders/8812 200 12ms",
+		"2026-12-02T06:48:29Z INFO order=8812 user=4410 status=paid amount=129.90",
+		"prisma:error Error in PostgreSQL connection: Error { kind: Io, cause: Some(Os { code: 111 }) }",
+		"cache miss for key orders:8812, loading from database",
+	}
+	records := make([]*logsv1.LogRecord, 200)
+	for i := range records {
+		records[i] = &logsv1.LogRecord{Body: stringValue(bodies[i%len(bodies)])}
+	}
+	payload := resourceLogs(records...)
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if got := DecodeLogs(payload); len(got) != 200 {
+			b.Fatalf("decoded %d records", len(got))
+		}
+	}
+	b.ReportMetric(float64(b.N*200)/b.Elapsed().Seconds(), "records/s")
 }
