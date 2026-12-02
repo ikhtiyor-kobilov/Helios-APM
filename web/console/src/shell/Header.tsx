@@ -6,7 +6,6 @@ import { withoutApp } from '../lib/app'
 import { formatClock } from '../lib/format'
 import { useI18n } from '../i18n/I18nProvider'
 import { NAV_GROUPS, visibleGroups } from './Sidebar'
-import { SavedViews } from './SavedViews'
 import { AccountMenu } from './AccountMenu'
 import { withoutPages } from '../ui/Pager'
 import { useWhatsNew } from '../whatsnew/WhatsNewProvider'
@@ -21,7 +20,6 @@ const SECTIONS = [
   { id: 'databases', labelKey: 'nav.databases', paths: ['/databases', '/backends'] },
   { id: 'servers', labelKey: 'nav.servers', paths: ['/infrastructure', '/resources'] },
   { id: 'analytics', labelKey: 'nav.analytics', paths: ['/traces', '/logs', '/metrics', '/changes'] },
-  { id: 'dashboards', labelKey: 'nav.dashboardsReports', paths: ['/dashboards', '/report'] },
   { id: 'alerts', labelKey: 'nav.alertRespond', paths: ['/events', '/alerts', '/incidents'] },
   { id: 'settings', labelKey: 'nav.settings', paths: ['/setup', '/admin', '/guide', '/glossary', '/whats-new', '/account'], tab: false },
 ]
@@ -37,7 +35,7 @@ export function sectionOf(pathname: string, app: string): string {
 /*
  * The Controller's header, as AppDynamics draws it: one tab per
  * section, and on the right what is about the console rather than the page —
- * whether the numbers are live, saved views, help, settings and the account.
+ * whether the numbers are live, help, settings and the account.
  *
  * A tab leaves the selected application, and the Applications tab clicked
  * while one is open goes back to the list of them: with a hundred
@@ -106,8 +104,6 @@ export function Header({ menuOpen, onMenu }: { menuOpen: boolean; onMenu: () => 
             )}
           </div>
         )}
-
-        <SavedViews />
 
         <Link
           className={pathname === '/whats-new' ? 'appbar-icon appbar-bell is-active' : 'appbar-icon appbar-bell'}

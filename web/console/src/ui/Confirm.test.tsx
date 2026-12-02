@@ -159,7 +159,7 @@ describe('confirmation', () => {
     }
 
     render(
-      <MemoryRouter initialEntries={['/dashboards']}>
+      <MemoryRouter initialEntries={['/alerts']}>
         <ConfirmProvider>
           <Harness />
           <Leave />

@@ -1246,7 +1246,7 @@ All off unless noted, because each needs something the cluster may not have:
   inside should use the collector Service.
 - **HorizontalPodAutoscaler** (`api.autoscaling.enabled`) scales the API on CPU
   between 2 and 4 replicas. Every background loop in the API — alerting, the
-  investigation worker, the weekly report — takes a PostgreSQL advisory lock,
+  investigation worker, the deploy watcher — takes a PostgreSQL advisory lock,
   and sessions are in PostgreSQL, so any replica can serve any request and only
   one evaluates. Needs metrics-server.
 - **PodDisruptionBudget** for the API, **on** by default, as

@@ -28,7 +28,6 @@ const (
 	SectionChanges        Section = "changes"
 	SectionAlerts         Section = "alerts"
 	SectionIncidents      Section = "incidents"
-	SectionDashboards     Section = "dashboards"
 	SectionRCA            Section = "rca"
 )
 
@@ -37,7 +36,7 @@ func AllSections() []Section {
 	return []Section{
 		SectionMap, SectionTransactions, SectionTraces, SectionErrors, SectionPerformance,
 		SectionDatabases, SectionLogs, SectionMetrics, SectionInfrastructure, SectionChanges,
-		SectionAlerts, SectionIncidents, SectionDashboards, SectionRCA,
+		SectionAlerts, SectionIncidents, SectionRCA,
 	}
 }
 
@@ -110,9 +109,6 @@ var sectionRoutes = []struct {
 
 	{"incidents", SectionIncidents},
 	{"issues", SectionIncidents},
-
-	{"dashboards", SectionDashboards},
-	{"panel-sources", SectionDashboards},
 }
 
 // SectionOfRoute names the section an API route pattern is part of, or "" for a

@@ -20,7 +20,6 @@ const SECTION_OF_PAGE: Record<string, string> = {
   '/alerts': 'alerts',
   '/events': 'incidents',
   '/incidents': 'incidents',
-  '/dashboards': 'dashboards',
 }
 
 export function sectionOfPage(pathname: string): string | undefined {

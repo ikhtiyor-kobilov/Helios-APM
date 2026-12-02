@@ -126,7 +126,7 @@ export function AccountMenu({
         /* A group, not a menu. role="menu" promises a list of menuitems moved
            through with the arrow keys, and this holds an email, a dropdown and
            a build number: a screen reader in menu mode skipped straight past
-           the language control. Same pattern as the saved views. */
+           the language control. */
         <div className="account-panel" id={menuID} role="group" aria-label={t('account.menu')}>
           {signedIn && user && (
             <div className="account-identity">

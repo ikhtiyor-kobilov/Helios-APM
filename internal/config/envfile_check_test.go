@@ -34,7 +34,4 @@ func TestShippedEnvLoads(t *testing.T) {
 	if len(cfg.API.CORSOrigins) != 0 {
 		t.Errorf("CORS origins = %v, want none by default", cfg.API.CORSOrigins)
 	}
-	if cfg.Report.Schedule != "mon 09:00" || cfg.Report.Timezone == "" {
-		t.Errorf("report = %+v", cfg.Report)
-	}
 }

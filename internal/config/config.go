@@ -35,8 +35,6 @@ type Config struct {
 	// Business names the span attributes read as money and as the person
 	// behind a request. Empty uses the built-in lists.
 	Business BusinessConfig
-	// Report is the weekly summary: where it goes and when.
-	Report ReportConfig
 	// Deploy is the deploy watcher: when a deploy is judged, and where a
 	// regression is announced.
 	Deploy DeployConfig
@@ -52,16 +50,6 @@ type DeployConfig struct {
 	Channels []string
 	// VerdictDelay is how long a new build serves before it is judged.
 	VerdictDelay time.Duration
-}
-
-// ReportConfig schedules the weekly report.
-type ReportConfig struct {
-	// Channels are notification channel names. Empty: the report is only
-	// read in the console.
-	Channels []string
-	// Schedule is a weekday and a time, like "mon 09:00", in Timezone.
-	Schedule string
-	Timezone string
 }
 
 // SourceConfig connects services to their code.
@@ -311,11 +299,6 @@ func Load(lookup LookupFunc) (Config, error) {
 			ServiceGraphWindow:     l.dur("HELIOS_SERVICE_GRAPH_WINDOW", 30*time.Second),
 			ServiceGraphMaxPending: l.int("HELIOS_SERVICE_GRAPH_MAX_PENDING", 50000),
 		},
-		Report: ReportConfig{
-			Channels: l.list("HELIOS_REPORT_CHANNELS", nil),
-			Schedule: l.str("HELIOS_REPORT_SCHEDULE", "mon 09:00"),
-			Timezone: l.str("HELIOS_REPORT_TIMEZONE", "UTC"),
-		},
 		Deploy: DeployConfig{
 			Channels:     l.list("HELIOS_DEPLOY_CHANNELS", nil),
 			VerdictDelay: l.dur("HELIOS_DEPLOY_VERDICT_DELAY", 15*time.Minute),
@@ -353,6 +336,12 @@ func Load(lookup LookupFunc) (Config, error) {
 	if v, _ := lookup("HELIOS_CONSOLE_ADDR"); v != "" {
 		cfg.Retired = append(cfg.Retired,
 			"HELIOS_CONSOLE_ADDR is set but no longer used: the console is served by the helios-console image, which proxies /api/ to this listener")
+	}
+	// The weekly report was taken out on 2026-12-02 to keep HELIOS small.
+	for _, key := range []string{"HELIOS_REPORT_CHANNELS", "HELIOS_REPORT_SCHEDULE", "HELIOS_REPORT_TIMEZONE"} {
+		if v, _ := lookup(key); v != "" {
+			cfg.Retired = append(cfg.Retired, key+" is set but no longer used: the weekly report was removed")
+		}
 	}
 
 	if err := l.err(); err != nil {
