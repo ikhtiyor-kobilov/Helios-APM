@@ -322,10 +322,20 @@ function AppCard({
           <i style={{ flexGrow: 1, background: 'var(--bg-hover)' }} />
         )}
       </div>
+      {/* Each count the bar draws is named under it, and none of them when
+          there is nothing to count: "0 normal" under an empty bar read as a
+          verdict on transactions that were never seen. */}
       <p className="app-card-tx">
-        {counts.critical > 0 && <span className="tx-reason-critical">{t('apps.tx.critical', { count: counts.critical })}</span>}
-        {counts.warning > 0 && <span className="tx-reason-warning">{t('apps.tx.warning', { count: counts.warning })}</span>}
-        <span className="cell-sub">{t('apps.tx.normal', { count: counts.normal })}</span>
+        {totalTx === 0 ? (
+          <span className="cell-sub">{t('apps.tx.none')}</span>
+        ) : (
+          <>
+            {counts.critical > 0 && <span className="tx-reason-critical">{t('apps.tx.critical', { count: counts.critical })}</span>}
+            {counts.warning > 0 && <span className="tx-reason-warning">{t('apps.tx.warning', { count: counts.warning })}</span>}
+            {counts.normal > 0 && <span className="cell-sub">{t('apps.tx.normal', { count: counts.normal })}</span>}
+            {counts.unknown > 0 && <span className="cell-sub">{t('apps.tx.unknown', { count: counts.unknown })}</span>}
+          </>
+        )}
       </p>
 
       {extras && <AppFacts extras={extras} />}

@@ -6,8 +6,8 @@ import { SamplingNote } from '../ui/SamplingNote'
 import { useT } from '../i18n/I18nProvider'
 import { ErrorState, Spinner } from '../ui/primitives'
 import { formatCount, formatDurationNs, formatPercent, formatPerMinute } from '../lib/format'
-import { changeOf, formatChange } from '../lib/delta'
-import type { ChangeUnit } from '../lib/delta'
+import { changeOf, formatChange, worseness } from '../lib/delta'
+import type { ChangeUnit, Polarity } from '../lib/delta'
 
 /*
  * The scorecard: how much, how fast, how often it failed — and then every
@@ -57,7 +57,7 @@ export function RequestScorecard({ compact = false }: { compact?: boolean }) {
           now={perMin}
           before={perMinBefore}
           unitKind="ratio"
-          worseUp={false}
+          polarity="neutral"
           onClick={() => open({ category: '' })}
         />
         <Kpi
@@ -67,7 +67,7 @@ export function RequestScorecard({ compact = false }: { compact?: boolean }) {
           now={mean}
           before={meanBefore}
           unitKind="ratio"
-          worseUp
+          polarity="up-is-bad"
           onClick={() => open({ category: 'slow' })}
         />
         <Kpi
@@ -77,7 +77,7 @@ export function RequestScorecard({ compact = false }: { compact?: boolean }) {
           now={errorRate}
           before={errorRateBefore}
           unitKind="points"
-          worseUp
+          polarity="up-is-bad"
           tone={totals.errors > 0 ? 'bad' : undefined}
           onClick={() => open({ category: 'error' })}
         />
@@ -159,7 +159,7 @@ function Kpi({
   now,
   before,
   unitKind,
-  worseUp,
+  polarity,
   tone,
   onClick,
 }: {
@@ -170,14 +170,16 @@ function Kpi({
   now: number
   before: number | undefined
   unitKind: ChangeUnit
-  worseUp: boolean
+  /* More or less traffic is not by itself better or worse: the load moves
+     in grey, and only a row whose rise hurts is drawn red. */
+  polarity: Polarity
   tone?: 'bad'
   onClick: () => void
 }) {
   const t = useT()
   const change = changeOf(now, before)
   const rendered = formatChange(change, unitKind)
-  const bad = change && change.direction !== 'flat' && (change.direction === 'up') === worseUp
+  const verdict = worseness(change, polarity)
   return (
     <button type="button" className={tone ? `kpi kpi-${tone}` : 'kpi'} onClick={onClick}>
       <span className="kpi-label">{label}</span>
@@ -187,7 +189,7 @@ function Kpi({
       </span>
       <span className="kpi-foot">
         {rendered.kind === 'value' && (
-          <span className={bad ? 'kpi-delta delta-bad' : 'kpi-delta delta-good'}>
+          <span className={`kpi-delta delta-${verdict === 'neutral' ? 'flat' : verdict}`}>
             {change!.direction === 'up' ? '▲' : '▼'} {rendered.text.replace(/^[+−-]/, '')}
           </span>
         )}

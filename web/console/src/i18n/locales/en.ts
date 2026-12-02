@@ -2507,6 +2507,8 @@ export const en: Catalog = {
   'apps.tx.critical': '{count} critical',
   'apps.tx.warning': '{count} warning',
   'apps.tx.normal': '{count} normal',
+  'apps.tx.none': 'No business transaction detected',
+  'apps.tx.unknown': '{count} with too little traffic',
   'apps.flow': 'Application flow',
   'apps.flow.hint': 'Its tiers and what they call. Click a tier to turn the numbers below to it.',
   'apps.flow.none': 'No calls between its tiers in this window',
