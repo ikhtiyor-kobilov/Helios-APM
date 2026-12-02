@@ -2486,6 +2486,8 @@ export const uz: Catalog = {
   'apps.tx.critical': '{count} ta kritik',
   'apps.tx.warning': '{count} ta ogohlantirish',
   'apps.tx.normal': '{count} ta normal',
+  'apps.tx.none': 'Biznes tranzaksiya aniqlanmadi',
+  'apps.tx.unknown': '{count} tasida trafik kam',
   'apps.flow': 'Ilova oqimi',
   'apps.flow.hint': 'Uning tierʼlari va ular chaqiradigan narsalar. Quyidagi koʻrsatkichlarni shu tier boʻyicha koʻrish uchun tierʼni bosing.',
   'apps.flow.none': 'Bu oraliqda tierʼlar orasida chaqiruv yoʻq',

@@ -2521,6 +2521,8 @@ export const ru: Catalog = {
   'apps.tx.critical': 'критических: {count}',
   'apps.tx.warning': 'предупреждений: {count}',
   'apps.tx.normal': 'в норме: {count}',
+  'apps.tx.none': 'Бизнес-транзакции не обнаружены',
+  'apps.tx.unknown': '{count} с малым трафиком',
   'apps.flow': 'Поток приложения',
   'apps.flow.hint': 'Его уровни и то, что они вызывают. Нажмите на уровень, чтобы показатели ниже переключились на него.',
   'apps.flow.none': 'В этом окне нет вызовов между уровнями',
