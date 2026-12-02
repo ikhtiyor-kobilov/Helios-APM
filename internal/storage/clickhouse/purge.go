@@ -101,8 +101,6 @@ var purgeTargets = []purgeTarget{
 	byServiceColumn("transactions_1m", "service"),
 	byServiceColumn("transactions_1h", "service"),
 	byService("instances_1m"),
-	// A RUM app's events, under the app's name (its service.name).
-	byServiceColumn("rum_events", "app"),
 	entityFacetsTarget(),
 }
 

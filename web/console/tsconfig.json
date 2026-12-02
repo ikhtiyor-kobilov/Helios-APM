@@ -22,5 +22,5 @@
 
     "types": ["node", "vite/client", "vitest/globals", "@testing-library/jest-dom"]
   },
-  "include": ["src", "vite.config.ts", "vite.rum.config.ts"]
+  "include": ["src", "vite.config.ts"]
 }

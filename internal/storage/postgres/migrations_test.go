@@ -109,8 +109,17 @@ func TestMigrations_AlertingSchemaIsPresent(t *testing.T) {
 // migration that must remove data is a deliberate, reviewed exception and will
 // have to change this test to say so.
 func TestMigrations_AreAdditive(t *testing.T) {
+	// The reviewed exceptions, each one statement in one migration.
+	// 035: real user monitoring was taken out of HELIOS on 2026-12-02 at the
+	// owner's request, and its table with it.
+	allowed := map[int]string{
+		35: "DROP TABLE IF EXISTS rum_apps",
+	}
 	for _, m := range parsedMigrations(t) {
 		for _, stmt := range m.Statements {
+			if allowed[m.Version] == strings.TrimSpace(stmt) {
+				continue
+			}
 			upper := strings.ToUpper(stmt)
 			for _, forbidden := range []string{"DROP TABLE", "DROP COLUMN", "TRUNCATE", "DELETE FROM"} {
 				if strings.Contains(upper, forbidden) {
