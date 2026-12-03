@@ -1771,6 +1771,7 @@ export const en: Catalog = {
   'inv.statements.col.trace': 'Trace',
   'inv.statements.verdict.slower': 'slower',
   'inv.statements.verdict.amplified': 'more calls (N+1)',
+  'inv.statements.verdict.repeated': 'repeated per request',
   'inv.statements.verdict.failing': 'failing',
   'inv.statements.verdict.new': 'new',
   'inv.chain.subtitle':

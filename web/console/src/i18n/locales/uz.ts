@@ -1759,6 +1759,7 @@ export const uz: Catalog = {
   'inv.statements.col.trace': 'Trace',
   'inv.statements.verdict.slower': 'sekinlashgan',
   'inv.statements.verdict.amplified': 'koʻp chaqiriladi (N+1)',
+  'inv.statements.verdict.repeated': 'har soʻrovda takrorlanadi',
   'inv.statements.verdict.failing': 'xato bermoqda',
   'inv.statements.verdict.new': 'yangi',
   'inv.chain.subtitle':

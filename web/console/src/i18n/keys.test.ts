@@ -2,6 +2,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
+import type { StatementVerdict } from '../lib/api/incidents'
 import { en } from './locales/en'
 
 /*
@@ -31,6 +32,16 @@ describe('catalogue coverage', () => {
         if (!known.has(match[1]!)) missing.push(`${file.split('/src/')[1]}: ${match[1]}`)
       }
     }
+    expect(missing).toEqual([])
+  })
+})
+
+describe('keys built from server enums', () => {
+  // A Record over the union fails typecheck when the API grows a verdict the
+  // catalogue has not heard of; "repeated" rendered as its raw key that way.
+  const verdicts: Record<StatementVerdict, true> = { slower: true, amplified: true, repeated: true, failing: true, new: true }
+  it('names every statement verdict', () => {
+    const missing = Object.keys(verdicts).filter((v) => !(`inv.statements.verdict.${v}` in en))
     expect(missing).toEqual([])
   })
 })
