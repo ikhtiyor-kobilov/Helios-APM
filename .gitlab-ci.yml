@@ -293,7 +293,7 @@ deploy:production:
   needs: [docker-image, trivy]
   environment:
     name: production
-    url: https://apm.example.com
+    url: http://172.24.54.96:8081
   script:
     - bash deploy/swarm/deploy.sh
     # The ingress port answers on every node; the job container is on a bridge
@@ -301,7 +301,7 @@ deploy:production:
     # /ready, not /health: up but unable to reach its stores is a failed deploy.
     - |
       for i in $(seq 1 30); do
-        wget -q -O /dev/null "${HELIOS_READY_URL:-http://192.0.2.108:8081/api/v1/ready}" && echo "ready" && exit 0
+        wget -q -O /dev/null "${HELIOS_READY_URL:-http://172.24.54.96:8081/api/v1/ready}" && echo "ready" && exit 0
         sleep 4
       done
       echo "HELIOS did not become ready"; exit 1
