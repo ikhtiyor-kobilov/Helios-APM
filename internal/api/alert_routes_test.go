@@ -229,6 +229,20 @@ func TestAlertRules_RefuseARuleThatCannotFire(t *testing.T) {
 	}
 }
 
+// A disabled rule fires nothing, so it needs nowhere to fire. Discovery
+// provisions rules with no channel, and Disable on one was refused with
+// "fires into nothing": the rule nobody wanted could not be switched off.
+func TestAlertRules_ADisabledRuleNeedsNoChannel(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "editor@example.com", auth.RoleEditor)
+
+	body := `{"name":"p99","kind":"threshold","service":"checkout","enabled":false,"definition":{"metric":"latency_p99"},"channel_ids":[]}`
+	rec := request(t, h.handler, http.MethodPost, "/api/v1/alert-rules", body, withSession(token, csrf))
+	if rec.Code != http.StatusCreated {
+		t.Errorf("status = %d, want 201: %s", rec.Code, rec.Body)
+	}
+}
+
 func TestAlertPolicies_CreateListAndLetARuleGoWithoutAChannel(t *testing.T) {
 	h := newAuthServer(t, authTestConfig())
 	token, csrf := h.seed(t, "editor@example.com", auth.RoleEditor)

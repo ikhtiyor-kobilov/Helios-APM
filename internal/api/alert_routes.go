@@ -390,7 +390,9 @@ func (s *Server) decodeRule(w http.ResponseWriter, r *http.Request, id int64) (a
 			return alerting.Rule{}, badRequest("definition.metric must be latency_p99, latency_p50, error_rate or rate")
 		}
 	}
-	if len(req.ChannelIDs) == 0 {
+	// A disabled rule fires nothing, so it may have nowhere to fire: this is how
+	// an automatic rule, provisioned with no channel, is switched off.
+	if len(req.ChannelIDs) == 0 && (req.Enabled == nil || *req.Enabled) {
 		// A policy may route it instead, but only one that exists now: a rule
 		// saved with no channel and no policy fires into nothing.
 		policies, err := s.alerts.Policies(r.Context())
