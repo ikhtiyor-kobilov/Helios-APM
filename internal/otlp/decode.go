@@ -8,6 +8,10 @@
 package otlp
 
 import (
+	"net/url"
+	"regexp"
+	"strings"
+
 	commonv1 "go.opentelemetry.io/proto/otlp/common/v1"
 	tracev1 "go.opentelemetry.io/proto/otlp/trace/v1"
 
@@ -164,8 +168,62 @@ func decodeSpan(s *tracev1.Span, res resource, scopeName, scopeVersion string) (
 	if isPollWrapper(&span) {
 		span.Kind = model.KindInternal
 	}
+	nameByPath(&span)
 
 	return span, true
+}
+
+// nameByPath names a server span that only says its method ("GET") after the
+// path it answered. Node's http module and a bare WSGI app have no router, so
+// their SDKs cannot name a route: every request to such a service was one
+// transaction called GET. Ids in the path are collapsed the way
+// transactionNameExpr collapses them, so span_name, which the per-operation
+// rollups group by, does not get one row per order number.
+func nameByPath(span *model.Span) {
+	if span.Kind != model.KindServer || span.HTTPRoute != "" || span.HTTPMethod == "" || span.Name != span.HTTPMethod {
+		return
+	}
+	path := span.Attributes["url.path"]
+	if path == "" {
+		path = span.Attributes["http.target"]
+	}
+	if path == "" && span.HTTPURL != "" {
+		if u, err := url.Parse(span.HTTPURL); err == nil {
+			path = u.Path
+		}
+	}
+	path, _, _ = strings.Cut(path, "?")
+	path, _, _ = strings.Cut(path, "#")
+	if !strings.HasPrefix(path, "/") {
+		return
+	}
+	parts := strings.Split(path, "/")
+	for i, p := range parts {
+		parts[i] = idSegment(p)
+	}
+	span.Name = span.HTTPMethod + " " + strings.Join(parts, "/")
+}
+
+var (
+	idDigits = regexp.MustCompile(`^[0-9]+$`)
+	idUUID   = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+	idHash   = regexp.MustCompile(`^[0-9a-fA-F]{16,}$`)
+	idEmail  = regexp.MustCompile(`^[^@/ ]+@[^@/ ]+[.][^@/ ]+$`)
+)
+
+// idSegment is transactionNameExpr's multiIf for one segment; keep them in step.
+func idSegment(p string) string {
+	switch {
+	case idDigits.MatchString(p):
+		return "{id}"
+	case idUUID.MatchString(p):
+		return "{uuid}"
+	case idHash.MatchString(p):
+		return "{hash}"
+	case idEmail.MatchString(p):
+		return "{email}"
+	}
+	return p
 }
 
 // isPollWrapper reports a span that only waited for messages.
