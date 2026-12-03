@@ -25,26 +25,29 @@ const (
 )
 
 // Silence suppresses notification for anything its matchers cover.
+//
+// The json names are the console's (lib/api/alerting.ts Silence): the API
+// writes this struct as it is, and untagged it read ID, Reason, EndsAt.
 type Silence struct {
-	ID          int64
-	Reason      string
-	Author      string
-	Service     string
-	Environment string
-	Operation   string
-	RuleID      int64
-	Severity    Severity
+	ID          int64    `json:"id"`
+	Reason      string   `json:"reason"`
+	Author      string   `json:"author"`
+	Service     string   `json:"service,omitempty"`
+	Environment string   `json:"environment,omitempty"`
+	Operation   string   `json:"operation,omitempty"`
+	RuleID      int64    `json:"rule_id,omitempty"`
+	Severity    Severity `json:"severity,omitempty"`
 
-	StartsAt time.Time
-	EndsAt   time.Time
+	StartsAt time.Time `json:"starts_at"`
+	EndsAt   time.Time `json:"ends_at"`
 
-	Recurrence Recurrence
+	Recurrence Recurrence `json:"recurrence"`
 	// Weekdays and the daily window apply to a weekly recurrence. The window
 	// is wall-clock in the instance's timezone, because that is how a
 	// maintenance window is agreed by the people who keep it.
-	Weekdays   []time.Weekday
-	DailyStart string // "02:00"
-	DailyEnd   string // "03:30"
+	Weekdays   []time.Weekday `json:"weekdays,omitempty"`
+	DailyStart string         `json:"daily_start,omitempty"` // "02:00"
+	DailyEnd   string         `json:"daily_end,omitempty"`   // "03:30"
 }
 
 // Active reports whether this silence is in force now.

@@ -1,6 +1,8 @@
 package api_test
 
 import (
+	"time"
+
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -71,6 +73,50 @@ func TestAlerts_SaysWhySomethingFiringIsQuiet(t *testing.T) {
 	rec = request(t, h.handler, http.MethodGet, "/api/v1/alerts", "", withSession(token, csrf))
 	if !strings.Contains(rec.Body.String(), "migrating the database") {
 		t.Errorf("the list does not say why nobody was told: %s", rec.Body)
+	}
+}
+
+// The console reads a silence as id, reason, ends_at. With no json tags the
+// list came back as ID, Reason, EndsAt: every row was blank and its delete
+// button called /silences/undefined.
+func TestAlerts_SilencesAreListedInTheConsolesNames(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "editor@example.com", auth.RoleEditor)
+	rec := request(t, h.handler, http.MethodPost, "/api/v1/silences",
+		`{"reason":"migrating","service":"checkout","minutes":60}`, withSession(token, csrf))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("silence = %d, body = %s", rec.Code, rec.Body)
+	}
+
+	rec = request(t, h.handler, http.MethodGet, "/api/v1/silences", "", withSession(token, csrf))
+	var body struct {
+		Silences []map[string]any `json:"silences"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || len(body.Silences) != 1 {
+		t.Fatalf("list = %s (%v)", rec.Body, err)
+	}
+	for _, key := range []string{"id", "reason", "author", "service", "starts_at", "ends_at", "recurrence"} {
+		if _, ok := body.Silences[0][key]; !ok {
+			t.Errorf("silence has no %q: %v", key, body.Silences[0])
+		}
+	}
+}
+
+// The page counts the list as "silences in force"; one that ended a month ago
+// silences nothing and was still counted, with a Lift button that did nothing.
+func TestAlerts_AnEndedSilenceIsNotListed(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "editor@example.com", auth.RoleEditor)
+	h.alerts.silences[99] = alerting.Silence{ID: 99, Reason: "last month", StartsAt: time.Now().Add(-48 * time.Hour), EndsAt: time.Now().Add(-24 * time.Hour)}
+	rec := request(t, h.handler, http.MethodPost, "/api/v1/silences",
+		`{"reason":"now","minutes":60}`, withSession(token, csrf))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("silence = %d", rec.Code)
+	}
+
+	rec = request(t, h.handler, http.MethodGet, "/api/v1/silences", "", withSession(token, csrf))
+	if strings.Contains(rec.Body.String(), "last month") || !strings.Contains(rec.Body.String(), `"now"`) {
+		t.Errorf("list = %s, want only the silence still in force", rec.Body)
 	}
 }
 

@@ -544,7 +544,16 @@ func (s *Server) handleListSilences(w http.ResponseWriter, r *http.Request) erro
 	if err != nil {
 		return err
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"silences": silences})
+	// Only what can still silence something: the page counts this list as
+	// "in force", and an ended silence is history the audit log keeps.
+	now := s.now()
+	live := make([]alerting.Silence, 0, len(silences))
+	for _, silence := range silences {
+		if silence.EndsAt.IsZero() || now.Before(silence.EndsAt) {
+			live = append(live, silence)
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"silences": live})
 	return nil
 }
 
