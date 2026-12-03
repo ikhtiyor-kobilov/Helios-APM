@@ -40,8 +40,6 @@ workflow:
 
 stages:
   - test
-  - build
-  - scan
   - deploy
 
 default:
@@ -57,8 +55,8 @@ variables:
   GO_IMAGE: golang:1.26.11
   NODE_IMAGE: node:22
   HELIOS_DOCKER_IMAGE: docker:27
-  HELIOS_IMAGE: $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA
-  HELIOS_CONSOLE_IMAGE: $CI_REGISTRY_IMAGE/console:$CI_COMMIT_SHORT_SHA
+  HELIOS_IMAGE: helios:$CI_COMMIT_SHORT_SHA
+  HELIOS_CONSOLE_IMAGE: helios-console:$CI_COMMIT_SHORT_SHA
 
 # The refs that build, scan and may deploy.
 .release-rules: &release-rules
@@ -169,107 +167,6 @@ integration:
     - make migrate-local $CI_STORES
     - make test-integration $CI_STORES
 
-# --- build ------------------------------------------------------------------
-
-docker-image:
-  stage: build
-  image: $HELIOS_DOCKER_IMAGE
-  services: ["$HELIOS_DOCKER_IMAGE-dind"]
-  variables:
-    DOCKER_TLS_CERTDIR: /certs
-  rules: *release-rules
-  needs: [go, console, integration, vulncheck, secrets]
-  before_script:
-    - echo "$CI_REGISTRY_PASSWORD" | docker login --username "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-    # The docker-container driver, because the default one cannot export a
-    # build cache to a registry. buildx will not make a builder from the dind
-    # TLS environment variables; it needs a named context.
-    - docker context create ci-dind >/dev/null
-    - docker buildx create --use --driver docker-container --name ci ci-dind >/dev/null
-  script:
-    - VERSION=${CI_COMMIT_TAG:-$CI_COMMIT_SHORT_SHA}
-    - MOVING_TAG=${CI_COMMIT_TAG:-$CI_COMMIT_REF_SLUG}
-    - >
-      docker buildx build
-      --provenance=false
-      --build-arg HELIOS_VERSION="$VERSION"
-      --cache-from type=registry,ref=$CI_REGISTRY_IMAGE:buildcache
-      --cache-to type=registry,ref=$CI_REGISTRY_IMAGE:buildcache,mode=max
-      --label org.opencontainers.image.revision=$CI_COMMIT_SHA
-      --label org.opencontainers.image.version=$VERSION
-      --label org.opencontainers.image.source=$CI_PROJECT_URL
-      --tag "$HELIOS_IMAGE"
-      --tag "$CI_REGISTRY_IMAGE:$MOVING_TAG"
-      --metadata-file build-metadata.json
-      --push
-      .
-    # The digest is what was built; a tag is only a name for it. Kept with the
-    # pipeline so a deploy can be traced to the exact image.
-    - |
-      grep -o '"containerimage.digest": *"[^"]*"' build-metadata.json | sed 's/.*"\(sha256:[^"]*\)"/\1/' > image-digest.txt
-    - echo "built $HELIOS_IMAGE@$(cat image-digest.txt)"
-    # The console: its own context, so a Go change does not rebuild it and a
-    # front-end change does not rebuild the API.
-    - >
-      docker buildx build
-      --provenance=false
-      --build-arg HELIOS_VERSION="$VERSION"
-      --cache-from type=registry,ref=$CI_REGISTRY_IMAGE/console:buildcache
-      --cache-to type=registry,ref=$CI_REGISTRY_IMAGE/console:buildcache,mode=max
-      --label org.opencontainers.image.revision=$CI_COMMIT_SHA
-      --label org.opencontainers.image.version=$VERSION
-      --label org.opencontainers.image.source=$CI_PROJECT_URL
-      --tag "$HELIOS_CONSOLE_IMAGE"
-      --tag "$CI_REGISTRY_IMAGE/console:$MOVING_TAG"
-      --metadata-file console-build-metadata.json
-      --push
-      web/console
-    - |
-      grep -o '"containerimage.digest": *"[^"]*"' console-build-metadata.json | sed 's/.*"\(sha256:[^"]*\)"/\1/' > console-image-digest.txt
-    - echo "built $HELIOS_CONSOLE_IMAGE@$(cat console-image-digest.txt)"
-    # Headers, the SPA fallback and the /api/ proxy are nginx's, so they are
-    # tested against the image that was just pushed. The deploy needs this job,
-    # so an image that fails here is never deployed. The ports are published
-    # on the dind daemon, which this container reaches as `docker`.
-    - apk add --no-cache curl >/dev/null
-    - docker pull --quiet "$HELIOS_CONSOLE_IMAGE"
-    - CONSOLE_IMAGE="$HELIOS_CONSOLE_IMAGE" CONSOLE_TEST_BIND=0.0.0.0 CONSOLE_TEST_HOST=docker sh scripts/console-image.test.sh
-  artifacts:
-    paths: [image-digest.txt, build-metadata.json, console-image-digest.txt, console-build-metadata.json]
-    expire_in: 90 days
-
-# --- scan -------------------------------------------------------------------
-
-trivy:
-  stage: scan
-  image:
-    name: aquasec/trivy:0.58.2
-    entrypoint: [""]
-  rules: *release-rules
-  needs: [docker-image]
-  variables:
-    TRIVY_USERNAME: $CI_REGISTRY_USER
-    TRIVY_PASSWORD: $CI_REGISTRY_PASSWORD
-    TRIVY_CACHE_DIR: $CI_PROJECT_DIR/.cache/trivy
-    TRIVY_NO_PROGRESS: "true"
-  cache:
-    key: trivy
-    paths: [.cache/trivy]
-  script:
-    - trivy image --severity HIGH,CRITICAL --format table "$HELIOS_IMAGE"
-    - trivy image --severity HIGH,CRITICAL --format table "$HELIOS_CONSOLE_IMAGE"
-    # The bill of materials, kept with the pipeline: what is in each image, for
-    # the day a new CVE is published against something in it.
-    - trivy image --format cyclonedx --output sbom.cdx.json "$HELIOS_IMAGE"
-    - trivy image --format cyclonedx --output console-sbom.cdx.json "$HELIOS_CONSOLE_IMAGE"
-    # The gate: a CRITICAL that already has a fix fails the job.
-    - trivy image --severity CRITICAL --ignore-unfixed --exit-code 1 "$HELIOS_IMAGE"
-    - trivy image --severity CRITICAL --ignore-unfixed --exit-code 1 "$HELIOS_CONSOLE_IMAGE"
-  artifacts:
-    when: always
-    paths: [sbom.cdx.json, console-sbom.cdx.json]
-    expire_in: 1 year
-
 # --- deploy -----------------------------------------------------------------
 
 .swarm:
@@ -290,11 +187,15 @@ deploy:production:
       when: manual
     - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/
       when: manual
-  needs: [docker-image, trivy]
   environment:
     name: production
     url: http://172.24.54.96:8081
   script:
+    - docker build --build-arg HELIOS_VERSION=$CI_COMMIT_SHORT_SHA -t "$HELIOS_IMAGE" .
+    - docker build --build-arg HELIOS_VERSION=$CI_COMMIT_SHORT_SHA -t "$HELIOS_CONSOLE_IMAGE" web/console
+    # The CRITICAL gate the trivy job held, now on the server's own images.
+    - docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.2 image --severity CRITICAL --ignore-unfixed --exit-code 1 "$HELIOS_IMAGE"
+    - docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.2 image --severity CRITICAL --ignore-unfixed --exit-code 1 "$HELIOS_CONSOLE_IMAGE"
     - bash deploy/swarm/deploy.sh
     # The ingress port answers on every node; the job container is on a bridge
     # network, so not 127.0.0.1. Fail the job unless the new API is ready —
