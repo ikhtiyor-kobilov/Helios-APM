@@ -58,6 +58,13 @@ load_env() {
 load_env deploy/swarm/production.env
 load_env .env
 
+# deploy:api leaves the console on the image it runs (deploy:console owns it);
+# the first deploy, with no console yet, takes HELIOS_CONSOLE_IMAGE.
+if [ "${HELIOS_KEEP_CONSOLE:-false}" = true ] &&
+    running=$(docker service inspect --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}' "${HELIOS_STACK}_console" 2>/dev/null); then
+    export HELIOS_CONSOLE_IMAGE=$running
+fi
+
 export HELIOS_API_REPLICAS=${HELIOS_API_REPLICAS:-1}
 export HELIOS_CONSOLE_REPLICAS=${HELIOS_CONSOLE_REPLICAS:-1}
 # The console network always comes first: every browser request reaches the

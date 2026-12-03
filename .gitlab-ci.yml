@@ -1,28 +1,21 @@
-# HELIOS — GitLab CI/CD (gitlab.example.com; runners on swarm-1/2/3, deploy runner on swarm-1).
+# HELIOS — GitLab CI/CD.
 #
 #   test     go (fmt, vet, unit), console (typecheck, unit, npm audit),
 #            integration, vulncheck (govulncheck), secrets (gitleaks)
-#   build    the image every Go binary ships in, and the console's, pushed to
-#            this project's registry as :<short sha> (and /console:<short sha>),
-#            plus :main or :<tag>; the console image is then driven against a
-#            stub API (scripts/console-image.test.sh)
-#   scan     Trivy over both images (advisory), and their SBOMs (CycloneDX)
-#   deploy   deploy/swarm/deploy.sh on swarm-1's `swarm-deploy` runner (host
-#            Docker socket, protected refs only); manual
-#
-# Merge requests run the tests only. The default branch and v* tags also build,
-# scan and offer the deploy. Production always runs an immutable :<short sha>,
-# so a rollback is a redeploy of an older pipeline.
+#   deploy   manual, main and v* tags only, on the `swarm-deploy` runner (host
+#            Docker socket). This GitLab has no registry, so each job builds
+#            its image on that node and gates it with Trivy:
+#              deploy:api          storage, migration, collector, API
+#              deploy:console      the console service alone
+#              rollback:production every service back to its previous image
+#              stop:production     the app scaled to 0, storage kept
 #
 # CI/CD variables (Settings → CI/CD → Variables), protected and masked, scoped
 # to the `production` environment so only the deploy jobs see them — unscoped,
 # CLICKHOUSE_PASSWORD would override the integration job's throwaway one:
 #
-#   CLICKHOUSE_PASSWORD, POSTGRES_PASSWORD, HELIOS_BOOTSTRAP_PASSWORD
+#   CLICKHOUSE_PASSWORD, POSTGRES_PASSWORD, HELIOS_BOOTSTRAP_PASSWORD,
 #   HELIOS_BOOTSTRAP_EMAIL
-#   DEPLOY_REGISTRY_USER / DEPLOY_REGISTRY_PASSWORD   a read_registry deploy
-#       token: the swarm pulls again whenever it reschedules a task, long after
-#       this job's own token has expired
 #
 # Anything else production changes goes in deploy/swarm/production.env.
 #
@@ -57,11 +50,9 @@ variables:
   HELIOS_DOCKER_IMAGE: docker:27
   HELIOS_IMAGE: helios:$CI_COMMIT_SHORT_SHA
   HELIOS_CONSOLE_IMAGE: helios-console:$CI_COMMIT_SHORT_SHA
-
-# The refs that build, scan and may deploy.
-.release-rules: &release-rules
-  - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-  - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/
+  # Images are built on the deploy node (this GitLab has no registry); this is
+  # the CRITICAL gate the old trivy job held, run on the image just built.
+  TRIVY_GATE: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.2 image --severity CRITICAL --ignore-unfixed --exit-code 1
 
 .go:
   image: $GO_IMAGE
@@ -98,8 +89,8 @@ console:
   script:
     - make console-deps
     - make console-check
-    # Proves the bundle builds; the image build below builds it again, inside
-    # the image, from the same lock file.
+    # Proves the bundle builds; deploy:console builds it again, inside the
+    # image, from the same lock file.
     - make console
     # Runtime dependencies only: a dev tool's advisory does not ship.
     - cd web/console && npm audit --omit=dev --audit-level=high
@@ -176,36 +167,64 @@ integration:
   resource_group: production
   interruptible: false
   cache: []
-  before_script:
-    - apk add --no-cache bash >/dev/null
-
-deploy:production:
-  extends: .swarm
-  stage: deploy
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       when: manual
     - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/
       when: manual
+  before_script:
+    - apk add --no-cache bash >/dev/null
+
+# The ingress port answers on every node; the job container is on a bridge
+# network, so not 127.0.0.1. Fail the job unless HELIOS is ready through the
+# console — /ready, not /health: up but unable to reach its stores is a failed
+# deploy.
+.wait-ready: &wait-ready
+  - |
+    for i in $(seq 1 30); do
+      wget -q -O /dev/null "${HELIOS_READY_URL:-http://172.24.54.96:8081/api/v1/ready}" && echo "ready" && exit 0
+      sleep 4
+    done
+    echo "HELIOS did not become ready"; exit 1
+
+# Storage, migration, collector and API. The console stays on the image it
+# runs (HELIOS_KEEP_CONSOLE); only the first deploy, with no console yet,
+# builds one.
+deploy:api:
+  extends: .swarm
+  stage: deploy
+  variables:
+    HELIOS_KEEP_CONSOLE: "true"
   environment:
     name: production
     url: http://172.24.54.96:8081
+    on_stop: stop:production
   script:
     - docker build --build-arg HELIOS_VERSION=$CI_COMMIT_SHORT_SHA -t "$HELIOS_IMAGE" .
-    - docker build --build-arg HELIOS_VERSION=$CI_COMMIT_SHORT_SHA -t "$HELIOS_CONSOLE_IMAGE" web/console
-    # The CRITICAL gate the trivy job held, now on the server's own images.
-    - docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.2 image --severity CRITICAL --ignore-unfixed --exit-code 1 "$HELIOS_IMAGE"
-    - docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.2 image --severity CRITICAL --ignore-unfixed --exit-code 1 "$HELIOS_CONSOLE_IMAGE"
+    - $TRIVY_GATE "$HELIOS_IMAGE"
+    - docker service inspect helios_console >/dev/null 2>&1 || docker build --build-arg HELIOS_VERSION=$CI_COMMIT_SHORT_SHA -t "$HELIOS_CONSOLE_IMAGE" web/console
     - bash deploy/swarm/deploy.sh
-    # The ingress port answers on every node; the job container is on a bridge
-    # network, so not 127.0.0.1. Fail the job unless the new API is ready —
-    # /ready, not /health: up but unable to reach its stores is a failed deploy.
+    - *wait-ready
+
+# The console alone: a rolling update of one service, no migration, no
+# secrets. The stack must exist already (deploy:api creates it).
+deploy:console:
+  extends: .swarm
+  stage: deploy
+  environment:
+    name: production
+    url: http://172.24.54.96:8081
+    on_stop: stop:production
+  script:
+    - docker build --build-arg HELIOS_VERSION=$CI_COMMIT_SHORT_SHA -t "$HELIOS_CONSOLE_IMAGE" web/console
+    - $TRIVY_GATE "$HELIOS_CONSOLE_IMAGE"
+    - docker service update --detach=false --image "$HELIOS_CONSOLE_IMAGE" helios_console
+    # A failed healthcheck rolls the service back and still "converges".
     - |
-      for i in $(seq 1 30); do
-        wget -q -O /dev/null "${HELIOS_READY_URL:-http://172.24.54.96:8081/api/v1/ready}" && echo "ready" && exit 0
-        sleep 4
-      done
-      echo "HELIOS did not become ready"; exit 1
+      state=$(docker service inspect --format '{{if .UpdateStatus}}{{.UpdateStatus.State}}{{end}}' helios_console)
+      echo "helios_console: ${state:-updated}"
+      case "$state" in rollback_*) echo "console was rolled back to its previous image" >&2; exit 1 ;; esac
+    - *wait-ready
 
 # Puts the application services back on the image they ran before the last
 # deploy. The schema is not rolled back: if the release being undone shipped a
@@ -214,11 +233,6 @@ deploy:production:
 rollback:production:
   extends: .swarm
   stage: deploy
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      when: manual
-    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/
-      when: manual
   needs: []
   # Optional: a manual job without this holds the pipeline as "blocked".
   allow_failure: true
@@ -229,3 +243,21 @@ rollback:production:
     - docker service rollback --detach=false helios_console
     - docker service rollback --detach=false helios_api
     - docker service rollback --detach=false helios_collector
+
+# Stops HELIOS: console, API and collector scaled to 0. Storage keeps running
+# and every volume stays, so nothing is lost; the service specs stay too, so
+# deploy:api (or rollback:production) brings it back. Also the production
+# environment's Stop button.
+stop:production:
+  extends: .swarm
+  stage: deploy
+  needs: []
+  allow_failure: true
+  variables:
+    GIT_STRATEGY: none
+  environment:
+    name: production
+    action: stop
+  before_script: []
+  script:
+    - docker service scale --detach=false helios_console=0 helios_api=0 helios_collector=0
