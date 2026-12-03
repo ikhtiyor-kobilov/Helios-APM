@@ -294,6 +294,36 @@ describe('alert rules', () => {
     expect(screen.getByRole('button', { name: 'Enable' })).toBeInTheDocument()
   })
 
+  // The API reads a rule's origin but refuses it in a write (unknown field), so
+  // a rule sent back as it was read could be neither switched off nor edited:
+  // every automatic rule answered both with a 400.
+  it('switches off and saves an automatic rule without sending back its origin', async () => {
+    const rule = {
+      id: 2, name: 'Error rate above 5%', kind: 'error_rate', service: 'cart', environment: 'production',
+      severity: 'critical', enabled: true, for_seconds: 60, escalate_after_seconds: 0,
+      definition: { threshold: 0.05 }, channel_ids: [], escalation_channel_ids: [], origin: 'automatic',
+    }
+    stub([
+      { match: '/alert-rules/2', method: 'PUT', body: rule },
+      { match: '/alert-rules', method: 'GET', body: { rules: [rule] } },
+      { match: '/channels', method: 'GET', body: { channels: [] } },
+    ])
+
+    const user = userEvent.setup()
+    renderPage(<AlertRules />)
+
+    await user.click(await screen.findByRole('button', { name: 'Disable' }))
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    await user.click(screen.getByRole('button', { name: /save/i }))
+
+    await waitFor(() => expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(2))
+    for (const put of calls.filter((call) => call.method === 'PUT')) {
+      expect(put.body).not.toHaveProperty('origin')
+      expect(put.body).not.toHaveProperty('id')
+    }
+    expect(calls.find((call) => call.method === 'PUT')?.body).toMatchObject({ enabled: false })
+  })
+
   it('asks before it deletes a rule, and no means no', async () => {
     const rule = {
       id: 2, name: 'cart heartbeat', kind: 'heartbeat', service: 'cart', environment: 'production',
