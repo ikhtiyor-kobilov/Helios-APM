@@ -5,7 +5,7 @@
 #   HELIOS_CONSOLE_IMAGE=registry.example.com/ikhtiyor/heliosapm/console:abc1234 \
 #   deploy/swarm/deploy.sh
 #
-# Run by the GitLab `deploy:production` job on swarm-1's deploy runner; by hand
+# Run by the GitLab `deploy:api` job on swarm-1's deploy runner; by hand
 # on swarm-1, or anywhere with DOCKER_HOST=ssh://ikhtiyor@192.0.2.108. In order:
 #
 #   1. build the environment: CI/CD variables, production.env, .env

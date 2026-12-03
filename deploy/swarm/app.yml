@@ -144,6 +144,9 @@ services:
     networks: [backend, console]
     deploy:
       replicas: ${HELIOS_API_REPLICAS}
+      # shortcut: no registry, so the image exists only on the node that built it (the deploy runner's); drop this once a registry is in place.
+      placement:
+        constraints: ["node.hostname == ${HELIOS_DATA_NODE}"]
       # start-first: the new task has to pass its healthcheck before the old one
       # is stopped, so a deploy is not an outage and a broken image never takes
       # the place of a working one.
@@ -194,6 +197,9 @@ services:
     cap_drop: [ALL]
     deploy:
       replicas: ${HELIOS_CONSOLE_REPLICAS}
+      # shortcut: no registry, so the image exists only on the node that built it (the deploy runner's); drop this once a registry is in place.
+      placement:
+        constraints: ["node.hostname == ${HELIOS_DATA_NODE}"]
       update_config:
         parallelism: 1
         order: start-first

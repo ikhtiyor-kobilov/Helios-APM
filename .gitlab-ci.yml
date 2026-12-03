@@ -51,8 +51,9 @@ variables:
   HELIOS_IMAGE: helios:$CI_COMMIT_SHORT_SHA
   HELIOS_CONSOLE_IMAGE: helios-console:$CI_COMMIT_SHORT_SHA
   # Images are built on the deploy node (this GitLab has no registry); this is
-  # the CRITICAL gate the old trivy job held, run on the image just built.
-  TRIVY_GATE: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.2 image --severity CRITICAL --ignore-unfixed --exit-code 1
+  # the CRITICAL gate the old trivy job held, run on the image just built. The
+  # volume keeps its 140 MB vulnerability DB between deploys.
+  TRIVY_GATE: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache/trivy aquasec/trivy:0.58.2 image --severity CRITICAL --ignore-unfixed --exit-code 1
 
 .go:
   image: $GO_IMAGE
