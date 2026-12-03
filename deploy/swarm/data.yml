@@ -98,7 +98,7 @@ services:
     deploy:
       replicas: 1
       placement:
-        constraints: [node.labels.helios.clickhouse == true]
+        constraints: [node.hostname == ${HELIOS_DATA_NODE}]
       # stop-first: two ClickHouse servers on one data directory corrupt it.
       update_config:
         order: stop-first
@@ -150,7 +150,7 @@ services:
     deploy:
       replicas: 1
       placement:
-        constraints: [node.labels.helios.postgres == true]
+        constraints: [node.hostname == ${HELIOS_DATA_NODE}]
       update_config:
         order: stop-first
         failure_action: pause
