@@ -72,6 +72,13 @@ type half struct {
 // on the map and the rest would only fill the window.
 const maxLinks = 16
 
+// lateWindow is how long a caller's half outlives the window when its peer
+// cannot be named. A caller that times out reports at once and the callee that
+// hung reports only when it answers, minutes later; without this the edge was
+// lost exactly while the link was the incident. A named peer does not wait:
+// its edge is inferred at the window, so a database line is never this late.
+const lateWindow = 15 * time.Minute
+
 // Builder matches client spans to server spans and emits one edge per call.
 //
 // It is safe for concurrent use: the collector feeds it from the batcher while
@@ -84,7 +91,11 @@ type Builder struct {
 	mu      sync.Mutex
 	pending map[pairKey]*list.Element
 	order   *list.List // *half, oldest first
-	stats   Stats
+	// late holds unmatched callers past the window, apart from pending so
+	// that they never evict a span still inside it. Bounded by maxPending too.
+	late      map[pairKey]*list.Element
+	lateOrder *list.List // *half, oldest first
+	stats     Stats
 }
 
 func New(opts Options) (*Builder, error) {
@@ -103,6 +114,8 @@ func New(opts Options) (*Builder, error) {
 		maxPending: opts.MaxPending,
 		pending:    make(map[pairKey]*list.Element),
 		order:      list.New(),
+		late:       make(map[pairKey]*list.Element),
+		lateOrder:  list.New(),
 	}, nil
 }
 
@@ -152,6 +165,13 @@ func (b *Builder) add(key pairKey, s *model.Span, isClient, viaLink bool) (model
 		}
 		return edge, true
 	}
+	if elem, found := b.late[key]; found && !isClient {
+		client := elem.Value.(*half)
+		b.lateOrder.Remove(elem)
+		delete(b.late, key)
+		b.stats.Matched++
+		return matchedEdge(&client.span, s), true
+	}
 
 	if b.order.Len() >= b.maxPending {
 		if front := b.order.Front(); front != nil {
@@ -195,13 +215,34 @@ func (b *Builder) Expire(now time.Time) []model.Edge {
 		if edge, ok := inferredEdge(&h.span, h.isClient); ok {
 			b.stats.Inferred++
 			edges = append(edges, edge)
+		} else if h.isClient && !h.viaLink {
+			b.holdLate(h, now)
 		} else {
 			b.stats.Dropped++
 		}
 		elem = next
 	}
 
+	// Same deadline for every late half, so the list is in deadline order.
+	for elem := b.lateOrder.Front(); elem != nil && !now.Before(elem.Value.(*half).deadline); elem = b.lateOrder.Front() {
+		b.lateOrder.Remove(elem)
+		delete(b.late, elem.Value.(*half).key)
+		b.stats.Dropped++
+	}
+
 	return edges
+}
+
+// holdLate keeps an unmatched caller for lateWindow more. The caller holds the lock.
+func (b *Builder) holdLate(h *half, now time.Time) {
+	if b.lateOrder.Len() >= b.maxPending {
+		front := b.lateOrder.Front()
+		b.lateOrder.Remove(front)
+		delete(b.late, front.Value.(*half).key)
+		b.stats.Dropped++
+	}
+	h.deadline = now.Add(lateWindow)
+	b.late[h.key] = b.lateOrder.PushBack(h)
 }
 
 // Pending reports how many spans are waiting for a counterpart.

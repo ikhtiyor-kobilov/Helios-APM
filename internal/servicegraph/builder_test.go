@@ -276,6 +276,43 @@ func TestBuilder_ExpireDropsUnmatchedCallWithNoNameableePeer(t *testing.T) {
 	}
 }
 
+// A caller that gives up sends its span at once; a callee that hangs sends its
+// span only when it finally answers, minutes later. Dropping the caller's half
+// at the window took the edge off the map exactly while that link was the
+// incident: bugshop's gateway→orders vanished while every call timed out.
+func TestBuilder_AServerSpanArrivingAfterTheWindowStillJoinsItsCaller(t *testing.T) {
+	b := newBuilder(t)
+
+	call := clientSpan(1, 0xA)
+	call.StatusCode = model.StatusError
+	b.Add(&call)
+	if edges := b.Expire(base.Add(11 * time.Second)); len(edges) != 0 {
+		t.Fatalf("got %d edges at the window, want 0", len(edges))
+	}
+
+	late := serverSpan(1, 0xB, 0xA)
+	edges := b.Add(&late)
+	if len(edges) != 1 {
+		t.Fatalf("late server span produced %d edges, want 1", len(edges))
+	}
+	if e := edges[0]; e.ClientService != "checkout" || e.ServerService != "payment" || !e.IsError {
+		t.Errorf("edge = %+v", e)
+	}
+	if got := b.Stats().Matched; got != 1 {
+		t.Errorf("Matched = %d, want 1", got)
+	}
+
+	// Long after, the caller's half is gone and a straggler matches nothing.
+	again := clientSpan(2, 0xC)
+	b.Add(&again)
+	b.Expire(base.Add(11 * time.Second))
+	b.Expire(base.Add(time.Hour))
+	straggler := serverSpan(2, 0xD, 0xC)
+	if edges := b.Add(&straggler); len(edges) != 0 {
+		t.Errorf("straggler produced %d edges, want 0", len(edges))
+	}
+}
+
 func TestBuilder_MatchedPairIsEmittedExactlyOnce(t *testing.T) {
 	b := newBuilder(t)
 
