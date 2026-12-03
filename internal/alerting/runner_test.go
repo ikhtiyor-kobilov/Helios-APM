@@ -463,6 +463,31 @@ func TestHeartbeatFiresForAServiceGoneFromTheWindow(t *testing.T) {
 	}
 }
 
+// A retired service is silent because somebody decided it should be. Its
+// heartbeat kept firing anyway: seven retired practice services were each
+// paging "No telemetry" weeks after they were retired.
+func TestHeartbeatStaysQuietForARetiredService(t *testing.T) {
+	retired := time.Date(2026, 9, 3, 11, 50, 0, 0, time.UTC)
+	h := newHarness(t, []alerting.Rule{heartbeatRule(10 * time.Minute)}, func(o *alerting.RunnerOptions) {
+		o.Sightings = &fakeSightings{entries: []model.ServiceRegistryEntry{{
+			Service:     "checkout",
+			Environment: "production",
+			LastSeenAt:  time.Date(2026, 9, 3, 11, 45, 0, 0, time.UTC),
+			RetiredAt:   &retired,
+		}}}
+	})
+	h.series.services = nil
+
+	if err := h.runner.Tick(context.Background()); err != nil {
+		t.Fatalf("evaluate: %v", err)
+	}
+	for _, state := range h.store.saved {
+		if state.Phase == alerting.PhaseFiring {
+			t.Fatalf("fired for a retired service: %s", state.Summary)
+		}
+	}
+}
+
 // A rule naming a service the registry has never heard of is a typo in the
 // rule, not an outage. It must stay quiet.
 func TestHeartbeatStaysQuietForAServiceNobodyHasEverSeen(t *testing.T) {

@@ -440,6 +440,11 @@ func (r *Runner) sightings(ctx context.Context, rules []Rule) map[string]time.Ti
 	}
 	seen := make(map[string]time.Time, len(entries))
 	for _, entry := range entries {
+		// A retired service is silent on purpose. Left out, it reads as never
+		// seen, so its heartbeat stays quiet and one already firing resolves.
+		if entry.RetiredAt != nil {
+			continue
+		}
 		seen[sightingKey(entry.Service, entry.Environment)] = entry.LastSeenAt
 	}
 	return seen
