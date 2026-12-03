@@ -1772,6 +1772,7 @@ export const ru: Catalog = {
   'inv.statements.col.trace': 'Трейс',
   'inv.statements.verdict.slower': 'медленнее',
   'inv.statements.verdict.amplified': 'больше вызовов (N+1)',
+  'inv.statements.verdict.repeated': 'повторяется в каждом запросе',
   'inv.statements.verdict.failing': 'с ошибками',
   'inv.statements.verdict.new': 'новый',
   'inv.chain.subtitle':
