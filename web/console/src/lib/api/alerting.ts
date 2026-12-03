@@ -159,7 +159,7 @@ export function getAlertRules(signal?: AbortSignal): Promise<{ rules: AlertRule[
   return apiGet<{ rules: AlertRule[] | null }>('/alert-rules', signal ? { signal } : {})
 }
 
-export type AlertRuleInput = Omit<AlertRule, 'id'>
+export type AlertRuleInput = Omit<AlertRule, 'id' | 'origin'>
 
 export function createAlertRule(rule: AlertRuleInput): Promise<AlertRule> {
   return apiPost<AlertRule>('/alert-rules', rule)

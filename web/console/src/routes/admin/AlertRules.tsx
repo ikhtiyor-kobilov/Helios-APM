@@ -109,6 +109,13 @@ function blankRule(): AlertRuleInput {
   }
 }
 
+/** A rule as the API takes it back: the id is in the path, and the origin is
+ *  read-only, so the API refuses either in the body. */
+function ruleInput(rule: AlertRule): AlertRuleInput {
+  const { id: _id, origin: _origin, ...input } = rule
+  return input
+}
+
 export function AlertRules() {
   const t = useT()
   const [rules, setRules] = useState<AlertRule[]>([])
@@ -192,15 +199,13 @@ export function AlertRules() {
   /** Editing loads the rule into the same form that creates one: two forms for
    *  one object is two places to fix the next time a field is added. */
   function edit(rule: AlertRule) {
-    const { id: _id, ...rest } = rule
-    setDraft(rest)
+    setDraft(ruleInput(rule))
     setEditing(rule.id)
   }
 
   async function toggle(rule: AlertRule) {
-    const { id: _id, ...rest } = rule
     try {
-      await updateAlertRule(rule.id, { ...rest, enabled: !rule.enabled })
+      await updateAlertRule(rule.id, { ...ruleInput(rule), enabled: !rule.enabled })
       await load()
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : t('rules.error.change'))
