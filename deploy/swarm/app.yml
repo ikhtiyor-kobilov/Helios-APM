@@ -81,7 +81,7 @@ services:
     deploy:
       replicas: 1
       placement:
-        constraints: [node.hostname == ${HELIOS_DATA_NODE}]
+        constraints: ["node.hostname == ${HELIOS_DATA_NODE}"]
       # stop-first: a second collector would open the same WAL. The gap is the
       # drain plus a start — agents retry, and the WAL holds what was accepted.
       update_config:
