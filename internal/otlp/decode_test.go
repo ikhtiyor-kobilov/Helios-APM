@@ -333,6 +333,49 @@ func TestDecode_BubbledNextJSServerSpanIsNotAnEntryPoint(t *testing.T) {
 	}
 }
 
+// An HTTP server with no router (Node's http module, a bare WSGI app) cannot
+// name a route, so its SDK names the span after the method alone. Every request
+// to the service was one transaction called "GET": bugshop's gateway served
+// six endpoints and listed two transactions, GET and POST.
+func TestDecode_MethodOnlyServerSpanIsNamedByItsPath(t *testing.T) {
+	cases := []struct {
+		name  string
+		attrs []*commonv1.KeyValue
+		want  string
+	}{
+		{"current semconv", []*commonv1.KeyValue{strAttr("http.request.method", "GET"), strAttr("url.path", "/api/products/27")}, "GET /api/products/{id}"},
+		{"legacy target with query", []*commonv1.KeyValue{strAttr("http.method", "POST"), strAttr("http.target", "/api/checkout?coupon=X#top")}, "POST /api/checkout"},
+		{"full url only", []*commonv1.KeyValue{strAttr("http.method", "GET"), strAttr("http.url", "http://shop:8300/orders/0f8fad5b-d9cb-469f-a165-70867728950e")}, "GET /orders/{uuid}"},
+		{"route wins", []*commonv1.KeyValue{strAttr("http.method", "GET"), strAttr("http.route", "/p/:id"), strAttr("url.path", "/p/3")}, "GET"},
+		{"no path", []*commonv1.KeyValue{strAttr("http.method", "GET")}, "GET"},
+	}
+	for _, c := range cases {
+		span := basicSpan()
+		span.Name = "GET"
+		if c.attrs[0].Value.GetStringValue() == "POST" {
+			span.Name = "POST"
+		}
+		span.Attributes = c.attrs
+		if got := decodeOne(t, nil, span).Name; got != c.want {
+			t.Errorf("%s: name = %q, want %q", c.name, got, c.want)
+		}
+	}
+
+	// A span already named by its SDK, and a client span, keep their names.
+	named := basicSpan()
+	named.Attributes = []*commonv1.KeyValue{strAttr("http.method", "POST"), strAttr("url.path", "/checkout/9")}
+	if got := decodeOne(t, nil, named).Name; got != "POST /checkout" {
+		t.Errorf("named span renamed to %q", got)
+	}
+	client := basicSpan()
+	client.Name = "GET"
+	client.Kind = tracev1.Span_SPAN_KIND_CLIENT
+	client.Attributes = []*commonv1.KeyValue{strAttr("http.method", "GET"), strAttr("url.full", "http://x/a/1")}
+	if got := decodeOne(t, nil, client).Name; got != "GET" {
+		t.Errorf("client span renamed to %q", got)
+	}
+}
+
 func TestDecode_EventsAndLinks(t *testing.T) {
 	eventTime := time.Date(2026, 8, 30, 14, 22, 11, 0, time.UTC)
 	span := basicSpan()
