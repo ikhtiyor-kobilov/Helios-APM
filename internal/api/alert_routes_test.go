@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"context"
 	"time"
 
 	"encoding/json"
@@ -240,6 +241,35 @@ func TestAlertRules_ADisabledRuleNeedsNoChannel(t *testing.T) {
 	rec := request(t, h.handler, http.MethodPost, "/api/v1/alert-rules", body, withSession(token, csrf))
 	if rec.Code != http.StatusCreated {
 		t.Errorf("status = %d, want 201: %s", rec.Code, rec.Body)
+	}
+}
+
+// Discovery provisions rules on with no channel. Switched off, such a rule
+// must come back on as it was made; a rule a person wrote still needs a channel.
+func TestAlertRules_AnAutomaticRuleCanBeSwitchedBackOnWithoutAChannel(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "editor@example.com", auth.RoleEditor)
+
+	ctx := context.Background()
+	auto, err := h.alerts.SaveRule(ctx, alerting.Rule{Name: "p99", Kind: alerting.KindThreshold, Service: "checkout",
+		Definition: alerting.Definition{Metric: alerting.MetricLatencyP99}, Origin: alerting.OriginAutomatic})
+	if err != nil {
+		t.Fatal(err)
+	}
+	manual, err := h.alerts.SaveRule(ctx, alerting.Rule{Name: "p50", Kind: alerting.KindThreshold, Service: "checkout",
+		Definition: alerting.Definition{Metric: alerting.MetricLatencyP50}, Origin: alerting.OriginManual})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	on := `{"name":"p99","kind":"threshold","service":"checkout","enabled":true,"definition":{"metric":"latency_p99"},"channel_ids":[]}`
+	rec := request(t, h.handler, http.MethodPut, fmt.Sprintf("/api/v1/alert-rules/%d", auto.ID), on, withSession(token, csrf))
+	if rec.Code != http.StatusOK {
+		t.Errorf("automatic rule: status = %d, want 200: %s", rec.Code, rec.Body)
+	}
+	rec = request(t, h.handler, http.MethodPut, fmt.Sprintf("/api/v1/alert-rules/%d", manual.ID), on, withSession(token, csrf))
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("manual rule: status = %d, want 400: %s", rec.Code, rec.Body)
 	}
 }
 

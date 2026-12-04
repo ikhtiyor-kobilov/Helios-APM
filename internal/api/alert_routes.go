@@ -329,6 +329,22 @@ func (s *Server) handleUpdateRule(w http.ResponseWriter, r *http.Request) error 
 	return nil
 }
 
+// isAutomaticRule says whether rule id was provisioned by discovery. Discovery
+// makes rules on and with no channel, so one switched off has to be able to
+// come back on as it was made; only then is the channel check waived. A lookup
+// failure keeps the check (the safe answer is "needs a channel").
+func (s *Server) isAutomaticRule(r *http.Request, id int64) bool {
+	if id == 0 {
+		return false
+	}
+	rules, err := s.alerts.Rules(r.Context())
+	if err != nil {
+		return false
+	}
+	i := slices.IndexFunc(rules, func(rule alerting.Rule) bool { return rule.ID == id })
+	return i >= 0 && rules[i].Origin == alerting.OriginAutomatic
+}
+
 // decodeRule validates a rule payload. The checks are here rather than in the
 // store because the messages are what an operator reads while writing one, and
 // a rule that cannot fire is worse than a rule that was refused.
@@ -399,7 +415,7 @@ func (s *Server) decodeRule(w http.ResponseWriter, r *http.Request, id int64) (a
 		if err != nil {
 			return alerting.Rule{}, err
 		}
-		if !slices.ContainsFunc(policies, func(p alerting.Policy) bool { return p.Enabled }) {
+		if !slices.ContainsFunc(policies, func(p alerting.Policy) bool { return p.Enabled }) && !s.isAutomaticRule(r, id) {
 			return alerting.Rule{}, badRequest("a rule with no channel fires into nothing; give it at least one, or create an alert policy")
 		}
 	}
