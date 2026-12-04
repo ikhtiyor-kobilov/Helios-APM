@@ -85,7 +85,7 @@ export function AppShell() {
         <OpensWindows enabled={Boolean(app)}>
           <Sidebar open={menu} onClose={closeMenu} />
         </OpensWindows>
-        {menu && <div className="drawer-scrim" aria-hidden="true" onClick={closeMenu} />}
+        {menu && <div className="rail-scrim" aria-hidden="true" onClick={closeMenu} />}
         {/* tabIndex -1 so the skip link has something to move the focus to: a
             <main> is not focusable on its own. */}
         <main className="shell-main" id="content" tabIndex={-1} ref={main}>

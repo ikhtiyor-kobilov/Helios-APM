@@ -470,9 +470,10 @@
   stroke-linecap: round;
 }
 
-/* The drawer's button and the scrim behind it are a phone's; see the end. */
+/* The rail drawer's button and its scrim are a phone's; see the end. Not
+   .drawer-scrim: that name is the requests drawer's, and hiding it hid that. */
 .appbar-menu,
-.drawer-scrim {
+.rail-scrim {
   display: none;
 }
 
@@ -945,7 +946,7 @@
     display: none;
   }
 
-  .drawer-scrim {
+  .rail-scrim {
     display: block;
     position: fixed;
     inset: 0;
