@@ -16,6 +16,10 @@
 #
 #   docker node update --label-add helios.agent=false swarm-3
 
+# 3.12, not the unversioned default schema: only it accepts healthcheck
+# start_interval (fast checks while a task starts, the slow rhythm after).
+version: "3.12"
+
 x-logging: &logging
   driver: ${DOCKER_LOG_DRIVER}
   options:

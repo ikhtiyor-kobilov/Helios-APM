@@ -10,6 +10,10 @@
 # with no public address: the gateway nginx (deploy/gateway) and VPN peers are
 # all that can reach them.
 
+# 3.12, not the unversioned default schema: only it accepts healthcheck
+# start_interval (fast checks while a task starts, the slow rhythm after).
+version: "3.12"
+
 x-logging: &logging
   driver: ${DOCKER_LOG_DRIVER}
   options:
@@ -103,6 +107,7 @@ services:
       timeout: ${HELIOS_COLLECTOR_HEALTHCHECK_TIMEOUT}
       retries: ${HELIOS_COLLECTOR_HEALTHCHECK_RETRIES}
       start_period: ${HELIOS_COLLECTOR_HEALTHCHECK_START_PERIOD}
+      start_interval: ${HELIOS_COLLECTOR_HEALTHCHECK_START_INTERVAL}
 
   # Stateless: sessions and the background loops' leader election both live in
   # PostgreSQL, so any number of replicas may run and any node may hold them.
@@ -171,6 +176,7 @@ services:
       timeout: ${HELIOS_API_HEALTHCHECK_TIMEOUT}
       retries: ${HELIOS_API_HEALTHCHECK_RETRIES}
       start_period: ${HELIOS_API_HEALTHCHECK_START_PERIOD}
+      start_interval: ${HELIOS_API_HEALTHCHECK_START_INTERVAL}
 
   # The web console: nginx serving the app and proxying /api/ to the API by
   # its service name (web/console/Dockerfile). Its own image, so a front-end
@@ -221,6 +227,7 @@ services:
       timeout: ${HELIOS_CONSOLE_HEALTHCHECK_TIMEOUT}
       retries: ${HELIOS_CONSOLE_HEALTHCHECK_RETRIES}
       start_period: ${HELIOS_CONSOLE_HEALTHCHECK_START_PERIOD}
+      start_interval: ${HELIOS_CONSOLE_HEALTHCHECK_START_INTERVAL}
 
 volumes:
   collector-wal:

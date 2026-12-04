@@ -12,11 +12,13 @@
 # change, which is rarely.
 #
 # Both stores keep their data in local volumes, so each is pinned to one node
-# by a label. A volume does not follow a task to another node — an unpinned
-# database rescheduled after a reboot comes back empty.
-#
-#   docker node update --label-add helios.clickhouse=true <node>
-#   docker node update --label-add helios.postgres=true   <node>
+# by hostname (HELIOS_DATA_NODE in production.env). A volume does not follow a
+# task to another node — an unpinned database rescheduled after a reboot comes
+# back empty.
+
+# 3.12, not the unversioned default schema: only it accepts healthcheck
+# start_interval (fast checks while a task starts, the slow rhythm after).
+version: "3.12"
 
 x-logging: &logging
   driver: ${DOCKER_LOG_DRIVER}
@@ -116,6 +118,7 @@ services:
       timeout: ${CLICKHOUSE_HEALTHCHECK_TIMEOUT}
       retries: ${CLICKHOUSE_HEALTHCHECK_RETRIES}
       start_period: ${CLICKHOUSE_HEALTHCHECK_START_PERIOD}
+      start_interval: ${CLICKHOUSE_HEALTHCHECK_START_INTERVAL}
 
   postgres:
     image: ${POSTGRES_IMAGE}
@@ -167,6 +170,7 @@ services:
       timeout: ${POSTGRES_HEALTHCHECK_TIMEOUT}
       retries: ${POSTGRES_HEALTHCHECK_RETRIES}
       start_period: ${POSTGRES_HEALTHCHECK_START_PERIOD}
+      start_interval: ${POSTGRES_HEALTHCHECK_START_INTERVAL}
 
 # A config is immutable once created, so its name carries a hash of the XML:
 # a changed file is a new config, and the service rolls onto it. deploy.sh
