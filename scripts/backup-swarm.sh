@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Take, verify and rotate a backup of HELIOS on a Docker Swarm.
 #
-# Run on the node ClickHouse is pinned to (swarm-1), from a checkout of this
+# Run on the node ClickHouse is pinned to (HELIOS_DATA_NODE), from a checkout of this
 # repository, by hand or from cron:
 #
 #   17 3 * * *  cd /opt/helios && scripts/backup-swarm.sh /var/backups/helios >>/var/log/helios-backup.log 2>&1
@@ -10,7 +10,7 @@
 # (scripts/swarm-compose). The credentials are read from the running services'
 # own specs — where the deploy job put them from the CI/CD variables — so
 # nothing secret is written to this node's disk, a crontab or a command line.
-# That needs a manager node, which swarm-1 is.
+# That needs a manager node.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

@@ -6,16 +6,16 @@ IP'da tinglaydi; internetdan ulanish yo'q.
 
 ```
 NetBird peer ─► apm.example.com:443  /       ─► gateway nginx   ─► swarm :8081 ─► console ×2 ─► api ×2
-                apm.example.com:443  /v1/*   ─►  192.0.2.1      ─► swarm :4318 ─► collector ×1 (swarm-2)
+                apm.example.com:443  /v1/*   ─►  192.0.2.1      ─► swarm :4318 ─► collector ×1 (HELIOS_DATA_NODE)
                 apm.example.com:4317 gRPC    ─►  (203.0.113.50)  ─► swarm :4317 ─┘
-                                                     overlay helios-backend ─► clickhouse (swarm-1)
-                                                                           └─► postgres   (swarm-2)
+                                                     overlay helios-backend ─► clickhouse (HELIOS_DATA_NODE)
+                                                                           └─► postgres   (HELIOS_DATA_NODE)
 ```
 
 | Fayl | Nima |
 |---|---|
-| `../../.gitlab-ci.yml` | test → docker-image → trivy → deploy (manual, `swarm-deploy` runner) |
-| `data.yml` | `helios-data` stack: ClickHouse, PostgreSQL (node label'ga pin) |
+| `../../.gitlab-ci.yml` | test → deploy:api / deploy:console, rollback, stop (manual, `swarm-deploy` runner; image shu node'da build qilinadi, registry yo'q) |
+| `data.yml` | `helios-data` stack: ClickHouse, PostgreSQL (`HELIOS_DATA_NODE` hostname'iga pin) |
 | `app.yml` | `helios` stack: collector (1 ta, pin), api (2 ta, start-first, auto-rollback), console (2 ta, nginx; `/api/`ni api'ga proxy qiladi) |
 | `agent.yml` | `helios-agent` stack: har node'da bitta otel-agent (host + konteyner metrikalari → `/infrastructure`) |
 | `production.env` | prod'dagi sir bo'lmagan farqlar |
@@ -25,21 +25,22 @@ NetBird peer ─► apm.example.com:443  /       ─► gateway nginx   ─► s
 
 ## Bir martalik sozlash
 
-**Node label'lar** (swarm-1'da):
+**Node** — label kerak emas: bazalar, collector, api va console
+`production.env`dagi `HELIOS_DATA_NODE` hostname'iga pin qilingan. Volume
+node'dan node'ga ko'chmaydi, image esa registry yo'qligi sababli faqat build
+qilingan node'da (deploy runner'niki) bor — shuning uchun hammasi bitta node'da.
+Registry paydo bo'lganda `app.yml`dagi `shortcut:` placement'lari olib
+tashlanadi va api/console boshqa node'larga tarqaladi.
 
-```sh
-docker node update --label-add helios.clickhouse=true swarm-1
-docker node update --label-add helios.postgres=true   swarm-2
-docker node update --label-add helios.collector=true  swarm-2
-```
-
-swarm-3'ga ma'lumot qo'yilmaydi — u yerda trading robot. RAM: ClickHouse
-1.4G limit, Postgres 220M, collector 320M, api 2×192M; har node 4 GB, swap yo'q.
+RAM: ClickHouse 1.4G limit, Postgres 220M, collector 320M, api 2×192M,
+console 2×64M — ~2.4G, ustiga image build. Node 4 GB, swap yo'q: build paytida
+xotira tig'iz, shuning uchun deploy'ni yuk kam paytda ishga tushiring.
 
 **GitLab** (`ikhtiyor/HeliosAPM`): CI/CD variables — protected, masked,
 environment scope `production`: `CLICKHOUSE_PASSWORD`, `POSTGRES_PASSWORD`,
-`HELIOS_BOOTSTRAP_PASSWORD`, `HELIOS_BOOTSTRAP_EMAIL`, va `read_registry`
-deploy token: `DEPLOY_REGISTRY_USER` / `DEPLOY_REGISTRY_PASSWORD`.
+`HELIOS_BOOTSTRAP_PASSWORD`, `HELIOS_BOOTSTRAP_EMAIL`. Runner: `swarm-deploy`
+tegli, Docker socket'li, `HELIOS_DATA_NODE` node'ida — u bo'lmasa deploy
+job'lari `pending`da qotib qoladi.
 `deploy.sh` dev parollar (`helios_dev`, `helios-change-me`) bilan ishlamaydi.
 
 > Postgres va ClickHouse paroli volume birinchi yaratilganda yoziladi.
@@ -58,8 +59,17 @@ yeta olmaydi (522). Sertifikat Let's Encrypt DNS-01 orqali
 
 ## Deploy
 
-`main`ga push yoki `v1.2.3` tag → test, build, trivy → **deploy:production**
-(manual). Owner'ni API start'da o'zi yaratadi (`HELIOS_BOOTSTRAP_EMAIL` /
+`main`ga push yoki `v1.2.3` tag → test → manual job'lar:
+
+- **deploy:api** — api image build + trivy, storage, migratsiya, collector + api
+  (`deploy.sh`). Console o'z image'ida qoladi; birinchi deploy'da console ham
+  build qilinadi.
+- **deploy:console** — console image build + trivy, faqat `helios_console`
+  (rolling update). Stack avval deploy:api bilan yaratilgan bo'lishi kerak.
+- **stop:production** — console, api, collector 0 replica. Bazalar va volume'lar
+  qoladi; qayta yoqish — deploy:api (deploy:console 0 replica'ni ko'tarmaydi).
+
+Owner'ni API start'da o'zi yaratadi (`HELIOS_BOOTSTRAP_EMAIL` /
 `_PASSWORD`); parol kamida 12 belgi, aks holda api crash-loop qiladi —
 `deploy.sh` buni oldindan tekshiradi.
 
@@ -97,7 +107,7 @@ HELIOS_OTLP_ENDPOINT=https://apm.example.com        # OTLP/HTTP
 Postgres parolni faqat volume birinchi yaratilganda o'qiydi (ClickHouse esa har
 boot'da env'dan oladi). `POSTGRES_PASSWORD` variable'i o'zgarsa, migrate
 `password authentication failed` bilan to'xtaydi. Avval deploy'ni ishga
-tushiring (postgres yangi env bilan qayta ko'tariladi), keyin swarm-2'da:
+tushiring (postgres yangi env bilan qayta ko'tariladi), keyin `HELIOS_DATA_NODE` node'ida:
 
 ```sh
 c=$(docker ps -q --filter label=com.docker.swarm.service.name=helios-data_postgres | head -1)
@@ -110,7 +120,7 @@ hech qayerda ko'rinmaydi.
 ## Konsolning alohida servisga o'tishi (bir martalik)
 
 2026-10-28 dan konsol `helios_console` servisi (o'z image'i:
-`$CI_REGISTRY_IMAGE/console:<sha>`); `:8081` ingress porti `helios_api`dan
+`helios-console:<sha>`); `:8081` ingress porti `helios_api`dan
 unga o'tadi. `docker stack deploy` servislarni nom tartibida yangilaydi, shuning
 uchun avval api portni bo'shatadi, keyin console uni oladi. Agar birinchi
 deploy `port ... is already in use by service helios_api` bilan to'xtasa,
@@ -129,8 +139,8 @@ pipeline'ning deploy'ini qayta ishga tushirish. Schema qaytarilmaydi.
 ## Backup
 
 `scripts/backup-swarm.sh` — `backup-rotate.sh` (backup → throwaway bazalarga
-restore qilib tekshirish → eng yangi 7 tasini saqlash) swarm'da. **swarm-1'da**
-(ClickHouse shu yerda, manager ham shu) repo checkout'idan ishlaydi:
+restore qilib tekshirish → eng yangi 7 tasini saqlash) swarm'da. **`HELIOS_DATA_NODE` node'ida**
+(ClickHouse shu yerda; node swarm manager bo'lishi kerak) repo checkout'idan ishlaydi:
 
 ```sh
 sudo mkdir -p /var/backups/helios && sudo chown "$USER" /var/backups/helios
@@ -148,9 +158,9 @@ crontab -e
 - `data.yml`dagi `clickhouse-backups` volume root'ga tegishli bo'lib
   yaratiladi va ClickHouse unga yoza olmaydi (`Permission denied ….zip.lock`);
   skript har safar `/backups`ni `clickhouse` foydalanuvchisiga beradi.
-- Backup swarm-1 diskida qoladi — boshqa joyga (masalan gateway yoki S3)
+- Backup shu node diskida qoladi — boshqa joyga (masalan gateway yoki S3)
   nusxa ko'chirish hali sizning tanlovingiz.
 
 ## Hali qilinmagan
 
-- ClickHouse swarm-1 diskida (29G, ~10G bo'sh) — TTL'ni kuzating.
+- ClickHouse shu node diskida (29G, ~10G bo'sh) — TTL'ni kuzating.
