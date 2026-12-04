@@ -48,8 +48,11 @@ func (m *memoryAlerts) SaveRule(_ context.Context, rule alerting.Rule) (alerting
 	defer m.mu.Unlock()
 	if rule.ID == 0 {
 		rule.ID = m.id()
-	} else if _, ok := m.rules[rule.ID]; !ok {
+	} else if old, ok := m.rules[rule.ID]; !ok {
 		return alerting.Rule{}, model.ErrNotFound
+	} else {
+		// Like the PostgreSQL store, an update never rewrites who wrote it.
+		rule.Origin = old.Origin
 	}
 	m.rules[rule.ID] = rule
 	return rule, nil
