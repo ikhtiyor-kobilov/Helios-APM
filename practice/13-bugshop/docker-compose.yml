@@ -10,6 +10,9 @@ services:
       POSTGRES_DB: shop
     # kam ulanish limiti — ulanish sizishi tezroq ko'rinsin
     command: postgres -c max_connections=40
+    # bitta 4 yadroli VM'da HELIOS va Claude Code bilan birga ishlaydi: lab CPU'ni yeb qo'ymasin
+    cpus: 0.5
+    cpu_shares: 256
     volumes:
       - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
@@ -50,7 +53,8 @@ services:
       OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED: "true"
       OTEL_METRIC_EXPORT_INTERVAL: "15000"
     networks: [default, helios]
-
+    cpus: 1
+    cpu_shares: 256
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_started }
@@ -73,6 +77,8 @@ services:
     ports:
       - "8300:8300"
     mem_limit: 256m
+    cpus: 0.5
+    cpu_shares: 256
     depends_on: [orders]
     restart: unless-stopped
     networks: [default, helios]
@@ -81,7 +87,7 @@ services:
     build: ./loadgen
     environment:
       TARGET: http://gateway:8300
-      RPS: "3"
+      RPS: "1"
     depends_on: [gateway]
     restart: unless-stopped
 networks:
