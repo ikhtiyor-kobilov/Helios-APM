@@ -161,6 +161,7 @@ services:
       # start_period makes every dependent service fail to launch.
       retries: ${CLICKHOUSE_HEALTHCHECK_RETRIES}
       start_period: ${CLICKHOUSE_HEALTHCHECK_START_PERIOD}
+      start_interval: ${CLICKHOUSE_HEALTHCHECK_START_INTERVAL}
 
   postgres:
     image: ${POSTGRES_IMAGE}
@@ -206,6 +207,7 @@ services:
       timeout: ${POSTGRES_HEALTHCHECK_TIMEOUT}
       retries: ${POSTGRES_HEALTHCHECK_RETRIES}
       start_period: ${POSTGRES_HEALTHCHECK_START_PERIOD}
+      start_interval: ${POSTGRES_HEALTHCHECK_START_INTERVAL}
 
   # --- schema ----------------------------------------------------------------
 
@@ -284,6 +286,7 @@ services:
       timeout: ${HELIOS_COLLECTOR_HEALTHCHECK_TIMEOUT}
       retries: ${HELIOS_COLLECTOR_HEALTHCHECK_RETRIES}
       start_period: ${HELIOS_COLLECTOR_HEALTHCHECK_START_PERIOD}
+      start_interval: ${HELIOS_COLLECTOR_HEALTHCHECK_START_INTERVAL}
 
   # --- read path -------------------------------------------------------------
 
@@ -351,6 +354,7 @@ services:
       timeout: ${HELIOS_API_HEALTHCHECK_TIMEOUT}
       retries: ${HELIOS_API_HEALTHCHECK_RETRIES}
       start_period: ${HELIOS_API_HEALTHCHECK_START_PERIOD}
+      start_interval: ${HELIOS_API_HEALTHCHECK_START_INTERVAL}
 
   # The web console: the built app behind nginx, which proxies /api/ to the
   # API (web/console/Dockerfile). Its own image and lifecycle, so a front-end
@@ -398,6 +402,7 @@ services:
       timeout: ${HELIOS_CONSOLE_HEALTHCHECK_TIMEOUT}
       retries: ${HELIOS_CONSOLE_HEALTHCHECK_RETRIES}
       start_period: ${HELIOS_CONSOLE_HEALTHCHECK_START_PERIOD}
+      start_interval: ${HELIOS_CONSOLE_HEALTHCHECK_START_INTERVAL}
 
 networks:
   # The console-to-API hop, on an address range of its own so the API can
