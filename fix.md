@@ -45,7 +45,7 @@ olib tashlanadi: tarix `git log`da.
 - **Oldin:** har biri bosiladigan edi. Bosilganda o'z filtri bo'yicha xatolarni
   ko'rsatardi. Shunday qaytsin.
 
-## 4. Traces qidiruvi faqat `key=value` bilan ishlaydi, bu murakkab — tuzatildi
+## 4. Traces qidiruvi faqat `key=value` bilan ishlaydi, bu murakkab — tuzatildi (19ae471)
 
 *Aytildi: 2026-12-07, bugshop 1-bug paytida.*
 
