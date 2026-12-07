@@ -879,6 +879,7 @@ func (s *Server) handleTraces(w http.ResponseWriter, r *http.Request) error {
 		MinDurationNS:   minDuration,
 		Status:          status,
 		Attributes:      attributePairs(q, "attr"),
+		Keywords:        traceKeywords(q.Get("q")),
 		Limit:           limit,
 		Order:           order,
 		AllowedServices: view,
@@ -1022,4 +1023,14 @@ func (s *Server) handleRED(w http.ResponseWriter, r *http.Request) error {
 
 	writeJSON(w, http.StatusOK, series)
 	return nil
+}
+
+// traceKeywords splits the trace search box into words. Capped: each word is
+// a scan of the window's spans.
+func traceKeywords(raw string) []string {
+	words := strings.Fields(raw)
+	if len(words) > 5 {
+		words = words[:5]
+	}
+	return words
 }

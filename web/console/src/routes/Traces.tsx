@@ -42,11 +42,13 @@ export function Traces() {
   // duration, and sorting the newest hundred by duration on a busy hour shows
   // the slowest of the last two minutes, not of the window.
   const order: 'duration' | 'recent' = params.get('order') === 'recent' ? 'recent' : 'duration'
-  // `key=value`: traces with a span carrying that attribute value.
+  // One search box: `key=value` is an exact attribute filter (spans link
+  // here with one), anything else is words found anywhere in a span's text.
   const attr = params.get('attr') ?? ''
-  const [draft, setDraft] = useState(attr)
+  const q = params.get('q') ?? ''
+  const [draft, setDraft] = useState(attr || q)
   const attrID = useId()
-  useEffect(() => setDraft(attr), [attr])
+  useEffect(() => setDraft(attr || q), [attr, q])
 
   const traces = useResource<TracesResponse>(
     (signal) =>
@@ -57,12 +59,13 @@ export function Traces() {
           ...(operation ? { operation } : {}),
           ...(status ? { status } : {}),
           ...(attr ? { attr } : {}),
+          ...(q ? { q } : {}),
           ...(order === 'duration' ? { order } : {}),
           limit,
         },
         signal,
       ),
-    [range.id, env, app, service, operation, status, attr, order, limit],
+    [range.id, env, app, service, operation, status, attr, q, order, limit],
     refresh.ms,
   )
 
@@ -212,7 +215,18 @@ export function Traces() {
             className="field field-inline"
             onSubmit={(e) => {
               e.preventDefault()
-              setParam('attr', draft.trim())
+              const value = draft.trim()
+              const exact = /^[\w.-]+=/.test(value)
+              setParams(
+                (previous) => {
+                  const next = new URLSearchParams(previous)
+                  next.delete('attr')
+                  next.delete('q')
+                  if (value) next.set(exact ? 'attr' : 'q', value)
+                  return next
+                },
+                { replace: true },
+              )
             }}
           >
             <label className="field-label" htmlFor={attrID}>
@@ -222,7 +236,7 @@ export function Traces() {
               id={attrID}
               type="search"
               value={draft}
-              placeholder="key=value"
+              placeholder={t('traces.search.placeholder')}
               onChange={(e) => setDraft(e.target.value)}
             />
           </form>

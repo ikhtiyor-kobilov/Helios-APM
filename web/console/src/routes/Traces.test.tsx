@@ -59,11 +59,25 @@ describe('Traces', () => {
   it('searches by a span attribute typed as key=value', async () => {
     renderTraces()
 
-    await userEvent.type(await screen.findByLabelText('Span attribute'), 'user.id=42{Enter}')
+    await userEvent.type(await screen.findByLabelText('Search'), 'user.id=42{Enter}')
 
     await waitFor(() => {
       expect(traceURLs().at(-1)).toContain('attr=user.id%3D42')
     })
+  })
+
+  it('searches by plain words, for people who do not know attribute keys', async () => {
+    renderTraces('/traces?attr=tenant%3Dacme')
+
+    const box = await screen.findByLabelText('Search')
+    await userEvent.clear(box)
+    await userEvent.type(box, 'SET checkout{Enter}')
+
+    await waitFor(() => {
+      expect(traceURLs().at(-1)).toContain('q=SET+checkout')
+    })
+    // The words replace the exact filter rather than narrowing it.
+    expect(traceURLs().at(-1)).not.toContain('attr=')
   })
 
   it('asks for the slowest traces of the window, not the newest sorted by duration', async () => {
@@ -88,6 +102,6 @@ describe('Traces', () => {
     await waitFor(() => {
       expect(traceURLs().at(-1)).toContain('attr=tenant%3Dacme')
     })
-    expect(screen.getByLabelText('Span attribute')).toHaveValue('tenant=acme')
+    expect(screen.getByLabelText('Search')).toHaveValue('tenant=acme')
   })
 })

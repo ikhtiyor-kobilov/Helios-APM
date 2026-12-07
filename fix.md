@@ -44,3 +44,10 @@ olib tashlanadi: tarix `git log`da.
   slow, very slow, stalled, 4xx, 5xx bosilganda hech narsa bo'lmayapti.
 - **Oldin:** har biri bosiladigan edi. Bosilganda o'z filtri bo'yicha xatolarni
   ko'rsatardi. Shunday qaytsin.
+
+## 4. Traces qidiruvi faqat `key=value` bilan ishlaydi, bu murakkab — tuzatildi
+
+*Aytildi: 2026-12-07, bugshop 1-bug paytida.*
+
+- **Hozir:** Span atributi maydoniga aniq `db.statement=SET ? ?` yozish kerak, kalit nomini bilmagan odam hech narsa topa olmaydi.
+- **Kerak:** bir-ikki so'z yozilsa natija chiqsin. Endi bitta "Qidiruv" maydoni: so'zlar span nomi, endpoint, SQL/Redis statement, xato matni va atribut qiymatlaridan (katta-kichik harf farqsiz) qidiriladi; `key=value` aniq filtr sifatida qoladi.

@@ -253,6 +253,24 @@ func TestBuildTracesQuery_AttributesSelectTracesWithAMatchingSpan(t *testing.T) 
 	}
 }
 
+func TestBuildTracesQuery_KeywordsMatchAnySpanText(t *testing.T) {
+	f := model.TraceFilter{Range: window, Keywords: []string{"SET", "checkout"}}
+	sql, args := buildTracesQuery("helios", f)
+	assertBindable(t, sql, args)
+
+	// One subquery per word: the words may sit on different spans of the
+	// trace (the route on the root, the statement on a child).
+	if n := strings.Count(sql, "t.trace_id IN (SELECT trace_id FROM helios.spans"); n != 2 {
+		t.Fatalf("want one span subquery per keyword, got %d\n%s", n, sql)
+	}
+	if !strings.Contains(sql, "positionCaseInsensitiveUTF8(") || !strings.Contains(sql, "db_statement") {
+		t.Errorf("keyword is not searched case-insensitively in the span text\n%s", sql)
+	}
+	if a := fmt.Sprint(args); !strings.Contains(a, "SET") || !strings.Contains(a, "checkout") {
+		t.Errorf("args = %v, want both keywords bound", args)
+	}
+}
+
 func TestBuildTracesQuery_StatusSelectsTheRightSide(t *testing.T) {
 	errored, _ := buildTracesQuery("helios", model.TraceFilter{Range: window, Status: model.StatusFilterError})
 	if !strings.Contains(errored, "error_count > 0") {

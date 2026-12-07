@@ -833,6 +833,15 @@ func buildTracesQuery(db string, f model.TraceFilter) (string, []any) {
 		}
 		where.add(fmt.Sprintf("t.trace_id IN (SELECT trace_id FROM %s.spans%s)", db, spans.where()), spans.args...)
 	}
+	// A subquery per word, so the words may sit on different spans: the
+	// route on the root, the statement on a child. shortcut: a substring scan
+	// of the window's spans, no token index; add one if a day's search is slow.
+	for _, word := range f.Keywords {
+		where.add(fmt.Sprintf(`t.trace_id IN (SELECT trace_id FROM %s.spans
+	WHERE timestamp >= ? AND timestamp < ?
+	AND positionCaseInsensitiveUTF8(concat(span_name, ' ', http_route, ' ', db_statement, ' ', status_message, ' ', arrayStringConcat(mapValues(span_attrs), ' ')), ?) > 0)`, db),
+			f.Range.From, f.Range.To, word)
+	}
 
 	// Everything else is a property of the whole trace, so it can only be
 	// tested after the group is formed.

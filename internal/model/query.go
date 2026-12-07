@@ -346,7 +346,11 @@ type TraceFilter struct {
 	// Attributes keeps traces with at least one span carrying every one of
 	// these attribute values: "the trace where user 42 got the error".
 	Attributes map[string]string
-	Limit      int
+	// Keywords keeps traces in which every word appears, in any case, in
+	// some span's name, route, statement, status message or attribute
+	// values: a search people can use without knowing attribute keys.
+	Keywords []string
+	Limit    int
 	// Order picks which traces fill the limit: the newest (the default) or
 	// the slowest in the window. Sorting the newest hundred by duration in the
 	// browser is not the same question: on a busy hour they are the last two
