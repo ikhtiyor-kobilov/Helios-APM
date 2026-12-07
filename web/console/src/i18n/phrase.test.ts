@@ -55,7 +55,7 @@ describe('sayPhrase', () => {
       },
     }
     const uz = sayPhrase('uz', phrase)
-    expect(uz).toContain('p99 kechikish')
+    expect(uz).toContain('p99 javob vaqti')
     expect(uz).toMatch(/42[.,]7 ms/)
     expect(uz).toContain('4,6×')
     expect(uz).toContain('12,7 σ')
@@ -68,7 +68,7 @@ describe('sayPhrase', () => {
       key: 'say.anomaly.ratio',
       args: { subject: 'gateway', metric: '@say.rca.metric.rate', current_rate: 46, ratio_x: 4.6, baseline_rate: 10 },
     }
-    expect(sayPhrase('uz', phrase)).toBe('gateway oʻtkazuvchanlik: 46.0/s, odatdagi qiymat 10.0/s (4,6×)')
+    expect(sayPhrase('uz', phrase)).toBe('gateway soʻrovlar oqimi: 46.0/s, odatdagi qiymat 10.0/s (4,6×)')
     expect(sayPhrase('uz', phrase)).not.toContain('baravar')
   })
 
@@ -137,7 +137,7 @@ describe('the root-cause answer', () => {
 
   it('says every clause, with its numbers, in Uzbek', () => {
     const said = sayPhrase('uz', summary)
-    expect(said).toContain('payment: p99 kechikish')
+    expect(said).toContain('payment: p99 javob vaqti')
     expect(said).toContain('oshdi')
     expect(said).toContain('290 ms')
     // Numbers in the reader's own convention: a decimal comma in Uzbek.

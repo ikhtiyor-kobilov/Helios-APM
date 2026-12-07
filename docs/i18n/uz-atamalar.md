@@ -69,8 +69,8 @@ Tugma va ustun nomlarida qavs ishlatilmaydi.
 | request | soʻrov | |
 | response | javob | |
 | error | xato | `xatolik` — natija emas, holat haqida gapirilganda |
-| latency | kechikish | |
-| throughput | oʻtkazuvchanlik | |
+| latency | javob vaqti | `kechikish` emas: “nimadir kech qoldi” deb oʻqiladi; queue lag — `navbat kechikishi` |
+| throughput | soʻrovlar oqimi | vaqt birligidagi soʻrovlar soni; `oʻtkazuvchanlik` (quvur sigʻimi) va `yuklama` (CPU) emas |
 | alert | ogohlantirish | |
 | firing (alert) | faol | `ishlamoqda` emas: “hech narsa ishlamayapti” buzilish deb oʻqiladi |
 | incident | insident | |

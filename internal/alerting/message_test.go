@@ -108,7 +108,7 @@ func TestRenderSpeaksTheInstancesLanguage(t *testing.T) {
 		t.Errorf("headline = %q", message.Headline)
 	}
 	for _, want := range []string{
-		"📊 p99 kechikish: 1,2 s, bu vaqtda odatda 300 ms (4,1σ)",
+		"📊 p99 javob vaqti: 1,2 s, bu vaqtda odatda 300 ms (4,1σ)",
 		"⏱ 1 soat 5 daqiqadan beri davom etmoqda (boshlanishi: 17:13 UTC)",
 		"🔎 Eng kuchli dalil: Bu xizmat hech qachon maʼlumot yubormagan",
 		"👤 Navbatchi: Ikhtiyor",
