@@ -2390,8 +2390,6 @@ export const uz: Catalog = {
   'txs.flow.node.service': '{name} xizmatini ochish',
   'txs.flow.node.backend': '{name} tashqi xizmatini ochish',
   'txs.flow.entry': 'kirish nuqtasi',
-  'txs.flow.tier': 'tier',
-  'txs.flow.backend': 'tashqi xizmat',
   'txs.flow.failed': '{count} ta xato',
   'txs.flow.from': 'Qayerdan',
   'txs.flow.to': 'Qayerga',

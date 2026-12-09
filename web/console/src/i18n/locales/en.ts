@@ -2411,8 +2411,6 @@ export const en: Catalog = {
   'txs.flow.node.service': 'Open service {name}',
   'txs.flow.node.backend': 'Open backend {name}',
   'txs.flow.entry': 'entry point',
-  'txs.flow.tier': 'tier',
-  'txs.flow.backend': 'backend',
   'txs.flow.failed': '{count} failed',
   'txs.flow.from': 'From',
   'txs.flow.to': 'To',

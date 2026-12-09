@@ -33,6 +33,9 @@ export interface LabelSize {
 const SLIDES = [0.5, 0.4, 0.6, 0.32, 0.68, 0.24, 0.76, 0.16, 0.84]
 /** Breathing room around every box, so two labels never touch. */
 const MARGIN = 3
+/** Clear space around a tier's ring, in screen pixels: a label's halo and
+ *  the technology badge on the ring reach past the circle itself. */
+const RING_CLEAR = 6
 
 function overlap(a: Box, b: Box): number {
   const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) + MARGIN
@@ -48,8 +51,9 @@ function nodeBox(p: PlacedNode, view: { x: number; y: number; k: number }): Box 
   // The name under the circle stops shrinking at 0.9 of its size (labels.tsx),
   // so below that zoom it covers more of the screen than the circle does.
   const text = Math.max(view.k, 0.9)
-  const half = Math.max(r * view.k, 62 * text)
-  return { x: cx - half, y: cy - r * view.k, w: half * 2, h: r * 2 * view.k + 30 * text }
+  const half = Math.max(r * view.k, 62 * text) + RING_CLEAR
+  const top = cy - r * view.k - RING_CLEAR
+  return { x: cx - half, y: top, w: half * 2, h: r * 2 * view.k + 30 * text + RING_CLEAR }
 }
 
 export function placeEdgeLabels(

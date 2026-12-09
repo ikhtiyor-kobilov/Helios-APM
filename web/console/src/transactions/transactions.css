@@ -360,37 +360,40 @@
 }
 
 .tx-flow-edge-label {
-  fill: var(--fg-muted);
-  font-family: var(--font-mono);
+  fill: var(--plasma-300);
+  font-weight: 600;
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
   font-size: var(--text-xs);
   paint-order: stroke;
   stroke: var(--bg-panel);
   stroke-width: 4px;
 }
 
-.tx-flow-box {
+.tx-flow-disc {
   fill: var(--bg-raised);
-  stroke: var(--line-strong);
-  stroke-width: 1.2;
+  filter: drop-shadow(0 3px 5px color-mix(in srgb, var(--shadow-ink) 35%, transparent));
   transition: fill 120ms var(--ease);
 }
 
-.tx-flow-box.is-entry {
-  stroke: var(--plasma-500);
-  stroke-width: 1.6;
+.tx-flow-disc.is-external {
+  fill: transparent;
+  stroke-dasharray: 5 4;
 }
 
-.tx-flow-box.is-external {
-  fill: transparent;
-  stroke-dasharray: 4 3;
+.tx-flow-entry-ring {
+  fill: none;
+  stroke: var(--plasma-500);
+  stroke-width: 1.4;
+  stroke-dasharray: 3 3;
 }
 
 .tx-flow-node {
   cursor: pointer;
 }
 
-.tx-flow-node:hover .tx-flow-box,
-.tx-flow-node:focus-visible .tx-flow-box {
+.tx-flow-node:hover .tx-flow-disc,
+.tx-flow-node:focus-visible .tx-flow-disc {
   fill: var(--bg-hover);
 }
 
@@ -398,28 +401,80 @@
   outline: none;
 }
 
-.tx-flow-node:focus-visible .tx-flow-box {
-  stroke: var(--plasma-300);
-  stroke-width: 2;
+.tx-flow-node:focus-visible .tx-flow-entry-ring,
+.tx-flow-node:focus-visible .tx-flow-disc {
+  filter: drop-shadow(0 0 4px var(--plasma-300));
 }
 
 .tx-flow-name {
   fill: var(--fg);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--bg-panel);
+  stroke-width: 4px;
 }
 
 .tx-flow-sub {
   fill: var(--fg-faint);
-  font-size: var(--text-xs);
-  font-family: var(--font-mono);
+  font-size: 11px;
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  paint-order: stroke;
+  stroke: var(--bg-panel);
+  stroke-width: 4px;
 }
 
 .tx-flow-share {
+  fill: var(--fg);
+  font-size: 13px;
+  font-weight: 700;
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+}
+
+.tx-flow-glyph {
+  opacity: 0.55;
+}
+
+.tx-flow-badge {
   fill: var(--solar-300);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  font-family: var(--font-mono);
+  stroke: var(--bg-panel);
+  stroke-width: 2;
+}
+
+.tx-flow-badge-text {
+  fill: #0b0f19;
+  font-size: 9.5px;
+  font-weight: 700;
+  font-family: var(--font-num);
+}
+
+/* The requests along a line: short dashes marching from caller to callee. */
+.tx-flow-pulse {
+  stroke: var(--plasma-300);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-dasharray: 0.1 18;
+  animation: tx-flow-march linear infinite;
+  pointer-events: none;
+}
+
+.tx-flow-pulse.is-bad {
+  stroke: var(--error);
+}
+
+@keyframes tx-flow-march {
+  to {
+    stroke-dashoffset: -18.1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tx-flow-pulse {
+    animation: none;
+    opacity: 0.6;
+  }
 }
 
 /* --- tables ---------------------------------------------------------------- */

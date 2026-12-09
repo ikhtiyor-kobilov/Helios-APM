@@ -19,7 +19,7 @@ export type Places = ReadonlyMap<string, { x: number; y: number }>
 
 const PREFIX = 'helios.map.places:'
 
-export function loadPlaces(key: string | undefined): Map<string, { x: number; y: number }> {
+function loadPlaces(key: string | undefined): Map<string, { x: number; y: number }> {
   if (!key) return new Map()
   try {
     const raw = window.localStorage.getItem(PREFIX + key)
@@ -39,7 +39,7 @@ export function loadPlaces(key: string | undefined): Map<string, { x: number; y:
   }
 }
 
-export function savePlaces(key: string | undefined, places: Places): void {
+function savePlaces(key: string | undefined, places: Places): void {
   if (!key) return
   try {
     if (places.size === 0) window.localStorage.removeItem(PREFIX + key)
@@ -70,7 +70,7 @@ export function usePlaces(key: string | undefined) {
 }
 
 /** How long a tier takes to glide to a new place. */
-export const GLIDE_MS = 450
+const GLIDE_MS = 450
 
 function positions(layout: Pick<FlowLayout, 'nodes'>): Map<string, { x: number; y: number }> {
   return new Map(layout.nodes.map((p) => [p.node.name, { x: p.x, y: p.y }]))

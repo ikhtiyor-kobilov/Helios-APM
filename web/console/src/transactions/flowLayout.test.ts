@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { layoutFlow, linkPath } from './flowLayout'
+import { NODE_H, NODE_W, layoutFlow, linkMidpoint, linkPath } from './flowLayout'
 import type { TransactionEdge } from '../lib/api'
 
 const edge = (from: string, to: string, extra: Partial<TransactionEdge> = {}): TransactionEdge => ({
@@ -74,6 +74,37 @@ describe('the transaction flow layout', () => {
     const layout = layoutFlow('a', [edge('a', 'b'), edge('b', 'a')])
     for (const link of layout.links) {
       expect(linkPath(link, layout.height)).toMatch(/^M[\d.]+ [\d.]+ C/)
+    }
+  })
+
+  it('draws a call to the right as a straight line between the circles', () => {
+    const layout = layoutFlow('a', [edge('a', 'b')])
+    const nums = linkPath(layout.links[0]!).match(/-?[\d.]+/g)!.map(Number)
+    // Every control point on the line from start to end.
+    const [x1, y1, , , , , x2, y2] = nums as [number, number, number, number, number, number, number, number]
+    for (let i = 2; i < 6; i += 2) {
+      const cross = (nums[i]! - x1) * (y2 - y1) - (nums[i + 1]! - y1) * (x2 - x1)
+      expect(Math.abs(cross)).toBeLessThan(1)
+    }
+    expect(x2).toBeGreaterThan(x1)
+  })
+
+  it('bows a call and its answer apart, so neither hides the other', () => {
+    const layout = layoutFlow('a', [edge('a', 'b'), edge('b', 'a')])
+    const [there, back] = layout.links.map((link) => linkMidpoint(link))
+    expect(Math.hypot(there!.x - back!.x, there!.y - back!.y)).toBeGreaterThan(20)
+  })
+
+  it('never puts two slots on top of each other', () => {
+    const edges = Array.from({ length: 12 }, (_, i) => edge('gateway', `svc-${i}`)).concat(
+      Array.from({ length: 12 }, (_, i) => edge(`svc-${i}`, 'postgresql', { backend: true })),
+    )
+    const { nodes } = layoutFlow('gateway', edges)
+    for (const a of nodes) {
+      for (const b of nodes) {
+        if (a === b) continue
+        expect(Math.abs(a.x - b.x) >= NODE_W || Math.abs(a.y - b.y) >= NODE_H).toBe(true)
+      }
     }
   })
 })

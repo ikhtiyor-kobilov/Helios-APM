@@ -442,7 +442,7 @@ class Slots {
  * from the top), keeps its place if it is free and otherwise takes the nearest
  * free place on the grid. Deterministic, like the rest.
  */
-export function apart(nodes: PlacedNode[], fixed: ReadonlySet<string>): void {
+function apart(nodes: PlacedNode[], fixed: ReadonlySet<string>): void {
   const slots = new Slots()
   for (const p of nodes) if (fixed.has(p.node.name)) slots.add(p)
   const rest = nodes

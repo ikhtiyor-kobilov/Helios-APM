@@ -5,7 +5,9 @@ import type { TransactionEdge, TransactionHotspot } from '../lib/api'
 import { useT } from '../i18n/I18nProvider'
 import { formatCount, formatDurationNs, formatPercent, formatRate, formatDecimal } from '../lib/format'
 import { HEALTH_VAR, healthOf } from '../lib/health'
-import { NODE_H, NODE_W, layoutFlow, linkMidpoint, linkPath } from './flowLayout'
+import { TechBadge } from '../map/TechBadge'
+import { identify, technologyOf } from '../map/technology'
+import { CIRCLE_Y, NODE_W, layoutFlow, linkMidpoint, linkPath, radiusOf } from './flowLayout'
 import { backendHref } from './status'
 import type { FlowLink, FlowNode } from './flowLayout'
 import './transactions.css'
@@ -104,10 +106,11 @@ export function TransactionFlow({
             // forty must both be visible, and a linear scale hides the one.
             const width = 1.2 + Math.min(Math.log2(1 + link.edge.per_transaction) * 1.4, 7)
             const mid = linkMidpoint(link, layout.height)
+            const path = linkPath(link, layout.height)
             return (
               <g key={link.id} className={lit(link) ? 'tx-flow-link' : 'tx-flow-link is-dim'}>
                 <path
-                  d={linkPath(link, layout.height)}
+                  d={path}
                   fill="none"
                   stroke={health === 'ok' ? 'var(--line-strong)' : HEALTH_VAR[health]}
                   strokeWidth={width}
@@ -124,7 +127,16 @@ export function TransactionFlow({
                     })}
                   </title>
                 </path>
-                <text x={mid.x} y={mid.y - 6} className="tx-flow-edge-label" textAnchor="middle">
+                {/* The requests along it: dots flowing from caller to callee,
+                    faster on a quick hop, red where calls fail. CSS stops them
+                    for a reader who asked for less motion. */}
+                <path
+                  d={path}
+                  fill="none"
+                  className={health === 'ok' || health === 'idle' ? 'tx-flow-pulse' : 'tx-flow-pulse is-bad'}
+                  style={{ animationDuration: `${pulseSeconds(link.edge.avg_ns)}s` }}
+                />
+                <text x={mid.x} y={mid.y - 7} className="tx-flow-edge-label" textAnchor="middle">
                   {mode === 'application'
                     ? `${formatRate(link.edge.per_transaction)} · ${formatDurationNs(link.edge.avg_ns)}`
                     : `${formatDecimal(link.edge.per_transaction, link.edge.per_transaction < 10 ? 1 : 0)}× · ${formatDurationNs(link.edge.avg_ns)}`}
@@ -149,28 +161,14 @@ export function TransactionFlow({
                 aria-label={t(node.backend ? 'txs.flow.node.backend' : 'txs.flow.node.service', { name: node.name })}
               >
                 <g transform={`translate(${node.x} ${node.y})`}>
-                  <rect
-                    width={NODE_W}
-                    height={NODE_H}
-                    rx={node.backend ? 14 : 8}
-                    className={
-                      node.entry ? 'tx-flow-box is-entry' : external?.has(node.name) && !node.backend ? 'tx-flow-box is-external' : 'tx-flow-box'
-                    }
-                    style={{ stroke: health === 'ok' || health === 'idle' ? undefined : HEALTH_VAR[health] }}
-                  />
-                  <circle cx={14} cy={18} r={4} fill={HEALTH_VAR[health]} />
-                  <text x={26} y={22} className="tx-flow-name">
-                    {truncate(node.name, 20)}
+                  <Disc node={node} health={health} external={!node.backend && external?.has(node.name) === true} />
+                  <text x={NODE_W / 2} y={CIRCLE_Y + radiusOf(node) + 17} className="tx-flow-name" textAnchor="middle">
+                    {truncate(node.name, 22)}
                     <title>{node.name}</title>
                   </text>
-                  <text x={14} y={41} className="tx-flow-sub">
+                  <text x={NODE_W / 2} y={CIRCLE_Y + radiusOf(node) + 32} className="tx-flow-sub" textAnchor="middle">
                     {external?.has(node.name) && !node.backend ? t('apps.flow.external') : subline(node, t)}
                   </text>
-                  {node.share >= 0.005 && (
-                    <text x={NODE_W - 10} y={22} className="tx-flow-share" textAnchor="end">
-                      {formatPercent(node.share)}
-                    </text>
-                  )}
                 </g>
               </Link>
             )
@@ -210,9 +208,63 @@ export function TransactionFlow({
   )
 }
 
+/** A node as a classic APM draws it: a disc with a ring in the node's health
+ *  colour. A tier carries its share of the transaction's time inside, large;
+ *  a backend carries what it is, and its share as a badge on the ring. The
+ *  entry point has a second, accent ring; another application's tier a
+ *  dashed one. */
+function Disc({ node, health, external }: { node: FlowNode; health: ReturnType<typeof healthOf>; external: boolean }) {
+  const r = radiusOf(node)
+  const cx = NODE_W / 2
+  const share = node.share >= 0.005 ? formatPercent(node.share) : null
+  const ring = health === 'idle' ? 'var(--line-strong)' : HEALTH_VAR[health]
+  return (
+    <>
+      {node.entry && <circle cx={cx} cy={CIRCLE_Y} r={r + 7} className="tx-flow-entry-ring" />}
+      <circle
+        cx={cx}
+        cy={CIRCLE_Y}
+        r={r}
+        className={external ? 'tx-flow-disc is-external' : 'tx-flow-disc'}
+        style={{ stroke: ring, strokeWidth: node.backend ? 3 : 5 }}
+      />
+      {node.backend ? (
+        <g transform={`translate(${cx - 10} ${CIRCLE_Y - 10})`}>
+          <TechBadge tech={technologyOf(node.name) ?? identify({ kind: 'infrastructure' })} size={20} />
+        </g>
+      ) : share ? (
+        <text x={cx} y={CIRCLE_Y + 4.5} className="tx-flow-share" textAnchor="middle">
+          {share}
+        </text>
+      ) : (
+        <g transform={`translate(${cx - 9} ${CIRCLE_Y - 9})`} className="tx-flow-glyph">
+          <TechBadge tech={identify({ kind: 'service' })} size={18} />
+        </g>
+      )}
+      {node.backend && share && (
+        <g transform={`translate(${cx + r * 0.8} ${CIRCLE_Y - r * 0.8})`}>
+          <rect x={-17} y={-8} width={34} height={16} rx={8} className="tx-flow-badge" />
+          <text y={3.5} className="tx-flow-badge-text" textAnchor="middle">
+            {share}
+          </text>
+        </g>
+      )}
+    </>
+  )
+}
+
+/** Seconds for one dot to cross a hop: quicker for a fast call, never so
+ *  quick it flickers nor so slow it looks stuck. */
+function pulseSeconds(avgNs: number): number {
+  const ms = avgNs / 1e6
+  return Math.round(Math.min(3.2, Math.max(0.9, 0.9 + Math.log10(1 + ms) * 0.8)) * 10) / 10
+}
+
 function subline(node: FlowNode, t: (key: string, params?: Record<string, string | number>) => string): string {
+  // The circle already says tier or backend, as on a classic APM: under it only
+  // what a reader compares, the time and the failures.
   if (node.entry) return t('txs.flow.entry')
-  const parts = [node.backend ? t('txs.flow.backend') : t('txs.flow.tier')]
+  const parts: string[] = []
   if (node.calls > 0) parts.push(formatDurationNs(node.avgNs))
   if (node.errors > 0) parts.push(t('txs.flow.failed', { count: formatCount(node.errors) }))
   return parts.join(' · ')

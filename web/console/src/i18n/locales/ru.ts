@@ -2425,8 +2425,6 @@ export const ru: Catalog = {
   'txs.flow.node.service': 'Открыть сервис {name}',
   'txs.flow.node.backend': 'Открыть бэкенд {name}',
   'txs.flow.entry': 'точка входа',
-  'txs.flow.tier': 'уровень',
-  'txs.flow.backend': 'бэкенд',
   'txs.flow.failed': 'ошибок {count}',
   'txs.flow.from': 'Откуда',
   'txs.flow.to': 'Куда',

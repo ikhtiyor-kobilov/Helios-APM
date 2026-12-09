@@ -13,11 +13,29 @@ import type { TransactionEdge, TransactionHotspot } from '../lib/api'
  * Pure, so the layout is tested without a DOM and the component only paints.
  */
 
-export const NODE_W = 184
-export const NODE_H = 54
-const COL_GAP = 120
-const ROW_GAP = 26
+/* A node's slot: its circle near the top, its name and one line under it,
+ * the way a classic APM draws a tier on a business transaction's flow map. */
+export const NODE_W = 160
+export const NODE_H = 104
+/** The circle's centre, down from the slot's top. */
+export const CIRCLE_Y = 34
+const TIER_R = 26
+const BACKEND_R = 19
+const COL_GAP = 118
+const ROW_GAP = 18
 const PAD = 16
+/** How far a call back to the left bows out of the straight line. */
+const BOW = 46
+
+/** The radius of a node's circle: a tier larger than a backend. */
+export function radiusOf(node: Pick<FlowNode, 'backend'>): number {
+  return node.backend ? BACKEND_R : TIER_R
+}
+
+/** The centre of a node's circle, in the drawing's units. */
+function centreOf(node: Pick<FlowNode, 'x' | 'y'>): { x: number; y: number } {
+  return { x: node.x + NODE_W / 2, y: node.y + CIRCLE_Y }
+}
 
 export interface FlowNode {
   /** Unique across services and backends: a database named like a service is
@@ -44,8 +62,8 @@ export interface FlowLink {
   from: FlowNode
   to: FlowNode
   edge: TransactionEdge
-  /** A call to a column at or left of the caller's: drawn as an arc under the
-   *  boxes rather than through them. */
+  /** A call to a column at or left of the caller's: drawn bowed to one side,
+   *  so it does not run back along the line the other way. */
   back: boolean
 }
 
@@ -154,37 +172,48 @@ export function layoutFlow(
     nodes: [...nodes.values()],
     links,
     width: PAD * 2 + layers * NODE_W + (layers - 1) * COL_GAP,
-    // Back edges arc under the boxes, and need the room to do it.
-    height: PAD * 2 + span + (hasBack ? 40 : 0),
+    // A bowed call may leave the last row's slot: room for it under them.
+    height: PAD * 2 + span + (hasBack ? 20 : 0),
   }
 }
 
-/** The path of one link: a horizontal S-curve between the facing sides of two
- *  boxes, or an arc under both for a call back to the left. */
-export function linkPath(link: FlowLink, height: number): string {
-  const { from, to } = link
-  if (link.back) {
-    const x1 = from.x + NODE_W / 2
-    const x2 = to.x + NODE_W / 2
-    const y1 = from.y + NODE_H
-    const y2 = to.y + NODE_H
-    const floor = height - 8
-    return `M${x1} ${y1} C${x1} ${floor} ${x2} ${floor} ${x2} ${y2}`
-  }
-  const x1 = from.x + NODE_W
-  const y1 = from.y + NODE_H / 2
-  const x2 = to.x
-  const y2 = to.y + NODE_H / 2
-  const bend = (x2 - x1) / 2
-  return `M${x1} ${y1} C${x1 + bend} ${y1} ${x2 - bend} ${y2} ${x2} ${y2}`
+/** The four control points of a link: a straight line from circle edge to
+ *  circle edge, or for a call back to the left one bowed to its side. The
+ *  arrowhead's few units come off the end, so the arrow touches the ring. */
+function curveOf(link: FlowLink): [number, number, number, number, number, number, number, number] {
+  const a = centreOf(link.from)
+  const b = centreOf(link.to)
+  const len = Math.hypot(b.x - a.x, b.y - a.y) || 1
+  const ux = (b.x - a.x) / len
+  const uy = (b.y - a.y) / len
+  const ra = radiusOf(link.from) + 3
+  const rb = radiusOf(link.to) + 5
+  const x1 = a.x + ux * ra
+  const y1 = a.y + uy * ra
+  const x2 = b.x - ux * rb
+  const y2 = b.y - uy * rb
+  // Bowed to the left of its direction: a call and its answer the other way
+  // bow apart instead of sharing a line.
+  const bow = link.back ? Math.min(BOW, len * 0.35) : 0
+  const nx = uy * bow
+  const ny = -ux * bow
+  return [
+    x1, y1,
+    x1 + (x2 - x1) / 3 + nx, y1 + (y2 - y1) / 3 + ny,
+    x1 + ((x2 - x1) * 2) / 3 + nx, y1 + ((y2 - y1) * 2) / 3 + ny,
+    x2, y2,
+  ]
 }
 
-/** Where a link's label sits: the curve's midpoint, which for a symmetric
- *  S-curve is the midpoint of its ends. */
-export function linkMidpoint(link: FlowLink, height: number): { x: number; y: number } {
-  const { from, to } = link
-  if (link.back) {
-    return { x: (from.x + to.x) / 2 + NODE_W / 2, y: height - 14 }
-  }
-  return { x: (from.x + NODE_W + to.x) / 2, y: (from.y + to.y) / 2 + NODE_H / 2 }
+/** The path of one link, as a cubic Bézier: straight for a call to the
+ *  right, bowed for a call back to the left. `height` is kept for callers. */
+export function linkPath(link: FlowLink, _height?: number): string {
+  const c = curveOf(link).map((v) => Math.round(v * 10) / 10)
+  return `M${c[0]} ${c[1]} C${c[2]} ${c[3]} ${c[4]} ${c[5]} ${c[6]} ${c[7]}`
+}
+
+/** Where a link's label sits: the curve's midpoint. */
+export function linkMidpoint(link: FlowLink, _height?: number): { x: number; y: number } {
+  const c = curveOf(link)
+  return { x: (c[0] + 3 * c[2] + 3 * c[4] + c[6]) / 8, y: (c[1] + 3 * c[3] + 3 * c[5] + c[7]) / 8 }
 }
