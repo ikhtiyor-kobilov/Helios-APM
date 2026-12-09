@@ -28,6 +28,11 @@ The window may not exceed seven days — the span TTL — because a wider range
 cannot return more data but can make ClickHouse read every partition to prove
 it. `from` must be before `to`.
 
+There is no `range` parameter. The console's `?range=1h` lives in the page
+address and is turned into `from` and `to` before the API is called; sent to
+the API it is ignored like any unknown parameter, and the answer covers the
+default 15 minutes.
+
 ## The shape of every failure
 
 ```json
@@ -231,16 +236,19 @@ whose `scope_mode` is `teams` sees the union of its teams' services.
 
 `settings:read` and `settings:write`. The instance name, the OTLP endpoints
 quick setup hands out, the default environment, the language channel
-messages are written in, and retention:
+messages are written in, and retention. `GET` answers with the document under
+`settings`; `PUT` takes the document itself, without that wrapper:
 
 ```json
 {
-  "instance_name": "HELIOS",
-  "otlp_http_endpoint": "https://helios.example.com:4318",
-  "otlp_grpc_endpoint": "helios.example.com:4317",
-  "default_environment": "production",
-  "notification_language": "en",
-  "retention": { "raw_days": 7, "rollup_days": 30 }
+  "settings": {
+    "instance_name": "HELIOS",
+    "otlp_http_endpoint": "https://helios.example.com:4318",
+    "otlp_grpc_endpoint": "helios.example.com:4317",
+    "default_environment": "production",
+    "notification_language": "en",
+    "retention": { "raw_days": 7, "rollup_days": 30 }
+  }
 }
 ```
 
@@ -396,7 +404,7 @@ One agent, with `effective_config` (secrets replaced) and `config_reported_at`.
 ### `GET /api/v1/resources` — `telemetry:read`
 
 For every service in the window: how much of its machine it holds, why, and what
-to change. Registered only when the metric pillar is on. `from`, `to`, `range`
+to change. Registered only when the metric pillar is on. `from`, `to`
 and `env` as for `/metrics/red`. The judgement is computed on read and not stored,
 and the services come back most urgent first, then largest.
 
@@ -453,7 +461,7 @@ which function holds it takes a profile: a fix that needs one says so.
 
 The hosts and containers under the services, read from the Collector's
 `hostmetrics` and `docker_stats` receivers (the agent in `deploy/agent`).
-Registered only when the metric pillar is on. `from`, `to`, `range`, `env` and
+Registered only when the metric pillar is on. `from`, `to`, `env` and
 `step` as for `/metrics/red`.
 
 ```json
@@ -700,7 +708,7 @@ question every time.
 | Parameter | Meaning |
 |---|---|
 | `service` | One service. Omitted, it is every service the caller may see. |
-| `from`, `to`, `range`, `env` | As everywhere else. |
+| `from`, `to`, `env` | As everywhere else. |
 | `limit` | Rows, at most 100. |
 
 ```json
@@ -893,7 +901,7 @@ the root operation of a trace, not an endpoint of a service.
 
 | Parameter | Meaning |
 |---|---|
-| `from`, `to`, `range` | The window, as everywhere else. |
+| `from`, `to` | The window, as everywhere else. |
 | `env` | One deployment environment. |
 | `service` | Only the transactions this service is the entry point for. |
 | `name` | With `service`, one transaction — what its own page asks for. |
@@ -1007,7 +1015,7 @@ the whole window — so a stripe of slow calls that starts at 14:20 is a change 
 | Parameter | Meaning |
 |---|---|
 | `service`, `name` | Both required, as for the detail. |
-| `from`, `to`, `range`, `env`, `step` | As for `/metrics/red`. |
+| `from`, `to`, `env`, `step` | As for `/metrics/red`. |
 
 ```json
 {
@@ -1037,7 +1045,7 @@ have a `GET /health`, and they are two transactions.
 | Parameter | Meaning |
 |---|---|
 | `service`, `name` | The entry point and the transaction's (normalized) name. |
-| `from`, `to`, `range`, `env` | As everywhere else. |
+| `from`, `to`, `env` | As everywhere else. |
 | `sample` | How many traces the breakdown reads. Default 200, at most 2000. |
 
 The sample is the newest traces in the window, not a spread across it.
@@ -1268,7 +1276,7 @@ of the service list, which the list's totals cannot show.
 
 | Parameter | Meaning |
 |---|---|
-| `from`, `to`, `range`, `env` | As for `/services`. |
+| `from`, `to`, `env` | As for `/services`. |
 | `buckets` | How many buckets to cut the window into, 2–120. Defaults to 30. |
 
 ```json
@@ -1300,7 +1308,7 @@ series, since a database never reports one.
 | `server` | Required. The callee, as the topology names it. |
 | `client` | The caller. Omitted: every caller (for a scoped caller, every caller they may see). |
 | `connection_type` | Narrow it to one kind of call (`http`, `grpc`, `db`, `messaging`). |
-| `from`, `to`, `range`, `env`, `step` | As for `/metrics/red`. |
+| `from`, `to`, `env`, `step` | As for `/metrics/red`. |
 
 A scoped caller must be allowed to see `client` when one is named, and `server` must be a
 service they may see or not a service at all (a database, a broker). Anything
@@ -1315,7 +1323,7 @@ own error rate with the same boundaries the console grades a service with
 
 | Parameter | Meaning |
 |---|---|
-| `from`, `to`, `range`, `env` | As for `/topology`. |
+| `from`, `to`, `env` | As for `/topology`. |
 
 ```json
 {
