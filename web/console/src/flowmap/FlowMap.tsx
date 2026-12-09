@@ -9,13 +9,27 @@ import { GLStage } from './GLStage'
 import { EdgeLabel, HoverCard, NodeLabel, edgeLabelSize } from './labels'
 import { placeEdgeLabels } from './placement'
 import type { EdgeLabels, NodeMark, View } from './labels'
-import { CENTER_Y, NODE_W, centerOf, edgeKey, layoutTopology, radiusOf } from './layout'
-import type { PlacedEdge, PlacedNode } from './layout'
+import { CENTER_Y, NODE_W, centerOf, edgeKey, freeSpot, layoutTopology, nodeAt, radiusOf, relink, withPlaces } from './layout'
+import type { FlowLayout, PlacedEdge, PlacedNode } from './layout'
+import { useGlide, usePlaces, useReducedMotion } from './places'
 import { edgeWidth, isAsync, ringOf } from './text'
 import { useMapLens } from './lens'
 import './flowmap.css'
 
 export type { EdgeLabels, NodeMark } from './labels'
+
+/** A press on the map: on a tier it moves the tier, on the field it pans. */
+export interface Grab {
+  x: number
+  y: number
+  vx: number
+  vy: number
+  moved: boolean
+  /** The tier being moved, and where on its slot it was taken. */
+  node?: string
+  ox?: number
+  oy?: number
+}
 /** A tier's nodes by state: the ring drawn around it. */
 export type TierRing = TierNodes
 
@@ -38,8 +52,9 @@ export type TierRing = TierNodes
  *
  * Interaction is what an operator does with a map: point at a tier for its
  * popup and to light its neighbours, click to select it (the page's side
- * panel follows) or to open a group, drag to pan, wheel or the buttons to
- * zoom, "fit" to see all of it, and full screen for the wall.
+ * panel follows) or to open a group, drag a tier to move it (it stays there,
+ * as on a classic APM, until "auto-arrange"), drag the field to pan, wheel or
+ * the buttons to zoom, "fit" to see all of it, and full screen for the wall.
  */
 
 const MAX_SCALE = 2.5
@@ -86,6 +101,7 @@ export function FlowMap({
   fitHeight = false,
   nodeLabels,
   muted,
+  placesKey,
 }: {
   topology: Pick<Topology, 'nodes' | 'edges'>
   selected: string | null
@@ -113,13 +129,17 @@ export function FlowMap({
   /** Names always drawn dimmed, whatever is hovered or picked: another
    *  application's services at the edge of this one's map. */
   muted?: readonly string[] | null
+  /** Which map this is, for remembering where the reader moved its tiers
+   *  (places.ts): e.g. the environment and application. Without it tiers can
+   *  still be moved, for as long as the page is open. */
+  placesKey?: string
 }) {
   const t = useT()
   const { theme } = useTheme()
   const box = useRef<HTMLDivElement>(null)
   const [hover, setHover] = useState<string | null>(null)
   const [view, setView] = useState<View>({ x: 0, y: 0, k: 1 })
-  const drag = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null)
+  const drag = useRef<Grab | null>(null)
   const [painter, setPainter] = useState<'gl' | 'svg'>(() => (canUseWebGL() ? 'gl' : 'svg'))
   const [size, setSize] = useState({ width: 0, height })
   const [labels, setLabelsState] = useState<EdgeLabels>(storedLabels)
@@ -192,21 +212,53 @@ export function FlowMap({
   )
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const skeleton = useMemo(() => layoutTopology(topology), [shape])
+  // Where the reader moved tiers, over the automatic arrangement.
+  const [places, setPlaces] = usePlaces(placesKey)
+  const arranged = useMemo(() => withPlaces(skeleton, places), [skeleton, places])
   // Fresh numbers onto the stable positions.
-  const layout = useMemo(() => {
+  const target = useMemo<FlowLayout>(() => {
     const byName = new Map(topology.nodes.map((n) => [n.name, n]))
     const byEdge = new Map(topology.edges.map((e) => [edgeKey(e.client, e.server), e]))
+    const nodes = arranged.nodes.map((p) => ({ ...p, node: byName.get(p.node.name) ?? p.node }))
+    const at = new Map(nodes.map((p) => [p.node.name, p]))
     return {
-      ...skeleton,
-      nodes: skeleton.nodes.map((p) => ({ ...p, node: byName.get(p.node.name) ?? p.node })),
-      edges: skeleton.edges.map((p) => ({ ...p, edge: byEdge.get(edgeKey(p.edge.client, p.edge.server)) ?? p.edge })),
+      ...arranged,
+      nodes,
+      edges: arranged.edges.map((p) => ({
+        ...p,
+        from: at.get(p.from.node.name) ?? p.from,
+        to: at.get(p.to.node.name) ?? p.to,
+        edge: byEdge.get(edgeKey(p.edge.client, p.edge.server)) ?? p.edge,
+      })),
     }
-  }, [skeleton, topology])
+  }, [arranged, topology])
+  // Tiers glide to new places rather than jump (places.ts).
+  const reduced = useReducedMotion()
+  const glided = useGlide(target, !reduced)
+  // The tier under the pointer while it is being dragged: drawn where the
+  // pointer is, the rest left alone until it is dropped.
+  const [moving, setMoving] = useState<{ name: string; x: number; y: number } | null>(null)
+  const layout = useMemo(
+    () => (moving ? relink(glided, glided.nodes.map((p) => (p.node.name === moving.name ? { ...p, x: moving.x, y: moving.y } : p))) : glided),
+    [glided, moving],
+  )
+  const dropNode = (name: string, x: number, y: number) => {
+    setMoving(null)
+    // On the grid, and off any other tier: the nearest free place.
+    const spot = freeSpot(target.nodes, name, x, y)
+    const next = new Map(places)
+    next.set(name, spot)
+    setPlaces(next)
+  }
+  const autoArrange = () => {
+    setMoving(null)
+    setPlaces(new Map())
+  }
 
   // The height the drawing needs at the zoom its width allows, with room for
   // the toolbar: a small estate gets a short map, a big one the full height.
   const stageHeight = fitHeight
-    ? Math.round(Math.min(height, Math.max(360, layout.height * Math.min(1.15, ((size.width || 900) - 48) / layout.width) + 110)))
+    ? Math.round(Math.min(height, Math.max(360, target.height * Math.min(1.15, ((size.width || 900) - 48) / target.width) + 110)))
     : height
 
   const fit = useCallback(() => {
@@ -214,16 +266,18 @@ export function FlowMap({
     if (!el) return
     const width = el.clientWidth || 900
     const tall = el.clientHeight || stageHeight
-    const fits = Math.min(1.15, (width - 48) / layout.width, (tall - 72) / layout.height)
+    const fits = Math.min(1.15, (width - 48) / target.width, (tall - 72) / target.height)
     // Below about two-thirds the labels stop being readable, which defeats a
     // map whose point is that every tier can be read. A graph too wide for
     // that is shown readable from its front doors, and the rest is a drag
     // away.
     const floor = FIT_FLOOR[painter]
     const k = Math.max(floor, fits)
-    const x = fits >= floor ? (width - layout.width * k) / 2 : 16
-    setView({ k, x, y: Math.max(52, (tall - layout.height * k) / 2 + 20) })
-  }, [layout.width, layout.height, stageHeight, painter])
+    const x = fits >= floor ? (width - target.width * k) / 2 : 16
+    // The drawing's box need not start at zero: a tier moved by hand can sit
+    // left of or above the rest.
+    setView({ k, x: x - target.left * k, y: Math.max(52, (tall - target.height * k) / 2 + 20) - target.top * k })
+  }, [target.width, target.height, target.left, target.top, stageHeight, painter])
 
   // Again whenever the stage's width changes, not only its height: the side
   // panel and the wide toggle change the width alone, and at estate scale the
@@ -231,6 +285,15 @@ export function FlowMap({
   // (the databases) past the right edge. A resize resets a hand-made pan —
   // the drawing the reader panned no longer has the same edges.
   useLayoutEffect(fit, [shape, full, stageHeight, size.width]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Auto-arrange shows the whole new arrangement.
+  const arrangedOnce = useRef(false)
+  useEffect(() => {
+    if (!arrangedOnce.current) {
+      arrangedOnce.current = true
+      return
+    }
+    if (places.size === 0) fit()
+  }, [places]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Wheel zoom is attached by hand: React's onWheel is passive, and a map
   // that scrolls the page while it zooms is a map nobody can use.
@@ -318,6 +381,8 @@ export function FlowMap({
             onSelectEdge?.(null)
           }}
           onFail={() => setPainter('svg')}
+          onMoveNode={(name, x, y) => setMoving({ name, x, y })}
+          onDropNode={dropNode}
         />
       ) : (
         <SVGStage
@@ -337,10 +402,12 @@ export function FlowMap({
           onPickEdge={pickEdge}
           onHover={setHover}
           onClear={() => onSelect(null)}
+          onMoveNode={(name, x, y) => setMoving({ name, x, y })}
+          onDropNode={dropNode}
         />
       )}
 
-      {hovered &&
+      {hovered && !moving &&
         (() => {
           // Beside the tier, on whichever side has room for the card.
           const cx = view.x + (hovered.x + NODE_W / 2) * view.k
@@ -368,6 +435,20 @@ export function FlowMap({
           <button type="button" onClick={fit} aria-label={t('map.fit')} title={t('map.fit')}>
             <svg viewBox="0 0 16 16" aria-hidden="true">
               <path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            onClick={autoArrange}
+            disabled={places.size === 0}
+            aria-label={t('map.arrange')}
+            title={places.size === 0 ? t('map.arrange.none') : t('map.arrange')}
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <circle cx="3.5" cy="8" r="1.8" />
+              <circle cx="12.5" cy="3.5" r="1.8" />
+              <circle cx="12.5" cy="12.5" r="1.8" />
+              <path d="M5.2 7.2l5.6-3M5.2 8.8l5.6 3" />
             </svg>
           </button>
         </div>
@@ -467,11 +548,13 @@ function SVGStage({
   onHover,
   onClear,
   nodeLabels,
+  onMoveNode,
+  onDropNode,
 }: {
   layout: { nodes: PlacedNode[]; edges: PlacedEdge[] }
   view: View
   setView: (update: (v: View) => View) => void
-  drag: React.MutableRefObject<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>
+  drag: React.MutableRefObject<Grab | null>
   lit: Set<string> | null
   selected: string | null
   selectedEdge: string | null
@@ -484,9 +567,15 @@ function SVGStage({
   onHover: (name: string | null) => void
   onClear: () => void
   nodeLabels?: ReadonlyMap<string, string>
+  onMoveNode?: (name: string, x: number, y: number) => void
+  onDropNode?: (name: string, x: number, y: number) => void
 }) {
   const t = useT()
   const lens = useMapLens()
+  const toWorld = (event: React.PointerEvent<SVGSVGElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect()
+    return { x: (event.clientX - rect.left - view.x) / view.k, y: (event.clientY - rect.top - view.y) / view.k }
+  }
   const maxCalls = layout.edges.reduce((max, p) => Math.max(max, p.edge.calls), 1)
   const readable = view.k >= 0.5
   const showEdgeLabels = readable && (labels.calls || labels.time || labels.errors)
@@ -504,7 +593,10 @@ function SVGStage({
         aria-hidden="true"
         onPointerDown={(event) => {
           if (event.button !== 0) return
-          drag.current = { x: event.clientX, y: event.clientY, vx: view.x, vy: view.y, moved: false }
+          const at = toWorld(event)
+          const hit = onDropNode ? nodeAt(layout, at.x, at.y) : null
+          drag.current = { x: event.clientX, y: event.clientY, vx: view.x, vy: view.y, moved: false, node: hit?.node.name, ox: hit ? at.x - hit.x : 0, oy: hit ? at.y - hit.y : 0 }
+          event.currentTarget.setPointerCapture?.(event.pointerId)
         }}
         onPointerMove={(event) => {
           const d = drag.current
@@ -513,13 +605,26 @@ function SVGStage({
           const dy = event.clientY - d.y
           if (!d.moved && Math.hypot(dx, dy) < 4) return
           d.moved = true
-          setView((v) => ({ ...v, x: d.vx + dx, y: d.vy + dy }))
+          if (d.node) {
+            const at = toWorld(event)
+            onMoveNode?.(d.node, at.x - d.ox!, at.y - d.oy!)
+          } else setView((v) => ({ ...v, x: d.vx + dx, y: d.vy + dy }))
         }}
         onPointerUp={(event) => {
           const d = drag.current
           drag.current = null
-          // A click on the empty canvas clears the selection; a drag does not.
-          if (d && !d.moved && event.target === event.currentTarget) onClear()
+          if (!d) return
+          if (d.moved) {
+            if (d.node) {
+              const at = toWorld(event)
+              onDropNode?.(d.node, at.x - d.ox!, at.y - d.oy!)
+            }
+            return
+          }
+          // A press without a move: a click. On a tier it selects; on the
+          // empty canvas it clears the selection.
+          if (d.node) onActivate(d.node)
+          else if (event.target === event.currentTarget) onClear()
         }}
         onPointerLeave={() => {
           drag.current = null
@@ -578,8 +683,9 @@ function SVGStage({
               selected={placed.node.name === selected}
               dim={lit !== null && !lit.has(placed.node.name)}
               onHover={onHover}
+              // With tiers movable the press on the map decides (above).
               onSelect={(name) => {
-                if (!drag.current?.moved) onActivate(name)
+                if (!onDropNode && !drag.current?.moved) onActivate(name)
               }}
             />
           ))}
@@ -643,7 +749,7 @@ function SVGNode({
   const health = lens.node(node)
   const backend = node.kind !== 'service'
   const ring = backend ? null : ringOf(tier)
-  const width = Math.max(4, r * 0.2)
+  const width = Math.max(5, r * 0.3)
   const mid = r - width / 2
   const circumference = 2 * Math.PI * mid
   const segments: { colour: string; from: number; share: number }[] = []
@@ -662,10 +768,7 @@ function SVGNode({
       className={['flow-node', selected ? 'is-selected' : '', dim ? 'is-dim' : '', backend ? 'is-backend' : ''].filter(Boolean).join(' ')}
       onPointerEnter={() => onHover(node.name)}
       onPointerLeave={() => onHover(null)}
-      onPointerUp={(event) => {
-        event.stopPropagation()
-        onSelect(node.name)
-      }}
+      onPointerUp={() => onSelect(node.name)}
       style={{ ['--health' as string]: HEALTH_VAR[health] }}
     >
       {stack && (

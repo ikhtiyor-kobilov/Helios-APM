@@ -44,6 +44,12 @@
   cursor: pointer;
 }
 
+/* A tier being moved by hand. */
+.flowgl.is-moving,
+.flowgl.is-moving.is-pointing {
+  cursor: grabbing;
+}
+
 .flowgl-canvas,
 .flowmap-svg {
   position: absolute;
@@ -91,6 +97,11 @@
 
 .flow-node-disc {
   fill: color-mix(in srgb, var(--bg-panel) 60%, var(--bg-raised));
+}
+
+/* A tier sits on the field: a soft shadow under it, as the WebGL map draws. */
+.flow-node:not(.is-backend) .flow-node-disc {
+  filter: drop-shadow(0 3px 5px color-mix(in srgb, var(--shadow-ink) 40%, transparent));
 }
 
 .flow-node:hover .flow-node-disc,
@@ -157,6 +168,43 @@
 
 .flow-label-icon .tech-badge {
   filter: drop-shadow(0 1px 4px color-mix(in srgb, var(--shadow-ink) 45%, transparent));
+}
+
+/* How many nodes the tier runs, inside its circle: the figure large, the
+   word small under it. */
+.flow-label-count {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--fg);
+}
+
+.flow-label-count small {
+  margin-top: 2px;
+  font-family: var(--font-sans);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--fg-faint);
+}
+
+/* What the tier is, as a badge on the ring's lower left. */
+.flow-label-tech {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-family: var(--font-sans);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  color: #0b0f19;
+  box-shadow: 0 0 0 2px var(--bg-panel), 0 2px 6px color-mix(in srgb, var(--shadow-ink) 35%, transparent);
+  transform: translate(-50%, -50%);
 }
 
 .flow-label-text {
@@ -247,8 +295,9 @@
 
 /* --- a line's label: calls a minute over the response time ------------- */
 
-/* One line on a pill: calls, time, and the error share when there is one,
-   in the reading face's tabular figures. */
+/* One line, no box, as a classic APM writes it beside its lines: calls, time,
+   and the error share when there is one, in tabular figures. A halo in the
+   field's colour keeps it legible where it crosses a line. */
 .flow-edge-label {
   position: absolute;
   left: 0;
@@ -256,10 +305,12 @@
   display: flex;
   align-items: baseline;
   height: 20px;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--bg-void) 86%, transparent);
-  box-shadow: 0 0 0 1px var(--line);
+  padding: 3px 4px;
+  text-shadow:
+    0 0 2px var(--bg-void),
+    0 0 4px var(--bg-void),
+    0 0 7px var(--bg-void),
+    0 0 10px var(--bg-void);
   font-family: var(--font-num);
   font-size: var(--text-xs);
   font-weight: 560;
@@ -285,19 +336,20 @@
 }
 
 .flow-edge-calls {
-  color: var(--fg);
+  font-weight: 650;
+  color: var(--plasma-300);
 }
 
 .flow-edge-time {
-  color: var(--plasma-300);
+  color: var(--fg-muted);
 }
 
 .flow-edge-errors {
   color: var(--error);
 }
 
-.flow-edge-label.is-bad {
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--error) 55%, transparent);
+.flow-edge-label.is-bad .flow-edge-time {
+  color: var(--error);
 }
 
 .flow-edge-label.is-dim {

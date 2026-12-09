@@ -4,7 +4,7 @@ import type { Dispatch, SetStateAction } from 'react'
 import type { TopologyEdge } from '../lib/api'
 import { useT } from '../i18n/I18nProvider'
 import type { ClusterGroup } from './cluster'
-import type { EdgeLabels, NodeMark, TierRing } from './FlowMap'
+import type { EdgeLabels, Grab, NodeMark, TierRing } from './FlowMap'
 import { EdgeLabel, NodeLabel, edgeLabelSize } from './labels'
 import { placeEdgeLabels } from './placement'
 import type { FlowScene, SceneEdge, SceneNode } from './glscene'
@@ -58,6 +58,8 @@ export function GLStage({
   onClear,
   onFail,
   nodeLabels,
+  onMoveNode,
+  onDropNode,
 }: {
   layout: FlowLayout
   view: View
@@ -77,13 +79,17 @@ export function GLStage({
   onClear: () => void
   onFail: () => void
   nodeLabels?: ReadonlyMap<string, string>
+  /** Given, a press on a tier moves it (FlowMap keeps where it is dropped). */
+  onMoveNode?: (name: string, x: number, y: number) => void
+  onDropNode?: (name: string, x: number, y: number) => void
 }) {
   const t = useT()
   const lens = useMapLens()
   const canvas = useRef<HTMLCanvasElement>(null)
   const scene = useRef<FlowScene | null>(null)
   const [ready, setReady] = useState(false)
-  const drag = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null)
+  const [moving, setMoving] = useState(false)
+  const drag = useRef<Grab | null>(null)
   const failRef = useRef(onFail)
   failRef.current = onFail
 
@@ -224,10 +230,12 @@ export function GLStage({
 
   return (
     <div
-      className={hover ? 'flowgl is-pointing' : 'flowgl'}
+      className={['flowgl', hover ? 'is-pointing' : '', moving ? 'is-moving' : ''].filter(Boolean).join(' ')}
       onPointerDown={(event) => {
         if (event.button !== 0) return
-        drag.current = { x: event.clientX, y: event.clientY, vx: view.x, vy: view.y, moved: false }
+        const at = toWorld(event)
+        const hit = onDropNode ? nodeAt(layout, at.x, at.y) : null
+        drag.current = { x: event.clientX, y: event.clientY, vx: view.x, vy: view.y, moved: false, node: hit?.node.name, ox: hit ? at.x - hit.x : 0, oy: hit ? at.y - hit.y : 0 }
         ;(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId)
       }}
       onPointerMove={(event) => {
@@ -237,7 +245,12 @@ export function GLStage({
           const dy = event.clientY - d.y
           if (d.moved || Math.hypot(dx, dy) >= 4) {
             d.moved = true
-            setView((v) => ({ ...v, x: d.vx + dx, y: d.vy + dy }))
+            if (d.node) {
+              // The tier follows the pointer; the map stays put.
+              const at = toWorld(event)
+              setMoving(true)
+              onMoveNode?.(d.node, at.x - d.ox!, at.y - d.oy!)
+            } else setView((v) => ({ ...v, x: d.vx + dx, y: d.vy + dy }))
             return
           }
         }
@@ -248,7 +261,15 @@ export function GLStage({
       onPointerUp={(event) => {
         const d = drag.current
         drag.current = null
-        if (!d || d.moved) return
+        setMoving(false)
+        if (!d) return
+        if (d.moved) {
+          if (d.node) {
+            const at = toWorld(event)
+            onDropNode?.(d.node, at.x - d.ox!, at.y - d.oy!)
+          }
+          return
+        }
         const { x, y } = toWorld(event)
         const hit = nodeAt(layout, x, y)
         if (hit) {
@@ -260,8 +281,12 @@ export function GLStage({
         if (!line || !onPickEdge!(line.edge)) onClear()
       }}
       onPointerLeave={() => {
+        // Captured, a drag keeps its pointer; leaving ends only a hover.
+        if (!drag.current) setHover(null)
+      }}
+      onPointerCancel={() => {
         drag.current = null
-        setHover(null)
+        setMoving(false)
       }}
     >
       <canvas ref={canvas} className="flowgl-canvas" aria-hidden="true" />

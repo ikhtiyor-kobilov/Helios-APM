@@ -74,6 +74,10 @@ export function NodeLabel({
   const health = lens.node(node)
   const name = group ? group.label : (label ?? node.name)
   const r = radiusOf(node)
+  // a classic APM writes how many nodes a tier runs inside its circle, and
+  // moves what the tier is to a badge on the ring.
+  const count = node.kind === 'service' && !group && tier && tier.total > 0 ? tier.total : null
+  const sub = subline(node, group, tier, t, tn)
   const cx = view.x + (placed.x + NODE_W / 2) * view.k
   const cy = view.y + (placed.y + CENTER_Y) * view.k
   const classes = ['flow-label', compact ? 'is-compact' : '', dim ? 'is-dim' : '', group ? 'is-group' : '', selected ? 'is-selected' : '']
@@ -106,8 +110,16 @@ export function NodeLabel({
       ) : (
         <>
           <span className="flow-label-icon" style={{ width: r * 2, height: r * 2 }}>
-            <TierIcon node={node} size={Math.round(r * 0.95)} />
+            {count !== null ? (
+              <span className="flow-label-count num">
+                {count}
+                <small>{tn('map.tier.unit', count)}</small>
+              </span>
+            ) : (
+              <TierIcon node={node} size={Math.round(r * 0.95)} />
+            )}
           </span>
+          {count !== null && <TierBadge node={node} r={r} />}
           {/* The circle scales with the map; its name stops shrinking at
               about eleven pixels, because a fitted map of a dozen tiers is
               drawn at two-thirds size and its names went with it to eight. */}
@@ -116,7 +128,7 @@ export function NodeLabel({
             style={{ top: r + 8, transform: `translateX(-50%) scale(${Math.max(1, 0.9 / view.k)})` }}
           >
             <span className="flow-label-name">{middleName(name, 24)}</span>
-            <span className="flow-label-sub">{subline(node, group, tier, t, tn)}</span>
+            {sub && <span className="flow-label-sub">{sub}</span>}
           </span>
           {mark?.severity && (
             <span
@@ -139,6 +151,24 @@ export function NodeLabel({
         </>
       )}
     </button>
+  )
+}
+
+/** What a tier is, as a classic APM shows it on the ring's lower left: a
+ *  round badge in the technology's colour with its short name. Nothing when
+ *  the instrumentation did not say what the tier is. */
+function TierBadge({ node, r }: { node: TopologyNode; r: number }) {
+  const tech = identify(node)
+  if (tech.id === 'service') return null
+  const size = Math.round(r * 0.66)
+  return (
+    <span
+      className="flow-label-tech"
+      style={{ left: -r * 0.76, top: r * 0.76, width: size, height: size, background: tech.accent }}
+      title={tech.label}
+    >
+      {tech.mono}
+    </span>
   )
 }
 
@@ -166,10 +196,11 @@ function subline(
   tier: TierNodes | undefined,
   t: (key: string, params?: Record<string, string | number>) => string,
   tn: (key: string, count: number, params?: Record<string, string | number>) => string,
-): string {
+): string | null {
   if (group) return tn('map.group.count', group.members.length)
   if (node.kind !== 'service') return identify(node).label
-  if (tier && tier.total > 0) return tn('map.tier.nodes', tier.total)
+  // The count is in the circle: the name alone under it, as on a classic APM.
+  if (tier && tier.total > 0) return null
   if (node.calls === 0) return t('map.node.quiet')
   return identify(node).label
 }

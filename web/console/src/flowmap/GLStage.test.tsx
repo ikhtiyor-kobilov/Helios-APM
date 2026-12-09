@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '../i18n/I18nProvider'
 import type { Topology, TopologyNode } from '../lib/api'
 import { FlowMap } from './FlowMap'
+import { centerOf, layoutTopology } from './layout'
 import type { SceneEdge, SceneNode } from './glscene'
 
 /*
@@ -80,10 +81,10 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
-function draw(onSelect = vi.fn()) {
+function draw(onSelect = vi.fn(), placesKey?: string) {
   const view = render(
     <I18nProvider initial="en">
-      <FlowMap topology={topology} selected={null} onSelect={onSelect} />
+      <FlowMap topology={topology} selected={null} onSelect={onSelect} placesKey={placesKey} />
     </I18nProvider>,
   )
   return { ...view, onSelect }
@@ -109,8 +110,9 @@ describe('the WebGL flow map', () => {
     const canvas = container.querySelector('canvas') as HTMLCanvasElement
     canvas.getBoundingClientRect = () => ({ left: 0, top: 0, right: 900, bottom: 560, width: 900, height: 560, x: 0, y: 0, toJSON: () => {} })
     const [x, y, k] = calls.views.at(-1)!
-    // The first column's first card sits at the layout's padding.
-    const at = { clientX: x! + (24 + 20) * k!, clientY: y! + (24 + 20) * k! }
+    // Where the arrangement put the card: its circle's centre.
+    const card = centerOf(layoutTopology(topology).nodes.find((p) => p.node.name === 'checkout')!)
+    const at = { clientX: x! + card.x * k!, clientY: y! + card.y * k! }
     fireEvent.pointerDown(stage, { button: 0, ...at })
     fireEvent.pointerUp(stage, at)
     expect(onSelect).toHaveBeenCalledWith('checkout')
@@ -118,6 +120,33 @@ describe('the WebGL flow map', () => {
     fireEvent.pointerDown(stage, { button: 0, clientX: 2, clientY: 2 })
     fireEvent.pointerUp(stage, { clientX: 2, clientY: 2 })
     expect(onSelect).toHaveBeenLastCalledWith(null)
+  })
+
+  it('moves a tier dragged by hand, keeps it there, and auto-arrange puts it back', async () => {
+    window.localStorage.removeItem('helios.map.places:test')
+    const { container, onSelect } = draw(vi.fn(), 'test')
+    await waitFor(() => expect(calls.graphs.length).toBeGreaterThan(0))
+    const stage = container.querySelector('.flowgl') as HTMLElement
+    const canvas = container.querySelector('canvas') as HTMLCanvasElement
+    canvas.getBoundingClientRect = () => ({ left: 0, top: 0, right: 900, bottom: 560, width: 900, height: 560, x: 0, y: 0, toJSON: () => {} })
+    const [x, y, k] = calls.views.at(-1)!
+    const before = layoutTopology(topology).nodes.find((p) => p.node.name === 'checkout')!
+    const card = centerOf(before)
+    const from = { clientX: x! + card.x * k!, clientY: y! + card.y * k! }
+    const to = { clientX: from.clientX, clientY: from.clientY + 400 * k! }
+    fireEvent.pointerDown(stage, { button: 0, ...from })
+    fireEvent.pointerMove(stage, to)
+    fireEvent.pointerUp(stage, to)
+    // A drag is not a click.
+    expect(onSelect).not.toHaveBeenCalled()
+    const saved = JSON.parse(window.localStorage.getItem('helios.map.places:test') ?? '{}') as Record<string, [number, number]>
+    expect(saved.checkout).toBeDefined()
+    expect(saved.checkout![1]).toBeGreaterThan(before.y + 300)
+    // The view did not pan while the tier moved.
+    expect(calls.views.at(-1)).toEqual([x, y, k])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Auto-arrange' }))
+    expect(window.localStorage.getItem('helios.map.places:test')).toBeNull()
   })
 
   it("prints an application map's label but keeps the node's name for selection", async () => {

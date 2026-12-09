@@ -193,11 +193,20 @@ const NODE_FRAGMENT = /* glsl */ `
     float pulse = 0.55 + 0.45 * sin(uTime * 2.6);
     float glow = halo * exp(-max(d, 0.0) / 8.0) * pulse * (1.0 - body);
 
+    // A soft shadow under a tier, a little below it: the disc sits on the
+    // field rather than being printed on it. Backends stay flat.
+    float drop = length(vLocal - vec2(0.0, 3.0)) - vR;
+    float shade = ringW > 0.0 ? 0.32 * exp(-max(drop, 0.0) / 5.0) * (1.0 - body) : 0.0;
+
     vec3 outside = mix(vRim, uAccent, max(sel, hov * 0.7));
     float ringA = max(sel, hov * 0.55);
-    float a2 = max(body, max(ringA, glow * 0.5));
+    float lit = max(ringA, glow * 0.5);
+    float a2 = max(body, max(lit, shade));
     if (a2 < 0.003) discard;
-    vec3 c = body > 0.0 ? mix(outside, colour, body) : outside;
+    // Outside the disc: the selection or the halo where there is one, the
+    // shadow's black where there is not.
+    vec3 around = lit >= shade ? outside : vec3(0.0);
+    vec3 c = body > 0.0 ? mix(around, colour, body) : around;
     gl_FragColor = vec4(c, a2 * alpha);
   }
 `
@@ -495,7 +504,7 @@ export function createFlowScene(
         ring,
         fill,
         rim: health,
-        meta: [node.backend ? 0 : Math.max(4, node.r * 0.2), alpha, failing && !node.dim ? 1 : 0, node.selected ? 1 : node.hovered ? 0.5 : 0],
+        meta: [node.backend ? 0 : Math.max(5, node.r * 0.3), alpha, failing && !node.dim ? 1 : 0, node.selected ? 1 : node.hovered ? 0.5 : 0],
       })
     }
     const geometry = new InstancedBufferGeometry()

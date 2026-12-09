@@ -318,6 +318,7 @@ export function ServiceMap() {
                         tiers={tiers}
                         height={680}
                         fitHeight
+                        placesKey={`map:${env || '*'}:${app || '*'}`}
                       />
                     </MapLensProvider>
                   </>

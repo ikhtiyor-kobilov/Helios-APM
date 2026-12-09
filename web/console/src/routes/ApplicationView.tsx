@@ -208,6 +208,7 @@ export function ApplicationView() {
                         highlight={tracedTx?.services ?? null}
                         tiers={tiers}
                         height={460}
+                        placesKey={`app:${env || '*'}:${name}`}
                       />
                     )}
                   </Panel>
