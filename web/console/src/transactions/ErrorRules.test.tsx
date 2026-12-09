@@ -76,7 +76,7 @@ describe('ErrorRules', () => {
     expect(post.body).toEqual({ service: 'checkout', kind: 'exception', match: 'app.NotFound' })
   })
 
-  // a classic APM's message condition: the type only with this text in its
+  // A classic APM's message condition: the type only with this text in its
   // root cause's message.
   it('adds an exception rule with a message condition, and says both', async () => {
     stub()

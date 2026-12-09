@@ -98,7 +98,7 @@ export interface FlowLayout {
 /*
  * The arrangement: a classic APM's auto-arrange.
  *
- * a classic APM spreads a flow map organically — tiers gathered around what
+ * A classic APM spreads a flow map organically — tiers gathered around what
  * they call, straight lines, as few crossings as it can — and keeps that
  * arrangement until it is asked for a new one. The same here, in three steps:
  *

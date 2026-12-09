@@ -17,7 +17,7 @@ Holat: `ochiq` · `tuzatildi (<commit>)`
 - **Hamma narsa tanlangan application ichida bo'lsin.** Service map, business
   transactions va boshqa bo'limlar faqat tanlangan application ichida
   ko'rinishi kerak, umumiy menyuda emas.
-- **klassik APM kabi.** Application yoki node bosilganda o'sha application va
+- **Klassik APM kabi.** Application yoki node bosilganda o'sha application va
   unga bog'langan transaction'lar, loglar, trace'lar va boshqalar ko'rinishi kerak.
 
 ## 2. Hamma narsa bitta sahifada, scroll qilish kerak — tuzatildi (a116965)
@@ -26,7 +26,7 @@ Holat: `ochiq` · `tuzatildi (<commit>)`
 
 - **Hozir:** HELIOS'da hamma narsa bitta section'ga tiqilgan, user hammasini
   ko'rish uchun scroll qilishi kerak.
-- **klassik APM kabi:** har bir narsa alohida section'da, bitta oynada
+- **Klassik APM kabi:** har bir narsa alohida section'da, bitta oynada
   ko'rsatiladi, user ortiqcha scroll qilmaydi. HELIOS ham shunday bo'lsin.
 
 ---

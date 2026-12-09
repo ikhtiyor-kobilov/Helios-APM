@@ -196,7 +196,7 @@ func everyException(span *Span, pattern, message string) bool {
 
 // rootMessage is the message of an exception's root cause: the last `Caused
 // by: Type: message` line of its stack, the way the JVM prints a chain, else
-// the exception's own message. a classic APM matches a message condition
+// the exception's own message. A classic APM matches a message condition
 // against the root exception, because the wrapper's message is usually the
 // cause's repeated or a generic "request failed".
 func rootMessage(attrs map[string]string) string {

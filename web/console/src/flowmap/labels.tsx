@@ -74,7 +74,7 @@ export function NodeLabel({
   const health = lens.node(node)
   const name = group ? group.label : (label ?? node.name)
   const r = radiusOf(node)
-  // a classic APM writes how many nodes a tier runs inside its circle, and
+  // A classic APM writes how many nodes a tier runs inside its circle, and
   // moves what the tier is to a badge on the ring.
   const count = node.kind === 'service' && !group && tier && tier.total > 0 ? tier.total : null
   const sub = subline(node, group, tier, t, tn)

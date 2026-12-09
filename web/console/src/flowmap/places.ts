@@ -7,7 +7,7 @@ import type { FlowLayout, PlacedNode } from './layout'
  * Where the reader put tiers by hand, and how the map moves between
  * arrangements.
  *
- * a classic APM keeps a flow map the way it was left: a tier dragged somewhere
+ * A classic APM keeps a flow map the way it was left: a tier dragged somewhere
  * stays there on the next visit, until the reader asks for auto-arrange. Here
  * that memory is per browser, one entry per map (the page names it, e.g. the
  * environment and application), holding layout coordinates by tier name. A

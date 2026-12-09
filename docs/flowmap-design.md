@@ -1,6 +1,6 @@
-# Flow map: a classic APM look, movable tiers
+# Flow map: a cleaner look, movable tiers
 
-Status: approved 2026-12-09 (owner: "exactly like a classic APM, the whole flow map algorithm").
+Status: approved 2026-12-09 (owner: the whole flow map algorithm, the classic APM way).
 
 ## Why
 
@@ -69,8 +69,8 @@ of each other as the estate grows.
 
 ## Approaches considered
 
-The owner asked for the whole flow map algorithm to work as a classic APM's
-does. a classic APM arranges a flow map organically — tiers spread around what
+The owner asked for the whole flow map algorithm to work the way a classic APM
+works. A classic APM arranges a flow map organically — tiers spread around what
 they call, straight lines, as few crossings as it can — keeps the arrangement
 it made or the reader made, and arranges again only when asked ("auto-arrange")
 or for a tier it has not placed before.

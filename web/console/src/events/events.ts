@@ -3,7 +3,7 @@ import type { Alert, Anomaly, ChangeEvent, Incident } from '../lib/api'
 /*
  * One stream of everything that happened.
  *
- * a classic APM's Events view is the page an operator opens first after a page
+ * A classic APM's Events view is the page an operator opens first after a page
  * goes off: what fired, what shipped, what was declared and what looked
  * strange, in the order it happened, on one list. HELIOS already records all
  * four; they lived on four pages. This turns them into one shape so the page

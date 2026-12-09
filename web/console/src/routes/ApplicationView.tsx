@@ -165,7 +165,7 @@ export function ApplicationView() {
 
       <WorstProblem problems={problems} />
 
-      {/* a classic APM's shape: a dashboard that fits the window, and every
+      {/* A classic APM's shape: a dashboard that fits the window, and every
           other question one tab away rather than one screen further down. */}
       <RequestInsight scope={scope} title={focusNode?.name ?? app.name}>
         <Sections

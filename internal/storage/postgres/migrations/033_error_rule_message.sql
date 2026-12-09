@@ -1,6 +1,6 @@
 -- Error detection: an exception rule can also require a message.
 --
--- a classic APM's ignore rule names an exception type and, optionally, a "match
+-- A classic APM's ignore rule names an exception type and, optionally, a "match
 -- condition for exception message", read from the root exception: a
 -- RuntimeException is expected when it wraps "invalid format", and an error
 -- with any other message. Empty means any message, as every rule before this

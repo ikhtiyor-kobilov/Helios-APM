@@ -183,7 +183,7 @@ describe('the errors page', () => {
     expect(document.body.textContent).not.toMatch(/\?\.\?|TCPConnectWrap|because of billing-web|refused the connection/)
   })
 
-  // a classic APM counts an ERROR line as an error of its own, with no failed
+  // A classic APM counts an ERROR line as an error of its own, with no failed
   // span behind it: named by what the line said, by the logger that wrote it.
   it('lists an error only a log said, named by its line and its logger', async () => {
     stub([
@@ -201,7 +201,7 @@ describe('the errors page', () => {
     expect(within(detail()).getByText('billing')).toBeInTheDocument()
   })
 
-  // a classic APM's Exceptions tab: one row per type and service over every
+  // A classic APM's Exceptions tab: one row per type and service over every
   // endpoint, with its rate; a logged error by its logger.
   it('lists exceptions by type and service in their own tab', async () => {
     const now = new Date().toISOString()

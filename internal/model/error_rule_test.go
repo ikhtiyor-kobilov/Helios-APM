@@ -109,7 +109,7 @@ func TestErrorRules_Apply(t *testing.T) {
 	}
 }
 
-// a classic APM's message condition: a type is expected only with a given
+// A classic APM's message condition: a type is expected only with a given
 // message, read from the root exception when the stack names one.
 func TestErrorRules_MatchesAMessageOfTheRootCause(t *testing.T) {
 	rules := model.CompileErrorRules([]model.ErrorRule{

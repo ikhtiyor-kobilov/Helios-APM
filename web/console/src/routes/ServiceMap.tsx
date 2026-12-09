@@ -442,7 +442,7 @@ export function ServiceMap() {
               </aside>
             </div>
 
-            {/* a classic APM's strip under the flow map: load, response time and
+            {/* A classic APM's strip under the flow map: load, response time and
                 errors over the window, for whatever the map has selected. */}
             <div className="map-strip">
               <RequestCharts charts={['load', 'response', 'errors']} />

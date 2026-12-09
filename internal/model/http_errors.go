@@ -10,7 +10,7 @@ import (
 // error, as a classic APM's error detection counts them.
 //
 // OpenTelemetry leaves a server span's status unset for a 4xx: the client
-// sent something wrong, the server did its job. a classic APM counts a business
+// sent something wrong, the server did its job. A classic APM counts a business
 // transaction that answered 400 to 505 as an error, because a user who got a
 // 404 or a 401 did not get what they came for, and a jump in them is often
 // the first sign of a broken release (a removed route, an expired key). Helios

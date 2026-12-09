@@ -312,7 +312,7 @@ func TestLoad_SelfMetricsAreOffByDefault(t *testing.T) {
 	}
 }
 
-// a classic APM's default HTTP error range unless set; off turns it off; a
+// A classic APM's default HTTP error range unless set; off turns it off; a
 // range that is not one is refused rather than silently ignored.
 func TestLoad_HTTPErrorStatus(t *testing.T) {
 	load := func(v string) (Config, error) {

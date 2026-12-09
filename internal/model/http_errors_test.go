@@ -27,7 +27,7 @@ func TestParseHTTPErrorRange(t *testing.T) {
 	}
 }
 
-// a classic APM counts a transaction that answered 400 to 505 as an error. A
+// A classic APM counts a transaction that answered 400 to 505 as an error. A
 // client span, a status the application set OK, and a status out of range
 // stay as the SDK left them.
 func TestHTTPErrorRange_Apply(t *testing.T) {

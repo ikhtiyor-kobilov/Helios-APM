@@ -118,7 +118,7 @@ func TestErrorRuleFilter_RunRefreshesUntilStopped(t *testing.T) {
 	<-done
 }
 
-// a classic APM's HTTP error detection runs before the rules: a server 404 the
+// A classic APM's HTTP error detection runs before the rules: a server 404 the
 // SDK left unset reaches the next stage as an error, and a 500 a rule has not
 // touched stays one.
 func TestErrorRuleFilter_CountsServerStatusesBeforeTheRules(t *testing.T) {

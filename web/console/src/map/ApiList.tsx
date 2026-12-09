@@ -11,7 +11,7 @@ import { HEALTH_VAR, healthOf } from '../lib/health'
 /*
  * What a tier serves: its endpoints, busiest first.
  *
- * a classic APM opens a tier onto its business transactions and the calls it
+ * A classic APM opens a tier onto its business transactions and the calls it
  * answers; the map's panel showed this tier's callers and callees and, of its
  * own endpoints, only the ones that had failed. "What does orders actually
  * do" was a page away. Each row opens that endpoint's traces.

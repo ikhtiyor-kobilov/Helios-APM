@@ -12,7 +12,7 @@ import (
 // By default a transaction is graded against its own history: slow is three
 // times its usual median, stalled ten times. That is right for most of them
 // and wrong for the few with a promise attached — a checkout that must answer
-// in 800ms is slow at 800ms whatever it did last week. a classic APM calls these
+// in 800ms is slow at 800ms whatever it did last week. A classic APM calls these
 // static thresholds; they replace the multiples for that one transaction
 // everywhere it is graded: the list, its page, the scorecard over time and the
 // health rules that read the slow and stalled shares.

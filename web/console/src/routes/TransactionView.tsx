@@ -250,7 +250,7 @@ export function TransactionView() {
             />
           </div>
 
-          {/* a classic APM's business transaction dashboard: the verdict and the
+          {/* A classic APM's business transaction dashboard: the verdict and the
               numbers above stay, and each question is a tab under them. */}
           <Sections
             label={name}

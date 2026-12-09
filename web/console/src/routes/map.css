@@ -305,7 +305,7 @@
   font-size: var(--text-sm);
 }
 
-/* --- a classic APM's application dashboard ------------------------------------
+/* --- A classic APM's application dashboard ------------------------------------
    Tabs over the map (ui/Sections.css; the dashboard, its business transactions, its errors,
    its snapshots), the health counts at the top of the side panel, and the
    load / response / errors strip under the map. */

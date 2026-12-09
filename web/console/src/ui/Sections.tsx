@@ -9,7 +9,7 @@ import './Sections.css'
  *
  * The application and service pages grew one panel at a time into a column
  * that took three or four screens to read, and the panel somebody came for
- * was usually below the fold. a classic APM answers the same pages with a row of
+ * was usually below the fold. A classic APM answers the same pages with a row of
  * tabs over a dashboard that fits the window, and so does this: the first
  * section is the dashboard, the rest are one question each.
  *

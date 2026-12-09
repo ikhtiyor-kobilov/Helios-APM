@@ -13,7 +13,7 @@ import (
 // Errors a service logged, where no span said it failed.
 //
 // A request can answer 200 and still write `ERROR payment declined` to its
-// log; a worker with no trace at all can log nothing else. a classic APM counts
+// log; a worker with no trace at all can log nothing else. A classic APM counts
 // an ERROR or FATAL line as an error of its own, inside a business transaction
 // or outside one, and lists it beside the exceptions. Helios does the same:
 // such a line is a row on the errors page, grouped by service, logger,
