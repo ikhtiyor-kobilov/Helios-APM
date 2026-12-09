@@ -321,6 +321,7 @@ function AlertCard({
  *  loaded a cause per row would run a dozen analyses nobody reads. */
 function CausePanel({ fingerprint }: { fingerprint: string }) {
   const t = useT()
+  const say = useSay()
   const cause = useResource<RCAResult>((signal) => getAlertCause(fingerprint, signal), [fingerprint])
 
   if (cause.loading) return <Spinner label={t('alerts.cause.loading')} />
@@ -341,20 +342,20 @@ function CausePanel({ fingerprint }: { fingerprint: string }) {
 
   return (
     <div className="alert-cause">
-      <p className="alert-narrative">{result.narrative}</p>
+      <p className="alert-narrative">{say(result.narrative_phrase, result.narrative)}</p>
       {(result.causes ?? []).length > 0 && (
         <ol className="alert-causes">
           {(result.causes ?? []).slice(0, 3).map((item, index) => (
             <li key={`${item.kind}-${item.service ?? ''}-${item.operation ?? ''}-${index}`}>
               <span className="num alert-score">{formatDecimal(item.score, 2)}</span>
-              {item.summary}
+              {say(item.summary_phrase, item.summary)}
             </li>
           ))}
         </ol>
       )}
-      {(result.notes ?? []).map((note) => (
+      {(result.notes ?? []).map((note, index) => (
         <p key={note} className="alert-note">
-          {note}
+          {say(result.note_phrases?.[index], note)}
         </p>
       ))}
     </div>

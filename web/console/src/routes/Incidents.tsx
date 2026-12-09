@@ -12,6 +12,7 @@ import { SelectField } from '../ui/Field'
 import { formatClock, formatDuration, formatRelative } from '../lib/format'
 import { NameSearch, matchesName, useNameQuery } from '../ui/NameSearch'
 import { useT } from '../i18n/I18nProvider'
+import { useSay } from '../i18n/phrase'
 import { IncidentCenter } from '../incident/IncidentCenter'
 import './incidents.css'
 import { severityLabel } from '../lib/severity'
@@ -170,6 +171,7 @@ export function Incidents() {
  */
 function IncidentTable({ rows }: { rows: Incident[] }) {
   const t = useT()
+  const say = useSay()
   const columns: Column<Incident>[] = [
     {
       key: 'title',
@@ -181,7 +183,9 @@ function IncidentTable({ rows }: { rows: Incident[] }) {
           <span className="incident-title">{ruleTitle(t, incident.title)}</span>
           <span className="incident-target">
             {[incident.service, incident.environment].filter(Boolean).join(' · ')}
-            {incident.summary && <span className="incident-summary-inline"> — {incident.summary}</span>}
+            {incident.summary && (
+              <span className="incident-summary-inline"> — {say(incident.summary_phrase, incident.summary)}</span>
+            )}
           </span>
         </span>
       ),

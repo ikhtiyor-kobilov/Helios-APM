@@ -22,7 +22,7 @@ import (
 // small, human-written, control-plane rows that no telemetry query touches.
 
 const incidentColumns = `id, title, status, severity, service_name, deployment_env,
-	coalesce(alert_rule_id, 0), fingerprint, summary, coalesce(assignee_id, 0), assignee_name,
+	coalesce(alert_rule_id, 0), fingerprint, summary, summary_phrase, coalesce(assignee_id, 0), assignee_name,
 	rca_snapshot, impact, root_cause, lessons,
 	started_at, acknowledged_at, mitigated_at, resolved_at, created_at, updated_at`
 
@@ -134,13 +134,13 @@ func (s *IncidentStore) CreateIncident(ctx context.Context, one incident.Inciden
 	row := tx.QueryRow(ctx, `
 INSERT INTO incidents (title, status, severity, service_name, deployment_env, alert_rule_id,
 	fingerprint, summary, assignee_id, assignee_name, rca_snapshot, impact, root_cause, lessons,
-	started_at, acknowledged_at, mitigated_at, resolved_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+	started_at, acknowledged_at, mitigated_at, resolved_at, summary_phrase)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
 RETURNING `+incidentColumns,
 		strings.TrimSpace(one.Title), string(one.Status), string(one.Severity), one.Service, one.Environment,
 		nullableID(one.AlertRuleID), one.Fingerprint, one.Summary, nullableID(one.AssigneeID), one.AssigneeName,
 		snapshot, one.Impact, one.RootCause, one.Lessons,
-		one.StartedAt, one.AcknowledgedAt, one.MitigatedAt, one.ResolvedAt)
+		one.StartedAt, one.AcknowledgedAt, one.MitigatedAt, one.ResolvedAt, phraseOrNull(one.SummaryPhrase))
 
 	created, err := scanIncident(row)
 	if err != nil {
@@ -177,6 +177,9 @@ func (s *IncidentStore) UpdateIncident(ctx context.Context, one incident.Inciden
 UPDATE incidents SET
 	title = $2, status = $3, severity = $4, service_name = $5, deployment_env = $6,
 	summary = $7, assignee_id = $8, assignee_name = $9,
+	-- The phrase says the summary it was stored with. A summary that changes
+	-- leaves it behind rather than letting it say a sentence nobody wrote.
+	summary_phrase = CASE WHEN summary = $7 THEN summary_phrase END,
 	impact = $10, root_cause = $11, lessons = $12,
 	acknowledged_at = $13, mitigated_at = $14, resolved_at = $15, updated_at = now()
 WHERE id = $1
@@ -331,9 +334,10 @@ func scanIncident(row scanner) (incident.Incident, error) {
 		status   string
 		severity string
 		snapshot []byte
+		phrase   []byte
 	)
 	err := row.Scan(&one.ID, &one.Title, &status, &severity, &one.Service, &one.Environment,
-		&one.AlertRuleID, &one.Fingerprint, &one.Summary, &one.AssigneeID, &one.AssigneeName,
+		&one.AlertRuleID, &one.Fingerprint, &one.Summary, &phrase, &one.AssigneeID, &one.AssigneeName,
 		&snapshot, &one.Impact, &one.RootCause, &one.Lessons,
 		&one.StartedAt, &one.AcknowledgedAt, &one.MitigatedAt, &one.ResolvedAt,
 		&one.CreatedAt, &one.UpdatedAt)
@@ -350,7 +354,27 @@ func scanIncident(row scanner) (incident.Incident, error) {
 	if len(snapshot) > 0 && string(snapshot) != "{}" {
 		one.RCASnapshot = json.RawMessage(snapshot)
 	}
+	// A phrase that does not decode is no phrase: the console then shows the
+	// English summary, which is still true.
+	if len(phrase) > 0 {
+		var said model.Phrase
+		if json.Unmarshal(phrase, &said) == nil && said.Key != "" {
+			one.SummaryPhrase = &said
+		}
+	}
 	return one, nil
+}
+
+// phraseOrNull is a phrase as a JSONB argument, NULL when there is none.
+func phraseOrNull(phrase *model.Phrase) any {
+	if phrase == nil || phrase.Key == "" {
+		return nil
+	}
+	encoded, err := json.Marshal(phrase)
+	if err != nil {
+		return nil
+	}
+	return encoded
 }
 
 func scanIncidentEvent(row scanner) (incident.Event, error) {

@@ -91,6 +91,10 @@ type Incident struct {
 	// Summary is the one line a list shows: the alert's own summary when the
 	// evaluator opened it, and whatever the declarer wrote when a human did.
 	Summary string
+	// SummaryPhrase is Summary in catalogue form, so the console can say it in
+	// the reader's language. Nil for a declared incident: what a person wrote
+	// is shown as written.
+	SummaryPhrase *model.Phrase
 
 	AssigneeID   int64
 	AssigneeName string

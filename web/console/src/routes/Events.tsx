@@ -7,6 +7,7 @@ import { useResource } from '../hooks/useResource'
 import { useAppMembers } from '../hooks/useAppMembers'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { useI18n, useT } from '../i18n/I18nProvider'
+import { useSay } from '../i18n/phrase'
 import { NameSearch, useFilteredPage } from '../ui/NameSearch'
 import { Pager, isPageParam } from '../ui/Pager'
 import { formatClock, formatDay, formatDecimal } from '../lib/format'
@@ -237,6 +238,7 @@ function eventTitle(event: StreamEvent, t: (key: string, params?: Record<string,
 
 function Timeline({ events, onService }: { events: StreamEvent[]; onService: (service: string) => void }) {
   const t = useT()
+  const say = useSay()
   let lastDay = ''
   return (
     <ol className="events-timeline">
@@ -254,7 +256,7 @@ function Timeline({ events, onService }: { events: StreamEvent[]; onService: (se
               <Link className="events-title" to={event.href}>
                 {eventTitle(event, t)}
               </Link>
-              {event.detail && <span className="events-detail">{event.detail}</span>}
+              {event.detail && <span className="events-detail">{say(event.detailPhrase, event.detail)}</span>}
             </span>
             {event.service && (
               <button type="button" className="events-service" onClick={() => onService(event.service)}>

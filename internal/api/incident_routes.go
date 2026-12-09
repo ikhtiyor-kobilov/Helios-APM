@@ -53,7 +53,10 @@ type incidentResponse struct {
 	Service     string `json:"service,omitempty"`
 	Environment string `json:"environment,omitempty"`
 	Summary     string `json:"summary,omitempty"`
-	AlertRuleID int64  `json:"alert_rule_id,omitempty"`
+	// SummaryPhrase is Summary for the reader's language; absent for a
+	// declared incident, whose summary is what its author wrote.
+	SummaryPhrase *model.Phrase `json:"summary_phrase,omitempty"`
+	AlertRuleID   int64         `json:"alert_rule_id,omitempty"`
 	// Fingerprint links the incident back to the alert that opened it, so the
 	// console can offer the alert's own page.
 	Fingerprint  string `json:"fingerprint,omitempty"`
@@ -501,7 +504,8 @@ func toIncidentResponse(one incident.Incident, now time.Time) incidentResponse {
 	return incidentResponse{
 		ID: one.ID, Title: one.Title, Status: string(one.Status), Severity: string(one.Severity),
 		Service: one.Service, Environment: one.Environment, Summary: one.Summary,
-		AlertRuleID: one.AlertRuleID, Fingerprint: one.Fingerprint,
+		SummaryPhrase: one.SummaryPhrase,
+		AlertRuleID:   one.AlertRuleID, Fingerprint: one.Fingerprint,
 		AssigneeID: one.AssigneeID, AssigneeName: one.AssigneeName,
 		Impact: one.Impact, RootCause: one.RootCause, Lessons: one.Lessons,
 		StartedAt: one.StartedAt, AcknowledgedAt: one.AcknowledgedAt,

@@ -35,6 +35,18 @@ function incident(overrides: Partial<Incident> = {}): Incident {
 }
 
 describe('rankConcerns', () => {
+  // The row says the server's sentence in the reader's language, so the
+  // phrase has to travel with it; without it the overview spoke English.
+  it('carries the sentence in catalogue form from an incident and an alert', () => {
+    const heartbeat = { key: 'alert.heartbeat', args: { silent_ns: 630e9, allowed_ns: 600e9 } }
+    const threshold = { key: 'alert.threshold', args: { metric: 'error_rate' } }
+    const { concerns } = rankConcerns({
+      incidents: [incident({ summary: 'no telemetry for 10m30s (allowed 10m0s)', summary_phrase: heartbeat })],
+      alerts: [alert({ fingerprint: 'other', summary_phrase: threshold })],
+    })
+    expect(concerns.map((c) => c.detailPhrase)).toEqual([heartbeat, threshold])
+  })
+
   it('says nothing is wrong when nothing is', () => {
     const { concerns, more } = rankConcerns({ incidents: [], alerts: [] })
     expect(concerns).toEqual([])

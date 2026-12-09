@@ -5,6 +5,7 @@ import type { Alert, Incident } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useQueryState } from '../state/query'
 import { useI18n } from '../i18n/I18nProvider'
+import { useSay } from '../i18n/phrase'
 import { formatRelative } from '../lib/format'
 import { rankConcerns } from './concerns'
 import type { Concern } from './concerns'
@@ -105,6 +106,7 @@ const KIND_KEY = {
 
 function ConcernRow({ concern }: { concern: Concern }) {
   const { t } = useI18n()
+  const say = useSay()
   return (
     <li className={`now-row now-${concern.severity}`}>
       {/* The whole row is the link, so the target is as large as the row is —
@@ -120,7 +122,7 @@ function ConcernRow({ concern }: { concern: Concern }) {
           {concern.title && concern.title !== concern.service && (
             <span className="now-name">{concern.title}</span>
           )}
-          {concern.detail && <span className="now-detail">{concern.detail}</span>}
+          {concern.detail && <span className="now-detail">{say(concern.detailPhrase, concern.detail)}</span>}
         </span>
         {concern.since && <span className="now-since">{formatRelative(concern.since)}</span>}
       </Link>

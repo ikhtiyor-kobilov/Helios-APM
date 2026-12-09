@@ -231,6 +231,12 @@ func TestSystemRowsCarryWhatTheConsoleNeedsToSayThem(t *testing.T) {
 		t.Fatalf("Recovered: %v", err)
 	}
 
+	// The list reads the incident row, not its timeline, so the row carries
+	// the phrase too.
+	if opened.SummaryPhrase == nil || opened.SummaryPhrase.Key != "alert.threshold" {
+		t.Fatalf("incident summary phrase = %+v, want alert.threshold", opened.SummaryPhrase)
+	}
+
 	events := store.events[opened.ID]
 	if len(events) != 3 {
 		t.Fatalf("timeline = %+v, want detected, refired, recovered", events)

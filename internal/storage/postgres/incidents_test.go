@@ -57,7 +57,7 @@ func TestScanIncident_MapsEveryColumn(t *testing.T) {
 
 	one, err := scanIncident(incidentRow{values: []any{
 		int64(7), "checkout is timing out", "acknowledged", "critical", "checkout", "production",
-		int64(3), "abc123", "p99 above 800ms", int64(11), "ikhtiyor",
+		int64(3), "abc123", "p99 above 800ms", []byte(`{"key":"alert.threshold","args":{"metric":"latency_p99"}}`), int64(11), "ikhtiyor",
 		[]byte(`{"narrative":"payments slowed first"}`), "8% of checkouts failed", "", "",
 		now, &acked, (*time.Time)(nil), (*time.Time)(nil), now, now,
 	}})
@@ -80,6 +80,9 @@ func TestScanIncident_MapsEveryColumn(t *testing.T) {
 	if !strings.Contains(string(one.RCASnapshot), "payments slowed first") {
 		t.Fatalf("snapshot landed wrong: %s", one.RCASnapshot)
 	}
+	if one.SummaryPhrase == nil || one.SummaryPhrase.Key != "alert.threshold" || one.SummaryPhrase.Args["metric"] != "latency_p99" {
+		t.Fatalf("summary phrase landed wrong: %+v", one.SummaryPhrase)
+	}
 }
 
 func TestScanIncident_EmptySnapshotIsNoSnapshot(t *testing.T) {
@@ -87,7 +90,7 @@ func TestScanIncident_EmptySnapshotIsNoSnapshot(t *testing.T) {
 	// nothing under it.
 	now := time.Now().UTC()
 	one, err := scanIncident(incidentRow{values: []any{
-		int64(1), "declared by hand", "open", "warning", "", "", int64(0), "", "", int64(0), "",
+		int64(1), "declared by hand", "open", "warning", "", "", int64(0), "", "", nil, int64(0), "",
 		[]byte("{}"), "", "", "", now, (*time.Time)(nil), (*time.Time)(nil), (*time.Time)(nil), now, now,
 	}})
 	if err != nil {
@@ -95,6 +98,10 @@ func TestScanIncident_EmptySnapshotIsNoSnapshot(t *testing.T) {
 	}
 	if one.RCASnapshot != nil {
 		t.Fatalf("snapshot = %s, want nil", one.RCASnapshot)
+	}
+	// What a person wrote has no phrase: it is shown as written.
+	if one.SummaryPhrase != nil {
+		t.Fatalf("summary phrase = %+v, want nil", one.SummaryPhrase)
 	}
 }
 
@@ -152,7 +159,7 @@ func TestIncidentColumnsMatchTheScanOrder(t *testing.T) {
 		columns string
 		want    int
 	}{
-		{"incidentColumns", incidentColumns, 21},
+		{"incidentColumns", incidentColumns, 22},
 		{"incidentEventColumns", incidentEventColumns, 7},
 		{"annotationColumns", annotationColumns, 12},
 	} {

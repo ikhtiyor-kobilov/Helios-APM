@@ -1,4 +1,5 @@
 import type { Alert, Incident } from '../lib/api'
+import type { Phrase } from '../i18n/phrase'
 
 /*
  * What is wrong right now, as one ranked list.
@@ -28,6 +29,8 @@ export interface Concern {
   title: string
   /** One sentence about what is wrong, as the server phrased it. */
   detail: string
+  /** `detail` in catalogue form, so the row says it in the reader's language. */
+  detailPhrase?: Phrase | null
   href: string
   since?: string
 }
@@ -65,6 +68,7 @@ export function rankConcerns(input: ConcernInput): { concerns: Concern[]; more: 
     service: i.service ?? '',
     title: i.title,
     detail: i.summary ?? '',
+    detailPhrase: i.summary_phrase,
     href: `/incidents/${i.id}`,
     since: i.started_at,
   }))
@@ -86,6 +90,7 @@ export function rankConcerns(input: ConcernInput): { concerns: Concern[]; more: 
       service: a.service,
       title: a.rule,
       detail: a.summary,
+      detailPhrase: a.summary_phrase,
       // The service page, not the alert list: it is where the RCA, the traces
       // and the deploys are, which is the next thing anybody needs.
       href: a.service ? `/services/${encodeURIComponent(a.service)}${search}` : `/alerts${search}`,

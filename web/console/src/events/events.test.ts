@@ -55,6 +55,12 @@ describe('the event stream', () => {
     expect(rollback!.level).toBe('warning')
   })
 
+  it('keeps the server sentence in catalogue form for alerts and incidents', () => {
+    const phrase = { key: 'alert.heartbeat', args: { silent_ns: 630e9, allowed_ns: 600e9 } }
+    const events = buildEvents({ alerts: [{ ...alert, summary_phrase: phrase }], incidents: [{ ...incident, summary_phrase: phrase }] }, from, to)
+    expect(events.map((event) => event.detailPhrase)).toEqual([phrase, phrase])
+  })
+
   it('survives a source that did not load', () => {
     expect(buildEvents({ changes: null, alerts: undefined }, from, to)).toEqual([])
   })

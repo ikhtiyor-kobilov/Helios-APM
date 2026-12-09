@@ -86,7 +86,10 @@ func (t *Tracker) Detected(ctx context.Context, d Detection) (Incident, error) {
 		Fingerprint: d.Fingerprint,
 		Summary:     d.Summary,
 		RCASnapshot: d.Snapshot,
-		StartedAt:   d.At.UTC(),
+		// The list shows the summary, so it needs the phrase as much as the
+		// timeline row does.
+		SummaryPhrase: d.SummaryPhrase,
+		StartedAt:     d.At.UTC(),
 	}
 	first := annotate(DetectedEvent(one, d.Summary, d.At), map[string]string{"phrase": phraseJSON(d.SummaryPhrase)})
 	created, err := t.store.CreateIncident(ctx, one, first)

@@ -1,4 +1,5 @@
 import type { Alert, Anomaly, ChangeEvent, Incident } from '../lib/api'
+import type { Phrase } from '../i18n/phrase'
 
 /*
  * One stream of everything that happened.
@@ -24,6 +25,8 @@ export interface StreamEvent {
   service: string
   title: string
   detail: string
+  /** `detail` in catalogue form, where the server sent one. */
+  detailPhrase?: Phrase | null
   /** Where the event is investigated, as a path. */
   href: string
   /** For an anomaly, the numbers its sentence is made from, so the page can
@@ -91,6 +94,7 @@ export function buildEvents(sources: EventSources, from: number, to: number): St
       service: alert.service,
       title: alert.rule,
       detail: alert.summary,
+      detailPhrase: alert.summary_phrase,
       href: '/alerts',
     })
   }
@@ -106,6 +110,7 @@ export function buildEvents(sources: EventSources, from: number, to: number): St
       service: incident.service ?? '',
       title: incident.title,
       detail: incident.summary ?? '',
+      detailPhrase: incident.summary_phrase,
       href: `/incidents/${incident.id}`,
     })
   }

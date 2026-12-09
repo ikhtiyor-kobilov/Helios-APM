@@ -1714,6 +1714,11 @@ incident's length does not depend on the reader's clock, and `has_snapshot`,
 which says whether the frozen analysis exists. The snapshot itself is only sent
 for a single incident: fifty of them is megabytes nobody reads.
 
+An incident the evaluator opened carries `summary_phrase` next to `summary`:
+the same sentence as a catalogue key and its values, so the console can say it
+in the reader's language. A declared incident has none; its summary is what its
+author wrote and is shown as written.
+
 ### `POST /api/v1/incidents` — `incidents:write`
 
 ```json

@@ -31,6 +31,10 @@ export interface Incident {
   service?: string
   environment?: string
   summary?: string
+  /** `summary` in catalogue form, for the reader's language. Absent for a
+   *  declared incident, whose summary is what its author wrote, and from an
+   *  older API. */
+  summary_phrase?: Phrase | null
   alert_rule_id?: number
   fingerprint?: string
   assignee_id?: number
