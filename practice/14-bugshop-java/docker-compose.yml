@@ -1,0 +1,129 @@
+# bugshop-java — HELIOS bilan amaliyot uchun nosoz do'kon (Java).
+# HELIOS lokal stack'i (helios_default tarmog'i) ishlab turishi kerak.
+name: bugshop-java
+
+x-otel: &otel
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  OTEL_TRACES_EXPORTER: otlp
+  OTEL_METRICS_EXPORTER: otlp
+  OTEL_LOGS_EXPORTER: otlp
+  OTEL_METRIC_EXPORT_INTERVAL: "15000"
+
+services:
+  shop-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: shop
+      POSTGRES_PASSWORD: shop
+      POSTGRES_DB: shop
+    volumes:
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U shop -d shop"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+    mem_limit: 256m
+    cpus: 0.3
+    restart: unless-stopped
+
+  shop-cache:
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory", "48mb", "--maxmemory-policy", "allkeys-lru"]
+    mem_limit: 64m
+    cpus: 0.1
+    restart: unless-stopped
+
+  shop-broker:
+    image: redpandadata/redpanda:v24.2.18
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container
+      - --smp=1
+      - --memory=512M
+      - --reserve-memory=0M
+      - --overprovisioned
+      - --kafka-addr=PLAINTEXT://0.0.0.0:9092
+      - --advertise-kafka-addr=PLAINTEXT://shop-broker:9092
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -q 'Healthy:.*true'"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+    mem_limit: 640m
+    cpus: 0.5
+    restart: unless-stopped
+
+  partner:
+    build: ./partner
+    mem_limit: 64m
+    cpus: 0.1
+    restart: unless-stopped
+
+  orders:
+    build: {context: ., target: orders}
+    environment:
+      <<: *otel
+      RELEASE: v1
+      OTEL_SERVICE_NAME: order-api
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment=practice,service.namespace=bugshop-java,service.version=1.0.0
+      JAVA_OPTS: -Xmx320m
+    depends_on:
+      shop-db: {condition: service_healthy}
+      shop-broker: {condition: service_healthy}
+      shop-cache: {condition: service_started}
+    mem_limit: 512m
+    cpus: 0.75
+    restart: unless-stopped
+    networks: [default, helios]
+
+  fulfilment:
+    build: {context: ., target: fulfilment}
+    environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: fulfilment
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment=practice,service.namespace=bugshop-java,service.version=1.0.0
+      JAVA_OPTS: -Xmx200m
+    depends_on:
+      shop-db: {condition: service_healthy}
+      shop-broker: {condition: service_healthy}
+    mem_limit: 384m
+    cpus: 0.4
+    restart: unless-stopped
+    networks: [default, helios]
+
+  storefront:
+    build: {context: ., target: storefront}
+    environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: storefront
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment=practice,service.namespace=bugshop-java,service.version=1.0.0
+      JAVA_OPTS: -Xmx256m
+    ports:
+      - "8400:8400"
+    depends_on: [orders, partner]
+    mem_limit: 384m
+    cpus: 0.5
+    restart: unless-stopped
+    networks: [default, helios]
+
+  loadgen:
+    build: ./loadgen
+    environment:
+      TARGET: http://storefront:8400
+      RPS: "3"
+    depends_on: [storefront]
+    mem_limit: 64m
+    cpus: 0.1
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+
+networks:
+  helios:
+    external: true
+    name: helios_default
