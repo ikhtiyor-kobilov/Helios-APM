@@ -57,7 +57,7 @@ var registry = []rule{
 		// sends for HikariCP: a Java service's pool chart is under those.
 		metrics: []string{"db.client.connection.count", "db.client.connection.pending_requests", "db.client.operation.duration",
 			"db.client.connections.usage", "db.client.connections.pending_requests"},
-		logs:    []string{"severity>=error", "pool"},
+		logs: []string{"severity>=error", "pool"},
 	},
 	{
 		id:        SlowQuery,
