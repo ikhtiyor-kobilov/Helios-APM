@@ -1,9 +1,19 @@
 import { Fragment, useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
 
-import { ApiError, getAgent, getAgents } from '../../lib/api'
-import type { Agent } from '../../lib/api'
+import {
+  AGENT_INTERVALS,
+  AGENT_LOG_LEVELS,
+  ApiError,
+  acceptsRemoteConfig,
+  getAgent,
+  getAgents,
+  putAgentConfig,
+} from '../../lib/api'
+import type { Agent, AgentSettings } from '../../lib/api'
 import { formatRelative } from '../../lib/format'
 import { useT } from '../../i18n/I18nProvider'
+import { SelectField } from '../../ui/Field'
 import { ListEmpty } from './ListEmpty'
 import './admin.css'
 
@@ -146,19 +156,39 @@ function LastReport({ agent, now }: { agent: Agent; now: Date }) {
   )
 }
 
+/** While the agent has not said it applied what was sent, the detail reads
+ *  the agent again at this pace: it reports every 30 s. */
+const PENDING_POLL_MS = 10_000
+
 function AgentDetail({ agent }: { agent: Agent }) {
   const t = useT()
-  const [config, setConfig] = useState<string | null | undefined>(undefined)
+  const [full, setFull] = useState<Agent | null | undefined>(undefined)
+  const config = full === undefined ? undefined : (full?.effective_config ?? null)
+  const pending = full ? remoteState(full) === 'pending' || remoteState(full) === 'applying' : false
 
   useEffect(() => {
     const controller = new AbortController()
     getAgent(agent.instance_uid, controller.signal)
-      .then((full) => setConfig(full.effective_config ?? null))
+      .then(setFull)
       .catch(() => {
-        if (!controller.signal.aborted) setConfig(null)
+        if (!controller.signal.aborted) setFull(null)
       })
     return () => controller.abort()
   }, [agent.instance_uid])
+
+  useEffect(() => {
+    if (!pending) return
+    const controller = new AbortController()
+    const timer = window.setInterval(() => {
+      getAgent(agent.instance_uid, controller.signal)
+        .then(setFull)
+        .catch(() => undefined)
+    }, PENDING_POLL_MS)
+    return () => {
+      window.clearInterval(timer)
+      controller.abort()
+    }
+  }, [agent.instance_uid, pending])
 
   const attributes = { ...agent.identifying, ...agent.non_identifying }
   const components = Object.entries(agent.components ?? {}).sort(
@@ -205,6 +235,8 @@ function AgentDetail({ agent }: { agent: Agent }) {
         </table>
       )}
 
+      {full && <RemoteSettings agent={full} onSaved={setFull} />}
+
       <h3 className="admin-subhead">{t('agents.config')}</h3>
       {config === undefined ? (
         <p className="admin-faint">{t('agents.config.loading')}</p>
@@ -218,4 +250,121 @@ function AgentDetail({ agent }: { agent: Agent }) {
       )}
     </div>
   )
+}
+
+type RemoteState = 'none' | 'pending' | 'applying' | 'applied' | 'failed'
+
+/** Where the remote configuration stands, by the agent's own word: what was
+ *  set, and whether the agent reported working on that same hash. */
+function remoteState(agent: Agent): RemoteState {
+  const set = agent.remote_config
+  if (!set) return 'none'
+  if (agent.remote_config_failed_hash === set.hash) return 'failed'
+  if (agent.remote_config_hash !== set.hash) return 'pending'
+  if (agent.remote_config_status === 'applied') return 'applied'
+  return 'applying'
+}
+
+function RemoteSettings({ agent, onSaved }: { agent: Agent; onSaved: (agent: Agent) => void }) {
+  const t = useT()
+  const [settings, setSettings] = useState<AgentSettings>(agent.remote_config?.settings ?? {})
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  if (!acceptsRemoteConfig(agent)) {
+    return (
+      <>
+        <h3 className="admin-subhead">{t('agents.remote')}</h3>
+        <p className="admin-faint">{t('agents.remote.unsupported')}</p>
+      </>
+    )
+  }
+
+  const runs = agent.effective_config ?? ''
+  const fields: { key: keyof AgentSettings; label: string; values: readonly string[]; shown: boolean }[] = [
+    { key: 'container_interval', label: t('agents.remote.containerInterval'), values: AGENT_INTERVALS, shown: runs.includes('docker_stats') },
+    { key: 'host_interval', label: t('agents.remote.hostInterval'), values: AGENT_INTERVALS, shown: runs.includes('hostmetrics') },
+    { key: 'log_level', label: t('agents.remote.logLevel'), values: AGENT_LOG_LEVELS, shown: true },
+  ]
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    setSaving(true)
+    setError(null)
+    try {
+      onSaved(await putAgentConfig(agent.instance_uid, settings))
+    } catch (failure) {
+      setError(failure instanceof ApiError ? failure.message : t('agents.error'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const state = remoteState(agent)
+  return (
+    <>
+      <h3 className="admin-subhead">{t('agents.remote')}</h3>
+      <form className="admin-form admin-form-wide" onSubmit={(event) => void submit(event)}>
+        {fields
+          .filter((field) => field.shown)
+          .map((field) => (
+            <SelectField
+              key={field.key}
+              layout="stacked"
+              label={field.label}
+              value={settings[field.key] ?? ''}
+              onChange={(value) => {
+                setSettings((current) => {
+                  const next = { ...current }
+                  if (value) next[field.key] = value
+                  else delete next[field.key]
+                  return next
+                })
+              }}
+              options={[
+                { value: '', label: t('agents.remote.fileValue') },
+                ...field.values.map((value) => ({ value, label: value })),
+              ]}
+            />
+          ))}
+        <button type="submit" className="button" disabled={saving}>
+          {saving ? t('agents.remote.saving') : t('agents.remote.save')}
+        </button>
+      </form>
+      {error && (
+        <p className="admin-error" role="alert">
+          {error}
+        </p>
+      )}
+      <RemoteStatus agent={agent} state={state} />
+    </>
+  )
+}
+
+function RemoteStatus({ agent, state }: { agent: Agent; state: RemoteState }) {
+  const t = useT()
+  switch (state) {
+    case 'none':
+      return <p className="admin-faint">{t('agents.remote.none')}</p>
+    case 'pending':
+      return <p className="admin-faint" role="status">{t('agents.remote.pending')}</p>
+    case 'applying':
+      return <p className="admin-faint" role="status">{t('agents.remote.applying')}</p>
+    case 'applied':
+      return (
+        <p className="admin-faint" role="status">
+          {t('agents.remote.applied', {
+            who: agent.remote_config?.updated_by || t('agents.notReported'),
+            when: formatRelative(agent.remote_config!.updated_at),
+          })}
+        </p>
+      )
+    case 'failed':
+      return (
+        <div role="alert">
+          <p className="admin-error">{t('agents.remote.failed')}</p>
+          <pre className="agent-config">{agent.remote_config_error || t('agents.notReported')}</pre>
+        </div>
+      )
+  }
 }

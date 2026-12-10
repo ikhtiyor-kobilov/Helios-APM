@@ -6,14 +6,19 @@
 #
 # It reads the Docker socket and the host's /proc read-only, changes nothing,
 # and costs a quarter of a core at most.
+#
+# The collector runs under the OpAMP supervisor (Dockerfile, supervisor.yaml):
+# HELIOS can change its collection intervals and log level from
+# Administration → Agents. The image is built here, on the host.
 
 name: helios-agent
 
 services:
   otel-agent:
-    image: ${OTEL_AGENT_IMAGE:-otel/opentelemetry-collector-contrib:0.120.0}
+    build:
+      context: .
+    image: helios-agent:0.165.0
     container_name: helios-agent
-    command: ["--config=/etc/otel/config.yaml"]
     restart: unless-stopped
     # Host networking: on the HELIOS host the OTLP port answers on 127.0.0.1
     # (HELIOS_BIND_IP's default), which no bridge network can reach. It also
@@ -33,11 +38,18 @@ services:
       # hostmetrics reads the host's /proc and disks through this, not the
       # container's own.
       - /:/hostfs:ro
+      # The agent's instance id and the last configuration that worked, so a
+      # restart is the same agent and runs what HELIOS last sent.
+      - supervisor:/var/lib/otelcol/supervisor
     deploy:
       resources:
         limits:
           cpus: "0.25"
-          memory: 128M
+          # The collector and the supervisor in one container.
+          memory: 160M
     logging:
       driver: json-file
       options: { max-size: 10m, max-file: "3" }
+
+volumes:
+  supervisor:

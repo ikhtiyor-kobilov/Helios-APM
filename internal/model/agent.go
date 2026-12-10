@@ -34,6 +34,54 @@ type Agent struct {
 	LastSeenAt         time.Time  `json:"last_seen_at"`
 	DisconnectedAt     *time.Time `json:"disconnected_at,omitempty"`
 	CapabilitiesBitmap uint64     `json:"-"`
+
+	// RemoteConfig is what HELIOS asks this agent to run on top of its own
+	// files. Nil until someone sets it; only an agent that accepts remote
+	// configuration (one under an OpAMP supervisor) is ever sent it.
+	RemoteConfig *AgentRemoteConfig `json:"remote_config,omitempty"`
+	// What the agent last said about the remote configuration: the hash it
+	// works on, and whether it is applying, applied or failed to apply it.
+	RemoteConfigHash   string `json:"remote_config_hash,omitempty"`
+	RemoteConfigStatus string `json:"remote_config_status,omitempty"`
+	// The last configuration the agent failed to apply, and its own error.
+	// Kept apart because a supervisor that rolls back then reports the
+	// configuration it went back to as applied: without this the server would
+	// see an agent that never got the new one and send it again, for ever.
+	RemoteConfigFailedHash string `json:"remote_config_failed_hash,omitempty"`
+	RemoteConfigError      string `json:"remote_config_error,omitempty"`
+}
+
+// The OpAMP AcceptsRemoteConfig capability bit.
+const agentAcceptsRemoteConfig = 1 << 1
+
+// AcceptsRemoteConfig says whether the agent declared it takes configuration
+// from the server. A collector's own opamp extension does not; a supervisor
+// does.
+func (a Agent) AcceptsRemoteConfig() bool {
+	return a.CapabilitiesBitmap&agentAcceptsRemoteConfig != 0
+}
+
+// AgentSettings are the few things HELIOS can change on an agent. Each one is
+// a value the agent's own file already sets; an empty field leaves the file's
+// value alone. There is deliberately no free-form configuration: one wrong
+// line in a collector's file stops a host's telemetry.
+type AgentSettings struct {
+	// ContainerInterval is how often docker_stats reads the containers.
+	ContainerInterval string `json:"container_interval,omitempty"`
+	// HostInterval is how often hostmetrics reads the host.
+	HostInterval string `json:"host_interval,omitempty"`
+	// LogLevel is the collector's own log level.
+	LogLevel string `json:"log_level,omitempty"`
+}
+
+// AgentRemoteConfig is the configuration HELIOS sends one agent: the settings
+// someone chose, the YAML they become and its hash.
+type AgentRemoteConfig struct {
+	Settings  AgentSettings `json:"settings"`
+	Body      string        `json:"body"`
+	Hash      string        `json:"hash"`
+	UpdatedBy string        `json:"updated_by,omitempty"`
+	UpdatedAt time.Time     `json:"updated_at"`
 }
 
 // AgentComponent is one component's health as the agent reported it.

@@ -130,21 +130,38 @@ va 22 tadan 4 tasi throttle bo'lgani hech narsa demaydi.
 
 ## 5a. Agentning o'zi (OpAMP)
 
-Agent `opamp` kengaytmasi bilan o'zi haqida ham hisobot beradi: versiyasi,
-qaysi host'da ishlashi, sog'lig'i (har pipeline va komponent bo'yicha) va
-amaldagi konfiguratsiyasi. Hisobot OTLP bilan bir manzilga (`/v1/opamp`) va
-bir kalit bilan boradi; konsolda **Administration → Agentlar**. HELIOS
-konfiguratsiyadagi parol, token, kalit, DSN va URL ichidagi parolni (ichma-ich
-yoki ko'p qatorli bo'lsa ham) saqlashdan oldin `[REDACTED]` bilan almashtiradi;
-YAML bo'lmagan fayl umuman saqlanmaydi. Ko'pi bilan 1000 ta agent saqlanadi
-(yangisiga `429`). HELIOS agentga hech narsa yubormaydi — uning konfiguratsiyasini
-o'zgartirmaydi. HTTP orqali agent to'xtaganda xabar bermaydi, shuning uchun
-sahifa "o'chdi" demaydi, oxirgi hisobot vaqtini ko'rsatadi.
+Agent konteynerida collector **OpAMP supervisor** ichida ishlaydi
+(`deploy/agent/Dockerfile`, `supervisor.yaml`; image host'ning o'zida
+`docker compose up -d --build` bilan yig'iladi). Supervisor agent haqida
+HELIOS'ga hisobot beradi: versiyasi, qaysi host'da ishlashi, sog'lig'i (har
+pipeline va komponent bo'yicha) va amaldagi konfiguratsiyasi. Hisobot OTLP
+bilan bir manzilga (`/v1/opamp`) va bir kalit bilan boradi; konsolda
+**Administration → Agentlar**. HELIOS konfiguratsiyadagi parol, token, kalit,
+DSN va URL ichidagi parolni (ichma-ich yoki ko'p qatorli bo'lsa ham) saqlashdan
+oldin `[REDACTED]` bilan almashtiradi; YAML bo'lmagan fayl umuman saqlanmaydi.
+Ko'pi bilan 1000 ta agent saqlanadi (yangisiga `429`). HTTP orqali agent
+to'xtaganda xabar bermaydi, shuning uchun sahifa "o'chdi" demaydi, oxirgi
+hisobot vaqtini ko'rsatadi.
 
-Agent yangi konfiguratsiya bilan qayta ishga tushirilgandan keyin
-(`docker compose up -d`) bir daqiqa ichida ro'yxatda paydo bo'ladi. HELIOS
-collector'i bu versiyadan eski bo'lsa, agent log'ida `/v1/opamp` uchun 404
-ko'rinadi; metrikalar baribir ketaveradi.
+**Masofadan sozlash.** Agent sahifasida (Batafsil → Masofadan sozlash) uchta
+qiymatni o'zgartirsa bo'ladi: konteynerlarni o'qish oralig'i (`docker_stats`),
+hostni o'qish oralig'i (`hostmetrics`) va agentning log darajasi. Erkin YAML
+yo'q: collector faylidagi bitta xato qator host'dan keladigan hamma ma'lumotni
+to'xtatadi. Agent yangi qiymatni keyingi hisobotida (30 soniya ichida) oladi,
+supervisor uni `otel-agent.yaml` ustidan qo'llaydi. Collector qabul qilmasa,
+supervisor oxirgi ishlagan konfiguratsiyaga qaytadi va collector yozgan xato
+sahifada o'zgarmasdan ko'rinadi. Qiymat bo'sh qoldirilsa, fayldagisi ishlaydi.
+O'zgartirish `settings:write` (admin) talab qiladi va audit'ga yoziladi.
+
+Supervisor agent id'sini va oxirgi ishlagan konfiguratsiyani `supervisor`
+volume'ida saqlaydi: qayta ishga tushganda o'sha agent bo'lib qoladi.
+`opamp` kengaytmali eski agent (supervisor'siz) ham hisobot beradi, lekin
+uni HELIOS'dan o'zgartirib bo'lmaydi; sahifa buni aytadi.
+
+Yangi agentga o'tish: `cd deploy/agent && docker compose up -d --build`.
+Eski agent ro'yxatda o'z id'si bilan qoladi (endi hisobot bermaydi), yangisi
+bir daqiqa ichida paydo bo'ladi. HELIOS collector'i bu versiyadan eski bo'lsa,
+agent log'ida `/v1/opamp` uchun 404 ko'rinadi; metrikalar baribir ketaveradi.
 
 ## 6. RCA'da host
 

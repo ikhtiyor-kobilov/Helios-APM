@@ -22,10 +22,11 @@ func NewAgentStore(c *Client) *AgentStore { return &AgentStore{client: c} }
 
 const agentColumns = `instance_uid, key_prefix, identifying, non_identifying, capabilities, healthy,
 	health_status, last_error, started_at, components, %s, config_reported_at, sequence_num,
-	first_seen_at, last_seen_at, disconnected_at`
+	first_seen_at, last_seen_at, disconnected_at, remote_config_hash, remote_config_status, remote_config_failed_hash,
+	remote_config_error`
 
-// Agent returns one agent with its effective configuration, or
-// model.ErrNotFound.
+// Agent returns one agent with its effective configuration and the remote
+// configuration set for it, or model.ErrNotFound.
 func (s *AgentStore) Agent(ctx context.Context, instanceUID string) (model.Agent, error) {
 	row := s.client.Pool.QueryRow(ctx, "SELECT "+fmt.Sprintf(agentColumns, "effective_config")+
 		" FROM agents WHERE instance_uid = $1", instanceUID)
@@ -33,7 +34,60 @@ func (s *AgentStore) Agent(ctx context.Context, instanceUID string) (model.Agent
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.Agent{}, model.ErrNotFound
 	}
-	return agent, err
+	if err != nil {
+		return model.Agent{}, err
+	}
+	rc, err := s.RemoteConfig(ctx, instanceUID)
+	switch {
+	case err == nil:
+		agent.RemoteConfig = &rc
+	case !errors.Is(err, model.ErrNotFound):
+		return model.Agent{}, err
+	}
+	return agent, nil
+}
+
+// RemoteConfig is what HELIOS asks the agent to run, or model.ErrNotFound.
+func (s *AgentStore) RemoteConfig(ctx context.Context, instanceUID string) (model.AgentRemoteConfig, error) {
+	var (
+		rc       model.AgentRemoteConfig
+		settings []byte
+	)
+	err := s.client.Pool.QueryRow(ctx, `SELECT settings, body, hash, updated_by, updated_at
+FROM agent_remote_configs WHERE instance_uid = $1`, instanceUID).Scan(&settings, &rc.Body, &rc.Hash, &rc.UpdatedBy, &rc.UpdatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return model.AgentRemoteConfig{}, model.ErrNotFound
+	}
+	if err != nil {
+		return model.AgentRemoteConfig{}, fmt.Errorf("read agent remote config: %w", err)
+	}
+	if err := json.Unmarshal(settings, &rc.Settings); err != nil {
+		return model.AgentRemoteConfig{}, fmt.Errorf("agent remote config settings: %w", err)
+	}
+	rc.UpdatedAt = rc.UpdatedAt.UTC()
+	return rc, nil
+}
+
+// SetRemoteConfig keeps the configuration to send an agent, replacing any
+// earlier one. model.ErrNotFound when the agent has never reported.
+func (s *AgentStore) SetRemoteConfig(ctx context.Context, instanceUID string, rc model.AgentRemoteConfig) error {
+	settings, err := json.Marshal(rc.Settings)
+	if err != nil {
+		return err
+	}
+	tag, err := s.client.Pool.Exec(ctx, `
+INSERT INTO agent_remote_configs (instance_uid, settings, body, hash, updated_by, updated_at)
+SELECT instance_uid, $2, $3, $4, $5, $6 FROM agents WHERE instance_uid = $1
+ON CONFLICT (instance_uid) DO UPDATE SET settings = EXCLUDED.settings, body = EXCLUDED.body,
+	hash = EXCLUDED.hash, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at`,
+		instanceUID, settings, rc.Body, rc.Hash, rc.UpdatedBy, rc.UpdatedAt)
+	if err != nil {
+		return fmt.Errorf("save agent remote config: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return model.ErrNotFound
+	}
+	return nil
 }
 
 // Agents lists every agent, the most recently heard from first, without the
@@ -91,8 +145,9 @@ func (s *AgentStore) SaveAgent(ctx context.Context, agent model.Agent) error {
 	_, err = s.client.Pool.Exec(ctx, `
 INSERT INTO agents (instance_uid, key_prefix, identifying, non_identifying, capabilities, healthy,
 	health_status, last_error, started_at, components, effective_config, config_reported_at, sequence_num,
-	first_seen_at, last_seen_at, disconnected_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+	first_seen_at, last_seen_at, disconnected_at, remote_config_hash, remote_config_status, remote_config_failed_hash,
+	remote_config_error)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
 ON CONFLICT (instance_uid) DO UPDATE SET
 	key_prefix = EXCLUDED.key_prefix, identifying = EXCLUDED.identifying,
 	non_identifying = EXCLUDED.non_identifying, capabilities = EXCLUDED.capabilities,
@@ -100,10 +155,13 @@ ON CONFLICT (instance_uid) DO UPDATE SET
 	started_at = EXCLUDED.started_at, components = EXCLUDED.components,
 	effective_config = EXCLUDED.effective_config, config_reported_at = EXCLUDED.config_reported_at,
 	sequence_num = EXCLUDED.sequence_num, last_seen_at = EXCLUDED.last_seen_at,
-	disconnected_at = EXCLUDED.disconnected_at`,
+	disconnected_at = EXCLUDED.disconnected_at, remote_config_hash = EXCLUDED.remote_config_hash,
+	remote_config_status = EXCLUDED.remote_config_status, remote_config_failed_hash = EXCLUDED.remote_config_failed_hash,
+	remote_config_error = EXCLUDED.remote_config_error`,
 		agent.InstanceUID, agent.KeyPrefix, identifying, nonIdentifying, int64(agent.CapabilitiesBitmap), agent.Healthy,
 		agent.HealthStatus, agent.LastError, agent.StartedAt, componentsJSON, agent.EffectiveConfig, agent.ConfigReportedAt,
-		int64(agent.SequenceNum), firstSeen, agent.LastSeenAt, agent.DisconnectedAt)
+		int64(agent.SequenceNum), firstSeen, agent.LastSeenAt, agent.DisconnectedAt,
+		agent.RemoteConfigHash, agent.RemoteConfigStatus, agent.RemoteConfigFailedHash, agent.RemoteConfigError)
 	if err != nil {
 		return fmt.Errorf("save agent: %w", err)
 	}
@@ -126,7 +184,8 @@ func scanAgent(row pgx.Row) (model.Agent, error) {
 	)
 	if err := row.Scan(&agent.InstanceUID, &agent.KeyPrefix, &identifying, &nonIdentifying, &capabilities, &agent.Healthy,
 		&agent.HealthStatus, &agent.LastError, &startedAt, &comps, &agent.EffectiveConfig, &configAt, &sequence,
-		&agent.FirstSeenAt, &agent.LastSeenAt, &disconnectedAt); err != nil {
+		&agent.FirstSeenAt, &agent.LastSeenAt, &disconnectedAt,
+		&agent.RemoteConfigHash, &agent.RemoteConfigStatus, &agent.RemoteConfigFailedHash, &agent.RemoteConfigError); err != nil {
 		return model.Agent{}, err
 	}
 	if err := json.Unmarshal(identifying, &agent.Identifying); err != nil {

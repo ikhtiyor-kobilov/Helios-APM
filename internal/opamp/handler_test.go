@@ -20,8 +20,17 @@ import (
 )
 
 type memoryStore struct {
-	agents map[string]model.Agent
-	fail   error
+	agents  map[string]model.Agent
+	configs map[string]model.AgentRemoteConfig
+	fail    error
+}
+
+func (m *memoryStore) RemoteConfig(_ context.Context, uid string) (model.AgentRemoteConfig, error) {
+	rc, ok := m.configs[uid]
+	if !ok {
+		return model.AgentRemoteConfig{}, model.ErrNotFound
+	}
+	return rc, nil
 }
 
 func (m *memoryStore) Agent(_ context.Context, uid string) (model.Agent, error) {
@@ -116,8 +125,11 @@ func TestAFirstReportIsKeptAsTheAgentSentIt(t *testing.T) {
 	if reply.GetFlags()&uint64(protobufs.ServerToAgentFlags_ServerToAgentFlags_ReportFullState) != 0 {
 		t.Error("asked for the full state of an agent that has just sent it")
 	}
-	if reply.GetCapabilities()&uint64(protobufs.ServerCapabilities_ServerCapabilities_OffersRemoteConfig) != 0 {
-		t.Error("offered remote configuration, which this server never sends")
+	if reply.GetCapabilities()&uint64(protobufs.ServerCapabilities_ServerCapabilities_OffersRemoteConfig) == 0 {
+		t.Error("did not offer remote configuration")
+	}
+	if reply.GetRemoteConfig() != nil {
+		t.Error("sent a configuration nobody set")
 	}
 
 	agent := store.agents[hex.EncodeToString(uid)]

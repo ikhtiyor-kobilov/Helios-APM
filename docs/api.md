@@ -384,8 +384,14 @@ replaced by `[REDACTED]`, and so are bearer tokens, HELIOS keys, a URL's
 password and `password=` pairs anywhere; a `${env:…}` reference is kept. A file
 that is not a YAML mapping is not stored at all. At most 1000 agents are kept:
 a new `instance_uid` past that gets `429`, known agents keep reporting. It answers
-with `AcceptsStatus | AcceptsEffectiveConfig` and never offers remote
-configuration or packages. A delta from an agent it has no description of, or
+with `AcceptsStatus | AcceptsEffectiveConfig | OffersRemoteConfig` and offers no
+packages. An agent that declared `AcceptsRemoteConfig` (one under the OpAMP
+supervisor, `deploy/agent`) and has a remote configuration set is sent it, as
+YAML under the name `helios` with its SHA-256 as `config_hash`, on every reply
+until its `RemoteConfigStatus` names that hash; applying, applied or failed, it
+is then not sent again until the configuration changes. A full report with no
+`RemoteConfigStatus` (a supervisor that lost its storage) is sent it again.
+An agent without the capability is never sent anything. A delta from an agent it has no description of, or
 after a gap in `sequence_num`, is answered with `ReportFullState`. `503` when
 the control plane is down, so the agent sends the message again.
 
@@ -399,7 +405,31 @@ Every agent, the most recently heard from first, without its configuration:
 
 ### `GET /api/v1/agents/{uid}` — `settings:read`
 
-One agent, with `effective_config` (secrets replaced) and `config_reported_at`.
+One agent, with `effective_config` (secrets replaced) and `config_reported_at`,
+`remote_config` when one is set (`settings`, the YAML `body`, `hash`,
+`updated_by`, `updated_at`), and the agent's own word on it:
+`remote_config_hash` (the hash it last worked on), `remote_config_status`
+(`applying`, `applied` or `failed`) and `remote_config_error` as the agent wrote it.
+
+### `PUT /api/v1/agents/{uid}/config` — `settings:write`
+
+Sets what HELIOS sends the agent on top of its own files. The body is the whole
+set; a field left out keeps the agent file's value:
+
+```json
+{ "container_interval": "30s", "host_interval": "1m", "log_level": "info" }
+```
+
+Intervals are one of `10s`, `15s`, `30s`, `1m`, `2m`, `5m`; `log_level` one of
+`debug`, `info`, `warn`, `error`; anything else, or an unknown field, is `400`.
+`409` when the agent does not accept remote configuration (no supervisor), or
+when an interval names a receiver its configuration does not run
+(`docker_stats`, `hostmetrics`): the collector would refuse a receiver with
+nothing but an interval and the host would stop reporting. `404` for an agent
+that never reported. Answers the agent as `GET` does. `{}` clears every
+setting; the agent is still sent an empty map, because a supervisor sent an
+empty configuration stops its collector. The agent picks it up on its next
+report (every 30 s).
 
 ### `GET /api/v1/resources` — `telemetry:read`
 

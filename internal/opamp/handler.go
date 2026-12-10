@@ -3,10 +3,11 @@
 // with its opamp extension, POSTs what it is, how it is doing and the
 // configuration it runs, and HELIOS keeps the latest of each.
 //
-// This is the reporting half only. HELIOS offers no remote configuration and
-// no packages, and says so in the capabilities it answers with: an agent is
-// never told to change by this server. What the console shows is exactly
-// what the agent reported.
+// HELIOS also offers remote configuration, but only the few settings in
+// settings.go, and only to an agent that declared it accepts configuration
+// (an OpAMP supervisor around a collector). A collector's own opamp extension
+// does not, and is never sent any. It offers no packages. What the console
+// shows is exactly what the agent reported.
 package opamp
 
 import (
@@ -58,6 +59,9 @@ type Store interface {
 	SaveAgent(ctx context.Context, agent model.Agent) error
 	// CountAgents is how many agents are kept.
 	CountAgents(ctx context.Context) (int, error)
+	// RemoteConfig is what HELIOS asks the agent to run, or
+	// model.ErrNotFound when nobody has set anything.
+	RemoteConfig(ctx context.Context, instanceUID string) (model.AgentRemoteConfig, error)
 }
 
 // Handler serves the OpAMP HTTP transport.
@@ -76,9 +80,10 @@ func NewHandler(store Store, logger *slog.Logger) *Handler {
 }
 
 // The capabilities HELIOS answers with: it takes status and the effective
-// configuration, and offers nothing.
+// configuration, and offers remote configuration.
 const serverCapabilities = uint64(protobufs.ServerCapabilities_ServerCapabilities_AcceptsStatus |
-	protobufs.ServerCapabilities_ServerCapabilities_AcceptsEffectiveConfig)
+	protobufs.ServerCapabilities_ServerCapabilities_AcceptsEffectiveConfig |
+	protobufs.ServerCapabilities_ServerCapabilities_OffersRemoteConfig)
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
@@ -177,7 +182,40 @@ func (h *Handler) handle(ctx context.Context, msg *protobufs.AgentToServer, keyP
 		// trusted to be the base of that change, it asks for everything.
 		reply.Flags = uint64(protobufs.ServerToAgentFlags_ServerToAgentFlags_ReportFullState)
 	}
+	if agent.AcceptsRemoteConfig() {
+		reply.RemoteConfig = h.remoteConfig(ctx, agent)
+	}
 	return reply, nil
+}
+
+// remoteConfig is the configuration to send, or nil when the agent already
+// worked on it. "Worked on" includes failing: an agent that could not apply a
+// configuration is not sent it again until someone changes it, and its error
+// stays on the console. A supervisor that rolled back reports the older
+// configuration as applied, so the failed hash is checked on its own. A store that cannot answer sends nothing this time
+// rather than refuse the agent's report.
+func (h *Handler) remoteConfig(ctx context.Context, agent model.Agent) *protobufs.AgentRemoteConfig {
+	rc, err := h.store.RemoteConfig(ctx, agent.InstanceUID)
+	if err != nil {
+		if !errors.Is(err, model.ErrNotFound) {
+			h.logger.Warn("opamp remote config not read", "agent", agent.InstanceUID, "error", err)
+		}
+		return nil
+	}
+	if rc.Hash == agent.RemoteConfigHash || rc.Hash == agent.RemoteConfigFailedHash {
+		return nil
+	}
+	hash, err := hex.DecodeString(rc.Hash)
+	if err != nil {
+		h.logger.Warn("opamp remote config hash is not hex", "agent", agent.InstanceUID)
+		return nil
+	}
+	return &protobufs.AgentRemoteConfig{
+		Config: &protobufs.AgentConfigMap{ConfigMap: map[string]*protobufs.AgentConfigObject{
+			RemoteConfigName: {Body: []byte(rc.Body), ContentType: "text/yaml"},
+		}},
+		ConfigHash: hash,
+	}
 }
 
 // Apply folds one AgentToServer message into an agent's report, and says
@@ -222,6 +260,30 @@ func Apply(agent *model.Agent, msg *protobufs.AgentToServer, known bool, now tim
 		reported := now
 		agent.ConfigReportedAt = &reported
 	}
+	// A supervisor's first message (sequence 0) carries the status it kept
+	// on disk. One without a status has none (a new supervisor, or one that
+	// lost its storage): what it worked on before is forgotten, so the
+	// configuration is sent again. A later description without a status is
+	// only the collector restarting, and forgets nothing: forgetting there
+	// sent a configuration the agent had rolled back from, again and again.
+	if status := msg.GetRemoteConfigStatus(); status != nil {
+		hash := hex.EncodeToString(status.GetLastRemoteConfigHash())
+		agent.RemoteConfigHash = hash
+		agent.RemoteConfigStatus = remoteConfigStatus(status.GetStatus())
+		switch status.GetStatus() {
+		case protobufs.RemoteConfigStatuses_RemoteConfigStatuses_FAILED:
+			agent.RemoteConfigFailedHash, agent.RemoteConfigError = hash, status.GetErrorMessage()
+		case protobufs.RemoteConfigStatuses_RemoteConfigStatuses_APPLIED:
+			// The one that failed works now. Applied for another hash is the
+			// rollback, and the failure stands.
+			if hash == agent.RemoteConfigFailedHash {
+				agent.RemoteConfigFailedHash, agent.RemoteConfigError = "", ""
+			}
+		}
+	} else if msg.GetSequenceNum() == 0 && msg.GetAgentDescription() != nil {
+		agent.RemoteConfigHash, agent.RemoteConfigStatus = "", ""
+		agent.RemoteConfigFailedHash, agent.RemoteConfigError = "", ""
+	}
 	agent.DisconnectedAt = nil
 	if msg.GetAgentDisconnect() != nil {
 		gone := now
@@ -230,6 +292,19 @@ func Apply(agent *model.Agent, msg *protobufs.AgentToServer, known bool, now tim
 	agent.SequenceNum = msg.GetSequenceNum()
 	agent.LastSeenAt = now
 	return full
+}
+
+func remoteConfigStatus(s protobufs.RemoteConfigStatuses) string {
+	switch s {
+	case protobufs.RemoteConfigStatuses_RemoteConfigStatuses_APPLYING:
+		return "applying"
+	case protobufs.RemoteConfigStatuses_RemoteConfigStatuses_APPLIED:
+		return "applied"
+	case protobufs.RemoteConfigStatuses_RemoteConfigStatuses_FAILED:
+		return "failed"
+	default:
+		return ""
+	}
 }
 
 func attributes(kvs []*protobufs.KeyValue) map[string]string {

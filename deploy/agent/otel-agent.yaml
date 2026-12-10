@@ -3,6 +3,8 @@
 #
 # Nothing here needs editing. The endpoint and the optional key come from
 # deploy/agent/.env; see docs/ulanish/README.md → "Konteyner metrikalari".
+# The collection intervals and the log level can be changed from HELIOS
+# (Administration → Agents); what HELIOS sends wins over the values here.
 #
 # What HELIOS reads from these points, and why each metric below is switched
 # on, is in docs/ulanish/docker.md.
@@ -91,19 +93,6 @@ processors:
     limit_mib: 100
   batch: {}
 
-extensions:
-  # Reports this agent to HELIOS over OpAMP (Administration → Agents): what it
-  # is, where it runs, its health and the configuration it runs. HELIOS
-  # replaces passwords, tokens and keys before it stores the configuration,
-  # and sends nothing back: it never changes this agent.
-  opamp:
-    server:
-      http:
-        endpoint: ${env:HELIOS_OTLP_ENDPOINT}/v1/opamp
-        headers:
-          X-Helios-Api-Key: ${env:HELIOS_API_KEY}
-        polling_interval: 30s
-
 exporters:
   otlphttp:
     endpoint: ${env:HELIOS_OTLP_ENDPOINT}
@@ -112,8 +101,9 @@ exporters:
     headers:
       X-Helios-Api-Key: ${env:HELIOS_API_KEY}
 
+# No opamp extension here: the supervisor (supervisor.yaml) adds its own and
+# reports this agent to HELIOS.
 service:
-  extensions: [opamp]
   telemetry:
     logs:
       level: warn

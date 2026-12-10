@@ -1299,6 +1299,66 @@
         "x-helios-permission": "settings:read"
       }
     },
+    "/api/v1/agents/{uid}/config": {
+      "put": {
+        "operationId": "put_agents_uid_config",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "uid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Budget"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "PUT /api/v1/agents/{uid}/config",
+        "tags": [
+          "agents"
+        ],
+        "x-helios-permission": "settings:write"
+      }
+    },
     "/api/v1/alert-policies": {
       "get": {
         "operationId": "get_alert_policies",
