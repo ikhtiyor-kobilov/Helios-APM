@@ -111,10 +111,10 @@ ORDER BY container, bucket`, db, p.where())
 // The slab states are already inside "used".
 //
 // One value per state and moment, and the window's median of the totals: the
-// maximum took any odd moment for the host's size. On prod a 7-day window read
-// node-01 above its 5.8 GiB, so two containers with no limit (Docker reports
-// the host's memory as theirs) were told to shrink "their 5.8 GiB limit",
-// while the 24-hour window said, correctly, that they have none.
+// maximum took any odd moment for the host's size. A 7-day window once read a
+// host above its own memory, so two containers with no limit (Docker reports
+// the host's memory as theirs) were told to shrink "their limit" (the host's
+// size), while the 24-hour window said, correctly, that they have none.
 func buildHostMemoryQuery(db string, f model.ResourceFilter) (string, []any) {
 	p := &predicates{}
 	p.add("timestamp >= ? AND timestamp < ?", f.Range.From, f.Range.To)

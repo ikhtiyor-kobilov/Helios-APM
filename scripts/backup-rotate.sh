@@ -25,8 +25,8 @@ env_value() {
 OUT="${1:-$(env_value HELIOS_BACKUP_DIR)}"
 KEEP="${HELIOS_BACKUP_KEEP:-7}"
 
-# Whatever the caller already set wins: backup-cluster.sh sets every one of
-# these from the cluster's service specs, and .env holds the compose values.
+# Whatever the caller already set wins: a wrapper for another runtime sets
+# COMPOSE and these values itself, and .env holds the compose values.
 export COMPOSE="${COMPOSE:-docker compose --env-file .env -f docker-compose.yml}"
 export POSTGRES_DB="${POSTGRES_DB:-$(env_value POSTGRES_DB)}"
 export POSTGRES_USER="${POSTGRES_USER:-$(env_value POSTGRES_USER)}"

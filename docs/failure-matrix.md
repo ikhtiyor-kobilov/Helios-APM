@@ -42,7 +42,7 @@ Last drill run: 2026-10-20, all five drill scenarios held (4 min 17 s on the
   ClickHouse active parts 55 → 65 (max 79). Since then the loader rewrites
   `sent.json` every minute, so a run killed part way still has its count.
   A 24-hour run needs a host that stays up that long.
-- **Staging.** There is no staging environment; production is the cluster.
+- **Staging.** No staging environment is part of this repository; run one from the same compose file and `.env` with its own values.
 - **Two real API replicas** contending for the advisory locks.
 - **A full restore drill** (`make backup` → `make reset` → `make restore`) on
   this round's schema (migrations 017 and 018): `backup-verify` should be run

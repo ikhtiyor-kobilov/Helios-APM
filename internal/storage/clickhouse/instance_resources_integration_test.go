@@ -143,9 +143,9 @@ func TestQueries_ResourcesJudgeContainerCPUByTheLevelHeld(t *testing.T) {
 }
 
 // Docker reports the host's memory as the limit of a container with none.
-// Prod node-01 (5.8 GiB) read larger over seven days, because the host's size
+// A host read larger than itself over seven days, because the host's size
 // was the window's largest moment, and its unlimited containers were told to
-// shrink "their 5.8 GiB limit". Two agents writing the same moment, and one
+// shrink "their limit" (the host's size). Two agents writing the same moment, and one
 // odd moment, no longer make the host bigger.
 func TestQueries_ResourceFootprintsKnowAContainerWithNoLimit(t *testing.T) {
 	client := connect(t)

@@ -88,10 +88,11 @@ Makefile qulayliklari: `make up`, `make traffic` (oxirgi 5 daqiqada nima
 keldi), `make graph`, `make backup`, `make backup-verify FROM=<dir>`,
 `make restore`, `make console-dev`, `make console-check`, `make bench`.
 
-Production: cluster'da, faqat VPN orqali, https://apm.example.com (GitLab CI
-quradi, deploy qo'lda). Fayllar: `deploy/cluster/` (`app.yml`, `data.yml`,
-`agent.yml`, `deploy.sh`, `production.env`), gateway — `deploy/gateway`.
-Helm chart — `deploy/helm` (hozircha Kubernetes ishlatilmaydi, Docker birinchi).
+HELIOS muhit tanlamaydi: bitta serverda `docker compose`, istalgan Docker
+orkestratorida (compose faylidan o'z stack'ingizni yasab) yoki Kubernetes'da
+Helm chart (`deploy/helm`) bilan ko'tariladi. Muhitga xos hamma qiymat (manzil,
+domen, parol, replika soni) `.env` yoki Helm `values.yaml` orqali beriladi;
+repo'da hech qaysi aniq serverning sozlamasi yo'q.
 
 ---
 
@@ -142,7 +143,7 @@ yaqinlashtiradi (Back qaytaradi).
 | Service map | `/map` | WebGL flow map: chapdan o'ngga, chiziqda so'rovlar harakatlanadi (soni = throughput, tezligi = latency, qizil = xato). 120+ tugunda ilova va texnologiya bo'yicha guruhlanadi. Tugun → baholangan so'rovlar va "nega qizil"; chiziq → shu chaqiruvlar seriyasi. Alert va deploy belgilari tugunda |
 | Transactions | `/transactions`, `/transactions/view` | Biznes tranzaksiyalar: vaqt qayerga ketadi (exclusive time), ochish kerak bo'lgan trace'lar, xaritada yo'li |
 | Databases | `/databases` | DB vaqti statement bo'yicha; vaqt seriyasi; PostgreSQL query plan va wait state'lar; oxirida biz chaqiradigan, lekin ishlatmaydigan hamma narsa (kesh, broker, tashqi API) |
-| Infrastructure | `/infrastructure` | Host va konteyner metrikalari (cluster agent / Collector orqali) |
+| Infrastructure | `/infrastructure` | Host va konteyner metrikalari (host agent / Collector orqali) |
 | Traces | `/traces`, `/traces/:traceId` | Trace ro'yxati va waterfall: har bir span vaqt va chuqurlikda, atributlari bilan |
 | Logs | `/logs` | Log oqimi, hajm gistogrammasi, pattern'lar (million qator bir necha shaklga), live tail |
 | Events / Changes | `/events`, `/changes` | Deploy va config xronologiyasi, deploy verdict belgisi bilan |
@@ -376,12 +377,13 @@ izoh. `Last-Event-ID` qo'llab-quvvatlanadi. Ulanish bo'lsa sarlavhada
   (migratsiya versiyasi, digest, qator soni). `make restore` digest mos
   kelmasa, sxema yangi bo'lsa yoki baza bo'sh bo'lmasa rad etadi.
   `make backup-verify` — vaqtinchalik bazaga tiklab solishtiradi, hech narsani
-  buzmaydi. Cluster uchun: `scripts/backup-cluster.sh`.
+  buzmaydi. Boshqa runtime uchun `COMPOSE` o'zgaruvchisi bilan
+  `scripts/backup-rotate.sh`ga o'z `exec`/`cp` o'rniga qo'yuvchingizni bering.
 - **Self-monitoring** — HELIOS o'zini ham kuzatadi (strukturali loglar,
   `internal/telemetry`).
 - **pprof** — `HELIOS_PPROF_ADDR` bilan alohida portda.
-- **Cluster host agent** — `deploy/cluster/agent.yml`, host/konteyner
-  metrikalari uchun (`HELIOS_AGENT_ENABLED`).
+- **Host agent** — `deploy/agent` (OpenTelemetry Collector), host/konteyner
+  metrikalari uchun; har bir node'da bittadan ishga tushiriladi.
 - **Konfiguratsiya** — faqat `.env`. O'zgarishdan keyin
   `docker compose up -d --force-recreate`.
 
@@ -420,7 +422,7 @@ izoh. `Last-Event-ID` qo'llab-quvvatlanadi. Ulanish bo'lsa sarlavhada
 | `internal/telemetry` | HELIOS'ning o'z observability'si |
 | `web/console` | React konsol |
 | `web/landing` | Marketing sayti (~5 kB JS) |
-| `deploy/` | ClickHouse config, cluster, helm, gateway, agent |
+| `deploy/` | ClickHouse config, host agent, Helm chart |
 
 ---
 
@@ -435,6 +437,6 @@ saralash, sintetik estate generatori.
 aniqlash, saqlash darajasidagi multi-tenancy, SSO.
 
 **Ochiq ishlar** — [`../TODO.md`](../TODO.md): deploy gate'ni pipeline'larga
-qo'shish, `.env`ni gitdan chiqarish, cluster backup'ni cron'ga qo'yish, ba'zi
+qo'shish, `.env`ni gitdan chiqarish, backup'ni cron'ga qo'yish, ba'zi
 sahifalarni brauzerda tekshirish, keyingi g'oyalar (BubbleUp, Telegram ChatOps,
 alert sifati hisoboti, eBPF, telemetriya narxi).

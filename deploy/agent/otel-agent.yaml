@@ -25,9 +25,9 @@ receivers:
       # attribute, not service.name, because the receiver writes labels after
       # env vars and a label would otherwise win over OTEL_SERVICE_NAME.
       com.docker.compose.service: compose.service
-      # The same fallback on a Docker Cluster (deploy/cluster/agent.yml), where a
+      # The same fallback when the agent runs on a Docker Swarm, where a
       # task's container is named helios_api.1.<id> and has no Compose label.
-      com.docker.swarm.service.name: cluster.service
+      com.docker.swarm.service.name: swarm.service
       # HELIOS's own containers carry this label; the filter below drops
       # them. HELIOS is for the applications, not for watching itself.
       io.helios.role: helios.role
@@ -64,7 +64,7 @@ processors:
       metric:
         - resource.attributes["helios.role"] == "self"
 
-  # OTEL_SERVICE_NAME first, then the Compose or Cluster service, then the
+  # OTEL_SERVICE_NAME first, then the Compose or Swarm service, then the
   # container name — so no container arrives as unknown_service.
   transform/service-name:
     error_mode: ignore
@@ -75,7 +75,7 @@ processors:
           # each would be a service of its own for ever. They are one thing: CI.
           - set(attributes["service.name"], "ci-jobs") where attributes["service.name"] == nil and IsMatch(attributes["container.name"], "^runner-")
           - set(attributes["service.name"], attributes["compose.service"]) where attributes["service.name"] == nil and attributes["compose.service"] != nil
-          - set(attributes["service.name"], attributes["cluster.service"]) where attributes["service.name"] == nil and attributes["cluster.service"] != nil
+          - set(attributes["service.name"], attributes["swarm.service"]) where attributes["service.name"] == nil and attributes["swarm.service"] != nil
           - set(attributes["service.name"], attributes["container.name"]) where attributes["service.name"] == nil and attributes["container.name"] != nil
 
   resourcedetection:

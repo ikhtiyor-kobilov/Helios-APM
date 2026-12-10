@@ -254,12 +254,12 @@ func TestDiagnose_NoLimitIsSaidAndNoLimitIsNotOversized(t *testing.T) {
 	}
 }
 
-func TestDiagnose_AClusterTaskIsNamedByItsServiceNotItsIDs(t *testing.T) {
+func TestDiagnose_ASwarmTaskIsNamedByItsServiceNotItsIDs(t *testing.T) {
 	for name, want := range map[string]string{
 		// global: <service>.<node id>.<task id>
 		"portainer_agent.dwgqz06ibgwjx208rhljnqxdr.jr7wdck9kq0inc9jsesy6v7dk": "portainer_agent",
 		// replicated: <service>.<slot>.<task id>
-		"runbook_web.2.jr7wdck9kq0inc9jsesy6v7dk": "runbook_web.2",
+		"billing_web.2.jr7wdck9kq0inc9jsesy6v7dk": "billing_web.2",
 		// not a task: as it is
 		"bugshop-postgres-1": "bugshop-postgres-1",
 	} {

@@ -172,8 +172,8 @@ func TestBaselineDeviationNeedsAModel(t *testing.T) {
 	}
 }
 
-// A p99 of 35 calls is the slowest of them. On prod (incident 77, webshop,
-// 2026-11-26) one 53ms request among ~35 in five minutes read as "+7.9σ",
+// A p99 of 35 calls is the slowest of them. In a real incident
+// one 53ms request among ~35 in five minutes read as "+7.9σ",
 // held the five-minute For by sitting in the five-minute window, fired and
 // resolved 30s later: eight of the fortnight's 43 incidents were this.
 func TestAPercentileIsNotJudgedOnTooFewCalls(t *testing.T) {

@@ -16,7 +16,7 @@ function jsonResponse(status: number, body: unknown): Response {
 }
 
 const now = '2026-11-27T04:30:00Z'
-const cluster2 = {
+const node02 = {
   instance_uid: '222e7332838142209668773a136e44c5',
   identifying: { 'service.name': 'otelcol-contrib', 'service.version': '0.120.1' },
   non_identifying: { 'host.name': 'node-02', 'os.type': 'linux' },
@@ -44,10 +44,10 @@ function stub() {
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
-      if (url.endsWith(`/agents/${cluster2.instance_uid}`)) {
-        return jsonResponse(200, { ...cluster2, effective_config: 'exporters:\n  otlphttp:\n    headers:\n      X-Secret-Token: [REDACTED]\n' })
+      if (url.endsWith(`/agents/${node02.instance_uid}`)) {
+        return jsonResponse(200, { ...node02, effective_config: 'exporters:\n  otlphttp:\n    headers:\n      X-Secret-Token: [REDACTED]\n' })
       }
-      if (url.endsWith('/agents')) return jsonResponse(200, { agents: [cluster2, quiet], now })
+      if (url.endsWith('/agents')) return jsonResponse(200, { agents: [node02, quiet], now })
       return jsonResponse(404, { error: { code: 'not_found', message: url } })
     }),
   )

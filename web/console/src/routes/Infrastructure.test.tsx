@@ -89,17 +89,17 @@ describe('the infrastructure page', () => {
   })
 
   it('names an image by its tag and keeps the digest out of the row', async () => {
-    const pinned = 'registry.example/runbook/ui:f83053b1@sha256:c54e3bcbf26c7cac229ef2200ac3c4626b7ca145c5cf7ad69963b24ce5319f8d'
+    const pinned = 'registry.example/billing/ui:f83053b1@sha256:c54e3bcbf26c7cac229ef2200ac3c4626b7ca145c5cf7ad69963b24ce5319f8d'
     stub({
       hosts: [],
-      containers: [{ service: 'billing-web', name: 'runbook_ui.1', image: pinned, host: 'node-01', saturated: false, last_seen: '2026-10-11T10:59:00Z' }],
+      containers: [{ service: 'billing-web', name: 'billing_ui.1', image: pinned, host: 'node-01', saturated: false, last_seen: '2026-10-11T10:59:00Z' }],
     })
     show()
 
     await userEvent.click(await screen.findByRole('tab', { name: /Containers/ }))
-    const sub = within(screen.getByRole('table', { name: 'Containers' })).getByText(/runbook_ui\.1/)
+    const sub = within(screen.getByRole('table', { name: 'Containers' })).getByText(/billing_ui\.1/)
     // A 64-character digest was most of the table's width.
-    expect(sub).toHaveTextContent('runbook_ui.1 · registry.example/runbook/ui:f83053b1')
+    expect(sub).toHaveTextContent('billing_ui.1 · registry.example/billing/ui:f83053b1')
     expect(sub.textContent).not.toContain('sha256')
     expect(sub).toHaveAttribute('title', expect.stringContaining('@sha256:c54e3bcb'))
   })

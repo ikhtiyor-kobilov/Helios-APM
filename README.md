@@ -597,6 +597,12 @@ schema. `helios-console` serves the app and proxies `/api/` to it.
 
 ## Operating it
 
+HELIOS does not pick a platform for you. The same image and `.env` run on a
+single host with `docker compose`, on any Docker orchestrator (build your stack
+from `docker-compose.yml`), or on Kubernetes with the Helm chart in
+`deploy/helm/`. Addresses, domains, credentials and replica counts are yours to
+set there; nothing in this repository is tied to one particular server.
+
 [`docs/operations.md`](docs/operations.md) covers the deployment shape, the
 knobs that matter on a small host and what one wrong number does to ClickHouse,
 sizing, a troubleshooting table, upgrades, backup and restore, and the security
@@ -639,7 +645,7 @@ make bench   # the per-span and per-question paths, for comparison
 | `internal/notify/` | delivery channels: Telegram, webhook, Slack, email |
 | `web/console/` | React 19 + Vite console and its image (`Dockerfile`, `docker/` nginx config) |
 | `web/landing/` | marketing site |
-| `deploy/` | ClickHouse server and profile configuration |
+| `deploy/` | ClickHouse configuration, the host agent, the Helm chart |
 
 ## Configuration
 
