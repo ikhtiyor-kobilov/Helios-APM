@@ -11,6 +11,8 @@ var exportedNames = map[string]string{
 	"db.client.operation.duration":                    "semconv database",
 	"db.client.connection.count":                      "semconv database",
 	"db.client.connection.pending_requests":           "semconv database",
+	"db.client.connections.usage":                     "OpenTelemetry Java agent, HikariCP (older semconv)",
+	"db.client.connections.pending_requests":          "OpenTelemetry Java agent, HikariCP (older semconv)",
 	"http.client.request.duration":                    "semconv http",
 	"http.server.request.duration":                    "semconv http",
 	"rpc.client.duration":                             "semconv rpc",

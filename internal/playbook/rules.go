@@ -53,7 +53,10 @@ var registry = []rule{
 			{Action: "Limit how long a transaction may sit idle (idle_in_transaction_session_timeout in PostgreSQL)",
 				Why: "a statement timeout does not help here: it only runs while a statement is executing"},
 		},
-		metrics: []string{"db.client.connection.count", "db.client.connection.pending_requests", "db.client.operation.duration"},
+		// The settled names, then the ones the OpenTelemetry Java agent still
+		// sends for HikariCP: a Java service's pool chart is under those.
+		metrics: []string{"db.client.connection.count", "db.client.connection.pending_requests", "db.client.operation.duration",
+			"db.client.connections.usage", "db.client.connections.pending_requests"},
 		logs:    []string{"severity>=error", "pool"},
 	},
 	{
