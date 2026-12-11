@@ -94,6 +94,7 @@ export const ru: Catalog = {
   'keys.revoke.confirm': 'Отозвать ключ',
   'toast.region': 'Уведомления',
   'toast.dismiss': 'Закрыть',
+  'toast.dismissAll': 'Закрыть все',
 
   'select.filter': 'Отфильтровать список',
   'select.filter.placeholder': 'Введите, чтобы отфильтровать…',

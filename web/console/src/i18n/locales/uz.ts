@@ -94,6 +94,7 @@ export const uz: Catalog = {
   'keys.revoke.confirm': 'Kalitni bekor qilish',
   'toast.region': 'Bildirishnomalar',
   'toast.dismiss': 'Yopish',
+  'toast.dismissAll': 'Hammasini yopish',
 
   'select.filter': 'Roʻyxatni filtrlash',
   'select.filter.placeholder': 'Filtrlash uchun yozing…',
