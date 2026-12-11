@@ -304,6 +304,8 @@ services:
     environment:
       <<: *helios-env
       HELIOS_API_ADDR: ":${HELIOS_API_PORT}"
+      # Without it the Go GC cannot see the cgroup limit and thrashes beneath it.
+      GOMEMLIMIT: "${HELIOS_API_GOMEMLIMIT:-}"
       HELIOS_API_CORS_ORIGINS: "${HELIOS_API_CORS_ORIGINS}"
       # The console network first, always: every browser request arrives from
       # the console's nginx, and without trusting it the login limiter would

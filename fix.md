@@ -58,3 +58,11 @@ olib tashlanadi: tarix `git log`da.
 
 - **Hozir:** biror narsa o'zgartirilganda chiqadigan bildirishnoma ✕ bosilmaguncha yo'qolmaydi; 10–15 tasi chiqsa, hammasini bittadan yopish kerak.
 - **Kerak:** o'zi yo'qolsin va hammasini birdan yopish mumkin bo'lsin. Endi: muvaffaqiyat 5 s, xato 10 s da yo'qoladi (sichqoncha ustida yoki fokusda bo'lsa kutadi), bir xil xabar "×n" bo'lib bittaga birlashadi, 2 tadan ko'p bo'lsa "Hammasini yopish" tugmasi chiqadi. Sabab: yangi bildirishnoma kelganda boshqalarining taymeri qaytadan boshlanardi.
+
+## 6. HELIOS sekin, osilib qoladi, servis loglari ba'zan chiqmaydi — tuzatildi (shu commit)
+
+*Aytildi: 2026-12-11, 14-bugshop-java paytida.*
+
+- **Hozir:** konsol osiladi, servis ichidagi loglar sekin ochiladi yoki umuman chiqmaydi.
+- **Sabab:** helios-api 192 MiB limitning 185 MiB'ida turdi; Go GC limitni bilmagani uchun (`GOMEMLIMIT` yo'q) tinmay aylanib CPU yedi. Ustiga host yuklamasi (load ~25, 4 vCPU) ClickHouse so'rovlarini ham sekinlashtirdi.
+- **Tuzatildi:** API limiti 384M, `GOMEMLIMIT=320MiB` (compose orqali). Host yuklamasi bugshop-java'dan, u alohida.
