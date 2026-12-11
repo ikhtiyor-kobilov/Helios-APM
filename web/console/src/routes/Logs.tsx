@@ -313,31 +313,15 @@ export function Logs() {
 
         {(pattern || traceId || service || search || attr) && (
           <div className="log-chips">
-            {service && (
-              <button type="button" className="log-chip" onClick={() => setParam('service', '')}>
-                {service} ✕
-              </button>
-            )}
-            {search && (
-              <button type="button" className="log-chip" onClick={() => setParam('q', '')}>
-                “{search}” ✕
-              </button>
-            )}
+            {service && <LogChip label={service} onClear={() => setParam('service', '')} />}
+            {search && <LogChip label={`“${search}”`} onClear={() => setParam('q', '')} />}
             {pattern && (
-              <button type="button" className="log-chip" onClick={() => setParam('pattern', '')}>
-                {t('logs.chip.pattern', { hash: pattern.slice(0, 8) })} ✕
-              </button>
+              <LogChip label={t('logs.chip.pattern', { hash: pattern.slice(0, 8) })} onClear={() => setParam('pattern', '')} />
             )}
             {traceId && (
-              <button type="button" className="log-chip" onClick={() => setParam('trace_id', '')}>
-                {t('logs.chip.trace', { id: traceId.slice(0, 12) })} ✕
-              </button>
+              <LogChip label={t('logs.chip.trace', { id: traceId.slice(0, 12) })} onClear={() => setParam('trace_id', '')} />
             )}
-            {attr && (
-              <button type="button" className="log-chip" onClick={() => setParam('attr', '')}>
-                {attr.replace('=', ' = ')} ✕
-              </button>
-            )}
+            {attr && <LogChip label={attr.replace('=', ' = ')} onClear={() => setParam('attr', '')} />}
           </div>
         )}
       </Panel>
@@ -833,4 +817,15 @@ function useLiveTail(enabled: boolean, filter: Record<string, string>): LogLine[
   }, [enabled, key])
 
   return lines
+}
+
+/* The ✕ is a picture of "remove", not a word: a screen reader would read it as
+   "multiplication x", so the button is named for what pressing it does. */
+function LogChip({ label, onClear }: { label: string; onClear: () => void }) {
+  const t = useT()
+  return (
+    <button type="button" className="log-chip" onClick={onClear} aria-label={t('logs.chip.remove', { label })}>
+      {label} <span aria-hidden="true">✕</span>
+    </button>
+  )
 }

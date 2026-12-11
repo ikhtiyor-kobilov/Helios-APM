@@ -484,3 +484,15 @@ input:-webkit-autofill:focus {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* WCAG 2.2 target size (24px): these controls stay small to the eye but take a
+   bigger hit, the way ui/explain.css already does for its own button. */
+:where(.filter-chip button, .wf-toggle, .toast-dismiss, .info-tip-mark) {
+  position: relative;
+}
+
+:where(.filter-chip button, .wf-toggle, .toast-dismiss, .info-tip-mark)::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}

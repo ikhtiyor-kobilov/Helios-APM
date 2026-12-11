@@ -621,6 +621,7 @@ export const en: Catalog = {
   'logs.liveTail': 'Live tail',
   'logs.chip.pattern': 'pattern #{hash}',
   'logs.chip.trace': 'trace {id}',
+  'logs.chip.remove': 'Remove filter: {label}',
   'logs.tab.stream': 'Stream',
   'logs.tab.patterns': 'Patterns',
   'logs.volume': 'Volume',

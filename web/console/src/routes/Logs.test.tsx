@@ -211,7 +211,7 @@ describe('Logs', () => {
     await waitFor(() => {
       expect(urls.some((url) => url.includes('/logs?') && url.includes('attr=pod%3Dcheckout-7'))).toBe(true)
     })
-    await userEvent.click(screen.getByRole('button', { name: 'pod = checkout-7 ✕' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Remove filter: pod = checkout-7' }))
     await waitFor(() => {
       expect(urls.filter((url) => url.includes('/logs?')).at(-1)).not.toContain('attr=')
     })

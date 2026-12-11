@@ -614,6 +614,7 @@ export const uz: Catalog = {
   'logs.liveTail': 'Jonli oqim',
   'logs.chip.pattern': 'shakl #{hash}',
   'logs.chip.trace': '{id} traceʼi',
+  'logs.chip.remove': 'Filtrni olib tashlash: {label}',
   'logs.tab.stream': 'Oqim',
   'logs.tab.patterns': 'Shakllar',
   'logs.volume': 'Hajm',
