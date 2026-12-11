@@ -418,6 +418,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 			Policies:         alertStore,
 			Dispatch:         dispatcher,
 			RCA:              analyzer,
+			Errors:           queries,
 			Runbooks:         registryStore,
 			// Where a heartbeat rule reads its last sighting from. The span
 			// store only answers for the evaluation window, so a service that

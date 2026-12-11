@@ -141,3 +141,32 @@ func TestRenderCountsAlertsInTheLanguagesOwnPlural(t *testing.T) {
 		}
 	}
 }
+
+func TestRenderNamesTheMostFrequentError(t *testing.T) {
+	firing := time.Date(2026, 12, 11, 13, 20, 0, 0, time.UTC)
+	rule := alerting.Rule{
+		Name: "Error rate above 5%", Kind: alerting.KindThreshold, Severity: alerting.SeverityCritical,
+		Definition: alerting.Definition{Metric: alerting.MetricErrorRate, Comparator: alerting.Above, Threshold: 0.05},
+	}
+	state := alerting.State{Fingerprint: "abcd", Service: "fulfilment", Value: 0.846, FiringSince: &firing, LastEvaluatedAt: firing}
+	group := singleAlert(rule, state)
+	group.Alerts[0].TopError = &model.ErrorClass{
+		Operation: "POST /ship", Type: "IllegalStateException", Message: "carrier down",
+		Occurrences: 42, Location: "ShipService.java:88 · ship",
+	}
+
+	message := alerting.Render(group, alerting.NotifyFiring, alerting.RenderOptions{})
+	for _, want := range []string{
+		"🔥 Most frequent: POST /ship → IllegalStateException: carrier down (42 times)",
+		"📍 Thrown at: ShipService.java:88 · ship",
+	} {
+		if !strings.Contains(message.Body, want) {
+			t.Errorf("body is missing %q:\n%s", want, message.Body)
+		}
+	}
+
+	// A resolved alert is over: the error that caused it is history.
+	if resolved := alerting.Render(group, alerting.NotifyResolved, alerting.RenderOptions{}); strings.Contains(resolved.Body, "🔥") {
+		t.Errorf("a resolution named the error:\n%s", resolved.Body)
+	}
+}

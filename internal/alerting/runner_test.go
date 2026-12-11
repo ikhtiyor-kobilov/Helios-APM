@@ -505,3 +505,53 @@ func TestHeartbeatStaysQuietForAServiceNobodyHasEverSeen(t *testing.T) {
 		}
 	}
 }
+
+type stubErrors struct {
+	classes []model.ErrorClass
+	asked   []model.ErrorFilter
+}
+
+func (s *stubErrors) Errors(_ context.Context, f model.ErrorFilter) ([]model.ErrorClass, error) {
+	s.asked = append(s.asked, f)
+	return s.classes, nil
+}
+
+func TestRunnerNamesTheMostFrequentErrorOfAnErrorRateAlert(t *testing.T) {
+	rule := latencyRule()
+	rule.Definition = alerting.Definition{Metric: alerting.MetricErrorRate, Comparator: alerting.Above, Threshold: 0.05}
+	errs := &stubErrors{classes: []model.ErrorClass{
+		{Operation: "GET /rare", Type: "Timeout", Occurrences: 3},
+		{Operation: "POST /pay", Type: "HTTP 500", Occurrences: 40},
+	}}
+	h := newHarness(t, []alerting.Rule{rule}, func(o *alerting.RunnerOptions) { o.Errors = errs })
+	svc := serviceAt("checkout", time.Millisecond, 100, *h.clock)
+	svc.RED.Errors, svc.RED.ErrorRate = 50, 0.5
+	h.series.services = []model.ServiceSummary{svc}
+
+	if err := h.runner.Tick(context.Background()); err != nil {
+		t.Fatalf("Tick: %v", err)
+	}
+	messages := h.sender.all()
+	if len(messages) != 1 {
+		t.Fatalf("%d messages, want one", len(messages))
+	}
+	if want := "POST /pay → HTTP 500 (40 times)"; !strings.Contains(messages[0].Body, want) {
+		t.Errorf("body = %q, want %q", messages[0].Body, want)
+	}
+	if len(errs.asked) != 1 || errs.asked[0].Service != "checkout" || errs.asked[0].Environment != "production" {
+		t.Errorf("asked = %+v, want one read scoped to checkout/production", errs.asked)
+	}
+}
+
+func TestRunnerDoesNotReadErrorsForALatencyAlert(t *testing.T) {
+	errs := &stubErrors{}
+	h := newHarness(t, []alerting.Rule{latencyRule()}, func(o *alerting.RunnerOptions) { o.Errors = errs })
+	h.series.services = []model.ServiceSummary{serviceAt("checkout", 900*time.Millisecond, 100, *h.clock)}
+
+	if err := h.runner.Tick(context.Background()); err != nil {
+		t.Fatalf("Tick: %v", err)
+	}
+	if len(errs.asked) != 0 {
+		t.Errorf("a latency alert read the error list %d times", len(errs.asked))
+	}
+}

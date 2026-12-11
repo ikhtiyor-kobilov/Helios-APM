@@ -1201,6 +1201,8 @@ export const uz: Catalog = {
   'notify.started': 'Boshlandi: {since}',
   'notify.cause': 'Eng kuchli dalil: {cause}',
   'notify.runbook': 'Runbook: {url}',
+  'notify.thrownAt': 'Joyi: {location}',
+  'notify.topError': 'Eng koʻp: {operation} → {error} ({count} marta)',
   'notify.onCall': 'Navbatchi: {people}',
   'notify.unacknowledged': 'Hali hech kim buni tasdiqlamadi.',
   'notify.rule': 'Qoida: {name}',

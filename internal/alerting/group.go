@@ -30,6 +30,9 @@ type Alert struct {
 	// language.
 	Cause       string
 	CausePhrase *model.Phrase
+	// TopError is the most frequent kind of failure when an error-rate alert
+	// fired: the rate says the service is failing, this says how.
+	TopError *model.ErrorClass
 }
 
 // Group is a set of alerts delivered together.

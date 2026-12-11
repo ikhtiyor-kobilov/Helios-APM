@@ -70,6 +70,12 @@ type Policies interface {
 	EnabledPolicies(ctx context.Context) ([]Policy, error)
 }
 
+// ErrorClasses groups a window's failures by kind. Optional: without it an
+// error-rate alert says how much is failing but not what.
+type ErrorClasses interface {
+	Errors(ctx context.Context, f model.ErrorFilter) ([]model.ErrorClass, error)
+}
+
 // SyntheticAvailability counts a synthetic check's passing and total runs.
 // Optional: without it a synthetic rule reports it cannot be evaluated.
 type SyntheticAvailability interface {
@@ -127,6 +133,7 @@ type RunnerOptions struct {
 	Dispatch  *notify.Dispatcher
 	RCA       Analyzer
 	Runbooks  Runbooks
+	Errors    ErrorClasses
 	// Transactions is what transaction-scoped health rules read. Optional:
 	// without it those rules log that they cannot be evaluated.
 	Transactions HealthTransactions
@@ -342,6 +349,7 @@ func (r *Runner) Tick(ctx context.Context) error {
 			// computed from ages out, and a postmortem read next month still
 			// needs the evidence.
 			snapshot, alert.Cause, alert.CausePhrase = r.analyze(ctx, rule, sample, now)
+			alert.TopError = r.topError(ctx, rule, sample, now)
 		}
 		if err := r.opts.Store.SaveAlertState(ctx, decision.State, snapshot); err != nil {
 			r.logger.Error("alert state could not be stored", "rule", rule.Name, "error", err)
@@ -631,6 +639,31 @@ func (r *Runner) analyze(ctx context.Context, rule Rule, sample Sample, now time
 		return nil, narrative, phrase
 	}
 	return snapshot, narrative, phrase
+}
+
+// topError is the most frequent failure of the last quarter hour, read only
+// for an error-rate alert: on a latency page it would be a distraction.
+func (r *Runner) topError(ctx context.Context, rule Rule, sample Sample, now time.Time) *model.ErrorClass {
+	if r.opts.Errors == nil || sample.Service == "" || rule.Definition.primaryMetric() != MetricErrorRate {
+		return nil
+	}
+	classes, err := r.opts.Errors.Errors(ctx, model.ErrorFilter{
+		Range:   model.TimeRange{From: now.Add(-15 * time.Minute), To: now},
+		Service: sample.Service, Environment: sample.Environment, Limit: 5,
+	})
+	if err != nil {
+		r.logger.Warn("the error list could not be read for an alert", "rule", rule.Name, "error", err)
+		return nil
+	}
+	var top *model.ErrorClass
+	// Picked here, not trusted from the order: merged and log-only rows are
+	// appended after the query's ORDER BY.
+	for i := range classes {
+		if top == nil || classes[i].Occurrences > top.Occurrences {
+			top = &classes[i]
+		}
+	}
+	return top
 }
 
 // rcaMetric maps a rule's metric onto the analyzer's vocabulary. A heartbeat

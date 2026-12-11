@@ -97,6 +97,8 @@
   "notify.started": "Started {since}",
   "notify.test.body": "This is a test from {who}. If you can read it, alerts will arrive here.",
   "notify.test.title": "HELIOS test",
+  "notify.thrownAt": "Thrown at: {location}",
+  "notify.topError": "Most frequent: {operation} → {error} ({count} times)",
   "notify.unacknowledged": "Nobody has acknowledged this yet.",
   "notify.value": "{metric}: {value}",
   "say.anomaly": "{subject} {metric} is {current} ({ratio_x} its baseline), {deviation} {unit} from a baseline of {baseline}",

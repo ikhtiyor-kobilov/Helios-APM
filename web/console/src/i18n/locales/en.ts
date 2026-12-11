@@ -1214,6 +1214,8 @@ export const en: Catalog = {
   'notify.started': 'Started {since}',
   'notify.cause': 'Strongest evidence: {cause}',
   'notify.runbook': 'Runbook: {url}',
+  'notify.thrownAt': 'Thrown at: {location}',
+  'notify.topError': 'Most frequent: {operation} → {error} ({count} times)',
   'notify.onCall': 'On call: {people}',
   'notify.unacknowledged': 'Nobody has acknowledged this yet.',
   'notify.rule': 'Rule: {name}',
