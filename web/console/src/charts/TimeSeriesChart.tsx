@@ -1,7 +1,8 @@
-import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { formatClock, formatDay } from '../lib/format'
 import { useOptionalQueryState } from '../state/query'
+import { bucketAt, clearCursor, setCursor, useCursor } from './cursor'
 import type { Geometry, Series } from './scale'
 import {
   areaPath,
@@ -141,6 +142,17 @@ export function TimeSeriesChart({
 
   const geometry: Geometry = useMemo(() => ({ width, height, ...PADDING }), [width, height])
   const count = timestamps.length
+
+  // Share the hovered moment with the other charts on the page, and echo theirs.
+  useEffect(() => {
+    const at = hover === null ? NaN : Date.parse(timestamps[hover] ?? '')
+    if (Number.isNaN(at)) clearCursor(gradient)
+    else setCursor(at, gradient)
+  }, [hover, timestamps, gradient])
+  useEffect(() => () => clearCursor(gradient), [gradient])
+  const cursor = useCursor()
+  const shown = hover ?? (cursor && cursor.owner !== gradient ? bucketAt(timestamps, cursor.at) : null)
+
   const bars = useMemo(() => series.filter((s) => s.kind === 'bar'), [series])
   const lines = useMemo(() => series.filter((s) => s.kind !== 'bar'), [series])
 
@@ -292,7 +304,7 @@ export function TimeSeriesChart({
       .filter((placed): placed is { marker: ChartMarker; x: number; endX: number | null } => placed !== null)
   }, [markers, timestamps, count, lineGeometry])
 
-  const hoverX = hover === null ? 0 : xAt(hover, count, lineGeometry)
+  const hoverX = shown === null ? 0 : xAt(shown, count, lineGeometry)
   const legendItems = band ? [{ id: band.label, label: band.label, color: band.color }, ...series] : series
   const plotBottom = height - PADDING.bottom
   const barWidth = Math.max(1, slot - Math.min(4, slot * 0.25))
@@ -374,7 +386,7 @@ export function TimeSeriesChart({
                     y={yAt(cell.top, max, geometry)}
                     width={barWidth}
                     height={Math.max(1, yAt(cell.base, max, geometry) - yAt(cell.top, max, geometry))}
-                    opacity={hover === null || hover === index ? 1 : 0.55}
+                    opacity={shown === null || shown === index ? 1 : 0.55}
                   />
                 ) : null,
               )}
@@ -405,7 +417,7 @@ export function TimeSeriesChart({
 
           {/* Where each line ends, so "what is it now" is answered without a
               hover: the newest reading is the one most often wanted. */}
-          {hover === null &&
+          {shown === null &&
             lines.map((line) => {
               const last = lastIndex(line.values)
               if (last < 0 || line.dashed || line.weight === 'soft') return null
@@ -441,11 +453,11 @@ export function TimeSeriesChart({
             </g>
           )}
 
-          {hover !== null && (
+          {shown !== null && (
             <g className="chart-cursor">
               <line x1={hoverX} x2={hoverX} y1={PADDING.top} y2={plotBottom} />
               {lines.map((line) => {
-                const value = line.values[hover]
+                const value = line.values[shown]
                 if (value === null || value === undefined) return null
                 return <circle key={line.id} cx={hoverX} cy={yAt(value, max, lineGeometry)} r={3.5} fill={line.color} />
               })}
@@ -505,7 +517,7 @@ export function TimeSeriesChart({
             // colours sends the eye back and forth between it and the plot.
             const values = 'values' in item ? item.values : null
             let value: number | null | undefined = null
-            if (values && hover !== null) value = values[hover]
+            if (values && shown !== null) value = values[shown]
             else if (values && legend === 'total') value = sumOf(values)
             else if (values) {
               const at = lastIndex(values)

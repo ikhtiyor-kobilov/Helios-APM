@@ -97,3 +97,46 @@ describe('TimeSeriesChart', () => {
     expect(legendValues()).toEqual(['all5', 'err1'])
   })
 })
+
+describe('TimeSeriesChart, beside another', () => {
+  // "Did errors rise when latency did?" is read straight across the page:
+  // every chart shows the hovered moment, only the hovered one its tooltip.
+  it('echoes the hovered moment on every chart, and lets it go with the pointer', () => {
+    vi.spyOn(SVGElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      left: 0, top: 0, width: 720, height: 168, right: 720, bottom: 168, x: 0, y: 0, toJSON: () => ({}),
+    } as DOMRect)
+    const line = (id: string) => [{ id, label: id, values: [1, 2, 3, 4], color: 'red', kind: 'line' as const }]
+    render(
+      <I18nProvider initial="en">
+        <TimeSeriesChart label="latency" timestamps={timestamps} format={String} series={line('p95')} onRange={false} />
+        <TimeSeriesChart label="errors" timestamps={timestamps} format={String} series={line('err')} onRange={false} />
+      </I18nProvider>,
+    )
+    const latency = screen.getByRole('img', { name: 'latency' })
+    const errors = screen.getByRole('img', { name: 'errors' })
+
+    fireEvent.pointerMove(latency, { clientX: 400, pointerId: 1 })
+    expect(latency.querySelector('.chart-cursor')).not.toBeNull()
+    expect(errors.querySelector('.chart-cursor')).not.toBeNull()
+    expect(document.querySelectorAll('.chart-tooltip')).toHaveLength(1)
+
+    fireEvent.pointerLeave(latency)
+    expect(document.querySelectorAll('.chart-cursor')).toHaveLength(0)
+  })
+
+  it('draws no echo for a moment outside its own window', () => {
+    vi.spyOn(SVGElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      left: 0, top: 0, width: 720, height: 168, right: 720, bottom: 168, x: 0, y: 0, toJSON: () => ({}),
+    } as DOMRect)
+    const later = timestamps.map((at) => new Date(Date.parse(at) + 3_600_000).toISOString())
+    const line = [{ id: 'a', label: 'a', values: [1, 2, 3, 4], color: 'red', kind: 'line' as const }]
+    render(
+      <I18nProvider initial="en">
+        <TimeSeriesChart label="now" timestamps={timestamps} format={String} series={line} onRange={false} />
+        <TimeSeriesChart label="later" timestamps={later} format={String} series={line} onRange={false} />
+      </I18nProvider>,
+    )
+    fireEvent.pointerMove(screen.getByRole('img', { name: 'now' }), { clientX: 400, pointerId: 1 })
+    expect(screen.getByRole('img', { name: 'later' }).querySelector('.chart-cursor')).toBeNull()
+  })
+})
