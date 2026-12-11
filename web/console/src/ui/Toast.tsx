@@ -28,18 +28,24 @@ interface Toast {
   id: number
   tone: Tone
   message: string
+  /** How many times this same message was raised while it was up. */
+  count: number
+  /** Bumped by a repeat, so the toast's clock starts again. */
+  stamp: number
 }
 
 export interface ToastApi {
   /** Something worked. Reads itself out politely and leaves on its own. */
   ok: (message: string) => void
-  /** Something did not. Interrupts, and waits to be dismissed. */
+  /** Something did not. Interrupts, and stays longer. */
   error: (message: string) => void
 }
 
-/** How long a confirmation stays. Long enough to read a sentence twice,
- *  short enough not to still be there at the next thing. */
-const DISMISS_MS = 6000
+/** How long each tone stays. A confirmation long enough to read once more;
+ *  a failure twice that, and neither while the pointer or focus is on it, so
+ *  one being read or copied never leaves under the reader. A failure that
+ *  waited forever turned a bad minute into a column of ✕ to click through. */
+const DISMISS_MS: Record<Tone, number> = { ok: 5000, error: 10_000 }
 
 /** Past this the column is taller than the failures are useful. The oldest go
  *  first: in a run of them the newest is the one being worked on. */
@@ -61,8 +67,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const push = useCallback((tone: Tone, message: string) => {
     const id = nextID.current
     nextID.current += 1
-    setToasts((current) => [...current, { id, tone, message }].slice(-MAX))
+    setToasts((current) => {
+      // The same message again is one thing that happened n times, not n things.
+      const same = current.find((toast) => toast.tone === tone && toast.message === message)
+      if (same) return current.map((toast) => (toast === same ? { ...toast, count: toast.count + 1, stamp: id } : toast))
+      return [...current, { id, tone, message, count: 1, stamp: id }].slice(-MAX)
+    })
   }, [])
+
+  const dismissAll = useCallback(() => setToasts([]), [])
 
   const api = useMemo<ToastApi>(
     () => ({
@@ -79,22 +92,32 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           mounted before the first message arrives. A region created and filled
           in the same frame is announced by roughly half the readers in use. */}
       <div className="toasts" role="region" aria-label={t('toast.region')}>
+        {toasts.length > 1 && (
+          <button type="button" className="toasts-clear" onClick={dismissAll}>
+            {t('toast.dismissAll')}
+          </button>
+        )}
         {toasts.map((toast) => (
-          <ToastRow key={toast.id} toast={toast} onDismiss={() => dismiss(toast.id)} />
+          <ToastRow key={toast.id} toast={toast} onDismiss={dismiss} />
         ))}
       </div>
     </ToastContext.Provider>
   )
 }
 
-function ToastRow({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }) {
+function ToastRow({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number) => void }) {
   const t = useT()
+  const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const held = hovered || focused
 
+  // Keyed on this toast's own stamp only: a stable onDismiss(id) means another
+  // toast arriving or leaving no longer restarts this one's clock.
   useEffect(() => {
-    if (toast.tone === 'error') return
-    const timer = setTimeout(onDismiss, DISMISS_MS)
+    if (held) return
+    const timer = setTimeout(() => onDismiss(toast.id), DISMISS_MS[toast.tone])
     return () => clearTimeout(timer)
-  }, [toast.tone, onDismiss])
+  }, [held, toast.id, toast.tone, toast.stamp, onDismiss])
 
   return (
     <div
@@ -103,9 +126,16 @@ function ToastRow({ toast, onDismiss }: { toast: Toast; onDismiss: () => void })
          success message that cuts into what a reader is already hearing is
          worse than one that arrives a sentence late. */
       role={toast.tone === 'error' ? 'alert' : 'status'}
+      onPointerEnter={() => setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false)
+      }}
     >
       <span className="toast-message">{toast.message}</span>
-      <button type="button" className="toast-dismiss" onClick={onDismiss}>
+      {toast.count > 1 && <span className="toast-count num">×{toast.count}</span>}
+      <button type="button" className="toast-dismiss" onClick={() => onDismiss(toast.id)}>
         <span className="visually-hidden">{t('toast.dismiss')}</span>
         <svg viewBox="0 0 12 12" aria-hidden="true">
           <path d="M3 3l6 6M9 3l-6 6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />

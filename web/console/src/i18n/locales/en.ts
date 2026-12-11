@@ -94,6 +94,7 @@ export const en: Catalog = {
   'keys.revoke.confirm': 'Revoke key',
   'toast.region': 'Notifications',
   'toast.dismiss': 'Dismiss',
+  'toast.dismissAll': 'Dismiss all',
 
   'select.filter': 'Filter this list',
   'select.filter.placeholder': 'Type to filter…',

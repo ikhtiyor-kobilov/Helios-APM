@@ -3,10 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ToastProvider, useToast } from './Toast'
 
+let numbered = 0
+
 function Harness() {
   const toast = useToast()
   return (
     <>
+      <button type="button" onClick={() => toast.error(`Row ${(numbered += 1)} was refused.`)}>
+        fail-row
+      </button>
       <button type="button" onClick={() => toast.ok('Channel saved')}>
         save
       </button>
@@ -48,23 +53,60 @@ describe('toasts', () => {
   it('takes a confirmation away again on its own', () => {
     renderToasts()
     click('save')
-    act(() => void vi.advanceTimersByTime(6500))
+    act(() => void vi.advanceTimersByTime(5500))
+    expect(screen.queryByText('Channel saved')).not.toBeInTheDocument()
+  })
+
+  // Another message arriving must not restart the clock of the ones already
+  // up, or a busy minute keeps every one of them on screen.
+  it('keeps each clock to its own toast', () => {
+    renderToasts()
+    click('save')
+    act(() => void vi.advanceTimersByTime(4000))
+    click('fail-row')
+    act(() => void vi.advanceTimersByTime(1500))
     expect(screen.queryByText('Channel saved')).not.toBeInTheDocument()
   })
 
   /*
-   * A failure is the one thing on this screen somebody may need to read twice,
-   * copy into a ticket, or still find after walking away from the desk. It
-   * waits to be dismissed.
+   * A failure stays twice as long, and not a moment less while somebody is
+   * reading it: the pointer on it, or the focus in it, holds the clock.
    */
-  it('leaves a failure until it is dismissed', () => {
+  it('takes a failure away later, but not while it is being read', () => {
     renderToasts()
     click('fail')
+    const failure = screen.getByText('The channel could not be saved.').closest('.toast')!
+    fireEvent.pointerEnter(failure)
     act(() => void vi.advanceTimersByTime(60_000))
     expect(screen.getByText('The channel could not be saved.')).toBeInTheDocument()
 
+    fireEvent.pointerLeave(failure)
+    act(() => void vi.advanceTimersByTime(10_500))
+    expect(screen.queryByText('The channel could not be saved.')).not.toBeInTheDocument()
+  })
+
+  it('still lets a failure go at once', () => {
+    renderToasts()
+    click('fail')
     fireEvent.click(screen.getByRole('button', { name: /dismiss/i }))
     expect(screen.queryByText('The channel could not be saved.')).not.toBeInTheDocument()
+  })
+
+  // The same refusal six times is one message that happened six times.
+  it('folds a repeated message into one, with its count', () => {
+    renderToasts()
+    for (let i = 0; i < 6; i += 1) click('fail')
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(screen.getByRole('alert')).toHaveTextContent('×6')
+  })
+
+  it('clears the whole column in one go', () => {
+    renderToasts()
+    click('save')
+    click('fail-row')
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss all' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
   it('interrupts for a failure and waits its turn for a confirmation', () => {
@@ -80,7 +122,7 @@ describe('toasts', () => {
   // become a column of toasts taller than the window.
   it('keeps the newest few and drops what scrolled past', () => {
     renderToasts()
-    for (let i = 0; i < 6; i += 1) click('fail')
+    for (let i = 0; i < 6; i += 1) click('fail-row')
     expect(screen.getAllByRole('alert')).toHaveLength(4)
   })
 

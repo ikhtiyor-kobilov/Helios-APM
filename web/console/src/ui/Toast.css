@@ -51,6 +51,35 @@
   line-height: 1.5;
 }
 
+.toast-count {
+  flex: none;
+  padding: 0 var(--sp-1);
+  border-radius: var(--radius-xs);
+  background: var(--bg-hover);
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+}
+
+/* One click for the whole column, above it: after a bad minute the ✕ on each
+   message one by one was the only way out. */
+.toasts-clear {
+  pointer-events: auto;
+  padding: var(--sp-1) var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-pop);
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.toasts-clear:hover {
+  color: var(--fg);
+  background: var(--bg-hover);
+}
+
 .toast-dismiss {
   flex: none;
   display: flex;
