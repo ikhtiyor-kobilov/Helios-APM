@@ -1156,3 +1156,19 @@
   white-space: nowrap;
   color: var(--fg-muted);
 }
+
+/* --- connection lost ------------------------------------------------------ */
+
+/* Sticky at the top of the scroller, so it is there however far down the
+   reader is. Warning, not error: nothing failed on the reader's side. */
+.connection-banner {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-popover);
+  margin: calc(-1 * var(--sp-4)) calc(-1 * var(--sp-5)) var(--sp-3);
+  padding: var(--sp-2) var(--sp-5);
+  border-bottom: 1px solid var(--warn);
+  background: color-mix(in srgb, var(--warn) 16%, var(--bg-panel));
+  color: var(--fg);
+  font-size: var(--text-sm);
+}

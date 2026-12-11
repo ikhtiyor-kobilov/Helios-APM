@@ -123,6 +123,14 @@
 .log-row {
   border-left: 3px solid var(--idle);
   border-bottom: 1px solid var(--line-soft);
+  /* "Older" pages pile up without a cap, and thousands of rows laid out and
+     painted on every scroll is what made the stream sluggish. The browser
+     skips rows off screen and still finds them with Ctrl+F; `auto` remembers
+     a row's real height once it has been seen, so an opened row keeps its
+     place. Rows vary in height (wrap, details), which a JS window would get
+     wrong. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 30px;
 }
 
 .log-row.log-level-warn {
