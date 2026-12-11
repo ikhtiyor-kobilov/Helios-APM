@@ -622,6 +622,7 @@ export const ru: Catalog = {
   'logs.liveTail': 'Живой поток',
   'logs.chip.pattern': 'шаблон #{hash}',
   'logs.chip.trace': 'трассировка {id}',
+  'logs.chip.remove': 'Убрать фильтр: {label}',
   'logs.tab.stream': 'Поток',
   'logs.tab.patterns': 'Шаблоны',
   'logs.volume': 'Объём',

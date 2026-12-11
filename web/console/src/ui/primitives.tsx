@@ -71,18 +71,12 @@ export function Panel({
 
 /* --- health --------------------------------------------------------------- */
 
-export function StatusDot({ health, title }: { health: Health; title?: string }) {
+export function StatusDot({ health, title, decorative = false }: { health: Health; title?: string; decorative?: boolean }) {
   const t = useT()
   const label = t(HEALTH_KEY[health])
-  return (
-    <span
-      className={`status-dot status-${health}`}
-      style={{ '--dot': HEALTH_VAR[health] } as CSSProperties}
-      title={title ?? label}
-      role="img"
-      aria-label={label}
-    />
-  )
+  // decorative: the state is already printed beside the dot, so it would be heard twice.
+  const name = decorative ? { 'aria-hidden': true } : { title: title ?? label, role: 'img', 'aria-label': label }
+  return <span className={`status-dot status-${health}`} style={{ '--dot': HEALTH_VAR[health] } as CSSProperties} {...name} />
 }
 
 export function HealthBadge({ health }: { health: Health }) {
@@ -92,7 +86,7 @@ export function HealthBadge({ health }: { health: Health }) {
       className={`badge badge-${health}`}
       style={{ '--tone': HEALTH_VAR[health] } as CSSProperties}
     >
-      <StatusDot health={health} />
+      <StatusDot health={health} decorative />
       {t(HEALTH_KEY[health])}
     </span>
   )

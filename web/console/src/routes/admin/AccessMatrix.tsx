@@ -44,9 +44,11 @@ export function AccessMatrix() {
                   const has = permissions.includes(permission)
                   return (
                     <td key={role} className="align-center">
-                      <span className={has ? 'access-yes' : 'access-no'} aria-label={has ? t('access.yes') : t('access.no')}>
+                      {/* aria-label on a bare span is dropped by most screen readers, so the answer is text. */}
+                      <span className={has ? 'access-yes' : 'access-no'} aria-hidden="true">
                         {has ? '✓' : '—'}
                       </span>
+                      <span className="visually-hidden">{has ? t('access.yes') : t('access.no')}</span>
                     </td>
                   )
                 })}
