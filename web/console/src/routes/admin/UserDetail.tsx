@@ -156,7 +156,7 @@ export function UserDetail() {
             {t('userDetail.signOut')} ({access.sessions})
           </button>
         </div>
-        <form className="user-detail-row" onSubmit={setNewPassword}>
+        <form data-guard className="user-detail-row" onSubmit={setNewPassword}>
           <label className="users-field">
             <span>{t('userDetail.password')}</span>
             <input
@@ -188,7 +188,7 @@ export function UserDetail() {
         </p>
       )}
 
-      <form onSubmit={save} className="user-detail-form">
+      <form data-guard onSubmit={save} className="user-detail-form">
         <fieldset disabled={!editable || access.exempt} className="user-detail-fieldset">
           <Panel title={t('userDetail.applications')} subtitle={t('userDetail.applications.hint')}>
             <div className="user-detail-modes" role="radiogroup" aria-label={t('userDetail.applications')}>

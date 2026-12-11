@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 
 import { I18nProvider } from '../i18n/I18nProvider'
-import { TimeSeriesChart } from './TimeSeriesChart'
+import { chartCsv, TimeSeriesChart } from './TimeSeriesChart'
 
 /*
  * The chart's two hands: a click picks the bucket under the pointer, a drag
@@ -138,5 +138,28 @@ describe('TimeSeriesChart, beside another', () => {
     )
     fireEvent.pointerMove(screen.getByRole('img', { name: 'now' }), { clientX: 400, pointerId: 1 })
     expect(screen.getByRole('img', { name: 'later' }).querySelector('.chart-cursor')).toBeNull()
+  })
+})
+
+describe('the numbers as a table', () => {
+  it('stays for screen readers until asked for, then shows and offers CSV', () => {
+    draw()
+    const toggle = screen.getByRole('button', { name: 'Table' })
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('table').parentElement).toHaveClass('sr-only')
+    expect(screen.queryByRole('button', { name: 'Copy CSV' })).toBeNull()
+
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('table').parentElement).toHaveClass('chart-table')
+    expect(screen.getByRole('button', { name: 'Copy CSV' })).toBeInTheDocument()
+  })
+
+  it('writes raw values, quotes awkward names and leaves gaps empty', () => {
+    const csv = chartCsv(timestamps.slice(0, 2), [
+      { id: 'a', label: 'p99, ms', values: [1.5, null], color: 'red' },
+      { id: 'b', label: 'ok', values: [2, 3], color: 'blue' },
+    ])
+    expect(csv).toBe(`time,"p99, ms",ok\n${timestamps[0]},1.5,2\n${timestamps[1]},,3`)
   })
 })

@@ -99,7 +99,7 @@ export function Invitations() {
         </div>
       )}
 
-      <form className="admin-form" onSubmit={onInvite}>
+      <form data-guard className="admin-form" onSubmit={onInvite}>
         <input
           type="email"
           required

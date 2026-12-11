@@ -103,7 +103,7 @@ export function ThresholdsEditor({
       </dl>
 
       {mayEdit && (
-        <form className="txth-form" onSubmit={(event) => void save(event)}>
+        <form data-guard className="txth-form" onSubmit={(event) => void save(event)}>
           {(
             [
               ['txth.slow', slow, setSlow],

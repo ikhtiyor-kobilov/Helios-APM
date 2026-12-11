@@ -300,7 +300,7 @@ function DeclareForm({
 
   return (
     <Panel title={t('incidents.form.title')} subtitle={t('incidents.form.subtitle')}>
-      <form className="incident-form" onSubmit={(event) => void submit(event)}>
+      <form data-guard className="incident-form" onSubmit={(event) => void submit(event)}>
         <label>
           {t('incidents.form.titleField')}
           <input

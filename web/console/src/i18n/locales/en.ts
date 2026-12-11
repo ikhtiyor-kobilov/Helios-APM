@@ -1049,6 +1049,12 @@ export const en: Catalog = {
   /* --- the small shared pieces: charts, the flamegraph, replay, the admin tabs --- */
   'chart.time': 'Time',
   'chart.noData': 'no data',
+  'chart.table': 'Table',
+  'chart.copyCsv': 'Copy CSV',
+  'unsaved.title': 'Leave without saving?',
+  'unsaved.body': 'This form has changes that have not been saved. Leaving the page discards them.',
+  'unsaved.leave': 'Leave',
+  'unsaved.stay': 'Stay',
   'heatmap.label': 'Latency distribution over time',
   'replay.play': 'Replay',
   'replay.pause': 'Pause',

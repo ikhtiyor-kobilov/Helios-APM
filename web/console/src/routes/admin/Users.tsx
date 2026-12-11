@@ -124,7 +124,7 @@ export function Users() {
           the only hint it had the moment somebody started typing. The
           placeholders stay where they say something the label does not — the
           password's minimum length, the shape of the value. */}
-      <form className="users-create" onSubmit={onCreate}>
+      <form data-guard className="users-create" onSubmit={onCreate}>
         <label className="users-field">
           <span>{t('users.field.email')}</span>
           <input

@@ -261,3 +261,50 @@
 .chart-bars rect {
   transition: opacity var(--dur-fast) var(--ease);
 }
+
+/* --- the numbers as a table ---------------------------------------------- */
+
+/* Quiet until asked for: the plot is what is read first. */
+.chart-tools {
+  display: flex;
+  gap: var(--sp-2);
+  justify-content: flex-end;
+}
+
+.chart-table {
+  max-height: 240px;
+  overflow: auto;
+  font-size: var(--text-sm);
+}
+
+.chart-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-table caption {
+  text-align: start;
+  color: var(--fg-muted);
+  padding-block-end: var(--sp-1);
+}
+
+.chart-table th,
+.chart-table td {
+  padding: 2px var(--sp-2);
+  text-align: end;
+  border-bottom: 1px solid var(--line-soft);
+  white-space: nowrap;
+}
+
+.chart-table th[scope='row'],
+.chart-table thead th:first-child {
+  text-align: start;
+}
+
+.chart-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--bg-panel);
+  color: var(--fg-muted);
+}

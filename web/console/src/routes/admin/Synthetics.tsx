@@ -133,7 +133,7 @@ export function Synthetics() {
         </p>
       )}
 
-      <form className="admin-form admin-form-wide" onSubmit={(event) => void submit(event)}>
+      <form data-guard className="admin-form admin-form-wide" onSubmit={(event) => void submit(event)}>
         <input
           required
           aria-label={t('synthetics.name')}

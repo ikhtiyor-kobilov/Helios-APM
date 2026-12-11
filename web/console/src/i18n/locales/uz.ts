@@ -1039,6 +1039,12 @@ export const uz: Catalog = {
   /* --- the small shared pieces: charts, the flamegraph, replay, the admin tabs --- */
   'chart.time': 'Vaqt',
   'chart.noData': 'maʼlumot yoʻq',
+  'chart.table': 'Jadval',
+  'chart.copyCsv': 'CSV nusxalash',
+  'unsaved.title': 'Saqlamasdan chiqasizmi?',
+  'unsaved.body': 'Formada saqlanmagan oʻzgarishlar bor. Sahifadan chiqsangiz, ular yoʻqoladi.',
+  'unsaved.leave': 'Chiqish',
+  'unsaved.stay': 'Qolish',
   'heatmap.label': 'Javob vaqtining vaqt boʻyicha taqsimoti',
   'replay.play': 'Qayta ijro',
   'replay.pause': 'Pauza',

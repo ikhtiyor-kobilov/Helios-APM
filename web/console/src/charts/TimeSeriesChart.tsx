@@ -18,6 +18,7 @@ import {
 } from './scale'
 import './chart.css'
 import { useT } from '../i18n/I18nProvider'
+import { CopyButton } from '../ui/CopyButton'
 
 /*
  * One measure over time.
@@ -132,6 +133,7 @@ export function TimeSeriesChart({
 }: TimeSeriesChartProps) {
   const t = useT()
   const query = useOptionalQueryState()
+  const [showTable, setShowTable] = useState(false)
   const zoom = onRange === false ? null : (onRange ?? query?.setAbsolute ?? null)
 
   const gradient = useId()
@@ -538,8 +540,16 @@ export function TimeSeriesChart({
           needs the value rather than the shape. Hidden by a box around it: a
           table does not shrink to the 1px .sr-only gives it, and an absolutely
           placed one taller than the page leaves a blank stretch to scroll
-          through below the content. */}
-      <div className="sr-only">
+          through below the content. The toggle shows it to sighted readers
+          too: during an incident the exact number at 14:32 is what gets pasted
+          into the ticket, and reading it off a hover tooltip is a squint. */}
+      <div className="chart-tools">
+        <button type="button" className="button chart-table-toggle" aria-pressed={showTable} onClick={() => setShowTable((on) => !on)}>
+          {t('chart.table')}
+        </button>
+        {showTable && <CopyButton text={chartCsv(timestamps, series)} label={t('chart.copyCsv')} />}
+      </div>
+      <div className={showTable ? 'chart-table' : 'sr-only'}>
         <table>
           <caption>{label}</caption>
           <thead>
@@ -570,6 +580,21 @@ export function TimeSeriesChart({
       </div>
     </div>
   )
+}
+
+/** The chart's numbers as CSV: ISO time, then one raw value per series, empty
+ *  where nothing was measured. Raw rather than formatted, so a spreadsheet can
+ *  sum it. */
+export function chartCsv(timestamps: readonly string[], series: ChartSeries[]): string {
+  const cell = (text: string) => (/[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text)
+  const head = ['time', ...series.map((line) => cell(line.label))].join(',')
+  const rows = timestamps.map((timestamp, index) =>
+    [timestamp, ...series.map((line) => {
+      const value = line.values[index]
+      return value === null || value === undefined || !Number.isFinite(value) ? '' : String(value)
+    })].join(','),
+  )
+  return [head, ...rows].join('\n')
 }
 
 /** The newest bucket with a measurement, or -1. */

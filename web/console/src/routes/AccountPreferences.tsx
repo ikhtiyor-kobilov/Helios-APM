@@ -77,7 +77,7 @@ export function AccountPreferences() {
     <div className="admin-panel">
       <h2 className="account-page-heading">{t('preferences.title')}</h2>
       <p className="admin-note">{t('preferences.note')}</p>
-      <form className="preferences-form" onSubmit={save}>
+      <form data-guard className="preferences-form" onSubmit={save}>
         <SelectField
           layout="stacked"
           label={t('preferences.language')}

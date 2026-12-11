@@ -112,7 +112,7 @@ export function ErrorRules({
         )}
 
         {mayEdit && (
-          <form className="tx-rules-form" onSubmit={(event) => void add(event)}>
+          <form data-guard className="tx-rules-form" onSubmit={(event) => void add(event)}>
             <SelectField
               label={t('errrules.kind')}
               value={kind}

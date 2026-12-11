@@ -398,7 +398,7 @@ function SilenceForm({
   }
 
   return (
-    <form className="alert-silence-form" onSubmit={(event) => void submit(event)}>
+    <form data-guard className="alert-silence-form" onSubmit={(event) => void submit(event)}>
       <input
         required
         placeholder={t('alerts.silence.reason.placeholder')}

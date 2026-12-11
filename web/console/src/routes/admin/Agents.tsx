@@ -304,7 +304,7 @@ function RemoteSettings({ agent, onSaved }: { agent: Agent; onSaved: (agent: Age
   return (
     <>
       <h3 className="admin-subhead">{t('agents.remote')}</h3>
-      <form className="admin-form admin-form-wide" onSubmit={(event) => void submit(event)}>
+      <form data-guard className="admin-form admin-form-wide" onSubmit={(event) => void submit(event)}>
         {fields
           .filter((field) => field.shown)
           .map((field) => (

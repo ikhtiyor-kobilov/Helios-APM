@@ -290,7 +290,7 @@ export function AlertRules() {
         </p>
       )}
 
-      <form className="admin-form admin-form-wide" onSubmit={(event) => void submit(event)}>
+      <form data-guard className="admin-form admin-form-wide" onSubmit={(event) => void submit(event)}>
         <input
           required
           placeholder={t('rules.name.placeholder')}

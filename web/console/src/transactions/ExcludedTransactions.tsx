@@ -95,7 +95,7 @@ export function ExcludedTransactions({
         )}
 
         {mayEdit && (
-          <form className="tx-rules-form" onSubmit={(event) => void add(event)}>
+          <form data-guard className="tx-rules-form" onSubmit={(event) => void add(event)}>
             <input
               type="text"
               required

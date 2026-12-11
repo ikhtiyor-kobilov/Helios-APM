@@ -128,7 +128,7 @@ export function ApiKeys() {
         </div>
       )}
 
-      <form className="admin-form" onSubmit={onCreate}>
+      <form data-guard className="admin-form" onSubmit={onCreate}>
         <input
           type="text"
           required
