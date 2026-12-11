@@ -62,15 +62,55 @@ export interface RequestOptions {
   params?: Record<string, QueryValue>
 }
 
-/** Performs one request and decodes it, turning the API's error envelope into
- *  an ApiError so callers never have to look at two failure shapes. */
-async function send<T>(url: string, init: RequestInit): Promise<T> {
-  const response = await fetch(url, { credentials: 'same-origin', ...init })
+/** The name of the event dispatched when the API stops or starts answering.
+ *  Its detail is a ConnectionState. Sent on the change only, not per call. */
+export const CONNECTION_EVENT = 'helios:connection'
 
-  // 204 is the answer to every write that has nothing to say. Asking it for
-  // JSON would throw on an empty body.
-  const body: unknown =
-    response.status === 204 ? null : await response.json().catch(() => null)
+export interface ConnectionState {
+  down: boolean
+  /** When an answer last arrived, in epoch ms: the age of what is on screen. */
+  lastHeard: number
+}
+
+/** Past the API's own write timeout (60s) nothing is coming: the server has
+ *  already given up, and a spinner that keeps turning says otherwise. */
+export const REQUEST_TIMEOUT_MS = 60_000
+
+let connection: ConnectionState = { down: false, lastHeard: Date.now() }
+
+export function connectionState(): ConnectionState {
+  return connection
+}
+
+function heard(ok: boolean) {
+  const was = connection.down
+  connection = { down: !ok, lastHeard: ok ? Date.now() : connection.lastHeard }
+  if (was !== connection.down) window.dispatchEvent(new CustomEvent(CONNECTION_EVENT, { detail: connection }))
+}
+
+/** Performs one request and decodes it, turning the API's error envelope into
+ *  an ApiError so callers never have to look at two failure shapes. A request
+ *  that never answers becomes one too — `timeout` or `network` — so a page
+ *  shows its error and retry instead of loading forever. */
+async function send<T>(url: string, init: RequestInit): Promise<T> {
+  const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+  const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout
+  let response: Response
+  let body: unknown
+  try {
+    response = await fetch(url, { credentials: 'same-origin', ...init, signal })
+    // 204 is the answer to every write that has nothing to say. Asking it for
+    // JSON would throw on an empty body.
+    body = response.status === 204 ? null : await response.json().catch(() => null)
+  } catch (failure) {
+    // The caller's own abort is not a failure: it asked a newer question.
+    if (init.signal?.aborted) throw failure
+    heard(false)
+    if (timeout.aborted) throw new ApiError(0, 'timeout', 'The server did not answer in time.')
+    throw new ApiError(0, 'network', 'The server could not be reached.')
+  }
+  // The console's nginx answers these when the API behind it is down.
+  heard(![502, 503, 504].includes(response.status))
 
   if (!response.ok) {
     const envelope = body as { error?: { code?: string; message?: string; request_id?: string } } | null

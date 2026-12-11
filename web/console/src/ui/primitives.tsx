@@ -184,8 +184,15 @@ export function ErrorState({ error, onRetry }: { error: Error; onRetry?: () => v
   return (
     <div className="state-block state-error" role="alert">
       <p className="state-title">{t('state.error.title')}</p>
-      {/* The server's own words, left as it wrote them. */}
-      <p className="state-hint">{error.message}</p>
+      {/* The server's own words, left as it wrote them; the two the client
+          writes itself — no answer, no connection — in the reader's language. */}
+      <p className="state-hint">
+        {error instanceof ApiError && error.code === 'timeout'
+          ? t('state.error.timeout')
+          : error instanceof ApiError && error.code === 'network'
+            ? t('state.error.network')
+            : error.message}
+      </p>
       {error instanceof ApiError && error.requestId && (
         <p className="state-hint state-ref">{t('state.error.ref', { id: error.requestId })}</p>
       )}

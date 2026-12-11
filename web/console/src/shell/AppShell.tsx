@@ -15,6 +15,9 @@ import { rememberRecent } from './recent'
 import { useSpotlight } from './useSpotlight'
 import { useTabStatus } from './useTabStatus'
 import { useUnsavedGuard } from './useUnsavedGuard'
+import { useRouteFocus } from './useRouteFocus'
+import { ConnectionBanner } from './ConnectionBanner'
+import { useFieldValidity } from './useFieldValidity'
 import { WhatsNewCard } from '../whatsnew/WhatsNewCard'
 import { WhatsNewProvider } from '../whatsnew/WhatsNewProvider'
 import { OpensWindows, WindowLayer, WindowsProvider } from '../windows/WindowStack'
@@ -39,6 +42,8 @@ export function AppShell() {
   useSpotlight(main)
   useTabStatus()
   useUnsavedGuard()
+  useRouteFocus(main)
+  useFieldValidity()
 
   // On a phone the rail is a drawer. It is open on the page it was opened
   // on, so following one of its links closes it without an effect to say so.
@@ -93,6 +98,7 @@ export function AppShell() {
         {/* tabIndex -1 so the skip link has something to move the focus to: a
             <main> is not focusable on its own. */}
         <main className="shell-main" id="content" tabIndex={-1} ref={main}>
+          <ConnectionBanner />
           <Breadcrumbs />
           {/* Around the routed page rather than around the shell: a page that
               throws must leave the rail and the top bar standing, so the way out
