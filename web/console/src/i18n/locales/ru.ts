@@ -1215,6 +1215,8 @@ export const ru: Catalog = {
   'notify.started': 'Началось в {since}',
   'notify.cause': 'Больше всего доказательств: {cause}',
   'notify.runbook': 'Runbook: {url}',
+  'notify.thrownAt': 'Место: {location}',
+  'notify.topError': 'Чаще всего: {operation} → {error} ({count} раз)',
   'notify.onCall': 'Дежурный: {people}',
   'notify.unacknowledged': 'Никто ещё не подтвердил.',
   'notify.rule': 'Правило: {name}',

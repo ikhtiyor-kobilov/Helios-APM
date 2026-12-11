@@ -98,6 +98,8 @@
   "notify.started": "Началось в {since}",
   "notify.test.body": "Это тестовое сообщение от {who}. Если вы его читаете, алерты будут приходить сюда.",
   "notify.test.title": "Проверка HELIOS",
+  "notify.thrownAt": "Место: {location}",
+  "notify.topError": "Чаще всего: {operation} → {error} ({count} раз)",
   "notify.unacknowledged": "Никто ещё не подтвердил.",
   "notify.value": "{metric}: {value}",
   "say.anomaly": "{subject} {metric}: {current} — {ratio_x} от обычных {baseline}, отклонение {deviation} {unit}",

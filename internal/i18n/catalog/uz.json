@@ -96,6 +96,8 @@
   "notify.started": "Boshlandi: {since}",
   "notify.test.body": "Bu {who} yuborgan sinov xabari. Uni oʻqiyotgan boʻlsangiz, ogohlantirishlar shu yerga keladi.",
   "notify.test.title": "HELIOS sinovi",
+  "notify.thrownAt": "Joyi: {location}",
+  "notify.topError": "Eng koʻp: {operation} → {error} ({count} marta)",
   "notify.unacknowledged": "Hali hech kim buni tasdiqlamadi.",
   "notify.value": "{metric}: {value}",
   "say.anomaly": "{subject} {metric}: {current}, odatdagi qiymat {baseline} ({ratio_x}), ogʻish {deviation} {unit}",

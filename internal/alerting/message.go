@@ -3,6 +3,7 @@ package alerting
 import (
 	"fmt"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -175,6 +176,14 @@ func (s say) writeDetails(b *strings.Builder, alert Alert, notification Notifica
 		// already pairs the value with what it was expected to be.
 		if state.Summary != "" {
 			fmt.Fprintf(b, "📊 %s\n", s.sentence(state.SummaryPhrase, state.Summary))
+		}
+	}
+
+	if top := alert.TopError; top != nil && notification != NotifyResolved {
+		what := strings.Join(slices.DeleteFunc([]string{top.Type, top.Message}, func(v string) bool { return v == "" }), ": ")
+		fmt.Fprintf(b, "🔥 %s\n", s.t("notify.topError", "operation", top.Operation, "error", what, "count", top.Occurrences))
+		if top.Location != "" {
+			fmt.Fprintf(b, "📍 %s\n", s.t("notify.thrownAt", "location", top.Location))
 		}
 	}
 
