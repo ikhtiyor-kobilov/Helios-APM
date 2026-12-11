@@ -51,3 +51,10 @@ olib tashlanadi: tarix `git log`da.
 
 - **Hozir:** Span atributi maydoniga aniq `db.statement=SET ? ?` yozish kerak, kalit nomini bilmagan odam hech narsa topa olmaydi.
 - **Kerak:** bir-ikki so'z yozilsa natija chiqsin. Endi bitta "Qidiruv" maydoni: so'zlar span nomi, endpoint, SQL/Redis statement, xato matni va atribut qiymatlaridan (katta-kichik harf farqsiz) qidiriladi; `key=value` aniq filtr sifatida qoladi.
+
+## 5. Pastki o'ng burchakdagi bildirishnomalar o'zi yo'qolmaydi — tuzatildi (2d14bfc8)
+
+*Aytildi: 2026-12-11.*
+
+- **Hozir:** biror narsa o'zgartirilganda chiqadigan bildirishnoma ✕ bosilmaguncha yo'qolmaydi; 10–15 tasi chiqsa, hammasini bittadan yopish kerak.
+- **Kerak:** o'zi yo'qolsin va hammasini birdan yopish mumkin bo'lsin. Endi: muvaffaqiyat 5 s, xato 10 s da yo'qoladi (sichqoncha ustida yoki fokusda bo'lsa kutadi), bir xil xabar "×n" bo'lib bittaga birlashadi, 2 tadan ko'p bo'lsa "Hammasini yopish" tugmasi chiqadi. Sabab: yangi bildirishnoma kelganda boshqalarining taymeri qaytadan boshlanardi.
