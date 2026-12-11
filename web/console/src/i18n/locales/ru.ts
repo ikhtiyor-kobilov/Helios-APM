@@ -1054,6 +1054,12 @@ export const ru: Catalog = {
   /* --- the small shared pieces: charts, the flamegraph, replay, the admin tabs --- */
   'chart.time': 'Время',
   'chart.noData': 'нет данных',
+  'chart.table': 'Таблица',
+  'chart.copyCsv': 'Копировать CSV',
+  'unsaved.title': 'Уйти без сохранения?',
+  'unsaved.body': 'В форме есть несохранённые изменения. Если уйти со страницы, они пропадут.',
+  'unsaved.leave': 'Уйти',
+  'unsaved.stay': 'Остаться',
   'heatmap.label': 'Распределение задержки по времени',
   'replay.play': 'Воспроизвести',
   'replay.pause': 'Пауза',

@@ -96,7 +96,7 @@ function PasswordForm() {
           {error}
         </p>
       )}
-      <form className="admin-form" onSubmit={onSubmit}>
+      <form data-guard className="admin-form" onSubmit={onSubmit}>
         <input
           type="password"
           required

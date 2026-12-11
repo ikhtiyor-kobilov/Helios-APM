@@ -296,7 +296,7 @@ function CommentBox({
   }
 
   return (
-    <form className="incident-comment" onSubmit={(event) => void submit(event)}>
+    <form data-guard className="incident-comment" onSubmit={(event) => void submit(event)}>
       <input
         aria-label={t('incident.comment')}
         value={text}
@@ -342,7 +342,7 @@ function WriteUp({
   }
 
   return (
-    <form
+    <form data-guard
       className="incident-writeup"
       onSubmit={(event) => {
         event.preventDefault()

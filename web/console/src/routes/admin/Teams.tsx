@@ -144,7 +144,7 @@ export function Teams() {
         </p>
       )}
 
-      <form className="admin-form" onSubmit={onCreate}>
+      <form data-guard className="admin-form" onSubmit={onCreate}>
         <input
           type="text"
           required

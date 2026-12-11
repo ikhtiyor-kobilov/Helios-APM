@@ -153,8 +153,18 @@ export function Spinner({ label }: { label?: string }) {
   const text = label ?? t('common.loading')
   return (
     <div className="spinner" role="status" aria-live="polite">
-      <span className="spinner-ring" aria-hidden="true" />
-      <span className="spinner-label">{text}</span>
+      <span className="spinner-head">
+        <span className="spinner-ring" aria-hidden="true" />
+        <span className="spinner-label">{text}</span>
+      </span>
+      {/* Grey lines where the content will be: the block keeps roughly the
+          height it is about to have, so the page does not jump when the data
+          lands, and the eye already knows it is waiting for rows. */}
+      <span className="skeleton" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </span>
     </div>
   )
 }

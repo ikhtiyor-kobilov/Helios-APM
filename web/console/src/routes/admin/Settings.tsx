@@ -86,7 +86,7 @@ export function Settings() {
   }
 
   return (
-    <form className="admin-panel" onSubmit={onSave}>
+    <form data-guard className="admin-panel" onSubmit={onSave}>
       {error && (
         <p className="admin-error" role="alert">
           {error}

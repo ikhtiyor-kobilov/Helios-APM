@@ -313,11 +313,42 @@
 
 .spinner {
   display: flex;
-  align-items: center;
-  gap: var(--sp-3);
+  flex-direction: column;
+  gap: var(--sp-4);
   padding: var(--sp-6);
   color: var(--fg-faint);
   font-size: var(--text-sm);
+}
+
+.spinner-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+/* A slow sheen across each line. Reduced motion stops it (global.css) and
+   leaves the still grey lines, which are the part that matters. */
+.skeleton i {
+  display: block;
+  height: 10px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--line-soft) 0%, var(--line) 50%, var(--line-soft) 100%) 0 0 / 200% 100%;
+  animation: skeleton-sheen 1.6s ease-in-out infinite;
+}
+
+.skeleton i:nth-child(1) { width: 92%; }
+.skeleton i:nth-child(2) { width: 78%; }
+.skeleton i:nth-child(3) { width: 60%; }
+
+@keyframes skeleton-sheen {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
 }
 
 /* An orbit rather than a ring: a small sun circling its own track. */

@@ -14,6 +14,7 @@ import { crumbs } from './crumbs'
 import { rememberRecent } from './recent'
 import { useSpotlight } from './useSpotlight'
 import { useTabStatus } from './useTabStatus'
+import { useUnsavedGuard } from './useUnsavedGuard'
 import { WhatsNewCard } from '../whatsnew/WhatsNewCard'
 import { WhatsNewProvider } from '../whatsnew/WhatsNewProvider'
 import { OpensWindows, WindowLayer, WindowsProvider } from '../windows/WindowStack'
@@ -37,6 +38,7 @@ export function AppShell() {
   const { app } = useQueryState()
   useSpotlight(main)
   useTabStatus()
+  useUnsavedGuard()
 
   // On a phone the rail is a drawer. It is open on the page it was opened
   // on, so following one of its links closes it without an effect to say so.
