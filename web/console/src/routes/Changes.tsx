@@ -14,6 +14,7 @@ import { useAppMembers } from '../hooks/useAppMembers'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { formatClock, formatDay, formatRelative } from '../lib/format'
 import { DeployVerdictMark, DeployVerdictReasons } from '../changes/DeployVerdict'
+import { DeployCompare } from '../changes/DeployCompare'
 import './logs.css'
 import './changes.css'
 
@@ -192,6 +193,10 @@ export function Changes() {
 
 function ChangeRow({ change, search }: { change: ChangeEvent; search: string }) {
   const [open, setOpen] = useState(false)
+  // Before/after is a deploy's: a flag flip or a config change has no build
+  // whose numbers changed at one instant.
+  const comparable = change.kind === 'deploy' || change.kind === 'rollback'
+  const [comparing, setComparing] = useState(false)
   const t = useT()
   const detail = [
     change.author && t('changes.by', { author: change.author }),
@@ -245,6 +250,20 @@ function ChangeRow({ change, search }: { change: ChangeEvent; search: string }) 
               </>
             )}
           </p>
+        )}
+
+        {comparable && (
+          <>
+            <button
+              type="button"
+              className="timeline-more"
+              aria-expanded={comparing}
+              onClick={() => setComparing((was) => !was)}
+            >
+              {comparing ? t('compare.hide') : t('compare.show')}
+            </button>
+            {comparing && <DeployCompare change={change} />}
+          </>
         )}
 
         {(change.description || change.commit_sha || hasLinks(change) || hasReasons(change)) && (

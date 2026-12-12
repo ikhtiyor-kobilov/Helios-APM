@@ -1,0 +1,43 @@
+.deploy-compare {
+  display: grid;
+  gap: var(--sp-3);
+  margin-top: var(--sp-2);
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+}
+
+.deploy-compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.deploy-compare-table th,
+.deploy-compare-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line-soft);
+  text-align: left;
+}
+
+.deploy-compare-table thead th {
+  font-weight: 600;
+  color: var(--fg-muted);
+}
+
+.deploy-compare-table .align-right {
+  text-align: right;
+}
+
+.deploy-compare-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--sp-3);
+}
+
+.deploy-compare-note {
+  margin: var(--sp-2) 0 0;
+  font-size: 13px;
+  color: var(--fg-muted);
+}
