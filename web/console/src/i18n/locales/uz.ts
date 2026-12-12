@@ -45,6 +45,11 @@ export const uz: Catalog = {
   'shell.skip': 'Asosiy qismga oʻtish',
   'shell.refreshing': 'Yangilanmoqda…',
   'shell.refreshNow': 'Hozir yangilash',
+  'shell.rewind': 'Vaqtni surish',
+  'shell.rewind.now': 'Hozir',
+  'shell.rewind.live': 'Jonli',
+  'shell.rewind.incident': 'Insident',
+  'shell.rewind.change': 'Oʻzgarish',
 
   'rules.comparator.above': 'yuqori',
   'rules.comparator.below': 'past',

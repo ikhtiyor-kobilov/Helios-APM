@@ -1172,3 +1172,93 @@
   color: var(--fg);
   font-size: var(--text-sm);
 }
+
+/* Time travel (shell/TimeScrubber): a toggle beside the window, and a strip
+   under the bar that slides the window through the past. */
+.rewind-toggle {
+  flex: none;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--bg-panel);
+  box-shadow: 0 0 0 1px var(--line) inset;
+}
+
+.rewind-toggle[aria-pressed='true'] {
+  color: var(--solar-300);
+  box-shadow: 0 0 0 1px var(--solar-500) inset;
+}
+
+.topbar.has-rewind {
+  flex-wrap: wrap;
+}
+
+.scrubber {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.scrubber-track {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 120px;
+  padding-bottom: 16px;
+}
+
+.scrubber-range {
+  width: 100%;
+  margin: 0;
+}
+
+/* The marks run in a row under the slider, never over it, so they cannot
+   swallow a drag; each is its own button, reached after the slider. */
+.scrubber-marks {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 16px;
+}
+
+.scrubber-mark {
+  position: absolute;
+  top: 0;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+
+/* Shape as well as colour: an incident is a diamond, a change a bar. */
+.scrubber-mark::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 4px;
+  transform: translateX(-50%);
+}
+
+.scrubber-mark.is-incident::before {
+  width: 7px;
+  height: 7px;
+  background: var(--error);
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.scrubber-mark.is-change::before {
+  width: 2px;
+  height: 9px;
+  background: var(--plasma-500);
+}
+
+.scrubber-at {
+  flex: none;
+  min-width: 9em;
+  text-align: right;
+  color: var(--fg);
+}

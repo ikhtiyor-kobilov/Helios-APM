@@ -45,6 +45,11 @@ export const en: Catalog = {
   'shell.skip': 'Skip to content',
   'shell.refreshing': 'Refreshing…',
   'shell.refreshNow': 'Refresh now',
+  'shell.rewind': 'Rewind',
+  'shell.rewind.now': 'Now',
+  'shell.rewind.live': 'Live',
+  'shell.rewind.incident': 'Incident',
+  'shell.rewind.change': 'Change',
 
   'rules.comparator.above': 'above',
   'rules.comparator.below': 'below',

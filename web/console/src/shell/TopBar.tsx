@@ -1,4 +1,4 @@
-import { useEffect, useId } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
 import { useQueryState } from '../state/query'
@@ -10,6 +10,7 @@ import { useI18n } from '../i18n/I18nProvider'
 import { Select } from '../ui/Select'
 import { TimeRangePicker } from './TimeRangePicker'
 import { ShareMoment } from './ShareMoment'
+import { TimeScrubber, scrubSpan } from './TimeScrubber'
 
 /*
  * What is on the screen: the window, the environment, the application and the
@@ -53,13 +54,28 @@ export function TopBar() {
   // A fixed window in the past does not move, so polling it is a request a
   // minute for an answer that cannot change; the interval is shown as off.
   const fixed = isAbsolute(range)
+  const [rewind, setRewind] = useState(false)
+  const canRewind = scrubSpan(range.seconds) !== null
 
   return (
-    <div className="topbar">
+    <div className={rewind && canRewind ? 'topbar has-rewind' : 'topbar'}>
       <div className="topbar-controls">
         {/* The window first: it is the one control every number on the page
             depends on, and the one changed most during an incident. */}
         <TimeRangePicker />
+        <button
+          type="button"
+          className="range-step rewind-toggle"
+          aria-pressed={rewind && canRewind}
+          disabled={!canRewind}
+          onClick={() => setRewind((on) => !on)}
+          aria-label={t('shell.rewind')}
+          title={t('shell.rewind')}
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M7.5 4L3 8l4.5 4M13 4L8.5 8l4.5 4" />
+          </svg>
+        </button>
 
         <div className="control">
           <span className="control-label" id={`${labelID}-env`}>
@@ -129,6 +145,7 @@ export function TopBar() {
         {/* Beside the window it pins: the link is the window, made fixed. */}
         <ShareMoment />
       </div>
+      {rewind && canRewind && <TimeScrubber />}
 
     </div>
   )

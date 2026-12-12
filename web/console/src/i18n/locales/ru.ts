@@ -45,6 +45,11 @@ export const ru: Catalog = {
   'shell.skip': 'Перейти к содержимому',
   'shell.refreshing': 'Обновление…',
   'shell.refreshNow': 'Обновить сейчас',
+  'shell.rewind': 'Перемотка',
+  'shell.rewind.now': 'Сейчас',
+  'shell.rewind.live': 'В реальном времени',
+  'shell.rewind.incident': 'Инцидент',
+  'shell.rewind.change': 'Изменение',
 
   'rules.comparator.above': 'выше',
   'rules.comparator.below': 'ниже',
