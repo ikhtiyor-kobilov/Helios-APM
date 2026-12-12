@@ -1,16 +1,21 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { getAnnotations, getRED } from '../lib/api'
 import type { REDSeries } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useQueryState, useWindowResolver } from '../state/query'
-import { useT } from '../i18n/I18nProvider'
+import { useI18n, useT } from '../i18n/I18nProvider'
 import { fillBuckets } from './buckets'
+import { BASELINE_DAYS, DAY_MS, MAX_BASELINE_SECONDS, baselineBand, outsideBand } from './baseline'
+import type { Band, PastDay } from './baseline'
+import { shiftRange } from '../lib/timeRange'
+import { formatClock } from '../lib/format'
 import { TimeSeriesChart } from './TimeSeriesChart'
 import type { ChartMarker } from './TimeSeriesChart'
 import { EmptyState, ErrorState, Panel, Spinner } from '../ui/primitives'
 import { formatDurationNs, formatPercent, formatRate } from '../lib/format'
+import type { REDPoint } from '../lib/api'
 import { HEALTH_THRESHOLDS } from '../lib/health'
 import { WidenRange } from '../ui/WidenRange'
 
@@ -38,7 +43,7 @@ export function REDCharts({
   services?: string[]
   subject: string
 }) {
-  const t = useT()
+  const { t, tn } = useI18n()
   const resolveWindow = useWindowResolver()
   const { range, env, refresh } = useQueryState()
 
@@ -84,6 +89,37 @@ export function REDCharts({
     [annotations.data],
   )
 
+  // The usual range, from the same buckets on each of the past seven days.
+  // Asked only when switched on: it is seven more reads of the same rollup.
+  const [showBaseline, setShowBaseline] = useState(readBaselineChoice)
+  const baselineFits = range.seconds <= MAX_BASELINE_SECONDS
+  const baselineOn = showBaseline && baselineFits
+  const past = useResource<{ daysBack: number; points: REDPoint[] }[] | null>(
+    (signal) => {
+      if (!baselineOn) return Promise.resolve(null)
+      const window = resolveWindow()
+      return Promise.all(
+        Array.from({ length: BASELINE_DAYS }, (_, i) => i + 1).map((daysBack) =>
+          getRED(
+            {
+              ...window,
+              ...shiftRange(window, (daysBack * DAY_MS) / 1000),
+              ...(service ? { service } : members ? { services: members } : {}),
+              step: range.step,
+            },
+            signal,
+          )
+            // A day that cannot be read is a missing sample, not a lost band.
+            .then((answer) => ({ daysBack, points: fillBuckets(answer) }))
+            .catch(() => ({ daysBack, points: [] as REDPoint[] })),
+        ),
+      )
+    },
+    [baselineOn, service, members, range.id, env],
+    // The past does not move, but a relative window slides along it.
+    baselineOn ? 5 * 60_000 : 0,
+  )
+
   // A bucket with no calls has no error rate and no latency to report. Zero
   // would be a measurement; null is the truth, and the chart leaves a gap.
   const chart = useMemo(() => {
@@ -101,8 +137,57 @@ export function REDCharts({
     }
   }, [series.data])
 
+  const baseline = useMemo(() => {
+    if (!past.data) return null
+    const starts = chart.timestamps.map((at) => Date.parse(at))
+    const days = (pick: (point: REDPoint) => number | null): PastDay[] =>
+      past.data!.map(({ daysBack, points }) => ({
+        daysBack,
+        values: new Map(points.map((point) => [Date.parse(point.timestamp), pick(point)])),
+      }))
+    const rate = baselineBand(starts, days((point) => point.calls_per_sec))
+    const errorRate = baselineBand(starts, days((point) => (point.calls > 0 ? point.error_rate : null)))
+    const p95 = baselineBand(starts, days((point) => (point.calls > 0 ? point.latency.p95_ns : null)))
+    return {
+      rate,
+      errorRate,
+      p95,
+      outliers: {
+        rate: outsideBand(chart.rate, rate, { below: true }),
+        // Under a percentage point past the usual is not news on a chart.
+        errorRate: outsideBand(chart.errorRate, errorRate, { minDelta: 0.01 }),
+        p95: outsideBand(chart.p95, p95),
+      },
+    }
+  }, [past.data, chart])
+
+  const usual = t('baseline.band')
+  const bandOf = (band: Band, color: string) => ({ label: usual, lower: band.lower, upper: band.upper, color })
+  const note = (indexes: readonly number[] | undefined) =>
+    indexes && indexes.length > 0 ? (
+      <p className="baseline-note">
+        {tn('baseline.outside', indexes.length, { when: indexes.slice(0, 5).map((i) => formatClock(chart.timestamps[i]!)).join(', ') })}
+      </p>
+    ) : null
+
   return (
     <>
+      <div className="baseline-toggle">
+        <button
+          type="button"
+          className="button"
+          aria-pressed={baselineOn}
+          disabled={!baselineFits}
+          title={baselineFits ? t('baseline.hint') : t('baseline.tooWide')}
+          onClick={() => {
+            writeBaselineChoice(!showBaseline)
+            setShowBaseline(!showBaseline)
+          }}
+        >
+          {t('baseline.toggle')}
+        </button>
+        {baselineOn && past.loading && <span className="baseline-loading">{t('baseline.loading')}</span>}
+      </div>
       <div className="chart-grid-2">
         <Panel title={t('service.throughput')} subtitle={t('service.throughput.hint')}>
           <ChartBody resource={series}>
@@ -111,10 +196,12 @@ export function REDCharts({
               timestamps={chart.timestamps}
               markers={markers}
               format={formatRate}
+              {...(baseline ? { band: bandOf(baseline.rate, 'var(--fg-faint)'), outliers: baseline.outliers.rate } : {})}
               series={[
                 { id: 'rate', label: t('service.chart.rate'), values: chart.rate, color: THROUGHPUT, kind: 'area' },
               ]}
             />
+            {note(baseline?.outliers.rate)}
           </ChartBody>
         </Panel>
 
@@ -126,6 +213,7 @@ export function REDCharts({
               markers={markers}
               format={formatPercent}
               reference={{ value: HEALTH_THRESHOLDS.warn, label: t('service.degraded') }}
+              {...(baseline ? { band: bandOf(baseline.errorRate, 'var(--fg-faint)'), outliers: baseline.outliers.errorRate } : {})}
               series={[
                 {
                   id: 'errors',
@@ -136,6 +224,7 @@ export function REDCharts({
                 },
               ]}
             />
+            {note(baseline?.outliers.errorRate)}
           </ChartBody>
         </Panel>
       </div>
@@ -148,13 +237,18 @@ export function REDCharts({
             timestamps={chart.timestamps}
             markers={markers}
             format={formatDurationNs}
-            band={{ label: 'p50–p99', lower: chart.p50, upper: chart.p99, color: LATENCY }}
+            // With the usual range on, the band is p95's usual range and p95 is
+            // the line read against it; the p50–p99 spread would be a second
+            // band the chart cannot draw.
+            band={baseline ? bandOf(baseline.p95, 'var(--fg-faint)') : { label: 'p50–p99', lower: chart.p50, upper: chart.p99, color: LATENCY }}
+            {...(baseline ? { outliers: baseline.outliers.p95 } : {})}
             series={[
               { id: 'p95', label: 'p95', values: chart.p95, color: LATENCY },
               { id: 'p50', label: 'p50', values: chart.p50, color: LATENCY, weight: 'soft' },
               { id: 'p99', label: 'p99', values: chart.p99, color: LATENCY, weight: 'soft' },
             ]}
           />
+          {note(baseline?.outliers.p95)}
         </ChartBody>
       </Panel>
     </>
@@ -175,4 +269,25 @@ function ChartBody({
     return <EmptyState title={t('series.empty.title')} hint={t('series.empty.hint')} action={<WidenRange />} />
   }
   return <>{children}</>
+}
+
+const BASELINE_KEY = 'helios.baseline'
+
+/** The switch is remembered per browser: somebody who reads charts against
+ *  their usual range wants it on every page, not only the one they set it on. */
+function readBaselineChoice(): boolean {
+  try {
+    return window.localStorage.getItem(BASELINE_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function writeBaselineChoice(on: boolean) {
+  try {
+    if (on) window.localStorage.setItem(BASELINE_KEY, '1')
+    else window.localStorage.removeItem(BASELINE_KEY)
+  } catch {
+    // The switch still works for this page.
+  }
 }

@@ -3472,4 +3472,10 @@ export const uz: Catalog = {
   'desktop.state.denied': 'Bu brauzer HELIOS uchun bildirishnomalarni bloklagan. Sayt sozlamalarida (manzil chap tomonidagi belgi) ruxsat bering va sahifani yangilang.',
   'desktop.state.insecure': 'Brauzerlar bildirishnomalarga faqat HTTPS yoki localhostʼda ruxsat beradi, bu konsol esa oddiy HTTP orqali ochilgan. Ulardan foydalanish uchun HELIOSʼni HTTPS ortiga qoʻying.',
   'desktop.state.unsupported': 'Bu brauzer ish stoli bildirishnomalarini qoʻllab-quvvatlamaydi.',
+  'baseline.toggle': 'Odatiy diapazon',
+  'baseline.hint': 'Har bir grafik orqasida odatiy diapazonni chizadi — oxirgi 7 kunning har birida aynan shu daqiqalarning 10–90 persentili — va undan chiqqan nuqtalarni halqa bilan belgilaydi',
+  'baseline.tooWide': 'Odatiy diapazon 24 soatgacha boʻlgan oraliqlar uchun chiziladi',
+  'baseline.loading': 'Oxirgi 7 kun oʻqilmoqda…',
+  'baseline.band': 'Odatiy (7 kun)',
+  'baseline.outside.other': 'Odatiy diapazondan tashqarida {count} ta nuqta: {when}',
 }

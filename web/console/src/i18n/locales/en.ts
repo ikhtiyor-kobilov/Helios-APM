@@ -3502,4 +3502,11 @@ export const en: Catalog = {
   'desktop.state.denied': 'This browser has blocked notifications for HELIOS. Allow them in the site settings (the icon left of the address), then reload.',
   'desktop.state.insecure': 'Browsers only allow notifications on HTTPS or localhost, and this console is opened over plain HTTP. Put HELIOS behind HTTPS to use them.',
   'desktop.state.unsupported': 'This browser does not support desktop notifications.',
+  'baseline.toggle': 'Usual range',
+  'baseline.hint': 'Draw the usual range behind each chart — the 10th to 90th percentile of the same minutes on each of the past 7 days — and ring what falls outside it',
+  'baseline.tooWide': 'The usual range is drawn for windows up to 24 hours',
+  'baseline.loading': 'Reading the past 7 days…',
+  'baseline.band': 'Usual (7 days)',
+  'baseline.outside.one': '{count} point outside the usual range: {when}',
+  'baseline.outside.other': '{count} points outside the usual range: {when}',
 }

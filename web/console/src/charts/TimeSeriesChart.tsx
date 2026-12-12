@@ -108,6 +108,10 @@ export interface TimeSeriesChartProps {
   /** A drag across the plot. Defaults to the console's window; `false` turns
    *  zooming off (a chart of something other than the window). */
   onRange?: ((from: string, to: string) => void) | false
+  /** Buckets of the first series that left their usual range, each ringed.
+   *  The shape carries it as well as the colour, and the page names them in
+   *  words beside the chart. */
+  outliers?: readonly number[]
 }
 
 /* The width drawn before the plot has been measured, and wherever it cannot be
@@ -130,6 +134,7 @@ export function TimeSeriesChart({
   picked,
   onRange,
   legend = 'latest',
+  outliers,
 }: TimeSeriesChartProps) {
   const t = useT()
   const query = useOptionalQueryState()
@@ -416,6 +421,22 @@ export function TimeSeriesChart({
               <path key={line.id} className={className} d={linePath(line.values, max, lineGeometry)} stroke={line.color} />
             )
           })}
+
+          {outliers &&
+            lines[0] &&
+            outliers.map((index) => {
+              const value = lines[0]!.values[index]
+              if (value === null || value === undefined) return null
+              return (
+                <circle
+                  key={`outlier-${index}`}
+                  className="chart-outlier"
+                  cx={xAt(index, count, lineGeometry)}
+                  cy={yAt(value, max, lineGeometry)}
+                  r={5}
+                />
+              )
+            })}
 
           {/* Where each line ends, so "what is it now" is answered without a
               hover: the newest reading is the one most often wanted. */}

@@ -308,3 +308,36 @@
   background: var(--bg-panel);
   color: var(--fg-muted);
 }
+
+/* A bucket outside its usual range: a ring, so it reads without colour. */
+.chart-outlier {
+  fill: none;
+  stroke: var(--crit);
+  stroke-width: 2;
+}
+
+
+.baseline-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-2);
+}
+
+.baseline-loading {
+  font-size: 13px;
+  color: var(--fg-faint);
+}
+
+/* The outliers in words, under the chart that rings them. */
+.baseline-note {
+  margin: var(--sp-2) 0 0;
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+
+.baseline-note::before {
+  content: "◯ ";
+  color: var(--crit);
+}
