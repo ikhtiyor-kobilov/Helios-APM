@@ -32,6 +32,10 @@ export const uz: Catalog = {
 
   'shell.app': 'Ilova',
   'shell.app.unassigned': 'Biriktirilmagan',
+  'shell.context': 'Nimani koʻryapsiz',
+  'shell.context.open': 'Oyna, muhit va yangilanishni oʻzgartirish',
+  'shell.past': 'Oʻtmishdagi oyna, jonli emas',
+  'shell.past.live': 'Jonliga qaytish',
   'shell.app.services.other': '{count} ta xizmat',
   'shell.environment': 'Muhit',
   'shell.environment.all': 'Barchasi',

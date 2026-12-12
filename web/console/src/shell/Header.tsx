@@ -5,6 +5,8 @@ import { useAuth } from '../auth/AuthProvider'
 import { useQueryState } from '../state/query'
 import { withoutApp } from '../lib/app'
 import { formatClock } from '../lib/format'
+import { isAbsolute } from '../lib/timeRange'
+import { livePreset } from './TimeScrubber'
 import { useI18n } from '../i18n/I18nProvider'
 import { AccountMenu } from './AccountMenu'
 import { withoutPages } from '../ui/Pager'
@@ -48,16 +50,20 @@ export function Header({ menuOpen, onMenu, children }: { menuOpen: boolean; onMe
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
   const { principal, logout } = useAuth()
-  const { app, services, health } = useQueryState()
+  const { app, services, health, range, setRangeId } = useQueryState()
 
   const open = sectionOf(pathname, app)
   const away = withoutPages(withoutApp(search))
 
   const version = health.data?.version
   const up = health.error === null
+  // Reading a fixed window in the past looks exactly like reading now, and
+  // mistaking one for the other is the costliest misreading during an
+  // incident. Only on the pages the window controls (they are the children).
+  const past = Boolean(children) && isAbsolute(range)
 
   return (
-    <header className="appbar">
+    <header className={past ? 'appbar is-past' : 'appbar'}>
       {/* Only drawn on a phone, where the rail is a drawer rather than a
           column: the one way to the links the tabs do not carry. */}
       <button
@@ -76,6 +82,17 @@ export function Header({ menuOpen, onMenu, children }: { menuOpen: boolean; onMe
       <div className="appbar-controls">{children}</div>
 
       <div className="topbar-right">
+        {past && (
+          <div className="past-chip" role="status">
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M5.6 3.6v8.8M10.4 3.6v8.8" />
+            </svg>
+            <span className="past-chip-word">{t('shell.past')}</span>
+            <button type="button" className="past-chip-live" onClick={() => setRangeId(livePreset(range.seconds))}>
+              {t('shell.past.live')}
+            </button>
+          </div>
+        )}
         {/* Nothing while all is well. The one thing worth saying up here is that
             the numbers have stopped being current. */}
         {!up && (

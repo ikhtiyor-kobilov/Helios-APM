@@ -163,6 +163,120 @@
   }
 }
 
+/* The window, the environment and the refresh share one frame: they are one
+   sentence, and three framed boxes side by side read as three questions. */
+.context-capsule {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--bg-panel);
+  box-shadow: 0 0 0 1px var(--line) inset;
+  transition: box-shadow var(--dur-fast) var(--ease);
+}
+
+.context-capsule:hover,
+.context-capsule:focus-within {
+  box-shadow: 0 0 0 1px var(--line-strong) inset;
+}
+
+.context-capsule .range-group,
+.context-capsule .control,
+.context-capsule .control:hover,
+.context-capsule .control:focus-within {
+  background: transparent;
+  box-shadow: none;
+}
+
+.capsule-sep {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  background: var(--line);
+}
+
+/* The phone's one line in place of the capsule (see the end). */
+.context-summary {
+  display: none;
+}
+
+.context-sheet {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-3);
+}
+
+.context-sheet .capsule-sep {
+  display: none;
+}
+
+.context-sheet .control {
+  height: 40px;
+  justify-content: space-between;
+}
+
+.context-sheet .control-label {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+}
+
+/* A fixed window in the past: the header takes the warning hue, and a chip
+   says so with the way back beside it. */
+.appbar.is-past {
+  border-bottom-color: color-mix(in srgb, var(--warn) 55%, transparent);
+  box-shadow: inset 0 -28px 40px -34px var(--warn);
+}
+
+.appbar.is-past .context-capsule {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--warn) 55%, transparent) inset;
+}
+
+.past-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  height: 30px;
+  padding: 0 3px 0 10px;
+  border-radius: 999px;
+  color: var(--warn);
+  background: var(--warn-glow);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--warn) 40%, transparent) inset;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.past-chip svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.past-chip-live {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--warn);
+  color: var(--bg-panel);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.past-chip-live:hover {
+  filter: brightness(1.08);
+}
+
 /* The window: earlier · [label] · later · zoom out, as one segmented capsule. */
 .range-picker {
   position: relative;
@@ -1317,6 +1431,61 @@
 
   .control {
     padding-left: 8px;
+  }
+
+  .context-capsule {
+    display: none;
+  }
+
+  .context-summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 34px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--bg-panel);
+    box-shadow: 0 0 0 1px var(--line) inset;
+    color: var(--fg);
+    font: inherit;
+    font-size: var(--text-sm);
+    cursor: pointer;
+  }
+
+  .appbar.is-past .context-summary {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--warn) 55%, transparent) inset;
+  }
+
+  .context-summary span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .context-summary svg {
+    flex: none;
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: var(--solar-300);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+  }
+
+  .topbar-controls {
+    flex-wrap: nowrap;
+  }
+
+  .past-chip-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .control-label {

@@ -50,16 +50,18 @@ export function AppSwitch() {
   const unassigned = applications.data?.unassigned ?? []
   const options = [
     { value: '', label: t('shell.app.none') },
-    ...list.map((a) => ({ value: a.name, label: a.name, hint: t(`txs.level.${a.status.level}`) })),
+    // An older API sends no status; the card must not take the rail down with it.
+    ...list.map((a) => ({ value: a.name, label: a.name, ...(a.status ? { hint: t(`txs.level.${a.status.level}`) } : {}) })),
     ...(unassigned.length > 0 || app === UNASSIGNED_APP ? [{ value: UNASSIGNED_APP, label: t('shell.app.unassigned') }] : []),
   ]
 
   const current = list.find((a) => a.name === app)
-  const health = current ? TX_LEVEL_HEALTH[current.status.level] : null
-  const count = current ? current.services.length : app === UNASSIGNED_APP ? unassigned.length : null
+  const level = current?.status?.level
+  const health = level ? TX_LEVEL_HEALTH[level] : null
+  const count = current ? (current.services ?? []).length : app === UNASSIGNED_APP ? unassigned.length : null
   const meta = !app
     ? applications.data && tn('apps.count', list.length)
-    : [current && t(`txs.level.${current.status.level}`), count !== null && tn('shell.app.services', count)].filter(Boolean).join(' · ')
+    : [level && t(`txs.level.${level}`), count !== null && tn('shell.app.services', count)].filter(Boolean).join(' · ')
 
   return (
     <div className="app-switch" title={app ? (app === UNASSIGNED_APP ? t('shell.app.unassigned') : app) : t('shell.app.none')}>

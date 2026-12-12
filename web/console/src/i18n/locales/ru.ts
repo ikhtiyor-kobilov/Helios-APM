@@ -38,6 +38,10 @@ export const ru: Catalog = {
 
   'shell.app': 'Приложение',
   'shell.app.unassigned': 'Без приложения',
+  'shell.context': 'Что на экране',
+  'shell.context.open': 'Изменить окно, окружение и обновление',
+  'shell.past': 'Окно в прошлом, не в реальном времени',
+  'shell.past.live': 'Вернуться к реальному времени',
   'shell.app.services.one': '{count} сервис',
   'shell.app.services.few': '{count} сервиса',
   'shell.app.services.many': '{count} сервисов',

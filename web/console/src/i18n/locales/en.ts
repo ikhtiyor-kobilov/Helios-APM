@@ -34,6 +34,10 @@ export const en: Catalog = {
 
   'shell.app': 'Application',
   'shell.app.unassigned': 'Unassigned',
+  'shell.context': 'What you are looking at',
+  'shell.context.open': 'Change the window, environment and refresh',
+  'shell.past': 'Past window, not live',
+  'shell.past.live': 'Back to live',
   'shell.app.services.one': '{count} service',
   'shell.app.services.other': '{count} services',
   'shell.environment': 'Environment',
