@@ -3,11 +3,11 @@
  * much of the half hour after it as has happened.
  */
 
-export const SIDE_MS = 30 * 60_000
+const SIDE_MS = 30 * 60_000
 
 /** Below this the "after" is too short to say anything: a few minutes of a
  *  new build is mostly its warm-up. */
-export const MIN_AFTER_MS = 5 * 60_000
+const MIN_AFTER_MS = 5 * 60_000
 
 export interface DeployWindows {
   before: { from: string; to: string }

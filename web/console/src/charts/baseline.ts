@@ -18,7 +18,7 @@ export const BASELINE_DAYS = 7
 
 /** Fewer samples than this and a bucket has no usual range: two days do not
  *  make a habit. */
-export const MIN_SAMPLES = 3
+const MIN_SAMPLES = 3
 
 /** The widest window a band is drawn for: past a day, "the same hour on the
  *  previous days" overlaps the window itself. */
