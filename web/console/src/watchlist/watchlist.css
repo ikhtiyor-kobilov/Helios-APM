@@ -1,0 +1,143 @@
+/* The star toggle: quiet until it is on, then the accent. 32px square so it
+   clears the 24px hit-area floor with room to spare beside a title. */
+.star-button {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--fg-faint);
+  cursor: pointer;
+  transition: color 160ms ease, background-color 160ms ease, transform 160ms ease;
+}
+
+.star-button:hover {
+  color: var(--fg);
+  background: var(--bg-hover);
+}
+
+.star-button svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+
+.star-button.is-on {
+  color: var(--solar-500);
+}
+
+.star-button.is-on svg {
+  fill: currentColor;
+}
+
+.star-button:active {
+  transform: scale(0.9);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .star-button {
+    transition: none;
+  }
+  .star-button:active {
+    transform: none;
+  }
+}
+
+/* --- the panel ----------------------------------------------------------- */
+
+.watchlist {
+  margin-bottom: var(--sp-5);
+}
+
+.watchlist-title {
+  margin: 0 0 var(--sp-3);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+.watchlist-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.watch-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-panel);
+  /* The health hue on the left edge: read across a row of tiles at a glance,
+     and never alone — the dot carries the word for a screen reader. */
+  border-left: 3px solid var(--tile-hue, var(--line));
+}
+
+.watch-ok { --tile-hue: var(--ok); }
+.watch-warn { --tile-hue: var(--warn); }
+.watch-error { --tile-hue: var(--error); }
+.watch-critical { --tile-hue: var(--crit); }
+.watch-idle { --tile-hue: var(--idle); }
+
+.watch-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.watch-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.watch-numbers {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--sp-2);
+  margin: 0;
+}
+
+.watch-numbers dt {
+  font-size: 12px;
+  color: var(--fg-faint);
+}
+
+.watch-numbers dd {
+  margin: 0;
+  font-size: 15px;
+  color: var(--fg);
+}
+
+.watch-quiet {
+  margin: 0;
+  font-size: 13px;
+  color: var(--fg-faint);
+}
+
+/* A page title with its star: the star sits on the title's baseline rather
+   than among the page's actions, because it is about the thing named. */
+.title-with-star {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}

@@ -3468,4 +3468,12 @@ export const en: Catalog = {
   'pb.SLOW_QUERY.r2': 'Add or restore the index the plan expects',
   'pb.SLOW_QUERY.r3': 'Add a statement timeout so a pathological plan degrades one request rather than the pool',
   'pb.SLOW_QUERY.title': 'Slow database queries',
+  'watch.title': 'Watching',
+  'watch.star': 'Watch {name}',
+  'watch.star.hint': 'Add to your watchlist: shown first on the home page and on the wall display',
+  'watch.unstar.hint': 'Remove from your watchlist',
+  'watch.rate': 'Requests',
+  'watch.errors': 'Errors',
+  'watch.quiet': 'No traffic in this window',
+  'watch.trend': 'Requests to {name} over the window',
 }

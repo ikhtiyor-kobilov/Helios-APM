@@ -72,9 +72,12 @@ export function ApplyPreferences() {
     const language = prefs.language || locale
     const theme = prefs.theme || choice
     if (language === locale && theme === choice) return
-    const next = { ...prefs, language: locale, theme: choice }
-    stored.current = next
-    void setPreferences(next).catch(() => {})
+    stored.current = { ...prefs, language: locale, theme: choice }
+    // Read again and change only the two fields: the copy from startup has
+    // not seen a star clicked since, and writing it back would take it away.
+    void getPreferences()
+      .then((fresh) => setPreferences({ ...fresh, language: locale, theme: choice }))
+      .catch(() => {})
   }, [locale, choice])
 
   useEffect(

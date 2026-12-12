@@ -6,6 +6,7 @@ import { Pager, usePage } from '../ui/Pager'
 import { getApplications, getChanges, getErrorRules, getIncidents, getServiceTrends, getTransactionRules } from '../lib/api'
 import { alignTrends, totalsOf } from '../lib/trends'
 import { Sparkline } from '../charts/Sparkline'
+import { WatchlistPanel } from '../watchlist/WatchlistPanel'
 import type { Application } from '../lib/api'
 import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
@@ -180,6 +181,8 @@ export function Applications() {
           </>
         }
       />
+
+      <WatchlistPanel services={services.data?.services ?? null} trends={trends.data} />
 
       {loaded.loading && !loaded.data ? (
         <Panel>

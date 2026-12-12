@@ -22,7 +22,16 @@ type Preferences struct {
 	// HomeApplication is what the console opens on instead of the list.
 	HomeApplication string `json:"home_application,omitempty"`
 	Density         string `json:"density,omitempty"`
+	// Watchlist is the services this person starred. The home page lists them
+	// first and the wall display shows only them, so it lives on the account
+	// rather than in one browser: the TV in the office and the laptop at home
+	// watch the same things.
+	Watchlist []string `json:"watchlist,omitempty"`
 }
+
+// MaxWatchlist bounds the starred services. A watchlist of hundreds is the
+// service list again, and every entry is a sparkline query on the home page.
+const MaxWatchlist = 50
 
 const maxPreferenceLength = 128
 
@@ -47,13 +56,32 @@ func (p Preferences) Validate() error {
 		{"environment", p.Environment},
 		{"home_application", p.HomeApplication},
 	} {
-		if len(field.value) > maxPreferenceLength {
-			return fmt.Errorf("%s is too long", field.name)
+		if err := idLike(field.name, field.value); err != nil {
+			return err
 		}
-		for _, r := range field.value {
-			if !unicode.IsLetter(r) && !unicode.IsDigit(r) && !strings.ContainsRune("-_. :/", r) {
-				return fmt.Errorf("%s has a character it cannot have", field.name)
-			}
+	}
+	if len(p.Watchlist) > MaxWatchlist {
+		return fmt.Errorf("watchlist holds at most %d services", MaxWatchlist)
+	}
+	for _, name := range p.Watchlist {
+		if name == "" {
+			return fmt.Errorf("watchlist has an empty name")
+		}
+		if err := idLike("watchlist", name); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// idLike holds a value that ends up in a URL to what an id can look like.
+func idLike(name, value string) error {
+	if len(value) > maxPreferenceLength {
+		return fmt.Errorf("%s is too long", name)
+	}
+	for _, r := range value {
+		if !unicode.IsLetter(r) && !unicode.IsDigit(r) && !strings.ContainsRune("-_. :/", r) {
+			return fmt.Errorf("%s has a character it cannot have", name)
 		}
 	}
 	return nil

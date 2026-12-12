@@ -20,6 +20,7 @@ import { ConnectionBanner } from './ConnectionBanner'
 import { useFieldValidity } from './useFieldValidity'
 import { WhatsNewCard } from '../whatsnew/WhatsNewCard'
 import { WhatsNewProvider } from '../whatsnew/WhatsNewProvider'
+import { WatchlistProvider } from '../watchlist/WatchlistProvider'
 import { OpensWindows, WindowLayer, WindowsProvider } from '../windows/WindowStack'
 import { useQueryState } from '../state/query'
 import { ErrorBoundary } from '../ui/ErrorBoundary'
@@ -65,6 +66,7 @@ export function AppShell() {
     <ThemeProvider>
       <ApplyPreferences />
       <WhatsNewProvider>
+      <WatchlistProvider>
       <WindowsProvider>
       <div className="shell-under-windows">
       <div className="shell">
@@ -127,6 +129,7 @@ export function AppShell() {
       </div>
       <WindowLayer />
       </WindowsProvider>
+      </WatchlistProvider>
       </WhatsNewProvider>
     </ThemeProvider>
   )

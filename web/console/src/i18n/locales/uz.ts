@@ -3438,4 +3438,12 @@ export const uz: Catalog = {
   'pb.SLOW_QUERY.r2': 'Reja kutayotgan indeksni qoʻshing yoki qayta tiklang',
   'pb.SLOW_QUERY.r3': 'Statement timeout qoʻying, shunda yomon reja butun poolʼni emas, faqat bitta soʻrovni sekinlashtiradi',
   'pb.SLOW_QUERY.title': 'Maʼlumotlar bazasiga soʻrovlar sekin',
+  'watch.title': 'Kuzatuvdagilar',
+  'watch.star': '{name}ʼni kuzatish',
+  'watch.star.hint': 'Kuzatuv roʻyxatiga qoʻshish: bosh sahifada va devor ekranida birinchi koʻrinadi',
+  'watch.unstar.hint': 'Kuzatuv roʻyxatidan olib tashlash',
+  'watch.rate': 'Soʻrovlar',
+  'watch.errors': 'Xatolar',
+  'watch.quiet': 'Bu oraliqda trafik yoʻq',
+  'watch.trend': '{name}ʼga soʻrovlar oraliq boʻyicha',
 }

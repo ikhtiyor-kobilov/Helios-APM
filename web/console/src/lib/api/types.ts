@@ -456,4 +456,6 @@ export interface UserPreferences {
   environment?: string
   home_application?: string
   density?: string
+  /** Starred services, by name. */
+  watchlist?: string[]
 }

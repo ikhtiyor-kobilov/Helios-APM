@@ -1,3 +1,4 @@
+import { StarButton } from '../watchlist/StarButton'
 import { QuickOpen, serviceLinks } from '../windows/QuickOpen'
 import { useCanSee } from '../auth/AuthProvider'
 import { Link, useLocation, useParams } from 'react-router'
@@ -107,7 +108,12 @@ export function ServiceDetail() {
   return (
     <>
       <PageHeader
-        title={name}
+        title={
+          <span className="title-with-star">
+            {name}
+            <StarButton name={name} />
+          </span>
+        }
         meta={
           <>
             {detail.data && <HealthBadge health={health} />}

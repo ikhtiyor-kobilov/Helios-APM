@@ -98,7 +98,7 @@ func TestParseSections(t *testing.T) {
 }
 
 func TestPreferencesValidate(t *testing.T) {
-	good := Preferences{Language: "uz", Theme: "night", TimeRange: "1h", Refresh: "30s", Environment: "production", HomeApplication: "shop", Density: "compact"}
+	good := Preferences{Language: "uz", Theme: "night", TimeRange: "1h", Refresh: "30s", Environment: "production", HomeApplication: "shop", Density: "compact", Watchlist: []string{"orders", "payments-api", "app.shop"}}
 	if err := good.Validate(); err != nil {
 		t.Fatalf("Validate(%+v) = %v", good, err)
 	}
@@ -111,6 +111,9 @@ func TestPreferencesValidate(t *testing.T) {
 		"density":  {Density: "huge"},
 		"range":    {TimeRange: "1h<script>"},
 		"home":     {HomeApplication: string(make([]byte, 200))},
+		"watch":    {Watchlist: []string{"orders<script>"}},
+		"watchlen": {Watchlist: make([]string, MaxWatchlist+1)},
+		"watchnil": {Watchlist: []string{""}},
 	} {
 		if err := bad.Validate(); err == nil {
 			t.Errorf("%s: %+v was accepted", name, bad)
