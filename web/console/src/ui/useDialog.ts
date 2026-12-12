@@ -57,6 +57,12 @@ export function useDialog<T extends HTMLElement>({
 }): RefObject<T | null> {
   const ref = useRef<T>(null)
   const restoreTo = useRef<HTMLElement | null>(null)
+  // Read through a ref: a caller's inline `() => setOpen(false)` is a new
+  // function every render, and with it in the effect's dependencies every
+  // keystroke in the dialog re-ran the effect and threw the focus back to
+  // the first control — typing "new@example.com" left "n".
+  const close = useRef(onClose)
+  close.current = onClose
 
   useEffect(() => {
     if (!open) return
@@ -74,7 +80,7 @@ export function useDialog<T extends HTMLElement>({
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault()
-        onClose()
+        close.current()
         return
       }
       if (event.key !== 'Tab') return
@@ -108,7 +114,7 @@ export function useDialog<T extends HTMLElement>({
       // the focus to the body instead.
       if (previous?.isConnected) previous.focus()
     }
-  }, [open, onClose, initialFocus])
+  }, [open, initialFocus])
 
   return ref
 }

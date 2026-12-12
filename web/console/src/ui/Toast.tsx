@@ -24,10 +24,17 @@ import './Toast.css'
 
 type Tone = 'ok' | 'error'
 
+/** A way to take the action back, offered on the toast that reports it. */
+export interface ToastAction {
+  label: string
+  run: () => void
+}
+
 interface Toast {
   id: number
   tone: Tone
   message: string
+  action?: ToastAction
   /** How many times this same message was raised while it was up. */
   count: number
   /** Bumped by a repeat, so the toast's clock starts again. */
@@ -35,8 +42,10 @@ interface Toast {
 }
 
 export interface ToastApi {
-  /** Something worked. Reads itself out politely and leaves on its own. */
-  ok: (message: string) => void
+  /** Something worked. Reads itself out politely and leaves on its own. With
+   *  an action (Undo), the action is a button on the toast, for as long as the
+   *  toast is up: a change that can be reversed needs no "are you sure". */
+  ok: (message: string, action?: ToastAction) => void
   /** Something did not. Interrupts, and stays longer. */
   error: (message: string) => void
 }
@@ -64,14 +73,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setToasts((current) => current.filter((toast) => toast.id !== id))
   }, [])
 
-  const push = useCallback((tone: Tone, message: string) => {
+  const push = useCallback((tone: Tone, message: string, action?: ToastAction) => {
     const id = nextID.current
     nextID.current += 1
     setToasts((current) => {
       // The same message again is one thing that happened n times, not n things.
-      const same = current.find((toast) => toast.tone === tone && toast.message === message)
+      // An undoable one is never folded into another: each undoes its own change.
+      const same = action ? undefined : current.find((toast) => toast.tone === tone && toast.message === message && !toast.action)
       if (same) return current.map((toast) => (toast === same ? { ...toast, count: toast.count + 1, stamp: id } : toast))
-      return [...current, { id, tone, message, count: 1, stamp: id }].slice(-MAX)
+      return [...current, { id, tone, message, count: 1, stamp: id, ...(action ? { action } : {}) }].slice(-MAX)
     })
   }, [])
 
@@ -79,7 +89,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const api = useMemo<ToastApi>(
     () => ({
-      ok: (message) => push('ok', message),
+      ok: (message, action) => push('ok', message, action),
       error: (message) => push('error', message),
     }),
     [push],
@@ -135,6 +145,18 @@ function ToastRow({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number) 
     >
       <span className="toast-message">{toast.message}</span>
       {toast.count > 1 && <span className="toast-count num">×{toast.count}</span>}
+      {toast.action && (
+        <button
+          type="button"
+          className="button toast-action"
+          onClick={() => {
+            toast.action!.run()
+            onDismiss(toast.id)
+          }}
+        >
+          {toast.action.label}
+        </button>
+      )}
       <button type="button" className="toast-dismiss" onClick={() => onDismiss(toast.id)}>
         <span className="visually-hidden">{t('toast.dismiss')}</span>
         <svg viewBox="0 0 12 12" aria-hidden="true">

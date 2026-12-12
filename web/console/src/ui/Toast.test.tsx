@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ToastProvider, useToast } from './Toast'
 
 let numbered = 0
+let undone = 0
 
 function Harness() {
   const toast = useToast()
@@ -17,6 +18,9 @@ function Harness() {
       </button>
       <button type="button" onClick={() => toast.error('The channel could not be saved.')}>
         fail
+      </button>
+      <button type="button" onClick={() => toast.ok('User disabled', { label: 'Undo', run: () => (undone += 1) })}>
+        disable
       </button>
     </>
   )
@@ -135,5 +139,18 @@ describe('toasts', () => {
     render(<Harness />)
     click('save')
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+})
+
+describe('an undoable change', () => {
+  it('offers Undo on its toast, runs it once, and leaves', () => {
+    renderToasts()
+    fireEvent.click(screen.getByRole('button', { name: 'disable' }))
+    fireEvent.click(screen.getByRole('button', { name: 'disable' }))
+    // Two changes, two toasts: each undoes its own.
+    expect(screen.getAllByRole('button', { name: 'Undo' })).toHaveLength(2)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Undo' })[0]!)
+    expect(undone).toBe(1)
+    expect(screen.getAllByRole('button', { name: 'Undo' })).toHaveLength(1)
   })
 })

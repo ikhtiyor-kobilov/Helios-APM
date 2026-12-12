@@ -13,6 +13,11 @@ import { EmptyState, ErrorState, Panel, Spinner } from '../../ui/primitives'
 import { useToast } from '../../ui/Toast'
 import './admin.css'
 
+import { formatRelative } from '../../lib/format'
+import { groupPermissions } from './permissionGroups'
+import { ROLES } from './RoleCards'
+import { initials, userState } from './usersFilter'
+import './users.css'
 /*
  * One account: who they are, which applications they see, which sections they are
  * shown, and what all of that comes to today.
@@ -23,7 +28,6 @@ import './admin.css'
  * not what the form supposes.
  */
 
-const ROLES: Role[] = ['viewer', 'editor', 'admin', 'owner']
 
 /** At least this many applications earn a filter box. */
 const FILTER_FROM = 12
@@ -73,6 +77,7 @@ export function UserDetail() {
   if (!access) return <Spinner />
 
   const isSelf = access.user.id === principal?.user.id
+  const state = userState(access.user, Date.now())
   const dirty =
     mode !== access.scope_mode ||
     [...applications].sort().join('\n') !== [...access.applications].sort().join('\n') ||
@@ -132,12 +137,31 @@ export function UserDetail() {
       <p className="user-detail-back">
         <Link to="/admin/users">{t('userDetail.back')}</Link>
       </p>
-      <header className="user-detail-head">
-        <h2>{access.user.display_name || access.user.email}</h2>
-        <span className="cell-sub">{access.user.email}</span>
-        <span className={access.user.is_active ? 'user-state is-active' : 'user-state'}>
-          {access.user.is_active ? t('users.active') : t('users.inactive')}
+      {/* Everything this account comes to, in one line of chips, before any
+          control: role, state, how wide its view is, its teams and sessions. */}
+      <header className="user-hero">
+        <span className="person-avatar person-avatar-lg" aria-hidden="true">
+          {initials(access.user)}
         </span>
+        <div className="user-hero-text">
+          <h2>{access.user.display_name || access.user.email}</h2>
+          <span className="cell-sub">{access.user.email}</span>
+          <ul className="user-chips" aria-label={t('userDetail.summary')}>
+            <li className="user-chip user-chip-role">{t(`role.${access.user.role}`)}</li>
+            <li className={`user-state user-state-${state}`}>{t(`users.state.${state}`)}</li>
+            <li className="user-chip">
+              {access.exempt || access.scope_mode === 'all' ? t('userDetail.chip.allApps') : t('userDetail.chip.someApps', { count: access.applications.length })}
+            </li>
+            {!access.exempt && access.denied_sections.length > 0 && (
+              <li className="user-chip user-chip-warn">{t('userDetail.chip.hidden', { count: access.denied_sections.length })}</li>
+            )}
+            {access.teams.length > 0 && <li className="user-chip">{t('userDetail.chip.teams', { teams: access.teams.join(', ') })}</li>}
+            <li className="user-chip">{t('userDetail.chip.sessions', { count: access.sessions })}</li>
+            <li className="user-chip">
+              {access.user.last_login_at ? t('userDetail.chip.lastLogin', { when: formatRelative(access.user.last_login_at) }) : t('users.state.never')}
+            </li>
+          </ul>
+        </div>
       </header>
 
       <Panel title={t('userDetail.account')}>
@@ -149,12 +173,8 @@ export function UserDetail() {
             onChange={(value) => void change({ role: value as Role })}
             options={ROLES.map((name) => ({ value: name, label: t(`role.${name}`) }))}
           />
-          <button type="button" className="button" disabled={isSelf || !editable} onClick={() => void change({ is_active: !access.user.is_active })}>
-            {access.user.is_active ? t('users.disable') : t('users.enable')}
-          </button>
-          <button type="button" className="button" disabled={isSelf || !editable} onClick={() => void signOut()}>
-            {t('userDetail.signOut')} ({access.sessions})
-          </button>
+
+
         </div>
         <form data-guard className="user-detail-row" onSubmit={setNewPassword}>
           <label className="users-field">
@@ -180,6 +200,22 @@ export function UserDetail() {
           </p>
         )}
         {isSelf && <p className="admin-note">{t('userDetail.self')}</p>}
+        {editable && !isSelf && (
+          <div className="danger-zone">
+            <div>
+              <h3 className="danger-zone-title">{t('userDetail.danger')}</h3>
+              <p className="admin-note">{t('userDetail.danger.hint')}</p>
+            </div>
+            <div className="danger-zone-actions">
+              <button type="button" className="button" disabled={access.sessions === 0} onClick={() => void signOut()}>
+                {t('userDetail.signOut')} ({access.sessions})
+              </button>
+              <button type="button" className="button button-danger" onClick={() => void change({ is_active: !access.user.is_active })}>
+                {access.user.is_active ? t('users.disable') : t('users.enable')}
+              </button>
+            </div>
+          </div>
+        )}
       </Panel>
 
       {access.exempt && (
@@ -268,15 +304,37 @@ export function UserDetail() {
             ))}
           </ul>
         )}
-        <details className="user-detail-perms">
-          <summary>{t('userDetail.permissions', { role: t(`role.${access.user.role}`), count: access.permissions.length })}</summary>
-          <ul className="user-detail-chips">
-            {access.permissions.map((permission) => (
-              <li key={permission}>
-                <code>{permission}</code>
+        <h3 className="admin-fields-title">{t('userDetail.result.sections')}</h3>
+        <ul className="section-sight">
+          {(model.data?.sections ?? []).map((section) => {
+            const seen = access.exempt || !access.denied_sections.includes(section)
+            return (
+              <li key={section} className={seen ? 'is-seen' : 'is-hidden'}>
+                <span aria-hidden="true">{seen ? '✓' : '✕'}</span> {t(`rbac.section.${section}`)}
+                <span className="visually-hidden">{seen ? t('userDetail.seen') : t('userDetail.notSeen')}</span>
               </li>
-            ))}
-          </ul>
+            )
+          })}
+        </ul>
+        <details className="user-detail-perms" open>
+          <summary>{t('userDetail.permissions', { role: t(`role.${access.user.role}`), count: access.permissions.length })}</summary>
+          <table className="perm-grid">
+            <tbody>
+              {groupPermissions(model.data?.permissions ?? access.permissions, access.permissions).map((area) => (
+                <tr key={area.area}>
+                  <th scope="row">{area.area}</th>
+                  <td>
+                    {area.actions.map((item) => (
+                      <span key={item.action} className={item.granted ? 'perm perm-yes' : 'perm perm-no'}>
+                        <span aria-hidden="true">{item.granted ? '✓' : '✕'}</span> {item.action}
+                        <span className="visually-hidden">{item.granted ? t('userDetail.granted') : t('userDetail.notGranted')}</span>
+                      </span>
+                    ))}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </details>
       </Panel>
     </div>

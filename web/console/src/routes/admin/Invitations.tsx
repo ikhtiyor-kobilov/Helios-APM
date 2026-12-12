@@ -11,9 +11,12 @@ import type { Invitation, Role } from '../../lib/api'
 import { ListEmpty } from './ListEmpty'
 import './admin.css'
 import { useT } from '../../i18n/I18nProvider'
-import { Select } from '../../ui/Select'
 import { CopyButton } from '../../ui/CopyButton'
 
+import { formatRelative } from '../../lib/format'
+import { Sheet } from '../../ui/Sheet'
+import { RoleCards } from './RoleCards'
+import './users.css'
 /*
  * Invitations.
  *
@@ -22,7 +25,6 @@ import { CopyButton } from '../../ui/CopyButton'
  * still finding the chat window to paste it into.
  */
 
-const ROLES: Role[] = ['viewer', 'editor', 'admin', 'owner']
 
 export function Invitations() {
   const t = useT()
@@ -33,6 +35,7 @@ export function Invitations() {
 
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<Role>('viewer')
+  const [inviting, setInviting] = useState(false)
 
   const [loaded, setLoaded] = useState(false)
   const load = useCallback(async () => {
@@ -60,7 +63,9 @@ export function Invitations() {
       // path alone is not something they can click.
       setLink({ email: created.invitation.email, url: `${window.location.origin}${created.link_shown_once}` })
       setEmail('')
+      setRole('viewer')
       setError(null)
+      setInviting(false)
       await load()
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : t('admin.error.createInvitation'))
@@ -99,25 +104,43 @@ export function Invitations() {
         </div>
       )}
 
-      <form data-guard className="admin-form" onSubmit={onInvite}>
-        <input
-          type="email"
-          required
-          placeholder={t('invitations.email.placeholder')}
-          aria-label={t('invitations.emailToInvite')}
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-        />
-        <Select
-          label={t('admin.column.role')}
-          value={role}
-          onChange={(value) => setRole(value as Role)}
-          options={ROLES.map((name) => ({ value: name, label: t(`role.${name}`) }))}
-        />
-        <button className="button button-primary" type="submit" disabled={busy}>
-          {busy ? t('invitations.inviting') : t('invitations.invite')}
+      <div className="admin-toolbar">
+        <button type="button" className="button button-primary" onClick={() => setInviting(true)}>
+          <span aria-hidden="true">+ </span>
+          {t('invitations.new')}
         </button>
-      </form>
+      </div>
+
+      {inviting && (
+        <Sheet title={t('invitations.new')} description={t('invitations.note')} onClose={() => setInviting(false)}>
+          <form data-guard className="sheet-form" onSubmit={onInvite}>
+            {error && (
+              <p className="admin-error" role="alert">
+                {error}
+              </p>
+            )}
+            <label className="users-field">
+              <span>{t('invitations.emailToInvite')}</span>
+              <input
+                type="email"
+                required
+                placeholder={t('invitations.email.placeholder')}
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+            </label>
+            <RoleCards value={role} onChange={setRole} />
+            <div className="sheet-actions">
+              <button type="button" className="button" onClick={() => setInviting(false)}>
+                {t('common.cancel')}
+              </button>
+              <button className="button button-primary" type="submit" disabled={busy}>
+                {busy ? t('invitations.inviting') : t('invitations.invite')}
+              </button>
+            </div>
+          </form>
+        </Sheet>
+      )}
 
       {invitations.length === 0 ? (
         <ListEmpty loaded={loaded} failed={error !== null}>
@@ -142,8 +165,10 @@ export function Invitations() {
                 <tr key={invitation.id}>
                   <td>{invitation.email}</td>
                   <td>{t(`role.${invitation.role}`)}</td>
-                  <td className={`admin-status-${invitation.status}`}>{invitation.status}</td>
-                  <td>{invitation.expires_at.slice(0, 10)}</td>
+                  <td>
+                    <span className={`user-state invitation-${invitation.status}`}>{t(`invitations.status.${invitation.status}`)}</span>
+                  </td>
+                  <td title={invitation.expires_at}>{formatRelative(invitation.expires_at)}</td>
                   <td className="admin-actions">
                     <button type="button" className="button" onClick={() => void withdraw(invitation)}>
                       {invitation.status === 'pending'

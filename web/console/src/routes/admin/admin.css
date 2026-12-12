@@ -1369,3 +1369,12 @@
   gap: var(--sp-2);
   min-height: 28px;
 }
+
+/* A screen's own primary action, above its list. */
+.admin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+}

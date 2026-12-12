@@ -120,3 +120,9 @@
     animation: none;
   }
 }
+
+/* Undo, on the toast that reports the change it undoes. */
+.toast-action {
+  flex: none;
+  min-height: 28px;
+}

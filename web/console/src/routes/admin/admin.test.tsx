@@ -12,6 +12,7 @@ import { Registry } from './Registry'
 import { Teams } from './Teams'
 import { Users } from './Users'
 import { ConfirmProvider } from '../../ui/Confirm'
+import { ToastProvider } from '../../ui/Toast'
 
 /*
  * The admin screens, through what each is actually for: an invitation link that
@@ -113,12 +114,16 @@ describe('invitations', () => {
     const user = userEvent.setup()
     renderPage(<Invitations />)
 
-    await user.type(await screen.findByLabelText('Email to invite'), 'new@example.com')
-    await user.click(screen.getByRole('button', { name: 'Invite' }))
+    await user.click(await screen.findByRole('button', { name: 'Invite someone' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Invite someone' })
+    await user.type(within(sheet).getByLabelText('Email to invite'), 'new@example.com')
+    await user.click(within(sheet).getByRole('radio', { name: /Editor/ }))
+    await user.click(within(sheet).getByRole('button', { name: 'Invite' }))
 
     // Absolute, because the person receiving it is not on this page.
     const link = await screen.findByText(`${window.location.origin}/invitations/tok3n`)
     expect(link).toBeInTheDocument()
+    expect(calls.find((call) => call.method === 'POST')?.body).toEqual({ email: 'new@example.com', role: 'editor' })
     expect(screen.getByRole('button', { name: 'Dismiss' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Dismiss' }))
@@ -528,12 +533,15 @@ describe('users', () => {
     stub([{ match: '/admin/users', body: { users: [] } }])
     renderPage(<Users />)
 
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Add user' })).toBeInTheDocument())
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Add user' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Add user' })
 
-    expect(screen.getByLabelText('Email')).toHaveAttribute('type', 'email')
-    expect(screen.getByLabelText('Display name')).toBeInTheDocument()
-    expect(screen.getByLabelText('Role')).toBeInTheDocument()
-    expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'password')
+    expect(within(sheet).getByLabelText('Email')).toHaveAttribute('type', 'email')
+    expect(within(sheet).getByLabelText('Display name')).toBeInTheDocument()
+    expect(within(sheet).getByRole('group', { name: 'Role' })).toBeInTheDocument()
+    expect(within(sheet).getByRole('radio', { name: /Viewer/ })).toBeChecked()
+    expect(within(sheet).getByLabelText('Password')).toHaveAttribute('type', 'password')
   })
 
   /*
@@ -577,6 +585,48 @@ describe('users', () => {
     const dialog = screen.getByRole('dialog')
     expect(dialog).toHaveTextContent('Delete oncall@example.com?')
     expect(within(dialog).getByRole('button', { name: 'Delete user' })).toBeInTheDocument()
+  })
+
+  it('narrows by state, selects many, and disables them with an undo', async () => {
+    const user = userEvent.setup()
+    stub([
+      {
+        match: '/admin/users',
+        method: 'GET',
+        body: {
+          users: [
+            { id: 1, email: 'admin@example.com', display_name: 'admin', role: 'admin', is_active: true, scope_mode: 'all', last_login_at: new Date().toISOString() },
+            { id: 2, email: 'old@example.com', display_name: 'Old Timer', role: 'viewer', is_active: true, scope_mode: 'all', last_login_at: '2025-01-01T00:00:00Z' },
+            { id: 3, email: 'new@example.com', display_name: '', role: 'viewer', is_active: true, scope_mode: 'all' },
+          ],
+        },
+      },
+      { match: '/admin/users/', method: 'PATCH', body: {} },
+    ])
+    renderPage(
+      <ToastProvider>
+        <Users />
+      </ToastProvider>,
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'Quiet 90+ days' }))
+    expect(screen.getByText('Old Timer')).toBeInTheDocument()
+    expect(screen.queryByText('new@example.com')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Any state' }))
+    // One's own row cannot be chosen: the API refuses disabling yourself.
+    expect(screen.getByRole('checkbox', { name: 'Select admin@example.com' })).toBeDisabled()
+    await user.click(screen.getByRole('checkbox', { name: 'Select every person on this page' }))
+    expect(screen.getByText('Selected: 2')).toBeInTheDocument()
+
+    const bar = screen.getByRole('region', { name: 'Selected people' })
+    await user.click(within(bar).getByRole('button', { name: 'Disable' }))
+    await waitFor(() => expect(calls.filter((call) => call.method === 'PATCH')).toHaveLength(2))
+    expect(calls.filter((call) => call.method === 'PATCH').map((call) => call.body)).toEqual([{ is_active: false }, { is_active: false }])
+
+    await user.click(await screen.findByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(calls.filter((call) => call.method === 'PATCH')).toHaveLength(4))
+    expect(calls.filter((call) => call.method === 'PATCH').at(-1)?.body).toEqual({ is_active: true })
   })
 
   it('does not delete the user whose question was answered no', async () => {
