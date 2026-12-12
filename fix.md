@@ -66,3 +66,11 @@ olib tashlanadi: tarix `git log`da.
 - **Hozir:** konsol osiladi, servis ichidagi loglar sekin ochiladi yoki umuman chiqmaydi.
 - **Sabab:** helios-api 192 MiB limitning 185 MiB'ida turdi; Go GC limitni bilmagani uchun (`GOMEMLIMIT` yo'q) tinmay aylanib CPU yedi. Ustiga host yuklamasi (load ~25, 4 vCPU) ClickHouse so'rovlarini ham sekinlashtirdi.
 - **Tuzatildi:** API limiti 384M, `GOMEMLIMIT=320MiB` (compose orqali). Host yuklamasi bugshop-java'dan, u alohida.
+
+## 7. Bo'sh oynada scorecard «p95 106752d» ko'rsatadi — tuzatildi
+
+*Topildi: 2026-12-12, time-travel tekshiruvida (420px skrinshot).*
+
+- **Hozir:** so'rovi yo'q oynada «Javob vaqti 0, p95 106752d» chiqadi.
+- **Sabab:** bo'sh oynada ClickHouse `quantiles` NaN qaytaradi; Go'da `uint64(NaN)` amd64'da 2⁶³ ns ≈ 292 yil. `requests.go` NaN'ni tekshirmasdi, umumiy `quantilesFrom` esa faqat manfiyni tekshirardi.
+- **Tuzatildi:** `quantilesFrom` NaN/Inf'ni 0 deb o'qiydi va `requests.go` ham undan foydalanadi (ildiz bitta joyda). Konsol so'rov bo'lmasa p95 hintini ko'rsatmaydi.

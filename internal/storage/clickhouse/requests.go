@@ -139,9 +139,8 @@ func (q *Queries) requestBuckets(ctx context.Context, f model.RequestFilter, win
 			&b.HTTP4xx, &b.HTTP5xx, &b.Suspicious, &b.DurationSumNs, &quantiles); err != nil {
 			return model.RequestBreakdown{}, nil, fmt.Errorf("scan request breakdown: %w", err)
 		}
-		if len(quantiles) == 3 {
-			b.P50Ns, b.P95Ns, b.P99Ns = uint64(quantiles[0]), uint64(quantiles[1]), uint64(quantiles[2])
-		}
+		q := quantilesFrom(quantiles)
+		b.P50Ns, b.P95Ns, b.P99Ns = q.P50, q.P95, q.P99
 		if total == 1 {
 			totals = b.RequestBreakdown
 			continue

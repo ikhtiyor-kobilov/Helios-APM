@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 	"sync"
@@ -1216,7 +1217,9 @@ func fixedString(b []byte) string { return string(b) }
 // percentiles, tolerating a short array rather than panicking on one.
 func quantilesFrom(values []float64) model.Quantiles {
 	at := func(i int) uint64 {
-		if i >= len(values) || values[i] < 0 {
+		// An empty window's quantile is NaN, and uint64(NaN) is 2^63 on
+		// amd64: a p95 of 292 years. Undefined reads as nothing measured.
+		if i >= len(values) || math.IsNaN(values[i]) || math.IsInf(values[i], 0) || values[i] < 0 {
 			return 0
 		}
 		return uint64(values[i])

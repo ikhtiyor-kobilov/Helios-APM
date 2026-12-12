@@ -63,7 +63,8 @@ export function RequestScorecard({ compact = false }: { compact?: boolean }) {
         <Kpi
           label={t('insight.kpi.response')}
           value={formatDurationNs(mean)}
-          hint={`p95 ${formatDurationNs(totals.p95_ns)}`}
+          // No request, no percentile: "p95 0" would claim a measurement.
+          hint={totals.calls > 0 ? `p95 ${formatDurationNs(totals.p95_ns)}` : undefined}
           now={mean}
           before={meanBefore}
           unitKind="ratio"
