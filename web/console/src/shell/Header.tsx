@@ -90,6 +90,12 @@ export function Header({ menuOpen, onMenu, children }: { menuOpen: boolean; onMe
           </div>
         )}
 
+        <Link className="appbar-icon" to={{ pathname: '/tv', search }} aria-label={t('tv.title')} title={t('tv.open.hint')}>
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="1.8" y="2.6" width="12.4" height="8.6" rx="1.4" />
+            <path d="M5.6 13.6h4.8M8 11.2v2.4" />
+          </svg>
+        </Link>
         <Link
           className={pathname === '/whats-new' ? 'appbar-icon appbar-bell is-active' : 'appbar-icon appbar-bell'}
           to={{ pathname: '/whats-new', search: away }}

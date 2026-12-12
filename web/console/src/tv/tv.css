@@ -1,0 +1,313 @@
+/* The wall display. Everything is sized from the viewport, so the same page
+   reads on a 24-inch monitor and on a 65-inch TV from across the room. */
+
+.tv {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  gap: clamp(12px, 1.4vw, 28px);
+  padding: clamp(16px, 2vw, 40px);
+  overflow: hidden;
+  color: var(--fg);
+  background:
+    radial-gradient(120% 80% at 10% -10%, color-mix(in srgb, var(--solar-500) 10%, transparent), transparent 60%),
+    radial-gradient(90% 70% at 110% 110%, color-mix(in srgb, var(--plasma-500) 10%, transparent), transparent 60%),
+    var(--bg-void);
+}
+
+.tv.is-idle,
+.tv.is-idle * {
+  cursor: none;
+}
+
+.tv-head {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 2vw, 40px);
+}
+
+.tv-brand {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-3);
+  font-family: var(--font-display);
+  font-size: clamp(18px, 1.8vw, 36px);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.tv-scope {
+  font-family: var(--font-sans);
+  font-size: clamp(12px, 0.9vw, 18px);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--fg-muted);
+}
+
+.tv-live {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: clamp(12px, 0.9vw, 18px);
+  color: var(--fg-muted);
+}
+
+.tv-live-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--idle);
+}
+
+.tv-live-dot.is-on {
+  background: var(--ok);
+  box-shadow: 0 0 0 0 var(--ok-glow);
+  animation: tv-pulse 2s ease-out infinite;
+}
+
+@keyframes tv-pulse {
+  to {
+    box-shadow: 0 0 0 10px transparent;
+  }
+}
+
+.tv-window {
+  padding-left: var(--sp-2);
+  border-left: 1px solid var(--line);
+}
+
+.tv-clock {
+  margin-left: auto;
+  font-size: clamp(24px, 2.8vw, 60px);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.tv-actions {
+  display: flex;
+  gap: var(--sp-2);
+  transition: opacity 300ms ease;
+}
+
+/* The buttons leave with the cursor: on a wall they are clutter. */
+.tv.is-idle .tv-actions {
+  opacity: 0;
+}
+
+.tv-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: clamp(12px, 1.2vw, 24px);
+}
+
+.tv-kpi {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-3);
+  padding: clamp(10px, 1vw, 20px) clamp(14px, 1.4vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--bg-panel) 80%, transparent);
+}
+
+.tv-kpi-value {
+  font-size: clamp(28px, 3.4vw, 72px);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.tv-kpi-label {
+  font-size: clamp(12px, 1vw, 20px);
+  color: var(--fg-muted);
+}
+
+.tv-kpi-ok .tv-kpi-value { color: var(--ok); }
+.tv-kpi-error .tv-kpi-value { color: var(--error); }
+.tv-kpi-critical .tv-kpi-value { color: var(--crit); }
+
+.tv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(clamp(240px, 22vw, 460px), 1fr));
+  grid-auto-rows: min-content;
+  align-content: start;
+  gap: clamp(10px, 1.2vw, 24px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden;
+}
+
+.tv-tile {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 0.8vw, 16px);
+  padding: clamp(12px, 1.2vw, 24px);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--tile-hue, var(--line));
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--bg-panel) 85%, transparent);
+  box-shadow: var(--shadow-panel);
+}
+
+.tv-ok { --tile-hue: var(--ok); }
+.tv-warn { --tile-hue: var(--warn); }
+.tv-error { --tile-hue: var(--error); }
+.tv-idle { --tile-hue: var(--idle); }
+
+/* The critical tile is the one a room must notice: a slow glow, never a
+   flash, and still under reduced motion it keeps the red edge and the word. */
+.tv-critical {
+  --tile-hue: var(--crit);
+  animation: tv-alarm 2.4s ease-in-out infinite;
+}
+
+@keyframes tv-alarm {
+  50% {
+    box-shadow: 0 0 0 1px var(--crit), 0 0 32px var(--crit-glow);
+  }
+}
+
+.tv-tile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.tv-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: clamp(16px, 1.4vw, 30px);
+  font-weight: 650;
+}
+
+.tv-health {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  font-size: clamp(12px, 0.9vw, 18px);
+  color: var(--fg-muted);
+}
+
+.tv-health-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.tv-numbers {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--sp-2);
+  margin: 0;
+}
+
+.tv-numbers dt {
+  font-size: clamp(11px, 0.8vw, 16px);
+  color: var(--fg-faint);
+}
+
+.tv-numbers dd {
+  margin: 0;
+  font-size: clamp(16px, 1.6vw, 34px);
+  font-weight: 600;
+}
+
+.tv-quiet,
+.tv-empty {
+  margin: 0;
+  color: var(--fg-faint);
+  font-size: clamp(14px, 1vw, 20px);
+}
+
+.tv-tile svg {
+  width: 100%;
+  height: auto;
+}
+
+.tv-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+.tv-page {
+  flex: none;
+  color: var(--fg-faint);
+  font-size: clamp(12px, 0.9vw, 18px);
+}
+
+.tv-incidents {
+  display: flex;
+  flex: 1;
+  gap: var(--sp-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden;
+}
+
+.tv-incident {
+  display: flex;
+  flex: 1 1 0;
+  align-items: baseline;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--warn);
+  border-radius: var(--radius);
+  background: var(--bg-panel);
+  font-size: clamp(12px, 0.95vw, 19px);
+}
+
+.tv-incident.sev-critical {
+  border-left-color: var(--crit);
+}
+
+.tv-incident.is-calm {
+  border-left-color: var(--ok);
+  color: var(--fg-muted);
+}
+
+.tv-incident-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tv-incident-age {
+  flex: none;
+  margin-left: auto;
+  color: var(--fg-faint);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-live-dot.is-on,
+  .tv-critical {
+    animation: none;
+  }
+  .tv-actions {
+    transition: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .tv-head {
+    flex-wrap: wrap;
+  }
+  .tv-incidents {
+    flex-direction: column;
+  }
+  .tv {
+    overflow: auto;
+  }
+}

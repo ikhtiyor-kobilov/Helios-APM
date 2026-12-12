@@ -10,8 +10,10 @@ import { ToastProvider } from './ui/Toast'
 import { ConfirmProvider } from './ui/Confirm'
 import { Login } from './routes/Login'
 import { pageRoutes } from './pageRoutes'
+import { WatchlistProvider } from './watchlist/WatchlistProvider'
 
 
+const TvMode = lazy(() => import('./tv/TvMode').then((m) => ({ default: m.TvMode })))
 const AcceptInvitation = lazy(() => import('./routes/AcceptInvitation').then((m) => ({ default: m.AcceptInvitation })))
 
 export function App() {
@@ -38,6 +40,24 @@ export function App() {
                 <Suspense fallback={null}>
                   <AcceptInvitation />
                 </Suspense>
+              }
+            />
+
+            {/* The wall display: signed in and live like the shell, but without
+                it — no rail, no header, nothing a room across the office would
+                read as clutter. */}
+            <Route
+              path="/tv"
+              element={
+                <RequireAuth>
+                  <QueryProvider>
+                    <WatchlistProvider>
+                      <Suspense fallback={null}>
+                        <TvMode />
+                      </Suspense>
+                    </WatchlistProvider>
+                  </QueryProvider>
+                </RequireAuth>
               }
             />
 

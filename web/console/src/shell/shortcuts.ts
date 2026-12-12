@@ -25,6 +25,7 @@ export const GO_TARGETS: readonly GoTarget[] = [
   { key: 'c', path: '/changes', label: 'nav.changes' },
   { key: 'd', path: '/databases', label: 'nav.databases' },
   { key: 'v', path: '/events', label: 'nav.events' },
+  { key: 'w', path: '/tv', label: 'tv.title' },
 ]
 
 /** How long after `g` the second key still counts. */
