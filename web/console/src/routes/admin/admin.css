@@ -1724,3 +1724,9 @@
   padding-left: var(--sp-5);
   font-variant-numeric: tabular-nums;
 }
+
+/* .admin-panel is a column flexbox, which stretches a lone button to the
+ * panel's width; a call to action is as wide as its words. */
+.two-step > .button {
+  align-self: flex-start;
+}
