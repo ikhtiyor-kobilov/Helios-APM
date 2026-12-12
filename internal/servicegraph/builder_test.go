@@ -565,8 +565,12 @@ func TestBuilder_ADatabaseIsNamedByItsAddressBeforeItsEngine(t *testing.T) {
 }
 
 // A third party never answers with a span of its own, so its host is the only
-// name it has. It is drawn at the window, not after the late hold, because no
-// instrumented service has ever answered for that host.
+// name it has. A host is not taken for one on first sight: right after a
+// restart nothing is learned yet, and bugshop-java's storefront calls to
+// `orders` that failed while the Java side warmed up were drawn as a second
+// node. So the first calls to an unknown host wait out the late hold, and are
+// drawn at their own time if no service answered for it meanwhile; from then
+// on its calls are drawn at the window.
 func TestBuilder_AnHTTPHostNoServiceEverAnsweredForIsAThirdParty(t *testing.T) {
 	cases := map[string]func(*model.Span){
 		"server.address": func(s *model.Span) { s.NetPeerName = "partner" },
@@ -575,15 +579,49 @@ func TestBuilder_AnHTTPHostNoServiceEverAnsweredForIsAThirdParty(t *testing.T) {
 	for name, set := range cases {
 		t.Run(name, func(t *testing.T) {
 			b := newBuilder(t)
-			call := clientSpan(1, 0xA)
-			set(&call)
-			b.Add(&call)
+			first := clientSpan(1, 0xA)
+			set(&first)
+			b.Add(&first)
 
-			edges := b.Expire(base.Add(11 * time.Second))
-			if len(edges) != 1 || edges[0].ServerService != "partner" || edges[0].ConnectionType != "http" {
-				t.Fatalf("edges = %+v, want one http edge to partner", edges)
+			if edges := b.Expire(base.Add(11 * time.Second)); len(edges) != 0 {
+				t.Fatalf("an unknown host was drawn on first sight: %+v", edges)
+			}
+			edges := b.Expire(base.Add(11*time.Second + 15*time.Minute + time.Second))
+			if len(edges) != 1 || edges[0].ServerService != "partner" || edges[0].ConnectionType != "http" ||
+				!edges[0].Timestamp.Equal(base) {
+				t.Fatalf("edges = %+v, want one http edge to partner at the call's own time", edges)
+			}
+
+			later := clientSpan(2, 0xB)
+			set(&later)
+			later.Timestamp = base.Add(20 * time.Minute)
+			b.Add(&later)
+			edges = b.Expire(base.Add(16*time.Minute + 30*time.Second))
+			if len(edges) != 1 || edges[0].ServerService != "partner" {
+				t.Fatalf("edges = %+v, want a known third party drawn at the window", edges)
 			}
 		})
+	}
+}
+
+// A host that turns out to be a service while its first calls are held is a
+// service: those calls failed to reach it, and they are not a second node.
+func TestBuilder_AHostAnsweredForDuringTheHoldIsNotAThirdParty(t *testing.T) {
+	b := newBuilder(t)
+
+	refused := clientSpan(1, 0xA)
+	refused.NetPeerName = "orders"
+	b.Add(&refused)
+	b.Expire(base.Add(11 * time.Second))
+
+	answered := clientSpan(2, 0xC)
+	answered.NetPeerName = "orders"
+	b.Add(&answered)
+	reply := serverSpan(2, 0xD, 0xC)
+	b.Add(&reply)
+
+	if edges := b.Expire(base.Add(16 * time.Minute)); len(edges) != 0 {
+		t.Fatalf("got %+v, want none", edges)
 	}
 }
 

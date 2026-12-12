@@ -100,11 +100,13 @@ type Builder struct {
 	// service.name, and each host a matched caller reached it by. An HTTP host
 	// in here is a service whose span is late or lost; one that is not is a
 	// third party, which never sends a span and has only its host for a name.
-	// shortcut: in memory, so for a minute after a restart a lost server span
-	// to a host not yet re-learned can draw that host once; persist it if that
-	// ever shows on a map.
 	answered map[string]struct{}
-	stats    Stats
+	// unanswered is when each host nobody answered for was first given up on.
+	// A host is a third party only after a late hold's worth of that: right
+	// after a restart nothing is learned yet, and calls refused while a
+	// service warms up would otherwise draw its host as a second node.
+	unanswered map[string]time.Time
+	stats      Stats
 }
 
 func New(opts Options) (*Builder, error) {
@@ -126,6 +128,7 @@ func New(opts Options) (*Builder, error) {
 		late:       make(map[pairKey]*list.Element),
 		lateOrder:  list.New(),
 		answered:   make(map[string]struct{}),
+		unanswered: make(map[string]time.Time),
 	}, nil
 }
 
@@ -227,7 +230,7 @@ func (b *Builder) Expire(now time.Time) []model.Edge {
 		}
 
 		b.remove(h.key, elem)
-		if edge, ok := b.inferredEdge(&h.span, h.isClient); ok {
+		if edge, ok := b.inferredEdge(&h.span, h.isClient, now); ok {
 			b.stats.Inferred++
 			edges = append(edges, edge)
 		} else if h.isClient && !h.viaLink {
@@ -239,10 +242,18 @@ func (b *Builder) Expire(now time.Time) []model.Edge {
 	}
 
 	// Same deadline for every late half, so the list is in deadline order.
+	// A late half whose host no service answered for in all that time was a
+	// call to a third party; it is drawn now, at its own timestamp.
 	for elem := b.lateOrder.Front(); elem != nil && !now.Before(elem.Value.(*half).deadline); elem = b.lateOrder.Front() {
+		h := elem.Value.(*half)
 		b.lateOrder.Remove(elem)
-		delete(b.late, elem.Value.(*half).key)
-		b.stats.Dropped++
+		delete(b.late, h.key)
+		if edge, ok := b.thirdPartyEdge(&h.span); ok {
+			b.stats.Inferred++
+			edges = append(edges, edge)
+		} else {
+			b.stats.Dropped++
+		}
 	}
 
 	return edges
@@ -356,21 +367,47 @@ func (b *Builder) learn(name string) {
 	}
 }
 
-// inferredEdge builds the edge for a client span whose peer never reported.
-// The caller holds the lock.
-func (b *Builder) inferredEdge(s *model.Span, isClient bool) (model.Edge, bool) {
+// inferredEdge builds the edge for a client span whose peer never reported, at
+// the window. An HTTP host is named only once it is a known third party:
+// given up on for a late hold's worth of time with no service answering for
+// it. Until then the span is held late, and thirdPartyEdge decides. The
+// caller holds the lock.
+func (b *Builder) inferredEdge(s *model.Span, isClient bool, now time.Time) (model.Edge, bool) {
 	if !isClient {
 		return model.Edge{}, false
 	}
 	peer := peerName(s)
 	if host := httpHost(s); peer == "" && host != "" {
 		if _, service := b.answered[host]; !service {
-			peer = host
+			first, seen := b.unanswered[host]
+			if !seen && len(b.unanswered) < b.maxPending {
+				b.unanswered[host] = now
+			}
+			if seen && now.Sub(first) >= lateWindow {
+				peer = host
+			}
 		}
 	}
 	if peer == "" {
 		return model.Edge{}, false
 	}
+	return edgeTo(s, peer), true
+}
+
+// thirdPartyEdge is the edge for a late half whose HTTP host no service
+// answered for during its hold. The caller holds the lock.
+func (b *Builder) thirdPartyEdge(s *model.Span) (model.Edge, bool) {
+	host := httpHost(s)
+	if host == "" {
+		return model.Edge{}, false
+	}
+	if _, service := b.answered[host]; service {
+		return model.Edge{}, false
+	}
+	return edgeTo(s, host), true
+}
+
+func edgeTo(s *model.Span, peer string) model.Edge {
 	return model.Edge{
 		Timestamp:       s.Timestamp,
 		ClientService:   s.ServiceName,
@@ -383,7 +420,7 @@ func (b *Builder) inferredEdge(s *model.Span, isClient bool) (model.Edge, bool) 
 		IsError:         s.IsError(),
 		IsTimeout:       s.IsTimeout(),
 		TraceID:         s.TraceID,
-	}, true
+	}
 }
 
 // peerName names the far side of an unmatched call, or returns "" when the span
