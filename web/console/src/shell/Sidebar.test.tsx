@@ -115,6 +115,18 @@ describe('the navigation rail', () => {
     expect(general?.items[0]).toMatchObject({ to: '/applications', clearApp: true })
   })
 
+  // The console's own pages are pinned under the list, in both shapes of the
+  // rail, so a short screen cannot scroll them out of reach.
+  it('pins setup, the guide and the admin screens under the list', () => {
+    for (const app of ['', 'shop']) {
+      const groups = navGroups(app)
+      const pinned = groups.filter((group) => group.footer).flatMap((group) => group.items.map((item) => item.to))
+      expect(pinned).toEqual(['/setup', '/guide', '/admin'])
+      const listed = groups.filter((group) => !group.footer).flatMap((group) => group.items.map((item) => item.to))
+      expect(listed).not.toContain('/setup')
+    }
+  })
+
   it('gives the unassigned services no overview, which they do not have', () => {
     const [own] = navGroups(UNASSIGNED_APP)
     expect(own?.items.some((item) => item.to.startsWith('/applications/'))).toBe(false)

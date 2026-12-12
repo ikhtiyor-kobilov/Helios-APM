@@ -22,10 +22,13 @@ import { rememberedPreferences } from '../lib/preferences'
 
 const TITLE = 'HELIOS'
 
-export function useTabStatus(everyMs = 60_000) {
+/** Returns the unresolved incidents it read, for the rail's badge: one poll
+ *  answers both, rather than the rail asking the same question again. */
+export function useTabStatus(everyMs = 60_000): Incident[] | null {
   const { can } = useAuth()
   const mayRead = can('incidents:read')
-  const [open, setOpen] = useState(0)
+  const [incidents, setIncidents] = useState<Incident[] | null>(null)
+  const open = incidents?.length ?? 0
   const t = useT()
   const navigate = useNavigate()
   // Read inside the poll, which is set up once per permission.
@@ -60,7 +63,7 @@ export function useTabStatus(everyMs = 60_000) {
     const load = () =>
       getIncidents({ status: 'unresolved', limit: 100 }, controller.signal)
         .then((answer) => {
-          setOpen(answer.incidents?.length ?? 0)
+          setIncidents(answer.incidents ?? [])
           announce.current(answer.incidents ?? [])
         })
         // A blip keeps the tab as it was; the next minute tries again.
@@ -90,4 +93,6 @@ export function useTabStatus(everyMs = 60_000) {
     document.head.appendChild(link)
     return () => link.remove()
   }, [alerting])
+
+  return mayRead ? incidents : null
 }

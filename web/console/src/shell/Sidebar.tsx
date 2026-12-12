@@ -1,14 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 
 import { useAuth } from '../auth/AuthProvider'
 import { sectionOfPage } from '../auth/sections'
 import { UNASSIGNED_APP, appTarget, withoutApp } from '../lib/app'
+import { getAlerts } from '../lib/api'
+import type { Incident } from '../lib/api'
+import { useResource } from '../hooks/useResource'
+import { useAppMembers } from '../hooks/useAppMembers'
 import { useQueryState } from '../state/query'
-import { useT } from '../i18n/I18nProvider'
+import { useI18n } from '../i18n/I18nProvider'
 import { withoutPages } from '../ui/Pager'
 import { BrandMark } from './BrandMark'
+import { railBadges } from './railBadges'
+import type { RailBadge } from './railBadges'
+import { GO_TARGETS } from './shortcuts'
 
 /*
  * Navigation keeps the query string.
@@ -60,6 +68,9 @@ interface Group {
   /** A title that is not a catalogue word: the selected application's name. */
   label?: string
   items: Item[]
+  /** Pinned under the list rather than scrolled with it: the console's own
+   *  furniture was the first thing a short screen pushed out of sight. */
+  footer?: boolean
 }
 
 /* What is running. The applications are the front door; the service list is
@@ -72,7 +83,9 @@ const WATCH: Item[] = [
     labelKey: 'nav.applications',
     icon: (
       <svg viewBox="0 0 16 16" aria-hidden="true">
-        <rect x="1.4" y="1.8" width="13.2" height="12.4" rx="2" />
+        {/* The frame is a stroke, not a rect: rects are filled in this rail,
+            and a filled frame lit up as one solid square on the open page. */}
+        <path d="M3.4 1.8h9.2a2 2 0 0 1 2 2v8.4a2 2 0 0 1-2 2H3.4a2 2 0 0 1-2-2V3.8a2 2 0 0 1 2-2z" />
         <rect x="3.6" y="4.4" width="3.6" height="3.2" rx="0.8" />
         <rect x="8.8" y="4.4" width="3.6" height="3.2" rx="0.8" />
         <rect x="3.6" y="9.2" width="8.8" height="2.6" rx="0.8" />
@@ -162,7 +175,9 @@ const INVESTIGATE: Item[] = [
     pillar: 'logs',
     icon: (
       <svg viewBox="0 0 16 16" aria-hidden="true">
-        <path d="M2.6 3.6h10.8M2.6 6.6h7.6M2.6 9.6h10.8M2.6 12.6h5.4" />
+        {/* A page of lines: folded, bare lines read as the events timeline. */}
+        <path d="M3.4 1.6h6.4l2.8 2.8v9.2a.8.8 0 0 1-.8.8H3.4a.8.8 0 0 1-.8-.8V2.4a.8.8 0 0 1 .8-.8z" />
+        <path d="M5 6.6h6M5 9h6M5 11.4h3.6" />
       </svg>
     ),
   },
@@ -211,8 +226,10 @@ const RESPOND: Item[] = [
     permission: 'incidents:read',
     icon: (
       <svg viewBox="0 0 16 16" aria-hidden="true">
-        <path d="M8 2.2 14.4 13.4H1.6L8 2.2Z" />
-        <path d="M8 6.4v3.2M8 11.4v.2" />
+        {/* A beacon: an incident is somebody being called. Errors keeps the
+            triangle; folded, two triangles were one icon twice. */}
+        <path d="M4.2 12V8.4a3.8 3.8 0 0 1 7.6 0V12" />
+        <path d="M2.6 12h10.8v1.8H2.6zM8 1.4v1.4M2.4 3.6l1 1M13.6 3.6l-1 1" />
       </svg>
     ),
   },
@@ -305,6 +322,7 @@ const APP_MAP: Item = {
 }
 
 const ALL_ITEMS = [...WATCH, ...INVESTIGATE, ...RESPOND, ...MANAGE]
+const MANAGE_PATHS = MANAGE.map((item) => item.to)
 function navItem(to: string): Item {
   const found = ALL_ITEMS.find((candidate) => candidate.to === to)
   if (!found) throw new Error(`no navigation item for ${to}`)
@@ -326,7 +344,7 @@ export function navGroups(app: string): Group[] {
       { labelKey: 'nav.group.watch', items: WATCH },
       { labelKey: 'nav.group.investigate', items: INVESTIGATE },
       { labelKey: 'nav.group.respond', items: RESPOND },
-      { items: MANAGE },
+      { items: MANAGE, footer: true },
     ]
   }
 
@@ -358,11 +376,12 @@ export function navGroups(app: string): Group[] {
     // Only on the list itself: on one application's page the rail's own
     // overview is the open one, and two lit items say neither.
     { ...navItem('/applications'), clearApp: true, end: true },
-    ...['/infrastructure', '/resources', '/incidents', '/setup', '/guide', '/admin'].map(navItem),
+    ...['/infrastructure', '/resources', '/incidents'].map(navItem),
   ]
   return [
     unassigned ? { labelKey: 'nav.group.unassigned', items: own } : { label: app, items: own },
     { labelKey: 'nav.group.general', items: general },
+    { items: MANAGE_PATHS.map(navItem), footer: true },
   ]
 }
 
@@ -476,16 +495,71 @@ function useDrawerFocus(open: boolean, onClose: () => void) {
   return ref
 }
 
-export function Sidebar({ open = false, onClose = () => {} }: { open?: boolean; onClose?: () => void }) {
-  const t = useT()
+/** The words a reader hears for a badge, which only shows a number. */
+function badgeWords(to: string, badge: RailBadge, t: (key: string) => string, tn: (key: string, n: number) => string): string {
+  if (to === '/incidents') return tn('nav.badge.incidents', badge.count ?? 0)
+  if (to === '/alerts') return tn('nav.badge.alerts', badge.count ?? 0)
+  return t('nav.badge.errors')
+}
+
+/** Folded, a link is only an icon. The browser's own title tooltip waits a
+ *  second, never shows for the keyboard, and cannot show the shortcut; this one
+ *  shows on hover and on focus. It is drawn into the body because the rail
+ *  clips what overflows it, and its glass makes it the frame of anything fixed
+ *  inside it. */
+interface Tip {
+  label: string
+  keys: string | null
+  top: number
+  left: number
+}
+
+export function Sidebar({
+  open = false,
+  onClose = () => {},
+  incidents = null,
+}: {
+  open?: boolean
+  onClose?: () => void
+  /** Unresolved incidents, read by the shell for the tab title. */
+  incidents?: Incident[] | null
+}) {
+  const { t, tn } = useI18n()
   const { pathname, search } = useLocation()
   const navigate = useNavigate()
   const { can, canSee } = useAuth()
-  const { health, app } = useQueryState()
+  const { health, app, services } = useQueryState()
   const [collapsed, toggle] = useRailCollapsed()
   const ref = useDrawerFocus(open, onClose)
+  const { members } = useAppMembers()
+
+  const mayReadAlerts = can('alerts:read')
+  // One small PostgreSQL read a minute, like the tab title's incidents.
+  const alerts = useResource(
+    (signal) => (mayReadAlerts ? getAlerts(false, signal) : Promise.resolve(null)),
+    [mayReadAlerts],
+    60_000,
+  )
+  // The errors mark is the application's: with none picked the link is not in
+  // the rail, and until its members are known nothing is said about it.
+  const errors = app && members
+    ? (services.data?.services ?? []).filter((s) => members.includes(s.name)).reduce((sum, s) => sum + s.errors, 0)
+    : 0
+  const badges = railBadges({ incidents, alerts: alerts.data?.alerts ?? null, errors, members: app ? members ?? [] : null })
 
   const groups = visibleGroups(navGroups(app), can, health.data?.pillars, canSee)
+  const listed = groups.filter((group) => !group.footer)
+  const pinned = groups.filter((group) => group.footer)
+
+  const [tip, setTip] = useState<Tip | null>(null)
+  useEffect(() => setTip(null), [pathname, collapsed])
+  const showTip = (item: Item, target: HTMLElement) => {
+    if (!collapsed || window.matchMedia?.('(max-width: 900px)').matches) return
+    const box = target.getBoundingClientRect()
+    const keys = GO_TARGETS.find((go) => go.path === item.to)?.key ?? null
+    setTip({ label: t(item.labelKey), keys, top: box.top + box.height / 2, left: box.right + 10 })
+  }
+  const hideTip = () => setTip(null)
 
   // On a screen shorter than the rail, the page you are on can be a link
   // scrolled out of the list: Alerts and Incidents sit below the fold of a
@@ -495,6 +569,58 @@ export function Sidebar({ open = false, onClose = () => {} }: { open?: boolean; 
     const active = list.current?.querySelector<HTMLElement>('.nav-item-active')
     active?.scrollIntoView?.({ block: 'nearest' })
   }, [pathname])
+
+  const renderList = (group: Group, index: number) => (
+    <section className="nav-group" key={group.labelKey ?? group.label ?? `group-${index}`}>
+      {(group.labelKey || group.label) && (
+        <h2 className="nav-group-title">{group.labelKey ? t(group.labelKey) : group.label}</h2>
+      )}
+      {/* The list carries the heading's words as its own name too: a
+          reader asked for what is in this rail should hear named lists
+          rather than one list and three decorative words above it. */}
+      <ul className="nav-list" aria-label={group.labelKey ? t(group.labelKey) : group.label ?? t('nav.group.console')}>
+        {group.items.map((item) => {
+          const badge = badges[item.to]
+          return (
+            <li key={item.to}>
+              <NavLink
+                to={{ pathname: item.to, search: itemSearch(item, search) }}
+                end={item.end}
+                onClick={(event) => {
+                  // The page already open is not a navigation, and would
+                  // otherwise leave the drawer over it.
+                  onClose()
+                  const back = repeatTarget(item, pathname, search)
+                  if (!back) return
+                  event.preventDefault()
+                  navigate(back)
+                }}
+                onPointerEnter={(event) => showTip(item, event.currentTarget)}
+                onPointerLeave={hideTip}
+                onFocus={(event) => showTip(item, event.currentTarget)}
+                onBlur={hideTip}
+                className={({ isActive }) => (isActive ? 'nav-item nav-item-active' : 'nav-item')}
+              >
+                <span className="nav-icon">{item.icon}</span>
+                <span className="nav-label">{t(item.labelKey)}</span>
+                {badge && (
+                  <>
+                    <span
+                      className={`nav-badge is-${badge.tone}${badge.count === undefined ? ' is-dot' : ''}`}
+                      aria-hidden="true"
+                    >
+                      {badge.count === undefined ? null : badge.count > 99 ? '99+' : badge.count}
+                    </span>
+                    <span className="visually-hidden">, {badgeWords(item.to, badge, t, tn)}</span>
+                  </>
+                )}
+              </NavLink>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
 
   return (
     <nav
@@ -528,48 +654,25 @@ export function Sidebar({ open = false, onClose = () => {} }: { open?: boolean; 
       </div>
 
       {/* The one part of the rail that scrolls: the name and the fold stay put
-          over a list longer than the screen. */}
+          over a list longer than the screen, and so does the furniture below. */}
       <div className="nav-groups" ref={list}>
-        {groups.map((group, index) => (
-          <section className="nav-group" key={group.labelKey ?? group.label ?? `group-${index}`}>
-            {(group.labelKey || group.label) && (
-              <h2 className="nav-group-title">{group.labelKey ? t(group.labelKey) : group.label}</h2>
-            )}
-            {/* The list carries the heading's words as its own name too: a
-                reader asked for what is in this rail should hear named lists
-                rather than one list and three decorative words above it. */}
-            <ul className="nav-list" aria-label={group.labelKey ? t(group.labelKey) : group.label}>
-              {group.items.map((item) => (
-                <li key={item.to}>
-                  <NavLink
-                    to={{ pathname: item.to, search: itemSearch(item, search) }}
-                    end={item.end}
-                    onClick={(event) => {
-                      // The page already open is not a navigation, and would
-                      // otherwise leave the drawer over it.
-                      onClose()
-                      const back = repeatTarget(item, pathname, search)
-                      if (!back) return
-                      event.preventDefault()
-                      navigate(back)
-                    }}
-                    // Folded, the label is gone from the screen; the title is
-                    // what a pointer gets, and the accessible name stays the
-                    // text inside, which is only visually hidden.
-                    title={collapsed ? t(item.labelKey) : undefined}
-                    className={({ isActive }) =>
-                      isActive ? 'nav-item nav-item-active' : 'nav-item'
-                    }
-                  >
-                    <span className="nav-icon">{item.icon}</span>
-                    <span className="nav-label">{t(item.labelKey)}</span>
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
+        {listed.map(renderList)}
       </div>
+      {pinned.length > 0 && <div className="rail-foot">{pinned.map(renderList)}</div>}
+
+      {tip &&
+        createPortal(
+          <div className="rail-tip" style={{ top: tip.top, left: tip.left }} aria-hidden="true">
+            <span>{tip.label}</span>
+            {tip.keys && (
+              <span className="rail-tip-keys">
+                <kbd>g</kbd>
+                <kbd>{tip.keys}</kbd>
+              </span>
+            )}
+          </div>,
+          document.body,
+        )}
     </nav>
   )
 }

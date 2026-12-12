@@ -42,7 +42,7 @@ export function AppShell() {
   const main = useRef<HTMLElement>(null)
   const { app } = useQueryState()
   useSpotlight(main)
-  useTabStatus()
+  const incidents = useTabStatus()
   useUnsavedGuard()
   useRouteFocus(main)
   useFieldValidity()
@@ -96,7 +96,7 @@ export function AppShell() {
         {/* With an application open the rail is its parts: each one is opened
             over it, not instead of it. */}
         <OpensWindows enabled={Boolean(app)}>
-          <Sidebar open={menu} onClose={closeMenu} />
+          <Sidebar open={menu} onClose={closeMenu} incidents={incidents} />
         </OpensWindows>
         {menu && <div className="rail-scrim" aria-hidden="true" onClick={closeMenu} />}
         {/* tabIndex -1 so the skip link has something to move the focus to: a
