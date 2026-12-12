@@ -1630,3 +1630,52 @@
 .rule-preview-strip rect {
   fill: var(--warn);
 }
+
+/* --- configuration file ----------------------------------------------------- */
+
+.config-transfer {
+  margin-top: var(--sp-5);
+}
+
+.config-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+/* A label styled as a button opens the file picker; focus shows on the label
+ * since the input itself is visually hidden. */
+.config-file:focus-within {
+  outline: 2px solid var(--plasma-500);
+  outline-offset: 2px;
+}
+
+.config-plan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin-top: var(--sp-3);
+}
+
+.config-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.config-action {
+  display: inline-block;
+  min-width: 5.5em;
+  font-weight: 600;
+}
+
+.config-action-create {
+  color: var(--ok);
+}
+
+.config-action-update {
+  color: var(--warn);
+}

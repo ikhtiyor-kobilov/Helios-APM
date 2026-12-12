@@ -11,6 +11,7 @@ import { LOCALES, LOCALE_NAMES } from '../../i18n/i18n'
 import { useConfirm } from '../../ui/Confirm'
 import { Select } from '../../ui/Select'
 import { useFieldTarget } from '../../ui/useFieldTarget'
+import { ConfigTransfer } from './ConfigTransfer'
 import { resolveTier, retentionShrinks, settingChanges, shown } from './settingsDiff'
 
 /*
@@ -233,7 +234,8 @@ export function Settings() {
   const savedRetention = saved.retention
 
   return (
-    <form data-guard className="admin-panel settings-page" onSubmit={onSave}>
+    <>
+      <form data-guard className="admin-panel settings-page" onSubmit={onSave}>
       {error && (
         <p className="admin-error" role="alert">
           {error}
@@ -426,6 +428,8 @@ export function Settings() {
           </div>
         </div>
       )}
-    </form>
+      </form>
+      <ConfigTransfer />
+    </>
   )
 }
