@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router'
 
 import { ApplyPreferences } from './ApplyPreferences'
 import { CommandPalette } from './CommandPalette'
+import { Shortcuts } from './Shortcuts'
 import { Sidebar } from './Sidebar'
 import { Tour } from './Tour'
 import { SkipLink } from './SkipLink'
@@ -81,6 +82,7 @@ export function AppShell() {
         {/* Mounted at the shell so Ctrl-K works on every page, including the
             ones that render their own full-screen views. */}
         <CommandPalette />
+        <Shortcuts />
         {/* Shown once per browser, and never on the login screen: it is mounted
             inside the shell, which only renders for somebody already signed in. */}
         <Tour />

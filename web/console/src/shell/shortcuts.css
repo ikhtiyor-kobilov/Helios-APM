@@ -1,0 +1,106 @@
+.keys-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: var(--sp-4);
+  background: color-mix(in srgb, var(--bg-scrim) 55%, transparent);
+}
+
+.keys-sheet {
+  width: min(760px, 100%);
+  max-height: 86vh;
+  overflow: auto;
+  padding: var(--sp-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-pop);
+  animation: keys-in 160ms ease-out;
+}
+
+@keyframes keys-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .keys-sheet {
+    animation: none;
+  }
+}
+
+.keys-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-4);
+}
+
+.keys-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.keys-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--sp-5);
+}
+
+.keys-group h3 {
+  margin: 0 0 var(--sp-2);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+.keys-group dl {
+  margin: 0;
+}
+
+.keys-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.keys-row dt {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+
+.keys-row dd {
+  margin: 0;
+  color: var(--fg-muted);
+  text-align: right;
+}
+
+.keys-row kbd {
+  min-width: 24px;
+  padding: 2px 6px;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-raised);
+  color: var(--fg);
+  font: 600 12px/1.4 var(--font-mono, monospace);
+  text-align: center;
+}
+
+/* The row j/k is on, as visible as a mouse hover: the focus ring sits on the
+   row's link, which is one cell, so the whole row says where you are. */
+table tbody tr.clickable:focus-within {
+  background: var(--bg-hover);
+  box-shadow: inset 2px 0 0 var(--solar-500);
+}

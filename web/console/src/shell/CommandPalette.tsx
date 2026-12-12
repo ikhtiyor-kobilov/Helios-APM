@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { useQueryState } from '../state/query'
 import { useI18n } from '../i18n/I18nProvider'
 import { LOCALE_NAMES } from '../i18n/i18n'
+import { OPEN_KEYS_EVENT } from './shortcuts'
 import { useDialog } from '../ui/useDialog'
 import { groupPalette, moveHighlight, rankPalette } from './palette'
 import { readRecent } from './recent'
@@ -89,6 +90,13 @@ export function CommandPalette() {
         keywords: [code, LOCALE_NAMES[code]],
         action: () => setLocale(code),
       }))
+    actions.push({
+      id: 'action:keys',
+      group: 'actions',
+      label: t('keys.title'),
+      keywords: ['keyboard', 'shortcuts', 'hotkeys', '?'],
+      action: () => window.dispatchEvent(new Event(OPEN_KEYS_EVENT)),
+    })
 
     // Read when the palette opens, so the list is the pages visited up to now.
     const recent: PaletteItem[] = open
