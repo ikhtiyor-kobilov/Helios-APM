@@ -3547,4 +3547,6 @@ export const en: Catalog = {
   'compare.caption': '{service} before and after the deploy',
   'compare.chart.latency': 'p95 latency of {service} around the deploy',
   'compare.chart.errors': 'Error rate of {service} around the deploy',
+  'compare.noBefore': '{service} sent nothing in the half hour before this deploy, so there is nothing to compare against.',
+  'compare.noAfter': '{service} has sent nothing since this deploy.',
 }

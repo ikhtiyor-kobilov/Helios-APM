@@ -4,7 +4,7 @@ import { fillBuckets } from '../charts/buckets'
 import { TimeSeriesChart } from '../charts/TimeSeriesChart'
 import { useResource } from '../hooks/useResource'
 import { useT } from '../i18n/I18nProvider'
-import { getRED, getService } from '../lib/api'
+import { ApiError, getRED, getService } from '../lib/api'
 import type { ChangeEvent, REDSeries, ServiceDetail } from '../lib/api'
 import { formatDurationNs, formatPercent, formatRate } from '../lib/format'
 import type { ChangeUnit, Polarity } from '../lib/delta'
@@ -26,12 +26,12 @@ export function DeployCompare({ change }: { change: ChangeEvent }) {
   const windows = useMemo(() => deployWindows(change.occurred_at), [change.occurred_at])
   const env = change.environment ? { env: change.environment } : {}
 
-  const read = useResource<{ before: ServiceDetail; after: ServiceDetail; around: REDSeries } | null>(
+  const read = useResource<{ before: ServiceDetail | null; after: ServiceDetail | null; around: REDSeries } | null>(
     (signal) =>
       windows.ready
         ? Promise.all([
-            getService(change.service, { ...windows.before, ...env }, signal),
-            getService(change.service, { ...windows.after, ...env }, signal),
+            quiet(getService(change.service, { ...windows.before, ...env }, signal)),
+            quiet(getService(change.service, { ...windows.after, ...env }, signal)),
             getRED({ ...windows.around, ...env, service: change.service, step: '1m' }, signal),
           ]).then(([before, after, around]) => ({ before, after, around }))
         : Promise.resolve(null),
@@ -53,17 +53,22 @@ export function DeployCompare({ change }: { change: ChangeEvent }) {
   if (!read.data) return null
 
   const { before, after } = read.data
+  // A side with no traffic has no numbers: "—" in its column and no change,
+  // rather than a zero latency the new build would be judged against.
+  const value = (side: ServiceDetail | null, pick: (s: ServiceDetail) => number) => (side ? pick(side) : undefined)
   const deployMarker = [{ id: 'deploy', at: change.occurred_at, label: t('compare.marker', { version: change.version ?? '' }).trim() }]
-  const rows: { label: string; before: number; after: number; format: (v: number) => string; unit: ChangeUnit; polarity: Polarity }[] = [
-    { label: t('compare.rate'), before: before.calls_per_sec, after: after.calls_per_sec, format: formatRate, unit: 'ratio', polarity: 'neutral' },
-    { label: t('compare.errorRate'), before: before.error_rate, after: after.error_rate, format: formatPercent, unit: 'points', polarity: 'up-is-bad' },
-    { label: 'p50', before: before.latency.p50_ns, after: after.latency.p50_ns, format: formatDurationNs, unit: 'ratio', polarity: 'up-is-bad' },
-    { label: 'p95', before: before.latency.p95_ns, after: after.latency.p95_ns, format: formatDurationNs, unit: 'ratio', polarity: 'up-is-bad' },
-    { label: 'p99', before: before.latency.p99_ns, after: after.latency.p99_ns, format: formatDurationNs, unit: 'ratio', polarity: 'up-is-bad' },
+  const rows: { label: string; before?: number; after?: number; format: (v: number) => string; unit: ChangeUnit; polarity: Polarity }[] = [
+    { label: t('compare.rate'), before: value(before, (s) => s.calls_per_sec), after: value(after, (s) => s.calls_per_sec), format: formatRate, unit: 'ratio', polarity: 'neutral' },
+    { label: t('compare.errorRate'), before: value(before, (s) => s.error_rate), after: value(after, (s) => s.error_rate), format: formatPercent, unit: 'points', polarity: 'up-is-bad' },
+    { label: 'p50', before: value(before, (s) => s.latency.p50_ns), after: value(after, (s) => s.latency.p50_ns), format: formatDurationNs, unit: 'ratio', polarity: 'up-is-bad' },
+    { label: 'p95', before: value(before, (s) => s.latency.p95_ns), after: value(after, (s) => s.latency.p95_ns), format: formatDurationNs, unit: 'ratio', polarity: 'up-is-bad' },
+    { label: 'p99', before: value(before, (s) => s.latency.p99_ns), after: value(after, (s) => s.latency.p99_ns), format: formatDurationNs, unit: 'ratio', polarity: 'up-is-bad' },
   ]
 
   return (
     <div className="deploy-compare">
+      {!before && <p className="deploy-compare-note">{t('compare.noBefore', { service: change.service })}</p>}
+      {!after && <p className="deploy-compare-note">{t('compare.noAfter', { service: change.service })}</p>}
       <table className="deploy-compare-table">
         <caption className="visually-hidden">{t('compare.caption', { service: change.service })}</caption>
         <thead>
@@ -84,10 +89,12 @@ export function DeployCompare({ change }: { change: ChangeEvent }) {
           {rows.map((row) => (
             <tr key={row.label}>
               <th scope="row">{row.label}</th>
-              <td className="align-right num">{row.format(row.before)}</td>
-              <td className="align-right num">{row.format(row.after)}</td>
+              <td className="align-right num">{row.before === undefined ? '—' : row.format(row.before)}</td>
+              <td className="align-right num">{row.after === undefined ? '—' : row.format(row.after)}</td>
               <td className="align-right num">
-                <Delta now={row.after} before={row.before} unit={row.unit} polarity={row.polarity} metric={row.label} />
+                {row.before !== undefined && row.after !== undefined && (
+                  <Delta now={row.after} before={row.before} unit={row.unit} polarity={row.polarity} metric={row.label} />
+                )}
               </td>
             </tr>
           ))}
@@ -115,4 +122,14 @@ export function DeployCompare({ change }: { change: ChangeEvent }) {
       </div>
     </div>
   )
+}
+
+/** The API answers 404 for a service with no spans in a window — a new
+ *  service's first deploy has no "before", a service that died with its
+ *  deploy no "after". That is a reading, not a failure. */
+function quiet(read: Promise<ServiceDetail>): Promise<ServiceDetail | null> {
+  return read.catch((error: unknown) => {
+    if (error instanceof ApiError && error.status === 404) return null
+    throw error
+  })
 }

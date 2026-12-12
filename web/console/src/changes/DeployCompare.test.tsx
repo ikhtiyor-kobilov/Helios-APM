@@ -9,7 +9,7 @@ const deploy: ChangeEvent = { id: 9, kind: 'deploy', service: 'orders', environm
 
 let asked: URL[]
 
-function stub() {
+function stub(silentBefore = false) {
   asked = []
   vi.stubGlobal(
     'fetch',
@@ -17,6 +17,9 @@ function stub() {
       const url = new URL(String(input), 'http://h')
       asked.push(url)
       const after = url.searchParams.get('from') === '2026-12-12T10:00:00.000Z'
+      if (silentBefore && !after && url.pathname.endsWith('/services/orders')) {
+        return { ok: false, status: 404, statusText: '404', json: async () => ({ error: { code: 'not_found', message: 'not found' } }) } as Response
+      }
       const body = url.pathname.endsWith('/metrics/red')
         ? { service: 'orders', range: { from: url.searchParams.get('from'), to: url.searchParams.get('to') }, step_seconds: 60, points: [] }
         : {
@@ -52,6 +55,20 @@ describe('DeployCompare', () => {
     expect(within(p95).getByText('+100%')).toHaveAttribute('data-verdict', 'bad')
     expect(screen.getByRole('columnheader', { name: '30 min after' })).toBeInTheDocument()
     expect(asked.every((url) => url.searchParams.get('env') === 'prod')).toBe(true)
+  })
+
+  it('reads a service that sent nothing before the deploy as no traffic, not as an error', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-12T12:00:00Z') })
+    stub(true)
+    render(
+      <I18nProvider initial="en">
+        <DeployCompare change={deploy} />
+      </I18nProvider>,
+    )
+    const p95 = (await screen.findByRole('rowheader', { name: 'p95' })).closest('tr')!
+    expect(within(p95).getByText('—')).toBeInTheDocument()
+    expect(within(p95).getByText('80 ms')).toBeInTheDocument()
+    expect(screen.getByText(/sent nothing in the half hour before/)).toBeInTheDocument()
   })
 
   it('says it is too soon in the first five minutes, and asks nothing', () => {

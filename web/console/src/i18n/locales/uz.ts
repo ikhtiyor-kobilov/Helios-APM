@@ -3515,4 +3515,6 @@ export const uz: Catalog = {
   'compare.caption': '{service} deploydan oldin va keyin',
   'compare.chart.latency': 'Deploy atrofida {service} p95 javob vaqti',
   'compare.chart.errors': 'Deploy atrofida {service} xatolar ulushi',
+  'compare.noBefore': '{service} bu deploydan oldingi yarim soatda hech narsa yubormagan, shuning uchun solishtirishga asos yoʻq.',
+  'compare.noAfter': '{service} bu deploydan beri hech narsa yubormadi.',
 }

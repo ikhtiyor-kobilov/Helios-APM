@@ -3569,4 +3569,6 @@ export const ru: Catalog = {
   'compare.caption': '{service} до и после деплоя',
   'compare.chart.latency': 'p95 времени ответа {service} вокруг деплоя',
   'compare.chart.errors': 'Доля ошибок {service} вокруг деплоя',
+  'compare.noBefore': '{service} ничего не присылал за полчаса до этого деплоя — сравнивать не с чем.',
+  'compare.noAfter': '{service} ничего не присылал после этого деплоя.',
 }
