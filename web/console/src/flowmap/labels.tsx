@@ -40,6 +40,13 @@ export interface View {
   k: number
 }
 
+/** A node's place in the selection's blast radius: hops from it, and which
+ *  selection that was. */
+export interface Wave {
+  hop: number
+  from: string
+}
+
 export function NodeLabel({
   placed,
   view,
@@ -50,6 +57,7 @@ export function NodeLabel({
   mark,
   dim,
   selected,
+  wave,
   onActivate,
   label,
 }: {
@@ -63,6 +71,9 @@ export function NodeLabel({
   mark?: NodeMark
   dim: boolean
   selected: boolean
+  /** Hops from the selected node: a ring ripples out from it, one hop at a
+   *  time, so the eye follows how far a failure travels. */
+  wave?: Wave
   onActivate: (name: string) => void
   /** Printed instead of the node's name: an application map's label for its
    *  boundary or its databases (appDecor). */
@@ -109,6 +120,15 @@ export function NodeLabel({
         <span className="flow-label-name">{middleName(name, maxChars)}</span>
       ) : (
         <>
+          {wave !== undefined && (
+            <span
+              // Keyed by the selection, so picking another node replays it.
+              key={wave.from}
+              className="flow-label-wave"
+              aria-hidden="true"
+              style={{ width: r * 2, height: r * 2, ['--hop' as string]: wave.hop }}
+            />
+          )}
           <span className="flow-label-icon" style={{ width: r * 2, height: r * 2 }}>
             {count !== null ? (
               <span className="flow-label-count num">

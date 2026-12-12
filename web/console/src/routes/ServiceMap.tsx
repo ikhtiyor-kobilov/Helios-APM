@@ -18,6 +18,7 @@ import '../transactions/transactions.css'
 import { identify } from '../map/technology'
 import { TechBadge } from '../map/TechBadge'
 import { FlowMap } from '../flowmap/FlowMap'
+import { blastRadius } from '../flowmap/reach'
 import type { NodeMark } from '../flowmap/FlowMap'
 import { clusterTopology } from '../flowmap/cluster'
 import { RequestInsight } from '../insight/RequestInsight'
@@ -437,6 +438,8 @@ export function ServiceMap() {
                         <Calls title={t('map.side.outbound')} edges={outbound} far="server" onSelect={pick} />
                       </section>
                     )}
+
+                    {node && topology.data && <BlastRadius edges={topology.data.edges} name={node.name} onSelect={pick} />}
                   </>
                 )}
               </aside>
@@ -451,6 +454,49 @@ export function ServiceMap() {
         )}
       </RequestInsight>
     </div>
+  )
+}
+
+/** How many hops' worth of names a list shows before it counts the rest. */
+const blastShown = 8
+
+/*
+ * The map's ripple in words: every service a failure here reaches upstream,
+ * and every one it leans on downstream, nearest first. The map shows how far;
+ * this names them, for the incident channel.
+ */
+function BlastRadius({ edges, name, onSelect }: { edges: TopologyEdge[]; name: string; onSelect: (name: string) => void }) {
+  const { t, tn } = useI18n()
+  const { up, down } = useMemo(() => blastRadius(edges, name), [edges, name])
+  if (up.size === 0 && down.size === 0) return null
+  const list = (title: string, hops: Map<string, number>) =>
+    hops.size > 0 && (
+      <div className="map-calls">
+        <h4 className="map-side-h">
+          {title} <span className="num cell-sub">{hops.size}</span>
+        </h4>
+        <ul>
+          {[...hops]
+            .sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]))
+            .slice(0, blastShown)
+            .map(([far, hop]) => (
+              <li key={far}>
+                <button type="button" onClick={() => onSelect(far)}>
+                  <span className="map-calls-name">{far}</span>
+                  <span className="num cell-sub">{tn('map.blast.hops', hop)}</span>
+                </button>
+              </li>
+            ))}
+        </ul>
+        {hops.size > blastShown && <p className="cell-sub">{t('map.blast.more', { count: hops.size - blastShown })}</p>}
+      </div>
+    )
+  return (
+    <section className="map-side-section" aria-label={t('map.blast.title')}>
+      <h3 className="map-side-h">{t('map.blast.title')}</h3>
+      {list(t('map.blast.up'), up)}
+      {list(t('map.blast.down'), down)}
+    </section>
   )
 }
 

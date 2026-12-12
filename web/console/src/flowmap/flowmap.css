@@ -156,6 +156,30 @@
   opacity: 0.28;
 }
 
+/* The blast-radius ripple: one ring per lit node, later the further it is
+   from the selection. Played once; reduced motion removes it (global.css). */
+.flow-label-wave {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 50%;
+  border: 2px solid var(--solar-500);
+  transform: translate(-50%, -50%) scale(1);
+  opacity: 0;
+  animation: flow-wave 900ms var(--ease-out) calc(var(--hop) * 160ms) 1 both;
+}
+
+@keyframes flow-wave {
+  from {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0.75;
+  }
+  to {
+    transform: translate(-50%, -50%) scale(1.9);
+    opacity: 0;
+  }
+}
+
 .flow-label-icon {
   position: absolute;
   left: 0;

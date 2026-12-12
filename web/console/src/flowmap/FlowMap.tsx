@@ -8,12 +8,13 @@ import type { ClusterGroup } from './cluster'
 import { GLStage } from './GLStage'
 import { EdgeLabel, HoverCard, NodeLabel, edgeLabelSize } from './labels'
 import { placeEdgeLabels } from './placement'
-import type { EdgeLabels, NodeMark, View } from './labels'
+import type { EdgeLabels, NodeMark, View, Wave } from './labels'
 import { CENTER_Y, NODE_W, centerOf, edgeKey, freeSpot, layoutTopology, nodeAt, radiusOf, relink, withPlaces } from './layout'
 import type { FlowLayout, PlacedEdge, PlacedNode } from './layout'
 import { useGlide, usePlaces, useReducedMotion } from './places'
 import { edgeWidth, isAsync, ringOf } from './text'
 import { useMapLens } from './lens'
+import { blastRadius } from './reach'
 import './flowmap.css'
 
 export type { EdgeLabels, NodeMark } from './labels'
@@ -324,7 +325,19 @@ export function FlowMap({
     })
   }
 
-  // What is lit: the hovered (or else selected) node and its direct
+  // A selected node (pointer elsewhere) lights its whole blast radius, each
+  // node keeping its hop count for the ripple; a hover stays a quick look at
+  // the direct neighbours.
+  const waves = useMemo(() => {
+    if (hover || !selected || selectedEdge || (highlight && highlight.length > 0)) return null
+    const { up, down } = blastRadius(topology.edges, selected)
+    const waves = new Map<string, Wave>([[selected, { hop: 0, from: selected }]])
+    for (const [name, hop] of [...up, ...down])
+      waves.set(name, { hop: Math.min(hop, waves.get(name)?.hop ?? hop), from: selected })
+    return waves
+  }, [hover, selected, selectedEdge, highlight, topology.edges])
+
+  // What is lit: the blast radius above, the hovered node and its direct
   // neighbours, or the highlighted path.
   const focus = hover ?? selected
   const lit = useMemo(() => {
@@ -335,6 +348,9 @@ export function FlowMap({
         const [client, server] = selectedEdge.split('>')
         if (client && server) return new Set([client, server])
       }
+      // shortcut: an edge lights when both ends are lit, so a direct call
+      // between a caller and a dependency also shows; fine at map scale.
+      if (waves) return new Set(waves.keys())
       if (!focus) return null
       const near = new Set([focus])
       for (const e of topology.edges) {
@@ -349,7 +365,7 @@ export function FlowMap({
     const off = new Set(muted)
     const from = base ?? new Set(topology.nodes.map((node) => node.name))
     return new Set([...from].filter((name) => !off.has(name)))
-  }, [focus, hover, selectedEdge, highlight, muted, topology.edges, topology.nodes])
+  }, [focus, hover, selectedEdge, highlight, muted, waves, topology.edges, topology.nodes])
 
   const hovered = hover && !groups?.has(hover) ? layout.nodes.find((p) => p.node.name === hover) : undefined
 
@@ -365,6 +381,7 @@ export function FlowMap({
           setView={setView}
           size={size}
           lit={lit}
+          waves={waves}
           selected={selected}
           hover={hover}
           setHover={setHover}
@@ -391,6 +408,7 @@ export function FlowMap({
           setView={setView}
           drag={drag}
           lit={lit}
+          waves={waves}
           selected={selected}
           selectedEdge={selectedEdge ?? null}
           marks={marks}
@@ -537,6 +555,7 @@ function SVGStage({
   setView,
   drag,
   lit,
+  waves,
   selected,
   selectedEdge,
   marks,
@@ -556,6 +575,8 @@ function SVGStage({
   setView: (update: (v: View) => View) => void
   drag: React.MutableRefObject<Grab | null>
   lit: Set<string> | null
+  /** Hops from the selected node across its blast radius, for the ripple. */
+  waves?: Map<string, Wave> | null
   selected: string | null
   selectedEdge: string | null
   marks?: Map<string, NodeMark>
@@ -713,6 +734,7 @@ function SVGStage({
             mark={marks?.get(p.node.name)}
             dim={lit !== null && !lit.has(p.node.name)}
             selected={p.node.name === selected}
+            wave={waves?.get(p.node.name)}
             onActivate={onActivate}
             label={nodeLabels?.get(p.node.name)}
           />

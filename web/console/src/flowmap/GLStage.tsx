@@ -6,6 +6,7 @@ import { useT } from '../i18n/I18nProvider'
 import type { ClusterGroup } from './cluster'
 import type { EdgeLabels, Grab, NodeMark, TierRing } from './FlowMap'
 import { EdgeLabel, NodeLabel, edgeLabelSize } from './labels'
+import type { Wave } from './labels'
 import { placeEdgeLabels } from './placement'
 import type { FlowScene, SceneEdge, SceneNode } from './glscene'
 import { COL_GAP, NODE_H, NODE_W, centerOf, edgeAt, edgeKey, nodeAt, radiusOf } from './layout'
@@ -45,6 +46,7 @@ export function GLStage({
   setView,
   size,
   lit,
+  waves,
   selected,
   hover,
   setHover,
@@ -66,6 +68,8 @@ export function GLStage({
   setView: Dispatch<SetStateAction<View>>
   size: { width: number; height: number }
   lit: Set<string> | null
+  /** Hops from the selected node across its blast radius, for the ripple. */
+  waves?: Map<string, Wave> | null
   selected: string | null
   hover: string | null
   setHover: (name: string | null) => void
@@ -313,6 +317,7 @@ export function GLStage({
             mark={marks?.get(p.node.name)}
             dim={lit !== null && !lit.has(p.node.name)}
             selected={p.node.name === selected}
+            wave={waves?.get(p.node.name)}
             onActivate={onActivate}
             label={nodeLabels?.get(p.node.name)}
           />
