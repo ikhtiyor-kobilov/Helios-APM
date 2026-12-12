@@ -166,6 +166,7 @@ export const ru: Catalog = {
   'palette.section.recent': 'Недавние',
   'palette.section.services': 'Сервисы',
   'palette.section.actions': 'Действия',
+  'palette.section.settings': "Настройки",
 
   'empty.traces.title': 'В этом окне нет подходящих трейсов',
   'empty.traces.hint':
@@ -2356,6 +2357,9 @@ export const ru: Catalog = {
   'channels.deliveries': 'Недавние доставки',
   'channels.deliveries.note':
     'По строке на попытку, с ошибкой, если она была. Уведомление, молча не дошедшее, неотличимо от того, которое никто не прочитал.',
+  'channels.preview': "Как выглядит сообщение",
+  'channels.preview.language': "Язык сообщения",
+  'channels.preview.note': "Это тестовое сообщение в том виде, в каком его получит канал с этим языком. Настоящие сообщения устроены так же.",
   'channels.deliveries.empty': 'Пока ничего не доставлено.',
   'channels.column.notification': 'Уведомление',
   'channels.column.attempts': 'Попытки',

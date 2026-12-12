@@ -21,6 +21,7 @@ import {
 import type { Resource } from '../../hooks/useResource'
 import { attention } from './attention'
 import type { Attention } from './attention'
+import { ADMIN_GROUPS } from './adminNav'
 import { badgeFor } from './overview'
 import type { Overview } from './overview'
 
@@ -34,52 +35,6 @@ import type { Overview } from './overview'
  * refuses on its own, and showing a link that answers 403 teaches somebody that the
  * console is unreliable rather than that they lack a permission.
  */
-
-interface Tab {
-  to: string
-  /** A catalogue key, like the sidebar's: a label here would be the one
-   *  piece of navigation that stayed English. */
-  labelKey: string
-  permission: string
-  end?: boolean
-}
-
-interface Group {
-  labelKey: string
-  tabs: Tab[]
-}
-
-const groups: Group[] = [
-  {
-    labelKey: 'admin.group.people',
-    tabs: [
-      { to: '/admin/users', labelKey: 'admin.tab.users', permission: 'users:read' },
-      { to: '/admin/access', labelKey: 'admin.tab.access', permission: 'users:read' },
-      { to: '/admin/invitations', labelKey: 'admin.tab.invitations', permission: 'users:read' },
-      { to: '/admin/teams', labelKey: 'admin.tab.teams', permission: 'teams:read' },
-      { to: '/admin/keys', labelKey: 'admin.tab.keys', permission: 'apikeys:read' },
-    ],
-  },
-  {
-    labelKey: 'admin.group.watching',
-    tabs: [
-      { to: '/admin/registry', labelKey: 'admin.tab.registry', permission: 'services:read' },
-      { to: '/admin/rules', labelKey: 'admin.tab.rules', permission: 'alerts:read' },
-      { to: '/admin/policies', labelKey: 'admin.tab.policies', permission: 'alerts:read' },
-      { to: '/admin/synthetics', labelKey: 'admin.tab.synthetics', permission: 'alerts:read' },
-      { to: '/admin/channels', labelKey: 'admin.tab.channels', permission: 'channels:read' },
-    ],
-  },
-  {
-    labelKey: 'admin.group.instance',
-    tabs: [
-      { to: '/admin/settings', labelKey: 'admin.tab.settings', permission: 'settings:read' },
-      { to: '/admin/audit', labelKey: 'admin.tab.audit', permission: 'audit:read' },
-      { to: '/admin/system', labelKey: 'admin.tab.system', permission: 'settings:read' },
-      { to: '/admin/agents', labelKey: 'admin.tab.agents', permission: 'settings:read' },
-    ],
-  },
-]
 
 export interface AdminContext {
   overview: Resource<Overview>
@@ -144,7 +99,7 @@ export function AdminLayout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname])
 
-  const visible = groups
+  const visible = ADMIN_GROUPS
     .map((group) => ({ ...group, tabs: group.tabs.filter((tab) => can(tab.permission)) }))
     .filter((group) => group.tabs.length > 0)
 

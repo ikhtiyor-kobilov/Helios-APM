@@ -2747,6 +2747,44 @@
         "x-helios-permission": "changes:read"
       }
     },
+    "/api/v1/channel-preview": {
+      "get": {
+        "operationId": "get_channel_preview",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/Budget"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "GET /api/v1/channel-preview",
+        "tags": [
+          "channel-preview"
+        ],
+        "x-helios-permission": "channels:read"
+      }
+    },
     "/api/v1/channels": {
       "get": {
         "operationId": "get_channels",

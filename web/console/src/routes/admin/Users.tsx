@@ -334,7 +334,7 @@ export function Users() {
                       </span>
                     </div>
                   </td>
-                  <td>
+                  <td data-label={t('admin.column.role')}>
                     <Select
                       label={t('users.roleOf', { email: user.email })}
                       value={user.role}
@@ -343,11 +343,11 @@ export function Users() {
                       options={ROLES.map((name) => ({ value: name, label: t(`role.${name}`) }))}
                     />
                   </td>
-                  <td>
+                  <td data-label={t('admin.column.state')}>
                     <span className={`user-state user-state-${state}`}>{t(`users.state.${state}`)}</span>
                   </td>
-                  <td>{narrowOf(user, t)}</td>
-                  <td className="num" title={user.last_login_at ?? undefined}>
+                  <td data-label={t('users.column.sees')}>{narrowOf(user, t)}</td>
+                  <td className="num" data-label={t('admin.column.lastLogin')} title={user.last_login_at ?? undefined}>
                     {user.last_login_at ? formatRelative(user.last_login_at) : '—'}
                   </td>
                   <td className="users-actions">

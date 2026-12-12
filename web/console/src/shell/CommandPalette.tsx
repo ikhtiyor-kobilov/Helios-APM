@@ -1,3 +1,4 @@
+import { settingEntries } from './settingsIndex'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
@@ -110,10 +111,20 @@ export function CommandPalette() {
         }))
       : []
 
-    return [...recent, ...pages, ...serviceItems, ...actions]
+    // Settings answer a typed word, not an empty box: forty of them listed
+    // before anything is typed would push the services off the screen.
+    const settings: PaletteItem[] = settingEntries(can).map((entry) => ({
+      id: entry.id,
+      group: 'settings',
+      label: `${t(entry.labelKey)} · ${t(entry.whereKey)}`,
+      keywords: entry.keywords ?? [],
+      to: entry.to,
+    }))
+
+    return [...recent, ...pages, ...serviceItems, ...settings, ...actions]
   }, [t, can, services.data, health.data, locale, locales, setLocale, open])
 
-  const ranked = useMemo(() => rankPalette(items, query), [items, query])
+  const ranked = useMemo(() => rankPalette(query.trim() ? items : items.filter((item) => item.group !== 'settings'), query), [items, query])
   const sections = useMemo(() => groupPalette(ranked), [ranked])
   // The highlight indexes the flat ranking, so arrow keys cross group headings
   // instead of stopping at them.

@@ -551,3 +551,20 @@ func TestAlertRules_AScopedCallerCannotWatchEveryService(t *testing.T) {
 		t.Errorf("status = %d, want 400: %s", rec.Code, rec.Body)
 	}
 }
+
+func TestChannels_TestPreviewIsWrittenInTheAskedLanguage(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "admin@example.com", auth.RoleAdmin)
+
+	en := request(t, h.handler, http.MethodGet, "/api/v1/channel-preview?lang=en", "", withSession(token, csrf))
+	uz := request(t, h.handler, http.MethodGet, "/api/v1/channel-preview?lang=uz", "", withSession(token, csrf))
+	if en.Code != http.StatusOK || uz.Code != http.StatusOK {
+		t.Fatalf("status = %d / %d", en.Code, uz.Code)
+	}
+	if en.Body.String() == uz.Body.String() || !strings.Contains(uz.Body.String(), `"lang":"uz"`) || !strings.Contains(en.Body.String(), "admin@example.com") {
+		t.Fatalf("en = %s, uz = %s", en.Body, uz.Body)
+	}
+	if rec := request(t, h.handler, http.MethodGet, "/api/v1/channel-preview?lang=de", "", withSession(token, csrf)); rec.Code != http.StatusBadRequest {
+		t.Fatalf("lang=de = %d, want 400", rec.Code)
+	}
+}

@@ -216,6 +216,11 @@ export function deleteChannel(id: number): Promise<void> {
 
 /** Sends a real message now. A channel that has never been tested is a channel
  *  that fails during the first outage. */
+/** The test message as it would read in a language, without sending it. */
+export function getChannelPreview(lang: string, signal?: AbortSignal): Promise<{ lang: string; title: string; body: string }> {
+  return apiGet('/channel-preview', { params: lang ? { lang } : {}, ...(signal ? { signal } : {}) })
+}
+
 export function testChannel(id: number): Promise<{ sent: boolean }> {
   return apiPost<{ sent: boolean }>(`/channels/${id}/test`, {})
 }

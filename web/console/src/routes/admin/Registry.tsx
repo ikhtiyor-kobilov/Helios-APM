@@ -198,7 +198,13 @@ export function Registry() {
     try {
       const call = retired ? retireService : restoreService
       await call(entry.service, entry.environment)
-      toast.ok(t(retired ? 'registry.retired' : 'registry.restored', { service: entry.service }))
+      // Retiring is reversible, so it is undone from its toast rather than
+      // asked about first; purging, which is not, still asks for the name.
+      const back = retired ? restoreService : retireService
+      toast.ok(t(retired ? 'registry.retired' : 'registry.restored', { service: entry.service }), {
+        label: t('common.undo'),
+        run: () => void back(entry.service, entry.environment).then(load, () => toast.error(t('admin.error.save'))),
+      })
       await load()
     } catch (failure) {
       toast.error(failure instanceof ApiError ? failure.message : t('admin.error.save'))
@@ -230,7 +236,13 @@ export function Registry() {
     setPicked(new Set())
     setBusy(false)
     if (failed > 0) toast.error(t('registry.bulk.failed', { failed, count: rows.length }))
-    else toast.ok(tn(retired ? 'registry.bulk.retired' : 'registry.bulk.restored', rows.length))
+    else {
+      const back = retired ? restoreService : retireService
+      toast.ok(tn(retired ? 'registry.bulk.retired' : 'registry.bulk.restored', rows.length), {
+        label: t('common.undo'),
+        run: () => void Promise.allSettled(rows.map((entry) => back(entry.service, entry.environment))).then(load),
+      })
+    }
     await load()
   }
 

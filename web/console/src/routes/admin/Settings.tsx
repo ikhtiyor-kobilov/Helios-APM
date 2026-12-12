@@ -10,6 +10,7 @@ import { useI18n, useT } from '../../i18n/I18nProvider'
 import { LOCALES, LOCALE_NAMES } from '../../i18n/i18n'
 import { useConfirm } from '../../ui/Confirm'
 import { Select } from '../../ui/Select'
+import { useFieldTarget } from '../../ui/useFieldTarget'
 import { resolveTier, retentionShrinks, settingChanges, shown } from './settingsDiff'
 
 /*
@@ -147,6 +148,7 @@ export function Settings() {
     return () => controller.abort()
   }, [mayAudit, saved])
 
+  useFieldTarget(settings !== null)
   const changes = useMemo(() => (settings && saved ? settingChanges(saved, settings) : []), [settings, saved])
 
   async function onSave(event: FormEvent) {

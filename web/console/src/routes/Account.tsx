@@ -9,6 +9,7 @@ import { AppearancePreferences, NotificationPreferences, WorkspacePreferences } 
 import { DesktopNotifications } from './DesktopNotifications'
 import { ShortcutList } from '../shell/Shortcuts'
 import { Sections } from '../ui/Sections'
+import { useFieldTarget } from '../ui/useFieldTarget'
 import '../shell/shortcuts.css'
 import { useT } from '../i18n/I18nProvider'
 import { useConfirm } from '../ui/Confirm'
@@ -32,6 +33,7 @@ const MIN_PASSWORD_LENGTH = 12
 
 export function Account() {
   const t = useT()
+  useFieldTarget()
   const { principal } = useAuth()
 
   const isUser = principal?.auth_enabled === true && principal.user.kind === 'user'

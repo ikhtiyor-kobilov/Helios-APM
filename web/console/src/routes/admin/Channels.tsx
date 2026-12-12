@@ -1,3 +1,6 @@
+import { useResource } from '../../hooks/useResource'
+import { LOCALES, LOCALE_NAMES } from '../../i18n/i18n'
+import { getChannelPreview } from '../../lib/api'
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 
@@ -194,6 +197,8 @@ export function Channels() {
         </p>
       )}
 
+      <MessagePreview />
+
       <form data-guard className="admin-form admin-form-wide" onSubmit={(event) => void submit(event)}>
         <input
           required
@@ -348,4 +353,42 @@ function describeLastDelivery(
   const last = deliveries.find((delivery) => delivery.channel_id === channelId)
   if (!last) return t('channels.neverTested')
   return `${term('channels.status', last.status)} · ${formatRelative(last.created_at)}`
+}
+
+/*
+ * What a message will read like, in each language, before one is sent.
+ *
+ * The language every channel writes in is an instance setting; picking it
+ * blind meant sending a test to find out. This asks the server for the test
+ * message in a language (GET /channel-preview) — the same words the real test
+ * sends — and draws it as a chat bubble. Unpicked, it is the instance's own.
+ */
+function MessagePreview() {
+  const t = useT()
+  const [lang, setLang] = useState<string>('')
+  const preview = useResource((signal) => getChannelPreview(lang, signal).catch(() => null), [lang], 0)
+  const shown = preview.data
+  return (
+    <section className="message-preview" aria-labelledby="message-preview-title">
+      <div className="message-preview-head">
+        <h2 id="message-preview-title" className="admin-subhead">
+          {t('channels.preview')}
+        </h2>
+        <div className="filter-chips" role="group" aria-label={t('channels.preview.language')}>
+          {LOCALES.map((code) => (
+            <button key={code} type="button" className="button chip" aria-pressed={(shown?.lang ?? lang) === code} onClick={() => setLang(code)}>
+              {LOCALE_NAMES[code]}
+            </button>
+          ))}
+        </div>
+      </div>
+      {shown && (
+        <div className="message-bubble" lang={shown.lang}>
+          <strong>{shown.title}</strong>
+          <p>{shown.body}</p>
+        </div>
+      )}
+      <p className="admin-note">{t('channels.preview.note')}</p>
+    </section>
+  )
 }

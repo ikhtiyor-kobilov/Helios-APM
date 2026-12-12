@@ -57,6 +57,7 @@ func (s *Server) alertRoutes(mux *http.ServeMux) {
 	s.route(mux, http.MethodPut, "/api/v1/channels/{id}", auth.PermChannelsWrite, s.handleUpdateChannel)
 	s.route(mux, http.MethodDelete, "/api/v1/channels/{id}", auth.PermChannelsWrite, s.handleDeleteChannel)
 	s.route(mux, http.MethodPost, "/api/v1/channels/{id}/test", auth.PermChannelsWrite, s.handleTestChannel)
+	s.route(mux, http.MethodGet, "/api/v1/channel-preview", auth.PermChannelsRead, s.handleTestPreview)
 	// Same reason: "/channels/deliveries" would collide with "/channels/{id}".
 	s.route(mux, http.MethodGet, "/api/v1/notifications", auth.PermChannelsRead, s.handleListDeliveries)
 }
@@ -796,6 +797,26 @@ func (s *Server) handleTestChannel(w http.ResponseWriter, r *http.Request) error
 			message: "the channel refused the test: " + err.Error()}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"sent": true})
+	return nil
+}
+
+// handleTestPreview is the test message as it would be written in a
+// language, without sending it: the channels page shows it beside the
+// notification-language choice, so the choice is made by reading.
+func (s *Server) handleTestPreview(w http.ResponseWriter, r *http.Request) error {
+	lang := s.notificationLanguage(r.Context())
+	if raw := r.URL.Query().Get("lang"); raw != "" {
+		parsed, ok := i18n.Parse(raw)
+		if !ok {
+			return badRequest("lang must be one of en, uz, ru")
+		}
+		lang = parsed
+	}
+	writeJSON(w, http.StatusOK, map[string]string{
+		"lang":  string(lang),
+		"title": i18n.Text(lang, "notify.test.title"),
+		"body":  i18n.Text(lang, "notify.test.body", "who", principal(r).Label()),
+	})
 	return nil
 }
 

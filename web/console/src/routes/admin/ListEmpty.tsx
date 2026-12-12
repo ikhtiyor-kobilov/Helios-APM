@@ -14,12 +14,22 @@ export function ListEmpty({
   loaded,
   failed,
   children,
+  action,
 }: {
   loaded: boolean
   failed: boolean
   children: ReactNode
+  /** The first row's way in — "Create a key" under "No keys yet" — so an
+   *  empty list is a start rather than a dead end. */
+  action?: ReactNode
 }) {
   if (failed) return null
   if (!loaded) return <Spinner />
-  return <p className="admin-empty">{children}</p>
+  if (!action) return <p className="admin-empty">{children}</p>
+  return (
+    <div className="admin-empty admin-empty-start">
+      <p>{children}</p>
+      {action}
+    </div>
+  )
 }

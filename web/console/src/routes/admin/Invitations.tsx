@@ -143,7 +143,15 @@ export function Invitations() {
       )}
 
       {invitations.length === 0 ? (
-        <ListEmpty loaded={loaded} failed={error !== null}>
+        <ListEmpty
+          loaded={loaded}
+          failed={error !== null}
+          action={
+            <button type="button" className="button button-primary" onClick={() => setInviting(true)}>
+              {t('invitations.new')}
+            </button>
+          }
+        >
           {t('invitations.empty')}
         </ListEmpty>
       ) : (

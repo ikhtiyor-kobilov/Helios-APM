@@ -230,7 +230,15 @@ export function ApiKeys() {
       )}
 
       {keys.length === 0 ? (
-        <ListEmpty loaded={loaded} failed={error !== null}>
+        <ListEmpty
+          loaded={loaded}
+          failed={error !== null}
+          action={
+            <button type="button" className="button button-primary" onClick={() => setCreating(true)}>
+              {t('keys.create')}
+            </button>
+          }
+        >
           {t('keys.empty')}
         </ListEmpty>
       ) : (

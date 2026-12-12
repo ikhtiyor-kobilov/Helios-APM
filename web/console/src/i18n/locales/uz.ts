@@ -166,6 +166,7 @@ export const uz: Catalog = {
   'palette.section.recent': 'Yaqinda ochilgan',
   'palette.section.services': 'Xizmatlar',
   'palette.section.actions': 'Amallar',
+  'palette.section.settings': "Sozlamalar",
 
   'empty.traces.title': 'Bu oraliqda mos trace yoʻq',
   'empty.traces.hint':
@@ -2321,6 +2322,9 @@ export const uz: Catalog = {
   'channels.deliveries': 'Soʻnggi yetkazishlar',
   'channels.deliveries.note':
     'Har bir urinish uchun bitta qator, xato boʻlsa xatosi bilan. Jimgina yetib bormagan xabarni hech kim oʻqimagan xabardan farqlab boʻlmaydi.',
+  'channels.preview': "Xabar qanday koʻrinadi",
+  'channels.preview.language': "Xabar tili",
+  'channels.preview.note': "Bu sinov xabari — shu tilga sozlangan kanal uni aynan shunday oladi. Haqiqiy xabarlar ham shu tartibda yoziladi.",
   'channels.deliveries.empty': 'Hali hech narsa yetkazilmagan.',
   'channels.column.notification': 'Xabar',
   'channels.column.attempts': 'Urinishlar',

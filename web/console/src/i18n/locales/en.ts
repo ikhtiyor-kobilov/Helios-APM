@@ -166,6 +166,7 @@ export const en: Catalog = {
   'palette.section.recent': 'Recent',
   'palette.section.services': 'Services',
   'palette.section.actions': 'Actions',
+  'palette.section.settings': "Settings",
 
   'empty.traces.title': 'No trace matches this window',
   'empty.traces.hint':
@@ -2342,6 +2343,9 @@ export const en: Catalog = {
   'channels.deliveries': 'Recent deliveries',
   'channels.deliveries.note':
     'One row per attempt, with the error if there was one. A notification that failed silently is indistinguishable from one nobody read.',
+  'channels.preview': "What a message reads like",
+  'channels.preview.language': "Message language",
+  'channels.preview.note': "This is the test message, written the way a channel set to this language receives it. Real messages follow the same layout.",
   'channels.deliveries.empty': 'Nothing has been delivered yet.',
   'channels.column.notification': 'Notification',
   'channels.column.attempts': 'Attempts',

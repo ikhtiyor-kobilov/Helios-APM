@@ -516,3 +516,20 @@ input:-webkit-autofill:focus {
   position: absolute;
   inset: -4px;
 }
+
+/* A field reached from a link or the command palette (ui/useFieldTarget):
+   a ring that fades, so the eye lands on it and then lets it go. */
+.field-flash {
+  animation: field-flash 1.6s var(--ease-out);
+  border-radius: var(--radius-sm);
+}
+
+@keyframes field-flash {
+  0%,
+  40% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--solar-500) 70%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}

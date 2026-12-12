@@ -146,7 +146,7 @@ export function AppearancePreferences() {
           <h2 id="pref-look" className="account-page-heading">{t('preferences.group.look')}</h2>
           <p className="admin-note">{t('preferences.note')}</p>
         </header>
-        <div className="pref-row">
+        <div className="pref-row" id="pref-language">
           <SelectField
             layout="stacked"
             label={t('preferences.language')}
@@ -160,7 +160,7 @@ export function AppearancePreferences() {
           <SaveMark status={status} field="language" />
         </div>
         {available && (
-          <div className="pref-row">
+          <div className="pref-row" id="pref-theme">
             <ChoiceCards
               legend={t('preferences.theme')}
               value={choice}
@@ -187,7 +187,7 @@ export function AppearancePreferences() {
             <SaveMark status={status} field="theme" />
           </div>
         )}
-        <div className="pref-row">
+        <div className="pref-row" id="pref-density">
           <ChoiceCards
             legend={t('preferences.density')}
             value={prefs.density || 'comfortable'}
@@ -199,7 +199,7 @@ export function AppearancePreferences() {
           />
           <SaveMark status={status} field="density" />
         </div>
-        <div className="pref-row">
+        <div className="pref-row" id="pref-motion">
           <Switch
             label={t('preferences.motion')}
             hint={t('preferences.motion.hint')}
@@ -210,7 +210,7 @@ export function AppearancePreferences() {
         </div>
       </section>
 
-      <section className="pref-group" aria-labelledby="pref-time">
+      <section className="pref-group" id="pref-time-group" aria-labelledby="pref-time">
         <header className="pref-group-head">
           <h2 id="pref-time" className="account-page-heading">{t('preferences.group.time')}</h2>
         </header>
