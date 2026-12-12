@@ -3476,4 +3476,8 @@ export const en: Catalog = {
   'watch.errors': 'Errors',
   'watch.quiet': 'No traffic in this window',
   'watch.trend': 'Requests to {name} over the window',
+  'share.label': 'Copy a link to this moment',
+  'share.hint': 'Copy a link that opens this page on exactly these minutes, not on whatever “last 15 minutes” is when it is clicked',
+  'share.copied': 'Link copied: {span}',
+  'share.failed': 'Could not copy — select the address and copy it by hand',
 }

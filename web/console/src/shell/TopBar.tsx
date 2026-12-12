@@ -9,6 +9,7 @@ import { REFRESH_OPTIONS, isAbsolute, resolveRange } from '../lib/timeRange'
 import { useI18n } from '../i18n/I18nProvider'
 import { Select } from '../ui/Select'
 import { TimeRangePicker } from './TimeRangePicker'
+import { ShareMoment } from './ShareMoment'
 
 /*
  * What is on the screen: the window, the environment, the application and the
@@ -124,6 +125,9 @@ export function TopBar() {
             }))}
           />
         </div>
+
+        {/* Beside the window it pins: the link is the window, made fixed. */}
+        <ShareMoment />
       </div>
 
     </div>

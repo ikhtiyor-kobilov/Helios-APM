@@ -3446,4 +3446,8 @@ export const uz: Catalog = {
   'watch.errors': 'Xatolar',
   'watch.quiet': 'Bu oraliqda trafik yoʻq',
   'watch.trend': '{name}ʼga soʻrovlar oraliq boʻyicha',
+  'share.label': 'Shu daqiqaga havolani nusxalash',
+  'share.hint': 'Bu sahifani aynan shu daqiqalar bilan ochadigan havolani nusxalaydi: bosilgan paytdagi “oxirgi 15 daqiqa” bilan emas',
+  'share.copied': 'Havola nusxalandi: {span}',
+  'share.failed': 'Nusxalab boʻlmadi — manzilni belgilab, qoʻlda nusxalang',
 }
