@@ -77,7 +77,18 @@ function stub() {
     vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
       requested.push(url)
-      const body = url.includes('/edges/red')
+      const body = url.includes('/backends/shop-db')
+        ? { ...red(), name: 'shop-db', technology: 'postgresql', connection_type: 'db', total_ns: 9e9, callers: ['checkout'],
+            range: topology.range, caller_detail: [{ service: 'checkout', ...red(), total_ns: 9e9 }],
+            statements: [
+              { statement: 'SELECT * FROM orders WHERE id = ?', database: 'shop', services: ['checkout'],
+                calls: 900, errors: 0, total_ns: 9e9, avg_ns: 1e7, p95_ns: 3e7, max_ns: 9e7 },
+              { statement: 'SELECT count(*) FROM report', database: 'shop', services: ['checkout'],
+                calls: 2, errors: 0, total_ns: 4e9, avg_ns: 2e9, p95_ns: 3e9, max_ns: 3e9 },
+            ] }
+        : url.includes('/databases/shop-db')
+          ? { range: topology.range, collected: false, samples: 0, wait_states: [], queries: [] }
+        : url.includes('/edges/red')
         ? { service: 'checkout', operation: '-> payment', range: topology.range, step_seconds: 60, points: [] }
         : url.includes('/explain')
         ? { subject: 'checkout', reasons: ['error rate 12% against 0.1% before'], summary: 'checkout started failing after a deploy',
@@ -215,6 +226,25 @@ describe('the service map page', () => {
     // checkout is failing, so the panel says why, and what to do first.
     expect(await screen.findByText('checkout started failing after a deploy')).toBeInTheDocument()
     expect(await screen.findByText('Roll back the last deploy')).toBeInTheDocument()
+  })
+
+  it('turns the panel to what a database is asked, slowest first on request', async () => {
+    current = {
+      ...topology,
+      nodes: [...topology.nodes, { name: 'shop-db', kind: 'infrastructure', connection_type: 'db', environments: ['production'],
+        versions: null, last_seen: '2026-09-14T10:00:00Z', facet: { technology: 'postgresql' }, ...red() }],
+      edges: [...topology.edges, { client: 'checkout', server: 'shop-db', connection_type: 'db', timeout_rate: 0, ...red() }],
+    }
+    const { container } = show('/map?service=shop-db')
+    // The statement is highlighted token by token; its title is the whole text.
+    const order = () => [...container.querySelectorAll('.backends-statement code[title]')].map((c) => c.getAttribute('title'))
+    await waitFor(() => expect(order()[0]).toContain('FROM orders'))
+    expect(screen.getAllByText('from checkout').length).toBe(2)
+    expect(screen.getByText(/^p95 3(\.0+)? ?s$/)).toBeInTheDocument()
+    expect(requested.some((u) => u.includes('/backends/shop-db'))).toBe(true)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Slowest (p95)' }))
+    expect(order()[0]).toContain('FROM report')
   })
 
   it('picks a line into the URL and turns the panel to the calls along it', async () => {

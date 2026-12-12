@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { EdgeCharts } from '../insight/EdgePanel'
 import { DatabaseActivity } from '../insight/DatabaseActivity'
@@ -199,9 +200,12 @@ function BackendRow({
   )
 }
 
-function BackendDetailPanel({ name, refreshMs }: { name: string; refreshMs: number }) {
+export function BackendDetailPanel({ name, refreshMs }: { name: string; refreshMs: number }) {
   const t = useT()
   const resolveWindow = useWindowResolver()
+  // Total time by default, because that is where the time goes; the tail on
+  // request, because "which query is slow" is the other question asked here.
+  const [order, setOrder] = useState<'total' | 'p95'>('total')
 
   const loaded = useResource(
     (signal) => getBackend(name, { ...resolveWindow() }, signal),
@@ -210,6 +214,9 @@ function BackendDetailPanel({ name, refreshMs }: { name: string; refreshMs: numb
   )
 
   const detail = loaded.data
+  const statements = [...(detail?.statements ?? [])].sort((a, b) =>
+    order === 'p95' ? b.p95_ns - a.p95_ns : b.total_ns - a.total_ns,
+  )
   return (
     <Panel title={name} subtitle={t('backends.detail.hint')}>
       {loaded.error ? (
@@ -233,6 +240,16 @@ function BackendDetailPanel({ name, refreshMs }: { name: string; refreshMs: numb
           </ul>
 
           <h3 className="backends-heading">{t('backends.statements.title')}</h3>
+          {statements.length > 1 && (
+            <div className="segmented" role="group" aria-label={t('backends.statements.order')}>
+              <button type="button" className="button" aria-pressed={order === 'total'} onClick={() => setOrder('total')}>
+                {t('backends.statements.byTotal')}
+              </button>
+              <button type="button" className="button" aria-pressed={order === 'p95'} onClick={() => setOrder('p95')}>
+                {t('backends.statements.bySlowest')}
+              </button>
+            </div>
+          )}
           {/* The statements come from spans, which are kept for days where the
               rollups above them keep weeks. A month-long window showing a week
               of statements is honest only if it says so. */}
@@ -241,11 +258,11 @@ function BackendDetailPanel({ name, refreshMs }: { name: string; refreshMs: numb
               {t('backends.statements.since', { date: formatClock(detail.statements_from) })}
             </p>
           )}
-          {(detail.statements ?? []).length === 0 ? (
+          {statements.length === 0 ? (
             <p className="backends-since">{t('backends.statements.none')}</p>
           ) : (
             <ol className="backends-statements">
-              {(detail.statements ?? []).map((statement) => (
+              {statements.map((statement) => (
                 <Statement key={statement.statement} statement={statement} />
               ))}
             </ol>
@@ -279,12 +296,22 @@ function Statement({ statement }: { statement: BackendStatement }) {
             avg: formatDurationNs(statement.avg_ns),
           })}
         </span>
+        <span className="num backends-faint">{t('backends.statement.p95', { value: formatDurationNs(statement.p95_ns) })}</span>
         {statement.errors > 0 && (
           <span className="num cell-bad">
             {t('backends.statement.failed', { count: formatCount(statement.errors) })}
           </span>
         )}
       </span>
+      {/* Which schema or topic, and which services: "orders-api sends this
+          to the orders topic" is the sentence the reader is building. */}
+      {(statement.database || (statement.services ?? []).length > 0) && (
+        <span className="backends-faint">
+          {statement.database && <code>{statement.database}</code>}{' '}
+          {(statement.services ?? []).length > 0 &&
+            t('backends.statement.from', { services: (statement.services ?? []).join(', ') })}
+        </span>
+      )}
     </li>
   )
 }

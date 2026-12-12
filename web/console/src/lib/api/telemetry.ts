@@ -176,7 +176,10 @@ export interface BackendCaller {
 export interface BackendStatement {
   statement: string
   operation?: string
+  /** The schema, or the topic or queue for a broker. */
   database?: string
+  /** The services that made these calls. */
+  services?: string[]
   calls: number
   errors: number
   total_ns: number

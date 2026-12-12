@@ -26,6 +26,7 @@ import { RequestScorecard } from '../insight/RequestScorecard'
 import { RequestCharts } from '../insight/RequestCharts'
 import { ProblemList } from '../insight/ProblemList'
 import { EdgePanel } from '../insight/EdgePanel'
+import { BackendDetailPanel } from './BackendsSection'
 import { Diagnosis } from '../insight/Diagnosis'
 import { edgeKey } from '../flowmap/layout'
 import { useI18n } from '../i18n/I18nProvider'
@@ -420,6 +421,15 @@ export function ServiceMap() {
                     {node && isService && (
                       <section className="map-side-section">
                         <ServiceApis service={node.name} />
+                      </section>
+                    )}
+
+                    {/* A database, broker or third party sends nothing of its own:
+                        what it is doing is what its callers ask of it, which is
+                        the same panel the databases page opens. */}
+                    {node && !isService && (
+                      <section className="map-side-section">
+                        <BackendDetailPanel name={node.name} refreshMs={refresh.ms} />
                       </section>
                     )}
 
