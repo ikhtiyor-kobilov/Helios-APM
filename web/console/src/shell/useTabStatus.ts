@@ -1,7 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router'
 
 import { useAuth } from '../auth/AuthProvider'
 import { getIncidents } from '../lib/api'
+import type { Incident } from '../lib/api'
+import { useT } from '../i18n/I18nProvider'
+import { severityLabel } from '../lib/severity'
+import { freshIncidents, notifyState } from './desktopNotify'
 
 /*
  * The browser tab says when something is wrong: "(2) HELIOS" and a red dot on
@@ -20,13 +25,41 @@ export function useTabStatus(everyMs = 60_000) {
   const { can } = useAuth()
   const mayRead = can('incidents:read')
   const [open, setOpen] = useState(0)
+  const t = useT()
+  const navigate = useNavigate()
+  // Read inside the poll, which is set up once per permission.
+  const announce = useRef<(incidents: Incident[]) => void>(() => {})
+  const known = useRef<Set<number> | null>(null)
+  announce.current = (incidents) => {
+    const fresh = freshIncidents(known.current, incidents)
+    known.current = new Set(incidents.map((incident) => incident.id))
+    if (fresh.length === 0 || notifyState() !== 'on') return
+    // Three at most: a storm of forty is one look at the incidents page, not
+    // forty pop-ups to close.
+    for (const incident of fresh.slice(0, 3)) {
+      const shown = new Notification(t('desktop.incident.title', { severity: severityLabel(t, incident.severity).toLowerCase() }), {
+        body: [incident.title, incident.service].filter(Boolean).join(' — '),
+        // The same incident is one notification, even from two open tabs.
+        tag: `helios-incident-${incident.id}`,
+        icon: '/favicon-alert.svg',
+      })
+      shown.onclick = () => {
+        window.focus()
+        navigate(`/incidents/${incident.id}`)
+        shown.close()
+      }
+    }
+  }
 
   useEffect(() => {
     if (!mayRead) return
     const controller = new AbortController()
     const load = () =>
       getIncidents({ status: 'unresolved', limit: 100 }, controller.signal)
-        .then((answer) => setOpen(answer.incidents?.length ?? 0))
+        .then((answer) => {
+          setOpen(answer.incidents?.length ?? 0)
+          announce.current(answer.incidents ?? [])
+        })
         // A blip keeps the tab as it was; the next minute tries again.
         .catch(() => {})
     load()

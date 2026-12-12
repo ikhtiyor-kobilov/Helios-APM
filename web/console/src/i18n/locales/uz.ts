@@ -3463,4 +3463,13 @@ export const uz: Catalog = {
   'keys.down': 'Keyingi qator',
   'keys.up': 'Oldingi qator',
   'keys.open': 'Qatorni ochish',
+  'desktop.title': 'Ish stoli bildirishnomalari',
+  'desktop.incident.title': 'HELIOS: yangi {severity} hodisa',
+  'desktop.turnOn': 'Yoqish',
+  'desktop.turnOff': 'Oʻchirish',
+  'desktop.state.off': 'Yangi hodisa ochilganda shu brauzerda, tab orqa fonda boʻlsa ham, ish stolida xabar chiqadi.',
+  'desktop.state.on': 'Shu brauzerda yoqilgan: yangi hodisa ish stolida chiqadi. Xabarni bossangiz, hodisa ochiladi.',
+  'desktop.state.denied': 'Bu brauzer HELIOS uchun bildirishnomalarni bloklagan. Sayt sozlamalarida (manzil chap tomonidagi belgi) ruxsat bering va sahifani yangilang.',
+  'desktop.state.insecure': 'Brauzerlar bildirishnomalarga faqat HTTPS yoki localhostʼda ruxsat beradi, bu konsol esa oddiy HTTP orqali ochilgan. Ulardan foydalanish uchun HELIOSʼni HTTPS ortiga qoʻying.',
+  'desktop.state.unsupported': 'Bu brauzer ish stoli bildirishnomalarini qoʻllab-quvvatlamaydi.',
 }

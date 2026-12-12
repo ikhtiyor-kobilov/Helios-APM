@@ -6,6 +6,7 @@ import type { SessionSummary } from '../lib/api'
 import { formatRelative } from '../lib/format'
 import { useAuth } from '../auth/AuthProvider'
 import { AccountPreferences } from './AccountPreferences'
+import { DesktopNotifications } from './DesktopNotifications'
 import { useT } from '../i18n/I18nProvider'
 import { useConfirm } from '../ui/Confirm'
 import { useToast } from '../ui/Toast'
@@ -41,6 +42,7 @@ export function Account() {
       {isUser ? (
         <>
           <AccountPreferences />
+          <DesktopNotifications />
           <PasswordForm />
           <Sessions />
         </>

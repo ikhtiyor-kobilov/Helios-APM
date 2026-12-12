@@ -3493,4 +3493,13 @@ export const en: Catalog = {
   'keys.down': 'Next row',
   'keys.up': 'Previous row',
   'keys.open': 'Open the row',
+  'desktop.title': 'Desktop notifications',
+  'desktop.incident.title': 'HELIOS: new {severity} incident',
+  'desktop.turnOn': 'Turn on',
+  'desktop.turnOff': 'Turn off',
+  'desktop.state.off': 'Get a desktop notification in this browser when a new incident opens, even with the tab in the background.',
+  'desktop.state.on': 'On in this browser: a new incident pops up on the desktop. Clicking it opens the incident.',
+  'desktop.state.denied': 'This browser has blocked notifications for HELIOS. Allow them in the site settings (the icon left of the address), then reload.',
+  'desktop.state.insecure': 'Browsers only allow notifications on HTTPS or localhost, and this console is opened over plain HTTP. Put HELIOS behind HTTPS to use them.',
+  'desktop.state.unsupported': 'This browser does not support desktop notifications.',
 }
