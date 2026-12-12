@@ -223,6 +223,8 @@ export function createApiKey(input: {
   name: string
   scopes: string[]
   service?: string
+  /** RFC 3339; absent is a key that never expires. */
+  expires_at?: string
   /** 0, or absent, is unlimited. */
   quota_rps?: number
   quota_bytes_per_minute?: number

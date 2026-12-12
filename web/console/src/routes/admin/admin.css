@@ -1378,3 +1378,119 @@
   justify-content: flex-end;
   gap: var(--sp-2);
 }
+
+/* --- the audit trail ------------------------------------------------------- */
+
+.audit-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+}
+
+.audit-filters .name-search {
+  width: 240px;
+}
+
+.audit-export {
+  margin-left: auto;
+}
+
+.audit-day th {
+  padding-top: var(--sp-4);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: left;
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.audit-who {
+  display: flex;
+  flex-direction: column;
+}
+
+.audit-refused td {
+  background: color-mix(in srgb, var(--error) 5%, transparent);
+}
+
+.audit-kind {
+  display: inline-block;
+  min-width: 4.5rem;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--bg-active);
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+.audit-kind-create {
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  color: var(--ok);
+}
+
+.audit-kind-change {
+  background: color-mix(in srgb, var(--plasma-500) 16%, transparent);
+  color: var(--plasma-300);
+}
+
+.audit-kind-delete {
+  background: color-mix(in srgb, var(--error) 14%, transparent);
+  color: var(--error);
+}
+
+.audit-kind-signin {
+  background: var(--solar-glow);
+  color: var(--solar-300);
+}
+
+/* --- API keys -------------------------------------------------------------- */
+
+.admin-toolbar-split {
+  justify-content: space-between;
+}
+
+.admin-toolbar-split .admin-note {
+  flex: 1 1 320px;
+}
+
+.key-secret {
+  border: 1px solid var(--solar-500);
+}
+
+.key-secret-replaces {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+}
+
+.key-replaced td {
+  opacity: 0.7;
+}
+
+.key-health {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.key-health-expired {
+  background: color-mix(in srgb, var(--error) 15%, transparent);
+  color: var(--error);
+}
+
+.key-health-expiring,
+.key-health-stale {
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  color: var(--warn);
+}
+
+.key-health-unused {
+  background: var(--bg-active);
+  color: var(--fg-muted);
+}

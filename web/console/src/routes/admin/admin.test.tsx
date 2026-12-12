@@ -7,6 +7,8 @@ import { AuthProvider } from '../../auth/AuthProvider'
 import { Invitations } from './Invitations'
 import { Settings } from './Settings'
 import { AdminHome } from './AdminHome'
+import { ApiKeys } from './ApiKeys'
+import { Audit } from './Audit'
 import { AdminLayout } from './AdminLayout'
 import { Registry } from './Registry'
 import { Teams } from './Teams'
@@ -690,5 +692,64 @@ describe('the control page', () => {
     expect(screen.getByText('Setting up this instance')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Connect a notification channel' })).toHaveAttribute('href', '/admin/channels')
     expect(screen.getByText('Storage and control plane answer')).toBeInTheDocument()
+  })
+})
+
+describe('API keys', () => {
+  it('rotates a key with its own settings, shows the new one once, and offers to revoke the old', async () => {
+    const old = { id: 7, name: 'collector', prefix: 'hk_old', scopes: ['ingest'], service: 'shop', created_by: 1, created_at: '2026-12-01T00:00:00Z', expires_at: '2027-03-01T00:00:00Z', quota_rps: 50 }
+    stub(
+      [
+        { match: '/admin/api-keys', method: 'GET', body: { api_keys: [old] } },
+        { match: '/admin/api-keys', method: 'POST', body: { api_key: { ...old, id: 8, prefix: 'hk_new' }, key_shown_once: 'hk_new_secret' } },
+        { match: '/admin/api-keys/7', method: 'DELETE', body: {} },
+      ],
+      [...BASE_PERMISSIONS, 'apikeys:read', 'apikeys:write'],
+    )
+    const user = userEvent.setup()
+    renderPage(<ApiKeys />)
+
+    await user.click(await screen.findByRole('button', { name: 'Rotate' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Rotate' }))
+
+    expect(await screen.findByText('hk_new_secret')).toBeInTheDocument()
+    const sent = calls.find((call) => call.method === 'POST')?.body as Record<string, unknown>
+    expect(sent).toMatchObject({ name: 'collector', scopes: ['ingest'], service: 'shop', quota_rps: 50 })
+    expect(typeof sent.expires_at).toBe('string')
+    expect(calls.some((call) => call.method === 'DELETE')).toBe(false)
+
+    await user.click(screen.getByRole('button', { name: 'Revoke the old key' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /revoke/i }))
+    await waitFor(() => expect(calls.some((call) => call.method === 'DELETE' && call.url.endsWith('/admin/api-keys/7'))).toBe(true))
+  })
+})
+
+describe('audit', () => {
+  it('asks the server for the kind and period, groups by day and names each change', async () => {
+    stub(
+      [
+        {
+          match: '/admin/audit',
+          body: {
+            entries: [
+              { actor: 'ada', action: 'DELETE /api/v1/admin/teams/{id}', status_code: 204, occurred_at: '2026-12-13T10:00:00Z', ip: '10.0.0.1' },
+              { actor: 'bob', action: 'POST /api/v1/auth/login', status_code: 401, occurred_at: '2026-12-12T10:00:00Z' },
+            ],
+          },
+        },
+      ],
+      [...BASE_PERMISSIONS, 'audit:read'],
+    )
+    const user = userEvent.setup()
+    renderPage(<Audit />)
+
+    expect(await screen.findByText('/admin/teams/{id}')).toBeInTheDocument()
+    expect(screen.getAllByRole('rowheader').length).toBeGreaterThanOrEqual(1)
+    expect(calls.find((call) => call.url.includes('/admin/audit'))?.url).toContain('from=')
+
+    await user.click(screen.getByRole('button', { name: 'Refused only' }))
+    await waitFor(() => expect(calls.some((call) => call.url.includes('failed=true'))).toBe(true))
+    await user.click(screen.getByRole('button', { name: 'Deleted' }))
+    await waitFor(() => expect(calls.some((call) => call.url.includes('action=DELETE'))).toBe(true))
   })
 })
