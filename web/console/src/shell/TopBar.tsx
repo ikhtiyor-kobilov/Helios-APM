@@ -1,11 +1,7 @@
-import { useEffect, useId, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router'
+import { useId, useState } from 'react'
 
 import { useQueryState } from '../state/query'
-import { getApplications } from '../lib/api'
-import { UNASSIGNED_APP, appTarget, isStaleApp } from '../lib/app'
-import { useResource } from '../hooks/useResource'
-import { REFRESH_OPTIONS, isAbsolute, resolveRange } from '../lib/timeRange'
+import { REFRESH_OPTIONS, isAbsolute } from '../lib/timeRange'
 import { useI18n } from '../i18n/I18nProvider'
 import { Select } from '../ui/Select'
 import { TimeRangePicker } from './TimeRangePicker'
@@ -13,8 +9,9 @@ import { ShareMoment } from './ShareMoment'
 import { TimeScrubber, scrubSpan } from './TimeScrubber'
 
 /*
- * What is on the screen: the window, the environment, the application and the
- * refresh — the four things every number on the page depends on. Everything
+ * What is on the screen: the window, the environment and the refresh — what
+ * every number on the page depends on. The application is the rail's title
+ * now (shell/AppSwitch), beside the links it scopes. Everything
  * about the console rather than the page lives in the header (shell/Header).
  */
 
@@ -24,32 +21,7 @@ export function TopBar() {
      text instead of carrying a second copy in an aria-label: a screen reader
      given both reads "Environment" and then "Environment combobox". */
   const labelID = useId()
-  const navigate = useNavigate()
-  const { env, app, refresh, setEnv, setApp, setRefreshId, environments, services, range } = useQueryState()
-  const { search } = useLocation()
-
-  // The picker lists every application whatever is selected, so it asks
-  // without ?app=: the window and the environment decide what exists.
-  const applications = useResource(
-    (signal) => getApplications({ ...resolveRange(range), ...(env ? { env } : {}) }, signal),
-    [range.id, env],
-  )
-  // A selection nothing answers to would turn every page into a 404 with a
-  // picker that cannot show it; drop it once the current list is in.
-  const settled = applications.data && !applications.loading && !applications.refreshing
-  useEffect(() => {
-    const known = applications.data
-    if (!settled || !known) return
-    if (isStaleApp(app, { applications: known.applications ?? [], unassigned: known.unassigned ?? [] })) setApp('')
-  }, [settled, applications.data, app, setApp])
-
-  const appOptions = [
-    { value: '', label: t('shell.app.none') },
-    ...(applications.data?.applications ?? []).map((a) => ({ value: a.name, label: a.name })),
-    ...((applications.data?.unassigned ?? []).length > 0 || app === UNASSIGNED_APP
-      ? [{ value: UNASSIGNED_APP, label: t('shell.app.unassigned') }]
-      : []),
-  ]
+  const { env, refresh, setEnv, setRefreshId, environments, services, range } = useQueryState()
 
   // A fixed window in the past does not move, so polling it is a request a
   // minute for an answer that cannot change; the interval is shown as off.
@@ -92,23 +64,6 @@ export function TopBar() {
               { value: '', label: t('shell.environment.all') },
               ...environments.map((name) => ({ value: name, label: name })),
             ]}
-          />
-        </div>
-
-        {/* The application is a place, not only a filter: picking one opens it,
-            and picking none goes back to the list of them. */}
-        <div className="control">
-          <span className="control-label" id={`${labelID}-app`}>
-            {t('shell.app')}
-          </span>
-          <Select
-            label={t('shell.app')}
-            labelledBy={`${labelID}-app`}
-            value={app}
-            onChange={(next) => navigate(appTarget(next, search))}
-            disabled={applications.data === null && !app}
-            empty={t('shell.app.none')}
-            options={appOptions}
           />
         </div>
 

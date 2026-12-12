@@ -34,6 +34,8 @@ export const en: Catalog = {
 
   'shell.app': 'Application',
   'shell.app.unassigned': 'Unassigned',
+  'shell.app.services.one': '{count} service',
+  'shell.app.services.other': '{count} services',
   'shell.environment': 'Environment',
   'shell.environment.all': 'All',
   'shell.window': 'Window',

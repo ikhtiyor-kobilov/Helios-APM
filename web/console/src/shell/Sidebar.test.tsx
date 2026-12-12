@@ -101,18 +101,21 @@ describe('the navigation rail', () => {
     expect(navGroups('')[0]?.items[0]?.to).toBe('/applications')
   })
 
+  // Eleven links under one name were a list nobody read to the end; they fall
+  // under the estate rail's three questions, so a link stays where it was.
   it("turns into the application's own sections once one is picked", () => {
-    const [own, general] = navGroups('shop')
-    expect(own?.label).toBe('shop')
-    expect(own?.items.map((item) => item.to).slice(0, 5)).toEqual([
-      '/applications/shop',
-      '/map',
-      '/tiers',
-      '/transactions',
-      '/traces',
+    const groups = navGroups('shop')
+    expect(groups.map((group) => group.labelKey)).toEqual([
+      'nav.group.watch',
+      'nav.group.investigate',
+      'nav.group.respond',
+      'nav.group.general',
+      undefined,
     ])
-    expect(general?.labelKey).toBe('nav.group.general')
-    expect(general?.items[0]).toMatchObject({ to: '/applications', clearApp: true })
+    expect(groups[0]?.items.map((item) => item.to)).toEqual(['/applications/shop', '/map', '/tiers', '/transactions', '/databases'])
+    expect(groups[1]?.items.map((item) => item.to)).toEqual(['/traces', '/errors', '/performance', '/logs', '/changes'])
+    expect(groups[2]?.items.map((item) => item.to)).toEqual(['/events', '/alerts'])
+    expect(groups[3]?.items[0]).toMatchObject({ to: '/applications', clearApp: true })
   })
 
   // The console's own pages are pinned under the list, in both shapes of the
@@ -130,14 +133,14 @@ describe('the navigation rail', () => {
   it('gives the unassigned services no overview, which they do not have', () => {
     const [own] = navGroups(UNASSIGNED_APP)
     expect(own?.items.some((item) => item.to.startsWith('/applications/'))).toBe(false)
-    expect(own?.labelKey).toBe('nav.group.unassigned')
+    expect(own?.items[0]?.to).toBe('/map')
   })
 
   it('leaves the application behind on the way back to the list of them', () => {
-    const [, general] = navGroups('shop')
+    const general = navGroups('shop').find((group) => group.labelKey === 'nav.group.general')
     const applications = general!.items[0]!
     expect(itemSearch(applications, '?range=1h&app=shop')).toBe('?range=1h')
-    const traces = navGroups('shop')[0]!.items.find((item) => item.to === '/traces')!
+    const traces = navGroups('shop').flatMap((group) => group.items).find((item) => item.to === '/traces')!
     expect(itemSearch(traces, '?range=1h&app=shop')).toBe('?range=1h&app=shop')
     // Page three of this list is nobody's page three of that one.
     expect(itemSearch(traces, '?range=1h&page=3&page-x=2')).toBe('?range=1h')

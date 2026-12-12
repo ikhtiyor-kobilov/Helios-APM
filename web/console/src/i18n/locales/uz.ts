@@ -32,6 +32,7 @@ export const uz: Catalog = {
 
   'shell.app': 'Ilova',
   'shell.app.unassigned': 'Biriktirilmagan',
+  'shell.app.services.other': '{count} ta xizmat',
   'shell.environment': 'Muhit',
   'shell.environment.all': 'Barchasi',
   'shell.window': 'Vaqt oraligʻi',

@@ -96,3 +96,15 @@ describe('the rail', () => {
     expect(link.querySelector('.nav-badge')).toHaveTextContent('2')
   })
 })
+
+describe('the rail’s groups', () => {
+  it('fold under their heading and stay folded', async () => {
+    show()
+    const heading = await screen.findByRole('button', { name: 'Investigate' })
+    expect(heading).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.click(heading)
+    expect(heading).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('link', { name: 'Traces' })).toBeNull()
+    expect(JSON.parse(window.localStorage.getItem('helios.rail.folded') ?? '[]')).toEqual(['nav.group.investigate'])
+  })
+})

@@ -38,6 +38,10 @@ export const ru: Catalog = {
 
   'shell.app': 'Приложение',
   'shell.app.unassigned': 'Без приложения',
+  'shell.app.services.one': '{count} сервис',
+  'shell.app.services.few': '{count} сервиса',
+  'shell.app.services.many': '{count} сервисов',
+  'shell.app.services.other': '{count} сервиса',
   'shell.environment': 'Окружение',
   'shell.environment.all': 'Все',
   'shell.window': 'Окно',
