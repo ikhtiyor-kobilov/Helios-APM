@@ -173,9 +173,7 @@ SELECT
 	s.service_name AS service,
 	%s AS operation,
 	toString(s.span_kind) AS kind,
-	max(if(s.peer_service != '', toString(s.peer_service),
-	    if(s.db_system != '', toString(s.db_system),
-	    if(s.messaging_system != '', toString(s.messaging_system), '')))) AS backend,
+	max(if(s.db_system != '' OR s.messaging_system != '' OR s.peer_service != '', %s, '')) AS backend,
 	count()                        AS calls,
 	countIf(s.status_code = 'error') AS errors,
 	sum(greatest(toInt64(s.duration_ns) - toInt64(c.child_ns), 0)) AS self_ns
@@ -191,7 +189,7 @@ WHERE s.trace_id IN (SELECT trace_id FROM sample)
   AND s.timestamp >= ? AND s.timestamp < ?
 GROUP BY service, operation, kind
 ORDER BY self_ns DESC
-LIMIT %d`, sample, fmt.Sprintf(transactionNameExpr, "toString(s.span_name)"), db, db, maxHotspots)
+LIMIT %d`, sample, fmt.Sprintf(transactionNameExpr, "toString(s.span_name)"), peerNameExpr, db, db, maxHotspots)
 
 	// The sample's arguments are bound once although it is referenced twice:
 	// the CTE is written once, and placeholders are positional in the text.

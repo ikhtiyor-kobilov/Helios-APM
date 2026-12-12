@@ -262,6 +262,16 @@ func TestBuilder_ExpirePrefersDeclaredPeerService(t *testing.T) {
 func TestBuilder_ExpireDropsUnmatchedCallWithNoNameableePeer(t *testing.T) {
 	b := newBuilder(t)
 
+	// payment.internal has answered as the instrumented "payment" once, so
+	// it is known to be a service and not a third party.
+	answered := clientSpan(2, 0xC)
+	answered.NetPeerName = "payment.internal"
+	b.Add(&answered)
+	reply := serverSpan(2, 0xD, 0xC)
+	if edges := b.Add(&reply); len(edges) != 1 {
+		t.Fatalf("pair did not match, got %d edges", len(edges))
+	}
+
 	// An HTTP call whose peer is instrumented but whose server span was lost.
 	// Naming the node after a hostname would split one real service into two.
 	call := clientSpan(1, 0xA)
@@ -535,3 +545,61 @@ func TestBuilder_ALinkToTheParentIsTheSameCall(t *testing.T) {
 }
 
 func ptr(s model.Span) *model.Span { return &s }
+
+// Two databases of one engine are two nodes. Naming both after db.system drew
+// bugshop's `postgres` and bugshop-java's `shop-db` as one "postgresql" whose
+// callers were the union of both estates.
+func TestBuilder_ADatabaseIsNamedByItsAddressBeforeItsEngine(t *testing.T) {
+	b := newBuilder(t)
+
+	query := clientSpan(1, 0xA)
+	query.HTTPMethod = ""
+	query.DBSystem = "postgresql"
+	query.NetPeerName = "shop-db"
+	b.Add(&query)
+
+	edges := b.Expire(base.Add(11 * time.Second))
+	if len(edges) != 1 || edges[0].ServerService != "shop-db" || edges[0].ConnectionType != "db" {
+		t.Fatalf("edges = %+v, want one db edge to shop-db", edges)
+	}
+}
+
+// A third party never answers with a span of its own, so its host is the only
+// name it has. It is drawn at the window, not after the late hold, because no
+// instrumented service has ever answered for that host.
+func TestBuilder_AnHTTPHostNoServiceEverAnsweredForIsAThirdParty(t *testing.T) {
+	cases := map[string]func(*model.Span){
+		"server.address": func(s *model.Span) { s.NetPeerName = "partner" },
+		"url host":       func(s *model.Span) { s.HTTPURL = "https://partner:8443/v1/quote?id=1" },
+	}
+	for name, set := range cases {
+		t.Run(name, func(t *testing.T) {
+			b := newBuilder(t)
+			call := clientSpan(1, 0xA)
+			set(&call)
+			b.Add(&call)
+
+			edges := b.Expire(base.Add(11 * time.Second))
+			if len(edges) != 1 || edges[0].ServerService != "partner" || edges[0].ConnectionType != "http" {
+				t.Fatalf("edges = %+v, want one http edge to partner", edges)
+			}
+		})
+	}
+}
+
+// A host spelled like a service that reports is that service, whose server
+// span is late or lost; it is held, never drawn as a second node.
+func TestBuilder_AnHTTPHostNamedLikeAReportingServiceIsNotAThirdParty(t *testing.T) {
+	b := newBuilder(t)
+
+	other := serverSpan(3, 0xE, 0xF) // payment reports, under another call
+	b.Add(&other)
+
+	call := clientSpan(1, 0xA)
+	call.NetPeerName = "payment"
+	b.Add(&call)
+
+	if edges := b.Expire(base.Add(11 * time.Second)); len(edges) != 0 {
+		t.Fatalf("got %+v, want none", edges)
+	}
+}

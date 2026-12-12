@@ -16,6 +16,7 @@ package servicegraph
 import (
 	"container/list"
 	"errors"
+	"net/url"
 	"sync"
 	"time"
 
@@ -95,7 +96,15 @@ type Builder struct {
 	// that they never evict a span still inside it. Bounded by maxPending too.
 	late      map[pairKey]*list.Element
 	lateOrder *list.List // *half, oldest first
-	stats     Stats
+	// answered is every name an instrumented service has answered under: its
+	// service.name, and each host a matched caller reached it by. An HTTP host
+	// in here is a service whose span is late or lost; one that is not is a
+	// third party, which never sends a span and has only its host for a name.
+	// shortcut: in memory, so for a minute after a restart a lost server span
+	// to a host not yet re-learned can draw that host once; persist it if that
+	// ever shows on a map.
+	answered map[string]struct{}
+	stats    Stats
 }
 
 func New(opts Options) (*Builder, error) {
@@ -116,6 +125,7 @@ func New(opts Options) (*Builder, error) {
 		order:      list.New(),
 		late:       make(map[pairKey]*list.Element),
 		lateOrder:  list.New(),
+		answered:   make(map[string]struct{}),
 	}, nil
 }
 
@@ -132,6 +142,9 @@ func (b *Builder) Add(s *model.Span) []model.Edge {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 
+	if !isClient {
+		b.learn(s.ServiceName)
+	}
 	var edges []model.Edge
 	for _, key := range keys {
 		if edge, ok := b.add(key.pairKey, s, isClient, key.viaLink); ok {
@@ -159,6 +172,7 @@ func (b *Builder) add(key pairKey, s *model.Span, isClient, viaLink bool) (model
 			client, server = s, &other.span
 		}
 		b.stats.Matched++
+		b.learn(httpHost(client))
 		edge := matchedEdge(client, server)
 		if (viaLink || other.viaLink) && edge.ConnectionType == "unknown" {
 			edge.ConnectionType = "messaging"
@@ -170,6 +184,7 @@ func (b *Builder) add(key pairKey, s *model.Span, isClient, viaLink bool) (model
 		b.lateOrder.Remove(elem)
 		delete(b.late, key)
 		b.stats.Matched++
+		b.learn(httpHost(&client.span))
 		return matchedEdge(&client.span, s), true
 	}
 
@@ -212,7 +227,7 @@ func (b *Builder) Expire(now time.Time) []model.Edge {
 		}
 
 		b.remove(h.key, elem)
-		if edge, ok := inferredEdge(&h.span, h.isClient); ok {
+		if edge, ok := b.inferredEdge(&h.span, h.isClient); ok {
 			b.stats.Inferred++
 			edges = append(edges, edge)
 		} else if h.isClient && !h.viaLink {
@@ -332,12 +347,27 @@ func matchedEdge(client, server *model.Span) model.Edge {
 	}
 }
 
+// learn records a name an instrumented service answered under. The caller
+// holds the lock. Bounded like everything else here: past maxPending names the
+// set stops growing, which only means a new host waits out the late hold.
+func (b *Builder) learn(name string) {
+	if name != "" && len(b.answered) < b.maxPending {
+		b.answered[name] = struct{}{}
+	}
+}
+
 // inferredEdge builds the edge for a client span whose peer never reported.
-func inferredEdge(s *model.Span, isClient bool) (model.Edge, bool) {
+// The caller holds the lock.
+func (b *Builder) inferredEdge(s *model.Span, isClient bool) (model.Edge, bool) {
 	if !isClient {
 		return model.Edge{}, false
 	}
 	peer := peerName(s)
+	if host := httpHost(s); peer == "" && host != "" {
+		if _, service := b.answered[host]; !service {
+			peer = host
+		}
+	}
 	if peer == "" {
 		return model.Edge{}, false
 	}
@@ -359,23 +389,50 @@ func inferredEdge(s *model.Span, isClient bool) (model.Edge, bool) {
 // peerName names the far side of an unmatched call, or returns "" when the span
 // carries no trustworthy name.
 //
-// A hostname is deliberately not a fallback. `payment.internal` and `payment`
-// would become two nodes for one service, and a graph that double-counts its
-// own services is worse than one missing an edge.
+// A database or a broker is named by its address before its engine: two
+// PostgreSQL servers are two nodes, and naming both "postgresql" merged their
+// callers into one. The engine is the name only when no address was recorded.
+//
+// An HTTP host is not named here. `payment.internal` and `payment` would be two
+// nodes for one service, so a host is a name only once no instrumented service
+// has ever answered for it (Builder.inferredEdge). peerNameExpr in the
+// ClickHouse store and migration 023 resolve names the same way.
 func peerName(s *model.Span) string {
 	if s.PeerService != "" {
 		return s.PeerService
 	}
 	switch s.ConnectionType() {
 	case "db":
-		return s.DBSystem
+		return orElse(s.NetPeerName, s.DBSystem)
 	case "messaging":
-		return s.MessagingSystem
+		return orElse(s.NetPeerName, s.MessagingSystem)
 	case "grpc":
 		return s.RPCService
 	default:
 		return ""
 	}
+}
+
+// httpHost is the host an HTTP call went to: server.address, or the URL's host
+// where only the older http.url was recorded. Empty for anything not HTTP.
+func httpHost(s *model.Span) string {
+	if s.ConnectionType() != "http" {
+		return ""
+	}
+	if s.NetPeerName != "" {
+		return s.NetPeerName
+	}
+	if u, err := url.Parse(s.HTTPURL); err == nil {
+		return u.Hostname()
+	}
+	return ""
+}
+
+func orElse(value, fallback string) string {
+	if value != "" {
+		return value
+	}
+	return fallback
 }
 
 // peerOperation names what was invoked on the peer, falling back to the span

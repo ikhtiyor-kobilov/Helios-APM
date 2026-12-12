@@ -62,14 +62,14 @@ const dependencyExpr = `if(span_kind IN ('client', 'producer'),
 	if(messaging_system != '', messaging_system, net_peer_name)))), '')`
 
 // componentExpr is what an investigation calls the thing a span depended on:
-// dependencyExpr, except that a database is named as the map names it —
-// peer.service, then its engine, never db.name (peerNameExpr). The engine
-// joins events to the topology by this name, and an event on "orders" is a
-// component the graph has never heard of when the map drew "postgresql".
-// dependencyExpr itself stays as it is, because it is part of an issue's
-// fingerprint and changing it would change every database issue's identity.
-const componentExpr = `if(span_kind IN ('client', 'producer') AND peer_service = '' AND db_system != '',
-	toString(db_system), ` + dependencyExpr + `)`
+// the node the map draws (peerNameExpr) wherever the map draws one, and
+// dependencyExpr otherwise. The engine joins events to the topology by this
+// name, and an event on "orders" is a component the graph has never heard of
+// when the map drew "shop-db". dependencyExpr itself stays as it is, because
+// it is part of an issue's fingerprint and changing it would change every
+// database issue's identity.
+const componentExpr = `if(span_kind IN ('client', 'producer') AND (peer_service != '' OR db_system != '' OR messaging_system != ''),
+	` + peerNameExpr + `, ` + dependencyExpr + `)`
 
 // endpointExpr is the route template where there is one and the span name
 // otherwise. A filled-in path would make every request its own endpoint.

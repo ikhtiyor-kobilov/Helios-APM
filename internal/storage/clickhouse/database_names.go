@@ -16,7 +16,8 @@ const maxDatabaseNames = 3
 // DatabaseNames is the db.name of each database an application calls, keyed by
 // the node the map draws it as. Only calls without peer.service are read: a
 // call that names its peer already has a node of its own, and the node these
-// labels go on is the one named after the engine (peerNameExpr).
+// labels go on is the one peerNameExpr names: the server's address, or its
+// engine where no address was recorded.
 //
 // It reads the spans table rather than the graph rollup because the rollup
 // does not keep db.name, and it is read only for one application's map, so the
@@ -32,14 +33,14 @@ func (q *Queries) DatabaseNames(ctx context.Context, f model.DatabaseNamesFilter
 	out := map[string][]string{}
 	for rows.Next() {
 		var (
-			system string
-			names  []string
+			node  string
+			names []string
 		)
-		if err := rows.Scan(&system, &names); err != nil {
+		if err := rows.Scan(&node, &names); err != nil {
 			return nil, fmt.Errorf("database names: scan: %w", err)
 		}
 		sort.Strings(names)
-		out[system] = names
+		out[node] = names
 	}
 	return out, rows.Err()
 }
@@ -55,9 +56,9 @@ func buildDatabaseNamesQuery(db string, f model.DatabaseNamesFilter) (string, []
 	p.addScope("service_name", f.Services)
 
 	sql := fmt.Sprintf(`SELECT
-	toString(db_system)                          AS system,
+	%s                                           AS node,
 	groupUniqArray(%d)(toString(db_name))        AS names
 FROM %s.spans%s
-GROUP BY db_system`, maxDatabaseNames, db, p.where())
+GROUP BY node`, peerNameExpr, maxDatabaseNames, db, p.where())
 	return sql, p.args
 }

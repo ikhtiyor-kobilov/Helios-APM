@@ -20,7 +20,10 @@ func TestBuildDatabaseNamesQuery_ReadsOnlyUnnamedCallsOfTheApplication(t *testin
 		"peer_service = ''",
 		"db_system != ''",
 		"db_name != ''",
-		"GROUP BY db_system",
+		// Keyed by the node the map draws, not the engine: two servers of one
+		// engine are two nodes with names of their own.
+		peerNameExpr,
+		"GROUP BY node",
 		// Three is enough to tell "two names" from "more than two".
 		"groupUniqArray(3)",
 	} {

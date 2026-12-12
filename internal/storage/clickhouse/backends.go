@@ -19,14 +19,22 @@ const (
 )
 
 // peerNameExpr resolves what a client span was talking to, exactly as
-// servicegraph.peerName resolves it and as migration 010 writes it.
+// servicegraph.peerName resolves it and as migration 023 writes it.
 //
 // All three have to agree. A backend named one way on the map, another way in
 // the facets table and a third way here would be three different things on
 // three screens, and the operator would be the one reconciling them.
-const peerNameExpr = `if(peer_service != '', toString(peer_service),
-	if(db_system != '', toString(db_system),
-	if(messaging_system != '', toString(messaging_system), toString(rpc_service))))`
+//
+// A database or broker is named by its address before its engine, so two
+// PostgreSQL servers are two backends. An HTTP call is named by its host: the
+// graph only ever draws a host no instrumented service answered for, and a
+// host that is a service is not a backend, so the name never reaches a page.
+const peerNameExpr = `multiIf(peer_service != '', toString(peer_service),
+	db_system != '', if(net_peer_name != '', toString(net_peer_name), toString(db_system)),
+	messaging_system != '', if(net_peer_name != '', toString(net_peer_name), toString(messaging_system)),
+	rpc_system != '', toString(rpc_service),
+	http_method != '', if(net_peer_name != '', toString(net_peer_name), domain(http_url)),
+	'')`
 
 // statementShapeFormat collapses a statement to its shape.
 //
