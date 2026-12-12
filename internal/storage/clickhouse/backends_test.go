@@ -1,6 +1,7 @@
 package clickhouse
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -93,5 +94,25 @@ func TestBuildBackendsQuery_DoesNotAliasAnAggregateAsItsOwnColumn(t *testing.T) 
 	sql, _ := buildBackendsQuery("helios", model.BackendFilter{Range: window})
 	if strings.Contains(sql, "AS calls") || strings.Contains(sql, "AS errors") {
 		t.Fatalf("an aggregate is aliased as the column argMax reads:\n%s", sql)
+	}
+}
+
+// A broker's work is publishing and consuming, per topic. Reading producers
+// only left fulfilment, which consumes the topic, off its own broker's panel,
+// and one row per operation merged every topic into one.
+func TestBuildBackendStatementsQuery_ABrokerIsReadPerTopicFromBothEnds(t *testing.T) {
+	sql, args := buildBackendStatementsQuery("helios", model.BackendFilter{Range: window, Name: "kafka"})
+	assertBindable(t, sql, args)
+
+	for _, want := range []string{
+		"span_kind = 'consumer' AND messaging_system != ''",
+		"span_attrs['messaging.destination.name']",
+		"GROUP BY statement, database",
+		// Who sends each statement: "order-api asks this" is the sentence.
+		"groupUniqArray(" + fmt.Sprint(maxStatementServices) + ")(toString(service_name)) AS services",
+	} {
+		if !strings.Contains(sql, want) {
+			t.Errorf("query is missing %q:\n%s", want, sql)
+		}
 	}
 }

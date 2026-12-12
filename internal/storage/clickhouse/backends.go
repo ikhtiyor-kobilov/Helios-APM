@@ -16,6 +16,8 @@ const (
 	// maxStatements bounds the statement list. A ranked list nobody reads past
 	// the twentieth row does not need a hundredth.
 	maxStatements = 25
+	// maxStatementServices bounds the senders listed beside one statement.
+	maxStatementServices = 8
 )
 
 // peerNameExpr resolves what a client span was talking to, exactly as
@@ -304,13 +306,14 @@ func (q *Queries) backendStatements(ctx context.Context, f model.BackendFilter) 
 		)
 		if err := rows.Scan(&statement.Statement, &statement.Operation, &statement.Database,
 			&statement.Calls, &statement.Errors, &statement.TotalNs, &statement.MaxNs,
-			&latency, &first); err != nil {
+			&latency, &first, &statement.Services); err != nil {
 			return nil, time.Time{}, fmt.Errorf("scan backend statement: %w", err)
 		}
 		if statement.Calls > 0 {
 			statement.AvgNs = statement.TotalNs / statement.Calls
 		}
 		statement.P95Ns = quantilesFrom(latency).P95
+		sort.Strings(statement.Services)
 		statements = append(statements, statement)
 
 		// Where these rows actually start. Retention is a setting rather than
@@ -324,10 +327,11 @@ func (q *Queries) backendStatements(ctx context.Context, f model.BackendFilter) 
 
 func buildBackendStatementsQuery(db string, f model.BackendFilter) (string, []any) {
 	p := &predicates{}
-	// Client and producer spans only: these are calls made to the backend. A
-	// server span carrying the same attributes would be the backend's own
-	// work, and backends by definition do not report any.
-	p.add("span_kind IN ('client', 'producer')")
+	// Calls made to the backend: client and producer spans, and a consumer's
+	// receive from a broker, which is as much a call to the broker as the
+	// publish was. A server span carrying the same attributes would be the
+	// backend's own work, and backends by definition do not report any.
+	p.add("(span_kind IN ('client', 'producer') OR (span_kind = 'consumer' AND messaging_system != ''))")
 	p.add("timestamp >= ? AND timestamp < ?", f.Range.From, f.Range.To)
 	p.add(peerNameExpr+" = ?", f.Name)
 	p.addIf(f.Environment != "", "deployment_env = ?", f.Environment)
@@ -343,17 +347,23 @@ func buildBackendStatementsQuery(db string, f model.BackendFilter) (string, []an
 	sql := fmt.Sprintf(`SELECT
 	trimBoth(%s) AS statement,
 	max(toString(db_operation))  AS operation,
-	max(toString(db_name))       AS database,
+	-- The schema, or the topic or queue, whatever the engine or broker: one
+	-- publish to two topics is two rows. messaging.destination is the name
+	-- older SDKs (semconv before 1.17) give the same thing.
+	multiIf(db_name != '', toString(db_name),
+		span_attrs['messaging.destination.name'] != '', span_attrs['messaging.destination.name'],
+		span_attrs['messaging.destination']) AS database,
 	count()                      AS calls,
 	countIf(status_code = 'error') AS errors,
 	sum(duration_ns)             AS total_ns,
 	max(duration_ns)             AS max_ns,
 	quantilesTDigest(0.5, 0.95, 0.99)(duration_ns) AS latency,
-	min(timestamp)               AS first_seen
+	min(timestamp)               AS first_seen,
+	groupUniqArray(%d)(toString(service_name)) AS services
 FROM %s.spans%s
-GROUP BY statement
+GROUP BY statement, database
 ORDER BY total_ns DESC
-LIMIT %d`, shape, db, p.where(), maxStatements)
+LIMIT %d`, shape, maxStatementServices, db, p.where(), maxStatements)
 
 	return sql, p.args
 }

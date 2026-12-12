@@ -369,8 +369,10 @@ type BackendStatement struct {
 	// instrumentation recorded one: SELECT, INSERT, publish, GET.
 	Statement string `json:"statement"`
 	Operation string `json:"operation,omitempty"`
-	// Database is the schema or queue the call was against.
+	// Database is the schema, or the topic or queue, the call was against.
 	Database string `json:"database,omitempty"`
+	// Services is who made these calls, a consumer's receive included.
+	Services []string `json:"services,omitempty"`
 
 	Calls   uint64 `json:"calls"`
 	Errors  uint64 `json:"errors"`
