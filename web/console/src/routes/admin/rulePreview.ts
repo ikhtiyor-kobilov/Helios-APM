@@ -31,6 +31,12 @@ export interface RulePreview {
   noRuns?: boolean
   /** Set when the replay covers less than the day: the oldest run it had. */
   since?: string
+  /** How many days were replayed: 1 unless the week was asked for. */
+  days?: number
+  /** Where each episode began, as a 0..1 share of the replayed span — the
+   *  ticks of the strip drawn under the sentence, so "4×" shows whether that
+   *  was one bad night or every afternoon. */
+  marks?: number[]
 }
 
 const UNSUPPORTED: RulePreview = { episodes: 0, worst: null, approximate: false, supported: false }
@@ -77,11 +83,13 @@ export function previewRule(rule: AlertRule, points: REDPoint[], stepSeconds: nu
   let episodes = 0
   let run = 0
   let worst: number | null = null
+  const marks: number[] = []
   const below = rule.definition.comparator === '<'
 
   for (let index = 0; index <= breaches.length; index += 1) {
     if (index < breaches.length && breaches[index]) {
       run += 1
+      if (run === needed) marks.push((index - run + 1) / breaches.length)
       if (run >= needed) {
         const value = values[index]
         if (worst === null || (below ? value < worst : value > worst)) worst = value
@@ -97,6 +105,7 @@ export function previewRule(rule: AlertRule, points: REDPoint[], stepSeconds: nu
     worst: rule.kind === 'heartbeat' ? null : worst,
     approximate: rule.kind === 'baseline_deviation',
     supported: true,
+    marks,
   }
 }
 
@@ -163,17 +172,19 @@ export function previewLogRule(rule: AlertRule, points: LogVolumePoint[], stepSe
   let episodes = 0
   let run = 0
   let worst: number | null = null
+  const marks: number[] = []
   for (let index = 0; index <= points.length; index += 1) {
     const count = index < points.length ? points[index]!.total : null
     if (count !== null && (below ? count < threshold : count > threshold)) {
       run += 1
+      if (run === needed) marks.push((index - run + 1) / points.length)
       if (run >= needed && (worst === null || (below ? count < worst : count > worst))) worst = count
       continue
     }
     if (run >= needed) episodes += 1
     run = 0
   }
-  return { episodes, worst, approximate: true, supported: true }
+  return { episodes, worst, approximate: true, supported: true, marks }
 }
 
 /** The window the evaluator measures a check's availability over
@@ -253,7 +264,7 @@ export function describePreview(
   if (!preview.supported) return t('rules.preview.unsupported')
   if (preview.noRuns) return t('rules.preview.noRuns')
   // A replay shorter than the day says from when, not "in the last day".
-  const since = preview.since ? 'Since' : ''
+  const since = preview.since ? 'Since' : preview.days === 7 ? 'Week' : ''
   const at: Record<string, string> = preview.since ? { at: formatClock(preview.since) } : {}
   if (preview.episodes === 0) return t(`rules.preview.never${since}`, at)
   const approx = preview.approximate ? '≈ ' : ''

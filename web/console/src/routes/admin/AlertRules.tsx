@@ -219,10 +219,10 @@ export function AlertRules() {
    * It is per row and on demand: replaying every rule on load would be one
    * ClickHouse query per rule for an answer nobody asked for.
    */
-  async function preview(rule: AlertRule) {
+  async function preview(rule: AlertRule, days = 1) {
     setPreviews((current) => ({ ...current, [rule.id]: 'loading' }))
     const to = new Date()
-    const from = new Date(to.getTime() - 24 * 60 * 60 * 1000)
+    const from = new Date(to.getTime() - days * 24 * 60 * 60 * 1000)
     try {
       if (rule.kind === 'synthetic' && rule.definition.check_id) {
         // The check's own recorded runs. The API stops at SYNTHETIC_RUNS; a check
@@ -249,7 +249,7 @@ export function AlertRules() {
           attr: Object.entries(d.attributes ?? {}).map(([key, value]) => `${key}=${value}`),
           step: 300,
         })
-        const result = previewLogRule(rule, fillLogVolume(volume), volume.step_seconds || 300)
+        const result = { ...previewLogRule(rule, fillLogVolume(volume), volume.step_seconds || 300), days }
         setPreviews((current) => ({ ...current, [rule.id]: result }))
         setError(null)
         return
@@ -260,9 +260,11 @@ export function AlertRules() {
         service: rule.service,
         ...(rule.environment ? { env: rule.environment } : {}),
         ...(rule.operation ? { operation: rule.operation } : {}),
-        step: '60s',
+        // A week at one-minute buckets is ten thousand points for one row; five
+        // minutes is the evaluator's own window, so the answer stays the same.
+        step: days > 1 ? '300s' : '60s',
       })
-      const result = previewRule(rule, series.points ?? [], series.step_seconds || 60)
+      const result = { ...previewRule(rule, series.points ?? [], series.step_seconds || 60), days }
       setPreviews((current) => ({ ...current, [rule.id]: result }))
       setError(null)
     } catch (failure) {
@@ -692,7 +694,13 @@ export function AlertRules() {
                     ) : previews[rule.id] === 'loading' ? (
                       t('rules.replaying')
                     ) : (
-                      describePreview(t, rule, previews[rule.id] as RulePreview)
+                      <PreviewResult
+                        text={describePreview(t, rule, previews[rule.id] as RulePreview)}
+                        preview={previews[rule.id] as RulePreview}
+                        // The week is offered where the series reaches back that
+                        // far; a synthetic check keeps its last thousand runs.
+                        onWeek={rule.kind !== 'synthetic' && (previews[rule.id] as RulePreview).days !== 7 ? () => void preview(rule, 7) : undefined}
+                      />
                     )}
                   </td>
                   <td className="admin-actions">
@@ -787,4 +795,29 @@ function channelNames(ids: number[], channels: NotificationChannel[]): string {
   return ids
     .map((id) => channels.find((channel) => channel.id === id)?.name ?? `#${id}`)
     .join(', ')
+}
+
+/** The replay's sentence, the strip of where each episode began, and the way
+ *  to ask the same question of the whole week. */
+function PreviewResult({ text, preview, onWeek }: { text: string; preview: RulePreview; onWeek?: () => void }) {
+  const t = useT()
+  const marks = preview.marks ?? []
+  return (
+    <div className="rule-preview">
+      <span>{text}</span>
+      {marks.length > 0 && (
+        <svg className="rule-preview-strip" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">
+          <line x1="0" y1="5" x2="100" y2="5" />
+          {marks.map((mark, index) => (
+            <rect key={index} x={Math.min(99, mark * 100)} y="0" width="1" height="10" />
+          ))}
+        </svg>
+      )}
+      {onWeek && (
+        <button type="button" className="button" onClick={onWeek}>
+          {t('rules.preview.week')}
+        </button>
+      )}
+    </div>
+  )
 }

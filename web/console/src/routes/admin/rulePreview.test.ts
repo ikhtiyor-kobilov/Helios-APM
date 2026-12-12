@@ -56,6 +56,19 @@ describe('previewRule', () => {
     expect(preview.worst).toBe(2e9)
   })
 
+  it('marks where each episode began, as a share of the span', () => {
+    const over = [point(2000), point(2000), point(2000), point(2000), point(2000)]
+    const under = [point(200), point(200)]
+    const preview = previewRule(rule(), [...over, ...under, ...over], 60)
+    expect(preview.marks).toEqual([0, 7 / 12])
+  })
+
+  it('says "the last 7 days" for a week replay', () => {
+    const over = [point(2000), point(2000), point(2000), point(2000), point(2000)]
+    const preview = { ...previewRule(rule(), over, 60), days: 7 }
+    expect(describePreview(t, rule(), preview)).toMatch(/1× in the last 7 days/)
+  })
+
   it('counts an episode that is still breaching at the end of the window', () => {
     const points = [point(200), point(2000), point(2000), point(2000), point(2000), point(2000)]
 
@@ -101,7 +114,7 @@ describe('previewLogRule', () => {
 
   it('counts the runs of five-minute buckets over the threshold, as approximate', () => {
     const preview = previewLogRule(logRule('>', 10), lines(0, 12, 40, 3, 0, 11), 300)
-    expect(preview).toEqual({ episodes: 2, worst: 40, approximate: true, supported: true })
+    expect(preview).toEqual({ episodes: 2, worst: 40, approximate: true, supported: true, marks: [1 / 6, 5 / 6] })
   })
 
   it('needs the run to last the rule’s for window', () => {
@@ -109,7 +122,7 @@ describe('previewLogRule', () => {
   })
 
   it('fires a below rule on silence, as the evaluator does', () => {
-    expect(previewLogRule(logRule('<', 1), lines(3, 0, 0, 2), 300)).toEqual({ episodes: 1, worst: 0, approximate: true, supported: true })
+    expect(previewLogRule(logRule('<', 1), lines(3, 0, 0, 2), 300)).toEqual({ episodes: 1, worst: 0, approximate: true, supported: true, marks: [0.25] })
   })
 
   it('is not replayed on the RED series', () => {

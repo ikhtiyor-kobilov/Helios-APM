@@ -1604,3 +1604,29 @@
     padding-top: var(--sp-2);
   }
 }
+
+/* --- rule replay ------------------------------------------------------------ */
+
+.rule-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+/* One tick per episode across the replayed span: bunched ticks are one bad
+ * night, evenly spread ones are a rule that fires on ordinary traffic. */
+.rule-preview-strip {
+  width: 120px;
+  height: 12px;
+}
+
+.rule-preview-strip line {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.rule-preview-strip rect {
+  fill: var(--warn);
+}
