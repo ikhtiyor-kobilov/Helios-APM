@@ -1188,12 +1188,18 @@
   box-shadow: 0 0 0 1px var(--solar-500) inset;
 }
 
-.topbar.has-rewind {
-  flex-wrap: wrap;
-}
-
+/* Hung under the app bar rather than wrapped into it: a second row inside
+   the bar pushed its icons and the account menu down beside the slider. */
 .scrubber {
-  flex-basis: 100%;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  padding: var(--sp-1) var(--shell-gutter);
+  background: color-mix(in srgb, var(--bg-panel) 92%, transparent);
+  backdrop-filter: blur(22px) saturate(1.4);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  border-bottom: 1px solid var(--line);
   display: flex;
   align-items: center;
   gap: var(--sp-3);

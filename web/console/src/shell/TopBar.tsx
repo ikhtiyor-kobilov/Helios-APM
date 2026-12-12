@@ -58,7 +58,7 @@ export function TopBar() {
   const canRewind = scrubSpan(range.seconds) !== null
 
   return (
-    <div className={rewind && canRewind ? 'topbar has-rewind' : 'topbar'}>
+    <div className="topbar">
       <div className="topbar-controls">
         {/* The window first: it is the one control every number on the page
             depends on, and the one changed most during an incident. */}
