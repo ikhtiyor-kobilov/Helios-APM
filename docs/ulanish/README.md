@@ -256,6 +256,7 @@ Har bir til uchun alohida qo'llanma:
 | Rust | [rust.md](rust.md) | ha — `tracing` qatlami qo'lda |
 | Collector / Compose / Kubernetes | [collector.md](collector.md) | yo'q |
 | PostgreSQL'ning o'z metrikalari | [postgresql.md](postgresql.md) | yo'q — Collector receiver |
+| Bazalar, brokerlar, tashqi API'lar xaritada | [tizimlar.md](tizimlar.md) | yo'q — span atributlaridan |
 | Docker konteynerlari va host | [docker.md](docker.md) | yo'q — tayyor agent: `deploy/agent` |
 
 Quyidagi 4 qadam hamma tilga birdek tegishli — Compose'siz (systemd, VM,

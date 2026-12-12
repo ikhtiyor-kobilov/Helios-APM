@@ -57,8 +57,10 @@ Image: `otel/opentelemetry-collector-contrib` (receiver faqat contrib'da bor).
 ## 3. `service.name` nega muhim
 
 HELIOS metrikalarni xaritadagi tugunga **nomi bo'yicha** bog'laydi. Xaritada
-baza `peer.service` bo'yicha, u bo'lmasa `db.system` bo'yicha nomlanadi
-(`postgresql`). Metrikalardagi `service.name` o'sha nom bilan bir xil bo'lsa:
+baza `peer.service` bo'yicha, u bo'lmasa ilova span'idagi `server.address`
+bo'yicha (masalan `shop-db`), u ham bo'lmasa `db.system` bo'yicha
+(`postgresql`) nomlanadi. Xaritada qaysi nom chiqqan bo'lsa, metrikalardagi
+`service.name` aynan o'sha bo'lsin. Bir xil nom bo'lsa:
 
 - bazaning ulanishlari limitga yetganini (`postgresql.backends` /
   `postgresql.connection.max`) HELIOS **saturation** deb o'qiydi, va u
