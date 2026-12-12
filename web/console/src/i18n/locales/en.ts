@@ -3527,4 +3527,10 @@ export const en: Catalog = {
   'tv.incidents.one': '{count} open incident',
   'tv.incidents.other': '{count} open incidents',
   'tv.noIncidents': 'No open incidents',
+  'logs.live.paused': 'Paused',
+  'logs.live.pause': 'Pause',
+  'logs.live.resume': 'Resume',
+  'logs.live.resumeWaiting': 'Resume (+{count} new)',
+  'logs.live.rate': '{rate} lines/s',
+  'logs.live.rate.hint': 'Lines arriving per second, over the last 10 seconds',
 }

@@ -5,6 +5,7 @@ import { API_BASE, LOG_LEVELS, buildQuery, getLogPatterns, getLogVolume, getLogs
 import { fillLogVolume } from '../charts/buckets'
 import type { LogLine, LogPatternsResponse, LogVolume, LogsResponse } from '../lib/api'
 import { useResource } from '../hooks/useResource'
+import { tailRate, tailView } from '../logs/tail'
 import { useAppWindowResolver, useQueryState } from '../state/query'
 import { TimeSeriesChart } from '../charts/TimeSeriesChart'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
@@ -149,7 +150,21 @@ export function Logs() {
 
   // The tail is a list of the application's like the page it streams into.
   const tailFilter = useMemo(() => ({ ...filter, ...(app ? { app } : {}), ...(env ? { env } : {}) }), [filter, app, env])
-  const tailed = useLiveTail(live && tab === 'stream', tailFilter)
+  const tail = useLiveTail(live && tab === 'stream', tailFilter)
+  // The tail as it was when paused; null while it runs. Turning the tail off
+  // forgets it, so turning it on again starts running.
+  const [frozen, setFrozen] = useState<LogLine[] | null>(null)
+  useEffect(() => {
+    if (!live) setFrozen(null)
+  }, [live])
+  // Selecting lines is reading them: the stream holds still until resumed,
+  // or the selected lines would slide away under the pointer.
+  useEffect(() => {
+    if (live && selected.size > 0 && frozen === null) setFrozen(tail.lines)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live, selected.size])
+  const { shown: tailed, waiting } = tailView(tail.lines, frozen)
+  const rate = tailRate(tail.arrivals, Date.now())
 
   const lines = useMemo(() => {
     const base = [...(logs.data?.lines ?? []), ...older]
@@ -393,7 +408,20 @@ export function Logs() {
             title={t('logs.tab.stream')}
             actions={
               live ? (
-                <Pill title={t('logs.live.title')}>{t('logs.live')}</Pill>
+                <span className="log-live-controls">
+                  <Pill title={t('logs.live.title')}>{frozen ? t('logs.live.paused') : t('logs.live')}</Pill>
+                  <span className="log-rate num" title={t('logs.live.rate.hint')}>
+                    {t('logs.live.rate', { rate: rate < 10 ? rate.toFixed(1) : Math.round(rate) })}
+                  </span>
+                  <button
+                    type="button"
+                    className={frozen ? 'button button-primary' : 'button'}
+                    aria-pressed={frozen !== null}
+                    onClick={() => setFrozen(frozen ? null : tail.lines)}
+                  >
+                    {frozen ? (waiting > 0 ? t('logs.live.resumeWaiting', { count: waiting }) : t('logs.live.resume')) : t('logs.live.pause')}
+                  </button>
+                </span>
               ) : (
                 <span className="log-count">{t('logs.count', { count: lines.length })}</span>
               )
@@ -781,8 +809,11 @@ function LogContext({ line }: { line: LogLine }) {
  * when the filter changes: a tail of the previous question interleaved with the
  * new one is worse than no tail at all.
  */
-function useLiveTail(enabled: boolean, filter: Record<string, string>): LogLine[] {
+function useLiveTail(enabled: boolean, filter: Record<string, string>): { lines: LogLine[]; arrivals: { at: number; count: number }[] } {
   const [lines, setLines] = useState<LogLine[]>([])
+  // When each batch came and how big it was: the lines-a-second beside the
+  // pause button. Only the last minute is kept.
+  const [arrivals, setArrivals] = useState<{ at: number; count: number }[]>([])
   const key = JSON.stringify(filter)
   const keyRef = useRef(key)
 
@@ -796,6 +827,7 @@ function useLiveTail(enabled: boolean, filter: Record<string, string>): LogLine[
   useEffect(() => {
     if (!enabled || typeof EventSource === 'undefined') {
       setLines([])
+      setArrivals([])
       return
     }
 
@@ -806,6 +838,8 @@ function useLiveTail(enabled: boolean, filter: Record<string, string>): LogLine[
         const batch = payload.lines ?? []
         if (batch.length === 0) return
         setLines((previous) => [...previous, ...batch].slice(-TAIL_CAP))
+        const at = Date.now()
+        setArrivals((previous) => [...previous.filter((arrival) => at - arrival.at < 60_000), { at, count: batch.length }])
       } catch {
         // A frame that does not parse is a frame to skip, not a reason to drop
         // the connection: the next one is two seconds away.
@@ -816,7 +850,7 @@ function useLiveTail(enabled: boolean, filter: Record<string, string>): LogLine[
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, key])
 
-  return lines
+  return { lines, arrivals }
 }
 
 /* The ✕ is a picture of "remove", not a word: a screen reader would read it as

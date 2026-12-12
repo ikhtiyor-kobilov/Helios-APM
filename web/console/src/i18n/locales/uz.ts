@@ -3495,4 +3495,10 @@ export const uz: Catalog = {
   'tv.page': '{page}/{pages} sahifa',
   'tv.incidents.other': '{count} ta ochiq hodisa',
   'tv.noIncidents': 'Ochiq hodisa yoʻq',
+  'logs.live.paused': 'Pauza',
+  'logs.live.pause': 'Pauza',
+  'logs.live.resume': 'Davom etish',
+  'logs.live.resumeWaiting': 'Davom etish (+{count} yangi)',
+  'logs.live.rate': '{rate} qator/s',
+  'logs.live.rate.hint': 'Oxirgi 10 soniyada sekundiga kelayotgan qatorlar',
 }

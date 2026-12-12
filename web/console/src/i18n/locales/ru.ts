@@ -3549,4 +3549,10 @@ export const ru: Catalog = {
   'tv.incidents.few': '{count} открытых инцидента',
   'tv.incidents.many': '{count} открытых инцидентов',
   'tv.noIncidents': 'Открытых инцидентов нет',
+  'logs.live.paused': 'Пауза',
+  'logs.live.pause': 'Пауза',
+  'logs.live.resume': 'Продолжить',
+  'logs.live.resumeWaiting': 'Продолжить (+{count} новых)',
+  'logs.live.rate': '{rate} строк/с',
+  'logs.live.rate.hint': 'Строк в секунду за последние 10 секунд',
 }

@@ -711,3 +711,15 @@
   margin-top: var(--sp-2);
   color: var(--fg-muted);
 }
+
+/* Live tail's own controls: the state, how fast lines arrive, and the pause. */
+.log-live-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.log-rate {
+  font-size: 13px;
+  color: var(--fg-faint);
+}

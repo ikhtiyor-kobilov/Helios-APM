@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 
@@ -227,5 +227,51 @@ describe('Logs', () => {
     await waitFor(() => {
       expect(urls.some((url) => url.includes('/logs/patterns') && url.includes('new=true'))).toBe(true)
     })
+  })
+})
+
+describe('Logs live tail', () => {
+  class FakeSource {
+    static all: FakeSource[] = []
+    listeners = new Map<string, ((event: MessageEvent) => void)[]>()
+    constructor(public url: string) {
+      FakeSource.all.push(this)
+    }
+    addEventListener(name: string, fn: (event: MessageEvent) => void) {
+      this.listeners.set(name, [...(this.listeners.get(name) ?? []), fn])
+    }
+    removeEventListener() {}
+    close() {}
+    emit(name: string, data: unknown) {
+      for (const fn of this.listeners.get(name) ?? []) fn({ data: JSON.stringify(data) } as MessageEvent)
+    }
+  }
+
+  afterEach(() => {
+    FakeSource.all = []
+    vi.unstubAllGlobals()
+  })
+
+  it('pauses: holds the lines shown, counts what arrives, and shows it on resume', async () => {
+    stub([
+      { match: '/logs/volume', body: { range: {}, step_seconds: 60, points: [] } },
+      { match: '/logs?', body: { range: {}, lines: [] } },
+    ])
+    vi.stubGlobal('EventSource', FakeSource)
+    renderLogs()
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Live tail' }))
+    const tail = () => FakeSource.all.find((source) => source.url.includes('/logs/tail'))!
+    await waitFor(() => expect(tail()).toBeDefined())
+
+    act(() => tail().emit('logs', { lines: [{ ...line('first'), timestamp: '2026-09-04T10:00:01Z' }] }))
+    expect(await screen.findByText('first')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
+    act(() => tail().emit('logs', { lines: [{ ...line('second'), timestamp: '2026-09-04T10:00:02Z' }] }))
+    expect(await screen.findByRole('button', { name: 'Resume (+1 new)' })).toBeInTheDocument()
+    expect(screen.queryByText('second')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Resume (+1 new)' }))
+    expect(await screen.findByText('second')).toBeInTheDocument()
   })
 })
