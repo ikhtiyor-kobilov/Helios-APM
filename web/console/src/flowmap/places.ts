@@ -1,3 +1,4 @@
+import { MOTION_EVENT, prefersReducedMotion } from '../lib/motion'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { relink } from './layout'
@@ -127,13 +128,16 @@ export function useGlide(target: FlowLayout, motion: boolean): FlowLayout {
 
 /** Whether the reader asked for less motion. */
 export function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+  const [reduced, setReduced] = useState(prefersReducedMotion)
   useEffect(() => {
     const query = window.matchMedia?.('(prefers-reduced-motion: reduce)')
-    if (!query) return
-    const onChange = () => setReduced(query.matches)
-    query.addEventListener?.('change', onChange)
-    return () => query.removeEventListener?.('change', onChange)
+    const onChange = () => setReduced(prefersReducedMotion())
+    query?.addEventListener?.('change', onChange)
+    window.addEventListener(MOTION_EVENT, onChange)
+    return () => {
+      query?.removeEventListener?.('change', onChange)
+      window.removeEventListener(MOTION_EVENT, onChange)
+    }
   }, [])
   return reduced
 }

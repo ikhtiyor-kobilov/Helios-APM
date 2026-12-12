@@ -247,6 +247,15 @@
   --dur-fast: 140ms;
   --dur: 240ms;
   --dur-slow: 520ms;
+
+  /* The account page's theme cards draw each theme in miniature beside the
+     other, so these hold in both and are not swapped by [data-theme]. */
+  --preview-night-bg: #03040a;
+  --preview-night-panel: #1f2538;
+  --preview-night-line: #161a29;
+  --preview-day-bg: #edf3fa;
+  --preview-day-panel: #dde6f2;
+  --preview-day-line: #ebf1f8;
 }
 
 /* --- day ------------------------------------------------------------------

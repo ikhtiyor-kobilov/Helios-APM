@@ -1,3 +1,5 @@
+import { applyPreferences } from '../lib/preferences'
+import { setClock } from '../lib/clock'
 import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 
@@ -39,7 +41,7 @@ export function ApplyPreferences() {
       .then((prefs) => {
         if (prefs.language && isLocale(prefs.language)) setLocale(prefs.language)
         if (prefs.theme && isThemeChoice(prefs.theme)) setChoice(prefs.theme)
-        if (prefs.density) document.documentElement.dataset.density = prefs.density
+        applyPreferences(prefs)
 
         const added: [string, string | undefined][] = [
           ['range', prefs.time_range],
@@ -83,6 +85,8 @@ export function ApplyPreferences() {
   useEffect(
     () => () => {
       delete document.documentElement.dataset.density
+      delete document.documentElement.dataset.motion
+      setClock({})
     },
     [],
   )

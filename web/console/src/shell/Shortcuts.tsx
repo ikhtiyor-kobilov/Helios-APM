@@ -85,19 +85,6 @@ export function Shortcuts() {
 
   if (!open) return null
 
-  const general: [string[], string][] = [
-    [['Ctrl', 'K'], t('keys.palette')],
-    [['?'], t('keys.sheet')],
-    [['/'], t('keys.filter')],
-    [['['], t('keys.rail')],
-    [['Esc'], t('keys.close')],
-  ]
-  const lists: [string[], string][] = [
-    [['j'], t('keys.down')],
-    [['k'], t('keys.up')],
-    [['Enter'], t('keys.open')],
-  ]
-
   return (
     <div className="keys-backdrop" onMouseDown={close}>
       <div
@@ -114,15 +101,32 @@ export function Shortcuts() {
             {t('keys.close.button')}
           </button>
         </header>
-        <div className="keys-groups">
-          <KeyGroup title={t('keys.group.general')} rows={general} />
-          <KeyGroup
-            title={t('keys.group.go')}
-            rows={GO_TARGETS.map((target) => [['g', target.key], t(target.label)] as [string[], string])}
-          />
-          <KeyGroup title={t('keys.group.lists')} rows={lists} />
-        </div>
+        <ShortcutList />
       </div>
+    </div>
+  )
+}
+
+/** Every key, grouped: the sheet's body, and the account page's list. */
+export function ShortcutList() {
+  const t = useT()
+  const general: [string[], string][] = [
+    [['Ctrl', 'K'], t('keys.palette')],
+    [['?'], t('keys.sheet')],
+    [['/'], t('keys.filter')],
+    [['['], t('keys.rail')],
+    [['Esc'], t('keys.close')],
+  ]
+  const lists: [string[], string][] = [
+    [['j'], t('keys.down')],
+    [['k'], t('keys.up')],
+    [['Enter'], t('keys.open')],
+  ]
+  return (
+    <div className="keys-groups">
+      <KeyGroup title={t('keys.group.general')} rows={general} />
+      <KeyGroup title={t('keys.group.go')} rows={GO_TARGETS.map((target) => [['g', target.key], t(target.label)] as [string[], string])} />
+      <KeyGroup title={t('keys.group.lists')} rows={lists} />
     </div>
   )
 }

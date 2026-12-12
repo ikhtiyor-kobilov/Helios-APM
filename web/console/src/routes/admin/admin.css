@@ -861,3 +861,112 @@
   font-size: var(--text-sm);
   white-space: pre;
 }
+
+/* --- the account page ------------------------------------------------------ */
+
+.account-surface {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.pref-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+}
+
+.pref-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.pref-group + .pref-group {
+  padding-top: var(--sp-5);
+  border-top: 1px solid var(--line-soft);
+}
+
+.pref-group-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+/* A control and its "Saved" beside it; the mark keeps its room so the row
+   does not jump when it appears. */
+.pref-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp-3);
+  max-width: 760px;
+}
+
+.pref-row > .field,
+.pref-row > .choice-cards {
+  flex: 1 1 260px;
+  max-width: 560px;
+}
+
+.pref-row > .switch {
+  flex: 1 1 auto;
+}
+
+/* Setting rows of the workspace tab: what it does on the left, the control
+   on the right — the shape every settings page a reader already knows has. */
+.pref-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: var(--sp-4);
+  align-items: end;
+  padding-bottom: var(--sp-3);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.pref-line:last-child {
+  border-bottom: 0;
+}
+
+.pref-line-hint {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.pref-times {
+  align-items: flex-end;
+}
+
+.pref-times .field {
+  flex: 0 0 160px;
+}
+
+.save-mark {
+  min-width: 7rem;
+  min-height: 1.5em;
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.save-mark-done {
+  color: var(--ok);
+}
+
+.password-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  align-items: end;
+  gap: var(--sp-3);
+  max-width: 760px;
+}
+
+.session-current td {
+  background: color-mix(in srgb, var(--solar-500) 8%, transparent);
+}
+
+@media (max-width: 720px) {
+  .pref-line {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

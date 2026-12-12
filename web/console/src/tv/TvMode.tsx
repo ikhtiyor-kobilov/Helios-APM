@@ -1,3 +1,4 @@
+import { timeOf } from '../lib/clock'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 
@@ -96,7 +97,7 @@ export function TvMode() {
           <span className="tv-window">{range.label}</span>
         </div>
         <time className="tv-clock num" dateTime={now.toISOString()}>
-          {now.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}
+          {timeOf(now, true)}
         </time>
         <div className="tv-actions">
           <button

@@ -1,3 +1,4 @@
+import { prefersReducedMotion } from '../lib/motion'
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { flushSync } from 'react-dom'
@@ -48,7 +49,7 @@ function storedChoice(): ThemeChoice {
 
 /** Runs a change as a slow fade of the whole page, where the browser can. */
 function fade(change: () => void) {
-  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const reduced = prefersReducedMotion()
   if (document.hidden || reduced || !document.startViewTransition) {
     change()
     return

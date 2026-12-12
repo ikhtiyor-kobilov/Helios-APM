@@ -485,6 +485,26 @@ input:-webkit-autofill:focus {
   }
 }
 
+/* The account's own "less motion" (preferences.motion, lib/motion.ts): the
+   same instant-finish as the system setting above, for a slow machine whose
+   operating system was never asked. */
+:root[data-motion='reduce'] {
+  scroll-behavior: auto;
+}
+
+:root[data-motion='reduce'] .topbar::after {
+  display: none;
+}
+
+:root[data-motion='reduce'] *,
+:root[data-motion='reduce'] *::before,
+:root[data-motion='reduce'] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  animation-timeline: auto !important;
+  transition-duration: 0.001ms !important;
+}
+
 /* WCAG 2.2 target size (24px): these controls stay small to the eye but take a
    bigger hit, the way ui/explain.css already does for its own button. */
 :where(.filter-chip button, .wf-toggle, .toast-dismiss, .info-tip-mark) {

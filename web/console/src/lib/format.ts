@@ -1,3 +1,5 @@
+import { displayZone, sameDay, timeOf, zonedDay } from './clock'
+
 /*
  * Display formatting.
  *
@@ -212,13 +214,8 @@ export function formatRelative(instant: string | Date, now: Date = new Date(), l
 export function formatClock(instant: string | Date, now: Date = new Date()): string {
   const then = instant instanceof Date ? instant : new Date(instant)
   if (!Number.isFinite(then.getTime())) return '—'
-  const time = then.toLocaleTimeString(undefined, {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  })
-  if (then.toDateString() === now.toDateString()) return time
+  const time = timeOf(then, true)
+  if (sameDay(then, now)) return time
   return `${formatDay(then)} ${time}`
 }
 
@@ -233,13 +230,17 @@ const UZ_WEEKDAYS = ['Yak', 'Dush', 'Sesh', 'Chor', 'Pay', 'Jum', 'Shan']
 export function formatDay(date: Date, withWeekday = false): string {
   const lang = documentLocale().slice(0, 2)
   if (lang === 'uz') {
-    const day = `${date.getDate()}-${UZ_MONTHS[date.getMonth()]}`
-    return withWeekday ? `${UZ_WEEKDAYS[date.getDay()]}, ${day}` : day
+    const parts = zonedDay(date)
+    const day = `${parts.day}-${UZ_MONTHS[parts.month]}`
+    return withWeekday ? `${UZ_WEEKDAYS[parts.weekday]}, ${day}` : day
   }
-  return date.toLocaleDateString(
-    lang === 'ru' ? 'ru' : 'en',
-    withWeekday ? { weekday: 'short', day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short' },
-  )
+  const zone = displayZone()
+  return date.toLocaleDateString(lang === 'ru' ? 'ru' : 'en', {
+    ...(withWeekday ? { weekday: 'short' } : {}),
+    day: 'numeric',
+    month: 'short',
+    ...(zone ? { timeZone: zone } : {}),
+  })
 }
 
 /** Shortens a trace or span id to something that still identifies it in a list

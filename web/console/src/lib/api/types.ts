@@ -458,4 +458,11 @@ export interface UserPreferences {
   density?: string
   /** Starred services, by name. */
   watchlist?: string[]
+  motion?: string
+  hour_cycle?: string
+  time_zone?: string
+  notify_min_severity?: string
+  /** "HH:MM", both or neither. */
+  quiet_from?: string
+  quiet_to?: string
 }

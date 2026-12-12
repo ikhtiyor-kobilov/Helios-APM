@@ -27,6 +27,22 @@ type Preferences struct {
 	// rather than in one browser: the TV in the office and the laptop at home
 	// watch the same things.
 	Watchlist []string `json:"watchlist,omitempty"`
+	// Motion "reduce" stills the console's animations on this account even
+	// where the operating system does not ask for it: the shader backdrops cost
+	// a slow machine more than they give it.
+	Motion string `json:"motion,omitempty"`
+	// HourCycle and TimeZone say how a time is written. Only UTC is offered
+	// besides the browser's own zone: it is the one an on-call team shares
+	// across offices, and a list of four hundred zones is a search, not a choice.
+	HourCycle string `json:"hour_cycle,omitempty"`
+	TimeZone  string `json:"time_zone,omitempty"`
+	// NotifyMinSeverity is the least severe incident that still pops up on the
+	// desktop; QuietFrom and QuietTo ("HH:MM", the viewer's zone) are the hours
+	// nothing does. Both are this person's, so they live on the account; whether
+	// a browser may notify at all stays that browser's own choice.
+	NotifyMinSeverity string `json:"notify_min_severity,omitempty"`
+	QuietFrom         string `json:"quiet_from,omitempty"`
+	QuietTo           string `json:"quiet_to,omitempty"`
 }
 
 // MaxWatchlist bounds the starred services. A watchlist of hundreds is the
@@ -45,6 +61,10 @@ func (p Preferences) Validate() error {
 		{"language", p.Language, []string{"en", "uz", "ru"}},
 		{"theme", p.Theme, []string{"auto", "day", "night"}},
 		{"density", p.Density, []string{"comfortable", "compact"}},
+		{"motion", p.Motion, []string{"full", "reduce"}},
+		{"hour_cycle", p.HourCycle, []string{"h12", "h23"}},
+		{"time_zone", p.TimeZone, []string{"local", "utc"}},
+		{"notify_min_severity", p.NotifyMinSeverity, []string{"info", "low", "medium", "warning", "high", "critical"}},
 	} {
 		if check.value != "" && !slices.Contains(check.allowed, check.value) {
 			return fmt.Errorf("%s must be one of %s", check.name, strings.Join(check.allowed, ", "))
@@ -58,6 +78,15 @@ func (p Preferences) Validate() error {
 	} {
 		if err := idLike(field.name, field.value); err != nil {
 			return err
+		}
+	}
+	// Quiet hours are a pair: one end alone is not a stretch of time.
+	if (p.QuietFrom == "") != (p.QuietTo == "") {
+		return fmt.Errorf("quiet_from and quiet_to go together")
+	}
+	for _, field := range []struct{ name, value string }{{"quiet_from", p.QuietFrom}, {"quiet_to", p.QuietTo}} {
+		if field.value != "" && !clockTime(field.value) {
+			return fmt.Errorf("%s must be a time as HH:MM", field.name)
 		}
 	}
 	if len(p.Watchlist) > MaxWatchlist {
@@ -85,4 +114,18 @@ func idLike(name, value string) error {
 		}
 	}
 	return nil
+}
+
+// clockTime is "HH:MM" on a 24-hour clock.
+func clockTime(value string) bool {
+	if len(value) != 5 || value[2] != ':' {
+		return false
+	}
+	h, m := value[:2], value[3:]
+	for _, r := range h + m {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return (h[0] < '2' || (h[0] == '2' && h[1] <= '3')) && m[0] <= '5'
 }

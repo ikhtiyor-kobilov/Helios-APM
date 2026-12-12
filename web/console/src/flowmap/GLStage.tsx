@@ -1,3 +1,4 @@
+import { MOTION_EVENT, prefersReducedMotion } from '../lib/motion'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 
@@ -130,13 +131,15 @@ export function GLStage({
   useEffect(() => {
     if (!ready) return
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')
-    const apply = () => scene.current?.setMotion(!document.hidden && !reduced?.matches)
+    const apply = () => scene.current?.setMotion(!document.hidden && !prefersReducedMotion())
     apply()
     document.addEventListener('visibilitychange', apply)
     reduced?.addEventListener?.('change', apply)
+    window.addEventListener(MOTION_EVENT, apply)
     return () => {
       document.removeEventListener('visibilitychange', apply)
       reduced?.removeEventListener?.('change', apply)
+      window.removeEventListener(MOTION_EVENT, apply)
     }
   }, [ready])
 

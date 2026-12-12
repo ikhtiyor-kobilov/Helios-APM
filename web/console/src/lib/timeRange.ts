@@ -1,3 +1,4 @@
+import { sameDay, timeOf } from './clock'
 /*
  * The window every query is asked over.
  *
@@ -137,12 +138,8 @@ export function shiftRange(window: ResolvedRange, offsetSeconds: number): Resolv
 export function formatSpan(from: string, to: string): string {
   const a = new Date(from)
   const b = new Date(to)
-  const time: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit', hour12: false }
-  const sameDay = a.toDateString() === b.toDateString()
-  const left = `${formatDay(a)} ${a.toLocaleTimeString(undefined, time)}`
-  const right = sameDay
-    ? b.toLocaleTimeString(undefined, time)
-    : `${formatDay(b)} ${b.toLocaleTimeString(undefined, time)}`
+  const left = `${formatDay(a)} ${timeOf(a)}`
+  const right = sameDay(a, b) ? timeOf(b) : `${formatDay(b)} ${timeOf(b)}`
   return `${left} – ${right}`
 }
 

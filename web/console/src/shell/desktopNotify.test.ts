@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { freshIncidents, notifyState, optedIn, setOptedIn } from './desktopNotify'
+import { freshIncidents, isQuiet, notifyState, optedIn, setOptedIn, shouldAnnounce } from './desktopNotify'
 
 afterEach(() => window.localStorage.clear())
 
@@ -35,5 +35,27 @@ describe('freshIncidents', () => {
     expect(freshIncidents(null, [{ id: 1 }])).toEqual([])
     expect(freshIncidents(new Set([1]), [{ id: 1 }, { id: 2 }])).toEqual([{ id: 2 }])
     expect(freshIncidents(new Set([1, 2]), [])).toEqual([])
+  })
+})
+
+describe('which incidents pop up', () => {
+  const at = (h: number, m = 0) => new Date(2026, 11, 13, h, m)
+
+  it('keeps quiet hours, across midnight too', () => {
+    expect(isQuiet('22:00', '07:00', at(23))).toBe(true)
+    expect(isQuiet('22:00', '07:00', at(6, 59))).toBe(true)
+    expect(isQuiet('22:00', '07:00', at(7))).toBe(false)
+    expect(isQuiet('12:00', '13:00', at(12, 30))).toBe(true)
+    expect(isQuiet('12:00', '12:00', at(12))).toBe(false)
+    expect(isQuiet(undefined, undefined, at(3))).toBe(false)
+  })
+
+  it('stays silent below the chosen severity', () => {
+    const prefs = { notify_min_severity: 'warning' }
+    expect(shouldAnnounce('info', prefs, at(10))).toBe(false)
+    expect(shouldAnnounce('warning', prefs, at(10))).toBe(true)
+    expect(shouldAnnounce('critical', prefs, at(10))).toBe(true)
+    expect(shouldAnnounce('something-new', prefs, at(10))).toBe(true)
+    expect(shouldAnnounce('critical', { quiet_from: '09:00', quiet_to: '11:00' }, at(10))).toBe(false)
   })
 })

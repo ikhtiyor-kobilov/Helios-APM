@@ -596,3 +596,25 @@
     padding-inline: var(--sp-4);
   }
 }
+
+/* Where an action that cannot be taken back lives: apart from the rest, red
+   at the edge, and saying what it does before the button. Used by the account
+   page's "sign out everywhere else" and the admin pages' deletions. */
+.danger-zone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid color-mix(in srgb, var(--error) 55%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--error) 6%, transparent);
+}
+
+.danger-zone-title {
+  margin: 0 0 var(--sp-1);
+  color: var(--error);
+  font-size: var(--text-base);
+  font-weight: 600;
+}

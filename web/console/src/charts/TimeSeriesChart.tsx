@@ -1,3 +1,4 @@
+import { timeOf } from '../lib/clock'
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { formatClock, formatDay } from '../lib/format'
@@ -654,8 +655,8 @@ function TimeAxis({ timestamps, geometry, height }: { timestamps: readonly strin
       {[...picks].map((index, position) => {
         const at = new Date(timestamps[index]!)
         const text = long
-          ? `${formatDay(at)} ${at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false })}`
-          : at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false })
+          ? `${formatDay(at)} ${timeOf(at)}`
+          : timeOf(at)
         const anchor = position === 0 ? 'start' : position === picks.size - 1 ? 'end' : 'middle'
         return (
           <text key={index} className="chart-axis-label" x={xAt(index, count, geometry)} y={height - 6} textAnchor={anchor}>

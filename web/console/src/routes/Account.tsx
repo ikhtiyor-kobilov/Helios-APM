@@ -5,8 +5,11 @@ import { ApiError, changePassword, getSessions, revokeSession } from '../lib/api
 import type { SessionSummary } from '../lib/api'
 import { formatRelative } from '../lib/format'
 import { useAuth } from '../auth/AuthProvider'
-import { AccountPreferences } from './AccountPreferences'
+import { AppearancePreferences, NotificationPreferences, WorkspacePreferences } from './AccountPreferences'
 import { DesktopNotifications } from './DesktopNotifications'
+import { ShortcutList } from '../shell/Shortcuts'
+import { Sections } from '../ui/Sections'
+import '../shell/shortcuts.css'
 import { useT } from '../i18n/I18nProvider'
 import { useConfirm } from '../ui/Confirm'
 import { useToast } from '../ui/Toast'
@@ -33,19 +36,55 @@ export function Account() {
 
   const isUser = principal?.auth_enabled === true && principal.user.kind === 'user'
 
+  // Four questions, one tab each: how the console looks, where it opens,
+  // what may interrupt, and who is signed in as me. One long column of all
+  // of them put the password form three screens below the language.
   return (
     <section className="admin">
       <header className="admin-head">
-        <h1>{t('accountPage.title')}</h1>
+        <h1 className="page-title">{t('accountPage.title')}</h1>
         <p className="admin-lede">{t('accountPage.lede')}</p>
       </header>
       {isUser ? (
-        <>
-          <AccountPreferences />
-          <DesktopNotifications />
-          <PasswordForm />
-          <Sessions />
-        </>
+        <div className="admin-surface account-surface">
+          <Sections
+            label={t('accountPage.title')}
+            sections={[
+              { id: 'appearance', label: t('accountPage.tab.appearance'), content: <AppearancePreferences /> },
+              { id: 'workspace', label: t('accountPage.tab.workspace'), content: <WorkspacePreferences /> },
+              {
+                id: 'notifications',
+                label: t('accountPage.tab.notifications'),
+                content: (
+                  <div className="pref-stack">
+                    <DesktopNotifications />
+                    <NotificationPreferences />
+                  </div>
+                ),
+              },
+              {
+                id: 'security',
+                label: t('accountPage.tab.security'),
+                content: (
+                  <div className="pref-stack">
+                    <PasswordForm />
+                    <Sessions />
+                  </div>
+                ),
+              },
+              {
+                id: 'keys',
+                label: t('accountPage.tab.keys'),
+                content: (
+                  <section className="pref-group">
+                    <h2 className="account-page-heading">{t('keys.title')}</h2>
+                    <ShortcutList />
+                  </section>
+                ),
+              },
+            ]}
+          />
+        </div>
       ) : (
         <p className="admin-empty">{t('accountPage.notAUser')}</p>
       )}
@@ -98,34 +137,37 @@ function PasswordForm() {
           {error}
         </p>
       )}
-      <form data-guard className="admin-form" onSubmit={onSubmit}>
-        <input
-          type="password"
-          required
-          autoComplete="current-password"
-          placeholder={t('accountPage.password.current')}
-          aria-label={t('accountPage.password.current')}
-          value={current}
-          onChange={(event) => setCurrent(event.target.value)}
-        />
-        <input
-          type="password"
-          required
-          autoComplete="new-password"
-          placeholder={t('accountPage.password.new')}
-          aria-label={t('accountPage.password.new')}
-          value={next}
-          onChange={(event) => setNext(event.target.value)}
-        />
-        <input
-          type="password"
-          required
-          autoComplete="new-password"
-          placeholder={t('accountPage.password.repeat')}
-          aria-label={t('accountPage.password.repeat')}
-          value={repeat}
-          onChange={(event) => setRepeat(event.target.value)}
-        />
+      <form data-guard className="admin-form password-form" onSubmit={onSubmit}>
+        <label className="field field-stacked">
+          <span className="field-label">{t('accountPage.password.current')}</span>
+          <input
+            type="password"
+            required
+            autoComplete="current-password"
+            value={current}
+            onChange={(event) => setCurrent(event.target.value)}
+          />
+        </label>
+        <label className="field field-stacked">
+          <span className="field-label">{t('accountPage.password.new')}</span>
+          <input
+            type="password"
+            required
+            autoComplete="new-password"
+            value={next}
+            onChange={(event) => setNext(event.target.value)}
+          />
+        </label>
+        <label className="field field-stacked">
+          <span className="field-label">{t('accountPage.password.repeat')}</span>
+          <input
+            type="password"
+            required
+            autoComplete="new-password"
+            value={repeat}
+            onChange={(event) => setRepeat(event.target.value)}
+          />
+        </label>
         <button className="button button-primary" type="submit" disabled={busy}>
           {busy ? t('accountPage.password.saving') : t('accountPage.password.save')}
         </button>
@@ -160,6 +202,28 @@ function Sessions() {
     window.addEventListener(SESSIONS_CHANGED, reload)
     return () => window.removeEventListener(SESSIONS_CHANGED, reload)
   }, [load])
+
+  const others = sessions.filter((session) => !session.current)
+
+  async function revokeOthers() {
+    const yes = await confirm({
+      title: t('accountPage.sessions.others.title'),
+      body: t('accountPage.sessions.others.body', { count: others.length }),
+      confirmLabel: t('accountPage.sessions.others'),
+      tone: 'danger',
+    })
+    if (!yes) return
+    try {
+      // One by one: there is no "every other" route, and a handful of
+      // sessions is a handful of requests.
+      for (const session of others) await revokeSession(session.id)
+      await load()
+      toast.ok(t('accountPage.sessions.others.done'))
+    } catch (failure) {
+      await load()
+      toast.error(failure instanceof ApiError ? failure.message : t('accountPage.sessions.error'))
+    }
+  }
 
   async function revoke(session: SessionSummary) {
     const yes = await confirm({
@@ -204,7 +268,7 @@ function Sessions() {
             </thead>
             <tbody>
               {sessions.map((session) => (
-                <tr key={session.id}>
+                <tr key={session.id} className={session.current ? 'session-current' : undefined}>
                   <td title={session.user_agent}>{describeAgent(session.user_agent)}</td>
                   <td>{session.ip || '—'}</td>
                   <td>{formatRelative(session.created_at)}</td>
@@ -224,6 +288,17 @@ function Sessions() {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+      {others.length > 0 && (
+        <div className="danger-zone">
+          <div>
+            <h3 className="danger-zone-title">{t('accountPage.sessions.others')}</h3>
+            <p className="admin-note">{t('accountPage.sessions.others.hint', { count: others.length })}</p>
+          </div>
+          <button type="button" className="button button-danger" onClick={() => void revokeOthers()}>
+            {t('accountPage.sessions.others')}
+          </button>
         </div>
       )}
     </div>

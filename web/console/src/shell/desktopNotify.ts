@@ -45,3 +45,37 @@ export function freshIncidents<T extends { id: number }>(known: ReadonlySet<numb
   if (known === null) return []
   return now.filter((incident) => !known.has(incident.id))
 }
+
+/** Least to most severe, as incidents are graded. A severity the console
+ *  does not know is treated as the loudest: better one pop-up too many. */
+export const SEVERITY_ORDER = ['info', 'low', 'medium', 'warning', 'high', 'critical'] as const
+
+function rank(severity: string): number {
+  const index = (SEVERITY_ORDER as readonly string[]).indexOf(severity)
+  return index < 0 ? SEVERITY_ORDER.length : index
+}
+
+function minutes(clock: string): number {
+  const [h, m] = clock.split(':').map(Number)
+  return h * 60 + m
+}
+
+/** Whether `now` falls in the quiet hours. A stretch that crosses midnight
+ *  (22:00–07:00) is the usual one; equal ends mean none. */
+export function isQuiet(from: string | undefined, to: string | undefined, now: Date): boolean {
+  if (!from || !to || from === to) return false
+  const at = now.getHours() * 60 + now.getMinutes()
+  const a = minutes(from)
+  const b = minutes(to)
+  return a < b ? at >= a && at < b : at >= a || at < b
+}
+
+/** Whether this incident pops up on this account's desktop right now. */
+export function shouldAnnounce(
+  severity: string,
+  prefs: { notify_min_severity?: string; quiet_from?: string; quiet_to?: string },
+  now: Date,
+): boolean {
+  if (prefs.notify_min_severity && rank(severity) < rank(prefs.notify_min_severity)) return false
+  return !isQuiet(prefs.quiet_from, prefs.quiet_to, now)
+}

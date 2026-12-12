@@ -18,6 +18,7 @@ function jsonResponse(status: number, body: unknown): Response {
 }
 
 let calls: { url: string; method: string; body: unknown }[]
+let prefs: Record<string, unknown>
 
 const CHROME_WINDOWS =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36'
@@ -25,6 +26,7 @@ const FIREFOX_LINUX = 'Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 
 
 function stub(kind: 'user' | 'api_key' = 'user', passwordStatus = 204) {
   calls = []
+  prefs = { watchlist: ['orders'] }
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -38,6 +40,13 @@ function stub(kind: 'user' | 'api_key' = 'user', passwordStatus = 204) {
           scope: { mode: 'all', services: [] },
           auth_enabled: true,
         })
+      }
+      if (url.includes('/auth/preferences')) {
+        if (method === 'PUT') {
+          prefs = JSON.parse(String(init!.body))
+          return jsonResponse(200, prefs)
+        }
+        return jsonResponse(200, prefs)
       }
       if (url.includes('/auth/sessions') && method === 'GET') {
         return jsonResponse(200, {
@@ -65,9 +74,9 @@ function stub(kind: 'user' | 'api_key' = 'user', passwordStatus = 204) {
   )
 }
 
-function renderPage() {
+function renderPage(tab = 'security') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[`/account?tab=${tab}`]}>
       <ConfirmProvider>
         <AuthProvider>
           <Account />
@@ -150,6 +159,61 @@ describe('sessions', () => {
       expect(calls.some((call) => call.method === 'DELETE' && call.url.endsWith('/auth/sessions/8'))).toBe(true),
     )
   })
+})
+
+describe('sessions, all at once', () => {
+  it('signs out every other browser and keeps this one', async () => {
+    stub()
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'Sign out everywhere else' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Sign out everywhere else' }))
+
+    await waitFor(() => expect(calls.some((call) => call.method === 'DELETE' && call.url.endsWith('/auth/sessions/8'))).toBe(true))
+    expect(calls.some((call) => call.method === 'DELETE' && call.url.endsWith('/auth/sessions/7'))).toBe(false)
+  })
+})
+
+describe('preferences', () => {
+  it('saves a choice as it is made, says so, and keeps the stars', async () => {
+    stub()
+    const user = userEvent.setup()
+    renderPage('appearance')
+
+    await user.click(await screen.findByRole('radio', { name: /Compact/ }))
+    expect(await screen.findByText(/✓ Saved/)).toBeInTheDocument()
+    const put = calls.filter((call) => call.method === 'PUT' && call.url.includes('/auth/preferences')).at(-1)
+    expect(put?.body).toEqual({ watchlist: ['orders'], density: 'compact' })
+    expect(document.documentElement.dataset.density).toBe('compact')
+
+    await user.click(screen.getByRole('switch', { name: /Less motion/ }))
+    await waitFor(() => expect(document.documentElement.dataset.motion).toBe('reduce'))
+    expect(screen.getByRole('switch', { name: /Less motion/ })).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('opens quiet hours at a sensible night and saves both ends', async () => {
+    stub()
+    const user = userEvent.setup()
+    renderPage('notifications')
+
+    await user.click(await screen.findByRole('switch', { name: /Quiet hours/ }))
+    await waitFor(() => expect(prefs).toMatchObject({ quiet_from: '22:00', quiet_to: '07:00' }))
+    expect(screen.getByLabelText('From')).toHaveValue('22:00')
+  })
+
+  it('opens on the tab a link names', async () => {
+    stub()
+    renderPage('keys')
+    expect(await screen.findByRole('tab', { name: 'Keyboard', selected: true })).toBeInTheDocument()
+    expect(screen.getByText('Ctrl')).toBeInTheDocument()
+  })
+})
+
+afterEach(() => {
+  delete document.documentElement.dataset.density
+  delete document.documentElement.dataset.motion
 })
 
 it('tells an API key it has neither', async () => {

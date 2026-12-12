@@ -1,0 +1,152 @@
+/* See ChoiceCards.tsx. */
+
+.choice-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choice-cards-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--sp-3);
+}
+
+.choice-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg-raised);
+  cursor: pointer;
+  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+
+.choice-card:hover {
+  border-color: var(--line-strong);
+}
+
+/* The input stays in the tab order and under the pointer; it is only not seen. */
+.choice-card input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.choice-card:has(input:checked) {
+  border-color: var(--solar-500);
+  box-shadow: 0 0 0 1px var(--solar-500), var(--shadow-glow);
+}
+
+.choice-card:has(input:focus-visible) {
+  outline: 2px solid var(--plasma-500);
+  outline-offset: 2px;
+}
+
+.choice-label {
+  font-weight: 500;
+}
+
+.choice-card:has(input:checked) .choice-label::after {
+  content: ' ✓';
+  color: var(--solar-500);
+}
+
+.choice-hint {
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.choice-preview {
+  display: block;
+  overflow: hidden;
+  height: 72px;
+  border-radius: 8px;
+}
+
+/* --- the drawings: a console in miniature --------------------------------- */
+
+.sketch {
+  display: grid;
+  grid-template-columns: 22% 1fr;
+  height: 100%;
+  background: var(--sketch-bg);
+}
+
+.sketch-night {
+  --sketch-bg: var(--preview-night-bg);
+  --sketch-panel: var(--preview-night-panel);
+  --sketch-line: var(--preview-night-line);
+}
+
+.sketch-day {
+  --sketch-bg: var(--preview-day-bg);
+  --sketch-panel: var(--preview-day-panel);
+  --sketch-line: var(--preview-day-line);
+}
+
+.sketch-rail {
+  border-right: 1px solid var(--sketch-line);
+}
+
+.sketch-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sketch-gap, 6px);
+  padding: 8px;
+}
+
+.sketch-row {
+  height: var(--sketch-row, 8px);
+  border-radius: 3px;
+  background: var(--sketch-panel);
+}
+
+.sketch-row:first-child {
+  width: 60%;
+  background: var(--solar-500);
+  opacity: 0.85;
+}
+
+.sketch-compact {
+  --sketch-gap: 3px;
+  --sketch-row: 5px;
+}
+
+/* "Auto" is both, split by the hour it changes at. */
+.sketch-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: 100%;
+}
+
+.sketch-split .sketch {
+  grid-template-columns: 1fr;
+}
+
+.sketch-split .sketch-rail {
+  display: none;
+}
+
+.sketch-still .sketch-row:first-child {
+  opacity: 0.5;
+}
+
+.sketch-time {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  background: var(--bg-panel);
+  font-family: var(--font-mono);
+  font-size: var(--text-lg);
+  color: var(--fg);
+}
