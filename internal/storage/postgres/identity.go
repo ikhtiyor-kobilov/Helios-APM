@@ -764,3 +764,44 @@ func parseKnownScopes(raw []string) []auth.Scope {
 	}
 	return scopes
 }
+
+// TOTPForUser reads an account's second factor.
+func (s *IdentityStore) TOTPForUser(ctx context.Context, userID int64) (auth.TOTP, error) {
+	t := auth.TOTP{UserID: userID}
+	err := s.client.Pool.QueryRow(ctx, `
+SELECT secret, enabled_at, recovery_hashes, last_step FROM user_totp WHERE user_id = $1`, userID).
+		Scan(&t.Secret, &t.EnabledAt, &t.RecoveryHashes, &t.LastStep)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return auth.TOTP{}, fmt.Errorf("totp for %d: %w", userID, model.ErrNotFound)
+	}
+	if err != nil {
+		return auth.TOTP{}, fmt.Errorf("totp for %d: %w", userID, err)
+	}
+	return t, nil
+}
+
+// SaveTOTP replaces an account's second factor whole.
+func (s *IdentityStore) SaveTOTP(ctx context.Context, t auth.TOTP) error {
+	hashes := t.RecoveryHashes
+	if hashes == nil {
+		hashes = []string{}
+	}
+	_, err := s.client.Pool.Exec(ctx, `
+INSERT INTO user_totp (user_id, secret, enabled_at, recovery_hashes, last_step, updated_at)
+VALUES ($1, $2, $3, $4, $5, now())
+ON CONFLICT (user_id) DO UPDATE SET secret = EXCLUDED.secret, enabled_at = EXCLUDED.enabled_at,
+    recovery_hashes = EXCLUDED.recovery_hashes, last_step = EXCLUDED.last_step, updated_at = now()`,
+		t.UserID, t.Secret, t.EnabledAt, hashes, t.LastStep)
+	if err != nil {
+		return fmt.Errorf("save totp for %d: %w", t.UserID, err)
+	}
+	return nil
+}
+
+// DeleteTOTP turns an account's second factor off; none is not an error.
+func (s *IdentityStore) DeleteTOTP(ctx context.Context, userID int64) error {
+	if _, err := s.client.Pool.Exec(ctx, `DELETE FROM user_totp WHERE user_id = $1`, userID); err != nil {
+		return fmt.Errorf("delete totp for %d: %w", userID, err)
+	}
+	return nil
+}

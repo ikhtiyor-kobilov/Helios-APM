@@ -6,7 +6,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/helios-io/helios/internal/auth"
 )
@@ -373,4 +375,41 @@ func itoa(n int64) string {
 		n /= 10
 	}
 	return string(buf[i:])
+}
+
+func TestLogin_AsksForTheSecondStepAndAcceptsItOnce(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	h.createAccount(t, "sre@example.com", auth.RoleEditor)
+	user, _ := h.dir.UserByEmail(context.Background(), "sre@example.com")
+	secret, _, err := h.auth.BeginTOTP(context.Background(), user.ID, user.Email)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	code, _ := auth.TOTPCode(secret, now.Unix()/30)
+	if _, err := h.auth.EnableTOTP(context.Background(), user.ID, code); err != nil {
+		t.Fatal(err)
+	}
+
+	first := request(t, h.handler, http.MethodPost, "/api/v1/auth/login",
+		`{"email":"sre@example.com","password":"a fine passphrase"}`)
+	if first.Code != http.StatusUnauthorized || !strings.Contains(first.Body.String(), "second_factor_required") {
+		t.Fatalf("status = %d, body = %s", first.Code, first.Body)
+	}
+	if sessionCookie(t, first, auth.SessionCookie) != nil {
+		t.Fatal("half a sign-in must not set a session cookie")
+	}
+
+	// The enabling code is spent; the next step's is the one a person types.
+	next, _ := auth.TOTPCode(secret, now.Unix()/30+1)
+	ok := request(t, h.handler, http.MethodPost, "/api/v1/auth/login",
+		`{"email":"sre@example.com","password":"a fine passphrase","code":"`+next+`"}`)
+	if ok.Code != http.StatusOK || sessionCookie(t, ok, auth.SessionCookie) == nil {
+		t.Fatalf("status = %d, body = %s", ok.Code, ok.Body)
+	}
+	again := request(t, h.handler, http.MethodPost, "/api/v1/auth/login",
+		`{"email":"sre@example.com","password":"a fine passphrase","code":"`+next+`"}`)
+	if again.Code != http.StatusUnauthorized || !strings.Contains(again.Body.String(), "second_factor_invalid") {
+		t.Fatalf("reused code: status = %d, body = %s", again.Code, again.Body)
+	}
 }

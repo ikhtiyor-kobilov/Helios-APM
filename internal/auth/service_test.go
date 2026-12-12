@@ -24,6 +24,7 @@ type fakeStore struct {
 	audit    []auth.AuditEntry
 
 	invitations map[int64]auth.Invitation
+	totp        map[int64]auth.TOTP
 
 	nextID  int64
 	touches int // TouchSession calls, so the once-a-minute rule is observable
@@ -586,4 +587,24 @@ func TestBootstrap(t *testing.T) {
 	if _, _, err := a.Bootstrap(context.Background(), "owner@example.com", "short"); err == nil {
 		t.Error("bootstrap must apply the password policy")
 	}
+}
+
+func (f *fakeStore) TOTPForUser(_ context.Context, userID int64) (auth.TOTP, error) {
+	if t, ok := f.totp[userID]; ok {
+		return t, nil
+	}
+	return auth.TOTP{}, model.ErrNotFound
+}
+
+func (f *fakeStore) SaveTOTP(_ context.Context, t auth.TOTP) error {
+	if f.totp == nil {
+		f.totp = map[int64]auth.TOTP{}
+	}
+	f.totp[t.UserID] = t
+	return nil
+}
+
+func (f *fakeStore) DeleteTOTP(_ context.Context, userID int64) error {
+	delete(f.totp, userID)
+	return nil
 }

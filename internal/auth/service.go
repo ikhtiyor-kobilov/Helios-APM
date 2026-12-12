@@ -143,6 +143,12 @@ type Store interface {
 	// AcceptInvitation marks the invitation spent and creates its account in
 	// one transaction.
 	AcceptInvitation(ctx context.Context, id int64, at time.Time, u NewUser) (User, error)
+
+	// TOTPForUser returns model.ErrNotFound for an account with no second
+	// factor; SaveTOTP replaces the account's record whole.
+	TOTPForUser(ctx context.Context, userID int64) (TOTP, error)
+	SaveTOTP(ctx context.Context, t TOTP) error
+	DeleteTOTP(ctx context.Context, userID int64) error
 }
 
 // Directory is Store plus the listing and editing the admin endpoints need. It
@@ -250,6 +256,12 @@ type LoginResult struct {
 
 // Login verifies a password and mints a session.
 func (a *Authenticator) Login(ctx context.Context, email, password, ip, userAgent string) (LoginResult, error) {
+	return a.LoginWithCode(ctx, email, password, "", ip, userAgent)
+}
+
+// LoginWithCode is Login for an account that may have two-step sign-in on:
+// code is a TOTP code or a recovery code, and is ignored for one without.
+func (a *Authenticator) LoginWithCode(ctx context.Context, email, password, code, ip, userAgent string) (LoginResult, error) {
 	now := a.now()
 	email = NormalizeEmail(email)
 
@@ -290,6 +302,31 @@ func (a *Authenticator) Login(ctx context.Context, email, password, ip, userAgen
 			if serr := a.store.SetPasswordHash(ctx, user.ID, hash); serr != nil {
 				a.logger.Warn("could not rewrite a password at the new cost", "user", user.ID, "error", serr)
 			}
+		}
+	}
+
+	// The second factor is asked for only after the password held, and a wrong
+	// code counts towards the lockout like a wrong password: six digits are
+	// guessable in a way a passphrase is not.
+	second, err := a.store.TOTPForUser(ctx, user.ID)
+	if err != nil && !errors.Is(err, model.ErrNotFound) {
+		return LoginResult{}, fmt.Errorf("auth: second factor for %d: %w", user.ID, err)
+	}
+	if err == nil && second.EnabledAt != nil {
+		if strings.TrimSpace(code) == "" {
+			return LoginResult{}, ErrSecondFactorRequired
+		}
+		updated, ok := checkSecondFactor(second, code, now)
+		if !ok {
+			if _, ferr := a.store.RecordLoginFailure(ctx, user.ID, a.cfg.LoginMaxAttempts, a.cfg.LoginLockout, now); ferr != nil {
+				a.logger.Error("could not record a failed sign-in code", "user", user.ID, "error", ferr)
+			}
+			return LoginResult{}, ErrInvalidSecondFactor
+		}
+		// shortcut: read-then-write, so two logins racing with one code in the
+		// same second can both pass; a conditional UPDATE on last_step closes it.
+		if err := a.store.SaveTOTP(ctx, updated); err != nil {
+			return LoginResult{}, fmt.Errorf("auth: spend sign-in code: %w", err)
 		}
 	}
 

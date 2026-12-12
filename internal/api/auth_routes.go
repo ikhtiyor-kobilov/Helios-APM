@@ -45,6 +45,10 @@ func (s *Server) authRoutes(mux *http.ServeMux) {
 	s.route(mux, http.MethodDelete, "/api/v1/auth/sessions/{id}", permAny, s.handleRevokeSession)
 	s.route(mux, http.MethodGet, "/api/v1/auth/whats-new", permAny, s.handleWhatsNewSeen)
 	s.route(mux, http.MethodPost, "/api/v1/auth/whats-new", permAny, s.handleMarkWhatsNewSeen)
+	s.route(mux, http.MethodGet, "/api/v1/auth/totp", permAny, s.handleTOTPStatus)
+	s.route(mux, http.MethodPost, "/api/v1/auth/totp/setup", permAny, s.handleTOTPSetup)
+	s.route(mux, http.MethodPost, "/api/v1/auth/totp/enable", permAny, s.handleTOTPEnable)
+	s.route(mux, http.MethodPost, "/api/v1/auth/totp/disable", permAny, s.handleTOTPDisable)
 }
 
 // --- payloads ----------------------------------------------------------------
@@ -52,6 +56,9 @@ func (s *Server) authRoutes(mux *http.ServeMux) {
 type loginRequest struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
+	// Code is the second step: a code from an authenticator app or a
+	// recovery code, sent once the first answer said it was needed.
+	Code string `json:"code,omitempty"`
 }
 
 type changePasswordRequest struct {
@@ -145,11 +152,19 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	result, err := s.auth.Login(r.Context(), req.Email, req.Password, ip, r.UserAgent())
+	result, err := s.auth.LoginWithCode(r.Context(), req.Email, req.Password, req.Code, ip, r.UserAgent())
 	if err != nil {
 		status := http.StatusUnauthorized
+		code := codeUnauthenticated
 		message := "the email or password is wrong"
-		if errors.Is(err, auth.ErrAccountLocked) {
+		if errors.Is(err, auth.ErrSecondFactorRequired) {
+			// Not audited as a refusal: it is the first half of a sign-in that
+			// usually completes a few seconds later.
+			return &httpError{status: status, code: "second_factor_required",
+				message: "enter the code from your authenticator app"}
+		} else if errors.Is(err, auth.ErrInvalidSecondFactor) {
+			code, message = "second_factor_invalid", "the sign-in code is wrong or was already used"
+		} else if errors.Is(err, auth.ErrAccountLocked) {
 			// Saying so is worth more than it costs: the person is already
 			// authenticated enough to have locked the account, and without it
 			// they retry into a wall.
@@ -162,7 +177,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) error {
 
 		s.recordAudit(r, nil, "POST /api/v1/auth/login", "login", auth.NormalizeEmail(req.Email), status,
 			map[string]any{"outcome": "refused"})
-		return &httpError{status: status, code: codeUnauthenticated, message: message}
+		return &httpError{status: status, code: code, message: message}
 	}
 
 	secure := s.auth.Config().CookieSecure

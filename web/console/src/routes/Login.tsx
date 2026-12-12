@@ -29,6 +29,7 @@ import './login.css'
  *  translate. */
 function explain(error: unknown, t: (key: string) => string): string {
   if (error instanceof ApiError) {
+    if (error.code === 'second_factor_invalid') return t('login.error.code')
     if (error.status === 423) return t('login.error.locked')
     if (error.status === 429) return t('login.error.throttled')
     if (error.status === 403) return t('login.error.disabled')
@@ -46,6 +47,9 @@ export function Login() {
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  // null until the server says this account has a second step; then the
+  // password field gives way to the code field and both are sent again.
+  const [code, setCode] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [succeeded, setSucceeded] = useState(false)
@@ -98,9 +102,13 @@ export function Login() {
     setSubmitting(true)
     setError(null)
     try {
-      await login(email, password)
+      await login(email, password, code ?? undefined)
       setSucceeded(true)
     } catch (failure) {
+      if (failure instanceof ApiError && failure.code === 'second_factor_required') {
+        setCode('')
+        return
+      }
       setError(explain(failure, t))
     } finally {
       setSubmitting(false)
@@ -153,7 +161,29 @@ export function Login() {
               />
             </div>
 
-            <div className="login-field login-enter" style={step(2)}>
+            {code !== null && (
+              <div className="login-field">
+                <label htmlFor={`${ids}-code`}>{t('login.code')}</label>
+                <div className="login-input">
+                  <input
+                    id={`${ids}-code`}
+                    name="one-time-code"
+                    autoComplete="one-time-code"
+                    autoFocus
+                    required
+                    spellCheck={false}
+                    aria-describedby={`${ids}-code-help`}
+                    value={code}
+                    onChange={(event) => setCode(event.target.value)}
+                  />
+                </div>
+                <p id={`${ids}-code-help`} className="login-help">
+                  {t('login.codeHelp')}
+                </p>
+              </div>
+            )}
+
+            <div className="login-field login-enter" style={step(2)} hidden={code !== null}>
               <div className="login-field-head">
                 <label htmlFor={`${ids}-password`}>{t('login.password')}</label>
                 {/* HELIOS sends no reset emails, so this does not pretend to:

@@ -1210,6 +1210,57 @@
         "x-helios-permission": "users:write"
       }
     },
+    "/api/v1/admin/users/{id}/totp": {
+      "delete": {
+        "operationId": "delete_admin_users_id_totp",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Budget"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "DELETE /api/v1/admin/users/{id}/totp",
+        "tags": [
+          "admin"
+        ],
+        "x-helios-permission": "users:write"
+      }
+    },
     "/api/v1/agents": {
       "get": {
         "operationId": "get_agents",
@@ -2537,6 +2588,173 @@
           }
         ],
         "summary": "DELETE /api/v1/auth/sessions/{id}",
+        "tags": [
+          "auth"
+        ],
+        "x-helios-permission": "authenticated"
+      }
+    },
+    "/api/v1/auth/totp": {
+      "get": {
+        "operationId": "get_auth_totp",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "422": {
+            "$ref": "#/components/responses/Budget"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "GET /api/v1/auth/totp",
+        "tags": [
+          "auth"
+        ],
+        "x-helios-permission": "authenticated"
+      }
+    },
+    "/api/v1/auth/totp/disable": {
+      "post": {
+        "operationId": "post_auth_totp_disable",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "422": {
+            "$ref": "#/components/responses/Budget"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "POST /api/v1/auth/totp/disable",
+        "tags": [
+          "auth"
+        ],
+        "x-helios-permission": "authenticated"
+      }
+    },
+    "/api/v1/auth/totp/enable": {
+      "post": {
+        "operationId": "post_auth_totp_enable",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "422": {
+            "$ref": "#/components/responses/Budget"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "POST /api/v1/auth/totp/enable",
+        "tags": [
+          "auth"
+        ],
+        "x-helios-permission": "authenticated"
+      }
+    },
+    "/api/v1/auth/totp/setup": {
+      "post": {
+        "operationId": "post_auth_totp_setup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "422": {
+            "$ref": "#/components/responses/Budget"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "POST /api/v1/auth/totp/setup",
         "tags": [
           "auth"
         ],

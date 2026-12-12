@@ -32,7 +32,8 @@ interface AuthState {
   can: (permission: string) => boolean
   /** Whether this account is shown a section. The API refuses on its own. */
   canSee: (section: string | undefined) => boolean
-  login: (email: string, password: string) => Promise<void>
+  /** code is the second step, sent only once the first answer asked for it. */
+  login: (email: string, password: string, code?: string) => Promise<void>
   logout: () => Promise<void>
   refresh: () => Promise<void>
 }
@@ -82,8 +83,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(SESSION_ENDED_EVENT, onEnded)
   }, [])
 
-  const login = useCallback(async (email: string, password: string) => {
-    setPrincipal(await loginRequest(email, password))
+  const login = useCallback(async (email: string, password: string, code?: string) => {
+    setPrincipal(await loginRequest(email, password, code))
     setUnreachable(false)
   }, [])
 

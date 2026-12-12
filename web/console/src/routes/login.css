@@ -124,6 +124,12 @@
   gap: 8px;
 }
 
+/* The password step gives way to the code step; display: flex above would
+ * otherwise keep a hidden field on screen. */
+.login-field[hidden] {
+  display: none;
+}
+
 .login-field-head {
   display: flex;
   align-items: baseline;

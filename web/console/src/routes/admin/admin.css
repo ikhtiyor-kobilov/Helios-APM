@@ -1679,3 +1679,48 @@
 .config-action-update {
   color: var(--warn);
 }
+
+/* --- two-step sign-in (account page) ---------------------------------------- */
+
+.two-step-state {
+  margin-left: var(--sp-2);
+  padding: 2px var(--sp-2);
+  border-radius: 999px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  vertical-align: middle;
+  box-shadow: 0 0 0 1px currentColor;
+}
+
+.two-step-state-on {
+  color: var(--ok);
+}
+
+.two-step-state-off {
+  color: var(--fg-muted);
+}
+
+.two-step-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0 0 var(--sp-3);
+  padding-left: var(--sp-5);
+}
+
+/* Grouped in fours, as the apps print it, so it can be typed without losing
+ * one's place. */
+.two-step-secret {
+  font-size: var(--text-md);
+  letter-spacing: 0.06em;
+  word-break: break-all;
+}
+
+.recovery-codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--sp-1) var(--sp-4);
+  margin: var(--sp-2) 0;
+  padding-left: var(--sp-5);
+  font-variant-numeric: tabular-nums;
+}

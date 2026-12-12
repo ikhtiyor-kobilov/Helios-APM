@@ -30,6 +30,7 @@ type memoryDirectory struct {
 	services    map[int64][]string
 	audit       []auth.AuditEntry
 	invitations map[int64]auth.Invitation
+	totp        map[int64]auth.TOTP
 	teams       map[int64]auth.Team
 	nextID      int64
 
@@ -592,4 +593,30 @@ func servicesOf(t auth.Team) []string {
 		names = append(names, ref.Name)
 	}
 	return names
+}
+
+func (m *memoryDirectory) TOTPForUser(_ context.Context, userID int64) (auth.TOTP, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if t, ok := m.totp[userID]; ok {
+		return t, nil
+	}
+	return auth.TOTP{}, model.ErrNotFound
+}
+
+func (m *memoryDirectory) SaveTOTP(_ context.Context, t auth.TOTP) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.totp == nil {
+		m.totp = map[int64]auth.TOTP{}
+	}
+	m.totp[t.UserID] = t
+	return nil
+}
+
+func (m *memoryDirectory) DeleteTOTP(_ context.Context, userID int64) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.totp, userID)
+	return nil
 }

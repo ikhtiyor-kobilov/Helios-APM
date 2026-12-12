@@ -9,6 +9,7 @@ import { AppearancePreferences, NotificationPreferences, WorkspacePreferences } 
 import { DesktopNotifications } from './DesktopNotifications'
 import { ShortcutList } from '../shell/Shortcuts'
 import { Sections } from '../ui/Sections'
+import { TwoStep } from './TwoStep'
 import { useFieldTarget } from '../ui/useFieldTarget'
 import '../shell/shortcuts.css'
 import { useT } from '../i18n/I18nProvider'
@@ -70,6 +71,7 @@ export function Account() {
                 content: (
                   <div className="pref-stack">
                     <PasswordForm />
+                    <TwoStep />
                     <Sessions />
                   </div>
                 ),

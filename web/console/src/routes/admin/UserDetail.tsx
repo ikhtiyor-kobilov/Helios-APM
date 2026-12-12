@@ -5,7 +5,7 @@ import { Link, useParams } from 'react-router'
 import { useAuth } from '../../auth/AuthProvider'
 import { useResource } from '../../hooks/useResource'
 import { useT } from '../../i18n/I18nProvider'
-import { ApiError, getAccessModel, getUserAccess, setUserAccess, signOutUser, updateUser } from '../../lib/api'
+import { ApiError, getAccessModel, getUserAccess, resetUserTOTP, setUserAccess, signOutUser, updateUser } from '../../lib/api'
 import type { Role, UserAccess } from '../../lib/api'
 import { useConfirm } from '../../ui/Confirm'
 import { SelectField } from '../../ui/Field'
@@ -127,6 +127,24 @@ export function UserDetail() {
     }
   }
 
+  // For somebody who lost both the phone and the recovery codes: they sign in
+  // with the password alone and set the second step up again.
+  async function resetTwoStep() {
+    const yes = await confirm({
+      title: t('userDetail.twoStep.title', { email: access!.user.email }),
+      body: t('userDetail.twoStep.body'),
+      confirmLabel: t('userDetail.twoStep'),
+      tone: 'danger',
+    })
+    if (!yes) return
+    try {
+      await resetUserTOTP(userId)
+      toast.ok(t('userDetail.twoStep.done'))
+    } catch (failure) {
+      toast.error(failure instanceof ApiError ? failure.message : t('admin.error.change'))
+    }
+  }
+
   async function setNewPassword(event: FormEvent) {
     event.preventDefault()
     if (await change({ password })) setPassword('')
@@ -209,6 +227,9 @@ export function UserDetail() {
             <div className="danger-zone-actions">
               <button type="button" className="button" disabled={access.sessions === 0} onClick={() => void signOut()}>
                 {t('userDetail.signOut')} ({access.sessions})
+              </button>
+              <button type="button" className="button" onClick={() => void resetTwoStep()}>
+                {t('userDetail.twoStep')}
               </button>
               <button type="button" className="button button-danger" onClick={() => void change({ is_active: !access.user.is_active })}>
                 {access.user.is_active ? t('users.disable') : t('users.enable')}
