@@ -624,7 +624,27 @@
 }
 
 .admin-nav .admin-tab {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.admin-tab-badge {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--bg-active);
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  text-align: center;
+}
+
+.admin-tab-badge-warn {
+  background: color-mix(in srgb, var(--warn) 22%, transparent);
+  color: var(--warn);
 }
 
 .admin-nav-group {
@@ -683,10 +703,29 @@
 }
 
 .admin-attention li {
-  padding: var(--sp-2) var(--sp-3);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3);
   background: color-mix(in srgb, var(--warn) 10%, transparent);
   border-left: 3px solid var(--warn);
   border-radius: var(--radius-sm);
+}
+
+/* A loose end is not painted as a warning: amber on every row taught the eye
+   to read past the one that was a real problem. */
+.admin-attention li.attention-info {
+  background: var(--bg-raised);
+  border-left-color: var(--line-strong);
+}
+
+.attention-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.attention-go {
+  flex: none;
 }
 
 .admin-recent li {
@@ -1214,4 +1253,119 @@
   .setting-row {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* --- the control page's panels -------------------------------------------- */
+
+/* A stat that is a link keeps the stat's look and gains the card's lift. */
+.stat-link {
+  display: block;
+  border-radius: var(--radius);
+  color: inherit;
+  text-decoration: none;
+  transition: box-shadow var(--dur) var(--ease), transform var(--dur) var(--ease-out);
+}
+
+.stat-link:hover,
+.stat-link:focus-visible {
+  box-shadow: var(--shadow-glow);
+}
+
+.stat-link:hover .stat-label {
+  color: var(--fg);
+}
+
+.admin-home-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: var(--sp-5);
+  align-items: start;
+}
+
+.setup-panel {
+  padding: var(--sp-4);
+  border: 1px solid color-mix(in srgb, var(--solar-500) 40%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--solar-500) 5%, transparent);
+}
+
+.setup-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.setup-count {
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.setup-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg-hover);
+  overflow: hidden;
+}
+
+.setup-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent-gradient);
+  transition: width var(--dur-slow) var(--ease-out);
+}
+
+.setup-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--sp-2) var(--sp-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.setup-step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 32px;
+}
+
+.setup-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  font-size: 11px;
+}
+
+.setup-step-done {
+  color: var(--fg-faint);
+}
+
+.setup-step-done .setup-mark {
+  border-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 18%, transparent);
+  color: var(--ok);
+}
+
+.system-signs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.system-signs li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 28px;
 }

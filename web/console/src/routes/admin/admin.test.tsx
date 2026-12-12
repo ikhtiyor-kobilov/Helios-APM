@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Route, Routes } from 'react-router'
 
 import { AuthProvider } from '../../auth/AuthProvider'
 import { Invitations } from './Invitations'
 import { Settings } from './Settings'
+import { AdminHome } from './AdminHome'
+import { AdminLayout } from './AdminLayout'
 import { Registry } from './Registry'
 import { Teams } from './Teams'
 import { Users } from './Users'
@@ -599,5 +601,44 @@ describe('users', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(calls.some((call) => call.method === 'DELETE')).toBe(false)
+  })
+})
+
+describe('the control page', () => {
+  it('puts what wants attention on the sidebar, makes every number a way in, and lists the setup left', async () => {
+    stub(
+      [
+        { match: '/admin/users', body: { users: [{ id: 1, email: 'a@example.com', role: 'owner', is_active: true, last_login_at: '2026-12-01T00:00:00Z' }] } },
+        { match: '/admin/invitations', body: { invitations: [{ id: 1, status: 'pending' }, { id: 2, status: 'expired' }] } },
+        { match: '/channels', body: { channels: [] } },
+        { match: '/admin/settings', body: { settings: { otlp_http_endpoint: 'https://h:4318', otlp_grpc_endpoint: '', retention: { raw_days: 7, rollup_days: 30 } } } },
+        { match: '/system', body: { ready: [{ name: 'clickhouse', ok: true, latency_ms: 1 }], workers: [], api: { routes: [] } } },
+      ],
+      [...BASE_PERMISSIONS, 'channels:read'],
+    )
+    render(
+      <MemoryRouter initialEntries={['/admin']}>
+        <ConfirmProvider>
+          <AuthProvider>
+            <Routes>
+              <Route path="/admin" element={<AdminLayout />}>
+                <Route index element={<AdminHome />} />
+              </Route>
+            </Routes>
+          </AuthProvider>
+        </ConfirmProvider>
+      </MemoryRouter>,
+    )
+
+    // Two invitations want a look, one of them a problem.
+    const badge = await screen.findByLabelText('Needs attention: 2')
+    expect(badge.closest('a')).toHaveAttribute('href', '/admin/invitations')
+    expect(badge).toHaveClass('admin-tab-badge-warn')
+
+    expect(screen.getByRole('link', { name: /People/ })).toHaveAttribute('href', '/admin/users')
+    expect(screen.getByText('Expired invitations: 1').closest('li')).toHaveClass('attention-warn')
+    expect(screen.getByText('Setting up this instance')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Connect a notification channel' })).toHaveAttribute('href', '/admin/channels')
+    expect(screen.getByText('Storage and control plane answer')).toBeInTheDocument()
   })
 })

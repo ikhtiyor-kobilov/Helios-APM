@@ -31,11 +31,11 @@ describe('what wants an administrator', () => {
     expect(attention({ ...empty, users: [user({ is_active: false, last_login_at: undefined })] }, NOW)).toEqual([])
   })
 
-  it('counts invitations by what they need', () => {
+  it('counts invitations by what they need, problems first', () => {
     const invitations = [{ status: 'pending' }, { status: 'pending' }, { status: 'expired' }, { status: 'accepted' }] as Invitation[]
-    expect(attention({ ...empty, invitations }, NOW).map((item) => [item.key, item.count])).toEqual([
-      ['pendingInvitations', 2],
-      ['expiredInvitations', 1],
+    expect(attention({ ...empty, invitations }, NOW).map((item) => [item.key, item.count, item.level])).toEqual([
+      ['expiredInvitations', 1, 'warn'],
+      ['pendingInvitations', 2, 'info'],
     ])
   })
 

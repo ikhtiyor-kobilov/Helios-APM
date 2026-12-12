@@ -11,7 +11,14 @@ export interface Attention {
   key: 'locked' | 'oneOwner' | 'neverSignedIn' | 'pendingInvitations' | 'expiredInvitations' | 'staleKeys' | 'unfiled' | 'noChannels'
   count: number
   to: string
+  /** `warn` is something that is wrong or about to be; `info` is a loose end. */
+  level: 'warn' | 'info'
 }
+
+/** Which of them is a problem rather than housekeeping: a locked account, a
+ *  single owner, a key nobody uses and an instance that cannot alert anyone
+ *  are risks; the rest are chores. */
+const WARN: ReadonlySet<Attention['key']> = new Set(['locked', 'oneOwner', 'staleKeys', 'noChannels', 'expiredInvitations'])
 
 export function attention(
   lists: {
@@ -25,7 +32,7 @@ export function attention(
 ): Attention[] {
   const out: Attention[] = []
   const add = (key: Attention['key'], count: number, to: string) => {
-    if (count > 0) out.push({ key, count, to })
+    if (count > 0) out.push({ key, count, to, level: WARN.has(key) ? 'warn' : 'info' })
   }
 
   if (lists.users) {
@@ -53,6 +60,7 @@ export function attention(
       '/admin/registry?unfiled=1',
     )
   }
-  if (lists.channels && lists.channels.length === 0) out.push({ key: 'noChannels', count: 1, to: '/admin/channels' })
-  return out
+  if (lists.channels && lists.channels.length === 0) add('noChannels', 1, '/admin/channels')
+  // Problems first: the list is read top down and may be cut short.
+  return out.sort((a, b) => (a.level === b.level ? 0 : a.level === 'warn' ? -1 : 1))
 }
