@@ -170,6 +170,9 @@ export function TvMode() {
               open.slice(0, 4).map((incident) => (
                 <li key={incident.id} className={`tv-incident sev-${incident.severity}`}>
                   <strong>{severityLabel(t, incident.severity)}</strong>
+                  {/* The service first: "No telemetry" four times over says
+                      nothing until it says from where. */}
+                  {incident.service && <span className="tv-incident-service">{incident.service}</span>}
                   <span className="tv-incident-title">{incident.title}</span>
                   <span className="tv-incident-age">{formatRelative(incident.started_at, now)}</span>
                 </li>

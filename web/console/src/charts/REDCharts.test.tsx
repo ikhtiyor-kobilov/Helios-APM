@@ -35,7 +35,7 @@ function point(at: number, rate: number) {
 
 let asked: URL[]
 
-function stub() {
+function stub(lowFirst = false) {
   asked = []
   vi.stubGlobal(
     'fetch',
@@ -47,7 +47,11 @@ function stub() {
       const to = Date.parse(url.searchParams.get('to')!)
       // Today the last minute jumps to 100/s; on past days it sits at 10.
       const today = from > Date.parse('2026-12-12T00:00:00Z')
-      const points = [0, 1, 2].map((i) => point(from + i * 60_000, today && i === 2 ? 100 : 10))
+      // Seven days back the service did not exist yet: no points at all.
+      if (from < Date.parse('2026-12-05T12:00:00Z')) {
+        return { ok: true, status: 200, json: async () => ({ service: 'orders', range: { from: new Date(from).toISOString(), to: new Date(to).toISOString() }, step_seconds: 60, points: [] }) } as Response
+      }
+      const points = [0, 1, 2].map((i) => point(from + i * 60_000, today && i === 2 ? 100 : today && lowFirst && i === 0 ? 5 : 10))
       return {
         ok: true,
         status: 200,
@@ -82,5 +86,23 @@ describe('REDCharts usual range', () => {
     expect(backs.sort()).toEqual([1, 2, 3, 4, 5, 6, 7])
     expect(await screen.findByText(/^1 point outside the usual range/)).toBeInTheDocument()
     expect(window.localStorage.getItem('helios.baseline')).toBe('1')
+  })
+})
+
+describe('REDCharts usual range, a day the service was not there', () => {
+  it('leaves the empty day out instead of reading it as zero traffic', async () => {
+    // Days 1-6 at 10/s and an empty day 7. Read as zeros, day 7 would sink
+    // the band's floor to 6 and today's 5/s would stay inside it; left out,
+    // the floor is 10 and 5/s is a fall worth ringing.
+    stub(true)
+    window.localStorage.setItem('helios.baseline', '1')
+    render(
+      <I18nProvider initial="en">
+        <REDCharts service="orders" subject="orders" />
+      </I18nProvider>,
+    )
+    expect(await screen.findByText(/^2 points outside the usual range/)).toBeInTheDocument()
+    const legend = await screen.findAllByText('Usual (7 days)')
+    expect(legend.length).toBeGreaterThan(0)
   })
 })

@@ -110,7 +110,11 @@ export function REDCharts({
             signal,
           )
             // A day that cannot be read is a missing sample, not a lost band.
-            .then((answer) => ({ daysBack, points: fillBuckets(answer) }))
+            // A day with no points at all is a day the service was not
+            // there (a lab switched off, before it existed): no sample. Filled,
+            // it would read as a day of zero traffic and make every request
+            // today look unusual.
+            .then((answer) => ({ daysBack, points: answer.points.length > 0 ? fillBuckets(answer) : [] }))
             .catch(() => ({ daysBack, points: [] as REDPoint[] })),
         ),
       )

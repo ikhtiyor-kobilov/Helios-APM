@@ -311,3 +311,13 @@
     overflow: auto;
   }
 }
+
+.tv-incident-service {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--fg);
+}
