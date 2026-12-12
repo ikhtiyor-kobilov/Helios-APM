@@ -47,6 +47,9 @@ type settingsResponse struct {
 	// answer to "did that do anything" is in the response rather than in the
 	// operator's trust.
 	AppliedTo []string `json:"applied_to,omitempty"`
+	// Defaults is what an unconfigured instance would hold, so the console can
+	// mark a changed value and offer it back without a copy that drifts.
+	Defaults *model.InstanceSettings `json:"defaults,omitempty"`
 }
 
 func (s *Server) handleGetSettings(w http.ResponseWriter, r *http.Request) error {
@@ -54,7 +57,8 @@ func (s *Server) handleGetSettings(w http.ResponseWriter, r *http.Request) error
 	if err != nil {
 		return err
 	}
-	writeJSON(w, http.StatusOK, settingsResponse{Settings: settings})
+	defaults := model.DefaultSettings()
+	writeJSON(w, http.StatusOK, settingsResponse{Settings: settings, Defaults: &defaults})
 	return nil
 }
 

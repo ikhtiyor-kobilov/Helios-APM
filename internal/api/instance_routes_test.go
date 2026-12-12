@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/helios-io/helios/internal/auth"
@@ -18,6 +19,11 @@ func TestSettings_ReadAndWrite(t *testing.T) {
 	rec := request(t, h.handler, http.MethodGet, "/api/v1/admin/settings", "", withSession(token, csrf))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("get = %d, body = %s", rec.Code, rec.Body)
+	}
+	// The defaults travel with the settings, so the console can say which
+	// values were changed and put one back without a copy of its own.
+	if !strings.Contains(rec.Body.String(), `"defaults":{"instance_name":"HELIOS"`) {
+		t.Fatalf("defaults missing: %s", rec.Body)
 	}
 
 	rec = request(t, h.handler, http.MethodPut, "/api/v1/admin/settings", `{

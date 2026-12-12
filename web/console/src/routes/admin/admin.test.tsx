@@ -135,7 +135,7 @@ describe('settings', () => {
     retention: { raw_days: 7, rollup_days: 30 },
   }
 
-  it('says which tables a retention change reached', async () => {
+  it('shows the change before it is sent, then which tables it reached', async () => {
     stub([
       { match: '/admin/settings', method: 'GET', body: { settings } },
       {
@@ -152,14 +152,52 @@ describe('settings', () => {
     renderPage(<Settings />)
 
     const raw = await screen.findByLabelText('Raw span retention (days)')
+    expect(screen.queryByRole('region', { name: /unsaved/i })).not.toBeInTheDocument()
     await user.clear(raw)
     await user.type(raw, '14')
-    await user.click(screen.getByRole('button', { name: /save settings/i }))
+    expect(screen.getByText('1 unsaved change')).toBeInTheDocument()
+    expect(screen.getAllByText('Changed').length).toBeGreaterThan(0)
+    await user.click(screen.getByRole('button', { name: /review and save/i }))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('7')).toBeInTheDocument()
+    expect(within(dialog).getByText('14')).toBeInTheDocument()
+    expect(calls.some((call) => call.method === 'PUT')).toBe(false)
+    await user.click(within(dialog).getByRole('button', { name: /save settings/i }))
 
     expect(await screen.findByText(/Retention applied to spans, trace_index/)).toBeInTheDocument()
-
     const write = calls.find((call) => call.method === 'PUT')
     expect(write?.body).toMatchObject({ retention: { raw_days: 14 } })
+  })
+
+  it('names the data a shorter retention deletes, and sends nothing on cancel', async () => {
+    stub([{ match: '/admin/settings', method: 'GET', body: { settings } }])
+    const user = userEvent.setup()
+    renderPage(<Settings />)
+
+    const raw = await screen.findByLabelText('Raw span retention (days)')
+    await user.clear(raw)
+    await user.type(raw, '3')
+    await user.click(screen.getByRole('button', { name: /review and save/i }))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/traces older than 3 days/i)).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: /delete and save/i })).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: /cancel/i }))
+    expect(calls.some((call) => call.method === 'PUT')).toBe(false)
+  })
+
+  it('offers a changed value back to its default, and discards everything at once', async () => {
+    stub([{ match: '/admin/settings', method: 'GET', body: { settings: { ...settings, instance_name: 'Acme' }, defaults: settings } }])
+    const user = userEvent.setup()
+    renderPage(<Settings />)
+
+    const name = await screen.findByRole('textbox', { name: 'Instance name' })
+    await user.click(screen.getByRole('button', { name: 'Reset Instance name to its default' }))
+    expect(name).toHaveValue('HELIOS')
+    expect(screen.getByText('1 unsaved change')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /discard/i }))
+    expect(name).toHaveValue('Acme')
   })
 
   it('shows the API refusal rather than pretending the write landed', async () => {
@@ -176,8 +214,12 @@ describe('settings', () => {
     const user = userEvent.setup()
     renderPage(<Settings />)
 
-    await user.click(await screen.findByRole('button', { name: /save settings/i }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('storage refused the new retention')
+    const raw = await screen.findByLabelText('Rollup retention (days)')
+    await user.clear(raw)
+    await user.type(raw, '60')
+    await user.click(screen.getByRole('button', { name: /review and save/i }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /save settings/i }))
+    expect(await screen.findByText('storage refused the new retention')).toBeInTheDocument()
   })
 })
 

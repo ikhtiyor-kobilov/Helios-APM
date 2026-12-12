@@ -337,6 +337,19 @@ func (s *Server) handleListAudit(w http.ResponseWriter, r *http.Request) error {
 		}
 		f.From = from
 	}
+	if raw := q.Get("action"); raw != "" {
+		if len(raw) > 128 {
+			return badRequest("action is too long")
+		}
+		f.Action = raw
+	}
+	if raw := q.Get("failed"); raw != "" {
+		failed, err := strconv.ParseBool(raw)
+		if err != nil {
+			return badRequest("failed must be true or false")
+		}
+		f.Failed = failed
+	}
 	if raw := q.Get("to"); raw != "" {
 		to, err := time.Parse(time.RFC3339, raw)
 		if err != nil {

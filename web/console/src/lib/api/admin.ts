@@ -113,6 +113,8 @@ export interface SettingsResponse {
   /** The storage tables whose TTL the write rewrote, empty when retention was
    *  unchanged. Rendered so the answer to "did that do anything" is on screen. */
   applied_to?: string[] | null
+  /** What an unconfigured instance holds; absent from an older API. */
+  defaults?: InstanceSettings
 }
 
 export interface RegistryEntry {
@@ -233,11 +235,12 @@ export function revokeApiKey(id: number): Promise<void> {
 }
 
 export function getAudit(
-  params: { limit?: number; actor?: number } = {},
+  params: { limit?: number; actor?: number; action?: string; failed?: boolean; from?: string; to?: string } = {},
   signal?: AbortSignal,
 ): Promise<{ entries: AuditEntry[] | null }> {
+  const { failed, ...rest } = params
   return apiGet<{ entries: AuditEntry[] | null }>('/admin/audit', {
-    params,
+    params: { ...rest, ...(failed ? { failed: 'true' } : {}) },
     ...(signal ? { signal } : {}),
   })
 }

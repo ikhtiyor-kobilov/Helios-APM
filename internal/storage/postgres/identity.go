@@ -628,6 +628,12 @@ func (s *IdentityStore) ListAudit(ctx context.Context, f auth.AuditFilter) ([]au
 	if !f.To.IsZero() {
 		b.add("occurred_at < ?", f.To)
 	}
+	if f.Action != "" {
+		b.add("strpos(lower(action), lower(?)) > 0", f.Action)
+	}
+	if f.Failed {
+		b.add("status_code >= ?", 400)
+	}
 	limit := f.Limit
 	if limit <= 0 || limit > maxAuditLimit {
 		limit = defaultAuditLimit

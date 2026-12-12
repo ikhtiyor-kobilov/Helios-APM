@@ -262,6 +262,32 @@ func TestAdmin_AuditIsReadable(t *testing.T) {
 	}
 }
 
+func TestAdmin_AuditFiltersByActionAndFailure(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "admin@example.com", auth.RoleAdmin)
+
+	request(t, h.handler, http.MethodPost, "/api/v1/admin/users",
+		`{"email":"kept@example.com","display_name":"K","role":"viewer","password":"a fine passphrase"}`,
+		withSession(token, csrf))
+	request(t, h.handler, http.MethodPost, "/api/v1/admin/users", `{"email":""}`, withSession(token, csrf))
+	request(t, h.handler, http.MethodPut, "/api/v1/admin/settings", `{"instance_name":""}`, withSession(token, csrf))
+	if err := h.sink.Close(context.Background()); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+
+	rec := request(t, h.handler, http.MethodGet, "/api/v1/admin/audit?action=SETTINGS", "", withSession(token, csrf))
+	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "admin/users") || !strings.Contains(rec.Body.String(), "admin/settings") {
+		t.Fatalf("action filter: %d %s", rec.Code, rec.Body)
+	}
+	rec = request(t, h.handler, http.MethodGet, "/api/v1/admin/audit?action=admin/users&failed=true", "", withSession(token, csrf))
+	if strings.Count(rec.Body.String(), "POST /api/v1/admin/users") != 1 || !strings.Contains(rec.Body.String(), `"status_code":400`) {
+		t.Fatalf("failed filter: %s", rec.Body)
+	}
+	if rec := request(t, h.handler, http.MethodGet, "/api/v1/admin/audit?failed=maybe", "", withSession(token, csrf)); rec.Code != http.StatusBadRequest {
+		t.Fatalf("failed=maybe = %d, want 400", rec.Code)
+	}
+}
+
 func TestAdmin_WrongMethodIsAllowedAware(t *testing.T) {
 	h := newAuthServer(t, authTestConfig())
 	token, csrf := h.seed(t, "admin@example.com", auth.RoleAdmin)

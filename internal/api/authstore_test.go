@@ -3,6 +3,7 @@ package api_test
 import (
 	"context"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -396,6 +397,12 @@ func (m *memoryDirectory) ListAudit(_ context.Context, f auth.AuditFilter) ([]au
 	out := make([]auth.AuditEntry, 0, len(m.audit))
 	for _, e := range m.audit {
 		if f.ActorUserID > 0 && e.ActorUserID != f.ActorUserID {
+			continue
+		}
+		if f.Action != "" && !strings.Contains(strings.ToLower(e.Action), strings.ToLower(f.Action)) {
+			continue
+		}
+		if f.Failed && e.StatusCode < 400 {
 			continue
 		}
 		out = append(out, e)

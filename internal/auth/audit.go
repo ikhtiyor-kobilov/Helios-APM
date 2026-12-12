@@ -38,6 +38,11 @@ type AuditFilter struct {
 	From        time.Time
 	To          time.Time
 	Limit       int
+	// Action matches part of the action, case ignored: "settings" finds every
+	// change to the instance settings, "DELETE" every deletion.
+	Action string
+	// Failed keeps only the requests that were refused (status 400 and up).
+	Failed bool
 }
 
 // AuditSink is where the middleware sends rows. It has no error return: a
