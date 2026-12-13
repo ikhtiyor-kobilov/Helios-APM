@@ -61,7 +61,10 @@ export function AppSwitch() {
   const count = current ? (current.services ?? []).length : app === UNASSIGNED_APP ? unassigned.length : null
   const meta = !app
     ? applications.data && tn('apps.count', list.length)
-    : [level && t(`txs.level.${level}`), count !== null && tn('shell.app.services', count)].filter(Boolean).join(' · ')
+    : // One fact fits the card's width: how it is doing, else how big it is.
+      level
+      ? t(`txs.level.${level}`)
+      : count !== null && tn('shell.app.services', count)
 
   return (
     <div className="app-switch" title={app ? (app === UNASSIGNED_APP ? t('shell.app.unassigned') : app) : t('shell.app.none')}>

@@ -661,7 +661,9 @@
 .nav-groups {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-4);
+  /* sp-3, not sp-4: with the application card on top, sp-4 left the
+     application rail 8px taller than a 900px screen. */
+  gap: var(--sp-3);
   flex: 1 1 auto;
   min-height: 0;
   overflow-x: hidden;
@@ -916,7 +918,7 @@
   align-items: center;
   gap: 10px;
   flex: none;
-  padding: 8px;
+  padding: 6px 8px;
   border-radius: 12px;
   background: color-mix(in srgb, var(--wash) 4%, transparent);
   box-shadow: 0 0 0 1px var(--line-soft) inset;
