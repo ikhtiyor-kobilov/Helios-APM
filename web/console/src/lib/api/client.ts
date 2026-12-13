@@ -74,7 +74,7 @@ export interface ConnectionState {
 
 /** Past the API's own write timeout (60s) nothing is coming: the server has
  *  already given up, and a spinner that keeps turning says otherwise. */
-export const REQUEST_TIMEOUT_MS = 60_000
+const REQUEST_TIMEOUT_MS = 60_000
 
 let connection: ConnectionState = { down: false, lastHeard: Date.now() }
 

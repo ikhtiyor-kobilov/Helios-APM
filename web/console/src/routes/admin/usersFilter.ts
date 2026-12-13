@@ -9,7 +9,7 @@ import type { AdminUser, Role } from '../../lib/api'
  * invitation accepted and forgotten, or a password nobody was told.
  */
 
-export const DORMANT_MS = 90 * 24 * 60 * 60 * 1000
+const DORMANT_MS = 90 * 24 * 60 * 60 * 1000
 
 export type UserState = 'active' | 'dormant' | 'never' | 'inactive'
 

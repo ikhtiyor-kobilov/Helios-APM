@@ -16,7 +16,7 @@ import type { AlertPolicy, AlertPolicyInput, AlertRule, AlertRuleInput, Instance
  * its secret cannot send.
  */
 
-export const CONFIG_VERSION = 1
+const CONFIG_VERSION = 1
 
 export interface ConfigRule extends Omit<AlertRuleInput, 'channel_ids' | 'escalation_channel_ids'> {
   channels: string[]

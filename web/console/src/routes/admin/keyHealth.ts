@@ -7,8 +7,8 @@ import type { ApiKey } from '../../lib/api'
  */
 
 const DAY = 24 * 60 * 60 * 1000
-export const EXPIRING_DAYS = 14
-export const STALE_DAYS = 90
+const EXPIRING_DAYS = 14
+const STALE_DAYS = 90
 
 export type KeyHealth = 'expired' | 'expiring' | 'stale' | 'unused' | 'ok'
 
