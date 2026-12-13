@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 
 import { useI18n } from '../i18n/I18nProvider'
 import { LOCALE_NAMES } from '../i18n/i18n'
@@ -47,6 +47,7 @@ export function AccountMenu({
   const localeLabelID = `${menuID}-locale`
   const themeLabelID = `${menuID}-theme`
   const sky = useTheme()
+  const { search } = useLocation()
 
   const signedIn = principal !== null && principal.auth_enabled
   const user = principal?.user
@@ -166,6 +167,12 @@ export function AccountMenu({
               />
             </div>
           )}
+
+          {/* Opened once, onto the office TV: not worth a place in the bar
+              every page carries. It keeps the window and environment in view. */}
+          <Link className="account-link" to={{ pathname: '/tv', search }} title={t('tv.open.hint')} onClick={() => setOpen(false)}>
+            {t('tv.title')}
+          </Link>
 
           {version && (
             /* The same two-column row as the language above it: a label and

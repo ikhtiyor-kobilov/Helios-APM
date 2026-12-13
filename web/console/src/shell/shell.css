@@ -560,6 +560,12 @@
   border-bottom: none;
 }
 
+/* The controls sit beside the console's icons on the right: on the left,
+   alone, they read as a stray row rather than part of the bar. */
+.appbar .topbar-controls {
+  justify-content: flex-end;
+}
+
 .appbar-icon {
   display: grid;
   place-items: center;
@@ -1217,6 +1223,11 @@
     order: 3;
     flex-basis: 100%;
     padding-bottom: var(--sp-1);
+  }
+
+  /* On their own row there is nothing to sit beside; they start where text does. */
+  .appbar .topbar-controls {
+    justify-content: flex-start;
   }
 }
 
