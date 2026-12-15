@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
+	_ "time/tzdata"
 	"unicode"
 )
 
@@ -31,9 +33,10 @@ type Preferences struct {
 	// where the operating system does not ask for it: the shader backdrops cost
 	// a slow machine more than they give it.
 	Motion string `json:"motion,omitempty"`
-	// HourCycle and TimeZone say how a time is written. Only UTC is offered
-	// besides the browser's own zone: it is the one an on-call team shares
-	// across offices, and a list of four hundred zones is a search, not a choice.
+	// HourCycle and TimeZone say how a time is written. TimeZone is empty or
+	// "local" for the browser's own zone, "utc", or an IANA name such as
+	// Asia/Tashkent: a browser on a server or a VM often sits in UTC while the
+	// person reading it does not, and the console writes times in this zone.
 	HourCycle string `json:"hour_cycle,omitempty"`
 	TimeZone  string `json:"time_zone,omitempty"`
 	// NotifyMinSeverity is the least severe incident that still pops up on the
@@ -63,12 +66,14 @@ func (p Preferences) Validate() error {
 		{"density", p.Density, []string{"comfortable", "compact"}},
 		{"motion", p.Motion, []string{"full", "reduce"}},
 		{"hour_cycle", p.HourCycle, []string{"h12", "h23"}},
-		{"time_zone", p.TimeZone, []string{"local", "utc"}},
 		{"notify_min_severity", p.NotifyMinSeverity, []string{"info", "low", "medium", "warning", "high", "critical"}},
 	} {
 		if check.value != "" && !slices.Contains(check.allowed, check.value) {
 			return fmt.Errorf("%s must be one of %s", check.name, strings.Join(check.allowed, ", "))
 		}
+	}
+	if !knownZone(p.TimeZone) {
+		return fmt.Errorf("time_zone must be local, utc or an IANA zone such as Asia/Tashkent")
 	}
 	for _, field := range []struct{ name, value string }{
 		{"time_range", p.TimeRange},
@@ -128,4 +133,21 @@ func clockTime(value string) bool {
 		}
 	}
 	return (h[0] < '2' || (h[0] == '2' && h[1] <= '3')) && m[0] <= '5'
+}
+
+// knownZone accepts what the console can hand Intl as a timeZone. The zone
+// database is embedded (time/tzdata) because the runtime image carries none,
+// and "Local" is refused: it would name the server's zone, not the reader's.
+func knownZone(zone string) bool {
+	switch zone {
+	case "", "local", "utc":
+		return true
+	case "Local":
+		return false
+	}
+	if len(zone) > 64 || strings.Contains(zone, "..") {
+		return false
+	}
+	_, err := time.LoadLocation(zone)
+	return err == nil
 }

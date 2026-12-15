@@ -103,6 +103,11 @@ func TestPreferencesValidate(t *testing.T) {
 	if err := good.Validate(); err != nil {
 		t.Fatalf("Validate(%+v) = %v", good, err)
 	}
+	for _, zone := range []string{"local", "Asia/Tashkent", "America/New_York", "UTC"} {
+		if err := (Preferences{TimeZone: zone}).Validate(); err != nil {
+			t.Errorf("time_zone %q was refused: %v", zone, err)
+		}
+	}
 	if err := (Preferences{}).Validate(); err != nil {
 		t.Fatalf("an empty set of preferences is what every account starts with: %v", err)
 	}
@@ -117,7 +122,9 @@ func TestPreferencesValidate(t *testing.T) {
 		"watchnil":  {Watchlist: []string{""}},
 		"motion":    {Motion: "slow"},
 		"hours":     {HourCycle: "h25"},
-		"zone":      {TimeZone: "Asia/Tashkent"},
+		"zone":      {TimeZone: "Mars/Olympus"},
+		"zonelocal": {TimeZone: "Local"},
+		"zonepath":  {TimeZone: "../../etc/passwd"},
 		"severity":  {NotifyMinSeverity: "loud"},
 		"quiet":     {QuietFrom: "25:00", QuietTo: "07:00"},
 		"quietfmt":  {QuietFrom: "7am", QuietTo: "08:00"},

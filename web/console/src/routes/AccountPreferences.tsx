@@ -4,7 +4,7 @@ import { useResource } from '../hooks/useResource'
 import { useI18n } from '../i18n/I18nProvider'
 import { ApiError, getApplications, getPreferences, setPreferences } from '../lib/api'
 import type { UserPreferences } from '../lib/api'
-import { timeOf } from '../lib/clock'
+import { knownZones, timeOf, zoneOffset } from '../lib/clock'
 import { applyPreferences, patchPreferences } from '../lib/preferences'
 import { RANGE_PRESETS, REFRESH_OPTIONS, resolveRange, rangeById } from '../lib/timeRange'
 import { LOCALE_NAMES } from '../i18n/i18n'
@@ -235,6 +235,7 @@ export function AppearancePreferences() {
             options={[
               { value: 'local', label: t('preferences.timeZone.local', { zone: Intl.DateTimeFormat().resolvedOptions().timeZone }) },
               { value: 'utc', label: 'UTC' },
+              ...zoneOptions(prefs.time_zone),
             ]}
           />
           <SaveMark status={status} field="time_zone" />
@@ -381,4 +382,25 @@ export function NotificationPreferences() {
       )}
     </section>
   )
+}
+
+/** Every zone the browser knows, as "Asia/Tashkent (+05:00)": the offset is
+ *  what a reader checks, the name is what they type into the filter. A saved
+ *  zone this browser does not list still shows, so the field never reads blank. */
+let zoneList: { value: string; label: string }[] | undefined
+
+function zoneLabel(name: string, now: Date) {
+  return { value: name, label: `${name.replaceAll('_', ' ')} (${zoneOffset(name, now)})` }
+}
+
+function zoneOptions(saved: string | undefined) {
+  const now = new Date()
+  // Four hundred offsets are worth working out once, not on every keystroke.
+  zoneList ??= knownZones()
+    .filter((name) => name !== 'UTC')
+    .map((name) => zoneLabel(name, now))
+  if (saved && saved !== 'local' && saved !== 'utc' && !zoneList.some((z) => z.value === saved)) {
+    return [zoneLabel(saved, now), ...zoneList]
+  }
+  return zoneList
 }

@@ -1,3 +1,5 @@
+import { zonedMinutes } from '../lib/clock'
+
 /*
  * Desktop notifications for new incidents.
  *
@@ -64,7 +66,7 @@ function minutes(clock: string): number {
  *  (22:00–07:00) is the usual one; equal ends mean none. */
 export function isQuiet(from: string | undefined, to: string | undefined, now: Date): boolean {
   if (!from || !to || from === to) return false
-  const at = now.getHours() * 60 + now.getMinutes()
+  const at = zonedMinutes(now)
   const a = minutes(from)
   const b = minutes(to)
   return a < b ? at >= a && at < b : at >= a || at < b
