@@ -83,7 +83,10 @@ export function NodeLabel({
   const lens = useMapLens()
   const { node } = placed
   const health = lens.node(node)
-  const name = group ? group.label : (label ?? node.name)
+  // appDecor's "name · owner" on two lines: cut as one string, the middle
+  // fell out of it ("storefron…iriktirilmagan") and took both halves' sense.
+  const detail = !group && label?.startsWith(`${node.name} · `) ? label.slice(node.name.length + 3) : ''
+  const name = group ? group.label : detail ? node.name : (label ?? node.name)
   const r = radiusOf(node)
   // A classic APM writes how many nodes a tier runs inside its circle, and
   // moves what the tier is to a badge on the ring.
@@ -148,6 +151,7 @@ export function NodeLabel({
             style={{ top: r + 8, transform: `translateX(-50%) scale(${Math.max(1, 0.9 / view.k)})` }}
           >
             <span className="flow-label-name">{middleName(name, 24)}</span>
+            {detail && <span className="flow-label-sub">{middleName(detail, 28)}</span>}
             {sub && <span className="flow-label-sub">{sub}</span>}
           </span>
           {mark?.severity && (

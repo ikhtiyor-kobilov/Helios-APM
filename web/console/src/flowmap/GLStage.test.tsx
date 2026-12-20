@@ -157,12 +157,15 @@ describe('the WebGL flow map', () => {
           topology={topology}
           selected={null}
           onSelect={onSelect}
-          nodeLabels={new Map([['payment', 'payment · billing']])}
+          nodeLabels={new Map([['payment', 'payment · unassigned services']])}
         />
       </I18nProvider>,
     )
     const card = await screen.findByRole('button', { name: /^payment:/ })
-    expect(card.textContent).toContain('payment · billing')
+    // The name and its owner each on a line of their own, neither cut into
+    // the other: one string cut in the middle read "storefron…ed services".
+    expect(card.querySelector('.flow-label-name')).toHaveTextContent(/^payment$/)
+    expect(card.querySelector('.flow-label-sub')).toHaveTextContent(/^unassigned services$/)
     fireEvent.click(card)
     expect(onSelect).toHaveBeenCalledWith('payment')
   })

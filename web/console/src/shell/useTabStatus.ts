@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 
 import { useAuth } from '../auth/AuthProvider'
 import { getIncidents } from '../lib/api'
@@ -9,6 +9,7 @@ import { ruleTitle } from '../lib/ruleTitle'
 import { severityLabel } from '../lib/severity'
 import { freshIncidents, notifyState, shouldAnnounce } from './desktopNotify'
 import { rememberedPreferences } from '../lib/preferences'
+import { titleCrumbs } from './crumbs'
 
 /*
  * The browser tab says when something is wrong: "(2) HELIOS" and a red dot on
@@ -77,12 +78,17 @@ export function useTabStatus(everyMs = 60_000): Incident[] | null {
     }
   }, [everyMs, mayRead])
 
+  const { pathname, search } = useLocation()
+  const page = titleCrumbs(pathname, search)
+    .map((crumb) => (crumb.literal ? crumb.label : t(crumb.label)))
+    .join(' · ')
   useEffect(() => {
-    document.title = open > 0 ? `(${open}) ${TITLE}` : TITLE
+    const named = page ? `${page} · ${TITLE}` : TITLE
+    document.title = open > 0 ? `(${open}) ${named}` : named
     return () => {
       document.title = TITLE
     }
-  }, [open])
+  }, [open, page])
 
   const alerting = open > 0
   useEffect(() => {

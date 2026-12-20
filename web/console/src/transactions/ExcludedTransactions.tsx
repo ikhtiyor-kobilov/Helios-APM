@@ -58,7 +58,13 @@ export function ExcludedTransactions({
     try {
       await deleteTransactionRule(rule.id)
       onChange()
-      toast.ok(t('txrules.removed', { pattern: rule.pattern }))
+      toast.ok(t('txrules.removed', { pattern: rule.pattern }), {
+        label: t('common.undo'),
+        run: () =>
+          void createTransactionRule({ service: rule.service, pattern: rule.pattern, ...(rule.note ? { note: rule.note } : {}) }).then(onChange, () =>
+            toast.error(t('txrules.error')),
+          ),
+      })
     } catch (failure) {
       toast.error(failure instanceof ApiError ? failure.message : t('txrules.error'))
     }

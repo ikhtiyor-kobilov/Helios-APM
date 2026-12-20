@@ -236,6 +236,11 @@
   overflow: visible;
 }
 
+/* Transparent, and wider than the dot: an 8px dot is a miss for a pointer. */
+.scatter-hit {
+  fill: transparent;
+}
+
 .scatter-dot {
   fill: color-mix(in srgb, var(--plasma-500) 70%, transparent);
   stroke: var(--bg-panel);

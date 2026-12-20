@@ -75,7 +75,13 @@ export function ErrorRules({
     try {
       await deleteErrorRule(rule.id)
       onChange()
-      toast.ok(t('errrules.removed', { match: describe(rule) }))
+      // Undone from the toast rather than asked first: the rule is a few
+      // fields, and putting them back is the whole of the undo.
+      const again = { service: rule.service, kind: rule.kind, match: rule.match, ...(rule.message ? { message: rule.message } : {}), ...(rule.note ? { note: rule.note } : {}) }
+      toast.ok(t('errrules.removed', { match: describe(rule) }), {
+        label: t('common.undo'),
+        run: () => void createErrorRule(again).then(onChange, () => toast.error(t('errrules.error'))),
+      })
     } catch (failure) {
       toast.error(failure instanceof ApiError ? failure.message : t('errrules.error'))
     }

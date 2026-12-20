@@ -24,6 +24,29 @@
   box-shadow: var(--shadow-panel);
 }
 
+/* The open screen's own name, at the top of its surface. See AdminLayout. */
+.admin-page-title {
+  margin: 0 0 var(--sp-3);
+  font-size: var(--text-md);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+/* The phone's picker in place of the list of links. */
+.admin-nav-pick {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .admin-nav-pick {
+    display: block;
+  }
+
+  .admin-body > .admin-nav {
+    display: none;
+  }
+}
+
 .admin-lede {
   margin: 0;
   max-width: 62ch;
@@ -250,6 +273,20 @@
   justify-content: flex-end;
 }
 
+/* A row's actions stay in view while a wide table scrolls: with conditions
+   and previews the rules table ran past 1440px and "Disable" and "Delete"
+   were off its right edge. */
+.admin-table .admin-sticky-end {
+  position: sticky;
+  right: 0;
+  background: var(--bg-panel);
+  border-left: 1px solid var(--line-soft);
+}
+
+.admin-sticky-end .admin-actions {
+  flex-wrap: nowrap;
+}
+
 .admin-empty {
   margin: 0;
   padding: var(--sp-5);
@@ -332,6 +369,36 @@
 
 .admin-labelled input {
   width: 6rem;
+}
+
+/* The rule form's three groups. See AlertRules.tsx. */
+.admin-rule-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  flex: 1 1 100%;
+  min-width: 0;
+  margin: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.admin-rule-group > legend {
+  padding: 0 var(--sp-1);
+  font-weight: 600;
+}
+
+.admin-rule-group > .admin-rule-field,
+.admin-rule-group > .field {
+  flex: 1 1 13rem;
+  min-width: 120px;
+}
+
+.admin-rule-hint {
+  font-size: var(--text-xs);
+  color: var(--fg-muted);
 }
 
 .admin-fieldset {

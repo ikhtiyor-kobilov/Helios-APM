@@ -101,6 +101,10 @@ describe('ErrorRules', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Count HTTP 404 as an error again' }))
     await waitFor(() => expect(onChange).toHaveBeenCalled())
     expect(calls.find((c) => c.method === 'DELETE')!.url).toContain('/error-rules/3')
+
+    // Removed without a question, so the toast can put it back.
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ service: '', kind: 'http_status', match: '404' }))
   })
 
   it('offers no form to a reader who may not edit', async () => {

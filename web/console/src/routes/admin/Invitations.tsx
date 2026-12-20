@@ -15,6 +15,7 @@ import { CopyButton } from '../../ui/CopyButton'
 
 import { formatRelative } from '../../lib/format'
 import { Sheet } from '../../ui/Sheet'
+import { useConfirm } from '../../ui/Confirm'
 import { RoleCards } from './RoleCards'
 import './users.css'
 /*
@@ -28,6 +29,7 @@ import './users.css'
 
 export function Invitations() {
   const t = useT()
+  const confirm = useConfirm()
   const [invitations, setInvitations] = useState<Invitation[]>([])
   const [error, setError] = useState<string | null>(null)
   const [link, setLink] = useState<{ email: string; url: string } | null>(null)
@@ -75,6 +77,15 @@ export function Invitations() {
   }
 
   async function withdraw(invitation: Invitation) {
+    // Asked first: the link already sent stops working, and only a new
+    // invitation with a new link replaces it.
+    const yes = await confirm({
+      title: t('invitations.withdraw.title', { email: invitation.email }),
+      body: t('invitations.withdraw.body'),
+      confirmLabel: t('invitations.withdraw'),
+      tone: 'danger',
+    })
+    if (!yes) return
     try {
       await deleteInvitation(invitation.id)
       await load()

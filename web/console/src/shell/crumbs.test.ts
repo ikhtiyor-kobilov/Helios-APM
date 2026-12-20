@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { UNASSIGNED_APP } from '../lib/app'
-import { crumbs } from './crumbs'
+import { crumbs, titleCrumbs } from './crumbs'
 
 describe('crumbs', () => {
   it('puts a section inside its application, carrying the query', () => {
@@ -43,5 +43,21 @@ describe('crumbs', () => {
   it('draws nothing where there is no trail to draw', () => {
     expect(crumbs('/setup', '')).toEqual([])
     expect(crumbs('/applications', '')).toEqual([{ label: 'nav.applications' }])
+  })
+})
+
+describe('titleCrumbs', () => {
+  const labels = (path: string, search = '') => titleCrumbs(path, search).map((crumb) => crumb.label)
+
+  it('names the page first and its application after, without the list of applications', () => {
+    expect(labels('/errors', '?app=bugshop-java')).toEqual(['nav.errors', 'bugshop-java'])
+    expect(labels('/applications')).toEqual(['nav.applications'])
+  })
+
+  it('names the pages no trail reaches, an admin screen by its tab', () => {
+    expect(labels('/admin/rules')).toEqual(['admin.tab.rules', 'nav.admin'])
+    expect(labels('/admin')).toEqual(['nav.admin'])
+    expect(labels('/account')).toEqual(['accountPage.title'])
+    expect(labels('/')).toEqual([])
   })
 })

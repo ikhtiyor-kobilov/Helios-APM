@@ -208,6 +208,22 @@ describe('alert rules', () => {
     })
   })
 
+  it('names every field on screen, grouped by the question it answers', async () => {
+    stub([
+      { match: '/alert-rules', method: 'GET', body: { rules: [] } },
+      { match: '/channels', method: 'GET', body: { channels: [] } },
+    ])
+    renderPage(<AlertRules />)
+
+    // A placeholder leaves once the field holds "300"; a label does not.
+    const wait = await screen.findByLabelText('For seconds')
+    expect(wait).not.toHaveAttribute('aria-label')
+    expect(wait).toHaveAccessibleDescription(/How long the condition must hold/)
+    for (const group of ['What to watch', 'When it fires', 'How long, and how loud']) {
+      expect(screen.getByRole('group', { name: group })).toBeInTheDocument()
+    }
+  })
+
   it('sends the whole rule, with the channels it notifies', async () => {
     stub([
       { match: '/alert-rules', method: 'POST', body: { id: 9 } },
@@ -220,8 +236,8 @@ describe('alert rules', () => {
 
     await user.type(await screen.findByLabelText('Rule name'), 'checkout p99')
     await user.type(screen.getByLabelText('Service'), 'checkout')
-    await user.clear(screen.getByLabelText('Threshold'))
-    await user.type(screen.getByLabelText('Threshold'), '1500')
+    await user.clear(screen.getByLabelText(/^Threshold/))
+    await user.type(screen.getByLabelText(/^Threshold/), '1500')
     await user.click(screen.getByRole('checkbox'))
     await user.click(screen.getByRole('button', { name: 'Add rule' }))
 
@@ -253,7 +269,7 @@ describe('alert rules', () => {
     await pickOption('Rule kind', /^Heartbeat/, user)
 
     // A heartbeat has no metric to compare: it fires on the absence of data.
-    expect(screen.queryByLabelText('Threshold')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/^Threshold/)).not.toBeInTheDocument()
     expect(screen.getByLabelText('Stale after seconds')).toBeInTheDocument()
   })
 

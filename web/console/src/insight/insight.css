@@ -860,8 +860,15 @@
   width: 9rem;
 }
 
+/* A side panel's table is three columns in a third of the page: the share
+   keeps its number and loses its bar, and a long kind wraps, or the share
+   column was cut off the panel's right edge at 1440px. */
 .scorecard-compact .scorecard-share-track {
-  width: 36px;
+  display: none;
+}
+
+.scorecard-compact .scorecard-table tbody th {
+  white-space: normal;
 }
 
 /* In a side panel the three readings are rows, not tiles: label on the left,

@@ -135,6 +135,26 @@ describe('invitations', () => {
   })
 })
 
+describe('withdrawing an invitation', () => {
+  it('asks first, because the link already sent stops working', async () => {
+    const pending = { id: 4, email: 'late@example.com', role: 'viewer', status: 'pending', expires_at: '2099-01-01T00:00:00Z', created_at: '2026-12-01T00:00:00Z' }
+    stub([
+      { match: '/admin/invitations/4', method: 'DELETE', body: {} },
+      { match: '/admin/invitations', method: 'GET', body: { invitations: [pending] } },
+    ])
+    const user = userEvent.setup()
+    renderPage(<Invitations />)
+
+    await user.click(await screen.findByRole('button', { name: 'Withdraw' }))
+    const dialog = await screen.findByRole('dialog', { name: /Withdraw the invitation/ })
+    expect(dialog).toHaveTextContent('late@example.com')
+    expect(calls.some((call) => call.method === 'DELETE')).toBe(false)
+
+    await user.click(within(dialog).getByRole('button', { name: 'Withdraw' }))
+    await waitFor(() => expect(calls.some((call) => call.method === 'DELETE' && call.url.includes('/admin/invitations/4'))).toBe(true))
+  })
+})
+
 describe('settings', () => {
   const settings = {
     instance_name: 'HELIOS',
@@ -555,7 +575,7 @@ describe('users', () => {
     stub([{ match: '/admin/users', body: { users: [] } }])
     renderPage(<Users />)
 
-    expect(await screen.findByRole('heading', { level: 2, name: 'Users' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Add/ })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument()
   })
 
@@ -657,6 +677,25 @@ describe('users', () => {
 })
 
 describe('the control page', () => {
+  it('heads each screen with its own name, and offers the screens as one picker for a phone', async () => {
+    stub([], [...BASE_PERMISSIONS])
+    render(
+      <MemoryRouter initialEntries={['/admin/users']}>
+        <ConfirmProvider>
+          <AuthProvider>
+            <Routes>
+              <Route path="/admin" element={<AdminLayout />}>
+                <Route path="users" element={<p>list</p>} />
+              </Route>
+            </Routes>
+          </AuthProvider>
+        </ConfirmProvider>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('heading', { level: 2, name: 'Users' })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Administration' })).toHaveTextContent('Users')
+  })
+
   it('puts what wants attention on the sidebar, makes every number a way in, and lists the setup left', async () => {
     stub(
       [

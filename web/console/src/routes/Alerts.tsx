@@ -22,6 +22,7 @@ import { Pager } from '../ui/Pager'
 import { useSay } from '../i18n/phrase'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { Select } from '../ui/Select'
+import { useConfirm } from '../ui/Confirm'
 import { formatClock, formatDuration, formatRelative, formatDecimal, formatSpan } from '../lib/format'
 // The silence list is the same shape as every administration table, so it
 // borrows those rules rather than growing a second table style.
@@ -445,8 +446,17 @@ function SilenceTable({
   onError: (message: string | null) => void
 }) {
   const t = useT()
+  const confirm = useConfirm()
 
   async function lift(silence: Silence) {
+    // Asked first: lifting lets every alert the silence held reach the
+    // channels at once, and putting it back means writing it again.
+    const yes = await confirm({
+      title: t('alerts.lift.title', { reason: silence.reason }),
+      body: t('alerts.lift.body'),
+      confirmLabel: t('alerts.lift'),
+    })
+    if (!yes) return
     try {
       await deleteSilence(silence.id)
       onError(null)

@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react'
-import { NavLink, Outlet, useLocation, useOutletContext } from 'react-router'
+import { NavLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router'
 
 import { useAuth } from '../../auth/AuthProvider'
 import { useResource } from '../../hooks/useResource'
@@ -23,6 +23,7 @@ import { attention } from './attention'
 import type { Attention } from './attention'
 import { ADMIN_GROUPS } from './adminNav'
 import { badgeFor } from './overview'
+import { Select } from '../../ui/Select'
 import type { Overview } from './overview'
 
 /*
@@ -99,9 +100,13 @@ export function AdminLayout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname])
 
+  const navigate = useNavigate()
   const visible = ADMIN_GROUPS
     .map((group) => ({ ...group, tabs: group.tabs.filter((tab) => can(tab.permission)) }))
     .filter((group) => group.tabs.length > 0)
+  // The screen open, a user's own page under its list: each screen names
+  // itself, where all sixteen used to be headed only "Administration".
+  const here = visible.flatMap((group) => group.tabs).find((tab) => pathname === tab.to || pathname.startsWith(`${tab.to}/`))
 
   return (
     <section className="admin">
@@ -111,6 +116,19 @@ export function AdminLayout() {
       </header>
 
       <div className="admin-body">
+        {/* A phone: sixteen links stacked filled the first screen before any
+            content, so there they fold into one picker. */}
+        <div className="admin-nav-pick">
+          <Select
+            label={t('admin.title')}
+            value={here?.to ?? '/admin'}
+            options={[
+              { value: '/admin', label: t('admin.tab.home') },
+              ...visible.flatMap((group) => group.tabs.map((tab) => ({ value: tab.to, label: t(tab.labelKey), hint: t(group.labelKey) }))),
+            ]}
+            onChange={(to) => navigate(to)}
+          />
+        </div>
         <nav className="admin-nav" aria-label={t('admin.title')}>
           <NavLink to="/admin" end className={({ isActive }) => (isActive ? 'admin-tab admin-tab-active' : 'admin-tab')}>
             {t('admin.tab.home')}
@@ -138,6 +156,7 @@ export function AdminLayout() {
         {/* One surface for whichever screen is open, like every other page's
             panels: a table floating on the backdrop read as unfinished. */}
         <div className="admin-surface">
+          {here && <h2 className="admin-page-title">{t(here.labelKey)}</h2>}
           <Outlet context={{ overview, alerts } satisfies AdminContext} />
         </div>
       </div>

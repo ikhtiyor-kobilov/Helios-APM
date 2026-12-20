@@ -1,4 +1,5 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { KeyboardEvent } from 'react'
 import { Link } from 'react-router'
 
 import { formatClock, formatDurationNs } from '../lib/format'
@@ -18,8 +19,12 @@ import './chart.css'
  * the floor.
  *
  * Each dot is a link to its trace, so the outlier somebody's eye lands on is
- * one click away.
+ * one click away. From the keyboard the dots are one tab stop, walked with the
+ * arrows in time order (a roving tabindex): a hundred stops on 8px dots was a
+ * hundred presses to get past the chart.
  */
+
+const STEP: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }
 
 const HEIGHT = 200
 const PAD = { top: 12, right: 16, bottom: 24, left: 58 }
@@ -29,10 +34,35 @@ export function TraceScatter({ traces, from, to, search }: { traces: TraceSummar
   const ref = useRef<SVGSVGElement | null>(null)
   const width = useWidth(ref)
   const [hover, setHover] = useState<TraceSummary | null>(null)
+  const [current, setCurrent] = useState(0)
+  const links = useRef(new Map<string, HTMLAnchorElement>())
+  const keysId = useId()
 
   const start = Date.parse(from)
   const end = Date.parse(to)
   const { low, high, ticks } = useMemo(() => logScale(traces.map((trace) => trace.duration_ns)), [traces])
+  // A trace that began before the window (the list is by end time) has no
+  // place on its axis; it is still in the table below.
+  const byTime = useMemo(
+    () =>
+      traces
+        .filter((trace) => {
+          const at = Date.parse(trace.start)
+          return at >= start && at <= end
+        })
+        .sort((a, b) => Date.parse(a.start) - Date.parse(b.start)),
+    [traces, start, end],
+  )
+  const focusable = byTime[Math.min(current, byTime.length - 1)]?.trace_id
+
+  function walk(event: KeyboardEvent, index: number) {
+    const next =
+      event.key === 'Home' ? 0 : event.key === 'End' ? byTime.length - 1 : STEP[event.key] !== undefined ? index + STEP[event.key]! : -1
+    if (next < 0 || next >= byTime.length) return
+    event.preventDefault()
+    setCurrent(next)
+    links.current.get(byTime[next]!.trace_id)?.focus()
+  }
 
   const plotW = width - PAD.left - PAD.right
   const plotH = HEIGHT - PAD.top - PAD.bottom
@@ -44,7 +74,20 @@ export function TraceScatter({ traces, from, to, search }: { traces: TraceSummar
 
   return (
     <div className="scatter">
-      <svg ref={ref} className="scatter-svg" viewBox={`0 0 ${width} ${HEIGHT}`} style={{ height: HEIGHT }} role="img" aria-label={t('traces.scatter.label')}>
+      <span id={keysId} className="visually-hidden">
+        {t('traces.scatter.keys')}
+      </span>
+      {/* A group, not an image: an image's children are not announced, and
+          these are links. */}
+      <svg
+        ref={ref}
+        className="scatter-svg"
+        viewBox={`0 0 ${width} ${HEIGHT}`}
+        style={{ height: HEIGHT }}
+        role="group"
+        aria-label={t('traces.scatter.label')}
+        aria-describedby={keysId}
+      >
         {ticks.map((tick) => (
           <g key={tick}>
             <line className="chart-grid" x1={PAD.left} x2={width - PAD.right} y1={y(tick)} y2={y(tick)} />
@@ -66,24 +109,29 @@ export function TraceScatter({ traces, from, to, search }: { traces: TraceSummar
           </text>
         ))}
         {/* Errors last, so a failed trace is never hidden under ten fine ones. */}
-        {traces
-          .filter((trace) => {
-            // A trace that began before the window (the list is by end time)
-            // has no place on its axis; it is still in the table below.
-            const at = Date.parse(trace.start)
-            return at >= start && at <= end
-          })
+        {[...byTime]
           .sort((a, b) => Number(a.error_count > 0) - Number(b.error_count > 0))
           .map((trace) => (
             <Link
               key={trace.trace_id}
+              ref={(node) => {
+                if (node) links.current.set(trace.trace_id, node)
+                else links.current.delete(trace.trace_id)
+              }}
               to={{ pathname: `/traces/${trace.trace_id}`, search }}
               aria-label={t('traces.link', { id: trace.trace_id })}
+              tabIndex={trace.trace_id === focusable ? 0 : -1}
+              onKeyDown={(event) => walk(event, byTime.indexOf(trace))}
               onMouseEnter={() => setHover(trace)}
               onMouseLeave={() => setHover(null)}
-              onFocus={() => setHover(trace)}
+              onFocus={() => {
+                setHover(trace)
+                setCurrent(byTime.indexOf(trace))
+              }}
               onBlur={() => setHover(null)}
             >
+              {/* The pointer's target, larger than the dot it draws. */}
+              <circle className="scatter-hit" cx={x(Date.parse(trace.start))} cy={y(trace.duration_ns)} r={10} />
               <circle
                 className={trace.error_count > 0 ? 'scatter-dot scatter-dot-error' : 'scatter-dot'}
                 cx={x(Date.parse(trace.start))}

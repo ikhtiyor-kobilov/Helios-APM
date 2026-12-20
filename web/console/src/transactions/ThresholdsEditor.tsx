@@ -70,9 +70,14 @@ export function ThresholdsEditor({
 
   async function reset() {
     setBusy(true)
+    // The values in force, so the toast can put them back.
+    const was = { service, name, slow_ms: Number(ms(health?.slow_ns)), very_slow_ms: Number(ms(health?.very_slow_ns)), stalled_ms: Number(ms(health?.stalled_ns)) }
     try {
       await deleteTransactionThresholds(service, name)
-      toast.ok(t('txth.reset.done'))
+      toast.ok(t('txth.reset.done'), {
+        label: t('common.undo'),
+        run: () => void setTransactionThresholds(was).then(onChange, () => toast.error(t('txth.error'))),
+      })
       onChange()
     } catch (failure) {
       toast.error(failure instanceof ApiError ? failure.message : t('txth.error'))

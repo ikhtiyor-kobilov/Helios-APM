@@ -218,10 +218,8 @@ export function Users() {
   return (
     <section className="users">
       <header className="users-header">
-        <div>
-          <h2>{t('users.title')}</h2>
-          <p className="users-note">{t('users.note')}</p>
-        </div>
+        {/* The heading is the admin layout's, as on every admin screen. */}
+        <p className="users-note">{t('users.note')}</p>
         <button type="button" className="button button-primary" onClick={() => setAdding(true)}>
           <span aria-hidden="true">+ </span>
           {t('users.add')}

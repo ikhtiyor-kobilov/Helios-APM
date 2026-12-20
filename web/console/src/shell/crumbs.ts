@@ -1,4 +1,5 @@
 import { UNASSIGNED_APP } from '../lib/app'
+import { ADMIN_GROUPS } from '../routes/admin/adminNav'
 
 /*
  * Where the page is, as a trail of links: the application it is inside, the
@@ -94,4 +95,31 @@ function last(out: Crumb[]): Crumb[] {
     out[out.length - 1] = here
   }
   return out
+}
+
+// Pages outside any trail, by their first segment.
+const STANDALONE: Record<string, string> = {
+  '/admin': 'nav.admin',
+  '/account': 'accountPage.title',
+  '/setup': 'setup.title',
+  '/guide': 'nav.guide',
+  '/glossary': 'glossary.title',
+  '/whats-new': 'whatsnew.title',
+  '/resources': 'nav.resources',
+}
+
+/** The page's name for the browser tab, most specific first ("Errors ·
+ *  bugshop-java"). Every tab read "HELIOS", so ten open ones could not be told
+ *  apart, and a screen reader announced no page at all (WCAG 2.4.2). */
+export function titleCrumbs(pathname: string, search: string): Crumb[] {
+  const trail = crumbs(pathname, search)
+  if (trail.length) {
+    // "Applications" leads every trail inside one; it names only the list itself.
+    return trail.filter((crumb, i) => crumb.label !== 'nav.applications' || i === trail.length - 1).reverse()
+  }
+  const [, first = '', second] = pathname.split('/')
+  const key = STANDALONE[`/${first}`]
+  if (!key) return []
+  const tab = first === 'admin' && second ? ADMIN_GROUPS.flatMap((group) => group.tabs).find((t) => t.to === `/admin/${second}`) : undefined
+  return tab ? [{ label: tab.labelKey }, { label: key }] : [{ label: key }]
 }

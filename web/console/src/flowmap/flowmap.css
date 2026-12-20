@@ -152,8 +152,16 @@
   box-shadow: 0 0 0 2px var(--solar-500);
 }
 
-.flow-label.is-dim {
+/* The circle fades; the words only go to the faint colour. At 0.28 opacity a
+   name measured 1.4–2.2:1 against the map and could not be read at all. */
+.flow-label.is-dim .flow-label-icon,
+.flow-label.is-dim .flow-label-badge {
   opacity: 0.28;
+}
+
+.flow-label.is-dim .flow-label-name,
+.flow-label.is-dim .flow-label-sub {
+  color: var(--fg-faint);
 }
 
 /* The blast-radius ripple: one ring per lit node, later the further it is

@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
@@ -38,6 +39,34 @@ describe('TraceScatter', () => {
     // Failed traces are drawn last, on top.
     expect(links[2]).toHaveAttribute('href', '/traces/b2?range=15m')
     expect(document.querySelectorAll('.scatter-dot-error')).toHaveLength(1)
+  })
+})
+
+describe('TraceScatter from the keyboard', () => {
+  it('is one tab stop, walked with the arrows in time order', async () => {
+    const user = userEvent.setup()
+    render(
+      <I18nProvider>
+        <MemoryRouter>
+          <TraceScatter
+            traces={[trace('late', 9, 3000), trace('early', 1, 20, 1), trace('mid', 5, 400)]}
+            from={new Date(Date.UTC(2026, 9, 30, 12, 0)).toISOString()}
+            to={new Date(Date.UTC(2026, 9, 30, 12, 10)).toISOString()}
+            search=""
+          />
+        </MemoryRouter>
+      </I18nProvider>,
+    )
+    expect(screen.getAllByRole('link').filter((link) => link.getAttribute('tabindex') === '0')).toHaveLength(1)
+
+    await user.tab()
+    expect(document.activeElement).toHaveAttribute('href', '/traces/early')
+    await user.keyboard('{ArrowRight}')
+    expect(document.activeElement).toHaveAttribute('href', '/traces/mid')
+    await user.keyboard('{End}')
+    expect(document.activeElement).toHaveAttribute('href', '/traces/late')
+    await user.keyboard('{ArrowLeft}')
+    expect(document.activeElement).toHaveAttribute('href', '/traces/mid')
   })
 })
 

@@ -20,13 +20,6 @@
   }
 }
 
-.users-header h2 {
-  margin: 0 0 var(--sp-1);
-  font-size: var(--text-md);
-  font-weight: 600;
-  letter-spacing: -0.015em;
-}
-
 .users-note,
 .users-error {
   margin: 0;
