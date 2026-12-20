@@ -285,15 +285,23 @@ function AddPanel({ onAdd, full }: { onAdd: (panel: DashboardPanel) => void; ful
       />
       {choice === 'metric' && (
         <>
-          <label className="field field-stacked">
-            <span className="field-label">{t('dashboards.add.metricName')}</span>
-            <input list="dashboard-metrics" value={metric} onChange={(event) => setMetric(event.target.value)} />
-            <datalist id="dashboard-metrics">
-              {(metrics.data?.names ?? []).map((name) => (
-                <option key={name} value={name} />
-              ))}
-            </datalist>
-          </label>
+          {(metrics.data?.names ?? []).length > 0 ? (
+            <SelectField
+              layout="stacked"
+              label={t('dashboards.add.metricName')}
+              value={metric}
+              onChange={setMetric}
+              searchable
+              wide
+              empty={t('dashboards.add.metricPick')}
+              options={(metrics.data?.names ?? []).map((name) => ({ value: name, label: name }))}
+            />
+          ) : (
+            <label className="field field-stacked">
+              <span className="field-label">{t('dashboards.add.metricName')}</span>
+              <input value={metric} onChange={(event) => setMetric(event.target.value)} />
+            </label>
+          )}
           <SelectField
             layout="stacked"
             label={t('dashboards.add.agg')}

@@ -286,7 +286,8 @@ describe('alerts', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Plan maintenance' }))
     await user.type(screen.getByLabelText('Reason'), 'practice lab put away')
-    await user.type(screen.getByLabelText('Service'), 'orders')
+    await user.click(await screen.findByRole('combobox', { name: 'Service' }))
+    await user.click(screen.getByRole('option', { name: 'orders' }))
     await user.click(screen.getByRole('switch', { name: /Repeat every week/ }))
     await user.click(screen.getByRole('button', { name: 'Plan window' }))
 

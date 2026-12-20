@@ -6,6 +6,7 @@ import { useI18n } from '../i18n/I18nProvider'
 import { ApiError, createSilence, getRegistry } from '../lib/api'
 import { displayZone } from '../lib/clock'
 import { toLocalInput } from '../lib/timeRange'
+import { SelectField } from '../ui/Field'
 import { Switch } from '../ui/Switch'
 
 /*
@@ -84,20 +85,23 @@ export function MaintenanceForm({ onDone, onCancel }: { onDone: () => void; onCa
           <span className="field-label">{t('maintenance.reason')}</span>
           <input required value={reason} onChange={(event) => setReason(event.target.value)} />
         </label>
-        <div className="field field-stacked">
-          <label className="field-label" htmlFor="maintenance-service">
-            {t('maintenance.service')}
+        {/* The console's own dropdown where the registry can be read; a
+            reader without services:read types the name. */}
+        {names.length > 0 ? (
+          <SelectField
+            layout="stacked"
+            label={t('maintenance.service')}
+            value={service}
+            onChange={setService}
+            searchable
+            options={[{ value: '', label: t('maintenance.service.all') }, ...names.map((name) => ({ value: name, label: name }))]}
+          />
+        ) : (
+          <label className="field field-stacked">
+            <span className="field-label">{t('maintenance.service')}</span>
+            <input value={service} onChange={(event) => setService(event.target.value)} placeholder={t('maintenance.service.all')} />
           </label>
-          <input id="maintenance-service" list="maintenance-services" value={service} onChange={(event) => setService(event.target.value)} aria-describedby="maintenance-service-hint" />
-          <span className="field-hint" id="maintenance-service-hint">
-            {t('maintenance.service.hint')}
-          </span>
-          <datalist id="maintenance-services">
-            {names.map((name) => (
-              <option key={name} value={name} />
-            ))}
-          </datalist>
-        </div>
+        )}
       </div>
       <div className="maintenance-row">
         <label className="field field-stacked">
