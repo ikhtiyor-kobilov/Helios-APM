@@ -74,3 +74,11 @@ olib tashlanadi: tarix `git log`da.
 - **Hozir:** so'rovi yo'q oynada «Javob vaqti 0, p95 106752d» chiqadi.
 - **Sabab:** bo'sh oynada ClickHouse `quantiles` NaN qaytaradi; Go'da `uint64(NaN)` amd64'da 2⁶³ ns ≈ 292 yil. `requests.go` NaN'ni tekshirmasdi, umumiy `quantilesFrom` esa faqat manfiyni tekshirardi.
 - **Tuzatildi:** `quantilesFrom` NaN/Inf'ni 0 deb o'qiydi va `requests.go` ham undan foydalanadi (ildiz bitta joyda). Konsol so'rov bo'lmasa p95 hintini ko'rsatmaydi.
+
+## 8. Tungi logotip oyga o'xshamaydi — tuzatildi
+
+*Aytildi: 2026-12-21, tunda.*
+
+- **Hozir:** HELIOS yonidagi belgi chetidan tishlangan doiracha bo'lib ko'rinadi.
+- **Sabab:** BrandMark tunda oyning haqiqiy fazasini chizardi; to'lin oyga yaqin (24-dekabr) "tishlash" diskdan chetga chiqib, 17px'da shunchaki dog' qolardi.
+- **Tuzatildi:** har doim `favicon-night.svg`dagi kabi qat'iy yarim oy chiziladi. Console qayta yig'ildi va brauzerda tekshirildi.

@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 
-import { moonLight, moonPhase, skyPhase, type SkyPhase } from './sky'
+import { skyPhase, type SkyPhase } from './sky'
 import './brand.css'
 
 /**
@@ -29,18 +29,6 @@ function useSkyPhase(): SkyPhase {
   }, [])
 
   return phase
-}
-
-/**
- * Where the circle that bites the moon sits, for tonight's moon: off the disc
- * at full, nearly over it at new, and on the side the dark limb is on. A mark that
- * vanished at new moon would leave a hole beside the wordmark, so it stops at a
- * thin crescent.
- */
-export function moonBite(phase: number): { cx: number; cy: number } {
-  const reach = 2.2 + 8 * moonLight(phase)
-  const side = phase < 0.5 ? -1 : 1
-  return { cx: 8 + side * reach, cy: 8 - reach * 0.3 }
 }
 
 /*
@@ -82,7 +70,6 @@ export function BrandMark() {
      the same name. */
   const maskID = useId()
   const night = phase === 'night'
-  const bite = moonBite(moonPhase(new Date()))
 
   return (
     <span className="brand-mark" data-phase={phase} aria-hidden="true">
@@ -92,8 +79,9 @@ export function BrandMark() {
             <mask id={maskID}>
               <rect width="16" height="16" fill="black" />
               <circle cx="8" cy="8" r="5.6" fill="white" />
-              {/* Tonight's moon: the bite is as far off as the moon is full. */}
-              <circle cx={bite.cx} cy={bite.cy} r="5.1" fill="black" />
+              {/* Always a crescent, as in favicon-night.svg: tonight's real phase
+                  made a near-full moon a chipped disc nobody read as a moon. */}
+              <circle cx="11.6" cy="5.2" r="5.1" fill="black" />
             </mask>
             <circle cx="8" cy="8" r="5.6" mask={`url(#${maskID})`} />
           </g>

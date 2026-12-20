@@ -1,7 +1,7 @@
 import { act, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { BrandMark, moonBite } from './BrandMark'
+import { BrandMark } from './BrandMark'
 import { skyPhase, type SkyPhase } from './sky'
 
 const at = (hours: number, minutes = 0) => new Date(2026, 8, 16, hours, minutes, 0, 0)
@@ -88,17 +88,6 @@ describe('the mark beside the wordmark', () => {
     expect(link.getAttribute('href')).toBe('/favicon.svg')
 
     link.remove()
-  })
-
-  it('draws tonight\'s moon: a thin crescent when new, nearly whole when full', () => {
-    const distance = (phase: number) => Math.abs(moonBite(phase).cx - 8)
-    expect(distance(0.5)).toBeGreaterThan(distance(0.25))
-    expect(distance(0.25)).toBeGreaterThan(distance(0.02))
-    // The bite never covers the disc: the mark stays a mark at new moon.
-    expect(distance(0)).toBeGreaterThan(1)
-    // Waxing and waning are dark on opposite sides.
-    expect(moonBite(0.25).cx).toBeLessThan(8)
-    expect(moonBite(0.75).cx).toBeGreaterThan(8)
   })
 
   it('leaves no timer behind when the shell unmounts', () => {
