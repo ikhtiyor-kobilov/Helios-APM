@@ -1,0 +1,66 @@
+/* The saved-search disclosure on the logs and traces headers. */
+.saved-searches {
+  position: relative;
+}
+
+.saved-searches > summary {
+  list-style: none;
+}
+
+.saved-searches > summary::-webkit-details-marker {
+  display: none;
+}
+
+.saved-menu {
+  position: absolute;
+  inset-inline-end: 0;
+  z-index: 20;
+  display: grid;
+  gap: var(--sp-3);
+  width: min(360px, calc(100vw - 2 * var(--sp-4)));
+  margin-top: var(--sp-1);
+  padding: var(--sp-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-pop);
+}
+
+.saved-list {
+  display: grid;
+  gap: var(--sp-1);
+  max-height: 280px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.saved-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.saved-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.saved-name[aria-current='true'] {
+  font-weight: 600;
+}
+
+.saved-form {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--sp-2);
+}
+
+.saved-form .field {
+  flex: 1;
+  min-width: 0;
+}

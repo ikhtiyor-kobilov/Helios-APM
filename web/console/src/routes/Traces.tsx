@@ -9,6 +9,7 @@ import { DataTable } from '../ui/DataTable'
 import { TraceScatter } from '../charts/TraceScatter'
 import { SelectField } from '../ui/Field'
 import type { Column } from '../ui/DataTable'
+import { SavedSearches } from '../shell/SavedSearches'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { formatClock, formatCount, formatDurationNs, shortId } from '../lib/format'
 import { SamplingNote } from '../ui/SamplingNote'
@@ -178,6 +179,7 @@ export function Traces() {
             {traces.data && <span>{t('common.shown', { count: rows.length })}</span>}
           </>
         }
+        actions={<SavedSearches path="/traces" />}
       />
       <SamplingNote />
 

@@ -8,6 +8,7 @@ import { useResource } from '../hooks/useResource'
 import { tailRate, tailView } from '../logs/tail'
 import { useAppWindowResolver, useQueryState } from '../state/query'
 import { TimeSeriesChart } from '../charts/TimeSeriesChart'
+import { SavedSearches } from '../shell/SavedSearches'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { formatClock, formatCount } from '../lib/format'
 import { useT } from '../i18n/I18nProvider'
@@ -252,6 +253,7 @@ export function Logs() {
       <PageHeader
         title={t('logs.title')}
         meta={t('logs.meta')}
+        actions={<SavedSearches path="/logs" />}
       />
 
       <Panel>

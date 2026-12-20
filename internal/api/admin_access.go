@@ -278,7 +278,8 @@ func (s *Server) handlePutPreferences(w http.ResponseWriter, r *http.Request) er
 		return err
 	}
 	var prefs auth.Preferences
-	if err := decodeJSON(w, r, &prefs); err != nil {
+	// A full watchlist and thirty saved searches are well past a login's 4 KiB.
+	if err := decodeJSONUpTo(w, r, &prefs, maxAccessBody); err != nil {
 		return err
 	}
 	if err := prefs.Validate(); err != nil {

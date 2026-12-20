@@ -50,7 +50,25 @@ type Preferences struct {
 	NotifyMinSeverity string `json:"notify_min_severity,omitempty"`
 	QuietFrom         string `json:"quiet_from,omitempty"`
 	QuietTo           string `json:"quiet_to,omitempty"`
+	// SavedSearches are filters this person named on the logs and traces
+	// pages: the page and its query string, without an absolute window, so
+	// "checkout errors" opens on the last hour whenever it is opened.
+	SavedSearches []SavedSearch `json:"saved_searches,omitempty"`
 }
+
+// SavedSearch is one named filter.
+type SavedSearch struct {
+	Name  string `json:"name"`
+	Path  string `json:"path"`
+	Query string `json:"query"`
+}
+
+// MaxSavedSearches bounds the list: past a few dozen it is a second search.
+const MaxSavedSearches = 30
+
+// savedSearchPages are the pages a saved search may open. A fixed list, so a
+// preference can never become a link somewhere else.
+var savedSearchPages = []string{"/logs", "/traces"}
 
 // MaxWatchlist bounds the starred services. A watchlist of hundreds is the
 // service list again, and every entry is a sparkline query on the home page.
@@ -108,6 +126,33 @@ func (p Preferences) Validate() error {
 		}
 		if err := idLike("watchlist", name); err != nil {
 			return err
+		}
+	}
+	if len(p.SavedSearches) > MaxSavedSearches {
+		return fmt.Errorf("saved_searches holds at most %d searches", MaxSavedSearches)
+	}
+	for _, search := range p.SavedSearches {
+		if err := search.validate(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s SavedSearch) validate() error {
+	name := strings.TrimSpace(s.Name)
+	if name == "" || len(name) > 80 {
+		return fmt.Errorf("a saved search needs a name of at most 80 characters")
+	}
+	if !slices.Contains(savedSearchPages, s.Path) {
+		return fmt.Errorf("a saved search opens %s", strings.Join(savedSearchPages, " or "))
+	}
+	if len(s.Query) > 1024 || strings.HasPrefix(s.Query, "?") {
+		return fmt.Errorf("a saved search's query is at most 1024 characters, without the ?")
+	}
+	for _, r := range s.Name + s.Query {
+		if unicode.IsControl(r) {
+			return fmt.Errorf("a saved search has a character it cannot have")
 		}
 	}
 	return nil

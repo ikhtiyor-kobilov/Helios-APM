@@ -127,9 +127,13 @@ export function AppearancePreferences() {
     })
     if (!yes) return
     try {
-      // Stars are kept: they are a list somebody built, not a preference.
+      // Stars and saved searches are kept: they are lists somebody built, not
+      // preferences.
       const fresh = await getPreferences()
-      const saved = await setPreferences(fresh.watchlist ? { watchlist: fresh.watchlist } : {})
+      const saved = await setPreferences({
+        ...(fresh.watchlist ? { watchlist: fresh.watchlist } : {}),
+        ...(fresh.saved_searches ? { saved_searches: fresh.saved_searches } : {}),
+      })
       applyPreferences(saved)
       setChoice('auto')
       setPrefs(saved)

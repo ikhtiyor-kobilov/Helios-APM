@@ -469,4 +469,13 @@ export interface UserPreferences {
   /** "HH:MM", both or neither. */
   quiet_from?: string
   quiet_to?: string
+  /** Named filters on the logs and traces pages. */
+  saved_searches?: SavedSearch[]
+}
+
+/** A page and its query string (no "?", no absolute window). */
+export interface SavedSearch {
+  name: string
+  path: '/logs' | '/traces'
+  query: string
 }

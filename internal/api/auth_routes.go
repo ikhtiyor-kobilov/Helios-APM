@@ -360,7 +360,12 @@ func (s *Server) handleMarkWhatsNewSeen(w http.ResponseWriter, r *http.Request) 
 // decodeJSON reads a bounded request body and refuses unknown fields, so a
 // misspelled key is an error rather than a silently ignored setting.
 func decodeJSON(w http.ResponseWriter, r *http.Request, into any) error {
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxAuthBody))
+	return decodeJSONUpTo(w, r, into, maxAuthBody)
+}
+
+// decodeJSONUpTo is decodeJSON for a body that may be larger than a login.
+func decodeJSONUpTo(w http.ResponseWriter, r *http.Request, into any, limit int64) error {
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(into); err != nil {
 		return badRequest("the request body is not the JSON this endpoint expects: %s", err.Error())

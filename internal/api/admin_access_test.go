@@ -200,6 +200,16 @@ func TestPreferences(t *testing.T) {
 	if rec := request(t, h.handler, http.MethodGet, "/api/v1/auth/preferences", ""); rec.Code != http.StatusUnauthorized {
 		t.Errorf("anonymous = %d", rec.Code)
 	}
+
+	// Thirty saved searches with long queries are far past a login's 4 KiB.
+	searches := make([]auth.SavedSearch, auth.MaxSavedSearches)
+	for i := range searches {
+		searches[i] = auth.SavedSearch{Name: "search " + strconv.Itoa(i), Path: "/logs", Query: "q=" + strings.Repeat("x", 900)}
+	}
+	body, _ := json.Marshal(auth.Preferences{SavedSearches: searches})
+	if rec := request(t, h.handler, http.MethodPut, "/api/v1/auth/preferences", string(body), withSession(token, csrf)); rec.Code != http.StatusOK {
+		t.Errorf("thirty saved searches = %d, %s", rec.Code, rec.Body)
+	}
 }
 
 func pathOfUser(id int64) string { return "/api/v1/admin/users/" + strconv.FormatInt(id, 10) }

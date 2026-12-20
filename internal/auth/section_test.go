@@ -99,7 +99,7 @@ func TestParseSections(t *testing.T) {
 
 func TestPreferencesValidate(t *testing.T) {
 	good := Preferences{Language: "uz", Theme: "night", TimeRange: "1h", Refresh: "30s", Environment: "production", HomeApplication: "shop", Density: "compact", Watchlist: []string{"orders", "payments-api", "app.shop"},
-		Motion: "reduce", ChartTables: "show", HourCycle: "h12", TimeZone: "utc", NotifyMinSeverity: "warning", QuietFrom: "22:00", QuietTo: "07:30"}
+		Motion: "reduce", ChartTables: "show", SavedSearches: []SavedSearch{{Name: "checkout errors", Path: "/logs", Query: "service=checkout&level=error&range=1h"}}, HourCycle: "h12", TimeZone: "utc", NotifyMinSeverity: "warning", QuietFrom: "22:00", QuietTo: "07:30"}
 	if err := good.Validate(); err != nil {
 		t.Fatalf("Validate(%+v) = %v", good, err)
 	}
@@ -112,24 +112,29 @@ func TestPreferencesValidate(t *testing.T) {
 		t.Fatalf("an empty set of preferences is what every account starts with: %v", err)
 	}
 	for name, bad := range map[string]Preferences{
-		"language":  {Language: "de"},
-		"theme":     {Theme: "dark"},
-		"density":   {Density: "huge"},
-		"range":     {TimeRange: "1h<script>"},
-		"home":      {HomeApplication: string(make([]byte, 200))},
-		"watch":     {Watchlist: []string{"orders<script>"}},
-		"watchlen":  {Watchlist: make([]string, MaxWatchlist+1)},
-		"watchnil":  {Watchlist: []string{""}},
-		"motion":    {Motion: "slow"},
-		"tables":    {ChartTables: "always"},
-		"hours":     {HourCycle: "h25"},
-		"zone":      {TimeZone: "Mars/Olympus"},
-		"zonelocal": {TimeZone: "Local"},
-		"zonepath":  {TimeZone: "../../etc/passwd"},
-		"severity":  {NotifyMinSeverity: "loud"},
-		"quiet":     {QuietFrom: "25:00", QuietTo: "07:00"},
-		"quietfmt":  {QuietFrom: "7am", QuietTo: "08:00"},
-		"quiethalf": {QuietFrom: "22:00"},
+		"language":   {Language: "de"},
+		"theme":      {Theme: "dark"},
+		"density":    {Density: "huge"},
+		"range":      {TimeRange: "1h<script>"},
+		"home":       {HomeApplication: string(make([]byte, 200))},
+		"watch":      {Watchlist: []string{"orders<script>"}},
+		"watchlen":   {Watchlist: make([]string, MaxWatchlist+1)},
+		"watchnil":   {Watchlist: []string{""}},
+		"motion":     {Motion: "slow"},
+		"tables":     {ChartTables: "always"},
+		"searchpath": {SavedSearches: []SavedSearch{{Name: "x", Path: "https://evil.example", Query: ""}}},
+		"searchname": {SavedSearches: []SavedSearch{{Name: " ", Path: "/logs"}}},
+		"searchq":    {SavedSearches: []SavedSearch{{Name: "x", Path: "/logs", Query: "?q=1"}}},
+		"searchctl":  {SavedSearches: []SavedSearch{{Name: "x\n", Path: "/logs"}}},
+		"searchlen":  {SavedSearches: make([]SavedSearch, MaxSavedSearches+1)},
+		"hours":      {HourCycle: "h25"},
+		"zone":       {TimeZone: "Mars/Olympus"},
+		"zonelocal":  {TimeZone: "Local"},
+		"zonepath":   {TimeZone: "../../etc/passwd"},
+		"severity":   {NotifyMinSeverity: "loud"},
+		"quiet":      {QuietFrom: "25:00", QuietTo: "07:00"},
+		"quietfmt":   {QuietFrom: "7am", QuietTo: "08:00"},
+		"quiethalf":  {QuietFrom: "22:00"},
 	} {
 		if err := bad.Validate(); err == nil {
 			t.Errorf("%s: %+v was accepted", name, bad)
