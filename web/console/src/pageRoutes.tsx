@@ -38,6 +38,8 @@ const Resources = lazy(() => import('./routes/Resources').then((m) => ({ default
 const Databases = lazy(() => import('./routes/Databases').then((m) => ({ default: m.Databases })))
 const Traces = lazy(() => import('./routes/Traces').then((m) => ({ default: m.Traces })))
 const Logs = lazy(() => import('./routes/Logs').then((m) => ({ default: m.Logs })))
+const Dashboards = lazy(() => import('./dashboards/Dashboards').then((m) => ({ default: m.Dashboards })))
+const DashboardView = lazy(() => import('./dashboards/DashboardView').then((m) => ({ default: m.DashboardView })))
 const Changes = lazy(() => import('./routes/Changes').then((m) => ({ default: m.Changes })))
 const Alerts = lazy(() => import('./routes/Alerts').then((m) => ({ default: m.Alerts })))
 const Events = lazy(() => import('./routes/Events').then((m) => ({ default: m.Events })))
@@ -108,6 +110,8 @@ export const pageRoutes = (
   <Route path="resources" element={<SectionGate><Resources /></SectionGate>} />
   <Route path="traces" element={<SectionGate><Traces /></SectionGate>} />
   <Route path="logs" element={<SectionGate><Logs /></SectionGate>} />
+  <Route path="dashboards" element={<Dashboards />} />
+  <Route path="dashboards/:id" element={<DashboardView />} />
   <Route path="changes" element={<SectionGate><Changes /></SectionGate>} />
   <Route path="events" element={<SectionGate><Events /></SectionGate>} />
   <Route path="alerts" element={<SectionGate><Alerts /></SectionGate>} />

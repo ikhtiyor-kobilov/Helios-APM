@@ -783,6 +783,21 @@ Read from spans rather than from a rollup, because no rollup can keep an
 exception type — there is no bounded set of them. The list therefore reaches
 back as far as spans are kept, which is the same limit the trace list has.
 
+### `GET|POST /api/v1/dashboards`, `GET|PUT|DELETE /api/v1/dashboards/{id}`
+
+Any signed-in person (not an API key). A dashboard is
+`{"name": "checkout", "shared": false, "panels": [...]}`; a panel is
+`{"kind": "red", "service": "orders", "signal": "rate|errors|latency"}` (no
+service: every visible service summed) or
+`{"kind": "metric", "metric": "process.cpu.utilization", "service": "orders", "agg": "avg|sum|min|max|quantile"}`,
+with an optional `title` and `wide`. At most 24 panels and 50 dashboards a
+person. A panel names what to draw, never the data: the console reads each
+through `/metrics/red` and `/metrics/query`, so a dashboard grants nothing.
+
+The list is the caller's own and everybody's shared ones. Somebody else's
+private dashboard answers 404. Only the owner changes one; the owner or an
+administrator deletes it. The owner is the session's, never the body's.
+
 ### `GET|POST /api/v1/error-rules` — `services:read` / `services:write`, `DELETE /api/v1/error-rules/{id}` — `services:write`
 
 Error detection: the failures that are not errors. The SDK sets a span's status

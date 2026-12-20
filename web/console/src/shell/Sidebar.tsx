@@ -153,6 +153,19 @@ const WATCH: Item[] = [
       </svg>
     ),
   },
+  {
+    /* Four panels of one's own choosing. */
+    to: '/dashboards',
+    labelKey: 'nav.dashboards',
+    icon: (
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <rect x="1.8" y="1.8" width="5.4" height="7" rx="1" />
+        <rect x="8.8" y="1.8" width="5.4" height="4" rx="1" />
+        <rect x="1.8" y="10.4" width="5.4" height="3.8" rx="1" />
+        <rect x="8.8" y="7.4" width="5.4" height="6.8" rx="1" />
+      </svg>
+    ),
+  },
 ]
 
 /* Why it is doing that. Four readings of one system, and the log of what was
@@ -378,7 +391,7 @@ export function navGroups(app: string): Group[] {
     // Only on the list itself: on one application's page the rail's own
     // overview is the open one, and two lit items say neither.
     { ...navItem('/applications'), clearApp: true, end: true },
-    ...['/infrastructure', '/resources', '/incidents'].map(navItem),
+    ...['/infrastructure', '/resources', '/incidents', '/dashboards'].map(navItem),
   ]
   return [
     { labelKey: 'nav.group.watch', items: watch },

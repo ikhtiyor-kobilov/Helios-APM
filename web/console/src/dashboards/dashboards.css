@@ -1,0 +1,113 @@
+/* Dashboards: the list, the editor and the grid of panels. */
+
+.dashboard-create {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp-3);
+}
+
+.dashboard-create .field {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.dashboard-list {
+  display: grid;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dashboard-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  min-height: 32px;
+}
+
+.dashboard-row-name {
+  flex: 1 1 12rem;
+  min-width: 0;
+  font-weight: 600;
+}
+
+/* Two panels a row; a wide one takes both. One column on a narrow window. */
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-4);
+}
+
+.dashboard-panel {
+  min-width: 0;
+}
+
+.dashboard-panel.is-wide {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 900px) {
+  .dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.dashboard-panel-tools {
+  display: flex;
+  gap: var(--sp-1);
+}
+
+.dashboard-editor {
+  display: grid;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-4);
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.dashboard-editor-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp-4);
+}
+
+.dashboard-editor-row > .field {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.dashboard-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.dashboard-add > legend {
+  padding: 0 var(--sp-1);
+  font-weight: 600;
+}
+
+.dashboard-add > .field {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.dashboard-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.dashboard-editor-actions .button-danger {
+  margin-inline-start: auto;
+}

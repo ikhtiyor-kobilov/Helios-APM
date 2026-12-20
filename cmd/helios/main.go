@@ -186,6 +186,8 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		transactionRules *postgres.TransactionRuleStore
 		// Error detection rules: kept here, applied by the collector.
 		errorRules *postgres.ErrorRuleStore
+		// The dashboards people build.
+		dashboards *postgres.DashboardStore
 		// Synthetic checks and their results; the prober below runs them.
 		synthetics *postgres.SyntheticStore
 		// What the OpAMP agents last reported; the collector writes it.
@@ -219,6 +221,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		investigationStore = postgres.NewInvestigationStore(pgClient)
 		transactionRules = postgres.NewTransactionRuleStore(pgClient)
 		errorRules = postgres.NewErrorRuleStore(pgClient)
+		dashboards = postgres.NewDashboardStore(pgClient)
 		synthetics = postgres.NewSyntheticStore(pgClient)
 		agents = postgres.NewAgentStore(pgClient)
 
@@ -381,6 +384,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		InvestigationQueue:    investigationQueue(investigationWorker),
 		TransactionRules:      transactionRuleStore(transactionRules),
 		ErrorRules:            errorRuleStore(errorRules),
+		Dashboards:            dashboardStore(dashboards),
 		Synthetics:            syntheticStore(synthetics),
 		Agents:                agentStore(agents),
 		Prober:                synthetic.NewProber(),
@@ -815,6 +819,13 @@ func syntheticStore(store *postgres.SyntheticStore) api.SyntheticChecks {
 }
 
 func syntheticAvailability(store *postgres.SyntheticStore) alerting.SyntheticAvailability {
+	if store == nil {
+		return nil
+	}
+	return store
+}
+
+func dashboardStore(store *postgres.DashboardStore) api.Dashboards {
 	if store == nil {
 		return nil
 	}

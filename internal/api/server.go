@@ -319,6 +319,8 @@ type Options struct {
 	// ErrorRules is error detection: which failures are not errors. The
 	// collector applies them; absent, the endpoints are not offered.
 	ErrorRules ErrorRules
+	// Dashboards are the ones people build; absent, not offered.
+	Dashboards Dashboards
 	// DatabaseActivity is a database's own wait states and top statements.
 	DatabaseActivity DatabaseActivity
 	// Synthetics is the synthetic checks and their results; Prober runs one
@@ -399,6 +401,7 @@ type Server struct {
 	investigationQueue    InvestigationQueue
 	transactionRules      TransactionRules
 	errorRules            ErrorRules
+	dashboards            Dashboards
 	synthetics            SyntheticChecks
 	agents                Agents
 	prober                synthetic.Probe
@@ -462,6 +465,7 @@ func NewServer(opts Options) (*Server, error) {
 		investigationQueue:    opts.InvestigationQueue,
 		transactionRules:      opts.TransactionRules,
 		errorRules:            opts.ErrorRules,
+		dashboards:            opts.Dashboards,
 		synthetics:            opts.Synthetics,
 		agents:                opts.Agents,
 		prober:                opts.Prober,
@@ -574,6 +578,7 @@ func (s *Server) routes() http.Handler {
 	s.businessRoutes(mux)
 	s.transactionRuleRoutes(mux)
 	s.errorRuleRoutes(mux)
+	s.dashboardRoutes(mux)
 	s.syntheticRoutes(mux)
 	s.agentRoutes(mux)
 	s.databaseActivityRoutes(mux)

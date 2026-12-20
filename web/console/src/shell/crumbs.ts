@@ -49,6 +49,7 @@ const SECTIONS: Record<string, string> = {
   '/alerts': 'nav.alerts',
   '/changes': 'nav.changes',
   '/logs': 'nav.logs',
+  '/dashboards': 'nav.dashboards',
   '/services': 'nav.services',
   '/incidents': 'nav.incidents',
   '/infrastructure': 'nav.infrastructure',

@@ -182,7 +182,7 @@ export function NodeRuntime({ service, instance, refreshMs }: Props) {
   )
 }
 
-function NodeChart({ title, result }: { title: string; result: MetricResult }) {
+export function NodeChart({ title, result }: { title: string; result: MetricResult }) {
   const lines = drawnLines(result)
   // The window's grid, each line by its own times: a pool that appeared late
   // is not shifted onto the first buckets.

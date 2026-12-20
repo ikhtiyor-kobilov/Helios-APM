@@ -34,6 +34,7 @@ describe('the navigation rail', () => {
         '/applications',
         '/alerts',
         '/changes',
+        '/dashboards',
         '/databases',
         '/events',
         '/guide',
