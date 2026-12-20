@@ -339,6 +339,14 @@ func (r *Runner) Tick(ctx context.Context) error {
 		}
 		previous.Fingerprint = fingerprint
 		previous.Service, previous.Environment, previous.Operation = sample.Service, sample.Environment, sample.Operation
+		// A planned outage is held, not judged: the state is left as it was,
+		// so nothing opens during the window and a rule still breaching once
+		// it ends fires then, as an outage. One already firing when the
+		// window began carries on — its incident is open already, and the
+		// window's silence keeps it quiet.
+		if previous.Phase != PhaseFiring && InMaintenance(silences, previous, rule, now) {
+			continue
+		}
 
 		decision := rule.Step(previous, breach, now)
 		alert := Alert{State: decision.State, Rule: rule}

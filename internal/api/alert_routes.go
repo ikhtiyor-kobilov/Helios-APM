@@ -139,6 +139,10 @@ type silenceRequest struct {
 	Weekdays   []int      `json:"weekdays"`
 	DailyStart string     `json:"daily_start"`
 	DailyEnd   string     `json:"daily_end"`
+	// Maintenance: no incident opens while it is in force (alerting.Silence).
+	Maintenance bool `json:"maintenance"`
+	// TimeZone is the IANA zone a weekly window's times are in.
+	TimeZone string `json:"time_zone"`
 }
 
 type channelRequest struct {
@@ -590,7 +594,7 @@ func (s *Server) handleCreateSilence(w http.ResponseWriter, r *http.Request) err
 		Reason: strings.TrimSpace(req.Reason), Author: principal(r).Label(),
 		Service: req.Service, Environment: req.Environment, Operation: req.Operation,
 		RuleID: req.RuleID, StartsAt: now, Recurrence: alerting.RecurrenceNone,
-		DailyStart: req.DailyStart, DailyEnd: req.DailyEnd,
+		DailyStart: req.DailyStart, DailyEnd: req.DailyEnd, Maintenance: req.Maintenance,
 	}
 	if req.Severity != "" {
 		severity, err := alerting.ParseSeverity(req.Severity)
@@ -623,6 +627,15 @@ func (s *Server) handleCreateSilence(w http.ResponseWriter, r *http.Request) err
 		}
 		if silence.DailyStart == "" || silence.DailyEnd == "" {
 			return badRequest("a weekly window needs daily_start and daily_end, such as 02:00 and 03:30")
+		}
+		if req.TimeZone != "" {
+			if len(req.TimeZone) > 64 || req.TimeZone == "Local" {
+				return badRequest("time_zone must be an IANA zone such as Asia/Tashkent")
+			}
+			if _, err := time.LoadLocation(req.TimeZone); err != nil {
+				return badRequest("time_zone must be an IANA zone such as Asia/Tashkent")
+			}
+			silence.TimeZone = req.TimeZone
 		}
 	}
 

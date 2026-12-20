@@ -118,3 +118,30 @@ func TestFirstSilencingReturnsTheReasonToShow(t *testing.T) {
 		t.Error("the notification says why it was suppressed, so the reason has to come back with it")
 	}
 }
+
+func TestWeeklyWindowReadsInItsOwnZone(t *testing.T) {
+	// 02:00–03:00 in Tashkent (UTC+5) is 21:00–22:00 UTC the day before.
+	window := alerting.Silence{Recurrence: alerting.RecurrenceWeekly, DailyStart: "02:00", DailyEnd: "03:00", TimeZone: "Asia/Tashkent"}
+	if !window.Active(time.Date(2026, 12, 20, 21, 30, 0, 0, time.UTC)) {
+		t.Error("21:30 UTC is 02:30 in Tashkent, inside the window")
+	}
+	if window.Active(time.Date(2026, 12, 20, 2, 30, 0, 0, time.UTC)) {
+		t.Error("02:30 UTC is 07:30 in Tashkent, outside the window")
+	}
+}
+
+func TestInMaintenanceOnlyCountsMaintenanceWindows(t *testing.T) {
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	quiet := alerting.Silence{Service: "orders", StartsAt: now.Add(-time.Hour), EndsAt: now.Add(time.Hour)}
+	state := alerting.State{Service: "orders"}
+	if alerting.InMaintenance([]alerting.Silence{quiet}, state, alerting.Rule{}, now) {
+		t.Error("a plain silence keeps quiet; it does not stop the rule")
+	}
+	quiet.Maintenance = true
+	if !alerting.InMaintenance([]alerting.Silence{quiet}, state, alerting.Rule{}, now) {
+		t.Error("a maintenance window over orders should hold its rules")
+	}
+	if alerting.InMaintenance([]alerting.Silence{quiet}, alerting.State{Service: "payments"}, alerting.Rule{}, now) {
+		t.Error("the window covers orders only")
+	}
+}

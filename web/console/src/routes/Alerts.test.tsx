@@ -272,4 +272,36 @@ describe('alerts', () => {
     expect(screen.getByText('service billing')).toBeInTheDocument()
     expect(screen.getByText(/weekly/)).toBeInTheDocument()
   })
+
+  it('plans a weekly maintenance window that carries its flag and its zone', async () => {
+    stub([
+      { match: '/alerts', method: 'GET', body: { alerts: [] } },
+      { match: '/silences', method: 'GET', body: { silences: [] } },
+      { match: '/registry', method: 'GET', body: { services: [{ service: 'orders' }] } },
+      { match: '/silences', method: 'POST', body: { id: 5, reason: 'lab', author: 'sre', starts_at: '', ends_at: '', recurrence: 'weekly', maintenance: true } },
+    ])
+
+    const user = userEvent.setup()
+    renderAlerts()
+
+    await user.click(await screen.findByRole('button', { name: 'Plan maintenance' }))
+    await user.type(screen.getByLabelText('Reason'), 'practice lab put away')
+    await user.type(screen.getByLabelText('Service'), 'orders')
+    await user.click(screen.getByRole('switch', { name: /Repeat every week/ }))
+    await user.click(screen.getByRole('button', { name: 'Plan window' }))
+
+    await waitFor(() => {
+      const post = calls.find((call) => call.method === 'POST' && call.url.includes('/silences'))
+      expect(post?.body).toMatchObject({
+        reason: 'practice lab put away',
+        service: 'orders',
+        maintenance: true,
+        recurrence: 'weekly',
+        weekdays: [1, 2, 3, 4, 5],
+        daily_start: '22:00',
+        daily_end: '08:00',
+        time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      })
+    })
+  })
 })

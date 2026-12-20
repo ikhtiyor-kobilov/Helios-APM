@@ -1629,6 +1629,14 @@ prints in words rather than leaving as a blank cell.
 A maintenance window is the same object with `recurrence: "weekly"`,
 `weekdays` (0 = Sunday), `daily_start` and `daily_end` — for the batch job that
 always spikes latency at 02:00 and should not page anyone for it.
+`time_zone` (an IANA name such as `Asia/Tashkent`) says which zone those
+times are in; empty is the API process's own zone, which in a container is
+usually UTC.
+
+`maintenance: true` makes the silence a planned outage: while it is in force
+the rules it covers are not evaluated at all, so no incident opens (a plain
+silence still opens one and only keeps quiet). A rule already firing when the
+window starts carries on, and one still breaching when it ends fires then.
 
 The author is taken from the credential, never from the payload, and the reason
 is required: a silence nobody can explain next week is how an outage goes

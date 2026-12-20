@@ -121,6 +121,27 @@ func TestAlerts_AnEndedSilenceIsNotListed(t *testing.T) {
 	}
 }
 
+func TestAlerts_MaintenanceWindowKeepsItsFlagAndZone(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "editor@example.com", auth.RoleEditor)
+	rec := request(t, h.handler, http.MethodPost, "/api/v1/silences",
+		`{"reason":"lab stopped","service":"orders","minutes":600,"maintenance":true,"recurrence":"weekly","daily_start":"02:00","daily_end":"03:00","time_zone":"Asia/Tashkent"}`,
+		withSession(token, csrf))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("maintenance = %d, body = %s", rec.Code, rec.Body)
+	}
+	if body := rec.Body.String(); !strings.Contains(body, `"maintenance":true`) || !strings.Contains(body, `"time_zone":"Asia/Tashkent"`) {
+		t.Errorf("created = %s, want the flag and the zone back", body)
+	}
+
+	rec = request(t, h.handler, http.MethodPost, "/api/v1/silences",
+		`{"reason":"x","minutes":60,"recurrence":"weekly","daily_start":"02:00","daily_end":"03:00","time_zone":"Mars/Olympus"}`,
+		withSession(token, csrf))
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("an unknown zone = %d, want 400", rec.Code)
+	}
+}
+
 func TestAlerts_SilenceNeedsAReasonAndAnEnd(t *testing.T) {
 	h := newAuthServer(t, authTestConfig())
 	token, csrf := h.seed(t, "editor@example.com", auth.RoleEditor)

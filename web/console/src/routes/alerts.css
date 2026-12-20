@@ -281,3 +281,74 @@
   color: var(--fg-faint);
 }
 
+
+/* --- maintenance windows ------------------------------------------------- */
+
+.maintenance-form {
+  display: grid;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-4);
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.maintenance-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+}
+
+.maintenance-row > .field {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.maintenance-week {
+  display: grid;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.maintenance-week > legend {
+  padding: 0 var(--sp-1);
+  font-weight: 600;
+}
+
+.maintenance-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-3);
+}
+
+/* The whole label is the target, so a weekday is never a 13px box to hit. */
+.maintenance-day {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-height: 24px;
+  cursor: pointer;
+}
+
+.maintenance-actions {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.field-hint {
+  font-size: var(--text-xs);
+  color: var(--fg-muted);
+}
+
+.alert-maintenance {
+  display: inline-block;
+  margin-inline-end: var(--sp-2);
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  color: var(--fg-muted);
+}

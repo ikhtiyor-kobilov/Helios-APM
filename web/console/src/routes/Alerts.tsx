@@ -13,6 +13,7 @@ import {
   getSilences,
 } from '../lib/api'
 import type { Alert, RCAResult, Severity, Silence } from '../lib/api'
+import { MaintenanceForm } from './MaintenanceForm'
 import { useAuth } from '../auth/AuthProvider'
 import { useResource } from '../hooks/useResource'
 import { useOptionalQueryState } from '../state/query'
@@ -75,6 +76,7 @@ export function Alerts() {
     30_000,
   )
   const silences = useResource((signal) => getSilences(signal), [], 60_000)
+  const [planning, setPlanning] = useState(false)
 
   const rows = useMemo(() => {
     const list = [...(alerts.data?.alerts ?? [])]
@@ -189,7 +191,23 @@ export function Alerts() {
       <Panel
         title={t('alerts.silences')}
         subtitle={t('alerts.silences.subtitle')}
+        actions={
+          can('alerts:write') && !planning ? (
+            <button type="button" className="button" onClick={() => setPlanning(true)}>
+              {t('maintenance.plan')}
+            </button>
+          ) : undefined
+        }
       >
+        {planning && (
+          <MaintenanceForm
+            onCancel={() => setPlanning(false)}
+            onDone={() => {
+              setPlanning(false)
+              silences.reload()
+            }}
+          />
+        )}
         {silences.loading ? (
           <Spinner label={t('alerts.silences.loading')} />
         ) : silences.error ? (
@@ -489,13 +507,24 @@ function SilenceTable({
         <tbody>
           {sorted.map((silence) => (
             <tr key={silence.id}>
-              <td>{silence.reason}</td>
+              <td>
+                {silence.maintenance && <span className="alert-maintenance">{t('maintenance.badge')}</span>}
+                {silence.reason}
+              </td>
               <td>{describeMatcher(t, silence)}</td>
               <td>{silence.author}</td>
               <td title={formatClock(silence.ends_at)}>
+                {Date.parse(silence.starts_at) > Date.now() && (
+                  <span className="alert-weekly">{t('maintenance.starts', { when: formatClock(silence.starts_at) })} · </span>
+                )}
                 {formatRelative(silence.ends_at)}
                 {silence.recurrence === 'weekly' && (
-                  <span className="alert-weekly"> · {t('alerts.weekly')}</span>
+                  <span className="alert-weekly">
+                    {' · '}
+                    {t('alerts.weekly')}
+                    {silence.daily_start && silence.daily_end ? ` ${silence.daily_start}–${silence.daily_end}` : ''}
+                    {silence.time_zone ? ` (${silence.time_zone})` : ''}
+                  </span>
                 )}
               </td>
               <td className="admin-actions">

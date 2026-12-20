@@ -43,11 +43,20 @@ type Silence struct {
 
 	Recurrence Recurrence `json:"recurrence"`
 	// Weekdays and the daily window apply to a weekly recurrence. The window
-	// is wall-clock in the instance's timezone, because that is how a
-	// maintenance window is agreed by the people who keep it.
+	// is wall-clock in TimeZone (an IANA name), or the instance's own zone
+	// when that is empty, because that is how a maintenance window is agreed
+	// by the people who keep it — and the API's container usually sits in UTC
+	// while they do not.
 	Weekdays   []time.Weekday `json:"weekdays,omitempty"`
 	DailyStart string         `json:"daily_start,omitempty"` // "02:00"
 	DailyEnd   string         `json:"daily_end,omitempty"`   // "03:30"
+	TimeZone   string         `json:"time_zone,omitempty"`
+
+	// Maintenance says the outage is planned: while the window is in force a
+	// rule it covers is not evaluated at all, so no incident opens, rather
+	// than opening one and only keeping quiet about it. A service stopped on
+	// purpose is not an outage with a postmortem to write.
+	Maintenance bool `json:"maintenance"`
 }
 
 // Active reports whether this silence is in force now.
@@ -60,6 +69,13 @@ func (s Silence) Active(now time.Time) bool {
 	}
 	if s.Recurrence != RecurrenceWeekly {
 		return true
+	}
+	if s.TimeZone != "" {
+		// Checked when the silence was made; one that stopped loading reads
+		// in the instance's zone rather than silencing nothing.
+		if zone, err := time.LoadLocation(s.TimeZone); err == nil {
+			now = now.In(zone)
+		}
 	}
 
 	if len(s.Weekdays) > 0 && !containsWeekday(s.Weekdays, now.Weekday()) {
@@ -116,6 +132,16 @@ func FirstSilencing(silences []Silence, state State, rule Rule, now time.Time) (
 		}
 	}
 	return Silence{}, false
+}
+
+// InMaintenance reports whether a maintenance window covers this series now.
+func InMaintenance(silences []Silence, state State, rule Rule, now time.Time) bool {
+	for _, silence := range silences {
+		if silence.Maintenance && silence.Active(now) && silence.Matches(state, rule) {
+			return true
+		}
+	}
+	return false
 }
 
 func containsWeekday(days []time.Weekday, day time.Weekday) bool {

@@ -109,6 +109,14 @@ export interface Silence {
   starts_at: string
   ends_at: string
   recurrence: 'none' | 'weekly'
+  /** 0 = Sunday. With daily_start/daily_end, a weekly window. */
+  weekdays?: number[]
+  daily_start?: string
+  daily_end?: string
+  /** IANA zone the daily times are in. */
+  time_zone?: string
+  /** A planned outage: no incident opens while it is in force. */
+  maintenance?: boolean
 }
 
 export interface NotificationChannel {
@@ -181,7 +189,15 @@ export function createSilence(input: {
   reason: string
   service?: string
   rule_id?: number
-  minutes: number
+  minutes?: number
+  starts_at?: string
+  ends_at?: string
+  maintenance?: boolean
+  recurrence?: 'none' | 'weekly'
+  weekdays?: number[]
+  daily_start?: string
+  daily_end?: string
+  time_zone?: string
 }): Promise<Silence> {
   return apiPost<Silence>('/silences', input)
 }

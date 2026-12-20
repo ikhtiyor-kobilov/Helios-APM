@@ -32,7 +32,7 @@ const alertStateColumns = `fingerprint, alert_rule_id, service_name, deployment_
 
 const silenceColumns = `id, reason, author, coalesce(author_user_id, 0), service_name,
 	deployment_env, operation, coalesce(alert_rule_id, 0), severity,
-	starts_at, ends_at, recurrence, weekdays, daily_start, daily_end, created_at`
+	starts_at, ends_at, recurrence, weekdays, daily_start, daily_end, created_at, maintenance, time_zone`
 
 const channelColumns = `id, name, kind, config, is_enabled, created_at`
 
@@ -322,12 +322,12 @@ func (s *AlertStore) CreateSilence(ctx context.Context, silence alerting.Silence
 
 	row := s.client.Pool.QueryRow(ctx, `
 INSERT INTO silences (reason, author, author_user_id, service_name, deployment_env, operation,
-	alert_rule_id, severity, starts_at, ends_at, recurrence, weekdays, daily_start, daily_end)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+	alert_rule_id, severity, starts_at, ends_at, recurrence, weekdays, daily_start, daily_end, maintenance, time_zone)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
 RETURNING `+silenceColumns,
 		silence.Reason, silence.Author, author, silence.Service, silence.Environment, silence.Operation,
 		ruleID, string(silence.Severity), silence.StartsAt, silence.EndsAt,
-		string(recurrence), weekdays, silence.DailyStart, silence.DailyEnd)
+		string(recurrence), weekdays, silence.DailyStart, silence.DailyEnd, silence.Maintenance, silence.TimeZone)
 
 	return scanSilence(row)
 }
@@ -547,7 +547,7 @@ func scanSilence(row scanner) (alerting.Silence, error) {
 	err := row.Scan(&silence.ID, &silence.Reason, &silence.Author, new(int64), &silence.Service,
 		&silence.Environment, &silence.Operation, &silence.RuleID, &severity,
 		&silence.StartsAt, &silence.EndsAt, &recurrence, &weekdays,
-		&silence.DailyStart, &silence.DailyEnd, new(time.Time))
+		&silence.DailyStart, &silence.DailyEnd, new(time.Time), &silence.Maintenance, &silence.TimeZone)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return alerting.Silence{}, model.ErrNotFound

@@ -275,6 +275,34 @@ func TestRunnerSuppressesASilencedAlertButStillStoresIt(t *testing.T) {
 	}
 }
 
+func TestRunnerHoldsARuleDuringMaintenanceAndFiresAfterIt(t *testing.T) {
+	h := newHarness(t, []alerting.Rule{latencyRule()}, nil)
+	h.store.silences = []alerting.Silence{{
+		ID: 1, Service: "checkout", Reason: "lab stopped on purpose", Author: "ikhtiyor", Maintenance: true,
+		StartsAt: h.clock.Add(-time.Hour), EndsAt: h.clock.Add(time.Minute),
+	}}
+	h.series.services = []model.ServiceSummary{serviceAt("checkout", 900*time.Millisecond, 100, *h.clock)}
+
+	if err := h.runner.Tick(context.Background()); err != nil {
+		t.Fatalf("Tick: %v", err)
+	}
+	// Not even stored: a stored firing state is what opens an incident, and a
+	// planned outage is not one.
+	if got := len(h.sender.all()); got != 0 || len(h.store.saved) != 0 {
+		t.Fatalf("messages %d, saved %+v during maintenance, want neither", got, h.store.saved)
+	}
+
+	// Still broken once the window is over: that is an outage, told as usual.
+	*h.clock = h.clock.Add(2 * time.Minute)
+	h.series.services = []model.ServiceSummary{serviceAt("checkout", 900*time.Millisecond, 100, *h.clock)}
+	if err := h.runner.Tick(context.Background()); err != nil {
+		t.Fatalf("Tick: %v", err)
+	}
+	if got := len(h.sender.all()); got != 1 {
+		t.Errorf("%d messages after the window, want the alert", got)
+	}
+}
+
 func TestRunnerGroupsAlertsThatBrokeTogether(t *testing.T) {
 	first := latencyRule()
 	first.Definition.GroupBy = []string{"environment"}
