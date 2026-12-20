@@ -611,6 +611,24 @@
   border-radius: 50%;
 }
 
+/* The three kinds of node as the map draws them: a service with its health
+   ring, a database or queue with a thin rim, and a dimmed one. */
+.flowmap-legend .flowmap-legend-node {
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 3px solid var(--ok);
+  background: var(--bg-raised);
+}
+
+.flowmap-legend .flowmap-legend-node.is-backend {
+  border: 1px solid var(--fg-muted);
+}
+
+.flowmap-legend .flowmap-legend-node.is-muted {
+  opacity: 0.4;
+}
+
 .flowmap-legend svg {
   width: 28px;
   height: 8px;

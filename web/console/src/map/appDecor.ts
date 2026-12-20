@@ -21,11 +21,19 @@ const shownDatabases = 2
 export function appDecor(
   nodes: readonly TopologyNode[],
   t: Translate,
+  /** Retired services that still send: drawn dimmed and named as retired,
+   *  since retiring one is saying it should not be part of the picture. */
+  retired?: ReadonlySet<string>,
 ): { labels: Map<string, string>; lit: string[]; muted: string[] } {
   const labels = new Map<string, string>()
   const lit: string[] = []
   const muted: string[] = []
   for (const node of nodes) {
+    if (retired?.has(node.name)) {
+      muted.push(node.name)
+      labels.set(node.name, `${node.name} · ${t('map.retired')}`)
+      continue
+    }
     if (node.boundary) {
       muted.push(node.name)
       const owner = node.application === UNASSIGNED_APP ? t('map.unassigned') : node.application

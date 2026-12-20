@@ -35,4 +35,11 @@ describe('appDecor', () => {
     expect(lit).toEqual(['checkout', 'postgresql', 'redis'])
     expect(muted).toEqual(['ledger', 'batch'])
   })
+
+  it('dims a retired service and says so, even one of its own', () => {
+    const decor = appDecor(nodes, (key) => (key === 'map.retired' ? 'retired' : 'Unassigned'), new Set(['checkout']))
+    expect(decor.labels.get('checkout')).toBe('checkout · retired')
+    expect(decor.muted).toContain('checkout')
+    expect(decor.lit).not.toContain('checkout')
+  })
 })

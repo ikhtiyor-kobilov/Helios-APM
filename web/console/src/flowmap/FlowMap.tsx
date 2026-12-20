@@ -513,6 +513,21 @@ function Legend() {
   const t = useT()
   return (
     <div className="flowmap-menu flowmap-legend" aria-label={t('map.legend')}>
+      <p>{t('map.legend.nodes')}</p>
+      <ul>
+        <li>
+          <i className="flowmap-legend-node" aria-hidden="true" />
+          {t('map.legend.service')}
+        </li>
+        <li>
+          <i className="flowmap-legend-node is-backend" aria-hidden="true" />
+          {t('map.legend.backend')}
+        </li>
+        <li>
+          <i className="flowmap-legend-node is-muted" aria-hidden="true" />
+          {t('map.legend.muted')}
+        </li>
+      </ul>
       <p>{t('map.legend.ring')}</p>
       <ul>
         {(['ok', 'warn', 'error', 'critical', 'idle'] as const).map((h) => (

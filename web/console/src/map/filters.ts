@@ -22,11 +22,14 @@ export interface MapFilters {
    *  selection off the map would leave the panel describing a node that is not
    *  drawn. */
   keep?: string | null
+  /** Names left off the map whatever else is asked: retired services that
+   *  still send, until the reader asks to see them. */
+  hide?: ReadonlySet<string>
 }
 
 export function applyFilters(topology: Topology, filters: MapFilters): Topology {
   const query = filters.query.trim().toLowerCase()
-  if (!query && !filters.unhealthyOnly) return topology
+  if (!query && !filters.unhealthyOnly && !filters.hide?.size) return topology
 
   const shown = new Set<string>()
   for (const node of topology.nodes) {
@@ -34,6 +37,7 @@ export function applyFilters(topology: Topology, filters: MapFilters): Topology 
       shown.add(node.name)
       continue
     }
+    if (filters.hide?.has(node.name)) continue
     if (query && !node.name.toLowerCase().includes(query)) continue
     if (filters.unhealthyOnly && healthOf(node) === 'ok') continue
     if (filters.unhealthyOnly && healthOf(node) === 'idle') continue

@@ -52,6 +52,14 @@ describe('applyFilters', () => {
     expect(out.nodes.map((n) => n.name)).toEqual(['checkout'])
   })
 
+  it('leaves hidden names off, with their lines, unless kept', () => {
+    const out = applyFilters(graph, { query: '', unhealthyOnly: false, hide: new Set(['payment']) })
+    expect(out.nodes.map((n) => n.name)).toEqual(['checkout', 'postgres'])
+    expect(out.edges).toHaveLength(0)
+    const kept = applyFilters(graph, { query: '', unhealthyOnly: false, hide: new Set(['payment']), keep: 'payment' })
+    expect(kept.nodes).toHaveLength(3)
+  })
+
   it('drops the edges whose ends it dropped', () => {
     // An edge to a node that is no longer drawn is a line into empty space.
     const out = applyFilters(graph, { query: 'payment', unhealthyOnly: false })

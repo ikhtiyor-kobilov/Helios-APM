@@ -66,6 +66,7 @@ export function ServiceMap() {
 
   const query = params.get('q') ?? ''
   const unhealthyOnly = params.get('unhealthy') === '1'
+  const showRetired = params.get('retired') === '1'
   const selected = params.get('service')
   const pickedEdge = params.get('edge')
   const wide = params.get('wide') === '1'
@@ -108,10 +109,17 @@ export function ServiceMap() {
     return apps.data.applications.find((a) => a.name === app)?.services ?? null
   }, [apps.data, app])
 
+  // Retired services that still send are left off the map unless asked for:
+  // retiring one says it is not part of the picture any more, and a node
+  // drawn anyway read as a live service of somebody else's.
+  const retired = useMemo(
+    () => new Set((apps.data?.applications ?? []).flatMap((a) => (a.retired_sending ?? []).map((r) => r.service))),
+    [apps.data],
+  )
   const visible = useMemo(() => {
     if (!topology.data) return null
-    return applyFilters(topology.data, { query, unhealthyOnly, keep: selected })
-  }, [topology.data, query, unhealthyOnly, selected])
+    return applyFilters(topology.data, { query, unhealthyOnly, keep: selected, hide: showRetired ? undefined : retired })
+  }, [topology.data, query, unhealthyOnly, selected, showRetired, retired])
 
   // Every service's application, for grouping an estate too big to draw
   // node by node.
@@ -164,7 +172,7 @@ export function ServiceMap() {
     )
   // Another application's service is where this map ends: picking it goes to
   // that application's map rather than opening a panel about it here.
-  const decor = useMemo(() => appDecor(topology.data?.nodes ?? [], t), [topology.data, t])
+  const decor = useMemo(() => appDecor(topology.data?.nodes ?? [], t, retired), [topology.data, t, retired])
   const pick = (name: string | null) => {
     const node = name ? topology.data?.nodes.find((candidate) => candidate.name === name) : undefined
     const owner = node?.boundary ? node.application : undefined
@@ -229,6 +237,12 @@ export function ServiceMap() {
             />
             {t('map.filter.unhealthy')}
           </label>
+          {retired.size > 0 && (
+            <label className="map-toggle">
+              <input type="checkbox" checked={showRetired} onChange={(event) => setParam('retired', event.target.checked ? '1' : '')} />
+              {t('map.filter.retired', { count: retired.size })}
+            </label>
+          )}
           {open.size > 0 && (
             <button type="button" className="button" onClick={() => setParam('open', '')}>
               {tn('map.groups.close', open.size)}
