@@ -208,6 +208,15 @@ export function AppearancePreferences() {
           />
           <SaveMark status={status} field="motion" />
         </div>
+        <div className="pref-row" id="pref-chart-tables">
+          <Switch
+            label={t('preferences.chartTables')}
+            hint={t('preferences.chartTables.hint')}
+            checked={prefs.chart_tables === 'show'}
+            onChange={(on) => void save('chart_tables', { chart_tables: on ? 'show' : '' })}
+          />
+          <SaveMark status={status} field="chart_tables" />
+        </div>
       </section>
 
       <section className="pref-group" id="pref-time-group" aria-labelledby="pref-time">

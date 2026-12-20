@@ -40,6 +40,7 @@ export const SETTING_ENTRIES: readonly SettingEntry[] = [
   { id: 'account:language', labelKey: 'preferences.language', whereKey: ACCOUNT, to: '/account#pref-language', keywords: ['language', 'til', 'язык'] },
   { id: 'account:theme', labelKey: 'preferences.theme', whereKey: ACCOUNT, to: '/account#pref-theme', keywords: ['dark', 'light', 'night', 'day', 'theme'] },
   { id: 'account:density', labelKey: 'preferences.density', whereKey: ACCOUNT, to: '/account#pref-density', keywords: ['compact', 'density'] },
+  { id: 'account:chart-tables', labelKey: 'preferences.chartTables', whereKey: ACCOUNT, to: '/account#pref-chart-tables', keywords: ['table', 'chart', 'csv', 'jadval', 'таблица'] },
   { id: 'account:motion', labelKey: 'preferences.motion', whereKey: ACCOUNT, to: '/account#pref-motion', keywords: ['animation', 'motion', 'reduce'] },
   { id: 'account:clock', labelKey: 'preferences.hourCycle', whereKey: ACCOUNT, to: '/account#pref-time-group', keywords: ['12', '24', 'am', 'pm', 'clock'] },
   { id: 'account:zone', labelKey: 'preferences.timeZone', whereKey: ACCOUNT, to: '/account#pref-time-group', keywords: ['utc', 'timezone', 'zone'] },

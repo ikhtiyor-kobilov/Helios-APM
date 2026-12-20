@@ -1743,6 +1743,8 @@ export const en: Catalog = {
   'preferences.theme.auto.hint': "Day while the sun is up, night after",
   'preferences.density.comfortable.hint': "Room to read",
   'preferences.density.compact.hint': "More rows on a screen",
+  'preferences.chartTables': "Table under charts",
+  'preferences.chartTables.hint': "Shows a \"Table\" button under every chart: the exact value at each point, ready to copy as CSV. Off keeps the charts clean.",
   'preferences.motion': "Less motion",
   'preferences.motion.hint': "Stills the animated backgrounds, the map's movement and every transition. Turns itself on when your system asks for less motion.",
   'preferences.group.time': "How times are written",

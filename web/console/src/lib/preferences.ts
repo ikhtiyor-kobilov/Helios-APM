@@ -22,13 +22,16 @@ export function rememberedPreferences(): UserPreferences {
 }
 
 /** Puts what does not live in the URL in force: zone, hour cycle, motion,
- *  density. Language and theme have providers of their own. */
+ *  density, chart tables. Language and theme have providers of their own. */
 export function applyPreferences(prefs: UserPreferences) {
   current = prefs
   setClock({ timeZone: prefs.time_zone, hourCycle: prefs.hour_cycle })
   setMotion(prefs.motion)
   if (prefs.density) document.documentElement.dataset.density = prefs.density
   else delete document.documentElement.dataset.density
+  // charts/chart.css hides every chart's Table button unless this is set.
+  if (prefs.chart_tables === 'show') document.documentElement.dataset.chartTables = 'show'
+  else delete document.documentElement.dataset.chartTables
 }
 
 export async function patchPreferences(patch: Partial<UserPreferences>): Promise<UserPreferences> {

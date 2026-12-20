@@ -99,7 +99,7 @@ func TestParseSections(t *testing.T) {
 
 func TestPreferencesValidate(t *testing.T) {
 	good := Preferences{Language: "uz", Theme: "night", TimeRange: "1h", Refresh: "30s", Environment: "production", HomeApplication: "shop", Density: "compact", Watchlist: []string{"orders", "payments-api", "app.shop"},
-		Motion: "reduce", HourCycle: "h12", TimeZone: "utc", NotifyMinSeverity: "warning", QuietFrom: "22:00", QuietTo: "07:30"}
+		Motion: "reduce", ChartTables: "show", HourCycle: "h12", TimeZone: "utc", NotifyMinSeverity: "warning", QuietFrom: "22:00", QuietTo: "07:30"}
 	if err := good.Validate(); err != nil {
 		t.Fatalf("Validate(%+v) = %v", good, err)
 	}
@@ -121,6 +121,7 @@ func TestPreferencesValidate(t *testing.T) {
 		"watchlen":  {Watchlist: make([]string, MaxWatchlist+1)},
 		"watchnil":  {Watchlist: []string{""}},
 		"motion":    {Motion: "slow"},
+		"tables":    {ChartTables: "always"},
 		"hours":     {HourCycle: "h25"},
 		"zone":      {TimeZone: "Mars/Olympus"},
 		"zonelocal": {TimeZone: "Local"},

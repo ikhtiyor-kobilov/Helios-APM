@@ -269,11 +269,17 @@
 
 /* --- the numbers as a table ---------------------------------------------- */
 
-/* Quiet until asked for: the plot is what is read first. */
+/* Quiet until asked for: the plot is what is read first. The button itself
+   is off unless the account turned it on (preferences.chart_tables, written to
+   <html data-chart-tables> by lib/preferences): most readers never use it. */
 .chart-tools {
   display: flex;
   gap: var(--sp-2);
   justify-content: flex-end;
+}
+
+:root:not([data-chart-tables='show']) .chart-tools {
+  display: none;
 }
 
 .chart-table {

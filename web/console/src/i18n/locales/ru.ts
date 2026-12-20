@@ -1751,6 +1751,8 @@ export const ru: Catalog = {
   'preferences.theme.auto.hint': "День, пока светит солнце, потом ночь",
   'preferences.density.comfortable.hint': "Свободно для чтения",
   'preferences.density.compact.hint': "Больше строк на экране",
+  'preferences.chartTables': "Таблица под графиками",
+  'preferences.chartTables.hint': "Показывает кнопку «Таблица» под каждым графиком: точное значение в каждой точке, можно скопировать как CSV. Выключено — графики без лишнего.",
   'preferences.motion': "Меньше движения",
   'preferences.motion.hint': "Останавливает анимированные фоны, движение карты и все переходы. Включается само, если система просит меньше движения.",
   'preferences.group.time': "Как пишется время",

@@ -33,6 +33,10 @@ type Preferences struct {
 	// where the operating system does not ask for it: the shader backdrops cost
 	// a slow machine more than they give it.
 	Motion string `json:"motion,omitempty"`
+	// ChartTables "show" puts the "Table" button under every chart. It is off
+	// unless asked for: most readers want the plot, and a row of buttons under
+	// every panel is clutter to them. The table itself stays for screen readers.
+	ChartTables string `json:"chart_tables,omitempty"`
 	// HourCycle and TimeZone say how a time is written. TimeZone is empty or
 	// "local" for the browser's own zone, "utc", or an IANA name such as
 	// Asia/Tashkent: a browser on a server or a VM often sits in UTC while the
@@ -65,6 +69,7 @@ func (p Preferences) Validate() error {
 		{"theme", p.Theme, []string{"auto", "day", "night"}},
 		{"density", p.Density, []string{"comfortable", "compact"}},
 		{"motion", p.Motion, []string{"full", "reduce"}},
+		{"chart_tables", p.ChartTables, []string{"show", "hide"}},
 		{"hour_cycle", p.HourCycle, []string{"h12", "h23"}},
 		{"notify_min_severity", p.NotifyMinSeverity, []string{"info", "low", "medium", "warning", "high", "critical"}},
 	} {

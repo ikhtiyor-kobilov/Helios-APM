@@ -461,6 +461,8 @@ export interface UserPreferences {
   /** Starred services, by name. */
   watchlist?: string[]
   motion?: string
+  /** "show" puts the Table button under every chart; hidden otherwise. */
+  chart_tables?: string
   hour_cycle?: string
   time_zone?: string
   notify_min_severity?: string

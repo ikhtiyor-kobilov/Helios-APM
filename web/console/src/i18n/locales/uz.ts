@@ -1728,6 +1728,8 @@ export const uz: Catalog = {
   'preferences.theme.auto.hint': "Quyosh chiqqanda kunduz, botgach tun",
   'preferences.density.comfortable.hint': "Oʻqish uchun keng joy",
   'preferences.density.compact.hint': "Ekranga koʻproq qator sigʻadi",
+  'preferences.chartTables': "Grafik ostida jadval",
+  'preferences.chartTables.hint': "Har bir grafik ostida “Jadval” tugmasi chiqadi: har bir nuqtaning aniq qiymati, CSV qilib nusxalash mumkin. Oʻchiq boʻlsa, grafiklar sodda koʻrinadi.",
   'preferences.motion': "Kamroq harakat",
   'preferences.motion.hint': "Jonli fonlar, xarita harakati va barcha oʻtishlar toʻxtaydi. Tizimingiz kamroq harakat soʻrasa, oʻzi yoqiladi.",
   'preferences.group.time': "Vaqt qanday yoziladi",
