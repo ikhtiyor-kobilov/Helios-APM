@@ -75,6 +75,22 @@ export function markWhatsNewSeen(seen: number): Promise<void> {
   return apiPost<void>('/auth/whats-new', { seen })
 }
 
+/** Who could change who gets in yet has no second factor, and how many valid
+ *  sessions have gone unused for a week (GET /admin/security). */
+export interface AdminSecurity {
+  without_2fa: { id: number; email: string; role: Role }[]
+  sessions: { active: number; idle: number }
+}
+
+export function getAdminSecurity(signal?: AbortSignal): Promise<AdminSecurity> {
+  return apiGet<AdminSecurity>('/admin/security', signal ? { signal } : {})
+}
+
+/** Ends every session unused for a week, on every account but the caller's own. */
+export function signOutIdleSessions(): Promise<{ signed_out: number }> {
+  return apiPost<{ signed_out: number }>('/admin/security/sign-out-idle', {})
+}
+
 export function getUsers(signal?: AbortSignal): Promise<{ users: AdminUser[] }> {
   return apiGet<{ users: AdminUser[] }>('/admin/users', signal ? { signal } : {})
 }

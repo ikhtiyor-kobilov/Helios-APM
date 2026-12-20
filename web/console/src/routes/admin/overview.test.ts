@@ -16,6 +16,7 @@ const none: Overview = {
   system: null,
   agents: null,
   audit: null,
+  security: null,
 }
 
 describe('setup steps', () => {

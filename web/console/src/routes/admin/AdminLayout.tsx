@@ -7,6 +7,7 @@ import './admin.css'
 import { useT } from '../../i18n/I18nProvider'
 import {
   getAgents,
+  getAdminSecurity,
   getApiKeys,
   getAudit,
   getChannels,
@@ -52,7 +53,7 @@ function useOverview(can: (permission: string) => boolean): Resource<Overview> {
   return useResource(
     async (signal) => {
       const read = <T,>(permission: string, get: () => Promise<T>) => (can(permission) ? get().catch(() => null) : Promise.resolve(null))
-      const [users, invitations, teams, keys, registry, channels, policies, settings, system, agents, audit] = await Promise.all([
+      const [users, invitations, teams, keys, registry, channels, policies, settings, system, agents, audit, security] = await Promise.all([
         read('users:read', () => getUsers(signal)),
         read('users:read', () => getInvitations(signal)),
         read('teams:read', () => getTeams(signal)),
@@ -64,6 +65,7 @@ function useOverview(can: (permission: string) => boolean): Resource<Overview> {
         read('settings:read', () => getSystemHealth(signal)),
         read('settings:read', () => getAgents(signal)),
         read('audit:read', () => getAudit({ limit: 8 }, signal)),
+        read('users:read', () => getAdminSecurity(signal)),
       ])
       return {
         users: users?.users ?? null,
@@ -77,6 +79,7 @@ function useOverview(can: (permission: string) => boolean): Resource<Overview> {
         system: system ?? null,
         agents: agents?.agents ?? null,
         audit: audit?.entries ?? null,
+        security: security ?? null,
       }
     },
     [can],

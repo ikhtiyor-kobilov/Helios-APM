@@ -24,6 +24,8 @@ func (s *Server) accessRoutes(mux *http.ServeMux) {
 	s.route(mux, http.MethodPut, "/api/v1/admin/users/{id}/access", auth.PermUsersWrite, s.handlePutUserAccess)
 	s.route(mux, http.MethodPost, "/api/v1/admin/users/{id}/sign-out", auth.PermUsersWrite, s.handleSignOutUser)
 	s.route(mux, http.MethodDelete, "/api/v1/admin/users/{id}/totp", auth.PermUsersWrite, s.handleResetUserTOTP)
+	s.route(mux, http.MethodGet, "/api/v1/admin/security", auth.PermUsersRead, s.handleAdminSecurity)
+	s.route(mux, http.MethodPost, "/api/v1/admin/security/sign-out-idle", auth.PermUsersWrite, s.handleSignOutIdle)
 
 	s.route(mux, http.MethodGet, "/api/v1/auth/preferences", permAny, s.handleGetPreferences)
 	s.route(mux, http.MethodPut, "/api/v1/auth/preferences", permAny, s.handlePutPreferences)

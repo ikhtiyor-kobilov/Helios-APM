@@ -1,10 +1,15 @@
 import { Link } from 'react-router'
 
+import { useAuth } from '../../auth/AuthProvider'
 import { useI18n } from '../../i18n/I18nProvider'
+import { ApiError, signOutIdleSessions } from '../../lib/api'
+import { useConfirm } from '../../ui/Confirm'
+import { useToast } from '../../ui/Toast'
 import { formatRelative } from '../../lib/format'
 import { Spinner, Stat, StatusDot } from '../../ui/primitives'
 import { useAdminOverview } from './AdminLayout'
 import { setupSteps, systemSigns } from './overview'
+import { securityChecks } from './security'
 import './admin.css'
 
 /*
@@ -21,6 +26,9 @@ import './admin.css'
 
 export function AdminHome() {
   const { t } = useI18n()
+  const { can } = useAuth()
+  const confirm = useConfirm()
+  const toast = useToast()
   const context = useAdminOverview()
   const data = context?.overview.data
   if (!context || !data) return <Spinner />
@@ -32,6 +40,23 @@ export function AdminHome() {
   const steps = setupSteps(data)
   const done = steps?.filter((step) => step.done).length ?? 0
   const signs = systemSigns(data.system, data.agents)
+  const security = securityChecks(data.security, data.keys, Date.now())
+
+  async function signOutIdle() {
+    const yes = await confirm({
+      title: t('adminHome.security.signOut.title', { count: data?.security?.sessions.idle ?? 0 }),
+      body: t('adminHome.security.signOut.body'),
+      confirmLabel: t('adminHome.security.signOut'),
+    })
+    if (!yes) return
+    try {
+      const { signed_out } = await signOutIdleSessions()
+      toast.ok(t('adminHome.security.signOut.done', { count: signed_out }))
+      context?.overview.reload()
+    } catch (failure) {
+      toast.error(failure instanceof ApiError ? failure.message : t('adminHome.security.signOut.failed'))
+    }
+  }
 
   const stats: { to: string; label: string; value: number; hint?: string }[] = []
   if (data.users) stats.push({ to: '/admin/users', label: t('adminHome.people'), value: active.length, hint: t('adminHome.people.hint', { count: narrowed.length }) })
@@ -95,6 +120,25 @@ export function AdminHome() {
             </ul>
           )}
         </section>
+
+        {security.length > 0 && (
+          <section className="admin-panel" aria-labelledby="security-title">
+            <h2 id="security-title" className="account-page-heading">{t('adminHome.security')}</h2>
+            <ul className="system-signs">
+              {security.map((check) => (
+                <li key={check.key}>
+                  <StatusDot health={check.ok ? 'ok' : 'warn'} title={t(check.ok ? 'adminHome.security.ok' : 'adminHome.level.warn')} />
+                  <Link to={check.to}>{t(`adminHome.security.${check.key}.${check.ok ? 'ok' : 'bad'}`, check.params)}</Link>
+                  {check.key === 'sessions' && !check.ok && can('users:write') && (
+                    <button type="button" className="button attention-go" onClick={() => void signOutIdle()}>
+                      {t('adminHome.security.signOut')}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {signs.length > 0 && (
           <section className="admin-panel" aria-labelledby="system-title">

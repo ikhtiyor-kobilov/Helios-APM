@@ -1,4 +1,4 @@
-import type { Agent, AlertPolicy, ApiKey, AuditEntry, InstanceSettings, NotificationChannel, SystemHealth } from '../../lib/api'
+import type { AdminSecurity, Agent, AlertPolicy, ApiKey, AuditEntry, InstanceSettings, NotificationChannel, SystemHealth } from '../../lib/api'
 import type { AdminUser, Invitation, RegistryEntry, Team } from '../../lib/api'
 import type { Health } from '../../lib/health'
 import type { Attention } from './attention'
@@ -27,6 +27,7 @@ export interface Overview {
   system: SystemHealth | null
   agents: Agent[] | null
   audit: AuditEntry[] | null
+  security: AdminSecurity | null
 }
 
 export interface SetupStep {

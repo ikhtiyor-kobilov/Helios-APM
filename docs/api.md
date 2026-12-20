@@ -179,6 +179,15 @@ account that outranks theirs, and may not change their own role, deactivate
 themselves, or delete themselves. Deactivating or deleting an account ends its
 sessions.
 
+### `GET /api/v1/admin/security`, `POST /api/v1/admin/security/sign-out-idle`
+
+`users:read` to read, `users:write` to act. `GET` answers the admin home's
+security card: `without_2fa` lists the active owners and administrators who
+sign in with a password alone, and `sessions` counts the valid sessions and
+how many of them nobody has used for seven days. `POST …/sign-out-idle` ends
+those idle sessions on every account except the caller's own and answers
+`{"signed_out": n}`.
+
 ### `GET|POST /api/v1/admin/api-keys`, `DELETE /api/v1/admin/api-keys/{id}`
 
 `apikeys:read` and `apikeys:write`. `POST` takes

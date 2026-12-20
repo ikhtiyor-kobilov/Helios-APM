@@ -454,6 +454,91 @@
         "x-helios-permission": "users:write"
       }
     },
+    "/api/v1/admin/security": {
+      "get": {
+        "operationId": "get_admin_security",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/Budget"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "GET /api/v1/admin/security",
+        "tags": [
+          "admin"
+        ],
+        "x-helios-permission": "users:read"
+      }
+    },
+    "/api/v1/admin/security/sign-out-idle": {
+      "post": {
+        "operationId": "post_admin_security_sign_out_idle",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/Budget"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "POST /api/v1/admin/security/sign-out-idle",
+        "tags": [
+          "admin"
+        ],
+        "x-helios-permission": "users:write"
+      }
+    },
     "/api/v1/admin/settings": {
       "get": {
         "operationId": "get_admin_settings",
