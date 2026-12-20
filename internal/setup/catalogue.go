@@ -235,7 +235,12 @@ var javaRun = snippetTemplate{
 	body: `java -javaagent:./opentelemetry-javaagent.jar -jar your-application.jar
 
 # In a container, where the command line is not yours to change:
-export JAVA_TOOL_OPTIONS="-javaagent:/otel/opentelemetry-javaagent.jar"`,
+export JAVA_TOOL_OPTIONS="-javaagent:/otel/opentelemetry-javaagent.jar"
+
+# Optional: show SQL with its real values instead of ?. Leave off in
+# production, the values (names, phones, cards) are then stored in traces.
+# export OTEL_INSTRUMENTATION_COMMON_DB_STATEMENT_SANITIZER_ENABLED=false
+# export OTEL_INSTRUMENTATION_JDBC_EXPERIMENTAL_CAPTURE_QUERY_PARAMETERS=true`,
 }
 
 var dotnetInstall = snippetTemplate{

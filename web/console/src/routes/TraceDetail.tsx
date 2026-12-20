@@ -20,6 +20,7 @@ import { linkTarget, linkedTo, traceLinks } from '../trace/links'
 import type { TraceLinks as Links } from '../trace/links'
 import { TraceLinks } from '../trace/TraceLinks'
 import { ROW_HEIGHT, useRowWindow, useScrollToRow } from '../trace/rowWindow'
+import { filledStatement } from '../trace/statement'
 import { formatClock, formatCount, formatDurationNs, formatPercent } from '../lib/format'
 import './trace.css'
 import { CodeBlock } from '../ui/CodeBlock'
@@ -561,7 +562,7 @@ function SpanDetail({
             <div className="trace-statement">
               <dt>{t('trace.field.statement')}</dt>
               <dd>
-                <CodeBlock text={span.db_statement} lang="sql" />
+                <CodeBlock text={filledStatement(span.db_statement, span.attributes)} lang="sql" />
               </dd>
             </div>
           )}
