@@ -129,6 +129,7 @@ const NODE_VERTEX = /* glsl */ `
 
 const NODE_FRAGMENT = /* glsl */ `
   uniform float uTime;
+  uniform float uPad;
   uniform float uPx;
   uniform vec3 uOk;
   uniform vec3 uWarn;
@@ -191,12 +192,15 @@ const NODE_FRAGMENT = /* glsl */ `
     // A failing tier breathes: a halo outside it, slow enough to read as a
     // state and not as an alarm going off.
     float pulse = 0.55 + 0.45 * sin(uTime * 2.6);
-    float glow = halo * exp(-max(d, 0.0) / 8.0) * pulse * (1.0 - body);
+    // exp() never reaches zero: without this the glow is cut off at the
+    // quad's square edge and a faint box breathes with it.
+    float inQuad = 1.0 - smoothstep(uPad * 0.5, uPad, d);
+    float glow = halo * exp(-max(d, 0.0) / 8.0) * pulse * (1.0 - body) * inQuad;
 
     // A soft shadow under a tier, a little below it: the disc sits on the
     // field rather than being printed on it. Backends stay flat.
     float drop = length(vLocal - vec2(0.0, 3.0)) - vR;
-    float shade = ringW > 0.0 ? 0.32 * exp(-max(drop, 0.0) / 5.0) * (1.0 - body) : 0.0;
+    float shade = ringW > 0.0 ? 0.32 * exp(-max(drop, 0.0) / 5.0) * (1.0 - body) * inQuad : 0.0;
 
     vec3 outside = mix(vRim, uAccent, max(sel, hov * 0.7));
     float ringA = max(sel, hov * 0.55);

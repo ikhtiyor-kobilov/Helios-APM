@@ -98,3 +98,11 @@ olib tashlanadi: tarix `git log`da.
 - **Hozir:** «Kunduzgi» mavzu tanlangan, lekin HELIOS yonida oy turibdi.
 - **Sabab:** BrandMark faqat soatga qarardi, tanlangan mavzuga emas: tunda kunduzgi mavzuda ham oy chizilardi.
 - **Tuzatildi:** mavzu qo'lda tanlangan bo'lsa (kunduzgi/tungi), logo va tab ikonkasi unga bo'ysunadi; «Avto» va kirish sahifasi avvalgidek vaqtga qarab o'zgaradi. Console qayta yig'ildi.
+
+## 10. Service map'da yonib-o'chayotgan servis atrofida kvadrat ramka — tuzatildi
+
+*Aytildi: 2026-12-21.*
+
+- **Hozir:** muammoli servisning halosi yonib-o'chganda uning atrofida xira, lekin sezilarli to'rtburchak ramka ham yonib-o'chadi.
+- **Sabab:** har bir doira kvadrat ichida chiziladi (radius + 16px). Halo `exp(-d/8)` bilan so'nadi va kvadrat chetida hali ~13% kuchda bo'ladi, shu chetda keskin kesiladi. Soya ham xuddi shunday kesilardi.
+- **Tuzatildi:** halo va soya kvadrat ichidagi aylana chetiga yetguncha nolga tushadi (`glscene.ts`, `inQuad`), shuning uchun kvadratning chetlari ko'rinmaydi.
