@@ -109,10 +109,15 @@ export function ProblemView() {
     )
   }
   if (!row) {
+    // The page keeps its heading when the problem has left the window, so a
+    // screen reader still lands on what the page is.
     return (
-      <Panel>
-        <EmptyState title={t('problem.gone')} hint={t('problem.gone.hint')} action={<WidenRange />} />
-      </Panel>
+      <>
+        <PageHeader title={t('problem.crumb')} />
+        <Panel>
+          <EmptyState title={t('problem.gone')} hint={t('problem.gone.hint')} action={<WidenRange />} />
+        </Panel>
+      </>
     )
   }
 

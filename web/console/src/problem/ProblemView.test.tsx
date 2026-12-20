@@ -237,3 +237,19 @@ describe('a card for a symptom of a failure further down', () => {
     expect(screen.queryByText(/Check for a network rule that changed/)).toBeNull()
   })
 })
+
+describe('a problem that has left the window', () => {
+  it('keeps the page heading above the empty state', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        const body = url.includes('/errors?') ? { range: { from: '', to: '' }, errors: [] } : {}
+        return { ok: true, status: 200, statusText: '200', json: async () => body }
+      }) as unknown as typeof fetch,
+    )
+    show()
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Problem' })).toBeInTheDocument()
+  })
+})

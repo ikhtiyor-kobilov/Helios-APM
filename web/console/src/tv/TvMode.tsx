@@ -74,6 +74,14 @@ export function TvMode() {
     return () => clearInterval(timer)
   }, [shown.pages])
 
+  // The wall screen is outside the shell, whose hook names every other tab.
+  useEffect(() => {
+    document.title = `${t('tv.title')} · HELIOS`
+    return () => {
+      document.title = 'HELIOS'
+    }
+  }, [t])
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !document.fullscreenElement) navigate({ pathname: '/', search })
