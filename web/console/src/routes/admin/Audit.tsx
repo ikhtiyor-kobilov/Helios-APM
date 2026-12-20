@@ -5,6 +5,7 @@ import { useT } from '../../i18n/I18nProvider'
 import { ApiError, getAudit } from '../../lib/api'
 import type { AuditEntry } from '../../lib/api'
 import { timeOf } from '../../lib/clock'
+import { downloadCsv } from '../../lib/csv'
 import { formatDay } from '../../lib/format'
 import { NameSearch, useFilteredPage } from '../../ui/NameSearch'
 import { Pager } from '../../ui/Pager'
@@ -86,13 +87,7 @@ export function Audit() {
   )
 
   function download() {
-    const blob = new Blob([auditCSV(filtered)], { type: 'text/csv;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `helios-audit-${new Date().toISOString().slice(0, 10)}.csv`
-    link.click()
-    URL.revokeObjectURL(url)
+    downloadCsv('helios-audit', auditCSV(filtered))
   }
 
   return (

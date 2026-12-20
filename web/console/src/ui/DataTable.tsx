@@ -1,8 +1,9 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { MouseEvent, ReactNode, RefObject } from 'react'
 import { Link } from 'react-router'
 
 import { useI18n } from '../i18n/I18nProvider'
+import { downloadCsv, toCsv } from '../lib/csv'
 
 import './DataTable.css'
 
@@ -62,6 +63,10 @@ export interface Column<T> {
    * a column without one is never hidden. The table says which it hid.
    */
   drop?: number
+  /** The cell as it goes into a CSV, when the text on screen is not the value
+   *  (a rounded "1.2k", a relative "5 min ago"). Without it the export takes
+   *  the text the reader sees. */
+  csv?: (row: T) => string | number
 }
 
 /** The least a growing column keeps before a droppable column gives way. */
@@ -96,6 +101,8 @@ export interface DataTableProps<T> {
   caption?: string
   /** Rows rendered before "show more". */
   pageSize?: number
+  /** The download's file name, before the date. Defaults to the caption. */
+  exportName?: string
 }
 
 const PAGE = 100
@@ -112,6 +119,7 @@ export function DataTable<T>({
   empty,
   caption,
   pageSize = PAGE,
+  exportName,
 }: DataTableProps<T>) {
   const { t, tn } = useI18n()
   const [shown, setShown] = useState(pageSize)
@@ -146,6 +154,30 @@ export function DataTable<T>({
     }
     return out
   }, [columns, rows])
+
+  /*
+   * Every row and every column as CSV, in the order on screen.
+   *
+   * A column's `render` is a React node, so the text a reader sees is only
+   * known once it is rendered: the export renders the whole sorted list once
+   * into a hidden table inside this one (so links and the router still have
+   * their context), reads each cell's text, and unmounts it. Columns a narrow
+   * window hid and rows past "show more" are in it too.
+   */
+  const [exporting, setExporting] = useState(false)
+  const exportTable = useRef<HTMLTableElement>(null)
+  useEffect(() => {
+    const table = exportTable.current
+    if (!exporting || !table) return
+    const lines = Array.from(table.rows, (tr, index) =>
+      Array.from(tr.cells, (td, column) => {
+        const own = index > 0 ? columns[column]?.csv : undefined
+        return own ? own(sorted[index - 1]!) : (td.textContent ?? '').replace(/\s+/g, ' ').trim()
+      }),
+    )
+    downloadCsv(exportName ?? fileName(caption), toCsv(lines))
+    setExporting(false)
+  }, [exporting, columns, sorted, exportName, caption])
 
   function toggle(column: Column<T>) {
     if (!column.compare) return
@@ -299,16 +331,43 @@ export function DataTable<T>({
           })}
         </p>
       )}
-      {sorted.length > visible.length && (
+      {sorted.length > 0 && (
         <div className="table-more">
-          <span className="cell-sub">{t('table.showing', { shown: visible.length, total: sorted.length })}</span>
-          <button type="button" className="button" onClick={() => setShown((n) => n + pageSize)}>
-            {tn('table.more', Math.min(pageSize, sorted.length - visible.length))}
-          </button>
-          <button type="button" className="button" onClick={() => setShown(sorted.length)}>
-            {t('table.all', { count: sorted.length })}
+          {sorted.length > visible.length && (
+            <>
+              <span className="cell-sub">{t('table.showing', { shown: visible.length, total: sorted.length })}</span>
+              <button type="button" className="button" onClick={() => setShown((n) => n + pageSize)}>
+                {tn('table.more', Math.min(pageSize, sorted.length - visible.length))}
+              </button>
+              <button type="button" className="button" onClick={() => setShown(sorted.length)}>
+                {t('table.all', { count: sorted.length })}
+              </button>
+            </>
+          )}
+          <button type="button" className="button table-export" onClick={() => setExporting(true)} disabled={exporting}>
+            {t('table.export', { count: sorted.length })}
           </button>
         </div>
+      )}
+      {exporting && (
+        <table hidden ref={exportTable}>
+          <thead>
+            <tr>
+              {columns.map((column) => (
+                <th key={column.key}>{column.header}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map((row) => (
+              <tr key={rowKey(row)}>
+                {columns.map((column) => (
+                  <td key={column.key}>{column.render(row)}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
     </div>
   )
@@ -391,6 +450,13 @@ function useFitColumns<T>(
     observer.observe(element)
     return () => observer.disconnect()
   }, [box, droppable, hidden, rows, setHidden])
+}
+
+/** "Slow endpoints" → "helios-slow-endpoints"; any script is kept, since a
+ *  caption in Uzbek or Russian is still the best name for the file. */
+function fileName(caption: string | undefined): string {
+  const slug = (caption ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '')
+  return slug ? `helios-${slug}` : 'helios-table'
 }
 
 /** A row's part of the largest, never quite nothing: a row that is in the list

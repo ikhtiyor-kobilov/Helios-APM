@@ -1041,6 +1041,7 @@ export const en: Catalog = {
   'table.hidden': 'Hidden to fit this window: {columns}. A wider window shows them.',
   'table.more.one': 'Show {count} more',
   'table.more.other': 'Show {count} more',
+  'table.export': "Export CSV ({count})",
   'table.all': 'Show all {count}',
   'pager.label': 'Pages',
   'pager.range': '{from}–{to} of {total}',

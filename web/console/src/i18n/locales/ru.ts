@@ -1052,6 +1052,7 @@ export const ru: Catalog = {
   'table.more.one': 'Показать ещё {count}',
   'table.more.few': 'Показать ещё {count}',
   'table.more.many': 'Показать ещё {count}',
+  'table.export': "Скачать CSV ({count})",
   'table.all': 'Показать все ({count})',
   'pager.label': 'Страницы',
   'pager.range': '{from}–{to} из {total}',

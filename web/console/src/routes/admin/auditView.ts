@@ -1,5 +1,6 @@
 import type { AuditEntry } from '../../lib/api'
 import { zonedDay } from '../../lib/clock'
+import { csvCell } from '../../lib/csv'
 
 /*
  * The audit list as somebody reads it: what kind of change each row was,
@@ -57,18 +58,10 @@ export function groupByDay(entries: readonly AuditEntry[]): DayGroup[] {
   return groups
 }
 
-function cell(value: unknown): string {
-  const text = value === undefined || value === null ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value)
-  // Quoted when it has to be (RFC 4180); a leading =, +, - or @ is prefixed
-  // so a spreadsheet does not run a cell somebody typed as a formula.
-  const safe = /^[=+\-@]/.test(text) ? `'${text}` : text
-  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
-}
-
 export function auditCSV(entries: readonly AuditEntry[]): string {
   const header = ['occurred_at', 'actor', 'action', 'target_kind', 'target_id', 'status_code', 'ip', 'user_agent', 'metadata']
   const rows = entries.map((entry) =>
-    [entry.occurred_at, entry.actor, entry.action, entry.target_kind, entry.target_id, entry.status_code, entry.ip, entry.user_agent, entry.metadata].map(cell).join(','),
+    [entry.occurred_at, entry.actor, entry.action, entry.target_kind, entry.target_id, entry.status_code, entry.ip, entry.user_agent, entry.metadata].map(csvCell).join(','),
   )
   return [header.join(','), ...rows].join('\r\n') + '\r\n'
 }

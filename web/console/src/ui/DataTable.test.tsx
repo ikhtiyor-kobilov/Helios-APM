@@ -3,6 +3,12 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
+const downloads = vi.hoisted(() => [] as { name: string; text: string }[])
+vi.mock('../lib/csv', async (original) => ({
+  ...(await original<typeof import('../lib/csv')>()),
+  downloadCsv: (name: string, text: string) => downloads.push({ name, text }),
+}))
+
 import { DataTable } from './DataTable'
 import { I18nProvider } from '../i18n/I18nProvider'
 import type { Column } from './DataTable'
@@ -274,5 +280,18 @@ describe('DataTable fitting its box', () => {
   it('measures nothing and hides nothing where there is no layout', () => {
     render(<DataTable columns={wide} rows={[{ name: 'auth' }]} rowKey={(row) => row.name} />)
     expect(headers()).toEqual(['Service', 'Calls', 'Rate', 'Seen'])
+  })
+
+  it('exports every row, sorted, including those past "show more"', async () => {
+    downloads.length = 0
+    const withRaw: Column<Row>[] = [columns[0]!, { ...columns[1]!, render: (row) => `${row.calls / 1000}k`, csv: (row) => row.calls }]
+    render(
+      <I18nProvider initial="en">
+        <DataTable columns={withRaw} rows={rows} rowKey={(row) => row.name} caption="Busy services" pageSize={1} initialSort={{ key: 'calls', direction: 'desc' }} />
+      </I18nProvider>,
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Export CSV (3)' }))
+    expect(downloads).toEqual([{ name: 'helios-busy-services', text: 'Service,Calls\r\ncheckout,4000\r\npayment,900\r\nauth,120\r\n' }])
+    expect(document.querySelector('table[hidden]')).toBeNull()
   })
 })

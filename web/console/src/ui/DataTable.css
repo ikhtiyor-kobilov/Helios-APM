@@ -246,6 +246,16 @@
   margin-right: auto;
 }
 
+/* Last in the row, at the right edge: an action on the whole table, not on
+   the page of it shown. */
+.table-export {
+  margin-left: auto;
+}
+
+.table-more .cell-sub + .button ~ .table-export {
+  margin-left: 0;
+}
+
 /* A phone. A table of eight columns does not fit and is not made to: it
    scrolls sideways inside its .table-scroll, tighter, with its first column
    (the name the row is about) pinned so a number scrolled to is never read

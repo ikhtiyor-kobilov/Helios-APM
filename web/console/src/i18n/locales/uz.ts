@@ -1027,6 +1027,7 @@ export const uz: Catalog = {
   'table.showing': '{total} tadan {shown} tasi koʻrsatilmoqda',
   'table.hidden': 'Jadval sigʻishi uchun yashirildi: {columns}. Kengroq oynada koʻrinadi.',
   'table.more.other': 'Yana {count} tasini koʻrsatish',
+  'table.export': "CSV yuklab olish ({count})",
   'table.all': 'Hammasini koʻrsatish ({count})',
   'pager.label': 'Sahifalar',
   'pager.range': '{total} tadan {from}–{to}',
