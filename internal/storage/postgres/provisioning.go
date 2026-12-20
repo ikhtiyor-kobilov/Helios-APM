@@ -58,13 +58,15 @@ func (s *ProvisionStore) WriteDefaults(ctx context.Context, plan provision.Plan)
 		}
 		if _, err := tx.Exec(ctx, `
 INSERT INTO alert_rules (name, kind, service_name, deployment_env, operation,
-	definition, severity, is_enabled, for_seconds, escalate_after_seconds, origin)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+	definition, severity, is_enabled, for_seconds, escalate_after_seconds, origin,
+	resolve_after_seconds, repeat_every_seconds)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 ON CONFLICT (service_name, deployment_env, name) WHERE origin = 'automatic' DO NOTHING`,
 			rule.Name, string(rule.Kind), rule.Service, rule.Environment, rule.Operation,
 			definition, string(rule.Severity), rule.Enabled,
 			int(rule.For.Seconds()), int(rule.EscalateAfter.Seconds()),
-			originOrManual(string(rule.Origin))); err != nil {
+			originOrManual(string(rule.Origin)),
+			int(rule.ResolveAfter.Seconds()), int(rule.RepeatEvery.Seconds())); err != nil {
 			return fmt.Errorf("write default rule %q: %w", rule.Name, err)
 		}
 	}

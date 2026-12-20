@@ -16,6 +16,8 @@ const rule = (overrides: Partial<AlertRule> = {}): AlertRule => ({
   enabled: true,
   for_seconds: 300,
   escalate_after_seconds: 0,
+  resolve_after_seconds: 0,
+  repeat_every_seconds: 0,
   definition: { metric: 'latency_p99', comparator: '>', threshold: 1e9 },
   channel_ids: [1],
   escalation_channel_ids: [],

@@ -86,6 +86,10 @@ export interface AlertRule {
   enabled: boolean
   for_seconds: number
   escalate_after_seconds: number
+  /** How long the condition must stay clear before the alert resolves. */
+  resolve_after_seconds: number
+  /** Re-send an unacknowledged firing alert this often; 0 says it once. */
+  repeat_every_seconds: number
   definition: AlertRuleDefinition
   channel_ids: number[]
   escalation_channel_ids: number[]

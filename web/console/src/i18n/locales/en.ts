@@ -1397,6 +1397,7 @@ export const en: Catalog = {
   'incident.state.resolved': 'Resolved',
   'incident.event.statusChange': 'status changed from {from} to {to}',
   'incident.event.recovered': 'the alert recovered, so the incident was resolved',
+  'incident.event.alertRemoved': 'the alert behind this incident was deleted with its rule, so the incident was resolved',
   'incident.event.refired': 'the alert fired again: {summary}',
   'incident.event.assignedTo': 'assigned to {who}',
   'incident.event.unassigned': 'unassigned',

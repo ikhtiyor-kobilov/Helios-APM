@@ -136,6 +136,14 @@ type Rule struct {
 	// EscalationChannelIDs. Zero disables it.
 	EscalateAfter        time.Duration
 	EscalationChannelIDs []int64
+
+	// ResolveAfter is how long the condition must stay clear before the alert
+	// is resolved: For's mirror image. Zero resolves on the first good
+	// evaluation.
+	ResolveAfter time.Duration
+	// RepeatEvery re-sends a firing alert nobody acknowledged, to its own
+	// channels, this often. Zero says it once.
+	RepeatEvery time.Duration
 }
 
 // Sample is what the evaluator was able to observe for one series.

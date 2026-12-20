@@ -336,7 +336,7 @@ func TestAlertRules_CreateAndDelete(t *testing.T) {
 
 	rec := request(t, h.handler, http.MethodPost, "/api/v1/alert-rules", `{
 		"name":"checkout p99","kind":"threshold","service":"checkout","environment":"production",
-		"severity":"critical","for_seconds":300,
+		"severity":"critical","for_seconds":300,"resolve_after_seconds":300,"repeat_every_seconds":14400,
 		"definition":{"metric":"latency_p99","comparator":">","threshold":500000000},
 		"channel_ids":[1]
 	}`, withSession(token, csrf))
@@ -345,14 +345,16 @@ func TestAlertRules_CreateAndDelete(t *testing.T) {
 	}
 
 	var created struct {
-		ID         int64   `json:"id"`
-		ForSeconds int     `json:"for_seconds"`
-		ChannelIDs []int64 `json:"channel_ids"`
+		ID           int64   `json:"id"`
+		ForSeconds   int     `json:"for_seconds"`
+		ResolveAfter int     `json:"resolve_after_seconds"`
+		RepeatEvery  int     `json:"repeat_every_seconds"`
+		ChannelIDs   []int64 `json:"channel_ids"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if created.ForSeconds != 300 || len(created.ChannelIDs) != 1 {
+	if created.ForSeconds != 300 || created.ResolveAfter != 300 || created.RepeatEvery != 14400 || len(created.ChannelIDs) != 1 {
 		t.Fatalf("created = %+v", created)
 	}
 

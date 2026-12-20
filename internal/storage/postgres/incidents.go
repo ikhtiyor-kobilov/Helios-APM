@@ -116,6 +116,28 @@ func (s *IncidentStore) OpenIncidentByFingerprint(ctx context.Context, fingerpri
 	return scanIncident(row)
 }
 
+// OrphanedIncidents is every unresolved incident whose alert was deleted with
+// its rule: the rule reference went to NULL and the alert_state row went with
+// the cascade. A hand-declared incident has no fingerprint and is never one.
+func (s *IncidentStore) OrphanedIncidents(ctx context.Context) ([]incident.Incident, error) {
+	rows, err := s.client.Pool.Query(ctx, "SELECT "+incidentColumns+` FROM incidents i
+WHERE status <> 'resolved' AND fingerprint <> '' AND alert_rule_id IS NULL
+	AND NOT EXISTS (SELECT 1 FROM alert_state s WHERE s.fingerprint = i.fingerprint)`)
+	if err != nil {
+		return nil, fmt.Errorf("list orphaned incidents: %w", err)
+	}
+	defer rows.Close()
+	var out []incident.Incident
+	for rows.Next() {
+		one, err := scanIncident(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, one)
+	}
+	return out, rows.Err()
+}
+
 // CreateIncident stores a new one and its first timeline row in one
 // transaction: an incident with no "detected" event is one whose postmortem
 // starts in the middle.

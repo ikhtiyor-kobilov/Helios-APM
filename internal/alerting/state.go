@@ -60,6 +60,9 @@ type State struct {
 	AcknowledgedAt  *time.Time
 	AcknowledgedBy  string
 	EscalatedAt     *time.Time
+	// ClearSince is when a firing alert's condition stopped holding, while the
+	// rule's ResolveAfter has not yet passed. Nil when it is not recovering.
+	ClearSince *time.Time
 }
 
 // Notification is what the evaluator asks the delivery side to send.
@@ -70,6 +73,9 @@ const (
 	NotifyFiring     Notification = "firing"
 	NotifyResolved   Notification = "resolved"
 	NotifyEscalation Notification = "escalation"
+	// NotifyReminder repeats a firing alert nobody acknowledged, to the same
+	// channels that heard it fire.
+	NotifyReminder Notification = "reminder"
 )
 
 // Decision is the outcome of one evaluation: the state to store and what, if
@@ -112,6 +118,19 @@ func (r Rule) Step(previous State, breach Breach, now time.Time) Decision {
 	if !breach.Firing {
 		switch next.Phase {
 		case PhaseFiring:
+			// A flapping series is good for a minute between two bad ones.
+			// Announcing that minute as a recovery is two messages and a new
+			// incident per flap, so the recovery has to hold first.
+			if r.ResolveAfter > 0 {
+				if next.ClearSince == nil {
+					clear := now
+					next.ClearSince = &clear
+				}
+				if now.Sub(*next.ClearSince) < r.ResolveAfter {
+					return Decision{State: next}
+				}
+			}
+			next.ClearSince = nil
 			next.Phase = PhaseResolved
 			next.Since = now
 			next.LastNotifiedAt = &now
@@ -151,13 +170,22 @@ func (r Rule) Step(previous State, breach Breach, now time.Time) Decision {
 		return Decision{State: next}
 
 	case PhaseFiring:
-		// Still firing. The only thing that can happen here is escalation, and
-		// only for an alert nobody has acknowledged.
-		if r.EscalateAfter > 0 && next.AcknowledgedAt == nil && next.EscalatedAt == nil &&
-			now.Sub(next.Since) >= r.EscalateAfter {
+		// Still firing: a recovery in progress did not hold.
+		next.ClearSince = nil
+		// What can happen here is escalation or a reminder, and only for an
+		// alert nobody has acknowledged. Escalation first: it is a one-off to
+		// somebody else, and a reminder must not use up its moment.
+		if next.AcknowledgedAt != nil {
+			return Decision{State: next}
+		}
+		if r.EscalateAfter > 0 && next.EscalatedAt == nil && now.Sub(next.Since) >= r.EscalateAfter {
 			next.EscalatedAt = &now
 			next.LastNotifiedAt = &now
 			return Decision{State: next, Notify: NotifyEscalation}
+		}
+		if r.RepeatEvery > 0 && next.LastNotifiedAt != nil && now.Sub(*next.LastNotifiedAt) >= r.RepeatEvery {
+			next.LastNotifiedAt = &now
+			return Decision{State: next, Notify: NotifyReminder}
 		}
 		return Decision{State: next}
 	}

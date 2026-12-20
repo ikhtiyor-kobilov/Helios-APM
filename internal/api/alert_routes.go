@@ -104,6 +104,8 @@ type ruleResponse struct {
 	Origin               string              `json:"origin"`
 	ForSeconds           int                 `json:"for_seconds"`
 	EscalateAfterSeconds int                 `json:"escalate_after_seconds"`
+	ResolveAfterSeconds  int                 `json:"resolve_after_seconds"`
+	RepeatEverySeconds   int                 `json:"repeat_every_seconds"`
 	Definition           alerting.Definition `json:"definition"`
 	ChannelIDs           []int64             `json:"channel_ids"`
 	EscalationChannelIDs []int64             `json:"escalation_channel_ids"`
@@ -119,6 +121,8 @@ type ruleRequest struct {
 	Enabled              *bool               `json:"enabled"`
 	ForSeconds           int                 `json:"for_seconds"`
 	EscalateAfterSeconds int                 `json:"escalate_after_seconds"`
+	ResolveAfterSeconds  int                 `json:"resolve_after_seconds"`
+	RepeatEverySeconds   int                 `json:"repeat_every_seconds"`
 	Definition           alerting.Definition `json:"definition"`
 	ChannelIDs           []int64             `json:"channel_ids"`
 	EscalationChannelIDs []int64             `json:"escalation_channel_ids"`
@@ -158,6 +162,7 @@ func toRuleResponse(rule alerting.Rule) ruleResponse {
 		Environment: rule.Environment, Operation: rule.Operation, Severity: string(rule.Severity),
 		Enabled: rule.Enabled, ForSeconds: int(rule.For.Seconds()), Origin: string(rule.Origin),
 		EscalateAfterSeconds: int(rule.EscalateAfter.Seconds()), Definition: rule.Definition,
+		ResolveAfterSeconds: int(rule.ResolveAfter.Seconds()), RepeatEverySeconds: int(rule.RepeatEvery.Seconds()),
 		ChannelIDs: orEmpty(rule.ChannelIDs), EscalationChannelIDs: orEmpty(rule.EscalationChannelIDs),
 	}
 }
@@ -424,6 +429,9 @@ func (s *Server) decodeRule(w http.ResponseWriter, r *http.Request, id int64) (a
 			return alerting.Rule{}, badRequest("a rule with no channel fires into nothing; give it at least one, or create an alert policy")
 		}
 	}
+	if req.ResolveAfterSeconds < 0 || req.RepeatEverySeconds < 0 {
+		return alerting.Rule{}, badRequest("resolve_after_seconds and repeat_every_seconds cannot be negative")
+	}
 
 	enabled := true
 	if req.Enabled != nil {
@@ -435,6 +443,8 @@ func (s *Server) decodeRule(w http.ResponseWriter, r *http.Request, id int64) (a
 		Enabled: enabled, Definition: req.Definition,
 		For:                  time.Duration(req.ForSeconds) * time.Second,
 		EscalateAfter:        time.Duration(req.EscalateAfterSeconds) * time.Second,
+		ResolveAfter:         time.Duration(req.ResolveAfterSeconds) * time.Second,
+		RepeatEvery:          time.Duration(req.RepeatEverySeconds) * time.Second,
 		ChannelIDs:           req.ChannelIDs,
 		EscalationChannelIDs: req.EscalationChannelIDs,
 	}, nil

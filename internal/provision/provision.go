@@ -47,6 +47,13 @@ const (
 	// hold is how long a condition must last before anybody is told. One
 	// evaluation is a spike; five minutes is a problem.
 	hold = 5 * time.Minute
+	// A recovery holds as long as a breach must before it counts, so a series
+	// that flaps between the two is one alert and not two messages a minute.
+	recoveryHold = hold
+	// An alert nobody took is said again: a critical one by the next shift's
+	// first hours, a warning once a day.
+	repeatCritical = 4 * time.Hour
+	repeatWarning  = 24 * time.Hour
 )
 
 // Defaults is the plan for one service. A nameless service gets nothing: it is
@@ -106,6 +113,14 @@ func Defaults(service, environment string) Plan {
 				Sigma:  sigma,
 			},
 		},
+	}
+
+	for i := range rules {
+		rules[i].ResolveAfter = recoveryHold
+		rules[i].RepeatEvery = repeatWarning
+		if rules[i].Severity == alerting.SeverityCritical {
+			rules[i].RepeatEvery = repeatCritical
+		}
 	}
 
 	// Nothing is bound to a channel. A fresh instance has none, and a default

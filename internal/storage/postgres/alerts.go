@@ -24,11 +24,12 @@ import (
 
 const alertRuleColumns = `id, name, kind, service_name, deployment_env, operation,
 	definition, severity, is_enabled, for_seconds,
-	escalate_after_seconds, origin, created_at, updated_at`
+	escalate_after_seconds, origin, created_at, updated_at,
+	resolve_after_seconds, repeat_every_seconds`
 
 const alertStateColumns = `fingerprint, alert_rule_id, service_name, deployment_env, operation,
 	phase, value, summary, since, firing_since, last_evaluated_at, last_notified_at,
-	acknowledged_at, acknowledged_by, escalated_at, summary_phrase`
+	acknowledged_at, acknowledged_by, escalated_at, summary_phrase, clear_since`
 
 const silenceColumns = `id, reason, author, coalesce(author_user_id, 0), service_name,
 	deployment_env, operation, coalesce(alert_rule_id, 0), severity,
@@ -145,22 +146,26 @@ func (s *AlertStore) SaveRule(ctx context.Context, rule alerting.Rule) (alerting
 UPDATE alert_rules SET
 	name = $2, kind = $3, service_name = $4, deployment_env = $5, operation = $6,
 	definition = $7, severity = $8, is_enabled = $9, for_seconds = $10,
-	escalate_after_seconds = $11, updated_at = now()
+	escalate_after_seconds = $11, resolve_after_seconds = $12, repeat_every_seconds = $13,
+	updated_at = now()
 WHERE id = $1
 RETURNING `+alertRuleColumns,
 			rule.ID, rule.Name, string(rule.Kind), rule.Service, rule.Environment, rule.Operation,
 			definition, string(rule.Severity), rule.Enabled,
-			int(rule.For.Seconds()), int(rule.EscalateAfter.Seconds()))
+			int(rule.For.Seconds()), int(rule.EscalateAfter.Seconds()),
+			int(rule.ResolveAfter.Seconds()), int(rule.RepeatEvery.Seconds()))
 	} else {
 		row = tx.QueryRow(ctx, `
 INSERT INTO alert_rules (name, kind, service_name, deployment_env, operation,
-	definition, severity, is_enabled, for_seconds, escalate_after_seconds, origin)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+	definition, severity, is_enabled, for_seconds, escalate_after_seconds, origin,
+	resolve_after_seconds, repeat_every_seconds)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 RETURNING `+alertRuleColumns,
 			rule.Name, string(rule.Kind), rule.Service, rule.Environment, rule.Operation,
 			definition, string(rule.Severity), rule.Enabled,
 			int(rule.For.Seconds()), int(rule.EscalateAfter.Seconds()),
-			originOrManual(string(rule.Origin)))
+			originOrManual(string(rule.Origin)),
+			int(rule.ResolveAfter.Seconds()), int(rule.RepeatEvery.Seconds()))
 	}
 
 	saved, err := scanAlertRule(row)
@@ -234,8 +239,8 @@ func (s *AlertStore) SaveAlertState(ctx context.Context, state alerting.State, r
 	_, err := s.client.Pool.Exec(ctx, `
 INSERT INTO alert_state (fingerprint, alert_rule_id, service_name, deployment_env, operation,
 	phase, value, summary, since, firing_since, last_evaluated_at, last_notified_at,
-	acknowledged_at, acknowledged_by, escalated_at, rca_snapshot, summary_phrase)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+	acknowledged_at, acknowledged_by, escalated_at, rca_snapshot, summary_phrase, clear_since)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
 ON CONFLICT (fingerprint) DO UPDATE SET
 	phase = excluded.phase, value = excluded.value, summary = excluded.summary,
 	summary_phrase = excluded.summary_phrase,
@@ -243,13 +248,13 @@ ON CONFLICT (fingerprint) DO UPDATE SET
 	last_evaluated_at = excluded.last_evaluated_at,
 	last_notified_at = excluded.last_notified_at,
 	acknowledged_at = excluded.acknowledged_at, acknowledged_by = excluded.acknowledged_by,
-	escalated_at = excluded.escalated_at,
+	escalated_at = excluded.escalated_at, clear_since = excluded.clear_since,
 	rca_snapshot = CASE WHEN excluded.rca_snapshot::text = '{}'
 		THEN alert_state.rca_snapshot ELSE excluded.rca_snapshot END`,
 		state.Fingerprint, state.RuleID, state.Service, state.Environment, state.Operation,
 		string(state.Phase), state.Value, state.Summary, state.Since, state.FiringSince,
 		state.LastEvaluatedAt, state.LastNotifiedAt, state.AcknowledgedAt, state.AcknowledgedBy,
-		state.EscalatedAt, snapshot, state.SummaryPhrase)
+		state.EscalatedAt, snapshot, state.SummaryPhrase, state.ClearSince)
 	if err != nil {
 		return fmt.Errorf("save alert state %s: %w", state.Fingerprint, err)
 	}
@@ -482,11 +487,12 @@ func scanAlertRule(row scanner) (alerting.Rule, error) {
 		kind, severity, origin        string
 		definition                    []byte
 		forSeconds, escalationSeconds int
+		resolveSeconds, repeatSeconds int
 		createdAt, updatedAt          time.Time
 	)
 	err := row.Scan(&rule.ID, &rule.Name, &kind, &rule.Service, &rule.Environment, &rule.Operation,
 		&definition, &severity, &rule.Enabled, &forSeconds, &escalationSeconds,
-		&origin, &createdAt, &updatedAt)
+		&origin, &createdAt, &updatedAt, &resolveSeconds, &repeatSeconds)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return alerting.Rule{}, model.ErrNotFound
@@ -499,6 +505,8 @@ func scanAlertRule(row scanner) (alerting.Rule, error) {
 	rule.Origin = alerting.Origin(origin)
 	rule.For = time.Duration(forSeconds) * time.Second
 	rule.EscalateAfter = time.Duration(escalationSeconds) * time.Second
+	rule.ResolveAfter = time.Duration(resolveSeconds) * time.Second
+	rule.RepeatEvery = time.Duration(repeatSeconds) * time.Second
 	if len(definition) > 0 {
 		if err := json.Unmarshal(definition, &rule.Definition); err != nil {
 			return alerting.Rule{}, fmt.Errorf("decode definition of rule %d: %w", rule.ID, err)
@@ -515,7 +523,7 @@ func scanAlertState(row scanner) (alerting.State, error) {
 	err := row.Scan(&state.Fingerprint, &state.RuleID, &state.Service, &state.Environment,
 		&state.Operation, &phase, &state.Value, &state.Summary, &state.Since, &state.FiringSince,
 		&state.LastEvaluatedAt, &state.LastNotifiedAt, &state.AcknowledgedAt,
-		&state.AcknowledgedBy, &state.EscalatedAt, &state.SummaryPhrase)
+		&state.AcknowledgedBy, &state.EscalatedAt, &state.SummaryPhrase, &state.ClearSince)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return alerting.State{}, model.ErrNotFound

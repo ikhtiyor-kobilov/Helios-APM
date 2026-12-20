@@ -82,3 +82,11 @@ olib tashlanadi: tarix `git log`da.
 - **Hozir:** HELIOS yonidagi belgi chetidan tishlangan doiracha bo'lib ko'rinadi.
 - **Sabab:** BrandMark tunda oyning haqiqiy fazasini chizardi; to'lin oyga yaqin (24-dekabr) "tishlash" diskdan chetga chiqib, 17px'da shunchaki dog' qolardi.
 - **Tuzatildi:** har doim `favicon-night.svg`dagi kabi qat'iy yarim oy chiziladi. Console qayta yig'ildi va brauzerda tekshirildi.
+
+## 9. Qoida o'chirilsa, uning incident'i abadiy ochiq qoladi — tuzatildi
+
+*Topildi: 2026-12-21, alerting tahlilida.*
+
+- **Hozir:** #12, #16 (oktabrdan) va #70, #71 (3-dekabrdan) ochiq turibdi, lekin ularning alerti yo'q.
+- **Sabab:** qoida o'chirilganda (qo'lda yoki servis purge'da) `alert_state` cascade bilan o'chadi, incident esa `alert_rule_id = NULL` bo'lib qoladi — uni yopadigan `Recovered` endi hech qachon chaqirilmaydi.
+- **Tuzatildi:** evaluator har tick'da alerti yo'qolgan ochiq incident'larni "qoida o'chirildi" sababi bilan yopadi (o'chirish yo'li qaysi bo'lishidan qat'i nazar).

@@ -46,6 +46,7 @@ export function eventText(t: Translate, say: Say, event: IncidentEvent): string 
   switch (event.kind) {
     case 'status':
       if (meta.reason === 'alert_recovered' || event.text === RECOVERED) return t('incident.event.recovered')
+      if (meta.reason === 'alert_removed') return t('incident.event.alertRemoved')
       if (meta.from && meta.to) {
         return t('incident.event.statusChange', {
           from: incidentStatusLabel(t, meta.from),

@@ -103,6 +103,9 @@ function blankRule(): AlertRuleInput {
     enabled: true,
     for_seconds: 300,
     escalate_after_seconds: 900,
+    // A flap inside five minutes is the same alert, not a recovery and a new page.
+    resolve_after_seconds: 300,
+    repeat_every_seconds: 0,
     // One second, in the nanoseconds the evaluator compares against.
     definition: { metric: 'latency_p99', comparator: '>', threshold: 1e9, sigma: 3, stale_after_seconds: 300 },
     channel_ids: [],

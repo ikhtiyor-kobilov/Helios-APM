@@ -583,3 +583,27 @@ func TestRunnerDoesNotReadErrorsForALatencyAlert(t *testing.T) {
 		t.Errorf("a latency alert read the error list %d times", len(errs.asked))
 	}
 }
+
+func TestRunnerRemindsOfAnAlertNobodyTook(t *testing.T) {
+	rule := latencyRule()
+	rule.RepeatEvery = time.Hour
+	h := newHarness(t, []alerting.Rule{rule}, nil)
+	h.series.services = []model.ServiceSummary{serviceAt("checkout", 900*time.Millisecond, 100, *h.clock)}
+	if err := h.runner.Tick(context.Background()); err != nil {
+		t.Fatalf("Tick: %v", err)
+	}
+
+	*h.clock = h.clock.Add(time.Hour)
+	h.series.services = []model.ServiceSummary{serviceAt("checkout", 900*time.Millisecond, 100, *h.clock)}
+	if err := h.runner.Tick(context.Background()); err != nil {
+		t.Fatalf("Tick: %v", err)
+	}
+
+	messages := h.sender.all()
+	if len(messages) != 2 {
+		t.Fatalf("%d messages, want the firing and one reminder", len(messages))
+	}
+	if !strings.Contains(messages[1].Title, "STILL FIRING") {
+		t.Errorf("reminder title = %q", messages[1].Title)
+	}
+}

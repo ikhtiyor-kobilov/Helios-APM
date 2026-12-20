@@ -1404,6 +1404,7 @@ export const ru: Catalog = {
   'incident.state.resolved': 'Решён',
   'incident.event.statusChange': 'статус изменён: {from} → {to}',
   'incident.event.recovered': 'оповещение вернулось в норму, инцидент решён',
+  'incident.event.alertRemoved': 'оповещение удалено вместе с его правилом, поэтому инцидент решён',
   'incident.event.refired': 'оповещение сработало снова: {summary}',
   'incident.event.assignedTo': 'ответственный: {who}',
   'incident.event.unassigned': 'ответственный снят',

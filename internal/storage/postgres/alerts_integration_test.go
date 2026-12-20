@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/helios-io/helios/internal/alerting"
+	"github.com/helios-io/helios/internal/incident"
 	"github.com/helios-io/helios/internal/model"
 	pgstore "github.com/helios-io/helios/internal/storage/postgres"
 )
@@ -60,5 +61,94 @@ func TestAlerts_SummaryPhraseSurvivesTheRoundTrip(t *testing.T) {
 	}
 	if got.SummaryPhrase != nil {
 		t.Errorf("no phrase read back as %+v, want nil", got.SummaryPhrase)
+	}
+}
+
+func TestAlerts_RecoveryAndReminderSurviveTheRoundTrip(t *testing.T) {
+	store := pgstore.NewAlertStore(connectClient(t))
+	ctx := context.Background()
+	suffix := time.Now().UnixNano()
+
+	rule, err := store.SaveRule(ctx, alerting.Rule{
+		Name: fmt.Sprintf("recovery-%d", suffix), Kind: alerting.KindThreshold,
+		Severity: alerting.SeverityWarning, Definition: alerting.Definition{Threshold: 1},
+		ResolveAfter: 5 * time.Minute, RepeatEvery: 4 * time.Hour,
+	})
+	if err != nil {
+		t.Fatalf("SaveRule: %v", err)
+	}
+	t.Cleanup(func() { _ = store.DeleteRule(context.Background(), rule.ID) })
+	if rule.ResolveAfter != 5*time.Minute || rule.RepeatEvery != 4*time.Hour {
+		t.Fatalf("saved rule = %+v", rule)
+	}
+
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	state := alerting.State{
+		Fingerprint: fmt.Sprintf("recovery-%d", suffix), RuleID: rule.ID, Service: "checkout",
+		Phase: alerting.PhaseFiring, Since: now, FiringSince: &now, LastEvaluatedAt: now, ClearSince: &now,
+	}
+	if err := store.SaveAlertState(ctx, state, nil); err != nil {
+		t.Fatalf("SaveAlertState: %v", err)
+	}
+	states, err := store.AlertStates(ctx)
+	if err != nil {
+		t.Fatalf("AlertStates: %v", err)
+	}
+	got := states[state.Fingerprint]
+	if got.ClearSince == nil || !got.ClearSince.Equal(now) {
+		t.Fatalf("clear_since = %v, want %v", got.ClearSince, now)
+	}
+}
+
+func TestIncidents_AnIncidentIsOrphanedOnlyOnceItsRuleIsDeleted(t *testing.T) {
+	client := connectClient(t)
+	alerts, incidents := pgstore.NewAlertStore(client), pgstore.NewIncidentStore(client)
+	ctx := context.Background()
+	suffix := time.Now().UnixNano()
+
+	rule, err := alerts.SaveRule(ctx, alerting.Rule{
+		Name: fmt.Sprintf("orphan-%d", suffix), Kind: alerting.KindThreshold,
+		Severity: alerting.SeverityWarning, Definition: alerting.Definition{Threshold: 1},
+	})
+	if err != nil {
+		t.Fatalf("SaveRule: %v", err)
+	}
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	fingerprint := fmt.Sprintf("orphan-%d", suffix)
+	if err := alerts.SaveAlertState(ctx, alerting.State{
+		Fingerprint: fingerprint, RuleID: rule.ID, Phase: alerting.PhaseFiring,
+		Since: now, FiringSince: &now, LastEvaluatedAt: now,
+	}, nil); err != nil {
+		t.Fatalf("SaveAlertState: %v", err)
+	}
+	one := incident.Incident{
+		Title: "orphan", Status: incident.StatusOpen, Severity: incident.SeverityWarning,
+		Fingerprint: fingerprint, AlertRuleID: rule.ID, StartedAt: now,
+	}
+	opened, err := incidents.CreateIncident(ctx, one, incident.DetectedEvent(one, "", now))
+	if err != nil {
+		t.Fatalf("CreateIncident: %v", err)
+	}
+
+	isOrphan := func() bool {
+		orphans, err := incidents.OrphanedIncidents(ctx)
+		if err != nil {
+			t.Fatalf("OrphanedIncidents: %v", err)
+		}
+		for _, orphan := range orphans {
+			if orphan.ID == opened.ID {
+				return true
+			}
+		}
+		return false
+	}
+	if isOrphan() {
+		t.Fatal("an incident whose alert still exists is not an orphan")
+	}
+	if err := alerts.DeleteRule(ctx, rule.ID); err != nil {
+		t.Fatalf("DeleteRule: %v", err)
+	}
+	if !isOrphan() {
+		t.Fatal("the incident of a deleted rule was not found: nothing will ever close it")
 	}
 }

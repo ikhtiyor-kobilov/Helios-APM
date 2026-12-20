@@ -1381,6 +1381,7 @@ export const uz: Catalog = {
   'incident.state.resolved': 'Hal qilingan',
   'incident.event.statusChange': 'holat oʻzgardi: {from} → {to}',
   'incident.event.recovered': 'ogohlantirish meʼyorga qaytdi, insident hal qilindi',
+  'incident.event.alertRemoved': 'bu insidentning ogohlantirishi qoidasi bilan birga oʻchirildi, shuning uchun insident yopildi',
   'incident.event.refired': 'ogohlantirish yana ishga tushdi: {summary}',
   'incident.event.assignedTo': 'masʼul: {who}',
   'incident.event.unassigned': 'masʼul olib tashlandi',

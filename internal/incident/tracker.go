@@ -26,6 +26,9 @@ type Store interface {
 	CreateIncident(ctx context.Context, one Incident, first Event) (Incident, error)
 	UpdateIncident(ctx context.Context, one Incident) (Incident, error)
 	AppendEvent(ctx context.Context, incidentID int64, event Event) (Event, error)
+	// OrphanedIncidents is every unresolved incident an alert opened whose
+	// alert no longer exists.
+	OrphanedIncidents(ctx context.Context) ([]Incident, error)
 }
 
 // Detection is an alert that has just started firing.
@@ -138,6 +141,33 @@ func (t *Tracker) Recovered(ctx context.Context, fingerprint string, at time.Tim
 		return Incident{}, err
 	}
 
+	return t.resolve(ctx, existing, at, "the alert recovered, so the incident was resolved", "alert_recovered")
+}
+
+// CloseOrphans resolves the incidents whose alert is gone.
+//
+// Deleting a rule, by hand or by purging its service, deletes its alert, and
+// with it the only thing that would ever have called Recovered. Without this
+// sweep such an incident stays open forever and the list leads with outages
+// that ended weeks ago. It is a sweep rather than a hook on each delete
+// because there is more than one way to delete a rule, and the next one will
+// not remember.
+func (t *Tracker) CloseOrphans(ctx context.Context, at time.Time) (int, error) {
+	orphans, err := t.store.OrphanedIncidents(ctx)
+	if err != nil {
+		return 0, err
+	}
+	closed := 0
+	for _, orphan := range orphans {
+		if _, err := t.resolve(ctx, orphan, at, "the alert behind this incident no longer exists, so the incident was resolved", "alert_removed"); err != nil {
+			return closed, err
+		}
+		closed++
+	}
+	return closed, nil
+}
+
+func (t *Tracker) resolve(ctx context.Context, existing Incident, at time.Time, text, reason string) (Incident, error) {
 	resolved, err := existing.Transition(StatusResolved, at)
 	if err != nil {
 		return Incident{}, err
@@ -147,8 +177,8 @@ func (t *Tracker) Recovered(ctx context.Context, fingerprint string, at time.Tim
 		return Incident{}, err
 	}
 	event := StatusEvent(existing.Status, StatusResolved, ActorSystem, at)
-	event.Text = "the alert recovered, so the incident was resolved"
-	event = annotate(event, map[string]string{"reason": "alert_recovered"})
+	event.Text = text
+	event = annotate(event, map[string]string{"reason": reason})
 	if _, err := t.store.AppendEvent(ctx, saved.ID, event); err != nil {
 		return Incident{}, err
 	}

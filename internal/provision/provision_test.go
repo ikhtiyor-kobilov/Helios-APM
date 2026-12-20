@@ -108,3 +108,18 @@ func TestDefaultsRefusesTheSDKsPlaceholderName(t *testing.T) {
 		}
 	}
 }
+
+func TestDefaultsHoldTheirRecoveryAndRepeatWhatNobodyTook(t *testing.T) {
+	for _, rule := range provision.Defaults("checkout", "production").Rules {
+		if rule.ResolveAfter != 5*time.Minute {
+			t.Errorf("%s: resolve after %v, want 5m so a flap is one alert", rule.Name, rule.ResolveAfter)
+		}
+		want := 24 * time.Hour
+		if rule.Severity == alerting.SeverityCritical {
+			want = 4 * time.Hour
+		}
+		if rule.RepeatEvery != want {
+			t.Errorf("%s (%s): repeat every %v, want %v", rule.Name, rule.Severity, rule.RepeatEvery, want)
+		}
+	}
+}

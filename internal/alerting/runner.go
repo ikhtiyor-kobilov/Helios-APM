@@ -102,6 +102,7 @@ type Runbooks interface {
 type Incidents interface {
 	Detected(ctx context.Context, d incident.Detection) (incident.Incident, error)
 	Recovered(ctx context.Context, fingerprint string, at time.Time) (incident.Incident, error)
+	CloseOrphans(ctx context.Context, at time.Time) (int, error)
 }
 
 // Lock is the guarantee that exactly one process evaluates.
@@ -256,6 +257,7 @@ func (r *Runner) Tick(ctx context.Context) error {
 		return nil
 	}
 	now := r.now()
+	r.closeOrphans(ctx, now)
 
 	rules, err := r.opts.Store.EnabledRules(ctx)
 	if err != nil {
@@ -330,6 +332,7 @@ func (r *Runner) Tick(ctx context.Context) error {
 		firing     []Alert
 		resolved   []Alert
 		escalating []Alert
+		reminding  []Alert
 	)
 	for _, ev := range evaluations {
 		rule, sample, breach, fingerprint := ev.rule, ev.sample, ev.breach, ev.fingerprint
@@ -386,13 +389,32 @@ func (r *Runner) Tick(ctx context.Context) error {
 			resolved = append(resolved, alert)
 		case NotifyEscalation:
 			escalating = append(escalating, alert)
+		case NotifyReminder:
+			reminding = append(reminding, alert)
 		}
 	}
 
 	r.deliver(ctx, firing, NotifyFiring, now)
 	r.deliver(ctx, resolved, NotifyResolved, now)
 	r.deliver(ctx, escalating, NotifyEscalation, now)
+	r.deliver(ctx, reminding, NotifyReminder, now)
 	return nil
+}
+
+// closeOrphans resolves the incidents of alerts that were deleted with their
+// rule. Before the rules are read, so deleting the last rule still closes its
+// incident. A failure is logged: it must not stop the evaluation.
+func (r *Runner) closeOrphans(ctx context.Context, now time.Time) {
+	if r.opts.Incidents == nil {
+		return
+	}
+	closed, err := r.opts.Incidents.CloseOrphans(ctx, now)
+	if err != nil {
+		r.logger.Error("orphaned incidents could not be closed", "error", err)
+	}
+	if closed > 0 {
+		r.logger.Info("closed incidents whose alert no longer exists", "count", closed)
+	}
 }
 
 // track opens or closes the incident behind an alert.

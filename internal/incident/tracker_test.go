@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -21,6 +22,8 @@ type memoryStore struct {
 	// joins the winner's incident is exercised.
 	conflictOnce bool
 	createCalls  int
+	// alertGone is the fingerprints whose alert no longer exists.
+	alertGone []string
 }
 
 func newMemoryStore() *memoryStore {
@@ -56,6 +59,18 @@ func (m *memoryStore) CreateIncident(_ context.Context, one incident.Incident, f
 		m.events[one.ID] = append(m.events[one.ID], first)
 	}
 	return one, nil
+}
+
+// OrphanedIncidents is what the database answers by joining alert_state:
+// here the test names the fingerprints whose alert is gone.
+func (m *memoryStore) OrphanedIncidents(_ context.Context) ([]incident.Incident, error) {
+	var out []incident.Incident
+	for _, one := range m.incidents {
+		if one.Status != incident.StatusResolved && slices.Contains(m.alertGone, one.Fingerprint) {
+			out = append(out, one)
+		}
+	}
+	return out, nil
 }
 
 func (m *memoryStore) UpdateIncident(_ context.Context, one incident.Incident) (incident.Incident, error) {
@@ -256,5 +271,51 @@ func TestSystemRowsCarryWhatTheConsoleNeedsToSayThem(t *testing.T) {
 				t.Errorf("event %d (%s) %s = %q, want %q", i, events[i].Kind, key, meta[key], value)
 			}
 		}
+	}
+}
+
+func TestCloseOrphansResolvesOnlyTheIncidentsWhoseAlertIsGone(t *testing.T) {
+	store := newMemoryStore()
+	tracker := incident.NewTracker(store, nil)
+	ctx := context.Background()
+
+	kept := detection()
+	gone := detection()
+	gone.Fingerprint = "deleted-rule"
+	keptIncident, err := tracker.Detected(ctx, kept)
+	if err != nil {
+		t.Fatalf("Detected: %v", err)
+	}
+	goneIncident, err := tracker.Detected(ctx, gone)
+	if err != nil {
+		t.Fatalf("Detected: %v", err)
+	}
+	store.alertGone = []string{"deleted-rule"}
+
+	closed, err := tracker.CloseOrphans(ctx, start.Add(time.Hour))
+	if err != nil {
+		t.Fatalf("CloseOrphans: %v", err)
+	}
+	if closed != 1 {
+		t.Fatalf("closed %d, want only the incident whose alert is gone", closed)
+	}
+	if store.incidents[keptIncident.ID].Status == incident.StatusResolved {
+		t.Error("an incident whose alert still exists was resolved")
+	}
+	if store.incidents[goneIncident.ID].Status != incident.StatusResolved {
+		t.Fatal("an incident nothing can ever close again was left open")
+	}
+	events := store.events[goneIncident.ID]
+	var meta map[string]string
+	if err := json.Unmarshal(events[len(events)-1].Metadata, &meta); err != nil {
+		t.Fatalf("metadata: %v", err)
+	}
+	if meta["reason"] != "alert_removed" {
+		t.Errorf("reason = %q, want alert_removed so the timeline says why", meta["reason"])
+	}
+
+	// Nothing left: a second sweep is a no-op.
+	if closed, _ := tracker.CloseOrphans(ctx, start.Add(2*time.Hour)); closed != 0 {
+		t.Errorf("second sweep closed %d", closed)
 	}
 }

@@ -21,7 +21,15 @@ type fakeIncidents struct {
 	mu        sync.Mutex
 	detected  []incident.Detection
 	recovered []string
+	sweeps    int
 	err       error
+}
+
+func (f *fakeIncidents) CloseOrphans(context.Context, time.Time) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.sweeps++
+	return 0, f.err
 }
 
 func (f *fakeIncidents) Detected(_ context.Context, d incident.Detection) (incident.Incident, error) {
@@ -153,5 +161,22 @@ func TestNoIncidentTrackerIsAValidDeployment(t *testing.T) {
 	}
 	if got := len(h.sender.all()); got != 1 {
 		t.Fatalf("%d messages, want one", got)
+	}
+}
+
+func TestRunnerSweepsOrphanedIncidentsEvenWithNoRuleLeft(t *testing.T) {
+	// The last rule deleted is the case that matters most: its incident is the
+	// one nothing else will ever close.
+	incidents := &fakeIncidents{}
+	h := newHarness(t, nil, func(o *alerting.RunnerOptions) {
+		o.Incidents = incidents
+	})
+	if err := h.runner.Tick(context.Background()); err != nil {
+		t.Fatalf("Tick: %v", err)
+	}
+	incidents.mu.Lock()
+	defer incidents.mu.Unlock()
+	if incidents.sweeps != 1 {
+		t.Fatalf("%d sweeps, want one per tick", incidents.sweeps)
 	}
 }

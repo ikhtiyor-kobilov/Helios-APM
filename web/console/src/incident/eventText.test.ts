@@ -36,6 +36,9 @@ describe('eventText', () => {
     expect(eventText(tz, sayUz, event({ ...recovered, text: 'the alert recovered, so the incident was resolved' }))).toBe(
       uz['incident.event.recovered'],
     )
+    expect(eventText(tz, sayUz, event({ ...recovered, text: 'x', metadata: { ...recovered.metadata, reason: 'alert_removed' } }))).toBe(
+      uz['incident.event.alertRemoved'],
+    )
   })
 
   it('says the alert summary from its phrase, and keeps the English where there is none', () => {

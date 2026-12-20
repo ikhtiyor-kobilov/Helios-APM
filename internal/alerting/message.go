@@ -113,7 +113,7 @@ func Render(group Group, notification Notification, opts RenderOptions) notify.M
 	if len(opts.OnCall) > 0 {
 		b.WriteString("👤 " + s.t("notify.onCall", "people", strings.Join(opts.OnCall, ", ")) + "\n")
 	}
-	if notification == NotifyEscalation {
+	if notification == NotifyEscalation || notification == NotifyReminder {
 		b.WriteString("\n❗ " + s.t("notify.unacknowledged") + "\n")
 	}
 	if name := ruleName(group); name != "" {
@@ -368,7 +368,7 @@ func (s say) prefix(notification Notification, severity Severity) string {
 	case SeverityInfo:
 		label = "ℹ️ " + s.t("notify.prefix.info")
 	}
-	if notification == NotifyEscalation {
+	if notification == NotifyEscalation || notification == NotifyReminder {
 		return label + " · " + s.t("notify.prefix.stillFiring")
 	}
 	return label
