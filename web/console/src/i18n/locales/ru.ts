@@ -604,6 +604,7 @@ export const ru: Catalog = {
   'instances.column.failing': 'С ошибкой',
   'instances.column.p95': 'p95',
   'instances.column.lastSeen': 'Последний раз',
+  'instances.stopped': 'остановлен',
   'instances.column.cpu': 'CPU',
   'instances.column.memory': 'Heap',
   'instances.column.gc': 'GC',

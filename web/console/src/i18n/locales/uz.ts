@@ -587,6 +587,7 @@ export const uz: Catalog = {
   'instances.column.failing': 'Xatolar',
   'instances.column.p95': 'p95',
   'instances.column.lastSeen': 'Oxirgi koʻrilgan',
+  'instances.stopped': 'toʻxtagan',
   'instances.column.cpu': 'CPU',
   'instances.column.memory': 'Heap',
   'instances.column.gc': 'GC',

@@ -165,4 +165,22 @@ describe('the instances panel', () => {
     const cell = (await screen.findByText('Stable')).closest('td')!
     expect(cell.title).toBe('Floor 243 MiB → 172 MiB over the window (−29%), −2.07 MiB an hour (fit 0.49) · limit 512 MiB, the floor is 34% of it')
   })
+
+  it('marks a process that stopped reporting before the window ended', async () => {
+    // A restart leaves the old container in the list until it ages out of the
+    // window; without the mark it reads like a live, idle replica.
+    stub({
+      instances: [
+        instance({ id: 'orders-new' }),
+        instance({ id: 'orders-old', last_seen: new Date(Date.now() - 20 * 60_000).toISOString() }),
+      ],
+    })
+
+    show()
+
+    const old = (await screen.findByText('orders-old')).closest('tr')!
+    expect(old).toHaveClass('instances-stopped')
+    expect(old).toHaveTextContent('stopped')
+    expect(screen.getByText('orders-new').closest('tr')).not.toHaveClass('instances-stopped')
+  })
 })

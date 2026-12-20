@@ -266,6 +266,13 @@
   font-size: var(--text-xs);
 }
 
+/* A replaced or vanished process stays listed until it leaves the window.
+   Muted colour, not opacity: opacity drops the text below 4.5:1. */
+.instances-table tbody tr.instances-stopped,
+.instances-table tbody tr.instances-stopped button {
+  color: var(--fg-muted);
+}
+
 /* --- databases: where the time goes ---------------------------------------- */
 
 .db-share {

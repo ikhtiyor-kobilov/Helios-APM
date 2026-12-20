@@ -597,6 +597,7 @@ export const en: Catalog = {
   'instances.column.failing': 'Failing',
   'instances.column.p95': 'p95',
   'instances.column.lastSeen': 'Last seen',
+  'instances.stopped': 'stopped',
   'instances.column.cpu': 'CPU',
   'instances.column.memory': 'Heap',
   'instances.column.gc': 'GC',

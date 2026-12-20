@@ -41,6 +41,10 @@ import { NodeRuntime } from './NodeRuntime'
 const SATURATED = 0.85
 const GC_HEAVY = 0.1
 
+/** A process silent this long before the window's end has stopped: rows are
+ *  minute buckets that land a minute or two late, so less would flag live ones. */
+const STOPPED_MS = 5 * 60_000
+
 interface Props {
   service: string
   refreshMs: number
@@ -75,6 +79,7 @@ export function Instances({ service, refreshMs, calls }: Props) {
   const withHeap = heapOf.size > 0
 
   const node = instances.find((instance) => instance.id === picked)
+  const stoppedBefore = Date.parse(resolveWindow().to) - STOPPED_MS
 
   return (
     <>
@@ -138,6 +143,7 @@ export function Instances({ service, refreshMs, calls }: Props) {
                     withResources={withResources}
                     heap={withHeap ? (heapOf.get(instance.id) ?? null) : undefined}
                     active={instance.id === picked}
+                    stopped={Date.parse(instance.last_seen) < stoppedBefore}
                     onPick={() => setPicked(instance.id === picked ? '' : instance.id)}
                   />
                 ))}
@@ -161,16 +167,18 @@ interface RowProps {
   /** Undefined: the column is not shown. Null: shown, nothing for this row. */
   heap: HeapVerdict | null | undefined
   active: boolean
+  /** Silent since well before the window ended: replaced or gone. */
+  stopped: boolean
   onPick: () => void
 }
 
-function InstanceRow({ instance, withResources, heap, active, onPick }: RowProps) {
+function InstanceRow({ instance, withResources, heap, active, stopped, onPick }: RowProps) {
   const t = useT()
   const health = healthOf(instance)
 
   return (
     // The button is the keyboard stop; the row takes the pointer's click too.
-    <tr className={active ? 'active' : undefined} onClick={onPick}>
+    <tr className={[active && 'active', stopped && 'instances-stopped'].filter(Boolean).join(' ') || undefined} onClick={onPick}>
       <th scope="row">
         <span className="instances-name">
           <i className="instances-dot" style={{ background: HEALTH_VAR[health] }} aria-hidden="true" />
@@ -187,6 +195,7 @@ function InstanceRow({ instance, withResources, heap, active, onPick }: RowProps
             {instance.id}
           </button>
           {instance.version && <span className="instances-version">{instance.version}</span>}
+          {stopped && <span className="instances-version">{t('instances.stopped')}</span>}
         </span>
       </th>
       <td className="num">{formatCount(instance.calls)}</td>
