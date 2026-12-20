@@ -51,7 +51,7 @@ describe('formatPercent', () => {
 
 describe('formatRate', () => {
   it('keeps sub-unit rates distinguishable from silence', () => {
-    expect(formatRate(0)).toBe('0/s')
+    expect(formatRate(0)).toBe('0')
     expect(formatRate(0.004)).toBe('14/h')
     expect(formatRate(0.0005)).toBe('1.8/h')
     // One call in a day is a rate, not zero: '0/h' beside a row that has calls

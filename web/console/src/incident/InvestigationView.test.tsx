@@ -291,6 +291,22 @@ describe('InvestigationView', () => {
       expect(card).toHaveTextContent('Raise the pool size, then find the slow query')
     })
 
+    it('counts the silent service itself rather than reading "0 services" as no impact', async () => {
+      // A heartbeat incident: the service sent nothing, so no event names it.
+      const none = { ...INVESTIGATION.blast_radius, services: [], endpoints: [], service_count: 0, endpoint_count: 0, error_count: 0, timeout_count: 0, summary: '0 services across 0 endpoints' }
+      stub([{ match: '/incidents/7/investigation', body: { ...INVESTIGATION, blast_radius: none } }])
+      render(
+        <MemoryRouter>
+          <AuthProvider>
+            <InvestigationView incidentID={7} startedAt="2026-09-06T10:00:00Z" service="order-api" />
+          </AuthProvider>
+        </MemoryRouter>,
+      )
+      const card = await screen.findByRole('region', { name: 'The answer' })
+      expect(card).toHaveTextContent('Only order-api itself: no other service or endpoint showed a problem in this window.')
+      expect(card).not.toHaveTextContent('0 services')
+    })
+
     it('links the playbook metrics the service sends and names the ones it does not', async () => {
       stub([
         {

@@ -133,6 +133,21 @@ describe('the console shell', () => {
     expect(summary.searchParams.has('services')).toBe(false)
   })
 
+  it('shows no response time or error rate for a window with no request', async () => {
+    const kept = summary.totals
+    summary.totals = { ...kept, calls: 0, normal: 0, slow: 0, very_slow: 0, errors: 0, http_4xx: 0, http_5xx: 0, duration_sum_ns: 0, p50_ns: 0, p95_ns: 0, p99_ns: 0 }
+    try {
+      stubApi()
+      renderApp('/services?range=1h')
+      const response = await screen.findByRole('button', { name: /^Response time/ })
+      expect(response).toHaveTextContent('—')
+      expect(response).toHaveTextContent('no request in this window')
+      expect(response.parentElement!.querySelector('.kpi:last-child')).toHaveTextContent(/Errors\s*—/)
+    } finally {
+      summary.totals = kept
+    }
+  })
+
   it('shows a request problem by the message it recorded, not a sentence about it', async () => {
     summary.problems = [
       {

@@ -30,7 +30,7 @@ vi.mock('../state/query', async () => {
   }
 })
 
-function stub() {
+function stub(title = 'Error rate on burning') {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
@@ -38,7 +38,7 @@ function stub() {
       const body = url.includes('/auth/me')
         ? { user: { id: 1, email: 'a@b.c', role: 'viewer', kind: 'user' }, permissions: ['incidents:read'], scope: { mode: 'all', services: [] }, auth_enabled: true }
         : url.includes('/incidents')
-          ? { incidents: [{ id: 3, title: 'Error rate on burning', severity: 'critical', status: 'open', started_at: '2026-12-12T09:50:00Z' }] }
+          ? { incidents: [{ id: 3, title, severity: 'critical', status: 'open', started_at: '2026-12-12T09:50:00Z' }] }
           : { range: { from: '', to: '' }, step_seconds: 30, trends: [] }
       return { ok: true, status: 200, statusText: '200', json: async () => body } as Response
     }),
@@ -70,5 +70,24 @@ describe('TvMode', () => {
 
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.getByText('home')).toBeInTheDocument())
+  })
+
+  it("says an automatic rule's name in the reader's language", async () => {
+    // The provisioned rules are stored in English; a wall in uz showed
+    // "No telemetry" beside an otherwise Uzbek screen.
+    stub('No telemetry')
+    render(
+      <MemoryRouter initialEntries={['/tv?range=15m']}>
+        <I18nProvider initial="uz">
+          <AuthProvider>
+            <Routes>
+              <Route path="/tv" element={<TvMode />} />
+            </Routes>
+          </AuthProvider>
+        </I18nProvider>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('Telemetriya kelmayapti')).toBeInTheDocument()
+    expect(screen.queryByText('No telemetry')).not.toBeInTheDocument()
   })
 })

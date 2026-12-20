@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { getIncidents } from '../lib/api'
 import type { Incident } from '../lib/api'
 import { useT } from '../i18n/I18nProvider'
+import { ruleTitle } from '../lib/ruleTitle'
 import { severityLabel } from '../lib/severity'
 import { freshIncidents, notifyState, shouldAnnounce } from './desktopNotify'
 import { rememberedPreferences } from '../lib/preferences'
@@ -44,7 +45,7 @@ export function useTabStatus(everyMs = 60_000): Incident[] | null {
     const loud = fresh.filter((incident) => shouldAnnounce(incident.severity, prefs, new Date()))
     for (const incident of loud.slice(0, 3)) {
       const shown = new Notification(t('desktop.incident.title', { severity: severityLabel(t, incident.severity).toLowerCase() }), {
-        body: [incident.title, incident.service].filter(Boolean).join(' — '),
+        body: [ruleTitle(t, incident.title), incident.service].filter(Boolean).join(' — '),
         // The same incident is one notification, even from two open tabs.
         tag: `helios-incident-${incident.id}`,
         icon: '/favicon-alert.svg',

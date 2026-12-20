@@ -5,6 +5,7 @@ import { getChanges, getIncidents } from '../lib/api'
 import { useResource } from '../hooks/useResource'
 import { useI18n } from '../i18n/I18nProvider'
 import { formatRelative } from '../lib/format'
+import { ruleTitle } from '../lib/ruleTitle'
 import { RANGE_PRESETS, formatSpan, isAbsolute, resolveRange } from '../lib/timeRange'
 
 /*
@@ -87,7 +88,7 @@ export function TimeScrubber() {
       key: `i${i.id}`,
       at: Date.parse(i.started_at),
       kind: 'incident' as const,
-      label: i.title,
+      label: ruleTitle(t, i.title),
     })),
     ...(changes.data?.changes ?? []).map((c) => ({
       key: `c${c.id}`,

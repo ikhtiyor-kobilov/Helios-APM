@@ -119,24 +119,7 @@ func trendStep(window time.Duration, buckets int) time.Duration {
 
 // trendsWithoutRetired keeps the trends in step with the list they draw in.
 func (s *Server) trendsWithoutRetired(ctx context.Context, trends []model.ServiceTrend, environment string) ([]model.ServiceTrend, error) {
-	if s.registry == nil || len(trends) == 0 {
-		return trends, nil
-	}
-	retired, err := s.registry.RetiredServices(ctx, environment)
-	if err != nil || len(retired) == 0 {
-		return trends, err
-	}
-	hidden := make(map[string]struct{}, len(retired))
-	for _, name := range retired {
-		hidden[name] = struct{}{}
-	}
-	live := make([]model.ServiceTrend, 0, len(trends))
-	for _, trend := range trends {
-		if _, ok := hidden[trend.Service]; !ok {
-			live = append(live, trend)
-		}
-	}
-	return live, nil
+	return dropRetired(ctx, s, trends, environment, func(trend model.ServiceTrend) string { return trend.Service })
 }
 
 // withoutRetired drops the services somebody has taken out of the console.
@@ -149,27 +132,26 @@ func (s *Server) trendsWithoutRetired(ctx context.Context, trends []model.Servic
 // With no registry there is nothing to retire, and the list is what the span
 // store said.
 func (s *Server) withoutRetired(ctx context.Context, services []model.ServiceSummary, environment string) ([]model.ServiceSummary, error) {
-	if s.registry == nil || len(services) == 0 {
-		return services, nil
-	}
+	return dropRetired(ctx, s, services, environment, func(service model.ServiceSummary) string { return service.Name })
+}
 
+// dropRetired is withoutRetired for any list keyed by a service name.
+func dropRetired[T any](ctx context.Context, s *Server, rows []T, environment string, service func(T) string) ([]T, error) {
+	if s.registry == nil || len(rows) == 0 {
+		return rows, nil
+	}
 	retired, err := s.registry.RetiredServices(ctx, environment)
-	if err != nil {
-		return nil, err
+	if err != nil || len(retired) == 0 {
+		return rows, err
 	}
-	if len(retired) == 0 {
-		return services, nil
-	}
-
 	hidden := make(map[string]struct{}, len(retired))
 	for _, name := range retired {
 		hidden[name] = struct{}{}
 	}
-
-	live := make([]model.ServiceSummary, 0, len(services))
-	for _, service := range services {
-		if _, ok := hidden[service.Name]; !ok {
-			live = append(live, service)
+	live := make([]T, 0, len(rows))
+	for _, row := range rows {
+		if _, ok := hidden[service(row)]; !ok {
+			live = append(live, row)
 		}
 	}
 	return live, nil
@@ -292,6 +274,15 @@ func (s *Server) handleTransactions(w http.ResponseWriter, r *http.Request) erro
 	})
 	if err != nil {
 		return err
+	}
+	// A retired entry point is out of the estate's list as it is out of its
+	// application's (where the members already leave it out); the
+	// application view names it in a banner instead. One named outright is
+	// still answered: that request asks about it.
+	if service == "" {
+		if transactions, err = dropRetired(r.Context(), s, transactions, q.Get("env"), func(tx model.BusinessTransaction) string { return tx.Service }); err != nil {
+			return err
+		}
 	}
 	if transactions == nil {
 		transactions = []model.BusinessTransaction{}

@@ -113,3 +113,24 @@ func TestApplicationMembers_AgreesWithBuildApplicationsAcrossEnvironments(t *tes
 		t.Fatalf("BuildApplications = %+v, %v; the two must agree", apps, unassigned)
 	}
 }
+
+func TestMarkRetiredSending_NamesRetiredServicesThatStillSend(t *testing.T) {
+	now := time.Now()
+	retiredAt := now.Add(-48 * time.Hour)
+	entries := []ServiceRegistryEntry{
+		{Service: "checkout", Namespace: "shop", LastSeenAt: now},
+		// Retired, and still sending inside the window: named.
+		{Service: "storefront", Environment: "prod", Namespace: "shop", LastSeenAt: now.Add(-time.Minute), RetiredAt: &retiredAt},
+		// Retired and quiet since: retiring did what it was for.
+		{Service: "old", Namespace: "shop", LastSeenAt: retiredAt.Add(-time.Hour), RetiredAt: &retiredAt},
+		// Sent after it was retired, but not in this window.
+		{Service: "batch", Namespace: "shop", LastSeenAt: now.Add(-2 * time.Hour), RetiredAt: &retiredAt},
+	}
+	apps, _ := BuildApplications(entries, nil, nil)
+	MarkRetiredSending(apps, entries, now.Add(-15*time.Minute))
+
+	want := []RetiredService{{Service: "storefront", Environment: "prod"}}
+	if !slices.Equal(apps[0].RetiredSending, want) {
+		t.Errorf("retired sending = %+v, want %+v", apps[0].RetiredSending, want)
+	}
+}

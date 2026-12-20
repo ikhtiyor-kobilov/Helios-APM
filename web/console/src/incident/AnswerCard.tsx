@@ -47,7 +47,10 @@ export function AnswerCard({ investigation: inv, service, from, to, environment,
   const total = business.data?.report.total
   const hasBusiness = Boolean(total && (total.users > 0 || total.value_ok !== 0 || total.value_failed !== 0))
 
-  const blast = inv.blast_radius ? say(inv.blast_radius.summary_phrase, inv.blast_radius.summary) : ''
+  // "0 services across 0 endpoints" read as "nothing was hit" — on a silent
+  // service's incident, where no event can name the service that is down.
+  const radius = inv.blast_radius
+  const blast = radius && (radius.service_count > 0 || radius.endpoint_count > 0) ? say(radius.summary_phrase, radius.summary) : ''
   // Below the engine's threshold the leading candidate is not a cause, and the
   // explanation is written around it. The card then says what was measured,
   // that no cause is named, and how to find one, as the root-cause section
@@ -147,7 +150,7 @@ export function AnswerCard({ investigation: inv, service, from, to, environment,
         <div className="answer-row">
           <dt>{t('answer.impact')}</dt>
           <dd>
-            {blast || t('answer.impact.none')}
+            {blast || (service ? t('answer.impact.self', { service }) : t('answer.impact.none'))}
             {hasBusiness && total && (
               <span className="answer-business">
                 {' '}

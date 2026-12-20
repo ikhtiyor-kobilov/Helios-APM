@@ -435,6 +435,31 @@ func TestServices_RetiredOnesAreNotListed(t *testing.T) {
 	}
 }
 
+func TestTransactions_RetiredEntryPointsLeaveTheEstateList(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "admin@example.com", auth.RoleAdmin)
+	seedRegistry(t, h, token, csrf, "storefront")
+	h.testStore.transactions = []model.BusinessTransaction{{Service: "storefront", Name: "GET /"}, {Service: "cart", Name: "POST /add"}}
+	if rec := retire(t, h, token, csrf, "storefront"); rec.Code != http.StatusOK {
+		t.Fatalf("retire = %d, body = %s", rec.Code, rec.Body)
+	}
+
+	// The estate's list agrees with an application's, which already leaves a
+	// retired member out; one named outright is still answered.
+	for query, want := range map[string]int{"": 1, "?service=storefront": 2} {
+		rec := request(t, h.handler, http.MethodGet, "/api/v1/transactions"+query, "", withSession(token, csrf))
+		var list struct {
+			Transactions []model.BusinessTransaction `json:"transactions"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil || rec.Code != http.StatusOK {
+			t.Fatalf("%q = %d %v, body = %s", query, rec.Code, err, rec.Body)
+		}
+		if len(list.Transactions) != want {
+			t.Errorf("%q: transactions = %+v, want %d", query, list.Transactions, want)
+		}
+	}
+}
+
 func serviceNames(t *testing.T, h *authHarness, token, csrf string) []string {
 	t.Helper()
 	rec := request(t, h.handler, http.MethodGet, "/api/v1/services", "", withSession(token, csrf))

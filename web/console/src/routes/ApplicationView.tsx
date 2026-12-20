@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { getApplication, getErrors } from '../lib/api'
 import { ProblemCards, WorstProblem } from '../problem/ProblemCards'
 import { rankProblems } from '../problem/rank'
+import { RetiredNote, retiredNames } from './RetiredNote'
 import { UnroutedNote } from '../transactions/UnroutedNote'
 import type { BusinessTransaction, ServiceSummary } from '../lib/api'
 import { ApiError } from '../lib/api'
@@ -163,6 +164,7 @@ export function ApplicationView() {
         }
       />
 
+      <RetiredNote retired={app.retired_sending ?? []} onRestored={loaded.reload} />
       <WorstProblem problems={problems} />
 
       {/* A classic APM's shape: a dashboard that fits the window, and every
@@ -236,7 +238,9 @@ export function ApplicationView() {
                   flush
                 >
                   <UnroutedNote rows={app.business_transactions} />
-                  {app.business_transactions.length === 0 ? (
+                  {app.business_transactions.length === 0 && app.retired_sending?.length ? (
+                    <EmptyState title={t('retired.empty', { services: retiredNames(app.retired_sending) })} hint={t('retired.empty.hint')} />
+                  ) : app.business_transactions.length === 0 ? (
                     <EmptyState title={t('apps.transactions.none')} hint={t('apps.transactions.none.hint')} />
                   ) : (
                     <TransactionTable

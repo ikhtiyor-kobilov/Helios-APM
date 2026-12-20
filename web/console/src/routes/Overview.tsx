@@ -21,7 +21,8 @@ import { getServiceTrends } from '../lib/api'
 import { alignTrends, totalsOf } from '../lib/trends'
 import { Sparkline } from '../charts/Sparkline'
 import { UNASSIGNED_APP } from '../lib/app'
-import { useAppMembers } from '../hooks/useAppMembers'
+import { useAppMembers, useRetiredSending } from '../hooks/useAppMembers'
+import { RetiredNote } from './RetiredNote'
 import { useI18n } from '../i18n/I18nProvider'
 import { formatCount, formatDurationNs, formatPercent, formatRate, formatRelative } from '../lib/format'
 import { HEALTH_RANK, HEALTH_VAR, healthOf } from '../lib/health'
@@ -65,6 +66,7 @@ export function Overview() {
   // The shell already holds every service, so an application's list is that
   // one narrowed to its members rather than a second request for the same rows.
   const { app, members } = useAppMembers()
+  const retired = useRetiredSending()
 
   // Memoised: the insight panels refetch when their scope changes identity.
   const insightScope = useMemo(() => (members ? { services: members, entry: true } : SYSTEM), [members])
@@ -238,6 +240,14 @@ export function Overview() {
             {services.refreshing && <span>{t('common.refreshing')}</span>}
           </>
         }
+      />
+
+      <RetiredNote
+        retired={retired.retired}
+        onRestored={() => {
+          retired.reload()
+          services.reload()
+        }}
       />
 
       <div className="stat-row">

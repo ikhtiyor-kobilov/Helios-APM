@@ -956,6 +956,14 @@
   margin-top: 8px;
 }
 
+/* Restore buttons under a retired-but-sending note. See routes/RetiredNote.tsx. */
+.tx-unrouted .retired-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+}
+
 /* The hotspot table read out in one line, above the rows it was read from. */
 .tx-reading {
   padding: var(--sp-3) var(--sp-4);

@@ -1,6 +1,9 @@
 package model
 
-import "sort"
+import (
+	"sort"
+	"time"
+)
 
 // Applications: what a team ships, as opposed to what it deploys.
 //
@@ -53,6 +56,16 @@ type Application struct {
 
 	Transactions TransactionCounts `json:"transactions"`
 	Status       TransactionStatus `json:"status"`
+
+	// RetiredSending are its retired services that still sent telemetry in
+	// the window. See MarkRetiredSending.
+	RetiredSending []RetiredService `json:"retired_sending,omitempty"`
+}
+
+// RetiredService is one registry row: what a restore names.
+type RetiredService struct {
+	Service     string `json:"service"`
+	Environment string `json:"environment"`
 }
 
 // ApplicationDetail is one application and what it is made of.
@@ -157,6 +170,26 @@ func BuildApplications(entries []ServiceRegistryEntry, services []ServiceSummary
 		return a.Name < b.Name
 	})
 	return out, unassigned
+}
+
+// MarkRetiredSending names, on each application, the retired services that
+// still sent telemetry since the window began. Retiring hides a service but
+// does not stop its ingest, so an application whose entry tier was retired
+// read as idle — no transactions, no requests — while its map and its traces
+// showed it busy, and nothing on the page said why.
+func MarkRetiredSending(apps []Application, entries []ServiceRegistryEntry, since time.Time) {
+	index := make(map[string]int, len(apps))
+	for i := range apps {
+		index[apps[i].Name] = i
+	}
+	for _, entry := range entries {
+		if entry.RetiredAt == nil || entry.LastSeenAt.Before(since) || !entry.LastSeenAt.After(*entry.RetiredAt) {
+			continue
+		}
+		if i, ok := index[entry.AppName()]; ok {
+			apps[i].RetiredSending = append(apps[i].RetiredSending, RetiredService{Service: entry.Service, Environment: entry.Environment})
+		}
+	}
 }
 
 // fileServices files each service under one application. The registry keeps a

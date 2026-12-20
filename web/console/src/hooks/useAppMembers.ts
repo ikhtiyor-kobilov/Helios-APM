@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 
 import { getApplications } from '../lib/api'
+import type { RetiredService } from '../lib/api'
 import { UNASSIGNED_APP } from '../lib/app'
 import { resolveRange } from '../lib/timeRange'
 import { useQueryState } from '../state/query'
@@ -27,6 +28,27 @@ export function useAppMembers(): { app: string; members: string[] | null; error:
     return (applications.data.applications ?? []).find((a) => a.name === app)?.services ?? []
   }, [app, applications.data])
   return { app, members, error: applications.error }
+}
+
+/**
+ * The retired services still sending telemetry: the selected application's,
+ * or every application's when none is selected. Their rows are left out of
+ * the lists a page shows, so the page names them instead of looking idle.
+ */
+export function useRetiredSending(): { retired: RetiredService[]; reload: () => void } {
+  const { app, range, env } = useQueryState()
+  const applications = useResource(
+    (signal) => getApplications({ ...resolveRange(range), ...(env ? { env } : {}) }, signal),
+    [range.id, env],
+  )
+  const retired = useMemo(
+    () =>
+      (applications.data?.applications ?? [])
+        .filter((a) => !app || a.name === app)
+        .flatMap((a) => a.retired_sending ?? []),
+    [app, applications.data],
+  )
+  return { retired, reload: applications.reload }
 }
 
 /**

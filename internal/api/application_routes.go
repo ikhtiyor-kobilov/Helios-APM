@@ -96,6 +96,7 @@ func (s *Server) handleApplications(w http.ResponseWriter, r *http.Request) erro
 		return err
 	}
 	apps, unassigned := model.BuildApplications(entries, services, transactions)
+	model.MarkRetiredSending(apps, entries, window.From)
 	if unassigned == nil {
 		unassigned = []string{}
 	}
@@ -116,6 +117,7 @@ func (s *Server) handleApplication(w http.ResponseWriter, r *http.Request) error
 	}
 	name := r.PathValue("name")
 	apps, _ := model.BuildApplications(entries, services, transactions)
+	model.MarkRetiredSending(apps, entries, window.From)
 
 	var app *model.Application
 	for i := range apps {

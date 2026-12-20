@@ -61,7 +61,8 @@ export function formatDurationNs(ns: number): string {
 export function formatRate(perSec: number): string {
   if (!Number.isFinite(perSec) || perSec < 0) return '—'
   const per = PER[documentLocale()] ?? PER.en!
-  if (perSec === 0) return `0${per.s}`
+  // Zero in every unit: "0/s" beside a neighbour's "42/min" read as a unit mismatch.
+  if (perSec === 0) return '0'
   // Below one a second the unit grows instead of the decimals: a quiet
   // service read as "<0.01/s" or "0.02/s" says nothing a person can picture,
   // and "1.2/min" or "14/h" does.

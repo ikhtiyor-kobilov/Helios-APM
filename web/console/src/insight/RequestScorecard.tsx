@@ -46,6 +46,9 @@ export function RequestScorecard({ compact = false }: { compact?: boolean }) {
   const meanBefore = before && before.calls > 0 ? before.duration_sum_ns / before.calls : undefined
   const errorRate = totals.calls > 0 ? totals.errors / totals.calls : 0
   const errorRateBefore = before && before.calls > 0 ? before.errors / before.calls : undefined
+  // No request is no measurement: "0" for a response time read as instant,
+  // and a change against the window before read as a 100% improvement.
+  const none = totals.calls === 0
 
   return (
     <div className={compact ? 'scorecard scorecard-compact' : 'scorecard'}>
@@ -62,21 +65,20 @@ export function RequestScorecard({ compact = false }: { compact?: boolean }) {
         />
         <Kpi
           label={t('insight.kpi.response')}
-          value={formatDurationNs(mean)}
-          // No request, no percentile: "p95 0" would claim a measurement.
-          hint={totals.calls > 0 ? `p95 ${formatDurationNs(totals.p95_ns)}` : undefined}
+          value={none ? '—' : formatDurationNs(mean)}
+          hint={none ? t('insight.kpi.none') : `p95 ${formatDurationNs(totals.p95_ns)}`}
           now={mean}
-          before={meanBefore}
+          before={none ? undefined : meanBefore}
           unitKind="ratio"
           polarity="up-is-bad"
           onClick={() => open({ category: 'slow' })}
         />
         <Kpi
           label={t('insight.kpi.errors')}
-          value={formatPercent(errorRate)}
-          hint={t('insight.kpi.errors.count', { count: formatCount(totals.errors) })}
+          value={none ? '—' : formatPercent(errorRate)}
+          hint={none ? t('insight.kpi.none') : t('insight.kpi.errors.count', { count: formatCount(totals.errors) })}
           now={errorRate}
-          before={errorRateBefore}
+          before={none ? undefined : errorRateBefore}
           unitKind="points"
           polarity="up-is-bad"
           tone={totals.errors > 0 ? 'bad' : undefined}

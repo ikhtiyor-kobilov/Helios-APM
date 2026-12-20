@@ -1,4 +1,6 @@
 import { UnroutedNote } from '../transactions/UnroutedNote'
+import { useRetiredSending } from '../hooks/useAppMembers'
+import { RetiredNote, retiredNames } from './RetiredNote'
 import { useCallback, useMemo } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
 
@@ -36,6 +38,7 @@ export function Transactions() {
   const resolveWindow = useAppWindowResolver()
   const { range, env, app, refresh } = useQueryState()
   const [query] = useNameQuery()
+  const retired = useRetiredSending()
   const [params, setParams] = useSearchParams()
   const problem = params.get('problem') ?? ''
   const entry = params.get('entry') ?? ''
@@ -82,6 +85,13 @@ export function Transactions() {
         }
       />
 
+      <RetiredNote
+        retired={retired.retired}
+        onRestored={() => {
+          retired.reload()
+          loaded.reload()
+        }}
+      />
       <UnroutedNote rows={all} />
 
       {loaded.loading && !loaded.data ? (
@@ -94,7 +104,13 @@ export function Transactions() {
         </Panel>
       ) : all.length === 0 ? (
         <Panel>
-          <EmptyState title={t('apps.transactions.none')} hint={t('apps.transactions.none.hint')} />
+          {/* The general line would say nothing starts here, while a retired
+              entry point is starting them and only this list leaves it out. */}
+          {retired.retired.length > 0 ? (
+            <EmptyState title={t('retired.empty', { services: retiredNames(retired.retired) })} hint={t('retired.empty.hint')} />
+          ) : (
+            <EmptyState title={t('apps.transactions.none')} hint={t('apps.transactions.none.hint')} />
+          )}
         </Panel>
       ) : (
         <>

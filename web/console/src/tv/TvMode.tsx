@@ -9,6 +9,7 @@ import { useI18n } from '../i18n/I18nProvider'
 import { getIncidents, getServiceTrends } from '../lib/api'
 import { formatDurationNs, formatPercent, formatRate, formatRelative } from '../lib/format'
 import { HEALTH_KEY, HEALTH_VAR, healthOf } from '../lib/health'
+import { ruleTitle } from '../lib/ruleTitle'
 import { severityLabel } from '../lib/severity'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { useWatchlist } from '../watchlist/WatchlistProvider'
@@ -174,7 +175,7 @@ export function TvMode() {
                   {/* The service first: "No telemetry" four times over says
                       nothing until it says from where. */}
                   {incident.service && <span className="tv-incident-service">{incident.service}</span>}
-                  <span className="tv-incident-title">{incident.title}</span>
+                  <span className="tv-incident-title">{ruleTitle(t, incident.title)}</span>
                   <span className="tv-incident-age">{formatRelative(incident.started_at, now)}</span>
                 </li>
               ))

@@ -20,6 +20,7 @@ import { EmptyState, ErrorState, PageHeader, Panel, Spinner, StatusDot } from '.
 import { formatPercent, formatRate, formatRelative } from '../lib/format'
 import { TX_LEVEL_HEALTH } from '../transactions/status'
 import { HEALTH_VAR } from '../lib/health'
+import { retiredNames } from './RetiredNote'
 import { ExcludedTransactions } from '../transactions/ExcludedTransactions'
 import { ErrorRules } from '../transactions/ErrorRules'
 import { TierCount } from './TierCount'
@@ -340,6 +341,13 @@ function AppCard({
           </>
         )}
       </p>
+
+      {/* No button here: the card is one link. The application's page has the restore. */}
+      {app.retired_sending?.length ? (
+        <p className="app-card-tx">
+          <span className="tx-reason-warning">{t('retired.card', { services: retiredNames(app.retired_sending) })}</span>
+        </p>
+      ) : null}
 
       {extras && <AppFacts extras={extras} />}
 

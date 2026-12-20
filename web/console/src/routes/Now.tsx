@@ -7,6 +7,7 @@ import { useQueryState } from '../state/query'
 import { useI18n } from '../i18n/I18nProvider'
 import { useSay } from '../i18n/phrase'
 import { formatRelative } from '../lib/format'
+import { ruleTitle } from '../lib/ruleTitle'
 import { rankConcerns } from './concerns'
 import type { Concern } from './concerns'
 import './now.css'
@@ -107,6 +108,7 @@ const KIND_KEY = {
 function ConcernRow({ concern }: { concern: Concern }) {
   const { t } = useI18n()
   const say = useSay()
+  const title = ruleTitle(t, concern.title)
   return (
     <li className={`now-row now-${concern.severity}`}>
       {/* The whole row is the link, so the target is as large as the row is —
@@ -115,12 +117,12 @@ function ConcernRow({ concern }: { concern: Concern }) {
       <Link className="now-link" to={concern.href}>
         <span className="now-kind">{t(KIND_KEY[concern.kind])}</span>
         <span className="now-what">
-          <span className="now-service">{concern.service || concern.title}</span>
+          <span className="now-service">{concern.service || title}</span>
           {/* Three pieces, narrowing: which service, which rule or incident,
               and then the server's own sentence about the numbers. The name is
               dropped when it only repeats the service. */}
           {concern.title && concern.title !== concern.service && (
-            <span className="now-name">{concern.title}</span>
+            <span className="now-name">{title}</span>
           )}
           {concern.detail && <span className="now-detail">{say(concern.detailPhrase, concern.detail)}</span>}
         </span>

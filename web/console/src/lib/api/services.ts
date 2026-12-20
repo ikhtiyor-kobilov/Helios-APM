@@ -377,6 +377,14 @@ export interface Application {
   calls_per_sec: number
   transactions: TransactionCounts
   status: TransactionStatus
+  /** Its retired services that still sent telemetry in the window. */
+  retired_sending?: RetiredService[]
+}
+
+/** A registry row, as restoring one names it. */
+export interface RetiredService {
+  service: string
+  environment: string
 }
 
 export interface ApplicationsResponse {
