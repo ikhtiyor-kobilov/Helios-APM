@@ -25,6 +25,10 @@ describe('crumbs', () => {
     ])
   })
 
+  it("does not name a dashboard by its id", () => {
+    expect(titleCrumbs('/dashboards/2', '')).toEqual([{ label: 'nav.dashboards' }])
+  })
+
   it('carries the window, never a filter one page set', () => {
     expect(crumbs('/services/checkout', '?range=6h&env=prod&q=pay&tier=x')[0]).toEqual({ label: 'nav.services', to: '/services?range=6h&env=prod' })
   })
