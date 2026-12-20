@@ -392,7 +392,14 @@ func (c RCACause) Subject() string {
 // RCAAlgorithm is the version every RCAResult carries.
 const RCAAlgorithm = "rca/1"
 
+// RCAInsufficient is an RCAResult's status when the window held too few
+// buckets of the symptom: an answer ("not enough yet"), not a missing thing.
+const RCAInsufficient = "insufficient"
+
 type RCAResult struct {
+	// Status is RCAInsufficient when the window held too little of the
+	// symptom to rank anything; empty for an analysis.
+	Status string `json:"status,omitempty"`
 	// Algorithm names the arithmetic that produced the ranking, so a stored or
 	// pasted answer says which rules it was computed by. Bump RCAAlgorithm
 	// whenever a weight or a rule in internal/intelligence/rca changes.

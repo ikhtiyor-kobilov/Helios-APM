@@ -19,6 +19,15 @@ export interface AppExtras {
 
 const DEPLOY_KINDS = new Set(['deploy', 'rollback'])
 
+/** Silent this long and the card says so in colour: telemetry is exported
+ *  every few seconds, so ten quiet minutes is an application that stopped,
+ *  not a slow one, and a faint "data 12 min ago" was all a card said. */
+const STALE_MS = 10 * 60_000
+
+export function isStale(lastSeen: string | null, now = Date.now()): boolean {
+  return lastSeen !== null && now - Date.parse(lastSeen) > STALE_MS
+}
+
 export function appExtras(
   apps: readonly Application[],
   sources: {

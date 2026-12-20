@@ -24,7 +24,7 @@ const CHROME_WINDOWS =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36'
 const FIREFOX_LINUX = 'Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0'
 
-function stub(kind: 'user' | 'api_key' = 'user', passwordStatus = 204) {
+function stub(kind: 'user' | 'api_key' = 'user', passwordStatus = 204, extraSessions = 0) {
   calls = []
   prefs = { watchlist: ['orders'] }
   vi.stubGlobal(
@@ -55,10 +55,14 @@ function stub(kind: 'user' | 'api_key' = 'user', passwordStatus = 204) {
               last_seen_at: '2026-10-07T00:00:00Z', expires_at: '2026-11-01T00:00:00Z', current: true },
             { id: 8, user_agent: FIREFOX_LINUX, ip: '10.0.0.9', created_at: '2026-10-02T00:00:00Z',
               last_seen_at: '2026-10-06T00:00:00Z', expires_at: '2026-11-02T00:00:00Z', current: false },
+            ...Array.from({ length: extraSessions }, (_, i) => ({
+              id: 100 + i, user_agent: 'Python-urllib/3.12', ip: '127.0.0.1', created_at: '2026-10-02T00:00:00Z',
+              last_seen_at: '2026-10-06T00:00:00Z', expires_at: '2026-11-02T00:00:00Z', current: false,
+            })),
           ],
         })
       }
-      if (url.includes('/auth/sessions/') && method === 'DELETE') {
+      if (url.includes('/auth/sessions') && method === 'DELETE') {
         return { ok: true, status: 204, statusText: '204', json: async () => null } as Response
       }
       if (url.includes('/auth/password')) {
@@ -162,6 +166,14 @@ describe('sessions', () => {
 })
 
 describe('sessions, all at once', () => {
+  it('lists ten and the rest on asking, so the button is not a long scroll away', async () => {
+    stub('user', 204, 20)
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Show all 22' }))
+    expect(screen.getAllByText('Python-urllib')).toHaveLength(20)
+  })
+
   it('signs out every other browser and keeps this one', async () => {
     stub()
     const user = userEvent.setup()
@@ -171,8 +183,9 @@ describe('sessions, all at once', () => {
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: 'Sign out everywhere else' }))
 
-    await waitFor(() => expect(calls.some((call) => call.method === 'DELETE' && call.url.endsWith('/auth/sessions/8'))).toBe(true))
-    expect(calls.some((call) => call.method === 'DELETE' && call.url.endsWith('/auth/sessions/7'))).toBe(false)
+    // One request for all of them, not one per session.
+    await waitFor(() => expect(calls.some((call) => call.method === 'DELETE' && call.url.endsWith('/auth/sessions'))).toBe(true))
+    expect(calls.filter((call) => call.method === 'DELETE')).toHaveLength(1)
   })
 })
 
@@ -227,5 +240,6 @@ it('names a browser by what somebody recognises', () => {
   expect(describeAgent(CHROME_WINDOWS)).toBe('Chrome · Windows')
   expect(describeAgent(FIREFOX_LINUX)).toBe('Firefox · Linux')
   expect(describeAgent('')).toBe('—')
-  expect(describeAgent('curl/8.0')).toBe('curl/8.0')
+  expect(describeAgent('curl/8.0')).toBe('curl')
+  expect(describeAgent('Python-urllib/3.12')).toBe('Python-urllib')
 })

@@ -157,7 +157,8 @@ describe('the service page', () => {
     renderService()
 
     await waitFor(() => expect(screen.getByText('6.66/s')).toBeInTheDocument())
-    expect(screen.getByText('2.0%')).toBeInTheDocument()
+    // The error chart's axis now steps 0.5/1/1.5/2.0%, so the tile is named.
+    expect(screen.getByText('2.0%', { selector: '.stat-value' })).toBeInTheDocument()
     expect(screen.getByText('90 ms')).toBeInTheDocument()
   })
 

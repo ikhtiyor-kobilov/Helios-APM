@@ -238,6 +238,12 @@ describe('the root cause panel', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
   })
 
+  it('reads too little data as an answer that says so, not a failed request', async () => {
+    stubRCA({ body: { status: 'insufficient', symptom: { service: 'checkout', metric: 'latency_p99' }, causes: [] } })
+    renderPanel()
+    expect(await screen.findByText(/^Not enough of checkout in this window/)).toBeInTheDocument()
+  })
+
   it('re-asks about another metric when one is chosen', async () => {
     const requests = stubRCA()
     renderPanel()

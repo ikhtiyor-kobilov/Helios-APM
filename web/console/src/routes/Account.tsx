@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 
-import { ApiError, changePassword, getSessions, revokeSession } from '../lib/api'
+import { ApiError, changePassword, getSessions, revokeOtherSessions, revokeSession } from '../lib/api'
 import type { SessionSummary } from '../lib/api'
 import { formatRelative } from '../lib/format'
 import { useAuth } from '../auth/AuthProvider'
@@ -15,6 +15,7 @@ import '../shell/shortcuts.css'
 import { useT } from '../i18n/I18nProvider'
 import { useConfirm } from '../ui/Confirm'
 import { useToast } from '../ui/Toast'
+import { useSort } from '../ui/useSort'
 import './admin/admin.css'
 
 /*
@@ -182,6 +183,7 @@ function PasswordForm() {
 }
 
 const SESSIONS_CHANGED = 'helios:sessions-changed'
+const SESSIONS_SHOWN = 10
 
 function Sessions() {
   const t = useT()
@@ -208,6 +210,15 @@ function Sessions() {
   }, [load])
 
   const others = sessions.filter((session) => !session.current)
+  // Sixty-four rows pushed the button that ends them a long scroll down;
+  // the first few and this one, then the rest on asking.
+  const [all, setAll] = useState(false)
+  const { sorted, header } = useSort(sessions, {
+    ip: { compare: (a, b) => a.ip.localeCompare(b.ip) },
+    signedIn: { compare: (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at), numeric: true },
+    lastSeen: { compare: (a, b) => Date.parse(a.last_seen_at) - Date.parse(b.last_seen_at), numeric: true },
+  })
+  const shown = all ? sorted : sorted.filter((session, i) => session.current || i < SESSIONS_SHOWN)
 
   async function revokeOthers() {
     const yes = await confirm({
@@ -218,9 +229,7 @@ function Sessions() {
     })
     if (!yes) return
     try {
-      // One by one: there is no "every other" route, and a handful of
-      // sessions is a handful of requests.
-      for (const session of others) await revokeSession(session.id)
+      await revokeOtherSessions()
       await load()
       toast.ok(t('accountPage.sessions.others.done'))
     } catch (failure) {
@@ -262,16 +271,16 @@ function Sessions() {
             <thead>
               <tr>
                 <th scope="col">{t('accountPage.sessions.device')}</th>
-                <th scope="col">{t('accountPage.sessions.ip')}</th>
-                <th scope="col">{t('accountPage.sessions.signedIn')}</th>
-                <th scope="col">{t('accountPage.sessions.lastSeen')}</th>
+                {header('ip', t('accountPage.sessions.ip'))}
+                {header('signedIn', t('accountPage.sessions.signedIn'))}
+                {header('lastSeen', t('accountPage.sessions.lastSeen'))}
                 <th scope="col">
                   <span className="visually-hidden">{t('admin.actions')}</span>
                 </th>
               </tr>
             </thead>
             <tbody>
-              {sessions.map((session) => (
+              {shown.map((session) => (
                 <tr key={session.id} className={session.current ? 'session-current' : undefined}>
                   <td title={session.user_agent}>{describeAgent(session.user_agent)}</td>
                   <td>{session.ip || '—'}</td>
@@ -293,6 +302,11 @@ function Sessions() {
             </tbody>
           </table>
         </div>
+      )}
+      {shown.length < sessions.length && (
+        <button type="button" className="button" onClick={() => setAll(true)}>
+          {t('accountPage.sessions.all', { count: sessions.length })}
+        </button>
       )}
       {others.length > 0 && (
         <div className="danger-zone">
@@ -336,5 +350,7 @@ export function describeAgent(agent: string): string {
             ? 'Linux'
             : ''
   if (browser && os) return `${browser} · ${os}`
-  return browser || os || agent.slice(0, 40)
+  // A script's agent is a product and a version ("Python-urllib/3.12"): the
+  // product is what somebody recognises.
+  return browser || os || agent.split(/[\s/]/)[0]!.slice(0, 40)
 }

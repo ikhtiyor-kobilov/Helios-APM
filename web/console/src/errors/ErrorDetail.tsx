@@ -184,8 +184,8 @@ export function ErrorDetail({ row, from, to }: { row: ErrorClass; from?: string;
             />
             {from && to && (
               <figcaption className="errx-axis">
-                <span>{formatClock(from)}</span>
-                <span>{formatClock(to)}</span>
+                <span>{formatClock(from, undefined, false)}</span>
+                <span>{formatClock(to, undefined, false)}</span>
               </figcaption>
             )}
           </figure>

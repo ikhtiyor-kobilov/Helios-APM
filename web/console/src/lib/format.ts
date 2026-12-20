@@ -211,11 +211,12 @@ export function formatRelative(instant: string | Date, now: Date = new Date(), l
 
 /** Wall-clock time in the viewer's zone, to the second, with the day in
  *  front when it is not today: in a window that spans midnight a bare
- *  '19:15:01' could be either evening. */
-export function formatClock(instant: string | Date, now: Date = new Date()): string {
+ *  '19:15:01' could be either evening. An axis passes `seconds` false: the
+ *  ends of a fifteen-minute chart read "20:52:49", a precision nobody reads. */
+export function formatClock(instant: string | Date, now: Date = new Date(), seconds = true): string {
   const then = instant instanceof Date ? instant : new Date(instant)
   if (!Number.isFinite(then.getTime())) return '—'
-  const time = timeOf(then, true)
+  const time = timeOf(then, seconds)
   if (sameDay(then, now)) return time
   return `${formatDay(then)} ${time}`
 }

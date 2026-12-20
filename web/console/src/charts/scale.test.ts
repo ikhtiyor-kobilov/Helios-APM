@@ -113,14 +113,17 @@ describe('xAtTime', () => {
 describe('readableTicks', () => {
   const perMinute = (value: number) => `${Math.round(value * 60)}/min`
 
-  it('keeps four steps when their labels differ', () => {
-    expect(readableTicks(100, String)).toEqual([0, 25, 50, 75, 100])
+  it('steps by 1, 2 or 5 of a power of ten, four steps when that allows', () => {
+    expect(readableTicks(100, String)).toEqual([0, 20, 40, 60, 80, 100])
+    expect(readableTicks(50, String)).toEqual([0, 10, 20, 30, 40, 50])
+    expect(readableTicks(2, String)).toEqual([0, 0.5, 1, 1.5, 2])
+    expect(readableTicks(1.5, String)).toEqual([0, 0.5, 1, 1.5])
   })
 
   it('drops steps that a coarse unit would print as the same value', () => {
     // 0.25/s, 0.5/s, 0.75/s and 1/s are 15, 30, 45 and 60 a minute, all
     // distinct; a maximum of 1/60 a second rounds every step to 0 or 1/min.
-    expect(readableTicks(1, perMinute).map(perMinute)).toEqual(['0/min', '15/min', '30/min', '45/min', '60/min'])
+    expect(readableTicks(1, perMinute).map(perMinute)).toEqual(['0/min', '12/min', '24/min', '36/min', '48/min', '60/min'])
     const quiet = readableTicks(1 / 60, perMinute).map(perMinute)
     expect(new Set(quiet).size).toBe(quiet.length)
   })

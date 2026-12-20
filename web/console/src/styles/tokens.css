@@ -225,6 +225,13 @@
   --font-ui: var(--font-sans);
   --font-label: var(--font-mono);
 
+  /* Breakpoints are three, and a media query cannot read a custom property,
+     so they live here as a rule rather than as variables:
+       700px  a phone      (stacked fields, drawers, one column)
+       900px  a tablet     (the rail becomes a drawer; min-width: 901px above)
+       1100px a laptop     (side panels move under their content)
+     styles/breakpoints.test.ts fails on any other width. */
+
   --text-xs: 12px;
   --text-sm: 12.5px;
   --text-base: 13.5px;

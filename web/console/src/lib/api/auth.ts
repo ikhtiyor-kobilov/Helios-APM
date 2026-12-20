@@ -60,6 +60,11 @@ export function revokeSession(id: number): Promise<void> {
   return apiDelete<void>(`/auth/sessions/${id}`)
 }
 
+/** Ends every session of the caller's but this one, in one request. */
+export function revokeOtherSessions(): Promise<void> {
+  return apiDelete<void>('/auth/sessions')
+}
+
 /** The newest "What's new" entry the signed-in person has seen; null when they
  *  have never opened the console. */
 export function getWhatsNewSeen(signal?: AbortSignal): Promise<{ seen: number | null }> {

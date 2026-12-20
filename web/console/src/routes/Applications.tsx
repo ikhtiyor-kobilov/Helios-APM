@@ -10,7 +10,7 @@ import { WatchlistPanel } from '../watchlist/WatchlistPanel'
 import type { Application } from '../lib/api'
 import { DataTable } from '../ui/DataTable'
 import type { Column } from '../ui/DataTable'
-import { appExtras } from './appExtras'
+import { appExtras, isStale } from './appExtras'
 import type { AppExtras } from './appExtras'
 import { useResource } from '../hooks/useResource'
 import { useAuth } from '../auth/AuthProvider'
@@ -20,6 +20,7 @@ import { EmptyState, ErrorState, PageHeader, Panel, Spinner, StatusDot } from '.
 import { formatPercent, formatRate, formatRelative } from '../lib/format'
 import { TX_LEVEL_HEALTH } from '../transactions/status'
 import { HEALTH_VAR } from '../lib/health'
+import { appInitials } from '../shell/AppSwitch'
 import { retiredNames } from './RetiredNote'
 import { ExcludedTransactions } from '../transactions/ExcludedTransactions'
 import { ErrorRules } from '../transactions/ErrorRules'
@@ -271,7 +272,7 @@ function AppCard({
     <Link className={`app-card app-card-${level}`} to={{ pathname: `/applications/${encodeURIComponent(app.name)}`, search }}>
       <header className="app-card-head">
         <span className="app-card-mark" aria-hidden="true">
-          {app.name.slice(0, 2).toUpperCase()}
+          {appInitials(app.name)}
         </span>
         <div className="app-card-titles">
           <h2 className="app-card-name">{app.name}</h2>
@@ -378,7 +379,12 @@ function AppFacts({ extras }: { extras: AppExtras }) {
           {deploy.verdict?.verdict === 'regressed' && ` · ${t('apps.fact.regressed')}`}
         </span>
       )}
-      {extras.lastSeen && <span className="cell-sub">{t('apps.fact.seen', { when: formatRelative(extras.lastSeen) })}</span>}
+      {extras.lastSeen &&
+        (isStale(extras.lastSeen) ? (
+          <span className="cell-bad">{t('apps.fact.stale', { when: formatRelative(extras.lastSeen) })}</span>
+        ) : (
+          <span className="cell-sub">{t('apps.fact.seen', { when: formatRelative(extras.lastSeen) })}</span>
+        ))}
     </p>
   )
 }
@@ -479,7 +485,8 @@ function AppTable({
       compare: (a, b) => Date.parse(x(a)?.lastSeen ?? '0') - Date.parse(x(b)?.lastSeen ?? '0'),
       render: (app) => {
         const seen = x(app)?.lastSeen
-        return seen ? formatRelative(seen) : <span className="cell-sub">—</span>
+        if (!seen) return <span className="cell-sub">—</span>
+        return isStale(seen) ? <span className="cell-bad">{formatRelative(seen)}</span> : formatRelative(seen)
       },
     },
   ]

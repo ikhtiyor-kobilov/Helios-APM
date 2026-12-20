@@ -18,6 +18,7 @@ import { useResource } from '../hooks/useResource'
 import { useOptionalQueryState } from '../state/query'
 import { useI18n, useT } from '../i18n/I18nProvider'
 import { NameSearch, useFilteredPage } from '../ui/NameSearch'
+import { useSort } from '../ui/useSort'
 import { Pager } from '../ui/Pager'
 import { useSay } from '../i18n/phrase'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
@@ -447,6 +448,11 @@ function SilenceTable({
 }) {
   const t = useT()
   const confirm = useConfirm()
+  const { sorted, header } = useSort(silences, {
+    reason: { compare: (a, b) => a.reason.localeCompare(b.reason) },
+    author: { compare: (a, b) => a.author.localeCompare(b.author) },
+    until: { compare: (a, b) => Date.parse(a.ends_at) - Date.parse(b.ends_at) },
+  })
 
   async function lift(silence: Silence) {
     // Asked first: lifting lets every alert the silence held reach the
@@ -471,17 +477,17 @@ function SilenceTable({
       <table className="admin-table">
         <thead>
           <tr>
-            <th scope="col">{t('alerts.column.reason')}</th>
+            {header('reason', t('alerts.column.reason'))}
             <th scope="col">{t('alerts.column.matches')}</th>
-            <th scope="col">{t('alerts.column.author')}</th>
-            <th scope="col">{t('alerts.column.until')}</th>
+            {header('author', t('alerts.column.author'))}
+            {header('until', t('alerts.column.until'))}
             <th scope="col">
               <span className="visually-hidden">{t('alerts.column.actions')}</span>
             </th>
           </tr>
         </thead>
         <tbody>
-          {silences.map((silence) => (
+          {sorted.map((silence) => (
             <tr key={silence.id}>
               <td>{silence.reason}</td>
               <td>{describeMatcher(t, silence)}</td>

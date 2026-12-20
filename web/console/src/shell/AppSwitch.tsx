@@ -19,9 +19,13 @@ import { Select } from '../ui/Select'
  * how it is doing under it.
  */
 
-/** Two letters for the mark, as the application cards draw them. */
+/** Two letters for the mark, as the application cards draw them: the first
+ *  and last words' initials when the name has words, so bugshop and
+ *  bugshop-java are BU and BJ rather than two BUs side by side. */
 export function appInitials(app: string): string {
-  return app.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase() || '··'
+  const words = app.split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+  if (words.length > 1) return (words[0]![0]! + words[words.length - 1]![0]!).toUpperCase()
+  return (words[0] ?? '').slice(0, 2).toUpperCase() || '··'
 }
 
 export function AppSwitch() {

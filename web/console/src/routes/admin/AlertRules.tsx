@@ -29,6 +29,7 @@ import { describePreview, previewLogRule, previewRule, previewSyntheticRule } fr
 import { fillLogVolume } from '../../charts/buckets'
 import type { RulePreview } from './rulePreview'
 import { NameSearch, useFilteredPage } from '../../ui/NameSearch'
+import { useSort } from '../../ui/useSort'
 import { Pager } from '../../ui/Pager'
 import { useConfirm } from '../../ui/Confirm'
 import { ListEmpty } from './ListEmpty'
@@ -121,8 +122,14 @@ export function AlertRules() {
   const [rules, setRules] = useState<AlertRule[]>([])
   // Automatic rules are written per service, so this list grows with the
   // estate whether or not anybody writes one.
+  const { sorted: sortedRules, header: ruleHeader } = useSort(rules, {
+    name: { compare: (a, b) => ruleTitle(t, a.name).localeCompare(ruleTitle(t, b.name)) },
+    kind: { compare: (a, b) => a.kind.localeCompare(b.kind) },
+    target: { compare: (a, b) => (a.service ?? '').localeCompare(b.service ?? '') },
+    for: { compare: (a, b) => a.for_seconds - b.for_seconds, numeric: true },
+  })
   const { filtered: filteredRules, shown: shownRules, page: rulePage } = useFilteredPage(
-    rules,
+    sortedRules,
     (rule) => [rule.name, ruleTitle(t, rule.name), rule.service, rule.operation, rule.kind],
     25,
   )
@@ -689,11 +696,11 @@ export function AlertRules() {
           <table className="admin-table">
             <thead>
               <tr>
-                <th scope="col">{t('admin.column.name')}</th>
-                <th scope="col">{t('rules.column.kind')}</th>
-                <th scope="col">{t('rules.column.target')}</th>
+                {ruleHeader('name', t('admin.column.name'))}
+                {ruleHeader('kind', t('rules.column.kind'))}
+                {ruleHeader('target', t('rules.column.target'))}
                 <th scope="col">{t('rules.column.condition')}</th>
-                <th scope="col">{t('rules.column.for')}</th>
+                {ruleHeader('for', t('rules.column.for'))}
                 <th scope="col">{t('rules.column.channels')}</th>
                 <th scope="col">{t('rules.column.lastDay')}</th>
                 <th scope="col" className="admin-sticky-end">

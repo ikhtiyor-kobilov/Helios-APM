@@ -127,6 +127,9 @@ function PanelBody({
   }
 
   const result = analysis.data
+  if (result?.status === 'insufficient') {
+    return <EmptyState title={t('rca.tooShort', { service })} hint={t('rca.tooShort.hint')} action={<WidenRange />} />
+  }
   // Not just "did a body arrive": a 200 is not a promise that the body is an
   // analysis. A proxy answering the POST with an SSO page, a cached
   // index.html, or an older API that never had this endpoint all parse into

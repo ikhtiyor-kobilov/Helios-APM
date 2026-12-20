@@ -133,7 +133,7 @@ export function TraceReplay({
 
       <div className="replay__panes">
         <section className="replay__pane">
-          <h4 className="replay__title">{t('replay.running', { count: frame.running.length })}</h4>
+          <h3 className="replay__title">{t('replay.running', { count: frame.running.length })}</h3>
           <ul className="replay__list">
             {frame.running.slice(0, 8).map((row) => (
               <li key={row.span.span_id}>
@@ -148,7 +148,7 @@ export function TraceReplay({
         </section>
 
         <section className="replay__pane">
-          <h4 className="replay__title">{t('replay.failed', { count: frame.marks.length })}</h4>
+          <h3 className="replay__title">{t('replay.failed', { count: frame.marks.length })}</h3>
           <ul className="replay__list">
             {frame.marks.map((mark: ReplayMark) => (
               <li key={mark.spanID}>

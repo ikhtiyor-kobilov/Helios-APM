@@ -54,12 +54,20 @@ export function ticksTo(max: number, count = 4): number[] {
  * alone is labelled.
  */
 export function readableTicks(max: number, format: (value: number) => string): number[] {
-  for (const count of [4, 2, 1]) {
+  // Steps of 1, 2 or 5 of a power of ten first: four steps of a 50 were 12.5
+  // apart and a count axis printed them "13, 25, 38".
+  for (const count of [...[4, 5, 3].filter((n) => isNiceStep(max / n)), 4, 2, 1]) {
     const ticks = ticksTo(max, count)
     const labels = ticks.map(format)
     if (new Set(labels).size === labels.length) return ticks
   }
   return [max]
+}
+
+function isNiceStep(step: number): boolean {
+  if (!(step > 0) || !Number.isFinite(step)) return false
+  const mantissa = step / 10 ** Math.floor(Math.log10(step))
+  return [1, 2, 5, 10].some((nice) => Math.abs(mantissa - nice) < 1e-9)
 }
 
 /** The largest value in any of the given series, ignoring gaps. */

@@ -10,6 +10,7 @@ import { formatRelative } from '../../lib/format'
 import { useConfirm } from '../../ui/Confirm'
 import { NameSearch, useFilteredPage } from '../../ui/NameSearch'
 import { Pager } from '../../ui/Pager'
+import { useSort } from '../../ui/useSort'
 import { Select } from '../../ui/Select'
 import { Sheet } from '../../ui/Sheet'
 import { useToast } from '../../ui/Toast'
@@ -123,7 +124,12 @@ export function Users() {
   const filter = { role: (params.get('role') ?? '') as Role | '', state: (params.get('state') ?? '') as UserState | '' }
   const now = Date.now()
   const narrowed = useMemo(() => filterUsers(users, filter, now), [users, filter.role, filter.state])
-  const { shown, page } = useFilteredPage(narrowed, (user) => [user.email, user.display_name], USERS_PER_PAGE)
+  const { sorted, header } = useSort(narrowed, {
+    person: { compare: (a, b) => (a.display_name || a.email).localeCompare(b.display_name || b.email) },
+    role: { compare: (a, b) => a.role.localeCompare(b.role) },
+    lastLogin: { compare: (a, b) => Date.parse(a.last_login_at ?? '0') - Date.parse(b.last_login_at ?? '0'), numeric: true },
+  })
+  const { shown, page } = useFilteredPage(sorted, (user) => [user.email, user.display_name], USERS_PER_PAGE)
   const selfId = principal?.user.id
 
   const setFilter = (key: 'role' | 'state', value: string) =>
@@ -287,11 +293,11 @@ export function Users() {
                   onChange={() => setSelected(allChosen ? new Set() : new Set(choosable.map((user) => user.id)))}
                 />
               </th>
-              <th scope="col">{t('users.column.person')}</th>
-              <th scope="col">{t('admin.column.role')}</th>
+              {header('person', t('users.column.person'))}
+              {header('role', t('admin.column.role'))}
               <th scope="col">{t('admin.column.state')}</th>
               <th scope="col">{t('users.column.sees')}</th>
-              <th scope="col">{t('admin.column.lastLogin')}</th>
+              {header('lastLogin', t('admin.column.lastLogin'))}
               <th scope="col">
                 <span className="visually-hidden">{t('admin.actions')}</span>
               </th>

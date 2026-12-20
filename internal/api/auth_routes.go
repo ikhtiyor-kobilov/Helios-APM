@@ -43,6 +43,7 @@ func (s *Server) authRoutes(mux *http.ServeMux) {
 	s.route(mux, http.MethodPost, "/api/v1/auth/password", permAny, s.handleChangePassword)
 	s.route(mux, http.MethodGet, "/api/v1/auth/sessions", permAny, s.handleListSessions)
 	s.route(mux, http.MethodDelete, "/api/v1/auth/sessions/{id}", permAny, s.handleRevokeSession)
+	s.route(mux, http.MethodDelete, "/api/v1/auth/sessions", permAny, s.handleRevokeOtherSessions)
 	s.route(mux, http.MethodGet, "/api/v1/auth/whats-new", permAny, s.handleWhatsNewSeen)
 	s.route(mux, http.MethodPost, "/api/v1/auth/whats-new", permAny, s.handleMarkWhatsNewSeen)
 	s.route(mux, http.MethodGet, "/api/v1/auth/totp", permAny, s.handleTOTPStatus)
@@ -284,6 +285,18 @@ func (s *Server) handleRevokeSession(w http.ResponseWriter, r *http.Request) err
 		if errors.Is(err, model.ErrNotFound) {
 			return notFound("no such session")
 		}
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// handleRevokeOtherSessions ends every session of the caller's but the one
+// making the request: "sign out everywhere else" in one statement, where the
+// account page sent one DELETE per session.
+func (s *Server) handleRevokeOtherSessions(w http.ResponseWriter, r *http.Request) error {
+	token, _ := auth.TokenFromRequest(r)
+	if err := s.auth.RevokeOtherSessions(r.Context(), principal(r).UserID, token); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)

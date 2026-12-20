@@ -114,8 +114,8 @@ export function Errors() {
               <TrendBars values={trend} height={48} label={t('errx.trend.all', { count: formatCount(total) })} />
               {from && to && (
                 <div className="errx-axis">
-                  <span>{formatClock(from)}</span>
-                  <span>{formatClock(to)}</span>
+                  <span>{formatClock(from, undefined, false)}</span>
+                  <span>{formatClock(to, undefined, false)}</span>
                 </div>
               )}
             </figure>

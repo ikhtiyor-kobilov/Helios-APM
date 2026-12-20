@@ -259,7 +259,7 @@ describe('one incident', () => {
     ])
     renderDetail()
 
-    await userEvent.type(await screen.findByLabelText('Comment'), 'rolled back to v41')
+    await userEvent.type(await screen.findByLabelText('Add a note to the timeline'), 'rolled back to v41')
     await userEvent.click(screen.getByRole('button', { name: 'Comment' }))
 
     await waitFor(() => {
@@ -321,7 +321,7 @@ describe('one incident', () => {
 
     expect(await screen.findByText('8% of checkouts failed')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-    expect(screen.queryByLabelText('Comment')).toBeNull()
+    expect(screen.queryByLabelText('Add a note to the timeline')).toBeNull()
   })
 })
 

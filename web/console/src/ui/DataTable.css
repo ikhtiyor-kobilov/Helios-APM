@@ -37,6 +37,12 @@
   text-transform: inherit;
 }
 
+/* A hand-written table's header (ui/useSort): its th keeps its own padding. */
+.sort-th .th-button {
+  width: auto;
+  padding: 0;
+}
+
 .align-right .th-button {
   justify-content: flex-end;
 }

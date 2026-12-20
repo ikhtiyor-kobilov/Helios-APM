@@ -207,7 +207,7 @@ describe('InvestigationView', () => {
       expect(headings).toEqual([
         'Investigation',
         'Root cause',
-        'Why',
+        'Reasoning',
         'First bad event',
         'Evidence',
         'Database statements',
@@ -289,6 +289,8 @@ describe('InvestigationView', () => {
       }
       expect(card).toHaveTextContent('payments-db exhausted its connection pool')
       expect(card).toHaveTextContent('Raise the pool size, then find the slow query')
+      // The engine's build is a tooltip, not a word on the page.
+      expect(screen.queryByText('deterministic-v1')).not.toBeInTheDocument()
     })
 
     it('counts the silent service itself rather than reading "0 services" as no impact', async () => {

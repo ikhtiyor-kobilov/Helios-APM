@@ -300,7 +300,7 @@
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 700px) {
   .tv-head {
     flex-wrap: wrap;
   }

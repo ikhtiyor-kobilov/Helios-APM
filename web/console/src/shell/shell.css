@@ -992,7 +992,8 @@
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  min-height: 22px;
+  /* WCAG 2.2 target size; the heading's text sets no height of its own. */
+  min-height: 24px;
   padding: 0;
   border: 0;
   border-radius: 6px;
@@ -1365,7 +1366,7 @@
    and Alerts and Incidents were below its fold; the title, the gap under the
    header and two-line stat hints put the first table row of most pages under
    the fold of the page too. The same parts, closer together; nothing hidden. */
-@media (max-height: 820px) and (min-width: 1024px) {
+@media (max-height: 820px) and (min-width: 1101px) {
   .sidebar {
     gap: var(--sp-2);
   }

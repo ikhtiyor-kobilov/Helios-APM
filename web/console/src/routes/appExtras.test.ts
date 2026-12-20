@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Application, ChangeEvent, Incident, ServiceSummary } from '../lib/api'
-import { appExtras } from './appExtras'
+import { appExtras, isStale } from './appExtras'
 
 const app = (name: string, services: string[]) => ({ name, services }) as Application
 
@@ -32,5 +32,14 @@ describe('appExtras', () => {
   it('says unknown, not zero, for a source it could not read', () => {
     expect(appExtras(apps, {}).get('shop')).toMatchObject({ incidents: null })
     expect(appExtras(apps, { incidents: [] }).get('shop')?.incidents).toBe(0)
+  })
+})
+
+describe('isStale', () => {
+  it('calls an application quiet for over ten minutes stale, and nothing known not stale', () => {
+    const now = Date.parse('2026-12-20T12:00:00Z')
+    expect(isStale('2026-12-20T11:49:00Z', now)).toBe(true)
+    expect(isStale('2026-12-20T11:55:00Z', now)).toBe(false)
+    expect(isStale(null, now)).toBe(false)
   })
 })

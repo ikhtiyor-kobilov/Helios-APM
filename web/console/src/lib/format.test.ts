@@ -125,6 +125,10 @@ describe('formatClock', () => {
     const then = new Date(2026, 10, 25, 19, 15, 1)
     expect(formatClock(then, now)).toBe('Nov 25 19:15:01')
   })
+
+  it('stops at the minute for an axis', () => {
+    expect(formatClock(new Date(2026, 10, 26, 20, 52, 49), now, false)).toBe('20:52')
+  })
 })
 
 describe('shortId', () => {

@@ -54,10 +54,11 @@ func (s *Server) handleRCA(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	result, err := s.rca.Analyze(r.Context(), req)
-	if err != nil {
-		if errors.Is(err, model.ErrNotFound) {
-			return notFound("%s", err)
-		}
+	if errors.Is(err, model.ErrNotFound) {
+		// Too little of the symptom is an answer, not a missing resource: as
+		// a 404 every quiet service page logged a failed request.
+		result = model.RCAResult{Status: model.RCAInsufficient, Symptom: req.Symptom, Range: req.Range, Causes: []model.RCACause{}, Narrative: err.Error()}
+	} else if err != nil {
 		return err
 	}
 

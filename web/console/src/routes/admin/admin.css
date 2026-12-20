@@ -354,7 +354,7 @@
 
 .admin-form input[type='checkbox'] {
   min-height: 0;
-  width: auto;
+  width: 16px;
 }
 
 /* A field that always holds a value says what it is out loud. */
@@ -654,7 +654,7 @@
 /* The form's inputs are sized for text; a checkbox is not one. */
 .health-condition input[type='checkbox'] {
   min-height: 0;
-  width: auto;
+  width: 16px;
 }
 
 /* A phone. Last in the file, so it wins over the grids it narrows. Labels go
@@ -1071,7 +1071,7 @@
   background: color-mix(in srgb, var(--solar-500) 8%, transparent);
 }
 
-@media (max-width: 720px) {
+@media (max-width: 700px) {
   .pref-line {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1316,7 +1316,7 @@
   text-decoration: none;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 700px) {
   .setting-row {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1408,7 +1408,7 @@
   height: 20px;
   border: 1px solid var(--line-strong);
   border-radius: 50%;
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 .setup-step-done {
@@ -1615,7 +1615,7 @@
  * Seven columns do not fit 420px, and a sideways-scrolling table hides the
  * actions. Below 640px each person becomes a card: the name on top, every
  * other cell a "label: value" line read from its data-label. */
-@media (max-width: 640px) {
+@media (max-width: 700px) {
   .users-table thead {
     position: absolute;
     width: 1px;

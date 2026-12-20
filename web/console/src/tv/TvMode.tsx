@@ -88,6 +88,8 @@ export function TvMode() {
   return (
     <div className={idle ? 'tv is-idle' : 'tv'}>
       <header className="tv-head">
+        {/* The screen's name for a screen reader; the wall shows the brand. */}
+        <h1 className="visually-hidden">{t('tv.title')}</h1>
         <div className="tv-brand">
           HELIOS
           <span className="tv-scope">{watched.length > 0 ? t('tv.scope.watched') : t('tv.scope.all')}</span>

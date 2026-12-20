@@ -22,6 +22,7 @@ import { useT } from '../../i18n/I18nProvider'
 import { useTerm } from '../../i18n/phrase'
 import { useToast } from '../../ui/Toast'
 import { Select } from '../../ui/Select'
+import { useSort } from '../../ui/useSort'
 
 /*
  * Notification channels, and the receipts that prove they work.
@@ -91,6 +92,15 @@ export function Channels() {
   const term = useTerm()
   const [channels, setChannels] = useState<NotificationChannel[]>([])
   const [deliveries, setDeliveries] = useState<DeliveryReceipt[]>([])
+  const channelName = (id: number) => channels.find((channel) => channel.id === id)?.name ?? `#${id}`
+  // Sorted before the fifty are cut, so "failed" brings every failure the
+  // list holds to the top, not only the newest page's.
+  const { sorted: sortedDeliveries, header: deliveryHeader } = useSort(deliveries, {
+    when: { compare: (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at), numeric: true },
+    channel: { compare: (a, b) => channelName(a.channel_id).localeCompare(channelName(b.channel_id)) },
+    status: { compare: (a, b) => a.status.localeCompare(b.status) },
+    attempts: { compare: (a, b) => a.attempts - b.attempts, numeric: true },
+  })
   const toast = useToast()
   /* Inline for a list that could not be read, in the corner for anything an
      action did: see ui/Toast.tsx. */
@@ -292,19 +302,19 @@ export function Channels() {
           <table className="admin-table">
             <thead>
               <tr>
-                <th scope="col">{t('admin.column.when')}</th>
-                <th scope="col">{t('channels.name')}</th>
+                {deliveryHeader('when', t('admin.column.when'))}
+                {deliveryHeader('channel', t('channels.name'))}
                 <th scope="col">{t('channels.column.notification')}</th>
-                <th scope="col">{t('admin.column.status')}</th>
-                <th scope="col">{t('channels.column.attempts')}</th>
+                {deliveryHeader('status', t('admin.column.status'))}
+                {deliveryHeader('attempts', t('channels.column.attempts'))}
                 <th scope="col">{t('channels.column.error')}</th>
               </tr>
             </thead>
             <tbody>
-              {deliveries.slice(0, 50).map((delivery) => (
+              {sortedDeliveries.slice(0, 50).map((delivery) => (
                 <tr key={delivery.id}>
                   <td title={delivery.created_at}>{formatRelative(delivery.created_at)}</td>
-                  <td>{channels.find((channel) => channel.id === delivery.channel_id)?.name ?? `#${delivery.channel_id}`}</td>
+                  <td>{channelName(delivery.channel_id)}</td>
                   <td>{term('channels.notification', delivery.notification)}</td>
                   <td className={`admin-status-${delivery.status}`}>{term('channels.status', delivery.status)}</td>
                   <td className="num">{delivery.attempts}</td>

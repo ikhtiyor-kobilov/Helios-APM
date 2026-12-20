@@ -316,11 +316,12 @@ td .incident-sev.sev-info {
 
 .incident-comment {
   display: flex;
+  align-items: flex-end;
   gap: var(--sp-2);
   margin-top: var(--sp-3);
 }
 
-.incident-comment input {
+.incident-comment-field {
   flex: 1;
   min-width: 0;
 }

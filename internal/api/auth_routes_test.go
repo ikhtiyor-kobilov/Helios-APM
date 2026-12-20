@@ -363,6 +363,34 @@ func TestSessions_ListAndRevoke(t *testing.T) {
 	}
 }
 
+func TestSessions_RevokeOthersInOneRequest(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	h.createAccount(t, "sre@example.com", auth.RoleViewer)
+	h.createAccount(t, "other@example.com", auth.RoleViewer)
+
+	mine, _ := h.auth.Login(context.Background(), "sre@example.com", "a fine passphrase", "10.0.0.1", "one")
+	spare, _ := h.auth.Login(context.Background(), "sre@example.com", "a fine passphrase", "10.0.0.2", "two")
+	theirs, _ := h.auth.Login(context.Background(), "other@example.com", "a fine passphrase", "10.0.0.3", "three")
+
+	// Sixty-three sessions were sixty-three DELETEs from the account page.
+	rec := request(t, h.handler, http.MethodDelete, "/api/v1/auth/sessions", "", withSession(mine.Token, mine.CSRFToken))
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+	for name, s := range map[string]struct {
+		token, csrf string
+		want        int
+	}{
+		"this one":  {mine.Token, mine.CSRFToken, http.StatusOK},
+		"the spare": {spare.Token, spare.CSRFToken, http.StatusUnauthorized},
+		"someone's": {theirs.Token, theirs.CSRFToken, http.StatusOK},
+	} {
+		if got := request(t, h.handler, http.MethodGet, "/api/v1/auth/me", "", withSession(s.token, s.csrf)).Code; got != s.want {
+			t.Errorf("%s: /auth/me = %d, want %d", name, got, s.want)
+		}
+	}
+}
+
 func itoa(n int64) string {
 	if n == 0 {
 		return "0"

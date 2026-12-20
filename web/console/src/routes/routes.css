@@ -325,7 +325,7 @@
   font-size: var(--text-xs);
 }
 
-@media (max-width: 760px) {
+@media (max-width: 700px) {
   .db-share li {
     grid-template-columns: 1fr 56px;
   }

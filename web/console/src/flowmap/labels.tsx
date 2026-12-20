@@ -184,7 +184,8 @@ export function NodeLabel({
 function TierBadge({ node, r }: { node: TopologyNode; r: number }) {
   const tech = identify(node)
   if (tech.id === 'service') return null
-  const size = Math.round(r * 0.66)
+  // Wide enough for two letters at 10px; at 0.66 of the ring they were 8px.
+  const size = Math.round(r * 0.8)
   return (
     <span
       className="flow-label-tech"

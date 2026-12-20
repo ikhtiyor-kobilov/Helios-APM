@@ -297,12 +297,12 @@ function CommentBox({
 
   return (
     <form data-guard className="incident-comment" onSubmit={(event) => void submit(event)}>
-      <input
-        aria-label={t('incident.comment')}
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        placeholder={t('incident.comment.placeholder')}
-      />
+      {/* A visible name: the placeholder that was the only one left as soon
+          as a word was typed. */}
+      <label className="field field-stacked incident-comment-field">
+        <span className="field-label">{t('incident.comment.label')}</span>
+        <input value={text} onChange={(event) => setText(event.target.value)} placeholder={t('incident.comment.placeholder')} />
+      </label>
       <button type="submit" className="button button-primary" disabled={busy || !text.trim()}>
         {busy ? t('incident.posting') : t('incident.comment')}
       </button>

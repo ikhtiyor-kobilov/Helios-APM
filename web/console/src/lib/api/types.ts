@@ -358,6 +358,8 @@ export interface RCAWeights {
 }
 
 export interface RCAResult {
+  /** 'insufficient': too little of the symptom in the window to rank. */
+  status?: 'insufficient'
   symptom: { service: string; operation?: string; metric: MetricKind }
   range: TimeRangeJSON
   step_seconds: number

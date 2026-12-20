@@ -2512,6 +2512,39 @@
       }
     },
     "/api/v1/auth/sessions": {
+      "delete": {
+        "operationId": "delete_auth_sessions",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "422": {
+            "$ref": "#/components/responses/Budget"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "DELETE /api/v1/auth/sessions",
+        "tags": [
+          "auth"
+        ],
+        "x-helios-permission": "authenticated"
+      },
       "get": {
         "operationId": "get_auth_sessions",
         "responses": {

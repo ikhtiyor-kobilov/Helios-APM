@@ -151,7 +151,7 @@
 
 /* A phone has no room for edges: the window is the screen, and the title bar
    is the way back. */
-@media (max-width: 760px) {
+@media (max-width: 700px) {
   .win {
     inset: 0;
     border: 0;

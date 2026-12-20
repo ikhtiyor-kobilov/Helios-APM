@@ -417,7 +417,7 @@
 
 .tx-flow-sub {
   fill: var(--fg-faint);
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-family: var(--font-num);
   font-variant-numeric: tabular-nums;
   paint-order: stroke;
@@ -543,7 +543,7 @@
   align-items: baseline;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 700px) {
   .tx-search {
     min-width: 0;
     width: 100%;
@@ -746,7 +746,7 @@
   box-shadow: none;
 }
 
-@media (max-width: 1200px) {
+@media (max-width: 1100px) {
   .app-overview,
   .app-lower {
     grid-template-columns: 1fr;
@@ -837,7 +837,7 @@
   color: var(--plasma-300);
 }
 
-@media (max-width: 720px) {
+@media (max-width: 700px) {
   .db-statement code {
     max-width: 240px;
   }

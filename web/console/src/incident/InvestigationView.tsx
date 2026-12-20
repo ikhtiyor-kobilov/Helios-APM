@@ -155,8 +155,9 @@ export function InvestigationView({ incidentID, startedAt, endedAt, service, env
         }
         actions={
           <div className="investigation-head">
-            <Pill title={t('inv.engine.hint')}>{data.engine}</Pill>
-            <Pill title={formatClock(data.computed_at)}>
+            {/* The engine's build ("phase19.2") is for whoever debugs it, so it
+                is in the tooltip, not on the page beside the verdict. */}
+            <Pill title={`${formatClock(data.computed_at)} · ${t('inv.engine.hint')}: ${data.engine}`}>
               {t('inv.computed', { when: formatRelative(data.computed_at) })}
             </Pill>
             <span className={`severity-badge sev-${data.severity.level}`}>

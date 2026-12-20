@@ -785,10 +785,17 @@ func TestRCA_RejectsWhatItCannotAnswer(t *testing.T) {
 	}
 }
 
-func TestRCA_WithoutTelemetryIsA404(t *testing.T) {
+func TestRCA_WithoutTelemetryIsAnAnswerNotA404(t *testing.T) {
 	analyzer := &fakeAnalyzer{err: fmt.Errorf("%w: checkout has no data", model.ErrNotFound)}
 	rec := post(t, newServerWithRCA(t, analyzer), "/api/v1/rca", `{"service":"checkout"}`)
-	assertStatus(t, rec, http.StatusNotFound)
+	assertStatus(t, rec, http.StatusOK)
+	var result model.RCAResult
+	if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if result.Status != model.RCAInsufficient || result.Symptom.Service != "checkout" {
+		t.Errorf("result = %+v, want an insufficient answer about checkout", result)
+	}
 }
 
 func TestRCA_WithoutAnAnalyzerSaysSo(t *testing.T) {

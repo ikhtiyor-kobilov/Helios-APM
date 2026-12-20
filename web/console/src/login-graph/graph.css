@@ -33,7 +33,7 @@
     radial-gradient(ellipse 40% 35% at 72% 48%, color-mix(in srgb, var(--graph-blue) 12%, transparent), transparent 70%);
 }
 
-@media (max-width: 1023px) {
+@media (max-width: 1100px) {
   .graph-still {
     background-position: -20vw -12vh;
   }
@@ -178,7 +178,7 @@
 
 /* On a narrow screen the graph is behind the form, and names on it would
    be words competing with the form's. */
-@media (max-width: 1023px) {
+@media (max-width: 1100px) {
   .graph-labels {
     display: none;
   }
@@ -224,7 +224,7 @@
   color: var(--graph-haze);
 }
 
-@media (max-width: 1023px) {
+@media (max-width: 1100px) {
   .graph-status {
     display: none;
   }
