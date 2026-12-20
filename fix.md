@@ -90,3 +90,11 @@ olib tashlanadi: tarix `git log`da.
 - **Hozir:** #12, #16 (oktabrdan) va #70, #71 (3-dekabrdan) ochiq turibdi, lekin ularning alerti yo'q.
 - **Sabab:** qoida o'chirilganda (qo'lda yoki servis purge'da) `alert_state` cascade bilan o'chadi, incident esa `alert_rule_id = NULL` bo'lib qoladi — uni yopadigan `Recovered` endi hech qachon chaqirilmaydi.
 - **Tuzatildi:** evaluator har tick'da alerti yo'qolgan ochiq incident'larni "qoida o'chirildi" sababi bilan yopadi (o'chirish yo'li qaysi bo'lishidan qat'i nazar).
+
+## 9. Kunduzgi mavzuda logo oy bo'lib turadi — tuzatildi
+
+*Aytildi: 2026-12-21, tunda.*
+
+- **Hozir:** «Kunduzgi» mavzu tanlangan, lekin HELIOS yonida oy turibdi.
+- **Sabab:** BrandMark faqat soatga qarardi, tanlangan mavzuga emas: tunda kunduzgi mavzuda ham oy chizilardi.
+- **Tuzatildi:** mavzu qo'lda tanlangan bo'lsa (kunduzgi/tungi), logo va tab ikonkasi unga bo'ysunadi; «Avto» va kirish sahifasi avvalgidek vaqtga qarab o'zgaradi. Console qayta yig'ildi.

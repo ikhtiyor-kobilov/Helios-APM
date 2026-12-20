@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 
 import { skyPhase, type SkyPhase } from './sky'
+import { useTheme } from './ThemeProvider'
 import './brand.css'
 
 /**
@@ -62,7 +63,11 @@ function useFavicon(phase: SkyPhase) {
 }
 
 export function BrandMark() {
-  const phase = useSkyPhase()
+  const clock = useSkyPhase()
+  /* A theme picked by hand wins over the clock: the day theme with a moon in
+     it read as a mark stuck at night. Auto, and the sign-in page, keep the sky. */
+  const { choice, available } = useTheme()
+  const phase: SkyPhase = available && choice !== 'auto' ? choice : clock
   useFavicon(phase)
   /* The crescent is a circle with a second circle bitten out of it, and a
      mask needs an id. useId because a mark that is drawn twice — the shell

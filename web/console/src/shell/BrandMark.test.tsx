@@ -2,6 +2,7 @@ import { act, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { BrandMark } from './BrandMark'
+import { ThemeProvider } from './ThemeProvider'
 import { skyPhase, type SkyPhase } from './sky'
 
 const at = (hours: number, minutes = 0) => new Date(2026, 8, 16, hours, minutes, 0, 0)
@@ -88,6 +89,21 @@ describe('the mark beside the wordmark', () => {
     expect(link.getAttribute('href')).toBe('/favicon.svg')
 
     link.remove()
+  })
+
+  it('follows a theme chosen by hand: the sun at night in the day theme, the moon at noon in the night theme', () => {
+    const drawIn = (choice: string, time: Date) => {
+      window.localStorage.setItem('helios.theme', choice)
+      vi.setSystemTime(time)
+      const { container, unmount } = render(<ThemeProvider><BrandMark /></ThemeProvider>)
+      const body = container.querySelector('[data-body]')?.getAttribute('data-body')
+      unmount()
+      return body
+    }
+    expect(drawIn('day', at(2))).toBe('sun')
+    expect(drawIn('night', at(12))).toBe('moon')
+    expect(drawIn('auto', at(2))).toBe('moon')
+    window.localStorage.removeItem('helios.theme')
   })
 
   it('leaves no timer behind when the shell unmounts', () => {
