@@ -133,3 +133,66 @@ func TestSyntheticChecks_CreateValidateListAndRun(t *testing.T) {
 		t.Errorf("run of a missing check = %d, want 404", rec.Code)
 	}
 }
+
+// A check naming no service is everybody's to read, so its rows must not be a
+// scoped caller's to take; and a rule must not report on a check they cannot see.
+func TestSyntheticChecks_AScopedCallerChangesOnlyTheirOwn(t *testing.T) {
+	store := &memorySynthetics{nextID: 3, checks: map[int64]synthetic.Check{
+		1: {ID: 1, Name: "cart health", URL: "https://cart.example/health", Service: "cart"},
+		2: {ID: 2, Name: "checkout health", URL: "https://checkout.example/health", Service: "checkout"},
+		3: {ID: 3, Name: "front page", URL: "https://shop.example/"},
+	}}
+	h := newAuthServerWith(t, authTestConfig(), func(o *api.Options) {
+		o.Synthetics, o.Prober = store, passingProber{}
+	})
+	token, csrf := h.scopedEditor(t, "cart@example.com", "cart")
+	scoped := withSession(token, csrf)
+
+	rule := func(service, check string) string {
+		return `{"name":"probe","kind":"synthetic","service":"` + service + `","severity":"warning",` +
+			`"definition":{"check_id":` + check + `,"threshold":1},"channel_ids":[1]}`
+	}
+	for _, tc := range []struct {
+		name, service, check string
+		want                 int
+	}{
+		{"their check", "cart", "1", http.StatusCreated},
+		{"everybody's check", "cart", "3", http.StatusCreated},
+		{"another service's check", "cart", "2", http.StatusNotFound},
+		{"a check that does not exist", "cart", "9", http.StatusNotFound},
+		{"no service", "", "1", http.StatusBadRequest},
+		{"another service", "checkout", "1", http.StatusNotFound},
+	} {
+		if rec := request(t, h.handler, http.MethodPost, "/api/v1/alert-rules", rule(tc.service, tc.check), scoped); rec.Code != tc.want {
+			t.Errorf("a rule on %s = %d, want %d: %s", tc.name, rec.Code, tc.want, rec.Body)
+		}
+	}
+
+	const taken = `{"name":"mine now","url":"https://elsewhere.example/","service":"cart"}`
+	for id, want := range map[string]int{"2": http.StatusNotFound, "3": http.StatusForbidden} {
+		if rec := request(t, h.handler, http.MethodPut, "/api/v1/synthetic-checks/"+id, taken, scoped); rec.Code != want {
+			t.Errorf("rewriting check %s = %d, want %d", id, rec.Code, want)
+		}
+		if rec := request(t, h.handler, http.MethodDelete, "/api/v1/synthetic-checks/"+id, "", scoped); rec.Code != want {
+			t.Errorf("deleting check %s = %d, want %d", id, rec.Code, want)
+		}
+	}
+	if store.checks[3].URL != "https://shop.example/" || len(store.checks) != 3 {
+		t.Errorf("checks = %+v, want them as they were", store.checks)
+	}
+	if rec := request(t, h.handler, http.MethodGet, "/api/v1/synthetic-checks/3/results", "", scoped); rec.Code != http.StatusOK {
+		t.Errorf("reading everybody's check = %d, want 200", rec.Code)
+	}
+	if rec := request(t, h.handler, http.MethodPut, "/api/v1/synthetic-checks/1", taken, scoped); rec.Code != http.StatusOK {
+		t.Errorf("changing their own check = %d: %s", rec.Code, rec.Body)
+	}
+	if rec := request(t, h.handler, http.MethodDelete, "/api/v1/synthetic-checks/1", "", scoped); rec.Code != http.StatusNoContent {
+		t.Errorf("deleting their own check = %d", rec.Code)
+	}
+
+	// Somebody who sees every service keeps the instance-wide rule.
+	admin, adminCSRF := h.seed(t, "editor@example.com", auth.RoleEditor)
+	if rec := request(t, h.handler, http.MethodPost, "/api/v1/alert-rules", rule("", "3"), withSession(admin, adminCSRF)); rec.Code != http.StatusCreated {
+		t.Errorf("an unscoped editor's rule over no service = %d: %s", rec.Code, rec.Body)
+	}
+}

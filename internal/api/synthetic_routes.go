@@ -84,12 +84,8 @@ func (s *Server) handleSaveCheck(w http.ResponseWriter, r *http.Request) error {
 		if id, err = pathID(r, "id"); err != nil {
 			return err
 		}
-		existing, err := s.synthetics.Check(r.Context(), id)
-		if err != nil {
-			return syntheticError(err)
-		}
-		if !checkVisible(r, existing) {
-			return notFound("no such synthetic check")
+		if _, err := s.changeableCheck(r, id); err != nil {
+			return err
 		}
 	}
 	var check synthetic.Check
@@ -158,7 +154,11 @@ func validateCheck(c *synthetic.Check) error {
 }
 
 func (s *Server) handleDeleteCheck(w http.ResponseWriter, r *http.Request) error {
-	check, err := s.visibleCheck(r)
+	id, err := pathID(r, "id")
+	if err != nil {
+		return err
+	}
+	check, err := s.changeableCheck(r, id)
 	if err != nil {
 		return err
 	}
@@ -209,6 +209,28 @@ func (s *Server) visibleCheck(r *http.Request) (synthetic.Check, error) {
 	id, err := pathID(r, "id")
 	if err != nil {
 		return synthetic.Check{}, err
+	}
+	return s.visibleCheckByID(r, id)
+}
+
+// changeableCheck is a visible check the caller may also rewrite or delete.
+// One naming no service is everybody's to read, so it is not a scoped caller's
+// to point elsewhere.
+func (s *Server) changeableCheck(r *http.Request, id int64) (synthetic.Check, error) {
+	check, err := s.visibleCheckByID(r, id)
+	if err != nil {
+		return synthetic.Check{}, err
+	}
+	if check.Service == "" && principal(r).AllowedServices() != nil {
+		return synthetic.Check{}, &httpError{status: http.StatusForbidden, code: codeForbidden,
+			message: "this check belongs to no one service; changing it needs access to every service"}
+	}
+	return check, nil
+}
+
+func (s *Server) visibleCheckByID(r *http.Request, id int64) (synthetic.Check, error) {
+	if s.synthetics == nil {
+		return synthetic.Check{}, notFound("no such synthetic check")
 	}
 	check, err := s.synthetics.Check(r.Context(), id)
 	if err != nil {

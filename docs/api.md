@@ -1722,6 +1722,9 @@ time and the latest result); `POST` creates, `PUT /{id}` replaces,
 - The prober refuses link-local addresses (the cloud metadata endpoint), checked
   on the address actually dialled.
 - One replica probes, under an advisory lock; results are kept for seven days.
+- A check with no `service` is everybody's to read and run; changing or deleting
+  it needs access to every service. A caller scoped to some services gives a
+  `synthetic` rule one of theirs and a check they can see.
 
 ### `/api/v1/alert-policies` — `alerts:read` / `alerts:write`
 

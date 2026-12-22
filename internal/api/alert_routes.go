@@ -426,6 +426,16 @@ func (s *Server) decodeRule(w http.ResponseWriter, r *http.Request, id int64) (a
 		if req.Definition.Threshold < 0 || req.Definition.Threshold > 1 {
 			return alerting.Rule{}, badRequest("definition.threshold is the lowest share of passing runs, between 0 and 1")
 		}
+		// The alert says how much of the check passes, so the check has to be
+		// one the caller could have read that from.
+		if principal(r).AllowedServices() != nil {
+			if req.Service == "" {
+				return alerting.Rule{}, badRequest("a synthetic rule over no service needs access to every service; name one of yours")
+			}
+			if _, err := s.visibleCheckByID(r, req.Definition.CheckID); err != nil {
+				return alerting.Rule{}, err
+			}
+		}
 	} else if kind == alerting.KindLogMatch {
 		if err := validateLogRule(req.Definition); err != nil {
 			return alerting.Rule{}, err
