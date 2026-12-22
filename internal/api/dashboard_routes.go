@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 
 	"github.com/helios-io/helios/internal/auth"
 	"github.com/helios-io/helios/internal/model"
@@ -59,8 +60,31 @@ func (s *Server) handleDashboards(w http.ResponseWriter, r *http.Request) error 
 	if err != nil {
 		return err
 	}
+	for i := range list {
+		list[i] = visibleDashboard(list[i], p)
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"dashboards": list})
 	return nil
+}
+
+// visibleDashboard is a shared dashboard without the panels of services this
+// person may not see: the chart would be empty, but the service, the metric and
+// the title are names they were never given. The panel goes whole, because one
+// with its service blanked means every service. The owner keeps their own, or
+// their next save would delete what they could not see.
+func visibleDashboard(d model.Dashboard, p *auth.Principal) model.Dashboard {
+	allowed := p.AllowedServices()
+	if allowed == nil || d.OwnerID == p.UserID {
+		return d
+	}
+	panels := make([]model.DashboardPanel, 0, len(d.Panels))
+	for _, panel := range d.Panels {
+		if panel.Service == "" || slices.Contains(allowed, panel.Service) {
+			panels = append(panels, panel)
+		}
+	}
+	d.Panels = panels
+	return d
 }
 
 // readable is a dashboard this person may open. Somebody else's private one
@@ -85,11 +109,11 @@ func (s *Server) readable(r *http.Request) (model.Dashboard, *auth.Principal, er
 }
 
 func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) error {
-	d, _, err := s.readable(r)
+	d, p, err := s.readable(r)
 	if err != nil {
 		return err
 	}
-	writeJSON(w, http.StatusOK, d)
+	writeJSON(w, http.StatusOK, visibleDashboard(d, p))
 	return nil
 }
 

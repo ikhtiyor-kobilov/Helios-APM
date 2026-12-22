@@ -249,8 +249,22 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) er
 	return nil
 }
 
+// refuseKeySessions: a key carries its creator's id but is not one of their
+// sessions. Without this an ingest key read where its creator was signed in,
+// and "every session but this one" signed them out everywhere.
+func refuseKeySessions(p *auth.Principal) error {
+	if p.Kind == auth.KindAPIKey {
+		return &httpError{status: http.StatusForbidden, code: codeForbidden,
+			message: "an API key has no sessions; sign in to manage them"}
+	}
+	return nil
+}
+
 func (s *Server) handleListSessions(w http.ResponseWriter, r *http.Request) error {
 	p := principal(r)
+	if err := refuseKeySessions(p); err != nil {
+		return err
+	}
 	sessions, err := s.auth.Sessions(r.Context(), p.UserID)
 	if err != nil {
 		return err
@@ -278,6 +292,9 @@ func (s *Server) handleRevokeSession(w http.ResponseWriter, r *http.Request) err
 	}
 
 	p := principal(r)
+	if err := refuseKeySessions(p); err != nil {
+		return err
+	}
 	// A session that is not theirs is reported as missing rather than
 	// forbidden, so the ids of other people's sessions cannot be enumerated by
 	// watching which ones answer differently.
@@ -295,8 +312,12 @@ func (s *Server) handleRevokeSession(w http.ResponseWriter, r *http.Request) err
 // making the request: "sign out everywhere else" in one statement, where the
 // account page sent one DELETE per session.
 func (s *Server) handleRevokeOtherSessions(w http.ResponseWriter, r *http.Request) error {
+	p := principal(r)
+	if err := refuseKeySessions(p); err != nil {
+		return err
+	}
 	token, _ := auth.TokenFromRequest(r)
-	if err := s.auth.RevokeOtherSessions(r.Context(), principal(r).UserID, token); err != nil {
+	if err := s.auth.RevokeOtherSessions(r.Context(), p.UserID, token); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)

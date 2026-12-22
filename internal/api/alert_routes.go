@@ -327,6 +327,9 @@ func (s *Server) handleUpdateRule(w http.ResponseWriter, r *http.Request) error 
 	if err != nil {
 		return err
 	}
+	if err := s.requireRuleInScope(r, id); err != nil {
+		return err
+	}
 	rule, err := s.decodeRule(w, r, id)
 	if err != nil {
 		return err
@@ -337,6 +340,35 @@ func (s *Server) handleUpdateRule(w http.ResponseWriter, r *http.Request) error 
 	}
 	writeJSON(w, http.StatusOK, toRuleResponse(saved))
 	return nil
+}
+
+// requireRuleInScope answers as missing a rule the caller may not see, which is
+// what the list does with it. A rule naming no service watches every service,
+// so only somebody who sees them all may change it.
+func (s *Server) requireRuleInScope(r *http.Request, id int64) error {
+	if principal(r).AllowedServices() == nil {
+		return nil
+	}
+	rule, err := s.ruleByID(r, id)
+	if err != nil {
+		return err
+	}
+	if requireServiceInScope(r, rule.Service) != nil {
+		return notFound("no such rule")
+	}
+	return nil
+}
+
+func (s *Server) ruleByID(r *http.Request, id int64) (alerting.Rule, error) {
+	rules, err := s.alerts.Rules(r.Context())
+	if err != nil {
+		return alerting.Rule{}, err
+	}
+	i := slices.IndexFunc(rules, func(rule alerting.Rule) bool { return rule.ID == id })
+	if i < 0 {
+		return alerting.Rule{}, notFound("no such rule")
+	}
+	return rules[i], nil
 }
 
 // isAutomaticRule says whether rule id was provisioned by discovery. Discovery
@@ -405,6 +437,8 @@ func (s *Server) decodeRule(w http.ResponseWriter, r *http.Request, id int64) (a
 		}
 	} else if req.Service == "" && kind != alerting.KindThreshold {
 		return alerting.Rule{}, badRequest("%s rules watch one service, so this rule needs one", kind)
+	} else if req.Service == "" && principal(r).AllowedServices() != nil {
+		return alerting.Rule{}, badRequest("a threshold over every service needs access to every service; name one of yours")
 	}
 	if err := requireServiceInScope(r, req.Service); req.Service != "" && err != nil {
 		return alerting.Rule{}, err
@@ -489,6 +523,16 @@ func (s *Server) handleListPolicies(w http.ResponseWriter, r *http.Request) erro
 	return nil
 }
 
+// requirePolicyScope: a policy routes alerts from every service, including ones
+// a scoped caller cannot see, so changing one is for an unscoped caller only.
+func requirePolicyScope(r *http.Request) error {
+	if principal(r).AllowedServices() != nil {
+		return &httpError{status: http.StatusForbidden, code: codeForbidden,
+			message: "alert policies route every service's alerts; they need access to every service"}
+	}
+	return nil
+}
+
 // handleSavePolicy creates (POST) or replaces (PUT) one policy.
 func (s *Server) handleSavePolicy(w http.ResponseWriter, r *http.Request) error {
 	var id int64
@@ -498,11 +542,8 @@ func (s *Server) handleSavePolicy(w http.ResponseWriter, r *http.Request) error 
 			return err
 		}
 	}
-	// A policy routes alerts from every service, including ones a scoped
-	// caller cannot see, so writing one is for an unscoped caller only.
-	if principal(r).AllowedServices() != nil {
-		return &httpError{status: http.StatusForbidden, code: "forbidden",
-			message: "alert policies route every service's alerts; they need access to every service"}
+	if err := requirePolicyScope(r); err != nil {
+		return err
 	}
 	var req policyRequest
 	if err := decodeJSON(w, r, &req); err != nil {
@@ -551,6 +592,9 @@ func (s *Server) handleDeletePolicy(w http.ResponseWriter, r *http.Request) erro
 	if err != nil {
 		return err
 	}
+	if err := requirePolicyScope(r); err != nil {
+		return err
+	}
 	if err := s.alerts.DeletePolicy(r.Context(), id); err != nil {
 		return alertError(err)
 	}
@@ -563,6 +607,9 @@ func (s *Server) handleDeleteRule(w http.ResponseWriter, r *http.Request) error 
 	if err != nil {
 		return err
 	}
+	if err := s.requireRuleInScope(r, id); err != nil {
+		return err
+	}
 	if err := s.alerts.DeleteRule(r.Context(), id); err != nil {
 		return alertError(err)
 	}
@@ -572,10 +619,32 @@ func (s *Server) handleDeleteRule(w http.ResponseWriter, r *http.Request) error 
 
 // --- silences ----------------------------------------------------------------
 
+// silenceService is the one service a silence can reach, or "" when it reaches
+// every service. A silence by rule alone reaches what the rule watches.
+func (s *Server) silenceService(r *http.Request, silence alerting.Silence) (string, error) {
+	if silence.Service != "" || silence.RuleID == 0 {
+		return silence.Service, nil
+	}
+	rule, err := s.ruleByID(r, silence.RuleID)
+	return rule.Service, err
+}
+
 func (s *Server) handleListSilences(w http.ResponseWriter, r *http.Request) error {
 	silences, err := s.alerts.Silences(r.Context())
 	if err != nil {
 		return err
+	}
+	if principal(r).AllowedServices() != nil {
+		// One over every service is listed: it keeps the caller's own alerts
+		// quiet too, and they are owed the reason.
+		var visible []alerting.Silence
+		for _, silence := range silences {
+			service, err := s.silenceService(r, silence)
+			if err == nil && (service == "" || requireServiceInScope(r, service) == nil) {
+				visible = append(visible, silence)
+			}
+		}
+		silences = visible
 	}
 	// Only what can still silence something: the page counts this list as
 	// "in force", and an ended silence is history the audit log keeps.
@@ -649,6 +718,21 @@ func (s *Server) handleCreateSilence(w http.ResponseWriter, r *http.Request) err
 		}
 	}
 
+	// Quiet about a service is a change to that service, and in maintenance its
+	// incidents do not open at all.
+	if principal(r).AllowedServices() != nil {
+		service, err := s.silenceService(r, silence)
+		if err != nil {
+			return err
+		}
+		if service == "" {
+			return badRequest("a silence over every service needs access to every service; name one of yours")
+		}
+		if err := requireServiceInScope(r, service); err != nil {
+			return err
+		}
+	}
+
 	created, err := s.alerts.CreateSilence(r.Context(), silence, principal(r).UserID)
 	if err != nil {
 		return alertError(err)
@@ -657,9 +741,41 @@ func (s *Server) handleCreateSilence(w http.ResponseWriter, r *http.Request) err
 	return nil
 }
 
+// requireSilenceInScope keeps a scoped caller to the silences of their own
+// services. One over every service they can read in the list, so it is refused
+// by name rather than answered as missing.
+func (s *Server) requireSilenceInScope(r *http.Request, id int64) error {
+	if principal(r).AllowedServices() == nil {
+		return nil
+	}
+	silences, err := s.alerts.Silences(r.Context())
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(silences, func(silence alerting.Silence) bool { return silence.ID == id })
+	if i < 0 {
+		return notFound("no such silence")
+	}
+	service, err := s.silenceService(r, silences[i])
+	if err != nil {
+		return err
+	}
+	if service == "" {
+		return &httpError{status: http.StatusForbidden, code: codeForbidden,
+			message: "this silence covers every service; lifting it needs access to every service"}
+	}
+	if requireServiceInScope(r, service) != nil {
+		return notFound("no such silence")
+	}
+	return nil
+}
+
 func (s *Server) handleDeleteSilence(w http.ResponseWriter, r *http.Request) error {
 	id, err := pathID(r, "id")
 	if err != nil {
+		return err
+	}
+	if err := s.requireSilenceInScope(r, id); err != nil {
 		return err
 	}
 	if err := s.alerts.DeleteSilence(r.Context(), id); err != nil {

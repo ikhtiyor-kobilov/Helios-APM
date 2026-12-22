@@ -13,7 +13,7 @@ import (
 // A panel holds what to draw, never the data: every panel is read through the
 // same endpoints as the rest of the console (/metrics/red, /metrics/query), so
 // a dashboard shared with somebody scoped to fewer services shows them only
-// what they may see, and an empty panel where they may not.
+// what they may see; the panels of the others are left out of their answer.
 type Dashboard struct {
 	ID      int64            `json:"id"`
 	Name    string           `json:"name"`

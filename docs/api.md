@@ -167,10 +167,12 @@ an older release cannot move it back. Needs no permission beyond being signed
 in, because the mark is the caller's own; an API key answers `403`. The entries
 themselves ship in the console (`web/console/src/whatsnew/entries.ts`).
 
-### `GET /api/v1/auth/sessions`, `DELETE /api/v1/auth/sessions/{id}`
+### `GET|DELETE /api/v1/auth/sessions`, `DELETE /api/v1/auth/sessions/{id}`
 
 The caller's own live sessions, one marked `current`. Another user's id answers
-404 rather than 403, so ids cannot be enumerated.
+404 rather than 403, so ids cannot be enumerated. `DELETE` without an id ends
+every one but the current. An API key has no sessions and answers 403, its
+creator's included.
 
 ### `GET|POST /api/v1/admin/users`, `PATCH|DELETE /api/v1/admin/users/{id}`
 
@@ -795,7 +797,8 @@ person. A panel names what to draw, never the data: the console reads each
 through `/metrics/red` and `/metrics/query`, so a dashboard grants nothing.
 
 The list is the caller's own and everybody's shared ones. Somebody else's
-private dashboard answers 404. Only the owner changes one; the owner or an
+private dashboard answers 404. Somebody scoped to some services reads a shared
+dashboard without the panels that name the others. Only the owner changes one; the owner or an
 administrator deletes it. The owner is the session's, never the body's.
 
 ### `GET|POST /api/v1/error-rules` — `services:read` / `services:write`, `DELETE /api/v1/error-rules/{id}` — `services:write`
@@ -1661,6 +1664,11 @@ usually UTC.
 the rules it covers are not evaluated at all, so no incident opens (a plain
 silence still opens one and only keeps quiet). A rule already firing when the
 window starts carries on, and one still breaching when it ends fires then.
+
+A caller scoped to some services silences and lifts only those: a silence needs
+a `service` of theirs, or a `rule_id` whose rule watches one. They are not
+listed the silences of other services. One over every service is listed, since
+it keeps their alerts quiet too, but lifting it answers 403.
 
 The author is taken from the credential, never from the payload, and the reason
 is required: a silence nobody can explain next week is how an outage goes
