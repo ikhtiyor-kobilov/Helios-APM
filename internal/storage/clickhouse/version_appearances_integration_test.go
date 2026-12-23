@@ -73,6 +73,37 @@ func TestQueries_VersionAppearancesFindTheBuildThatReplacedAnother(t *testing.T)
 	}
 }
 
+// Two releases inside one hour: the build v3 replaced is the one serving when
+// it came, not the busier one before that. 2026-12-23: 1.0.2 shipped 16
+// minutes after 1.0.1 and was recorded as 1.0.0 → 1.0.2.
+func TestQueries_VersionAppearancesNameTheLastBuildNotTheBusiest(t *testing.T) {
+	client := connect(t)
+	service := uniqueService(t)
+	cleanupRollups(t, client, service)
+
+	at := bucketStart()
+	trace := uniqueTraceID(t)
+
+	var spans []model.Span
+	serve := func(version string, from, to int) {
+		for minute := from; minute >= to; minute-- {
+			s := serverSpanAt(service, at.Add(-time.Duration(minute)*time.Minute), trace, byte(minute), 5_000_000, model.StatusOK)
+			s.ServiceVersion = version
+			spans = append(spans, s)
+		}
+	}
+	serve("v1", 40, 15)
+	serve("v2", 12, 5)
+	serve("v3", 0, 0)
+	writeSpans(t, client, spans)
+
+	got := appearancesOf(t, client, service, model.TimeRange{From: at.Add(-50 * time.Minute), To: at.Add(5 * time.Minute)})
+	if len(got) != 2 || got[0].Version != "v2" || got[0].PreviousVersion != "v1" ||
+		got[1].Version != "v3" || got[1].PreviousVersion != "v2" {
+		t.Fatalf("appearances = %+v, want v2 replacing v1, then v3 replacing v2", got)
+	}
+}
+
 // A build that served in the hour before is not new when it shows up again:
 // a restarted pod, or one replica of a mixed fleet coming back.
 func TestQueries_VersionAppearancesSkipABuildThatServedInTheHourBefore(t *testing.T) {

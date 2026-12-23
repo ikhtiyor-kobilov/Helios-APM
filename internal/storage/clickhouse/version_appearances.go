@@ -43,7 +43,9 @@ LIMIT %d`, db, maxVersionCandidates)
 }
 
 // buildVersionsBeforeQuery is what one service served in the gap before a
-// build's first minute, busiest first.
+// build's first minute: the one still serving last comes first, and of two
+// serving side by side the busier. By calls alone, a build that lived twelve
+// minutes lost to the one before it, and the next deploy named the wrong one.
 func buildVersionsBeforeQuery(db string, service, env string, before time.Time) (string, []any) {
 	sql := fmt.Sprintf(`SELECT
 	toString(service_version) AS version,
@@ -53,7 +55,7 @@ WHERE service_name = ? AND deployment_env = ?
   AND ts >= ? AND ts < ?
   AND span_kind IN ('server', 'consumer')
 GROUP BY version
-ORDER BY calls DESC, version`, db)
+ORDER BY max(ts) DESC, calls DESC, version`, db)
 	return sql, []any{service, env, before.Add(-versionGap), before}
 }
 
@@ -116,7 +118,7 @@ func (q *Queries) VersionAppearances(ctx context.Context, window model.TimeRange
 	return out, nil
 }
 
-// versionBefore is the build that served most in the gap before c, and
+// versionBefore is the build that served last in the gap before c, and
 // whether c is new: absent from the gap while something else served.
 func (q *Queries) versionBefore(ctx context.Context, c model.VersionAppearance) (string, bool, error) {
 	sql, args := buildVersionsBeforeQuery(q.db(), c.Service, c.Environment, c.FirstSeen)
