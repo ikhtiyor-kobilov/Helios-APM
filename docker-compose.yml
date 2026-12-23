@@ -55,6 +55,14 @@ x-helios-env: &helios-env
 x-helios-labels: &helios-labels
   io.helios.role: self
 
+# What every HELIOS Go container gives up. The binaries write nothing but the
+# collector's write-ahead log, which is a volume, so a process that is taken
+# over finds no place to drop a file, no capability and no way to gain one.
+x-helios-hardening: &helios-hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
 # Build definition for the one image every HELIOS Go binary ships in. It is
 # declared on a single service on purpose: repeating it would make compose run
 # one build per service for an image that is byte-identical each time. The
@@ -215,6 +223,7 @@ services:
   # it to succeed, so the API never serves against a stale schema.
   migrate:
     image: ${HELIOS_IMAGE_NAME}:${HELIOS_IMAGE_TAG}
+    <<: *helios-hardening
     container_name: ${HELIOS_MIGRATE_CONTAINER_NAME}
     command: ["/usr/local/bin/helios", "migrate"]
     restart: "no"
@@ -240,6 +249,7 @@ services:
     # The only build stanza in the project; every other HELIOS service reuses
     # the image it produces.
     build: *helios-build
+    <<: *helios-hardening
     container_name: ${HELIOS_COLLECTOR_CONTAINER_NAME}
     command: ["/usr/local/bin/helios-collector"]
     restart: ${RESTART_POLICY}
@@ -296,6 +306,7 @@ services:
   # scripts, a curl during an incident.
   api:
     image: ${HELIOS_IMAGE_NAME}:${HELIOS_IMAGE_TAG}
+    <<: *helios-hardening
     container_name: ${HELIOS_API_CONTAINER_NAME}
     command: ["/usr/local/bin/helios", "serve"]
     restart: ${RESTART_POLICY}
