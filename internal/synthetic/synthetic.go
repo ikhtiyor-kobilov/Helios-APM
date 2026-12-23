@@ -9,6 +9,8 @@ package synthetic
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
@@ -49,6 +51,9 @@ type Result struct {
 	Status     int       `json:"status,omitempty"`
 	DurationMS float64   `json:"duration_ms"`
 	Error      string    `json:"error,omitempty"`
+	// CertExpiresAt is the end of the server certificate's validity. Nil over
+	// plain http and when no certificate was read.
+	CertExpiresAt *time.Time `json:"cert_expires_at,omitempty"`
 }
 
 // Summary is a check's recent record, for the list.
@@ -61,6 +66,9 @@ type Summary struct {
 	LastOK     bool      `json:"last_ok"`
 	LastStatus int       `json:"last_status,omitempty"`
 	LastError  string    `json:"last_error,omitempty"`
+	// CertExpiresAt is from the latest run that read a certificate, so one
+	// timeout does not hide the date.
+	CertExpiresAt *time.Time `json:"cert_expires_at,omitempty"`
 }
 
 const (
@@ -151,9 +159,18 @@ func (p *Prober) Probe(ctx context.Context, check Check) (result Result) {
 	resp, err := p.client.Do(req)
 	if err != nil {
 		result.Error = describe(err)
+		// An expired certificate refuses the connection, and that is the run
+		// whose date matters most.
+		var refused *tls.CertificateVerificationError
+		if errors.As(err, &refused) {
+			result.CertExpiresAt = leafExpiry(refused.UnverifiedCertificates)
+		}
 		return result
 	}
 	defer resp.Body.Close()
+	if resp.TLS != nil {
+		result.CertExpiresAt = leafExpiry(resp.TLS.PeerCertificates)
+	}
 	result.Status = resp.StatusCode
 
 	switch {
@@ -177,6 +194,16 @@ func (p *Prober) Probe(ctx context.Context, check Check) (result Result) {
 	}
 	result.OK = true
 	return result
+}
+
+// leafExpiry reads the server's own certificate only: a chain often carries an
+// old cross-signed root that expired and that no client checks.
+func leafExpiry(chain []*x509.Certificate) *time.Time {
+	if len(chain) == 0 {
+		return nil
+	}
+	expires := chain[0].NotAfter.UTC()
+	return &expires
 }
 
 // describe names a transport failure the way an operator would search for it.

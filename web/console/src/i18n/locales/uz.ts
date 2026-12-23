@@ -261,6 +261,8 @@ export const uz: Catalog = {
   'whatsnew.entry.recovery.body': 'Insident yumshatilgan yoki hal qilingan deb belgilangach, HELIOS xizmatning tuzatishdan keyingi holatini insidentdan oldingi soat bilan solishtiradi: xatolar, javob vaqti va trafik. Natija: tiklandi, hali ham nosoz yoki xulosa uchun trafik kam.',
   'whatsnew.entry.fixRisk.title': 'Har bir tuzatish oʻz xavfini va ortga yoʻlini aytadi',
   'whatsnew.entry.fixRisk.body': 'Insidentdagi qadamlarda xavf darajasi, nimaga eʼtibor berish, qanday bekor qilish va keyin nimani tekshirish yozilgan. Sababning bali uni tasdiqlovchi, unga qarshi va oʻlchanmagan qismlarga ajratildi.',
+  'whatsnew.entry.certificate.title': 'Tekshiruv sertifikat muddatini sanaydi',
+  'whatsnew.entry.certificate.body': 'HTTPS tekshiruvi server sertifikati qachon tugashini oʻqiydi. Ikki haftadan kam qolsa, qator qizaradi.',
   'whatsnew.entry.whatsNew.title': 'Endi HELIOS nima oʻzgarganini oʻzi aytadi',
   'whatsnew.entry.whatsNew.body':
     'Yangi imkoniyatlar va tuzatishlar bu yerda bir marta, sizning tilingizda chiqadi. Toʻliq roʻyxat yuqoridagi qoʻngʻiroq belgisida saqlanadi.',
@@ -1219,6 +1221,8 @@ export const uz: Catalog = {
   'synthetics.passed': 'oʻtdi',
   'synthetics.failed': 'oʻtmadi',
   'synthetics.neverRun': 'hali ishga tushmagan',
+  'synthetics.cert.left': 'sertifikat muddati: yana {days} kun',
+  'synthetics.cert.expired': 'sertifikat muddati oʻtgan',
   'synthetics.runNow': 'Hozir ishga tushirish',
   'synthetics.run.ok': '{check} {ms} msʼda oʻtdi',
   'synthetics.run.failed': '{check} oʻtmadi: {error}',

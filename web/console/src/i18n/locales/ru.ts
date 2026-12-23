@@ -276,6 +276,8 @@ export const ru: Catalog = {
   'whatsnew.entry.recovery.body': 'Когда инцидент отмечен смягчённым или решённым, HELIOS сравнивает сервис после исправления с часом до инцидента: ошибки, время ответа и трафик. Ответ — восстановлен, всё ещё сбоит или трафика мало для вывода.',
   'whatsnew.entry.fixRisk.title': 'У каждого исправления указаны риск и путь назад',
   'whatsnew.entry.fixRisk.body': 'У шагов в инциденте написано, насколько они рискованны, за чем следить, как отменить и что проверить потом. Оценка причины разделена на то, что говорит за неё, против неё и что не измерено.',
+  'whatsnew.entry.certificate.title': 'Проверка считает дни до конца сертификата',
+  'whatsnew.entry.certificate.body': 'HTTPS-проверка читает, когда истекает сертификат сервера. Если осталось меньше двух недель, строка становится красной.',
   'whatsnew.entry.whatsNew.title': 'Теперь HELIOS сам говорит, что изменилось',
   'whatsnew.entry.whatsNew.body':
     'Новые возможности и исправления появляются здесь один раз, на вашем языке. Полный список — под колокольчиком вверху.',
@@ -1242,6 +1244,8 @@ export const ru: Catalog = {
   'synthetics.passed': 'прошла',
   'synthetics.failed': 'не прошла',
   'synthetics.neverRun': 'ещё не запускалась',
+  'synthetics.cert.left': 'сертификат: осталось дней — {days}',
+  'synthetics.cert.expired': 'срок сертификата истёк',
   'synthetics.runNow': 'Запустить',
   'synthetics.run.ok': '{check} прошла за {ms} мс',
   'synthetics.run.failed': '{check} не прошла: {error}',

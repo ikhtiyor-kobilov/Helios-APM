@@ -301,6 +301,8 @@ export interface SyntheticSummary {
   last_ok: boolean
   last_status?: number
   last_error?: string
+  /** When the server's certificate stops being valid; absent over plain http. */
+  cert_expires_at?: string
 }
 
 export interface SyntheticResult {
@@ -310,6 +312,7 @@ export interface SyntheticResult {
   status?: number
   duration_ms: number
   error?: string
+  cert_expires_at?: string
 }
 
 export type SyntheticCheckInput = Omit<SyntheticCheck, 'id'>

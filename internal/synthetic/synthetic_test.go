@@ -3,6 +3,7 @@ package synthetic
 import (
 	"context"
 	"io"
+	"log"
 	"log/slog"
 	"net"
 	"net/http"
@@ -169,5 +170,29 @@ func TestTickRunsOnlyWhatIsDueAndTrimsOldResults(t *testing.T) {
 	}
 	if want := now.Add(-DefaultRetention); !store.trimmed.Equal(want) {
 		t.Errorf("trimmed before %v, want %v", store.trimmed, want)
+	}
+}
+
+// A certificate has an end date months before it breaks anything, so the date
+// is read on the runs that pass and on the one that is refused for it.
+func TestProbeReadsWhenTheCertificateExpires(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	// The refused handshake below is the point of the test, not news.
+	server.Config.ErrorLog = log.New(io.Discard, "", 0)
+	t.Cleanup(server.Close)
+	want := server.Certificate().NotAfter
+
+	trusting := &Prober{client: server.Client()}
+	if got := trusting.Probe(context.Background(), Check{URL: server.URL}); !got.OK || got.CertExpiresAt == nil || !got.CertExpiresAt.Equal(want) {
+		t.Errorf("passing run = %+v, want the certificate's end %v", got, want)
+	}
+	// The real prober does not trust the test server's certificate.
+	if got := NewProber().Probe(context.Background(), Check{URL: server.URL}); got.OK || got.CertExpiresAt == nil || !got.CertExpiresAt.Equal(want) {
+		t.Errorf("refused run = %+v, want a failure that still knows the end %v", got, want)
+	}
+
+	prober, url := probeOn(t, func(http.ResponseWriter, *http.Request) {})
+	if got := prober.Probe(context.Background(), Check{URL: url}); got.CertExpiresAt != nil {
+		t.Errorf("plain http reported a certificate: %v", got.CertExpiresAt)
 	}
 }

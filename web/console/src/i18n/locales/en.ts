@@ -266,6 +266,8 @@ export const en: Catalog = {
   'whatsnew.entry.recovery.body': 'Once an incident is marked mitigated or resolved, HELIOS compares the service after the fix with the hour before the incident: errors, response time and traffic. It says recovered, still failing or not enough traffic to tell.',
   'whatsnew.entry.fixRisk.title': 'Every fix states its risk and its way back',
   'whatsnew.entry.fixRisk.body': 'The steps on an incident say how risky each one is, what to watch for, how to undo it and what to check afterwards. The score behind a cause is split into what speaks for it, against it and what was not measured.',
+  'whatsnew.entry.certificate.title': 'A check counts the days left on a certificate',
+  'whatsnew.entry.certificate.body': 'An https check reads when the server\'s certificate expires. Under two weeks the row turns red.',
   'whatsnew.entry.whatsNew.title': 'HELIOS now tells you what changed',
   'whatsnew.entry.whatsNew.body':
     'New features and fixes appear here once, in your language. The bell at the top keeps the full list.',
@@ -1232,6 +1234,8 @@ export const en: Catalog = {
   'synthetics.passed': 'passed',
   'synthetics.failed': 'failed',
   'synthetics.neverRun': 'not run yet',
+  'synthetics.cert.left': 'certificate: {days} days left',
+  'synthetics.cert.expired': 'certificate has expired',
   'synthetics.runNow': 'Run now',
   'synthetics.run.ok': '{check} passed in {ms} ms',
   'synthetics.run.failed': '{check} failed: {error}',

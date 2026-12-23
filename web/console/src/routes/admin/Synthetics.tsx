@@ -41,6 +41,20 @@ function blank(): SyntheticCheckInput {
   }
 }
 
+/** Under two weeks is when it is somebody's job: automatic renewal runs at
+ *  thirty days, so a certificate this close was not renewed. */
+const CERT_SOON_DAYS = 14
+
+function CertificateLeft({ until }: { until: string }) {
+  const t = useT()
+  const days = Math.floor((new Date(until).getTime() - Date.now()) / 86_400_000)
+  return (
+    <div className={days < CERT_SOON_DAYS ? 'admin-status-failed' : 'admin-faint'}>
+      {days < 0 ? t('synthetics.cert.expired') : t('synthetics.cert.left', { days })}
+    </div>
+  )
+}
+
 export function Synthetics() {
   const t = useT()
   const toast = useToast()
@@ -233,6 +247,7 @@ export function Synthetics() {
                       {day
                         ? `${day.last_ok ? t('synthetics.passed') : day.last_error || t('synthetics.failed')} · ${formatRelative(day.last_at)}`
                         : t('synthetics.neverRun')}
+                      {day?.cert_expires_at && <CertificateLeft until={day.cert_expires_at} />}
                     </td>
                     <td className="num">{day && day.runs > 0 ? formatPercent((day.runs - day.failures) / day.runs) : '—'}</td>
                     <td className="num">{day ? `${Math.round(day.avg_ms)} ms` : '—'}</td>

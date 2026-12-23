@@ -617,6 +617,28 @@ describe('synthetic checks', () => {
     await user.click(screen.getByRole('button', { name: 'Run now' }))
     expect(await screen.findByText('shop health failed: status 503')).toBeInTheDocument()
   })
+
+  it('counts down to the end of a certificate, and says when it has passed', async () => {
+    const inDays = (days: number) => new Date(Date.now() + days * 86_400_000 + 60_000).toISOString()
+    const check = (id: number, name: string, cert_expires_at?: string) => ({
+      id, name, url: `https://${name}.example`, method: 'GET', expect_status: 0, contains: '',
+      interval_seconds: 60, timeout_ms: 5000, enabled: true, service: '', environment: '',
+      last_24h: { runs: 1, failures: 0, avg_ms: 40, last_at: inDays(-1), last_ok: true, cert_expires_at },
+    })
+    stub([
+      {
+        match: '/synthetic-checks',
+        body: { checks: [check(1, 'fresh', inDays(60)), check(2, 'soon', inDays(6)), check(3, 'gone', inDays(-2)), check(4, 'plain')] },
+      },
+    ])
+    renderPage(<Synthetics />)
+
+    expect(await screen.findByText('certificate: 60 days left')).toHaveClass('admin-faint')
+    expect(screen.getByText('certificate: 6 days left')).toHaveClass('admin-status-failed')
+    expect(screen.getByText('certificate has expired')).toHaveClass('admin-status-failed')
+    // Plain http has no certificate, and a row must not suggest otherwise.
+    expect(screen.getAllByText(/certificate/)).toHaveLength(3)
+  })
 })
 
 describe('channels', () => {

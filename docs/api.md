@@ -1721,6 +1721,8 @@ time and the latest result); `POST` creates, `PUT /{id}` replaces,
   5000).
 - The prober refuses link-local addresses (the cloud metadata endpoint), checked
   on the address actually dialled.
+- `cert_expires_at`, on a result and on `last_24h`, is when the server's own
+  certificate stops being valid. Absent over plain http.
 - One replica probes, under an advisory lock; results are kept for seven days.
 - A check with no `service` is everybody's to read and run; changing or deleting
   it needs access to every service. A caller scoped to some services gives a

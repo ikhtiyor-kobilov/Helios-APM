@@ -28,10 +28,16 @@ func TestSynthetic_ChecksResultsSummariesAndAvailability(t *testing.T) {
 	t.Cleanup(func() { _ = store.DeleteCheck(context.Background(), check.ID) })
 
 	now := time.Now().UTC().Truncate(time.Second)
+	certExpires := now.Add(20 * 24 * time.Hour)
 	for i, ok := range []bool{true, false, true, true} {
 		r := synthetic.Result{CheckID: check.ID, At: now.Add(time.Duration(i-4) * time.Minute), OK: ok, Status: 200, DurationMS: 10}
 		if !ok {
 			r.Status, r.Error = 503, "status 503"
+		}
+		// Read on an earlier run and not on the latest, as when that one timed
+		// out before the handshake.
+		if i == 2 {
+			r.CertExpiresAt = &certExpires
 		}
 		if err := store.RecordResult(ctx, r); err != nil {
 			t.Fatalf("RecordResult: %v", err)
@@ -49,6 +55,9 @@ func TestSynthetic_ChecksResultsSummariesAndAvailability(t *testing.T) {
 	sum := summaries[check.ID]
 	if sum.Runs != 4 || sum.Failures != 1 || !sum.LastOK || sum.AvgMS != 10 {
 		t.Errorf("summary = %+v", sum)
+	}
+	if sum.CertExpiresAt == nil || !sum.CertExpiresAt.Equal(certExpires) {
+		t.Errorf("certificate expiry = %v, want %v from the run that read it", sum.CertExpiresAt, certExpires)
 	}
 	ok, total, err := store.Availability(ctx, check.ID, now.Add(-150*time.Second), now)
 	if err != nil || ok != 2 || total != 2 {

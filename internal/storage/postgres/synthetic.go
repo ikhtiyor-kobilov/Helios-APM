@@ -110,8 +110,9 @@ func (s *SyntheticStore) LastRuns(ctx context.Context) (map[int64]time.Time, err
 
 func (s *SyntheticStore) RecordResult(ctx context.Context, r synthetic.Result) error {
 	_, err := s.client.Pool.Exec(ctx, `
-INSERT INTO synthetic_results (check_id, at, ok, status, duration_ms, error) VALUES ($1, $2, $3, $4, $5, $6)`,
-		r.CheckID, r.At, r.OK, r.Status, r.DurationMS, r.Error)
+INSERT INTO synthetic_results (check_id, at, ok, status, duration_ms, error, cert_expires_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+		r.CheckID, r.At, r.OK, r.Status, r.DurationMS, r.Error, r.CertExpiresAt)
 	if err != nil {
 		return fmt.Errorf("record synthetic result: %w", err)
 	}
@@ -128,7 +129,7 @@ func (s *SyntheticStore) TrimResults(ctx context.Context, before time.Time) erro
 // Results is one check's runs, newest first.
 func (s *SyntheticStore) Results(ctx context.Context, checkID int64, limit int) ([]synthetic.Result, error) {
 	rows, err := s.client.Pool.Query(ctx, `
-SELECT check_id, at, ok, status, duration_ms, error FROM synthetic_results
+SELECT check_id, at, ok, status, duration_ms, error, cert_expires_at FROM synthetic_results
 WHERE check_id = $1 ORDER BY at DESC LIMIT $2`, checkID, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list synthetic results: %w", err)
@@ -137,7 +138,7 @@ WHERE check_id = $1 ORDER BY at DESC LIMIT $2`, checkID, limit)
 	results := make([]synthetic.Result, 0, limit)
 	for rows.Next() {
 		var r synthetic.Result
-		if err := rows.Scan(&r.CheckID, &r.At, &r.OK, &r.Status, &r.DurationMS, &r.Error); err != nil {
+		if err := rows.Scan(&r.CheckID, &r.At, &r.OK, &r.Status, &r.DurationMS, &r.Error, &r.CertExpiresAt); err != nil {
 			return nil, fmt.Errorf("scan synthetic result: %w", err)
 		}
 		results = append(results, r)
@@ -150,7 +151,8 @@ func (s *SyntheticStore) Summaries(ctx context.Context, since time.Time) (map[in
 	rows, err := s.client.Pool.Query(ctx, `
 SELECT check_id, count(*), count(*) FILTER (WHERE NOT ok), avg(duration_ms),
 	(array_agg(at ORDER BY at DESC))[1], (array_agg(ok ORDER BY at DESC))[1],
-	(array_agg(status ORDER BY at DESC))[1], (array_agg(error ORDER BY at DESC))[1]
+	(array_agg(status ORDER BY at DESC))[1], (array_agg(error ORDER BY at DESC))[1],
+	(array_agg(cert_expires_at ORDER BY at DESC) FILTER (WHERE cert_expires_at IS NOT NULL))[1]
 FROM synthetic_results WHERE at >= $1 GROUP BY check_id`, since)
 	if err != nil {
 		return nil, fmt.Errorf("summarise synthetic results: %w", err)
@@ -160,7 +162,7 @@ FROM synthetic_results WHERE at >= $1 GROUP BY check_id`, since)
 	for rows.Next() {
 		var sum synthetic.Summary
 		if err := rows.Scan(&sum.CheckID, &sum.Runs, &sum.Failures, &sum.AvgMS,
-			&sum.LastAt, &sum.LastOK, &sum.LastStatus, &sum.LastError); err != nil {
+			&sum.LastAt, &sum.LastOK, &sum.LastStatus, &sum.LastError, &sum.CertExpiresAt); err != nil {
 			return nil, fmt.Errorf("scan synthetic summary: %w", err)
 		}
 		out[sum.CheckID] = sum
