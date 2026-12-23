@@ -114,3 +114,19 @@ olib tashlanadi: tarix `git log`da.
 - **Hozir:** deploy yomonlashtirgani haqidagi xabar tarixga yozilmaydi; PagerDuty va Opsgenie kanalini esa saqlab bo'lmaydi.
 - **Sabab:** `notification_deliveries` va `notification_channels` dagi CHECK bu turlarni bilmaydi.
 - **Tuzatildi:** 043-migratsiya uchalasini ro'yxatga qo'shdi.
+
+## 12. "Oldin / keyin"da so'rovlar soni ikki xil birlikda — tuzatildi
+
+*Aytildi: 2026-12-23, bugshop mashg'ulotida.*
+
+- **Hozir:** «55/daq» yonida «1,51/s» turibdi: +65% o'sish kamayishga o'xshaydi.
+- **Sabab:** har bir raqam o'z birligini o'zi tanlardi.
+- **Tuzatildi:** ikkalasi sekinrog'ining birligida yoziladi (55/daq → 91/daq).
+
+## 13. Relizning oldingi versiyasi noto'g'ri — tuzatildi
+
+*Topildi: 2026-12-23, storefront 1.0.2 relizida.*
+
+- **Hozir:** 1.0.1 dan keyin chiqqan 1.0.2 «1.0.0 → 1.0.2» deb yozilgan.
+- **Sabab:** oldingi versiya deb oxirgi soatda eng ko'p so'rov olgani tanlanardi, oxirgi ishlagani emas.
+- **Tuzatildi:** oxirgi ishlagan versiya olinadi; ikkitasi yonma-yon ishlagan bo'lsa, ko'proq so'rov olgani. Avval yozilgan reliz qatorlari o'zgarmaydi.
