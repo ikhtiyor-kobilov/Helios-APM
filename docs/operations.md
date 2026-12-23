@@ -113,7 +113,7 @@ What the run changed, and why:
 - **The collector's inserts are synchronous.** It already batches up to
   `HELIOS_BATCH_MAX_SPANS`; `async_insert` on top only made each flush wait for
   the server's buffer. The API's small writes keep it.
-- **Per-service reads run four at a time.** The SLO list, the anomaly scan and
+- **Per-service reads run four at a time.** The anomaly scan and
   the predictions were one ClickHouse round trip after another.
 - **CPU caps.** The API's 0.75 of a core was throttled in 22% of periods while
   idle — the Go runtime spends 75 ms of quota in one burst on two threads — so
@@ -190,6 +190,22 @@ make graph            # the service graph as the collector inferred it
 docker compose logs -f helios-api helios-collector
 ```
 
+## Code beside a failure
+
+`HELIOS_SOURCE_MAP` in `.env` connects a service to its code, so a failure shows
+the lines around it:
+
+```
+HELIOS_SOURCE_MAP={"orders":{"gitlab":"https://gitlab.example","project":"team/orders","ref":"v{version}"}}
+```
+
+`{version}` in `ref` is the `service.version` the failing release sent, so tag
+releases with it, or send the commit SHA as the version and write
+`"ref":"{version}"`. With a branch name, or a `dir`, the console says the code
+was not checked against the release: a line number is only true of the build
+that threw it. A service that sends no version gets no code from such a `ref`,
+rather than another release's.
+
 ## Upgrades
 
 The migration container runs `migrate` against both schemas before the API and
@@ -248,8 +264,8 @@ HTTP.
 
 | Role | Holds |
 |---|---|
-| `viewer` | reads: telemetry, changes, SLOs, alerts, incidents; may run RCA |
-| `editor` | viewer, plus writing changes, services, SLOs, alerts and incidents, and posting telemetry |
+| `viewer` | reads: telemetry, changes, alerts, incidents; may run RCA |
+| `editor` | viewer, plus writing changes, services, alerts and incidents, and posting telemetry |
 | `admin` | editor, plus users, API keys, teams, channels, settings and the audit log |
 | `owner` | admin, plus ownership transfer |
 
@@ -315,11 +331,10 @@ to whatever a service on another host actually reaches this instance by.
 
 A service is watched from its first span, not from the first time somebody
 opens the console. When discovery sees a service it has not provisioned before,
-HELIOS writes it one objective and three rules:
+HELIOS writes it three rules:
 
 | What | Value | Why this one |
 |------|-------|--------------|
-| SLO — Availability | 99.9% over 30 days | the number most teams pick, and high enough that one failed request is not an incident while an outage is |
 | Rule — No telemetry | heartbeat, 10 minutes | a service that stops sending has no metric left to breach a threshold |
 | Rule — Error rate above 5% | threshold, held 5 minutes, critical | needs no history, so it works on the first day |
 | Rule — Latency above baseline | 3σ from the fitted model, held 5 minutes | watches latency without anybody guessing a millisecond figure |
@@ -327,18 +342,12 @@ HELIOS writes it one objective and three rules:
 Only a span earns them. A name that arrives with metrics or logs alone — a
 host's `hostmetrics`, a database or Redis container named by `docker_stats`, a
 sidecar — is still listed and its last sighting still recorded, but it has no
-requests to fail, so an availability objective and an error-rate rule would
-watch a series that never comes. It is provisioned on the flush that carries
+requests to fail, so an error-rate rule would watch a series that never comes. It is provisioned on the flush that carries
 its first span, if one ever does. `unknown_service` — what an SDK sends when
 nobody set `service.name`, sometimes as `unknown_service:java` — is never
 provisioned: every unnamed agent in the estate lands on it.
 
-No latency *objective* is created. Its threshold has to be a rung on the
-latency ladder, and on the day a service is discovered there is nothing to pick
-one from — a guessed error budget is worse than none, because releases get
-frozen on it. Add one by hand once the service has a week of traffic.
-
-None of the four is bound to a notification channel: a fresh instance has none,
+None of the three is bound to a notification channel: a fresh instance has none,
 and one chosen for you would page whoever was configured first. They fire into
 the console until you route them.
 
@@ -478,86 +487,6 @@ the status and the last error. Work down this list:
 Escalation delivers a second time to the escalation channels when nobody
 acknowledges within `escalate_after_seconds`. It stops on acknowledgement or
 resolution, never on repetition.
-
-## SLOs and error budgets
-
-An SLO is stored in PostgreSQL and judged in ClickHouse: the promise is
-control-plane data, and the counts that decide it are telemetry.
-
-### Writing one
-
-**SLOs → New objective.** Four decisions:
-
-- **Availability or latency.** Availability counts anything that did not fail.
-  Latency additionally requires the request to finish inside a threshold, and
-  an error is never counted as fast.
-- **The threshold**, for a latency objective. It is a dropdown, not a number
-  field: the counts behind it are pre-aggregated per minute against a fixed
-  ladder (5ms to 10s), because raw spans live seven days and an SLO window is
-  thirty. Interpolating between rungs would put an estimate inside a number
-  people freeze releases on.
-- **The objective.** 99.9% over 30 days is 43 minutes of failure. Start lower
-  than feels right: an objective nobody can meet is one nobody defends, and
-  moving it up later is easier than explaining a permanently red dashboard.
-- **The window.** Thirty days by default. A shorter window reacts faster and
-  forgives faster; a longer one is a stronger promise and a slower signal.
-
-The first budget appears within a minute. Objectives created on an instance
-that has been running a while show history immediately: migration 005 backfills
-from the spans still on disk, which is up to seven days.
-
-### Reading the page
-
-Objectives are ranked by **budget remaining**, not by name, because during an
-incident the only question is which promise is closest to broken. Each row
-carries the SLI over the window, the burn rate over the last hour and — when
-that rate is one the window cannot absorb — when the budget runs out at it.
-That last number is a projection of the current rate, not a forecast: it holds
-exactly as long as the rate does.
-
-Opening a row draws the burndown: the budget consumed across the window, with a
-line where it is exhausted. Flat, a step, then flat again is an incident that
-was survived. A steady climb is a service that is quietly missing its promise
-every day, which no threshold alert will ever tell you about.
-
-A budget below zero is shown as below zero. The bar empties, and the numbers say
-how far past.
-
-### Alerting on a budget
-
-Create a rule under Administration → Alert rules with kind **SLO burn**, point
-it at an objective, and give it channels. It has no `for` window and no metric:
-the four fixed pairs carry their own windows.
-
-| severity | long | short | factor | catches |
-|---|---|---|---|---|
-| critical | 1h | 5m | 14.4 | a hard outage, within minutes |
-| critical | 6h | 30m | 6 | a heavy but not total failure |
-| warning | 1d | 2h | 3 | a slow bleed worth a ticket |
-| warning | 3d | 6h | 1 | a chronic drift that will still miss the target |
-
-Both windows of a pair must exceed the factor. The long one says the burn is
-real; the short one says it is still happening, which is what stops an alert
-sitting on the screen for an hour after recovery.
-
-The rule's own severity is what fires and what silences match on — the pair that
-tripped is named in the message instead. A severity that changed from tick to
-tick would slip past a silence somebody set during the incident.
-
-### When an SLO shows no data
-
-1. Is anything reaching the service under that name and environment? SLIs are
-   counted from **server** spans: an SLO is a promise about what a service
-   serves, not about what it calls.
-2. Is the operation filter right? An objective naming an operation counts only
-   that span name, exactly as written.
-3. Was the objective created before the instance started receiving? The rollup
-   only has what arrived, plus whatever the migration backfilled from spans on
-   disk.
-
-`slo_events_1m` keeps 45 days — a 30-day window plus enough to look at the one
-that closed last week. Raising `window_days` past 45 will read as a shorter
-window than it promises until that TTL is raised with it.
 
 ## Logs and metrics
 
@@ -779,7 +708,7 @@ with sampling on:
 |---|---|
 | service and endpoint rates, error rates and latency (`service_ops_*`) | the traces list and trace detail |
 | business transactions (`transactions_*`) | the request grades (normal/slow/failed counts) and the requests drawer |
-| SLOs and error budgets (`slo_events_*`) | error classes, the latency heatmap, statement and snapshot views |
+| request-duration buckets (`slo_events_*`) | error classes, the latency heatmap, statement and snapshot views |
 | instances (`instances_1m`) and the service map edges | |
 
 The right-hand column leans towards failure, because failures are always
@@ -964,7 +893,7 @@ outage:
   the present comes back the moment the stack is up; what is missing is a hole
   in the history, and an incident inside that hole loses its evidence.
 - **PostgreSQL is in the same backup and the same position** — users, rules,
-  SLOs, incidents — and it is the half that cannot be regenerated by waiting.
+  incidents — and it is the half that cannot be regenerated by waiting.
   It is small, so backing it up more often than daily is cheap if that hole
   matters more than the telemetry's.
 - **Recovery is `make restore`**, rehearsed as far as `make backup-verify`
@@ -1162,7 +1091,7 @@ the incident it was meant to contain.
 
 **Off by default since 2026-09-30.** HELIOS is for the applications it is
 pointed at; its own row among theirs — in the service list, on the map, with an
-SLO page — was noise to everyone who had not asked for it. Either way the
+own page — was noise to everyone who had not asked for it. Either way the
 collector logs every counter below every thirty seconds:
 
 ```bash

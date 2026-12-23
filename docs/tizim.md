@@ -15,12 +15,11 @@ U uchta signalni — **trace, log, metric** — qabul qiladi, saqlaydi, bir-biri
 bog'laydi va ustiga "**nima uchun buzildi**" degan savolga javob beradigan
 tahlil qatlamini qo'yadi.
 
-Uchta asosiy g'oya:
+Ikki asosiy g'oya:
 
 | G'oya | Ma'nosi |
 |-------|---------|
 | **Causal RCA** | Muammoning ildiz sababi ballar bilan saralab beriladi, har bir ball qaysi raqamlardan chiqqani ko'rinadi |
-| **SLO-native** | Error budget va burn rate — asosiy tushuncha, plagin emas |
 | **Change Intelligence** | Har bir yomonlashuv avtomatik ravishda unga sabab bo'lgan deploy yoki config o'zgarishiga bog'lanadi |
 
 Muhim tamoyillar:
@@ -42,7 +41,7 @@ Muhim tamoyillar:
 sizning servislaringiz --OTLP--> helios-collector --> ClickHouse --> helios --> helios-console --> brauzer
                                  ring buffer + WAL    spans          REST/SSE   React SPA
                                  tail sampler         loglar         RCA
-                                 service graph        metrikalar     SLO, alerting
+                                 service graph        metrikalar     alerting
                                  error rules          rollup'lar     incidentlar
                                                       PostgreSQL (boshqaruv ma'lumotlari)
 ```
@@ -55,7 +54,7 @@ sizning servislaringiz --OTLP--> helios-collector --> ClickHouse --> helios --> 
 | `helios migrate` | ClickHouse va PostgreSQL migratsiyalarini qo'llaydi (bir martalik konteyner) |
 | `helios bootstrap` | Birinchi owner'ni yaratadi; `--reset-password` — parolni tiklash |
 | **ClickHouse** | Telemetriya: span'lar, trace indeksi, loglar, metrikalar, daqiqalik va soatlik rollup'lar |
-| **PostgreSQL** | Boshqaruv qismi: foydalanuvchilar, kalitlar, jamoalar, alert qoidalari, kanallar, SLO, incidentlar, o'zgarishlar, dashboardlar, audit |
+| **PostgreSQL** | Boshqaruv qismi: foydalanuvchilar, kalitlar, jamoalar, alert qoidalari, kanallar, incidentlar, o'zgarishlar, dashboardlar, audit |
 
 Ma'lumot oqimi: SDK → collector (ring buffer → WAL → batch) → ClickHouse.
 Yozish vaqtida materialized view'lar daqiqalik (`*_1m`) va soatlik (`*_1h`)
@@ -117,7 +116,7 @@ Atributlar:
 Har bir til bo'yicha batafsil: [`ulanish/`](ulanish/README.md).
 
 **Yangi servisga avtomatik himoya:** birinchi marta ko'ringan servisga
-avtomatik ravishda bitta SLO va uchta alert qoidasi beriladi
+avtomatik ravishda uchta alert qoidasi beriladi
 (`internal/provision`, `provisioned_at` qayta berilishdan saqlaydi).
 
 ---
@@ -148,7 +147,6 @@ yaqinlashtiradi (Back qaytaradi).
 | Logs | `/logs` | Log oqimi, hajm gistogrammasi, pattern'lar (million qator bir necha shaklga), live tail |
 | Events / Changes | `/events`, `/changes` | Deploy va config xronologiyasi, deploy verdict belgisi bilan |
 | Alerts | `/alerts` | Nima yonyapti, yonganda muzlatilgan sabab, silence'lar |
-| SLOs | `/slos` | Maqsadlar qolgan budget bo'yicha saralangan, burndown |
 | Incidents | `/incidents`, `/incidents/:id` | Incident Center va bitta incident tergovi (6-bo'limga qarang) |
 | Glossary, Guide | `/glossary`, `/guide` | Atamalar lug'ati va qo'llanma |
 
@@ -288,18 +286,9 @@ Kanal va qoidalar konsolda saqlanadi, `.env`da emas.
   top root cause'lar, so'nggi deploylar.
 - **Annotations** — grafikka deploy, texnik ish, load test belgilari.
 
-### 6.11 SLO va error budget
+### 6.11 SLO (olib tashlangan)
 
-SLO — gap: *"checkout so'rovlarining 99.9% i 30 kunda 300 ms dan tez
-muvaffaqiyatli"*. 99.9% / 30 kun = 43 daqiqa xato ruxsati.
-
-- Indikator: **availability** yoki **latency** (xato hech qachon "yaxshi" emas).
-- Subyekt: **servis** yoki **tranzaksiya** (bir necha servis bo'ylab).
-- Latency chegarasi qat'iy narvondan (5 ms … 10 s) — chunki hisoblar yozish
-  vaqtida daqiqalik oldindan yig'iladi.
-- **Multi-window, multi-burn-rate**: 14.4x, 6x, 3x, 1x juftliklari; uzun va
-  qisqa oyna ikkalasi ham oshishi kerak.
-- Konsol SLO'larni **qolgan budget** bo'yicha saralaydi; burndown grafigi.
+2026-11-07 da olib tashlandi (`060de8ab`). Jadvallar va ulardagi qatorlar o'chirilmagan.
 
 ### 6.12 Deploy xavfsizligi
 
@@ -358,7 +347,7 @@ izoh. `Last-Event-ID` qo'llab-quvvatlanadi. Ulanish bo'lsa sarlavhada
 - Har bir endpoint (`/api/v1/health` dan tashqari) credential talab qiladi:
   konsol uchun session cookie, mashina uchun API kalit.
 - **Rollar**: `viewer` → `editor` → `admin` → `owner`. Har bir endpoint o'z
-  ruxsatini tekshiradi (masalan `telemetry:read`, `services:write`, `slo:read`).
+  ruxsatini tekshiradi (masalan `telemetry:read`, `services:write`).
 - **Jamoalar** va **servis scoping**: foydalanuvchi faqat o'z jamoasi
   servislarini ko'radi; ilova o'z qatorlarini tanlaydi, hech qachon redact
   qilmaydi.
@@ -393,7 +382,7 @@ izoh. `Last-Event-ID` qo'llab-quvvatlanadi. Ulanish bo'lsa sarlavhada
 
 | Yo'l | Mazmuni |
 |------|---------|
-| `cmd/helios` | API + konsol + migrate + bootstrap |
+| `cmd/helios` | API + migrate + bootstrap |
 | `cmd/helios-collector` | Ingest |
 | `internal/otlp` | OTLP qabul va decode |
 | `internal/pipeline` | Ring buffer, WAL, batch, backpressure |
@@ -402,7 +391,6 @@ izoh. `Last-Event-ID` qo'llab-quvvatlanadi. Ulanish bo'lsa sarlavhada
 | `internal/servicegraph` | Client/server span moslash |
 | `internal/storage` | ClickHouse va PostgreSQL, migratsiyalar |
 | `internal/api` | REST handler'lar, routing, validatsiya |
-| `internal/console` | SPA'ni bir origin'da xizmat qilish |
 | `internal/auth` | Login, sessiya, API kalit, RBAC, audit |
 | `internal/model` | Domen turlari (baholash, tranzaksiya, deploy verdict...) |
 | `internal/intelligence` | Baseline, change-point, korrelyatsiya, RCA |
@@ -412,11 +400,10 @@ izoh. `Last-Event-ID` qo'llab-quvvatlanadi. Ulanish bo'lsa sarlavhada
 | `internal/analysis` | Heatmap va attribute diff arifmetikasi |
 | `internal/alerting` | Qoidalar, holat mashinasi, silence, evaluator |
 | `internal/notify` | Telegram, webhook, Slack, email |
-| `internal/slo` | Budget, burn rate, oynalar |
 | `internal/incident` | Incident hayoti, timeline, postmortem |
 | `internal/logs` | Log pattern'lari |
 | `internal/deploywatch` | Deploy verdict |
-| `internal/provision` | Yangi servisga SLO va qoidalar |
+| `internal/provision` | Yangi servisga standart qoidalar |
 | `internal/setup` | Quick setup snippet va holat |
 | `internal/parallel` | Mustaqil o'qishlarni parallel bajarish |
 | `internal/telemetry` | HELIOS'ning o'z observability'si |

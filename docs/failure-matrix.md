@@ -7,8 +7,8 @@ PostgreSQL 17 and a collector built from the checkout, traffic from
 `scripts/lib/otlp-load.py` with ids unique per run, and an exact count of
 what was stored.
 
-Last drill run: 2026-10-20, all five drill scenarios held (4 min 17 s on the
-4-core / 8 GB VirtualBox host).
+Last drill run: 2026-12-23, all five drill scenarios held (ClickHouse 23 and
+PostgreSQL 44 migrations, same host).
 
 | # | Scenario | Expected | Proof | Status |
 |---|---|---|---|---|
@@ -25,7 +25,7 @@ Last drill run: 2026-10-20, all five drill scenarios held (4 min 17 s on the
 | 10 | Huge attribute or cardinality | 413 past `MaxRequestBytes` (16 MiB); per-service span rate limit; the read budget stops a query that would scan too much | Drill 4 (20 MB → 413); `TestQueries_ReadBudgetStopsAWideRead` | Size and read budget **verified**; no cardinality soak |
 | 11 | Many incidents at once | One incident per alert (partial unique index); the worker re-investigates at most ten per tick | `TestRunnerOpensAnIncidentWhenAnAlertFires`, `TestFiringIsAnnouncedOnceHoweverOftenItIsEvaluated` | Unit-tested; no load run |
 | 12 | Two workers on one job | Advisory lock: one replica evaluates, the other stands by (System health shows `standby`) | `TestRunnerDoesNotEvaluateWithoutTheLock`, `TestWorkerRespectsTheLock` | Unit-tested with a fake lock; not with two real replicas |
-| 13 | Restore with a digest or migration mismatch | `restore.sh` refuses a file whose digest does not match, a backup newer than the binaries, and a non-empty target | `scripts/restore.sh` guards; `make backup-verify` proven 2026-09-10 | Guards exist; **not re-run** this round |
+| 13 | Restore with a digest or migration mismatch | `restore.sh` refuses a file whose digest does not match, a backup newer than the binaries, and a non-empty target | `scripts/restore.sh` guards; `make backup-verify` run 2026-12-23 on a fresh backup: all 70 tables restored with the same row count (PostgreSQL 44, ClickHouse 23) | **Verified** for the restore into throwaway databases |
 | 14 | Another team's resource | 404/403, never the data | `TestEveryProtectedRouteRefusesWhoMayNotCallIt` (every route: 401 anonymous, 403 for a viewer), `TestTopology_AppStillRespectsTeamScope` | **Verified** in tests |
 
 ## Not covered
@@ -44,6 +44,5 @@ Last drill run: 2026-10-20, all five drill scenarios held (4 min 17 s on the
   A 24-hour run needs a host that stays up that long.
 - **Staging.** No staging environment is part of this repository; run one from the same compose file and `.env` with its own values.
 - **Two real API replicas** contending for the advisory locks.
-- **A full restore drill** (`make backup` → `make reset` → `make restore`) on
-  this round's schema (migrations 017 and 018): `backup-verify` should be run
-  before the deploy.
+- **A full restore drill** (`make backup` → `make reset` → `make restore`):
+  `reset` deletes the live data, so only `backup-verify` is run here.
