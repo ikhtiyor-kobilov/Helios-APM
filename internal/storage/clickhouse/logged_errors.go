@@ -45,7 +45,7 @@ func (q *Queries) loggedErrors(ctx context.Context, f model.ErrorFilter, limit i
 		)
 		if err := rows.Scan(&class.Service, &class.Operation, &class.Type, &class.Message,
 			&class.Occurrences, &class.FirstSeen, &class.LastSeen, &trace,
-			&class.Stack, &codeFile, &codeFunction, &codeLn, &sample, &class.Hosts, &class.Trend); err != nil {
+			&class.Stack, &codeFile, &codeFunction, &codeLn, &sample, &class.Hosts, &class.Trend, &class.ServiceVersion); err != nil {
 			return nil, fmt.Errorf("scan logged error: %w", err)
 		}
 		classes = append(classes, loggedErrorClass(class, trace, sample, codeFile, codeFunction, codeLn))
@@ -101,7 +101,8 @@ func buildLoggedErrorsQuery(db string, f model.ErrorFilter, limit int) (string, 
 	argMax(%s, timestamp) AS code_line,
 	argMax(%s, timestamp) AS sample_message,
 	%s AS hosts,
-	%s AS trend
+	%s AS trend,
+	argMax(toString(service_version), timestamp) AS version
 FROM %s.logs%s
 GROUP BY service, operation, type, message
 ORDER BY occurrences DESC

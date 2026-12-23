@@ -131,6 +131,37 @@ describe('a card opened from one failed span', () => {
   })
 })
 
+/* A line number belongs to one release, and the branch may have moved on. */
+describe('the code beside a failure', () => {
+  const open = async (excerpt: object) => {
+    calls.length = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        calls.push(url)
+        let body: unknown = {}
+        if (url.includes('/errors/source')) body = { available: true, path: 'app.py', line: 2, start: 1, lines: ['a', 'b'], ...excerpt }
+        else if (url.includes('/errors?')) body = { range: { from: '', to: '' }, errors: [{ ...wrongType, file: 'app.py', line: 2, service_version: '1.4.2' }] }
+        return { ok: true, status: 200, statusText: '200', json: async () => body }
+      }) as unknown as typeof fetch,
+    )
+    show()
+    await screen.findByText('app.py', { selector: '.source-head code' })
+  }
+
+  it('asks for the release that failed and names it', async () => {
+    await open({ ref: 'v1.4.2', release: true })
+    expect(calls.find((url) => url.includes('/errors/source'))).toContain('version=1.4.2')
+    expect(screen.getByText('code of the release that failed: v1.4.2')).toBeInTheDocument()
+  })
+
+  it('says so when nobody checked the code against the release', async () => {
+    await open({ ref: 'main', release: false })
+    expect(screen.getByText(/Not checked against the release that failed/)).toBeInTheDocument()
+  })
+})
+
 /*
  * billing-web's fetch failed because the API refused the connection. The row
  * and its cause are keyed by shapes, `?` for every number; the card reads the

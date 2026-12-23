@@ -34,7 +34,7 @@ func reader(t *testing.T) (*Reader, string) {
 
 func TestReadFindsTheFileUnderTheDeploymentPath(t *testing.T) {
 	r, _ := reader(t)
-	got := r.Read(context.Background(), "orders", "/app/src/orders/app.py", 100)
+	got := r.Read(context.Background(), "orders", "", "/app/src/orders/app.py", 100)
 	if !got.Available || got.Path != "orders/app.py" {
 		t.Fatalf("got %+v", got)
 	}
@@ -45,7 +45,7 @@ func TestReadFindsTheFileUnderTheDeploymentPath(t *testing.T) {
 
 func TestWindowStopsAtTheEndsOfTheFile(t *testing.T) {
 	r, _ := reader(t)
-	got := r.Read(context.Background(), "orders", "orders/app.py", 3)
+	got := r.Read(context.Background(), "orders", "", "orders/app.py", 3)
 	if got.Start != 1 || len(got.Lines) != 53 {
 		t.Errorf("start %d, %d lines", got.Start, len(got.Lines))
 	}
@@ -61,7 +61,7 @@ func TestNameCannotLeaveTheRoot(t *testing.T) {
 	t.Cleanup(func() { os.Remove(secret) })
 
 	for _, name := range []string{"../outside.txt", "/x/../../outside.txt", `..\outside.txt`, ".git/config", "orders/.env", "prod.env", "server.pem", "id_rsa"} {
-		got := r.Read(context.Background(), "orders", name, 1)
+		got := r.Read(context.Background(), "orders", "", name, 1)
 		if got.Available {
 			t.Errorf("%q was served: %+v", name, got)
 		}
@@ -81,21 +81,21 @@ func TestSymlinkOutOfTheRootIsNotFollowed(t *testing.T) {
 	if err := os.Symlink(outside, filepath.Join(dir, "orders", "link.py")); err != nil {
 		t.Skip("cannot create a symlink here:", err)
 	}
-	if got := r.Read(context.Background(), "orders", "orders/link.py", 1); got.Available {
+	if got := r.Read(context.Background(), "orders", "", "orders/link.py", 1); got.Available {
 		t.Fatalf("followed a link out of the root: %+v", got)
 	}
 }
 
 func TestUnconnectedServiceSaysSo(t *testing.T) {
 	r, _ := reader(t)
-	if got := r.Read(context.Background(), "payments", "main.go", 1); got.Reason != ReasonNotConfigured {
+	if got := r.Read(context.Background(), "payments", "", "main.go", 1); got.Reason != ReasonNotConfigured {
 		t.Errorf("reason %q", got.Reason)
 	}
 }
 
 func TestLineBeyondTheFileIsNotHighlighted(t *testing.T) {
 	r, _ := reader(t)
-	if got := r.Read(context.Background(), "orders", "orders/app.py", 9999); got.Available {
+	if got := r.Read(context.Background(), "orders", "", "orders/app.py", 9999); got.Available {
 		t.Errorf("highlighted a line the file does not have: %+v", got)
 	}
 }
@@ -123,7 +123,7 @@ func TestGitLabReadsThroughTheAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := r.Read(context.Background(), "orders", "/app/orders/app.py", 2)
+	got := r.Read(context.Background(), "orders", "", "/app/orders/app.py", 2)
 	if !got.Available || got.Lines[1] != "second" {
 		t.Fatalf("got %+v (asked %s)", got, asked)
 	}
@@ -158,7 +158,7 @@ func TestGitLabRedirectDoesNotCarryTheToken(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
-	if got := reader.Read(context.Background(), "orders", "app.py", 1); got.Available || got.Reason != ReasonUnreadable {
+	if got := reader.Read(context.Background(), "orders", "", "app.py", 1); got.Available || got.Reason != ReasonUnreadable {
 		t.Errorf("a redirect answered %+v", got)
 	}
 	if leaked.Load() {
@@ -174,5 +174,38 @@ func TestSecretLookingNamesAreRefused(t *testing.T) {
 	}
 	if _, ok := candidatesOf("src/app.py"); !ok {
 		t.Error("ordinary code was refused")
+	}
+}
+
+// The line in a stack trace is true of the release that threw it. A branch has
+// usually moved on, so what is read is the release, or a reader is told it is
+// not known to be.
+func TestCodeIsReadAtTheReleaseThatFailed(t *testing.T) {
+	var ref string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ref = r.URL.Query().Get("ref")
+		fmt.Fprint(w, "first\nsecond\n")
+	}))
+	defer server.Close()
+	r, err := Parse(fmt.Sprintf(`{"tagged":{"gitlab":%[1]q,"project":"a/b","ref":"v{version}"},"branch":{"gitlab":%[1]q,"project":"a/b"}}`, server.URL), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := r.Read(context.Background(), "tagged", "1.4.2", "app.py", 1)
+	if !got.Available || ref != "v1.4.2" || got.Ref != "v1.4.2" || !got.Release {
+		t.Errorf("asked for ref %q, got %+v; want the failing release's tag", ref, got)
+	}
+	got = r.Read(context.Background(), "branch", "1.4.2", "app.py", 1)
+	if !got.Available || ref != "main" || got.Ref != "main" || got.Release {
+		t.Errorf("asked for ref %q, got %+v; want main, not claimed to be the release", ref, got)
+	}
+	// No version, or one that is no version, must not fall back to a branch
+	// that would look just as right.
+	for _, version := range []string{"", "1.0 beta", "../main", "a?b"} {
+		ref = "not asked"
+		if got := r.Read(context.Background(), "tagged", version, "app.py", 1); got.Reason != ReasonNoVersion || ref != "not asked" {
+			t.Errorf("version %q: %+v, asked for %q", version, got, ref)
+		}
 	}
 }

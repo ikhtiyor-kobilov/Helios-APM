@@ -93,7 +93,7 @@ func scanErrorClasses(rows errorRows) (classes []model.ErrorClass, spans []strin
 		if err := rows.Scan(&class.Service, &class.Operation, &class.Type, &class.Message,
 			&class.Occurrences, &class.FirstSeen, &class.LastSeen, &trace, &span,
 			&class.Stack, &codeFile, &codeFunction, &codeLn, &class.Kind, &sample,
-			&statuses, &class.Target, &class.URL, &class.Hosts, &class.Trend); err != nil {
+			&statuses, &class.Target, &class.URL, &class.Hosts, &class.Trend, &class.ServiceVersion); err != nil {
 			return nil, nil, fmt.Errorf("scan error class: %w", err)
 		}
 		class.URL = causal.RedactText(class.URL)
@@ -256,7 +256,8 @@ func errorClassColumns(window model.TimeRange) string {
 	argMax(%s, timestamp) AS target,
 	argMaxIf(%s, timestamp, %s != '') AS url,
 	%s AS hosts,
-	%s AS trend`, fmt.Sprintf(transactionNameExpr, "toString(span_name)"), exceptionType, errorShapeExpr(message),
+	%s AS trend,
+	argMax(toString(service_version), timestamp) AS version`, fmt.Sprintf(transactionNameExpr, "toString(span_name)"), exceptionType, errorShapeExpr(message),
 		stack, attr("code.file.path", "code.filepath"), attr("code.function.name", "code.function"), attr("code.line.number", "code.lineno"), message, targetExpr,
 		urlExpr, urlExpr, hostsExpr, trendExpr(window))
 }

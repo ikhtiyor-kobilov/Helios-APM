@@ -34,6 +34,7 @@ func TestQueries_AnErrorRowSaysWhereAndWhenItHappened(t *testing.T) {
 	call.HTTPStatusCode = 503
 	call.HTTPURL = "http://payments:7000/charge?token=secret#frag"
 	call.ResourceAttributes = map[string]string{"host.name": "web-2"}
+	call.ServiceVersion = "1.4.2"
 	writeSpans(t, client, []model.Span{root, call})
 
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -54,6 +55,9 @@ func TestQueries_AnErrorRowSaysWhereAndWhenItHappened(t *testing.T) {
 	}
 	if client503.URL != "http://payments:7000/charge" {
 		t.Errorf("URL = %q, want the called URL without query or fragment", client503.URL)
+	}
+	if client503.ServiceVersion != "1.4.2" {
+		t.Errorf("ServiceVersion = %q, want the release that failed", client503.ServiceVersion)
 	}
 	if len(client503.Hosts) != 1 || client503.Hosts[0] != "web-2" {
 		t.Errorf("Hosts = %v, want [web-2]", client503.Hosts)

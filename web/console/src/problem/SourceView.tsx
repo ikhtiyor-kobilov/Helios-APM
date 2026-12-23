@@ -13,9 +13,9 @@ import { Spinner } from '../ui/primitives'
  * line. When the service's code is not connected it says how to connect it, and
  * the stack beside it is still there.
  */
-export function SourceView({ service, file, line }: { service: string; file: string; line: number }) {
+export function SourceView({ service, version, file, line }: { service: string; version?: string; file: string; line: number }) {
   const t = useT()
-  const loaded = useResource((signal) => getErrorSource({ service, file, line }, signal), [service, file, line], 0)
+  const loaded = useResource((signal) => getErrorSource({ service, version, file, line }, signal), [service, version, file, line], 0)
   const marked = useRef<HTMLTableRowElement>(null)
   const excerpt = loaded.data
 
@@ -43,6 +43,10 @@ export function SourceView({ service, file, line }: { service: string; file: str
       <figcaption className="source-head">
         <code>{excerpt.path}</code>
         <span className="source-at">{t('source.line', { line: excerpt.line ?? line })}</span>
+        {/* A line number is true of the release that threw it. */}
+        <span className="source-at">
+          {excerpt.release ? t('source.ref.release', { ref: excerpt.ref ?? '' }) : t('source.ref.unverified')}
+        </span>
       </figcaption>
       <div className="source-scroll" tabIndex={0}>
         <table className="source-lines">

@@ -67,7 +67,7 @@ func TestKeyWritesFindsTheLineThatWritesTheKeyAsAnotherType(t *testing.T) {
 		// Another language is not this service's.
 		"orders/static/app.js": "redis.set(`product:${id}`, 1)\n",
 	})
-	got := dirReader(t, dir).KeyWrites(context.Background(), "orders", "/app/orders/app.py", 7, "HGETALL", notHash)
+	got := dirReader(t, dir).KeyWrites(context.Background(), "orders", "", "/app/orders/app.py", 7, "HGETALL", notHash)
 
 	if got.Reason != "" || got.Key != "product:*" {
 		t.Fatalf("got %+v", got)
@@ -86,7 +86,7 @@ func TestKeyWritesFindsTheLineThatWritesTheKeyAsAnotherType(t *testing.T) {
 
 func TestKeyWritesSaysWhenTheReadPassesNoLiteralKey(t *testing.T) {
 	dir := writeTree(t, map[string]string{"app.py": "key = make_key(pid)\ncache.hgetall(key)\n"})
-	got := dirReader(t, dir).KeyWrites(context.Background(), "orders", "app.py", 2, "HGETALL", notHash)
+	got := dirReader(t, dir).KeyWrites(context.Background(), "orders", "", "app.py", 2, "HGETALL", notHash)
 	if got.Reason != ReasonNoKey {
 		t.Errorf("got %+v, want no_key", got)
 	}
@@ -105,7 +105,7 @@ func TestKeyWritesReportsWhyTheCodeCouldNotBeRead(t *testing.T) {
 		{"orders", "missing.py", 1, ReasonNotFound},
 		{"orders", "app.py", 99, ReasonNotFound},
 	} {
-		if got := r.KeyWrites(context.Background(), tc.service, tc.file, tc.line, "HGETALL", notHash); got.Reason != tc.want {
+		if got := r.KeyWrites(context.Background(), tc.service, "", tc.file, tc.line, "HGETALL", notHash); got.Reason != tc.want {
 			t.Errorf("%s %s:%d: reason %q, want %q", tc.service, tc.file, tc.line, got.Reason, tc.want)
 		}
 	}
@@ -167,7 +167,7 @@ func TestKeyWritesAsksGitLabWhichFilesHoldTheKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := r.KeyWrites(context.Background(), "orders", "/app/orders/app.py", 7, "HGETALL", notHash)
+	got := r.KeyWrites(context.Background(), "orders", "", "/app/orders/app.py", 7, "HGETALL", notHash)
 	if searched != "product:" {
 		t.Errorf("searched for %q, want the key's fixed part", searched)
 	}

@@ -574,7 +574,7 @@ names the tables a delete was *issued* against, under `purged`, with
 
 Two things survive on purpose: a trace the service shared with another service
 keeps its index row, since deleting by "this trace touched checkout" would take
-the other service's trace with it; and the rules, SLOs and past incidents a
+the other service's trace with it; and the rules and past incidents a
 *person* wrote about the service are records of decisions and of things that
 happened, and are removed from their own screens.
 
@@ -739,6 +739,15 @@ half is usually all of one of them.
 An instance appears once its spans carry `service.instance.id`. Scope is the
 service's — an instance list is reached through a service, and the instances of
 a service the caller may not see are not a separate thing to be allowed.
+
+### `GET /api/v1/errors/source` — `telemetry:read`
+
+The lines around one line of one service's code, from the repository
+`HELIOS_SOURCE_MAP` names: `service`, `file`, `line`, and `version`, the
+failure's `service_version`. `ref` is the branch or tag that was read and
+`release` whether it was chosen by `version`; `false` means the code was not
+checked to be what ran. `available: false` carries a `reason`:
+`not_configured`, `not_found`, `refused`, `unreadable`, or `no_version`.
 
 ### `GET /api/v1/errors` — `telemetry:read`
 

@@ -78,9 +78,9 @@ export function ProblemView() {
   const writers = useResource(
     (signal) =>
       row?.advice === 'cache_wrong_type'
-        ? getCacheWriters({ ...resolveWindow(), service, read, ...at }, signal)
+        ? getCacheWriters({ ...resolveWindow(), service, version: row.service_version, read, ...at }, signal)
         : Promise.resolve({ writers: [] }),
-    [row?.advice, service, read, at.file, at.line, range.id, env],
+    [row?.advice, service, row?.service_version, read, at.file, at.line, range.id, env],
     0,
   )
   const readType = writers.data?.read_type
@@ -235,7 +235,7 @@ export function ProblemView() {
 
       {row.file && row.line ? (
         <Panel title={t('problem.code')} subtitle={t('problem.code.hint')} flush>
-          <SourceView service={row.service} file={row.file} line={row.line} />
+          <SourceView service={row.service} version={row.service_version} file={row.file} line={row.line} />
         </Panel>
       ) : null}
 

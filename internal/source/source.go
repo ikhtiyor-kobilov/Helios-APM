@@ -22,6 +22,7 @@ import (
 	"net/url"
 	"os"
 	"path"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -46,7 +47,9 @@ type Repo struct {
 	// GitLab is the instance's base URL, Project its numeric id or group/name.
 	GitLab  string `json:"gitlab,omitempty"`
 	Project string `json:"project,omitempty"`
-	// Ref is the branch, tag or commit to read. Default: main.
+	// Ref is the branch, tag or commit to read. Default: main. "{version}" in
+	// it is the service.version of the failure, so "v{version}" reads the tag
+	// that was running rather than what the branch has become since.
 	Ref string `json:"ref,omitempty"`
 	// Path is the service's directory inside the project, in a monorepo.
 	Path string `json:"path,omitempty"`
@@ -59,6 +62,11 @@ type Excerpt struct {
 	Reason    string `json:"reason,omitempty"`
 	// Path is the file found, relative to the service's root.
 	Path string `json:"path,omitempty"`
+	// Ref is what the code was read at, empty for a directory. Release says it
+	// was chosen by the failing release; false means nobody checked that the
+	// code shown is the code that ran.
+	Ref     string `json:"ref,omitempty"`
+	Release bool   `json:"release"`
 	// Line is the line asked about; Start is the number of Lines[0].
 	Line  int      `json:"line,omitempty"`
 	Start int      `json:"start,omitempty"`
@@ -71,6 +79,9 @@ const (
 	ReasonNotFound      = "not_found"
 	ReasonRefused       = "refused"
 	ReasonUnreadable    = "unreadable"
+	// ReasonNoVersion is a Ref made from the release when the failure names
+	// none. Another ref's code would look just as right and be wrong.
+	ReasonNoVersion = "no_version"
 )
 
 // Reader reads excerpts. The zero value has no services configured.
@@ -107,17 +118,48 @@ func Parse(raw, gitlabToken string) (*Reader, error) {
 	return reader, nil
 }
 
-// Read returns the lines around line of file in the service's code.
-func (r *Reader) Read(ctx context.Context, service, file string, line int) Excerpt {
+const versionInRef = "{version}"
+
+// plainVersion is what a version may look like inside a ref. It arrives with
+// the telemetry, so anyone with an ingest key writes it.
+var plainVersion = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$`)
+
+// at is the repository with its ref settled for one release. The reason is
+// empty when there is one.
+func (repo Repo) at(version string) (Repo, string) {
+	switch {
+	case repo.Dir != "":
+		repo.Ref = ""
+	case repo.Ref == "":
+		repo.Ref = "main"
+	case !strings.Contains(repo.Ref, versionInRef):
+	case !plainVersion.MatchString(version):
+		return repo, ReasonNoVersion
+	default:
+		repo.Ref = strings.ReplaceAll(repo.Ref, versionInRef, version)
+	}
+	return repo, ""
+}
+
+// Read returns the lines around line of file in the service's code, as of the
+// release named by version where the repository's Ref asks for it.
+func (r *Reader) Read(ctx context.Context, service, version, file string, line int) Excerpt {
 	repo, ok := r.repos[service]
 	if !ok {
 		return Excerpt{Reason: ReasonNotConfigured}
+	}
+	fromRelease := repo.Dir == "" && strings.Contains(repo.Ref, versionInRef)
+	repo, reason := repo.at(version)
+	if reason != "" {
+		return Excerpt{Reason: reason}
 	}
 	path, body, reason := r.load(ctx, repo, file)
 	if reason != "" {
 		return Excerpt{Reason: reason}
 	}
-	return excerptOf(path, body, line)
+	excerpt := excerptOf(path, body, line)
+	excerpt.Ref, excerpt.Release = repo.Ref, fromRelease
+	return excerpt
 }
 
 // load finds a file named by telemetry in the repository and reads it. The
@@ -234,13 +276,9 @@ func readDir(dir, candidate string) ([]byte, error) {
 }
 
 func (r *Reader) readGitLab(ctx context.Context, repo Repo, candidate string) ([]byte, error) {
-	ref := repo.Ref
-	if ref == "" {
-		ref = "main"
-	}
 	full := path.Join(repo.Path, candidate)
 	address := fmt.Sprintf("%s/api/v4/projects/%s/repository/files/%s/raw?ref=%s",
-		strings.TrimRight(repo.GitLab, "/"), url.PathEscape(repo.Project), url.PathEscape(full), url.QueryEscape(ref))
+		strings.TrimRight(repo.GitLab, "/"), url.PathEscape(repo.Project), url.PathEscape(full), url.QueryEscape(repo.Ref))
 
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {

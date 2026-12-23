@@ -291,6 +291,8 @@ export interface ErrorClass {
   /** The URL the most recent span recorded: what a client called, or the
    *  path a server was asked. No query string. */
   url?: string
+  /** The release the most recent occurrence ran. */
+  service_version?: string
   /** host.name values the row's spans or lines carried, at most three. */
   hosts?: string[]
   /** Occurrences in equal slices of the window, oldest first. */
@@ -313,12 +315,16 @@ export interface SourceExcerpt {
   available: boolean
   reason?: string
   path?: string
+  /** The branch, tag or commit the code was read at; absent for a directory. */
+  ref?: string
+  /** True when `ref` was chosen by the release that failed. */
+  release?: boolean
   line?: number
   start?: number
   lines?: string[]
 }
 
-export function getErrorSource(params: { service: string; file: string; line: number }, signal?: AbortSignal): Promise<SourceExcerpt> {
+export function getErrorSource(params: { service: string; version?: string; file: string; line: number }, signal?: AbortSignal): Promise<SourceExcerpt> {
   return apiGet<SourceExcerpt>('/errors/source', { params, ...(signal ? { signal } : {}) })
 }
 

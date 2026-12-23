@@ -497,6 +497,9 @@ type ErrorClass struct {
 	// the URL a client called, or the path a server was asked for. Query
 	// string and fragment cut, since that is where tokens travel.
 	URL string `json:"url,omitempty"`
+	// ServiceVersion is the release the most recent occurrence ran, which is
+	// the one its file and line are true of.
+	ServiceVersion string `json:"service_version,omitempty"`
 	// Hosts are the host.name values the row's spans or lines carried, at
 	// most three. Empty when the telemetry named no host.
 	Hosts []string `json:"hosts,omitempty"`

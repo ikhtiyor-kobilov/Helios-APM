@@ -68,10 +68,14 @@ type CodeWrite struct {
 // the write commands. The commands are method names in every client: redis-py
 // `cache.set(`, ioredis `redis.set(`, node-redis `client.hSet(`, go-redis
 // `rdb.Set(ctx,`.
-func (r *Reader) KeyWrites(ctx context.Context, service, file string, line int, read string, writes []string) KeyWrites {
+func (r *Reader) KeyWrites(ctx context.Context, service, version, file string, line int, read string, writes []string) KeyWrites {
 	repo, ok := r.repos[service]
 	if !ok {
 		return KeyWrites{Reason: ReasonNotConfigured}
+	}
+	repo, reason := repo.at(version)
+	if reason != "" {
+		return KeyWrites{Reason: reason}
 	}
 	failing, body, reason := r.load(ctx, repo, file)
 	if reason != "" {
@@ -305,13 +309,9 @@ func walkDir(ctx context.Context, dir, ext string) ([]string, bool, error) {
 // searchGitLab asks GitLab's blob search for the files that contain term,
 // inside the service's path.
 func (r *Reader) searchGitLab(ctx context.Context, repo Repo, ext, term string) ([]string, bool, error) {
-	ref := repo.Ref
-	if ref == "" {
-		ref = "main"
-	}
 	const perPage = 100
 	address := fmt.Sprintf("%s/api/v4/projects/%s/search?scope=blobs&search=%s&ref=%s&per_page=%d",
-		strings.TrimRight(repo.GitLab, "/"), url.PathEscape(repo.Project), url.QueryEscape(term), url.QueryEscape(ref), perPage)
+		strings.TrimRight(repo.GitLab, "/"), url.PathEscape(repo.Project), url.QueryEscape(term), url.QueryEscape(repo.Ref), perPage)
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
 		return nil, false, err

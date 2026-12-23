@@ -428,7 +428,7 @@ func (s *Server) handleErrorSource(w http.ResponseWriter, r *http.Request) error
 		writeJSON(w, http.StatusOK, source.Excerpt{Reason: source.ReasonNotConfigured})
 		return nil
 	}
-	writeJSON(w, http.StatusOK, s.source.Read(r.Context(), service, file, line))
+	writeJSON(w, http.StatusOK, s.source.Read(r.Context(), service, q.Get("version"), file, line))
 	return nil
 }
 
@@ -487,7 +487,7 @@ func (s *Server) handleCacheWriters(w http.ResponseWriter, r *http.Request) erro
 		}
 		code := source.KeyWrites{Reason: source.ReasonNotConfigured, Writes: []source.CodeWrite{}}
 		if s.source != nil {
-			code = s.source.KeyWrites(r.Context(), service, file, number, q.Get("read"), model.CacheWritesNotStoring(readType))
+			code = s.source.KeyWrites(r.Context(), service, q.Get("version"), file, number, q.Get("read"), model.CacheWritesNotStoring(readType))
 		}
 		body["code"] = code
 	}
