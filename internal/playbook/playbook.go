@@ -147,7 +147,27 @@ type Step struct {
 	Action string `json:"action"`
 	// Why is what the step would tell you. A checklist without it is a ritual.
 	Why string `json:"why,omitempty"`
+	// Risk is what taking a remediation step can cost, and is empty on a
+	// diagnostic one, which only looks. Anything above low also says what it can
+	// break and how to take it back: advice followed in the middle of an outage
+	// has to say that before it is followed.
+	Risk    Risk   `json:"risk,omitempty"`
+	Caution string `json:"caution,omitempty"`
+	Undo    string `json:"undo,omitempty"`
 }
+
+// Risk is how much a remediation step can cost the running system.
+type Risk string
+
+const (
+	// RiskLow is a change that goes out with an ordinary release, or that
+	// nothing depends on.
+	RiskLow Risk = "low"
+	// RiskMedium changes the running system and can be taken back.
+	RiskMedium Risk = "medium"
+	// RiskHigh cannot be fully taken back, or hurts users while it is in force.
+	RiskHigh Risk = "high"
+)
 
 // Playbook is one matched rule and everything it recommends.
 type Playbook struct {
@@ -165,6 +185,8 @@ type Playbook struct {
 
 	Diagnostics []Step `json:"diagnostics"`
 	Remediation []Step `json:"remediation"`
+	// Verify is the measurement that says the fix worked.
+	Verify string `json:"verify"`
 
 	// RelatedMetrics, RelatedLogs and RelatedTraces are queries meant to
 	// become links, so a step that says "inspect the pool" is one click rather
@@ -242,6 +264,7 @@ type rule struct {
 	symptom     bool
 	diagnostics []Step
 	remediation []Step
+	verify      string
 	metrics     []string
 	logs        []string
 	traces      []string
@@ -283,6 +306,7 @@ func Match(signals Signals) []Playbook {
 			Checked:        checked,
 			Diagnostics:    numbered(r.diagnostics),
 			Remediation:    numbered(r.remediation),
+			Verify:         r.verify,
 			RelatedMetrics: r.metrics,
 			RelatedLogs:    r.logs,
 			RelatedTraces:  r.traces,

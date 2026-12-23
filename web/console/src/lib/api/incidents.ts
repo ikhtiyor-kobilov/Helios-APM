@@ -13,6 +13,7 @@ import type {
 } from './causal'
 import { apiGet, apiPatch, apiPost } from './client'
 import type { WindowParams } from './services'
+import type { OperationComparison } from './telemetry'
 import type { ChangeEvent, RCAResult, TimeRangeJSON } from './types'
 
 /* --- incidents, timelines and annotations ---------------------------------- */
@@ -108,6 +109,20 @@ export function getIncidentTimeline(
     `/incidents/${id}/timeline`,
     signal ? { signal } : {},
   )
+}
+
+/** Whether the incident's service came back after its fix: the hour before the
+ *  incident against the minutes after the fix, request by request. */
+export interface IncidentRecovery {
+  state: 'open' | 'unscoped' | 'waiting' | 'recovered' | 'not_recovered' | 'insufficient'
+  ready_at?: string
+  before?: TimeRangeJSON
+  after?: TimeRangeJSON
+  operations: OperationComparison[] | null
+}
+
+export function getIncidentRecovery(id: number, signal?: AbortSignal): Promise<IncidentRecovery> {
+  return apiGet<IncidentRecovery>(`/incidents/${id}/recovery`, signal ? { signal } : {})
 }
 
 export function declareIncident(input: {
@@ -239,6 +254,8 @@ export interface FirstBadEvent {
   /** Why the obvious candidates were not it. "Why is the gateway not the
    *  cause" is asked at every incident review. */
   rejected?: string[] | null
+  /** `rejected` in catalogue form, index for index. Absent from an older API. */
+  rejected_phrases?: Phrase[] | null
 }
 
 export interface ScoreWeights {

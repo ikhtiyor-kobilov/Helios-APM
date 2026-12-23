@@ -4654,6 +4654,57 @@
         "x-helios-permission": "incidents:read"
       }
     },
+    "/api/v1/incidents/{id}/recovery": {
+      "get": {
+        "operationId": "get_incidents_id_recovery",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Budget"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "GET /api/v1/incidents/{id}/recovery",
+        "tags": [
+          "incidents"
+        ],
+        "x-helios-permission": "incidents:read"
+      }
+    },
     "/api/v1/incidents/{id}/root-cause": {
       "get": {
         "operationId": "get_incidents_id_root_cause",

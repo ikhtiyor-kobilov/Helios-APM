@@ -30,6 +30,7 @@ func (s *Server) incidentRoutes(mux *http.ServeMux) {
 	s.route(mux, http.MethodGet, "/api/v1/incidents/{id}", auth.PermIncidentsRead, s.handleGetIncident)
 	s.route(mux, http.MethodPatch, "/api/v1/incidents/{id}", auth.PermIncidentsWrite, s.handleUpdateIncident)
 	s.route(mux, http.MethodGet, "/api/v1/incidents/{id}/timeline", auth.PermIncidentsRead, s.handleIncidentTimeline)
+	s.route(mux, http.MethodGet, "/api/v1/incidents/{id}/recovery", auth.PermIncidentsRead, s.handleIncidentRecovery)
 	s.route(mux, http.MethodPost, "/api/v1/incidents/{id}/comments", auth.PermIncidentsWrite, s.handleCommentOnIncident)
 	s.route(mux, http.MethodGet, "/api/v1/incidents/{id}/postmortem", auth.PermIncidentsRead, s.handleIncidentPostmortem)
 
@@ -258,6 +259,41 @@ func (s *Server) handleGetIncident(w http.ResponseWriter, r *http.Request) error
 		response.Snapshot = one.RCASnapshot
 	}
 	writeJSON(w, http.StatusOK, response)
+	return nil
+}
+
+// handleIncidentRecovery answers whether the fix worked, computed on read: the
+// minutes after a fix are still arriving when the page is first opened.
+func (s *Server) handleIncidentRecovery(w http.ResponseWriter, r *http.Request) error {
+	one, err := s.visibleIncident(r)
+	if err != nil {
+		return err
+	}
+	recovery, read := one.PlanRecovery(s.now())
+	if !read {
+		writeJSON(w, http.StatusOK, recovery)
+		return nil
+	}
+	// Split at the start of the incident, so each window comes back as one side
+	// whatever builds served in it.
+	side := func(window model.TimeRange) (model.Release, error) {
+		releases, err := s.store.Releases(r.Context(), model.ReleaseFilter{
+			Range: window, Service: one.Service, Environment: one.Environment, SplitAt: one.StartedAt,
+		})
+		if err != nil || len(releases) == 0 {
+			return model.Release{}, err
+		}
+		return releases[0], nil
+	}
+	before, err := side(*recovery.Before)
+	if err != nil {
+		return err
+	}
+	after, err := side(*recovery.After)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, recovery.Judge(before, after))
 	return nil
 }
 

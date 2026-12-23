@@ -371,6 +371,35 @@ td .incident-sev.sev-info {
   margin-top: var(--sp-3);
 }
 
+.recovery {
+  margin: 0 0 var(--sp-2);
+  color: var(--fg);
+}
+
+.recovery-recovered {
+  color: var(--ok);
+}
+
+.recovery-not_recovered {
+  color: var(--error);
+}
+
+.recovery-table {
+  width: 100%;
+  margin-bottom: var(--sp-2);
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.recovery-table th,
+.recovery-table td {
+  padding: var(--sp-1) var(--sp-2) var(--sp-1) 0;
+  border-bottom: 1px solid var(--line-soft);
+  text-align: left;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
 .incident-note {
   margin: 0;
   color: var(--fg-muted);

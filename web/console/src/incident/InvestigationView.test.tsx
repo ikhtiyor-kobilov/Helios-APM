@@ -416,6 +416,39 @@ describe('InvestigationView', () => {
       expect(row).toHaveTextContent('already happening')
     })
 
+    it('separates what supports the cause from what does not and what nobody measured', async () => {
+      const terms = [
+        { name: 'first_anomaly', weight: 30, earned: 30, evaluable: true, why: 'it moved first' },
+        { name: 'resource_saturation', weight: 10, earned: 0, evaluable: true, why: 'no resource reached its limit' },
+        // The penalty: points here are taken away, and none is good news.
+        { name: 'competing_evidence', weight: 20, earned: 10, evaluable: true, why: 'elastic moved at the same moment' },
+        { name: 'trace_evidence', weight: 15, earned: 0, evaluable: false, why: 'no traces' },
+      ]
+      stub([
+        { match: '/incidents/7/investigation', body: { ...INVESTIGATION, root_cause: { ...INVESTIGATION.root_cause, terms } } },
+      ])
+      const { container } = renderView()
+      await screen.findAllByText('payments-db exhausted its connection pool')
+      const groups = [...container.querySelectorAll('.score-terms tbody')].map((body) => body.textContent)
+      expect(groups).toHaveLength(3)
+      expect(groups[0]).toMatch(/^Supports it.*it moved first$/)
+      expect(groups[1]).toMatch(/^Does not support it.*no resource reached its limit.*elastic moved/)
+      expect(groups[2]).toMatch(/^Not measured.*no traces$/)
+    })
+
+    it('says what a fix can break, how to undo it and how to tell it worked', async () => {
+      const book = {
+        ...INVESTIGATION.playbooks[0],
+        remediation: [{ order: 1, action: 'Add the index', risk: 'medium', caution: 'it blocks writes', undo: 'drop it' }],
+        verify: 'the p95 is back',
+      }
+      stub([{ match: '/incidents/7/investigation', body: { ...INVESTIGATION, playbooks: [book] } }])
+      renderView()
+      const step = (await screen.findAllByText(/Add the index/)).map((node) => node.closest('li')).find(Boolean)
+      expect(step).toHaveTextContent('Add the indexMedium riskBefore you do it: it blocks writesTo undo it: drop it')
+      expect(screen.getByText('the p95 is back')).toBeInTheDocument()
+    })
+
     it('shows a term nothing could judge as unjudged, not as zero', async () => {
       renderView()
 

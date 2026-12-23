@@ -19,7 +19,8 @@ import (
 // The words are in the catalogues under `say.failure.<code>`; `.at` is the
 // same sentence with the address the name resolved to.
 
-// netFailures are tried in order; each matches the type or the message.
+// netFailures are tried in order; each matches the type or the message, by the
+// needles of adviceRules.
 var netFailures = []struct {
 	code  string
 	needs []string
@@ -28,14 +29,14 @@ var netFailures = []struct {
 	byHost bool
 }{
 	{code: "refused", needs: []string{"econnrefused", "connection refused"}},
-	{code: "not_found", needs: []string{"enotfound", "no such host", "name or service not known", "nodename nor servname"}, byHost: true},
+	{code: "not_found", needs: []string{"^enotfound", "no such host", "name or service not known", "nodename nor servname", "unknownhostexception"}, byHost: true},
 	{code: "dns_timeout", needs: []string{"eai_again", "temporary failure in name resolution"}, byHost: true},
 	{code: "reset", needs: []string{"econnreset", "connection reset by peer"}},
 	// Only a connect: `read ETIMEDOUT` is a socket that went quiet after the
 	// connection was made, which is a timeout, not a connection that failed.
 	{code: "connect_timeout", needs: []string{"connect etimedout"}},
 	{code: "unreachable", needs: []string{"ehostunreach", "enetunreach", "no route to host", "network is unreachable"}},
-	{code: "closed", needs: []string{"epipe", "broken pipe"}},
+	{code: "closed", needs: []string{"^epipe", "broken pipe"}},
 }
 
 var (
@@ -62,7 +63,7 @@ func PlainFailure(errType, message, sample, target string) *model.Phrase {
 	text := strings.ToLower(errType + " " + real)
 	for _, failure := range netFailures {
 		for _, needle := range failure.needs {
-			if !strings.Contains(text, needle) {
+			if !mentions(text, needle) {
 				continue
 			}
 			if failure.byHost {

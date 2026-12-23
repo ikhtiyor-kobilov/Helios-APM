@@ -118,7 +118,7 @@ export function InvestigationView({ incidentID, startedAt, endedAt, service, env
             <button type="button" className="button button-primary" onClick={() => void investigate()}>
               {t('inv.investigateNow')}
             </button>
-            {queued && <span className="investigation-queued">queued at {formatClock(queued)}</span>}
+            {queued && <span className="investigation-queued">{t('inv.queued', { time: formatClock(queued) })}</span>}
             {failure && (
               <span className="investigation-failed" role="alert">
                 {failure}
@@ -309,7 +309,18 @@ function CandidateCard({
   )
 }
 
-/** The score, term by term.
+const TERM_SIDES = ['for', 'against', 'unjudged'] as const
+
+/** Which side of the argument a term is on. The competing term is a penalty:
+ *  points on it are points taken away. */
+function sideOf(term: ScoreTerm): (typeof TERM_SIDES)[number] {
+  if (!term.evaluable) return 'unjudged'
+  const penalty = term.name === 'competing_evidence'
+  return term.earned > 0 === penalty ? 'against' : 'for'
+}
+
+/** The score, term by term: what supports this cause, what does not, and what
+ *  nobody measured. A ranking that shows only its support cannot be doubted.
  *
  *  A term that could not be judged is shown as unjudged rather than as zero.
  *  An instance with no change log must not read as an instance whose deploys
@@ -323,19 +334,28 @@ function ScoreTerms({ terms }: { terms: ScoreTerm[] }) {
   return (
     <table className="score-terms">
       <caption className="sr-only">{t('inv.scoreTerms.caption')}</caption>
-      <tbody>
-        {terms.map((term) => (
-          <tr key={term.name} className={term.evaluable ? undefined : 'score-term-unjudged'}>
-            <th scope="row">{termName('say.termName', term.name)}</th>
-            <td className="num">
-              {term.evaluable
-                ? `${formatDecimal(term.earned, 1)} / ${term.weight.toFixed(0)}`
-                : t('inv.notJudged')}
-            </td>
-            <td className="score-term-why">{say(term.why_phrase, term.why)}</td>
-          </tr>
+      {TERM_SIDES.map((side) => ({ side, own: terms.filter((term) => sideOf(term) === side) }))
+        .filter(({ own }) => own.length > 0)
+        .map(({ side, own }) => (
+          <tbody key={side}>
+            <tr>
+              <th scope="rowgroup" colSpan={3} className="score-term-side">
+                {t(`inv.scoreTerms.${side}`)}
+              </th>
+            </tr>
+            {own.map((term) => (
+              <tr key={term.name} className={term.evaluable ? undefined : 'score-term-unjudged'}>
+                <th scope="row">{termName('say.termName', term.name)}</th>
+                <td className="num">
+                  {term.evaluable
+                    ? `${formatDecimal(term.earned, 1)} / ${term.weight.toFixed(0)}`
+                    : t('inv.notJudged')}
+                </td>
+                <td className="score-term-why">{say(term.why_phrase, term.why)}</td>
+              </tr>
+            ))}
+          </tbody>
         ))}
-      </tbody>
     </table>
   )
 }
@@ -378,8 +398,8 @@ function FirstBadSection({ investigation }: { investigation: Investigation }) {
               the rejections are carried rather than silently dropped. */}
           <summary>{t('inv.firstBad.rejected')}</summary>
           <ul>
-            {(first.rejected ?? []).map((reason) => (
-              <li key={reason}>{reason}</li>
+            {(first.rejected ?? []).map((reason, index) => (
+              <li key={reason}>{say(first.rejected_phrases?.[index], reason)}</li>
             ))}
           </ul>
         </details>
@@ -847,6 +867,12 @@ function ActionSection({ playbooks, service }: { playbooks: Playbook[]; service?
 
           <StepList id={book.id} title={t('inv.playbook.diagnose')} steps={book.diagnostics} />
           <StepList id={book.id} title={t('inv.playbook.remediate')} steps={book.remediation} />
+          {book.verify && (
+            <div className="playbook-steps">
+              <h5>{t('inv.playbook.verify')}</h5>
+              <p className="playbook-verify">{pb(book.id, book.verify)}</p>
+            </div>
+          )}
           {service && (book.related_metrics?.length ?? 0) > 0 && sent.data && (
             <div className="playbook-steps">
               <h5>{t('inv.playbook.metrics')}</h5>
@@ -872,6 +898,7 @@ function ActionSection({ playbooks, service }: { playbooks: Playbook[]; service?
 }
 
 function StepList({ id, title, steps }: { id: string; title: string; steps: Playbook['diagnostics'] }) {
+  const t = useT()
   const pb = usePlaybookText()
   if (steps.length === 0) return null
   return (
@@ -883,7 +910,18 @@ function StepList({ id, title, steps }: { id: string; title: string; steps: Play
           .map((step) => (
             <li key={`${step.order}-${step.action}`}>
               {pb(id, step.action)}
+              {step.risk && <span className={`playbook-risk risk-${step.risk}`}>{t(`inv.playbook.risk.${step.risk}`)}</span>}
               {step.why && <span className="playbook-why">{pb(id, step.why)}</span>}
+              {step.caution && (
+                <span className="playbook-why">
+                  <strong>{t('inv.playbook.caution')}:</strong> {pb(id, step.caution)}
+                </span>
+              )}
+              {step.undo && (
+                <span className="playbook-why">
+                  <strong>{t('inv.playbook.undo')}:</strong> {pb(id, step.undo)}
+                </span>
+              )}
             </li>
           ))}
       </ol>

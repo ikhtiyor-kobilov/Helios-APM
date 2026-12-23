@@ -290,6 +290,11 @@ export interface PlaybookStep {
   order: number
   action: string
   why?: string
+  /** On a remediation step only: what taking it can cost. */
+  risk?: 'low' | 'medium' | 'high'
+  /** What it can break, and how to take it back: with any risk above low. */
+  caution?: string
+  undo?: string
 }
 
 export interface Playbook {
@@ -302,6 +307,9 @@ export interface Playbook {
   checked?: number
   diagnostics: PlaybookStep[]
   remediation: PlaybookStep[]
+  /** The measurement that says the fix worked. Absent on an investigation
+   *  stored before playbooks said it. */
+  verify?: string
   related_metrics?: string[] | null
   related_logs?: string[] | null
   related_traces?: string[] | null

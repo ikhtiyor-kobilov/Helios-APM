@@ -18,6 +18,7 @@ import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/
 import { formatClock, formatRelative, formatDecimal } from '../lib/format'
 import { formatDuration } from '../lib/format'
 import { InvestigationView } from '../incident/InvestigationView'
+import { RecoveryPanel } from '../incident/RecoveryPanel'
 import './incidents.css'
 import { CodeBlock } from '../ui/CodeBlock'
 import { severityLabel } from '../lib/severity'
@@ -111,6 +112,7 @@ export function IncidentDetail() {
   // An open incident's window runs to now, rounded to the minute so the
   // request is not a new one on every render.
   const endOfNow = new Date(Math.ceil(Date.now() / 60000) * 60000).toISOString()
+  const fixedAt = one.status === 'resolved' ? one.resolved_at : one.status === 'mitigated' ? one.mitigated_at : undefined
   const target = [one.service, one.environment].filter(Boolean).join(' · ')
 
   return (
@@ -177,6 +179,7 @@ export function IncidentDetail() {
 
       <div className="incident-columns">
         <div className="incident-main">
+          {fixedAt && <RecoveryPanel incidentID={incidentID} fixedAt={fixedAt} />}
           <Panel
             title={t('incident.timeline')}
             subtitle={t('incident.timeline.subtitle')}

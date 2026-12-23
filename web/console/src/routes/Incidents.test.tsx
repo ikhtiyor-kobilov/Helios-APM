@@ -199,6 +199,41 @@ describe('one incident', () => {
     expect(link.getAttribute('href')).toBe('/services/checkout')
   })
 
+  it('shows what is still worse after the fix, with both numbers', async () => {
+    const red = (error_rate: number, p95: number) => ({ calls: 900, errors: 0, error_rate, calls_per_sec: 1, latency: { p50_ns: 0, p95_ns: p95, p99_ns: 0 } })
+    stub([
+      { match: '/incidents/1/timeline', body: { events: [] } },
+      {
+        match: '/incidents/1/recovery',
+        body: {
+          state: 'not_recovered',
+          before: { from: '2026-12-23T08:50:00Z', to: '2026-12-23T09:50:00Z' },
+          after: { from: '2026-12-23T10:41:00Z', to: '2026-12-23T11:11:00Z' },
+          operations: [
+            { name: 'POST /pay', verdict: 'regressed', base: red(0.001, 8e7), target: red(0.001, 2.4e8) },
+            { name: 'GET /cart', verdict: 'unchanged', base: red(0, 1e7), target: red(0, 1e7) },
+          ],
+        },
+      },
+      { match: '/incidents/1', body: incident(1, { status: 'resolved', resolved_at: '2026-12-23T10:40:00Z' }) },
+    ])
+    renderDetail()
+
+    const row = (await screen.findByRole('rowheader', { name: 'POST /pay' })).closest('tr')
+    expect(row).toHaveTextContent('80 ms → 240 ms')
+    expect(screen.queryByText('GET /cart')).toBeNull()
+  })
+
+  it('does not ask whether a fix worked while the incident is open', async () => {
+    stub([
+      { match: '/incidents/1/timeline', body: { events: [] } },
+      { match: '/incidents/1', body: incident(1) },
+    ])
+    renderDetail()
+    await screen.findByRole('button', { name: 'Acknowledge' })
+    expect(calls.some((call) => call.url.includes('/recovery'))).toBe(false)
+  })
+
   it('offers to reopen a resolved incident, because a problem that returns is the same problem', async () => {
     stub([
       { match: '/incidents/1/timeline', body: { events: [] } },

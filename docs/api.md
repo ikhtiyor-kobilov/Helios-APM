@@ -1831,6 +1831,17 @@ The chronology, oldest first: `detected`, `status`, `assigned`, `comment`,
 actor is a display name copied at write time, not a user reference: the
 timeline must still say who did what after somebody leaves.
 
+### `GET /api/v1/incidents/{id}/recovery` — `incidents:read`
+
+Whether the fix worked. The hour before the incident (ending ten minutes before
+its start) is compared with up to thirty minutes after its fix, operation by
+operation, by the rule a deploy is judged by. `state` is `recovered`,
+`not_recovered`, `insufficient` (too few requests on one side, which is not good
+news), `waiting` with `ready_at` (the first five minutes after the fix), `open`,
+or `unscoped` for an incident that names no service. `operations` holds up to
+ten, the ones still worse first, each with `base` and `target`. It is computed
+on read and not stored, so it stops answering when the telemetry ages out.
+
 ### `POST /api/v1/incidents/{id}/comments` — `incidents:write`
 
 ```json

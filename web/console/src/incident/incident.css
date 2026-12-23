@@ -175,6 +175,12 @@
   font-style: italic;
 }
 
+.score-terms .score-term-side {
+  padding-top: var(--sp-2);
+  color: var(--fg);
+  font-weight: 600;
+}
+
 .score-term-why {
   color: var(--fg-faint);
 }
@@ -676,6 +682,26 @@
   color: var(--fg);
   font-size: var(--text-sm);
   line-height: 1.7;
+}
+
+.playbook-verify {
+  margin: 0;
+  color: var(--fg);
+  font-size: var(--text-sm);
+}
+
+.playbook-risk {
+  margin-left: var(--sp-2);
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+}
+
+.playbook-risk.risk-medium {
+  color: var(--warn);
+}
+
+.playbook-risk.risk-high {
+  color: var(--error);
 }
 
 .playbook-why {

@@ -58,6 +58,8 @@ type FirstBadResult struct {
 	Reason       string            `json:"reason"`
 	ReasonPhrase *model.Phrase     `json:"reason_phrase,omitempty"`
 	Rejected     []string          `json:"rejected,omitempty"`
+	// RejectedPhrases is Rejected in catalogue form, index for index.
+	RejectedPhrases []model.Phrase `json:"rejected_phrases,omitempty"`
 }
 
 // FirstBad returns the earliest event that could have started the incident.
@@ -90,17 +92,20 @@ func FirstBad(events []model.SignalEvent, opts FirstBadOptions) (FirstBadResult,
 	})
 
 	var rejected []string
+	var phrases []model.Phrase
 	for i, c := range candidates {
 		if downstream, of, ok := callsALaterCandidate(c, candidates[i+1:], reach, opts.TieWindow); ok {
 			rejected = append(rejected, fmt.Sprintf(
 				"%s at %s was not first: %s calls %s, so its failure is downstream of %s",
 				c.Subject(), c.Timestamp.UTC().Format("15:04:05"), downstream, of, of))
+			phrases = append(phrases, *model.Say("say.firstBad.rejected", "subject", c.Subject(), "at", c.Timestamp,
+				"caller", downstream, "callee", of))
 			continue
 		}
 		chosen := c
 		chosen.FirstBad = true
 		reason, phrase := firstBadReason(chosen, opts)
-		return FirstBadResult{Event: chosen, Reason: reason, ReasonPhrase: phrase, Rejected: rejected}, true
+		return FirstBadResult{Event: chosen, Reason: reason, ReasonPhrase: phrase, Rejected: rejected, RejectedPhrases: phrases}, true
 	}
 
 	// Every candidate calls another one, which means the graph has a cycle or
@@ -115,7 +120,7 @@ func FirstBad(events []model.SignalEvent, opts FirstBadOptions) (FirstBadResult,
 			chosen.Subject(), chosen.Timestamp.UTC().Format("15:04:05")),
 		ReasonPhrase: model.Say("say.firstBad.unordered", "subject", chosen.Subject(), "event", EventTerm(chosen.Type),
 			"at", chosen.Timestamp),
-		Rejected: rejected,
+		Rejected: rejected, RejectedPhrases: phrases,
 	}, true
 }
 

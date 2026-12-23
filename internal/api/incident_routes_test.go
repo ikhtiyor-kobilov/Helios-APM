@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"testing"
 	"time"
@@ -353,3 +354,34 @@ func requestTimeline(t *testing.T, h *authHarness, id int64, token, csrf string)
 }
 
 func path(id int64, suffix string) string { return "/api/v1/incidents/" + itoa(id) + suffix }
+
+func TestIncidents_RecoverySaysWhetherTheFixWorked(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.seed(t, "viewer@example.com", auth.RoleViewer)
+	ask := func(id int64) string {
+		t.Helper()
+		rec := request(t, h.handler, http.MethodGet, fmt.Sprintf("/api/v1/incidents/%d/recovery", id), "", withSession(token, csrf))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+		}
+		var body struct {
+			State string `json:"state"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		return body.State
+	}
+
+	if got := ask(h.incidents.seed(openIncident()).ID); got != "open" {
+		t.Errorf("an open incident reads %q", got)
+	}
+	// Long fixed, and the store holds no request on either side: silence is
+	// not a recovery.
+	fixed := time.Now().UTC().Add(-48 * time.Hour)
+	resolved := openIncident()
+	resolved.Status, resolved.StartedAt, resolved.ResolvedAt = incident.StatusResolved, fixed.Add(-time.Hour), &fixed
+	if got := ask(h.incidents.seed(resolved).ID); got != "insufficient" {
+		t.Errorf("no traffic after the fix reads %q", got)
+	}
+}

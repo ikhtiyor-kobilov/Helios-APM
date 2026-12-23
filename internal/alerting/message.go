@@ -717,6 +717,18 @@ var adviceSteps = map[string]string{
 	playbook.AdviceOutOfMemory:       "notify.step.outOfMemory",
 	playbook.AdviceAuthFailed:        "notify.step.auth",
 	playbook.AdviceBadInput:          "notify.step.badInput",
+	playbook.AdviceTLSFailed:         "notify.step.tls",
+	playbook.AdviceDiskFull:          "notify.step.diskFull",
+	playbook.AdviceTooManyFiles:      "notify.step.tooManyFiles",
+	playbook.AdviceRateLimited:       "notify.step.rateLimited",
+	playbook.AdviceCircuitOpen:       "notify.step.circuitOpen",
+	playbook.AdviceLockTimeout:       "notify.step.lockTimeout",
+	playbook.AdviceWriteConflict:     "notify.step.writeConflict",
+	playbook.AdviceReadOnlyStore:     "notify.step.readOnly",
+	playbook.AdviceStackOverflow:     "notify.step.stackOverflow",
+	playbook.AdviceThreadsExhausted:  "notify.step.threads",
+	playbook.AdviceConcurrentAccess:  "notify.step.concurrent",
+	playbook.AdviceMissingDependency: "notify.step.missingDependency",
 }
 
 func (s say) adviceStep(advice, service string) string {

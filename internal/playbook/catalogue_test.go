@@ -40,6 +40,7 @@ func playbookTexts(t *testing.T) map[string]string {
 		prefix := "pb." + r.id + "."
 		out[prefix+"title"] = r.title
 		out[prefix+"condition"] = r.condition
+		out[prefix+"verify"] = r.verify
 		for n, m := range conditionText.FindAllStringSubmatch(text[start:end], -1) {
 			s, err := strconv.Unquote(`"` + m[1] + `"`)
 			if err != nil {
@@ -55,6 +56,10 @@ func playbookTexts(t *testing.T) map[string]string {
 				out[fmt.Sprintf("%s%s%d", prefix, steps.tag, n+1)] = step.Action
 				if step.Why != "" {
 					out[fmt.Sprintf("%s%s%d.why", prefix, steps.tag, n+1)] = step.Why
+				}
+				if step.Caution != "" {
+					out[fmt.Sprintf("%s%s%d.caution", prefix, steps.tag, n+1)] = step.Caution
+					out[fmt.Sprintf("%s%s%d.undo", prefix, steps.tag, n+1)] = step.Undo
 				}
 			}
 		}
@@ -106,6 +111,49 @@ func TestEveryPlaybookStringIsInTheCatalogues(t *testing.T) {
 		}
 		if len(missing) > 0 {
 			t.Errorf("%s.ts lacks %d playbook keys: %s", locale, len(missing), strings.Join(missing, " "))
+		}
+	}
+}
+
+// Every fix says what it can cost, one that can break something says what and
+// how to take it back, and every playbook says how to tell that it worked.
+func TestEveryFixStatesItsRiskAndHowToTellItWorked(t *testing.T) {
+	for _, r := range registry {
+		if r.verify == "" {
+			t.Errorf("%s does not say how to tell that it worked", r.id)
+		}
+		for _, step := range r.diagnostics {
+			if step.Risk != "" {
+				t.Errorf("%s: looking has a risk: %q", r.id, step.Action)
+			}
+		}
+		for _, step := range r.remediation {
+			switch step.Risk {
+			case RiskLow:
+			case RiskMedium, RiskHigh:
+				if step.Caution == "" || step.Undo == "" {
+					t.Errorf("%s: %q is %s risk and does not say what it can break and how to undo it", r.id, step.Action, step.Risk)
+				}
+			default:
+				t.Errorf("%s: %q has risk %q", r.id, step.Action, step.Risk)
+			}
+		}
+	}
+}
+
+// Every kind of failure AdviceFor can name has its words in the console.
+func TestEveryAdviceHasItsWordsInTheConsole(t *testing.T) {
+	for _, locale := range []string{"en", "uz", "ru"} {
+		src, err := os.ReadFile("../../web/console/src/i18n/locales/" + locale + ".ts")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, rule := range adviceRules {
+			for _, part := range []string{"title", "why", "fix1", "verify"} {
+				if key := "'advice." + rule.id + "." + part + "'"; !strings.Contains(string(src), key) {
+					t.Errorf("%s.ts lacks %s", locale, key)
+				}
+			}
 		}
 	}
 }
