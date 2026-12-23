@@ -15,6 +15,8 @@ func TestAdviceForRealExceptions(t *testing.T) {
 		{"psycopg.errors.UniqueViolation", "duplicate key value violates unique constraint", AdviceDuplicateKey},
 		{"KafkaError", "SASL authentication failed", AdviceAuthFailed},
 		{"", "connect ECONNREFUSED 10.0.0.1:5432", AdviceConnectionRefused},
+		// The PostgreSQL JDBC driver puts the address inside "Connection refused".
+		{"org.postgresql.util.PSQLException", "Connection to shop-db:5432 refused. Check that the hostname and port are correct and that the postmaster is accepting TCP/IP connections.", AdviceConnectionRefused},
 		// Both from production (edgeproof-bot, 2026-11).
 		{"httpx.ConnectError", "[Errno -3] Temporary failure in name resolution", AdviceConnectionRefused},
 		{"ENOTFOUND", "getaddrinfo ENOTFOUND api", AdviceConnectionRefused},

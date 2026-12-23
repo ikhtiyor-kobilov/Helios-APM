@@ -1,10 +1,13 @@
 package alerting_test
 
 import (
+	"context"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/helios-io/helios/internal/alerting"
+	"github.com/helios-io/helios/internal/model"
 )
 
 // The two halves of the noise a team learns to ignore: a recovery announced on
@@ -136,5 +139,28 @@ func TestEscalationIsNotDelayedByAReminder(t *testing.T) {
 	decision = rule.Step(decision.State, rule.Evaluate(breaching, at(30)), at(30))
 	if decision.Notify != alerting.NotifyReminder {
 		t.Fatalf("notify = %q fifteen minutes after the escalation, want a reminder", decision.Notify)
+	}
+}
+
+// Stopped altogether, on a live shop: no calls, so no slow ones. That is the
+// worst it can be, and the message used to say response time was back to normal.
+func TestASilentServiceIsNotAnnouncedAsRecovered(t *testing.T) {
+	h := newHarness(t, []alerting.Rule{latencyRule()}, nil)
+	h.series.services = []model.ServiceSummary{serviceAt("checkout", 900*time.Millisecond, 100, *h.clock)}
+	if err := h.runner.Tick(context.Background()); err != nil {
+		t.Fatalf("Tick: %v", err)
+	}
+	h.series.services = nil
+	*h.clock = h.clock.Add(10 * time.Minute)
+	if err := h.runner.Tick(context.Background()); err != nil {
+		t.Fatalf("second Tick: %v", err)
+	}
+	got := h.sender.all()
+	if len(got) != 2 {
+		t.Fatalf("%d messages, want the alert and its end", len(got))
+	}
+	want := "⚠️ checkout: it cannot be measured now"
+	if last := got[1]; last.Title != want || !strings.HasPrefix(last.Body, "There is too little data to tell") {
+		t.Errorf("message = %q / %q, want %q", last.Title, last.Body, want)
 	}
 }

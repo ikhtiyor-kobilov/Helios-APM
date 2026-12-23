@@ -332,6 +332,7 @@ func (r *Runner) Tick(ctx context.Context) error {
 	var (
 		firing     []Alert
 		resolved   []Alert
+		unmeasured []Alert
 		escalating []Alert
 		reminding  []Alert
 	)
@@ -357,13 +358,14 @@ func (r *Runner) Tick(ctx context.Context) error {
 
 		var (
 			snapshot []byte
-			cause    *model.RCACause
+			change   *model.ChangeEvent
+			gap      time.Duration
 		)
 		if decision.Notify == NotifyFiring {
 			// Taken at the moment it fires, and frozen: the telemetry this was
 			// computed from ages out, and a postmortem read next month still
 			// needs the evidence.
-			snapshot, cause = r.analyze(ctx, rule, sample, now)
+			snapshot, change, gap = r.analyze(ctx, rule, sample, now)
 		}
 		if err := r.opts.Store.SaveAlertState(ctx, decision.State, snapshot); err != nil {
 			r.logger.Error("alert state could not be stored", "rule", rule.Name, "error", err)
@@ -386,14 +388,19 @@ func (r *Runner) Tick(ctx context.Context) error {
 		alert.Runbook = r.runbook(ctx, sample)
 		if decision.Notify != NotifyResolved {
 			// Read again for a reminder: what fails now, not hours ago.
-			alert.Evidence = r.evidence(ctx, rule, sample, breach, cause, now)
+			alert.Evidence = r.evidence(ctx, rule, sample, breach, now)
+			alert.Evidence.Change, alert.Evidence.ChangeGap = change, gap
 		}
 
 		switch decision.Notify {
 		case NotifyFiring:
 			firing = append(firing, alert)
 		case NotifyResolved:
-			resolved = append(resolved, alert)
+			if alert.Unmeasured = breach.Unmeasured; alert.Unmeasured {
+				unmeasured = append(unmeasured, alert)
+			} else {
+				resolved = append(resolved, alert)
+			}
 		case NotifyEscalation:
 			escalating = append(escalating, alert)
 		case NotifyReminder:
@@ -403,6 +410,8 @@ func (r *Runner) Tick(ctx context.Context) error {
 
 	r.deliver(ctx, firing, NotifyFiring, now)
 	r.deliver(ctx, resolved, NotifyResolved, now)
+	// Apart from the recoveries, so no message calls one of these recovered.
+	r.deliver(ctx, unmeasured, NotifyResolved, now)
 	r.deliver(ctx, escalating, NotifyEscalation, now)
 	r.deliver(ctx, reminding, NotifyReminder, now)
 	return nil
@@ -650,9 +659,9 @@ func (r *Runner) fitBaseline(ctx context.Context, rule Rule, now time.Time) *Ban
 	return &Band{Expected: forecast[0], StdDev: fitted.ResidualStdDev}
 }
 
-func (r *Runner) analyze(ctx context.Context, rule Rule, sample Sample, now time.Time) ([]byte, *model.RCACause) {
+func (r *Runner) analyze(ctx context.Context, rule Rule, sample Sample, now time.Time) ([]byte, *model.ChangeEvent, time.Duration) {
 	if r.opts.RCA == nil || sample.Service == "" {
-		return nil, nil
+		return nil, nil, 0
 	}
 
 	result, err := r.opts.RCA.Analyze(ctx, model.RCARequest{
@@ -666,14 +675,15 @@ func (r *Runner) analyze(ctx context.Context, rule Rule, sample Sample, now time
 	})
 	if err != nil {
 		r.logger.Warn("root cause analysis failed for an alert", "rule", rule.Name, "error", err)
-		return nil, nil
+		return nil, nil, 0
 	}
 
 	snapshot, err := json.Marshal(result)
 	if err != nil {
 		snapshot = nil
 	}
-	return snapshot, leadingCause(result)
+	change, gap := precedingChange(result)
+	return snapshot, change, gap
 }
 
 // rcaMetric maps a rule's metric onto the analyzer's vocabulary. A heartbeat

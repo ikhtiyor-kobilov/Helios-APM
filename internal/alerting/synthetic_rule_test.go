@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/helios-io/helios/internal/alerting"
+	"github.com/helios-io/helios/internal/synthetic"
 )
 
 type fakeAvailability struct {
@@ -70,5 +71,30 @@ func TestRunnerReadsTheCheckOverTheWindow(t *testing.T) {
 	messages := h.sender.all()
 	if len(messages) != 1 || !strings.Contains(messages[0].Body, "60%") {
 		t.Fatalf("messages = %+v, want one at 60%%", messages)
+	}
+}
+
+type fakeRuns struct {
+	fakeAvailability
+	runs []synthetic.Result
+}
+
+func (f *fakeRuns) Results(context.Context, int64, int) ([]synthetic.Result, error) {
+	return f.runs, nil
+}
+
+func TestASyntheticAlertSaysWhatTheLatestFailedRunGot(t *testing.T) {
+	store := &fakeRuns{fakeAvailability: fakeAvailability{ok: 3, total: 5}}
+	h := newHarness(t, []alerting.Rule{syntheticRule()}, func(o *alerting.RunnerOptions) { o.Synthetics = store })
+	store.runs = []synthetic.Result{
+		{At: *h.clock, OK: true},
+		{At: h.clock.Add(-time.Minute), Error: "status 503, expected 200"},
+		{At: h.clock.Add(-2 * time.Minute), Error: "older"},
+	}
+	if err := h.runner.Tick(context.Background()); err != nil {
+		t.Fatalf("Tick: %v", err)
+	}
+	if got := h.sender.all(); len(got) != 1 || !strings.Contains(got[0].Body, "Error text: status 503, expected 200") {
+		t.Fatalf("messages = %+v, want the failed run's own error", got)
 	}
 }

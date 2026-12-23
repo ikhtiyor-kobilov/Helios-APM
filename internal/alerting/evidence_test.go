@@ -31,6 +31,11 @@ func TestPickErrorsNamesTheEndpointAndTheCallBehindIt(t *testing.T) {
 	if entry, hop := pickErrors([]model.ErrorClass{other}); entry == nil || hop != nil {
 		t.Errorf("entry = %+v, hop = %+v; a failure with no outgoing call has no hop", entry, hop)
 	}
+	// One failed call does not explain ten failed requests.
+	if _, hop := pickErrors([]model.ErrorClass{failing("server", "POST /api/checkout", "", 10, 500),
+		failing("client", "POST", "orders:8410", 1, 503)}); hop != nil {
+		t.Errorf("hop = %+v, blamed for far more failures than it had", hop)
+	}
 	if entry, hop := pickErrors(nil); entry != nil || hop != nil {
 		t.Error("no failures named one")
 	}
@@ -77,26 +82,26 @@ func TestPickSlowNamesWhatARequestWaitsOnLongest(t *testing.T) {
 	}
 }
 
-func TestLeadingCauseOnlyBlamesWhatCameFirstAndGotWorse(t *testing.T) {
+func TestPrecedingChangeIsOneThatCameBeforeTheTrouble(t *testing.T) {
 	at := time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)
-	result := func(c model.RCACause) model.RCAResult {
-		return model.RCAResult{Symptom: model.RCASymptom{Service: "orders"},
-			ChangePoint: &model.ChangePoint{Direction: 1, Timestamp: at}, Causes: []model.RCACause{c}}
+	cause := func(score float64, before time.Duration) model.RCACause {
+		return model.RCACause{Service: "orders", Score: score, Change: &model.ChangeEvent{OccurredAt: at.Add(-before)}}
 	}
-	worse := model.RCAEvidence{Delta: 1}
 	for name, tc := range map[string]struct {
-		cause model.RCACause
-		want  bool
+		cause     model.RCACause
+		direction int
+		want      bool
 	}{
-		"another service got worse":  {model.RCACause{Service: "db", Score: 0.8, Evidence: worse}, true},
-		"a weak lead":                {model.RCACause{Service: "db", Score: 0.3, Evidence: worse}, false},
-		"it got better":              {model.RCACause{Service: "db", Score: 0.8, Evidence: model.RCAEvidence{Delta: -1}}, false},
-		"the symptom itself":         {model.RCACause{Service: "orders", Score: 0.8, Evidence: worse}, false},
-		"a deploy just before":       {model.RCACause{Service: "orders", Score: 0.8, Change: &model.ChangeEvent{OccurredAt: at.Add(-time.Minute)}}, true},
-		"a deploy after the trouble": {model.RCACause{Service: "orders", Score: 0.8, Change: &model.ChangeEvent{OccurredAt: at.Add(time.Minute)}}, false},
+		"a deploy just before":       {cause(0.8, time.Minute), 1, true},
+		"a deploy after the trouble": {cause(0.8, -time.Minute), 1, false},
+		"a weak lead":                {cause(0.3, time.Minute), 1, false},
+		"the symptom got better":     {cause(0.8, time.Minute), -1, false},
+		"another service got worse":  {model.RCACause{Service: "db", Score: 0.9, Evidence: model.RCAEvidence{Delta: 1}}, 1, false},
 	} {
-		if got := leadingCause(result(tc.cause)) != nil; got != tc.want {
-			t.Errorf("%s: blamed = %v, want %v", name, got, tc.want)
+		change, gap := precedingChange(model.RCAResult{
+			ChangePoint: &model.ChangePoint{Direction: tc.direction, Timestamp: at}, Causes: []model.RCACause{tc.cause}})
+		if got := change != nil; got != tc.want || (got && gap != time.Minute) {
+			t.Errorf("%s: change = %v after %v, want %v", name, got, gap, tc.want)
 		}
 	}
 }
@@ -145,7 +150,7 @@ func TestAnErrorAlertAnswersEveryQuestionOnce(t *testing.T) {
 		"> Xato bergan chaqiruv: storefront → orders:8410 `/internal/checkout`, status kodi 503",
 		"> Sabab (orders): shop-db:5432 ulanishni qabul qilmadi: bu portda hech qanday dastur ishlamayotgan edi.",
 		"",
-		"orders loglarini koʻring.",
+		"orders ulanadigan manzil ishlayaptimi va unga ulanib boʻladimi, tekshiring.",
 		"",
 		"Muhit: prod",
 	}, "\n")

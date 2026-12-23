@@ -8,11 +8,12 @@ import (
 
 	"github.com/helios-io/helios/internal/causal"
 	"github.com/helios-io/helios/internal/model"
+	"github.com/helios-io/helios/internal/synthetic"
 )
 
 // Evidence is what a message says beyond the number that broke the limit:
 // which request fails and how, which call it fails on, which query or
-// dependency is slow, and what probably caused it. Every part is optional and
+// dependency is slow, and which change came just before. Every part is optional and
 // read from telemetry; a part nothing recorded is left out, never guessed.
 type Evidence struct {
 	// Metric is the one that broke the limit, and Calls what it was measured on.
@@ -27,8 +28,13 @@ type Evidence struct {
 	Slow  *SlowCall
 	// LogLine is the latest line a log rule matched.
 	LogLine string
-	// Cause is the root cause analysis' first answer, when it is one.
-	Cause *model.RCACause
+	// CheckError is what the synthetic check's latest failed run got.
+	CheckError string
+	// Change is the deploy or other change recorded just before the trouble
+	// began, and ChangeGap how long before. The order of the two is what was
+	// measured, so that is all a message says about it.
+	Change    *model.ChangeEvent
+	ChangeGap time.Duration
 }
 
 // SlowCall is the outgoing call or statement a slow service waits on longest.
@@ -51,6 +57,12 @@ type LogLines interface {
 	Logs(ctx context.Context, f model.LogFilter) ([]model.LogLine, error)
 }
 
+// CheckRuns reads a synthetic check's runs, newest first. Optional: without it
+// the alert says how many runs failed, not what they got.
+type CheckRuns interface {
+	Results(ctx context.Context, checkID int64, limit int) ([]synthetic.Result, error)
+}
+
 // SlowCalls is what a latency alert reads to name the slow query or service.
 // Optional: without it the alert says how slow, not what on.
 type SlowCalls interface {
@@ -68,12 +80,14 @@ const (
 	// slowShare is the part of the measured latency a call has to reach to be
 	// worth naming: a 20ms query explains nothing about a 5s request.
 	slowShare = 0.2
-	// causeMinScore is the RCA score under which its answer stays in the
+	// changeMinScore is the RCA score under which a change stays in the
 	// console: a weak lead in a page sends people the wrong way.
-	causeMinScore = 0.5
+	changeMinScore = 0.5
+	// checkRuns is how many runs are read to find the latest failed one.
+	checkRuns = 50
 )
 
-func (r *Runner) evidence(ctx context.Context, rule Rule, sample Sample, breach Breach, cause *model.RCACause, now time.Time) Evidence {
+func (r *Runner) evidence(ctx context.Context, rule Rule, sample Sample, breach Breach, now time.Time) Evidence {
 	metric := breach.Metric
 	if metric == "" {
 		metric = rule.Definition.primaryMetric()
@@ -83,8 +97,12 @@ func (r *Runner) evidence(ctx context.Context, rule Rule, sample Sample, breach 
 	if sample.Service == "" || rule.Definition.Comparator == Below {
 		return e
 	}
-	if rule.Kind == KindLogMatch {
+	switch rule.Kind {
+	case KindLogMatch:
 		e.LogLine = r.latestLine(ctx, rule, now)
+		return e
+	case KindSynthetic:
+		e.CheckError = r.checkError(ctx, rule, now)
 		return e
 	}
 	switch metric {
@@ -92,11 +110,25 @@ func (r *Runner) evidence(ctx context.Context, rule Rule, sample Sample, breach 
 		e.Error, e.Hop = pickErrors(r.errorClasses(ctx, rule, sample, now))
 	case MetricLatencyP50, MetricLatencyP95, MetricLatencyP99, MetricSlowShare, MetricStalledShare:
 		e.Slow = r.slowCall(ctx, rule, sample, metric, breach.Value, now)
-	default:
-		return e
 	}
-	e.Cause = cause
 	return e
+}
+
+func (r *Runner) checkError(ctx context.Context, rule Rule, now time.Time) string {
+	store, ok := r.opts.Synthetics.(CheckRuns)
+	if !ok {
+		return ""
+	}
+	runs, err := store.Results(ctx, rule.Definition.CheckID, checkRuns)
+	if err != nil {
+		r.logger.Warn("the check's runs could not be read for an alert", "rule", rule.Name, "error", err)
+	}
+	for _, run := range runs {
+		if !run.OK && !run.At.Before(now.Add(-r.opts.Window)) {
+			return causal.RedactText(run.Error)
+		}
+	}
+	return ""
 }
 
 func (r *Runner) errorClasses(ctx context.Context, rule Rule, sample Sample, now time.Time) []model.ErrorClass {
@@ -142,7 +174,8 @@ func (r *Runner) latestLine(ctx context.Context, rule Rule, now time.Time) strin
 
 // pickErrors chooses the failure to name and the outgoing call behind it. The
 // service's own endpoint is what a reader recognises; the client span of the
-// same request says who it was calling.
+// same request says who it was calling. A call that failed far less often than
+// the endpoint did is not what fails it.
 func pickErrors(classes []model.ErrorClass) (entry, hop *model.ErrorClass) {
 	outgoing := func(c *model.ErrorClass) bool { return c.Kind == "client" || c.Kind == "producer" }
 	var top *model.ErrorClass
@@ -168,7 +201,7 @@ func pickErrors(classes []model.ErrorClass) (entry, hop *model.ErrorClass) {
 			if entry == top || c.Occurrences > entry.Occurrences {
 				entry, hop = c, top
 			}
-		} else if c.Target != "" && (hop == nil || c.Occurrences > hop.Occurrences) {
+		} else if c.Target != "" && 2*c.Occurrences >= top.Occurrences && (hop == nil || c.Occurrences > hop.Occurrences) {
 			hop = c
 		}
 	}
@@ -255,24 +288,18 @@ func pickSlow(service string, shifts []model.StatementShift, downstreams []model
 	return best
 }
 
-// leadingCause is the analysis' first answer when it is worth a line: the
-// symptom got worse, and either a change came just before it or another service
-// got worse with it.
-func leadingCause(result model.RCAResult) *model.RCACause {
+// precedingChange is the change the analysis ranked first, when the symptom got
+// worse after it, and how long after. A service that merely got worse at the
+// same time is left to the console: together is not because.
+func precedingChange(result model.RCAResult) (*model.ChangeEvent, time.Duration) {
 	if result.ChangePoint == nil || result.ChangePoint.Direction < 0 || len(result.Causes) == 0 {
-		return nil
+		return nil, 0
 	}
-	c := result.Causes[0]
-	if c.Change != nil && c.Change.OccurredAt.After(result.ChangePoint.Timestamp) {
-		c.Change = nil // a deploy after the trouble began did not begin it
+	first := result.Causes[0]
+	if first.Change == nil || first.Score < changeMinScore || first.Change.OccurredAt.After(result.ChangePoint.Timestamp) {
+		return nil, 0
 	}
-	if c.Score < causeMinScore {
-		return nil
-	}
-	if c.Change == nil && (c.Service == result.Symptom.Service || c.Evidence.Delta <= 0) {
-		return nil
-	}
-	return &c
+	return first.Change, result.ChangePoint.Timestamp.Sub(first.Change.OccurredAt)
 }
 
 var (

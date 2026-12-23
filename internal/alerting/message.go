@@ -15,6 +15,7 @@ import (
 	"github.com/helios-io/helios/internal/i18n"
 	"github.com/helios-io/helios/internal/model"
 	"github.com/helios-io/helios/internal/notify"
+	"github.com/helios-io/helios/internal/playbook"
 )
 
 // Rendering. One message per group, assembled here rather than in each channel,
@@ -24,7 +25,8 @@ import (
 // A message is read once, on a phone, by somebody who may not know the service.
 // So the title says where and what is wrong, and the body answers one question
 // a line, in blocks: how bad and since when, how much, which request and call,
-// why, what to do first. A question the telemetry did not answer has no line.
+// why, what to do first. A question the telemetry did not answer has no line,
+// and nothing here is a guess: what was only seen together is not called a cause.
 // The rest is one tap away: the buttons open the trace and the service's page.
 //
 // The title's icon is the only one: lines are named in words, so nobody has to
@@ -80,7 +82,11 @@ func Render(group Group, notification Notification, opts RenderOptions) notify.M
 	}
 
 	var b blocks
-	if resolved {
+	unmeasured := resolved && group.Alerts[0].Unmeasured
+	if unmeasured {
+		message.Title = icon(SeverityWarning, false) + " " + s.title(group, resolved)
+		b.add(s.t("notify.unmeasured"))
+	} else if resolved {
 		if lasted := longestFiring(group); lasted > 0 {
 			key := "notify.lasted"
 			if len(group.Alerts) > 1 {
@@ -178,7 +184,7 @@ func leadAlert(group Group) Alert {
 	best, most, longest := 0, -1, time.Duration(0)
 	for i, alert := range group.Alerts {
 		e, score := alert.Evidence, 0
-		if e.Cause != nil {
+		if e.Change != nil {
 			score++
 		}
 		slowest := time.Duration(0)
@@ -552,9 +558,6 @@ func (s say) evidence(alert Alert) []string {
 		if said == "" && len(e.Error.HTTPStatuses) == 0 {
 			line("notify.error.text", clip(e.Error.Type, 80))
 		}
-		if e.Error.Location != "" {
-			line("notify.error.location", "`"+clip(e.Error.Location, 100)+"`")
-		}
 	}
 	if e.Slow != nil {
 		lines = append(lines, s.slow(*e.Slow))
@@ -563,7 +566,25 @@ func (s say) evidence(alert Alert) []string {
 		}
 	}
 	line("notify.logs.latest", clip(e.LogLine, 160))
-	return append(lines, s.cause(e, said))
+	line("notify.error.text", clip(e.CheckError, 160))
+	lines = append(lines, s.cause(e, said))
+	if at, _ := thrownAt(e.Error); at != "" {
+		line("notify.error.location", "`"+clip(at, 100)+"`")
+	}
+	return lines
+}
+
+// thrownAt is the line of code a failure came from, and whether it is one of the
+// application's own: the failure further down when there is one, since the row's
+// own line is then only where that arrived.
+func thrownAt(class *model.ErrorClass) (location string, own bool) {
+	switch {
+	case class == nil:
+		return "", false
+	case class.CausedBy != nil && class.CausedBy.Location != "":
+		return class.CausedBy.Location, !class.CausedBy.InLibrary
+	}
+	return class.Location, class.Location != "" && !class.InLibrary
 }
 
 // statuses is the status codes with, for a single one, what it means.
@@ -627,9 +648,9 @@ func (s say) slow(c SlowCall) string {
 	return s.t("notify.slow.call", "target", c.To, "p95", p95)
 }
 
-// cause is why, when something says so: the failure further down that these
-// requests end in, else the change or the service that moved first. said is
-// the error already printed, which is not repeated as its own cause.
+// cause is the failure further down that these requests end in, read from their
+// own traces, else the change recorded just before it began. said is the error
+// already printed, which is not repeated as its own cause.
 func (s say) cause(e Evidence, said string) string {
 	if e.Error != nil && e.Error.CausedBy != nil {
 		by := e.Error.CausedBy
@@ -642,46 +663,25 @@ func (s say) cause(e Evidence, said string) string {
 		}
 		return s.t("notify.cause", "service", by.Service, "cause", text)
 	}
-	c := e.Cause
-	if c == nil {
-		return ""
-	}
-	if c.Change != nil {
-		return s.t("notify.cause.change", "change", c.Change.Label())
-	}
-	if e.Slow != nil && e.Slow.To == c.Service {
-		return ""
-	}
-	switch c.MetricLabel {
-	case model.MetricKind(MetricErrorRate):
-		return s.t("notify.cause.errors", "service", c.Subject(), "from_ratio", c.Evidence.Before, "to_ratio", c.Evidence.After)
-	case model.MetricKind(MetricLatencyP99), model.MetricKind(MetricLatencyP50):
-		return s.t("notify.cause.slower", "service", c.Subject(), "from_ns", brief(c.Evidence.Before), "to_ns", brief(c.Evidence.After))
+	if e.Change != nil {
+		return s.t("notify.cause.change", "change", e.Change.Label(), "gap", s.duration(e.ChangeGap))
 	}
 	return ""
 }
 
-// firstStep is the one thing to do first, chosen by the evidence the message
-// shows, so it never sends anybody somewhere the message does not explain.
+// firstStep is the one thing to do first. It follows from what the message
+// shows, and where that decides nothing it says so and points at the console: a
+// guess in a page is followed as if it were known.
 func (s say) firstStep(alert Alert) string {
 	e := alert.Evidence
-	if e.Cause != nil && e.Cause.Change != nil && (e.Error == nil || e.Error.CausedBy == nil) {
-		return s.t("notify.step.change")
-	}
-	if e.Error != nil {
-		return s.errorStep(alert.State.Service, e)
+	if step := s.errorStep(alert.State.Service, e); step != "" {
+		return step
 	}
 	if e.Slow != nil {
-		switch {
-		case e.Slow.PerRequest > 0:
-			if !sqlSystems[strings.ToLower(e.Slow.DBSystem)] {
-				return s.t("notify.step.repeatedCommand")
-			}
-			return s.t("notify.step.repeated")
-		case sqlSystems[strings.ToLower(e.Slow.DBSystem)]:
-			return s.t("notify.step.statement")
-		}
-		return s.t("notify.step.slowCall", "target", e.Slow.To)
+		return s.slowStep(*e.Slow)
+	}
+	if e.Change != nil {
+		return s.t("notify.step.change")
 	}
 	switch alert.Rule.Kind {
 	case KindHeartbeat:
@@ -694,54 +694,157 @@ func (s say) firstStep(alert Alert) string {
 		}
 		return s.t("notify.step.logRepeats")
 	}
-	// Nothing was found to blame, so the step is where to look for it.
-	switch metric, below := problem(alert); {
-	case metric == MetricRate && below:
-		return s.t("notify.step.traffic")
-	case metric == MetricRate:
-		return s.t("notify.step.trafficHigh")
-	case below: // unusually good
+	if metric, below := problem(alert); below && metric != MetricRate { // unusually good
 		return ""
-	case metric == MetricErrorRate:
-		return s.t("notify.step.findErrors")
-	case metric != "":
-		return s.t("notify.step.findSlow")
+	}
+	return s.t("notify.step.console")
+}
+
+// adviceSteps is what to do about each kind of failure the playbook recognises
+// by its type or text. Kinds that say only that something failed have no step.
+var adviceSteps = map[string]string{
+	playbook.AdviceCacheWrongType:    "notify.step.cacheType",
+	playbook.AdviceConnectionsFull:   "notify.step.connectionsFull",
+	playbook.AdviceDivisionByZero:    "notify.step.divisionByZero",
+	playbook.AdviceNullReference:     "notify.step.nullReference",
+	playbook.AdviceMissingKey:        "notify.step.missingKey",
+	playbook.AdviceTimeout:           "notify.step.timeout",
+	playbook.AdviceConnectionRefused: "notify.step.unreachable",
+	playbook.AdviceRequestFailed:     "notify.step.unreachable",
+	playbook.AdviceDuplicateKey:      "notify.step.duplicateKey",
+	playbook.AdviceSchemaMismatch:    "notify.step.schema",
+	playbook.AdviceDeadlock:          "notify.step.deadlock",
+	playbook.AdviceOutOfMemory:       "notify.step.outOfMemory",
+	playbook.AdviceAuthFailed:        "notify.step.auth",
+	playbook.AdviceBadInput:          "notify.step.badInput",
+}
+
+func (s say) adviceStep(advice, service string) string {
+	if key := adviceSteps[advice]; key != "" {
+		return s.t(key, "service", service)
 	}
 	return ""
 }
 
+// errorStep is the step a failure decides, most certain first: the failure
+// further down, the call that failed, then the service's own. Empty when none
+// of them says what to do.
 func (s say) errorStep(service string, e Evidence) string {
-	target := ""
-	if e.Hop != nil {
-		target, _, _ = strings.Cut(e.Hop.Target, "/")
+	if e.Error == nil {
+		return ""
 	}
-	worst := 0
-	for _, class := range []*model.ErrorClass{e.Hop, e.Error} {
-		if class != nil && len(class.HTTPStatuses) > 0 {
-			worst = max(worst, slices.Max(class.HTTPStatuses))
+	_, ownCode := thrownAt(e.Error)
+	if by := e.Error.CausedBy; by != nil {
+		advice := playbook.AdviceFor(by.Type, by.Text())
+		if by.Plain != nil {
+			advice = playbook.AdviceConnectionRefused
+		}
+		if step := s.adviceStep(advice, by.Service); step != "" {
+			return step
+		}
+		if by.Location != "" && ownCode {
+			return s.t("notify.step.code")
+		}
+		return s.t("notify.step.callee", "target", by.Service)
+	}
+	if e.Hop != nil && e.Hop.Target != "" {
+		if step := s.hopStep(service, e.Hop); step != "" {
+			return step
 		}
 	}
-	switch {
-	case e.Error.CausedBy != nil:
-		return s.t("notify.step.callee", "target", e.Error.CausedBy.Service)
-	case target != "" && e.Hop.Plain != nil:
+	if step := s.adviceStep(e.Error.Advice, service); step != "" {
+		return step
+	}
+	caller := ""
+	if tx := e.Error.Transaction; tx != nil && tx.Service != service {
+		caller = tx.Service
+	}
+	if step := s.refusedStep(caller, service, e.Error); step != "" {
+		return step
+	}
+	if ownCode {
+		return s.t("notify.step.code")
+	}
+	return ""
+}
+
+// hopStep reads only what the call itself recorded: the endpoint's own status
+// says nothing about what the called service answered.
+func (s say) hopStep(service string, hop *model.ErrorClass) string {
+	target, _, _ := strings.Cut(hop.Target, "/")
+	advice := hop.Advice
+	if hop.Plain != nil {
+		advice = playbook.AdviceConnectionRefused
+	}
+	switch advice {
+	case playbook.AdviceConnectionRefused, playbook.AdviceRequestFailed:
 		return s.t("notify.step.connection", "target", target)
-	case target != "" && worst >= 500:
-		return s.t("notify.step.callee", "target", target)
-	case worst == 404:
-		return s.t("notify.step.notFound")
-	case worst >= 400 && worst < 500:
-		// Whoever sent the request is the one to look at: this service, when
-		// the call it made was refused, else the one that called it.
-		if target != "" {
-			return s.t("notify.step.client", "caller", service, "service", target)
-		}
-		if tx := e.Error.Transaction; tx != nil && tx.Service != service {
-			return s.t("notify.step.client", "caller", tx.Service, "service", service)
-		}
-		return s.t("notify.step.clientUnknown", "service", service)
+	case playbook.AdviceTimeout:
+		return s.t("notify.step.timeout.target", "target", target)
 	}
-	return s.t("notify.step.trace")
+	if len(hop.HTTPStatuses) > 0 && slices.Min(hop.HTTPStatuses) >= 500 {
+		return s.t("notify.step.callee", "target", target)
+	}
+	if step := s.refusedStep(service, target, hop); step != "" {
+		return step
+	}
+	return s.adviceStep(advice, service)
+}
+
+// refusedStep is for a request the service answered with a 4xx: the one to look
+// at is whoever sent it. Statuses that ask for different things decide nothing.
+func (s say) refusedStep(caller, service string, class *model.ErrorClass) string {
+	key := ""
+	for _, code := range class.HTTPStatuses {
+		next := ""
+		switch code {
+		case 400, 415, 422:
+			next = "notify.step.client"
+		case 401, 403:
+			next = "notify.step.denied"
+		case 404:
+			next = "notify.step.notFound"
+		case 429:
+			next = "notify.step.tooMany"
+		}
+		if next == "" || (key != "" && key != next) {
+			return ""
+		}
+		key = next
+	}
+	if key == "" {
+		return ""
+	}
+	if caller == "" {
+		key += "Unknown"
+	}
+	asked := class.Operation
+	if u, err := url.Parse(class.URL); err == nil && u.Path != "" {
+		asked = u.Path
+	}
+	return s.t(key, "caller", caller, "service", service, "asked", clip(asked, 80))
+}
+
+// longWait is the wait past which a call needs a shorter timeout whatever made
+// the other side slow: nobody waits that long for a page.
+const longWait = 10 * time.Second
+
+func (s say) slowStep(c SlowCall) string {
+	sql := sqlSystems[strings.ToLower(c.DBSystem)]
+	verb, _, _ := strings.Cut(strings.ToLower(strings.TrimSpace(c.Statement)), " ")
+	switch {
+	case c.PerRequest > 0 && sql && verb == "select":
+		return s.t("notify.step.repeated")
+	case c.PerRequest > 0 && sql && (verb == "insert" || verb == "update" || verb == "delete"):
+		return s.t("notify.step.repeatedWrite")
+	case c.PerRequest > 0:
+		return s.t("notify.step.repeatedCommand")
+	case sql && c.Statement != "":
+		return s.t("notify.step.statement")
+	case c.P95 >= longWait:
+		return s.t("notify.step.slowCallLong", "target", c.To)
+	}
+	return s.t("notify.step.slowCall", "target", c.To)
 }
 
 func firstFilled(texts ...string) string {
@@ -778,6 +881,8 @@ func (s say) headline(alert Alert, resolved bool) string {
 	}
 	if resolved {
 		switch {
+		case alert.Unmeasured:
+			return s.t("notify.resolved.unmeasured")
 		case rule.Kind == KindHeartbeat:
 			return s.t("notify.resolved.heartbeat")
 		case rule.Kind == KindSynthetic:

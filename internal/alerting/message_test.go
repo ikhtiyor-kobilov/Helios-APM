@@ -37,7 +37,7 @@ func TestRenderPutsTheProblemBeforeTheNumbers(t *testing.T) {
 12% of requests failed.
 Limit: 5%
 
-Open the service page and see which endpoint fails.
+No exact cause was found. Open the console and check there.
 
 Environment: production
 Rule: Error rate above 5%`
@@ -58,7 +58,7 @@ func TestRenderResolvedSaysHowLongItLasted(t *testing.T) {
 	}
 
 	group := singleAlert(rule, state)
-	group.Alerts[0].Evidence.Cause = &model.RCACause{Change: &model.ChangeEvent{Service: "webshop", Version: "2"}}
+	group.Alerts[0].Evidence.Change = &model.ChangeEvent{Service: "webshop", Version: "2"}
 	message := alerting.Render(group, alerting.NotifyResolved, alerting.RenderOptions{})
 
 	if message.Title != "✅ webshop: data is arriving again" {
@@ -86,8 +86,8 @@ func TestRenderSpeaksTheInstancesLanguage(t *testing.T) {
 		FiringSince:   &firing, LastEvaluatedAt: firing.Add(65 * time.Minute),
 	}
 	group := singleAlert(rule, state)
-	group.Alerts[0].Evidence.Cause = &model.RCACause{Service: "payments", Kind: model.CauseService,
-		MetricLabel: model.MetricKind(alerting.MetricLatencyP99), Evidence: model.RCAEvidence{Before: 151e6, After: 546e6}}
+	group.Alerts[0].Evidence.Change = &model.ChangeEvent{Service: "payments", Version: "2.1"}
+	group.Alerts[0].Evidence.ChangeGap = 3 * time.Minute
 
 	message := alerting.Render(group, alerting.NotifyFiring, alerting.RenderOptions{
 		ConsoleURL: "https://apm.example", OnCall: []string{"Ikhtiyor"}, Language: i18n.UZ,
@@ -99,7 +99,7 @@ func TestRenderSpeaksTheInstancesLanguage(t *testing.T) {
 	for _, want := range []string{
 		"Ogohlantirish, 1 soat 5 daqiqadan beri davom etmoqda",
 		"Har 100 soʻrovdan 1 tasi 1,2 s va undan uzoq kutyapti (p99).\nBu vaqtda odatda: 300 ms",
-		"Ehtimoliy sabab: payments ham sekinlashdi, oldin 151 ms, hozir 546 ms.",
+		"Bu oʻzgarishdan 3 daqiqa keyin boshlandi: payments@2.1.",
 		"Navbatchi: Ikhtiyor",
 		"Qoida: checkout p99",
 	} {

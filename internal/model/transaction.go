@@ -684,6 +684,8 @@ type ErrorCause struct {
 	// Plain is the cause row's Plain.
 	Plain    *Phrase `json:"plain,omitempty"`
 	Location string  `json:"location,omitempty"`
+	// InLibrary is the cause row's InLibrary: Location is not a line to fix.
+	InLibrary bool `json:"in_library,omitempty"`
 	// Share is the fraction of the symptom's traces that end in this failure.
 	Share float64 `json:"share"`
 }

@@ -144,7 +144,7 @@ func linkCauses(classes []model.ErrorClass, spans []errorSpan) []model.ErrorClas
 		}
 		if origin := byKey[best]; origin != nil {
 			cause.Operation = origin.Operation
-			cause.Location = origin.Location
+			cause.Location, cause.InLibrary = origin.Location, origin.InLibrary
 			cause.SampleMessage = origin.SampleMessage
 			cause.Plain = origin.Plain
 		}

@@ -336,7 +336,8 @@ func (r *Runner) healthEvaluations(ctx context.Context, rule Rule, d *healthData
 			levelRule.Severity = level
 			fingerprint := HealthFingerprint(rule.ID, subject.Service, rule.Environment, subject.Operation, level)
 			seen[fingerprint] = struct{}{}
-			breach := Breach{Firing: verdict.Level == level}
+			breach := Breach{Firing: verdict.Level == level,
+				Unmeasured: subject.Now.Calls == 0 || subject.Now.Calls < uint64(rule.Definition.MinCalls)}
 			if breach.Firing {
 				breach.Summary, breach.Phrase, breach.Metric = verdict.Summary, verdict.Phrase, verdict.Metric
 			}
@@ -373,7 +374,7 @@ func (r *Runner) healthEvaluations(ctx context.Context, rule Rule, d *healthData
 			sample: Sample{
 				Service: state.Service, Environment: state.Environment, Operation: state.Operation, At: now,
 			},
-			breach:      Breach{Summary: "no longer in the rule's scope"},
+			breach:      Breach{Unmeasured: true, Summary: "no longer in the rule's scope"},
 			fingerprint: fingerprint,
 			sparse:      true,
 		})

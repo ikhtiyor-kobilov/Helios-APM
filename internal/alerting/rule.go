@@ -190,6 +190,9 @@ type Breach struct {
 	// Metric is the one that broke the limit when the rule has several to
 	// choose from (a health rule). Empty means the definition's own.
 	Metric Metric
+	// Unmeasured says the window held too little to judge. It ends an alert, and
+	// it does not show that the problem ended.
+	Unmeasured bool
 	// Err is set when the rule cannot be evaluated at all — an unimplemented
 	// kind, a definition with no metric. It is not a breach and it is not
 	// silence: the loop logs it, and the rule is visibly broken.
@@ -232,7 +235,8 @@ func (r Rule) tooFewCalls(s Sample) (Breach, bool) {
 		return Breach{}, false
 	}
 	return Breach{
-		Value: s.Value,
+		Unmeasured: true,
+		Value:      s.Value,
 		Summary: fmt.Sprintf("%s: only %d calls in the window, at least %d needed",
 			metricLabel(r.Definition.Metric), s.Calls, need),
 		Phrase: model.Say("alert.fewCalls", "metric", metricTerm(r.Definition.Metric), "calls", s.Calls, "needed", need),
@@ -247,7 +251,7 @@ func (r Rule) evaluateThreshold(s Sample) Breach {
 	// turn every quiet period into an incident, which is what heartbeat rules
 	// are for instead.
 	if s.Missing {
-		return Breach{}
+		return Breach{Unmeasured: true}
 	}
 	if b, few := r.tooFewCalls(s); few {
 		return b
@@ -344,13 +348,13 @@ func (d Definition) logQuery() string {
 
 func (r Rule) evaluateBaseline(s Sample) Breach {
 	if s.Missing {
-		return Breach{}
+		return Breach{Unmeasured: true}
 	}
 	if s.Baseline == nil {
 		// Not an error: a service that has been running for an hour has no
 		// seasonal model yet, and saying so is better than firing on a
 		// prediction that does not exist.
-		return Breach{Summary: "no baseline has been fitted for this series yet", Phrase: model.Say("alert.baseline.none")}
+		return Breach{Unmeasured: true, Summary: "no baseline has been fitted for this series yet", Phrase: model.Say("alert.baseline.none")}
 	}
 	if b, few := r.tooFewCalls(s); few {
 		return b

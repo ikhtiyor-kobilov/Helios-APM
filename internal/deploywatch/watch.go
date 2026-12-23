@@ -278,7 +278,7 @@ func Message(change model.ChangeEvent, v model.DeployVerdict, consoleURL string,
 		blocks = append(blocks, strings.Join(notify.Quote(lines), "\n"))
 		shown++
 	}
-	blocks = append(blocks, i18n.Text(lang, "notify.step.change"))
+	blocks = append(blocks, i18n.Text(lang, "notify.step.deploy"))
 	if change.Environment != "" {
 		blocks = append(blocks, i18n.Text(lang, "notify.environment", "name", change.Environment))
 	}

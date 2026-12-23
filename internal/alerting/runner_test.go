@@ -212,10 +212,10 @@ func TestRunnerDeliversOneMessagePerFiringAlert(t *testing.T) {
 	if message.Title == "" || message.Body == "" {
 		t.Fatalf("message = %+v", message)
 	}
-	// The RCA answer belongs in the message: it is the difference between a
-	// page that starts an investigation and one that finishes it.
-	if want := "payment-api slowed down too, it was 100 ms, now 900 ms"; !strings.Contains(message.Body, want) {
-		t.Errorf("body = %q, want the likely cause in it", message.Body)
+	// That payment-api slowed down too is a correlation. It is in the snapshot
+	// for the console, and a page does not present it as the reason.
+	if strings.Contains(message.Body, "payment-api") {
+		t.Errorf("body = %q, blames a service on a correlation", message.Body)
 	}
 	if len(message.Buttons) < 2 {
 		t.Errorf("buttons = %+v, want acknowledge, silence and open", message.Buttons)

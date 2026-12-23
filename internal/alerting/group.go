@@ -23,6 +23,8 @@ type Alert struct {
 	// in by the runner. It is on the alert rather than looked up at render
 	// time so the message and the API answer from the same fact.
 	Runbook string
+	// Unmeasured is set on a recovery no measurement confirms (see Breach).
+	Unmeasured bool
 	// Evidence is what is wrong and why, read when the message is written.
 	Evidence Evidence
 }
