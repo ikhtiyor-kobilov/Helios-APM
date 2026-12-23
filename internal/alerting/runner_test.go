@@ -214,7 +214,7 @@ func TestRunnerDeliversOneMessagePerFiringAlert(t *testing.T) {
 	}
 	// The RCA answer belongs in the message: it is the difference between a
 	// page that starts an investigation and one that finishes it.
-	if want := "payment-api slowed down too, 100 ms → 900 ms"; !strings.Contains(message.Body, want) {
+	if want := "payment-api slowed down too, it was 100 ms, now 900 ms"; !strings.Contains(message.Body, want) {
 		t.Errorf("body = %q, want the likely cause in it", message.Body)
 	}
 	if len(message.Buttons) < 2 {
@@ -249,7 +249,7 @@ func TestRunnerDeliversResolution(t *testing.T) {
 	if len(messages) != 2 {
 		t.Fatalf("%d messages, want the firing and the recovery", len(messages))
 	}
-	if !strings.Contains(messages[1].Title, "RESOLVED") {
+	if !strings.HasPrefix(messages[1].Title, "✅") {
 		t.Errorf("second message = %q, want it to say it recovered", messages[1].Title)
 	}
 	if len(messages[1].Buttons) > 1 {
@@ -397,7 +397,7 @@ func TestHeartbeatFiresForAServiceThatStopped(t *testing.T) {
 	if len(messages) != 1 {
 		t.Fatalf("%d messages, want one for the silent service", len(messages))
 	}
-	if text := messages[0].Text(); !strings.Contains(text, "stopped sending data") || !strings.Contains(text, "30m ago") {
+	if text := messages[0].Title + messages[0].Body; !strings.Contains(text, "sends no data") || !strings.Contains(text, "30m ago") {
 		t.Errorf("text = %q, want it to say the service went quiet, and for how long", text)
 	}
 }
@@ -566,7 +566,7 @@ func TestRunnerNamesTheMostFrequentErrorOfAnErrorRateAlert(t *testing.T) {
 	if len(messages) != 1 {
 		t.Fatalf("%d messages, want one", len(messages))
 	}
-	if want := "`POST /pay` → HTTP 500 (40 times)"; !strings.Contains(messages[0].Body, want) {
+	if want := "Most frequent error: `POST /pay`, 40 times"; !strings.Contains(messages[0].Body, want) {
 		t.Errorf("body = %q, want %q", messages[0].Body, want)
 	}
 	if len(errs.asked) != 1 || errs.asked[0].Service != "checkout" || errs.asked[0].Environment != "production" {
@@ -606,7 +606,7 @@ func TestRunnerRemindsOfAnAlertNobodyTook(t *testing.T) {
 	if len(messages) != 2 {
 		t.Fatalf("%d messages, want the firing and one reminder", len(messages))
 	}
-	if !strings.Contains(messages[1].Title, "STILL FIRING") {
-		t.Errorf("reminder title = %q", messages[1].Title)
+	if !strings.Contains(messages[1].Body, "Nobody has taken this yet.") {
+		t.Errorf("reminder = %q", messages[1].Body)
 	}
 }

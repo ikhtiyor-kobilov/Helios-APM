@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/helios-io/helios/internal/i18n"
 	"github.com/helios-io/helios/internal/model"
@@ -20,10 +22,13 @@ import (
 // same thing.
 //
 // A message is read once, on a phone, by somebody who may not know the service.
-// So it is one short line per question, in this order: how bad and where, what
-// is wrong, how much, which request, which call or query, why, what to do
-// first. A question the telemetry did not answer has no line. The rest is one
-// tap away: the buttons open the trace and the service's page.
+// So the title says where and what is wrong, and the body answers one question
+// a line, in blocks: how bad and since when, how much, which request and call,
+// why, what to do first. A question the telemetry did not answer has no line.
+// The rest is one tap away: the buttons open the trace and the service's page.
+//
+// The title's icon is the only one: lines are named in words, so nobody has to
+// learn what a pictogram stands for.
 //
 // Backticks mark code (an endpoint, a query); Telegram and Slack set it apart.
 
@@ -47,13 +52,6 @@ type say struct{ lang i18n.Locale }
 
 func (s say) t(key string, pairs ...any) string { return i18n.Text(s.lang, key, pairs...) }
 
-func (s say) sentence(phrase *model.Phrase, english string) string {
-	if s.lang == i18n.EN {
-		return english
-	}
-	return i18n.Say(s.lang, phrase, english)
-}
-
 // duration is "30m", "1h5m" in English as it always was, and words in the
 // other two: "1 soat 5 daqiqa".
 func (s say) duration(d time.Duration) string {
@@ -71,71 +69,64 @@ func Render(group Group, notification Notification, opts RenderOptions) notify.M
 	}
 	consoleURL := opts.ConsoleURL
 
+	resolved := notification == NotifyResolved
+	lead := leadAlert(group)
 	message := notify.Message{
 		Severity: string(group.Severity()),
-		Title:    s.prefix(notification, group.Severity()) + " · " + subject(group),
+		Title:    icon(group.Severity(), resolved) + " " + s.title(group, resolved),
 		DedupKey: group.Key,
-		Resolved: notification == NotifyResolved,
+		Resolved: resolved,
 	}
 
-	resolved := notification == NotifyResolved
-	var b strings.Builder
-	line := func(icon, text string) {
-		if text != "" { // a question with no answer has no line
-			b.WriteString(icon + " " + text + "\n")
-		}
-	}
-
-	lead := leadAlert(group)
-	if len(group.Alerts) == 1 {
-		message.Headline = s.headline(lead.Rule, notification)
-		line("📊", s.measure(lead, notification))
-	} else {
-		message.Headline = s.groupHeadline(group, notification)
-		for i, alert := range group.Alerts {
-			if i == maxGroupLines {
-				line("•", s.t("notify.group.more", "count", len(group.Alerts)-i))
-				break
-			}
-			line("•", where(alert.State)+": "+s.measure(alert, notification))
-		}
-	}
-	if !resolved {
-		s.writeEvidence(line, lead)
-	}
-
-	duration := ""
+	var b blocks
 	if resolved {
 		if lasted := longestFiring(group); lasted > 0 {
 			key := "notify.lasted"
 			if len(group.Alerts) > 1 {
 				key = "notify.lastedUpTo"
 			}
-			line("⏱", s.t(key, "duration", s.duration(lasted)))
+			b.add(s.t(key, "duration", s.duration(lasted)))
 		}
-	} else if since := lead.State.FiringSince; since != nil {
-		// No clock: the message carries its own, in the reader's time zone.
-		if ongoing := lead.State.LastEvaluatedAt.Sub(*since); ongoing >= time.Minute {
-			duration = s.t("notify.since", "duration", s.duration(ongoing))
+	} else {
+		b.add(s.status(group.Severity(), lead.State))
+	}
+
+	switch {
+	case len(group.Alerts) > 1:
+		b.add(s.list(group, resolved)...)
+	case !resolved:
+		b.add(s.measure(lead)...)
+	}
+	if !resolved {
+		found := s.evidence(lead)
+		if len(group.Alerts) > 1 && len(found) > 0 {
+			found = append([]string{s.t("notify.group.details", "service", lead.State.Service)}, found...)
 		}
+		b.add(found...)
+		next := []string{s.labelled("notify.step", s.firstStep(lead))}
+		if lead.Runbook != "" {
+			next = append(next, s.t("notify.runbook", "url", lead.Runbook))
+		}
+		b.add(next...)
 	}
-	place := []string{duration}
-	if len(group.Alerts) == 1 {
-		place = []string{lead.State.Environment, lead.State.Operation, duration}
+
+	var about []string
+	if len(group.Alerts) == 1 && lead.State.Environment != "" {
+		about = append(about, s.t("notify.environment", "name", lead.State.Environment))
 	}
-	line("🌍", joinFilled(place, " · "))
 	if len(opts.OnCall) > 0 {
-		line("👤", s.t("notify.onCall", "people", strings.Join(opts.OnCall, ", ")))
-	}
-	if notification == NotifyEscalation || notification == NotifyReminder {
-		line("❗", s.t("notify.unacknowledged"))
+		about = append(about, s.t("notify.onCall", "people", strings.Join(opts.OnCall, ", ")))
 	}
 	// A name somebody gave their rule is worth reading back to them. The
-	// automatic ones only repeat the headline.
+	// automatic ones only repeat the title.
 	if name := ruleName(group); name != "" && lead.Rule.Origin != OriginAutomatic {
-		b.WriteString(s.t("notify.rule", "name", name))
+		about = append(about, s.t("notify.rule", "name", name))
 	}
-	message.Body = strings.TrimSpace(b.String())
+	if notification == NotifyEscalation || notification == NotifyReminder {
+		about = append(about, s.t("notify.unacknowledged"))
+	}
+	b.add(about...)
+	message.Body = b.String()
 
 	// A single-alert group carries its fingerprint, which is what the buttons
 	// act on. A group of several has no single thing to acknowledge, so it
@@ -207,139 +198,379 @@ func leadAlert(group Group) Alert {
 	return group.Alerts[best]
 }
 
-// groupHeadline is "Requests are slow: 3 services" when every member says the
-// same thing, and a plain count when they do not.
-func (s say) groupHeadline(group Group, notification Notification) string {
-	if notification == NotifyResolved {
-		return s.t("notify.alerts.resolved", "count", len(group.Alerts))
+// blocks is a message body: lines that belong together, and an empty line
+// between one subject and the next.
+type blocks struct{ strings.Builder }
+
+func (b *blocks) add(lines ...string) {
+	text := joinFilled(lines, "\n")
+	if text == "" {
+		return
 	}
-	first := s.headline(group.Alerts[0].Rule, notification)
-	if headlineKey(group.Alerts[0].Rule, notification) == "" {
-		return s.t("notify.alerts", "count", len(group.Alerts))
+	if b.Len() > 0 {
+		b.WriteString("\n\n")
 	}
-	services := map[string]bool{}
-	for _, alert := range group.Alerts {
-		if s.headline(alert.Rule, notification) != first {
-			return s.t("notify.alerts", "count", len(group.Alerts))
-		}
-		services[alert.State.Service] = true
-	}
-	return s.t("notify.group", "problem", first, "count", len(services))
+	b.WriteString(text)
 }
 
-// measure is the number that broke the limit, beside the limit or the usual
-// value: "12%" means nothing alone.
-func (s say) measure(alert Alert, notification Notification) string {
+// labelled is "What to do: …", or nothing when there is nothing to say.
+func (s say) labelled(key, text string) string {
+	if text == "" {
+		return ""
+	}
+	return s.t(key, "text", text)
+}
+
+// title is "order-api: requests are slow": where, then what, so a lock screen
+// already tells the whole story.
+func (s say) title(group Group, resolved bool) string {
+	what := s.headline(group.Alerts[0], resolved)
+	for _, alert := range group.Alerts[1:] {
+		if s.headline(alert, resolved) != what {
+			what = s.t("notify.alerts", "count", len(group.Alerts))
+			if resolved {
+				what = s.t("notify.resolved.other")
+			}
+			break
+		}
+	}
+	at := subject(group)
+	if len(group.Alerts) == 1 {
+		at = where(group.Alerts[0].State)
+	}
+	if at == "" { // a log rule may watch every service
+		first, size := utf8.DecodeRuneInString(what)
+		return string(unicode.ToUpper(first)) + what[size:]
+	}
+	return at + ": " + what
+}
+
+// status is "Critical, ongoing for 20m". No clock: the message carries its
+// own, in the reader's time zone.
+func (s say) status(severity Severity, state State) string {
+	since := ""
+	if state.FiringSince != nil {
+		if ongoing := state.LastEvaluatedAt.Sub(*state.FiringSince); ongoing >= time.Minute {
+			since = s.t("notify.since", "duration", s.duration(ongoing))
+		}
+	}
+	return joinFilled([]string{s.t("notify.prefix." + string(severity)), since}, ", ")
+}
+
+// list names a group's alerts, one a line. A recovery needs it only for what
+// the title could not name.
+func (s say) list(group Group, resolved bool) []string {
+	if resolved && len(group.Alerts) <= maxTitleServices &&
+		!slices.ContainsFunc(group.Alerts, func(a Alert) bool { return a.State.Operation != "" }) {
+		return nil
+	}
+	var lines []string
+	for i, alert := range group.Alerts {
+		if i == maxGroupLines {
+			return append(lines, "• "+s.t("notify.group.more", "count", len(group.Alerts)-i))
+		}
+		text := where(alert.State)
+		if !resolved {
+			text = joinFilled([]string{text, s.short(alert)}, ": ")
+		}
+		lines = append(lines, "• "+text)
+	}
+	return lines
+}
+
+// reading is one measured number and what it is held against.
+type reading struct {
+	metric Metric
+	below  bool
+	value  float64
+	// One of the three: a limit, the usual value, or a multiple of the hour
+	// before with its own limit.
+	limit, usual      *float64
+	ratio, ratioLimit *float64
+}
+
+// readings are the numbers behind an alert: one for most rules, one a condition
+// for a health rule, none for the kinds that measure no request metric.
+func readings(alert Alert) []reading {
 	rule, state := alert.Rule, alert.State
+	own := reading{metric: rule.Definition.Metric, below: rule.Definition.Comparator == Below, value: state.Value}
 	switch rule.Kind {
 	case KindThreshold:
-		metric := rule.Definition.Metric
-		valueArg, value := metricArg(metric, "value", state.Value)
-		thresholdArg, threshold := metricArg(metric, "threshold", rule.Definition.Threshold)
-		pairs := []any{"metric", plainMetricTerm(metricTerm(metric)), valueArg, value, thresholdArg, threshold}
-		if calls := alert.Evidence.Calls; metric == MetricErrorRate && calls > 0 && notification != NotifyResolved {
-			return s.t("notify.measure.counted", append(pairs,
-				"calls", calls, "failed", math.Round(state.Value*float64(calls)))...)
+		own.limit = &rule.Definition.Threshold
+		return []reading{own}
+	case KindBaselineDeviation:
+		own.usual = phraseNumber(state.SummaryPhrase, "expected")
+		return []reading{own}
+	case KindHealth:
+		return phraseReadings(state.SummaryPhrase)
+	}
+	return nil
+}
+
+func phraseReadings(p *model.Phrase) []reading {
+	if p == nil {
+		return nil
+	}
+	if parts, ok := p.Args["parts"].([]*model.Phrase); ok {
+		var all []reading
+		for _, part := range parts {
+			all = append(all, phraseReadings(part)...)
 		}
-		return s.t("notify.measure", pairs...)
+		return all
+	}
+	term, _ := p.Args["metric"].(string)
+	value := phraseNumber(p, "value")
+	if value == nil {
+		return nil
+	}
+	r := reading{metric: Metric(strings.TrimPrefix(term, "@alert.metric.")), value: *value,
+		below: p.Args["side"] == "@alert.side.below"}
+	if r.ratio = phraseNumber(p, "ratio"); r.ratio != nil {
+		r.ratioLimit = phraseNumber(p, "threshold")
+	} else {
+		r.limit = phraseNumber(p, "threshold")
+	}
+	return []reading{r}
+}
+
+// phraseNumber reads an argument whatever unit its name ends in (metricArg).
+func phraseNumber(p *model.Phrase, name string) *float64 {
+	if p == nil {
+		return nil
+	}
+	for _, unit := range []string{"_ns", "_ratio", "_rate", "_x"} {
+		if v, ok := p.Args[name+unit].(float64); ok {
+			return &v
+		}
+	}
+	return nil
+}
+
+// measure is the number that broke the limit as a sentence, and the limit or
+// the usual value under it: "12%" means nothing alone.
+func (s say) measure(alert Alert) []string {
+	rule, state := alert.Rule, alert.State
+	switch rule.Kind {
 	case KindHeartbeat:
-		if notification == NotifyResolved {
-			return s.t("notify.heartbeat.back")
-		}
 		stale := time.Duration(rule.Definition.StaleAfterSeconds) * time.Second
 		if stale <= 0 {
 			stale = 5 * time.Minute
 		}
-		return s.t("notify.heartbeat.last",
-			"ago", s.duration(time.Duration(state.Value*float64(time.Second))), "allowed_ns", float64(stale))
-	default:
-		return i18n.Say(s.lang, plainPhrase(state.SummaryPhrase), state.Summary)
-	}
-}
-
-// plainPhrase is a summary's phrase in a message's words: "slowest 1%" rather
-// than "p99", and no sigma. The console keeps the exact ones.
-func plainPhrase(p *model.Phrase) *model.Phrase {
-	if p == nil {
-		return nil
-	}
-	out := &model.Phrase{Key: p.Key, Args: make(map[string]any, len(p.Args))}
-	if key, ok := plainKeys[p.Key]; ok {
-		out.Key = key
-	}
-	for name, value := range p.Args {
-		switch v := value.(type) {
-		case string:
-			value = plainMetricTerm(v)
-		case []*model.Phrase:
-			parts := make([]*model.Phrase, len(v))
-			for i := range v {
-				parts[i] = plainPhrase(v[i])
-			}
-			value = parts
+		return []string{
+			s.t("notify.heartbeat.last", "ago", s.duration(time.Duration(state.Value*float64(time.Second)))),
+			s.t("notify.heartbeat.allowed", "allowed_ns", float64(stale)),
 		}
-		out.Args[name] = value
+	case KindLogMatch:
+		window := alert.Evidence.Window
+		if window <= 0 {
+			window = defaultWindow
+		}
+		return []string{
+			s.t("notify.logs.count", "window", s.duration(window), "count", state.Value),
+			s.limit(rule.Definition.Comparator == Below, s.t("notify.logs.lines", "count", rule.Definition.Threshold)),
+			s.t("notify.logs.query", "query", s.logQuery(rule.Definition)),
+		}
+	case KindSynthetic:
+		floor := rule.Definition.Threshold
+		if floor <= 0 {
+			floor = 1
+		}
+		return []string{
+			s.t("notify.synthetic.passed", "passed_ratio", state.Value),
+			s.limit(true, i18n.Value(s.lang, "_ratio", floor)),
+		}
 	}
-	return out
+	all := readings(alert)
+	if len(all) == 0 {
+		return []string{i18n.Say(s.lang, state.SummaryPhrase, state.Summary)}
+	}
+	var lines []string
+	for _, r := range all {
+		value, against := s.said(r)
+		if calls := alert.Evidence.Calls; r.metric == MetricErrorRate && calls > 0 {
+			lines = append(lines, s.t("notify.measure.error_rate.counted",
+				"value", value, "calls", calls, "failed", math.Round(r.value*float64(calls))))
+		} else {
+			lines = append(lines, s.t("notify.measure."+string(r.metric), "value", value))
+		}
+		switch {
+		case r.limit != nil:
+			lines = append(lines, s.limit(r.below, against))
+		case r.usual != nil:
+			lines = append(lines, s.t("notify.usual", "value", against))
+		case r.ratio != nil && r.ratioLimit != nil:
+			lines = append(lines, s.t("notify.limit.relative", "ratio_x", *r.ratio, "threshold_x", *r.ratioLimit))
+		}
+	}
+	return lines
 }
 
-// plainKeys are the summaries a message says in fewer words.
-var plainKeys = map[string]string{
-	"alert.baseline":  "notify.measure.usual",
-	"alert.logs":      "notify.measure.logs",
-	"alert.synthetic": "notify.measure.synthetic",
+// limit says which way the limit works: a floor and a ceiling read the same as
+// a bare number.
+func (s say) limit(below bool, value string) string {
+	if below {
+		return s.t("notify.limit.below", "value", value)
+	}
+	return s.t("notify.limit.above", "value", value)
 }
 
-func plainMetricTerm(term string) string {
-	return strings.Replace(term, "@alert.metric.", "@notify.metric.", 1)
+// short is a measure for one line of a list: "response time (p99) 2.6 s,
+// limit 500 ms".
+func (s say) short(alert Alert) string {
+	all := readings(alert)
+	if len(all) == 0 {
+		return strings.TrimRight(s.measure(alert)[0], ".")
+	}
+	r := all[0]
+	value, against := s.said(r)
+	text := s.t("notify.metric."+string(r.metric)) + " " + value
+	switch {
+	case r.limit != nil && r.below:
+		return text + ", " + s.t("notify.short.below", "value", against)
+	case r.limit != nil:
+		return text + ", " + s.t("notify.short.above", "value", against)
+	case r.usual != nil:
+		return text + ", " + s.t("notify.short.usual", "value", against)
+	}
+	return text
 }
 
-// writeEvidence is the middle of the message: which request, which call or
-// query, why, and what to do first.
-func (s say) writeEvidence(line func(icon, text string), alert Alert) {
+// said writes a reading's value and what it is held against in one unit, so
+// the two can be compared: "1.85/s, usually 44/min" could not.
+func (s say) said(r reading) (value, against string) {
+	other := r.limit
+	if other == nil {
+		other = r.usual
+	}
+	switch r.metric {
+	case MetricRate:
+		if other == nil {
+			return s.rates(r.value, r.value)
+		}
+		return s.rates(r.value, *other)
+	case MetricLatencyP50, MetricLatencyP95, MetricLatencyP99:
+		if other == nil {
+			return s.time(brief(r.value)), ""
+		}
+		short := brief(r.value)
+		if short == *other { // just over the limit must not read as the limit
+			short = r.value
+		}
+		if r.usual != nil {
+			return s.time(short), s.time(brief(*other))
+		}
+		return s.time(short), s.time(*other)
+	}
+	value = i18n.Value(s.lang, "_ratio", r.value)
+	if other != nil {
+		against = i18n.Value(s.lang, "_ratio", *other)
+		if value == against && r.value != *other { // 10.4% over a limit of 10%
+			value = i18n.Value(s.lang, "count", r.value*100) + "%"
+		}
+	}
+	return value, against
+}
+
+func (s say) time(ns float64) string { return i18n.Value(s.lang, "_ns", ns) }
+
+// rates writes two rates in one unit, as whole requests: per second for a busy
+// service, per minute or hour for one too quiet for that.
+func (s say) rates(a, b float64) (string, string) {
+	least, most := min(a, b), max(a, b)
+	if least == 0 {
+		least = most
+	}
+	key, per := "notify.rate.minute", 60.0
+	switch {
+	case least >= 1 && most >= 10:
+		key, per = "notify.rate.second", 1
+	case least > 0 && least < 1.0/60:
+		key, per = "notify.rate.hour", 3600
+	}
+	a, b = a*per, b*per
+	if math.Round(a) != math.Round(b) { // else the decimal is the difference
+		a, b = math.Round(a), math.Round(b)
+	}
+	return s.t(key, "count", a), s.t(key, "count", b)
+}
+
+// brief drops the digits of a measured time nobody acts on: 4.83 s is 4.8 s,
+// 91.1 ms is 91 ms. A limit is never cut: it is what somebody configured.
+func brief(ns float64) float64 {
+	unit := float64(time.Microsecond)
+	for _, u := range []time.Duration{time.Millisecond, time.Second} {
+		if ns >= float64(u) {
+			unit = float64(u)
+		}
+	}
+	if ns < 10*unit {
+		return math.Round(ns/unit*10) / 10 * unit
+	}
+	return math.Round(ns/unit) * unit
+}
+
+// logQuery is what a log rule looks for, in the reader's words.
+func (s say) logQuery(d Definition) string {
+	var parts []string
+	if d.Search != "" {
+		parts = append(parts, s.t("notify.logs.text", "text", clip(d.Search, 100)))
+	}
+	if d.Level != "" {
+		parts = append(parts, s.t("notify.logs.level", "level", d.Level))
+	}
+	keys := make([]string, 0, len(d.Attributes))
+	for key := range d.Attributes {
+		keys = append(keys, key)
+	}
+	slices.Sort(keys)
+	for _, key := range keys {
+		parts = append(parts, key+"="+d.Attributes[key])
+	}
+	return strings.Join(parts, ", ")
+}
+
+// evidence is the middle of the message: which request, which call or query,
+// and why.
+func (s say) evidence(alert Alert) []string {
 	e := alert.Evidence
+	var lines []string
+	line := func(key, text string) {
+		if text != "" { // a question with no answer has no line
+			lines = append(lines, s.t(key, "text", text))
+		}
+	}
 	said := ""
 	if e.Error != nil {
-		line("❌", s.failure(*e.Error))
-		line("🔗", s.hop(alert.State.Service, e))
+		lines = append(lines, s.t("notify.error", "operation", clip(e.Error.Operation, 80), "count", e.Error.Occurrences))
+		line("notify.error.status", s.statuses(e.Error.HTTPStatuses, true))
+		if tx := e.Error.Transaction; tx != nil && tx.Service != alert.State.Service {
+			line("notify.error.caller", tx.Service+", `"+clip(tx.Name, 60)+"`")
+		}
+		line("notify.error.call", s.hop(alert.State.Service, e.Hop))
 		for _, class := range []*model.ErrorClass{e.Hop, e.Error} {
 			if class == nil {
 				continue
 			}
 			if said = s.errorText(class.Plain, class.Type, firstFilled(class.SampleMessage, class.Message, class.LogMessage)); said != "" {
-				line("💬", said)
+				line("notify.error.text", said)
 				break
 			}
 		}
+		if said == "" && len(e.Error.HTTPStatuses) == 0 {
+			line("notify.error.text", clip(e.Error.Type, 80))
+		}
 		if e.Error.Location != "" {
-			line("📍", "`"+clip(e.Error.Location, 100)+"`")
+			line("notify.error.location", "`"+clip(e.Error.Location, 100)+"`")
 		}
 	}
 	if e.Slow != nil {
-		line("🐢", s.slow(*e.Slow))
+		lines = append(lines, s.slow(*e.Slow))
 		if e.Slow.Statement != "" {
-			line("🗄", "`"+shortStatement(e.Slow.Statement)+"`")
+			lines = append(lines, "`"+shortStatement(e.Slow.Statement)+"`")
 		}
 	}
-	line("💬", clip(e.LogLine, 160))
-	line("🔎", s.cause(e, said))
-	if alert.Runbook != "" {
-		line("📘", s.t("notify.runbook", "url", alert.Runbook))
-	}
-	line("👉", s.firstStep(alert))
-}
-
-// failure is "GET /orders → 404, not found (23 times)".
-func (s say) failure(class model.ErrorClass) string {
-	operation := clip(class.Operation, 80)
-	what := s.statuses(class.HTTPStatuses, true)
-	if what == "" {
-		what = class.Type
-	}
-	if what == "" {
-		return s.t("notify.error.plain", "operation", operation, "count", class.Occurrences)
-	}
-	return s.t("notify.error", "operation", operation, "what", clip(what, 80), "count", class.Occurrences)
+	line("notify.logs.latest", clip(e.LogLine, 160))
+	return append(lines, s.cause(e, said))
 }
 
 // statuses is the status codes with, for a single one, what it means.
@@ -358,29 +589,26 @@ func (s say) statuses(codes []int, explain bool) string {
 	return text
 }
 
-// hop is who called whom and how that answered: "storefront → orders:8410
-// `/checkout` → 422". Without an outgoing call it is where the request came in.
-func (s say) hop(service string, e Evidence) string {
-	if hop := e.Hop; hop != nil {
-		target, path, _ := strings.Cut(hop.Target, "/")
-		if u, err := url.Parse(hop.URL); err == nil && u.Path != "" {
-			path = u.Path
-		}
-		text := service + " → " + target
-		if path = strings.TrimPrefix(path, "/"); path != "" {
-			text += " `/" + clip(path, 60) + "`"
-		} else if strings.Contains(hop.Operation, " ") {
-			text += " `" + clip(hop.Operation, 60) + "`"
-		}
-		if codes := s.statuses(hop.HTTPStatuses, false); codes != "" {
-			text += " → " + codes
-		}
-		return text
+// hop is the outgoing call that failed: "storefront → orders:8410 `/checkout`,
+// status 503".
+func (s say) hop(service string, hop *model.ErrorClass) string {
+	if hop == nil {
+		return ""
 	}
-	if tx := e.Error.Transaction; tx != nil && tx.Service != service {
-		return tx.Service + " `" + clip(tx.Name, 60) + "` → " + service
+	target, path, _ := strings.Cut(hop.Target, "/")
+	if u, err := url.Parse(hop.URL); err == nil && u.Path != "" {
+		path = u.Path
 	}
-	return ""
+	text := service + " → " + target
+	if path = strings.TrimPrefix(path, "/"); path != "" {
+		text += " `/" + clip(path, 60) + "`"
+	} else if strings.Contains(hop.Operation, " ") {
+		text += " `" + clip(hop.Operation, 60) + "`"
+	}
+	if codes := s.statuses(hop.HTTPStatuses, false); codes != "" {
+		text += ", " + s.t("notify.error.call.status", "codes", codes)
+	}
+	return text
 }
 
 func (s say) errorText(plain *model.Phrase, kind, message string) string {
@@ -394,22 +622,16 @@ func (s say) errorText(plain *model.Phrase, kind, message string) string {
 }
 
 func (s say) slow(c SlowCall) string {
-	what := "SQL"
-	if !sqlSystems[strings.ToLower(c.DBSystem)] {
-		what = "@notify.slow.command"
-	}
-	text := ""
+	p95 := s.time(brief(float64(c.P95)))
 	switch {
 	case c.PerRequest > 0:
-		text = s.t("notify.slow.repeated", "what", what, "times", math.Round(c.PerRequest), "p95_ns", float64(c.P95))
+		return s.t("notify.slow.repeated", "target", c.To, "times", math.Round(c.PerRequest), "p95", p95)
 	case c.Usual > 0:
-		text = s.t("notify.slow.slower", "what", what, "from_ns", float64(c.Usual), "to_ns", float64(c.P95))
+		return s.t("notify.slow.slower", "target", c.To, "usual", s.time(brief(float64(c.Usual))), "p95", p95)
 	case c.Statement != "":
-		text = s.t("notify.slow.statement", "what", what, "p95_ns", float64(c.P95))
-	default:
-		text = s.t("notify.slow.call", "p95_ns", float64(c.P95))
+		return s.t("notify.slow.statement", "target", c.To, "p95", p95)
 	}
-	return c.From + " → " + c.To + ": " + text
+	return s.t("notify.slow.call", "target", c.To, "p95", p95)
 }
 
 // cause is why, when something says so: the failure further down that these
@@ -425,7 +647,7 @@ func (s say) cause(e Evidence, said string) string {
 		if text == "" || text == said {
 			return ""
 		}
-		return s.t("notify.cause", "cause", by.Service+" — "+text)
+		return s.t("notify.cause", "service", by.Service, "cause", text)
 	}
 	c := e.Cause
 	if c == nil {
@@ -441,7 +663,7 @@ func (s say) cause(e Evidence, said string) string {
 	case model.MetricKind(MetricErrorRate):
 		return s.t("notify.cause.errors", "service", c.Subject(), "from_ratio", c.Evidence.Before, "to_ratio", c.Evidence.After)
 	case model.MetricKind(MetricLatencyP99), model.MetricKind(MetricLatencyP50):
-		return s.t("notify.cause.slower", "service", c.Subject(), "from_ns", c.Evidence.Before, "to_ns", c.Evidence.After)
+		return s.t("notify.cause.slower", "service", c.Subject(), "from_ns", brief(c.Evidence.Before), "to_ns", brief(c.Evidence.After))
 	}
 	return ""
 }
@@ -454,11 +676,14 @@ func (s say) firstStep(alert Alert) string {
 		return s.t("notify.step.change")
 	}
 	if e.Error != nil {
-		return s.errorStep(e)
+		return s.errorStep(alert.State.Service, e)
 	}
 	if e.Slow != nil {
 		switch {
 		case e.Slow.PerRequest > 0:
+			if !sqlSystems[strings.ToLower(e.Slow.DBSystem)] {
+				return s.t("notify.step.repeatedCommand")
+			}
 			return s.t("notify.step.repeated")
 		case sqlSystems[strings.ToLower(e.Slow.DBSystem)]:
 			return s.t("notify.step.statement")
@@ -476,13 +701,23 @@ func (s say) firstStep(alert Alert) string {
 		}
 		return s.t("notify.step.logRepeats")
 	}
-	if e.Metric == MetricRate && alert.Rule.Definition.Comparator == Below {
+	// Nothing was found to blame, so the step is where to look for it.
+	switch metric, below := problem(alert); {
+	case metric == MetricRate && below:
 		return s.t("notify.step.traffic")
+	case metric == MetricRate:
+		return s.t("notify.step.trafficHigh")
+	case below: // unusually good
+		return ""
+	case metric == MetricErrorRate:
+		return s.t("notify.step.findErrors")
+	case metric != "":
+		return s.t("notify.step.findSlow")
 	}
 	return ""
 }
 
-func (s say) errorStep(e Evidence) string {
+func (s say) errorStep(service string, e Evidence) string {
 	target := ""
 	if e.Hop != nil {
 		target, _, _ = strings.Cut(e.Hop.Target, "/")
@@ -503,7 +738,15 @@ func (s say) errorStep(e Evidence) string {
 	case worst == 404:
 		return s.t("notify.step.notFound")
 	case worst >= 400 && worst < 500:
-		return s.t("notify.step.client")
+		// Whoever sent the request is the one to look at: this service, when
+		// the call it made was refused, else the one that called it.
+		if target != "" {
+			return s.t("notify.step.client", "caller", service, "service", target)
+		}
+		if tx := e.Error.Transaction; tx != nil && tx.Service != service {
+			return s.t("notify.step.client", "caller", tx.Service, "service", service)
+		}
+		return s.t("notify.step.clientUnknown", "service", service)
 	}
 	return s.t("notify.step.trace")
 }
@@ -521,63 +764,81 @@ func joinFilled(parts []string, sep string) string {
 	return strings.Join(slices.DeleteFunc(parts, func(v string) bool { return v == "" }), sep)
 }
 
+// problem is the metric an alert is about and which way it went.
+func problem(alert Alert) (Metric, bool) {
+	if all := readings(alert); len(all) > 0 {
+		return all[0].metric, all[0].below
+	}
+	return "", false
+}
+
 // headline says what is wrong without a number or a metric name in it, so the
 // person who reads only one line still knows whether to get up.
-func (s say) headline(rule Rule, notification Notification) string {
-	if key := headlineKey(rule, notification); key != "" {
-		return s.t("notify.headline." + key)
+func (s say) headline(alert Alert, resolved bool) string {
+	rule := alert.Rule
+	metric, below := problem(alert)
+	pick := func(low, high string) string {
+		if below {
+			return s.t("notify.headline." + low)
+		}
+		return s.t("notify.headline." + high)
+	}
+	if resolved {
+		switch {
+		case rule.Kind == KindHeartbeat:
+			return s.t("notify.resolved.heartbeat")
+		case rule.Kind == KindSynthetic:
+			return s.t("notify.resolved.synthetic")
+		case metric == MetricErrorRate:
+			return s.t("notify.resolved.errors")
+		case metric == MetricRate:
+			return s.t("notify.resolved.traffic")
+		case metric != "":
+			return s.t("notify.resolved.latency")
+		}
+		return s.t("notify.resolved.other")
+	}
+	switch rule.Kind {
+	case KindHeartbeat:
+		return s.t("notify.headline.heartbeat")
+	case KindSynthetic:
+		if alert.State.Value > 0 {
+			return s.t("notify.headline.syntheticSome")
+		}
+		return s.t("notify.headline.synthetic")
+	case KindLogMatch:
+		below = rule.Definition.Comparator == Below
+		return pick("logStopped", "logRepeats")
+	case KindBaselineDeviation:
+		switch metric {
+		case MetricErrorRate:
+			return pick("fewerErrors", "moreErrors")
+		case MetricRate:
+			return pick("lessTraffic", "moreTraffic")
+		case "":
+		default:
+			return pick("faster", "slower")
+		}
+	case KindThreshold, KindHealth:
+		// The level is the news of a health rule: its two series share a name,
+		// and "very" tells the reader the warning just got worse.
+		worse := rule.Kind == KindHealth && rule.Severity == SeverityCritical
+		switch {
+		case metric == MetricErrorRate && worse:
+			return pick("errorsLow", "errorsVery")
+		case metric == MetricErrorRate:
+			return pick("errorsLow", "errorsUp")
+		case metric == MetricRate:
+			return pick("trafficDropped", "trafficHigh")
+		case metric != "" && worse:
+			return pick("fast", "slowVery")
+		case metric != "":
+			return pick("fast", "slow")
+		}
 	}
 	return rule.Name
 }
 
-func headlineKey(rule Rule, notification Notification) string {
-	if notification == NotifyResolved {
-		return "resolved"
-	}
-	below := rule.Definition.Comparator == Below
-	pick := func(low, high string) string {
-		if below {
-			return low
-		}
-		return high
-	}
-	switch rule.Kind {
-	case KindHeartbeat:
-		return "heartbeat"
-	case KindSynthetic:
-		return "synthetic"
-	case KindLogMatch:
-		return pick("logStopped", "logRepeats")
-	case KindHealth:
-		// The level is the news: a health rule's two series share a name, and
-		// "critical" is what tells the reader the warning just got worse.
-		if rule.Severity == SeverityCritical {
-			return "healthCritical"
-		}
-		return "healthWarning"
-	case KindThreshold:
-		switch rule.Definition.Metric {
-		case MetricErrorRate:
-			return pick("errorsLow", "errorsUp")
-		case MetricLatencyP99, MetricLatencyP50:
-			return pick("fast", "slow")
-		case MetricRate:
-			return pick("trafficDropped", "trafficHigh")
-		}
-	case KindBaselineDeviation:
-		switch rule.Definition.Metric {
-		case MetricErrorRate:
-			return pick("fewerErrors", "moreErrors")
-		case MetricLatencyP99, MetricLatencyP50:
-			return pick("faster", "slower")
-		case MetricRate:
-			return pick("lessTraffic", "moreTraffic")
-		}
-	}
-	return ""
-}
-
-// metricLabel is the name a person uses for a metric, not the column name.
 // metricTerm is a metric's name as a catalogue term, so a phrase can say it
 // in the reader's language; a metric the catalogue does not know is passed as
 // it is written.
@@ -591,6 +852,7 @@ func metricTerm(metric Metric) string {
 	}
 }
 
+// metricLabel is the name a person uses for a metric, not the column name.
 func metricLabel(metric Metric) string {
 	switch metric {
 	case MetricLatencyP99:
@@ -612,12 +874,12 @@ func metricLabel(metric Metric) string {
 	}
 }
 
-// where names one alert in a list of several.
+// where names what one alert is about: the service, and the operation if it has one.
 func where(state State) string {
-	return joinFilled([]string{state.Service, state.Operation}, " · ")
+	return joinFilled([]string{state.Service, clip(state.Operation, 60)}, " ")
 }
 
-// subject is the title's second half: the service, or the services, affected.
+// subject is the service, or the services, a group is about.
 func subject(group Group) string {
 	services := make([]string, 0, len(group.Alerts))
 	seen := make(map[string]struct{}, len(group.Alerts))
@@ -651,23 +913,17 @@ func ruleName(group Group) string {
 	return name
 }
 
-// prefix is the first thing read on a phone's lock screen, so it says how bad
-// before it says anything else.
-func (s say) prefix(notification Notification, severity Severity) string {
-	if notification == NotifyResolved {
-		return "✅ " + s.t("notify.prefix.resolved")
+// icon is how bad it is at a glance, before a word is read.
+func icon(severity Severity, resolved bool) string {
+	switch {
+	case resolved:
+		return "✅"
+	case severity == SeverityCritical:
+		return "🔴"
+	case severity == SeverityInfo:
+		return "ℹ️"
 	}
-	label := "⚠️ " + s.t("notify.prefix.warning")
-	switch severity {
-	case SeverityCritical:
-		label = "🔴 " + s.t("notify.prefix.critical")
-	case SeverityInfo:
-		label = "ℹ️ " + s.t("notify.prefix.info")
-	}
-	if notification == NotifyEscalation || notification == NotifyReminder {
-		return label + " · " + s.t("notify.prefix.stillFiring")
-	}
-	return label
+	return "⚠️"
 }
 
 // shortDuration is a duration as a person writes it: "30m", "1h5m", "45s" —

@@ -39,7 +39,7 @@ func (w *WebhookSender) Send(ctx context.Context, channel Channel, message Messa
 
 	payload, err := json.Marshal(map[string]any{
 		"title":       message.Title,
-		"body":        message.Text(),
+		"body":        message.Body,
 		"severity":    message.Severity,
 		"url":         message.URL,
 		"fingerprint": message.Fingerprint,
@@ -94,7 +94,7 @@ func (s *SlackSender) Send(ctx context.Context, channel Channel, message Message
 		return fmt.Errorf("%w: this channel needs a webhook_secret_url", ErrPermanent)
 	}
 
-	text := "*" + message.Title + "*\n" + message.Text()
+	text := "*" + message.Title + "*\n" + message.Body
 	if message.URL != "" {
 		text += "\n<" + message.URL + "|Open in HELIOS>"
 	}
@@ -155,7 +155,7 @@ func (e *EmailSender) Send(ctx context.Context, channel Channel, message Message
 	}
 
 	body := fmt.Sprintf("From: %s\r\nTo: %s\r\nSubject: %s\r\n\r\n%s\r\n\r\n%s\r\n",
-		from, strings.Join(recipients, ", "), message.Title, message.Text(), message.URL)
+		from, strings.Join(recipients, ", "), message.Title, message.Body, message.URL)
 
 	client, err := e.connect(net.JoinHostPort(host, port), host, channel)
 	if err != nil {

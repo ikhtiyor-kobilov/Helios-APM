@@ -68,7 +68,7 @@ func TestRunnerReadsTheCheckOverTheWindow(t *testing.T) {
 		t.Errorf("asked about check %d over %s", availability.checkID, availability.to.Sub(availability.from))
 	}
 	messages := h.sender.all()
-	if len(messages) != 1 || !strings.Contains(messages[0].Text(), "60%") {
+	if len(messages) != 1 || !strings.Contains(messages[0].Body, "60%") {
 		t.Fatalf("messages = %+v, want one at 60%%", messages)
 	}
 }

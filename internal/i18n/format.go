@@ -93,9 +93,9 @@ func formatPercent(fraction float64) string {
 	case pct < 0.01:
 		return "<0.01%"
 	case pct < 1:
-		return strconv.FormatFloat(pct, 'f', 2, 64) + "%"
+		return trimZeros(pct, 2) + "%"
 	case pct < 10:
-		return strconv.FormatFloat(pct, 'f', 1, 64) + "%"
+		return trimZeros(pct, 1) + "%"
 	}
 	return itoa(math.Round(pct)) + "%"
 }
@@ -161,6 +161,13 @@ func trim(v float64) string {
 	}
 	rounded, _ := strconv.ParseFloat(strconv.FormatFloat(v, 'f', decimals, 64), 64)
 	return strconv.FormatFloat(rounded, 'f', -1, 64)
+}
+
+// trimZeros is a number at so many decimals, without the zeros at its end: in
+// a sentence "0.10%" says no more than "0.1%". The console keeps them, for the
+// columns they line up in.
+func trimZeros(n float64, decimals int) string {
+	return strings.TrimRight(strings.TrimRight(strconv.FormatFloat(n, 'f', decimals, 64), "0"), ".")
 }
 
 func trimFixed(n float64) string {

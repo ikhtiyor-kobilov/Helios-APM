@@ -193,7 +193,7 @@ func (c Condition) evaluate(s Subject) held {
 			sentence: fmt.Sprintf("%s is %s, %.1f× the hour before (%s %.1f×)",
 				metricLabel(c.Metric), FormatMetric(c.Metric, value), ratio, symbol(c.Comparator), c.Threshold),
 			phrase: model.Say("alert.health.relative", "metric", metricTerm(c.Metric),
-				valueArg, valueSaid, "ratio_x", ratio, "threshold_x", c.Threshold)}
+				valueArg, valueSaid, "ratio_x", ratio, "threshold_x", c.Threshold, "side", c.side())}
 	}
 	holds := value > c.Threshold
 	if c.Comparator == Below {
@@ -203,7 +203,14 @@ func (c Condition) evaluate(s Subject) held {
 	return held{holds: holds, metric: c.Metric,
 		sentence: fmt.Sprintf("%s is %s (%s %s)",
 			metricLabel(c.Metric), FormatMetric(c.Metric, value), symbol(c.Comparator), FormatMetric(c.Metric, c.Threshold)),
-		phrase: model.Say("alert.health", "metric", metricTerm(c.Metric), valueArg, valueSaid, thresholdArg, threshold)}
+		phrase: model.Say("alert.health", "metric", metricTerm(c.Metric), valueArg, valueSaid, thresholdArg, threshold, "side", c.side())}
+}
+
+func (c Condition) side() string {
+	if c.Comparator == Below {
+		return "@alert.side.below"
+	}
+	return "@alert.side.above"
 }
 
 // metricOf reads one metric off a subject, and says whether it was measured.

@@ -114,6 +114,10 @@ func Say(l Locale, p *model.Phrase, english string) string {
 	return text
 }
 
+// Value is one number as a phrase writes an argument of that name: "_ns" is a
+// time, "_ratio" a percentage, "_rate" a rate, anything else a count.
+func Value(l Locale, name string, v float64) string { return formatArg(l, name, v) }
+
 func say(l Locale, phrase map[string]any) (string, bool) {
 	key, _ := phrase["key"].(string)
 	tmpl, ok := template(l, key)
@@ -320,10 +324,24 @@ var (
 // and anything else goes out as written.
 func Reason(l Locale, reason string) string {
 	if m := reasonFailing.FindStringSubmatch(reason); m != nil {
-		return Text(l, "say.reason.failing", "now", m[1], "was", m[2])
+		return Text(l, "say.reason.failing", "now", measured(l, m[1]), "was", measured(l, m[2]))
 	}
 	if m := reasonP95.FindStringSubmatch(reason); m != nil {
-		return Text(l, "say.reason.p95", "now", m[1], "was", m[2])
+		return Text(l, "say.reason.p95", "now", measured(l, m[1]), "was", measured(l, m[2]))
 	}
 	return reason
+}
+
+// measured rewrites a number from a stored sentence, "9.06%" or "410ms", the
+// way the locale writes it; what is neither stays as it was.
+func measured(l Locale, text string) string {
+	if percent, ok := strings.CutSuffix(text, "%"); ok {
+		if v, err := strconv.ParseFloat(percent, 64); err == nil {
+			return Value(l, "_ratio", v/100)
+		}
+	}
+	if d, err := time.ParseDuration(text); err == nil {
+		return Value(l, "_ns", float64(d))
+	}
+	return text
 }

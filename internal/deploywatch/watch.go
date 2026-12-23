@@ -259,26 +259,28 @@ func (w *Watcher) announce(ctx context.Context, change model.ChangeEvent, v mode
 // alert rules page when users are hurt; this says which deploy to look at
 // first, and it would be wrong to wake someone for a p95 that rose 30%.
 func Message(change model.ChangeEvent, v model.DeployVerdict, consoleURL string, delay time.Duration, lang i18n.Locale) notify.Message {
-	var body strings.Builder
+	blocks := []string{i18n.Text(lang, "notify.prefix.warning")}
 	switch v.Method {
 	case model.DeployByVersion:
-		body.WriteString(i18n.Text(lang, "say.deploy.byVersion", "target", v.Target, "base", v.Base, "delay", i18n.Span(lang, delay)))
-		body.WriteByte('\n')
+		blocks = append(blocks, i18n.Text(lang, "say.deploy.byVersion", "target", v.Target, "base", v.Base, "delay", i18n.Span(lang, delay)))
 	default:
-		body.WriteString(i18n.Text(lang, "say.deploy.byTime"))
-		body.WriteByte('\n')
+		blocks = append(blocks, i18n.Text(lang, "say.deploy.byTime"))
 	}
 	shown := 0
 	for _, op := range v.Operations {
 		if op.Verdict != model.ReleaseRegressed || shown == 3 {
 			continue
 		}
-		reasons := make([]string, 0, len(op.Reasons))
+		lines := []string{"`" + strings.ReplaceAll(op.Name, "`", "'") + "`"}
 		for _, reason := range op.Reasons {
-			reasons = append(reasons, i18n.Reason(lang, reason))
+			lines = append(lines, i18n.Reason(lang, reason))
 		}
-		fmt.Fprintf(&body, "\n• %s: %s", op.Name, strings.Join(reasons, "; "))
+		blocks = append(blocks, strings.Join(lines, "\n"))
 		shown++
+	}
+	blocks = append(blocks, i18n.Text(lang, "notify.step", "text", i18n.Text(lang, "notify.step.change")))
+	if change.Environment != "" {
+		blocks = append(blocks, i18n.Text(lang, "notify.environment", "name", change.Environment))
 	}
 
 	link := ""
@@ -287,10 +289,13 @@ func Message(change model.ChangeEvent, v model.DeployVerdict, consoleURL string,
 		q.Set("service", change.Service)
 		link = strings.TrimRight(consoleURL, "/") + "/changes?" + q.Encode()
 	}
+	title := "say.deploy.title"
+	if change.Version == "" {
+		title = "say.deploy.title.unversioned"
+	}
 	message := notify.Message{
-		Title:    i18n.Text(lang, "say.deploy.title", "label", change.Label()),
-		Headline: i18n.Text(lang, "say.deploy.headline"),
-		Body:     body.String(),
+		Title:    "⚠️ " + i18n.Text(lang, title, "service", change.Service, "version", change.Version),
+		Body:     strings.Join(blocks, "\n\n"),
 		Severity: "warning",
 		URL:      link,
 	}

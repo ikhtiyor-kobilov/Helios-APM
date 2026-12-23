@@ -40,7 +40,7 @@ func (p *PagerDutySender) Send(ctx context.Context, channel Channel, message Mes
 		event["event_action"] = "resolve"
 	} else {
 		event["payload"] = map[string]any{
-			"summary":  summaryLine(message),
+			"summary":  message.Title,
 			"source":   "helios",
 			"severity": pagerDutySeverity(message.Severity),
 			"custom_details": map[string]any{
@@ -90,14 +90,14 @@ func (o *OpsgenieSender) Send(ctx context.Context, channel Channel, message Mess
 		endpoint := base + "/v2/alerts/" + url.PathEscape(message.DedupKey) + "/close?identifierType=alias"
 		return postJSON(ctx, o.client, "opsgenie", endpoint, headers, map[string]any{"source": "helios"})
 	}
-	description := message.Text()
+	description := message.Body
 	if message.URL != "" {
 		description += "\n\n" + message.URL
 	}
 	return postJSON(ctx, o.client, "opsgenie", base+"/v2/alerts", headers, map[string]any{
 		// Opsgenie caps a message at 130 characters and the alias is what
 		// dedupes and later closes it.
-		"message":     truncate(summaryLine(message), 130),
+		"message":     truncate(message.Title, 130),
 		"alias":       message.DedupKey,
 		"description": truncate(description, 15000),
 		"priority":    opsgeniePriority(message.Severity),
@@ -121,14 +121,6 @@ func opsgeniePriority(severity string) string {
 	default:
 		return "P5"
 	}
-}
-
-// summaryLine is the one line both services show in a list of incidents.
-func summaryLine(message Message) string {
-	if message.Headline == "" {
-		return message.Title
-	}
-	return message.Title + ": " + message.Headline
 }
 
 func truncate(s string, n int) string {

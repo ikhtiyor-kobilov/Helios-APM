@@ -351,7 +351,7 @@ func TestTelegramTapAnswersInTheChatsLanguageAndKeepsTheLinks(t *testing.T) {
 	if handler.acknowledged != "abcd" {
 		t.Fatalf("acknowledged %q", handler.acknowledged)
 	}
-	if edited["text"] != "checkout\n\n✅ ali koʻryapti" || edited["entities"] == nil {
+	if edited["text"] != "checkout\n\nali bu bilan shugʻullanyapti" || edited["entities"] == nil {
 		t.Errorf("edit = %v, want the notice in Uzbek and the formatting kept", edited)
 	}
 	raw, _ := json.Marshal(edited["reply_markup"])

@@ -135,12 +135,19 @@ func TestAnErrorAlertAnswersEveryQuestionOnce(t *testing.T) {
 	m := Render(Group{Alerts: []Alert{alert}}, NotifyFiring, RenderOptions{Language: i18n.UZ, ConsoleURL: "https://apm.example/"})
 
 	want := strings.Join([]string{
-		"📊 Xato bergan soʻrovlar: 9,0%, 100 tadan 9 tasi (chegara 5,0%)",
-		"❌ `POST /api/checkout` → 503, xizmat vaqtincha ishlamayapti (9 marta)",
-		"🔗 storefront → orders:8410 `/internal/checkout` → 503",
-		"🔎 Sabab: orders — shop-db:5432 ulanishni qabul qilmadi: bu portda hech qanday dastur ishlamayotgan edi.",
-		"👉 orders loglarini koʻring: xato oʻsha yerdan kelyapti.",
-		"🌍 prod",
+		"Kritik",
+		"",
+		"100 ta soʻrovdan 9 tasi xato bilan tugadi (9%).",
+		"Chegara: 5%",
+		"",
+		"Eng koʻp xato: `POST /api/checkout`, 9 marta",
+		"Status kodi: 503, xizmat vaqtincha ishlamayapti",
+		"Xato bergan chaqiruv: storefront → orders:8410 `/internal/checkout`, status kodi 503",
+		"Sabab (orders): shop-db:5432 ulanishni qabul qilmadi: bu portda hech qanday dastur ishlamayotgan edi.",
+		"",
+		"Nima qilish kerak: orders loglarini koʻring, xato oʻsha yerdan kelyapti.",
+		"",
+		"Muhit: prod",
 	}, "\n")
 	if m.Body != want {
 		t.Errorf("body:\n%s\nwant:\n%s", m.Body, want)
@@ -166,8 +173,11 @@ func TestAGroupSaysTheProblemOnceAndStaysShort(t *testing.T) {
 		})
 	}
 	m := Render(group, NotifyFiring, RenderOptions{})
-	if m.Headline != "Requests are slow: 12 services" || !strings.HasSuffix(m.Title, "a, b, c +9") {
-		t.Errorf("title = %q, headline = %q", m.Title, m.Headline)
+	if m.Title != "⚠️ a, b, c +9: requests are slow" {
+		t.Errorf("title = %q", m.Title)
+	}
+	if !strings.Contains(m.Body, "• a: response time (p99) 2 s, limit 1 s\n") {
+		t.Errorf("each member says its number:\n%s", m.Body)
 	}
 	if !strings.Contains(m.Body, "and 4 more") || strings.Contains(m.Body, "• j") {
 		t.Errorf("a long group must be cut:\n%s", m.Body)
@@ -182,8 +192,44 @@ func TestAHealthRuleSaysItsSentenceInTheReadersLanguage(t *testing.T) {
 		t.Errorf("metric = %q", verdict.Metric)
 	}
 	alert := Alert{Rule: rule, State: State{Summary: verdict.Summary, SummaryPhrase: verdict.Phrase}}
-	got := say{i18n.UZ}.measure(alert, NotifyFiring)
-	if want := "Xato bergan soʻrovlar: 20% (chegara 10%); Soʻrovlar oqimi: 5,00/s (chegara 1,00/s)"; got != want {
+	got := strings.Join(say{i18n.UZ}.measure(alert), "\n")
+	want := "Soʻrovlarning 20% qismi xato bilan tugadi.\nChegara: 10%\nHozir daqiqasiga 300 ta soʻrov kelyapti.\nChegara: daqiqasiga 60 ta"
+	if got != want {
 		t.Errorf("got %q, want %q", got, want)
+	}
+	if title := (say{i18n.UZ}).title(Group{Alerts: []Alert{alert}}, false); title != "Xatolar koʻpaydi" {
+		t.Errorf("title = %q, want what is wrong, not that health is bad", title)
+	}
+}
+
+// Two numbers a reader compares are in one unit, and which way the limit works
+// is said: "1.85/s, usually 44/min" and "2/s (limit 50/s)" answered neither.
+func TestNumbersInAMessageCanBeCompared(t *testing.T) {
+	s := say{i18n.UZ}
+	if a, b := s.rates(1.85, 44.0/60); a != "daqiqasiga 111 ta" || b != "daqiqasiga 44 ta" {
+		t.Errorf("rates = %q, %q", a, b)
+	}
+	if a, b := s.rates(0, 50); a != "sekundiga 0 ta" || b != "sekundiga 50 ta" {
+		t.Errorf("rates = %q, %q", a, b)
+	}
+	floor := Alert{Rule: Rule{Kind: KindThreshold, Definition: Definition{Metric: MetricRate, Comparator: Below, Threshold: 50}}, State: State{Value: 2}}
+	if got := strings.Join(s.measure(floor), " "); got != "Hozir sekundiga 2 ta soʻrov kelyapti. Kamida sekundiga 50 ta boʻlishi kerak." {
+		t.Errorf("floor = %q", got)
+	}
+	for ns, want := range map[float64]string{4.83e9: "4,8 s", 91.1e6: "91 ms", 546e6: "546 ms", 90e9: "1 daqiqa 30 soniya"} {
+		if got := s.time(brief(ns)); got != want {
+			t.Errorf("brief(%v) = %q, want %q", ns, got, want)
+		}
+	}
+	if a, b := s.rates(49.7, 50); a == b {
+		t.Errorf("%q under a limit of %q reads as equal", a, b)
+	}
+	tenth := 0.1
+	if value, against := s.said(reading{metric: MetricErrorRate, value: 0.104, limit: &tenth}); value != "10,4%" || against != "10%" {
+		t.Errorf("%q over a limit of %q", value, against)
+	}
+	limit := 1e9
+	if value, against := s.said(reading{metric: MetricLatencyP99, value: 1.04e9, limit: &limit}); value == against {
+		t.Errorf("%q over a limit of %q reads as equal", value, against)
 	}
 }

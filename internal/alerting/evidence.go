@@ -18,6 +18,8 @@ type Evidence struct {
 	// Metric is the one that broke the limit, and Calls what it was measured on.
 	Metric Metric
 	Calls  uint64
+	// Window is the stretch of time the rule was evaluated over.
+	Window time.Duration
 	// Error is the most frequent failure, as the service's own endpoint
 	// answered it; Hop is the outgoing call that failure came from.
 	Error *model.ErrorClass
@@ -76,7 +78,7 @@ func (r *Runner) evidence(ctx context.Context, rule Rule, sample Sample, breach 
 	if metric == "" {
 		metric = rule.Definition.primaryMetric()
 	}
-	e := Evidence{Metric: metric, Calls: sample.Calls}
+	e := Evidence{Metric: metric, Calls: sample.Calls, Window: r.opts.Window}
 	// An alert about something being unusually good has nothing to explain.
 	if sample.Service == "" || rule.Definition.Comparator == Below {
 		return e

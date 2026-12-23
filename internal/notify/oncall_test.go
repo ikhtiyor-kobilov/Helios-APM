@@ -30,7 +30,7 @@ func onCallServer(t *testing.T, status int) (*httptest.Server, *[]captured) {
 
 func firing() Message {
 	return Message{
-		Title: "CRITICAL · checkout", Headline: "Errors are up", Body: "Error rate is 12%",
+		Title: "checkout: errors are up", Body: "Error rate is 12%",
 		Severity: "critical", URL: "https://helios.example/alerts/abc", DedupKey: "rule:7|checkout",
 	}
 }
@@ -57,7 +57,7 @@ func TestPagerDutyTriggersAndResolvesOnOneDedupKey(t *testing.T) {
 		t.Errorf("trigger = %v", trigger)
 	}
 	payload, _ := trigger["payload"].(map[string]any)
-	if payload["severity"] != "critical" || payload["summary"] != "CRITICAL · checkout: Errors are up" {
+	if payload["severity"] != "critical" || payload["summary"] != "checkout: errors are up" {
 		t.Errorf("payload = %v", payload)
 	}
 	if resolve["event_action"] != "resolve" || resolve["dedup_key"] != "rule:7|checkout" {
@@ -105,7 +105,7 @@ func TestOpsgenieCreatesAndClosesByAlias(t *testing.T) {
 	if create.path != "/v2/alerts" || create.auth != "GenieKey G3N1E" {
 		t.Errorf("create went to %s with %q", create.path, create.auth)
 	}
-	if create.body["alias"] != "rule:7|checkout" || create.body["priority"] != "P1" || create.body["message"] != "CRITICAL · checkout: Errors are up" {
+	if create.body["alias"] != "rule:7|checkout" || create.body["priority"] != "P1" || create.body["message"] != "checkout: errors are up" {
 		t.Errorf("create body = %v", create.body)
 	}
 	if closing.path != "/v2/alerts/rule:7|checkout/close" || closing.query != "identifierType=alias" {

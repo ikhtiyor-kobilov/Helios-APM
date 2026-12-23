@@ -94,11 +94,6 @@ func telegramText(message Message) string {
 	b.WriteString("<b>")
 	b.WriteString(escapeHTML(message.Title))
 	b.WriteString("</b>\n")
-	if message.Headline != "" {
-		b.WriteString("<b>")
-		b.WriteString(escapeHTML(message.Headline))
-		b.WriteString("</b>\n\n")
-	}
 	// Cut before the markup is added: a cut through a tag or a character is a
 	// message Telegram refuses.
 	body := []rune(message.Body)
@@ -336,16 +331,16 @@ func (p *TelegramPoller) handle(ctx context.Context, token string, update telegr
 	switch Action(action) {
 	case ActionAck:
 		err = p.handler.Acknowledge(ctx, fingerprint, actor)
-		notice = "✅ " + i18n.Text(lang, "notify.took", "who", who)
+		notice = i18n.Text(lang, "notify.took", "who", who)
 	case ActionSilence:
 		err = p.handler.Silence(ctx, fingerprint, actor, SilenceFromButton)
-		notice = "🔕 " + i18n.Text(lang, "notify.silenced", "who", who)
+		notice = i18n.Text(lang, "notify.silenced", "who", who)
 	default:
 		return
 	}
 	if err != nil {
 		p.logger.Warn("telegram action failed", "action", action, "error", err)
-		notice = "⚠️ " + i18n.Text(lang, "notify.actionFailed")
+		notice = i18n.Text(lang, "notify.actionFailed")
 	}
 
 	// Answering the callback is what stops the button spinning on the phone.

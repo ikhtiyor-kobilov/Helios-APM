@@ -122,7 +122,7 @@ func TestWatcherJudgesByVersionAndTellsTheChannels(t *testing.T) {
 		t.Fatalf("sent %d messages, want 1 for a regression", len(dispatch.sent))
 	}
 	m := dispatch.sent[0]
-	if !strings.Contains(m.Title, "checkout") || !strings.Contains(m.Body, "POST /pay") ||
+	if m.Title != "⚠️ checkout: worse after version v2" || !strings.Contains(m.Body, "POST /pay") ||
 		!strings.Contains(m.URL, "https://apm.example") || m.Severity != "warning" {
 		t.Fatalf("message = %+v", m)
 	}
