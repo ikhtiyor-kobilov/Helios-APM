@@ -37,7 +37,7 @@ func TestRenderPutsTheProblemBeforeTheNumbers(t *testing.T) {
 12% of requests failed.
 Limit: 5%
 
-What to do: open the service page and see which endpoint fails.
+Open the service page and see which endpoint fails.
 
 Environment: production
 Rule: Error rate above 5%`

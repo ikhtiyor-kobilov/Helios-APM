@@ -30,7 +30,8 @@ import (
 // The title's icon is the only one: lines are named in words, so nobody has to
 // learn what a pictogram stands for.
 //
-// Backticks mark code (an endpoint, a query); Telegram and Slack set it apart.
+// Backticks mark code (an endpoint, a query) and "> " the lines read from
+// telemetry; Telegram and Slack set both apart, and a mail still reads well.
 
 // RenderOptions is what a message needs besides its alerts.
 type RenderOptions struct {
@@ -98,12 +99,12 @@ func Render(group Group, notification Notification, opts RenderOptions) notify.M
 		b.add(s.measure(lead)...)
 	}
 	if !resolved {
-		found := s.evidence(lead)
+		found := notify.Quote(s.evidence(lead))
 		if len(group.Alerts) > 1 && len(found) > 0 {
 			found = append([]string{s.t("notify.group.details", "service", lead.State.Service)}, found...)
 		}
 		b.add(found...)
-		next := []string{s.labelled("notify.step", s.firstStep(lead))}
+		next := []string{s.firstStep(lead)}
 		if lead.Runbook != "" {
 			next = append(next, s.t("notify.runbook", "url", lead.Runbook))
 		}
@@ -211,14 +212,6 @@ func (b *blocks) add(lines ...string) {
 		b.WriteString("\n\n")
 	}
 	b.WriteString(text)
-}
-
-// labelled is "What to do: …", or nothing when there is nothing to say.
-func (s say) labelled(key, text string) string {
-	if text == "" {
-		return ""
-	}
-	return s.t(key, "text", text)
 }
 
 // title is "order-api: requests are slow": where, then what, so a lock screen

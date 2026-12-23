@@ -141,6 +141,18 @@ type Message struct {
 	Buttons  []Button
 }
 
+// Quote marks lines as read from telemetry rather than said by HELIOS, the way
+// a mail and Slack mark a quotation.
+func Quote(lines []string) []string {
+	var quoted []string
+	for _, line := range lines {
+		if line != "" {
+			quoted = append(quoted, "> "+line)
+		}
+	}
+	return quoted
+}
+
 // Sender delivers to one kind of channel.
 type Sender interface {
 	Kind() string

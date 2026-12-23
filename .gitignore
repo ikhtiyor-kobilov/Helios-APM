@@ -17,7 +17,10 @@ web/*/.vite/
 /data/
 *.wal
 *.log
-.env.local
+# .env itself is tracked with safe defaults; copies of a live one are not
+.env.*
+!.env.example
+__pycache__/
 deploy/agent/.env
 deploy/agent/inferred-spans/target/
 

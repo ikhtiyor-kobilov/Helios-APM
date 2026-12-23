@@ -83,8 +83,17 @@ func quiet(message Message) bool {
 	return message.Resolved || message.Severity == "warning" || message.Severity == "info"
 }
 
-// codeSpan is what a message marks as code, in backticks.
-var codeSpan = regexp.MustCompile("`([^`\n]+)`")
+// Telegram has no fonts to choose, only a few styles, so the message is set
+// with those: a bold title and labels, code in monospace, evidence in a quote.
+var (
+	// codeSpan is what a message marks as code, in backticks.
+	codeSpan = regexp.MustCompile("`([^`\n]+)`")
+	// label is a line's name, "Limit:". It is short and has no comma or full
+	// stop, which a sentence with a colon in it does.
+	label = regexp.MustCompile("(?m)^((?:&gt; |• )?)([^\\s•&][^:.,`\n]{1,40}:)( |$)")
+	// quotation is a run of lines marked by Quote, after escaping.
+	quotation = regexp.MustCompile(`(?m)(?:^&gt; .*\n?)+`)
+)
 
 // telegramText renders the message body. Telegram caps a message at 4096
 // characters, and a truncated message that says so is better than one the API
@@ -101,7 +110,13 @@ func telegramText(message Message) string {
 	if len(body) > limit {
 		body = append(body[:limit], []rune("\n…")...)
 	}
-	b.WriteString(codeSpan.ReplaceAllString(escapeHTML(string(body)), "<code>$1</code>"))
+	text := label.ReplaceAllString(escapeHTML(string(body)), "$1<b>$2</b>$3")
+	text = codeSpan.ReplaceAllString(text, "<code>$1</code>")
+	text = quotation.ReplaceAllStringFunc(text, func(run string) string {
+		lines := strings.ReplaceAll("\n"+strings.TrimSuffix(run, "\n"), "\n&gt; ", "\n")
+		return "<blockquote>" + lines[1:] + "</blockquote>" + run[len(strings.TrimSuffix(run, "\n")):]
+	})
+	b.WriteString(text)
 	return b.String()
 }
 

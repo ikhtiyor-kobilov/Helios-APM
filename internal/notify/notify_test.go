@@ -380,15 +380,15 @@ func TestTelegramRingsOnlyForACriticalAlertThatIsStillOn(t *testing.T) {
 		{notify.Message{Severity: "warning"}, true},
 		{notify.Message{}, false}, // the channel test
 	} {
-		tc.message.Body = "`GET /a<b>` & more"
+		tc.message.Body = "Limit: 5%\n\n> Error: `GET /a<b>` & more\n> Text: a: b\n\nCheck the data, orders: refuses it"
 		if err := sender.Send(context.Background(), channel, tc.message); err != nil {
 			t.Fatal(err)
 		}
 		if captured["disable_notification"] != tc.silent {
 			t.Errorf("%+v: silent = %v", tc.message, captured["disable_notification"])
 		}
-		if text, _ := captured["text"].(string); !strings.Contains(text, "<code>GET /a&lt;b&gt;</code> &amp; more") {
-			t.Errorf("text = %q, want the code set apart and escaped", text)
+		if text, _ := captured["text"].(string); !strings.HasSuffix(text, "<b>Limit:</b> 5%\n\n<blockquote><b>Error:</b> <code>GET /a&lt;b&gt;</code> &amp; more\n<b>Text:</b> a: b</blockquote>\n\nCheck the data, orders: refuses it") {
+			t.Errorf("text = %q, want labels, code and the quote set apart and everything escaped", text)
 		}
 	}
 }
