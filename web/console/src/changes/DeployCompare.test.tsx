@@ -27,7 +27,7 @@ function stub(silentBefore = false) {
             calls: 1800,
             errors: after ? 90 : 18,
             error_rate: after ? 0.05 : 0.01,
-            calls_per_sec: 1,
+            calls_per_sec: after ? 1.51 : 0.917,
             latency: { p50_ns: 1e6, p95_ns: after ? 80e6 : 40e6, p99_ns: 1e8 },
           }
       return { ok: true, status: 200, json: async () => body } as Response
@@ -55,6 +55,19 @@ describe('DeployCompare', () => {
     expect(within(p95).getByText('+100%')).toHaveAttribute('data-verdict', 'bad')
     expect(screen.getByRole('columnheader', { name: '30 min after' })).toBeInTheDocument()
     expect(asked.every((url) => url.searchParams.get('env') === 'prod')).toBe(true)
+  })
+
+  // 2026-12-23: "55/min" stood beside "1.51/s", which reads as a fall.
+  it('writes the two request rates in one unit', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-12T12:00:00Z') })
+    stub()
+    render(
+      <I18nProvider initial="en">
+        <DeployCompare change={deploy} />
+      </I18nProvider>,
+    )
+    const before = await screen.findByText('55/min')
+    expect(within(before.closest('tr')!).getByText('91/min')).toBeInTheDocument()
   })
 
   it('reads a service that sent nothing before the deploy as no traffic, not as an error', async () => {

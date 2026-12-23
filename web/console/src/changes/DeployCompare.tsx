@@ -6,7 +6,7 @@ import { useResource } from '../hooks/useResource'
 import { useT } from '../i18n/I18nProvider'
 import { ApiError, getRED, getService } from '../lib/api'
 import type { ChangeEvent, REDSeries, ServiceDetail } from '../lib/api'
-import { formatDurationNs, formatPercent, formatRate } from '../lib/format'
+import { formatDurationNs, formatPercent, formatRateBeside } from '../lib/format'
 import type { ChangeUnit, Polarity } from '../lib/delta'
 import { Delta } from '../ui/Delta'
 import { ErrorState, Spinner } from '../ui/primitives'
@@ -57,8 +57,8 @@ export function DeployCompare({ change }: { change: ChangeEvent }) {
   // rather than a zero latency the new build would be judged against.
   const value = (side: ServiceDetail | null, pick: (s: ServiceDetail) => number) => (side ? pick(side) : undefined)
   const deployMarker = [{ id: 'deploy', at: change.occurred_at, label: t('compare.marker', { version: change.version ?? '' }).trim() }]
-  const rows: { label: string; before?: number; after?: number; format: (v: number) => string; unit: ChangeUnit; polarity: Polarity }[] = [
-    { label: t('compare.rate'), before: value(before, (s) => s.calls_per_sec), after: value(after, (s) => s.calls_per_sec), format: formatRate, unit: 'ratio', polarity: 'neutral' },
+  const rows: { label: string; before?: number; after?: number; format: (v: number, beside?: number) => string; unit: ChangeUnit; polarity: Polarity }[] = [
+    { label: t('compare.rate'), before: value(before, (s) => s.calls_per_sec), after: value(after, (s) => s.calls_per_sec), format: formatRateBeside, unit: 'ratio', polarity: 'neutral' },
     { label: t('compare.errorRate'), before: value(before, (s) => s.error_rate), after: value(after, (s) => s.error_rate), format: formatPercent, unit: 'points', polarity: 'up-is-bad' },
     { label: 'p50', before: value(before, (s) => s.latency.p50_ns), after: value(after, (s) => s.latency.p50_ns), format: formatDurationNs, unit: 'ratio', polarity: 'up-is-bad' },
     { label: 'p95', before: value(before, (s) => s.latency.p95_ns), after: value(after, (s) => s.latency.p95_ns), format: formatDurationNs, unit: 'ratio', polarity: 'up-is-bad' },
@@ -89,8 +89,8 @@ export function DeployCompare({ change }: { change: ChangeEvent }) {
           {rows.map((row) => (
             <tr key={row.label}>
               <th scope="row">{row.label}</th>
-              <td className="align-right num">{row.before === undefined ? '—' : row.format(row.before)}</td>
-              <td className="align-right num">{row.after === undefined ? '—' : row.format(row.after)}</td>
+              <td className="align-right num">{row.before === undefined ? '—' : row.format(row.before, row.after)}</td>
+              <td className="align-right num">{row.after === undefined ? '—' : row.format(row.after, row.before)}</td>
               <td className="align-right num">
                 {row.before !== undefined && row.after !== undefined && (
                   <Delta now={row.after} before={row.before} unit={row.unit} polarity={row.polarity} metric={row.label} />

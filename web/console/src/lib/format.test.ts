@@ -10,6 +10,7 @@ import {
   formatPercent,
   formatPerMinute,
   formatRate,
+  formatRateBeside,
   formatClock,
   formatRelative,
   formatSpan,
@@ -63,6 +64,18 @@ describe('formatRate', () => {
     expect(formatRate(0.05)).toBe('3/min')
     expect(formatRate(2.5)).toBe('2.50/s')
     expect(formatRate(41.6)).toBe('41.6/s')
+  })
+})
+
+describe('formatRateBeside', () => {
+  it('takes the unit of the slower of the two rates', () => {
+    expect([formatRateBeside(0.917, 1.51), formatRateBeside(1.51, 0.917)]).toEqual(['55/min', '91/min'])
+    expect([formatRateBeside(0.004, 5), formatRateBeside(5, 0.004)]).toEqual(['14/h', '18k/h'])
+    expect([formatRateBeside(2, 40), formatRateBeside(40, 2)]).toEqual(['2.00/s', '40.0/s'])
+  })
+
+  it('leaves a rate its own unit beside silence or nothing', () => {
+    expect([formatRateBeside(0, 1.51), formatRateBeside(1.51, 0), formatRateBeside(1.51)]).toEqual(['0', '1.51/s', '1.51/s'])
   })
 })
 

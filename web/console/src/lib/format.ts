@@ -77,6 +77,16 @@ export function formatRate(perSec: number): string {
   return `${formatCount(perSec)}${per.s}`
 }
 
+/** A rate to be read beside another one, both in the unit of the slower: a
+ *  deploy's "55/min" before and "1.51/s" after read as a fall, not as +65%. */
+export function formatRateBeside(perSec: number, beside?: number): string {
+  if (!beside || !(perSec > beside) || beside >= 1) return formatRate(perSec)
+  const per = PER[documentLocale()] ?? PER.en!
+  const [seconds, unit] = beside < 1 / 3600 ? [86_400, per.d] : beside < 1 / 60 ? [3600, per.h] : [60, per.min]
+  const n = perSec * seconds
+  return `${n < 1000 ? trimFixed(n) : formatCount(n)}${unit}`
+}
+
 /** A rate's time unit in the reader's words, the way RELATIVE says "ago":
  *  the map labelled an edge "/daq" and the panel beside it "/min". */
 const PER: Record<string, { s: string; min: string; h: string; d: string }> = {
