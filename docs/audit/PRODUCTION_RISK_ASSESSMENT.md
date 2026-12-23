@@ -110,11 +110,11 @@ Barcha topilmalar shu yerda. P0 topilmadi. P1 — asosiy kamchilik, P2 — muhim
 
 - **Joyi:** `internal/alerting/runner.go` (`breach.Unmeasured`), `internal/incident/tracker.go`
 - **Hozirgi xulqi:** Alert sharti endi oʻlchanmasa, alert yopiladi. Xabar buni “tiklandi” demaydi
-- **Kamchilik:** Xizmat butunlay jim boʻlsa, uning incidenti ham yopiladi
+- **Kamchilik:** Xizmat butunlay jim boʻlsa, uning incidenti ham yopilardi
 - **Tavsiya:** Oʻlchab boʻlmagan yakunda incidentni ochiq qoldirish
 - **Foyda:** Toʻliq oʻchish “hal qilindi” boʻlib koʻrinmaydi
-- **Tekshiruv:** Tracker testi: jim xizmat
-- **Holati:** ochiq, egasi qaror qiladi: incidentlar qoʻlda yopiladigan boʻladi
+- **Tekshiruv:** `TestAnIncidentStaysOpenUntilAMeasurementShowsTheRecovery`, `TestIncidents_ARetiredServiceLeavesNoIncidentOpen`
+- **Holati:** tuzatildi (2026-12-23). Incident sogʻlom oʻlchov kelganda yoki xizmat arxivlanganda oʻzi yopiladi
 
 ### O2 · P2
 

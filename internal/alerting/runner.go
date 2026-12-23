@@ -102,6 +102,9 @@ type Runbooks interface {
 type Incidents interface {
 	Detected(ctx context.Context, d incident.Detection) (incident.Incident, error)
 	Recovered(ctx context.Context, fingerprint string, at time.Time) (incident.Incident, error)
+	// Unmeasured records an alert that ended with nothing measured. The
+	// incident stays open: silence is not a recovery.
+	Unmeasured(ctx context.Context, fingerprint string, at time.Time) error
 	CloseOrphans(ctx context.Context, at time.Time) (int, error)
 }
 
@@ -372,13 +375,18 @@ func (r *Runner) Tick(ctx context.Context) error {
 			continue
 		}
 		if decision.Notify == NotifyNone {
+			// Measured healthy after it ended: closes the incident an
+			// unmeasured end left open. Nothing is open after an ordinary one.
+			if previous.Phase == PhaseResolved && decision.State.Phase == PhaseOK {
+				r.recovered(ctx, rule, fingerprint, now)
+			}
 			continue
 		}
 
 		// Before the silence check, deliberately: a silence says do not tell
 		// anybody, not do not record it. An outage that happened during a
 		// maintenance window is still an outage with a postmortem to write.
-		r.track(ctx, rule, alert, decision.Notify, snapshot, now)
+		r.track(ctx, rule, alert, decision.Notify, breach.Unmeasured, snapshot, now)
 
 		if silence, ok := FirstSilencing(silences, decision.State, rule, now); ok {
 			r.logger.Info("notification suppressed by a silence",
@@ -418,8 +426,9 @@ func (r *Runner) Tick(ctx context.Context) error {
 }
 
 // closeOrphans resolves the incidents of alerts that were deleted with their
-// rule. Before the rules are read, so deleting the last rule still closes its
-// incident. A failure is logged: it must not stop the evaluation.
+// rule, and of retired services. Before the rules are read, so deleting the
+// last rule still closes its incident. A failure is logged: it must not stop
+// the evaluation.
 func (r *Runner) closeOrphans(ctx context.Context, now time.Time) {
 	if r.opts.Incidents == nil {
 		return
@@ -429,7 +438,7 @@ func (r *Runner) closeOrphans(ctx context.Context, now time.Time) {
 		r.logger.Error("orphaned incidents could not be closed", "error", err)
 	}
 	if closed > 0 {
-		r.logger.Info("closed incidents whose alert no longer exists", "count", closed)
+		r.logger.Info("closed incidents nothing will measure again", "count", closed)
 	}
 }
 
@@ -438,7 +447,7 @@ func (r *Runner) closeOrphans(ctx context.Context, now time.Time) {
 // A failure here is logged and not returned: the incident is the story of the
 // outage, and losing the story must not stop the notification that says the
 // outage is happening.
-func (r *Runner) track(ctx context.Context, rule Rule, alert Alert, notification Notification, snapshot []byte, now time.Time) {
+func (r *Runner) track(ctx context.Context, rule Rule, alert Alert, notification Notification, unmeasured bool, snapshot []byte, now time.Time) {
 	if r.opts.Incidents == nil {
 		return
 	}
@@ -463,9 +472,21 @@ func (r *Runner) track(ctx context.Context, rule Rule, alert Alert, notification
 			r.logger.Error("incident could not be opened", "rule", rule.Name, "error", err)
 		}
 	case NotifyResolved:
-		if _, err := r.opts.Incidents.Recovered(ctx, state.Fingerprint, now); err != nil {
-			r.logger.Error("incident could not be resolved", "rule", rule.Name, "error", err)
+		if !unmeasured {
+			r.recovered(ctx, rule, state.Fingerprint, now)
+		} else if err := r.opts.Incidents.Unmeasured(ctx, state.Fingerprint, now); err != nil {
+			r.logger.Error("incident timeline could not be written", "rule", rule.Name, "error", err)
 		}
+	}
+}
+
+// recovered closes the incident behind an alert, if one is open.
+func (r *Runner) recovered(ctx context.Context, rule Rule, fingerprint string, now time.Time) {
+	if r.opts.Incidents == nil {
+		return
+	}
+	if _, err := r.opts.Incidents.Recovered(ctx, fingerprint, now); err != nil {
+		r.logger.Error("incident could not be resolved", "rule", rule.Name, "error", err)
 	}
 }
 

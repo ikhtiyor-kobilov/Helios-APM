@@ -5,6 +5,7 @@ package postgres_test
 import (
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -151,4 +152,66 @@ func TestIncidents_AnIncidentIsOrphanedOnlyOnceItsRuleIsDeleted(t *testing.T) {
 	if !isOrphan() {
 		t.Fatal("the incident of a deleted rule was not found: nothing will ever close it")
 	}
+}
+
+// A retired service is silent on purpose: no measurement will ever show its
+// recovery, so the sweep closes its incident, once the alert is not firing.
+func TestIncidents_ARetiredServiceLeavesNoIncidentOpen(t *testing.T) {
+	client := connectClient(t)
+	alerts, incidents, registry := pgstore.NewAlertStore(client), pgstore.NewIncidentStore(client), pgstore.NewRegistryStore(client)
+	ctx := context.Background()
+	suffix := time.Now().UnixNano()
+	service := fmt.Sprintf("retired-%d", suffix)
+	now := time.Now().UTC().Truncate(time.Millisecond)
+
+	if _, err := client.Pool.Exec(ctx, "INSERT INTO service_registry (service_name) VALUES ($1)", service); err != nil {
+		t.Fatalf("register: %v", err)
+	}
+	rule, err := alerts.SaveRule(ctx, alerting.Rule{
+		Name: service, Kind: alerting.KindThreshold, Service: service,
+		Severity: alerting.SeverityWarning, Definition: alerting.Definition{Threshold: 1},
+	})
+	if err != nil {
+		t.Fatalf("SaveRule: %v", err)
+	}
+	state := alerting.State{
+		Fingerprint: service, RuleID: rule.ID, Service: service, Phase: alerting.PhaseFiring,
+		Since: now, FiringSince: &now, LastEvaluatedAt: now,
+	}
+	save := func(phase alerting.Phase) {
+		t.Helper()
+		state.Phase = phase
+		if err := alerts.SaveAlertState(ctx, state, nil); err != nil {
+			t.Fatalf("SaveAlertState: %v", err)
+		}
+	}
+	save(alerting.PhaseFiring)
+	one := incident.Incident{
+		Title: service, Status: incident.StatusOpen, Severity: incident.SeverityWarning,
+		Service: service, Fingerprint: service, AlertRuleID: rule.ID, StartedAt: now,
+	}
+	opened, err := incidents.CreateIncident(ctx, one, incident.DetectedEvent(one, "", now))
+	if err != nil {
+		t.Fatalf("CreateIncident: %v", err)
+	}
+	expect := func(when string, want bool) {
+		t.Helper()
+		orphans, err := incidents.OrphanedIncidents(ctx)
+		if err != nil {
+			t.Fatalf("OrphanedIncidents: %v", err)
+		}
+		got := slices.ContainsFunc(orphans, func(o incident.Incident) bool { return o.ID == opened.ID })
+		if got != want {
+			t.Fatalf("%s: orphaned = %v, want %v", when, got, want)
+		}
+	}
+
+	save(alerting.PhaseResolved)
+	expect("silent, not retired", false)
+	if _, err := registry.SetRegistryRetired(ctx, service, "production", true); err != nil {
+		t.Fatalf("retire: %v", err)
+	}
+	expect("retired and silent", true)
+	save(alerting.PhaseFiring)
+	expect("retired but still failing", false)
 }

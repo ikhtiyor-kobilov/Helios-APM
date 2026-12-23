@@ -145,6 +145,11 @@ func (r Rule) Step(previous State, breach Breach, now time.Time) Decision {
 			next.Since = now
 			next.FiringSince = nil
 		case PhaseResolved:
+			// Ended, but nothing has shown it healthy yet: it waits here, so
+			// the first measurement that does can close the incident.
+			if breach.Unmeasured {
+				return Decision{State: next}
+			}
 			next.Phase = PhaseOK
 			next.Since = now
 			next.FiringSince = nil

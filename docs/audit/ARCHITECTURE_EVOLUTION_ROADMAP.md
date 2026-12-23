@@ -4,7 +4,7 @@ Tartib xavf va foydaga koʻra. Vaqt baholari yozilmagan, chunki ular uchun asos 
 
 | Tartib | Ish | Nega shu oʻrinda | Oldin nima kerak |
 |---|---|---|---|
-| 1 | O1: jim xizmat incidenti ochiq qolsin | Eng yomon nosozlik “hal qilindi” boʻlib koʻrinadi | egasi qarori |
+| 1 | O1: jim xizmat incidenti ochiq qolsin | Eng yomon nosozlik “hal qilindi” boʻlib koʻrinadi | bajarildi (2026-12-23) |
 | 2 | O3, O4: birinchi parol va tashqi tarmoq sozlamasi | Tashqariga ochilgan oʻrnatishda birinchi eshik | egasi qarori |
 | 3 | O2: sirlarni shifrlash | Backup nusxasi sirlarni beradi | kalit qayerda turadi |
 | 4 | O6: “sabab toʻgʻrimi” belgisi | Usiz RCA aniqligini hech kim ayta olmaydi | — |

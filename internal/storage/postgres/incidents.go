@@ -121,8 +121,11 @@ func (s *IncidentStore) OpenIncidentByFingerprint(ctx context.Context, fingerpri
 // the cascade. A hand-declared incident has no fingerprint and is never one.
 func (s *IncidentStore) OrphanedIncidents(ctx context.Context) ([]incident.Incident, error) {
 	rows, err := s.client.Pool.Query(ctx, "SELECT "+incidentColumns+` FROM incidents i
-WHERE status <> 'resolved' AND fingerprint <> '' AND alert_rule_id IS NULL
-	AND NOT EXISTS (SELECT 1 FROM alert_state s WHERE s.fingerprint = i.fingerprint)`)
+WHERE status <> 'resolved' AND fingerprint <> '' AND (
+	(alert_rule_id IS NULL AND NOT EXISTS (SELECT 1 FROM alert_state s WHERE s.fingerprint = i.fingerprint))
+	-- Retired in every environment: a rule may name none, so the incident's own is not proof.
+	OR (NOT EXISTS (SELECT 1 FROM alert_state s WHERE s.fingerprint = i.fingerprint AND s.phase = 'firing')
+		AND (SELECT bool_and(r.retired_at IS NOT NULL) FROM service_registry r WHERE r.service_name = i.service_name)))`)
 	if err != nil {
 		return nil, fmt.Errorf("list orphaned incidents: %w", err)
 	}

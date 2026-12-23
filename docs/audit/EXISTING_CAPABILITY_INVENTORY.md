@@ -14,7 +14,7 @@ Baholar: **tayyor**, **yaxshilandi** (shu safar), **qisman**, **yoʻq**.
 | Yechim (playbook) | `internal/playbook/rules.go` | yaxshilandi (F3) | 3-daraja avtomatik bajarish yoʻq | ataylab |
 | Tuzatishni tekshirish | `internal/incident/recovery.go` | yaxshilandi (F4) | — | saqlash |
 | Deploy xulosasi | `internal/deploywatch` | tayyor | — | saqlash |
-| Alert, silence, navbatchilik | `internal/alerting`, `internal/notify` | tayyor | jim xizmat masalasi | O1 |
+| Alert, silence, navbatchilik | `internal/alerting`, `internal/notify` | tayyor | — | O1 (tuzatildi) |
 | Sintetik tekshiruv | `internal/synthetic` | yaxshilandi (F7) | sertifikat muddatiga alert yoʻq | O10 |
 | SLO | — | olib tashlangan (2026-11-07) | `slo_events_*` hali ham yoziladi, oʻquvchisi yoʻq | O11 |
 | Toʻyinish prognozi | `internal/causal/predict.go` | tayyor | alertda koʻrsatilmaydi (ataylab) | saqlash |

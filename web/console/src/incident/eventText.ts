@@ -55,6 +55,7 @@ export function eventText(t: Translate, say: Say, event: IncidentEvent): string 
       }
       return event.text
     case 'alert': {
+      if (meta.reason === 'unmeasured') return t('incident.event.unmeasured')
       if (meta.reason === 'refired') {
         return t('incident.event.refired', { summary: say(phraseOf(meta.phrase), meta.summary ?? '') })
       }

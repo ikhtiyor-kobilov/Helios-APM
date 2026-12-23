@@ -212,6 +212,34 @@ func TestRecoveredResolvesAndSaysWhy(t *testing.T) {
 	}
 }
 
+func TestAnAlertThatCanNoLongerBeMeasuredLeavesItsIncidentOpen(t *testing.T) {
+	store := newMemoryStore()
+	tracker := incident.NewTracker(store, nil)
+	ctx := context.Background()
+	opened, err := tracker.Detected(ctx, detection())
+	if err != nil {
+		t.Fatalf("Detected: %v", err)
+	}
+	if err := tracker.Unmeasured(ctx, "abc123", start.Add(time.Hour)); err != nil {
+		t.Fatalf("Unmeasured: %v", err)
+	}
+	if got := store.incidents[opened.ID].Status; got != incident.StatusOpen {
+		t.Fatalf("status = %q, want open: silence is not a recovery", got)
+	}
+	events := store.events[opened.ID]
+	var meta map[string]string
+	if err := json.Unmarshal(events[len(events)-1].Metadata, &meta); err != nil {
+		t.Fatalf("metadata: %v", err)
+	}
+	if len(events) != 2 || meta["reason"] != "unmeasured" {
+		t.Fatalf("timeline = %+v, want a row saying why it is still open", events)
+	}
+	// Closed by hand already: nothing to write.
+	if err := tracker.Unmeasured(ctx, "another", start); err != nil {
+		t.Fatalf("Unmeasured with nothing open: %v", err)
+	}
+}
+
 func TestRecoveredWithNothingOpenIsNotAnError(t *testing.T) {
 	// The incident was resolved by hand, or this build began tracking after
 	// the alert had already fired. Neither is a failure worth logging as one.

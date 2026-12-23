@@ -277,6 +277,9 @@ Kanal va qoidalar konsolda saqlanadi, `.env`da emas.
 
 - Alert yonganda incident ochiladi, RCA unga muzlatiladi, alert tiklanganda
   yopiladi. **Bitta alert — bitta incident** (partial unique index).
+- Xizmat jim bo'lib qolsa, bu tiklanish emas: incident ochiq qoladi va xizmat
+  qaytib, o'lchov me'yorni ko'rsatganda yopiladi. Retire qilingan xizmatniki
+  yopiladi.
 - Silence qilingan alert ham incident ochadi (xabar yuborilmaydi, lekin
   yoziladi).
 - Bitta timeline: izoh, status, tayinlash. Qayta ochish mumkin.

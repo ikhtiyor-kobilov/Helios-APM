@@ -27,7 +27,7 @@ type Store interface {
 	UpdateIncident(ctx context.Context, one Incident) (Incident, error)
 	AppendEvent(ctx context.Context, incidentID int64, event Event) (Event, error)
 	// OrphanedIncidents is every unresolved incident an alert opened whose
-	// alert no longer exists.
+	// alert no longer exists, or whose service is retired and not failing.
 	OrphanedIncidents(ctx context.Context) ([]Incident, error)
 }
 
@@ -144,7 +144,25 @@ func (t *Tracker) Recovered(ctx context.Context, fingerprint string, at time.Tim
 	return t.resolve(ctx, existing, at, "the alert recovered, so the incident was resolved", "alert_recovered")
 }
 
-// CloseOrphans resolves the incidents whose alert is gone.
+// Unmeasured says on the timeline why the incident is still open after its
+// alert ended: there was nothing to measure, which a service that stopped
+// altogether looks like too. Recovered closes it once a measurement can.
+func (t *Tracker) Unmeasured(ctx context.Context, fingerprint string, at time.Time) error {
+	existing, err := t.store.OpenIncidentByFingerprint(ctx, fingerprint)
+	if errors.Is(err, model.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	_, err = t.store.AppendEvent(ctx, existing.ID, annotate(
+		AlertEvent("the alert can no longer be measured, so the incident stays open until it is measured healthy", at),
+		map[string]string{"reason": "unmeasured"}))
+	return err
+}
+
+// CloseOrphans resolves the incidents whose alert is gone, or whose service was
+// retired: nothing will ever measure either again.
 //
 // Deleting a rule, by hand or by purging its service, deletes its alert, and
 // with it the only thing that would ever have called Recovered. Without this
@@ -159,7 +177,7 @@ func (t *Tracker) CloseOrphans(ctx context.Context, at time.Time) (int, error) {
 	}
 	closed := 0
 	for _, orphan := range orphans {
-		if _, err := t.resolve(ctx, orphan, at, "the alert behind this incident no longer exists, so the incident was resolved", "alert_removed"); err != nil {
+		if _, err := t.resolve(ctx, orphan, at, "the rule behind this incident was deleted or its service retired, so the incident was resolved", "alert_removed"); err != nil {
 			return closed, err
 		}
 		closed++

@@ -215,7 +215,7 @@
   "notify.test.title": "HELIOS test",
   "notify.took": "{who} is on it",
   "notify.unacknowledged": "Nobody has taken this yet.",
-  "notify.unmeasured": "There is too little data to tell whether the problem is over. Open the console and check there.",
+  "notify.unmeasured": "There is too little data to tell whether the problem is over, so the incident stays open. Open the console and check there.",
   "notify.usual": "Usually at this time: {value}",
   "say.anomaly": "{subject} {metric} is {current} ({ratio_x} its baseline), {deviation} {unit} from a baseline of {baseline}",
   "say.anomaly.noBaseline": "{subject} {metric} is {current}, {deviation} {unit} from a baseline of 0",

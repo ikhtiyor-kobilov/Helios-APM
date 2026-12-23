@@ -216,7 +216,7 @@
   "notify.test.title": "Проверка HELIOS",
   "notify.took": "{who} занимается этим",
   "notify.unacknowledged": "Этим пока никто не занялся.",
-  "notify.unmeasured": "Данных слишком мало, чтобы сказать, что проблема закончилась. Откройте консоль и проверьте там.",
+  "notify.unmeasured": "Данных слишком мало, чтобы сказать, что проблема закончилась, поэтому инцидент остаётся открытым. Откройте консоль и проверьте там.",
   "notify.usual": "Обычно в это время: {value}",
   "say.anomaly": "{subject} {metric}: {current} — {ratio_x} от обычных {baseline}, отклонение {deviation} {unit}",
   "say.anomaly.noBaseline": "{subject} {metric}: {current} — обычно ноль, отклонение {deviation} {unit}",

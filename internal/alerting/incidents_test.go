@@ -21,8 +21,17 @@ type fakeIncidents struct {
 	mu        sync.Mutex
 	detected  []incident.Detection
 	recovered []string
-	sweeps    int
-	err       error
+	// unmeasured are the alerts that ended with nothing measured.
+	unmeasured []string
+	sweeps     int
+	err        error
+}
+
+func (f *fakeIncidents) Unmeasured(_ context.Context, fingerprint string, _ time.Time) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.unmeasured = append(f.unmeasured, fingerprint)
+	return f.err
 }
 
 func (f *fakeIncidents) CloseOrphans(context.Context, time.Time) (int, error) {
@@ -110,6 +119,40 @@ func TestRunnerResolvesTheIncidentWhenTheAlertRecovers(t *testing.T) {
 	detected, recovered := incidents.snapshot()
 	if len(recovered) != 1 || recovered[0] != detected[0].Fingerprint {
 		t.Fatalf("recovered = %v, want the fingerprint that opened it", recovered)
+	}
+}
+
+// A service that stopped altogether has no slow calls left. Its incident used to
+// close there, at the worst moment of the outage.
+func TestAnIncidentStaysOpenUntilAMeasurementShowsTheRecovery(t *testing.T) {
+	incidents := &fakeIncidents{}
+	h := newHarness(t, []alerting.Rule{latencyRule()}, func(o *alerting.RunnerOptions) {
+		o.Incidents = incidents
+	})
+	tick := func(services ...model.ServiceSummary) {
+		t.Helper()
+		h.series.services = services
+		if err := h.runner.Tick(context.Background()); err != nil {
+			t.Fatalf("Tick: %v", err)
+		}
+		*h.clock = h.clock.Add(time.Minute)
+	}
+
+	tick(serviceAt("checkout", 900*time.Millisecond, 100, *h.clock))
+	for range 3 {
+		tick() // silent
+	}
+	detected, recovered := incidents.snapshot()
+	if len(recovered) != 0 {
+		t.Fatalf("recovered = %v while the service is silent, want the incident left open", recovered)
+	}
+	if len(incidents.unmeasured) != 1 || incidents.unmeasured[0] != detected[0].Fingerprint {
+		t.Fatalf("unmeasured = %v, want the timeline told once", incidents.unmeasured)
+	}
+
+	tick(serviceAt("checkout", 90*time.Millisecond, 100, *h.clock))
+	if _, recovered := incidents.snapshot(); len(recovered) != 1 || recovered[0] != detected[0].Fingerprint {
+		t.Fatalf("recovered = %v once the service is back and fast, want its incident closed", recovered)
 	}
 }
 

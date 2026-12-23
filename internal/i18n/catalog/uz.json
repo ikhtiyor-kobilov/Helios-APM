@@ -214,7 +214,7 @@
   "notify.test.title": "HELIOS sinovi",
   "notify.took": "{who} bu bilan shugʻullanyapti",
   "notify.unacknowledged": "Hali hech kim bu bilan shugʻullanmayapti.",
-  "notify.unmeasured": "Muammo tugaganini aytish uchun maʼlumot yetarli emas. Konsolni ochib tekshirib koʻring.",
+  "notify.unmeasured": "Muammo tugaganini aytish uchun maʼlumot yetarli emas, shuning uchun insident ochiq qoladi. Konsolni ochib tekshirib koʻring.",
   "notify.usual": "Bu vaqtda odatda: {value}",
   "say.anomaly": "{subject} {metric}: {current}, odatdagi qiymat {baseline} ({ratio_x}), ogʻish {deviation} {unit}",
   "say.anomaly.noBaseline": "{subject} {metric}: {current}, odatdagi qiymat 0, ogʻish {deviation} {unit}",

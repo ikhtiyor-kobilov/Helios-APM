@@ -47,6 +47,10 @@ describe('eventText', () => {
     expect(eventText(tz, sayUz, event({ kind: 'detected', text: 'p99 latency is 52.985ms' }))).toBe('p99 latency is 52.985ms')
   })
 
+  it('says why an incident is still open after its alert ended unmeasured', () => {
+    expect(eventText(tz, sayUz, event({ kind: 'alert', text: 'x', metadata: { reason: 'unmeasured' } }))).toBe(uz['incident.event.unmeasured'])
+  })
+
   it('says a re-fire, new or stored before the reason was', () => {
     expect(eventText(tz, sayUz, event({ kind: 'alert', text: 'x', metadata: { reason: 'refired', summary: 'p99 is 1.4s' } }))).toBe(
       tz('incident.event.refired', { summary: 'p99 is 1.4s' }),
