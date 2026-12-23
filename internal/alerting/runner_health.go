@@ -338,13 +338,13 @@ func (r *Runner) healthEvaluations(ctx context.Context, rule Rule, d *healthData
 			seen[fingerprint] = struct{}{}
 			breach := Breach{Firing: verdict.Level == level}
 			if breach.Firing {
-				breach.Summary = verdict.Summary
+				breach.Summary, breach.Phrase, breach.Metric = verdict.Summary, verdict.Phrase, verdict.Metric
 			}
 			out = append(out, evaluation{
 				rule: levelRule,
 				sample: Sample{
 					Service: subject.Service, Environment: rule.Environment,
-					Operation: subject.Operation, At: now,
+					Operation: subject.Operation, At: now, Calls: subject.Now.Calls,
 				},
 				breach:      breach,
 				fingerprint: fingerprint,

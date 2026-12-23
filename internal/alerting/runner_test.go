@@ -126,7 +126,10 @@ func (f *fakeLock) Release(context.Context) error         { return nil }
 type stubAnalyzer struct{ narrative string }
 
 func (s stubAnalyzer) Analyze(context.Context, model.RCARequest) (model.RCAResult, error) {
-	return model.RCAResult{Narrative: s.narrative, ChangePoint: &model.ChangePoint{}}, nil
+	return model.RCAResult{Narrative: s.narrative, ChangePoint: &model.ChangePoint{Direction: 1},
+		Causes: []model.RCACause{{Service: "payment-api", Kind: model.CauseService, Score: 0.9,
+			MetricLabel: model.MetricKind(alerting.MetricLatencyP99),
+			Evidence:    model.RCAEvidence{Before: 100e6, After: 900e6, Delta: 800e6}}}}, nil
 }
 
 // --- harness -----------------------------------------------------------------
@@ -211,7 +214,7 @@ func TestRunnerDeliversOneMessagePerFiringAlert(t *testing.T) {
 	}
 	// The RCA answer belongs in the message: it is the difference between a
 	// page that starts an investigation and one that finishes it.
-	if want := "payment-api slowed first"; !strings.Contains(message.Body, want) {
+	if want := "payment-api slowed down too, 100 ms → 900 ms"; !strings.Contains(message.Body, want) {
 		t.Errorf("body = %q, want the likely cause in it", message.Body)
 	}
 	if len(message.Buttons) < 2 {
@@ -563,7 +566,7 @@ func TestRunnerNamesTheMostFrequentErrorOfAnErrorRateAlert(t *testing.T) {
 	if len(messages) != 1 {
 		t.Fatalf("%d messages, want one", len(messages))
 	}
-	if want := "POST /pay → HTTP 500 (40 times)"; !strings.Contains(messages[0].Body, want) {
+	if want := "`POST /pay` → HTTP 500 (40 times)"; !strings.Contains(messages[0].Body, want) {
 		t.Errorf("body = %q, want %q", messages[0].Body, want)
 	}
 	if len(errs.asked) != 1 || errs.asked[0].Service != "checkout" || errs.asked[0].Environment != "production" {

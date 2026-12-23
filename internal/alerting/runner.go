@@ -135,6 +135,7 @@ type RunnerOptions struct {
 	RCA       Analyzer
 	Runbooks  Runbooks
 	Errors    ErrorClasses
+	SlowCalls SlowCalls
 	// Transactions is what transaction-scoped health rules read. Optional:
 	// without it those rules log that they cannot be evaluated.
 	Transactions HealthTransactions
@@ -354,13 +355,15 @@ func (r *Runner) Tick(ctx context.Context) error {
 		decision := rule.Step(previous, breach, now)
 		alert := Alert{State: decision.State, Rule: rule}
 
-		var snapshot []byte
+		var (
+			snapshot []byte
+			cause    *model.RCACause
+		)
 		if decision.Notify == NotifyFiring {
 			// Taken at the moment it fires, and frozen: the telemetry this was
 			// computed from ages out, and a postmortem read next month still
 			// needs the evidence.
-			snapshot, alert.Cause, alert.CausePhrase = r.analyze(ctx, rule, sample, now)
-			alert.TopError = r.topError(ctx, rule, sample, now)
+			snapshot, cause = r.analyze(ctx, rule, sample, now)
 		}
 		if err := r.opts.Store.SaveAlertState(ctx, decision.State, snapshot); err != nil {
 			r.logger.Error("alert state could not be stored", "rule", rule.Name, "error", err)
@@ -381,6 +384,10 @@ func (r *Runner) Tick(ctx context.Context) error {
 			continue
 		}
 		alert.Runbook = r.runbook(ctx, sample)
+		if decision.Notify != NotifyResolved {
+			// Read again for a reminder: what fails now, not hours ago.
+			alert.Evidence = r.evidence(ctx, rule, sample, breach, cause, now)
+		}
 
 		switch decision.Notify {
 		case NotifyFiring:
@@ -541,6 +548,21 @@ func (r *Runner) logSample(ctx context.Context, rule Rule, now time.Time) Sample
 		sample.Missing = true
 		return sample
 	}
+	volume, err := r.opts.Logs.LogVolume(ctx, r.logFilter(rule, now), r.opts.Window)
+	if err != nil {
+		// Not zero: a Below rule would page on a database that is down.
+		r.logger.Warn("log rule could not count lines", "rule", rule.Name, "error", err)
+		sample.Missing = true
+		return sample
+	}
+	for _, point := range volume.Points {
+		sample.Value += float64(point.Total)
+	}
+	return sample
+}
+
+// logFilter is what a log rule searches for, over the evaluation window.
+func (r *Runner) logFilter(rule Rule, now time.Time) model.LogFilter {
 	d := rule.Definition
 	filter := model.LogFilter{
 		Range:       model.TimeRange{From: now.Add(-r.opts.Window), To: now},
@@ -552,17 +574,7 @@ func (r *Runner) logSample(ctx context.Context, rule Rule, now time.Time) Sample
 	if d.Level != "" {
 		filter.MinSeverity, _ = model.SeverityFromLevel(d.Level)
 	}
-	volume, err := r.opts.Logs.LogVolume(ctx, filter, r.opts.Window)
-	if err != nil {
-		// Not zero: a Below rule would page on a database that is down.
-		r.logger.Warn("log rule could not count lines", "rule", rule.Name, "error", err)
-		sample.Missing = true
-		return sample
-	}
-	for _, point := range volume.Points {
-		sample.Value += float64(point.Total)
-	}
-	return sample
+	return filter
 }
 
 // syntheticSample is the share of a check's runs in the window that passed.
@@ -638,9 +650,9 @@ func (r *Runner) fitBaseline(ctx context.Context, rule Rule, now time.Time) *Ban
 	return &Band{Expected: forecast[0], StdDev: fitted.ResidualStdDev}
 }
 
-func (r *Runner) analyze(ctx context.Context, rule Rule, sample Sample, now time.Time) ([]byte, string, *model.Phrase) {
+func (r *Runner) analyze(ctx context.Context, rule Rule, sample Sample, now time.Time) ([]byte, *model.RCACause) {
 	if r.opts.RCA == nil || sample.Service == "" {
-		return nil, "", nil
+		return nil, nil
 	}
 
 	result, err := r.opts.RCA.Analyze(ctx, model.RCARequest{
@@ -654,46 +666,14 @@ func (r *Runner) analyze(ctx context.Context, rule Rule, sample Sample, now time
 	})
 	if err != nil {
 		r.logger.Warn("root cause analysis failed for an alert", "rule", rule.Name, "error", err)
-		return nil, "", nil
+		return nil, nil
 	}
 
-	// With no change point the narrative says there is nothing to explain.
-	// That is worth keeping in the snapshot, but not worth a line in a page:
-	// "no cause to find" under every alert teaches people to skip the line.
-	narrative, phrase := result.Narrative, result.NarrativePhrase
-	if result.ChangePoint == nil {
-		narrative, phrase = "", nil
-	}
 	snapshot, err := json.Marshal(result)
 	if err != nil {
-		return nil, narrative, phrase
+		snapshot = nil
 	}
-	return snapshot, narrative, phrase
-}
-
-// topError is the most frequent failure of the last quarter hour, read only
-// for an error-rate alert: on a latency page it would be a distraction.
-func (r *Runner) topError(ctx context.Context, rule Rule, sample Sample, now time.Time) *model.ErrorClass {
-	if r.opts.Errors == nil || sample.Service == "" || rule.Definition.primaryMetric() != MetricErrorRate {
-		return nil
-	}
-	classes, err := r.opts.Errors.Errors(ctx, model.ErrorFilter{
-		Range:   model.TimeRange{From: now.Add(-15 * time.Minute), To: now},
-		Service: sample.Service, Environment: sample.Environment, Limit: 5,
-	})
-	if err != nil {
-		r.logger.Warn("the error list could not be read for an alert", "rule", rule.Name, "error", err)
-		return nil
-	}
-	var top *model.ErrorClass
-	// Picked here, not trusted from the order: merged and log-only rows are
-	// appended after the query's ORDER BY.
-	for i := range classes {
-		if top == nil || classes[i].Occurrences > top.Occurrences {
-			top = &classes[i]
-		}
-	}
-	return top
+	return snapshot, leadingCause(result)
 }
 
 // rcaMetric maps a rule's metric onto the analyzer's vocabulary. A heartbeat
@@ -823,15 +803,6 @@ func (r *Runner) language(ctx context.Context) i18n.Locale {
 		return l
 	}
 	return i18n.EN
-}
-
-func causeOf(group Group) (string, *model.Phrase) {
-	for _, alert := range group.Alerts {
-		if alert.Cause != "" {
-			return alert.Cause, alert.CausePhrase
-		}
-	}
-	return "", nil
 }
 
 // claim reports whether this process may evaluate this tick.

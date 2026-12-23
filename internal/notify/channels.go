@@ -94,7 +94,7 @@ func (s *SlackSender) Send(ctx context.Context, channel Channel, message Message
 		return fmt.Errorf("%w: this channel needs a webhook_secret_url", ErrPermanent)
 	}
 
-	text := "*" + message.Title + "*\n" + message.Body
+	text := "*" + message.Title + "*\n" + message.Text()
 	if message.URL != "" {
 		text += "\n<" + message.URL + "|Open in HELIOS>"
 	}

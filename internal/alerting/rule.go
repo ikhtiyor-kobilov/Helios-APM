@@ -187,6 +187,9 @@ type Breach struct {
 	// reader's language. Nil when it has none: the console then shows Summary
 	// as it is.
 	Phrase *model.Phrase
+	// Metric is the one that broke the limit when the rule has several to
+	// choose from (a health rule). Empty means the definition's own.
+	Metric Metric
 	// Err is set when the rule cannot be evaluated at all — an unimplemented
 	// kind, a definition with no metric. It is not a breach and it is not
 	// silence: the loop logs it, and the rule is visibly broken.

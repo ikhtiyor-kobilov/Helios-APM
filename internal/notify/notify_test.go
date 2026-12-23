@@ -208,10 +208,12 @@ func TestTelegramSendsTextAndButtons(t *testing.T) {
 		t.Fatalf("no inline keyboard in %v", captured)
 	}
 	rows, _ := markup["inline_keyboard"].([]any)
-	if len(rows) != 1 {
-		t.Fatalf("keyboard = %v", markup)
+	if len(rows) != 2 {
+		t.Fatalf("keyboard = %v, want the actions on one row and the links on the next", markup)
 	}
-	buttons, _ := rows[0].([]any)
+	actions, _ := rows[0].([]any)
+	links, _ := rows[1].([]any)
+	buttons := append(actions, links...)
 	if len(buttons) != 2 {
 		t.Fatalf("%d buttons, want both", len(buttons))
 	}
@@ -308,5 +310,85 @@ func TestWebhookRetriesAServerError(t *testing.T) {
 		notify.Channel{Kind: "webhook", Config: map[string]any{"url": server.URL}}, notify.Message{})
 	if err == nil || errors.Is(err, notify.ErrPermanent) {
 		t.Errorf("error = %v, want a retryable failure", err)
+	}
+}
+
+type tapped struct{ acknowledged string }
+
+func (h *tapped) Acknowledge(_ context.Context, fingerprint, _ string) error {
+	h.acknowledged = fingerprint
+	return nil
+}
+func (h *tapped) Silence(context.Context, string, string, time.Duration) error { return nil }
+
+func TestTelegramTapAnswersInTheChatsLanguageAndKeepsTheLinks(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	var edited map[string]any
+	served := false
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/getUpdates") && !served:
+			served = true
+			_, _ = w.Write([]byte(`{"ok":true,"result":[{"update_id":1,"callback_query":{"id":"q","from":{"username":"ali"},"data":"ack:abcd",
+				"message":{"message_id":7,"chat":{"id":-1},"text":"checkout","entities":[{"type":"bold","offset":0,"length":8}],
+				"reply_markup":{"inline_keyboard":[[{"text":"Ack","callback_data":"ack:abcd"}],[{"text":"Trace","url":"https://x/t"}]]}}}}]}`))
+			return
+		case strings.HasSuffix(r.URL.Path, "/editMessageText"):
+			_ = json.Unmarshal(body, &edited)
+			cancel()
+		}
+		_, _ = w.Write([]byte(`{"ok":true,"result":[]}`))
+	}))
+	defer server.Close()
+
+	handler := &tapped{}
+	sender := notify.NewTelegramSender(notify.TelegramOptions{BaseURL: server.URL, Client: server.Client()})
+	notify.NewTelegramPoller(sender, notify.Channel{Config: map[string]any{"bot_token": "1:a"}}, handler, nil,
+		func(context.Context) string { return "uz" }).Run(ctx)
+
+	if handler.acknowledged != "abcd" {
+		t.Fatalf("acknowledged %q", handler.acknowledged)
+	}
+	if edited["text"] != "checkout\n\n✅ ali koʻryapti" || edited["entities"] == nil {
+		t.Errorf("edit = %v, want the notice in Uzbek and the formatting kept", edited)
+	}
+	raw, _ := json.Marshal(edited["reply_markup"])
+	if got := string(raw); !strings.Contains(got, "https://x/t") || strings.Contains(got, "ack:abcd") {
+		t.Errorf("keyboard after the tap = %s, want only the link", got)
+	}
+}
+
+func TestTelegramRingsOnlyForACriticalAlertThatIsStillOn(t *testing.T) {
+	var captured map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		captured = nil
+		_ = json.NewDecoder(r.Body).Decode(&captured)
+		_, _ = w.Write([]byte(`{"ok":true,"result":{}}`))
+	}))
+	defer server.Close()
+	sender := notify.NewTelegramSender(notify.TelegramOptions{BaseURL: server.URL, Client: server.Client()})
+	channel := notify.Channel{Config: map[string]any{"bot_token": "1:a", "chat_id": "1"}}
+
+	for _, tc := range []struct {
+		message notify.Message
+		silent  bool
+	}{
+		{notify.Message{Severity: "critical"}, false},
+		{notify.Message{Severity: "critical", Resolved: true}, true},
+		{notify.Message{Severity: "warning"}, true},
+		{notify.Message{}, false}, // the channel test
+	} {
+		tc.message.Body = "`GET /a<b>` & more"
+		if err := sender.Send(context.Background(), channel, tc.message); err != nil {
+			t.Fatal(err)
+		}
+		if captured["disable_notification"] != tc.silent {
+			t.Errorf("%+v: silent = %v", tc.message, captured["disable_notification"])
+		}
+		if text, _ := captured["text"].(string); !strings.Contains(text, "<code>GET /a&lt;b&gt;</code> &amp; more") {
+			t.Errorf("text = %q, want the code set apart and escaped", text)
+		}
 	}
 }

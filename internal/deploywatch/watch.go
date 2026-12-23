@@ -287,11 +287,16 @@ func Message(change model.ChangeEvent, v model.DeployVerdict, consoleURL string,
 		q.Set("service", change.Service)
 		link = strings.TrimRight(consoleURL, "/") + "/changes?" + q.Encode()
 	}
-	return notify.Message{
+	message := notify.Message{
 		Title:    i18n.Text(lang, "say.deploy.title", "label", change.Label()),
 		Headline: i18n.Text(lang, "say.deploy.headline"),
 		Body:     body.String(),
 		Severity: "warning",
 		URL:      link,
 	}
+	if link != "" {
+		// Telegram shows links only as buttons.
+		message.Buttons = []notify.Button{{Label: i18n.Text(lang, "notify.button.open"), Action: notify.ActionOpen, Data: link}}
+	}
+	return message
 }

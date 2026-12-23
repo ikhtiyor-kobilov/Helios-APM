@@ -106,3 +106,11 @@ olib tashlanadi: tarix `git log`da.
 - **Hozir:** muammoli servisning halosi yonib-o'chganda uning atrofida xira, lekin sezilarli to'rtburchak ramka ham yonib-o'chadi.
 - **Sabab:** har bir doira kvadrat ichida chiziladi (radius + 16px). Halo `exp(-d/8)` bilan so'nadi va kvadrat chetida hali ~13% kuchda bo'ladi, shu chetda keskin kesiladi. Soya ham xuddi shunday kesilardi.
 - **Tuzatildi:** halo va soya kvadrat ichidagi aylana chetiga yetguncha nolga tushadi (`glscene.ts`, `inQuad`), shuning uchun kvadratning chetlari ko'rinmaydi.
+
+## 11. Deploy xabari Telegram'ga ketadi, lekin yuborilganlar tarixida yo'q — tuzatildi
+
+*Topildi: 2026-12-23, alert xabarlarini qayta yozishda.*
+
+- **Hozir:** deploy yomonlashtirgani haqidagi xabar tarixga yozilmaydi; PagerDuty va Opsgenie kanalini esa saqlab bo'lmaydi.
+- **Sabab:** `notification_deliveries` va `notification_channels` dagi CHECK bu turlarni bilmaydi.
+- **Tuzatildi:** 043-migratsiya uchalasini ro'yxatga qo'shdi.

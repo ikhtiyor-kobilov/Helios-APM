@@ -408,6 +408,17 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 		registryStore, _ := registry.(*postgres.RegistryStore)
 		settingsStore, _ := settings.(*postgres.SettingsStore)
 
+		language := func(ctx context.Context) string {
+			if settingsStore == nil {
+				return ""
+			}
+			current, err := settingsStore.Settings(ctx)
+			if err != nil {
+				return ""
+			}
+			return current.NotificationLanguage
+		}
+
 		runner := alerting.NewRunner(alerting.RunnerOptions{
 			Store:            alertStore,
 			Writer:           alertStore,
@@ -423,6 +434,7 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 			Dispatch:         dispatcher,
 			RCA:              analyzer,
 			Errors:           queries,
+			SlowCalls:        queries,
 			Runbooks:         registryStore,
 			// Where a heartbeat rule reads its last sighting from. The span
 			// store only answers for the evaluation window, so a service that
@@ -447,23 +459,14 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 				}
 				return current.ConsoleURL
 			},
-			Language: func(ctx context.Context) string {
-				if settingsStore == nil {
-					return ""
-				}
-				current, err := settingsStore.Settings(ctx)
-				if err != nil {
-					return ""
-				}
-				return current.NotificationLanguage
-			},
+			Language: language,
 		})
 		go runner.Run(ctx)
 
 		// One poller per enabled Telegram channel, reconciled on a timer so a
 		// bot configured from the console starts answering without a restart.
 		go notify.NewTelegramSupervisor(alertStore,
-			notify.NewTelegramSender(notify.TelegramOptions{}), runner, logger).Run(ctx)
+			notify.NewTelegramSender(notify.TelegramOptions{}), runner, logger, language).Run(ctx)
 	}
 
 	if investigationWorker != nil {

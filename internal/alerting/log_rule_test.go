@@ -98,7 +98,7 @@ func TestRunnerCountsMatchingLogLinesOverTheWindow(t *testing.T) {
 		t.Errorf("window %s, step %s: want one five-minute bucket", got, logs.step)
 	}
 	messages := h.sender.all()
-	if len(messages) != 1 || !strings.Contains(messages[0].Text(), "7 log lines") {
+	if len(messages) != 1 || !strings.Contains(messages[0].Text(), "7 lines (limit 3)") {
 		t.Fatalf("messages = %+v, want one saying 7 lines matched", messages)
 	}
 }

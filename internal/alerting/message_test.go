@@ -35,17 +35,15 @@ func TestRenderPutsTheProblemBeforeTheNumbers(t *testing.T) {
 		t.Errorf("headline = %q", message.Headline)
 	}
 	for _, want := range []string{
-		"📊 Error rate: 12.4%",
-		"🎯 Limit: must stay below 5.0%",
-		"⏱ Ongoing for 7m · since 17:13 UTC",
-		"🌍 production · GET /api/lesson",
+		"📊 Failed requests: 12% (limit 5.0%)",
+		"🌍 production · GET /api/lesson · for 7m",
 		"Rule: Error rate above 5%",
 	} {
 		if !strings.Contains(message.Body, want) {
 			t.Errorf("body is missing %q:\n%s", want, message.Body)
 		}
 	}
-	if strings.Contains(message.Body, "Strongest evidence") {
+	if strings.Contains(message.Body, "🔎") {
 		t.Errorf("an alert with no cause printed a cause line:\n%s", message.Body)
 	}
 }
@@ -62,18 +60,18 @@ func TestRenderResolvedSaysHowLongItLasted(t *testing.T) {
 	}
 
 	group := singleAlert(rule, state)
-	group.Alerts[0].Cause = "ignored on recovery"
+	group.Alerts[0].Evidence.Cause = &model.RCACause{Change: &model.ChangeEvent{Service: "webshop", Version: "2"}}
 	message := alerting.Render(group, alerting.NotifyResolved, alerting.RenderOptions{})
 
 	if message.Title != "✅ RESOLVED · webshop" || message.Headline != "Back to normal" {
 		t.Errorf("title = %q, headline = %q", message.Title, message.Headline)
 	}
-	for _, want := range []string{"⏱ Lasted 1h5m", "at most 10m without data"} {
+	for _, want := range []string{"⏱ Lasted 1h5m", "Data is arriving again"} {
 		if !strings.Contains(message.Body, want) {
 			t.Errorf("body is missing %q:\n%s", want, message.Body)
 		}
 	}
-	if strings.Contains(message.Body, "Strongest evidence") {
+	if strings.Contains(message.Body, "🔎") {
 		t.Errorf("a recovery repeated the cause:\n%s", message.Body)
 	}
 	if len(message.Buttons) != 0 {
@@ -94,8 +92,8 @@ func TestRenderSpeaksTheInstancesLanguage(t *testing.T) {
 		FiringSince:   &firing, LastEvaluatedAt: firing.Add(65 * time.Minute),
 	}
 	group := singleAlert(rule, state)
-	group.Alerts[0].Cause = "checkout's p99 rose after the deploy"
-	group.Alerts[0].CausePhrase = model.Say("alert.heartbeat.never")
+	group.Alerts[0].Evidence.Cause = &model.RCACause{Service: "payments", Kind: model.CauseService,
+		MetricLabel: model.MetricKind(alerting.MetricLatencyP99), Evidence: model.RCAEvidence{Before: 151e6, After: 546e6}}
 
 	message := alerting.Render(group, alerting.NotifyFiring, alerting.RenderOptions{
 		ConsoleURL: "https://apm.example", OnCall: []string{"Ikhtiyor"}, Language: i18n.UZ,
@@ -108,9 +106,9 @@ func TestRenderSpeaksTheInstancesLanguage(t *testing.T) {
 		t.Errorf("headline = %q", message.Headline)
 	}
 	for _, want := range []string{
-		"📊 p99 javob vaqti: 1,2 s, bu vaqtda odatda 300 ms (4,1σ)",
-		"⏱ 1 soat 5 daqiqadan beri davom etmoqda (boshlanishi: 17:13 UTC)",
-		"🔎 Eng kuchli dalil: Bu xizmat hech qachon maʼlumot yubormagan",
+		"📊 Eng sekin 1% soʻrov: 1,2 s, odatda 300 ms",
+		"🌍 POST /pay · 1 soat 5 daqiqadan beri",
+		"🔎 Ehtimoliy sabab: payments ham sekinlashdi, 151 ms → 546 ms",
 		"👤 Navbatchi: Ikhtiyor",
 		"Qoida: checkout p99",
 	} {
@@ -122,7 +120,7 @@ func TestRenderSpeaksTheInstancesLanguage(t *testing.T) {
 	for _, b := range message.Buttons {
 		labels = append(labels, b.Label)
 	}
-	if got := strings.Join(labels, ", "); got != "Tasdiqlash, 1 soat ovozsiz, Ochish" {
+	if got := strings.Join(labels, ", "); got != "Men koʻryapman, 1 soat ovozsiz, Boshqaruv paneli, Ochish" {
 		t.Errorf("buttons = %s", got)
 	}
 }
@@ -150,15 +148,17 @@ func TestRenderNamesTheMostFrequentError(t *testing.T) {
 	}
 	state := alerting.State{Fingerprint: "abcd", Service: "fulfilment", Value: 0.846, FiringSince: &firing, LastEvaluatedAt: firing}
 	group := singleAlert(rule, state)
-	group.Alerts[0].TopError = &model.ErrorClass{
+	group.Alerts[0].Evidence = alerting.Evidence{Metric: alerting.MetricErrorRate, Calls: 50, Error: &model.ErrorClass{
 		Operation: "POST /ship", Type: "IllegalStateException", Message: "carrier down",
 		Occurrences: 42, Location: "ShipService.java:88 · ship",
-	}
+	}}
 
 	message := alerting.Render(group, alerting.NotifyFiring, alerting.RenderOptions{})
 	for _, want := range []string{
-		"🔥 Most frequent: POST /ship → IllegalStateException: carrier down (42 times)",
-		"📍 Thrown at: ShipService.java:88 · ship",
+		"📊 Failed requests: 85%, 42 of 50 (limit 5.0%)",
+		"❌ `POST /ship` → IllegalStateException (42 times)",
+		"💬 IllegalStateException: carrier down",
+		"📍 `ShipService.java:88 · ship`",
 	} {
 		if !strings.Contains(message.Body, want) {
 			t.Errorf("body is missing %q:\n%s", want, message.Body)
@@ -166,7 +166,7 @@ func TestRenderNamesTheMostFrequentError(t *testing.T) {
 	}
 
 	// A resolved alert is over: the error that caused it is history.
-	if resolved := alerting.Render(group, alerting.NotifyResolved, alerting.RenderOptions{}); strings.Contains(resolved.Body, "🔥") {
+	if resolved := alerting.Render(group, alerting.NotifyResolved, alerting.RenderOptions{}); strings.Contains(resolved.Body, "❌") {
 		t.Errorf("a resolution named the error:\n%s", resolved.Body)
 	}
 }
@@ -187,7 +187,7 @@ func TestRenderReminderSaysItIsStillFiringAndUntaken(t *testing.T) {
 	if message.Title != "⚠️ WARNING · STILL FIRING · webshop" {
 		t.Errorf("title = %q", message.Title)
 	}
-	if !strings.Contains(message.Body, "Nobody has acknowledged this yet.") {
+	if !strings.Contains(message.Body, "Nobody has taken this yet.") {
 		t.Errorf("a reminder must say why it came again:\n%s", message.Body)
 	}
 	if len(message.Buttons) == 0 {

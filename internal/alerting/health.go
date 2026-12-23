@@ -101,6 +101,10 @@ type HealthVerdict struct {
 	// Summary is the sentence for the level that holds, or for critical when
 	// nothing does.
 	Summary string
+	// Phrase is Summary in catalogue form, and Metric what its first
+	// condition measured. Both are set only when a level holds.
+	Phrase *model.Phrase
+	Metric Metric
 }
 
 // EvaluateHealth applies a health rule to one subject.
@@ -110,73 +114,96 @@ func (r Rule) EvaluateHealth(s Subject) HealthVerdict {
 			s.Now.Calls, r.Definition.MinCalls)}
 	}
 	if c := r.Definition.Critical; c != nil {
-		if holds, sentence := c.evaluate(s); holds {
-			return HealthVerdict{Level: SeverityCritical, Summary: sentence}
+		if v := c.evaluate(s); v.holds {
+			return HealthVerdict{Level: SeverityCritical, Summary: v.sentence, Phrase: v.phrase, Metric: v.metric}
 		}
 	}
 	if w := r.Definition.Warning; w != nil {
-		if holds, sentence := w.evaluate(s); holds {
-			return HealthVerdict{Level: SeverityWarning, Summary: sentence}
+		if v := w.evaluate(s); v.holds {
+			return HealthVerdict{Level: SeverityWarning, Summary: v.sentence, Phrase: v.phrase, Metric: v.metric}
 		}
 	}
 	return HealthVerdict{}
+}
+
+// held is a condition's answer, or a criteria's: the sentence, the same in
+// catalogue form, and the metric it is about.
+type held struct {
+	holds    bool
+	sentence string
+	phrase   *model.Phrase
+	metric   Metric
 }
 
 // evaluate joins the conditions. A condition nobody measured — a latency with
 // no calls, a relative condition with no hour before — cannot confirm an
 // "all", and does not count towards an "any": it leaves the decision rather
 // than voting in it.
-func (c Criteria) evaluate(s Subject) (bool, string) {
-	if len(c.Conditions) == 0 {
-		return false, ""
-	}
-	var held []string
+func (c Criteria) evaluate(s Subject) held {
+	var all []held
 	for _, condition := range c.Conditions {
-		holds, sentence := condition.evaluate(s)
+		v := condition.evaluate(s)
 		switch {
-		case holds && c.Match == MatchAny:
-			return true, sentence
-		case holds:
-			held = append(held, sentence)
+		case v.holds && c.Match == MatchAny:
+			return v
+		case v.holds:
+			all = append(all, v)
 		case c.Match != MatchAny:
-			return false, ""
+			return held{}
 		}
 	}
-	if c.Match == MatchAny || len(held) == 0 {
-		return false, ""
+	if c.Match == MatchAny || len(all) == 0 {
+		return held{}
 	}
-	return true, strings.Join(held, " and ")
+	if len(all) == 1 {
+		return all[0]
+	}
+	sentences := make([]string, 0, len(all))
+	phrases := make([]*model.Phrase, 0, len(all))
+	for _, v := range all {
+		sentences = append(sentences, v.sentence)
+		phrases = append(phrases, v.phrase)
+	}
+	return held{holds: true, sentence: strings.Join(sentences, " and "),
+		phrase: model.Say("alert.health.all", "parts", phrases), metric: all[0].metric}
 }
 
 // evaluate says whether one condition holds, with its sentence. An unmeasured
 // condition does not hold.
-func (c Condition) evaluate(s Subject) (bool, string) {
+func (c Condition) evaluate(s Subject) held {
 	value, ok := metricOf(c.Metric, s.Now, s.Health)
 	if !ok {
-		return false, ""
+		return held{}
 	}
+	valueArg, valueSaid := metricArg(c.Metric, "value", value)
 	if c.Relative {
 		if s.Before == nil {
-			return false, ""
+			return held{}
 		}
 		before, ok := metricOf(c.Metric, *s.Before, nil)
 		if !ok || before <= 0 {
-			return false, ""
+			return held{}
 		}
 		ratio := value / before
 		holds := ratio > c.Threshold
 		if c.Comparator == Below {
 			holds = ratio < c.Threshold
 		}
-		return holds, fmt.Sprintf("%s is %s, %.1f× the hour before (%s %.1f×)",
-			metricLabel(c.Metric), FormatMetric(c.Metric, value), ratio, symbol(c.Comparator), c.Threshold)
+		return held{holds: holds, metric: c.Metric,
+			sentence: fmt.Sprintf("%s is %s, %.1f× the hour before (%s %.1f×)",
+				metricLabel(c.Metric), FormatMetric(c.Metric, value), ratio, symbol(c.Comparator), c.Threshold),
+			phrase: model.Say("alert.health.relative", "metric", metricTerm(c.Metric),
+				valueArg, valueSaid, "ratio_x", ratio, "threshold_x", c.Threshold)}
 	}
 	holds := value > c.Threshold
 	if c.Comparator == Below {
 		holds = value < c.Threshold
 	}
-	return holds, fmt.Sprintf("%s is %s (%s %s)",
-		metricLabel(c.Metric), FormatMetric(c.Metric, value), symbol(c.Comparator), FormatMetric(c.Metric, c.Threshold))
+	thresholdArg, threshold := metricArg(c.Metric, "threshold", c.Threshold)
+	return held{holds: holds, metric: c.Metric,
+		sentence: fmt.Sprintf("%s is %s (%s %s)",
+			metricLabel(c.Metric), FormatMetric(c.Metric, value), symbol(c.Comparator), FormatMetric(c.Metric, c.Threshold)),
+		phrase: model.Say("alert.health", "metric", metricTerm(c.Metric), valueArg, valueSaid, thresholdArg, threshold)}
 }
 
 // metricOf reads one metric off a subject, and says whether it was measured.
