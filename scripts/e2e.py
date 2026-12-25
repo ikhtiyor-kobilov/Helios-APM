@@ -34,8 +34,9 @@ import websocket
 
 PAGES = [
     "/applications", "/services", "/map", "/transactions", "/errors",
-    "/traces", "/logs", "/metrics", "/alerts", "/incidents",
-    "/changes", "/admin/system",
+    "/traces", "/logs", "/databases", "/infrastructure", "/resources",
+    "/dashboards", "/events", "/alerts", "/incidents", "/changes",
+    "/setup", "/account", "/admin/channels", "/admin/system",
 ]
 
 
@@ -199,7 +200,10 @@ def main():
 
         b.goto(base + "/traces")
         b.wait(SETTLED, 30)
-        href = b.eval("(document.querySelector('a[href^=\"/traces/\"]') || {}).pathname || ''")
+        # The page settles before its list has arrived, so the link is waited for.
+        b.wait("!!document.querySelector('a[href^=\"/traces/\"]')", 15)
+        # The attribute: the first link is the chart's, and an SVG link has no pathname.
+        href = b.eval("(document.querySelector('a[href^=\"/traces/\"]')?.getAttribute('href') || '').split('?')[0]")
         if not href:
             report("trace opens from the trace list", None, "no traces in range")
         else:
