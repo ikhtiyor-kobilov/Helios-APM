@@ -79,18 +79,6 @@ would put them in `helm get values`, which is printed in CI logs.
     secretKeyRef:
       name: {{ .Values.postgres.existingSecret }}
       key: {{ .Values.postgres.passwordKey }}
-{{- if .Values.bootstrap.existingSecret }}
-- name: SIRIUS_BOOTSTRAP_EMAIL
-  valueFrom:
-    secretKeyRef:
-      name: {{ .Values.bootstrap.existingSecret }}
-      key: {{ .Values.bootstrap.emailKey }}
-- name: SIRIUS_BOOTSTRAP_PASSWORD
-  valueFrom:
-    secretKeyRef:
-      name: {{ .Values.bootstrap.existingSecret }}
-      key: {{ .Values.bootstrap.passwordKey }}
-{{- end }}
 {{- range $key, $value := .Values.env }}
 - name: {{ $key }}
   value: {{ $value | quote }}

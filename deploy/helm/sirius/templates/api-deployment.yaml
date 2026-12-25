@@ -28,19 +28,48 @@ spec:
       {{- end }}
     spec:
       serviceAccountName: {{ include "sirius.serviceAccountName" . }}
+      # Nothing here calls the Kubernetes API, so there is no token to lose.
+      automountServiceAccountToken: false
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
         - name: api
           image: {{ include "sirius.image" . | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
           args: ["serve"]
           env:
             {{- include "sirius.env" . | nindent 12 }}
+            {{- /* The first owner is created by the API, so no other pod is handed
+                   its password. */}}
+            {{- if .Values.bootstrap.existingSecret }}
+            - name: SIRIUS_BOOTSTRAP_EMAIL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.bootstrap.existingSecret }}
+                  key: {{ .Values.bootstrap.emailKey }}
+            - name: SIRIUS_BOOTSTRAP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.bootstrap.existingSecret }}
+                  key: {{ .Values.bootstrap.passwordKey }}
+            {{- end }}
             - name: SIRIUS_API_ADDR
               value: ":{{ .Values.api.service.port }}"
+            {{- with .Values.secretsKey }}
+            {{- if .existingSecret }}
+            - name: SIRIUS_SECRETS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .existingSecret }}
+                  key: {{ .key }}
+            {{- end }}
+            {{- end }}
             {{- with .Values.api.trustedProxies }}
             - name: SIRIUS_API_TRUSTED_PROXIES
               value: {{ join "," . | quote }}

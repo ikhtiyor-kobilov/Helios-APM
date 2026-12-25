@@ -194,9 +194,35 @@ bootstrap:
   emailKey: email
   passwordKey: password
 
+# Encrypts what the control plane has to read back, second-factor seeds and
+# channel tokens, with AES-256-GCM. Left empty they are stored as they are.
+#   kubectl create secret generic sirius-secrets-key --from-literal=key="$(openssl rand -base64 32)"
+# Keep a copy apart from the database backups: without it they cannot be read.
+secretsKey:
+  existingSecret: ""
+  key: key
+
 serviceAccount:
   create: true
   name: ""
+
+# The API, the collector and the migration Job. These meet the "restricted" Pod
+# Security Standard, so the release installs into a namespace that enforces it.
+# 10001 is the user the image runs as; fsGroup is what lets it write to the
+# collector's write-ahead-log volume.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
+containerSecurityContext:
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: [ALL]
 
 podAnnotations: {}
 nodeSelector: {}

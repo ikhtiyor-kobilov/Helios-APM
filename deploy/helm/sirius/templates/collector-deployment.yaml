@@ -35,14 +35,20 @@ spec:
       # would land as the last batch was being written.
       terminationGracePeriodSeconds: 45
       serviceAccountName: {{ include "sirius.serviceAccountName" . }}
+      # Nothing here calls the Kubernetes API, so there is no token to lose.
+      automountServiceAccountToken: false
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
         - name: collector
           image: {{ include "sirius.image" . | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
           command: ["sirius-collector"]
           env:
             {{- include "sirius.env" . | nindent 12 }}
