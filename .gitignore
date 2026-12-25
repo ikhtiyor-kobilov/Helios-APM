@@ -15,6 +15,7 @@ web/*/.vite/
 
 # local state
 /data/
+/.cache/
 *.wal
 *.log
 # .env itself is tracked with safe defaults; copies of a live one are not

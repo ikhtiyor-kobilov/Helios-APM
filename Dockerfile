@@ -47,7 +47,9 @@ ARG SIRIUS_RUN_USER=sirius
 ARG SIRIUS_RUN_UID=10001
 ARG SIRIUS_DATA_DIR=/var/lib/sirius
 
-RUN apk add --no-cache ca-certificates tzdata wget && \
+# The upgrade takes the fixes shipped since the base image was cut.
+RUN apk upgrade --no-cache && \
+    apk add --no-cache ca-certificates tzdata wget && \
     adduser -D -u "${SIRIUS_RUN_UID}" "${SIRIUS_RUN_USER}" && \
     # Create the data directory in the image and give it to the runtime user.
     # Docker copies a mount point's ownership onto a fresh named volume, so

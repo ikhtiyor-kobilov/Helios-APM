@@ -91,7 +91,8 @@ func OpenWAL[T any](opts WALOptions) (*WAL[T], error) {
 	if opts.SegmentBytes <= 0 {
 		opts.SegmentBytes = defaultSegmentBytes
 	}
-	if err := os.MkdirAll(opts.Dir, 0o755); err != nil {
+	// Telemetry waits here in the clear, so only this user may list it.
+	if err := os.MkdirAll(opts.Dir, 0o750); err != nil {
 		return nil, fmt.Errorf("wal: create %s: %w", opts.Dir, err)
 	}
 

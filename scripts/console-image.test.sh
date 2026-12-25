@@ -145,6 +145,13 @@ echo "ok   picks up an API that starts after it"
 check "$(header X-Seen-Uri "$BASE/api/v1/services?env=prod&limit=5")" "/api/v1/services?env=prod&limit=5" "path and query reach the API unchanged"
 check "$(status "$BASE/api")" 200 "bare /api is proxied too"
 check "$(status -X POST -d '{}' "$BASE/api/v1/auth/login")" 200 "writes reach the API"
+
+# The token in an invitation link is the credential: the page and the API call
+# are both logged, and neither may write it down.
+status "$BASE/invitations/secret-invite" >/dev/null
+status "$BASE/api/v1/invitations/secret-invite?x=1" >/dev/null
+check "$(docker logs "$NET-console" 2>&1 | grep -c 'secret-invite')" 0 "an invitation's token stays out of the log"
+check "$(docker logs "$NET-console" 2>&1 | grep -c 'invitations/\[token\]')" 2 "the rest of its path is logged"
 check "$(header X-Seen-Host -H 'Host: apm.example.com:8443' "$BASE/api/v1/health")" "apm.example.com:8443" "Host reaches the API with its port"
 check "$(header X-Seen-Proto "$BASE/api/v1/health")" http "X-Forwarded-Proto defaults to this hop's scheme"
 check "$(header X-Seen-Proto -H 'X-Forwarded-Proto: https' "$BASE/api/v1/health")" https "an outer proxy's X-Forwarded-Proto is kept"

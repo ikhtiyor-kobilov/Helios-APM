@@ -37,8 +37,15 @@ LDFLAGS     := -s -w -X main.version=$(VERSION)
 GO_PACKAGES := ./...
 # Pinned so a new release cannot fail a build that changed nothing.
 DEADCODE_VERSION := v0.51.0
-GOVULNCHECK_VERSION := v1.1.4
+GOVULNCHECK_VERSION := v1.11.0
 GITLEAKS_VERSION := v8.21.2
+# By digest and not by tag: a scanner is handed the image and the source, and a
+# tag can be moved to point at something else.
+TRIVY_IMAGE := aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+TRIVY_CACHE ?= $(CURDIR)/.cache/trivy
+TRIVY       := docker run --rm -v "$(TRIVY_CACHE):/root/.cache" -v "$(CURDIR):/src:ro" $(TRIVY_IMAGE)
+SCAN_IMAGES ?= $(SIRIUS_IMAGE_NAME):$(SIRIUS_IMAGE_TAG) $(SIRIUS_CONSOLE_IMAGE_NAME):$(SIRIUS_IMAGE_TAG)
+SBOM_DIR    ?= .cache/sbom
 
 CH_EXEC := docker exec $(CLICKHOUSE_CONTAINER_NAME) clickhouse-client \
 	--user $(CLICKHOUSE_USER) --password $(CLICKHOUSE_PASSWORD) --database $(CLICKHOUSE_DB)
@@ -344,6 +351,34 @@ vulncheck: ## Fail if the code calls a Go module with a known vulnerability
 .PHONY: secrets-scan
 secrets-scan: ## Fail if a credential is in the git history (gitleaks, rules in .gitleaks.toml)
 	docker run --rm -v "$(CURDIR):/repo" zricethezav/gitleaks:$(GITLEAKS_VERSION) git /repo --config /repo/.gitleaks.toml --redact --no-banner
+
+.PHONY: config-scan
+config-scan: ## Fail on a HIGH misconfiguration in the Dockerfiles or the chart (Trivy)
+	@mkdir -p "$(TRIVY_CACHE)"
+	$(TRIVY) config --quiet --severity HIGH,CRITICAL --exit-code 1 \
+		--skip-dirs practice --skip-dirs scripts/testbeds --skip-dirs '**/node_modules' /src
+
+.PHONY: image-scan
+image-scan: ## Fail on a HIGH vulnerability with a fix in the built images (Trivy)
+	@# The image goes in as a file, so the scanner never holds the Docker socket,
+	@# which is root on the host. A finding nobody has fixed yet is not a gate.
+	@mkdir -p "$(TRIVY_CACHE)"
+	@for image in $(SCAN_IMAGES); do \
+		echo "scan $$image"; \
+		docker save "$$image" -o "$(TRIVY_CACHE)/image.tar" || exit 1; \
+		$(TRIVY) image --quiet --input /root/.cache/image.tar \
+			--severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 || exit 1; \
+	done
+
+.PHONY: sbom
+sbom: ## Write a CycloneDX bill of materials for each built image to SBOM_DIR
+	@mkdir -p "$(TRIVY_CACHE)" "$(SBOM_DIR)"
+	@for image in $(SCAN_IMAGES); do \
+		out="$(SBOM_DIR)/$$(echo "$$image" | tr ':/' '__').cdx.json"; \
+		docker save "$$image" -o "$(TRIVY_CACHE)/image.tar" || exit 1; \
+		$(TRIVY) image --quiet --input /root/.cache/image.tar --format cyclonedx > "$$out" || exit 1; \
+		echo "$$out"; \
+	done
 
 .PHONY: fuzz
 fuzz: ## Run each fuzz target for FUZZTIME (default 30s); a finding is a failing test case
