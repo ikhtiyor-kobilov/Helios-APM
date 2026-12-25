@@ -34,8 +34,8 @@ body::before {
   inset: -20% -10% auto -10%;
   height: 70vh;
   background:
-    radial-gradient(60% 60% at 22% 12%, var(--solar-glow), transparent 70%),
-    radial-gradient(45% 55% at 78% 0%, var(--plasma-glow), transparent 70%);
+    radial-gradient(60% 60% at 22% 12%, var(--accent-glow), transparent 70%),
+    radial-gradient(45% 55% at 78% 0%, var(--secondary-glow), transparent 70%);
   pointer-events: none;
   z-index: 0;
 }
@@ -54,7 +54,7 @@ p {
 }
 
 a {
-  color: var(--plasma-300);
+  color: var(--secondary-300);
   text-decoration: none;
 }
 a:hover {
@@ -64,7 +64,7 @@ a:hover {
 code {
   font-family: var(--font-mono);
   font-size: 0.92em;
-  color: var(--solar-300);
+  color: var(--accent-300);
 }
 
 .num {
@@ -73,7 +73,7 @@ code {
 }
 
 :focus-visible {
-  outline: 2px solid var(--solar-500);
+  outline: 2px solid var(--accent-500);
   outline-offset: 2px;
   border-radius: var(--radius-xs);
 }
@@ -123,7 +123,7 @@ code {
 .wordmark-star {
   width: 17px;
   height: 17px;
-  fill: var(--plasma-300);
+  fill: var(--secondary-300);
 }
 
 .nav nav {
@@ -158,13 +158,13 @@ code {
 }
 
 .button-solid {
-  background: var(--solar-500);
-  border-color: var(--solar-500);
+  background: var(--accent-500);
+  border-color: var(--accent-500);
   color: #1a1204;
 }
 .button-solid:hover {
-  background: var(--solar-300);
-  border-color: var(--solar-300);
+  background: var(--accent-300);
+  border-color: var(--accent-300);
 }
 
 .button-ghost {
@@ -206,8 +206,8 @@ code {
 /* No WebGL2: a still gradient in the same colours rather than a blank band. */
 #hero-canvas[data-fallback='true'] {
   background:
-    radial-gradient(40% 60% at 20% 50%, var(--solar-glow), transparent 70%),
-    radial-gradient(45% 65% at 70% 45%, var(--plasma-glow), transparent 70%);
+    radial-gradient(40% 60% at 20% 50%, var(--accent-glow), transparent 70%),
+    radial-gradient(45% 65% at 70% 45%, var(--secondary-glow), transparent 70%);
 }
 
 .hero-labels {
@@ -241,7 +241,7 @@ code {
   font-size: 12px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--solar-300);
+  color: var(--accent-300);
   margin-bottom: var(--sp-4);
 }
 
@@ -250,7 +250,7 @@ code {
 }
 .hero h1 em {
   font-style: normal;
-  color: var(--solar-300);
+  color: var(--accent-300);
 }
 
 .lede {
@@ -413,7 +413,7 @@ code {
 .rca-score {
   margin-left: auto;
   font-size: 20px;
-  color: var(--solar-300);
+  color: var(--accent-300);
 }
 
 /* The four terms, drawn to the width they contributed: the bar is the number. */
@@ -515,7 +515,7 @@ code {
   font-size: 11px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--solar-300);
+  color: var(--accent-300);
 }
 .plane h3 {
   margin: var(--sp-3) 0;

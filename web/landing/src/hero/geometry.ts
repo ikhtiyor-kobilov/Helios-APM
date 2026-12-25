@@ -16,11 +16,11 @@ import type { HeroGraph, HeroNode, Point, Viewport } from './topology'
 /** The palette, as the shaders want it: linear-ish 0..1 triples of the same
  *  tokens the console uses, so the two products are visibly one product. */
 export const COLORS = {
-  /** --solar-500, the accent. */
+  /** --accent-500, the accent. */
   service: [0.96, 0.65, 0.14] as [number, number, number],
-  /** --plasma-300: a store is not a service and should not compete with one. */
+  /** --secondary-300: a store is not a service and should not compete with one. */
   infrastructure: [0.49, 0.83, 0.99] as [number, number, number],
-  /** --plasma-500 for a healthy call in flight. */
+  /** --secondary-500 for a healthy call in flight. */
   span: [0.22, 0.74, 0.97] as [number, number, number],
   /** --crit. */
   error: [0.96, 0.25, 0.37] as [number, number, number],

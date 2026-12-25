@@ -74,7 +74,7 @@ curl -c jar -X POST localhost:8080/api/v1/auth/login \
 curl -b jar localhost:8080/api/v1/services
 
 # an API key, as a machine holds one
-curl -H 'Authorization: Bearer hlsk_…' localhost:8080/api/v1/services
+curl -H 'Authorization: Bearer srsk_…' localhost:8080/api/v1/services
 ```
 
 A write authenticated by cookie must echo the `sirius_csrf` cookie in an
@@ -89,6 +89,14 @@ A user whose `scope_mode` is `teams` sees only their teams' services. Lists are
 filtered; a named service outside the scope answers 404, because saying it
 exists but is not theirs still says it exists. Admins and owners are never
 scoped.
+
+What would name another service is left out of the answer rather than refused:
+a trace whose root is elsewhere has an empty `root_service` and
+`root_operation`, an error has no `transaction`, root cause analyses drop the
+candidates outside the scope and say how many in `notes`, `GET /admin/teams`
+lists the caller's own teams, and everything under `/incidents/{id}` that comes
+from the investigation is computed again within the scope. The first such
+request for an incident therefore takes as long as an investigation does.
 
 ## Endpoints
 
@@ -149,9 +157,14 @@ needs to log out. Clears both cookies. `204`.
             "role": "admin", "kind": "user" },
   "permissions": ["alerts:read", "apikeys:read", "…"],
   "scope": { "mode": "all", "services": [] },
-  "auth_enabled": true
+  "auth_enabled": true,
+  "first_password": false
 }
 ```
+
+`first_password` is true while the account still signs in with the password
+`SIRIUS_BOOTSTRAP_PASSWORD` created it with; the console asks for it to be
+changed.
 
 ### `POST /api/v1/auth/password`
 
@@ -1707,7 +1720,14 @@ incident there, which has to be resolved by hand.
 `secret` or `key` comes back as `•••••` when one is set, and sending that
 marker back keeps what is stored — so renaming a channel cannot silently wipe
 its bot token. The list is deny-by-name rather than allow-by-name, so a new
-channel kind that adds a secret fails closed.
+channel kind that adds a secret fails closed. A webhook's `url` often carries a
+token in its path, so it comes back as `https://host/•••••`, and sending that
+back keeps the stored address.
+
+A channel is checked when it is saved: a missing setting of its kind, or a
+`url` that is not `http` or `https`, is a 400 naming it. An email channel moved
+to another `host` needs its password typed again, so that nobody who may edit a
+channel can have the stored one sent to a server of their own.
 
 ### `/api/v1/synthetic-checks` — `alerts:read` / `alerts:write`
 

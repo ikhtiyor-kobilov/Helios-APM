@@ -130,3 +130,35 @@ olib tashlanadi: tarix `git log`da.
 - **Hozir:** 1.0.1 dan keyin chiqqan 1.0.2 «1.0.0 → 1.0.2» deb yozilgan.
 - **Sabab:** oldingi versiya deb oxirgi soatda eng ko'p so'rov olgani tanlanardi, oxirgi ishlagani emas.
 - **Tuzatildi:** oxirgi ishlagan versiya olinadi; ikkitasi yonma-yon ishlagan bo'lsa, ko'proq so'rov olgani. Avval yozilgan reliz qatorlari o'zgarmaydi.
+
+## 14. Kuzatuvchi bosib bo'lmaydigan tugmalarni ko'radi — tuzatildi
+
+*Topildi: 2026-12-25, to'liq tekshiruvda.*
+
+- **Hozir:** kuzatuvchi roli jamoa, siyosat, qoida, kanal va sintetik tekshiruv sahifalarida "Saqlash" va "O'chirish"ni ko'radi, bossa ruxsat xatosi chiqadi.
+- **Sabab:** tugmalar ruxsatga qaramasdan chizilardi.
+- **Tuzatildi:** yozish ruxsati bo'lmasa forma va tugmalar chiqmaydi, o'rnida "faqat o'qish" izohi turadi.
+
+## 15. Jamoa a'zosi boshqa jamoaning xizmatlari nomini ko'radi — tuzatildi
+
+*Topildi: 2026-12-25, to'liq tekshiruvda.*
+
+- **Hozir:** faqat `orders`ga ruxsati bor odam insident tahlilida `gateway` va `payments`ni ko'radi.
+- **Sabab:** tahlil butun tizim bo'yicha bir marta hisoblanadi va hammaga bir xil berilardi.
+- **Tuzatildi:** ruxsati cheklangan odam uchun tahlil o'z xizmatlari doirasida qayta hisoblanadi. Trace boshi, xato tranzaksiyasi va alert sababi ham shunday.
+
+## 16. Sahifa ochilayotganda "0 ta chaqiruv" chiqadi — tuzatildi
+
+*Topildi: 2026-12-25, to'liq tekshiruvda.*
+
+- **Hozir:** Xizmatlar sahifasi yuklanayotganda kartalar 0 va 0% ko'rsatadi.
+- **Sabab:** ma'lumot kelmagan holat nol deb o'qilardi.
+- **Tuzatildi:** ma'lumot kelguncha "—" turadi.
+
+## 17. Helm bilan birinchi o'rnatish to'xtab qoladi — tuzatildi
+
+*Topildi: 2026-12-25, chart ko'rigida.*
+
+- **Hozir:** `helm install` migratsiya Job'ini kutib, vaqti tugab yiqiladi.
+- **Sabab:** Job chart yaratadigan ServiceAccount'ni so'rardi, u esa Job'dan keyin yaratiladi.
+- **Tuzatildi:** Job namespace'ning standart hisobi bilan, tokensiz ishlaydi. Chart render qilib tekshirildi, haqiqiy klasterda sinalmagan.

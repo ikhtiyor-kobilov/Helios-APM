@@ -124,7 +124,7 @@ Barcha topilmalar shu yerda. P0 topilmadi. P1 — asosiy kamchilik, P2 — muhim
 - **Tavsiya:** Kalitni `.env` yoki faylda saqlab, AES-GCM bilan shifrlash
 - **Foyda:** Backup oʻgʻirlansa sirlar chiqmaydi
 - **Tekshiruv:** Shifrlash va kalit almashtirish testi
-- **Holati:** ochiq, kalit qayerda turishi hal qilinmagan
+- **Holati:** tuzatildi (2026-12-25). `SIRIUS_SECRETS_KEY` berilsa, ikkalasi AES-256-GCM bilan shifrlanadi (`internal/secretbox`). Kalitni egasi yaratadi: `docs/operations.md`, “The secrets key”
 
 ### O3 · P2
 
@@ -134,7 +134,7 @@ Barcha topilmalar shu yerda. P0 topilmadi. P1 — asosiy kamchilik, P2 — muhim
 - **Tavsiya:** Birinchi ishga tushishda tasodifiy parol yaratib logga yozish
 - **Foyda:** Xavfsiz standart holat
 - **Tekshiruv:** Boʻsh baza bilan bootstrap testi
-- **Holati:** ochiq, “bitta buyruq bilan oʻrnatish” talabiga tegadi
+- **Holati:** yumshatildi (2026-12-25). Parol oʻzgarmaguncha API logida ogohlantirish, konsolda esa har sahifada eslatma turadi. Standart parol gitda qoladi: bitta buyruq bilan oʻrnatish shunga tayanadi
 
 ### O4 · P2
 
@@ -168,13 +168,13 @@ Barcha topilmalar shu yerda. P0 topilmadi. P1 — asosiy kamchilik, P2 — muhim
 
 ### O7 · P2
 
-- **Joyi:** `Dockerfile`, `.env` `*_IMAGE`
-- **Hozirgi xulqi:** Base imageʼlar tag bilan olinadi
-- **Kamchilik:** Digest, SBOM va imzo yoʻq
-- **Tavsiya:** Digest bilan qotirish, buildx `--sbom`
+- **Joyi:** `Dockerfile`, `.env` `*_IMAGE`, `.github/workflows/ci.yml`
+- **Hozirgi xulqi:** Base imageʼlar va GitHub actionʼlar tag bilan olinadi
+- **Kamchilik:** Digest va imzo yoʻq
+- **Tavsiya:** Digest bilan qotirish, cosign imzosi
 - **Foyda:** Taʼminot zanjiri tekshiriladi
-- **Tekshiruv:** CI qadamida tekshirish
-- **Holati:** ochiq
+- **Tekshiruv:** `make image-scan`, `make config-scan`, `make sbom`
+- **Holati:** qisman (2026-12-25). CI imageʼlar va Helm chartʼni Trivy bilan tekshiradi, SBOM yaratadi, tokeni faqat oʻqiydi. Digest va imzo hali yoʻq
 
 ### O8 · P3
 
@@ -215,3 +215,13 @@ Barcha topilmalar shu yerda. P0 topilmadi. P1 — asosiy kamchilik, P2 — muhim
 - **Foyda:** Yozish yuklamasi biroz kamayadi
 - **Tekshiruv:** Integratsiya testlari
 - **Holati:** ochiq, SLO qaytmasligi aniq boʻlsa
+
+### O12 · P2
+
+- **Joyi:** `.env` `CLICKHOUSE_IMAGE`
+- **Hozirgi xulqi:** `clickhouse-server:24.8-alpine`
+- **Kamchilik:** Trivy imageʼda tuzatilgan, lekin olinmagan 27 ta HIGH/CRITICAL topdi (asosan `libcrypto3`, `busybox`)
+- **Tavsiya:** Yangi LTSʼga oʻtish: avval backup, keyin nusxada migratsiya va integratsiya testlari
+- **Foyda:** Xavfsizlik tuzatishlari keladi
+- **Tekshiruv:** `make test-integration` yangi imageʼda
+- **Holati:** ochiq, maʼlumotlar bazasi yangilanishi egasi ruxsati bilan
