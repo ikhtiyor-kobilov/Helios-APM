@@ -3,7 +3,7 @@ package clickhouse
 import (
 	"testing"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 func TestDatabaseActivityBuilders_BindEveryPlaceholder(t *testing.T) {
@@ -14,10 +14,10 @@ func TestDatabaseActivityBuilders_BindEveryPlaceholder(t *testing.T) {
 		for _, build := range []func(string, model.DatabaseActivityFilter) (string, []any){
 			buildActivityPresenceQuery, buildWaitStatesQuery, buildTopQueriesQuery,
 		} {
-			sql, args := build("helios", f)
+			sql, args := build("sirius", f)
 			assertBindable(t, sql, args)
 		}
-		sql, args := buildQueryWaitsQuery("helios", f, []string{"1", "2"})
+		sql, args := buildQueryWaitsQuery("sirius", f, []string{"1", "2"})
 		assertBindable(t, sql, args)
 	}
 }

@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // Status is where an incident is in its life. The four values are the phase-0
@@ -47,7 +47,7 @@ const (
 // ActorSystem is the author of everything the evaluator writes. It is a
 // display name rather than a user reference for the same reason every actor is
 // — see Event.
-const ActorSystem = "helios"
+const ActorSystem = "sirius"
 
 // rank orders the lifecycle so a move can be checked without listing pairs.
 var rank = map[Status]int{StatusOpen: 0, StatusAcknowledged: 1, StatusMitigated: 2, StatusResolved: 3}

@@ -41,7 +41,7 @@ describe('sayPhrase', () => {
     expect(sayPhrase('en', phrase)).toBe('checkout p95 is 900 (3× its baseline), 4.2 σ from a baseline of 300')
   })
 
-  it('says a HELIOS metric by name with its unit, not as nanoseconds', () => {
+  it('says a SIRIUS metric by name with its unit, not as nanoseconds', () => {
     const phrase: Phrase = {
       key: 'say.anomaly',
       args: {

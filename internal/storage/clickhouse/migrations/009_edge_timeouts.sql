@@ -10,18 +10,18 @@
 -- migration read as 0, which is honest — nothing measured them — and the
 -- timeout rate over a window that spans the upgrade understates rather than
 -- invents.
-ALTER TABLE helios.service_edges_raw
+ALTER TABLE sirius.service_edges_raw
     ADD COLUMN IF NOT EXISTS is_timeout UInt8 DEFAULT 0;
 
-ALTER TABLE helios.service_edges_1m
+ALTER TABLE sirius.service_edges_1m
     ADD COLUMN IF NOT EXISTS timeouts SimpleAggregateFunction(sum, UInt64) DEFAULT 0;
 
 -- The materialized view has to be replaced rather than altered: its SELECT is
 -- fixed at creation, so a new column in the target table is invisible to it
 -- until the view is rewritten.
-DROP VIEW IF EXISTS helios.service_edges_1m_mv;
+DROP VIEW IF EXISTS sirius.service_edges_1m_mv;
 
-CREATE MATERIALIZED VIEW IF NOT EXISTS helios.service_edges_1m_mv TO helios.service_edges_1m AS
+CREATE MATERIALIZED VIEW IF NOT EXISTS sirius.service_edges_1m_mv TO sirius.service_edges_1m AS
 SELECT
     toStartOfMinute(timestamp)                            AS ts,
     client_service,
@@ -33,5 +33,5 @@ SELECT
     sum(is_timeout)                                       AS timeouts,
     sum(duration_ns)                                      AS duration_sum,
     quantilesTDigestState(0.5, 0.9, 0.95, 0.99)(duration_ns) AS duration_quantiles
-FROM helios.service_edges_raw
+FROM sirius.service_edges_raw
 GROUP BY ts, client_service, server_service, connection_type, deployment_env;

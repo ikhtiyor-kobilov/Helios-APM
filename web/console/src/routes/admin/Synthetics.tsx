@@ -18,7 +18,7 @@ import { useToast } from '../../ui/Toast'
 import { Select } from '../../ui/Select'
 
 /*
- * Synthetic checks: URLs HELIOS asks on a schedule. Every other signal is a
+ * Synthetic checks: URLs SIRIUS asks on a schedule. Every other signal is a
  * by-product of real traffic, so a service nobody called at 03:00 looks the
  * same as one that was down; a check is the answer that does not wait for a
  * user. Alerting on one is a `synthetic` rule on the Rules tab.

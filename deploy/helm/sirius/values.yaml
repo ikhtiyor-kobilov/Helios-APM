@@ -1,13 +1,13 @@
-# HELIOS on Kubernetes.
+# SIRIUS on Kubernetes.
 #
 # The keys below are the same knobs as .env, under the same names, so the
-# Compose story and the Kubernetes story cannot drift: anything HELIOS reads
+# Compose story and the Kubernetes story cannot drift: anything SIRIUS reads
 # from the environment goes in `env` and reaches the pod unchanged. What is not
 # here is storage — see `clickhouse` and `postgres` below.
 
 # The image every Go binary ships in: the API, the collector, the migration.
 image:
-  repository: helios
+  repository: sirius
   tag: ""            # defaults to .Chart.AppVersion
   pullPolicy: IfNotPresent
 imagePullSecrets: []
@@ -24,19 +24,19 @@ fullnameOverride: ""
 clickhouse:
   host: clickhouse
   port: 9000
-  database: helios
-  user: helios
+  database: sirius
+  user: sirius
   # Read from an existing Secret rather than templated into the release:
   # `helm get values` prints values, and it is printed in CI logs.
-  existingSecret: helios-clickhouse
+  existingSecret: sirius-clickhouse
   passwordKey: password
 
 postgres:
   host: postgres
   port: 5432
-  database: helios
-  user: helios
-  existingSecret: helios-postgres
+  database: sirius
+  user: sirius
+  existingSecret: sirius-postgres
   passwordKey: password
 
 # --- the three processes -----------------------------------------------------
@@ -82,7 +82,7 @@ api:
 # tag here and rolls the console alone.
 console:
   image:
-    repository: helios-console
+    repository: sirius-console
     tag: ""          # defaults to image.tag, then .Chart.AppVersion
     pullPolicy: IfNotPresent
   # Stateless; two so a drain or a rolling update is never a moment without it.
@@ -146,12 +146,12 @@ ingress:
   annotations: {}
   # Host names the rules answer to. Empty is one rule for any host.
   hosts: []
-  # Standard Ingress TLS: [{secretName: helios-tls, hosts: [helios.example.com]}]
+  # Standard Ingress TLS: [{secretName: sirius-tls, hosts: [sirius.example.com]}]
   tls: []
   otlp:
     # Routes /v1/traces, /v1/logs and /v1/metrics to the collector's OTLP/HTTP
     # port on the same host. Ingest still needs a key when
-    # HELIOS_INGEST_REQUIRE_KEY is on, which is the default.
+    # SIRIUS_INGEST_REQUIRE_KEY is on, which is the default.
     enabled: false
 
 # Off by default: a NetworkPolicy is only enforced by a CNI that implements
@@ -168,7 +168,7 @@ networkPolicy:
   # namespace.
   collectorFrom: []
   egress:
-    # Off, egress is not restricted. On, every HELIOS pod may reach DNS and
+    # Off, egress is not restricted. On, every SIRIUS pod may reach DNS and
     # the two storage ports and nothing else (the console: DNS and the API) — which silences the alert
     # channels (Telegram, Slack, e-mail, webhooks) and repository fetches until
     # their destinations are added to `extra` as NetworkPolicy `to` rules.
@@ -177,15 +177,15 @@ networkPolicy:
 
 # --- configuration -----------------------------------------------------------
 #
-# Anything HELIOS reads from the environment. The names are identical to
+# Anything SIRIUS reads from the environment. The names are identical to
 # .env's, so a value tuned on Compose can be moved here verbatim.
 env:
-  HELIOS_AUTH_ENABLED: "true"
-  HELIOS_INGEST_REQUIRE_KEY: "true"
-  HELIOS_LOGS_ENABLED: "true"
-  HELIOS_METRICS_ENABLED: "true"
-  HELIOS_SELF_METRICS_ENABLED: "false"
-  HELIOS_LOG_LEVEL: "info"
+  SIRIUS_AUTH_ENABLED: "true"
+  SIRIUS_INGEST_REQUIRE_KEY: "true"
+  SIRIUS_LOGS_ENABLED: "true"
+  SIRIUS_METRICS_ENABLED: "true"
+  SIRIUS_SELF_METRICS_ENABLED: "false"
+  SIRIUS_LOG_LEVEL: "info"
 
 # The first owner. Left empty, no bootstrap happens and the instance is created
 # through the setup flow instead.

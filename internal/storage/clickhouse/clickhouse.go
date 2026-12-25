@@ -1,4 +1,4 @@
-// Package clickhouse holds the HELIOS span store: connection, schema
+// Package clickhouse holds the SIRIUS span store: connection, schema
 // migrations, writers and queries.
 package clickhouse
 
@@ -12,7 +12,7 @@ import (
 	ch "github.com/ClickHouse/clickhouse-go/v2"
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
 
-	"github.com/helios-io/helios/internal/config"
+	"github.com/sirius-io/sirius/internal/config"
 )
 
 //go:embed migrations/*.sql

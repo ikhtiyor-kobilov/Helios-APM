@@ -4,7 +4,7 @@
  * An ordinary storefront: six services and two stores, wired the way a
  * storefront actually is. It is illustrative rather than anyone's real
  * architecture, and it is drawn from the same edge model the console uses, so
- * what the page shows is the shape HELIOS infers rather than a picture.
+ * what the page shows is the shape SIRIUS infers rather than a picture.
  *
  * Positions are hand-placed in a unit square rather than force-directed. The
  * console settles its map because the graph there is whatever arrived; here it

@@ -43,7 +43,7 @@ export function ConfigTransfer() {
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
-      link.download = `helios-config-${file.exported_at.slice(0, 10)}.json`
+      link.download = `sirius-config-${file.exported_at.slice(0, 10)}.json`
       link.click()
       URL.revokeObjectURL(url)
     } catch (failure) {

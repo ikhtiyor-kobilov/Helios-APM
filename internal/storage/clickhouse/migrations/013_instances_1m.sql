@@ -14,7 +14,7 @@
 -- Server and consumer spans only, matching the service rollups: an instance's
 -- own work is what it was asked to do, and counting its outbound calls as well
 -- would count every request twice.
-CREATE TABLE IF NOT EXISTS helios.instances_1m
+CREATE TABLE IF NOT EXISTS sirius.instances_1m
 (
     ts                 DateTime CODEC(DoubleDelta, ZSTD(1)),
     service_name       LowCardinality(String),
@@ -40,7 +40,7 @@ ORDER BY (service_name, instance_id, deployment_env, service_version, ts)
 TTL ts + INTERVAL 30 DAY DELETE
 SETTINGS index_granularity = 8192;
 
-CREATE MATERIALIZED VIEW IF NOT EXISTS helios.instances_1m_mv TO helios.instances_1m AS
+CREATE MATERIALIZED VIEW IF NOT EXISTS sirius.instances_1m_mv TO sirius.instances_1m AS
 SELECT
     toStartOfMinute(timestamp)                               AS ts,
     service_name,
@@ -51,13 +51,13 @@ SELECT
     countIf(status_code = 'error')                           AS errors,
     sum(duration_ns)                                         AS duration_sum,
     quantilesTDigestState(0.5, 0.9, 0.95, 0.99)(duration_ns) AS duration_quantiles
-FROM helios.spans
+FROM sirius.spans
 WHERE span_kind IN ('server', 'consumer') AND service_instance_id != ''
 GROUP BY ts, service_name, instance_id, deployment_env, service_version;
 
 -- Backfill from the spans still on disk, so a service page has an instance
 -- list the day this is applied rather than a week later.
-INSERT INTO helios.instances_1m
+INSERT INTO sirius.instances_1m
 SELECT
     toStartOfMinute(timestamp)                               AS ts,
     service_name,
@@ -68,7 +68,7 @@ SELECT
     countIf(status_code = 'error')                           AS errors,
     sum(duration_ns)                                         AS duration_sum,
     quantilesTDigestState(0.5, 0.9, 0.95, 0.99)(duration_ns) AS duration_quantiles
-FROM helios.spans
+FROM sirius.spans
 WHERE span_kind IN ('server', 'consumer')
   AND service_instance_id != ''
   AND timestamp < toStartOfMinute(now())

@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/playbook"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/playbook"
 )
 
 func TestTimeoutAttributeMS(t *testing.T) {

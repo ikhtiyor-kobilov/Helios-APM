@@ -182,7 +182,7 @@ function PasswordForm() {
   )
 }
 
-const SESSIONS_CHANGED = 'helios:sessions-changed'
+const SESSIONS_CHANGED = 'sirius:sessions-changed'
 const SESSIONS_SHOWN = 10
 
 function Sessions() {

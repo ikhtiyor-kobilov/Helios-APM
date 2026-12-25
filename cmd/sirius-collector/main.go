@@ -1,4 +1,4 @@
-// Command helios-collector receives OTLP traces and writes them to ClickHouse.
+// Command sirius-collector receives OTLP traces and writes them to ClickHouse.
 //
 // It is a separate process from the API on purpose: ingest must not be slowed
 // by query load, and a collector restart must not take the console down.
@@ -21,19 +21,19 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/keepalive"
 
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/config"
-	"github.com/helios-io/helios/internal/ingest"
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/opamp"
-	"github.com/helios-io/helios/internal/otlp"
-	"github.com/helios-io/helios/internal/pipeline"
-	"github.com/helios-io/helios/internal/provision"
-	"github.com/helios-io/helios/internal/sampler"
-	"github.com/helios-io/helios/internal/servicegraph"
-	"github.com/helios-io/helios/internal/storage/clickhouse"
-	"github.com/helios-io/helios/internal/storage/postgres"
-	"github.com/helios-io/helios/internal/telemetry"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/config"
+	"github.com/sirius-io/sirius/internal/ingest"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/opamp"
+	"github.com/sirius-io/sirius/internal/otlp"
+	"github.com/sirius-io/sirius/internal/pipeline"
+	"github.com/sirius-io/sirius/internal/provision"
+	"github.com/sirius-io/sirius/internal/sampler"
+	"github.com/sirius-io/sirius/internal/servicegraph"
+	"github.com/sirius-io/sirius/internal/storage/clickhouse"
+	"github.com/sirius-io/sirius/internal/storage/postgres"
+	"github.com/sirius-io/sirius/internal/telemetry"
 )
 
 var version = "dev"
@@ -71,7 +71,7 @@ const (
 )
 
 func main() {
-	logger := telemetry.NewLogger(os.Getenv("HELIOS_LOG_LEVEL"), os.Getenv("HELIOS_LOG_FORMAT"))
+	logger := telemetry.NewLogger(os.Getenv("SIRIUS_LOG_LEVEL"), os.Getenv("SIRIUS_LOG_FORMAT"))
 	slog.SetDefault(logger)
 
 	if err := run(logger); err != nil {
@@ -90,7 +90,7 @@ func run(logger *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	logger.Info("starting helios-collector",
+	logger.Info("starting sirius-collector",
 		"version", version,
 		"otlp_grpc", cfg.Collector.OTLPGRPCAddr,
 		"otlp_http", cfg.Collector.OTLPHTTPAddr,
@@ -222,7 +222,7 @@ func run(logger *slog.Logger) error {
 	// The sampler is a decorator around the span ingress rather than a stage
 	// inside the pipeline: it implements the same Consumer the receivers
 	// already talk to, so turning it on changes one variable and nothing else.
-	// Off by default — see HELIOS_SAMPLING_ENABLED.
+	// Off by default — see SIRIUS_SAMPLING_ENABLED.
 	spanConsumer := otlp.Consumer(spans.ingress)
 	// The sampler stops on its own context, before the pipeline's: its last
 	// act is to forward the traces it still holds into the span ingress, and a

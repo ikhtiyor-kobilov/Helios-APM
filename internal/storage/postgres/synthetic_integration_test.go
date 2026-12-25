@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/alerting"
-	pgstore "github.com/helios-io/helios/internal/storage/postgres"
-	"github.com/helios-io/helios/internal/synthetic"
+	"github.com/sirius-io/sirius/internal/alerting"
+	pgstore "github.com/sirius-io/sirius/internal/storage/postgres"
+	"github.com/sirius-io/sirius/internal/synthetic"
 )
 
 func TestSynthetic_ChecksResultsSummariesAndAvailability(t *testing.T) {

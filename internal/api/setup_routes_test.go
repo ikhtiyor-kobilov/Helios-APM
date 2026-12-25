@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/ingest"
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/setup"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/ingest"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/setup"
 )
 
 func TestSetup_TargetsAreListedToAnyReader(t *testing.T) {
@@ -42,7 +42,7 @@ func TestSetup_SnippetCarriesTheInstanceEndpoint(t *testing.T) {
 		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, "https://helios.example.com:4318") {
+	if !strings.Contains(body, "https://sirius.example.com:4318") {
 		t.Errorf("the snippet does not carry this instance's endpoint: %s", body)
 	}
 	if !strings.Contains(body, "hlsk_0011aabb_secret") {

@@ -14,9 +14,9 @@ import (
 	commonv1 "go.opentelemetry.io/proto/otlp/common/v1"
 	"google.golang.org/protobuf/encoding/protojson"
 
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/otlp"
-	chstore "github.com/helios-io/helios/internal/storage/clickhouse"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/otlp"
+	chstore "github.com/sirius-io/sirius/internal/storage/clickhouse"
 )
 
 // The PostgreSQL receiver's own output, replayed: testdata holds what

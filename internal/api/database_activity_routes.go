@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // A database's own activity: its wait states and its top statements with

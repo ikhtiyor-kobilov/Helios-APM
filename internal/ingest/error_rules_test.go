@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/ingest"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/ingest"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 type capture struct {

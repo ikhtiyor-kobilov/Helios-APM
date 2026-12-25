@@ -28,7 +28,7 @@ export interface ConfigPolicy extends Omit<AlertPolicyInput, 'channel_ids'> {
 }
 
 export interface ConfigFile {
-  helios_config: number
+  sirius_config: number
   exported_at: string
   settings?: InstanceSettings | null
   channels?: { name: string; kind: string; enabled: boolean }[]
@@ -49,7 +49,7 @@ const namesOf = (ids: readonly number[] | null | undefined, channels: readonly N
 export function buildExport(current: Current, now: Date): ConfigFile {
   const { channels } = current
   return {
-    helios_config: CONFIG_VERSION,
+    sirius_config: CONFIG_VERSION,
     exported_at: now.toISOString(),
     settings: current.settings ?? null,
     channels: channels.map((channel) => ({ name: channel.name, kind: channel.kind, enabled: channel.enabled })),
@@ -86,7 +86,7 @@ export function parseConfig(text: string): ConfigFile | ParseError {
   }
   if (typeof value !== 'object' || value === null) return 'config.error.shape'
   const file = value as Partial<ConfigFile>
-  if (file.helios_config !== CONFIG_VERSION) return 'config.error.version'
+  if (file.sirius_config !== CONFIG_VERSION) return 'config.error.version'
   if (!Array.isArray(file.rules ?? []) || !Array.isArray(file.policies ?? [])) return 'config.error.shape'
   return { ...file, rules: file.rules ?? [], policies: file.policies ?? [] } as ConfigFile
 }

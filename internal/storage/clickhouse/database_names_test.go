@@ -4,11 +4,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 func TestBuildDatabaseNamesQuery_ReadsOnlyUnnamedCallsOfTheApplication(t *testing.T) {
-	sql, args := buildDatabaseNamesQuery("helios", model.DatabaseNamesFilter{
+	sql, args := buildDatabaseNamesQuery("sirius", model.DatabaseNamesFilter{
 		Range: window, Environment: "production", Services: []string{"cart", "checkout"},
 	})
 	assertBindable(t, sql, args)
@@ -45,7 +45,7 @@ func TestBuildDatabaseNamesQuery_ReadsOnlyUnnamedCallsOfTheApplication(t *testin
 }
 
 func TestBuildDatabaseNamesQuery_AnEmptyApplicationMatchesNothing(t *testing.T) {
-	sql, _ := buildDatabaseNamesQuery("helios", model.DatabaseNamesFilter{Range: window, Services: []string{}})
+	sql, _ := buildDatabaseNamesQuery("sirius", model.DatabaseNamesFilter{Range: window, Services: []string{}})
 	if !strings.Contains(sql, "1 = 0") {
 		t.Errorf("an application with no visible services must read no rows:\n%s", sql)
 	}

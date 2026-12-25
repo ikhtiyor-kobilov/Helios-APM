@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/helios-io/helios/internal/intelligence/baseline"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/intelligence/baseline"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // Anomaly detection, deterministically.
@@ -451,7 +451,7 @@ func episode(series model.Series, opts DetectOptions, run []int, byIndex map[int
 }
 
 // summarizeAnomalyPhrase is summarizeAnomaly in catalogue form. A metric
-// HELIOS defines is named in the reader's words and its values carry their
+// SIRIUS defines is named in the reader's words and its values carry their
 // unit; any other metric keeps its name and bare numbers.
 func summarizeAnomalyPhrase(a model.Anomaly) *model.Phrase {
 	current, currentValue := metricValueArg(a.Metric, "current", a.Current)
@@ -477,7 +477,7 @@ func summarizeAnomalyPhrase(a model.Anomaly) *model.Phrase {
 		baseline, baselineValue)
 }
 
-// metricName names a metric HELIOS defines in the reader's words. The raw
+// metricName names a metric SIRIUS defines in the reader's words. The raw
 // series name (latency_p99) is an identifier, not a word in any language.
 func metricName(metric string) string {
 	switch model.MetricKind(metric) {

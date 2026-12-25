@@ -2,7 +2,7 @@ import type { DeployVerdict } from '../lib/api'
 import { useT } from '../i18n/I18nProvider'
 
 /*
- * How a deploy went, as HELIOS judged it a fixed time after it shipped.
+ * How a deploy went, as SIRIUS judged it a fixed time after it shipped.
  *
  * The mark sits in the row's heading so a timeline can be scanned for the red
  * one without opening anything; the reasons — only the operations that got

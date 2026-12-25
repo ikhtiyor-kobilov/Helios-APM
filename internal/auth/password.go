@@ -1,4 +1,4 @@
-// Package auth is HELIOS identity: who is calling, and what they may do.
+// Package auth is SIRIUS identity: who is calling, and what they may do.
 //
 // The pure halves — password hashing, the role matrix, token minting — have no
 // store behind them, so most of what protects the API is testable without a
@@ -110,7 +110,7 @@ func HashPassword(plain string, p Params) (string, error) {
 // hash is weaker than current.
 //
 // The parameters in use are passed in rather than read from DefaultParams
-// because they are configurable: an operator who raised HELIOS_ARGON2_MEMORY_KIB
+// because they are configurable: an operator who raised SIRIUS_ARGON2_MEMORY_KIB
 // wants existing passwords rewritten at that setting, not at the built-in one.
 //
 // It never returns an error. A malformed hash and a wrong password are the same

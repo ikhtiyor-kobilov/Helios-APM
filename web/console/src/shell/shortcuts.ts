@@ -58,4 +58,4 @@ export function nextRowIndex(count: number, current: number, step: 1 | -1): numb
 }
 
 /** Opens the list of keys from somewhere that is not a key: the palette. */
-export const OPEN_KEYS_EVENT = 'helios:open-keys'
+export const OPEN_KEYS_EVENT = 'sirius:open-keys'

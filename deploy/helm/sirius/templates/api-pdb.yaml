@@ -2,15 +2,15 @@
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
-  name: {{ include "helios.fullname" . }}-api
+  name: {{ include "sirius.fullname" . }}-api
   labels:
-    {{- include "helios.labels" . | nindent 4 }}
+    {{- include "sirius.labels" . | nindent 4 }}
     app.kubernetes.io/component: api
 spec:
   maxUnavailable: {{ .Values.api.podDisruptionBudget.maxUnavailable }}
   selector:
     matchLabels:
-      app.kubernetes.io/name: {{ include "helios.name" . }}
+      app.kubernetes.io/name: {{ include "sirius.name" . }}
       app.kubernetes.io/instance: {{ .Release.Name }}
       app.kubernetes.io/component: api
 {{- end }}

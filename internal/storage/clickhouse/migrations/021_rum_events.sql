@@ -4,7 +4,7 @@
 -- start and end.
 --
 -- The spans a browser or phone sends (fetch, XHR, app start, screens) are not
--- here: they go to helios.spans like every other span, which is what joins a
+-- here: they go to sirius.spans like every other span, which is what joins a
 -- user's click to the server span it caused. This table holds what is not a
 -- span.
 --
@@ -12,7 +12,7 @@
 -- last" is asked of RUM far more than of traces, and an event row is small.
 -- value is Nullable because a page that was closed before it loaded has no
 -- load time, and zero would be a lie the percentiles would average in.
-CREATE TABLE IF NOT EXISTS helios.rum_events
+CREATE TABLE IF NOT EXISTS sirius.rum_events
 (
     timestamp       DateTime64(3, 'UTC')     CODEC(Delta(8), ZSTD(1)),
     app             LowCardinality(String),

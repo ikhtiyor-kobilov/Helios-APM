@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS incident_events (
                 CHECK (kind IN ('detected', 'status', 'assigned', 'comment', 'alert', 'note')),
     -- A display name copied at write time, not a reference to users. The
     -- timeline must still read correctly after somebody leaves.
-    actor       TEXT        NOT NULL DEFAULT 'helios',
+    actor       TEXT        NOT NULL DEFAULT 'sirius',
     text        TEXT        NOT NULL DEFAULT '',
     metadata    JSONB       NOT NULL DEFAULT '{}'::jsonb,
     occurred_at TIMESTAMPTZ NOT NULL DEFAULT now()

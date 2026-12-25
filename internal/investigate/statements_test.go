@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/playbook"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/playbook"
 )
 
 // slowLookup is payment's lookup against postgres gone from 5ms to 340ms:

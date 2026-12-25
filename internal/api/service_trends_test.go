@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 func TestServiceTrends_ReturnsEachServicesBuckets(t *testing.T) {

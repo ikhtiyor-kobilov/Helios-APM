@@ -1,8 +1,8 @@
-# HELIOS amaliyoti — 0 dan advanced gacha
+# SIRIUS amaliyoti — 0 dan advanced gacha
 
-12 ta oddiy, Docker'ga o'ralgan ilova. **Hech biri HELIOS'ga ulanmagan** —
+12 ta oddiy, Docker'ga o'ralgan ilova. **Hech biri SIRIUS'ga ulanmagan** —
 ulashni o'zingiz qilasiz, qadamma-qadam chatda o'rganamiz.
-Yordamchi hujjat: `/opt/SRE/helios/docs/ulanish/`.
+Yordamchi hujjat: `/opt/SRE/sirius/docs/ulanish/`.
 
 | # | Lab | Nima o'rganiladi | Til / komponent | Port |
 |---|---|---|---|---|
@@ -18,7 +18,7 @@ Yordamchi hujjat: `/opt/SRE/helios/docs/ulanish/`.
 | 10 | chaos | SLO, alert, incident, OOM | Python | 8110 |
 | 11 | canary | release'lar, versiya solishtirish | Node ×2 + nginx | 8111 |
 | 12 | shop | hammasi birga (capstone) | Node, Python, Go, PG, Redis, RabbitMQ | 8112 |
-| 13 | bugshop | 16 ta yashirin nosozlikni faqat HELIOS orqali topish | Node, Python, Go, PG, Redis | 8300 |
+| 13 | bugshop | 16 ta yashirin nosozlikni faqat SIRIUS orqali topish | Node, Python, Go, PG, Redis | 8300 |
 
 Har labda `loadgen` bor — o'zi to'xtovsiz so'rov yuborib turadi.
 
@@ -34,16 +34,16 @@ keyin konsolda servisni nafaqaga chiqarish / tozalash.
 
 ## Har lab uchun vazifa
 
-- **01** — `hello` HELIOS'da `deployment.environment=practice` bilan ko'rinsin.
+- **01** — `hello` SIRIUS'da `deployment.environment=practice` bilan ko'rinsin.
   `/error` xato klassi, `/slow` sekin trace, `/users/150` 404 — qaysi biri xato hisoblanadi?
-- **02** — `shop` ni ulang. 400/404 bilan 500 ning HELIOS'dagi farqi nima?
-- **03** — `auth` loglari HELIOS Logs'da ko'rinsin va har log o'z trace'iga bog'lansin.
+- **02** — `shop` ni ulang. 400/404 bilan 500 ning SIRIUS'dagi farqi nima?
+- **03** — `auth` loglari SIRIUS Logs'da ko'rinsin va har log o'z trace'iga bog'lansin.
   Noto'g'ri parol urinishlarini loglardan qanday topasiz?
 - **04** — xaritada `notes → postgresql`. `/report` sekinligi kodda yoki SQL'da? `/broken` xatosi qayerda ko'rinadi?
   Qo'shimcha: PostgreSQL'ning o'z metrikalari.
 - **05** — kesh tozalanganda (har ~60 s) latency qanday o'zgaradi? Redis xaritada bormi?
 - **06** — bitta `checkout` trace'i ikkala servisdan o'tsin. Keyin:
-  `PRICING_DELAY_MS=700 docker compose up -d pricing` — HELIOS aybdorni to'g'ri ko'rsatdimi?
+  `PRICING_DELAY_MS=700 docker compose up -d pricing` — SIRIUS aybdorni to'g'ri ko'rsatdimi?
   `PRICING_ERROR_RATE=0.3` bilan ham.
 - **07** — Go'da avtomatik agent yo'q. SDK'ni kodga o'zingiz qo'shasiz: HTTP server, `database/sql`.
   409 (mablag' yetmadi) xatomi yoki biznes natijami?
@@ -63,7 +63,7 @@ keyin konsolda servisni nafaqaga chiqarish / tozalash.
   `service.version` qayerdan keladi?
 - **12** — 5 ta servis, 3 ta til, 3 ta infra. Xaritada hamma chiziq bo'lsin; bitta buyurtma
   trace'i gateway → orders → catalog/payments → postgres → rabbitmq → notifier.
-  Keyin `PAYMENTS_ERROR_RATE=0.2` va `docker compose stop redis` — HELIOS nima deydi?
+  Keyin `PAYMENTS_ERROR_RATE=0.2` va `docker compose stop redis` — SIRIUS nima deydi?
 
 ## Servisni chiqarish (har lab oxirida)
 

@@ -3,10 +3,10 @@ package telemetry
 import (
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
-// Self-monitoring: HELIOS's own pipeline health, ingested as a service like any
+// Self-monitoring: SIRIUS's own pipeline health, ingested as a service like any
 // other.
 //
 // A monitoring system that cannot be monitored is not one you can run, and the
@@ -25,7 +25,7 @@ import (
 // SelfServiceName is the service these points arrive under. It is a name
 // nothing else can plausibly claim, and it sorts beside the estate it watches
 // rather than hiding in a separate screen.
-const SelfServiceName = "helios"
+const SelfServiceName = "sirius"
 
 // PipelineStats is one stream's counters at a moment.
 //
@@ -63,15 +63,15 @@ type MetricSink interface {
 // rule and a dashboard panel both refer to them by string, and a typo in one
 // of those is a rule that never fires.
 const (
-	MetricAccepted      = "helios.pipeline.accepted"
-	MetricSpilled       = "helios.pipeline.spilled"
-	MetricDropped       = "helios.pipeline.dropped"
-	MetricDrained       = "helios.pipeline.drained"
-	MetricFlushed       = "helios.pipeline.flushed"
-	MetricFlushFailures = "helios.pipeline.flush_failures"
-	MetricLost          = "helios.pipeline.lost"
-	MetricWALBytes      = "helios.pipeline.wal_bytes"
-	MetricWALCorrupt    = "helios.pipeline.wal_corrupt"
+	MetricAccepted      = "sirius.pipeline.accepted"
+	MetricSpilled       = "sirius.pipeline.spilled"
+	MetricDropped       = "sirius.pipeline.dropped"
+	MetricDrained       = "sirius.pipeline.drained"
+	MetricFlushed       = "sirius.pipeline.flushed"
+	MetricFlushFailures = "sirius.pipeline.flush_failures"
+	MetricLost          = "sirius.pipeline.lost"
+	MetricWALBytes      = "sirius.pipeline.wal_bytes"
+	MetricWALCorrupt    = "sirius.pipeline.wal_corrupt"
 )
 
 // SelfReporter turns pipeline counters into metric points.
@@ -127,7 +127,7 @@ func (r *SelfReporter) point(at time.Time, kind, name string, value float64, cum
 		ServiceName:       SelfServiceName,
 		ServiceInstanceID: r.InstanceID,
 		DeploymentEnv:     r.Environment,
-		ScopeName:         "helios.collector",
+		ScopeName:         "sirius.collector",
 		Attributes:        map[string]string{"stream": kind},
 		Value:             value,
 	}

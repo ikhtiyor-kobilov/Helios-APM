@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 var base = time.Date(2026, 9, 6, 10, 0, 0, 0, time.UTC)
@@ -195,7 +195,7 @@ func TestAnAnomalyWithNoBaselineSaysNoRatio(t *testing.T) {
 // latency_p99 is an identifier and 42709400 is nanoseconds: the phrase names
 // the metric as a term and hands the console the unit in the argument's name,
 // so it can say "p99 latency is 42.7 ms".
-func TestAnAnomalyOnAHeliosMetricSaysItsNameAndUnit(t *testing.T) {
+func TestAnAnomalyOnASiriusMetricSaysItsNameAndUnit(t *testing.T) {
 	cases := []struct {
 		metric, current, baseline string
 	}{
@@ -240,7 +240,7 @@ func TestARatioAnomalySaysTheMultipleOnce(t *testing.T) {
 	}
 }
 
-// A metric HELIOS does not define has no known unit: its name and numbers are
+// A metric SIRIUS does not define has no known unit: its name and numbers are
 // shown as they came.
 func TestAnAnomalyOnAnOtherMetricKeepsItsNameAndNumbers(t *testing.T) {
 	phrase := summarizeAnomalyPhrase(model.Anomaly{

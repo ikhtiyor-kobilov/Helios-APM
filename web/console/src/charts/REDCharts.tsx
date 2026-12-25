@@ -275,7 +275,7 @@ function ChartBody({
   return <>{children}</>
 }
 
-const BASELINE_KEY = 'helios.baseline'
+const BASELINE_KEY = 'sirius.baseline'
 
 /** The switch is remembered per browser: somebody who reads charts against
  *  their usual range wants it on every page, not only the one they set it on. */

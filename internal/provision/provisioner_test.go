@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/provision"
+	"github.com/sirius-io/sirius/internal/provision"
 )
 
 type fakeStore struct {

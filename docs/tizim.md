@@ -1,4 +1,4 @@
-# HELIOS — tizim haqida to'liq hujjat
+# SIRIUS — tizim haqida to'liq hujjat
 
 Holat: 2026-10-20, `main` (`4fdea8e`). Bu hujjat tizimning **nima qilishi va
 qanday ishlashi** haqida. Endpointlarning to'liq parametrlari —
@@ -7,9 +7,9 @@ ilovani ulash — [`ulanish/`](ulanish/README.md).
 
 ---
 
-## 1. HELIOS nima
+## 1. SIRIUS nima
 
-HELIOS — o'zimizning serverda ishlaydigan, OpenTelemetry'ga asoslangan
+SIRIUS — o'zimizning serverda ishlaydigan, OpenTelemetry'ga asoslangan
 **APM / observability** tizimi (Datadog, New Relic o'rnini bosadi).
 U uchta signalni — **trace, log, metric** — qabul qiladi, saqlaydi, bir-biriga
 bog'laydi va ustiga "**nima uchun buzildi**" degan savolga javob beradigan
@@ -29,7 +29,7 @@ Muhim tamoyillar:
   tushuntiriladi.
 - **Soxta ma'lumot yo'q.** Demo, sintetik yoki statik ma'lumot ishlatilmaydi
   (2026-10-16 qoidasi); konsol faqat haqiqiy telemetriyani ko'rsatadi.
-- **Konsol alohida servis.** `helios-console` image'i (nginx) SPA'ni beradi va
+- **Konsol alohida servis.** `sirius-console` image'i (nginx) SPA'ni beradi va
   `/api/`ni API'ga proxy qiladi; brauzer uchun bitta origin. Konsolni API'ga
   tegmasdan yangilash mumkin.
 
@@ -38,7 +38,7 @@ Muhim tamoyillar:
 ## 2. Arxitektura
 
 ```
-sizning servislaringiz --OTLP--> helios-collector --> ClickHouse --> helios --> helios-console --> brauzer
+sizning servislaringiz --OTLP--> sirius-collector --> ClickHouse --> sirius --> sirius-console --> brauzer
                                  ring buffer + WAL    spans          REST/SSE   React SPA
                                  tail sampler         loglar         RCA
                                  service graph        metrikalar     alerting
@@ -48,11 +48,11 @@ sizning servislaringiz --OTLP--> helios-collector --> ClickHouse --> helios --> 
 
 | Komponent | Vazifasi |
 |-----------|----------|
-| `helios-collector` | OTLP qabul qiladi (HTTP `:4318`, gRPC `:4317`), WAL'ga yozadi, tail sampling, service graph, error rule'larni qo'llaydi, ClickHouse'ga yozadi. So'rov holatini saqlamaydi |
-| `helios serve` | REST API (`:8080`), alert evaluator, investigation worker, deploy verdict. Sxemani faqat u o'zgartiradi |
-| `helios-console` | nginx: konsol SPA'si (`:8081`) va `/api/` → API proxy. O'z image'i (`web/console/Dockerfile`), root'siz, read-only |
-| `helios migrate` | ClickHouse va PostgreSQL migratsiyalarini qo'llaydi (bir martalik konteyner) |
-| `helios bootstrap` | Birinchi owner'ni yaratadi; `--reset-password` — parolni tiklash |
+| `sirius-collector` | OTLP qabul qiladi (HTTP `:4318`, gRPC `:4317`), WAL'ga yozadi, tail sampling, service graph, error rule'larni qo'llaydi, ClickHouse'ga yozadi. So'rov holatini saqlamaydi |
+| `sirius serve` | REST API (`:8080`), alert evaluator, investigation worker, deploy verdict. Sxemani faqat u o'zgartiradi |
+| `sirius-console` | nginx: konsol SPA'si (`:8081`) va `/api/` → API proxy. O'z image'i (`web/console/Dockerfile`), root'siz, read-only |
+| `sirius migrate` | ClickHouse va PostgreSQL migratsiyalarini qo'llaydi (bir martalik konteyner) |
+| `sirius bootstrap` | Birinchi owner'ni yaratadi; `--reset-password` — parolni tiklash |
 | **ClickHouse** | Telemetriya: span'lar, trace indeksi, loglar, metrikalar, daqiqalik va soatlik rollup'lar |
 | **PostgreSQL** | Boshqaruv qismi: foydalanuvchilar, kalitlar, jamoalar, alert qoidalari, kanallar, incidentlar, o'zgarishlar, dashboardlar, audit |
 
@@ -66,13 +66,13 @@ chetdagi daqiqalarni daqiqalik jadvaldan o'qiydi (hour tiers).
 ## 3. O'rnatish va ishga tushirish
 
 ```bash
-git clone https://github.com/Helios-APM/helios.git && cd helios
+git clone https://github.com/Sirius-APM/sirius.git && cd sirius
 docker compose up -d
 ```
 
 Hammasi shu. `.env` gitda saqlanadi, compose uni o'zi o'qiydi. Kirish:
-`http://<host>:8081`, `admin@helios.local` / `helios-change-me` —
-**darhol o'zgartiring:** `docker compose exec api helios bootstrap --reset-password`.
+`http://<host>:8081`, `admin@sirius.local` / `sirius-change-me` —
+**darhol o'zgartiring:** `docker compose exec api sirius bootstrap --reset-password`.
 
 | Port | Nima |
 |------|------|
@@ -80,14 +80,14 @@ Hammasi shu. `.env` gitda saqlanadi, compose uni o'zi o'qiydi. Kirish:
 | `8080` | Faqat API (curl, scrape uchun) |
 | `4318` / `4317` | OTLP HTTP / gRPC |
 
-`HELIOS_BIND_IP=127.0.0.1` — standart holatda faqat shu mashinadan ochiladi.
+`SIRIUS_BIND_IP=127.0.0.1` — standart holatda faqat shu mashinadan ochiladi.
 Tashqaridan ochish uchun `0.0.0.0` qiling (avval parollarni almashtiring).
 
 Makefile qulayliklari: `make up`, `make traffic` (oxirgi 5 daqiqada nima
 keldi), `make graph`, `make backup`, `make backup-verify FROM=<dir>`,
 `make restore`, `make console-dev`, `make console-check`, `make bench`.
 
-HELIOS muhit tanlamaydi: bitta serverda `docker compose`, istalgan Docker
+SIRIUS muhit tanlamaydi: bitta serverda `docker compose`, istalgan Docker
 orkestratorida (compose faylidan o'z stack'ingizni yasab) yoki Kubernetes'da
 Helm chart (`deploy/helm`) bilan ko'tariladi. Muhitga xos hamma qiymat (manzil,
 domen, parol, replika soni) `.env` yoki Helm `values.yaml` orqali beriladi;
@@ -168,8 +168,8 @@ yaqinlashtiradi (Back qaytaradi).
 - **Kvota**: har bir API kalitga alohida limit (`internal/ingest/quota.go`).
 - **Error rules**: "404 xato emas", "falon exception xato emas" (ixtiyoriy xabar sharti bilan) —
   collector'da qo'llanadi, konsolda Applications → "Not errors" (`/api/v1/error-rules`).
-  Undan oldin server javobi `HELIOS_ERROR_HTTP_STATUS` (standart `400-505`, klassik APM kabi)
-  oralig'ida bo'lsa span xato deb belgilanadi (`helios.error.detected=http_status`).
+  Undan oldin server javobi `SIRIUS_ERROR_HTTP_STATUS` (standart `400-505`, klassik APM kabi)
+  oralig'ida bo'lsa span xato deb belgilanadi (`sirius.error.detected=http_status`).
 - **Tail sampling** (`internal/sampler`): qaror trace tugagandan keyin
   qilinadi — xatolar va sekinlar saqlanadi, bir xil muvaffaqiyatlilar
   kamaytiriladi.
@@ -264,7 +264,7 @@ xabar yuboradi. Atrofidagilar:
 - **Eskalatsiya** — hech kim ack qilmasa ikkinchi kanallar.
 - **Sabab muzlatiladi** — yongan paytdagi RCA saqlanadi.
 
-Evaluator `helios serve` ichida har 30 soniyada ishlaydi, PostgreSQL advisory
+Evaluator `sirius serve` ichida har 30 soniyada ishlaydi, PostgreSQL advisory
 lock bilan (ikki replika ikki marta xabar yubormaydi).
 
 **Kanallar**: **Telegram** (asosiy; long polling — kiruvchi port, DNS, TLS
@@ -283,7 +283,7 @@ Kanal va qoidalar konsolda saqlanadi, `.env`da emas.
 - Silence qilingan alert ham incident ochadi (xabar yuborilmaydi, lekin
   yoziladi).
 - Bitta timeline: izoh, status, tayinlash. Qayta ochish mumkin.
-- **Postmortem** — Markdown, HELIOS bilganidan yaratiladi, faqat inson
+- **Postmortem** — Markdown, SIRIUS bilganidan yaratiladi, faqat inson
   to'ldiradigan joylar belgilanadi.
 - **Incident Center**: kritik servislar, anomaliyalar, potentsial nosozliklar,
   top root cause'lar, so'nggi deploylar.
@@ -307,7 +307,7 @@ Kanal va qoidalar konsolda saqlanadi, `.env`da emas.
   keyin avtomatik baholanadi — yangi build eskisi bilan operatsiyama-operatsiya
   solishtiriladi (`service.version` bo'lmasa vaqt bo'yicha). Natija:
   `regressed`, `improved`, `unchanged`, `insufficient`; `/changes`da belgi,
-  regressiya `HELIOS_DEPLOY_CHANNELS` ga yuboriladi.
+  regressiya `SIRIUS_DEPLOY_CHANNELS` ga yuboriladi.
 - **Releases**: `/services/{name}/releases` — versiyalarni solishtirish.
 
 ### 6.13 Loglar va metrikalar
@@ -357,7 +357,7 @@ izoh. `Last-Event-ID` qo'llab-quvvatlanadi. Ulanish bo'lsa sarlavhada
 - **Taklifnomalar** (invitations) — token orqali ro'yxatdan o'tish.
 - **Sessiyalar** — ko'rish va bekor qilish.
 - **Audit log** — har bir o'zgartiruvchi so'rov yoziladi (`/admin/audit`).
-- Owner parolini yo'qotsangiz: `helios bootstrap --reset-password`.
+- Owner parolini yo'qotsangiz: `sirius bootstrap --reset-password`.
 
 ---
 
@@ -371,9 +371,9 @@ izoh. `Last-Event-ID` qo'llab-quvvatlanadi. Ulanish bo'lsa sarlavhada
   `make backup-verify` — vaqtinchalik bazaga tiklab solishtiradi, hech narsani
   buzmaydi. Boshqa runtime uchun `COMPOSE` o'zgaruvchisi bilan
   `scripts/backup-rotate.sh`ga o'z `exec`/`cp` o'rniga qo'yuvchingizni bering.
-- **Self-monitoring** — HELIOS o'zini ham kuzatadi (strukturali loglar,
+- **Self-monitoring** — SIRIUS o'zini ham kuzatadi (strukturali loglar,
   `internal/telemetry`).
-- **pprof** — `HELIOS_PPROF_ADDR` bilan alohida portda.
+- **pprof** — `SIRIUS_PPROF_ADDR` bilan alohida portda.
 - **Host agent** — `deploy/agent` (OpenTelemetry Collector), host/konteyner
   metrikalari uchun; har bir node'da bittadan ishga tushiriladi.
 - **Konfiguratsiya** — faqat `.env`. O'zgarishdan keyin
@@ -385,8 +385,8 @@ izoh. `Last-Event-ID` qo'llab-quvvatlanadi. Ulanish bo'lsa sarlavhada
 
 | Yo'l | Mazmuni |
 |------|---------|
-| `cmd/helios` | API + migrate + bootstrap |
-| `cmd/helios-collector` | Ingest |
+| `cmd/sirius` | API + migrate + bootstrap |
+| `cmd/sirius-collector` | Ingest |
 | `internal/otlp` | OTLP qabul va decode |
 | `internal/pipeline` | Ring buffer, WAL, batch, backpressure |
 | `internal/ingest` | gRPC, kvota, error rules, change event'lar |
@@ -409,7 +409,7 @@ izoh. `Last-Event-ID` qo'llab-quvvatlanadi. Ulanish bo'lsa sarlavhada
 | `internal/provision` | Yangi servisga standart qoidalar |
 | `internal/setup` | Quick setup snippet va holat |
 | `internal/parallel` | Mustaqil o'qishlarni parallel bajarish |
-| `internal/telemetry` | HELIOS'ning o'z observability'si |
+| `internal/telemetry` | SIRIUS'ning o'z observability'si |
 | `web/console` | React konsol |
 | `web/landing` | Marketing sayti (~5 kB JS) |
 | `deploy/` | ClickHouse config, host agent, Helm chart |

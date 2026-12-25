@@ -9,7 +9,7 @@
 -- The severity number is stored as OTLP sent it (0-24) instead of a band name.
 -- A band is derivable from a number and a number is not derivable from a band,
 -- and "warn and above" is a range scan on a UInt8 either way.
-CREATE TABLE IF NOT EXISTS helios.logs
+CREATE TABLE IF NOT EXISTS sirius.logs
 (
     timestamp           DateTime64(9, 'UTC') CODEC(Delta(8), ZSTD(1)),
     -- When the collector saw the line. An application clock minutes out of step
@@ -73,7 +73,7 @@ SETTINGS index_granularity = 8192, ttl_only_drop_parts = 1;
 -- rollup keeps one row per pattern per minute, so the same question costs a
 -- range scan over a few thousand rows and survives the raw table's seven-day
 -- TTL by three weeks.
-CREATE TABLE IF NOT EXISTS helios.log_patterns_1m
+CREATE TABLE IF NOT EXISTS sirius.log_patterns_1m
 (
     ts             DateTime CODEC(DoubleDelta, ZSTD(1)),
     service_name   LowCardinality(String),
@@ -97,8 +97,8 @@ ORDER BY (service_name, deployment_env, pattern_hash, ts)
 TTL ts + INTERVAL 30 DAY DELETE
 SETTINGS index_granularity = 8192, ttl_only_drop_parts = 1;
 
-CREATE MATERIALIZED VIEW IF NOT EXISTS helios.log_patterns_1m_mv
-TO helios.log_patterns_1m
+CREATE MATERIALIZED VIEW IF NOT EXISTS sirius.log_patterns_1m_mv
+TO sirius.log_patterns_1m
 AS SELECT
     toStartOfMinute(timestamp)          AS ts,
     service_name,
@@ -111,5 +111,5 @@ AS SELECT
     -- model.SeverityError and the two must stay in step.
     countIf(severity_number >= 17)      AS errors,
     max(severity_number)                AS max_severity
-FROM helios.logs
+FROM sirius.logs
 GROUP BY ts, service_name, deployment_env, pattern_hash;

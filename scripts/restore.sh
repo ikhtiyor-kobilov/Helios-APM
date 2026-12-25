@@ -15,7 +15,7 @@
 # Usage: scripts/restore.sh <backup-dir> [--force]
 set -euo pipefail
 
-SRC="${1:?backup directory, e.g. /var/backups/helios/20260908T101500Z}"
+SRC="${1:?backup directory, e.g. /var/backups/sirius/20260908T101500Z}"
 FORCE="${2:-}"
 COMPOSE="${COMPOSE:-docker compose}"
 

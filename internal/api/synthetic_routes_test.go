@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/api"
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/synthetic"
+	"github.com/sirius-io/sirius/internal/api"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/synthetic"
 )
 
 type memorySynthetics struct {

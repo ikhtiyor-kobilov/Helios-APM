@@ -5,7 +5,7 @@ import type { Health } from '../../lib/health'
  * The judgments the system health page draws, kept apart from the page so the
  * thresholds are in one place and tested.
  *
- * Each threshold is the point past which the number is a problem for HELIOS
+ * Each threshold is the point past which the number is a problem for SIRIUS
  * itself, not a statistic: a disk under a tenth free is a ClickHouse that is
  * about to refuse inserts, a pool nine-tenths acquired is requests about to
  * queue for a connection.
@@ -40,8 +40,8 @@ export function streamStale(stream: PipelineStream, now: number): boolean {
 export function streamHealth(stream: PipelineStream, now: number): Health {
   if (streamStale(stream, now)) return 'idle'
   const v = stream.values
-  if ((v['helios.pipeline.lost'] ?? 0) > 0 || (v['helios.pipeline.wal_corrupt'] ?? 0) > 0) return 'critical'
-  if ((v['helios.pipeline.dropped'] ?? 0) > 0 || (v['helios.pipeline.flush_failures'] ?? 0) > 0) return 'warn'
+  if ((v['sirius.pipeline.lost'] ?? 0) > 0 || (v['sirius.pipeline.wal_corrupt'] ?? 0) > 0) return 'critical'
+  if ((v['sirius.pipeline.dropped'] ?? 0) > 0 || (v['sirius.pipeline.flush_failures'] ?? 0) > 0) return 'warn'
   return 'ok'
 }
 
@@ -51,7 +51,7 @@ export function diskHealth(free: number, total: number): Health {
   return share < 0.1 ? 'critical' : share < 0.2 ? 'warn' : 'ok'
 }
 
-/** Five minutes is far past any transaction HELIOS itself opens. */
+/** Five minutes is far past any transaction SIRIUS itself opens. */
 const LONG_TRANSACTION_SECONDS = 300
 
 export function poolHealth(stats: ControlPlaneStats): Health {

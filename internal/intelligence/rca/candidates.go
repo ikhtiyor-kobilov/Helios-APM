@@ -1,6 +1,6 @@
 package rca
 
-import "github.com/helios-io/helios/internal/model"
+import "github.com/sirius-io/sirius/internal/model"
 
 // candidate is one thing that could have caused the symptom: a service that
 // reports spans of its own, or a call to something that does not.

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/source"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/source"
 )
 
 func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) error {

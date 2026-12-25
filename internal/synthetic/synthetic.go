@@ -1,4 +1,4 @@
-// Package synthetic runs HTTP checks from inside HELIOS: availability that does
+// Package synthetic runs HTTP checks from inside SIRIUS: availability that does
 // not depend on anybody using the service.
 //
 // Every other signal here is a by-product of real traffic, so a service nobody
@@ -155,7 +155,7 @@ func (p *Prober) Probe(ctx context.Context, check Check) (result Result) {
 		result.Error = err.Error()
 		return result
 	}
-	req.Header.Set("User-Agent", "HELIOS-synthetic/1")
+	req.Header.Set("User-Agent", "SIRIUS-synthetic/1")
 	resp, err := p.client.Do(req)
 	if err != nil {
 		result.Error = describe(err)

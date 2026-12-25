@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // An instrumented connection pool reports what it holds as two counts, used
@@ -64,7 +64,7 @@ func TestIdleConnectionsAreNotPoolLoad(t *testing.T) {
 // not state. Read without it, used and idle fold into one row and the peak of
 // the two is taken as the load.
 func TestResourceQueryReadsThePoolStateAttribute(t *testing.T) {
-	sql, args := buildResourceQuery("helios", model.SignalFilter{Range: window})
+	sql, args := buildResourceQuery("sirius", model.SignalFilter{Range: window})
 	assertBindable(t, sql, args)
 	if !strings.Contains(sql, "attrs['db.client.connection.state']") {
 		t.Fatalf("the query does not read db.client.connection.state:\n%s", sql)
@@ -89,7 +89,7 @@ func TestEachPoolIsJudgedAgainstItsOwnMaximum(t *testing.T) {
 // The pool's name is db.client.connection.pool.name in the settled
 // conventions and pool.name before them.
 func TestResourceQueryKeepsPoolsApart(t *testing.T) {
-	sql, args := buildResourceQuery("helios", model.SignalFilter{Range: window})
+	sql, args := buildResourceQuery("sirius", model.SignalFilter{Range: window})
 	assertBindable(t, sql, args)
 	for _, want := range []string{"attrs['db.client.connection.pool.name']", "attrs['pool.name']", "AS pool", ", pool"} {
 		if !strings.Contains(sql, want) {

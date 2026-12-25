@@ -1,4 +1,4 @@
-# HELIOS — the full stack: storage, schema migration, OTLP collector, API and
+# SIRIUS — the full stack: storage, schema migration, OTLP collector, API and
 # console.
 #
 #   docker compose up -d
@@ -21,62 +21,62 @@ x-logging: &logging
     max-size: ${DOCKER_LOG_MAX_SIZE}
     max-file: "${DOCKER_LOG_MAX_FILE}"
 
-# Storage coordinates handed to every HELIOS binary. Hosts are compose service
+# Storage coordinates handed to every SIRIUS binary. Hosts are compose service
 # names, so they resolve on the project network without any host mapping.
-x-helios-env: &helios-env
-  HELIOS_CLICKHOUSE_ADDR: "${CLICKHOUSE_SERVICE_HOST}:${CLICKHOUSE_NATIVE_PORT}"
-  HELIOS_CLICKHOUSE_DATABASE: "${CLICKHOUSE_DB}"
-  HELIOS_CLICKHOUSE_USER: "${CLICKHOUSE_USER}"
-  HELIOS_CLICKHOUSE_PASSWORD: "${CLICKHOUSE_PASSWORD}"
-  HELIOS_CLICKHOUSE_DIAL_TIMEOUT: "${HELIOS_CLICKHOUSE_DIAL_TIMEOUT}"
-  HELIOS_CLICKHOUSE_MAX_CONNS: "${HELIOS_CLICKHOUSE_MAX_CONNS}"
-  HELIOS_POSTGRES_HOST: "${POSTGRES_SERVICE_HOST}"
-  HELIOS_POSTGRES_PORT: "${POSTGRES_PORT}"
-  HELIOS_POSTGRES_DATABASE: "${POSTGRES_DB}"
-  HELIOS_POSTGRES_USER: "${POSTGRES_USER}"
-  HELIOS_POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
-  HELIOS_POSTGRES_SSLMODE: "${POSTGRES_SSLMODE}"
-  HELIOS_POSTGRES_MAX_CONNS: "${HELIOS_POSTGRES_MAX_CONNS}"
-  HELIOS_LOG_LEVEL: "${HELIOS_LOG_LEVEL}"
-  HELIOS_LOG_FORMAT: "${HELIOS_LOG_FORMAT}"
+x-sirius-env: &sirius-env
+  SIRIUS_CLICKHOUSE_ADDR: "${CLICKHOUSE_SERVICE_HOST}:${CLICKHOUSE_NATIVE_PORT}"
+  SIRIUS_CLICKHOUSE_DATABASE: "${CLICKHOUSE_DB}"
+  SIRIUS_CLICKHOUSE_USER: "${CLICKHOUSE_USER}"
+  SIRIUS_CLICKHOUSE_PASSWORD: "${CLICKHOUSE_PASSWORD}"
+  SIRIUS_CLICKHOUSE_DIAL_TIMEOUT: "${SIRIUS_CLICKHOUSE_DIAL_TIMEOUT}"
+  SIRIUS_CLICKHOUSE_MAX_CONNS: "${SIRIUS_CLICKHOUSE_MAX_CONNS}"
+  SIRIUS_POSTGRES_HOST: "${POSTGRES_SERVICE_HOST}"
+  SIRIUS_POSTGRES_PORT: "${POSTGRES_PORT}"
+  SIRIUS_POSTGRES_DATABASE: "${POSTGRES_DB}"
+  SIRIUS_POSTGRES_USER: "${POSTGRES_USER}"
+  SIRIUS_POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
+  SIRIUS_POSTGRES_SSLMODE: "${POSTGRES_SSLMODE}"
+  SIRIUS_POSTGRES_MAX_CONNS: "${SIRIUS_POSTGRES_MAX_CONNS}"
+  SIRIUS_LOG_LEVEL: "${SIRIUS_LOG_LEVEL}"
+  SIRIUS_LOG_FORMAT: "${SIRIUS_LOG_FORMAT}"
   # Empty by default, which turns the profiling listener off. Note that a port
   # bound inside a container is not published: profiling a container means
   # `docker exec` or an explicit port mapping, which is one more deliberate
   # step before the profiles are reachable.
-  HELIOS_PPROF_ADDR: "${HELIOS_PPROF_ADDR}"
-  HELIOS_LOGS_ENABLED: "${HELIOS_LOGS_ENABLED}"
-  HELIOS_METRICS_ENABLED: "${HELIOS_METRICS_ENABLED}"
-  HELIOS_AUTO_PROVISION: "${HELIOS_AUTO_PROVISION}"
-  HELIOS_ERROR_HTTP_STATUS: "${HELIOS_ERROR_HTTP_STATUS:-400-505}"
+  SIRIUS_PPROF_ADDR: "${SIRIUS_PPROF_ADDR}"
+  SIRIUS_LOGS_ENABLED: "${SIRIUS_LOGS_ENABLED}"
+  SIRIUS_METRICS_ENABLED: "${SIRIUS_METRICS_ENABLED}"
+  SIRIUS_AUTO_PROVISION: "${SIRIUS_AUTO_PROVISION}"
+  SIRIUS_ERROR_HTTP_STATUS: "${SIRIUS_ERROR_HTTP_STATUS:-400-505}"
 
-# Every HELIOS container says so. The host agent (deploy/agent) reads this
-# label and leaves these containers out: HELIOS reports on the applications
+# Every SIRIUS container says so. The host agent (deploy/agent) reads this
+# label and leaves these containers out: SIRIUS reports on the applications
 # it is pointed at, not on itself.
-x-helios-labels: &helios-labels
-  io.helios.role: self
+x-sirius-labels: &sirius-labels
+  io.sirius.role: self
 
-# What every HELIOS Go container gives up. The binaries write nothing but the
+# What every SIRIUS Go container gives up. The binaries write nothing but the
 # collector's write-ahead log, which is a volume, so a process that is taken
 # over finds no place to drop a file, no capability and no way to gain one.
-x-helios-hardening: &helios-hardening
+x-sirius-hardening: &sirius-hardening
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
 
-# Build definition for the one image every HELIOS Go binary ships in. It is
+# Build definition for the one image every SIRIUS Go binary ships in. It is
 # declared on a single service on purpose: repeating it would make compose run
 # one build per service for an image that is byte-identical each time. The
 # console has its own image and its own build, on the console service.
-x-helios-build: &helios-build
+x-sirius-build: &sirius-build
   context: .
   dockerfile: Dockerfile
   args:
-    HELIOS_GO_IMAGE: "${HELIOS_GO_IMAGE}"
-    HELIOS_RUNTIME_IMAGE: "${HELIOS_RUNTIME_IMAGE}"
-    HELIOS_VERSION: "${HELIOS_VERSION}"
-    HELIOS_RUN_USER: "${HELIOS_RUN_USER}"
-    HELIOS_RUN_UID: "${HELIOS_RUN_UID}"
-    HELIOS_DATA_DIR: "${HELIOS_DATA_DIR}"
+    SIRIUS_GO_IMAGE: "${SIRIUS_GO_IMAGE}"
+    SIRIUS_RUNTIME_IMAGE: "${SIRIUS_RUNTIME_IMAGE}"
+    SIRIUS_VERSION: "${SIRIUS_VERSION}"
+    SIRIUS_RUN_USER: "${SIRIUS_RUN_USER}"
+    SIRIUS_RUN_UID: "${SIRIUS_RUN_UID}"
+    SIRIUS_DATA_DIR: "${SIRIUS_DATA_DIR}"
 
 services:
 
@@ -86,7 +86,7 @@ services:
     image: ${CLICKHOUSE_IMAGE}
     container_name: ${CLICKHOUSE_CONTAINER_NAME}
     restart: ${RESTART_POLICY}
-    labels: *helios-labels
+    labels: *sirius-labels
     logging: *logging
     ulimits:
       nofile:
@@ -141,13 +141,13 @@ services:
       # NOT :ro — the official entrypoint writes default-user.xml here at boot.
       - ./deploy/clickhouse/users.d:/etc/clickhouse-server/users.d
       # Staging for BACKUP/RESTORE. `make backup` writes an archive here and
-      # copies it straight out to HELIOS_BACKUP_DIR, which lives outside the
+      # copies it straight out to SIRIUS_BACKUP_DIR, which lives outside the
       # project tree: the one deletion that has actually happened on this host
       # was `rm -rf /opt`.
       - ${CLICKHOUSE_BACKUP_STAGING}:/backups
     ports:
-      - "${HELIOS_DB_BIND_IP:-127.0.0.1}:${CLICKHOUSE_HTTP_HOST_PORT}:${CLICKHOUSE_HTTP_PORT}"
-      - "${HELIOS_DB_BIND_IP:-127.0.0.1}:${CLICKHOUSE_NATIVE_HOST_PORT}:${CLICKHOUSE_NATIVE_PORT}"
+      - "${SIRIUS_DB_BIND_IP:-127.0.0.1}:${CLICKHOUSE_HTTP_HOST_PORT}:${CLICKHOUSE_HTTP_PORT}"
+      - "${SIRIUS_DB_BIND_IP:-127.0.0.1}:${CLICKHOUSE_NATIVE_HOST_PORT}:${CLICKHOUSE_NATIVE_PORT}"
     # Empty by default: no pinning. On a virtual machine every cross-core
     # thread wake-up is a VM exit, and ClickHouse wakes hundreds of threads;
     # pinned to three cores it burnt ~60% less CPU idle and ~30% less under
@@ -175,7 +175,7 @@ services:
     image: ${POSTGRES_IMAGE}
     container_name: ${POSTGRES_CONTAINER_NAME}
     restart: ${RESTART_POLICY}
-    labels: *helios-labels
+    labels: *sirius-labels
     logging: *logging
     environment:
       POSTGRES_DB: "${POSTGRES_DB}"
@@ -203,7 +203,7 @@ services:
     ports:
       # The host port is separate from the container port because 5432 on the
       # reference host belongs to an unrelated container.
-      - "${HELIOS_DB_BIND_IP:-127.0.0.1}:${POSTGRES_HOST_PORT}:${POSTGRES_PORT}"
+      - "${SIRIUS_DB_BIND_IP:-127.0.0.1}:${POSTGRES_HOST_PORT}:${POSTGRES_PORT}"
     deploy:
       resources:
         limits:
@@ -222,15 +222,15 @@ services:
   # One-shot. It owns every schema change for both stores, and the API waits for
   # it to succeed, so the API never serves against a stale schema.
   migrate:
-    image: ${HELIOS_IMAGE_NAME}:${HELIOS_IMAGE_TAG}
-    <<: *helios-hardening
-    container_name: ${HELIOS_MIGRATE_CONTAINER_NAME}
-    command: ["/usr/local/bin/helios", "migrate"]
+    image: ${SIRIUS_IMAGE_NAME}:${SIRIUS_IMAGE_TAG}
+    <<: *sirius-hardening
+    container_name: ${SIRIUS_MIGRATE_CONTAINER_NAME}
+    command: ["/usr/local/bin/sirius", "migrate"]
     restart: "no"
-    labels: *helios-labels
+    labels: *sirius-labels
     logging: *logging
     environment:
-      <<: *helios-env
+      <<: *sirius-env
     depends_on:
       clickhouse:
         condition: service_healthy
@@ -239,47 +239,47 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "${HELIOS_MIGRATE_CPU_LIMIT}"
-          memory: ${HELIOS_MIGRATE_MEMORY_LIMIT}
+          cpus: "${SIRIUS_MIGRATE_CPU_LIMIT}"
+          memory: ${SIRIUS_MIGRATE_MEMORY_LIMIT}
 
   # --- ingest ----------------------------------------------------------------
 
   collector:
-    image: ${HELIOS_IMAGE_NAME}:${HELIOS_IMAGE_TAG}
-    # The only build stanza in the project; every other HELIOS service reuses
+    image: ${SIRIUS_IMAGE_NAME}:${SIRIUS_IMAGE_TAG}
+    # The only build stanza in the project; every other SIRIUS service reuses
     # the image it produces.
-    build: *helios-build
-    <<: *helios-hardening
-    container_name: ${HELIOS_COLLECTOR_CONTAINER_NAME}
-    command: ["/usr/local/bin/helios-collector"]
+    build: *sirius-build
+    <<: *sirius-hardening
+    container_name: ${SIRIUS_COLLECTOR_CONTAINER_NAME}
+    command: ["/usr/local/bin/sirius-collector"]
     restart: ${RESTART_POLICY}
     # The collector drains its ring buffer and batcher for up to 30 seconds
     # after SIGTERM. Compose's default grace is 10, after which it sends
     # SIGKILL and whatever was still in memory is gone — the one loss a clean
     # `docker compose stop` should never cause.
     stop_grace_period: 45s
-    labels: *helios-labels
+    labels: *sirius-labels
     logging: *logging
     environment:
-      <<: *helios-env
-      HELIOS_OTLP_GRPC_ADDR: ":${HELIOS_OTLP_GRPC_PORT}"
-      HELIOS_OTLP_HTTP_ADDR: ":${HELIOS_OTLP_HTTP_PORT}"
-      HELIOS_RING_BUFFER_SIZE: "${HELIOS_RING_BUFFER_SIZE}"
-      HELIOS_WAL_DIR: "${HELIOS_DATA_DIR}/${HELIOS_WAL_SUBDIR}"
-      HELIOS_WAL_MAX_BYTES: "${HELIOS_WAL_MAX_BYTES}"
-      HELIOS_BATCH_MAX_SPANS: "${HELIOS_BATCH_MAX_SPANS}"
-      HELIOS_BATCH_MAX_DELAY: "${HELIOS_BATCH_MAX_DELAY}"
-      HELIOS_TRACE_ASSEMBLY_WINDOW: "${HELIOS_TRACE_ASSEMBLY_WINDOW}"
-      HELIOS_SAMPLING_PROBABILITY: "${HELIOS_SAMPLING_PROBABILITY}"
-      HELIOS_PER_SERVICE_RATE_LIMIT: "${HELIOS_PER_SERVICE_RATE_LIMIT}"
-      HELIOS_SERVICE_GRAPH_WINDOW: "${HELIOS_SERVICE_GRAPH_WINDOW}"
-      HELIOS_SERVICE_GRAPH_MAX_PENDING: "${HELIOS_SERVICE_GRAPH_MAX_PENDING}"
-      HELIOS_SELF_METRICS_ENABLED: "${HELIOS_SELF_METRICS_ENABLED:-false}"
+      <<: *sirius-env
+      SIRIUS_OTLP_GRPC_ADDR: ":${SIRIUS_OTLP_GRPC_PORT}"
+      SIRIUS_OTLP_HTTP_ADDR: ":${SIRIUS_OTLP_HTTP_PORT}"
+      SIRIUS_RING_BUFFER_SIZE: "${SIRIUS_RING_BUFFER_SIZE}"
+      SIRIUS_WAL_DIR: "${SIRIUS_DATA_DIR}/${SIRIUS_WAL_SUBDIR}"
+      SIRIUS_WAL_MAX_BYTES: "${SIRIUS_WAL_MAX_BYTES}"
+      SIRIUS_BATCH_MAX_SPANS: "${SIRIUS_BATCH_MAX_SPANS}"
+      SIRIUS_BATCH_MAX_DELAY: "${SIRIUS_BATCH_MAX_DELAY}"
+      SIRIUS_TRACE_ASSEMBLY_WINDOW: "${SIRIUS_TRACE_ASSEMBLY_WINDOW}"
+      SIRIUS_SAMPLING_PROBABILITY: "${SIRIUS_SAMPLING_PROBABILITY}"
+      SIRIUS_PER_SERVICE_RATE_LIMIT: "${SIRIUS_PER_SERVICE_RATE_LIMIT}"
+      SIRIUS_SERVICE_GRAPH_WINDOW: "${SIRIUS_SERVICE_GRAPH_WINDOW}"
+      SIRIUS_SERVICE_GRAPH_MAX_PENDING: "${SIRIUS_SERVICE_GRAPH_MAX_PENDING}"
+      SIRIUS_SELF_METRICS_ENABLED: "${SIRIUS_SELF_METRICS_ENABLED:-false}"
     volumes:
-      - collector-wal:${HELIOS_DATA_DIR}
+      - collector-wal:${SIRIUS_DATA_DIR}
     ports:
-      - "${HELIOS_BIND_IP}:${HELIOS_OTLP_GRPC_HOST_PORT}:${HELIOS_OTLP_GRPC_PORT}"
-      - "${HELIOS_BIND_IP}:${HELIOS_OTLP_HTTP_HOST_PORT}:${HELIOS_OTLP_HTTP_PORT}"
+      - "${SIRIUS_BIND_IP}:${SIRIUS_OTLP_GRPC_HOST_PORT}:${SIRIUS_OTLP_GRPC_PORT}"
+      - "${SIRIUS_BIND_IP}:${SIRIUS_OTLP_HTTP_HOST_PORT}:${SIRIUS_OTLP_HTTP_PORT}"
     depends_on:
       clickhouse:
         condition: service_healthy
@@ -288,15 +288,15 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "${HELIOS_COLLECTOR_CPU_LIMIT}"
-          memory: ${HELIOS_COLLECTOR_MEMORY_LIMIT}
+          cpus: "${SIRIUS_COLLECTOR_CPU_LIMIT}"
+          memory: ${SIRIUS_COLLECTOR_MEMORY_LIMIT}
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:${HELIOS_OTLP_HTTP_PORT}/health"]
-      interval: ${HELIOS_COLLECTOR_HEALTHCHECK_INTERVAL}
-      timeout: ${HELIOS_COLLECTOR_HEALTHCHECK_TIMEOUT}
-      retries: ${HELIOS_COLLECTOR_HEALTHCHECK_RETRIES}
-      start_period: ${HELIOS_COLLECTOR_HEALTHCHECK_START_PERIOD}
-      start_interval: ${HELIOS_COLLECTOR_HEALTHCHECK_START_INTERVAL}
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:${SIRIUS_OTLP_HTTP_PORT}/health"]
+      interval: ${SIRIUS_COLLECTOR_HEALTHCHECK_INTERVAL}
+      timeout: ${SIRIUS_COLLECTOR_HEALTHCHECK_TIMEOUT}
+      retries: ${SIRIUS_COLLECTOR_HEALTHCHECK_RETRIES}
+      start_period: ${SIRIUS_COLLECTOR_HEALTHCHECK_START_PERIOD}
+      start_interval: ${SIRIUS_COLLECTOR_HEALTHCHECK_START_INTERVAL}
 
   # --- read path -------------------------------------------------------------
 
@@ -305,47 +305,47 @@ services:
   # console is published on. This port is the integration surface — scrapes,
   # scripts, a curl during an incident.
   api:
-    image: ${HELIOS_IMAGE_NAME}:${HELIOS_IMAGE_TAG}
-    <<: *helios-hardening
-    container_name: ${HELIOS_API_CONTAINER_NAME}
-    command: ["/usr/local/bin/helios", "serve"]
+    image: ${SIRIUS_IMAGE_NAME}:${SIRIUS_IMAGE_TAG}
+    <<: *sirius-hardening
+    container_name: ${SIRIUS_API_CONTAINER_NAME}
+    command: ["/usr/local/bin/sirius", "serve"]
     restart: ${RESTART_POLICY}
-    labels: *helios-labels
+    labels: *sirius-labels
     logging: *logging
     environment:
-      <<: *helios-env
-      HELIOS_API_ADDR: ":${HELIOS_API_PORT}"
+      <<: *sirius-env
+      SIRIUS_API_ADDR: ":${SIRIUS_API_PORT}"
       # Without it the Go GC cannot see the cgroup limit and thrashes beneath it.
-      GOMEMLIMIT: "${HELIOS_API_GOMEMLIMIT:-}"
-      HELIOS_API_CORS_ORIGINS: "${HELIOS_API_CORS_ORIGINS}"
+      GOMEMLIMIT: "${SIRIUS_API_GOMEMLIMIT:-}"
+      SIRIUS_API_CORS_ORIGINS: "${SIRIUS_API_CORS_ORIGINS}"
       # The console network first, always: every browser request arrives from
       # the console's nginx, and without trusting it the login limiter would
       # count every user as one client. Only the console and the API are on
       # that network, so nothing else can claim a forwarded address.
-      HELIOS_API_TRUSTED_PROXIES: "${HELIOS_CONSOLE_NETWORK_SUBNET}${HELIOS_API_TRUSTED_PROXIES:+,${HELIOS_API_TRUSTED_PROXIES}}"
-      HELIOS_SOURCE_MAP: "${HELIOS_SOURCE_MAP:-}"
-      HELIOS_SOURCE_GITLAB_TOKEN: "${HELIOS_SOURCE_GITLAB_TOKEN:-}"
-      HELIOS_DEPLOY_CHANNELS: "${HELIOS_DEPLOY_CHANNELS:-}"
-      HELIOS_DEPLOY_VERDICT_DELAY: "${HELIOS_DEPLOY_VERDICT_DELAY:-15m}"
-      HELIOS_BUSINESS_VALUE_ATTRIBUTES: "${HELIOS_BUSINESS_VALUE_ATTRIBUTES:-}"
-      HELIOS_BUSINESS_USER_ATTRIBUTES: "${HELIOS_BUSINESS_USER_ATTRIBUTES:-}"
-      HELIOS_API_READ_TIMEOUT: "${HELIOS_API_READ_TIMEOUT}"
-      HELIOS_API_WRITE_TIMEOUT: "${HELIOS_API_WRITE_TIMEOUT}"
-      HELIOS_API_SHUTDOWN_TIMEOUT: "${HELIOS_API_SHUTDOWN_TIMEOUT}"
-      HELIOS_AUTH_ENABLED: "${HELIOS_AUTH_ENABLED}"
-      HELIOS_SESSION_TTL: "${HELIOS_SESSION_TTL}"
-      HELIOS_SESSION_IDLE_TIMEOUT: "${HELIOS_SESSION_IDLE_TIMEOUT}"
-      HELIOS_SESSION_COOKIE_SECURE: "${HELIOS_SESSION_COOKIE_SECURE}"
-      HELIOS_ARGON2_MEMORY_KIB: "${HELIOS_ARGON2_MEMORY_KIB}"
-      HELIOS_ARGON2_TIME: "${HELIOS_ARGON2_TIME}"
-      HELIOS_ARGON2_PARALLELISM: "${HELIOS_ARGON2_PARALLELISM}"
-      HELIOS_LOGIN_MAX_ATTEMPTS: "${HELIOS_LOGIN_MAX_ATTEMPTS}"
-      HELIOS_LOGIN_LOCKOUT: "${HELIOS_LOGIN_LOCKOUT}"
-      HELIOS_BOOTSTRAP_EMAIL: "${HELIOS_BOOTSTRAP_EMAIL}"
-      HELIOS_BOOTSTRAP_PASSWORD: "${HELIOS_BOOTSTRAP_PASSWORD}"
-      HELIOS_INGEST_REQUIRE_KEY: "${HELIOS_INGEST_REQUIRE_KEY}"
+      SIRIUS_API_TRUSTED_PROXIES: "${SIRIUS_CONSOLE_NETWORK_SUBNET}${SIRIUS_API_TRUSTED_PROXIES:+,${SIRIUS_API_TRUSTED_PROXIES}}"
+      SIRIUS_SOURCE_MAP: "${SIRIUS_SOURCE_MAP:-}"
+      SIRIUS_SOURCE_GITLAB_TOKEN: "${SIRIUS_SOURCE_GITLAB_TOKEN:-}"
+      SIRIUS_DEPLOY_CHANNELS: "${SIRIUS_DEPLOY_CHANNELS:-}"
+      SIRIUS_DEPLOY_VERDICT_DELAY: "${SIRIUS_DEPLOY_VERDICT_DELAY:-15m}"
+      SIRIUS_BUSINESS_VALUE_ATTRIBUTES: "${SIRIUS_BUSINESS_VALUE_ATTRIBUTES:-}"
+      SIRIUS_BUSINESS_USER_ATTRIBUTES: "${SIRIUS_BUSINESS_USER_ATTRIBUTES:-}"
+      SIRIUS_API_READ_TIMEOUT: "${SIRIUS_API_READ_TIMEOUT}"
+      SIRIUS_API_WRITE_TIMEOUT: "${SIRIUS_API_WRITE_TIMEOUT}"
+      SIRIUS_API_SHUTDOWN_TIMEOUT: "${SIRIUS_API_SHUTDOWN_TIMEOUT}"
+      SIRIUS_AUTH_ENABLED: "${SIRIUS_AUTH_ENABLED}"
+      SIRIUS_SESSION_TTL: "${SIRIUS_SESSION_TTL}"
+      SIRIUS_SESSION_IDLE_TIMEOUT: "${SIRIUS_SESSION_IDLE_TIMEOUT}"
+      SIRIUS_SESSION_COOKIE_SECURE: "${SIRIUS_SESSION_COOKIE_SECURE}"
+      SIRIUS_ARGON2_MEMORY_KIB: "${SIRIUS_ARGON2_MEMORY_KIB}"
+      SIRIUS_ARGON2_TIME: "${SIRIUS_ARGON2_TIME}"
+      SIRIUS_ARGON2_PARALLELISM: "${SIRIUS_ARGON2_PARALLELISM}"
+      SIRIUS_LOGIN_MAX_ATTEMPTS: "${SIRIUS_LOGIN_MAX_ATTEMPTS}"
+      SIRIUS_LOGIN_LOCKOUT: "${SIRIUS_LOGIN_LOCKOUT}"
+      SIRIUS_BOOTSTRAP_EMAIL: "${SIRIUS_BOOTSTRAP_EMAIL}"
+      SIRIUS_BOOTSTRAP_PASSWORD: "${SIRIUS_BOOTSTRAP_PASSWORD}"
+      SIRIUS_INGEST_REQUIRE_KEY: "${SIRIUS_INGEST_REQUIRE_KEY}"
     ports:
-      - "${HELIOS_BIND_IP}:${HELIOS_API_HOST_PORT}:${HELIOS_API_PORT}"
+      - "${SIRIUS_BIND_IP}:${SIRIUS_API_HOST_PORT}:${SIRIUS_API_PORT}"
     networks: [default, console]
     depends_on:
       clickhouse:
@@ -359,15 +359,15 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "${HELIOS_API_CPU_LIMIT}"
-          memory: ${HELIOS_API_MEMORY_LIMIT}
+          cpus: "${SIRIUS_API_CPU_LIMIT}"
+          memory: ${SIRIUS_API_MEMORY_LIMIT}
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:${HELIOS_API_PORT}/api/v1/health"]
-      interval: ${HELIOS_API_HEALTHCHECK_INTERVAL}
-      timeout: ${HELIOS_API_HEALTHCHECK_TIMEOUT}
-      retries: ${HELIOS_API_HEALTHCHECK_RETRIES}
-      start_period: ${HELIOS_API_HEALTHCHECK_START_PERIOD}
-      start_interval: ${HELIOS_API_HEALTHCHECK_START_INTERVAL}
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:${SIRIUS_API_PORT}/api/v1/health"]
+      interval: ${SIRIUS_API_HEALTHCHECK_INTERVAL}
+      timeout: ${SIRIUS_API_HEALTHCHECK_TIMEOUT}
+      retries: ${SIRIUS_API_HEALTHCHECK_RETRIES}
+      start_period: ${SIRIUS_API_HEALTHCHECK_START_PERIOD}
+      start_interval: ${SIRIUS_API_HEALTHCHECK_START_INTERVAL}
 
   # The web console: the built app behind nginx, which proxies /api/ to the
   # API (web/console/Dockerfile). Its own image and lifecycle, so a front-end
@@ -377,22 +377,22 @@ services:
   # No depends_on: it starts and serves without the API, answering /api/ with
   # a 503 the app shows, and finds the API by name once it is up.
   console:
-    image: ${HELIOS_CONSOLE_IMAGE_NAME}:${HELIOS_IMAGE_TAG}
+    image: ${SIRIUS_CONSOLE_IMAGE_NAME}:${SIRIUS_IMAGE_TAG}
     build:
       context: web/console
       args:
-        HELIOS_NODE_IMAGE: "${HELIOS_NODE_IMAGE}"
-        HELIOS_CONSOLE_RUNTIME_IMAGE: "${HELIOS_CONSOLE_RUNTIME_IMAGE}"
-        HELIOS_VERSION: "${HELIOS_VERSION}"
-    container_name: ${HELIOS_CONSOLE_CONTAINER_NAME}
+        SIRIUS_NODE_IMAGE: "${SIRIUS_NODE_IMAGE}"
+        SIRIUS_CONSOLE_RUNTIME_IMAGE: "${SIRIUS_CONSOLE_RUNTIME_IMAGE}"
+        SIRIUS_VERSION: "${SIRIUS_VERSION}"
+    container_name: ${SIRIUS_CONSOLE_CONTAINER_NAME}
     restart: ${RESTART_POLICY}
-    labels: *helios-labels
+    labels: *sirius-labels
     logging: *logging
     environment:
-      HELIOS_CONSOLE_PORT: "${HELIOS_CONSOLE_PORT}"
-      HELIOS_API_UPSTREAM: "api:${HELIOS_API_PORT}"
+      SIRIUS_CONSOLE_PORT: "${SIRIUS_CONSOLE_PORT}"
+      SIRIUS_API_UPSTREAM: "api:${SIRIUS_API_PORT}"
     ports:
-      - "${HELIOS_BIND_IP}:${HELIOS_CONSOLE_HOST_PORT}:${HELIOS_CONSOLE_PORT}"
+      - "${SIRIUS_BIND_IP}:${SIRIUS_CONSOLE_HOST_PORT}:${SIRIUS_CONSOLE_PORT}"
     # The console network only: the console talks to the API and nothing else,
     # so it cannot reach the stores.
     networks: [console]
@@ -407,15 +407,15 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "${HELIOS_CONSOLE_CPU_LIMIT}"
-          memory: ${HELIOS_CONSOLE_MEMORY_LIMIT}
+          cpus: "${SIRIUS_CONSOLE_CPU_LIMIT}"
+          memory: ${SIRIUS_CONSOLE_MEMORY_LIMIT}
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:${HELIOS_CONSOLE_PORT}/healthz"]
-      interval: ${HELIOS_CONSOLE_HEALTHCHECK_INTERVAL}
-      timeout: ${HELIOS_CONSOLE_HEALTHCHECK_TIMEOUT}
-      retries: ${HELIOS_CONSOLE_HEALTHCHECK_RETRIES}
-      start_period: ${HELIOS_CONSOLE_HEALTHCHECK_START_PERIOD}
-      start_interval: ${HELIOS_CONSOLE_HEALTHCHECK_START_INTERVAL}
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:${SIRIUS_CONSOLE_PORT}/healthz"]
+      interval: ${SIRIUS_CONSOLE_HEALTHCHECK_INTERVAL}
+      timeout: ${SIRIUS_CONSOLE_HEALTHCHECK_TIMEOUT}
+      retries: ${SIRIUS_CONSOLE_HEALTHCHECK_RETRIES}
+      start_period: ${SIRIUS_CONSOLE_HEALTHCHECK_START_PERIOD}
+      start_interval: ${SIRIUS_CONSOLE_HEALTHCHECK_START_INTERVAL}
 
 networks:
   # The console-to-API hop, on an address range of its own so the API can
@@ -425,7 +425,7 @@ networks:
   console:
     ipam:
       config:
-        - subnet: ${HELIOS_CONSOLE_NETWORK_SUBNET}
+        - subnet: ${SIRIUS_CONSOLE_NETWORK_SUBNET}
 
 volumes:
   clickhouse-data:

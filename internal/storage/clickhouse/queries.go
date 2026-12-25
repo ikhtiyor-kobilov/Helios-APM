@@ -11,9 +11,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/helios-io/helios/internal/causal"
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/parallel"
+	"github.com/sirius-io/sirius/internal/causal"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/parallel"
 )
 
 // ErrNotFound means the store holds nothing for the identifier asked about.

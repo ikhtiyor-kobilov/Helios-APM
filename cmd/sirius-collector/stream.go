@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/helios-io/helios/internal/config"
-	"github.com/helios-io/helios/internal/pipeline"
-	"github.com/helios-io/helios/internal/telemetry"
+	"github.com/sirius-io/sirius/internal/config"
+	"github.com/sirius-io/sirius/internal/pipeline"
+	"github.com/sirius-io/sirius/internal/telemetry"
 )
 
 // stream is one signal's pipeline: its own ring buffer, its own write-ahead log

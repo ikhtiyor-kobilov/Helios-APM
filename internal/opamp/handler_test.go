@@ -16,7 +16,7 @@ import (
 	"github.com/open-telemetry/opamp-go/protobufs"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 type memoryStore struct {
@@ -240,14 +240,14 @@ func TestRedactKeepsWhereASecretComesFromAndDropsTheSecret(t *testing.T) {
 		"receivers:",
 		"  postgresql:",
 		"    password: hunter2",
-		"    username: helios",
-		"    endpoint: postgres://helios:s3cretpass@db:5432/helios?sslmode=disable",
+		"    username: sirius",
+		"    endpoint: postgres://sirius:s3cretpass@db:5432/sirius?sslmode=disable",
 		"  sqlquery:",
-		"    datasource: host=db user=helios password=dsnpass dbname=helios",
+		"    datasource: host=db user=sirius password=dsnpass dbname=sirius",
 		"exporters:",
 		"  otlphttp:",
 		"    headers:",
-		"      Authorization: \"Bearer ${env:HELIOS_API_KEY}\"",
+		"      Authorization: \"Bearer ${env:SIRIUS_API_KEY}\"",
 		"      X-Token: abc123",
 		"    api_key: ${env:DD_API_KEY}",
 		"    endpoint: http://127.0.0.1:4318",
@@ -268,13 +268,13 @@ func TestRedactKeepsWhereASecretComesFromAndDropsTheSecret(t *testing.T) {
 	if !ok {
 		t.Fatalf("the YAML was not read")
 	}
-	for _, gone := range []string{"hunter2", "abc123", "s3cretpass", "dsnpass", "nestedpass", "svc", "urltoken", "MIIEblockbody", "BEGIN PRIVATE KEY", "HELIOS_API_KEY"} {
+	for _, gone := range []string{"hunter2", "abc123", "s3cretpass", "dsnpass", "nestedpass", "svc", "urltoken", "MIIEblockbody", "BEGIN PRIVATE KEY", "SIRIUS_API_KEY"} {
 		if strings.Contains(out, gone) {
 			t.Errorf("%q survived:\n%s", gone, out)
 		}
 	}
-	for _, kept := range []string{"username: helios", "api_key: ${env:DD_API_KEY}", "endpoint: http://127.0.0.1:4318",
-		"postgres://helios:[REDACTED]@db:5432", "ca_file: /etc/ssl/ca.pem", "kafka:9092?token=[REDACTED]"} {
+	for _, kept := range []string{"username: sirius", "api_key: ${env:DD_API_KEY}", "endpoint: http://127.0.0.1:4318",
+		"postgres://sirius:[REDACTED]@db:5432", "ca_file: /etc/ssl/ca.pem", "kafka:9092?token=[REDACTED]"} {
 		if !strings.Contains(out, kept) {
 			t.Errorf("%q was lost:\n%s", kept, out)
 		}

@@ -1,6 +1,6 @@
 -- RED metrics, pre-aggregated at write time. No console query ever computes
 -- rates or percentiles from raw spans.
-CREATE TABLE IF NOT EXISTS helios.service_ops_1m
+CREATE TABLE IF NOT EXISTS sirius.service_ops_1m
 (
     ts                 DateTime CODEC(DoubleDelta, ZSTD(1)),
     service_name       LowCardinality(String),
@@ -24,7 +24,7 @@ ORDER BY (service_name, span_name, span_kind, deployment_env, service_version, t
 TTL ts + INTERVAL 30 DAY DELETE
 SETTINGS index_granularity = 8192;
 
-CREATE MATERIALIZED VIEW IF NOT EXISTS helios.service_ops_1m_mv TO helios.service_ops_1m AS
+CREATE MATERIALIZED VIEW IF NOT EXISTS sirius.service_ops_1m_mv TO sirius.service_ops_1m AS
 SELECT
     toStartOfMinute(timestamp)                            AS ts,
     service_name,
@@ -37,5 +37,5 @@ SELECT
     sum(duration_ns)                                      AS duration_sum,
     max(duration_ns)                                      AS duration_max,
     quantilesTDigestState(0.5, 0.9, 0.95, 0.99)(duration_ns) AS duration_quantiles
-FROM helios.spans
+FROM sirius.spans
 GROUP BY ts, service_name, span_name, span_kind, deployment_env, service_version;

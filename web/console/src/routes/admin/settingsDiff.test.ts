@@ -4,7 +4,7 @@ import type { InstanceSettings } from '../../lib/api'
 import { resolveTier, retentionShrinks, settingChanges } from './settingsDiff'
 
 const base: InstanceSettings = {
-  instance_name: 'HELIOS',
+  instance_name: 'SIRIUS',
   otlp_http_endpoint: '',
   otlp_grpc_endpoint: '',
   default_environment: 'production',
@@ -17,7 +17,7 @@ describe('what a settings save changes', () => {
   it('lists each changed field once, before and after', () => {
     const after = { ...base, instance_name: 'Acme', data_collectors: ['user.id', ' tenant ', ''], retention: { raw_days: 14, rollup_days: 30 } }
     expect(settingChanges(base, after)).toEqual([
-      { labelKey: 'settings.instanceName', from: 'HELIOS', to: 'Acme' },
+      { labelKey: 'settings.instanceName', from: 'SIRIUS', to: 'Acme' },
       { labelKey: 'settings.dataCollectors', from: 'user.id', to: 'user.id, tenant' },
       { labelKey: 'settings.rawDays', from: '7', to: '14' },
     ])

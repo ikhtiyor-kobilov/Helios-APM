@@ -8,8 +8,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/synthetic"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/synthetic"
 )
 
 // SyntheticStore keeps synthetic checks and their results.

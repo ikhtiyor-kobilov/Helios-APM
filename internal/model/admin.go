@@ -104,7 +104,7 @@ type InstanceSettings struct {
 	InstanceName string `json:"instance_name"`
 	// OTLPHTTPEndpoint and OTLPGRPCEndpoint are what quick setup writes into a
 	// snippet. They are settings rather than derived from the listen address
-	// because the address HELIOS binds is almost never the address a service on
+	// because the address SIRIUS binds is almost never the address a service on
 	// another host reaches it by.
 	OTLPHTTPEndpoint string `json:"otlp_http_endpoint"`
 	OTLPGRPCEndpoint string `json:"otlp_grpc_endpoint"`
@@ -186,7 +186,7 @@ type PillarRetention struct {
 	// HotDays is how long the raw rows are kept — spans, log lines, profiles.
 	HotDays int `json:"hot_days"`
 	// AggregatedDays is how long the per-minute rollup is kept after that.
-	// HELIOS already writes those rollups through materialized views, so the
+	// SIRIUS already writes those rollups through materialized views, so the
 	// tier is two TTLs rather than a `TTL … GROUP BY` re-aggregating rows that
 	// are already aggregated.
 	AggregatedDays int `json:"aggregated_days"`
@@ -253,7 +253,7 @@ func (p RetentionPolicy) For(pillar Pillar) PillarRetention {
 // instance that does not exist.
 func DefaultSettings() InstanceSettings {
 	return InstanceSettings{
-		InstanceName:         "HELIOS",
+		InstanceName:         "SIRIUS",
 		NotificationLanguage: "en",
 		DefaultEnvironment:   "production",
 		Retention:            RetentionPolicy{RawDays: 7, RollupDays: 30},

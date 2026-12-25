@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/helios-io/helios/internal/auth"
+	"github.com/sirius-io/sirius/internal/auth"
 )
 
 func TestAdmin_ViewerIsRefusedEverywhere(t *testing.T) {

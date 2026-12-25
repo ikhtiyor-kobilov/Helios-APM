@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 var window = model.TimeRange{
@@ -76,14 +76,14 @@ func TestBuilders_BindEveryPlaceholder(t *testing.T) {
 
 	t.Run("services", func(t *testing.T) {
 		for _, f := range []model.ServiceFilter{service, serviceEnv} {
-			sql, args := buildServicesQuery("helios", f)
+			sql, args := buildServicesQuery("sirius", f)
 			assertBindable(t, sql, args)
 		}
 	})
 
 	t.Run("operations", func(t *testing.T) {
 		for _, f := range []model.ServiceFilter{service, serviceEnv} {
-			sql, args := buildOperationsQuery("helios", "checkout", f)
+			sql, args := buildOperationsQuery("sirius", "checkout", f)
 			assertBindable(t, sql, args)
 		}
 	})
@@ -91,7 +91,7 @@ func TestBuilders_BindEveryPlaceholder(t *testing.T) {
 	t.Run("dependencies", func(t *testing.T) {
 		for _, f := range []model.ServiceFilter{service, serviceEnv} {
 			for _, dir := range []direction{downstream, upstream} {
-				sql, args := buildDependenciesQuery("helios", "checkout", f, dir)
+				sql, args := buildDependenciesQuery("sirius", "checkout", f, dir)
 				assertBindable(t, sql, args)
 			}
 		}
@@ -103,35 +103,35 @@ func TestBuilders_BindEveryPlaceholder(t *testing.T) {
 		for _, f := range []model.TopologyFilter{
 			{Range: window}, {Range: window, Environment: "production"}, scoped, noneAllowed,
 		} {
-			namesSQL, namesArgs := buildServiceNamesQuery("helios", f)
+			namesSQL, namesArgs := buildServiceNamesQuery("sirius", f)
 			assertBindable(t, namesSQL, namesArgs)
-			nodeSQL, nodeArgs := buildServicesQuery("helios", topologyServiceFilter(f))
+			nodeSQL, nodeArgs := buildServicesQuery("sirius", topologyServiceFilter(f))
 			assertBindable(t, nodeSQL, nodeArgs)
-			edgeSQL, edgeArgs := buildTopologyEdgesQuery("helios", f)
+			edgeSQL, edgeArgs := buildTopologyEdgesQuery("sirius", f)
 			assertBindable(t, edgeSQL, edgeArgs)
 		}
 	})
 
 	t.Run("traces", func(t *testing.T) {
 		for _, f := range traceCases {
-			sql, args := buildTracesQuery("helios", f)
+			sql, args := buildTracesQuery("sirius", f)
 			assertBindable(t, sql, args)
 		}
 	})
 
 	t.Run("trace spans", func(t *testing.T) {
-		sql, args := buildTraceSpansQuery("helios", model.TraceID{1}, window)
+		sql, args := buildTraceSpansQuery("sirius", model.TraceID{1}, window)
 		assertBindable(t, sql, args)
 	})
 
 	t.Run("linked from", func(t *testing.T) {
-		sql, args := buildLinkedFromQuery("helios", model.TraceID{1}, window)
+		sql, args := buildLinkedFromQuery("sirius", model.TraceID{1}, window)
 		assertBindable(t, sql, args)
 	})
 
 	t.Run("red", func(t *testing.T) {
 		for _, f := range redCases {
-			sql, args := buildREDQuery("helios", f)
+			sql, args := buildREDQuery("sirius", f)
 			assertBindable(t, sql, args)
 		}
 	})
@@ -146,7 +146,7 @@ func TestBuilders_BindEveryPlaceholder(t *testing.T) {
 			},
 		}
 		for _, f := range edgeCases {
-			sql, args := buildEdgeREDQuery("helios", f)
+			sql, args := buildEdgeREDQuery("sirius", f)
 			assertBindable(t, sql, args)
 		}
 	})
@@ -194,7 +194,7 @@ func TestParseLinks_DropsWhatCannotBeFollowed(t *testing.T) {
 }
 
 func TestBuildLinkedFromQuery_LooksOnlyOutsideTheTraceAndInsideTheWindow(t *testing.T) {
-	sql, args := buildLinkedFromQuery("helios", model.TraceID{1}, window)
+	sql, args := buildLinkedFromQuery("sirius", model.TraceID{1}, window)
 	for _, want := range []string{"has(link_trace_id, toFixedString(?, 16))", "indexOf(link_trace_id, toFixedString(?, 16))", "trace_id != ?", "timestamp >= fromUnixTimestamp64Nano(?)", "LIMIT ?"} {
 		if !strings.Contains(sql, want) {
 			t.Errorf("query is missing %q:\n%s", want, sql)
@@ -209,7 +209,7 @@ func TestBuildLinkedFromQuery_LooksOnlyOutsideTheTraceAndInsideTheWindow(t *test
 }
 
 func TestBuildEdgeREDQuery_BindsBothEndsOfTheCall(t *testing.T) {
-	sql, args := buildEdgeREDQuery("helios", model.EdgeREDFilter{
+	sql, args := buildEdgeREDQuery("sirius", model.EdgeREDFilter{
 		Range: window, Client: "payment", Server: "postgres",
 	})
 	assertBindable(t, sql, args)
@@ -222,7 +222,7 @@ func TestBuildEdgeREDQuery_BindsBothEndsOfTheCall(t *testing.T) {
 }
 
 func TestBuildTracesQuery_OmitsFiltersThatWereNotAsked(t *testing.T) {
-	sql, _ := buildTracesQuery("helios", model.TraceFilter{Range: window})
+	sql, _ := buildTracesQuery("sirius", model.TraceFilter{Range: window})
 
 	for _, unwanted := range []string{"has(services", "root_operation =", "duration_ns >=", "error_count > 0", "error_count = 0"} {
 		if strings.Contains(sql, unwanted) {
@@ -233,12 +233,12 @@ func TestBuildTracesQuery_OmitsFiltersThatWereNotAsked(t *testing.T) {
 
 func TestBuildTracesQuery_AttributesSelectTracesWithAMatchingSpan(t *testing.T) {
 	f := model.TraceFilter{Range: window, Attributes: map[string]string{"user.id": "42", "tenant": "acme"}}
-	sql, args := buildTracesQuery("helios", f)
+	sql, args := buildTracesQuery("sirius", f)
 	assertBindable(t, sql, args)
 
 	// One subquery over spans, keys in a fixed order, and before the GROUP BY:
 	// it narrows which trace ids are read rather than filtering the groups.
-	sub := strings.Index(sql, "t.trace_id IN (SELECT trace_id FROM helios.spans")
+	sub := strings.Index(sql, "t.trace_id IN (SELECT trace_id FROM sirius.spans")
 	if sub < 0 || sub > strings.Index(sql, "GROUP BY") {
 		t.Fatalf("no span subquery ahead of the grouping\n%s", sql)
 	}
@@ -255,12 +255,12 @@ func TestBuildTracesQuery_AttributesSelectTracesWithAMatchingSpan(t *testing.T) 
 
 func TestBuildTracesQuery_KeywordsMatchAnySpanText(t *testing.T) {
 	f := model.TraceFilter{Range: window, Keywords: []string{"SET", "checkout"}}
-	sql, args := buildTracesQuery("helios", f)
+	sql, args := buildTracesQuery("sirius", f)
 	assertBindable(t, sql, args)
 
 	// One subquery per word: the words may sit on different spans of the
 	// trace (the route on the root, the statement on a child).
-	if n := strings.Count(sql, "t.trace_id IN (SELECT trace_id FROM helios.spans"); n != 2 {
+	if n := strings.Count(sql, "t.trace_id IN (SELECT trace_id FROM sirius.spans"); n != 2 {
 		t.Fatalf("want one span subquery per keyword, got %d\n%s", n, sql)
 	}
 	if !strings.Contains(sql, "positionCaseInsensitiveUTF8(") || !strings.Contains(sql, "db_statement") {
@@ -272,12 +272,12 @@ func TestBuildTracesQuery_KeywordsMatchAnySpanText(t *testing.T) {
 }
 
 func TestBuildTracesQuery_StatusSelectsTheRightSide(t *testing.T) {
-	errored, _ := buildTracesQuery("helios", model.TraceFilter{Range: window, Status: model.StatusFilterError})
+	errored, _ := buildTracesQuery("sirius", model.TraceFilter{Range: window, Status: model.StatusFilterError})
 	if !strings.Contains(errored, "error_count > 0") {
 		t.Errorf("error filter missing\n%s", errored)
 	}
 
-	ok, _ := buildTracesQuery("helios", model.TraceFilter{Range: window, Status: model.StatusFilterOK})
+	ok, _ := buildTracesQuery("sirius", model.TraceFilter{Range: window, Status: model.StatusFilterOK})
 	if !strings.Contains(ok, "error_count = 0") {
 		t.Errorf("ok filter missing\n%s", ok)
 	}
@@ -328,7 +328,7 @@ func TestREDStep_SnapsToTheRollupGrain(t *testing.T) {
 }
 
 func TestBuildREDQuery_DefaultsToEntryPointSpans(t *testing.T) {
-	sql, args := buildREDQuery("helios", model.REDFilter{Range: window, Service: "checkout"})
+	sql, args := buildREDQuery("sirius", model.REDFilter{Range: window, Service: "checkout"})
 	assertBindable(t, sql, args)
 
 	// A queue worker's throughput is the messages it consumed: with server
@@ -344,7 +344,7 @@ func TestBuildREDQuery_DefaultsToEntryPointSpans(t *testing.T) {
 }
 
 func TestBuildREDQuery_AnExplicitKindIsExact(t *testing.T) {
-	sql, args := buildREDQuery("helios", model.REDFilter{Range: window, Service: "checkout", Kind: "client"})
+	sql, args := buildREDQuery("sirius", model.REDFilter{Range: window, Service: "checkout", Kind: "client"})
 	assertBindable(t, sql, args)
 
 	if !strings.Contains(sql, "span_kind = ?") || strings.Contains(sql, "'consumer'") {
@@ -356,8 +356,8 @@ func TestBuildREDQuery_AnExplicitKindIsExact(t *testing.T) {
 // messages (a queue worker, a scheduler's job) must be listed, or neither the
 // console nor the alert evaluator, which reads the same list, ever sees it.
 func TestServiceListsCountConsumers(t *testing.T) {
-	services, _ := buildServicesQuery("helios", model.ServiceFilter{Range: window})
-	names, _ := buildServiceNamesQuery("helios", model.TopologyFilter{Range: window})
+	services, _ := buildServicesQuery("sirius", model.ServiceFilter{Range: window})
+	names, _ := buildServiceNamesQuery("sirius", model.TopologyFilter{Range: window})
 	for name, sql := range map[string]string{"services": services, "service names": names} {
 		if !strings.Contains(sql, "span_kind IN ('server', 'consumer')") {
 			t.Errorf("%s query leaves consumer-only services out\n%s", name, sql)
@@ -377,7 +377,7 @@ func TestBuildersQualifyTheDatabase(t *testing.T) {
 // sees everything and one who sees nothing.
 func TestScopePredicates(t *testing.T) {
 	t.Run("nil adds no predicate", func(t *testing.T) {
-		sql, args := buildServicesQuery("helios", model.ServiceFilter{Range: window})
+		sql, args := buildServicesQuery("sirius", model.ServiceFilter{Range: window})
 		if strings.Contains(sql, "service_name IN") {
 			t.Fatalf("an unscoped caller must add no predicate:\n%s", sql)
 		}
@@ -388,7 +388,7 @@ func TestScopePredicates(t *testing.T) {
 	})
 
 	t.Run("a list becomes an IN clause", func(t *testing.T) {
-		sql, args := buildServicesQuery("helios", model.ServiceFilter{
+		sql, args := buildServicesQuery("sirius", model.ServiceFilter{
 			Range: window, AllowedServices: []string{"checkout", "payment"},
 		})
 		if !strings.Contains(sql, "service_name IN (?, ?)") {
@@ -406,7 +406,7 @@ func TestScopePredicates(t *testing.T) {
 	})
 
 	t.Run("empty matches nothing", func(t *testing.T) {
-		sql, _ := buildServicesQuery("helios", model.ServiceFilter{
+		sql, _ := buildServicesQuery("sirius", model.ServiceFilter{
 			Range: window, AllowedServices: []string{},
 		})
 		if !strings.Contains(sql, "1 = 0") {
@@ -415,7 +415,7 @@ func TestScopePredicates(t *testing.T) {
 	})
 
 	t.Run("a trace overlaps rather than being contained", func(t *testing.T) {
-		sql, _ := buildTracesQuery("helios", model.TraceFilter{
+		sql, _ := buildTracesQuery("sirius", model.TraceFilter{
 			Range: window, AllowedServices: []string{"checkout"},
 		})
 		if !strings.Contains(sql, "hasAny(services, [?])") {
@@ -424,7 +424,7 @@ func TestScopePredicates(t *testing.T) {
 	})
 
 	t.Run("both ends of an edge are scoped", func(t *testing.T) {
-		sql, _ := buildTopologyEdgesQuery("helios", model.TopologyFilter{
+		sql, _ := buildTopologyEdgesQuery("sirius", model.TopologyFilter{
 			Range: window, AllowedServices: []string{"checkout"},
 		})
 		if !strings.Contains(sql, "client_service IN (?)") || !strings.Contains(sql, "server_service IN (?)") {
@@ -573,14 +573,14 @@ func TestInfrastructureNodes_NoHistoryIsNotZeroHistory(t *testing.T) {
 // the edge's own median over the week before, read from the rollup, and the
 // calls themselves from the raw table, keyed by both ends.
 func TestBuildEdgeGradesQuery_GradesEachCallAgainstTheEdgesWeek(t *testing.T) {
-	sql, args := buildEdgeGradesQuery("helios", model.EdgeREDFilter{
+	sql, args := buildEdgeGradesQuery("sirius", model.EdgeREDFilter{
 		Range: window, Client: "payment", Server: "postgres", Environment: "production",
 	})
 	assertBindable(t, sql, args)
 
 	for _, want := range []string{
-		"FROM helios.service_edges_1m",
-		"FROM helios.service_edges_raw",
+		"FROM sirius.service_edges_1m",
+		"FROM sirius.service_edges_raw",
 		"quantilesTDigestMerge(0.5, 0.9, 0.95, 0.99)(duration_quantiles)[1]",
 		"ifNotFinite",
 		"WITH ifNull((",
@@ -607,7 +607,7 @@ func TestBuildEdgeGradesQuery_GradesEachCallAgainstTheEdgesWeek(t *testing.T) {
 }
 
 func TestBuildServiceTrendsQuery_BucketsTheListsOwnCalls(t *testing.T) {
-	sql, args := buildServiceTrendsQuery("helios", model.ServiceTrendFilter{
+	sql, args := buildServiceTrendsQuery("sirius", model.ServiceTrendFilter{
 		ServiceFilter: model.ServiceFilter{Range: window, Environment: "prod"},
 		Step:          90 * time.Second,
 	})
@@ -632,7 +632,7 @@ func TestBuildServiceTrendsQuery_BucketsTheListsOwnCalls(t *testing.T) {
 }
 
 func TestBuildServiceTrendsQuery_KeepsTheCallersScope(t *testing.T) {
-	sql, args := buildServiceTrendsQuery("helios", model.ServiceTrendFilter{
+	sql, args := buildServiceTrendsQuery("sirius", model.ServiceTrendFilter{
 		ServiceFilter: model.ServiceFilter{Range: window, AllowedServices: []string{"checkout"}},
 		Step:          time.Minute,
 	})
@@ -643,12 +643,12 @@ func TestBuildServiceTrendsQuery_KeepsTheCallersScope(t *testing.T) {
 }
 
 func TestBuildTracesQuery_OrderIsNewestUnlessSlowestWasAsked(t *testing.T) {
-	newest, _ := buildTracesQuery("helios", model.TraceFilter{Range: window})
+	newest, _ := buildTracesQuery("sirius", model.TraceFilter{Range: window})
 	if !strings.Contains(newest, "ORDER BY trace_start DESC") {
 		t.Errorf("default order is not newest first\n%s", newest)
 	}
 
-	slowest, args := buildTracesQuery("helios", model.TraceFilter{Range: window, Order: model.TraceOrderDuration})
+	slowest, args := buildTracesQuery("sirius", model.TraceFilter{Range: window, Order: model.TraceOrderDuration})
 	assertBindable(t, slowest, args)
 	// Ties by recency, so the same slow plateau lists its newest first.
 	if !strings.Contains(slowest, "ORDER BY duration_ns DESC, trace_start DESC") {

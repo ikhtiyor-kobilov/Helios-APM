@@ -5,8 +5,8 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // Static transaction thresholds: slow, very slow and stall for one business

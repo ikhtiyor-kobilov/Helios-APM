@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
-	pgstore "github.com/helios-io/helios/internal/storage/postgres"
+	"github.com/sirius-io/sirius/internal/model"
+	pgstore "github.com/sirius-io/sirius/internal/storage/postgres"
 )
 
 func TestDeployVerdicts_PendingUntilJudgedThenOnTheTimeline(t *testing.T) {

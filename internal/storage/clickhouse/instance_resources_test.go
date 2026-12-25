@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 func near(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
@@ -104,8 +104,8 @@ func TestFoldInstanceResourcesCapsGCShare(t *testing.T) {
 func TestInstanceResourceQueries(t *testing.T) {
 	f := model.InstanceFilter{Service: "checkout", Range: window, Environment: "prod"}
 
-	gauge, args := buildInstanceGaugeQuery("helios", f)
-	for _, want := range []string{"FROM helios.metrics", "service_name = ?", "deployment_env = ?",
+	gauge, args := buildInstanceGaugeQuery("sirius", f)
+	for _, want := range []string{"FROM sirius.metrics", "service_name = ?", "deployment_env = ?",
 		"'jvm.memory.used'", "!= 'idle'", "GROUP BY instance, metric, unit, heap, timestamp"} {
 		if !strings.Contains(gauge, want) && !containsArg(args, strings.Trim(want, "'")) {
 			t.Errorf("gauge query is missing %q:\n%s", want, gauge)
@@ -115,7 +115,7 @@ func TestInstanceResourceQueries(t *testing.T) {
 		t.Errorf("gauge query has %d placeholders for %d args", strings.Count(gauge, "?"), len(args))
 	}
 
-	gc, args := buildInstanceGCQuery("helios", f)
+	gc, args := buildInstanceGCQuery("sirius", f)
 	for _, want := range []string{"cumulative", "hist_sum", "series_hash", "'cycles'", "'concurrent'"} {
 		if !strings.Contains(gc, want) {
 			t.Errorf("gc query is missing %q:\n%s", want, gc)

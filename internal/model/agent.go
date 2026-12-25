@@ -35,7 +35,7 @@ type Agent struct {
 	DisconnectedAt     *time.Time `json:"disconnected_at,omitempty"`
 	CapabilitiesBitmap uint64     `json:"-"`
 
-	// RemoteConfig is what HELIOS asks this agent to run on top of its own
+	// RemoteConfig is what SIRIUS asks this agent to run on top of its own
 	// files. Nil until someone sets it; only an agent that accepts remote
 	// configuration (one under an OpAMP supervisor) is ever sent it.
 	RemoteConfig *AgentRemoteConfig `json:"remote_config,omitempty"`
@@ -61,7 +61,7 @@ func (a Agent) AcceptsRemoteConfig() bool {
 	return a.CapabilitiesBitmap&agentAcceptsRemoteConfig != 0
 }
 
-// AgentSettings are the few things HELIOS can change on an agent. Each one is
+// AgentSettings are the few things SIRIUS can change on an agent. Each one is
 // a value the agent's own file already sets; an empty field leaves the file's
 // value alone. There is deliberately no free-form configuration: one wrong
 // line in a collector's file stops a host's telemetry.
@@ -74,7 +74,7 @@ type AgentSettings struct {
 	LogLevel string `json:"log_level,omitempty"`
 }
 
-// AgentRemoteConfig is the configuration HELIOS sends one agent: the settings
+// AgentRemoteConfig is the configuration SIRIUS sends one agent: the settings
 // someone chose, the YAML they become and its hash.
 type AgentRemoteConfig struct {
 	Settings  AgentSettings `json:"settings"`

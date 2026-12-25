@@ -7,15 +7,15 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
-// RemoteConfigName is the name HELIOS's part of an agent's configuration is
+// RemoteConfigName is the name SIRIUS's part of an agent's configuration is
 // sent under. The supervisor merges it over the agent's own files, so each
 // value here wins and every value not here keeps the file's.
-const RemoteConfigName = "helios"
+const RemoteConfigName = "sirius"
 
-// Intervals are the collection intervals HELIOS offers. Shorter than 10 s
+// Intervals are the collection intervals SIRIUS offers. Shorter than 10 s
 // costs the host for little; longer than 5 m leaves gaps the problem rules
 // read as missing data.
 var Intervals = []string{"10s", "15s", "30s", "1m", "2m", "5m"}
@@ -23,7 +23,7 @@ var Intervals = []string{"10s", "15s", "30s", "1m", "2m", "5m"}
 // LogLevels are the collector's own log levels.
 var LogLevels = []string{"debug", "info", "warn", "error"}
 
-// ValidateSettings refuses a value HELIOS does not offer. The text is shown to
+// ValidateSettings refuses a value SIRIUS does not offer. The text is shown to
 // the person who chose it.
 func ValidateSettings(s model.AgentSettings) error {
 	if s.ContainerInterval != "" && !slices.Contains(Intervals, s.ContainerInterval) {
@@ -44,7 +44,7 @@ func ValidateSettings(s model.AgentSettings) error {
 // which changes nothing.
 func RenderSettings(s model.AgentSettings) (body string, hash string) {
 	var b strings.Builder
-	b.WriteString("# Set in HELIOS (Administration → Agents). Each value here wins over the\n")
+	b.WriteString("# Set in SIRIUS (Administration → Agents). Each value here wins over the\n")
 	b.WriteString("# agent's own file; everything else is the file's.\n")
 	receivers := s.ContainerInterval != "" || s.HostInterval != ""
 	if !receivers && s.LogLevel == "" {

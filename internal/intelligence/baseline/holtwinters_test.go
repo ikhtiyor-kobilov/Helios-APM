@@ -5,7 +5,7 @@ import (
 	"math/rand"
 	"testing"
 
-	"github.com/helios-io/helios/internal/intelligence/baseline"
+	"github.com/sirius-io/sirius/internal/intelligence/baseline"
 )
 
 // season builds a series with a level, a trend per bucket and a repeating

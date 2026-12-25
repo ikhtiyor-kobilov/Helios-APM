@@ -60,7 +60,7 @@ describe('the rail', () => {
     expect(screen.getByRole('navigation')).toHaveClass('is-collapsed')
     expect(screen.getByRole('link', { name: 'Traces' })).toBeInTheDocument()
     expect(document.documentElement.dataset.rail).toBe('collapsed')
-    expect(window.localStorage.getItem('helios.rail')).toBe('collapsed')
+    expect(window.localStorage.getItem('sirius.rail')).toBe('collapsed')
 
     await userEvent.click(screen.getByRole('button', { name: 'Unfold the rail' }))
     expect(screen.getByRole('navigation')).not.toHaveClass('is-collapsed')
@@ -105,6 +105,6 @@ describe('the rail’s groups', () => {
     await userEvent.click(heading)
     expect(heading).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByRole('link', { name: 'Traces' })).toBeNull()
-    expect(JSON.parse(window.localStorage.getItem('helios.rail.folded') ?? '[]')).toEqual(['nav.group.investigate'])
+    expect(JSON.parse(window.localStorage.getItem('sirius.rail.folded') ?? '[]')).toEqual(['nav.group.investigate'])
   })
 })

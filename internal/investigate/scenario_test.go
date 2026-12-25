@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/playbook"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/playbook"
 )
 
 // The ten failure scenarios, each with an answer decided before the engine

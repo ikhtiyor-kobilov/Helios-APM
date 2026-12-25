@@ -19,7 +19,7 @@ import { resolveTier, retentionShrinks, settingChanges, shown } from './settings
  *
  * The two endpoints are the ones quick setup hands to strangers, so they are
  * settings rather than something derived from the listen address: the address
- * HELIOS binds is almost never the address a service on another host reaches it
+ * SIRIUS binds is almost never the address a service on another host reaches it
  * by. Retention is here because it is expensive to get wrong in a restart loop,
  * and because a number that never reaches the storage engine is a number an
  * operator believes while the disk fills anyway.
@@ -295,7 +295,7 @@ export function Settings() {
           <input
             id="otlp-http"
             type="text"
-            placeholder="https://helios.example.com:4318"
+            placeholder="https://sirius.example.com:4318"
             value={settings.otlp_http_endpoint}
             onChange={(event) => edit({ otlp_http_endpoint: event.target.value })}
           />
@@ -304,7 +304,7 @@ export function Settings() {
           <input
             id="otlp-grpc"
             type="text"
-            placeholder="helios.example.com:4317"
+            placeholder="sirius.example.com:4317"
             value={settings.otlp_grpc_endpoint}
             onChange={(event) => edit({ otlp_grpc_endpoint: event.target.value })}
           />

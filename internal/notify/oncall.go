@@ -41,14 +41,14 @@ func (p *PagerDutySender) Send(ctx context.Context, channel Channel, message Mes
 	} else {
 		event["payload"] = map[string]any{
 			"summary":  message.Title,
-			"source":   "helios",
+			"source":   "sirius",
 			"severity": pagerDutySeverity(message.Severity),
 			"custom_details": map[string]any{
 				"body": message.Body,
 			},
 		}
 		if message.URL != "" {
-			event["links"] = []map[string]string{{"href": message.URL, "text": "Open in HELIOS"}}
+			event["links"] = []map[string]string{{"href": message.URL, "text": "Open in SIRIUS"}}
 		}
 	}
 	return postJSON(ctx, p.client, "pagerduty", p.endpoint, nil, event)
@@ -88,7 +88,7 @@ func (o *OpsgenieSender) Send(ctx context.Context, channel Channel, message Mess
 
 	if message.Resolved {
 		endpoint := base + "/v2/alerts/" + url.PathEscape(message.DedupKey) + "/close?identifierType=alias"
-		return postJSON(ctx, o.client, "opsgenie", endpoint, headers, map[string]any{"source": "helios"})
+		return postJSON(ctx, o.client, "opsgenie", endpoint, headers, map[string]any{"source": "sirius"})
 	}
 	description := message.Body
 	if message.URL != "" {
@@ -101,7 +101,7 @@ func (o *OpsgenieSender) Send(ctx context.Context, channel Channel, message Mess
 		"alias":       message.DedupKey,
 		"description": truncate(description, 15000),
 		"priority":    opsgeniePriority(message.Severity),
-		"source":      "helios",
+		"source":      "sirius",
 	})
 }
 

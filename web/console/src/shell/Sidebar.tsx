@@ -451,7 +451,7 @@ export function visibleGroups(
  *  fixture that can drift away from it. */
 export const NAV_GROUPS = navGroups('')
 
-const RAIL_KEY = 'helios.rail'
+const RAIL_KEY = 'sirius.rail'
 
 /** Whether the rail is folded down to its icons, remembered per browser. The
  *  storage can be missing or refuse (a private window, a locked-down kiosk),
@@ -491,7 +491,7 @@ function useRailCollapsed(): [boolean, () => void] {
   return [collapsed, toggle]
 }
 
-const FOLD_KEY = 'helios.rail.folded'
+const FOLD_KEY = 'sirius.rail.folded'
 
 /** The groups folded shut, by heading, remembered per browser. Never asked
  *  before, "General" starts shut inside an application: its four links are
@@ -719,7 +719,7 @@ export function Sidebar({
       <div className="rail-head">
         <Link className="brand" to={{ pathname: '/', search }} aria-label={t('shell.home')}>
           <BrandMark />
-          <span className="brand-name">HELIOS</span>
+          <span className="brand-name">SIRIUS</span>
         </Link>
         <button
           type="button"

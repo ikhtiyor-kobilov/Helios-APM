@@ -69,7 +69,7 @@ describe('the system health page', () => {
       storage: { disks: [{ name: 'default', path: '/var/lib/clickhouse', free_bytes: 5, total_bytes: 100 }], active_parts: 12, merges: 0, mutations: 0, tables: [], pipeline: null },
     })
     show()
-    expect(await screen.findByText(/HELIOS_SELF_METRICS_ENABLED=true/)).toBeInTheDocument()
+    expect(await screen.findByText(/SIRIUS_SELF_METRICS_ENABLED=true/)).toBeInTheDocument()
     expect(screen.getByText('5.0%')).toBeInTheDocument()
   })
 })

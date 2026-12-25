@@ -3,7 +3,7 @@ package playbook
 import "testing"
 
 // The failure scenario table: what each runtime, driver and database really
-// writes when a thing breaks, and the kind of failure HELIOS must read in it.
+// writes when a thing breaks, and the kind of failure SIRIUS must read in it.
 //
 // This measures one layer, the recognition of a recorded failure. That a whole
 // incident is traced to its component is internal/investigate's scenarios.

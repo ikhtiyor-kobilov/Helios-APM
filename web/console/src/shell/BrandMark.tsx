@@ -35,7 +35,7 @@ function useSkyPhase(): SkyPhase {
 /*
  * The logo is a sun, and at four in the morning that was a lie.
  *
- * HELIOS is named for the sun and the mark beside the wordmark has always
+ * SIRIUS is named for the sun and the mark beside the wordmark has always
  * been one — including through the night shift, which is the one stretch
  * where nobody reading this console is having a sunny day. So the mark keeps
  * the reader's own hours: the sun while it is light out, the moon while it is
@@ -43,7 +43,7 @@ function useSkyPhase(): SkyPhase {
  *
  * It is decoration, so it stays out of the accessibility tree: the link
  * around it already says where it goes, and "sun" announced before the word
- * HELIOS tells a screen reader reader nothing they wanted.
+ * SIRIUS tells a screen reader reader nothing they wanted.
  */
 /*
  * The tab carries the same logo at a sixteenth of the size.

@@ -1,4 +1,4 @@
-# Node.js ilovani HELIOS'ga ulash
+# Node.js ilovani SIRIUS'ga ulash
 
 Node'da kodga tegmaysiz. `auto-instrumentations-node` ilova yuklanishidan oldin
 ro'yxatdan o'tadi va HTTP, Express, Fastify, pg, mysql2, redis, mongodb, gRPC va
@@ -15,7 +15,7 @@ npm install @opentelemetry/api @opentelemetry/auto-instrumentations-node
 ## 2. Muhit
 
 ```bash
-export OTEL_EXPORTER_OTLP_ENDPOINT="http://HELIOS-HOST:4318"
+export OTEL_EXPORTER_OTLP_ENDPOINT="http://SIRIUS-HOST:4318"
 export OTEL_EXPORTER_OTLP_PROTOCOL="http/protobuf"
 export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer <kalit>"
 export OTEL_SERVICE_NAME="checkout"

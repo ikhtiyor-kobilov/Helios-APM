@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/intelligence/changepoint"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/intelligence/changepoint"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // noisy builds a series that sits at base and then, from at, sits at base+step.

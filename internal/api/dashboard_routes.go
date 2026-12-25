@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // Dashboards people build from their own choice of charts.

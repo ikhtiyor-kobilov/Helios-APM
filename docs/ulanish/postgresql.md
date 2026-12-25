@@ -1,13 +1,13 @@
 # PostgreSQL'ning o'zini kuzatish
 
 Ilova span'lari bazani **chaqiruvchi tomondan** ko'rsatadi: qaysi so'rov
-yuborildi, qancha kutildi, xato bo'ldimi. HELIOS shu span'lardan har bir SQL'ni
+yuborildi, qancha kutildi, xato bo'ldimi. SIRIUS shu span'lardan har bir SQL'ni
 o'z tarixi bilan solishtiradi — sekinlashgan so'rov, N+1, yangi paydo bo'lgan
 so'rov incident'ning root cause'iga aynan shu yo'l bilan chiqadi.
 
 Bazaning **o'zi nima qilayotgani** — ulanishlar soni, lock'lar, sequential
 scan'lar — span'larda yo'q. Buni OpenTelemetry Collector'ning PostgreSQL
-receiver'i o'qiydi va HELIOS'ga OTLP metrikalari sifatida yuboradi. Kod ham,
+receiver'i o'qiydi va SIRIUS'ga OTLP metrikalari sifatida yuboradi. Kod ham,
 baza ham o'zgarmaydi.
 
 ## 1. Kuzatuvchi foydalanuvchi
@@ -42,7 +42,7 @@ processors:
 
 exporters:
   otlphttp:
-    endpoint: http://<helios-host>:4318
+    endpoint: http://<sirius-host>:4318
 
 service:
   pipelines:
@@ -56,14 +56,14 @@ Image: `otel/opentelemetry-collector-contrib` (receiver faqat contrib'da bor).
 
 ## 3. `service.name` nega muhim
 
-HELIOS metrikalarni xaritadagi tugunga **nomi bo'yicha** bog'laydi. Xaritada
+SIRIUS metrikalarni xaritadagi tugunga **nomi bo'yicha** bog'laydi. Xaritada
 baza `peer.service` bo'yicha, u bo'lmasa ilova span'idagi `server.address`
 bo'yicha (masalan `shop-db`), u ham bo'lmasa `db.system` bo'yicha
 (`postgresql`) nomlanadi. Xaritada qaysi nom chiqqan bo'lsa, metrikalardagi
 `service.name` aynan o'sha bo'lsin. Bir xil nom bo'lsa:
 
 - bazaning ulanishlari limitga yetganini (`postgresql.backends` /
-  `postgresql.connection.max`) HELIOS **saturation** deb o'qiydi, va u
+  `postgresql.connection.max`) SIRIUS **saturation** deb o'qiydi, va u
   root cause reytingida bazaning foydasiga emas, zarariga hisoblanadi;
 - metrika explorer'da baza servis sifatida ko'rinadi.
 
@@ -112,8 +112,8 @@ ham** `CREATE EXTENSION pg_stat_statements;` (receiver uni o'sha yerdan
 o'qiydi; bo'lmasa logda `relation "pg_stat_statements" does not exist`).
 Plan olish uchun foydalanuvchiga so'rov qilinadigan jadvallarni o'qish huquqi
 kerak — aks holda logda `failed to explain statement` chiqadi va so'rov
-plansiz ko'rsatiladi. HELIOS logs pillar'i yoqilgan bo'lishi kerak
-(`HELIOS_LOGS_ENABLED`).
+plansiz ko'rsatiladi. SIRIUS logs pillar'i yoqilgan bo'lishi kerak
+(`SIRIUS_LOGS_ENABLED`).
 
 Console'da **Databases → baza** panelida:
 

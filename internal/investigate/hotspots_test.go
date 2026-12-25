@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // recordingHotspots records the transaction filter the engine asked with.

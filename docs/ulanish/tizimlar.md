@@ -1,9 +1,9 @@
 # Bazalar, brokerlar va tashqi API'lar xaritada
 
-Ilovangiz chaqiradigan har bir tizim (baza, kesh, broker, tashqi API) HELIOS
+Ilovangiz chaqiradigan har bir tizim (baza, kesh, broker, tashqi API) SIRIUS
 xaritasida alohida tugun bo'lib chiqadi. Buning uchun o'sha tizimga hech narsa
-o'rnatilmaydi: HELIOS uni **ilovaning o'z span'laridan** ko'radi. OpenTelemetry
-SDK har bir chaqiruvga standart atributlar qo'yadi, HELIOS shularni o'qiydi.
+o'rnatilmaydi: SIRIUS uni **ilovaning o'z span'laridan** ko'radi. OpenTelemetry
+SDK har bir chaqiruvga standart atributlar qo'yadi, SIRIUS shularni o'qiydi.
 Shuning uchun texnologiya muhim emas — MySQL, MongoDB, Redis, Kafka,
 RabbitMQ, NATS, SQS, gRPC, S3 yoki istalgan HTTP API bir xil yo'l bilan
 ko'rinadi.
@@ -23,7 +23,7 @@ ko'rinadi.
 3. U ham bo'lmasa — texnologiya nomi (`postgresql`, `kafka`).
 4. HTTP'da — host nomi (`api.partner.com`). Lekin faqat hech qachon
    instrumentlangan servis javob bermagan host uchun. Agar host ortida
-   HELIOS'ga ulangan servis bo'lsa, u o'z nomi bilan chiqadi va ikkinchi
+   SIRIUS'ga ulangan servis bo'lsa, u o'z nomi bilan chiqadi va ikkinchi
    tugun paydo bo'lmaydi.
 
 Bir server turli manzillar bilan chaqirilsa (`shop-db` va
@@ -72,7 +72,7 @@ processors:
 
 exporters:
   otlphttp:
-    endpoint: http://<helios-host>:4318
+    endpoint: http://<sirius-host>:4318
 
 service:
   pipelines:
@@ -91,7 +91,7 @@ service:
 | Redis | `redis` | `redis.clients.connected`, `redis.memory.used` |
 | Elasticsearch | `elasticsearch` | `elasticsearch.cluster.health` |
 
-HELIOS ularni o'sha tugun nomi bilan saqlaydi: `/api/v1/metrics/query` orqali
+SIRIUS ularni o'sha tugun nomi bilan saqlaydi: `/api/v1/metrics/query` orqali
 o'qiladi, PostgreSQL ulanishlari esa RCA'da saturation sifatida hisobga
 olinadi. Xaritadagi yon panel bu metrikalarni hozircha chizmaydi. Har bir
 receiver'ning to'liq sozlamalari uning contrib'dagi README'sida.

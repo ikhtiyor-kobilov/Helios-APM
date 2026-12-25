@@ -12,7 +12,7 @@ import (
 
 	ch "github.com/ClickHouse/clickhouse-go/v2"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // Duplicate inserts, made harmless.
@@ -37,7 +37,7 @@ import (
 //
 // The connection keeps async_insert on for the small writes the API makes,
 // where server-side coalescing is what keeps the part count down. The
-// collector's writers hand ClickHouse up to HELIOS_BATCH_MAX_SPANS rows at a
+// collector's writers hand ClickHouse up to SIRIUS_BATCH_MAX_SPANS rows at a
 // time, and for those the async buffer only adds a wait: with
 // wait_for_async_insert the insert returns when the buffer flushes, which
 // under load was 2.7s on average and 6.9s at worst for 10,000 spans, all of it

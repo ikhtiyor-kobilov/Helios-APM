@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // Blast radius: everything one incident is touching.

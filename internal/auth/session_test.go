@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/auth"
+	"github.com/sirius-io/sirius/internal/auth"
 )
 
 func TestNewToken_IsUniqueAndSelfHashing(t *testing.T) {
@@ -122,7 +122,7 @@ func TestTokenFromRequest(t *testing.T) {
 		r := httptest.NewRequest(http.MethodGet, "/", nil)
 		r.Header.Set("Authorization", "Basic dXNlcjpwYXNz")
 		if token, _ := auth.TokenFromRequest(r); token != "" {
-			t.Fatalf("Basic auth is not a HELIOS credential, got %q", token)
+			t.Fatalf("Basic auth is not a SIRIUS credential, got %q", token)
 		}
 	})
 }

@@ -10,7 +10,7 @@ import (
 
 // The effective configuration an agent reports is what it runs, and what it
 // runs includes the credentials it exports with: an Authorization header, a
-// database password or DSN for a receiver, the HELIOS key itself once the
+// database password or DSN for a receiver, the SIRIUS key itself once the
 // agent has expanded it from the environment. Those values are replaced
 // before the text is stored, because the console shows it to everyone who may
 // read settings.
@@ -19,10 +19,10 @@ import (
 // block scalar ("private_key: |") continues on lines that carry no key, and a
 // secret under a secret-named mapping ("credentials:") is nested. Whatever is
 // under a secret-named key is replaced whole, except a value that is only a
-// reference to where the secret comes from (${env:HELIOS_API_KEY}): that says
+// reference to where the secret comes from (${env:SIRIUS_API_KEY}): that says
 // how the agent is configured and holds nothing. Every other string is still
 // scrubbed of what looks like a credential wherever it sits: bearer tokens,
-// HELIOS keys, a URL's password, key=value secrets.
+// SIRIUS keys, a URL's password, key=value secrets.
 //
 // A file that is not YAML is not stored at all: there is no telling where its
 // secrets are.
@@ -33,7 +33,7 @@ var (
 	secretKey  = regexp.MustCompile(`(?i)(password|passwd|pwd|secret|token|api[_-]?key|apikey|authorization|credential|private[_-]?key|bearer|pem|dsn|datasource|connection[_-]?string|conn[_-]?str)`)
 	reference  = regexp.MustCompile(`^\$\{[^}]+\}$`)
 	bearer     = regexp.MustCompile(`(?i)(bearer\s+)[^\s"']+`)
-	heliosKey  = regexp.MustCompile(`hlsk_[A-Za-z0-9]{8}_[A-Za-z0-9_\-]{20,}`)
+	siriusKey  = regexp.MustCompile(`hlsk_[A-Za-z0-9]{8}_[A-Za-z0-9_\-]{20,}`)
 	urlUser    = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.\-]*://[^/@\s:]+):[^/@\s]+@`)
 	pairSecret = regexp.MustCompile(`(?i)\b(password|passwd|pwd|secret|token|api[_-]?key|apikey)=([^&\s;,'"]+)`)
 )
@@ -98,7 +98,7 @@ func scrub(s string) string {
 		}
 		return scheme + redacted
 	})
-	s = heliosKey.ReplaceAllString(s, redacted)
+	s = siriusKey.ReplaceAllString(s, redacted)
 	s = urlUser.ReplaceAllString(s, "${1}:"+redacted+"@")
 	s = pairSecret.ReplaceAllString(s, "${1}="+redacted)
 	return s

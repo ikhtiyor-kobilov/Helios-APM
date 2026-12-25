@@ -29,7 +29,7 @@
             }
           }
         },
-        "description": "The credential lacks the operation's x-helios-permission"
+        "description": "The credential lacks the operation's x-sirius-permission"
       },
       "NotFound": {
         "content": {
@@ -96,16 +96,16 @@
         "type": "http"
       },
       "session": {
-        "description": "The console's session; a write also needs X-Helios-CSRF equal to the helios_csrf cookie.",
+        "description": "The console's session; a write also needs X-Sirius-CSRF equal to the sirius_csrf cookie.",
         "in": "cookie",
-        "name": "helios_session",
+        "name": "sirius_session",
         "type": "apiKey"
       }
     }
   },
   "info": {
     "description": "Generated from the route table by internal/api/openapi_test.go. Bodies and query parameters are documented in docs/api.md. Every response carries X-Request-ID; every error body is the Error envelope.",
-    "title": "HELIOS API",
+    "title": "SIRIUS API",
     "version": "v1"
   },
   "openapi": "3.1.0",
@@ -145,7 +145,7 @@
         "tags": [
           "admin"
         ],
-        "x-helios-permission": "users:read"
+        "x-sirius-permission": "users:read"
       }
     },
     "/api/v1/admin/api-keys": {
@@ -183,7 +183,7 @@
         "tags": [
           "admin"
         ],
-        "x-helios-permission": "apikeys:read"
+        "x-sirius-permission": "apikeys:read"
       },
       "post": {
         "operationId": "post_admin_api_keys",
@@ -228,7 +228,7 @@
         "tags": [
           "admin"
         ],
-        "x-helios-permission": "apikeys:write"
+        "x-sirius-permission": "apikeys:write"
       }
     },
     "/api/v1/admin/api-keys/{id}": {
@@ -279,7 +279,7 @@
         "tags": [
           "admin"
         ],
-        "x-helios-permission": "apikeys:write"
+        "x-sirius-permission": "apikeys:write"
       }
     },
     "/api/v1/admin/audit": {
@@ -317,7 +317,7 @@
         "tags": [
           "admin"
         ],
-        "x-helios-permission": "audit:read"
+        "x-sirius-permission": "audit:read"
       }
     },
     "/api/v1/admin/invitations": {
@@ -355,7 +355,7 @@
         "tags": [
           "admin"
         ],
-        "x-helios-permission": "users:read"
+        "x-sirius-permission": "users:read"
       },
       "post": {
         "operationId": "post_admin_invitations",
@@ -400,7 +400,7 @@
         "tags": [
           "admin"
         ],
-        "x-helios-permission": "users:write"
+        "x-sirius-permission": "users:write"
       }
     },
     "/api/v1/admin/invitations/{id}": {
@@ -451,7 +451,7 @@
         "tags": [
           "admin"
         ],
-        "x-helios-permission": "users:write"
+        "x-sirius-permission": "users:write"
       }
     },
     "/api/v1/admin/security": {
@@ -489,7 +489,7 @@
         "tags": [
           "admin"
         ],
-        "x-helios-permission": "users:read"
+        "x-sirius-permission": "users:read"
       }
     },
     "/api/v1/admin/security/sign-out-idle": {
@@ -536,7 +536,7 @@
         "tags": [
           "admin"
         ],
-        "x-helios-permission": "users:write"
+        "x-sirius-permission": "users:write"
       }
     },
     "/api/v1/admin/settings": {
@@ -574,7 +574,7 @@
         "tags": [
           "admin"
         ],
-        "x-helios-permission": "settings:read"
+        "x-sirius-permission": "settings:read"
       },
       "put": {
         "operationId": "put_admin_settings",
@@ -619,7 +619,7 @@
         "tags": [
           "admin"
         ],
-        "x-helios-permission": "settings:write"
+        "x-sirius-permission": "settings:write"
       }
     },
     "/api/v1/admin/teams": {
@@ -657,7 +657,7 @@
         "tags": [
           "admin"
         ],
-        "x-helios-permission": "teams:read"
+        "x-sirius-permission": "teams:read"
       },
       "post": {
         "operationId": "post_admin_teams",
@@ -702,7 +702,7 @@
         "tags": [
           "admin"
         ],
-        "x-helios-permission": "teams:write"
+        "x-sirius-permission": "teams:write"
       }
     },
     "/api/v1/admin/teams/{id}": {
@@ -753,7 +753,7 @@
         "tags": [
           "admin"
         ],
-        "x-helios-permission": "teams:write"
+        "x-sirius-permission": "teams:write"
       },
       "patch": {
         "operationId": "patch_admin_teams_id",
@@ -811,7 +811,7 @@
         "tags": [
           "admin"
         ],
-        "x-helios-permission": "teams:write"
+        "x-sirius-permission": "teams:write"
       }
     },
     "/api/v1/admin/teams/{id}/members": {
@@ -871,7 +871,7 @@
         "tags": [
           "admin"
         ],
-        "x-helios-permission": "teams:write"
+        "x-sirius-permission": "teams:write"
       }
     },
     "/api/v1/admin/teams/{id}/services": {
@@ -931,7 +931,7 @@
         "tags": [
           "admin"
         ],
-        "x-helios-permission": "teams:write"
+        "x-sirius-permission": "teams:write"
       }
     },
     "/api/v1/admin/users": {
@@ -969,7 +969,7 @@
         "tags": [
           "admin"
         ],
-        "x-helios-permission": "users:read"
+        "x-sirius-permission": "users:read"
       },
       "post": {
         "operationId": "post_admin_users",
@@ -1014,7 +1014,7 @@
         "tags": [
           "admin"
         ],
-        "x-helios-permission": "users:write"
+        "x-sirius-permission": "users:write"
       }
     },
     "/api/v1/admin/users/{id}": {
@@ -1065,7 +1065,7 @@
         "tags": [
           "admin"
         ],
-        "x-helios-permission": "users:write"
+        "x-sirius-permission": "users:write"
       },
       "patch": {
         "operationId": "patch_admin_users_id",
@@ -1123,7 +1123,7 @@
         "tags": [
           "admin"
         ],
-        "x-helios-permission": "users:write"
+        "x-sirius-permission": "users:write"
       }
     },
     "/api/v1/admin/users/{id}/access": {
@@ -1174,7 +1174,7 @@
         "tags": [
           "admin"
         ],
-        "x-helios-permission": "users:read"
+        "x-sirius-permission": "users:read"
       },
       "put": {
         "operationId": "put_admin_users_id_access",
@@ -1232,7 +1232,7 @@
         "tags": [
           "admin"
         ],
-        "x-helios-permission": "users:write"
+        "x-sirius-permission": "users:write"
       }
     },
     "/api/v1/admin/users/{id}/sign-out": {
@@ -1292,7 +1292,7 @@
         "tags": [
           "admin"
         ],
-        "x-helios-permission": "users:write"
+        "x-sirius-permission": "users:write"
       }
     },
     "/api/v1/admin/users/{id}/totp": {
@@ -1343,7 +1343,7 @@
         "tags": [
           "admin"
         ],
-        "x-helios-permission": "users:write"
+        "x-sirius-permission": "users:write"
       }
     },
     "/api/v1/agents": {
@@ -1381,7 +1381,7 @@
         "tags": [
           "agents"
         ],
-        "x-helios-permission": "settings:read"
+        "x-sirius-permission": "settings:read"
       }
     },
     "/api/v1/agents/{uid}": {
@@ -1432,7 +1432,7 @@
         "tags": [
           "agents"
         ],
-        "x-helios-permission": "settings:read"
+        "x-sirius-permission": "settings:read"
       }
     },
     "/api/v1/agents/{uid}/config": {
@@ -1492,7 +1492,7 @@
         "tags": [
           "agents"
         ],
-        "x-helios-permission": "settings:write"
+        "x-sirius-permission": "settings:write"
       }
     },
     "/api/v1/alert-policies": {
@@ -1530,7 +1530,7 @@
         "tags": [
           "alert-policies"
         ],
-        "x-helios-permission": "alerts:read"
+        "x-sirius-permission": "alerts:read"
       },
       "post": {
         "operationId": "post_alert_policies",
@@ -1575,7 +1575,7 @@
         "tags": [
           "alert-policies"
         ],
-        "x-helios-permission": "alerts:write"
+        "x-sirius-permission": "alerts:write"
       }
     },
     "/api/v1/alert-policies/{id}": {
@@ -1626,7 +1626,7 @@
         "tags": [
           "alert-policies"
         ],
-        "x-helios-permission": "alerts:write"
+        "x-sirius-permission": "alerts:write"
       },
       "put": {
         "operationId": "put_alert_policies_id",
@@ -1684,7 +1684,7 @@
         "tags": [
           "alert-policies"
         ],
-        "x-helios-permission": "alerts:write"
+        "x-sirius-permission": "alerts:write"
       }
     },
     "/api/v1/alert-rules": {
@@ -1722,7 +1722,7 @@
         "tags": [
           "alert-rules"
         ],
-        "x-helios-permission": "alerts:read"
+        "x-sirius-permission": "alerts:read"
       },
       "post": {
         "operationId": "post_alert_rules",
@@ -1767,7 +1767,7 @@
         "tags": [
           "alert-rules"
         ],
-        "x-helios-permission": "alerts:write"
+        "x-sirius-permission": "alerts:write"
       }
     },
     "/api/v1/alert-rules/{id}": {
@@ -1818,7 +1818,7 @@
         "tags": [
           "alert-rules"
         ],
-        "x-helios-permission": "alerts:write"
+        "x-sirius-permission": "alerts:write"
       },
       "put": {
         "operationId": "put_alert_rules_id",
@@ -1876,7 +1876,7 @@
         "tags": [
           "alert-rules"
         ],
-        "x-helios-permission": "alerts:write"
+        "x-sirius-permission": "alerts:write"
       }
     },
     "/api/v1/alerts": {
@@ -1914,7 +1914,7 @@
         "tags": [
           "alerts"
         ],
-        "x-helios-permission": "alerts:read"
+        "x-sirius-permission": "alerts:read"
       }
     },
     "/api/v1/alerts/{fingerprint}/ack": {
@@ -1974,7 +1974,7 @@
         "tags": [
           "alerts"
         ],
-        "x-helios-permission": "alerts:ack"
+        "x-sirius-permission": "alerts:ack"
       }
     },
     "/api/v1/alerts/{fingerprint}/cause": {
@@ -2025,7 +2025,7 @@
         "tags": [
           "alerts"
         ],
-        "x-helios-permission": "alerts:read"
+        "x-sirius-permission": "alerts:read"
       }
     },
     "/api/v1/analysis/attributes": {
@@ -2072,7 +2072,7 @@
         "tags": [
           "analysis"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/analysis/heatmap": {
@@ -2110,7 +2110,7 @@
         "tags": [
           "analysis"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/annotations": {
@@ -2148,7 +2148,7 @@
         "tags": [
           "annotations"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       },
       "post": {
         "operationId": "post_annotations",
@@ -2193,7 +2193,7 @@
         "tags": [
           "annotations"
         ],
-        "x-helios-permission": "changes:write"
+        "x-sirius-permission": "changes:write"
       }
     },
     "/api/v1/annotations/{id}": {
@@ -2244,7 +2244,7 @@
         "tags": [
           "annotations"
         ],
-        "x-helios-permission": "changes:write"
+        "x-sirius-permission": "changes:write"
       }
     },
     "/api/v1/anomalies": {
@@ -2282,7 +2282,7 @@
         "tags": [
           "anomalies"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/applications": {
@@ -2320,7 +2320,7 @@
         "tags": [
           "applications"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/applications/{name}": {
@@ -2371,7 +2371,7 @@
         "tags": [
           "applications"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/auth/login": {
@@ -2472,7 +2472,7 @@
         "tags": [
           "auth"
         ],
-        "x-helios-permission": "authenticated"
+        "x-sirius-permission": "authenticated"
       }
     },
     "/api/v1/auth/password": {
@@ -2516,7 +2516,7 @@
         "tags": [
           "auth"
         ],
-        "x-helios-permission": "authenticated"
+        "x-sirius-permission": "authenticated"
       }
     },
     "/api/v1/auth/preferences": {
@@ -2551,7 +2551,7 @@
         "tags": [
           "auth"
         ],
-        "x-helios-permission": "authenticated"
+        "x-sirius-permission": "authenticated"
       },
       "put": {
         "operationId": "put_auth_preferences",
@@ -2593,7 +2593,7 @@
         "tags": [
           "auth"
         ],
-        "x-helios-permission": "authenticated"
+        "x-sirius-permission": "authenticated"
       }
     },
     "/api/v1/auth/sessions": {
@@ -2628,7 +2628,7 @@
         "tags": [
           "auth"
         ],
-        "x-helios-permission": "authenticated"
+        "x-sirius-permission": "authenticated"
       },
       "get": {
         "operationId": "get_auth_sessions",
@@ -2661,7 +2661,7 @@
         "tags": [
           "auth"
         ],
-        "x-helios-permission": "authenticated"
+        "x-sirius-permission": "authenticated"
       }
     },
     "/api/v1/auth/sessions/{id}": {
@@ -2709,7 +2709,7 @@
         "tags": [
           "auth"
         ],
-        "x-helios-permission": "authenticated"
+        "x-sirius-permission": "authenticated"
       }
     },
     "/api/v1/auth/totp": {
@@ -2744,7 +2744,7 @@
         "tags": [
           "auth"
         ],
-        "x-helios-permission": "authenticated"
+        "x-sirius-permission": "authenticated"
       }
     },
     "/api/v1/auth/totp/disable": {
@@ -2788,7 +2788,7 @@
         "tags": [
           "auth"
         ],
-        "x-helios-permission": "authenticated"
+        "x-sirius-permission": "authenticated"
       }
     },
     "/api/v1/auth/totp/enable": {
@@ -2832,7 +2832,7 @@
         "tags": [
           "auth"
         ],
-        "x-helios-permission": "authenticated"
+        "x-sirius-permission": "authenticated"
       }
     },
     "/api/v1/auth/totp/setup": {
@@ -2876,7 +2876,7 @@
         "tags": [
           "auth"
         ],
-        "x-helios-permission": "authenticated"
+        "x-sirius-permission": "authenticated"
       }
     },
     "/api/v1/auth/whats-new": {
@@ -2911,7 +2911,7 @@
         "tags": [
           "auth"
         ],
-        "x-helios-permission": "authenticated"
+        "x-sirius-permission": "authenticated"
       },
       "post": {
         "operationId": "post_auth_whats_new",
@@ -2953,7 +2953,7 @@
         "tags": [
           "auth"
         ],
-        "x-helios-permission": "authenticated"
+        "x-sirius-permission": "authenticated"
       }
     },
     "/api/v1/backends": {
@@ -2991,7 +2991,7 @@
         "tags": [
           "backends"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/backends/{name}": {
@@ -3042,7 +3042,7 @@
         "tags": [
           "backends"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/changes": {
@@ -3080,7 +3080,7 @@
         "tags": [
           "changes"
         ],
-        "x-helios-permission": "changes:read"
+        "x-sirius-permission": "changes:read"
       }
     },
     "/api/v1/channel-preview": {
@@ -3118,7 +3118,7 @@
         "tags": [
           "channel-preview"
         ],
-        "x-helios-permission": "channels:read"
+        "x-sirius-permission": "channels:read"
       }
     },
     "/api/v1/channels": {
@@ -3156,7 +3156,7 @@
         "tags": [
           "channels"
         ],
-        "x-helios-permission": "channels:read"
+        "x-sirius-permission": "channels:read"
       },
       "post": {
         "operationId": "post_channels",
@@ -3201,7 +3201,7 @@
         "tags": [
           "channels"
         ],
-        "x-helios-permission": "channels:write"
+        "x-sirius-permission": "channels:write"
       }
     },
     "/api/v1/channels/{id}": {
@@ -3252,7 +3252,7 @@
         "tags": [
           "channels"
         ],
-        "x-helios-permission": "channels:write"
+        "x-sirius-permission": "channels:write"
       },
       "put": {
         "operationId": "put_channels_id",
@@ -3310,7 +3310,7 @@
         "tags": [
           "channels"
         ],
-        "x-helios-permission": "channels:write"
+        "x-sirius-permission": "channels:write"
       }
     },
     "/api/v1/channels/{id}/test": {
@@ -3370,7 +3370,7 @@
         "tags": [
           "channels"
         ],
-        "x-helios-permission": "channels:write"
+        "x-sirius-permission": "channels:write"
       }
     },
     "/api/v1/dashboards": {
@@ -3405,7 +3405,7 @@
         "tags": [
           "dashboards"
         ],
-        "x-helios-permission": "authenticated"
+        "x-sirius-permission": "authenticated"
       },
       "post": {
         "operationId": "post_dashboards",
@@ -3447,7 +3447,7 @@
         "tags": [
           "dashboards"
         ],
-        "x-helios-permission": "authenticated"
+        "x-sirius-permission": "authenticated"
       }
     },
     "/api/v1/dashboards/{id}": {
@@ -3495,7 +3495,7 @@
         "tags": [
           "dashboards"
         ],
-        "x-helios-permission": "authenticated"
+        "x-sirius-permission": "authenticated"
       },
       "get": {
         "operationId": "get_dashboards_id",
@@ -3541,7 +3541,7 @@
         "tags": [
           "dashboards"
         ],
-        "x-helios-permission": "authenticated"
+        "x-sirius-permission": "authenticated"
       },
       "put": {
         "operationId": "put_dashboards_id",
@@ -3596,7 +3596,7 @@
         "tags": [
           "dashboards"
         ],
-        "x-helios-permission": "authenticated"
+        "x-sirius-permission": "authenticated"
       }
     },
     "/api/v1/databases": {
@@ -3634,7 +3634,7 @@
         "tags": [
           "databases"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/databases/{name}/activity": {
@@ -3685,7 +3685,7 @@
         "tags": [
           "databases"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/edges/red": {
@@ -3723,7 +3723,7 @@
         "tags": [
           "edges"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/error-rules": {
@@ -3761,7 +3761,7 @@
         "tags": [
           "error-rules"
         ],
-        "x-helios-permission": "services:read"
+        "x-sirius-permission": "services:read"
       },
       "post": {
         "operationId": "post_error_rules",
@@ -3806,7 +3806,7 @@
         "tags": [
           "error-rules"
         ],
-        "x-helios-permission": "services:write"
+        "x-sirius-permission": "services:write"
       }
     },
     "/api/v1/error-rules/{id}": {
@@ -3857,7 +3857,7 @@
         "tags": [
           "error-rules"
         ],
-        "x-helios-permission": "services:write"
+        "x-sirius-permission": "services:write"
       }
     },
     "/api/v1/errors": {
@@ -3895,7 +3895,7 @@
         "tags": [
           "errors"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/errors/cache-writers": {
@@ -3933,7 +3933,7 @@
         "tags": [
           "errors"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/errors/exceptions": {
@@ -3971,7 +3971,7 @@
         "tags": [
           "errors"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/errors/source": {
@@ -4009,7 +4009,7 @@
         "tags": [
           "errors"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/health": {
@@ -4071,7 +4071,7 @@
         "tags": [
           "incidents"
         ],
-        "x-helios-permission": "incidents:read"
+        "x-sirius-permission": "incidents:read"
       },
       "post": {
         "operationId": "post_incidents",
@@ -4116,7 +4116,7 @@
         "tags": [
           "incidents"
         ],
-        "x-helios-permission": "incidents:write"
+        "x-sirius-permission": "incidents:write"
       }
     },
     "/api/v1/incidents/{id}": {
@@ -4167,7 +4167,7 @@
         "tags": [
           "incidents"
         ],
-        "x-helios-permission": "incidents:read"
+        "x-sirius-permission": "incidents:read"
       },
       "patch": {
         "operationId": "patch_incidents_id",
@@ -4225,7 +4225,7 @@
         "tags": [
           "incidents"
         ],
-        "x-helios-permission": "incidents:write"
+        "x-sirius-permission": "incidents:write"
       }
     },
     "/api/v1/incidents/{id}/autopsy": {
@@ -4276,7 +4276,7 @@
         "tags": [
           "incidents"
         ],
-        "x-helios-permission": "incidents:read"
+        "x-sirius-permission": "incidents:read"
       }
     },
     "/api/v1/incidents/{id}/blast-radius": {
@@ -4327,7 +4327,7 @@
         "tags": [
           "incidents"
         ],
-        "x-helios-permission": "incidents:read"
+        "x-sirius-permission": "incidents:read"
       }
     },
     "/api/v1/incidents/{id}/comments": {
@@ -4387,7 +4387,7 @@
         "tags": [
           "incidents"
         ],
-        "x-helios-permission": "incidents:write"
+        "x-sirius-permission": "incidents:write"
       }
     },
     "/api/v1/incidents/{id}/evidence": {
@@ -4438,7 +4438,7 @@
         "tags": [
           "incidents"
         ],
-        "x-helios-permission": "incidents:read"
+        "x-sirius-permission": "incidents:read"
       }
     },
     "/api/v1/incidents/{id}/investigate": {
@@ -4498,7 +4498,7 @@
         "tags": [
           "incidents"
         ],
-        "x-helios-permission": "incidents:write"
+        "x-sirius-permission": "incidents:write"
       }
     },
     "/api/v1/incidents/{id}/investigation": {
@@ -4549,7 +4549,7 @@
         "tags": [
           "incidents"
         ],
-        "x-helios-permission": "incidents:read"
+        "x-sirius-permission": "incidents:read"
       }
     },
     "/api/v1/incidents/{id}/playbook": {
@@ -4600,7 +4600,7 @@
         "tags": [
           "incidents"
         ],
-        "x-helios-permission": "incidents:read"
+        "x-sirius-permission": "incidents:read"
       }
     },
     "/api/v1/incidents/{id}/postmortem": {
@@ -4651,7 +4651,7 @@
         "tags": [
           "incidents"
         ],
-        "x-helios-permission": "incidents:read"
+        "x-sirius-permission": "incidents:read"
       }
     },
     "/api/v1/incidents/{id}/recovery": {
@@ -4702,7 +4702,7 @@
         "tags": [
           "incidents"
         ],
-        "x-helios-permission": "incidents:read"
+        "x-sirius-permission": "incidents:read"
       }
     },
     "/api/v1/incidents/{id}/root-cause": {
@@ -4753,7 +4753,7 @@
         "tags": [
           "incidents"
         ],
-        "x-helios-permission": "incidents:read"
+        "x-sirius-permission": "incidents:read"
       }
     },
     "/api/v1/incidents/{id}/timeline": {
@@ -4804,7 +4804,7 @@
         "tags": [
           "incidents"
         ],
-        "x-helios-permission": "incidents:read"
+        "x-sirius-permission": "incidents:read"
       }
     },
     "/api/v1/infrastructure": {
@@ -4842,7 +4842,7 @@
         "tags": [
           "infrastructure"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/ingest/changes": {
@@ -4889,7 +4889,7 @@
         "tags": [
           "ingest"
         ],
-        "x-helios-permission": "ingest:write"
+        "x-sirius-permission": "ingest:write"
       }
     },
     "/api/v1/ingest/profiles": {
@@ -4936,7 +4936,7 @@
         "tags": [
           "ingest"
         ],
-        "x-helios-permission": "ingest:write"
+        "x-sirius-permission": "ingest:write"
       }
     },
     "/api/v1/invitations/{token}": {
@@ -5057,7 +5057,7 @@
         "tags": [
           "issues"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/issues/{fingerprint}": {
@@ -5108,7 +5108,7 @@
         "tags": [
           "issues"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/logs": {
@@ -5146,7 +5146,7 @@
         "tags": [
           "logs"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/logs/coverage": {
@@ -5184,7 +5184,7 @@
         "tags": [
           "logs"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/logs/patterns": {
@@ -5222,7 +5222,7 @@
         "tags": [
           "logs"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/logs/root-cause": {
@@ -5269,7 +5269,7 @@
         "tags": [
           "logs"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/logs/tail": {
@@ -5307,7 +5307,7 @@
         "tags": [
           "logs"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/logs/volume": {
@@ -5345,7 +5345,7 @@
         "tags": [
           "logs"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/metrics/names": {
@@ -5383,7 +5383,7 @@
         "tags": [
           "metrics"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/metrics/query": {
@@ -5421,7 +5421,7 @@
         "tags": [
           "metrics"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/metrics/red": {
@@ -5459,7 +5459,7 @@
         "tags": [
           "metrics"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/metrics/series": {
@@ -5497,7 +5497,7 @@
         "tags": [
           "metrics"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/notifications": {
@@ -5535,7 +5535,7 @@
         "tags": [
           "notifications"
         ],
-        "x-helios-permission": "channels:read"
+        "x-sirius-permission": "channels:read"
       }
     },
     "/api/v1/predictions": {
@@ -5573,7 +5573,7 @@
         "tags": [
           "predictions"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/rca": {
@@ -5620,7 +5620,7 @@
         "tags": [
           "rca"
         ],
-        "x-helios-permission": "rca:run"
+        "x-sirius-permission": "rca:run"
       }
     },
     "/api/v1/ready": {
@@ -5682,7 +5682,7 @@
         "tags": [
           "registry"
         ],
-        "x-helios-permission": "services:read"
+        "x-sirius-permission": "services:read"
       }
     },
     "/api/v1/registry/{name}": {
@@ -5733,7 +5733,7 @@
         "tags": [
           "registry"
         ],
-        "x-helios-permission": "services:write"
+        "x-sirius-permission": "services:write"
       },
       "put": {
         "operationId": "put_registry_name",
@@ -5791,7 +5791,7 @@
         "tags": [
           "registry"
         ],
-        "x-helios-permission": "services:write"
+        "x-sirius-permission": "services:write"
       }
     },
     "/api/v1/registry/{name}/purge": {
@@ -5851,7 +5851,7 @@
         "tags": [
           "registry"
         ],
-        "x-helios-permission": "services:purge"
+        "x-sirius-permission": "services:purge"
       }
     },
     "/api/v1/registry/{name}/restore": {
@@ -5911,7 +5911,7 @@
         "tags": [
           "registry"
         ],
-        "x-helios-permission": "services:write"
+        "x-sirius-permission": "services:write"
       }
     },
     "/api/v1/requests": {
@@ -5949,7 +5949,7 @@
         "tags": [
           "requests"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/requests/summary": {
@@ -5987,7 +5987,7 @@
         "tags": [
           "requests"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/resources": {
@@ -6025,7 +6025,7 @@
         "tags": [
           "resources"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/service-trends": {
@@ -6063,7 +6063,7 @@
         "tags": [
           "service-trends"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/services": {
@@ -6101,7 +6101,7 @@
         "tags": [
           "services"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/services/{name}": {
@@ -6152,7 +6152,7 @@
         "tags": [
           "services"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/services/{name}/business": {
@@ -6203,7 +6203,7 @@
         "tags": [
           "services"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/services/{name}/explain": {
@@ -6254,7 +6254,7 @@
         "tags": [
           "services"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/services/{name}/health": {
@@ -6305,7 +6305,7 @@
         "tags": [
           "services"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/services/{name}/instances": {
@@ -6356,7 +6356,7 @@
         "tags": [
           "services"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/services/{name}/memory": {
@@ -6407,7 +6407,7 @@
         "tags": [
           "services"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/services/{name}/playbook": {
@@ -6458,7 +6458,7 @@
         "tags": [
           "services"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/services/{name}/profiles": {
@@ -6509,7 +6509,7 @@
         "tags": [
           "services"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/services/{name}/releases": {
@@ -6560,7 +6560,7 @@
         "tags": [
           "services"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/setup/keys": {
@@ -6607,7 +6607,7 @@
         "tags": [
           "setup"
         ],
-        "x-helios-permission": "apikeys:write"
+        "x-sirius-permission": "apikeys:write"
       }
     },
     "/api/v1/setup/snippet": {
@@ -6654,7 +6654,7 @@
         "tags": [
           "setup"
         ],
-        "x-helios-permission": "services:read"
+        "x-sirius-permission": "services:read"
       }
     },
     "/api/v1/setup/status": {
@@ -6692,7 +6692,7 @@
         "tags": [
           "setup"
         ],
-        "x-helios-permission": "services:read"
+        "x-sirius-permission": "services:read"
       }
     },
     "/api/v1/setup/targets": {
@@ -6730,7 +6730,7 @@
         "tags": [
           "setup"
         ],
-        "x-helios-permission": "services:read"
+        "x-sirius-permission": "services:read"
       }
     },
     "/api/v1/silences": {
@@ -6768,7 +6768,7 @@
         "tags": [
           "silences"
         ],
-        "x-helios-permission": "alerts:read"
+        "x-sirius-permission": "alerts:read"
       },
       "post": {
         "operationId": "post_silences",
@@ -6813,7 +6813,7 @@
         "tags": [
           "silences"
         ],
-        "x-helios-permission": "alerts:write"
+        "x-sirius-permission": "alerts:write"
       }
     },
     "/api/v1/silences/{id}": {
@@ -6864,7 +6864,7 @@
         "tags": [
           "silences"
         ],
-        "x-helios-permission": "alerts:write"
+        "x-sirius-permission": "alerts:write"
       }
     },
     "/api/v1/stream": {
@@ -6902,7 +6902,7 @@
         "tags": [
           "stream"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/synthetic-checks": {
@@ -6940,7 +6940,7 @@
         "tags": [
           "synthetic-checks"
         ],
-        "x-helios-permission": "alerts:read"
+        "x-sirius-permission": "alerts:read"
       },
       "post": {
         "operationId": "post_synthetic_checks",
@@ -6985,7 +6985,7 @@
         "tags": [
           "synthetic-checks"
         ],
-        "x-helios-permission": "alerts:write"
+        "x-sirius-permission": "alerts:write"
       }
     },
     "/api/v1/synthetic-checks/{id}": {
@@ -7036,7 +7036,7 @@
         "tags": [
           "synthetic-checks"
         ],
-        "x-helios-permission": "alerts:write"
+        "x-sirius-permission": "alerts:write"
       },
       "put": {
         "operationId": "put_synthetic_checks_id",
@@ -7094,7 +7094,7 @@
         "tags": [
           "synthetic-checks"
         ],
-        "x-helios-permission": "alerts:write"
+        "x-sirius-permission": "alerts:write"
       }
     },
     "/api/v1/synthetic-checks/{id}/results": {
@@ -7145,7 +7145,7 @@
         "tags": [
           "synthetic-checks"
         ],
-        "x-helios-permission": "alerts:read"
+        "x-sirius-permission": "alerts:read"
       }
     },
     "/api/v1/synthetic-checks/{id}/run": {
@@ -7205,7 +7205,7 @@
         "tags": [
           "synthetic-checks"
         ],
-        "x-helios-permission": "alerts:write"
+        "x-sirius-permission": "alerts:write"
       }
     },
     "/api/v1/system": {
@@ -7243,7 +7243,7 @@
         "tags": [
           "system"
         ],
-        "x-helios-permission": "settings:read"
+        "x-sirius-permission": "settings:read"
       }
     },
     "/api/v1/topology": {
@@ -7281,7 +7281,7 @@
         "tags": [
           "topology"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/topology/nodes": {
@@ -7319,7 +7319,7 @@
         "tags": [
           "topology"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/traces": {
@@ -7357,7 +7357,7 @@
         "tags": [
           "traces"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/traces/{id}": {
@@ -7408,7 +7408,7 @@
         "tags": [
           "traces"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/traces/{id}/callgraph": {
@@ -7459,7 +7459,7 @@
         "tags": [
           "traces"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/transaction-rules": {
@@ -7497,7 +7497,7 @@
         "tags": [
           "transaction-rules"
         ],
-        "x-helios-permission": "services:read"
+        "x-sirius-permission": "services:read"
       },
       "post": {
         "operationId": "post_transaction_rules",
@@ -7542,7 +7542,7 @@
         "tags": [
           "transaction-rules"
         ],
-        "x-helios-permission": "services:write"
+        "x-sirius-permission": "services:write"
       }
     },
     "/api/v1/transaction-rules/{id}": {
@@ -7593,7 +7593,7 @@
         "tags": [
           "transaction-rules"
         ],
-        "x-helios-permission": "services:write"
+        "x-sirius-permission": "services:write"
       }
     },
     "/api/v1/transaction-thresholds": {
@@ -7631,7 +7631,7 @@
         "tags": [
           "transaction-thresholds"
         ],
-        "x-helios-permission": "services:write"
+        "x-sirius-permission": "services:write"
       },
       "get": {
         "operationId": "get_transaction_thresholds",
@@ -7667,7 +7667,7 @@
         "tags": [
           "transaction-thresholds"
         ],
-        "x-helios-permission": "services:read"
+        "x-sirius-permission": "services:read"
       },
       "put": {
         "operationId": "put_transaction_thresholds",
@@ -7712,7 +7712,7 @@
         "tags": [
           "transaction-thresholds"
         ],
-        "x-helios-permission": "services:write"
+        "x-sirius-permission": "services:write"
       }
     },
     "/api/v1/transactions": {
@@ -7750,7 +7750,7 @@
         "tags": [
           "transactions"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/transactions/detail": {
@@ -7788,7 +7788,7 @@
         "tags": [
           "transactions"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/transactions/methods": {
@@ -7826,7 +7826,7 @@
         "tags": [
           "transactions"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     },
     "/api/v1/transactions/series": {
@@ -7864,7 +7864,7 @@
         "tags": [
           "transactions"
         ],
-        "x-helios-permission": "telemetry:read"
+        "x-sirius-permission": "telemetry:read"
       }
     }
   },

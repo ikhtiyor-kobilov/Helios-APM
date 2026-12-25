@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/intelligence/rca"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/intelligence/rca"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 var (

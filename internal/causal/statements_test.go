@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 var statementAt = time.Date(2026, 9, 6, 10, 42, 0, 0, time.UTC)

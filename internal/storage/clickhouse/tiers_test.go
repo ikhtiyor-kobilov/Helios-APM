@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // at pins the clock the tier planner reads, so "the current hour" is a fixed
@@ -19,8 +19,8 @@ func at(t *testing.T, now time.Time) {
 
 func TestTieredSource_ShortWindowReadsTheMinuteTable(t *testing.T) {
 	at(t, window.To.Add(time.Hour))
-	src, args := tieredSource("helios", "service_ops", window, 0)
-	if src != "helios.service_ops_1m" || len(args) != 0 {
+	src, args := tieredSource("sirius", "service_ops", window, 0)
+	if src != "sirius.service_ops_1m" || len(args) != 0 {
 		t.Fatalf("a one-hour window must read the minute tier directly, got %q %v", src, args)
 	}
 }
@@ -30,8 +30,8 @@ func TestTieredSource_LongWindowReadsWholeHoursFromTheHourTier(t *testing.T) {
 	to := time.Date(2026, 9, 2, 10, 20, 0, 0, time.UTC)
 	at(t, to.Add(5*time.Minute))
 
-	src, args := tieredSource("helios", "service_ops", model.TimeRange{From: from, To: to}, 0)
-	if !strings.Contains(src, "helios.service_ops_1h") || !strings.Contains(src, "helios.service_ops_1m") {
+	src, args := tieredSource("sirius", "service_ops", model.TimeRange{From: from, To: to}, 0)
+	if !strings.Contains(src, "sirius.service_ops_1h") || !strings.Contains(src, "sirius.service_ops_1m") {
 		t.Fatalf("expected both tiers:\n%s", src)
 	}
 	assertBindable(t, src, args)
@@ -54,7 +54,7 @@ func TestTieredSource_AlignedWindowNeedsNoMinuteRows(t *testing.T) {
 	to := time.Date(2026, 9, 2, 0, 0, 0, 0, time.UTC)
 	at(t, to.Add(2*time.Hour))
 
-	src, args := tieredSource("helios", "service_edges", model.TimeRange{From: from, To: to}, time.Hour)
+	src, args := tieredSource("sirius", "service_edges", model.TimeRange{From: from, To: to}, time.Hour)
 	if strings.Contains(src, "service_edges_1m") {
 		t.Errorf("a window on hour boundaries has no ragged ends to read by the minute:\n%s", src)
 	}
@@ -69,7 +69,7 @@ func TestTieredSource_NeverReadsTheCurrentHourFromTheHourTier(t *testing.T) {
 	to := now.Add(time.Hour) // a window that reaches past now
 	at(t, now)
 
-	_, args := tieredSource("helios", "service_ops", model.TimeRange{From: from, To: to}, 0)
+	_, args := tieredSource("sirius", "service_ops", model.TimeRange{From: from, To: to}, 0)
 	if got := args[1].(time.Time); !got.Equal(time.Date(2026, 9, 1, 23, 0, 0, 0, time.UTC)) {
 		t.Errorf("hour tier ends at %v, want the start of the current hour", got)
 	}
@@ -81,8 +81,8 @@ func TestTieredSource_SubHourStepStaysOnTheMinuteTier(t *testing.T) {
 	to := from.Add(24 * time.Hour)
 	at(t, to.Add(time.Hour))
 
-	src, _ := tieredSource("helios", "service_ops", model.TimeRange{From: from, To: to}, 5*time.Minute)
-	if src != "helios.service_ops_1m" {
+	src, _ := tieredSource("sirius", "service_ops", model.TimeRange{From: from, To: to}, 5*time.Minute)
+	if src != "sirius.service_ops_1m" {
 		t.Errorf("a five-minute step must read minutes, got %q", src)
 	}
 }
@@ -104,21 +104,21 @@ func TestBuilders_TieredWindowsBindEveryPlaceholder(t *testing.T) {
 		}
 		assertBindable(t, sql, args)
 	}
-	sql, args := buildServicesQuery("helios", service)
+	sql, args := buildServicesQuery("sirius", service)
 	check("services", sql, args)
-	sql, args = buildOperationsQuery("helios", "checkout", service)
+	sql, args = buildOperationsQuery("sirius", "checkout", service)
 	check("operations", sql, args)
-	sql, args = buildDependenciesQuery("helios", "checkout", service, upstream)
+	sql, args = buildDependenciesQuery("sirius", "checkout", service, upstream)
 	check("dependencies", sql, args)
-	sql, args = buildTopologyEdgesQuery("helios", topo)
+	sql, args = buildTopologyEdgesQuery("sirius", topo)
 	check("edges", sql, args)
-	sql, args = buildServiceNamesQuery("helios", topo)
+	sql, args = buildServiceNamesQuery("sirius", topo)
 	check("names", sql, args)
-	sql, args = buildREDQuery("helios", model.REDFilter{Range: week, Service: "checkout", Step: time.Hour})
+	sql, args = buildREDQuery("sirius", model.REDFilter{Range: week, Service: "checkout", Step: time.Hour})
 	check("red", sql, args)
-	sql, args = buildEdgeREDQuery("helios", model.EdgeREDFilter{Range: week, Client: "a", Server: "b", Step: 2 * time.Hour})
+	sql, args = buildEdgeREDQuery("sirius", model.EdgeREDFilter{Range: week, Client: "a", Server: "b", Step: 2 * time.Hour})
 	check("edge red", sql, args)
-	sql, args = buildEdgeREDQuery("helios", model.EdgeREDFilter{Range: week, Server: "pg", AllowedClients: []string{"a"}, Step: time.Hour})
+	sql, args = buildEdgeREDQuery("sirius", model.EdgeREDFilter{Range: week, Server: "pg", AllowedClients: []string{"a"}, Step: time.Hour})
 	check("every caller", sql, args)
 	if strings.Contains(sql, "client_service = ?") {
 		t.Errorf("an every-caller series must not pin one client:\n%s", sql)
@@ -130,7 +130,7 @@ func TestTieredSourceFrom_KeepsTheBandEdgesAmongMinutes(t *testing.T) {
 	at(t, now)
 	month := model.TimeRange{From: now.Add(-30 * 24 * time.Hour), To: now}
 
-	_, args := tieredSourceFrom("helios", "slo_events", month, 0, now.Add(-6*time.Hour))
+	_, args := tieredSourceFrom("sirius", "slo_events", month, 0, now.Add(-6*time.Hour))
 	// Hours stop at the hour below now-6h (06:00); everything after is minutes.
 	if got := args[1].(time.Time); !got.Equal(time.Date(2026, 10, 14, 6, 0, 0, 0, time.UTC)) {
 		t.Errorf("hour tier ends at %v, want 06:00", got)
@@ -144,10 +144,10 @@ func TestTransactionQueries_ReadTheHourTierForAMonth(t *testing.T) {
 
 	for name, build := range map[string]func() (string, []any){
 		"transactions": func() (string, []any) {
-			return buildTransactionsQuery("helios", model.TransactionFilter{Range: month})
+			return buildTransactionsQuery("sirius", model.TransactionFilter{Range: month})
 		},
 		"transaction baselines": func() (string, []any) {
-			return buildTransactionBaselinesQuery("helios", model.TransactionFilter{Range: month})
+			return buildTransactionBaselinesQuery("sirius", model.TransactionFilter{Range: month})
 		},
 	} {
 		sql, args := build()

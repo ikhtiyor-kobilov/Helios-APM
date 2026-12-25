@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // Every builder must emit exactly as many bind markers as it supplies
@@ -27,15 +27,15 @@ func TestSignalBuilders_BindEveryPlaceholder(t *testing.T) {
 		},
 	}
 	for _, f := range signalCases {
-		sql, args := buildFailureEventsQuery("helios", f)
+		sql, args := buildFailureEventsQuery("sirius", f)
 		assertBindable(t, sql, args)
-		sql, args = buildSignalCountsQuery("helios", f)
+		sql, args = buildSignalCountsQuery("sirius", f)
 		assertBindable(t, sql, args)
-		sql, args = buildTraceCoverageQuery("helios", f)
+		sql, args = buildTraceCoverageQuery("sirius", f)
 		assertBindable(t, sql, args)
-		sql, args = buildFailingTraceCountQuery("helios", f)
+		sql, args = buildFailingTraceCountQuery("sirius", f)
 		assertBindable(t, sql, args)
-		sql, args = buildResourceQuery("helios", f)
+		sql, args = buildResourceQuery("sirius", f)
 		assertBindable(t, sql, args)
 	}
 
@@ -46,7 +46,7 @@ func TestSignalBuilders_BindEveryPlaceholder(t *testing.T) {
 		{Range: window, AllowedServices: []string{}},
 	}
 	for _, f := range issueCases {
-		sql, args := buildIssuesQuery("helios", f)
+		sql, args := buildIssuesQuery("sirius", f)
 		assertBindable(t, sql, args)
 	}
 }
@@ -56,10 +56,10 @@ func TestSignalBuilders_BindEveryPlaceholder(t *testing.T) {
 // direction for that bug.
 func TestSignalBuilders_EmptyScopeMatchesNothing(t *testing.T) {
 	for name, sql := range map[string]string{
-		"events":   mustSQL(buildFailureEventsQuery("helios", model.SignalFilter{Range: window, AllowedServices: []string{}})),
-		"counts":   mustSQL(buildSignalCountsQuery("helios", model.SignalFilter{Range: window, AllowedServices: []string{}})),
-		"issues":   mustSQL(buildIssuesQuery("helios", model.IssueFilter{Range: window, AllowedServices: []string{}})),
-		"resource": mustSQL(buildResourceQuery("helios", model.SignalFilter{Range: window, AllowedServices: []string{}})),
+		"events":   mustSQL(buildFailureEventsQuery("sirius", model.SignalFilter{Range: window, AllowedServices: []string{}})),
+		"counts":   mustSQL(buildSignalCountsQuery("sirius", model.SignalFilter{Range: window, AllowedServices: []string{}})),
+		"issues":   mustSQL(buildIssuesQuery("sirius", model.IssueFilter{Range: window, AllowedServices: []string{}})),
+		"resource": mustSQL(buildResourceQuery("sirius", model.SignalFilter{Range: window, AllowedServices: []string{}})),
 	} {
 		if !strings.Contains(sql, "1 = 0") {
 			t.Errorf("the %s query does not refuse an empty scope:\n%s", name, sql)
@@ -71,13 +71,13 @@ func TestSignalBuilders_EmptyScopeMatchesNothing(t *testing.T) {
 // errors: a database that got slow without erroring emits no error span at
 // all, and it is exactly the thing an investigation is looking for.
 func TestFailureEventsQueryIncludesSlowDependencies(t *testing.T) {
-	sql, _ := buildFailureEventsQuery("helios", model.SignalFilter{Range: window, SlowThresholdNS: 1_000_000_000})
+	sql, _ := buildFailureEventsQuery("sirius", model.SignalFilter{Range: window, SlowThresholdNS: 1_000_000_000})
 	if !strings.Contains(sql, "duration_ns >= ?") {
 		t.Fatalf("slow dependency calls are not projected:\n%s", sql)
 	}
 
 	// Without a threshold it must not invent one.
-	sql, _ = buildFailureEventsQuery("helios", model.SignalFilter{Range: window})
+	sql, _ = buildFailureEventsQuery("sirius", model.SignalFilter{Range: window})
 	if strings.Contains(sql, "duration_ns >=") {
 		t.Fatalf("a slow threshold was invented:\n%s", sql)
 	}
@@ -87,7 +87,7 @@ func TestFailureEventsQueryIncludesSlowDependencies(t *testing.T) {
 // including ones outside the caller's service filter. The visibility scope is
 // the exception, because that one is about permission.
 func TestTraceCoverageWidensPastTheServiceFilter(t *testing.T) {
-	sql, _ := buildTraceCoverageQuery("helios", model.SignalFilter{
+	sql, _ := buildTraceCoverageQuery("sirius", model.SignalFilter{
 		Range: window, Service: "payment", AllowedServices: []string{"payment", "order"},
 	})
 	// The service filter appears once, in the CTE that picks the failing
@@ -103,7 +103,7 @@ func TestTraceCoverageWidensPastTheServiceFilter(t *testing.T) {
 // The exact-versus-approximate split is deliberate: nobody triages on the last
 // three digits of a trace count, and everybody reads a service count as a fact.
 func TestSignalCountsUsesTheRightDistinctness(t *testing.T) {
-	sql, _ := buildSignalCountsQuery("helios", model.SignalFilter{Range: window})
+	sql, _ := buildSignalCountsQuery("sirius", model.SignalFilter{Range: window})
 	if !strings.Contains(sql, "uniqCombined(trace_id)") {
 		t.Errorf("trace count should be approximate:\n%s", sql)
 	}
@@ -211,7 +211,7 @@ func TestApplyResourceMetricTakesTheHitRatioTrough(t *testing.T) {
 // A retry follows a failure, and it is not a database call: the same query
 // twenty times in a healthy request is a loop, and backing off fixes nothing.
 func TestRetryCountsOnlyReadFailedOutboundCalls(t *testing.T) {
-	sql, _ := buildRetryCountsQuery("helios", model.SignalFilter{Range: window})
+	sql, _ := buildRetryCountsQuery("sirius", model.SignalFilter{Range: window})
 	for _, want := range []string{"HAVING failed > 0", "db_system = ''", "span_kind IN ('client', 'producer')"} {
 		if !strings.Contains(sql, want) {
 			t.Fatalf("%s is missing from the retry query:\n%s", want, sql)
@@ -220,7 +220,7 @@ func TestRetryCountsOnlyReadFailedOutboundCalls(t *testing.T) {
 }
 
 func TestSignalCountsCarryTheRealShareOf5xx(t *testing.T) {
-	sql, _ := buildSignalCountsQuery("helios", model.SignalFilter{Range: window})
+	sql, _ := buildSignalCountsQuery("sirius", model.SignalFilter{Range: window})
 	if !strings.Contains(sql, "http_status_code >= 500") {
 		t.Fatalf("the 5xx count is missing:\n%s", sql)
 	}
@@ -277,7 +277,7 @@ func TestBoundedLimits(t *testing.T) {
 // A blast radius's request count is what was asked of the services in it,
 // consumed messages included, as everywhere else that counts a service's work.
 func TestSignalCountsCountConsumedMessagesAsRequests(t *testing.T) {
-	sql := mustSQL(buildSignalCountsQuery("helios", model.SignalFilter{Range: window}))
+	sql := mustSQL(buildSignalCountsQuery("sirius", model.SignalFilter{Range: window}))
 	if !strings.Contains(sql, "countIf(span_kind IN ('server', 'consumer'))") {
 		t.Errorf("requests leave consumed messages out\n%s", sql)
 	}

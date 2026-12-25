@@ -66,7 +66,7 @@ const READABLE_SCALE = 0.62
 const MIN_SCALE = { gl: 0.06, svg: 0.25 } as const
 const FIT_FLOOR = { gl: 0.1, svg: READABLE_SCALE } as const
 
-const LABELS_KEY = 'helios.map.labels'
+const LABELS_KEY = 'sirius.map.labels'
 /** The hover card's width, as flowmap.css sets it. */
 const HOVER_W = 244
 

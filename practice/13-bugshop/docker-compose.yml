@@ -1,4 +1,4 @@
-# bugshop — HELIOS bilan amaliyot uchun ataylab nosoz do'kon. Faqat lokal.
+# bugshop — SIRIUS bilan amaliyot uchun ataylab nosoz do'kon. Faqat lokal.
 name: bugshop
 
 services:
@@ -10,7 +10,7 @@ services:
       POSTGRES_DB: shop
     # kam ulanish limiti — ulanish sizishi tezroq ko'rinsin
     command: postgres -c max_connections=40
-    # bitta 4 yadroli VM'da HELIOS va Claude Code bilan birga ishlaydi: lab CPU'ni yeb qo'ymasin
+    # bitta 4 yadroli VM'da SIRIUS va Claude Code bilan birga ishlaydi: lab CPU'ni yeb qo'ymasin
     cpus: 0.5
     cpu_shares: 256
     volumes:
@@ -34,7 +34,7 @@ services:
       OTEL_RESOURCE_ATTRIBUTES: deployment.environment=practice,service.namespace=bugshop,service.version=1.0.0
       OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
       OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
-    networks: [default, helios]
+    networks: [default, sirius]
 
   orders:
     build: ./orders
@@ -52,7 +52,7 @@ services:
       OTEL_LOGS_EXPORTER: otlp
       OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED: "true"
       OTEL_METRIC_EXPORT_INTERVAL: "15000"
-    networks: [default, helios]
+    networks: [default, sirius]
     cpus: 1
     cpu_shares: 256
     depends_on:
@@ -81,7 +81,7 @@ services:
     cpu_shares: 256
     depends_on: [orders]
     restart: unless-stopped
-    networks: [default, helios]
+    networks: [default, sirius]
 
   loadgen:
     build: ./loadgen
@@ -91,6 +91,6 @@ services:
     depends_on: [gateway]
     restart: unless-stopped
 networks:
-  helios:
+  sirius:
     external: true
-    name: helios_default
+    name: sirius_default

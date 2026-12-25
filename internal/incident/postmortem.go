@@ -7,14 +7,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // The postmortem is generated rather than authored from scratch.
 //
 // Markdown, because a postmortem is pasted into whatever the team already uses
 // — a wiki, a pull request, a chat thread — and because a document that needs
-// HELIOS running to be read is a document nobody keeps. Everything HELIOS knows
+// SIRIUS running to be read is a document nobody keeps. Everything SIRIUS knows
 // is filled in; the three things only a human knows have headings waiting.
 
 // Postmortem renders the incident, its frozen analysis and its timeline.

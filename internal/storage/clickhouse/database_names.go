@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // maxDatabaseNames is how many names one engine's node is labelled with. The

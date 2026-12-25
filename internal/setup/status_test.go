@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/ingest"
-	"github.com/helios-io/helios/internal/setup"
+	"github.com/sirius-io/sirius/internal/ingest"
+	"github.com/sirius-io/sirius/internal/setup"
 )
 
 func at(minutes int) time.Time {

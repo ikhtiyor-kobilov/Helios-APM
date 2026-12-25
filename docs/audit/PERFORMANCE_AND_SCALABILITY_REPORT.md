@@ -10,7 +10,7 @@ Raqamlar [../operations.md](../operations.md) dagi oʻlchovlardan. Shu safar yan
 | 4 100 span/s + 1 750 log/s | hammasi | 0 | 1,27 yadro | 1,46 yadro | 156 ms / 2,3 s |
 
 Chegara: ~4 000 span/s dan keyin collector yadrolari toʻyinadi, maʼlumot yoʻqolmaydi, lekin kechikish
-oʻsadi. Undan ortigʻi uchun `HELIOS_SAMPLING_ENABLED`.
+oʻsadi. Undan ortigʻi uchun `SIRIUS_SAMPLING_ENABLED`.
 
 ## Shu safargi oʻzgarishlarning narxi
 

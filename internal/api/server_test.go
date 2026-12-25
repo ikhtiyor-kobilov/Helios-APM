@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/api"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/api"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 var now = time.Date(2026, 8, 30, 12, 0, 0, 0, time.UTC)
@@ -614,7 +614,7 @@ func TestCORS_WildcardEchoesAnyOrigin(t *testing.T) {
 
 	// The address the console is published on is not known when the allow-list
 	// is written, so an origin nobody listed still has to be answered.
-	for _, origin := range []string{"http://192.0.2.15:8081", "https://helios.example:9000"} {
+	for _, origin := range []string{"http://192.0.2.15:8081", "https://sirius.example:9000"} {
 		req := httptest.NewRequest(http.MethodGet, "/api/v1/services", nil)
 		req.Header.Set("Origin", origin)
 		rec := httptest.NewRecorder()

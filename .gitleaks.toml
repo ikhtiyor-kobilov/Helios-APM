@@ -4,7 +4,7 @@
 # deliberately in the repository:
 #  - test fixtures, which mint fake keys to check that the API never echoes
 #    them;
-#  - helios_dev, the development and CI password for throwaway databases
+#  - sirius_dev, the development and CI password for throwaway databases
 #    (.env and the integration jobs), which is public on purpose;
 #  - practice/README.md, whose `PRICING_DELAY_MS=700 docker ...` reads as a key;
 #  - the base62 alphabet the removed RUM keys were drawn from, which 9735378
@@ -23,6 +23,6 @@ paths = [
   '''practice/README\.md$''',
 ]
 regexes = [
-  '''helios_dev''',
+  '''sirius_dev''',
   '''0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz''',
 ]

@@ -15,8 +15,8 @@ func TestLoad_DefaultsAreUsable(t *testing.T) {
 	if cfg.ClickHouse.Addr == "" {
 		t.Error("ClickHouse.Addr default is empty")
 	}
-	if cfg.ClickHouse.Database != "helios" {
-		t.Errorf("ClickHouse.Database = %q, want helios", cfg.ClickHouse.Database)
+	if cfg.ClickHouse.Database != "sirius" {
+		t.Errorf("ClickHouse.Database = %q, want sirius", cfg.ClickHouse.Database)
 	}
 	if cfg.Collector.OTLPGRPCAddr == "" || cfg.Collector.OTLPHTTPAddr == "" {
 		t.Error("OTLP listen addresses have no defaults")
@@ -34,14 +34,14 @@ func TestLoad_DefaultsAreUsable(t *testing.T) {
 
 func TestLoad_EnvOverridesDefaults(t *testing.T) {
 	env := map[string]string{
-		"HELIOS_CLICKHOUSE_ADDR":     "ch.internal:9000",
-		"HELIOS_CLICKHOUSE_DATABASE": "custom",
-		"HELIOS_API_ADDR":            ":9999",
-		"HELIOS_BATCH_MAX_SPANS":     "5000",
-		"HELIOS_BATCH_MAX_DELAY":     "250ms",
+		"SIRIUS_CLICKHOUSE_ADDR":     "ch.internal:9000",
+		"SIRIUS_CLICKHOUSE_DATABASE": "custom",
+		"SIRIUS_API_ADDR":            ":9999",
+		"SIRIUS_BATCH_MAX_SPANS":     "5000",
+		"SIRIUS_BATCH_MAX_DELAY":     "250ms",
 
-		"HELIOS_SERVICE_GRAPH_WINDOW":      "30s",
-		"HELIOS_SERVICE_GRAPH_MAX_PENDING": "1234",
+		"SIRIUS_SERVICE_GRAPH_WINDOW":      "30s",
+		"SIRIUS_SERVICE_GRAPH_MAX_PENDING": "1234",
 	}
 	cfg, err := Load(lookupFrom(env))
 	if err != nil {
@@ -73,9 +73,9 @@ func TestLoad_EnvOverridesDefaults(t *testing.T) {
 
 func TestLoad_RejectsMalformedValues(t *testing.T) {
 	tests := map[string]map[string]string{
-		"non-numeric int":   {"HELIOS_BATCH_MAX_SPANS": "many"},
-		"bad duration":      {"HELIOS_BATCH_MAX_DELAY": "soon"},
-		"non-numeric float": {"HELIOS_SAMPLING_PROBABILITY": "half"},
+		"non-numeric int":   {"SIRIUS_BATCH_MAX_SPANS": "many"},
+		"bad duration":      {"SIRIUS_BATCH_MAX_DELAY": "soon"},
+		"non-numeric float": {"SIRIUS_SAMPLING_PROBABILITY": "half"},
 	}
 	for name, env := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -88,13 +88,13 @@ func TestLoad_RejectsMalformedValues(t *testing.T) {
 
 func TestLoad_ValidatesRanges(t *testing.T) {
 	tests := map[string]map[string]string{
-		"negative buffer":           {"HELIOS_RING_BUFFER_SIZE": "-1"},
-		"zero batch size":           {"HELIOS_BATCH_MAX_SPANS": "0"},
-		"probability above one":     {"HELIOS_SAMPLING_PROBABILITY": "1.5"},
-		"probability below zero":    {"HELIOS_SAMPLING_PROBABILITY": "-0.1"},
-		"empty clickhouse database": {"HELIOS_CLICKHOUSE_DATABASE": ""},
-		"zero graph window":         {"HELIOS_SERVICE_GRAPH_WINDOW": "0s"},
-		"zero graph max pending":    {"HELIOS_SERVICE_GRAPH_MAX_PENDING": "0"},
+		"negative buffer":           {"SIRIUS_RING_BUFFER_SIZE": "-1"},
+		"zero batch size":           {"SIRIUS_BATCH_MAX_SPANS": "0"},
+		"probability above one":     {"SIRIUS_SAMPLING_PROBABILITY": "1.5"},
+		"probability below zero":    {"SIRIUS_SAMPLING_PROBABILITY": "-0.1"},
+		"empty clickhouse database": {"SIRIUS_CLICKHOUSE_DATABASE": ""},
+		"zero graph window":         {"SIRIUS_SERVICE_GRAPH_WINDOW": "0s"},
+		"zero graph max pending":    {"SIRIUS_SERVICE_GRAPH_MAX_PENDING": "0"},
 	}
 	for name, env := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -107,11 +107,11 @@ func TestLoad_ValidatesRanges(t *testing.T) {
 
 func TestPostgresConfig_DSN_EscapesCredentials(t *testing.T) {
 	cfg, err := Load(lookupFrom(map[string]string{
-		"HELIOS_POSTGRES_USER":     "he/lios",
-		"HELIOS_POSTGRES_PASSWORD": "p@ss word",
-		"HELIOS_POSTGRES_HOST":     "db",
-		"HELIOS_POSTGRES_PORT":     "15432",
-		"HELIOS_POSTGRES_DATABASE": "helios",
+		"SIRIUS_POSTGRES_USER":     "he/lios",
+		"SIRIUS_POSTGRES_PASSWORD": "p@ss word",
+		"SIRIUS_POSTGRES_HOST":     "db",
+		"SIRIUS_POSTGRES_PORT":     "15432",
+		"SIRIUS_POSTGRES_DATABASE": "sirius",
 	}))
 	if err != nil {
 		t.Fatalf("Load: %v", err)
@@ -150,12 +150,12 @@ func contains(haystack, needle string) bool {
 // old listener must hear that it does nothing, rather than wonder why the
 // port it names never opens.
 func TestLoad_NamesTheRetiredConsoleListener(t *testing.T) {
-	cfg, err := Load(lookupFrom(map[string]string{"HELIOS_CONSOLE_ADDR": ":8081"}))
+	cfg, err := Load(lookupFrom(map[string]string{"SIRIUS_CONSOLE_ADDR": ":8081"}))
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if len(cfg.Retired) != 1 || !strings.Contains(cfg.Retired[0], "HELIOS_CONSOLE_ADDR") {
-		t.Errorf("Retired = %q, want the one entry naming HELIOS_CONSOLE_ADDR", cfg.Retired)
+	if len(cfg.Retired) != 1 || !strings.Contains(cfg.Retired[0], "SIRIUS_CONSOLE_ADDR") {
+		t.Errorf("Retired = %q, want the one entry naming SIRIUS_CONSOLE_ADDR", cfg.Retired)
 	}
 }
 
@@ -164,7 +164,7 @@ func TestLoad_RetiredIsEmptyWhenNothingRetiredIsSet(t *testing.T) {
 		"unset": {},
 		// An empty value is how compose files written for the old layout
 		// disabled the listener; it asks for nothing, so there is nothing to say.
-		"empty": {"HELIOS_CONSOLE_ADDR": ""},
+		"empty": {"SIRIUS_CONSOLE_ADDR": ""},
 	} {
 		cfg, err := Load(lookupFrom(env))
 		if err != nil {
@@ -187,7 +187,7 @@ func TestLoad_ProfilingIsOffByDefault(t *testing.T) {
 }
 
 func TestLoad_ProfilingAddressIsTakenFromTheEnvironment(t *testing.T) {
-	cfg, err := Load(lookupFrom(map[string]string{"HELIOS_PPROF_ADDR": "127.0.0.1:6060"}))
+	cfg, err := Load(lookupFrom(map[string]string{"SIRIUS_PPROF_ADDR": "127.0.0.1:6060"}))
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -198,8 +198,8 @@ func TestLoad_ProfilingAddressIsTakenFromTheEnvironment(t *testing.T) {
 
 func TestLoad_RejectsProfilingOnAPublicListener(t *testing.T) {
 	for _, env := range []map[string]string{
-		{"HELIOS_PPROF_ADDR": ":8080"},
-		{"HELIOS_PPROF_ADDR": ":4318"},
+		{"SIRIUS_PPROF_ADDR": ":8080"},
+		{"SIRIUS_PPROF_ADDR": ":4318"},
 	} {
 		if _, err := Load(lookupFrom(env)); err == nil {
 			t.Errorf("%v was accepted: the profiles would share a public port", env)
@@ -238,25 +238,25 @@ func TestLoad_AuthDefaults(t *testing.T) {
 
 func TestLoad_AuthOverrides(t *testing.T) {
 	env := map[string]string{
-		"HELIOS_AUTH_ENABLED":          "false",
-		"HELIOS_SESSION_TTL":           "48h",
-		"HELIOS_SESSION_IDLE_TIMEOUT":  "1h",
-		"HELIOS_SESSION_COOKIE_SECURE": "true",
-		"HELIOS_ARGON2_MEMORY_KIB":     "32768",
-		"HELIOS_ARGON2_TIME":           "2",
-		"HELIOS_ARGON2_PARALLELISM":    "2",
-		"HELIOS_LOGIN_MAX_ATTEMPTS":    "3",
-		"HELIOS_LOGIN_LOCKOUT":         "5m",
-		"HELIOS_BOOTSTRAP_EMAIL":       "owner@example.com",
-		"HELIOS_BOOTSTRAP_PASSWORD":    "correct horse battery staple",
-		"HELIOS_INGEST_REQUIRE_KEY":    "true",
+		"SIRIUS_AUTH_ENABLED":          "false",
+		"SIRIUS_SESSION_TTL":           "48h",
+		"SIRIUS_SESSION_IDLE_TIMEOUT":  "1h",
+		"SIRIUS_SESSION_COOKIE_SECURE": "true",
+		"SIRIUS_ARGON2_MEMORY_KIB":     "32768",
+		"SIRIUS_ARGON2_TIME":           "2",
+		"SIRIUS_ARGON2_PARALLELISM":    "2",
+		"SIRIUS_LOGIN_MAX_ATTEMPTS":    "3",
+		"SIRIUS_LOGIN_LOCKOUT":         "5m",
+		"SIRIUS_BOOTSTRAP_EMAIL":       "owner@example.com",
+		"SIRIUS_BOOTSTRAP_PASSWORD":    "correct horse battery staple",
+		"SIRIUS_INGEST_REQUIRE_KEY":    "true",
 	}
 	cfg, err := Load(func(k string) (string, bool) { v, ok := env[k]; return v, ok })
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
 	if cfg.Auth.Enabled {
-		t.Error("HELIOS_AUTH_ENABLED=false should disable auth")
+		t.Error("SIRIUS_AUTH_ENABLED=false should disable auth")
 	}
 	if cfg.Auth.SessionTTL != 48*time.Hour || cfg.Auth.SessionIdleTimeout != time.Hour {
 		t.Errorf("ttl/idle = %s/%s", cfg.Auth.SessionTTL, cfg.Auth.SessionIdleTimeout)
@@ -269,19 +269,19 @@ func TestLoad_AuthOverrides(t *testing.T) {
 		t.Errorf("bootstrap credentials not read: %q", cfg.Auth.BootstrapEmail)
 	}
 	if !cfg.Auth.IngestRequireKey {
-		t.Error("HELIOS_INGEST_REQUIRE_KEY=true should be honoured")
+		t.Error("SIRIUS_INGEST_REQUIRE_KEY=true should be honoured")
 	}
 }
 
 func TestLoad_AuthRejectsBadSettings(t *testing.T) {
 	for name, env := range map[string]map[string]string{
-		"idle longer than ttl":  {"HELIOS_SESSION_TTL": "1h", "HELIOS_SESSION_IDLE_TIMEOUT": "2h"},
-		"zero ttl":              {"HELIOS_SESSION_TTL": "0s"},
-		"argon2 memory too low": {"HELIOS_ARGON2_MEMORY_KIB": "1024"},
-		"zero argon2 time":      {"HELIOS_ARGON2_TIME": "0"},
-		"zero parallelism":      {"HELIOS_ARGON2_PARALLELISM": "0"},
-		"zero login attempts":   {"HELIOS_LOGIN_MAX_ATTEMPTS": "0"},
-		"unparseable bool":      {"HELIOS_AUTH_ENABLED": "yes please"},
+		"idle longer than ttl":  {"SIRIUS_SESSION_TTL": "1h", "SIRIUS_SESSION_IDLE_TIMEOUT": "2h"},
+		"zero ttl":              {"SIRIUS_SESSION_TTL": "0s"},
+		"argon2 memory too low": {"SIRIUS_ARGON2_MEMORY_KIB": "1024"},
+		"zero argon2 time":      {"SIRIUS_ARGON2_TIME": "0"},
+		"zero parallelism":      {"SIRIUS_ARGON2_PARALLELISM": "0"},
+		"zero login attempts":   {"SIRIUS_LOGIN_MAX_ATTEMPTS": "0"},
+		"unparseable bool":      {"SIRIUS_AUTH_ENABLED": "yes please"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			e := env
@@ -292,7 +292,7 @@ func TestLoad_AuthRejectsBadSettings(t *testing.T) {
 	}
 }
 
-// HELIOS watches the applications it is pointed at; its own pipeline counters
+// SIRIUS watches the applications it is pointed at; its own pipeline counters
 // appear as a service only when somebody asks for them.
 func TestLoad_SelfMetricsAreOffByDefault(t *testing.T) {
 	cfg, err := Load(func(string) (string, bool) { return "", false })
@@ -303,12 +303,12 @@ func TestLoad_SelfMetricsAreOffByDefault(t *testing.T) {
 		t.Fatal("the collector reports itself as a service by default")
 	}
 
-	cfg, err = Load(lookupFrom(map[string]string{"HELIOS_SELF_METRICS_ENABLED": "true"}))
+	cfg, err = Load(lookupFrom(map[string]string{"SIRIUS_SELF_METRICS_ENABLED": "true"}))
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
 	if !cfg.Collector.SelfMetricsEnabled {
-		t.Fatal("HELIOS_SELF_METRICS_ENABLED=true was ignored")
+		t.Fatal("SIRIUS_SELF_METRICS_ENABLED=true was ignored")
 	}
 }
 
@@ -317,7 +317,7 @@ func TestLoad_SelfMetricsAreOffByDefault(t *testing.T) {
 func TestLoad_HTTPErrorStatus(t *testing.T) {
 	load := func(v string) (Config, error) {
 		return Load(func(k string) (string, bool) {
-			if k == "HELIOS_ERROR_HTTP_STATUS" {
+			if k == "SIRIUS_ERROR_HTTP_STATUS" {
 				return v, true
 			}
 			return "", false
@@ -329,7 +329,7 @@ func TestLoad_HTTPErrorStatus(t *testing.T) {
 	if cfg, err := load("off"); err != nil || cfg.Collector.HTTPErrors.String() != "off" {
 		t.Errorf("off = %v, %v", cfg.Collector.HTTPErrors, err)
 	}
-	if _, err := load("4xx"); err == nil || !strings.Contains(err.Error(), "HELIOS_ERROR_HTTP_STATUS") {
+	if _, err := load("4xx"); err == nil || !strings.Contains(err.Error(), "SIRIUS_ERROR_HTTP_STATUS") {
 		t.Errorf("4xx was accepted: %v", err)
 	}
 }

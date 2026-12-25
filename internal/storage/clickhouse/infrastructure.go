@@ -7,7 +7,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // hostExpr names a host the way buildHostQuery does: the host.name resource

@@ -8,7 +8,7 @@
 #   SOAK_SECONDS=86400 SOAK_RATE=100 make soak
 #
 # Needs docker, python3, curl and the image `make image` builds
-# (HELIOS_IMAGE, default helios:local). The samples are written to
+# (SIRIUS_IMAGE, default sirius:local). The samples are written to
 # $SOAK_OUT/samples.csv; the summary is printed and written beside them.
 #
 # What fails the soak, because each is a fact and not a judgement:
@@ -24,7 +24,7 @@ SECONDS_TOTAL=${SOAK_SECONDS:-7200}
 RATE=${SOAK_RATE:-50}
 INTERVAL=${SOAK_INTERVAL:-60}
 OUT=${SOAK_OUT:-$ROOT/data/soak/$(date -u +%Y%m%dT%H%M%SZ)}
-IMAGE=${HELIOS_IMAGE:-helios:local}
+IMAGE=${SIRIUS_IMAGE:-sirius:local}
 CH_IMAGE=${CH_IMAGE:-clickhouse/clickhouse-server:24.8-alpine}
 PG_IMAGE=${PG_IMAGE:-postgres:16-alpine}
 PORT=${SOAK_PORT:-24318}
@@ -43,7 +43,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-ch() { docker exec soak-ch clickhouse-client -u helios --password helios_dev -q "$1"; }
+ch() { docker exec soak-ch clickhouse-client -u sirius --password sirius_dev -q "$1"; }
 
 cleanup
 mkdir -p "$OUT"
@@ -53,19 +53,19 @@ docker volume create soak-wal >/dev/null
 docker volume create soak-ch-data >/dev/null
 # On a volume, not tmpfs: hours of telemetry would otherwise sit in the RAM
 # the soak is trying to measure.
-docker run -d --name soak-ch --network $NET -e CLICKHOUSE_USER=helios -e CLICKHOUSE_PASSWORD=helios_dev \
-  -e CLICKHOUSE_DB=helios -e CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT=1 -v soak-ch-data:/var/lib/clickhouse "$CH_IMAGE" >/dev/null
-docker run -d --name soak-pg --network $NET -e POSTGRES_USER=helios -e POSTGRES_PASSWORD=helios_dev \
-  -e POSTGRES_DB=helios --tmpfs /var/lib/postgresql/data "$PG_IMAGE" >/dev/null
+docker run -d --name soak-ch --network $NET -e CLICKHOUSE_USER=sirius -e CLICKHOUSE_PASSWORD=sirius_dev \
+  -e CLICKHOUSE_DB=sirius -e CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT=1 -v soak-ch-data:/var/lib/clickhouse "$CH_IMAGE" >/dev/null
+docker run -d --name soak-pg --network $NET -e POSTGRES_USER=sirius -e POSTGRES_PASSWORD=sirius_dev \
+  -e POSTGRES_DB=sirius --tmpfs /var/lib/postgresql/data "$PG_IMAGE" >/dev/null
 for _ in $(seq 1 60); do ch "SELECT 1" >/dev/null 2>&1 && break; sleep 2; done
-for _ in $(seq 1 30); do docker exec soak-pg pg_isready -U helios >/dev/null 2>&1 && break; sleep 1; done
-ENV=(-e HELIOS_CLICKHOUSE_ADDR=soak-ch:9000 -e HELIOS_POSTGRES_HOST=soak-pg -e HELIOS_POSTGRES_PORT=5432)
-docker run --rm --network $NET "${ENV[@]}" "$IMAGE" /usr/local/bin/helios migrate >/dev/null
+for _ in $(seq 1 30); do docker exec soak-pg pg_isready -U sirius >/dev/null 2>&1 && break; sleep 1; done
+ENV=(-e SIRIUS_CLICKHOUSE_ADDR=soak-ch:9000 -e SIRIUS_POSTGRES_HOST=soak-pg -e SIRIUS_POSTGRES_PORT=5432)
+docker run --rm --network $NET "${ENV[@]}" "$IMAGE" /usr/local/bin/sirius migrate >/dev/null
 # The volume is mounted over the image's data directory so it takes that
 # directory's owner, the unprivileged user the collector runs as.
 docker run -d --name soak-collector --network $NET -p "127.0.0.1:$PORT:4318" -p "127.0.0.1:$PPROF_PORT:6060" \
-  -v soak-wal:/var/lib/helios "${ENV[@]}" -e HELIOS_WAL_DIR=/var/lib/helios/wal -e HELIOS_AUTH_ENABLED=false \
-  -e HELIOS_PPROF_ADDR=:6060 "$IMAGE" /usr/local/bin/helios-collector >/dev/null
+  -v soak-wal:/var/lib/sirius "${ENV[@]}" -e SIRIUS_WAL_DIR=/var/lib/sirius/wal -e SIRIUS_AUTH_ENABLED=false \
+  -e SIRIUS_PPROF_ADDR=:6060 "$IMAGE" /usr/local/bin/sirius-collector >/dev/null
 for _ in $(seq 1 30); do curl -sf "$URL/health" >/dev/null && break; sleep 1; done
 curl -sf "$URL/health" >/dev/null || { echo "collector did not start"; docker logs soak-collector | tail; exit 1; }
 
@@ -83,7 +83,7 @@ sample() {
   stats=$(docker stats --no-stream --format '{{.Name}} {{.MemUsage}} {{.CPUPerc}}' soak-collector soak-ch)
   heap=$(curl -sf "127.0.0.1:$PPROF_PORT/debug/pprof/heap?debug=1" | awk '/^# HeapInuse = /{print int($4/1048576)}')
   gor=$(curl -sf "127.0.0.1:$PPROF_PORT/debug/pprof/goroutine?debug=1" | awk 'NR==1{print $4}')
-  parts=$(ch "SELECT count() FROM system.parts WHERE active AND database='helios'")
+  parts=$(ch "SELECT count() FROM system.parts WHERE active AND database='sirius'")
   chmem=$(ch "SELECT intDiv(value, 1048576) FROM system.metrics WHERE metric='MemoryTracking'")
   echo "$(date -u +%FT%TZ),$(( $(date +%s) - BEGAN )),$(mib "$(echo "$stats" | awk '$1=="soak-collector"{print $2}')"),$(echo "$stats" | awk '$1=="soak-collector"{print $NF}'),${heap:-},${gor:-},$(mib "$(echo "$stats" | awk '$1=="soak-ch"{print $2}')"),$(echo "$stats" | awk '$1=="soak-ch"{print $NF}'),$chmem,$parts,$(docker inspect -f '{{.RestartCount}}' soak-collector)"
 }
@@ -110,8 +110,8 @@ check "loader ran to the end" True "$(python3 -c 'import json,sys; print(json.lo
 want_spans=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["spans"])' "$SENT")
 want_logs=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["logs"])' "$SENT")
 svc="service_name IN ('soak-web','soak-api','soak-worker')"
-check "spans stored, unique" "$want_spans	$want_spans" "$(ch "SELECT count(), uniqExact(span_id) FROM helios.spans WHERE $svc")"
-check "log lines stored" "$want_logs" "$(ch "SELECT count() FROM helios.logs WHERE $svc")"
+check "spans stored, unique" "$want_spans	$want_spans" "$(ch "SELECT count(), uniqExact(span_id) FROM sirius.spans WHERE $svc")"
+check "log lines stored" "$want_logs" "$(ch "SELECT count() FROM sirius.logs WHERE $svc")"
 # The collector's own ledger, summed over every pipeline stats line it wrote.
 ledger=$(docker logs soak-collector 2>&1 | grep 'msg="pipeline stats"' | grep -oE '(dropped|lost|wal_corrupt)=[0-9]+' | awk -F= '{s+=$2} END {print s+0}')
 check "dropped + lost + wal_corrupt in the collector's log" 0 "$ledger"

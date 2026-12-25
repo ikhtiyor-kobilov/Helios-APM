@@ -1,11 +1,11 @@
 # bugshop-java — javoblar
 
-> Avval o'zingiz HELIOS orqali toping. Bu fayl oxirida ochiladi.
+> Avval o'zingiz SIRIUS orqali toping. Bu fayl oxirida ochiladi.
 
-"HELIOS'da" ustuni lab ishga tushgach to'ldiriladi: qaysi sahifa, qanday raqam, necha
-daqiqada ko'rindi va HELIOS qayerda adashdi yoki ko'rmadi.
+"SIRIUS'da" ustuni lab ishga tushgach to'ldiriladi: qaysi sahifa, qanday raqam, necha
+daqiqada ko'rindi va SIRIUS qayerda adashdi yoki ko'rmadi.
 
-| # | Servis / endpoint | Nosozlik | Kod | Qachon | HELIOS'da |
+| # | Servis / endpoint | Nosozlik | Kod | Qachon | SIRIUS'da |
 |---|---|---|---|---|---|
 | 1 | storefront, `GET /api/products/{id}` | Heap leak: har ko'rishda 48 KiB `byte[]` statik map'ga yoziladi, hech qachon o'chmaydi. Heap o'sadi, GC vaqti oshadi, oxiri `OutOfMemoryError` va restart | `storefront/.../RecentlyViewed.java:16-19` | ~2–3 soatda OOM | — |
 | 2 | storefront, `GET /api/recommendations` | Tashqi `partner` chaqiruvida timeout yo'q; partner 20% holatda 90 s javob bermaydi | `storefront/.../StorefrontApplication.java:27-29` (`partnerClient`), `partner/partner.py:16` | darhol | — |

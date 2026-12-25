@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // A phrase key the console cannot find renders as the key itself, which on an

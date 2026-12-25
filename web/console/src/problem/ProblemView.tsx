@@ -322,7 +322,7 @@ function withParams(search: string, extra: Record<string, string>): string {
 
 /*
  * The lines in the service's code that write the failing read's key as another
- * type, read from the code connected with HELIOS_SOURCE_MAP. With no code
+ * type, read from the code connected with SIRIUS_SOURCE_MAP. With no code
  * connected the code panel above already says how to connect it.
  */
 function CodeWrites({ code, type }: { code: KeyWrites; type: string }) {

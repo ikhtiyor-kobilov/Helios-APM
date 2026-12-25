@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // The token is what makes a WAL retry recognisable, so it must be the same

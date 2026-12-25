@@ -18,7 +18,7 @@
 # Usage: scripts/backup-verify.sh <backup-dir>
 set -euo pipefail
 
-SRC="${1:?backup directory, e.g. /var/backups/helios/20260908T101500Z}"
+SRC="${1:?backup directory, e.g. /var/backups/sirius/20260908T101500Z}"
 COMPOSE="${COMPOSE:-docker compose}"
 
 : "${POSTGRES_DB:?POSTGRES_DB is required}"

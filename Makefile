@@ -1,11 +1,11 @@
-# HELIOS developer entry points.
+# SIRIUS developer entry points.
 # Run `make help` for the list.
 #
 # Every value this file needs — image names, ports, credentials, limits — comes
 # from .env, the tracked file compose reads on its own. Nothing is duplicated
 # here; if a target needs a new knob, it goes into .env first.
 #
-# None of this is required to run HELIOS: `docker compose up -d` brings up the
+# None of this is required to run SIRIUS: `docker compose up -d` brings up the
 # whole stack by itself. These targets are the development conveniences on top.
 
 SHELL := /bin/bash
@@ -50,25 +50,25 @@ PG_EXEC := docker exec $(POSTGRES_CONTAINER_NAME) psql -U $(POSTGRES_USER) -d $(
 #
 # One host per store, both the local host by default. CI overrides them: its
 # ClickHouse and PostgreSQL are separate containers with names of their own.
-LOCAL_CLICKHOUSE_HOST ?= $(HELIOS_LOCALHOST)
-LOCAL_POSTGRES_HOST   ?= $(HELIOS_LOCALHOST)
+LOCAL_CLICKHOUSE_HOST ?= $(SIRIUS_LOCALHOST)
+LOCAL_POSTGRES_HOST   ?= $(SIRIUS_LOCALHOST)
 LOCAL_ENV := \
-	HELIOS_CLICKHOUSE_ADDR=$(LOCAL_CLICKHOUSE_HOST):$(CLICKHOUSE_NATIVE_HOST_PORT) \
-	HELIOS_CLICKHOUSE_DATABASE=$(CLICKHOUSE_DB) \
-	HELIOS_CLICKHOUSE_USER=$(CLICKHOUSE_USER) \
-	HELIOS_CLICKHOUSE_PASSWORD=$(CLICKHOUSE_PASSWORD) \
-	HELIOS_POSTGRES_HOST=$(LOCAL_POSTGRES_HOST) \
-	HELIOS_POSTGRES_PORT=$(POSTGRES_HOST_PORT) \
-	HELIOS_POSTGRES_DATABASE=$(POSTGRES_DB) \
-	HELIOS_POSTGRES_USER=$(POSTGRES_USER) \
-	HELIOS_POSTGRES_PASSWORD=$(POSTGRES_PASSWORD) \
-	HELIOS_POSTGRES_SSLMODE=$(POSTGRES_SSLMODE) \
-	HELIOS_API_ADDR=:$(HELIOS_API_HOST_PORT) \
-	HELIOS_API_CORS_ORIGINS='$(HELIOS_API_CORS_ORIGINS)' \
-	HELIOS_OTLP_GRPC_ADDR=:$(HELIOS_OTLP_GRPC_HOST_PORT) \
-	HELIOS_OTLP_HTTP_ADDR=:$(HELIOS_OTLP_HTTP_HOST_PORT) \
-	HELIOS_LOG_LEVEL=$(HELIOS_LOG_LEVEL) \
-	HELIOS_LOG_FORMAT=$(HELIOS_LOG_FORMAT)
+	SIRIUS_CLICKHOUSE_ADDR=$(LOCAL_CLICKHOUSE_HOST):$(CLICKHOUSE_NATIVE_HOST_PORT) \
+	SIRIUS_CLICKHOUSE_DATABASE=$(CLICKHOUSE_DB) \
+	SIRIUS_CLICKHOUSE_USER=$(CLICKHOUSE_USER) \
+	SIRIUS_CLICKHOUSE_PASSWORD=$(CLICKHOUSE_PASSWORD) \
+	SIRIUS_POSTGRES_HOST=$(LOCAL_POSTGRES_HOST) \
+	SIRIUS_POSTGRES_PORT=$(POSTGRES_HOST_PORT) \
+	SIRIUS_POSTGRES_DATABASE=$(POSTGRES_DB) \
+	SIRIUS_POSTGRES_USER=$(POSTGRES_USER) \
+	SIRIUS_POSTGRES_PASSWORD=$(POSTGRES_PASSWORD) \
+	SIRIUS_POSTGRES_SSLMODE=$(POSTGRES_SSLMODE) \
+	SIRIUS_API_ADDR=:$(SIRIUS_API_HOST_PORT) \
+	SIRIUS_API_CORS_ORIGINS='$(SIRIUS_API_CORS_ORIGINS)' \
+	SIRIUS_OTLP_GRPC_ADDR=:$(SIRIUS_OTLP_GRPC_HOST_PORT) \
+	SIRIUS_OTLP_HTTP_ADDR=:$(SIRIUS_OTLP_HTTP_HOST_PORT) \
+	SIRIUS_LOG_LEVEL=$(SIRIUS_LOG_LEVEL) \
+	SIRIUS_LOG_FORMAT=$(SIRIUS_LOG_FORMAT)
 
 .DEFAULT_GOAL := help
 
@@ -92,10 +92,10 @@ up: image ## Build and start the whole stack: storage, migrations, collector, AP
 	$(COMPOSE) up -d
 	@echo "waiting for services (ClickHouse takes a few minutes on a cold, busy host)"
 	@$(MAKE) --no-print-directory wait
-	@echo "console on http://$(HELIOS_LOCALHOST):$(HELIOS_CONSOLE_HOST_PORT)"
-	@echo "api     on http://$(HELIOS_LOCALHOST):$(HELIOS_API_HOST_PORT)"
-	@echo "otlp    on http://$(HELIOS_LOCALHOST):$(HELIOS_OTLP_HTTP_HOST_PORT)"
-	@echo "published on $(HELIOS_BIND_IP); from another machine use this host's address"
+	@echo "console on http://$(SIRIUS_LOCALHOST):$(SIRIUS_CONSOLE_HOST_PORT)"
+	@echo "api     on http://$(SIRIUS_LOCALHOST):$(SIRIUS_API_HOST_PORT)"
+	@echo "otlp    on http://$(SIRIUS_LOCALHOST):$(SIRIUS_OTLP_HTTP_HOST_PORT)"
+	@echo "published on $(SIRIUS_BIND_IP); from another machine use this host's address"
 
 .PHONY: wait
 wait: ## Block until every stack service answers
@@ -130,12 +130,12 @@ migrate: ## Re-run the ClickHouse and PostgreSQL migrations
 	$(COMPOSE) run --rm migrate
 
 .PHONY: bootstrap
-bootstrap: ## Create the first owner from HELIOS_BOOTSTRAP_EMAIL and _PASSWORD
-	$(COMPOSE) exec api helios bootstrap
+bootstrap: ## Create the first owner from SIRIUS_BOOTSTRAP_EMAIL and _PASSWORD
+	$(COMPOSE) exec api sirius bootstrap
 
 .PHONY: reset-password
-reset-password: ## Reset HELIOS_BOOTSTRAP_EMAIL's password; the recovery from a lost owner login
-	$(COMPOSE) exec api helios bootstrap --reset-password
+reset-password: ## Reset SIRIUS_BOOTSTRAP_EMAIL's password; the recovery from a lost owner login
+	$(COMPOSE) exec api sirius bootstrap --reset-password
 
 ## ------------------------------------------------------------- operations ---
 
@@ -148,7 +148,7 @@ CODE_POSTGRES_MIGRATIONS   := $(shell ls internal/storage/postgres/migrations/*.
 	sed 's#.*/##; s/_.*//' | sed 's/^0*//' | sort -n | tail -1)
 
 .PHONY: backup
-backup: ## Dump PostgreSQL and ClickHouse to HELIOS_BACKUP_DIR
+backup: ## Dump PostgreSQL and ClickHouse to SIRIUS_BACKUP_DIR
 	@# The credentials are exported for this recipe only. They are container-side
 	@# values and exporting them globally would break every test that talks to the
 	@# stack over the published host ports.
@@ -156,10 +156,10 @@ backup: ## Dump PostgreSQL and ClickHouse to HELIOS_BACKUP_DIR
 		POSTGRES_DB=$(POSTGRES_DB) POSTGRES_USER=$(POSTGRES_USER) \
 		CLICKHOUSE_DB=$(CLICKHOUSE_DB) CLICKHOUSE_USER=$(CLICKHOUSE_USER) \
 		CLICKHOUSE_PASSWORD=$(CLICKHOUSE_PASSWORD) \
-		scripts/backup.sh "$(HELIOS_BACKUP_DIR)"
+		scripts/backup.sh "$(SIRIUS_BACKUP_DIR)"
 
 .PHONY: restore
-restore: ## Restore a backup: make restore FROM=/var/backups/helios/<stamp> [FORCE=--force]
+restore: ## Restore a backup: make restore FROM=/var/backups/sirius/<stamp> [FORCE=--force]
 	@test -n "$(FROM)" || { echo "FROM=<backup directory> is required; see make backup"; exit 1; }
 	@COMPOSE="$(COMPOSE)" \
 		POSTGRES_DB=$(POSTGRES_DB) POSTGRES_USER=$(POSTGRES_USER) \
@@ -179,8 +179,8 @@ backup-verify: ## Restore a backup into throwaway databases and diff the row cou
 		scripts/backup-verify.sh "$(FROM)"
 
 .PHONY: backups
-backups: ## List the backups in HELIOS_BACKUP_DIR, newest last
-	@ls -1 "$(HELIOS_BACKUP_DIR)" 2>/dev/null || echo "no backups yet in $(HELIOS_BACKUP_DIR)"
+backups: ## List the backups in SIRIUS_BACKUP_DIR, newest last
+	@ls -1 "$(SIRIUS_BACKUP_DIR)" 2>/dev/null || echo "no backups yet in $(SIRIUS_BACKUP_DIR)"
 
 .PHONY: ch-budget
 ch-budget: ## Sample ClickHouse CPU, merges and query cost over a window
@@ -193,13 +193,13 @@ ch-budget: ## Sample ClickHouse CPU, merges and query cost over a window
 .PHONY: helm-lint
 helm-lint: ## Lint and render the Kubernetes chart (needs helm on PATH)
 	@command -v helm >/dev/null || { echo "helm is not installed; see https://helm.sh/docs/intro/install/"; exit 1; }
-	helm lint deploy/helm/helios
+	helm lint deploy/helm/sirius
 	@# Rendering with the defaults is the other half: lint checks the chart,
 	@# template checks that the manifests it produces are actually valid.
-	helm template helios deploy/helm/helios >/dev/null
+	helm template sirius deploy/helm/sirius >/dev/null
 	@# And with every optional object on, which the defaults never render.
-	helm template helios deploy/helm/helios \
-		--set ingress.enabled=true,ingress.otlp.enabled=true,ingress.hosts[0]=helios.example.com \
+	helm template sirius deploy/helm/sirius \
+		--set ingress.enabled=true,ingress.otlp.enabled=true,ingress.hosts[0]=sirius.example.com \
 		--set networkPolicy.enabled=true,networkPolicy.egress.restrict=true \
 		--set api.autoscaling.enabled=true,collector.persistence.enabled=true \
 		--set 'api.trustedProxies={10.244.0.0/16}' >/dev/null
@@ -239,10 +239,10 @@ console-image: ## Build the console image alone; the API keeps running as it is
 # nginx's, so they are tested against the nginx that ships.
 .PHONY: console-image-test
 console-image-test: console-image ## Drive the console image against a stub API (needs docker)
-	CONSOLE_IMAGE=$(HELIOS_CONSOLE_IMAGE_NAME):$(HELIOS_IMAGE_TAG) sh scripts/console-image.test.sh
+	CONSOLE_IMAGE=$(SIRIUS_CONSOLE_IMAGE_NAME):$(SIRIUS_IMAGE_TAG) sh scripts/console-image.test.sh
 
 .PHONY: console-dev
-console-dev: ## Run the console dev server, proxying /api to a local `helios serve`
+console-dev: ## Run the console dev server, proxying /api to a local `sirius serve`
 	$(NPM) run dev
 
 .PHONY: console-test
@@ -292,8 +292,8 @@ landing-check: ## Typecheck and test the landing page
 .PHONY: build
 build: ## Build all binaries into bin/
 	@mkdir -p bin
-	go build -ldflags "$(LDFLAGS)" -o bin/helios ./cmd/helios
-	go build -ldflags "$(LDFLAGS)" -o bin/helios-collector ./cmd/helios-collector
+	go build -ldflags "$(LDFLAGS)" -o bin/sirius ./cmd/sirius
+	go build -ldflags "$(LDFLAGS)" -o bin/sirius-collector ./cmd/sirius-collector
 	@ls -1 bin/
 
 .PHONY: test
@@ -380,20 +380,20 @@ test-scripts: ## Test the shell scripts a pipeline runs (needs python3)
 check-all: check console-check landing-check test-scripts ## The Go checks, both web checks and the scripts
 
 ## ------------------------------------------------- run without docker ------
-# The stack is the supported way to run HELIOS; these exist for step-debugging
+# The stack is the supported way to run SIRIUS; these exist for step-debugging
 # a single binary against containerised storage.
 
 .PHONY: serve-local
 serve-local: build ## Run the API on the host against the containerised stores
-	env $(LOCAL_ENV) ./bin/helios serve
+	env $(LOCAL_ENV) ./bin/sirius serve
 
 .PHONY: collector-local
 collector-local: build ## Run the collector on the host against the containerised stores
-	env $(LOCAL_ENV) ./bin/helios-collector
+	env $(LOCAL_ENV) ./bin/sirius-collector
 
 .PHONY: migrate-local
 migrate-local: build ## Apply migrations from the host
-	env $(LOCAL_ENV) ./bin/helios migrate
+	env $(LOCAL_ENV) ./bin/sirius migrate
 
 ## -------------------------------------------------------------- schema ------
 

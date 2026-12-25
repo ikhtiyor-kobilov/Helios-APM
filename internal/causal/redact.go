@@ -15,7 +15,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // Redaction. It runs before an event is stored, scored, logged or rendered,

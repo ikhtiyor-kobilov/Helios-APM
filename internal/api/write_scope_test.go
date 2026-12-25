@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/alerting"
-	"github.com/helios-io/helios/internal/api"
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/alerting"
+	"github.com/sirius-io/sirius/internal/api"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // A caller scoped to some services changes nothing about the others: not

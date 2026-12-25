@@ -6,7 +6,7 @@
 -- when a service is most likely to break. Discovery now writes a small default
 -- set — see internal/provision — and these columns are what keep that honest.
 --
--- `origin` separates what HELIOS provisioned from what a person committed to.
+-- `origin` separates what SIRIUS provisioned from what a person committed to.
 -- It changes no evaluation: an automatic rule is edited, disabled and deleted
 -- exactly like any other. What it buys is a console that can say where a rule
 -- came from, and an index that can keep discovery idempotent without

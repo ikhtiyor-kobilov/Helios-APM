@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/helios-io/helios/internal/auth"
+	"github.com/sirius-io/sirius/internal/auth"
 )
 
 // The instance's security posture for the admin home page: who could change

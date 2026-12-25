@@ -75,7 +75,7 @@ describe('ConnectionBanner', () => {
 
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
     await act(() => apiGet('/health').catch(() => undefined))
-    expect(screen.getByRole('status')).toHaveTextContent(/No connection to HELIOS/)
+    expect(screen.getByRole('status')).toHaveTextContent(/No connection to SIRIUS/)
 
     vi.stubGlobal('fetch', ok())
     await act(() => apiGet('/health'))

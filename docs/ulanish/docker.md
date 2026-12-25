@@ -12,7 +12,7 @@ receiver'i bilan to'ldiradi:
 
 Ilova kodi ham, Dockerfile ham o'zgarmaydi. Tayyor agent — `deploy/agent`.
 
-## 1. HELIOS nimani o'qiydi
+## 1. SIRIUS nimani o'qiydi
 
 | Metrika | RCA'da nima bo'ladi |
 |---|---|
@@ -49,7 +49,7 @@ shuning uchun playbook ham boshqa.
 ## 2. Ishga tushirish
 
 Tayyor agent repozitoriyda: [`deploy/agent`](../../deploy/agent). Uni har bir
-Docker host'da bir marta ishga tushirasiz, HELIOS host'ining o'zida ham:
+Docker host'da bir marta ishga tushirasiz, SIRIUS host'ining o'zida ham:
 
 ```bash
 cd deploy/agent
@@ -61,11 +61,11 @@ docker compose up -d
 
 | O'zgaruvchi | Qachon o'zgartiriladi |
 |---|---|
-| `HELIOS_OTLP_ENDPOINT` | agent HELIOS'dan boshqa host'da bo'lsa: `http://<helios-host>:4318` (HELIOS tomonda `HELIOS_BIND_IP=0.0.0.0`) |
-| `HELIOS_API_KEY` | HELIOS'da `HELIOS_INGEST_REQUIRE_KEY=true` bo'lsa |
+| `SIRIUS_OTLP_ENDPOINT` | agent SIRIUS'dan boshqa host'da bo'lsa: `http://<sirius-host>:4318` (SIRIUS tomonda `SIRIUS_BIND_IP=0.0.0.0`) |
+| `SIRIUS_API_KEY` | SIRIUS'da `SIRIUS_INGEST_REQUIRE_KEY=true` bo'lsa |
 | `DOCKER_GID` | `getent group docker \| cut -d: -f3` 999 bo'lmasa |
 
-Agent `network_mode: host` bilan ishlaydi: HELIOS host'ida OTLP porti faqat
+Agent `network_mode: host` bilan ishlaydi: SIRIUS host'ida OTLP porti faqat
 `127.0.0.1` da ochiq, unga bridge tarmoqdan yetib bo'lmaydi; host metrikalari
 ham host'ning haqiqiy hostname'i bilan keladi, konteyner ID'si bilan emas.
 Limit — 0.25 yadro va 128 MiB.
@@ -76,7 +76,7 @@ odatda kerak emas.
 
 ## 3. Konteyner qaysi servis nomi bilan keladi
 
-HELIOS metrikani servisga `service.name` orqali bog'laydi. Agent uni shu
+SIRIUS metrikani servisga `service.name` orqali bog'laydi. Agent uni shu
 tartibda qo'yadi, birinchi topilgani yutadi:
 
 1. konteynerning `OTEL_SERVICE_NAME` environment o'zgaruvchisi — instrument
@@ -90,10 +90,10 @@ Host metrikalari `infra` nomi bilan keladi: host hech qaysi servisga tegishli
 emas, nomsiz esa ular `unknown_service` bo'lib qolardi va ko'rish huquqi
 (scope) ularni hech kimga ko'rsatmasdi.
 
-`io.helios.role=self` label'i bor konteynerlar tashlanadi. HELIOS'ning
+`io.sirius.role=self` label'i bor konteynerlar tashlanadi. SIRIUS'ning
 `docker-compose.yml` idagi hamma servis va agentning o'zi shu label'ni oladi:
-HELIOS kuzatilayotgan ilovalar haqida gapiradi, o'zi haqida emas. Label faqat
-konteyner **qayta yaratilganda** qo'shiladi — eski HELIOS konteynerlari
+SIRIUS kuzatilayotgan ilovalar haqida gapiradi, o'zi haqida emas. Label faqat
+konteyner **qayta yaratilganda** qo'shiladi — eski SIRIUS konteynerlari
 `make up` gacha ro'yxatda ko'rinishi mumkin.
 
 ## 4. Docker API versiyasi
@@ -123,8 +123,8 @@ Throttling'ni qo'lda ko'rish:
 docker compose exec <servis> cat /sys/fs/cgroup/cpu.stat
 ```
 
-`nr_throttled` / `nr_periods` — HELIOS hisoblaydigan ulushning o'zi.
-HELIOS uni oynada kamida 300 ta davr (100ms'lik davrda 30 soniya ishlash)
+`nr_throttled` / `nr_periods` — SIRIUS hisoblaydigan ulushning o'zi.
+SIRIUS uni oynada kamida 300 ta davr (100ms'lik davrda 30 soniya ishlash)
 bo'lgandagina baholaydi: bo'sh turgan konteyner bir necha o'nta davr ishlaydi,
 va 22 tadan 4 tasi throttle bo'lgani hech narsa demaydi.
 
@@ -133,10 +133,10 @@ va 22 tadan 4 tasi throttle bo'lgani hech narsa demaydi.
 Agent konteynerida collector **OpAMP supervisor** ichida ishlaydi
 (`deploy/agent/Dockerfile`, `supervisor.yaml`; image host'ning o'zida
 `docker compose up -d --build` bilan yig'iladi). Supervisor agent haqida
-HELIOS'ga hisobot beradi: versiyasi, qaysi host'da ishlashi, sog'lig'i (har
+SIRIUS'ga hisobot beradi: versiyasi, qaysi host'da ishlashi, sog'lig'i (har
 pipeline va komponent bo'yicha) va amaldagi konfiguratsiyasi. Hisobot OTLP
 bilan bir manzilga (`/v1/opamp`) va bir kalit bilan boradi; konsolda
-**Administration → Agentlar**. HELIOS konfiguratsiyadagi parol, token, kalit,
+**Administration → Agentlar**. SIRIUS konfiguratsiyadagi parol, token, kalit,
 DSN va URL ichidagi parolni (ichma-ich yoki ko'p qatorli bo'lsa ham) saqlashdan
 oldin `[REDACTED]` bilan almashtiradi; YAML bo'lmagan fayl umuman saqlanmaydi.
 Ko'pi bilan 1000 ta agent saqlanadi (yangisiga `429`). HTTP orqali agent
@@ -156,17 +156,17 @@ O'zgartirish `settings:write` (admin) talab qiladi va audit'ga yoziladi.
 Supervisor agent id'sini va oxirgi ishlagan konfiguratsiyani `supervisor`
 volume'ida saqlaydi: qayta ishga tushganda o'sha agent bo'lib qoladi.
 `opamp` kengaytmali eski agent (supervisor'siz) ham hisobot beradi, lekin
-uni HELIOS'dan o'zgartirib bo'lmaydi; sahifa buni aytadi.
+uni SIRIUS'dan o'zgartirib bo'lmaydi; sahifa buni aytadi.
 
 Yangi agentga o'tish: `cd deploy/agent && docker compose up -d --build`.
 Eski agent ro'yxatda o'z id'si bilan qoladi (endi hisobot bermaydi), yangisi
-bir daqiqa ichida paydo bo'ladi. HELIOS collector'i bu versiyadan eski bo'lsa,
+bir daqiqa ichida paydo bo'ladi. SIRIUS collector'i bu versiyadan eski bo'lsa,
 agent log'ida `/v1/opamp` uchun 404 ko'rinadi; metrikalar baribir ketaveradi.
 
 ## 6. RCA'da host
 
 Incident'da **hamma yo'l birdek sekinlashsa** va xato ham, to'lgan servis
-ham bo'lmasa, HELIOS hech bir servisni root cause deb ko'rsatmaydi va buni
+ham bo'lmasa, SIRIUS hech bir servisni root cause deb ko'rsatmaydi va buni
 eslatmada aytadi. Host metrikalari kelayotgan bo'lsa, eslatma aniqroq bo'ladi:
 
 - host limitga yetgan bo'lsa — uni nomi va resursi bilan ataydi
@@ -182,18 +182,18 @@ foydalanuvchi eslatmada host'ni ko'rmaydi.
 ## 7. Bu host'da sinalgan
 
 2026-09-30 da shu konfiguratsiya `otel/opentelemetry-collector-contrib:0.120.0`
-bilan Docker 29.8.1 ustida ishga tushirildi va chiqishi HELIOS'ning saturation
+bilan Docker 29.8.1 ustida ishga tushirildi va chiqishi SIRIUS'ning saturation
 hisobidan o'tkazildi. Eski hisob host'ni "CPU 99%" (`idle` qatori) va
-`helios-api` ni "CPU 49%" (bir yadroning 0.49 foizi) deb o'qigan bo'lardi;
+`sirius-api` ni "CPU 49%" (bir yadroning 0.49 foizi) deb o'qigan bo'lardi;
 yangisi — 12.7% va 0.7% (0.75 yadro limitiga nisbatan). Ikkala so'rov
 (servis resurslari va host'lar) shu nuqtalar ustida ClickHouse 24.8'da
 ishlatildi; 100% ga to'la read-only squashfs qatori natijaga kirmadi.
 
 Shu kuni keyinroq konfiguratsiya **deploy qilingan stack** (`22ce7cb`) ga
 ulandi: `docker_stats` va `hostmetrics` `:4318` orqali keldi, nomlar kutilgandek
-tushdi (`helios-api` → `helios`, host → `infra`, DB'lar Compose nomi bilan), va
+tushdi (`sirius-api` → `sirius`, host → `infra`, DB'lar Compose nomi bilan), va
 servis resurslari hamda host so'rovi jonli ClickHouse'da ishladi — host
-`master`, `helios-api` ning throttling ulushi oynada 16%. Ikki narsa ochildi:
+`master`, `sirius-api` ning throttling ulushi oynada 16%. Ikki narsa ochildi:
 metrika yuborgan har bir nomga avtomatik SLO yozilayotgan edi (tuzatildi, 5-bo'lim),
 va konteyner CPU'si bitta 15 soniyalik namunaning peak'idan baholanardi
 (tuzatildi, 1-bo'lim: endi oynaning choragida ushlab turilgan daraja).

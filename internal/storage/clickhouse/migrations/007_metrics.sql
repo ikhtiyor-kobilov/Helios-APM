@@ -9,7 +9,7 @@
 -- Temporality is stored rather than normalised away. A cumulative counter must
 -- be differenced before it can be rated, and a query that guesses wrong reports
 -- a process restart as a spike of the counter's whole lifetime value.
-CREATE TABLE IF NOT EXISTS helios.metrics
+CREATE TABLE IF NOT EXISTS sirius.metrics
 (
     timestamp           DateTime64(9, 'UTC') CODEC(Delta(8), ZSTD(1)),
     -- When the cumulative series began. A change in it means the process
@@ -71,7 +71,7 @@ SETTINGS index_granularity = 8192, ttl_only_drop_parts = 1;
 -- series hash collapses every repeat of a series to one row and keeps the
 -- newest last_seen, so the picker can hide series nothing has reported for a
 -- week.
-CREATE TABLE IF NOT EXISTS helios.metric_series
+CREATE TABLE IF NOT EXISTS sirius.metric_series
 (
     metric_name    LowCardinality(String),
     series_hash    UInt64,
@@ -89,8 +89,8 @@ ORDER BY (metric_name, series_hash)
 TTL last_seen + INTERVAL 30 DAY DELETE
 SETTINGS index_granularity = 8192;
 
-CREATE MATERIALIZED VIEW IF NOT EXISTS helios.metric_series_mv
-TO helios.metric_series
+CREATE MATERIALIZED VIEW IF NOT EXISTS sirius.metric_series_mv
+TO sirius.metric_series
 AS SELECT
     metric_name,
     cityHash64(metric_name, service_name, attrs) AS series_hash,
@@ -101,5 +101,5 @@ AS SELECT
     description,
     attrs,
     max(toDateTime(timestamp)) AS last_seen
-FROM helios.metrics
+FROM sirius.metrics
 GROUP BY metric_name, series_hash, service_name, deployment_env, unit, kind, description, attrs;

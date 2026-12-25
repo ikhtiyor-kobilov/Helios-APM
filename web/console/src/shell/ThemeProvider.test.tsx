@@ -101,7 +101,7 @@ describe('the theme', () => {
     await user.click(screen.getByRole('combobox', { name: 'Theme' }))
     await user.click(screen.getByRole('option', { name: 'Night' }))
     expect(document.documentElement.dataset.theme).toBe('night')
-    expect(window.localStorage.getItem('helios.theme')).toBe('night')
+    expect(window.localStorage.getItem('sirius.theme')).toBe('night')
   })
 
   it('leaves the page to the night when the shell goes', () => {

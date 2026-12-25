@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// APIKeyPrefix is the literal every HELIOS key starts with. It exists so a key
+// APIKeyPrefix is the literal every SIRIUS key starts with. It exists so a key
 // pasted into a chat message or committed to a repository can be recognised for
 // what it is by a secret scanner, and so this package can tell a key from a
 // session token without a database round trip.
@@ -95,7 +95,7 @@ func NewAPIKey() (plain, prefix, hash string, err error) {
 // HashAPIKey is what is compared against the stored digest.
 func HashAPIKey(plain string) string { return HashToken(plain) }
 
-// ParseAPIKey reports whether this credential is shaped like a HELIOS key, and
+// ParseAPIKey reports whether this credential is shaped like a SIRIUS key, and
 // returns its public prefix.
 //
 // It is a shape check, not an authentication: it exists so the middleware can

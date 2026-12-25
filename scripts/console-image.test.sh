@@ -5,14 +5,14 @@
 # and what happens while the API is away and after it comes back elsewhere.
 #
 #   make console-image-test                        builds the image first
-#   CONSOLE_IMAGE=helios-console:local sh scripts/console-image.test.sh
+#   CONSOLE_IMAGE=sirius-console:local sh scripts/console-image.test.sh
 set -u
 
-IMAGE=${CONSOLE_IMAGE:-helios-console:test}
+IMAGE=${CONSOLE_IMAGE:-sirius-console:test}
 # The stub is the same nginx the console ships on, so the test needs no image
 # the console build has not already pulled.
 STUB_IMAGE=${CONSOLE_STUB_IMAGE:-nginxinc/nginx-unprivileged:1.30-alpine}
-NET=helios-console-test-$$
+NET=sirius-console-test-$$
 PORT=${CONSOLE_TEST_PORT:-18981}
 # Where the published port is bound, and where this script reaches it. Both
 # are the local host, except in CI with a remote daemon (docker:dind), where
@@ -85,7 +85,7 @@ docker run -d --name "$NET-console" --network "$NET" -p "$BIND:$PORT:8081" \
   --read-only --tmpfs /tmp:uid=101,gid=101,mode=0755 \
   --tmpfs /etc/nginx/conf.d:uid=101,gid=101,mode=0755 \
   --cap-drop ALL --security-opt no-new-privileges:true \
-  -e HELIOS_API_UPSTREAM=api:8080 "$IMAGE" >/dev/null
+  -e SIRIUS_API_UPSTREAM=api:8080 "$IMAGE" >/dev/null
 if ! wait_for "$BASE/healthz" 200; then
   echo "FAIL the console did not start without its API"
   docker logs "$NET-console" 2>&1 | tail -20

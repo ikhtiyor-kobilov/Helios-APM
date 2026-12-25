@@ -7,14 +7,14 @@ import { zonedMinutes } from '../lib/clock'
  * and the wall display and the phone each decide for themselves.
  *
  * Browsers offer the Notification API only in a secure context — HTTPS or
- * localhost. HELIOS is usually opened as http://<server>:8081, where the API
+ * localhost. SIRIUS is usually opened as http://<server>:8081, where the API
  * is absent; the setting says exactly that instead of a switch that does
  * nothing.
  */
 
 export type NotifyState = 'unsupported' | 'insecure' | 'denied' | 'off' | 'on'
 
-const OPT_IN_KEY = 'helios.desktop-notify'
+const OPT_IN_KEY = 'sirius.desktop-notify'
 
 export function notifyState(win: Window & typeof globalThis = window): NotifyState {
   if (!win.isSecureContext) return 'insecure'

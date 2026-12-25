@@ -22,7 +22,7 @@ U incident tergoviga kirmaydi.
 | Ishonch asosi | bor; ball ehtimol emasligi aytiladi |
 | Tarixga koʻra kalibrlash | **yoʻq** (O6) |
 | Korrelyatsiya sabab deb aytilmaydi | bor; `8fdc1a71` dan alertda ham |
-| Biznes taʼsiri | atribut sozlansa (`HELIOS_BUSINESS_*`) |
+| Biznes taʼsiri | atribut sozlansa (`SIRIUS_BUSINESS_*`) |
 
 ## Oʻlchangan aniqlik
 

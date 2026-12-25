@@ -6,11 +6,11 @@ import "time"
 // are, how many parts are waiting to merge, how big each table has grown.
 //
 // The numbers are the server's, read from its system tables, so they are true
-// for the whole server and not only for HELIOS's database; the per-table rows
-// are HELIOS's own.
+// for the whole server and not only for SIRIUS's database; the per-table rows
+// are SIRIUS's own.
 type StorageStats struct {
 	Disks []DiskStats `json:"disks"`
-	// ActiveParts is the number of parts across HELIOS's tables. ClickHouse
+	// ActiveParts is the number of parts across SIRIUS's tables. ClickHouse
 	// refuses inserts into a partition past its parts limit, so a number
 	// climbing without falling is a merge backlog on its way to an outage.
 	ActiveParts uint64 `json:"active_parts"`
@@ -58,7 +58,7 @@ type ControlPlaneStats struct {
 	// pool's own saturation signal.
 	EmptyAcquires int64 `json:"empty_acquires"`
 	// OldestTransactionSeconds is the age of the longest-running transaction
-	// in HELIOS's database, zero when none is open.
+	// in SIRIUS's database, zero when none is open.
 	OldestTransactionSeconds float64 `json:"oldest_transaction_seconds"`
 	WaitingLocks             int64   `json:"waiting_locks"`
 }

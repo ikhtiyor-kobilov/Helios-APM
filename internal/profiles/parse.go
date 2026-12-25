@@ -1,4 +1,4 @@
-// Package profiles turns a pprof file into helios.profiles rows.
+// Package profiles turns a pprof file into sirius.profiles rows.
 //
 // Profiles come in as pprof, not OTLP: OTLP profiles are still a development
 // signal, and every runtime that profiles (Go's net/http/pprof, py-spy,
@@ -15,7 +15,7 @@ import (
 
 	"github.com/google/pprof/profile"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // Types are the profile types the endpoint takes. The caller names it: pprof

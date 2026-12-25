@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 func testRange() model.TimeRange {
@@ -14,7 +14,7 @@ func testRange() model.TimeRange {
 }
 
 func TestBuildLogsQuery_OrdersNewestFirstAndBoundsTheLimit(t *testing.T) {
-	sql, args := buildLogsQuery("`helios`", model.LogFilter{Range: testRange()})
+	sql, args := buildLogsQuery("`sirius`", model.LogFilter{Range: testRange()})
 
 	if !strings.Contains(sql, "ORDER BY timestamp DESC") {
 		t.Errorf("stream is not newest first:\n%s", sql)
@@ -27,12 +27,12 @@ func TestBuildLogsQuery_OrdersNewestFirstAndBoundsTheLimit(t *testing.T) {
 func TestBuildLogsQuery_CursorsPageInBothDirections(t *testing.T) {
 	before := time.Date(2026, 9, 4, 11, 30, 0, 0, time.UTC)
 
-	sql, _ := buildLogsQuery("`helios`", model.LogFilter{Range: testRange(), Before: before})
+	sql, _ := buildLogsQuery("`sirius`", model.LogFilter{Range: testRange(), Before: before})
 	if !strings.Contains(sql, "timestamp < ?") {
 		t.Errorf("Before did not page backwards:\n%s", sql)
 	}
 
-	sql, _ = buildLogsQuery("`helios`", model.LogFilter{Range: testRange(), Since: before})
+	sql, _ = buildLogsQuery("`sirius`", model.LogFilter{Range: testRange(), Since: before})
 	if !strings.Contains(sql, "timestamp > ?") {
 		t.Errorf("Since did not page forwards:\n%s", sql)
 	}
@@ -74,7 +74,7 @@ func TestLogPredicates_TypedSearchNarrowsByEveryPart(t *testing.T) {
 		Excludes:          []string{"healthcheck"},
 		ExcludeAttributes: map[string]string{"region": "eu"},
 	}
-	sql, args := buildLogsQuery("helios", f)
+	sql, args := buildLogsQuery("sirius", f)
 	assertBindable(t, sql, args)
 
 	where := logPredicates(f).where()
@@ -140,7 +140,7 @@ func TestBuildLogPatternsQuery_NewOnlyReadsTheLookbackToProveAbsence(t *testing.
 		Range:    model.TimeRange{From: from, To: from.Add(time.Hour)},
 		Lookback: 24 * time.Hour, MinSeverity: model.SeverityWarn,
 	}
-	sql, args := buildLogPatternsQuery("helios", f)
+	sql, args := buildLogPatternsQuery("sirius", f)
 	assertBindable(t, sql, args)
 
 	if args[0] != from.Add(-24*time.Hour) {
@@ -153,7 +153,7 @@ func TestBuildLogPatternsQuery_NewOnlyReadsTheLookbackToProveAbsence(t *testing.
 
 func TestBuildLogPatternsQuery_PlainListHasNoHaving(t *testing.T) {
 	from := time.Date(2026, 10, 27, 10, 0, 0, 0, time.UTC)
-	sql, args := buildLogPatternsQuery("helios", model.LogPatternFilter{Range: model.TimeRange{From: from, To: from.Add(time.Hour)}})
+	sql, args := buildLogPatternsQuery("sirius", model.LogPatternFilter{Range: model.TimeRange{From: from, To: from.Add(time.Hour)}})
 	assertBindable(t, sql, args)
 	if strings.Contains(sql, "HAVING") || args[0] != from {
 		t.Errorf("a plain list must read only its range\n%s %v", sql, args)

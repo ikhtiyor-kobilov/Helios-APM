@@ -1,4 +1,4 @@
--- The agents that report to HELIOS over OpAMP: what each says it is, how it
+-- The agents that report to SIRIUS over OpAMP: what each says it is, how it
 -- says it is doing, and the configuration it says it runs.
 --
 -- Everything here is the agent's own report. Nothing is inferred: a column the

@@ -5,7 +5,7 @@
 -- across apps. public_key is printed in the app's pages: it is an identifier,
 -- not a secret, and the collector lets it write only this app's RUM data, from
 -- allowed_origins (empty: any), at a bounded rate. console marks the one web
--- app the HELIOS console reports its own use to.
+-- app the SIRIUS console reports its own use to.
 CREATE TABLE IF NOT EXISTS rum_apps (
     id              BIGSERIAL   PRIMARY KEY,
     name            TEXT        NOT NULL UNIQUE CHECK (length(name) BETWEEN 1 AND 64),

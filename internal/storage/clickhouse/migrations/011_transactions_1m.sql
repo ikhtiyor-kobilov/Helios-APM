@@ -19,7 +19,7 @@
 -- Root spans only. A trace has exactly one span with no parent, so counting
 -- them counts traces without having to collapse anything first, and a root
 -- span's duration is the end-to-end duration by definition.
-CREATE TABLE IF NOT EXISTS helios.transactions_1m
+CREATE TABLE IF NOT EXISTS sirius.transactions_1m
 (
     ts                 DateTime CODEC(DoubleDelta, ZSTD(1)),
     -- The entry point: who was asked, and what for. `name` rather than
@@ -56,7 +56,7 @@ ORDER BY (service, name, deployment_env, ts)
 TTL ts + INTERVAL 45 DAY DELETE
 SETTINGS index_granularity = 8192;
 
-CREATE MATERIALIZED VIEW IF NOT EXISTS helios.transactions_1m_mv TO helios.transactions_1m AS
+CREATE MATERIALIZED VIEW IF NOT EXISTS sirius.transactions_1m_mv TO sirius.transactions_1m AS
 SELECT
     toStartOfMinute(timestamp)                               AS ts,
     toString(service_name)                                   AS service,
@@ -73,7 +73,7 @@ SELECT
          1000000000, 1500000000, 2000000000, 3000000000, 5000000000, 10000000000])) AS fast
 -- empty() on a FixedString is true when every byte is zero, which is how OTLP
 -- encodes "no parent". That is the root span, and there is one per trace.
-FROM helios.spans
+FROM sirius.spans
 WHERE empty(parent_span_id)
 GROUP BY ts, service, name, deployment_env;
 
@@ -87,7 +87,7 @@ GROUP BY ts, service, name, deployment_env;
 --
 -- The current minute is left to the view: a span arriving while this runs
 -- would otherwise be counted twice.
-INSERT INTO helios.transactions_1m
+INSERT INTO sirius.transactions_1m
 SELECT
     toStartOfMinute(timestamp)                               AS ts,
     toString(service_name)                                   AS service,
@@ -102,6 +102,6 @@ SELECT
         [5000000, 10000000, 25000000, 50000000, 75000000, 100000000, 150000000,
          200000000, 250000000, 300000000, 400000000, 500000000, 750000000,
          1000000000, 1500000000, 2000000000, 3000000000, 5000000000, 10000000000])) AS fast
-FROM helios.spans
+FROM sirius.spans
 WHERE empty(parent_span_id) AND timestamp < toStartOfMinute(now())
 GROUP BY ts, service, name, deployment_env;

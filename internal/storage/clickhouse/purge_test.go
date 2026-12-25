@@ -13,7 +13,7 @@ import (
 
 func purgeFor(t *testing.T, table string) PurgeStatement {
 	t.Helper()
-	for _, statement := range PurgeStatements("helios", "checkout", "production") {
+	for _, statement := range PurgeStatements("sirius", "checkout", "production") {
 		if statement.Table == table {
 			return statement
 		}
@@ -28,7 +28,7 @@ func TestPurgeStatements_CoverEveryTableThatNamesAService(t *testing.T) {
 	// list is the nearest thing to a register of what holds telemetry, so the
 	// two are compared.
 	purged := make(map[string]bool)
-	for _, statement := range PurgeStatements("helios", "checkout", "production") {
+	for _, statement := range PurgeStatements("sirius", "checkout", "production") {
 		purged[statement.Table] = true
 	}
 
@@ -42,7 +42,7 @@ func TestPurgeStatements_CoverEveryTableThatNamesAService(t *testing.T) {
 func TestPurgeStatements_BindTheServiceRatherThanInliningIt(t *testing.T) {
 	// A service name arrives from an OTLP resource attribute, which is to say
 	// from outside. It is never concatenated into the SQL.
-	for _, statement := range PurgeStatements("helios", "'; DROP TABLE spans --", "production") {
+	for _, statement := range PurgeStatements("sirius", "'; DROP TABLE spans --", "production") {
 		if strings.Contains(statement.SQL, "DROP TABLE") {
 			t.Fatalf("%s inlined the service name: %s", statement.Table, statement.SQL)
 		}
@@ -56,7 +56,7 @@ func TestPurgeStatements_BindTheServiceRatherThanInliningIt(t *testing.T) {
 func TestPurgeStatements_ScopeEveryDeleteToOneEnvironment(t *testing.T) {
 	// Purging checkout in staging must not touch checkout in production: they
 	// are separate registry rows and separate decisions.
-	for _, statement := range PurgeStatements("helios", "checkout", "production") {
+	for _, statement := range PurgeStatements("sirius", "checkout", "production") {
 		if !strings.Contains(statement.SQL, "deployment_env = ?") {
 			t.Errorf("%s deletes across every environment: %s", statement.Table, statement.SQL)
 		}
@@ -102,7 +102,7 @@ func TestPurgeStatements_AreFinishedSQL(t *testing.T) {
 	// appended `%!(EXTRA string=...)` to the end of each DELETE. Nothing else
 	// here noticed, because the damage is past the last placeholder and inside
 	// no clause any other assertion reads.
-	for _, statement := range PurgeStatements("helios", "checkout", "production") {
+	for _, statement := range PurgeStatements("sirius", "checkout", "production") {
 		if strings.Contains(statement.SQL, "%") {
 			t.Errorf("%s carries an unresolved format directive: %s", statement.Table, statement.SQL)
 		}
@@ -113,7 +113,7 @@ func TestPurgeStatements_AreFinishedSQL(t *testing.T) {
 }
 
 func TestPurgeTables_MatchTheStatements(t *testing.T) {
-	statements := PurgeStatements("helios", "checkout", "production")
+	statements := PurgeStatements("sirius", "checkout", "production")
 	tables := PurgeTables()
 	if len(tables) != len(statements) {
 		t.Fatalf("PurgeTables lists %d tables for %d statements", len(tables), len(statements))

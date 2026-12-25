@@ -1,6 +1,6 @@
 package playbook
 
-import "github.com/helios-io/helios/internal/model"
+import "github.com/sirius-io/sirius/internal/model"
 
 // The rules.
 //

@@ -3,7 +3,7 @@ package callgraph
 import (
 	"testing"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 func TestMethodsGathersCodeAcrossTraces(t *testing.T) {

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // Statements. A database that got slow without erroring produces no error

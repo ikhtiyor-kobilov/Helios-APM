@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 func traced(ts time.Time, kind model.EventType, service, dependency, trace string) model.SignalEvent {

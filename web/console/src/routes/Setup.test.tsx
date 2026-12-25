@@ -91,7 +91,7 @@ function renderSetup() {
 }
 
 beforeEach(() => {
-  document.cookie = 'helios_csrf=csrf-value'
+  document.cookie = 'sirius_csrf=csrf-value'
 })
 
 afterEach(() => {
@@ -113,7 +113,7 @@ describe('quick setup', () => {
         state: 'waiting',
         service: 'checkout',
         headline: 'Nothing has arrived yet.',
-        hint: 'Nothing has reached HELIOS on this key.',
+        hint: 'Nothing has reached SIRIUS on this key.',
         spans: 0,
       },
     })

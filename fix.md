@@ -24,14 +24,14 @@ Holat: `ochiq` · `tuzatildi (<commit>)`
 
 *Aytildi: 2026-10-22.*
 
-- **Hozir:** HELIOS'da hamma narsa bitta section'ga tiqilgan, user hammasini
+- **Hozir:** SIRIUS'da hamma narsa bitta section'ga tiqilgan, user hammasini
   ko'rish uchun scroll qilishi kerak.
 - **Klassik APM kabi:** har bir narsa alohida section'da, bitta oynada
-  ko'rsatiladi, user ortiqcha scroll qilmaydi. HELIOS ham shunday bo'lsin.
+  ko'rsatiladi, user ortiqcha scroll qilmaydi. SIRIUS ham shunday bo'lsin.
 
 ---
 
-# HELIOS'ning o'z xatolari (2026-11-07)
+# SIRIUS'ning o'z xatolari (2026-11-07)
 
 `practice/13-bugshop` lokal stack'da (`2b66f27`) ko'rilgan. Tuzatilganlari ro'yxatdan
 olib tashlanadi: tarix `git log`da.
@@ -59,12 +59,12 @@ olib tashlanadi: tarix `git log`da.
 - **Hozir:** biror narsa o'zgartirilganda chiqadigan bildirishnoma ✕ bosilmaguncha yo'qolmaydi; 10–15 tasi chiqsa, hammasini bittadan yopish kerak.
 - **Kerak:** o'zi yo'qolsin va hammasini birdan yopish mumkin bo'lsin. Endi: muvaffaqiyat 5 s, xato 10 s da yo'qoladi (sichqoncha ustida yoki fokusda bo'lsa kutadi), bir xil xabar "×n" bo'lib bittaga birlashadi, 2 tadan ko'p bo'lsa "Hammasini yopish" tugmasi chiqadi. Sabab: yangi bildirishnoma kelganda boshqalarining taymeri qaytadan boshlanardi.
 
-## 6. HELIOS sekin, osilib qoladi, servis loglari ba'zan chiqmaydi — tuzatildi (656f78ea)
+## 6. SIRIUS sekin, osilib qoladi, servis loglari ba'zan chiqmaydi — tuzatildi (656f78ea)
 
 *Aytildi: 2026-12-11, 14-bugshop-java paytida.*
 
 - **Hozir:** konsol osiladi, servis ichidagi loglar sekin ochiladi yoki umuman chiqmaydi.
-- **Sabab:** helios-api 192 MiB limitning 185 MiB'ida turdi; Go GC limitni bilmagani uchun (`GOMEMLIMIT` yo'q) tinmay aylanib CPU yedi. Ustiga host yuklamasi (load ~25, 4 vCPU) ClickHouse so'rovlarini ham sekinlashtirdi.
+- **Sabab:** sirius-api 192 MiB limitning 185 MiB'ida turdi; Go GC limitni bilmagani uchun (`GOMEMLIMIT` yo'q) tinmay aylanib CPU yedi. Ustiga host yuklamasi (load ~25, 4 vCPU) ClickHouse so'rovlarini ham sekinlashtirdi.
 - **Tuzatildi:** API limiti 384M, `GOMEMLIMIT=320MiB` (compose orqali). Host yuklamasi bugshop-java'dan, u alohida.
 
 ## 7. Bo'sh oynada scorecard «p95 106752d» ko'rsatadi — tuzatildi
@@ -79,7 +79,7 @@ olib tashlanadi: tarix `git log`da.
 
 *Aytildi: 2026-12-21, tunda.*
 
-- **Hozir:** HELIOS yonidagi belgi chetidan tishlangan doiracha bo'lib ko'rinadi.
+- **Hozir:** SIRIUS yonidagi belgi chetidan tishlangan doiracha bo'lib ko'rinadi.
 - **Sabab:** BrandMark tunda oyning haqiqiy fazasini chizardi; to'lin oyga yaqin (24-dekabr) "tishlash" diskdan chetga chiqib, 17px'da shunchaki dog' qolardi.
 - **Tuzatildi:** har doim `favicon-night.svg`dagi kabi qat'iy yarim oy chiziladi. Console qayta yig'ildi va brauzerda tekshirildi.
 
@@ -95,7 +95,7 @@ olib tashlanadi: tarix `git log`da.
 
 *Aytildi: 2026-12-21, tunda.*
 
-- **Hozir:** «Kunduzgi» mavzu tanlangan, lekin HELIOS yonida oy turibdi.
+- **Hozir:** «Kunduzgi» mavzu tanlangan, lekin SIRIUS yonida oy turibdi.
 - **Sabab:** BrandMark faqat soatga qarardi, tanlangan mavzuga emas: tunda kunduzgi mavzuda ham oy chizilardi.
 - **Tuzatildi:** mavzu qo'lda tanlangan bo'lsa (kunduzgi/tungi), logo va tab ikonkasi unga bo'ysunadi; «Avto» va kirish sahifasi avvalgidek vaqtga qarab o'zgaradi. Console qayta yig'ildi.
 

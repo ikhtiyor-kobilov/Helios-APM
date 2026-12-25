@@ -5,11 +5,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 func TestBuildHeapFloorsQuery_TakesTheLowestSumPerBucket(t *testing.T) {
-	sql, args := buildHeapFloorsQuery("helios", model.HeapFilter{Range: window, Service: "orders", Step: 5 * time.Minute})
+	sql, args := buildHeapFloorsQuery("sirius", model.HeapFilter{Range: window, Service: "orders", Step: 5 * time.Minute})
 	assertBindable(t, sql, args)
 
 	// Pools are summed at a moment first; the floor is the lowest of those.

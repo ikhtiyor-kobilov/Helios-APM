@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 var resourcesAt = time.Date(2026, 11, 7, 12, 0, 0, 0, time.UTC)
@@ -137,7 +137,7 @@ func TestResourceQueries(t *testing.T) {
 	f := resourceWindow()
 	f.AllowedServices = []string{"orders"}
 
-	sql, args := buildResourceContainersQuery("helios", f)
+	sql, args := buildResourceContainersQuery("sirius", f)
 	for _, want := range []string{"container.memory.usage.total", "container.memory.usage.limit", "container.cpu.utilization", "service_name IN"} {
 		if !strings.Contains(sql, want) {
 			t.Errorf("containers query lacks %q:\n%s", want, sql)
@@ -152,14 +152,14 @@ func TestResourceQueries(t *testing.T) {
 		t.Error("no args")
 	}
 
-	sql, args = buildContainerFloorsQuery("helios", f)
+	sql, args = buildContainerFloorsQuery("sirius", f)
 	if !strings.Contains(sql, "min(") || !slices.Contains(args, any("container.memory.usage.total")) {
 		t.Errorf("floors query:\n%s\nargs: %v", sql, args)
 	}
 
 	// The host's size is compared and never shown, so a team scoped to its own
 	// services must still be able to tell that its container has no limit.
-	sql, _ = buildHostMemoryQuery("helios", f)
+	sql, _ = buildHostMemoryQuery("sirius", f)
 	if strings.Contains(sql, "service_name IN") {
 		t.Errorf("host memory query is scoped:\n%s", sql)
 	}
@@ -167,7 +167,7 @@ func TestResourceQueries(t *testing.T) {
 		t.Errorf("host memory query, slab is already inside used:\n%s", sql)
 	}
 
-	sql, args = buildRuntimeInstancesQuery("helios", f)
+	sql, args = buildRuntimeInstancesQuery("sirius", f)
 	if !strings.Contains(sql, "service_name IN") || !slices.Contains(args, any("jvm.memory.used")) {
 		t.Errorf("runtime instances query:\n%s\nargs: %v", sql, args)
 	}

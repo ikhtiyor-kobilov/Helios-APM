@@ -5,7 +5,7 @@
 -- Edges are not derived from spans by SQL because the join is between a parent
 -- span and its child across two different services, which is a streaming
 -- problem, not a batch one.
-CREATE TABLE IF NOT EXISTS helios.service_edges_raw
+CREATE TABLE IF NOT EXISTS sirius.service_edges_raw
 (
     timestamp        DateTime64(9, 'UTC') CODEC(Delta(8), ZSTD(1)),
     client_service   LowCardinality(String),
@@ -24,7 +24,7 @@ ORDER BY (client_service, server_service, timestamp)
 TTL toDateTime(timestamp) + INTERVAL 7 DAY DELETE
 SETTINGS index_granularity = 8192, ttl_only_drop_parts = 1;
 
-CREATE TABLE IF NOT EXISTS helios.service_edges_1m
+CREATE TABLE IF NOT EXISTS sirius.service_edges_1m
 (
     ts                 DateTime CODEC(DoubleDelta, ZSTD(1)),
     client_service     LowCardinality(String),
@@ -42,7 +42,7 @@ ORDER BY (client_service, server_service, connection_type, deployment_env, ts)
 TTL ts + INTERVAL 30 DAY DELETE
 SETTINGS index_granularity = 8192;
 
-CREATE MATERIALIZED VIEW IF NOT EXISTS helios.service_edges_1m_mv TO helios.service_edges_1m AS
+CREATE MATERIALIZED VIEW IF NOT EXISTS sirius.service_edges_1m_mv TO sirius.service_edges_1m AS
 SELECT
     toStartOfMinute(timestamp)                            AS ts,
     client_service,
@@ -53,5 +53,5 @@ SELECT
     sum(is_error)                                         AS errors,
     sum(duration_ns)                                      AS duration_sum,
     quantilesTDigestState(0.5, 0.9, 0.95, 0.99)(duration_ns) AS duration_quantiles
-FROM helios.service_edges_raw
+FROM sirius.service_edges_raw
 GROUP BY ts, client_service, server_service, connection_type, deployment_env;

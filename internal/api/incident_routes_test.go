@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/incident"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/incident"
 )
 
 // The incident endpoints, through what they are for: a list somebody triages
@@ -118,7 +118,7 @@ func TestIncidents_DeclareRecordsWhoOpenedIt(t *testing.T) {
 	if len(timeline) != 1 || timeline[0].Kind != "detected" {
 		t.Fatalf("timeline = %+v, want the declaration as its first row", timeline)
 	}
-	// A hand-declared incident says a person opened it, not that HELIOS
+	// A hand-declared incident says a person opened it, not that SIRIUS
 	// detected it: the difference matters when the postmortem is read.
 	if timeline[0].Actor == string(incident.ActorSystem) {
 		t.Errorf("actor = %q, want the person who declared it", timeline[0].Actor)

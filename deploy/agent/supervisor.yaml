@@ -1,25 +1,25 @@
-# The OpAMP supervisor around the host agent. It reports the agent to HELIOS
+# The OpAMP supervisor around the host agent. It reports the agent to SIRIUS
 # (Administration → Agents) in place of the collector's own opamp extension,
-# and applies the settings HELIOS sends on top of otel-agent.yaml.
+# and applies the settings SIRIUS sends on top of otel-agent.yaml.
 #
-# What HELIOS can send is three values (two collection intervals and the log
+# What SIRIUS can send is three values (two collection intervals and the log
 # level), never a free-form configuration. A setting the collector refuses is
 # reported back with the collector's own error, and the supervisor goes back
 # to the last configuration that worked.
 
 server:
-  endpoint: ${env:HELIOS_OTLP_ENDPOINT}/v1/opamp
+  endpoint: ${env:SIRIUS_OTLP_ENDPOINT}/v1/opamp
   headers:
-    # Empty unless HELIOS_INGEST_REQUIRE_KEY=true on the HELIOS side.
-    X-Helios-Api-Key: ${env:HELIOS_API_KEY}
+    # Empty unless SIRIUS_INGEST_REQUIRE_KEY=true on the SIRIUS side.
+    X-Sirius-Api-Key: ${env:SIRIUS_API_KEY}
 
 capabilities:
-  # Also reports how each configuration HELIOS sent went: applied, or failed
+  # Also reports how each configuration SIRIUS sent went: applied, or failed
   # with the collector's error.
   accepts_remote_config: true
   reports_effective_config: true
   reports_health: true
-  # The collector's own telemetry would need a destination HELIOS does not
+  # The collector's own telemetry would need a destination SIRIUS does not
   # hand out; its health is what the console shows.
   reports_own_metrics: false
 
@@ -30,7 +30,7 @@ agent:
   # A setting that stops the collector is undone: the last configuration that
   # ran is restored and the failure stays on the console.
   automatic_config_rollback: true
-  # The end of the collector's own output goes into the failure HELIOS shows,
+  # The end of the collector's own output goes into the failure SIRIUS shows,
   # so the console says why the collector refused, not only that it exited.
   collector_crash_log_snippet_kib: 4
 

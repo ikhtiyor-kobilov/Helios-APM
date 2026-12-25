@@ -15,7 +15,7 @@ export interface RecentPage {
   literal: boolean
 }
 
-const KEY = 'helios.recent'
+const KEY = 'sirius.recent'
 const KEEP = 6
 
 export function readRecent(): RecentPage[] {

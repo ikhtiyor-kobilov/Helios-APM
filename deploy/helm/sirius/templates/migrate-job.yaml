@@ -2,9 +2,9 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: {{ include "helios.fullname" . }}-migrate-{{ .Release.Revision }}
+  name: {{ include "sirius.fullname" . }}-migrate-{{ .Release.Revision }}
   labels:
-    {{- include "helios.labels" . | nindent 4 }}
+    {{- include "sirius.labels" . | nindent 4 }}
     app.kubernetes.io/component: migrate
   annotations:
     # Before the Deployments, on install and upgrade both. The migrations here
@@ -20,21 +20,21 @@ spec:
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: {{ include "helios.name" . }}
+        app.kubernetes.io/name: {{ include "sirius.name" . }}
         app.kubernetes.io/instance: {{ .Release.Name }}
         app.kubernetes.io/component: migrate
     spec:
       restartPolicy: Never
-      serviceAccountName: {{ include "helios.serviceAccountName" . }}
+      serviceAccountName: {{ include "sirius.serviceAccountName" . }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       containers:
         - name: migrate
-          image: {{ include "helios.image" . | quote }}
+          image: {{ include "sirius.image" . | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           args: ["migrate"]
           env:
-            {{- include "helios.env" . | nindent 12 }}
+            {{- include "sirius.env" . | nindent 12 }}
 {{- end }}

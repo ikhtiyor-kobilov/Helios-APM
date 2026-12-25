@@ -273,7 +273,7 @@ function trim(value: number): string {
  *
  * Only bytes and seconds are special-cased. They are the two UCUM units where
  * the raw number is unreadable — 4294967296 and 0.0032 — and inventing a
- * conversion for a unit HELIOS does not understand would be worse than showing
+ * conversion for a unit SIRIUS does not understand would be worse than showing
  * the number the exporter sent.
  */
 export function formatMetricReading(value: number, unit: string, name = ''): string {

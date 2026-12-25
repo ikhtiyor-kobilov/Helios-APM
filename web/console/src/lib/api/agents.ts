@@ -20,7 +20,7 @@ export interface Agent {
   first_seen_at: string
   last_seen_at: string
   disconnected_at?: string
-  /** What HELIOS asks the agent to run on top of its own files; absent until
+  /** What SIRIUS asks the agent to run on top of its own files; absent until
    *  someone sets it. Only one agent read carries it. */
   remote_config?: AgentRemoteConfig
   /** The agent's own word on the remote configuration. */
@@ -32,7 +32,7 @@ export interface Agent {
   remote_config_error?: string
 }
 
-/** The few values HELIOS can change on an agent; an empty one keeps the
+/** The few values SIRIUS can change on an agent; an empty one keeps the
  *  agent's own file. */
 export interface AgentSettings {
   container_interval?: string
@@ -53,7 +53,7 @@ export const AGENT_INTERVALS = ['10s', '15s', '30s', '1m', '2m', '5m'] as const
 export const AGENT_LOG_LEVELS = ['debug', 'info', 'warn', 'error'] as const
 
 /** An agent under an OpAMP supervisor declares this; a collector's own opamp
- *  extension does not, and cannot be changed from HELIOS. */
+ *  extension does not, and cannot be changed from SIRIUS. */
 export function acceptsRemoteConfig(agent: Agent): boolean {
   return agent.capabilities.includes('accepts_remote_config')
 }

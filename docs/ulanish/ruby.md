@@ -1,4 +1,4 @@
-# Ruby ilovani HELIOS'ga ulash
+# Ruby ilovani SIRIUS'ga ulash
 
 Ruby'da bitta initializer fayli kerak. `instrumentation-all` yuklangan har bir
 kutubxonani o'z-o'zidan o'raydi: Rails, Rack, Sinatra, Net::HTTP, pg, mysql2,
@@ -15,7 +15,7 @@ bundle add opentelemetry-sdk opentelemetry-exporter-otlp opentelemetry-instrumen
 ## 2. Muhit
 
 ```bash
-export OTEL_EXPORTER_OTLP_ENDPOINT="http://HELIOS-HOST:4318"
+export OTEL_EXPORTER_OTLP_ENDPOINT="http://SIRIUS-HOST:4318"
 export OTEL_EXPORTER_OTLP_PROTOCOL="http/protobuf"
 export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer <kalit>"
 export OTEL_SERVICE_NAME="checkout"
@@ -78,7 +78,7 @@ end
 
 2. Yoki `opentelemetry-logs-sdk` ni eksperimental holatda sinab ko'ring.
 
-Birinchi yo'l prodda ishonchliroq va HELIOS'da trace↔log korrelyatsiyasi
+Birinchi yo'l prodda ishonchliroq va SIRIUS'da trace↔log korrelyatsiyasi
 ishlaydi, chunki bog'lovchi narsa — yozuvdagi trace_id.
 
 ## 6. Qo'lda span

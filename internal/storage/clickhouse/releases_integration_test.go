@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
-	chstore "github.com/helios-io/helios/internal/storage/clickhouse"
+	"github.com/sirius-io/sirius/internal/model"
+	chstore "github.com/sirius-io/sirius/internal/storage/clickhouse"
 )
 
 func TestQueries_ReleasesSeparateTwoBuilds(t *testing.T) {

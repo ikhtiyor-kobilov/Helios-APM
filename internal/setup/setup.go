@@ -1,4 +1,4 @@
-// Package setup renders the instructions that connect a service to HELIOS.
+// Package setup renders the instructions that connect a service to SIRIUS.
 //
 // The instructions are generated rather than written into the documentation
 // because the three things that matter in them — this instance's endpoint, the
@@ -168,7 +168,7 @@ func renderTemplate(name, body string, p Params) (string, error) {
 // the software rather than after what they hold.
 var sharedNotes = []string{
 	"The endpoint must be reachable from wherever the service runs — inside Docker that is the container network address, not localhost.",
-	"The key travels in the Authorization header as a bearer token; X-Helios-Api-Key works too for agents that cannot set arbitrary headers.",
+	"The key travels in the Authorization header as a bearer token; X-Sirius-Api-Key works too for agents that cannot set arbitrary headers.",
 	"The service appears under the name in OTEL_SERVICE_NAME. Change it there and it becomes a second service in the console, not a rename.",
 	// A node nobody instruments is named by what its callers say about it, and
 	// what they say by default is db.system. Every PostgreSQL on the map then

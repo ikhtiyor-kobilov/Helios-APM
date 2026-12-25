@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // The spec's worked example, end to end through the scorer: PostgreSQL slows

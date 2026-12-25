@@ -12,7 +12,7 @@
 // spans to this package, with two differences: they are marked, because their
 // timing is a sample and not a measurement, and an inferred span may adopt a
 // span that was sent before the profiler knew its parent — it says so with a
-// link, which is the only way HELIOS stores that relationship.
+// link, which is the only way SIRIUS stores that relationship.
 //
 // Pure: no I/O, so it is tested with tables and reused for a page of traces.
 package callgraph
@@ -23,7 +23,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // DefaultMaxNodes bounds the tree. Past it the smallest branches fold into

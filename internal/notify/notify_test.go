@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/notify"
+	"github.com/sirius-io/sirius/internal/notify"
 )
 
 type recordingRecorder struct {
@@ -190,7 +190,7 @@ func TestTelegramSendsTextAndButtons(t *testing.T) {
 			Title: "checkout p99", Body: "900ms, threshold 500ms", Fingerprint: "abcd1234",
 			Buttons: []notify.Button{
 				{Label: "Acknowledge", Action: notify.ActionAck, Data: "abcd1234"},
-				{Label: "Open", Action: notify.ActionOpen, Data: "https://helios.example/alerts/abcd1234"},
+				{Label: "Open", Action: notify.ActionOpen, Data: "https://sirius.example/alerts/abcd1234"},
 			},
 		})
 	if err != nil {
@@ -275,7 +275,7 @@ func TestWebhookPostsAFlatStablePayload(t *testing.T) {
 			"url": server.URL, "secret_header": "X-Token", "secret": "shh",
 		}},
 		notify.Message{Title: "checkout p99", Body: "900ms", Severity: "critical",
-			URL: "https://helios.example/alerts/abcd", Fingerprint: "abcd"})
+			URL: "https://sirius.example/alerts/abcd", Fingerprint: "abcd"})
 	if err != nil {
 		t.Fatalf("Send: %v", err)
 	}

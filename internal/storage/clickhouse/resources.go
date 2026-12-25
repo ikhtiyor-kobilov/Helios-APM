@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // What each service holds of its machine, for every language at once.

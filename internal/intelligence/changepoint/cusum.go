@@ -14,7 +14,7 @@ package changepoint
 import (
 	"math"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // Options tunes the detector. The zero value is the tuning the console uses.

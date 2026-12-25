@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/helios-io/helios/internal/auth"
+	"github.com/sirius-io/sirius/internal/auth"
 )
 
 // Teams and invitations: the two administration surfaces phase 10 declared

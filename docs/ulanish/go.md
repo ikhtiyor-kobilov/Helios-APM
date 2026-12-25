@@ -1,4 +1,4 @@
-# Go ilovani HELIOS'ga ulash
+# Go ilovani SIRIUS'ga ulash
 
 Go'da avtomatik agent yo'q. Tracer provider `main` da qo'lda quriladi va
 kuzatmoqchi bo'lgan har bir kutubxona o'z o'ramiga (`otelhttp`, `otelgrpc`,
@@ -18,7 +18,7 @@ go get go.opentelemetry.io/otel \
 ## 2. Muhit
 
 ```bash
-export OTEL_EXPORTER_OTLP_ENDPOINT="http://HELIOS-HOST:4318"
+export OTEL_EXPORTER_OTLP_ENDPOINT="http://SIRIUS-HOST:4318"
 export OTEL_EXPORTER_OTLP_PROTOCOL="http/protobuf"
 export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer <kalit>"
 export OTEL_SERVICE_NAME="checkout"
@@ -116,14 +116,14 @@ defer mp.Shutdown(ctx)
 
 ## 6. Profillar
 
-Go'ning o'z pprof'i HELIOS uchun yetarli. Davriy ravishda yuboring:
+Go'ning o'z pprof'i SIRIUS uchun yetarli. Davriy ravishda yuboring:
 
 ```go
 var buf bytes.Buffer
 pprof.StartCPUProfile(&buf)
 time.Sleep(30 * time.Second)
 pprof.StopCPUProfile()
-http.Post("http://HELIOS-HOST:8080/api/v1/ingest/profiles?service=checkout&type=cpu",
+http.Post("http://SIRIUS-HOST:8080/api/v1/ingest/profiles?service=checkout&type=cpu",
 	"application/octet-stream", &buf)
 ```
 

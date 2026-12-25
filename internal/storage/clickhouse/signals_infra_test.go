@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // What the Collector's hostmetrics and docker_stats receivers send, read the
@@ -16,7 +16,7 @@ import (
 // from its neighbour, and has to leave a read-only mount out: a squashfs is
 // 100% full by construction.
 func TestResourceQueryKeepsStateContainerAndDropsReadOnlyMounts(t *testing.T) {
-	sql, _ := buildResourceQuery("helios", model.SignalFilter{Range: window})
+	sql, _ := buildResourceQuery("sirius", model.SignalFilter{Range: window})
 	for _, want := range []string{
 		"attrs['state']",
 		"resource_attrs['container.id']",
@@ -245,7 +245,7 @@ func TestHostQueryReadsHostmetricsAcrossServicesWithinScope(t *testing.T) {
 		Range: window, Service: "order", Services: []string{"order", "payment"},
 		AllowedServices: []string{"infra"},
 	}
-	sql, args := buildHostQuery("helios", f)
+	sql, args := buildHostQuery("sirius", f)
 	assertBindable(t, sql, args)
 	for _, want := range []string{
 		"startsWith(metric_name, 'system.')",
@@ -262,7 +262,7 @@ func TestHostQueryReadsHostmetricsAcrossServicesWithinScope(t *testing.T) {
 		t.Errorf("the host query was narrowed to the incident's services (%d args):\n%s", len(args), sql)
 	}
 
-	empty, _ := buildHostQuery("helios", model.SignalFilter{Range: window, AllowedServices: []string{}})
+	empty, _ := buildHostQuery("sirius", model.SignalFilter{Range: window, AllowedServices: []string{}})
 	if !strings.Contains(empty, "1 = 0") {
 		t.Errorf("the host query does not refuse an empty scope:\n%s", empty)
 	}

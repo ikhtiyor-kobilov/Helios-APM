@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/helios-io/helios/internal/causal"
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/playbook"
+	"github.com/sirius-io/sirius/internal/causal"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/playbook"
 )
 
 const (

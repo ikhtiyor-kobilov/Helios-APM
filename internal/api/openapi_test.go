@@ -16,7 +16,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/helios-io/helios/internal/auth"
+	"github.com/sirius-io/sirius/internal/auth"
 )
 
 var updateOpenAPI = flag.Bool("update-openapi", false, "rewrite docs/openapi.json from the route table")
@@ -170,7 +170,7 @@ func buildSpec(routes []routeDecl) map[string]any {
 			},
 		}
 		if perm := permissionName(r.permission); perm != "" {
-			op["x-helios-permission"] = perm
+			op["x-sirius-permission"] = perm
 			op["security"] = []any{map[string]any{"session": []string{}}, map[string]any{"apiKey": []string{}}}
 			responses := op["responses"].(map[string]any)
 			responses["401"] = ref("Unauthenticated")
@@ -192,7 +192,7 @@ func buildSpec(routes []routeDecl) map[string]any {
 	return map[string]any{
 		"openapi": "3.1.0",
 		"info": map[string]any{
-			"title":       "HELIOS API",
+			"title":       "SIRIUS API",
 			"version":     "v1",
 			"description": "Generated from the route table by internal/api/openapi_test.go. Bodies and query parameters are documented in docs/api.md. Every response carries X-Request-ID; every error body is the Error envelope.",
 		},
@@ -200,14 +200,14 @@ func buildSpec(routes []routeDecl) map[string]any {
 		"paths":   paths,
 		"components": map[string]any{
 			"securitySchemes": map[string]any{
-				"session": map[string]any{"type": "apiKey", "in": "cookie", "name": "helios_session",
-					"description": "The console's session; a write also needs X-Helios-CSRF equal to the helios_csrf cookie."},
+				"session": map[string]any{"type": "apiKey", "in": "cookie", "name": "sirius_session",
+					"description": "The console's session; a write also needs X-Sirius-CSRF equal to the sirius_csrf cookie."},
 				"apiKey": map[string]any{"type": "http", "scheme": "bearer"},
 			},
 			"responses": map[string]any{
 				"BadRequest":      errorBody("The request is malformed"),
 				"Unauthenticated": errorBody("No credential, or a dead one"),
-				"Forbidden":       errorBody("The credential lacks the operation's x-helios-permission"),
+				"Forbidden":       errorBody("The credential lacks the operation's x-sirius-permission"),
 				"NotFound":        errorBody("No such resource, or one outside the caller's scope"),
 				"Budget":          errorBody("The request is valid and reads more than one request may (code query_budget)"),
 				"Unavailable":     errorBody("A dependency is unavailable, or the query hit its time limit (code query_timeout)"),

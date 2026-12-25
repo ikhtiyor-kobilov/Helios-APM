@@ -63,7 +63,7 @@ describe('TvMode', () => {
       </MemoryRouter>,
     )
     expect(screen.getByRole('heading', { level: 1, name: 'Wall display' })).toBeInTheDocument()
-    expect(document.title).toBe('Wall display · HELIOS')
+    expect(document.title).toBe('Wall display · SIRIUS')
     const tiles = screen.getAllByRole('listitem').filter((item) => item.classList.contains('tv-tile'))
     expect(within(tiles[0]!).getByText('burning')).toBeInTheDocument()
     expect(within(tiles[1]!).getByText('calm')).toBeInTheDocument()

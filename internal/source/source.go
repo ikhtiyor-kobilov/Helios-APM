@@ -1,7 +1,7 @@
 // Package source reads the lines around a failure from the service's own code.
 //
 // A stack trace says `app.py:48`. It does not carry the line, let alone the
-// fifty around it, so HELIOS has to be told where each service's code lives.
+// fifty around it, so SIRIUS has to be told where each service's code lives.
 // That is a map, configured by the operator, from service name to a directory
 // or a GitLab project. A service with no entry shows its stack and no code, and
 // the console says how to connect it.
@@ -27,7 +27,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/helios-io/helios/internal/causal"
+	"github.com/sirius-io/sirius/internal/causal"
 )
 
 const (
@@ -91,7 +91,7 @@ type Reader struct {
 	http  *http.Client
 }
 
-// Parse reads the HELIOS_SOURCE_MAP value: a JSON object from service name to
+// Parse reads the SIRIUS_SOURCE_MAP value: a JSON object from service name to
 // Repo. Empty is valid and means no service has its code connected.
 func Parse(raw, gitlabToken string) (*Reader, error) {
 	reader := &Reader{
@@ -108,11 +108,11 @@ func Parse(raw, gitlabToken string) (*Reader, error) {
 		return reader, nil
 	}
 	if err := json.Unmarshal([]byte(raw), &reader.repos); err != nil {
-		return nil, fmt.Errorf("HELIOS_SOURCE_MAP is not a JSON object of service to repository: %w", err)
+		return nil, fmt.Errorf("SIRIUS_SOURCE_MAP is not a JSON object of service to repository: %w", err)
 	}
 	for service, repo := range reader.repos {
 		if (repo.Dir == "") == (repo.GitLab == "" || repo.Project == "") {
-			return nil, fmt.Errorf("HELIOS_SOURCE_MAP: %q needs either dir, or gitlab and project", service)
+			return nil, fmt.Errorf("SIRIUS_SOURCE_MAP: %q needs either dir, or gitlab and project", service)
 		}
 	}
 	return reader, nil

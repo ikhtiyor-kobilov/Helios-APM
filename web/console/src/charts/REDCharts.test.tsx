@@ -85,7 +85,7 @@ describe('REDCharts usual range', () => {
       .map((u) => (Date.parse('2026-12-12T10:00:00.000Z') - Date.parse(u.searchParams.get('from')!)) / DAY)
     expect(backs.sort()).toEqual([1, 2, 3, 4, 5, 6, 7])
     expect(await screen.findByText(/^1 point outside the usual range/)).toBeInTheDocument()
-    expect(window.localStorage.getItem('helios.baseline')).toBe('1')
+    expect(window.localStorage.getItem('sirius.baseline')).toBe('1')
   })
 })
 
@@ -95,7 +95,7 @@ describe('REDCharts usual range, a day the service was not there', () => {
     // the band's floor to 6 and today's 5/s would stay inside it; left out,
     // the floor is 10 and 5/s is a fall worth ringing.
     stub(true)
-    window.localStorage.setItem('helios.baseline', '1')
+    window.localStorage.setItem('sirius.baseline', '1')
     render(
       <I18nProvider initial="en">
         <REDCharts service="orders" subject="orders" />

@@ -1,4 +1,4 @@
-// Package model holds the HELIOS domain types.
+// Package model holds the SIRIUS domain types.
 //
 // One Span type is shared by the receiver, the pipeline and the storage layer.
 // The alternative — a decode struct, a pipeline struct and a row struct — would

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/incident"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/incident"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // Incidents over HTTP: the list, the page, the timeline, the postmortem, and

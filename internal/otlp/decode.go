@@ -1,7 +1,7 @@
-// Package otlp receives OpenTelemetry traces and converts them into HELIOS
+// Package otlp receives OpenTelemetry traces and converts them into SIRIUS
 // domain spans.
 //
-// HELIOS speaks OTLP directly rather than embedding the OpenTelemetry Collector
+// SIRIUS speaks OTLP directly rather than embedding the OpenTelemetry Collector
 // framework: the pipeline that follows (ring buffer, WAL, tail sampling,
 // service graph) is the product, and wrapping it in the collector's processor
 // model would hide the parts that matter.
@@ -15,12 +15,12 @@ import (
 	commonv1 "go.opentelemetry.io/proto/otlp/common/v1"
 	tracev1 "go.opentelemetry.io/proto/otlp/trace/v1"
 
-	"github.com/helios-io/helios/internal/causal"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/causal"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // unknownService is what the OpenTelemetry SDK spec mandates when a service
-// name is absent. Using the same string keeps HELIOS consistent with every
+// name is absent. Using the same string keeps SIRIUS consistent with every
 // other OTLP backend.
 const unknownService = "unknown_service"
 

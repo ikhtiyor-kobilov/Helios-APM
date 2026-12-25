@@ -1,4 +1,4 @@
-# The console's server block. ${HELIOS_*} and ${NGINX_LOCAL_RESOLVERS} are
+# The console's server block. ${SIRIUS_*} and ${NGINX_LOCAL_RESOLVERS} are
 # substituted by the image's entrypoint at start; every other $name is nginx's.
 
 # Re-resolved while running (`resolve`), not once at start: a recreated API
@@ -12,21 +12,21 @@ resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
 # console answering 503 that long after the API came up.
 resolver_timeout 5s;
 
-upstream helios_api {
-    zone helios_api 64k;
-    server ${HELIOS_API_UPSTREAM} resolve;
+upstream sirius_api {
+    zone sirius_api 64k;
+    server ${SIRIUS_API_UPSTREAM} resolve;
     keepalive 16;
 }
 
 # Kept when an outer proxy (the TLS gateway) already said what the browser
 # used; otherwise this hop's own scheme.
-map $http_x_forwarded_proto $helios_forwarded_proto {
+map $http_x_forwarded_proto $sirius_forwarded_proto {
     default $http_x_forwarded_proto;
     ""      $scheme;
 }
 
 server {
-    listen ${HELIOS_CONSOLE_PORT};
+    listen ${SIRIUS_CONSOLE_PORT};
 
     root /usr/share/nginx/html;
     # Redirects stay relative: the address this container sees is not the
@@ -53,7 +53,7 @@ server {
     location @api_unavailable {
         default_type application/json;
         add_header Cache-Control "no-store" always;
-        return 503 '{"error":{"code":"api_unavailable","message":"the HELIOS API cannot be reached; it may be restarting"}}';
+        return 503 '{"error":{"code":"api_unavailable","message":"the SIRIUS API cannot be reached; it may be restarting"}}';
     }
 
     # Content-hashed bundles: a new build changes the name, so these are the

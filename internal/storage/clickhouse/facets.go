@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // Facets reads what the nodes on a map are made of.

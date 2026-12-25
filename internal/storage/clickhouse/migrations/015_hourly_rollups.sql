@@ -19,7 +19,7 @@
 -- double-counting every late minute instead. The query layer never reads the
 -- current hour from this tier.
 
-CREATE TABLE IF NOT EXISTS helios.service_ops_1h
+CREATE TABLE IF NOT EXISTS sirius.service_ops_1h
 (
     ts                 DateTime CODEC(DoubleDelta, ZSTD(1)),
     service_name       LowCardinality(String),
@@ -41,7 +41,7 @@ ORDER BY (service_name, span_name, span_kind, deployment_env, service_version, t
 TTL ts + INTERVAL 30 DAY DELETE
 SETTINGS index_granularity = 8192;
 
-CREATE MATERIALIZED VIEW IF NOT EXISTS helios.service_ops_1h_mv TO helios.service_ops_1h AS
+CREATE MATERIALIZED VIEW IF NOT EXISTS sirius.service_ops_1h_mv TO sirius.service_ops_1h AS
 SELECT
     hour                                                          AS ts,
     service_name,
@@ -58,11 +58,11 @@ FROM
 (
     SELECT toStartOfHour(ts) AS hour, service_name, span_name, span_kind, deployment_env,
            service_version, calls, errors, duration_sum, duration_max, duration_quantiles
-    FROM helios.service_ops_1m
+    FROM sirius.service_ops_1m
 )
 GROUP BY hour, service_name, span_name, span_kind, deployment_env, service_version;
 
-INSERT INTO helios.service_ops_1h
+INSERT INTO sirius.service_ops_1h
 SELECT
     hour                                                          AS ts,
     service_name,
@@ -79,12 +79,12 @@ FROM
 (
     SELECT toStartOfHour(ts) AS hour, service_name, span_name, span_kind, deployment_env,
            service_version, calls, errors, duration_sum, duration_max, duration_quantiles
-    FROM helios.service_ops_1m
+    FROM sirius.service_ops_1m
     WHERE ts < toStartOfHour(now())
 )
 GROUP BY hour, service_name, span_name, span_kind, deployment_env, service_version;
 
-CREATE TABLE IF NOT EXISTS helios.service_edges_1h
+CREATE TABLE IF NOT EXISTS sirius.service_edges_1h
 (
     ts                 DateTime CODEC(DoubleDelta, ZSTD(1)),
     client_service     LowCardinality(String),
@@ -103,7 +103,7 @@ ORDER BY (client_service, server_service, connection_type, deployment_env, ts)
 TTL ts + INTERVAL 30 DAY DELETE
 SETTINGS index_granularity = 8192;
 
-CREATE MATERIALIZED VIEW IF NOT EXISTS helios.service_edges_1h_mv TO helios.service_edges_1h AS
+CREATE MATERIALIZED VIEW IF NOT EXISTS sirius.service_edges_1h_mv TO sirius.service_edges_1h AS
 SELECT
     hour                                                          AS ts,
     client_service,
@@ -119,11 +119,11 @@ FROM
 (
     SELECT toStartOfHour(ts) AS hour, client_service, server_service, connection_type,
            deployment_env, calls, errors, duration_sum, duration_quantiles, timeouts
-    FROM helios.service_edges_1m
+    FROM sirius.service_edges_1m
 )
 GROUP BY hour, client_service, server_service, connection_type, deployment_env;
 
-INSERT INTO helios.service_edges_1h
+INSERT INTO sirius.service_edges_1h
 SELECT
     hour                                                          AS ts,
     client_service,
@@ -139,7 +139,7 @@ FROM
 (
     SELECT toStartOfHour(ts) AS hour, client_service, server_service, connection_type,
            deployment_env, calls, errors, duration_sum, duration_quantiles, timeouts
-    FROM helios.service_edges_1m
+    FROM sirius.service_edges_1m
     WHERE ts < toStartOfHour(now())
 )
 GROUP BY hour, client_service, server_service, connection_type, deployment_env;

@@ -17,9 +17,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/helios-io/helios/internal/i18n"
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/notify"
+	"github.com/sirius-io/sirius/internal/i18n"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/notify"
 )
 
 const (

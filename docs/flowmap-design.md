@@ -86,11 +86,11 @@ or for a tier it has not placed before.
 3. Live physics that keeps moving. Alive, but tiers would drift on every
    refresh; layout.ts replaced exactly this. Places stored on the server per
    user, as a classic APM does, were also left out: a table and an API for a
-   convenience, and Helios is kept small.
+   convenience, and Sirius is kept small.
 
 ## Decided
 
-- Storage: `localStorage`, one entry per map scope, `helios.map.places:<scope>`
+- Storage: `localStorage`, one entry per map scope, `sirius.map.places:<scope>`
   holding `{ name: [x, y] }` in layout units. The page gives the scope
   (`env|app` on the service map); a map with no scope can still be dragged but
   forgets on reload.

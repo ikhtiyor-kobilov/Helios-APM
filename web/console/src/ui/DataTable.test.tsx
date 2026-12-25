@@ -291,7 +291,7 @@ describe('DataTable fitting its box', () => {
       </I18nProvider>,
     )
     await userEvent.click(screen.getByRole('button', { name: 'Export CSV (3)' }))
-    expect(downloads).toEqual([{ name: 'helios-busy-services', text: 'Service,Calls\r\ncheckout,4000\r\npayment,900\r\nauth,120\r\n' }])
+    expect(downloads).toEqual([{ name: 'sirius-busy-services', text: 'Service,Calls\r\ncheckout,4000\r\npayment,900\r\nauth,120\r\n' }])
     expect(document.querySelector('table[hidden]')).toBeNull()
   })
 })

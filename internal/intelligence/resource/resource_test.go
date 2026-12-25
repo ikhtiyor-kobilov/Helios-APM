@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/intelligence/resource"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/intelligence/resource"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 const (
@@ -142,7 +142,7 @@ func TestDiagnose_AFloorThatClimbsIsALeakAndCriticalWhenItReachesTheLimit(t *tes
 }
 
 // The finding says where the floor stands against the limit, as measured. A
-// date the line "would" reach it is a forecast, and Helios shows evidence.
+// date the line "would" reach it is a forecast, and Sirius shows evidence.
 func TestDiagnose_ALeakSaysTheShareOfItsLimitNotWhenItRunsOut(t *testing.T) {
 	got := resource.Diagnose(jvm(3*gib, 0.01, climbing(1*gib, 40*mib)))
 	f := find(t, got.Findings, resource.MemoryLeak)

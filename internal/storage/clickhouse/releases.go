@@ -6,7 +6,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // maxReleaseOperations bounds each build's operation list. The comparison is

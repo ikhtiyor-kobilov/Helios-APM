@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // The selected application.

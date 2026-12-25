@@ -91,11 +91,11 @@ var catalogue = map[string]Target{
 
 	"collector": {
 		ID: "collector", Label: "OpenTelemetry Collector", Kind: KindPlatform, AutoInstrumented: true,
-		Summary:  "Point an existing collector at HELIOS, or run one as the single egress for a fleet.",
+		Summary:  "Point an existing collector at SIRIUS, or run one as the single egress for a fleet.",
 		DocsURL:  "https://opentelemetry.io/docs/collector/configuration/",
 		snippets: []snippetTemplate{collectorConfig, collectorRun, pointServiceAtCollector},
 		notes: []string{
-			"A collector in front of HELIOS is worth having even when services could export directly: it batches, it retries, and it is where you change the endpoint once instead of in every service.",
+			"A collector in front of SIRIUS is worth having even when services could export directly: it batches, it retries, and it is where you change the endpoint once instead of in every service.",
 			"Host, container, database and web-server metrics arrive the same way, through this collector's receivers, without touching application code.",
 		},
 	},
@@ -358,11 +358,11 @@ processors:
         action: upsert
 
 exporters:
-  otlphttp/helios:
+  otlphttp/sirius:
     endpoint: {{.Endpoint}}
     headers:
       Authorization: "Bearer {{.APIKey}}"
-    # Retry and queue: a HELIOS restart should cost latency, not telemetry.
+    # Retry and queue: a SIRIUS restart should cost latency, not telemetry.
     retry_on_failure:
       enabled: true
       initial_interval: 5s
@@ -376,7 +376,7 @@ service:
     traces:
       receivers: [otlp]
       processors: [memory_limiter, resource, batch]
-      exporters: [otlphttp/helios]`,
+      exporters: [otlphttp/sirius]`,
 }
 
 var collectorRun = snippetTemplate{
@@ -429,7 +429,7 @@ var composeEnv = snippetTemplate{
 var k8sSecret = snippetTemplate{
 	title: "Store the key", language: "bash",
 	body: `kubectl create namespace observability --dry-run=client -o yaml | kubectl apply -f -
-kubectl -n observability create secret generic helios-ingest \
+kubectl -n observability create secret generic sirius-ingest \
   --from-literal=api-key='{{.APIKey}}'`,
 }
 
@@ -461,18 +461,18 @@ data:
         # traced back to the workload that produced it.
         passthrough: false
     exporters:
-      otlphttp/helios:
+      otlphttp/sirius:
         endpoint: {{.Endpoint}}
         headers:
           # Read from the Secret through the environment; the ConfigMap itself
           # is readable by anyone who can list ConfigMaps.
-          Authorization: "Bearer ${env:HELIOS_INGEST_KEY}"
+          Authorization: "Bearer ${env:SIRIUS_INGEST_KEY}"
     service:
       pipelines:
         traces:
           receivers: [otlp]
           processors: [memory_limiter, k8sattributes, batch]
-          exporters: [otlphttp/helios]`,
+          exporters: [otlphttp/sirius]`,
 }
 
 var k8sDaemonSet = snippetTemplate{
@@ -494,9 +494,9 @@ spec:
           image: otel/opentelemetry-collector-contrib:latest
           args: ["--config=/conf/config.yaml"]
           env:
-            - name: HELIOS_INGEST_KEY
+            - name: SIRIUS_INGEST_KEY
               valueFrom:
-                secretKeyRef: {name: helios-ingest, key: api-key}
+                secretKeyRef: {name: sirius-ingest, key: api-key}
           ports:
             - {containerPort: 4317, hostPort: 4317, name: otlp-grpc}
             - {containerPort: 4318, hostPort: 4318, name: otlp-http}
@@ -526,36 +526,36 @@ var k8sPodEnv = snippetTemplate{
 }
 
 var helmValues = snippetTemplate{
-	title: "Values", filename: "helios-values.yaml", language: "yaml",
+	title: "Values", filename: "sirius-values.yaml", language: "yaml",
 	body: `mode: daemonset
 image:
   repository: otel/opentelemetry-collector-contrib
 
 extraEnvs:
-  - name: HELIOS_INGEST_KEY
+  - name: SIRIUS_INGEST_KEY
     valueFrom:
-      secretKeyRef: {name: helios-ingest, key: api-key}
+      secretKeyRef: {name: sirius-ingest, key: api-key}
 
 config:
   exporters:
-    otlphttp/helios:
+    otlphttp/sirius:
       endpoint: {{.Endpoint}}
       headers:
-        Authorization: "Bearer ${env:HELIOS_INGEST_KEY}"
+        Authorization: "Bearer ${env:SIRIUS_INGEST_KEY}"
   service:
     pipelines:
       traces:
         receivers: [otlp]
         processors: [memory_limiter, batch]
-        exporters: [otlphttp/helios]`,
+        exporters: [otlphttp/sirius]`,
 }
 
 var helmInstall = snippetTemplate{
 	title: "Install", language: "bash",
-	body: `kubectl -n observability create secret generic helios-ingest \
+	body: `kubectl -n observability create secret generic sirius-ingest \
   --from-literal=api-key='{{.APIKey}}'
 
 helm repo add open-telemetry https://open-telemetry.github.io/opentelemetry-helm-charts
 helm upgrade --install otel-collector open-telemetry/opentelemetry-collector \
-  --namespace observability --values helios-values.yaml`,
+  --namespace observability --values sirius-values.yaml`,
 }

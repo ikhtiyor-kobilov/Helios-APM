@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 /*
@@ -186,8 +186,8 @@ func (a *Authenticator) BeginTOTP(ctx context.Context, userID int64, email strin
 	if err := a.store.SaveTOTP(ctx, TOTP{UserID: userID, Secret: secret}); err != nil {
 		return "", "", err
 	}
-	label := url.PathEscape("HELIOS:" + email)
-	query := url.Values{"secret": {secret}, "issuer": {"HELIOS"}, "digits": {"6"}, "period": {"30"}}
+	label := url.PathEscape("SIRIUS:" + email)
+	query := url.Values{"secret": {secret}, "issuer": {"SIRIUS"}, "digits": {"6"}, "period": {"30"}}
 	return secret, "otpauth://totp/" + label + "?" + query.Encode(), nil
 }
 

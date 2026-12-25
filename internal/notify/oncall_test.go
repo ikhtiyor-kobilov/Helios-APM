@@ -31,7 +31,7 @@ func onCallServer(t *testing.T, status int) (*httptest.Server, *[]captured) {
 func firing() Message {
 	return Message{
 		Title: "checkout: errors are up", Body: "Error rate is 12%",
-		Severity: "critical", URL: "https://helios.example/alerts/abc", DedupKey: "rule:7|checkout",
+		Severity: "critical", URL: "https://sirius.example/alerts/abc", DedupKey: "rule:7|checkout",
 	}
 }
 
@@ -66,7 +66,7 @@ func TestPagerDutyTriggersAndResolvesOnOneDedupKey(t *testing.T) {
 }
 
 func TestPagerDutyMapsSeveritiesItDoesNotHave(t *testing.T) {
-	// PagerDuty knows critical, error, warning and info; HELIOS's info and
+	// PagerDuty knows critical, error, warning and info; SIRIUS's info and
 	// warning pass through and anything unknown is an error rather than a 400.
 	for in, want := range map[string]string{"critical": "critical", "warning": "warning", "info": "info", "": "error"} {
 		if got := pagerDutySeverity(in); got != want {

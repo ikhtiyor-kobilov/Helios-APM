@@ -3,7 +3,7 @@ package model_test
 import (
 	"testing"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 func TestParseHTTPErrorRange(t *testing.T) {
@@ -45,7 +45,7 @@ func TestHTTPErrorRange_Apply(t *testing.T) {
 		t.Fatalf("changed %d spans, want 1", changed)
 	}
 	if spans[0].StatusCode != model.StatusError || spans[0].Attributes[model.ErrorDetectedAttribute] != "http_status" {
-		t.Errorf("404 = %+v, want an error marked as Helios's", spans[0])
+		t.Errorf("404 = %+v, want an error marked as Sirius's", spans[0])
 	}
 	for i, want := range []model.StatusCode{model.StatusOK, model.StatusUnset, model.StatusUnset, model.StatusError} {
 		if spans[i+1].StatusCode != want || spans[i+1].Attributes[model.ErrorDetectedAttribute] != "" {

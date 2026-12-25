@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/api"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/api"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 func TestLogRootCause_FollowsTheTraceToTheDeepestFailure(t *testing.T) {

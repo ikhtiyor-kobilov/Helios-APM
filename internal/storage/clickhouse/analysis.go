@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/helios-io/helios/internal/analysis"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/analysis"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 const (

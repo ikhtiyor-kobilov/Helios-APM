@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/servicegraph"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/servicegraph"
 )
 
 var base = time.Date(2026, 8, 30, 12, 0, 0, 0, time.UTC)
@@ -108,7 +108,7 @@ func TestBuilder_MatchesWhenServerSpanArrivesFirst(t *testing.T) {
 }
 
 // Spans reach the matcher well after they start: the SDK exports every few
-// seconds and the collector batches for up to HELIOS_BATCH_MAX_DELAY more. A
+// seconds and the collector batches for up to SIRIUS_BATCH_MAX_DELAY more. A
 // window counted from the span's own start had always closed by then, so no
 // call was ever matched in production.
 func TestBuilder_WindowRunsFromArrivalNotSpanStart(t *testing.T) {

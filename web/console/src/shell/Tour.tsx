@@ -21,7 +21,7 @@ import './tour.css'
  * not need it again on the wall display.
  */
 
-const STORAGE_KEY = 'helios.tour.seen'
+const STORAGE_KEY = 'sirius.tour.seen'
 
 const STEPS = ['services', 'window', 'incidents', 'setup'] as const
 

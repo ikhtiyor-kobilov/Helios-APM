@@ -1,6 +1,6 @@
 # Instrumentatsiya strategiyasi
 
-HELIOSʼning oʻz agenti yoʻq: standart OpenTelemetry SDK yoki agenti ishlatiladi. OTLP yuborgan har
+SIRIUSʼning oʻz agenti yoʻq: standart OpenTelemetry SDK yoki agenti ishlatiladi. OTLP yuborgan har
 qanday ilova koʻrinadi, lekin bu “hamma til qoʻllab-quvvatlanadi” degani emas. Daraja quyidagicha.
 
 | Til | Daraja | Kodga tegiladimi | Nima bilan sinalgan |
@@ -28,5 +28,5 @@ emas, semantic conventions atributlarini oʻqiydi.
 - Heap ichi, thread dump va deadlock graflari yigʻilmaydi. Bunday xatolar faqat ilova oʻzi istisno
   yoki log yozsa koʻrinadi.
 - Paket yoʻqolishi, qayta yuborish va DNS kechikishi alohida oʻlchanmaydi. eBPF yoʻq (O8).
-- Race condition telemetriya bilan ishonchli topilmaydi, buni HELIOS vaʼda qilmaydi.
+- Race condition telemetriya bilan ishonchli topilmaydi, buni SIRIUS vaʼda qilmaydi.
 - Agent yuklamasi bu repoda oʻlchanmagan.

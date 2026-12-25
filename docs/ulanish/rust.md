@@ -1,4 +1,4 @@
-# Rust ilovani HELIOS'ga ulash
+# Rust ilovani SIRIUS'ga ulash
 
 Rust'da avtomatik agent yo'q. Span'lar `#[instrument]` atributidan yoki
 `tower-http` kabi middleware qatlamidan keladi. `tracing` ekotizimi bilan
@@ -16,7 +16,7 @@ cargo add opentelemetry opentelemetry_sdk opentelemetry-otlp \
 ## 2. Muhit
 
 ```bash
-export OTEL_EXPORTER_OTLP_ENDPOINT="http://HELIOS-HOST:4318"
+export OTEL_EXPORTER_OTLP_ENDPOINT="http://SIRIUS-HOST:4318"
 export OTEL_EXPORTER_OTLP_PROTOCOL="http/protobuf"
 export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer <kalit>"
 export OTEL_SERVICE_NAME="checkout"
@@ -98,7 +98,7 @@ cargo add opentelemetry-appender-tracing
 
 ## 6. Profillar
 
-`pprof` crate'i pprof formatida yozadi, HELIOS shuni qabul qiladi:
+`pprof` crate'i pprof formatida yozadi, SIRIUS shuni qabul qiladi:
 
 ```rust
 let guard = pprof::ProfilerGuard::new(100)?;

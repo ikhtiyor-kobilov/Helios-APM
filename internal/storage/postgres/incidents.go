@@ -10,8 +10,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/helios-io/helios/internal/incident"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/incident"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // The incident control plane: the incidents themselves, their timeline, and the

@@ -16,7 +16,7 @@ beforeAll(async () => {
 })
 
 function event(partial: Partial<IncidentEvent>): IncidentEvent {
-  return { id: 1, kind: 'comment', actor: 'helios', text: '', occurred_at: '2026-11-26T04:48:54Z', ...partial }
+  return { id: 1, kind: 'comment', actor: 'sirius', text: '', occurred_at: '2026-11-26T04:48:54Z', ...partial }
 }
 
 /*

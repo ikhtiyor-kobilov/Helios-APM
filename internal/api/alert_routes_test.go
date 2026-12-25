@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/helios-io/helios/internal/alerting"
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/notify"
+	"github.com/sirius-io/sirius/internal/alerting"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/notify"
 )
 
 func latencyRule() alerting.Rule {

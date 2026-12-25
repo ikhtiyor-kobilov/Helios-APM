@@ -7,8 +7,8 @@
 # cheapest place to find out it is not.
 #
 # Usage: scripts/backup-rotate.sh [output-dir]
-#   output-dir defaults to HELIOS_BACKUP_DIR from .env.
-#   HELIOS_BACKUP_KEEP (default 7) is how many verified backups are kept.
+#   output-dir defaults to SIRIUS_BACKUP_DIR from .env.
+#   SIRIUS_BACKUP_KEEP (default 7) is how many verified backups are kept.
 #
 # Only directories named like a backup stamp (20260927T081810Z) are ever
 # removed, and only after the new one has verified.
@@ -22,8 +22,8 @@ env_value() {
   grep -E "^$1=" .env | tail -n1 | cut -d= -f2- | tr -d '\r'
 }
 
-OUT="${1:-$(env_value HELIOS_BACKUP_DIR)}"
-KEEP="${HELIOS_BACKUP_KEEP:-7}"
+OUT="${1:-$(env_value SIRIUS_BACKUP_DIR)}"
+KEEP="${SIRIUS_BACKUP_KEEP:-7}"
 
 # Whatever the caller already set wins: a wrapper for another runtime sets
 # COMPOSE and these values itself, and .env holds the compose values.

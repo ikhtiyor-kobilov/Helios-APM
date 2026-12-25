@@ -10,9 +10,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/helios-io/helios/internal/alerting"
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/notify"
+	"github.com/sirius-io/sirius/internal/alerting"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/notify"
 )
 
 // The alerting control plane: rules, the state one row per fingerprint,
@@ -610,7 +610,7 @@ type AdvisoryLock struct {
 // EvaluatorLockKey is an arbitrary constant, distinct per purpose: two
 // different locks in one database must not collide, and a key nobody chose is
 // how they would.
-const EvaluatorLockKey int64 = 0x48454C494F5301 // "HELIOS" and a purpose byte
+const EvaluatorLockKey int64 = 0x48454C494F5301 // "SIRIUS" and a purpose byte
 
 func NewAdvisoryLock(c *Client, key int64) *AdvisoryLock {
 	return &AdvisoryLock{client: c, key: key}

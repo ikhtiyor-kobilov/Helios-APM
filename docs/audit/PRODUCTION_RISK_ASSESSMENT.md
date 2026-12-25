@@ -76,7 +76,7 @@ Barcha topilmalar shu yerda. P0 topilmadi. P1 — asosiy kamchilik, P2 — muhim
 
 ### F8 · P2
 
-- **Joyi:** `docker-compose.yml` `x-helios-hardening`
+- **Joyi:** `docker-compose.yml` `x-sirius-hardening`
 - **Hozirgi xulqi:** Faqat konsol qotirilgan edi
 - **Kamchilik:** collector, api va migrate yoziladigan fayl tizimi va standart capabilityʼlar bilan ishlardi
 - **Yechim:** read-only, `cap_drop: ALL`, `no-new-privileges`
@@ -128,9 +128,9 @@ Barcha topilmalar shu yerda. P0 topilmadi. P1 — asosiy kamchilik, P2 — muhim
 
 ### O3 · P2
 
-- **Joyi:** `.env` `HELIOS_BOOTSTRAP_PASSWORD`
+- **Joyi:** `.env` `SIRIUS_BOOTSTRAP_PASSWORD`
 - **Hozirgi xulqi:** Standart egasi paroli gitda ochiq
-- **Kamchilik:** Almashtirilmasa, uni repo koʻrgan har kim biladi. Standart `HELIOS_BIND_IP=127.0.0.1` buni yumshatadi
+- **Kamchilik:** Almashtirilmasa, uni repo koʻrgan har kim biladi. Standart `SIRIUS_BIND_IP=127.0.0.1` buni yumshatadi
 - **Tavsiya:** Birinchi ishga tushishda tasodifiy parol yaratib logga yozish
 - **Foyda:** Xavfsiz standart holat
 - **Tekshiruv:** Boʻsh baza bilan bootstrap testi
@@ -138,7 +138,7 @@ Barcha topilmalar shu yerda. P0 topilmadi. P1 — asosiy kamchilik, P2 — muhim
 
 ### O4 · P2
 
-- **Joyi:** `.env` `HELIOS_SESSION_COOKIE_SECURE=false`, `HELIOS_INGEST_REQUIRE_KEY=false`
+- **Joyi:** `.env` `SIRIUS_SESSION_COOKIE_SECURE=false`, `SIRIUS_INGEST_REQUIRE_KEY=false`
 - **Hozirgi xulqi:** Standart holat ichki tarmoqqa moʻljallangan
 - **Kamchilik:** Ochiq tarmoqda sessiya HTTPʼda ketadi va istalgan kishi telemetriya yubora oladi
 - **Tavsiya:** Tashqariga chiqarganda TLS proxy va ikkala qiymat `true`
@@ -150,7 +150,7 @@ Barcha topilmalar shu yerda. P0 topilmadi. P1 — asosiy kamchilik, P2 — muhim
 
 - **Joyi:** `docker-compose.yml`
 - **Hozirgi xulqi:** Bitta ClickHouse, bitta PostgreSQL, bitta host
-- **Kamchilik:** Host oʻchsa HELIOS ham oʻchadi. Ikki replika va 24 soatlik yuklama sinalmagan
+- **Kamchilik:** Host oʻchsa SIRIUS ham oʻchadi. Ikki replika va 24 soatlik yuklama sinalmagan
 - **Tavsiya:** Alohida hostda sinov
 - **Foyda:** —
 - **Tekshiruv:** `make soak`, ikki API replika
@@ -208,7 +208,7 @@ Barcha topilmalar shu yerda. P0 topilmadi. P1 — asosiy kamchilik, P2 — muhim
 
 ### O11 · P3
 
-- **Joyi:** `helios.slo_events_1m`, `slo_events_1h` (005, 016–018)
+- **Joyi:** `sirius.slo_events_1m`, `slo_events_1h` (005, 016–018)
 - **Hozirgi xulqi:** SLO olib tashlangan
 - **Kamchilik:** Jadvallar har yozuvda toʻldiriladi, hech kim oʻqimaydi
 - **Tavsiya:** Materialized viewʼlarni olib tashlash

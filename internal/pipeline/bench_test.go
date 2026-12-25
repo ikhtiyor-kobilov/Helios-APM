@@ -3,7 +3,7 @@ package pipeline
 import (
 	"testing"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 /*

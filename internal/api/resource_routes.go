@@ -4,9 +4,9 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/intelligence/resource"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/intelligence/resource"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // Resources reads what each service holds of its machine, from the metric

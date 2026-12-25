@@ -4,11 +4,11 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // Static transaction thresholds live beside the detection rules: both are how
-// an operator tells HELIOS what a transaction is, rather than what it did.
+// an operator tells SIRIUS what a transaction is, rather than what it did.
 
 // TransactionThresholds returns every transaction's thresholds.
 func (s *TransactionRuleStore) TransactionThresholds(ctx context.Context) ([]model.TransactionThresholds, error) {

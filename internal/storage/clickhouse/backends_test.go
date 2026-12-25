@@ -5,11 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 func TestBuildBackendsQuery_RanksByTimeSpentWaiting(t *testing.T) {
-	sql, args := buildBackendsQuery("helios", model.BackendFilter{Range: window})
+	sql, args := buildBackendsQuery("sirius", model.BackendFilter{Range: window})
 	assertBindable(t, sql, args)
 
 	// A 2ms cache read taken a million times costs more than a 4s report taken
@@ -25,7 +25,7 @@ func TestBuildBackendsQuery_RanksByTimeSpentWaiting(t *testing.T) {
 }
 
 func TestBuildBackendsQuery_ScopesTheCallerNotTheBackend(t *testing.T) {
-	sql, _ := buildBackendsQuery("helios", model.BackendFilter{
+	sql, _ := buildBackendsQuery("sirius", model.BackendFilter{
 		Range: window, AllowedServices: []string{"checkout"},
 	})
 
@@ -41,7 +41,7 @@ func TestBuildBackendsQuery_ScopesTheCallerNotTheBackend(t *testing.T) {
 }
 
 func TestBuildBackendStatementsQuery_CollapsesLiteralsAndReadsOnlyCalls(t *testing.T) {
-	sql, args := buildBackendStatementsQuery("helios", model.BackendFilter{
+	sql, args := buildBackendStatementsQuery("sirius", model.BackendFilter{
 		Range: window, Name: "orders-db", Environment: "production",
 	})
 	assertBindable(t, sql, args)
@@ -65,7 +65,7 @@ func TestBuildBackendStatementsQuery_CollapsesLiteralsAndReadsOnlyCalls(t *testi
 }
 
 func TestBuildBackendStatementsQuery_FallsBackWhenThereIsNoStatement(t *testing.T) {
-	sql, _ := buildBackendStatementsQuery("helios", model.BackendFilter{Range: window, Name: "cart-cache"})
+	sql, _ := buildBackendStatementsQuery("sirius", model.BackendFilter{Range: window, Name: "cart-cache"})
 
 	// A Redis GET and a Kafka publish carry no statement. A list that only
 	// showed SQL would be empty for half the backends on the page.
@@ -91,7 +91,7 @@ func TestBuildBackendsQuery_DoesNotAliasAnAggregateAsItsOwnColumn(t *testing.T) 
 	// alias, and ClickHouse refuses the query as an aggregate nested in an
 	// aggregate. It is a query that only fails against a real server, which is
 	// exactly where it did.
-	sql, _ := buildBackendsQuery("helios", model.BackendFilter{Range: window})
+	sql, _ := buildBackendsQuery("sirius", model.BackendFilter{Range: window})
 	if strings.Contains(sql, "AS calls") || strings.Contains(sql, "AS errors") {
 		t.Fatalf("an aggregate is aliased as the column argMax reads:\n%s", sql)
 	}
@@ -101,7 +101,7 @@ func TestBuildBackendsQuery_DoesNotAliasAnAggregateAsItsOwnColumn(t *testing.T) 
 // only left fulfilment, which consumes the topic, off its own broker's panel,
 // and one row per operation merged every topic into one.
 func TestBuildBackendStatementsQuery_ABrokerIsReadPerTopicFromBothEnds(t *testing.T) {
-	sql, args := buildBackendStatementsQuery("helios", model.BackendFilter{Range: window, Name: "kafka"})
+	sql, args := buildBackendStatementsQuery("sirius", model.BackendFilter{Range: window, Name: "kafka"})
 	assertBindable(t, sql, args)
 
 	for _, want := range []string{

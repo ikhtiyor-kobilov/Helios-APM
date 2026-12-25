@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 /*
@@ -17,7 +17,7 @@ import (
 
 func statementFor(t *testing.T, policy model.RetentionPolicy, table string) RetentionStatement {
 	t.Helper()
-	for _, statement := range RetentionStatements("helios", policy) {
+	for _, statement := range RetentionStatements("sirius", policy) {
 		if statement.Table == table {
 			return statement
 		}
@@ -73,8 +73,8 @@ func TestRetentionStatements_HonourAPerPillarOverride(t *testing.T) {
 }
 
 func TestRetentionStatements_AreDeleteTTLsOnTheNamedDatabase(t *testing.T) {
-	for _, statement := range RetentionStatements("helios", model.RetentionPolicy{RawDays: 1, RollupDays: 1}) {
-		if !strings.HasPrefix(statement.SQL, "ALTER TABLE helios.") {
+	for _, statement := range RetentionStatements("sirius", model.RetentionPolicy{RawDays: 1, RollupDays: 1}) {
+		if !strings.HasPrefix(statement.SQL, "ALTER TABLE sirius.") {
 			t.Errorf("%s does not name the database: %s", statement.Table, statement.SQL)
 		}
 		if !strings.HasSuffix(statement.SQL, "DAY DELETE") {
@@ -86,7 +86,7 @@ func TestRetentionStatements_AreDeleteTTLsOnTheNamedDatabase(t *testing.T) {
 // Every table the retention endpoint reports is a table something actually
 // alters; the console shows that list as "what was changed".
 func TestRetentionTables_MatchTheStatements(t *testing.T) {
-	statements := RetentionStatements("helios", model.RetentionPolicy{RawDays: 7, RollupDays: 30})
+	statements := RetentionStatements("sirius", model.RetentionPolicy{RawDays: 7, RollupDays: 30})
 	if len(RetentionTables()) != len(statements) {
 		t.Fatalf("%d tables reported, %d altered", len(RetentionTables()), len(statements))
 	}

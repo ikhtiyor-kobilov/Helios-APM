@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/alerting"
-	"github.com/helios-io/helios/internal/provision"
+	"github.com/sirius-io/sirius/internal/alerting"
+	"github.com/sirius-io/sirius/internal/provision"
 )
 
 func TestDefaultsWatchesSilenceErrorsAndLatency(t *testing.T) {

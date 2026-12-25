@@ -13,7 +13,7 @@ import (
 // sent something wrong, the server did its job. A classic APM counts a business
 // transaction that answered 400 to 505 as an error, because a user who got a
 // 404 or a 401 did not get what they came for, and a jump in them is often
-// the first sign of a broken release (a removed route, an expired key). Helios
+// the first sign of a broken release (a removed route, an expired key). Sirius
 // follows a classic APM by default; a status that is expected is taken back out
 // with an error rule (`404`, `4xx`), as a classic APM lets a code be disabled.
 //
@@ -25,9 +25,9 @@ type HTTPErrorRange struct {
 // DefaultHTTPErrorRange is a classic APM's default: 400 to 505.
 var DefaultHTTPErrorRange = HTTPErrorRange{Lo: 400, Hi: 505}
 
-// ErrorDetectedAttribute marks a span whose error status Helios set, and
+// ErrorDetectedAttribute marks a span whose error status Sirius set, and
 // says from what: a trace still shows that the SDK did not call it failed.
-const ErrorDetectedAttribute = "helios.error.detected"
+const ErrorDetectedAttribute = "sirius.error.detected"
 
 // ParseHTTPErrorRange reads `400-505`, one status (`500`), or `off`. Empty is
 // the default.

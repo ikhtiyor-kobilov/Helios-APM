@@ -6,9 +6,9 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/i18n"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/i18n"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // Instance settings and the service registry: the two screens that describe
@@ -159,12 +159,12 @@ func validateEndpoint(field, value string, wantScheme bool) error {
 	if wantScheme {
 		parsed, err := url.Parse(value)
 		if err != nil || parsed.Scheme == "" || parsed.Host == "" {
-			return badRequest("%s must be a full URL, such as https://helios.example.com:4318", field)
+			return badRequest("%s must be a full URL, such as https://sirius.example.com:4318", field)
 		}
 		return nil
 	}
 	if strings.Contains(value, "://") {
-		return badRequest("%s is a host and port, such as helios.example.com:4317, with no scheme", field)
+		return badRequest("%s is a host and port, such as sirius.example.com:4317, with no scheme", field)
 	}
 	return nil
 }

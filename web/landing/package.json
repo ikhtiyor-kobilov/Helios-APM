@@ -1,9 +1,9 @@
 {
-  "name": "helios-landing",
+  "name": "sirius-landing",
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "HELIOS landing: the static marketing site.",
+  "description": "SIRIUS landing: the static marketing site.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

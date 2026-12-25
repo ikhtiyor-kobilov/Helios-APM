@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // gateway → order → payment → postgres, the shape every example in the spec

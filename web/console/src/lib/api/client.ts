@@ -7,7 +7,7 @@ export const API_BASE = '/api/v1'
  *  Any call can be the one that discovers it, so the discovery is broadcast
  *  rather than returned: a provider listens once instead of every caller
  *  having to handle a 401 it did not ask about. */
-export const SESSION_ENDED_EVENT = 'helios:session-ended'
+export const SESSION_ENDED_EVENT = 'sirius:session-ended'
 
 /** Reads the double-submit CSRF token the server set at login.
  *
@@ -16,7 +16,7 @@ export const SESSION_ENDED_EVENT = 'helios:session-ended'
 export function csrfToken(): string {
   for (const part of document.cookie.split(';')) {
     const [name, ...rest] = part.trim().split('=')
-    if (name === 'helios_csrf') return decodeURIComponent(rest.join('='))
+    if (name === 'sirius_csrf') return decodeURIComponent(rest.join('='))
   }
   return ''
 }
@@ -64,7 +64,7 @@ export interface RequestOptions {
 
 /** The name of the event dispatched when the API stops or starts answering.
  *  Its detail is a ConnectionState. Sent on the change only, not per call. */
-export const CONNECTION_EVENT = 'helios:connection'
+export const CONNECTION_EVENT = 'sirius:connection'
 
 export interface ConnectionState {
   down: boolean
@@ -136,7 +136,7 @@ function writeHeaders(): HeadersInit {
   return {
     Accept: 'application/json',
     'Content-Type': 'application/json',
-    'X-Helios-CSRF': csrfToken(),
+    'X-Sirius-CSRF': csrfToken(),
   }
 }
 

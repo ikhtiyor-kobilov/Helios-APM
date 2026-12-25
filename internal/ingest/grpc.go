@@ -17,7 +17,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/durationpb"
 
-	"github.com/helios-io/helios/internal/otlp"
+	"github.com/sirius-io/sirius/internal/otlp"
 )
 
 // UnaryGuard is Guard for the OTLP/gRPC receiver.

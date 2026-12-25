@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // A latency measured in nanoseconds reads as a duration, and when every

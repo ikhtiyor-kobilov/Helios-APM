@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/otlp"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/otlp"
 )
 
 // Resolver turns a credential into a principal. auth.Authenticator implements
@@ -44,7 +44,7 @@ type GuardOptions struct {
 // Both exist because OTLP exporters differ: the OpenTelemetry SDKs pass
 // arbitrary headers through OTEL_EXPORTER_OTLP_HEADERS, while some agents and
 // sidecars only know how to set a bearer token.
-const APIKeyHeader = "X-Helios-Api-Key"
+const APIKeyHeader = "X-Sirius-Api-Key"
 
 // Guard enforces the ingest credential and records the outcome.
 //
@@ -103,7 +103,7 @@ func admit(ctx context.Context, opts GuardOptions, credential string, size int64
 			detail: "the control plane is unavailable, so keys cannot be verified"}
 	}
 	if !looksLikeKey {
-		return verdict{status: http.StatusUnauthorized, detail: "the credential is not a HELIOS API key"}
+		return verdict{status: http.StatusUnauthorized, detail: "the credential is not a SIRIUS API key"}
 	}
 
 	principal, err := opts.Resolver.Resolve(ctx, credential, false)

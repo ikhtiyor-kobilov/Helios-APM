@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
-    <title>HELIOS — observability that answers why</title>
+    <title>SIRIUS — observability that answers why</title>
     <meta
       name="description"
       content="Self-hosted, OpenTelemetry-native observability with causal root-cause analysis: ranked causes with the numbers behind every score."
@@ -12,7 +12,7 @@
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="HELIOS — observability that answers why" />
+    <meta property="og:title" content="SIRIUS — observability that answers why" />
     <meta
       property="og:description"
       content="OTLP in, ClickHouse underneath, ranked root causes out. Self-hosted, one image, no per-host pricing."
@@ -23,9 +23,9 @@
     <a class="skip" href="#main">Skip to content</a>
 
     <header class="nav">
-      <a class="wordmark" href="#top" aria-label="HELIOS home">
+      <a class="wordmark" href="#top" aria-label="SIRIUS home">
         <span class="wordmark-dot" aria-hidden="true"></span>
-        HELIOS
+        SIRIUS
       </a>
       <nav aria-label="Sections">
         <a href="#why">Why</a>
@@ -33,7 +33,7 @@
         <a href="#architecture">Architecture</a>
         <a href="#start">Quick start</a>
       </nav>
-      <a class="button button-ghost" href="https://github.com/helios-io/helios">Source</a>
+      <a class="button button-ghost" href="https://github.com/sirius-io/sirius">Source</a>
     </header>
 
     <main id="main">
@@ -50,7 +50,7 @@
             This one answers <em>why</em>.
           </h1>
           <p class="lede">
-            HELIOS ingests OTLP spans, builds the service graph from the traffic itself, and
+            SIRIUS ingests OTLP spans, builds the service graph from the traffic itself, and
             ranks the causes of a regression — with the four weighted numbers behind every
             score on screen, because an opaque ranking is not trusted at 03:00.
           </p>
@@ -198,7 +198,7 @@
         <div class="planes">
           <div class="plane">
             <span class="plane-tag">ingest</span>
-            <h3>helios-collector</h3>
+            <h3>sirius-collector</h3>
             <p>OTLP/gRPC and OTLP/HTTP → ring buffer → write-ahead log → batched ClickHouse writes, with the service graph built on the way past.</p>
           </div>
 
@@ -210,7 +210,7 @@
 
           <div class="plane">
             <span class="plane-tag">read</span>
-            <h3>helios</h3>
+            <h3>sirius</h3>
             <p>The REST API, the SSE stream, the intelligence plane, and the console embedded in the same binary with <code>go:embed</code>. One image, one process.</p>
           </div>
         </div>
@@ -222,13 +222,13 @@
           <p>Docker and a gigabyte of RAM. No account, no agent, no licence key.</p>
         </div>
 
-        <pre class="code"><code>git clone https://github.com/helios-io/helios &amp;&amp; cd helios
+        <pre class="code"><code>git clone https://github.com/sirius-io/sirius &amp;&amp; cd sirius
 docker compose up -d    <span class="c"># storage, migrations, collector, API, console</span></code></pre>
 
         <p class="start-note">
           That is all of it: <code>.env</code> ships in the repository, so there is nothing to
           copy or generate first. Open the console on <code>http://&lt;host&gt;:8081</code>, sign
-          in as <code>admin@helios.local</code> / <code>helios-change-me</code>, change that
+          in as <code>admin@sirius.local</code> / <code>sirius-change-me</code>, change that
           password, and point any OpenTelemetry SDK at <code>http://&lt;host&gt;:4318</code>.
           Both OTLP/protobuf and OTLP/JSON are accepted, gzip included.
         </p>
@@ -250,8 +250,8 @@ docker compose up -d    <span class="c"># storage, migrations, collector, API, c
 
     <footer class="footer">
       <p>
-        HELIOS — self-hosted observability. Source on
-        <a href="https://github.com/helios-io/helios">GitHub</a>.
+        SIRIUS — self-hosted observability. Source on
+        <a href="https://github.com/sirius-io/sirius">GitHub</a>.
       </p>
       <p class="footer-fine">
         © <span data-year>2026</span> · Built with OpenTelemetry, ClickHouse and Go.

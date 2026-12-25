@@ -1,6 +1,6 @@
 # Javoblar (spoiler!)
 
-| # | Muammo | Qayerda | HELIOS'da qanday ko'rinadi |
+| # | Muammo | Qayerda | SIRIUS'da qanday ko'rinadi |
 |---|---|---|---|
 | 1 | Redis kalit turi to'qnashuvi: checkout `product:{id}` ni string qiladi, `/products/{id}` uni hash deb o'qiydi → `WRONGTYPE` | orders `product()` + `checkout()` | `/api/products/{id}` 500, mashhur mahsulotlarda (1–5) ko'proq; xato klassi `redis.exceptions.ResponseError` |
 | 2 | `FREE` kupon → `ZeroDivisionError` | orders `checkout()` | checkout 500, stack trace |

@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/config"
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/storage/migrate"
-	pgstore "github.com/helios-io/helios/internal/storage/postgres"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/config"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/storage/migrate"
+	pgstore "github.com/sirius-io/sirius/internal/storage/postgres"
 )
 
 // newStore connects to the Compose PostgreSQL and applies the schema, so the

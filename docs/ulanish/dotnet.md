@@ -1,4 +1,4 @@
-# .NET ilovani HELIOS'ga ulash
+# .NET ilovani SIRIUS'ga ulash
 
 .NET'da CLR profiler API orqali avtomatik instrumentatsiya ishlaydi: ASP.NET
 Core, HttpClient, SqlClient, StackExchange.Redis va boshqalar kodga tegmasdan
@@ -20,7 +20,7 @@ qiladi.
 ## 2. Muhit
 
 ```bash
-export OTEL_EXPORTER_OTLP_ENDPOINT="http://HELIOS-HOST:4318"
+export OTEL_EXPORTER_OTLP_ENDPOINT="http://SIRIUS-HOST:4318"
 export OTEL_EXPORTER_OTLP_PROTOCOL="http/protobuf"
 export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer <kalit>"
 export OTEL_SERVICE_NAME="checkout"

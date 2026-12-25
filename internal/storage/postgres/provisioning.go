@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/provision"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/provision"
 )
 
 // ProvisionStore writes the default protection a newly discovered service gets.
@@ -97,7 +97,7 @@ WHERE service_name = $1 AND deployment_env = $2 AND provisioned_at IS NULL`,
 	return nil
 }
 
-// DeleteAutomatic removes what HELIOS wrote for a service itself.
+// DeleteAutomatic removes what SIRIUS wrote for a service itself.
 //
 // Only the automatic rows: a rule or objective a person wrote about this
 // service is their work, and a purge is not a reason to delete it without

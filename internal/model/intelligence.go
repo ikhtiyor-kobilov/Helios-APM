@@ -241,7 +241,7 @@ type ChangeEvent struct {
 	Verdict *DeployVerdict `json:"verdict,omitempty"`
 }
 
-// ChangeSourceTelemetry marks a change Helios recorded from the telemetry
+// ChangeSourceTelemetry marks a change Sirius recorded from the telemetry
 // itself rather than one a pipeline posted.
 const ChangeSourceTelemetry = "telemetry"
 

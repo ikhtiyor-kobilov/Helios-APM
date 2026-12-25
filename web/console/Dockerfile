@@ -1,4 +1,4 @@
-# The HELIOS console image: the built single-page app behind nginx, which also
+# The SIRIUS console image: the built single-page app behind nginx, which also
 # proxies /api/ to the API service.
 #
 # The console is its own image so that a front-end release ships without
@@ -11,10 +11,10 @@
 # Built with this directory as the context (docker-compose.yml, CI), so it
 # can only depend on what is in web/console.
 
-ARG HELIOS_NODE_IMAGE=node:22-alpine
-ARG HELIOS_CONSOLE_RUNTIME_IMAGE=nginxinc/nginx-unprivileged:1.30-alpine
+ARG SIRIUS_NODE_IMAGE=node:22-alpine
+ARG SIRIUS_CONSOLE_RUNTIME_IMAGE=nginxinc/nginx-unprivileged:1.30-alpine
 
-FROM ${HELIOS_NODE_IMAGE} AS build
+FROM ${SIRIUS_NODE_IMAGE} AS build
 
 WORKDIR /console
 
@@ -41,12 +41,12 @@ RUN npm run build
 
 # The unprivileged variant: the master process never runs as root, and it
 # listens on a port above 1024, so the container needs no capability at all.
-FROM ${HELIOS_CONSOLE_RUNTIME_IMAGE}
+FROM ${SIRIUS_CONSOLE_RUNTIME_IMAGE}
 
-ARG HELIOS_VERSION=dev
-LABEL org.opencontainers.image.title="helios-console" \
-      org.opencontainers.image.description="HELIOS web console" \
-      org.opencontainers.image.version="${HELIOS_VERSION}"
+ARG SIRIUS_VERSION=dev
+LABEL org.opencontainers.image.title="sirius-console" \
+      org.opencontainers.image.description="SIRIUS web console" \
+      org.opencontainers.image.version="${SIRIUS_VERSION}"
 
 # The stock server block listens on 8080 and serves the nginx welcome page;
 # left in place it would answer next to ours. The upgrade takes the fixes
@@ -79,14 +79,14 @@ COPY docker/templates/ /etc/nginx/templates/
 # by the process serving it.
 COPY --from=build --chown=0:0 /console/dist/ /usr/share/nginx/html/
 
-# HELIOS_API_UPSTREAM is host:port of the API as this container resolves it.
+# SIRIUS_API_UPSTREAM is host:port of the API as this container resolves it.
 # The filter keeps envsubst away from nginx's own $variables; the resolver
 # list is what lets the upstream follow the API to a new address. The worker
 # autotune is left off: it rewrites nginx.conf, which a read-only root
 # filesystem does not allow.
-ENV HELIOS_CONSOLE_PORT=8081 \
-    HELIOS_API_UPSTREAM=api:8080 \
+ENV SIRIUS_CONSOLE_PORT=8081 \
+    SIRIUS_API_UPSTREAM=api:8080 \
     NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
-    NGINX_ENVSUBST_FILTER="^(HELIOS_|NGINX_LOCAL_RESOLVERS$)"
+    NGINX_ENVSUBST_FILTER="^(SIRIUS_|NGINX_LOCAL_RESOLVERS$)"
 
 EXPOSE 8081

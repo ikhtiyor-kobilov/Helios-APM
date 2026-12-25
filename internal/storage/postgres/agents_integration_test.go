@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/storage/postgres"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/storage/postgres"
 )
 
 // An agent's report survives the round trip whole, the list leaves the

@@ -58,7 +58,7 @@ const FIELDS: Record<NotificationChannel['kind'], Field[]> = {
     { key: 'chat_id', labelKey: 'channels.field.chatId', placeholder: '-1001234567890' },
   ],
   webhook: [
-    { key: 'url', labelKey: 'channels.field.url', placeholder: 'https://example.com/hooks/helios' },
+    { key: 'url', labelKey: 'channels.field.url', placeholder: 'https://example.com/hooks/sirius' },
     { key: 'secret', labelKey: 'channels.field.secret', secret: true },
   ],
   slack: [
@@ -72,7 +72,7 @@ const FIELDS: Record<NotificationChannel['kind'], Field[]> = {
   email: [
     { key: 'host', labelKey: 'channels.field.host', placeholder: 'smtp.example.com' },
     { key: 'port', labelKey: 'channels.field.port', placeholder: '587' },
-    { key: 'from', labelKey: 'channels.field.from', placeholder: 'helios@example.com' },
+    { key: 'from', labelKey: 'channels.field.from', placeholder: 'sirius@example.com' },
     { key: 'to', labelKey: 'channels.field.to', placeholder: 'oncall@example.com' },
     { key: 'username', labelKey: 'channels.field.username' },
     { key: 'password', labelKey: 'channels.field.password', secret: true },

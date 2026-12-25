@@ -10,7 +10,7 @@
 -- The array is affordable because of LowCardinality: a frame string repeats in
 -- nearly every sample of every profile of a service, so the dictionary is
 -- written once per part and the column becomes a list of small integers.
-CREATE TABLE IF NOT EXISTS helios.profiles
+CREATE TABLE IF NOT EXISTS sirius.profiles
 (
     timestamp           DateTime64(9, 'UTC') CODEC(Delta(8), ZSTD(1)),
 

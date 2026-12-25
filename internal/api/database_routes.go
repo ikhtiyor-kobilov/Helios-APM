@@ -4,9 +4,9 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/causal"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/causal"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // DatabaseReads is what the databases view needs on top of the store: the

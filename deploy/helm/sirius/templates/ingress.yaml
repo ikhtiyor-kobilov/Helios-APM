@@ -1,5 +1,5 @@
 {{- if .Values.ingress.enabled }}
-{{- $fullname := include "helios.fullname" . -}}
+{{- $fullname := include "sirius.fullname" . -}}
 {{- $consolePort := .Values.console.service.port -}}
 {{- $otlp := .Values.ingress.otlp.enabled -}}
 {{- $otlpPort := .Values.collector.service.otlpHTTPPort -}}
@@ -9,7 +9,7 @@ kind: Ingress
 metadata:
   name: {{ $fullname }}
   labels:
-    {{- include "helios.labels" . | nindent 4 }}
+    {{- include "sirius.labels" . | nindent 4 }}
   {{- with .Values.ingress.annotations }}
   annotations:
     {{- toYaml . | nindent 4 }}

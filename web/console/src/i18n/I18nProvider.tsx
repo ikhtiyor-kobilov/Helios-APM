@@ -25,7 +25,7 @@ import type { Locale, Params } from './i18n'
  * screen reader reads the page with and what the browser hyphenates by.
  */
 
-const STORAGE_KEY = 'helios.locale'
+const STORAGE_KEY = 'sirius.locale'
 
 export interface I18nValue {
   locale: Locale

@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/pipeline"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/pipeline"
 )
 
 type recordingSink struct {

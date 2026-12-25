@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // stubAnalyzer answers every RCA request, so a scope test can assert that a

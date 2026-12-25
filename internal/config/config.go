@@ -1,4 +1,4 @@
-// Package config loads HELIOS settings from the environment.
+// Package config loads SIRIUS settings from the environment.
 //
 // Every setting has a default that works against the bundled docker-compose
 // stack, so a fresh checkout runs without a config file. Values are validated
@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // LookupFunc resolves an environment variable. os.LookupEnv satisfies it; tests
@@ -128,7 +128,7 @@ type ClickHouseConfig struct {
 	Password     string
 	DialTimeout  time.Duration
 	MaxOpenConns int
-	// MaxRowsToRead is the API's read budget per query (HELIOS_CLICKHOUSE_MAX_ROWS_TO_READ).
+	// MaxRowsToRead is the API's read budget per query (SIRIUS_CLICKHOUSE_MAX_ROWS_TO_READ).
 	MaxRowsToRead uint64
 }
 
@@ -212,7 +212,7 @@ type CollectorConfig struct {
 	ServiceGraphMaxPending int
 
 	// SelfMetricsEnabled makes the collector ingest its own pipeline health as
-	// a service named `helios`. Off by default since 2026-09-30: HELIOS is for
+	// a service named `sirius`. Off by default since 2026-09-30: SIRIUS is for
 	// the applications it is pointed at, and its own row in their service
 	// list, map and SLO pages was noise to every user who had not asked for
 	// it. The same counters are logged as `pipeline stats` every thirty
@@ -220,7 +220,7 @@ type CollectorConfig struct {
 	SelfMetricsEnabled bool
 	// SelfMetricsEnvironment labels those points. It is separate from the
 	// instance's default environment because the collector is infrastructure:
-	// an operator watching production usually wants HELIOS itself in the same
+	// an operator watching production usually wants SIRIUS itself in the same
 	// view, and an operator who does not can move it here without moving
 	// everything else.
 	SelfMetricsEnvironment string
@@ -234,7 +234,7 @@ type CollectorConfig struct {
 
 	// HTTPErrors is the server response statuses counted as errors, as
 	// a classic APM counts them: 400-505 by default, `off` for OpenTelemetry's
-	// statuses alone (HELIOS_ERROR_HTTP_STATUS).
+	// statuses alone (SIRIUS_ERROR_HTTP_STATUS).
 	HTTPErrors model.HTTPErrorRange
 }
 
@@ -243,102 +243,102 @@ func Load(lookup LookupFunc) (Config, error) {
 
 	cfg := Config{
 		ClickHouse: ClickHouseConfig{
-			Addr:         l.str("HELIOS_CLICKHOUSE_ADDR", "127.0.0.1:9000"),
-			Database:     l.str("HELIOS_CLICKHOUSE_DATABASE", "helios"),
-			User:         l.str("HELIOS_CLICKHOUSE_USER", "helios"),
-			Password:     l.str("HELIOS_CLICKHOUSE_PASSWORD", "helios_dev"),
-			DialTimeout:  l.dur("HELIOS_CLICKHOUSE_DIAL_TIMEOUT", 10*time.Second),
-			MaxOpenConns: l.int("HELIOS_CLICKHOUSE_MAX_CONNS", 16),
+			Addr:         l.str("SIRIUS_CLICKHOUSE_ADDR", "127.0.0.1:9000"),
+			Database:     l.str("SIRIUS_CLICKHOUSE_DATABASE", "sirius"),
+			User:         l.str("SIRIUS_CLICKHOUSE_USER", "sirius"),
+			Password:     l.str("SIRIUS_CLICKHOUSE_PASSWORD", "sirius_dev"),
+			DialTimeout:  l.dur("SIRIUS_CLICKHOUSE_DIAL_TIMEOUT", 10*time.Second),
+			MaxOpenConns: l.int("SIRIUS_CLICKHOUSE_MAX_CONNS", 16),
 			// Rows one API read may scan before ClickHouse stops it; 0 is
 			// unbounded. Two billion is a week of spans at ~3,000 a second.
-			MaxRowsToRead: uint64(l.int64("HELIOS_CLICKHOUSE_MAX_ROWS_TO_READ", 2_000_000_000)),
+			MaxRowsToRead: uint64(l.int64("SIRIUS_CLICKHOUSE_MAX_ROWS_TO_READ", 2_000_000_000)),
 		},
 		Postgres: PostgresConfig{
-			Host: l.str("HELIOS_POSTGRES_HOST", "127.0.0.1"),
+			Host: l.str("SIRIUS_POSTGRES_HOST", "127.0.0.1"),
 			// 5432 on the development host belongs to an unrelated service.
-			Port:     l.int("HELIOS_POSTGRES_PORT", 15432),
-			Database: l.str("HELIOS_POSTGRES_DATABASE", "helios"),
-			User:     l.str("HELIOS_POSTGRES_USER", "helios"),
-			Password: l.str("HELIOS_POSTGRES_PASSWORD", "helios_dev"),
-			SSLMode:  l.str("HELIOS_POSTGRES_SSLMODE", "disable"),
-			MaxConns: l.int("HELIOS_POSTGRES_MAX_CONNS", 8),
+			Port:     l.int("SIRIUS_POSTGRES_PORT", 15432),
+			Database: l.str("SIRIUS_POSTGRES_DATABASE", "sirius"),
+			User:     l.str("SIRIUS_POSTGRES_USER", "sirius"),
+			Password: l.str("SIRIUS_POSTGRES_PASSWORD", "sirius_dev"),
+			SSLMode:  l.str("SIRIUS_POSTGRES_SSLMODE", "disable"),
+			MaxConns: l.int("SIRIUS_POSTGRES_MAX_CONNS", 8),
 		},
 		API: APIConfig{
-			Addr:            l.str("HELIOS_API_ADDR", ":8080"),
-			ReadTimeout:     l.dur("HELIOS_API_READ_TIMEOUT", 15*time.Second),
-			WriteTimeout:    l.dur("HELIOS_API_WRITE_TIMEOUT", 60*time.Second),
-			ShutdownTimeout: l.dur("HELIOS_API_SHUTDOWN_TIMEOUT", 15*time.Second),
-			CORSOrigins:     l.list("HELIOS_API_CORS_ORIGINS", []string{"http://localhost:5173"}),
-			TrustedProxies:  l.prefixes("HELIOS_API_TRUSTED_PROXIES"),
+			Addr:            l.str("SIRIUS_API_ADDR", ":8080"),
+			ReadTimeout:     l.dur("SIRIUS_API_READ_TIMEOUT", 15*time.Second),
+			WriteTimeout:    l.dur("SIRIUS_API_WRITE_TIMEOUT", 60*time.Second),
+			ShutdownTimeout: l.dur("SIRIUS_API_SHUTDOWN_TIMEOUT", 15*time.Second),
+			CORSOrigins:     l.list("SIRIUS_API_CORS_ORIGINS", []string{"http://localhost:5173"}),
+			TrustedProxies:  l.prefixes("SIRIUS_API_TRUSTED_PROXIES"),
 		},
 		Profiling: ProfilingConfig{
-			Addr: l.str("HELIOS_PPROF_ADDR", ""),
+			Addr: l.str("SIRIUS_PPROF_ADDR", ""),
 		},
 		Collector: CollectorConfig{
-			OTLPGRPCAddr:        l.str("HELIOS_OTLP_GRPC_ADDR", ":4317"),
-			OTLPHTTPAddr:        l.str("HELIOS_OTLP_HTTP_ADDR", ":4318"),
-			RingBufferSize:      l.int("HELIOS_RING_BUFFER_SIZE", 65536),
-			WALDir:              l.str("HELIOS_WAL_DIR", "./data/wal"),
-			WALMaxBytes:         l.int64("HELIOS_WAL_MAX_BYTES", 2<<30),
-			BatchMaxSpans:       l.int("HELIOS_BATCH_MAX_SPANS", 10000),
-			BatchMaxDelay:       l.dur("HELIOS_BATCH_MAX_DELAY", time.Second),
-			BatchFlushTimeout:   l.dur("HELIOS_BATCH_FLUSH_TIMEOUT", 30*time.Second),
-			LogsEnabled:         l.boolean("HELIOS_LOGS_ENABLED", true),
-			MetricsEnabled:      l.boolean("HELIOS_METRICS_ENABLED", true),
-			TraceAssemblyWindow: l.dur("HELIOS_TRACE_ASSEMBLY_WINDOW", 10*time.Second),
-			SamplingProbability: l.float("HELIOS_SAMPLING_PROBABILITY", 0.10),
-			PerServiceRateLimit: l.int("HELIOS_PER_SERVICE_RATE_LIMIT", 500),
-			SamplingEnabled:     l.boolean("HELIOS_SAMPLING_ENABLED", false),
-			SamplingMaxTraces:   l.int("HELIOS_SAMPLING_MAX_TRACES", 10000),
+			OTLPGRPCAddr:        l.str("SIRIUS_OTLP_GRPC_ADDR", ":4317"),
+			OTLPHTTPAddr:        l.str("SIRIUS_OTLP_HTTP_ADDR", ":4318"),
+			RingBufferSize:      l.int("SIRIUS_RING_BUFFER_SIZE", 65536),
+			WALDir:              l.str("SIRIUS_WAL_DIR", "./data/wal"),
+			WALMaxBytes:         l.int64("SIRIUS_WAL_MAX_BYTES", 2<<30),
+			BatchMaxSpans:       l.int("SIRIUS_BATCH_MAX_SPANS", 10000),
+			BatchMaxDelay:       l.dur("SIRIUS_BATCH_MAX_DELAY", time.Second),
+			BatchFlushTimeout:   l.dur("SIRIUS_BATCH_FLUSH_TIMEOUT", 30*time.Second),
+			LogsEnabled:         l.boolean("SIRIUS_LOGS_ENABLED", true),
+			MetricsEnabled:      l.boolean("SIRIUS_METRICS_ENABLED", true),
+			TraceAssemblyWindow: l.dur("SIRIUS_TRACE_ASSEMBLY_WINDOW", 10*time.Second),
+			SamplingProbability: l.float("SIRIUS_SAMPLING_PROBABILITY", 0.10),
+			PerServiceRateLimit: l.int("SIRIUS_PER_SERVICE_RATE_LIMIT", 500),
+			SamplingEnabled:     l.boolean("SIRIUS_SAMPLING_ENABLED", false),
+			SamplingMaxTraces:   l.int("SIRIUS_SAMPLING_MAX_TRACES", 10000),
 
-			SelfMetricsEnabled:     l.boolean("HELIOS_SELF_METRICS_ENABLED", false),
-			AutoProvision:          l.boolean("HELIOS_AUTO_PROVISION", true),
-			HTTPErrors:             l.httpErrors("HELIOS_ERROR_HTTP_STATUS"),
-			SelfMetricsEnvironment: l.str("HELIOS_SELF_METRICS_ENVIRONMENT", "production"),
+			SelfMetricsEnabled:     l.boolean("SIRIUS_SELF_METRICS_ENABLED", false),
+			AutoProvision:          l.boolean("SIRIUS_AUTO_PROVISION", true),
+			HTTPErrors:             l.httpErrors("SIRIUS_ERROR_HTTP_STATUS"),
+			SelfMetricsEnvironment: l.str("SIRIUS_SELF_METRICS_ENVIRONMENT", "production"),
 
-			ServiceGraphWindow:     l.dur("HELIOS_SERVICE_GRAPH_WINDOW", 30*time.Second),
-			ServiceGraphMaxPending: l.int("HELIOS_SERVICE_GRAPH_MAX_PENDING", 50000),
+			ServiceGraphWindow:     l.dur("SIRIUS_SERVICE_GRAPH_WINDOW", 30*time.Second),
+			ServiceGraphMaxPending: l.int("SIRIUS_SERVICE_GRAPH_MAX_PENDING", 50000),
 		},
 		Deploy: DeployConfig{
-			Channels:     l.list("HELIOS_DEPLOY_CHANNELS", nil),
-			VerdictDelay: l.dur("HELIOS_DEPLOY_VERDICT_DELAY", 15*time.Minute),
+			Channels:     l.list("SIRIUS_DEPLOY_CHANNELS", nil),
+			VerdictDelay: l.dur("SIRIUS_DEPLOY_VERDICT_DELAY", 15*time.Minute),
 		},
 		Source: SourceConfig{
-			Map:         l.str("HELIOS_SOURCE_MAP", ""),
-			GitLabToken: l.str("HELIOS_SOURCE_GITLAB_TOKEN", ""),
+			Map:         l.str("SIRIUS_SOURCE_MAP", ""),
+			GitLabToken: l.str("SIRIUS_SOURCE_GITLAB_TOKEN", ""),
 		},
 		Business: BusinessConfig{
-			ValueAttributes: l.list("HELIOS_BUSINESS_VALUE_ATTRIBUTES", nil),
-			UserAttributes:  l.list("HELIOS_BUSINESS_USER_ATTRIBUTES", nil),
+			ValueAttributes: l.list("SIRIUS_BUSINESS_VALUE_ATTRIBUTES", nil),
+			UserAttributes:  l.list("SIRIUS_BUSINESS_USER_ATTRIBUTES", nil),
 		},
 		Auth: AuthConfig{
-			Enabled:            l.boolean("HELIOS_AUTH_ENABLED", true),
-			SessionTTL:         l.dur("HELIOS_SESSION_TTL", 720*time.Hour),
-			SessionIdleTimeout: l.dur("HELIOS_SESSION_IDLE_TIMEOUT", 24*time.Hour),
-			CookieSecure:       l.boolean("HELIOS_SESSION_COOKIE_SECURE", false),
+			Enabled:            l.boolean("SIRIUS_AUTH_ENABLED", true),
+			SessionTTL:         l.dur("SIRIUS_SESSION_TTL", 720*time.Hour),
+			SessionIdleTimeout: l.dur("SIRIUS_SESSION_IDLE_TIMEOUT", 24*time.Hour),
+			CookieSecure:       l.boolean("SIRIUS_SESSION_COOKIE_SECURE", false),
 			// 64 MiB, three passes, four lanes: about 60ms on this host, which
 			// is slow enough to matter to an attacker and fast enough that a
 			// login does not feel broken.
-			Argon2MemoryKiB:   l.uint32("HELIOS_ARGON2_MEMORY_KIB", 65536),
-			Argon2Time:        l.uint32("HELIOS_ARGON2_TIME", 3),
-			Argon2Parallelism: l.uint8("HELIOS_ARGON2_PARALLELISM", 4),
-			LoginMaxAttempts:  l.int("HELIOS_LOGIN_MAX_ATTEMPTS", 5),
-			LoginLockout:      l.dur("HELIOS_LOGIN_LOCKOUT", 15*time.Minute),
-			BootstrapEmail:    l.str("HELIOS_BOOTSTRAP_EMAIL", ""),
-			BootstrapPassword: l.str("HELIOS_BOOTSTRAP_PASSWORD", ""),
-			IngestRequireKey:  l.boolean("HELIOS_INGEST_REQUIRE_KEY", false),
+			Argon2MemoryKiB:   l.uint32("SIRIUS_ARGON2_MEMORY_KIB", 65536),
+			Argon2Time:        l.uint32("SIRIUS_ARGON2_TIME", 3),
+			Argon2Parallelism: l.uint8("SIRIUS_ARGON2_PARALLELISM", 4),
+			LoginMaxAttempts:  l.int("SIRIUS_LOGIN_MAX_ATTEMPTS", 5),
+			LoginLockout:      l.dur("SIRIUS_LOGIN_LOCKOUT", 15*time.Minute),
+			BootstrapEmail:    l.str("SIRIUS_BOOTSTRAP_EMAIL", ""),
+			BootstrapPassword: l.str("SIRIUS_BOOTSTRAP_PASSWORD", ""),
+			IngestRequireKey:  l.boolean("SIRIUS_INGEST_REQUIRE_KEY", false),
 		},
 	}
 
 	// The console left this binary for an image of its own
 	// (web/console/Dockerfile). The listener's setting is not an error, so
 	// an old compose file still starts, but it is said out loud.
-	if v, _ := lookup("HELIOS_CONSOLE_ADDR"); v != "" {
+	if v, _ := lookup("SIRIUS_CONSOLE_ADDR"); v != "" {
 		cfg.Retired = append(cfg.Retired,
-			"HELIOS_CONSOLE_ADDR is set but no longer used: the console is served by the helios-console image, which proxies /api/ to this listener")
+			"SIRIUS_CONSOLE_ADDR is set but no longer used: the console is served by the sirius-console image, which proxies /api/ to this listener")
 	}
-	// The weekly report was taken out on 2026-12-02 to keep HELIOS small.
-	for _, key := range []string{"HELIOS_REPORT_CHANNELS", "HELIOS_REPORT_SCHEDULE", "HELIOS_REPORT_TIMEZONE"} {
+	// The weekly report was taken out on 2026-12-02 to keep SIRIUS small.
+	for _, key := range []string{"SIRIUS_REPORT_CHANNELS", "SIRIUS_REPORT_SCHEDULE", "SIRIUS_REPORT_TIMEZONE"} {
 		if v, _ := lookup(key); v != "" {
 			cfg.Retired = append(cfg.Retired, key+" is set but no longer used: the weekly report was removed")
 		}
@@ -357,54 +357,54 @@ func (c Config) validate() error {
 	var problems []string
 
 	if c.ClickHouse.Database == "" {
-		problems = append(problems, "HELIOS_CLICKHOUSE_DATABASE must not be empty")
+		problems = append(problems, "SIRIUS_CLICKHOUSE_DATABASE must not be empty")
 	}
 	if c.ClickHouse.Addr == "" {
-		problems = append(problems, "HELIOS_CLICKHOUSE_ADDR must not be empty")
+		problems = append(problems, "SIRIUS_CLICKHOUSE_ADDR must not be empty")
 	}
 	if c.Postgres.Port <= 0 || c.Postgres.Port > 65535 {
-		problems = append(problems, "HELIOS_POSTGRES_PORT must be a valid port")
+		problems = append(problems, "SIRIUS_POSTGRES_PORT must be a valid port")
 	}
 	if c.Profiling.Enabled() {
 		// Sharing a port is a configuration error that would otherwise show up
 		// as one of the two listeners silently failing to bind at boot.
 		for _, other := range []struct{ name, addr string }{
-			{"HELIOS_API_ADDR", c.API.Addr},
-			{"HELIOS_OTLP_HTTP_ADDR", c.Collector.OTLPHTTPAddr},
-			{"HELIOS_OTLP_GRPC_ADDR", c.Collector.OTLPGRPCAddr},
+			{"SIRIUS_API_ADDR", c.API.Addr},
+			{"SIRIUS_OTLP_HTTP_ADDR", c.Collector.OTLPHTTPAddr},
+			{"SIRIUS_OTLP_GRPC_ADDR", c.Collector.OTLPGRPCAddr},
 		} {
 			if other.addr != "" && c.Profiling.Addr == other.addr {
 				problems = append(problems,
-					"HELIOS_PPROF_ADDR must differ from "+other.name+"; the profiles are not a public surface")
+					"SIRIUS_PPROF_ADDR must differ from "+other.name+"; the profiles are not a public surface")
 			}
 		}
 	}
 	if c.Collector.RingBufferSize <= 0 {
-		problems = append(problems, "HELIOS_RING_BUFFER_SIZE must be positive")
+		problems = append(problems, "SIRIUS_RING_BUFFER_SIZE must be positive")
 	}
 	if c.Collector.BatchMaxSpans <= 0 {
-		problems = append(problems, "HELIOS_BATCH_MAX_SPANS must be positive")
+		problems = append(problems, "SIRIUS_BATCH_MAX_SPANS must be positive")
 	}
 	if c.Collector.BatchMaxDelay <= 0 {
-		problems = append(problems, "HELIOS_BATCH_MAX_DELAY must be positive")
+		problems = append(problems, "SIRIUS_BATCH_MAX_DELAY must be positive")
 	}
 	if p := c.Collector.SamplingProbability; p < 0 || p > 1 {
-		problems = append(problems, "HELIOS_SAMPLING_PROBABILITY must be between 0 and 1")
+		problems = append(problems, "SIRIUS_SAMPLING_PROBABILITY must be between 0 and 1")
 	}
 	if c.Collector.PerServiceRateLimit < 0 {
-		problems = append(problems, "HELIOS_PER_SERVICE_RATE_LIMIT must not be negative")
+		problems = append(problems, "SIRIUS_PER_SERVICE_RATE_LIMIT must not be negative")
 	}
 	if c.Collector.SamplingEnabled && c.Collector.SamplingMaxTraces <= 0 {
-		problems = append(problems, "HELIOS_SAMPLING_MAX_TRACES must be positive when sampling is on")
+		problems = append(problems, "SIRIUS_SAMPLING_MAX_TRACES must be positive when sampling is on")
 	}
 	if c.Collector.TraceAssemblyWindow <= 0 {
-		problems = append(problems, "HELIOS_TRACE_ASSEMBLY_WINDOW must be positive")
+		problems = append(problems, "SIRIUS_TRACE_ASSEMBLY_WINDOW must be positive")
 	}
 	if c.Collector.ServiceGraphWindow <= 0 {
-		problems = append(problems, "HELIOS_SERVICE_GRAPH_WINDOW must be positive")
+		problems = append(problems, "SIRIUS_SERVICE_GRAPH_WINDOW must be positive")
 	}
 	if c.Collector.ServiceGraphMaxPending <= 0 {
-		problems = append(problems, "HELIOS_SERVICE_GRAPH_MAX_PENDING must be positive")
+		problems = append(problems, "SIRIUS_SERVICE_GRAPH_MAX_PENDING must be positive")
 	}
 
 	problems = append(problems, c.Auth.problems()...)
@@ -424,35 +424,35 @@ func (a AuthConfig) problems() []string {
 	var problems []string
 
 	if a.SessionTTL <= 0 {
-		problems = append(problems, "HELIOS_SESSION_TTL must be positive")
+		problems = append(problems, "SIRIUS_SESSION_TTL must be positive")
 	}
 	if a.SessionIdleTimeout <= 0 {
-		problems = append(problems, "HELIOS_SESSION_IDLE_TIMEOUT must be positive")
+		problems = append(problems, "SIRIUS_SESSION_IDLE_TIMEOUT must be positive")
 	}
 	if a.SessionIdleTimeout > a.SessionTTL {
 		problems = append(problems,
-			"HELIOS_SESSION_IDLE_TIMEOUT must not exceed HELIOS_SESSION_TTL; an idle window past the absolute one never fires")
+			"SIRIUS_SESSION_IDLE_TIMEOUT must not exceed SIRIUS_SESSION_TTL; an idle window past the absolute one never fires")
 	}
 	// Below 8 MiB Argon2id stops being memory-hard, which is the whole reason
 	// it was chosen over a plain hash.
 	if a.Argon2MemoryKiB < 8192 {
-		problems = append(problems, "HELIOS_ARGON2_MEMORY_KIB must be at least 8192")
+		problems = append(problems, "SIRIUS_ARGON2_MEMORY_KIB must be at least 8192")
 	}
 	if a.Argon2Time < 1 {
-		problems = append(problems, "HELIOS_ARGON2_TIME must be at least 1")
+		problems = append(problems, "SIRIUS_ARGON2_TIME must be at least 1")
 	}
 	if a.Argon2Parallelism < 1 {
-		problems = append(problems, "HELIOS_ARGON2_PARALLELISM must be at least 1")
+		problems = append(problems, "SIRIUS_ARGON2_PARALLELISM must be at least 1")
 	}
 	if a.LoginMaxAttempts < 1 {
-		problems = append(problems, "HELIOS_LOGIN_MAX_ATTEMPTS must be at least 1")
+		problems = append(problems, "SIRIUS_LOGIN_MAX_ATTEMPTS must be at least 1")
 	}
 	if a.LoginLockout < 0 {
-		problems = append(problems, "HELIOS_LOGIN_LOCKOUT must not be negative")
+		problems = append(problems, "SIRIUS_LOGIN_LOCKOUT must not be negative")
 	}
 	if a.BootstrapEmail != "" && a.BootstrapPassword == "" {
 		problems = append(problems,
-			"HELIOS_BOOTSTRAP_EMAIL was set without HELIOS_BOOTSTRAP_PASSWORD; the first owner cannot be created without one")
+			"SIRIUS_BOOTSTRAP_EMAIL was set without SIRIUS_BOOTSTRAP_PASSWORD; the first owner cannot be created without one")
 	}
 
 	return problems

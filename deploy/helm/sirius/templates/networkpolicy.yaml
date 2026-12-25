@@ -3,14 +3,14 @@
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: {{ include "helios.fullname" . }}-api
+  name: {{ include "sirius.fullname" . }}-api
   labels:
-    {{- include "helios.labels" . | nindent 4 }}
+    {{- include "sirius.labels" . | nindent 4 }}
     app.kubernetes.io/component: api
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/name: {{ include "helios.name" . }}
+      app.kubernetes.io/name: {{ include "sirius.name" . }}
       app.kubernetes.io/instance: {{ .Release.Name }}
       app.kubernetes.io/component: api
   policyTypes:
@@ -25,7 +25,7 @@ spec:
       from:
         - podSelector:
             matchLabels:
-              app.kubernetes.io/name: {{ include "helios.name" . }}
+              app.kubernetes.io/name: {{ include "sirius.name" . }}
               app.kubernetes.io/instance: {{ .Release.Name }}
               app.kubernetes.io/component: console
     # And whoever else is let at the REST API directly: scripts, API keys.
@@ -35,19 +35,19 @@ spec:
       from:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-{{- include "helios.networkPolicyEgress" . }}
+{{- include "sirius.networkPolicyEgress" . }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: {{ include "helios.fullname" . }}-console
+  name: {{ include "sirius.fullname" . }}-console
   labels:
-    {{- include "helios.labels" . | nindent 4 }}
+    {{- include "sirius.labels" . | nindent 4 }}
     app.kubernetes.io/component: console
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/name: {{ include "helios.name" . }}
+      app.kubernetes.io/name: {{ include "sirius.name" . }}
       app.kubernetes.io/instance: {{ .Release.Name }}
       app.kubernetes.io/component: console
   policyTypes:
@@ -74,7 +74,7 @@ spec:
       to:
         - podSelector:
             matchLabels:
-              app.kubernetes.io/name: {{ include "helios.name" . }}
+              app.kubernetes.io/name: {{ include "sirius.name" . }}
               app.kubernetes.io/instance: {{ .Release.Name }}
               app.kubernetes.io/component: api
   {{- end }}
@@ -82,14 +82,14 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: {{ include "helios.fullname" . }}-collector
+  name: {{ include "sirius.fullname" . }}-collector
   labels:
-    {{- include "helios.labels" . | nindent 4 }}
+    {{- include "sirius.labels" . | nindent 4 }}
     app.kubernetes.io/component: collector
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/name: {{ include "helios.name" . }}
+      app.kubernetes.io/name: {{ include "sirius.name" . }}
       app.kubernetes.io/instance: {{ .Release.Name }}
       app.kubernetes.io/component: collector
   policyTypes:
@@ -105,30 +105,30 @@ spec:
       from:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-{{- include "helios.networkPolicyEgress" . }}
+{{- include "sirius.networkPolicyEgress" . }}
 {{- if $egress.restrict }}
 ---
-# egress.restrict promises that every HELIOS pod is held to storage and DNS,
+# egress.restrict promises that every SIRIUS pod is held to storage and DNS,
 # and the migration Job is one of them. It accepts nothing. On the very first
 # install it runs before this policy exists — hooks precede the release's
 # objects — and is held to it on every upgrade after.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: {{ include "helios.fullname" . }}-migrate
+  name: {{ include "sirius.fullname" . }}-migrate
   labels:
-    {{- include "helios.labels" . | nindent 4 }}
+    {{- include "sirius.labels" . | nindent 4 }}
     app.kubernetes.io/component: migrate
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/name: {{ include "helios.name" . }}
+      app.kubernetes.io/name: {{ include "sirius.name" . }}
       app.kubernetes.io/instance: {{ .Release.Name }}
       app.kubernetes.io/component: migrate
   policyTypes:
     - Ingress
     - Egress
   ingress: []
-{{- include "helios.networkPolicyEgress" . }}
+{{- include "sirius.networkPolicyEgress" . }}
 {{- end }}
 {{- end }}

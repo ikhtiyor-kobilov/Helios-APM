@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // Both halves of the comparison are scoped: a caller who may see no services
@@ -17,7 +17,7 @@ func TestStatementShiftsQueryRefusesAnEmptyScopeOnBothSides(t *testing.T) {
 		SlowFactor:      3,
 		AllowedServices: []string{},
 	}
-	sql, args := buildStatementShiftsQuery("helios", f)
+	sql, args := buildStatementShiftsQuery("sirius", f)
 	assertBindable(t, sql, args)
 	if n := strings.Count(sql, "1 = 0"); n != 2 {
 		t.Fatalf("the empty scope is applied %d times, want once per side:\n%s", n, sql)
@@ -63,7 +63,7 @@ func TestStatementShiftsQueryGradesEachCallAgainstItsOwnMedian(t *testing.T) {
 		Baseline:   model.TimeRange{From: window.From.Add(-time.Hour), To: window.From},
 		SlowFactor: 3,
 	}
-	sql, args := buildStatementShiftsQuery("helios", f)
+	sql, args := buildStatementShiftsQuery("sirius", f)
 	assertBindable(t, sql, args)
 	for _, want := range []string{
 		"toUInt64(quantile(0.5)(duration_ns)) AS p50",

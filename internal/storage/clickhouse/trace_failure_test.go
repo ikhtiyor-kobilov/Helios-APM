@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // The span that recorded ECONNREFUSED says it in words in the trace, with the

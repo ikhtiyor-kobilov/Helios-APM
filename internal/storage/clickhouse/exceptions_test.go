@@ -5,15 +5,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // One row per exception type and service, over every endpoint: a failure with
 // no exception by the HTTP status it recorded.
 func TestBuildSpanExceptionsQuery_GroupsByTypeAndService(t *testing.T) {
-	read := buildSpanExceptionsQuery("helios", model.ErrorFilter{Range: window}, 25)
+	read := buildSpanExceptionsQuery("sirius", model.ErrorFilter{Range: window}, 25)
 	assertBindable(t, read.sql, read.args)
-	for _, want := range []string{"GROUP BY service, type", "concat('HTTP ', toString(http_status_code))", "status_code = 'error' OR span_attrs['helios.error.rule'] != ''", "countIf(status_code != 'error') AS ignored", "uniqExact("} {
+	for _, want := range []string{"GROUP BY service, type", "concat('HTTP ', toString(http_status_code))", "status_code = 'error' OR span_attrs['sirius.error.rule'] != ''", "countIf(status_code != 'error') AS ignored", "uniqExact("} {
 		if !strings.Contains(read.sql, want) {
 			t.Errorf("query lacks %q:\n%s", want, read.sql)
 		}
@@ -21,9 +21,9 @@ func TestBuildSpanExceptionsQuery_GroupsByTypeAndService(t *testing.T) {
 }
 
 func TestBuildLogExceptionsQuery_ReadsTheLinesNoSpanAccountsFor(t *testing.T) {
-	read := buildLogExceptionsQuery("helios", model.ErrorFilter{Range: window}, 25)
+	read := buildLogExceptionsQuery("sirius", model.ErrorFilter{Range: window}, 25)
 	assertBindable(t, read.sql, read.args)
-	for _, want := range []string{"FROM helios.logs", "NOT IN (SELECT service_name, trace_id FROM helios.spans", "GROUP BY service, type, logger"} {
+	for _, want := range []string{"FROM sirius.logs", "NOT IN (SELECT service_name, trace_id FROM sirius.spans", "GROUP BY service, type, logger"} {
 		if !strings.Contains(read.sql, want) {
 			t.Errorf("query lacks %q:\n%s", want, read.sql)
 		}

@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 func TestEdgeRED_PassesTheEdgeToTheStore(t *testing.T) {

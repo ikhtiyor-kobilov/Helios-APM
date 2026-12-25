@@ -1,12 +1,12 @@
-# HELIOS host agent: every container's CPU, memory and throttling, and the
-# host's own CPU, memory and disks, sent to HELIOS over OTLP.
+# SIRIUS host agent: every container's CPU, memory and throttling, and the
+# host's own CPU, memory and disks, sent to SIRIUS over OTLP.
 #
 # Nothing here needs editing. The endpoint and the optional key come from
 # deploy/agent/.env; see docs/ulanish/README.md → "Konteyner metrikalari".
-# The collection intervals and the log level can be changed from HELIOS
-# (Administration → Agents); what HELIOS sends wins over the values here.
+# The collection intervals and the log level can be changed from SIRIUS
+# (Administration → Agents); what SIRIUS sends wins over the values here.
 #
-# What HELIOS reads from these points, and why each metric below is switched
+# What SIRIUS reads from these points, and why each metric below is switched
 # on, is in docs/ulanish/docker.md.
 
 receivers:
@@ -28,13 +28,13 @@ receivers:
       # env vars and a label would otherwise win over OTEL_SERVICE_NAME.
       com.docker.compose.service: compose.service
       # The same fallback when the agent runs on a Docker Swarm, where a
-      # task's container is named helios_api.1.<id> and has no Compose label.
+      # task's container is named sirius_api.1.<id> and has no Compose label.
       com.docker.swarm.service.name: swarm.service
-      # HELIOS's own containers carry this label; the filter below drops
-      # them. HELIOS is for the applications, not for watching itself.
-      io.helios.role: helios.role
+      # SIRIUS's own containers carry this label; the filter below drops
+      # them. SIRIUS is for the applications, not for watching itself.
+      io.sirius.role: sirius.role
     metrics:
-      # Off by default in the receiver, and exactly what HELIOS judges a
+      # Off by default in the receiver, and exactly what SIRIUS judges a
       # container by: CPU against its own limit, and throttled periods.
       container.cpu.limit: { enabled: true }
       container.cpu.logical.count: { enabled: true }
@@ -60,11 +60,11 @@ receivers:
           match_type: strict
 
 processors:
-  filter/not-helios:
+  filter/not-sirius:
     error_mode: ignore
     metrics:
       metric:
-        - resource.attributes["helios.role"] == "self"
+        - resource.attributes["sirius.role"] == "self"
 
   # OTEL_SERVICE_NAME first, then the Compose or Swarm service, then the
   # container name — so no container arrives as unknown_service.
@@ -95,14 +95,14 @@ processors:
 
 exporters:
   otlphttp:
-    endpoint: ${env:HELIOS_OTLP_ENDPOINT}
-    # Empty unless HELIOS_INGEST_REQUIRE_KEY=true on the HELIOS side; an empty
+    endpoint: ${env:SIRIUS_OTLP_ENDPOINT}
+    # Empty unless SIRIUS_INGEST_REQUIRE_KEY=true on the SIRIUS side; an empty
     # header is the same as no header there.
     headers:
-      X-Helios-Api-Key: ${env:HELIOS_API_KEY}
+      X-Sirius-Api-Key: ${env:SIRIUS_API_KEY}
 
 # No opamp extension here: the supervisor (supervisor.yaml) adds its own and
-# reports this agent to HELIOS.
+# reports this agent to SIRIUS.
 service:
   telemetry:
     logs:
@@ -112,7 +112,7 @@ service:
       receivers: [docker_stats]
       # resourcedetection is what puts host.name on a container's points, which
       # is how a host's page knows the services running on it.
-      processors: [memory_limiter, resourcedetection, filter/not-helios, transform/service-name, batch]
+      processors: [memory_limiter, resourcedetection, filter/not-sirius, transform/service-name, batch]
       exporters: [otlphttp]
     metrics/host:
       receivers: [hostmetrics]

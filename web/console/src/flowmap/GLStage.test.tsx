@@ -123,7 +123,7 @@ describe('the WebGL flow map', () => {
   })
 
   it('moves a tier dragged by hand, keeps it there, and auto-arrange puts it back', async () => {
-    window.localStorage.removeItem('helios.map.places:test')
+    window.localStorage.removeItem('sirius.map.places:test')
     const { container, onSelect } = draw(vi.fn(), 'test')
     await waitFor(() => expect(calls.graphs.length).toBeGreaterThan(0))
     const stage = container.querySelector('.flowgl') as HTMLElement
@@ -139,14 +139,14 @@ describe('the WebGL flow map', () => {
     fireEvent.pointerUp(stage, to)
     // A drag is not a click.
     expect(onSelect).not.toHaveBeenCalled()
-    const saved = JSON.parse(window.localStorage.getItem('helios.map.places:test') ?? '{}') as Record<string, [number, number]>
+    const saved = JSON.parse(window.localStorage.getItem('sirius.map.places:test') ?? '{}') as Record<string, [number, number]>
     expect(saved.checkout).toBeDefined()
     expect(saved.checkout![1]).toBeGreaterThan(before.y + 300)
     // The view did not pan while the tier moved.
     expect(calls.views.at(-1)).toEqual([x, y, k])
 
     fireEvent.click(screen.getByRole('button', { name: 'Auto-arrange' }))
-    expect(window.localStorage.getItem('helios.map.places:test')).toBeNull()
+    expect(window.localStorage.getItem('sirius.map.places:test')).toBeNull()
   })
 
   it("prints an application map's label but keeps the node's name for selection", async () => {

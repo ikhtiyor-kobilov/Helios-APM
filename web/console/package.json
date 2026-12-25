@@ -1,9 +1,9 @@
 {
-  "name": "helios-console",
+  "name": "sirius-console",
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "HELIOS console: the operator-facing single-page app.",
+  "description": "SIRIUS console: the operator-facing single-page app.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

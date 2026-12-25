@@ -6,7 +6,7 @@ import "time"
 // and they are stored as-is, so a change here is a schema change.
 //
 // OTLP defines twenty-four numbers in six bands: each band has four steps
-// (INFO, INFO2, INFO3, INFO4) so an emitter can keep its own gradations. HELIOS
+// (INFO, INFO2, INFO3, INFO4) so an emitter can keep its own gradations. SIRIUS
 // stores the number and filters on the band, because nobody has ever asked to
 // see "warn3 and above".
 type Severity uint8

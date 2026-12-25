@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // Retention is a TTL, and a TTL lives in the table definition. Changing it from

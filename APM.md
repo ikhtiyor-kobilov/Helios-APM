@@ -1,6 +1,6 @@
 # APM.md — Intelligent RCA + Incident Engineering + Runtime-to-Code Intelligence
 
-Status of the AI-free RCA layer specified for HELIOS. Sections that are built,
+Status of the AI-free RCA layer specified for SIRIUS. Sections that are built,
 tested and green have been removed from this file; what remains below is the
 work that is still open, plus the deviations from the original specification
 that were decided deliberately rather than skipped.
@@ -42,7 +42,7 @@ an omission.
 
 **No "read this file" endpoint** (spec §50, `GET /api/code/:repositoryId/:file`).
 Source belongs in the provider's UI, and every code view in the console links
-to it. HELIOS serves the index, the blame, the diff and the hotspots — the
+to it. SIRIUS serves the index, the blame, the diff and the hotspots — the
 derived facts — and never becomes a second place where source is read and
 cached. `internal/api/code_routes.go` says so at the top.
 
@@ -104,5 +104,5 @@ that landed after the failure and is therefore not a regression.
 4. No RCA work on a request thread. The worker computes; the API serves what
    was computed.
 5. Destructive commands are written down, labelled, and dropped at the package
-   boundary. Nothing in HELIOS runs one.
+   boundary. Nothing in SIRIUS runs one.
 6. No AI.

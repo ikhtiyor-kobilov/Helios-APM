@@ -452,11 +452,11 @@ function useFitColumns<T>(
   }, [box, droppable, hidden, rows, setHidden])
 }
 
-/** "Slow endpoints" → "helios-slow-endpoints"; any script is kept, since a
+/** "Slow endpoints" → "sirius-slow-endpoints"; any script is kept, since a
  *  caption in Uzbek or Russian is still the best name for the file. */
 function fileName(caption: string | undefined): string {
   const slug = (caption ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '')
-  return slug ? `helios-${slug}` : 'helios-table'
+  return slug ? `sirius-${slug}` : 'sirius-table'
 }
 
 /** A row's part of the largest, never quite nothing: a row that is in the list

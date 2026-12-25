@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/helios-io/helios/internal/storage/migrate"
+	"github.com/sirius-io/sirius/internal/storage/migrate"
 )
 
 func parsedMigrations(t *testing.T) []migrate.Migration {
@@ -110,7 +110,7 @@ func TestMigrations_AlertingSchemaIsPresent(t *testing.T) {
 // have to change this test to say so.
 func TestMigrations_AreAdditive(t *testing.T) {
 	// The reviewed exceptions, each one statement in one migration.
-	// 035: real user monitoring was taken out of HELIOS on 2026-12-02 at the
+	// 035: real user monitoring was taken out of SIRIUS on 2026-12-02 at the
 	// owner's request, and its table with it.
 	// 036: dashboards and saved views went the same day, for the same reason.
 	allowed := map[int]string{

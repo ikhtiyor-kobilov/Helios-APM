@@ -6,8 +6,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/helios-io/helios/internal/incident"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/incident"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // A store the whole pipeline can be driven through without a database.

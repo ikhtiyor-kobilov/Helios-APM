@@ -23,7 +23,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // Policy names, as they appear on a kept span and in the counters.
@@ -36,7 +36,7 @@ const (
 	// PolicyAttribute records why a trace survived. Without it a kept trace
 	// looks like every other trace, and "why am I seeing this one" has no
 	// answer — which is how people stop trusting a sampler.
-	PolicyAttribute = "helios.sampling.policy"
+	PolicyAttribute = "sirius.sampling.policy"
 )
 
 const (

@@ -1,4 +1,4 @@
-# HELIOS konsoli: oʻzbekcha tarjima standarti
+# SIRIUS konsoli: oʻzbekcha tarjima standarti
 
 Bu hujjat `web/console/src/i18n/locales/uz.ts` (va undan yasaladigan
 `internal/i18n/catalog/uz.json`) uchun yagona qoidalar manbai. Yangi matn
@@ -58,7 +58,7 @@ Tugma va ustun nomlarida qavs ishlatilmaydi.
 | consumer, producer, topic, partition, lag | Navbatlar (Kafka) |
 | client (span turi, kod klienti) | `client spanʼlari`, `4xx client xatolari`; xaridor yoki tenant — `mijoz` |
 | postmortem, runbook, playbook | Insident jarayoni; matnda `postmortem (insidentdan keyingi tahlil)` |
-| Mahsulot va brend nomlari | HELIOS, PostgreSQL, ClickHouse, Redis, Telegram, Slack, OpenTelemetry |
+| Mahsulot va brend nomlari | SIRIUS, PostgreSQL, ClickHouse, Redis, Telegram, Slack, OpenTelemetry |
 
 ### Tarjima qilinadigan atamalar
 
@@ -146,5 +146,5 @@ Tugma va ustun nomlarida qavs ishlatilmaydi.
   qiladigan jarayon yoʻq edi` emas. Kerak boʻlsa, “Yaʼni …” bilan oddiy
   maʼnosini qoʻshing. Yangi matnni qoʻshishdan oldin uni ovoz chiqarib oʻqing.
 - Kod, buyruq, atribut nomi va konfiguratsiya kaliti oʻzgarmaydi va
-  tarjima qilinmaydi: `service.instance.id`, `HELIOS_SELF_METRICS_ENABLED=true`.
+  tarjima qilinmaydi: `service.instance.id`, `SIRIUS_SELF_METRICS_ENABLED=true`.
 - `{placeholder}`lar oʻzgarmaydi; soʻz tartibi oʻzbekchaga mos joylashtiriladi.

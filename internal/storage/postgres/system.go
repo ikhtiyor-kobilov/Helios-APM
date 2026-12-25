@@ -4,14 +4,14 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // ControlPlaneStats is this process's pool and the database's two hang
 // signals: the oldest open transaction and the requests waiting on a lock.
 //
 // Scoped to the current database: a server shared with something else should
-// not page HELIOS's operators about another application's long report query.
+// not page SIRIUS's operators about another application's long report query.
 func (c *Client) ControlPlaneStats(ctx context.Context) (model.ControlPlaneStats, error) {
 	stat := c.Pool.Stat()
 	out := model.ControlPlaneStats{

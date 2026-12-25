@@ -17,7 +17,7 @@
 -- and every column is `max` over a value that is '' when the span did not
 -- carry it, which is the same trick trace_index uses to let a real value win a
 -- merge against an absent one.
-CREATE TABLE IF NOT EXISTS helios.entity_facets
+CREATE TABLE IF NOT EXISTS sirius.entity_facets
 (
     name            LowCardinality(String),
     deployment_env  LowCardinality(String),
@@ -59,7 +59,7 @@ SETTINGS index_granularity = 8192;
 -- only: an outbound span carries the caller's own resource, so counting it
 -- here would say nothing new, and a client-only process is not a node the map
 -- draws.
-CREATE MATERIALIZED VIEW IF NOT EXISTS helios.entity_facets_service_mv TO helios.entity_facets AS
+CREATE MATERIALIZED VIEW IF NOT EXISTS sirius.entity_facets_service_mv TO sirius.entity_facets AS
 SELECT
     toString(s.service_name)                                  AS name,
     s.deployment_env                                          AS deployment_env,
@@ -70,7 +70,7 @@ SELECT
     max(s.resource_attrs['process.runtime.version'])          AS runtime_version,
     max(s.resource_attrs['telemetry.sdk.name'])               AS sdk,
     max(toDateTime(s.timestamp))                              AS last_seen
-FROM helios.spans AS s
+FROM sirius.spans AS s
 WHERE s.span_kind IN ('server', 'consumer')
 GROUP BY name, deployment_env;
 
@@ -81,7 +81,7 @@ GROUP BY name, deployment_env;
 -- the row lands under a name no node on the map carries and the icon never
 -- appears. peer.service first, then the system, which is why a node is called
 -- `postgresql` when nobody set peer.service and `orders-db` when somebody did.
-CREATE MATERIALIZED VIEW IF NOT EXISTS helios.entity_facets_peer_mv TO helios.entity_facets AS
+CREATE MATERIALIZED VIEW IF NOT EXISTS sirius.entity_facets_peer_mv TO sirius.entity_facets AS
 SELECT
     if(s.peer_service != '', toString(s.peer_service),
     if(s.db_system != '', toString(s.db_system),
@@ -97,7 +97,7 @@ SELECT
     ''                                                        AS runtime_version,
     ''                                                        AS sdk,
     max(toDateTime(s.timestamp))                              AS last_seen
-FROM helios.spans AS s
+FROM sirius.spans AS s
 WHERE s.span_kind IN ('client', 'producer')
 GROUP BY name, deployment_env
 HAVING name != '';
@@ -114,7 +114,7 @@ HAVING name != '';
 -- Both statements repeat their view's SELECT exactly. A difference between the
 -- two would show up as a node whose icon changed the day the backfill aged
 -- out, which is close to unfindable.
-INSERT INTO helios.entity_facets
+INSERT INTO sirius.entity_facets
 SELECT
     toString(s.service_name)                                  AS name,
     s.deployment_env                                          AS deployment_env,
@@ -125,11 +125,11 @@ SELECT
     max(s.resource_attrs['process.runtime.version'])          AS runtime_version,
     max(s.resource_attrs['telemetry.sdk.name'])               AS sdk,
     max(toDateTime(s.timestamp))                              AS last_seen
-FROM helios.spans AS s
+FROM sirius.spans AS s
 WHERE s.span_kind IN ('server', 'consumer')
 GROUP BY name, deployment_env;
 
-INSERT INTO helios.entity_facets
+INSERT INTO sirius.entity_facets
 SELECT
     if(s.peer_service != '', toString(s.peer_service),
     if(s.db_system != '', toString(s.db_system),
@@ -145,7 +145,7 @@ SELECT
     ''                                                        AS runtime_version,
     ''                                                        AS sdk,
     max(toDateTime(s.timestamp))                              AS last_seen
-FROM helios.spans AS s
+FROM sirius.spans AS s
 WHERE s.span_kind IN ('client', 'producer')
 GROUP BY name, deployment_env
 HAVING name != '';

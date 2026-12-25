@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/helios-io/helios/internal/ingest"
+	"github.com/sirius-io/sirius/internal/ingest"
 )
 
 // Ingest counters. One row per key, service and outcome, updated in place —

@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/causal"
-	"github.com/helios-io/helios/internal/model"
-	chstore "github.com/helios-io/helios/internal/storage/clickhouse"
+	"github.com/sirius-io/sirius/internal/causal"
+	"github.com/sirius-io/sirius/internal/model"
+	chstore "github.com/sirius-io/sirius/internal/storage/clickhouse"
 )
 
 // dbCallAt is a client span from service to a PostgreSQL called orders.

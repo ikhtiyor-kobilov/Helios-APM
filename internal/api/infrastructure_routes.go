@@ -4,8 +4,8 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // Infrastructure reads the hosts and containers under the services. Optional:

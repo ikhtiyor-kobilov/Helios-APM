@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/telemetry"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/telemetry"
 )
 
 type recordingSink struct {
@@ -62,7 +62,7 @@ func TestSelfReporter_EmitsOnePointPerCounterPerStream(t *testing.T) {
 		t.Errorf("dropped = %v, want 3", dropped.Value)
 	}
 	if dropped.ServiceName != telemetry.SelfServiceName {
-		t.Errorf("service = %q, want the estate to see HELIOS as a service", dropped.ServiceName)
+		t.Errorf("service = %q, want the estate to see SIRIUS as a service", dropped.ServiceName)
 	}
 	if dropped.DeploymentEnv != "production" || dropped.ServiceInstanceID != "collector-1" {
 		t.Errorf("point is unlabelled: %+v", dropped)

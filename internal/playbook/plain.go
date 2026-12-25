@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // What a network failure was, in words.

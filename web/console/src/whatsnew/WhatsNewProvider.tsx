@@ -45,7 +45,7 @@ function saveMark(seen: number) {
   // Not surfaced: the reader asked for nothing. The worst this does is tell
   // them the same news at their next visit.
   markWhatsNewSeen(seen).catch((error: unknown) => {
-    console.warn('helios: could not record what has been seen', error)
+    console.warn('sirius: could not record what has been seen', error)
   })
 }
 
@@ -73,7 +73,7 @@ export function WhatsNewProvider({ children }: { children: ReactNode }) {
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return
-        console.warn('helios: could not read what has been seen', error)
+        console.warn('sirius: could not read what has been seen', error)
       })
     return () => controller.abort()
   }, [person])

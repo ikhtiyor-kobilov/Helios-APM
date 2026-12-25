@@ -17,9 +17,9 @@
 -- from one minute's rollup — accepted. No inferred span had reached
 -- production before this migration, so there is nothing to clean up.
 
-DROP VIEW IF EXISTS helios.service_ops_1m_mv;
+DROP VIEW IF EXISTS sirius.service_ops_1m_mv;
 
-CREATE MATERIALIZED VIEW IF NOT EXISTS helios.service_ops_1m_mv TO helios.service_ops_1m AS
+CREATE MATERIALIZED VIEW IF NOT EXISTS sirius.service_ops_1m_mv TO sirius.service_ops_1m AS
 SELECT
     toStartOfMinute(timestamp)                            AS ts,
     service_name,
@@ -32,13 +32,13 @@ SELECT
     sum(duration_ns)                                      AS duration_sum,
     max(duration_ns)                                      AS duration_max,
     quantilesTDigestState(0.5, 0.9, 0.95, 0.99)(duration_ns) AS duration_quantiles
-FROM helios.spans
+FROM sirius.spans
 WHERE span_attrs['is_inferred'] != 'true'
 GROUP BY ts, service_name, span_name, span_kind, deployment_env, service_version;
 
-DROP VIEW IF EXISTS helios.service_ops_1m_mv_unsampled;
+DROP VIEW IF EXISTS sirius.service_ops_1m_mv_unsampled;
 
-CREATE MATERIALIZED VIEW IF NOT EXISTS helios.service_ops_1m_mv_unsampled TO helios.service_ops_1m AS
+CREATE MATERIALIZED VIEW IF NOT EXISTS sirius.service_ops_1m_mv_unsampled TO sirius.service_ops_1m AS
 SELECT
     toStartOfMinute(timestamp)                            AS ts,
     service_name,
@@ -51,6 +51,6 @@ SELECT
     sum(duration_ns)                                      AS duration_sum,
     max(duration_ns)                                      AS duration_max,
     quantilesTDigestState(0.5, 0.9, 0.95, 0.99)(duration_ns) AS duration_quantiles
-FROM helios.spans_unsampled
+FROM sirius.spans_unsampled
 WHERE span_attrs['is_inferred'] != 'true'
 GROUP BY ts, service_name, span_name, span_kind, deployment_env, service_version;

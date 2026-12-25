@@ -14,14 +14,14 @@ import (
 	tracev1 "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 /*
  * The receive path, measured.
  *
  * These exist to be compared against themselves after a change, not to produce
- * a number for a README: decode is the one piece of HELIOS that runs once per
+ * a number for a README: decode is the one piece of SIRIUS that runs once per
  * span at whatever rate the fleet emits, so a regression here is a regression
  * in the maximum ingest rate of the whole system.
  *

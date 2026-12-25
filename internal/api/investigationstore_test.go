@@ -5,10 +5,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/helios-io/helios/internal/causal"
-	"github.com/helios-io/helios/internal/investigate"
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/playbook"
+	"github.com/sirius-io/sirius/internal/causal"
+	"github.com/sirius-io/sirius/internal/investigate"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/playbook"
 )
 
 // In-memory stand-ins for the phase 19 dependencies.

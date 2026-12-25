@@ -224,7 +224,7 @@ describe('the deploy timeline', () => {
     renderChanges()
 
     await waitFor(() => expect(screen.getByText('17b8df8c → 9c41e0aa')).toBeInTheDocument())
-    expect(screen.getByText(/No pipeline reported it: Helios saw the first span with this version/)).toBeInTheDocument()
+    expect(screen.getByText(/No pipeline reported it: Sirius saw the first span with this version/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'first trace' })).toHaveAttribute(
       'href',
       expect.stringContaining('/traces/4bf92f3577b34da6a3ce929d0e0e4736'),

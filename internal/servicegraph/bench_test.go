@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/servicegraph"
+	"github.com/sirius-io/sirius/internal/servicegraph"
 )
 
 /*

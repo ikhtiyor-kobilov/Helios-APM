@@ -14,7 +14,7 @@ model toʻqimaydi. 17 ta playbook (oʻlchovlar boʻyicha) va xato matnidan 30 tu
 | Tayyor SQL yoki konfiguratsiya | qisman: `EXPLAIN` buyrugʻi va sozlama nomlari |
 | 3-daraja: avtomatik bajarish | **ataylab yoʻq** |
 
-HELIOS hech qanday buyruqni oʻzi bajarmaydi. Avtomatik bajarish uchun ruxsat, tasdiqlash, izolyatsiya
+SIRIUS hech qanday buyruqni oʻzi bajarmaydi. Avtomatik bajarish uchun ruxsat, tasdiqlash, izolyatsiya
 va bekor qilish kerak. Ular boʻlmasa, bu imkoniyat foydadan koʻra xavf keltiradi.
 
 ## Tuzatish tekshiruvining aniqligi

@@ -45,7 +45,7 @@ let fetchMock: ReturnType<typeof vi.fn>
 beforeEach(() => {
   fetchMock = vi.fn()
   vi.stubGlobal('fetch', fetchMock)
-  document.cookie = 'helios_csrf=csrf-value'
+  document.cookie = 'sirius_csrf=csrf-value'
 })
 
 afterEach(() => {

@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // The profiling pillar's reads and its one write. A frame is stored as

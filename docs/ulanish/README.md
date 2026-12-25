@@ -1,8 +1,8 @@
-# Ilovani HELIOS'ga ulash
+# Ilovani SIRIUS'ga ulash
 
-HELIOS — OpenTelemetry-native. Ya'ni ulash uchun HELIOS'ning maxsus agenti yoki
+SIRIUS — OpenTelemetry-native. Ya'ni ulash uchun SIRIUS'ning maxsus agenti yoki
 SDK'si yo'q: ilovangizga standart OpenTelemetry SDK'sini qo'yasiz va uni
-HELIOS'ning OTLP portiga yo'naltirasiz. Kod HELIOS haqida hech narsa bilmaydi.
+SIRIUS'ning OTLP portiga yo'naltirasiz. Kod SIRIUS haqida hech narsa bilmaydi.
 
 ## 5 daqiqada: Docker Compose'dagi ilova
 
@@ -10,11 +10,11 @@ Ikki fayl o'zgaradi, uchinchi qadam bitta buyruq:
 
 | Fayl | Nima qo'shiladi | Nima uchun |
 |---|---|---|
-| ilovaning `docker-compose.yml` | 4 ta `OTEL_*` o'zgaruvchi va HELIOS tarmog'i | telemetriya **qayerga** va **qaysi nom** bilan boradi |
+| ilovaning `docker-compose.yml` | 4 ta `OTEL_*` o'zgaruvchi va SIRIUS tarmog'i | telemetriya **qayerga** va **qaysi nom** bilan boradi |
 | ilovaning `Dockerfile` | OpenTelemetry paketi va ishga tushirish buyrug'i | telemetriyani **kim** yig'adi |
 | — | `deploy/agent` ni bir marta ishga tushirish | konteynerlarning CPU, xotira, throttling'i |
 
-HELIOS shu host'da `make up` bilan ishlab turgan bo'lsin. Boshqa host'da bo'lsa,
+SIRIUS shu host'da `make up` bilan ishlab turgan bo'lsin. Boshqa host'da bo'lsa,
 pastdagi [1-qadam](#1-qadam-endpointni-aniqlang) ga qarang.
 
 ### A. `docker-compose.yml`
@@ -45,26 +45,26 @@ services:
       OTEL_RESOURCE_ATTRIBUTES: service.namespace=shop,deployment.environment=production,service.version=${APP_VERSION:-dev}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
       OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
-    networks: [default, helios]
+    networks: [default, sirius]
 
 networks:
-  helios:
+  sirius:
     external: true
-    name: helios_default
+    name: sirius_default
 ```
 
 </td></tr>
 </table>
 
-- `collector` — HELIOS'ning collector servisi, `helios_default` esa uning
-  tarmog'i (`COMPOSE_PROJECT_NAME=helios` bo'lganda). Ilova shu tarmoqqa
-  qo'shilgani uchun HELIOS portlari host'da `127.0.0.1` da qolaveradi.
+- `collector` — SIRIUS'ning collector servisi, `sirius_default` esa uning
+  tarmog'i (`COMPOSE_PROJECT_NAME=sirius` bo'lganda). Ilova shu tarmoqqa
+  qo'shilgani uchun SIRIUS portlari host'da `127.0.0.1` da qolaveradi.
 - `networks:` yozilsa Compose standart tarmoqni avtomatik qo'shmaydi, shuning
   uchun `default` qo'lda yoziladi — busiz `checkout` o'z bazasini ko'rmay qoladi.
-- `OTEL_SERVICE_NAME` — konsoldagi servis nomi. Keyin o'zgartirsangiz, HELIOS uni
+- `OTEL_SERVICE_NAME` — konsoldagi servis nomi. Keyin o'zgartirsangiz, SIRIUS uni
   yangi servis deb biladi.
-- Ingest kaliti majburiy bo'lsa (`HELIOS_INGEST_REQUIRE_KEY=true`), yana bitta
-  qator: `OTEL_EXPORTER_OTLP_HEADERS: Authorization=Bearer ${HELIOS_API_KEY}`.
+- Ingest kaliti majburiy bo'lsa (`SIRIUS_INGEST_REQUIRE_KEY=true`), yana bitta
+  qator: `OTEL_EXPORTER_OTLP_HEADERS: Authorization=Bearer ${SIRIUS_API_KEY}`.
 
 ### B. `Dockerfile`
 
@@ -223,8 +223,8 @@ docker compose up -d
 
 Agent Docker socket'ini va host'ning `/proc` ini faqat o'qiydi, chorak yadrodan
 ko'p olmaydi. Har bir konteyner metrikasi span'lardagi nom bilan tushadi
-(`OTEL_SERVICE_NAME` → Compose servis nomi → konteyner nomi), HELIOS'ning o'z
-konteynerlari (`io.helios.role=self` label'i) esa tashlanadi. Nima o'qilishi va
+(`OTEL_SERVICE_NAME` → Compose servis nomi → konteyner nomi), SIRIUS'ning o'z
+konteynerlari (`io.sirius.role=self` label'i) esa tashlanadi. Nima o'qilishi va
 RCA'da nima bo'lishi: [docker.md](docker.md).
 
 ### D. Tekshirish
@@ -233,7 +233,7 @@ RCA'da nima bo'lishi: [docker.md](docker.md).
 docker compose up -d --build
 ```
 
-Bir-ikki so'rov yuboring va konsolda `http://HELIOS-HOST:8081/setup` ni oching —
+Bir-ikki so'rov yuboring va konsolda `http://SIRIUS-HOST:8081/setup` ni oching —
 `checkout` uchun `connected` ko'rinishi kerak. Ko'rinmasa, pastdagi
 [xatolar jadvali](#tez-tez-uchraydigan-xatolar) ga qarang. Servis birinchi
 span'idayoq xaritada paydo bo'ladi va avtomatik bitta SLO va uchta qoida oladi.
@@ -266,12 +266,12 @@ boshqa host) ulayotganda til faylini ochishdan oldin shularni bajaring.
 
 ## 1-qadam. Endpoint'ni aniqlang
 
-Collector ikkita portni ochadi (`.env` dagi `HELIOS_OTLP_*_HOST_PORT`):
+Collector ikkita portni ochadi (`.env` dagi `SIRIUS_OTLP_*_HOST_PORT`):
 
 | Protokol | Port | `OTEL_EXPORTER_OTLP_ENDPOINT` qiymati |
 |---|---|---|
-| HTTP/protobuf va HTTP/JSON | `4318` | `http://HELIOS-HOST:4318` |
-| gRPC | `4317` | `http://HELIOS-HOST:4317` |
+| HTTP/protobuf va HTTP/JSON | `4318` | `http://SIRIUS-HOST:4318` |
+| gRPC | `4317` | `http://SIRIUS-HOST:4317` |
 
 Standart tanlov — **HTTP/protobuf**: u proxy va load balancer'lardan gRPC
 o'tmagan joyda ham o'tadi.
@@ -281,14 +281,14 @@ Endpoint'ga `/v1/traces` qo'shmang. SDK yo'lni o'zi qo'shadi:
 `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` kabi signalga xos o'zgaruvchi ishlatsangiz
 yozasiz.
 
-`HELIOS-HOST` qayerdan ko'rinishiga e'tibor bering:
+`SIRIUS-HOST` qayerdan ko'rinishiga e'tibor bering:
 
 - ilova host'da ishlasa — `localhost`;
 - ilova shu host'dagi konteynerda bo'lsa — `http://collector:4318`, konteyner
-  `helios_default` tarmog'iga qo'shilgan holda (yuqoridagi A-qadam).
+  `sirius_default` tarmog'iga qo'shilgan holda (yuqoridagi A-qadam).
   `localhost` emas: konteyner ichida `localhost` o'sha konteynerning o'zi;
-- ilova boshqa host'da bo'lsa — HELIOS host'ining IP/DNS nomi. HELIOS'ning
-  `.env` ida `HELIOS_BIND_IP=0.0.0.0` bo'lishi (standart `127.0.0.1` portni
+- ilova boshqa host'da bo'lsa — SIRIUS host'ining IP/DNS nomi. SIRIUS'ning
+  `.env` ida `SIRIUS_BIND_IP=0.0.0.0` bo'lishi (standart `127.0.0.1` portni
   faqat shu host'ga ochadi) va 4318-port firewall'dan ochilgan bo'lishi kerak.
 
 ## 2-qadam. API kalit (agar kerak bo'lsa)
@@ -296,7 +296,7 @@ yozasiz.
 `.env` da standart holat:
 
 ```
-HELIOS_INGEST_REQUIRE_KEY=false
+SIRIUS_INGEST_REQUIRE_KEY=false
 ```
 
 Bu holda ingest kalitsiz qabul qilinadi — laboratoriya uchun qulay, ochiq
@@ -305,7 +305,7 @@ ikki sarlavhadan birini olib kelishi kerak:
 
 ```
 Authorization: Bearer <kalit>
-X-Helios-Api-Key: <kalit>
+X-Sirius-Api-Key: <kalit>
 ```
 
 SDK'da bu bitta o'zgaruvchi:
@@ -316,14 +316,14 @@ export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer <kalit>"
 
 Kalitni olish yo'llari:
 
-1. **Konsol** — `http://HELIOS-HOST:8081/setup`. Sehrgar servis nomini so'raydi,
+1. **Konsol** — `http://SIRIUS-HOST:8081/setup`. Sehrgar servis nomini so'raydi,
    faqat shu servisga tegishli `ingest` scope'li kalit yaratadi, servisni
    reyestrga oldindan yozadi va sizning instance'ingiz endpoint'i qo'yilgan
    tayyor snippet'ni beradi. Kalit matni **bir marta** ko'rsatiladi.
 2. **API**:
 
 ```bash
-curl -XPOST http://HELIOS-HOST:8080/api/v1/setup/keys \
+curl -XPOST http://SIRIUS-HOST:8080/api/v1/setup/keys \
   -H "Content-Type: application/json" \
   -H "Cookie: <sessiya>" \
   -d '{"service":"checkout","target":"python"}'
@@ -357,7 +357,7 @@ export OTEL_RESOURCE_ATTRIBUTES="service.namespace=shop,deployment.environment=p
 - `service.version` — ixtiyoriy, lekin **change intelligence** shu bilan
   ishlaydi: regressiya qaysi reliz bilan kelganini u ko'rsatadi.
 
-Nomni bir marta tanlang. Keyin o'zgartirsangiz, HELIOS uni yangi servis deb
+Nomni bir marta tanlang. Keyin o'zgartirsangiz, SIRIUS uni yangi servis deb
 biladi va eski nom tarixi alohida qoladi.
 
 ### `peer.service` — bazani nima deb chaqirish kerak
@@ -391,14 +391,14 @@ ajratish yo'li faqat `peer.service`.
 Birinchidan, quvur ishlayotganini kodsiz sinang — bitta OTLP/JSON span:
 
 ```bash
-curl -XPOST http://HELIOS-HOST:4318/v1/traces \
+curl -XPOST http://SIRIUS-HOST:4318/v1/traces \
   -H 'Content-Type: application/json' \
   -d '{"resourceSpans":[{"resource":{"attributes":[
         {"key":"service.name","value":{"stringValue":"smoke-test"}}]},
       "scopeSpans":[{"spans":[{
         "traceId":"5b8efff798038103d269b633813fc60c",
         "spanId":"eee19b7ec3c1b174",
-        "name":"salom-helios","kind":1,
+        "name":"salom-sirius","kind":1,
         "startTimeUnixNano":"'$(date +%s)000000000'",
         "endTimeUnixNano":"'$(date +%s)000000000'"}]}]}]}'
 ```
@@ -408,12 +408,12 @@ curl -XPOST http://HELIOS-HOST:4318/v1/traces \
 
 Ikkinchidan, ilovani ishga tushirgach:
 
-- konsolda `http://HELIOS-HOST:8081/setup` — jonli panel holatni aytadi:
+- konsolda `http://SIRIUS-HOST:8081/setup` — jonli panel holatni aytadi:
   `connected`, `key_rejected`, `payload_rejected`, `wrong_service`;
 - yoki API: `GET /api/v1/setup/status?service=checkout`;
 - yoki servislar ro'yxati: `GET /api/v1/services`.
 
-Servis birinchi marta ko'ringanda HELIOS unga avtomatik bitta SLO va uchta
+Servis birinchi marta ko'ringanda SIRIUS unga avtomatik bitta SLO va uchta
 qoida beradi — hech narsa sozlamasangiz ham u kuzatuv ostida bo'ladi.
 
 ---
@@ -423,13 +423,13 @@ qoida beradi — hech narsa sozlamasangiz ham u kuzatuv ostida bo'ladi.
 Traces har doim yoqilgan. Qolgan ikkitasi `.env` da boshqariladi:
 
 ```
-HELIOS_LOGS_ENABLED=true
-HELIOS_METRICS_ENABLED=true
+SIRIUS_LOGS_ENABLED=true
+SIRIUS_METRICS_ENABLED=true
 ```
 
 `false` bo'lsa collector o'sha endpoint'ni umuman ochmaydi — SDK `404` oladi.
 
-**Loglar.** OTLP log yozuvi ichida `trace_id` va `span_id` bo'lsa, HELIOS logni
+**Loglar.** OTLP log yozuvi ichida `trace_id` va `span_id` bo'lsa, SIRIUS logni
 trace bilan bog'laydi va so'rov sahifasidan uning loglariga o'tish mumkin
 bo'ladi. Buning uchun ilovada log framework'iga OTel ko'prigi ulanishi kerak —
 har bir til faylida ko'rsatilgan. `severity_text` ("error", "warn", …) yuborsangiz
@@ -441,7 +441,7 @@ Summary va exponential histogram alohida tur sifatida saqlanmaydi.
 **Profillar.** Profillar OTLP orqali emas, pprof fayli sifatida yuboriladi:
 
 ```bash
-curl -XPOST "http://HELIOS-HOST:8080/api/v1/ingest/profiles?service=checkout&env=production&type=cpu&version=v2.4.1" \
+curl -XPOST "http://SIRIUS-HOST:8080/api/v1/ingest/profiles?service=checkout&env=production&type=cpu&version=v2.4.1" \
   -H "Authorization: Bearer <kalit>" \
   --data-binary @cpu.pprof
 ```
@@ -456,7 +456,7 @@ RCA "sababi — deploy" degan xulosani faqat deploy haqida bilsa chiqara oladi.
 CI quvuringizga bitta so'rov qo'shing:
 
 ```bash
-curl -XPOST http://HELIOS-HOST:8080/api/v1/ingest/changes \
+curl -XPOST http://SIRIUS-HOST:8080/api/v1/ingest/changes \
   -H 'Content-Type: application/json' \
   -H "Authorization: Bearer <kalit>" \
   -d '{"service":"checkout","kind":"deploy","env":"production",
@@ -468,11 +468,11 @@ curl -XPOST http://HELIOS-HOST:8080/api/v1/ingest/changes \
 Noma'lum maydon jimgina tashlanmaydi, xato qaytadi: deploy job'i nazoratsiz
 ishlaydi, xato birinchi ishga tushishda ko'rinishi kerak.
 
-Deploy'dan 15 daqiqa o'tib HELIOS uni o'zi baholaydi: yangi build eskisi bilan
+Deploy'dan 15 daqiqa o'tib SIRIUS uni o'zi baholaydi: yangi build eskisi bilan
 (`version`/`previous_version` va `service.version` atributi bo'yicha), versiya
 yuborilmasa — deploy'dan keyingi daqiqalar oldingi yarim soat bilan
 solishtiriladi. Natija Changes sahifasida deploy yonida ko'rinadi; yomonlashgan
-bo'lsa `HELIOS_DEPLOY_CHANNELS` dagi kanallarga xabar boradi.
+bo'lsa `SIRIUS_DEPLOY_CHANNELS` dagi kanallarga xabar boradi.
 
 ## Tez-tez uchraydigan xatolar
 

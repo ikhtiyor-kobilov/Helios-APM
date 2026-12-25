@@ -3,9 +3,9 @@ package api
 import (
 	"net/http"
 
-	"github.com/helios-io/helios/internal/analysis/callgraph"
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/analysis/callgraph"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // The transaction snapshot: a trace as a call tree, and the code that is

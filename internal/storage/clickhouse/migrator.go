@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/helios-io/helios/internal/storage/migrate"
+	"github.com/sirius-io/sirius/internal/storage/migrate"
 )
 
 // migrator adapts a ClickHouse connection to migrate.Driver.
@@ -73,7 +73,7 @@ func (m *migrator) RecordApplied(ctx context.Context, mig migrate.Migration) err
 }
 
 // qualify rewrites the literal database name the migration files are written
-// against, so a non-default HELIOS_CLICKHOUSE_DATABASE still works.
+// against, so a non-default SIRIUS_CLICKHOUSE_DATABASE still works.
 func (m *migrator) qualify(statement string) string {
 	if m.client.Database == defaultDatabase {
 		return statement
@@ -81,7 +81,7 @@ func (m *migrator) qualify(statement string) string {
 	return strings.ReplaceAll(statement, defaultDatabase+".", quoteIdent(m.client.Database)+".")
 }
 
-const defaultDatabase = "helios"
+const defaultDatabase = "sirius"
 
 // quoteIdent backtick-quotes an identifier. ClickHouse escapes an embedded
 // backtick by doubling it.

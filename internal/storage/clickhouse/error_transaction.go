@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // addErrorTransactions names, on each row with a kept trace, the business

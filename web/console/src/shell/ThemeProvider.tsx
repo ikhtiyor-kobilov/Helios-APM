@@ -11,7 +11,7 @@ import './theme-fade.css'
 /*
  * Day and night for the console.
  *
- * HELIOS is the sun, so the console keeps the reader's day: a light sky while
+ * SIRIUS is the sun, so the console keeps the reader's day: a light sky while
  * the sun is up and the darkest theme it has while it is not. The theme is an
  * attribute on <html> (tokens.css swaps the palette on it), and it is set by the
  * signed-in shell only: the sign-in page is a service graph in black space and
@@ -24,7 +24,7 @@ import './theme-fade.css'
  * is lit, not a property of their account.
  */
 
-const STORAGE_KEY = 'helios.theme'
+const STORAGE_KEY = 'sirius.theme'
 
 /* The sky moves slowly and this is the whole of its work: a few custom
    properties, twice a minute. */

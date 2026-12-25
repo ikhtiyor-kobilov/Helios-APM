@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/alerting"
-	"github.com/helios-io/helios/internal/incident"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/alerting"
+	"github.com/sirius-io/sirius/internal/incident"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // fakeIncidents records what the evaluator asked the tracker to do. The

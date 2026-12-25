@@ -5,7 +5,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // The runner's half of health rules: what is in a rule's scope this tick, and

@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // Who sees what. A role says what somebody may do; on top of it, one account can

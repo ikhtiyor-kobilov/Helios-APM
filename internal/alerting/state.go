@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // The state machine. One row per fingerprint, and the only transition that

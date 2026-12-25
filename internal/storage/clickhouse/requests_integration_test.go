@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
-	chstore "github.com/helios-io/helios/internal/storage/clickhouse"
+	"github.com/sirius-io/sirius/internal/model"
+	chstore "github.com/sirius-io/sirius/internal/storage/clickhouse"
 )
 
 // A span an error rule cleared is stored with an unset status and the rule's

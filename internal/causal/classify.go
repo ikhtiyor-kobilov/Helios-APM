@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // Classification: which of the derived event types a span or a log line is.

@@ -1,5 +1,5 @@
-# HELIOS host agent: the OpenTelemetry Collector (contrib) run by the OpAMP
-# supervisor, so HELIOS can change the few settings it offers (Administration →
+# SIRIUS host agent: the OpenTelemetry Collector (contrib) run by the OpAMP
+# supervisor, so SIRIUS can change the few settings it offers (Administration →
 # Agents) and the supervisor falls back to the last configuration that worked
 # when one does not.
 #

@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/api"
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/source"
+	"github.com/sirius-io/sirius/internal/api"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/source"
 )
 
 // The telemetry stops at "a SET in POST /checkout"; with the failing line

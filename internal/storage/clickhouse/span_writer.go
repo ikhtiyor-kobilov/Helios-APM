@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // SpanWriter inserts spans into ClickHouse. It implements pipeline.Sink.

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/helios-io/helios/internal/ingest"
+	"github.com/sirius-io/sirius/internal/ingest"
 )
 
 // The live panel's logic, kept as a pure function over the evidence.
@@ -15,7 +15,7 @@ import (
 // spinner that says "waiting for data" is true of every failure as well as of
 // success, so the reader learns nothing from it and eventually goes back to the
 // documentation. The three questions worth answering are whether anything
-// reached HELIOS at all, whether the credential was accepted, and whether the
+// reached SIRIUS at all, whether the credential was accepted, and whether the
 // payload was readable — which is exactly what the collector already records.
 
 // State is what the panel shows.
@@ -23,7 +23,7 @@ type State string
 
 const (
 	// StateWaiting means nothing has been seen for this key or service. The
-	// request has not reached HELIOS, which usually means the endpoint is not
+	// request has not reached SIRIUS, which usually means the endpoint is not
 	// reachable from where the service runs.
 	StateWaiting State = "waiting"
 	// StateConnected means spans arrived and were stored.
@@ -188,7 +188,7 @@ func Diagnose(e Evidence) Status {
 	case payloadRejected != nil:
 		status.State = StatePayloadRejected
 		status.Headline = "The key was accepted and the payload could not be read."
-		status.Hint = "Check the exporter's protocol and its path: HELIOS expects OTLP over HTTP with protobuf or JSON, at /v1/traces, /v1/logs or /v1/metrics."
+		status.Hint = "Check the exporter's protocol and its path: SIRIUS expects OTLP over HTTP with protobuf or JSON, at /v1/traces, /v1/logs or /v1/metrics."
 		status.Detail = payloadRejected.Detail
 
 	case len(otherServices) > 0:
@@ -198,7 +198,7 @@ func Diagnose(e Evidence) Status {
 
 	default:
 		status.Headline = "Nothing has arrived yet."
-		status.Hint = "Nothing has reached HELIOS on this key. Check that the endpoint is reachable from where the service runs."
+		status.Hint = "Nothing has reached SIRIUS on this key. Check that the endpoint is reachable from where the service runs."
 		// Only on the waiting path. Once this service is connected or has a
 		// rejection of its own, another key's trouble is noise on a screen
 		// somebody is reading to fix one thing.

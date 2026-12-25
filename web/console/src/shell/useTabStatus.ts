@@ -12,7 +12,7 @@ import { rememberedPreferences } from '../lib/preferences'
 import { titleCrumbs } from './crumbs'
 
 /*
- * The browser tab says when something is wrong: "(2) HELIOS" and a red dot on
+ * The browser tab says when something is wrong: "(2) SIRIUS" and a red dot on
  * the icon while incidents are unresolved. A console is mostly read from a
  * background tab, so unlike useResource this keeps polling while hidden — it
  * is one small PostgreSQL read a minute, not a ClickHouse query.
@@ -22,7 +22,7 @@ import { titleCrumbs } from './crumbs'
  * hour, so taking this one away gives the day or night mark back unchanged.
  */
 
-const TITLE = 'HELIOS'
+const TITLE = 'SIRIUS'
 
 /** Returns the unresolved incidents it read, for the rail's badge: one poll
  *  answers both, rather than the rail asking the same question again. */
@@ -48,7 +48,7 @@ export function useTabStatus(everyMs = 60_000): Incident[] | null {
       const shown = new Notification(t('desktop.incident.title', { severity: severityLabel(t, incident.severity).toLowerCase() }), {
         body: [ruleTitle(t, incident.title), incident.service].filter(Boolean).join(' — '),
         // The same incident is one notification, even from two open tabs.
-        tag: `helios-incident-${incident.id}`,
+        tag: `sirius-incident-${incident.id}`,
         icon: '/favicon-alert.svg',
       })
       shown.onclick = () => {

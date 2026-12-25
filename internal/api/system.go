@@ -8,9 +8,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/notify"
-	"github.com/helios-io/helios/internal/telemetry"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/notify"
+	"github.com/sirius-io/sirius/internal/telemetry"
 )
 
 // routeStats is what this process has answered, route by route, since it
@@ -112,7 +112,7 @@ type deliverySummary struct {
 	LastError   string     `json:"last_error,omitempty"`
 }
 
-// handleSystem is HELIOS's account of itself: is it ready, are its loops
+// handleSystem is SIRIUS's account of itself: is it ready, are its loops
 // succeeding, how full is its storage, how busy is its control plane, how
 // fast is its API.
 //

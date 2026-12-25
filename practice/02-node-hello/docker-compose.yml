@@ -14,7 +14,7 @@ services:
       OTEL_LOGS_EXPORTER: otlp
       OTEL_METRIC_EXPORT_INTERVAL: "15000"
       OTEL_NODE_DISABLED_INSTRUMENTATIONS: fs,dns
-    networks: [default, helios]
+    networks: [default, sirius]
 
 
   loadgen:
@@ -29,6 +29,6 @@ services:
         [ $$((RANDOM % 10)) -eq 0 ] && wget -qO- http://shop:3000/error >/dev/null 2>&1;
         sleep 1; done'
 networks:
-  helios:
+  sirius:
     external: true
-    name: helios_default
+    name: sirius_default

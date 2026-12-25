@@ -16,7 +16,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/helios-io/helios/internal/causal"
+	"github.com/sirius-io/sirius/internal/causal"
 )
 
 // ReasonNoKey says the failing line passes its key through a variable, so the

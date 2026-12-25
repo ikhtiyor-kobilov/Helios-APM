@@ -1,4 +1,4 @@
-// Package api serves the HELIOS read API over HTTP.
+// Package api serves the SIRIUS read API over HTTP.
 //
 // Transport is REST and JSON. The console is the only consumer, and a
 // developer being able to curl an endpoint during an incident is worth more
@@ -14,17 +14,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/helios-io/helios/internal/alerting"
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/incident"
-	"github.com/helios-io/helios/internal/ingest"
-	"github.com/helios-io/helios/internal/investigate"
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/notify"
-	"github.com/helios-io/helios/internal/playbook"
-	"github.com/helios-io/helios/internal/source"
-	"github.com/helios-io/helios/internal/synthetic"
-	"github.com/helios-io/helios/internal/telemetry"
+	"github.com/sirius-io/sirius/internal/alerting"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/incident"
+	"github.com/sirius-io/sirius/internal/ingest"
+	"github.com/sirius-io/sirius/internal/investigate"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/notify"
+	"github.com/sirius-io/sirius/internal/playbook"
+	"github.com/sirius-io/sirius/internal/source"
+	"github.com/sirius-io/sirius/internal/synthetic"
+	"github.com/sirius-io/sirius/internal/telemetry"
 )
 
 // Store is the read side the API depends on.
@@ -104,7 +104,7 @@ type Purger interface {
 	PurgeTables() []string
 }
 
-// Provisioned is what HELIOS wrote for a service itself — the objective and
+// Provisioned is what SIRIUS wrote for a service itself — the objective and
 // rules discovery creates when it first sees one. Optional, and used by exactly
 // one route: a purge erases the service, and leaving behind rules that watch a
 // name nothing will ever report under again is the registry disagreeing with
@@ -278,7 +278,7 @@ type Options struct {
 
 	// Auth resolves credentials. It is optional, and a nil one serves every
 	// route unauthenticated — which is what the existing handler tests and
-	// HELIOS_AUTH_ENABLED=false rely on. Whether identity is actually enforced
+	// SIRIUS_AUTH_ENABLED=false rely on. Whether identity is actually enforced
 	// is the Authenticator's own configuration, so there is one answer to
 	// "is auth on" rather than two that can disagree.
 	Auth *auth.Authenticator

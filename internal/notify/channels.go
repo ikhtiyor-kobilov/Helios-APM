@@ -96,7 +96,7 @@ func (s *SlackSender) Send(ctx context.Context, channel Channel, message Message
 
 	text := "*" + message.Title + "*\n" + message.Body
 	if message.URL != "" {
-		text += "\n<" + message.URL + "|Open in HELIOS>"
+		text += "\n<" + message.URL + "|Open in SIRIUS>"
 	}
 	payload, err := json.Marshal(map[string]any{"text": text})
 	if err != nil {

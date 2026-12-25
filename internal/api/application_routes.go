@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"sort"
 
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // Applications: services grouped the way a team ships them.

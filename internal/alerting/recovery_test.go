@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/alerting"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/alerting"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // The two halves of the noise a team learns to ignore: a recovery announced on

@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/config"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/config"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // --- fake store --------------------------------------------------------------

@@ -4,7 +4,7 @@ import "time"
 
 // Infrastructure: the machines and containers under the services.
 //
-// Everything else in HELIOS is measured from the requests a service served.
+// Everything else in SIRIUS is measured from the requests a service served.
 // This is measured from what the hosts and the container runtime report about
 // themselves — the Collector's hostmetrics and docker_stats receivers — and it
 // answers the question the request view cannot: is this service slow because

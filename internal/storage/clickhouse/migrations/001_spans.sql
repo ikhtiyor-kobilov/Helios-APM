@@ -1,10 +1,10 @@
--- The fact table. Everything else in HELIOS is derived from it.
+-- The fact table. Everything else in SIRIUS is derived from it.
 --
 -- Semantic-convention attributes are hoisted out of the attribute maps into
 -- typed columns: a filter on http_status_code hits a real column with a real
 -- codec, while the same value inside a Map costs a lookup per row. Anything
 -- without a stable meaning stays in the maps.
-CREATE TABLE IF NOT EXISTS helios.spans
+CREATE TABLE IF NOT EXISTS sirius.spans
 (
     timestamp           DateTime64(9, 'UTC') CODEC(Delta(8), ZSTD(1)),
     trace_id            FixedString(16)      CODEC(ZSTD(1)),

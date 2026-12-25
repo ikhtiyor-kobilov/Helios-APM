@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 func infraFilter() model.InfrastructureFilter {
@@ -15,10 +15,10 @@ func infraFilter() model.InfrastructureFilter {
 
 func TestInfrastructureQueries_BindAndScope(t *testing.T) {
 	builders := map[string]func() (string, []any){
-		"host meta":      func() (string, []any) { return buildHostMetaQuery("helios", infraFilter()) },
-		"host series":    func() (string, []any) { return buildHostSeriesQuery("helios", infraFilter(), time.Minute) },
-		"containers":     func() (string, []any) { return buildContainerQuery("helios", infraFilter()) },
-		"container meta": func() (string, []any) { return buildContainerMetaQuery("helios", infraFilter()) },
+		"host meta":      func() (string, []any) { return buildHostMetaQuery("sirius", infraFilter()) },
+		"host series":    func() (string, []any) { return buildHostSeriesQuery("sirius", infraFilter(), time.Minute) },
+		"containers":     func() (string, []any) { return buildContainerQuery("sirius", infraFilter()) },
+		"container meta": func() (string, []any) { return buildContainerMetaQuery("sirius", infraFilter()) },
 	}
 	for name, build := range builders {
 		sql, args := build()
@@ -31,13 +31,13 @@ func TestInfrastructureQueries_BindAndScope(t *testing.T) {
 }
 
 func TestHostQueries_NameAHostTheWayTheSaturationReadDoes(t *testing.T) {
-	sql, _ := buildHostQuery("helios", model.SignalFilter{Range: window})
+	sql, _ := buildHostQuery("sirius", model.SignalFilter{Range: window})
 	if !strings.Contains(sql, hostExpr) {
 		t.Fatalf("buildHostQuery no longer names hosts with hostExpr:\n%s", sql)
 	}
 	for _, build := range []func() (string, []any){
-		func() (string, []any) { return buildHostMetaQuery("helios", infraFilter()) },
-		func() (string, []any) { return buildHostSeriesQuery("helios", infraFilter(), time.Minute) },
+		func() (string, []any) { return buildHostMetaQuery("sirius", infraFilter()) },
+		func() (string, []any) { return buildHostSeriesQuery("sirius", infraFilter(), time.Minute) },
 	} {
 		if sql, _ := build(); !strings.Contains(sql, hostExpr) {
 			t.Errorf("a host read names hosts differently:\n%s", sql)
@@ -46,7 +46,7 @@ func TestHostQueries_NameAHostTheWayTheSaturationReadDoes(t *testing.T) {
 }
 
 func TestHostMeta_OnlyListsHostsThatReportedThemselves(t *testing.T) {
-	sql, _ := buildHostMetaQuery("helios", infraFilter())
+	sql, _ := buildHostMetaQuery("sirius", infraFilter())
 	if !strings.Contains(sql, "HAVING countIf(startsWith(metric_name, 'system.')) > 0") {
 		t.Errorf("a service with a host.name would be listed as a host:\n%s", sql)
 	}

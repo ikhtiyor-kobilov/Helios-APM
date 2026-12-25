@@ -7,7 +7,7 @@ notoʻgʻri boʻlardi.
 |---|---|---|---|---|
 | Xato xabarini tanish | 132 | Haqiqiy runtime yoki baza yozgan matndan toʻgʻri tur aniqlanadi | Nosozlik aniqlanishi va sabab topilishi | `internal/playbook/failure_messages_test.go` |
 | Incident tergovi | 11 | Oʻlchovlardan toʻgʻri komponent topiladi (top-1 11/11) | Haqiqiy muhitdagi aniqlik (O6) | `internal/investigate/scenario_test.go` |
-| HELIOSʼning oʻz chidamliligi | 14 | Collector, ClickHouse, PostgreSQL uzilganda yoʻqotish yoʻq | Staging, ikki replika | [../failure-matrix.md](../failure-matrix.md) |
+| SIRIUSʼning oʻz chidamliligi | 14 | Collector, ClickHouse, PostgreSQL uzilganda yoʻqotish yoʻq | Staging, ikki replika | [../failure-matrix.md](../failure-matrix.md) |
 
 ## Tanish jadvali tarkibi
 

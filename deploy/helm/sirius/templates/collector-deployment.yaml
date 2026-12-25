@@ -4,9 +4,9 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "helios.fullname" . }}-collector
+  name: {{ include "sirius.fullname" . }}-collector
   labels:
-    {{- include "helios.labels" . | nindent 4 }}
+    {{- include "sirius.labels" . | nindent 4 }}
     app.kubernetes.io/component: collector
 spec:
   replicas: {{ .Values.collector.replicaCount }}
@@ -16,13 +16,13 @@ spec:
     type: Recreate
   selector:
     matchLabels:
-      app.kubernetes.io/name: {{ include "helios.name" . }}
+      app.kubernetes.io/name: {{ include "sirius.name" . }}
       app.kubernetes.io/instance: {{ .Release.Name }}
       app.kubernetes.io/component: collector
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: {{ include "helios.name" . }}
+        app.kubernetes.io/name: {{ include "sirius.name" . }}
         app.kubernetes.io/instance: {{ .Release.Name }}
         app.kubernetes.io/component: collector
       {{- with .Values.podAnnotations }}
@@ -34,24 +34,24 @@ spec:
       # the Kubernetes default of exactly 30 races: the kubelet's SIGKILL
       # would land as the last batch was being written.
       terminationGracePeriodSeconds: 45
-      serviceAccountName: {{ include "helios.serviceAccountName" . }}
+      serviceAccountName: {{ include "sirius.serviceAccountName" . }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       containers:
         - name: collector
-          image: {{ include "helios.image" . | quote }}
+          image: {{ include "sirius.image" . | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          command: ["helios-collector"]
+          command: ["sirius-collector"]
           env:
-            {{- include "helios.env" . | nindent 12 }}
-            - name: HELIOS_OTLP_GRPC_ADDR
+            {{- include "sirius.env" . | nindent 12 }}
+            - name: SIRIUS_OTLP_GRPC_ADDR
               value: ":{{ .Values.collector.service.otlpGRPCPort }}"
-            - name: HELIOS_OTLP_HTTP_ADDR
+            - name: SIRIUS_OTLP_HTTP_ADDR
               value: ":{{ .Values.collector.service.otlpHTTPPort }}"
-            - name: HELIOS_WAL_DIR
-              value: /var/lib/helios/wal
+            - name: SIRIUS_WAL_DIR
+              value: /var/lib/sirius/wal
           ports:
             - name: otlp-grpc
               containerPort: {{ .Values.collector.service.otlpGRPCPort }}
@@ -70,14 +70,14 @@ spec:
             periodSeconds: 30
           volumeMounts:
             - name: wal
-              mountPath: /var/lib/helios
+              mountPath: /var/lib/sirius
           resources:
             {{- toYaml .Values.collector.resources | nindent 12 }}
       volumes:
         - name: wal
         {{- if .Values.collector.persistence.enabled }}
           persistentVolumeClaim:
-            claimName: {{ include "helios.fullname" . }}-wal
+            claimName: {{ include "sirius.fullname" . }}-wal
         {{- else }}
           # Survives a container restart and not a pod one. That is the honest
           # default: a PVC is a storage decision, and a chart should not make
@@ -100,9 +100,9 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "helios.fullname" . }}-collector
+  name: {{ include "sirius.fullname" . }}-collector
   labels:
-    {{- include "helios.labels" . | nindent 4 }}
+    {{- include "sirius.labels" . | nindent 4 }}
     app.kubernetes.io/component: collector
 spec:
   type: {{ .Values.collector.service.type }}
@@ -114,7 +114,7 @@ spec:
       port: {{ .Values.collector.service.otlpHTTPPort }}
       targetPort: otlp-http
   selector:
-    app.kubernetes.io/name: {{ include "helios.name" . }}
+    app.kubernetes.io/name: {{ include "sirius.name" . }}
     app.kubernetes.io/instance: {{ .Release.Name }}
     app.kubernetes.io/component: collector
 {{- if .Values.collector.persistence.enabled }}
@@ -122,9 +122,9 @@ spec:
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: {{ include "helios.fullname" . }}-wal
+  name: {{ include "sirius.fullname" . }}-wal
   labels:
-    {{- include "helios.labels" . | nindent 4 }}
+    {{- include "sirius.labels" . | nindent 4 }}
 spec:
   accessModes: ["ReadWriteOnce"]
   resources:

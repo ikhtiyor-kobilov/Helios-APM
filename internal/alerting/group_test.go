@@ -3,7 +3,7 @@ package alerting_test
 import (
 	"testing"
 
-	"github.com/helios-io/helios/internal/alerting"
+	"github.com/sirius-io/sirius/internal/alerting"
 )
 
 func alertFor(rule alerting.Rule, service string) alerting.Alert {

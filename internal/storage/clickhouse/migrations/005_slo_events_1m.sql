@@ -16,7 +16,7 @@
 -- An errored request is never counted as fast: a request that fails in 4ms
 -- served nobody, and a latency SLO that counted it would report a broken
 -- service as meeting its promise.
-CREATE TABLE IF NOT EXISTS helios.slo_events_1m
+CREATE TABLE IF NOT EXISTS sirius.slo_events_1m
 (
     ts                 DateTime CODEC(DoubleDelta, ZSTD(1)),
     service_name       LowCardinality(String),
@@ -39,7 +39,7 @@ ORDER BY (service_name, span_name, span_kind, deployment_env, ts)
 TTL ts + INTERVAL 45 DAY DELETE
 SETTINGS index_granularity = 8192;
 
-CREATE MATERIALIZED VIEW IF NOT EXISTS helios.slo_events_1m_mv TO helios.slo_events_1m AS
+CREATE MATERIALIZED VIEW IF NOT EXISTS sirius.slo_events_1m_mv TO sirius.slo_events_1m AS
 SELECT
     toStartOfMinute(timestamp)     AS ts,
     service_name,
@@ -52,7 +52,7 @@ SELECT
         [5000000, 10000000, 25000000, 50000000, 75000000, 100000000, 150000000,
          200000000, 250000000, 300000000, 400000000, 500000000, 750000000,
          1000000000, 1500000000, 2000000000, 3000000000, 5000000000, 10000000000])) AS fast
-FROM helios.spans
+FROM sirius.spans
 GROUP BY ts, service_name, span_name, span_kind, deployment_env;
 
 -- Backfill from the spans that are still on disk.
@@ -64,7 +64,7 @@ GROUP BY ts, service_name, span_name, span_kind, deployment_env;
 --
 -- Rows for the current minute are left to the view: a span arriving while this
 -- statement runs would otherwise be counted twice.
-INSERT INTO helios.slo_events_1m
+INSERT INTO sirius.slo_events_1m
 SELECT
     toStartOfMinute(timestamp)     AS ts,
     service_name,
@@ -77,6 +77,6 @@ SELECT
         [5000000, 10000000, 25000000, 50000000, 75000000, 100000000, 150000000,
          200000000, 250000000, 300000000, 400000000, 500000000, 750000000,
          1000000000, 1500000000, 2000000000, 3000000000, 5000000000, 10000000000])) AS fast
-FROM helios.spans
+FROM sirius.spans
 WHERE timestamp < toStartOfMinute(now())
 GROUP BY ts, service_name, span_name, span_kind, deployment_env;

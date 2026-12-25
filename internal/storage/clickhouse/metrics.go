@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 const (
@@ -68,7 +68,7 @@ LIMIT ?`, q.db(), p.where())
 // MetricSeries lists the series of a metric, which is how the picker offers the
 // attribute values a chart can be broken down by.
 //
-// FINAL is affordable here and nowhere else in HELIOS: the catalogue holds one
+// FINAL is affordable here and nowhere else in SIRIUS: the catalogue holds one
 // row per series rather than one per point, so collapsing its duplicates at
 // read time costs a merge over thousands of rows and not over billions.
 func (q *Queries) MetricSeries(ctx context.Context, f model.MetricSeriesFilter) ([]model.MetricSeriesInfo, error) {

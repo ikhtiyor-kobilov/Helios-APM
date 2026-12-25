@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // The output of RCA is a sentence with citations, not a chart. It is built

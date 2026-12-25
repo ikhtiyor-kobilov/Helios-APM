@@ -12,10 +12,10 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/helios-io/helios/internal/i18n"
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/notify"
-	"github.com/helios-io/helios/internal/playbook"
+	"github.com/sirius-io/sirius/internal/i18n"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/notify"
+	"github.com/sirius-io/sirius/internal/playbook"
 )
 
 // Rendering. One message per group, assembled here rather than in each channel,

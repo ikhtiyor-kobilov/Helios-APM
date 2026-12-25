@@ -41,7 +41,7 @@ describe('I18nProvider', () => {
     expect(screen.getByText('Инциденты')).toBeInTheDocument()
     // Russian's plural rules apply, not English's.
     expect(screen.getByText('ещё 3 обновления')).toBeInTheDocument()
-    expect(window.localStorage.getItem('helios.locale')).toBe('ru')
+    expect(window.localStorage.getItem('sirius.locale')).toBe('ru')
     // A screen reader and the browser's hyphenation both read this.
     expect(document.documentElement.lang).toBe('ru')
   })

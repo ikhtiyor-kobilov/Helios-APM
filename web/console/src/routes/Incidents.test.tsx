@@ -250,8 +250,8 @@ describe('one incident', () => {
         match: '/incidents/1/timeline',
         body: {
           events: [
-            { id: 2, kind: 'status', actor: 'helios', text: 'the alert recovered, so the incident was resolved', occurred_at: '2026-11-27T05:09:11Z' },
-            { id: 1, kind: 'detected', actor: 'helios', text: 'p99 latency is 45.1 ms, usually 17.9 ms at this time (3.9σ)', occurred_at: '2026-11-27T05:07:41Z' },
+            { id: 2, kind: 'status', actor: 'sirius', text: 'the alert recovered, so the incident was resolved', occurred_at: '2026-11-27T05:09:11Z' },
+            { id: 1, kind: 'detected', actor: 'sirius', text: 'p99 latency is 45.1 ms, usually 17.9 ms at this time (3.9σ)', occurred_at: '2026-11-27T05:07:41Z' },
           ],
         },
       },

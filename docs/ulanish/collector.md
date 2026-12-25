@@ -1,9 +1,9 @@
 # Kodga tegmasdan ulash: Collector, Compose, Kubernetes
 
-Servislarni to'g'ridan-to'g'ri HELIOS'ga eksport qildirish ishlaydi, lekin
+Servislarni to'g'ridan-to'g'ri SIRIUS'ga eksport qildirish ishlaydi, lekin
 oldida bitta OpenTelemetry Collector turishi deyarli har doim foydali:
 
-- u paketlaydi va qayta urinadi, navbatni esa diskda saqlaydi — HELIOS
+- u paketlaydi va qayta urinadi, navbatni esa diskda saqlaydi — SIRIUS
   restart bo'lsa yoki collector'ning o'zi o'ldirilsa ham telemetriya emas,
   kechikish yo'qoladi (pastda: *Navbat diskda*);
 - endpoint bir marta, bitta joyda o'zgaradi — har bir servisda emas;
@@ -16,7 +16,7 @@ oldida bitta OpenTelemetry Collector turishi deyarli har doim foydali:
 
 ```yaml
 extensions:
-  # Eksport navbati shu papkada yashaydi. Busiz navbat xotirada: HELIOS
+  # Eksport navbati shu papkada yashaydi. Busiz navbat xotirada: SIRIUS
   # o'chiq turganda collector restart bo'lsa, navbatdagi hamma narsa yo'qoladi.
   file_storage/queue:
     directory: /var/lib/otelcol/queue
@@ -48,8 +48,8 @@ processors:
         action: upsert
 
 exporters:
-  otlphttp/helios:
-    endpoint: http://HELIOS-HOST:4318
+  otlphttp/sirius:
+    endpoint: http://SIRIUS-HOST:4318
     headers:
       Authorization: "Bearer <kalit>"
     retry_on_failure:
@@ -72,19 +72,19 @@ service:
     traces:
       receivers: [otlp]
       processors: [memory_limiter, resource, batch]
-      exporters: [otlphttp/helios]
+      exporters: [otlphttp/sirius]
     logs:
       receivers: [otlp]
       processors: [memory_limiter, resource, batch]
-      exporters: [otlphttp/helios]
+      exporters: [otlphttp/sirius]
     metrics:
       receivers: [otlp]
       processors: [memory_limiter, resource, batch]
-      exporters: [otlphttp/helios]
+      exporters: [otlphttp/sirius]
 ```
 
-`logs` va `metrics` quvurlari HELIOS'da o'sha signallar yoqilgan bo'lsagina
-ishlaydi (`HELIOS_LOGS_ENABLED`, `HELIOS_METRICS_ENABLED`). O'chirilgan bo'lsa
+`logs` va `metrics` quvurlari SIRIUS'da o'sha signallar yoqilgan bo'lsagina
+ishlaydi (`SIRIUS_LOGS_ENABLED`, `SIRIUS_METRICS_ENABLED`). O'chirilgan bo'lsa
 collector `404` oladi.
 
 ## 2. Ishga tushirish
@@ -110,8 +110,8 @@ o'ldirildi va qayta yoqildi, keyin backend ko'tarildi — **3 tasi ham, bir
 martadan** yetib keldi. `storage:` qatorisiz xuddi shu sinovda **0 ta**.
 
 Himoya qilmaydigan narsa: `batch` protsessorida turgan bir necha soniyalik
-ma'lumot (navbatga hali tushmagan) va HELIOS collector'ining o'zi qabul qilib
-bo'lgan, lekin ClickHouse'ga hali yozmagan narsa — bu HELIOS tomonida
+ma'lumot (navbatga hali tushmagan) va SIRIUS collector'ining o'zi qabul qilib
+bo'lgan, lekin ClickHouse'ga hali yozmagan narsa — bu SIRIUS tomonida
 (`docs/operations.md` → *Ingest buffering*).
 
 ## 3. Servisni collector'ga yo'naltirish
@@ -181,7 +181,7 @@ Va servisni unga qarating:
 
 ```bash
 kubectl create namespace observability --dry-run=client -o yaml | kubectl apply -f -
-kubectl -n observability create secret generic helios-ingest \
+kubectl -n observability create secret generic sirius-ingest \
   --from-literal=api-key='<kalit>'
 ```
 
@@ -215,12 +215,12 @@ data:
         # uni chiqargan workload'gacha kuzatib borish mumkin.
         passthrough: false
     exporters:
-      otlphttp/helios:
-        endpoint: http://HELIOS-HOST:4318
+      otlphttp/sirius:
+        endpoint: http://SIRIUS-HOST:4318
         headers:
           # Secret'dan muhit orqali o'qiladi; ConfigMap'ning o'zi ko'pchilik
           # klasterda hamma uchun o'qiladigan narsa.
-          Authorization: "Bearer ${env:HELIOS_INGEST_KEY}"
+          Authorization: "Bearer ${env:SIRIUS_INGEST_KEY}"
         retry_on_failure: {enabled: true, max_elapsed_time: 0}
         sending_queue:
           enabled: true
@@ -232,7 +232,7 @@ data:
         traces:
           receivers: [otlp]
           processors: [memory_limiter, k8sattributes, batch]
-          exporters: [otlphttp/helios]
+          exporters: [otlphttp/sirius]
 ```
 
 ### DaemonSet — `collector-daemonset.yaml`
@@ -263,9 +263,9 @@ spec:
           image: otel/opentelemetry-collector-contrib:latest
           args: ["--config=/conf/config.yaml"]
           env:
-            - name: HELIOS_INGEST_KEY
+            - name: SIRIUS_INGEST_KEY
               valueFrom:
-                secretKeyRef: {name: helios-ingest, key: api-key}
+                secretKeyRef: {name: sirius-ingest, key: api-key}
           ports:
             - {containerPort: 4317, hostPort: 4317, name: otlp-grpc}
             - {containerPort: 4318, hostPort: 4318, name: otlp-http}
@@ -313,14 +313,14 @@ Rasmiy chart bilan xuddi shu collector:
 mode: daemonset
 config:
   exporters:
-    otlphttp/helios:
-      endpoint: http://HELIOS-HOST:4318
+    otlphttp/sirius:
+      endpoint: http://SIRIUS-HOST:4318
       headers:
         Authorization: "Bearer <kalit>"
   service:
     pipelines:
       traces:
-        exporters: [otlphttp/helios]
+        exporters: [otlphttp/sirius]
 ```
 
 ```bash

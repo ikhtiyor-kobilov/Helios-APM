@@ -1,9 +1,9 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "helios.fullname" . }}-api
+  name: {{ include "sirius.fullname" . }}-api
   labels:
-    {{- include "helios.labels" . | nindent 4 }}
+    {{- include "sirius.labels" . | nindent 4 }}
     app.kubernetes.io/component: api
 spec:
   {{- if not .Values.api.autoscaling.enabled }}
@@ -13,13 +13,13 @@ spec:
   {{- end }}
   selector:
     matchLabels:
-      app.kubernetes.io/name: {{ include "helios.name" . }}
+      app.kubernetes.io/name: {{ include "sirius.name" . }}
       app.kubernetes.io/instance: {{ .Release.Name }}
       app.kubernetes.io/component: api
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: {{ include "helios.name" . }}
+        app.kubernetes.io/name: {{ include "sirius.name" . }}
         app.kubernetes.io/instance: {{ .Release.Name }}
         app.kubernetes.io/component: api
       {{- with .Values.podAnnotations }}
@@ -27,22 +27,22 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
     spec:
-      serviceAccountName: {{ include "helios.serviceAccountName" . }}
+      serviceAccountName: {{ include "sirius.serviceAccountName" . }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       containers:
         - name: api
-          image: {{ include "helios.image" . | quote }}
+          image: {{ include "sirius.image" . | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           args: ["serve"]
           env:
-            {{- include "helios.env" . | nindent 12 }}
-            - name: HELIOS_API_ADDR
+            {{- include "sirius.env" . | nindent 12 }}
+            - name: SIRIUS_API_ADDR
               value: ":{{ .Values.api.service.port }}"
             {{- with .Values.api.trustedProxies }}
-            - name: HELIOS_API_TRUSTED_PROXIES
+            - name: SIRIUS_API_TRUSTED_PROXIES
               value: {{ join "," . | quote }}
             {{- end }}
           ports:
@@ -77,9 +77,9 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "helios.fullname" . }}-api
+  name: {{ include "sirius.fullname" . }}-api
   labels:
-    {{- include "helios.labels" . | nindent 4 }}
+    {{- include "sirius.labels" . | nindent 4 }}
     app.kubernetes.io/component: api
 spec:
   type: {{ .Values.api.service.type }}
@@ -88,6 +88,6 @@ spec:
       port: {{ .Values.api.service.port }}
       targetPort: http
   selector:
-    app.kubernetes.io/name: {{ include "helios.name" . }}
+    app.kubernetes.io/name: {{ include "sirius.name" . }}
     app.kubernetes.io/instance: {{ .Release.Name }}
     app.kubernetes.io/component: api

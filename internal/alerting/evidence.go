@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/helios-io/helios/internal/causal"
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/synthetic"
+	"github.com/sirius-io/sirius/internal/causal"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/synthetic"
 )
 
 // Evidence is what a message says beyond the number that broke the limit:

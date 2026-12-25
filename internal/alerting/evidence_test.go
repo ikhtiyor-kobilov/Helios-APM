@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/i18n"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/i18n"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 func failing(kind, operation, target string, n uint64, statuses ...int) model.ErrorClass {

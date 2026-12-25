@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/helios-io/helios/internal/alerting"
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/notify"
+	"github.com/sirius-io/sirius/internal/alerting"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/notify"
 )
 
 func TestPolicyMatchesOnEveryFieldItNames(t *testing.T) {

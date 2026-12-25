@@ -1,4 +1,4 @@
-# Java ilovani HELIOS'ga ulash
+# Java ilovani SIRIUS'ga ulash
 
 Java'da eng kam ish: bitta JAR, bitta bayroq. Agent bytecode'ni ish paytida
 o'zgartiradi va yuzdan ortiq kutubxonani o'rab oladi — Spring, Servlet, JDBC,
@@ -16,7 +16,7 @@ curl -sSLO https://github.com/open-telemetry/opentelemetry-java-instrumentation/
 ## 2. Muhit
 
 ```bash
-export OTEL_EXPORTER_OTLP_ENDPOINT="http://HELIOS-HOST:4318"
+export OTEL_EXPORTER_OTLP_ENDPOINT="http://SIRIUS-HOST:4318"
 export OTEL_EXPORTER_OTLP_PROTOCOL="http/protobuf"
 export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer <kalit>"
 export OTEL_SERVICE_NAME="checkout"
@@ -93,7 +93,7 @@ Ular orasidagi o'z kodingiz (`OrderService.load`, stream ichidagi lambda)
 trace'da bo'sh joy bo'lib qoladi — Call graph tab'da "izohlanmagan vaqt".
 Inferred spans shu bo'shliqni to'ldiradi: sampled span ochiq turgan paytda
 async-profiler thread stack'ini har 50 ms'da oladi, extension sample'lardan
-`Class#method` nomli oddiy span yasaydi (`is_inferred=true`). HELIOS ularni
+`Class#method` nomli oddiy span yasaydi (`is_inferred=true`). SIRIUS ularni
 Call graph'da `≈` bilan, transaction sahifasidagi "Sekin metodlar"da ko'rsatadi.
 
 Extension tayyor jar bo'lib chiqmaydi: Maven Central'dagi
@@ -105,13 +105,13 @@ OpenTelemetry API/SDK'ni esa tashlab qoldiradi — ular agentda bor:
 ```bash
 cd deploy/agent/inferred-spans
 docker run --rm -v "$PWD":/build -w /build maven:3.9-eclipse-temurin-21 mvn -q -B package
-# -> target/helios-inferred-spans.jar (~2 MB)
+# -> target/sirius-inferred-spans.jar (~2 MB)
 ```
 
 Jar'ni agent yoniga qo'ying va yoqing:
 
 ```bash
-export OTEL_JAVAAGENT_EXTENSIONS=/otel/helios-inferred-spans.jar
+export OTEL_JAVAAGENT_EXTENSIONS=/otel/sirius-inferred-spans.jar
 export OTEL_INFERRED_SPANS_ENABLED=true
 # Faqat ilovangiz paketi — aks holda Spring va Hikari ichki metodlari ham span bo'ladi:
 export OTEL_INFERRED_SPANS_INCLUDED_CLASSES="com.example.*"
@@ -120,14 +120,14 @@ export OTEL_INFERRED_SPANS_INCLUDED_CLASSES="com.example.*"
 Dockerfile'da:
 
 ```dockerfile
-COPY opentelemetry-javaagent.jar helios-inferred-spans.jar /otel/
+COPY opentelemetry-javaagent.jar sirius-inferred-spans.jar /otel/
 ENV JAVA_TOOL_OPTIONS="-javaagent:/otel/opentelemetry-javaagent.jar" \
-    OTEL_JAVAAGENT_EXTENSIONS=/otel/helios-inferred-spans.jar \
+    OTEL_JAVAAGENT_EXTENSIONS=/otel/sirius-inferred-spans.jar \
     OTEL_INFERRED_SPANS_ENABLED=true \
     OTEL_INFERRED_SPANS_INCLUDED_CLASSES="com.example.*"
 ```
 
-Ishlayotganini HELIOS'siz tekshirish — span'larni konsolga chiqaring va bir
+Ishlayotganini SIRIUS'siz tekshirish — span'larni konsolga chiqaring va bir
 nechta sekin so'rov yuboring:
 
 ```bash
@@ -135,7 +135,7 @@ OTEL_TRACES_EXPORTER=logging java -jar app.jar 2>&1 | grep is_inferred
 # ... 'OrderService#load' : <trace_id> <span_id> INTERNAL [tracer: inferred-spans:...] ... is_inferred=true
 ```
 
-HELIOS'da: trace → **Call graph** tab, `≈` belgili tugunlar.
+SIRIUS'da: trace → **Call graph** tab, `≈` belgili tugunlar.
 
 | O'zgaruvchi | Standart | Nima qiladi |
 | --- | --- | --- |
@@ -152,7 +152,7 @@ Inferred spans tuzoqlari:
   `/books/report` (31 ta tez so'rov) 50 ms'da 30 so'rovdan 1 tasida, 10 ms'da
   300 tadan 177 tasida inferred span berdi.
 - Span'lar profil sessiyasi tugagach keladi (~5 s kechikish) — trace bir
-  necha soniya o'tib to'ladi. HELIOS sampler'i kech kelgan span'ni trace'ning
+  necha soniya o'tib to'ladi. SIRIUS sampler'i kech kelgan span'ni trace'ning
   qaroriga ergashtiradi.
 - Faqat sampled trace'lar profil qilinadi; virtual thread'lar profil
   qilinmaydi.

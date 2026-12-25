@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // handleRequestSummary breaks a window's requests down into the grades an

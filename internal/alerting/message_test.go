@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/alerting"
-	"github.com/helios-io/helios/internal/i18n"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/alerting"
+	"github.com/sirius-io/sirius/internal/i18n"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 func singleAlert(rule alerting.Rule, state alerting.State) alerting.Group {

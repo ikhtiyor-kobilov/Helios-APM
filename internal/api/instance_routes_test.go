@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 func TestSettings_ReadAndWrite(t *testing.T) {
@@ -22,7 +22,7 @@ func TestSettings_ReadAndWrite(t *testing.T) {
 	}
 	// The defaults travel with the settings, so the console can say which
 	// values were changed and put one back without a copy of its own.
-	if !strings.Contains(rec.Body.String(), `"defaults":{"instance_name":"HELIOS"`) {
+	if !strings.Contains(rec.Body.String(), `"defaults":{"instance_name":"SIRIUS"`) {
 		t.Fatalf("defaults missing: %s", rec.Body)
 	}
 
@@ -393,7 +393,7 @@ func TestRegistry_PurgeNeedsAnAdminARetirementAndTheName(t *testing.T) {
 		t.Fatalf("purge reported %+v, want the tables it cleared", result)
 	}
 
-	// What HELIOS wrote for this service goes with it. A rule watching a name
+	// What SIRIUS wrote for this service goes with it. A rule watching a name
 	// nothing can ever report under again is the registry disagreeing with
 	// itself, and the operator never asked for the rule in the first place.
 	if got := h.provisioned.calls; len(got) != 1 || got[0] != "checkout|production" {

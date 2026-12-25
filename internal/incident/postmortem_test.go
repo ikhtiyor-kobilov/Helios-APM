@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/incident"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/incident"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 func snapshot(t *testing.T) json.RawMessage {

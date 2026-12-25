@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/incident"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/incident"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // memoryStore is the tracker's store, in a map. The partial unique index is

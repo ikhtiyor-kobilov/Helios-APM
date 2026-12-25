@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/telemetry"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/telemetry"
 )
 
 // StorageStats reads ClickHouse's account of itself for the system health
-// page: disks, the parts and merges of HELIOS's database, its table sizes, and
+// page: disks, the parts and merges of SIRIUS's database, its table sizes, and
 // the collector's last self-report.
 //
 // Every read is against a system table except the last, which is the metrics
@@ -81,7 +81,7 @@ func (q *Queries) pipelineStreams(ctx context.Context) ([]model.PipelineStream, 
 	rows, err := q.client.Conn.Query(ctx, fmt.Sprintf(`SELECT service_instance_id, attrs['stream'] AS stream, metric_name,
 	argMax(value, timestamp), max(timestamp)
 FROM %s.metrics
-WHERE service_name = ? AND metric_name LIKE 'helios.pipeline.%%' AND timestamp > now() - INTERVAL 1 HOUR
+WHERE service_name = ? AND metric_name LIKE 'sirius.pipeline.%%' AND timestamp > now() - INTERVAL 1 HOUR
 GROUP BY service_instance_id, stream, metric_name
 ORDER BY service_instance_id, stream, metric_name`, q.db()), telemetry.SelfServiceName)
 	if err != nil {

@@ -8,4 +8,4 @@
 -- correct. MATERIALIZE INDEX would rewrite every part of the table at once,
 -- which is not a migration's call to make on a running system.
 
-ALTER TABLE helios.spans ADD INDEX IF NOT EXISTS idx_link_trace_id link_trace_id TYPE bloom_filter(0.01) GRANULARITY 1;
+ALTER TABLE sirius.spans ADD INDEX IF NOT EXISTS idx_link_trace_id link_trace_id TYPE bloom_filter(0.01) GRANULARITY 1;

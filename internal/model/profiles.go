@@ -2,7 +2,7 @@ package model
 
 import "time"
 
-// ProfileSample is one row of helios.profiles: one pprof sample's value for
+// ProfileSample is one row of sirius.profiles: one pprof sample's value for
 // one of its sample types, with the whole stack, root first.
 //
 // A frame is the function and, when the profile knows it, its place:

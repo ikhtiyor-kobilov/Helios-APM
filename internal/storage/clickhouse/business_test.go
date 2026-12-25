@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 func TestBusinessQueries(t *testing.T) {
@@ -17,7 +17,7 @@ func TestBusinessQueries(t *testing.T) {
 		"operations": buildBusinessQuery,
 		"total":      buildBusinessTotalQuery,
 	} {
-		sql, args := build("helios", f)
+		sql, args := build("sirius", f)
 		if strings.Contains(sql, "DROP TABLE") || strings.Contains(sql, "order.amount") {
 			t.Errorf("%s writes an attribute name into the SQL instead of binding it:\n%s", name, sql)
 		}
@@ -32,7 +32,7 @@ func TestBusinessQueries(t *testing.T) {
 }
 
 func TestBusinessQueryWithNoAttributes(t *testing.T) {
-	sql, args := buildBusinessQuery("helios", model.BusinessFilter{Service: "s", Range: window})
+	sql, args := buildBusinessQuery("sirius", model.BusinessFilter{Service: "s", Range: window})
 	if strings.Count(sql, "?") != len(args) || !strings.Contains(sql, "'' AS who") {
 		t.Fatalf("sql = %s, args = %v", sql, args)
 	}

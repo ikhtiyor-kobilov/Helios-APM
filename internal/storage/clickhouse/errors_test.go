@@ -4,11 +4,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 func TestBuildErrorsQuery_KeepsASpanThatFailedWithoutAnException(t *testing.T) {
-	sql, args := buildErrorsQuery("helios", model.ErrorFilter{Range: window})
+	sql, args := buildErrorsQuery("sirius", model.ErrorFilter{Range: window})
 	assertBindable(t, sql, args)
 
 	// A returned error or a 500 with nothing thrown is still a failure. An
@@ -26,7 +26,7 @@ func TestBuildErrorsQuery_KeepsASpanThatFailedWithoutAnException(t *testing.T) {
 }
 
 func TestBuildErrorsQuery_CollapsesTheMessageToItsShape(t *testing.T) {
-	sql, _ := buildErrorsQuery("helios", model.ErrorFilter{Range: window})
+	sql, _ := buildErrorsQuery("sirius", model.ErrorFilter{Range: window})
 
 	// `order 8412 not found` and `order 8413 not found` are one failure that
 	// happened twice. Grouping by the text is a list of unique strings.
@@ -36,7 +36,7 @@ func TestBuildErrorsQuery_CollapsesTheMessageToItsShape(t *testing.T) {
 }
 
 func TestBuildErrorsQuery_TakesTheFirstExceptionAndTheLatestTrace(t *testing.T) {
-	sql, _ := buildErrorsQuery("helios", model.ErrorFilter{Range: window})
+	sql, _ := buildErrorsQuery("sirius", model.ErrorFilter{Range: window})
 
 	// A retry loop records several exceptions. The first is what happened; the
 	// rest are what was done about it.
@@ -51,7 +51,7 @@ func TestBuildErrorsQuery_TakesTheFirstExceptionAndTheLatestTrace(t *testing.T) 
 }
 
 func TestBuildErrorsQuery_ScopesAndBounds(t *testing.T) {
-	sql, args := buildErrorsQuery("helios", model.ErrorFilter{
+	sql, args := buildErrorsQuery("sirius", model.ErrorFilter{
 		Range: window, Service: "checkout", Environment: "production",
 		Limit: 10_000, AllowedServices: []string{"checkout"},
 	})
@@ -66,7 +66,7 @@ func TestBuildErrorsQuery_ScopesAndBounds(t *testing.T) {
 }
 
 func TestBuildErrorsQuery_CarriesTheStackAndTheCodeAttributes(t *testing.T) {
-	sql, _ := buildErrorsQuery("helios", model.ErrorFilter{Range: window})
+	sql, _ := buildErrorsQuery("sirius", model.ErrorFilter{Range: window})
 
 	// The stack is the exception event's own: OTel SDKs record it there, not
 	// on the span. The span attribute is the fallback for hand-rolled spans.

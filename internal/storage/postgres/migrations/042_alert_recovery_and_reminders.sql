@@ -8,7 +8,7 @@
 -- repeat_every_seconds re-sends a firing alert nobody acknowledged. Zero, the
 -- default, says it once — what every rule did before.
 --
--- The rules HELIOS provisioned itself get both: they are HELIOS's opinion,
+-- The rules SIRIUS provisioned itself get both: they are SIRIUS's opinion,
 -- and on the day this was written half their incidents lasted under ten
 -- minutes and the longest-firing ones had been announced exactly once.
 

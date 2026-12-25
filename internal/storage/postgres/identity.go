@@ -9,8 +9,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // Identity is the control plane's other half: who may call, and what they did.
@@ -754,7 +754,7 @@ func scanAPIKey(row scanner) (auth.APIKey, error) {
 // parseKnownScopes drops a stored scope this build does not recognise.
 //
 // The alternative — failing the lookup — would take a working key offline
-// because a newer version of HELIOS once wrote a scope name into it.
+// because a newer version of SIRIUS once wrote a scope name into it.
 func parseKnownScopes(raw []string) []auth.Scope {
 	scopes := make([]auth.Scope, 0, len(raw))
 	for _, s := range raw {

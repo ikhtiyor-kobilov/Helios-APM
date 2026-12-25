@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/ingest"
-	"github.com/helios-io/helios/internal/otlp"
+	"github.com/sirius-io/sirius/internal/ingest"
+	"github.com/sirius-io/sirius/internal/otlp"
 )
 
 type fakeSink struct {

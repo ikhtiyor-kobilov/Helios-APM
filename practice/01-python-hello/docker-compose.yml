@@ -13,7 +13,7 @@ services:
       OTEL_LOGS_EXPORTER: otlp
       OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED: "true"
       OTEL_METRIC_EXPORT_INTERVAL: "15000"
-    networks: [default, helios]
+    networks: [default, sirius]
 
 
   loadgen:
@@ -27,6 +27,6 @@ services:
         [ $$((RANDOM % 10)) -eq 0 ] && wget -qO- http://hello:8000/error >/dev/null 2>&1;
         sleep 1; done'
 networks:
-  helios:
+  sirius:
     external: true
-    name: helios_default
+    name: sirius_default

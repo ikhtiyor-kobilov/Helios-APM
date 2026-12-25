@@ -4,13 +4,13 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/opamp"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/opamp"
 )
 
 // Agents is what the OpAMP agents last reported, which the collector writes
-// at /v1/opamp, and the remote configuration HELIOS sends them.
+// at /v1/opamp, and the remote configuration SIRIUS sends them.
 type Agents interface {
 	Agents(ctx context.Context) ([]model.Agent, error)
 	Agent(ctx context.Context, instanceUID string) (model.Agent, error)
@@ -47,7 +47,7 @@ func (s *Server) handleAgent(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// handleAgentConfig sets the few values HELIOS can change on an agent. The
+// handleAgentConfig sets the few values SIRIUS can change on an agent. The
 // agent is sent them on its next report (every 30 s); whether it applied them
 // is its own word, shown on the agent as remote_config_status.
 func (s *Server) handleAgentConfig(w http.ResponseWriter, r *http.Request) error {
@@ -64,7 +64,7 @@ func (s *Server) handleAgentConfig(w http.ResponseWriter, r *http.Request) error
 		return err
 	}
 	if !agent.AcceptsRemoteConfig() {
-		return conflict("this agent does not accept configuration from HELIOS; run it under the OpAMP supervisor (deploy/agent)")
+		return conflict("this agent does not accept configuration from SIRIUS; run it under the OpAMP supervisor (deploy/agent)")
 	}
 	if err := opamp.SettingFits(settings, agent.EffectiveConfig); err != nil {
 		return conflict("%s", err.Error())

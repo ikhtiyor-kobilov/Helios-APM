@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
-	chstore "github.com/helios-io/helios/internal/storage/clickhouse"
-	"github.com/helios-io/helios/internal/telemetry"
+	"github.com/sirius-io/sirius/internal/model"
+	chstore "github.com/sirius-io/sirius/internal/storage/clickhouse"
+	"github.com/sirius-io/sirius/internal/telemetry"
 )
 
 // The system health page's ClickHouse section, against a real server: the
@@ -46,7 +46,7 @@ func TestQueries_StorageStatsReadsTheServerAndThePipeline(t *testing.T) {
 		t.Fatalf("disks = %+v, want the server's disks", stats.Disks)
 	}
 	if len(stats.Tables) == 0 || stats.ActiveParts == 0 {
-		t.Fatalf("tables = %+v, parts = %d, want HELIOS's tables", stats.Tables, stats.ActiveParts)
+		t.Fatalf("tables = %+v, parts = %d, want SIRIUS's tables", stats.Tables, stats.ActiveParts)
 	}
 	var found *model.PipelineStream
 	for i := range stats.Pipeline {

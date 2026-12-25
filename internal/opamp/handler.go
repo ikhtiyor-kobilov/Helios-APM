@@ -1,9 +1,9 @@
 // Package opamp is the server half of OpAMP (the Open Agent Management
 // Protocol) over plain HTTP: an agent, typically an OpenTelemetry Collector
 // with its opamp extension, POSTs what it is, how it is doing and the
-// configuration it runs, and HELIOS keeps the latest of each.
+// configuration it runs, and SIRIUS keeps the latest of each.
 //
-// HELIOS also offers remote configuration, but only the few settings in
+// SIRIUS also offers remote configuration, but only the few settings in
 // settings.go, and only to an agent that declared it accepts configuration
 // (an OpAMP supervisor around a collector). A collector's own opamp extension
 // does not, and is never sent any. It offers no packages. What the console
@@ -27,8 +27,8 @@ import (
 	"github.com/open-telemetry/opamp-go/protobufs"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/otlp"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/otlp"
 )
 
 // Path is where the collector serves OpAMP, beside the OTLP paths so an agent
@@ -59,7 +59,7 @@ type Store interface {
 	SaveAgent(ctx context.Context, agent model.Agent) error
 	// CountAgents is how many agents are kept.
 	CountAgents(ctx context.Context) (int, error)
-	// RemoteConfig is what HELIOS asks the agent to run, or
+	// RemoteConfig is what SIRIUS asks the agent to run, or
 	// model.ErrNotFound when nobody has set anything.
 	RemoteConfig(ctx context.Context, instanceUID string) (model.AgentRemoteConfig, error)
 }
@@ -79,7 +79,7 @@ func NewHandler(store Store, logger *slog.Logger) *Handler {
 	return &Handler{store: store, logger: logger, now: time.Now}
 }
 
-// The capabilities HELIOS answers with: it takes status and the effective
+// The capabilities SIRIUS answers with: it takes status and the effective
 // configuration, and offers remote configuration.
 const serverCapabilities = uint64(protobufs.ServerCapabilities_ServerCapabilities_AcceptsStatus |
 	protobufs.ServerCapabilities_ServerCapabilities_AcceptsEffectiveConfig |
@@ -374,7 +374,7 @@ func configText(config *protobufs.EffectiveConfig) string {
 		// is left out rather than kept with whatever secrets it holds.
 		clean, ok := Redact(string(files[name].GetBody()))
 		if !ok {
-			clean = "# not kept: HELIOS could not read this file as YAML, so it could not take its secrets out\n"
+			clean = "# not kept: SIRIUS could not read this file as YAML, so it could not take its secrets out\n"
 		}
 		b.WriteString(clean)
 		if b.Len() > 0 && !strings.HasSuffix(b.String(), "\n") {

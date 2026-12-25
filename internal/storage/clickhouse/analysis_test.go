@@ -5,11 +5,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 func TestBuildHeatmapQuery_BucketsTimeAndLatency(t *testing.T) {
-	sql, args := buildHeatmapQuery("`helios`", model.HeatmapFilter{
+	sql, args := buildHeatmapQuery("`sirius`", model.HeatmapFilter{
 		Range:     testRange(),
 		Service:   "checkout",
 		Operation: "GET /cart",
@@ -38,7 +38,7 @@ func TestBuildHeatmapQuery_BucketsTimeAndLatency(t *testing.T) {
 // among two hundred slow requests is about that failure, and a uniform sample
 // of the cell would almost never show it.
 func TestBuildHeatmapQuery_SamplesErrorsSeparately(t *testing.T) {
-	sql, _ := buildHeatmapQuery("`helios`", model.HeatmapFilter{
+	sql, _ := buildHeatmapQuery("`sirius`", model.HeatmapFilter{
 		Range: testRange(), Service: "checkout", Exemplars: 4,
 	})
 	if !strings.Contains(sql, "groupArraySampleIf(4)") {
@@ -50,7 +50,7 @@ func TestBuildHeatmapQuery_SamplesErrorsSeparately(t *testing.T) {
 }
 
 func TestBuildHeatmapQuery_AppliesScopeAndErrorNarrowing(t *testing.T) {
-	sql, args := buildHeatmapQuery("`helios`", model.HeatmapFilter{
+	sql, args := buildHeatmapQuery("`sirius`", model.HeatmapFilter{
 		Range:           testRange(),
 		OnlyErrors:      true,
 		AllowedServices: []string{"checkout"},
@@ -110,7 +110,7 @@ func TestMergeExemplars(t *testing.T) {
 }
 
 func TestBuildAttributeCountsQuery_ScansHoistedColumnsAndBothMaps(t *testing.T) {
-	sql, args := buildAttributeCountsQuery("`helios`", model.SpanPopulation{
+	sql, args := buildAttributeCountsQuery("`sirius`", model.SpanPopulation{
 		Range:         testRange(),
 		Service:       "checkout",
 		MinDurationNS: 2_000_000_000,
@@ -135,7 +135,7 @@ func TestBuildAttributeCountsQuery_ScansHoistedColumnsAndBothMaps(t *testing.T) 
 }
 
 func TestBuildAttributeCountsQuery_BandIsHalfOpenOnBothSides(t *testing.T) {
-	sql, _ := buildAttributeCountsQuery("`helios`", model.SpanPopulation{
+	sql, _ := buildAttributeCountsQuery("`sirius`", model.SpanPopulation{
 		Range:         testRange(),
 		MaxDurationNS: 200_000_000,
 	}, nil, 100)

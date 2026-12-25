@@ -31,7 +31,7 @@ export function SourceView({ service, version, file, line }: { service: string; 
       <div className="source-none">
         <p>{t(`source.reason.${excerpt?.reason ?? 'unreadable'}`, { service, file })}</p>
         {(excerpt?.reason ?? 'not_configured') === 'not_configured' && (
-          <pre className="source-howto">{`HELIOS_SOURCE_MAP={"${service}":{"dir":"/src/${service}"}}`}</pre>
+          <pre className="source-howto">{`SIRIUS_SOURCE_MAP={"${service}":{"dir":"/src/${service}"}}`}</pre>
         )}
       </div>
     )

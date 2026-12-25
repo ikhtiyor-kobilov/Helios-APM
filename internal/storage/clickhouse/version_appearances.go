@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // A deploy no pipeline reported is still in the telemetry: the spans of a new

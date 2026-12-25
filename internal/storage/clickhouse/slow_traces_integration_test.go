@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
-	chstore "github.com/helios-io/helios/internal/storage/clickhouse"
+	"github.com/sirius-io/sirius/internal/model"
+	chstore "github.com/sirius-io/sirius/internal/storage/clickhouse"
 )
 
 // The slow-methods panel's read: the slowest traces of a transaction, each

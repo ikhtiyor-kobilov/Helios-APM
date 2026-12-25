@@ -2,7 +2,7 @@
 # (and order-api-node -> fulfilment-node, kafkajs) across Kafka? confluent-kafka's instrumentation starts the consumer's span
 # as a root with a link to the producer's, the hard case for the map.
 #
-# Needs the local HELIOS stack (deploy/compose) running, for its network.
+# Needs the local SIRIUS stack (deploy/compose) running, for its network.
 #   docker compose -p kafka-testbed up -d --build
 #   docker compose -p kafka-testbed down -v
 services:
@@ -35,7 +35,7 @@ services:
       OTEL_LOGS_EXPORTER: none
     depends_on:
       kafka: { condition: service_healthy }
-    networks: [default, helios]
+    networks: [default, sirius]
 
   fulfilment:
     build: ./app
@@ -45,7 +45,7 @@ services:
       OTEL_SERVICE_NAME: fulfilment
     depends_on:
       kafka: { condition: service_healthy }
-    networks: [default, helios]
+    networks: [default, sirius]
 
   # The same pair in Node: kafkajs's instrumentation parents the consumer's
   # span on the producer's through the message headers instead of a link.
@@ -58,7 +58,7 @@ services:
       OTEL_NODE_ENABLED_INSTRUMENTATIONS: kafkajs
     depends_on:
       kafka: { condition: service_healthy }
-    networks: [default, helios]
+    networks: [default, sirius]
 
   fulfilment-node:
     build: ./node
@@ -71,9 +71,9 @@ services:
       OTEL_SERVICE_NAME: fulfilment-node
     depends_on:
       kafka: { condition: service_healthy }
-    networks: [default, helios]
+    networks: [default, sirius]
 
 networks:
-  helios:
+  sirius:
     external: true
-    name: helios_default
+    name: sirius_default

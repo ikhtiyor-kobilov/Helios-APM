@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 func TestRequestBuilders_BindEveryPlaceholder(t *testing.T) {
@@ -23,21 +23,21 @@ func TestRequestBuilders_BindEveryPlaceholder(t *testing.T) {
 		{Range: window, Thresholds: statics, Category: model.RequestSlow, Limit: 10},
 	} {
 		for _, step := range []time.Duration{0, time.Minute} {
-			sql, args := buildRequestBucketsQuery("helios", f, f.Range, step)
+			sql, args := buildRequestBucketsQuery("sirius", f, f.Range, step)
 			assertBindable(t, sql, args)
 		}
-		sql, args := buildRequestProblemsQuery("helios", f)
+		sql, args := buildRequestProblemsQuery("sirius", f)
 		assertBindable(t, sql, args)
 		for _, category := range model.RequestCategories {
 			f.Category = category
-			sql, args := buildRequestListQuery("helios", f)
+			sql, args := buildRequestListQuery("sirius", f)
 			assertBindable(t, sql, args)
 		}
 	}
 }
 
 func TestBuildGradedRequests_ReadsEntrySpansOnly(t *testing.T) {
-	sql, _ := buildGradedRequests("helios", model.RequestFilter{Range: window}, window)
+	sql, _ := buildGradedRequests("sirius", model.RequestFilter{Range: window}, window)
 	// A client span is the caller's view of somebody else's request; counting
 	// it here would count every hop twice.
 	if !strings.Contains(sql, "s.span_kind IN ('server', 'consumer')") {
@@ -47,14 +47,14 @@ func TestBuildGradedRequests_ReadsEntrySpansOnly(t *testing.T) {
 		t.Errorf("a tier's requests were limited to trace roots without Entry:\n%s", sql)
 	}
 
-	entry, _ := buildGradedRequests("helios", model.RequestFilter{Range: window, Entry: true}, window)
+	entry, _ := buildGradedRequests("sirius", model.RequestFilter{Range: window, Entry: true}, window)
 	if !strings.Contains(entry, "empty(s.parent_span_id)") {
 		t.Errorf("Entry did not restrict to trace roots:\n%s", entry)
 	}
 }
 
 func TestBuildGradedRequests_A5xxAnErrorRuleClearedIsNotAFailure(t *testing.T) {
-	sql, _ := buildGradedRequests("helios", model.RequestFilter{Range: window}, window)
+	sql, _ := buildGradedRequests("sirius", model.RequestFilter{Range: window}, window)
 	// The status is what the collector rewrites; the HTTP code it cannot. A
 	// 5xx a rule took out of the errors carries the rule's mark instead.
 	if !strings.Contains(sql, "mapContains(s.span_attrs, '"+model.ErrorRuleAttribute+"') AS cleared") ||
@@ -64,7 +64,7 @@ func TestBuildGradedRequests_A5xxAnErrorRuleClearedIsNotAFailure(t *testing.T) {
 }
 
 func TestBuildGradedRequests_GradesAgainstTheWeekBefore(t *testing.T) {
-	sql, args := buildGradedRequests("helios", model.RequestFilter{Range: window}, window)
+	sql, args := buildGradedRequests("sirius", model.RequestFilter{Range: window}, window)
 	if !strings.Contains(sql, "service_ops_1m") {
 		t.Fatalf("the baseline is not read from the operation rollup:\n%s", sql)
 	}
@@ -82,7 +82,7 @@ func TestBuildGradedRequests_GradesAgainstTheWeekBefore(t *testing.T) {
 
 func TestBuildGradedRequests_StaticThresholdsWin(t *testing.T) {
 	statics := []model.TransactionThresholds{{Service: "gateway", Name: "GET /x", SlowMs: 200, VerySlowMs: 500, StalledMs: 2000}}
-	sql, args := buildGradedRequests("helios", model.RequestFilter{Range: window, Thresholds: statics}, window)
+	sql, args := buildGradedRequests("sirius", model.RequestFilter{Range: window, Thresholds: statics}, window)
 	if strings.Count(sql, "transform(") != 3 {
 		t.Errorf("want one lookup per threshold, got:\n%s", sql)
 	}
@@ -103,7 +103,7 @@ func TestRequestCategoryPredicate_CoversEveryCategory(t *testing.T) {
 }
 
 func TestBuildRequestListQuery_CollectsAndFiltersByAttribute(t *testing.T) {
-	sql, args := buildRequestListQuery("helios", model.RequestFilter{
+	sql, args := buildRequestListQuery("sirius", model.RequestFilter{
 		Range:      window,
 		Collect:    []string{"user.id", "tenant"},
 		Attributes: map[string]string{"tenant": "acme"},
@@ -133,11 +133,11 @@ func TestBuildRequestListQuery_CollectsAndFiltersByAttribute(t *testing.T) {
 }
 
 func TestBuildRequestListQuery_OrdersByWhatTheCategoryIsAbout(t *testing.T) {
-	slow, _ := buildRequestListQuery("helios", model.RequestFilter{Range: window, Category: model.RequestVerySlow})
+	slow, _ := buildRequestListQuery("sirius", model.RequestFilter{Range: window, Category: model.RequestVerySlow})
 	if !strings.Contains(slow, "ORDER BY duration DESC") {
 		t.Errorf("slow requests are not longest first:\n%s", slow)
 	}
-	errs, _ := buildRequestListQuery("helios", model.RequestFilter{Range: window, Category: model.RequestHTTP5xx})
+	errs, _ := buildRequestListQuery("sirius", model.RequestFilter{Range: window, Category: model.RequestHTTP5xx})
 	if !strings.Contains(errs, "ORDER BY ts DESC") {
 		t.Errorf("failed requests are not newest first:\n%s", errs)
 	}

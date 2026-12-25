@@ -9,10 +9,10 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/helios-io/helios/internal/causal"
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/parallel"
-	"github.com/helios-io/helios/internal/playbook"
+	"github.com/sirius-io/sirius/internal/causal"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/parallel"
+	"github.com/sirius-io/sirius/internal/playbook"
 )
 
 // Telemetry is the span store's read side.
@@ -41,7 +41,7 @@ type StatementStore interface {
 }
 
 // HostStore reads the hosts' own metrics. Optional: without it an incident
-// where every path slowed together can only say that nothing HELIOS measures
+// where every path slowed together can only say that nothing SIRIUS measures
 // stands out, not whether the machine underneath did.
 type HostStore interface {
 	Hosts(ctx context.Context, f model.SignalFilter) (map[string]model.ResourceSnapshot, error)

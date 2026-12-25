@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config'
 
 // The console ships as its own image (Dockerfile here): nginx serves dist/ and
 // proxies /api/ to the API on the same origin. Every asset URL is therefore
-// root-relative, and the dev server proxies /api to a `helios serve` running
+// root-relative, and the dev server proxies /api to a `sirius serve` running
 // on the host so the app behaves the same in both.
 export default defineConfig({
   plugins: [react()],
@@ -24,7 +24,7 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       '/api': {
-        target: process.env.HELIOS_API_URL ?? 'http://127.0.0.1:8080',
+        target: process.env.SIRIUS_API_URL ?? 'http://127.0.0.1:8080',
         changeOrigin: false,
       },
     },

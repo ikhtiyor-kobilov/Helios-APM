@@ -1,4 +1,4 @@
-# The HELIOS API
+# The SIRIUS API
 
 Everything the console does, it does through these endpoints. They are REST and
 JSON, they are stable within a release, and they are meant to be usable from a
@@ -13,7 +13,7 @@ permission — is [`openapi.json`](openapi.json), generated from the route table
 and checked against it by `TestOpenAPI_DescribesExactlyTheRegisteredRoutes`.
 This file is where the bodies and the reasons are.
 
-The API listens on `:8080` (`HELIOS_API_HOST_PORT`). The same handler is mounted
+The API listens on `:8080` (`SIRIUS_API_HOST_PORT`). The same handler is mounted
 under `/api/` on the console listener (`:8081`), so the console calls its own
 origin and needs no CORS entry per address it is published on.
 
@@ -49,11 +49,11 @@ characters (letters, digits, `-`, `_`, `.`), and replaced otherwise.
 | `bad_request` | 400 | A parameter is missing, malformed, or past a limit. The message names the parameter. |
 | `unauthenticated` | 401 | No credential, or one that no longer resolves. The response carries `WWW-Authenticate`. |
 | `forbidden` | 403 | A valid principal without the permission. The message names the permission. |
-| `csrf_token_mismatch` | 403 | A cookie-authenticated write without a matching `X-Helios-CSRF` header. |
+| `csrf_token_mismatch` | 403 | A cookie-authenticated write without a matching `X-Sirius-CSRF` header. |
 | `rate_limited` | 429 | Too many login attempts from one address. |
 | `not_found` | 404 | The trace aged out, or the service emitted no spans in the window. |
 | `method_not_allowed` | 405 | Right path, wrong verb. |
-| `query_budget` | 422 | The question reads more rows than one request may (`HELIOS_CLICKHOUSE_MAX_ROWS_TO_READ`, two billion by default). Narrow the window, the service or the filters. |
+| `query_budget` | 422 | The question reads more rows than one request may (`SIRIUS_CLICKHOUSE_MAX_ROWS_TO_READ`, two billion by default). Narrow the window, the service or the filters. |
 | `query_timeout` | 503 | ClickHouse stopped the read at `CH_MAX_EXECUTION_TIME`. Depends on load: the same question may pass a minute later. |
 | `unavailable` | 503 | The endpoint needs a component this deployment does not have — the change log without PostgreSQL, RCA without an analyzer. |
 | `internal` | 500 | Anything else. The detail is in the process log, not the response: a store error carries connection strings and table names. |
@@ -77,8 +77,8 @@ curl -b jar localhost:8080/api/v1/services
 curl -H 'Authorization: Bearer hlsk_…' localhost:8080/api/v1/services
 ```
 
-A write authenticated by cookie must echo the `helios_csrf` cookie in an
-`X-Helios-CSRF` header. A write authenticated by key does not: a header
+A write authenticated by cookie must echo the `sirius_csrf` cookie in an
+`X-Sirius-CSRF` header. A write authenticated by key does not: a header
 credential is never sent ambiently by a browser, so there is nothing to forge.
 
 Each route names one permission. The four roles are cumulative — `viewer`,
@@ -113,7 +113,7 @@ healthcheck on `/health`, or a ClickHouse restart becomes an API restart loop.
 
 ### `GET /api/v1/system`
 
-`settings:read`. HELIOS's own health, each section read on its own so one
+`settings:read`. SIRIUS's own health, each section read on its own so one
 failing costs only that section (`storage_error`, `control_plane_error` and
 `notifications_error` replace a section that could not be read):
 
@@ -124,16 +124,16 @@ failing costs only that section (`storage_error`, `control_plane_error` and
 - `api` — per registered route since this replica started: `count`, `errors`
   (5xx), `client_errors`, `mean_ms`, `max_ms`; `active_streams`;
 - `storage` — ClickHouse disks, active parts, merges, mutations, table sizes,
-  and the collector's last `helios.pipeline.*` report per stream (only with
-  `HELIOS_SELF_METRICS_ENABLED=true`);
+  and the collector's last `sirius.pipeline.*` report per stream (only with
+  `SIRIUS_SELF_METRICS_ENABLED=true`);
 - `control_plane` — PostgreSQL pool use, waits for a connection, the oldest
   open transaction and requests waiting on a lock;
 - `notifications` — failed deliveries among the last 200.
 
 ### `POST /api/v1/auth/login`
 
-`{"email": "…", "password": "…"}`. Sets `helios_session` (HttpOnly) and
-`helios_csrf` (readable), and returns the principal. Rate limited per client
+`{"email": "…", "password": "…"}`. Sets `sirius_session` (HttpOnly) and
+`sirius_csrf` (readable), and returns the principal. Rate limited per client
 address; an unknown address and a wrong password give byte-identical answers.
 
 ### `POST /api/v1/auth/logout`
@@ -253,9 +253,9 @@ messages are written in, and retention. `GET` answers with the document under
 ```json
 {
   "settings": {
-    "instance_name": "HELIOS",
-    "otlp_http_endpoint": "https://helios.example.com:4318",
-    "otlp_grpc_endpoint": "helios.example.com:4317",
+    "instance_name": "SIRIUS",
+    "otlp_http_endpoint": "https://sirius.example.com:4318",
+    "otlp_grpc_endpoint": "sirius.example.com:4317",
     "default_environment": "production",
     "notification_language": "en",
     "retention": { "raw_days": 7, "rollup_days": 30 }
@@ -387,18 +387,18 @@ by function and `file:line`). `limit` caps both lists (default 50, at most
 OpAMP over HTTP, on the collector beside the OTLP paths and behind the same key
 check: an agent (an OpenTelemetry Collector with its `opamp` extension) POSTs
 `AgentToServer` as protobuf, gzip or not, up to 4 MiB, and gets `ServerToAgent`
-back. HELIOS keeps the latest description, capabilities, health (with every
+back. SIRIUS keeps the latest description, capabilities, health (with every
 component) and effective configuration of each `instance_uid`. The
 configuration is read as YAML: everything under a key that names a secret
 (password, token, key, credentials, DSN, private key, nested or block) is
-replaced by `[REDACTED]`, and so are bearer tokens, HELIOS keys, a URL's
+replaced by `[REDACTED]`, and so are bearer tokens, SIRIUS keys, a URL's
 password and `password=` pairs anywhere; a `${env:…}` reference is kept. A file
 that is not a YAML mapping is not stored at all. At most 1000 agents are kept:
 a new `instance_uid` past that gets `429`, known agents keep reporting. It answers
 with `AcceptsStatus | AcceptsEffectiveConfig | OffersRemoteConfig` and offers no
 packages. An agent that declared `AcceptsRemoteConfig` (one under the OpAMP
 supervisor, `deploy/agent`) and has a remote configuration set is sent it, as
-YAML under the name `helios` with its SHA-256 as `config_hash`, on every reply
+YAML under the name `sirius` with its SHA-256 as `config_hash`, on every reply
 until its `RemoteConfigStatus` names that hash; applying, applied or failed, it
 is then not sent again until the configuration changes. A full report with no
 `RemoteConfigStatus` (a supervisor that lost its storage) is sent it again.
@@ -424,7 +424,7 @@ One agent, with `effective_config` (secrets replaced) and `config_reported_at`,
 
 ### `PUT /api/v1/agents/{uid}/config` — `settings:write`
 
-Sets what HELIOS sends the agent on top of its own files. The body is the whole
+Sets what SIRIUS sends the agent on top of its own files. The body is the whole
 set; a field left out keeps the agent file's value:
 
 ```json
@@ -578,7 +578,7 @@ the other service's trace with it; and the rules and past incidents a
 *person* wrote about the service are records of decisions and of things that
 happened, and are removed from their own screens.
 
-What HELIOS wrote for the service itself goes with it. The objective and rules
+What SIRIUS wrote for the service itself goes with it. The objective and rules
 discovery provisioned on first sight (`origin: "automatic"`) are deleted, and
 the response counts them as `removed_rules` and `removed_objectives` — a rule
 watching a name that can never report again is the registry disagreeing with
@@ -614,7 +614,7 @@ state and the evidence behind it:
 | `key_rejected` | requests arrived and the credential was refused |
 | `payload_rejected` | the credential was fine and the body was unreadable |
 | `wrong_service` | telemetry is arriving on this key under another name |
-| `waiting` | nothing has reached HELIOS at all |
+| `waiting` | nothing has reached SIRIUS at all |
 
 ### `GET /api/v1/admin/audit`
 
@@ -743,7 +743,7 @@ a service the caller may not see are not a separate thing to be allowed.
 ### `GET /api/v1/errors/source` — `telemetry:read`
 
 The lines around one line of one service's code, from the repository
-`HELIOS_SOURCE_MAP` names: `service`, `file`, `line`, and `version`, the
+`SIRIUS_SOURCE_MAP` names: `service`, `file`, `line`, and `version`, the
 failure's `service_version`. `ref` is the branch or tag that was read and
 `release` whether it was chosen by `version`; `false` means the code was not
 checked to be what ran. `available: false` carries a `reason`:
@@ -830,16 +830,16 @@ rule says once that a status, a status class or an exception type is expected.
 
 The collector applies the rules as spans arrive, before the tail sampler and
 the pipeline: a matching span is stored with status `unset` and the span
-attribute `helios.error.rule` set to the rule's id, so every rollup, the
+attribute `sirius.error.rule` set to the rule's id, so every rollup, the
 service graph, the sampler and the request grading agree. It reads the rules
 every 30 seconds and keeps the last ones it read while the control plane is
 unreachable. A rule works forward only — spans already stored keep their
 status. Saving the same rule twice returns the first; at most 200 rules.
 
 Before the rules run, the collector counts a server span that answered a status
-in `HELIOS_ERROR_HTTP_STATUS` (default `400-505`, a classic APM's default; `off`
+in `SIRIUS_ERROR_HTTP_STATUS` (default `400-505`, a classic APM's default; `off`
 for OpenTelemetry's statuses alone) as an error when the SDK left its status
-unset, and marks it `helios.error.detected=http_status`. A span the application
+unset, and marks it `sirius.error.detected=http_status`. A span the application
 set OK is left alone. A status that is expected is taken back out with a rule
 (`404`, `4xx`), the way a classic APM disables a code.
 
@@ -1278,7 +1278,7 @@ trace. Seven calls that ran at once for 10 ms of a 40 ms trace are `self_ns`
   `share` is self time over the trace's duration.
 - `inferred` marks a span a profiler made (`is_inferred=true`, Java's
   inferred spans): its timing is a sample, not a measurement. An inferred span
-  adopts the spans it links to — the only way HELIOS stores "this was my child".
+  adopts the spans it links to — the only way SIRIUS stores "this was my child".
 - `detached` marks a span whose parent is not in the trace (sampled away, not
   yet arrived); it is a root of its own.
 - `unexplained` is, per service, the self time of its server and consumer
@@ -1447,7 +1447,7 @@ The deploy and config timeline.
 | `limit` | At most 1000. |
 
 A deploy carries a `verdict` once the deploy watcher has judged it
-(`HELIOS_DEPLOY_VERDICT_DELAY`, 15m, after it happened):
+(`SIRIUS_DEPLOY_VERDICT_DELAY`, 15m, after it happened):
 
 ```json
 "verdict": {
@@ -1496,7 +1496,7 @@ a misspelled `commit_sha` should fail on the first run instead of going missing
 for a year. The response is the stored event, including its id.
 
 A deploy nobody posts is recorded anyway when the spans show it
-(`internal/versionwatch`): every two minutes Helios reads the last two hours
+(`internal/versionwatch`): every two minutes Sirius reads the last two hours
 of server and consumer rollups for a `service.version` that the service did not
 send in the hour before its first minute, while another build did. It is
 written as `kind: deploy`, `source: telemetry`, at the build's first span,
@@ -1592,7 +1592,7 @@ recorded.
 }
 ```
 
-`origin` is read-only and is `automatic` for a rule HELIOS provisioned when it
+`origin` is read-only and is `automatic` for a rule SIRIUS provisioned when it
 first saw the service — see *What a new service is given* in the operations
 guide. It is not accepted on write and changes nothing about evaluation; a
 POST without it, which is every POST, stores `manual`.
@@ -1711,7 +1711,7 @@ channel kind that adds a secret fails closed.
 
 ### `/api/v1/synthetic-checks` — `alerts:read` / `alerts:write`
 
-URLs HELIOS asks on a schedule, so a service nobody is calling is still known
+URLs SIRIUS asks on a schedule, so a service nobody is calling is still known
 to be up. `GET` lists every check with `last_24h` (runs, failures, average
 time and the latest result); `POST` creates, `PUT /{id}` replaces,
 `DELETE /{id}` removes, `GET /{id}/results` lists recent runs newest first and
@@ -1898,7 +1898,7 @@ that could read one but not the other would be a role nobody could explain.
 Service scoping applies exactly as it does to traces.
 
 Every log route is absent — 404, not an empty result — when the instance runs
-with `HELIOS_LOGS_ENABLED=false`. An API that answered "no logs found" for a
+with `SIRIUS_LOGS_ENABLED=false`. An API that answered "no logs found" for a
 pillar nothing stores would read as "your service is quiet".
 
 ### `GET /api/v1/logs` — `telemetry:read`
@@ -1976,7 +1976,7 @@ fix, which is why the trace page names it rather than listing all three.
 ## Metrics
 
 Also `telemetry:read`, also scoped by service, and also absent entirely when
-`HELIOS_METRICS_ENABLED=false`.
+`SIRIUS_METRICS_ENABLED=false`.
 
 ### `GET /api/v1/metrics/names` — `telemetry:read`
 
@@ -2245,7 +2245,7 @@ no-referrer` and `X-Frame-Options: DENY`, including the error responses that
 never reach a handler. The console listener adds a content security policy to
 the document it serves; the API is JSON and does not need one.
 
-CORS is an allow-list (`HELIOS_API_CORS_ORIGINS`). The shipped default is `*`,
+CORS is an allow-list (`SIRIUS_API_CORS_ORIGINS`). The shipped default is `*`,
 which echoes whatever `Origin` arrives — the stack is published on a different
 address on every host it runs on, and an allow-list edited per address is a
 support burden nobody was going to accept. Set it to real origins for a

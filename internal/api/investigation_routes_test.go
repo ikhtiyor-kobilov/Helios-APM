@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/helios-io/helios/internal/api"
-	"github.com/helios-io/helios/internal/auth"
+	"github.com/sirius-io/sirius/internal/api"
+	"github.com/sirius-io/sirius/internal/auth"
 )
 
 // The incident-engineering endpoints, tested for what an API can get wrong:

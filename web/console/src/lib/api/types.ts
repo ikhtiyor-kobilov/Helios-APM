@@ -399,7 +399,7 @@ export interface Principal {
   scope: { mode: 'all' | 'teams'; services: string[] }
   /** The parts of the console this account is not shown. Absent from an older API. */
   denied_sections?: string[]
-  /** False when the server is running with HELIOS_AUTH_ENABLED=false. */
+  /** False when the server is running with SIRIUS_AUTH_ENABLED=false. */
   auth_enabled: boolean
 }
 

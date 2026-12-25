@@ -4,18 +4,18 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // An ERROR line is an error even when no span failed, but a failed span's own
 // line is that failure's account: it is left out, so one failure is one row.
 func TestBuildLoggedErrorsQuery_LeavesOutTheLinesOfFailedSpans(t *testing.T) {
-	sql, args := buildLoggedErrorsQuery("helios", model.ErrorFilter{Range: window, Service: "orders"}, 25)
+	sql, args := buildLoggedErrorsQuery("sirius", model.ErrorFilter{Range: window, Service: "orders"}, 25)
 	assertBindable(t, sql, args)
 
 	for _, want := range []string{
 		"severity_number >= ?",
-		"(service_name, trace_id) NOT IN (SELECT service_name, trace_id FROM helios.spans",
+		"(service_name, trace_id) NOT IN (SELECT service_name, trace_id FROM sirius.spans",
 		"status_code = 'error'",
 		// A line with no trace has no span to account for it.
 		"trace_id = toFixedString('', 16) OR",

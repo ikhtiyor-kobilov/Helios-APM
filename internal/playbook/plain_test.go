@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // A user read "ECONNREFUSED connect ECONNREFUSED ?.?.?.?:?" on a card and

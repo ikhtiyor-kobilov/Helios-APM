@@ -65,7 +65,7 @@ export interface SystemSign {
   to: string
 }
 
-/** How HELIOS itself stands, one line per part, from /system and /agents. */
+/** How SIRIUS itself stands, one line per part, from /system and /agents. */
 export function systemSigns(system: SystemHealth | null, agents: Agent[] | null): SystemSign[] {
   const signs: SystemSign[] = []
   if (system) {

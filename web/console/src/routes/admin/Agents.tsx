@@ -21,7 +21,7 @@ import './admin.css'
  * The agents that report over OpAMP: what each says it is, where it runs, how
  * it says it is doing and the configuration it runs.
  *
- * Every cell is the agent's own report. Nothing here is a judgement HELIOS
+ * Every cell is the agent's own report. Nothing here is a judgement SIRIUS
  * made: a health the agent never sent is "not reported", not "healthy", and an
  * agent that stopped reporting is shown with the time of its last report
  * rather than declared down — over HTTP an agent that stops says nothing.

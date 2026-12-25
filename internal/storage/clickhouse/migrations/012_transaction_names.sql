@@ -28,16 +28,16 @@
 -- to agree on a transaction's name or the path column joins to nothing. The
 -- two must stay in step.
 
-DROP VIEW IF EXISTS helios.transactions_1m_mv;
+DROP VIEW IF EXISTS sirius.transactions_1m_mv;
 
 -- The rows written before this view existed are keyed by the raw name, and
 -- there is no way to rewrite a key in place: an AggregatingMergeTree merges by
 -- ORDER BY, so a renamed row would be a second row. Emptying the table and
 -- backfilling it from the spans still on disk is the only way the two halves
 -- of the window agree, and at seven days of spans it costs one scan.
-TRUNCATE TABLE IF EXISTS helios.transactions_1m;
+TRUNCATE TABLE IF EXISTS sirius.transactions_1m;
 
-CREATE MATERIALIZED VIEW IF NOT EXISTS helios.transactions_1m_mv TO helios.transactions_1m AS
+CREATE MATERIALIZED VIEW IF NOT EXISTS sirius.transactions_1m_mv TO sirius.transactions_1m AS
 SELECT
     toStartOfMinute(timestamp)                               AS ts,
     toString(service_name)                                   AS service,
@@ -57,14 +57,14 @@ SELECT
         [5000000, 10000000, 25000000, 50000000, 75000000, 100000000, 150000000,
          200000000, 250000000, 300000000, 400000000, 500000000, 750000000,
          1000000000, 1500000000, 2000000000, 3000000000, 5000000000, 10000000000])) AS fast
-FROM helios.spans
+FROM sirius.spans
 WHERE empty(parent_span_id)
 GROUP BY ts, service, name, deployment_env;
 
 -- The backfill, repeating the view's SELECT exactly. A difference between the
 -- two would show up as a transaction that split in half at the moment the
 -- backfill aged out, which is close to unfindable.
-INSERT INTO helios.transactions_1m
+INSERT INTO sirius.transactions_1m
 SELECT
     toStartOfMinute(timestamp)                               AS ts,
     toString(service_name)                                   AS service,
@@ -84,6 +84,6 @@ SELECT
         [5000000, 10000000, 25000000, 50000000, 75000000, 100000000, 150000000,
          200000000, 250000000, 300000000, 400000000, 500000000, 750000000,
          1000000000, 1500000000, 2000000000, 3000000000, 5000000000, 10000000000])) AS fast
-FROM helios.spans
+FROM sirius.spans
 WHERE empty(parent_span_id) AND timestamp < toStartOfMinute(now())
 GROUP BY ts, service, name, deployment_env;

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/helios-io/helios/internal/auth"
+	"github.com/sirius-io/sirius/internal/auth"
 )
 
 // Two-step sign-in, for the signed-in person's own account. See auth/totp.go.

@@ -32,7 +32,7 @@ let fetchMock: ReturnType<typeof vi.fn>
 beforeEach(() => {
   fetchMock = vi.fn()
   vi.stubGlobal('fetch', fetchMock)
-  document.cookie = 'helios_csrf=csrf-value'
+  document.cookie = 'sirius_csrf=csrf-value'
 })
 
 afterEach(() => {
@@ -255,11 +255,11 @@ describe('the transport', () => {
 
     await apiGet('/services')
     const readHeaders = (fetchMock.mock.calls[0][1] as RequestInit).headers as Record<string, string>
-    expect(readHeaders['X-Helios-CSRF']).toBeUndefined()
+    expect(readHeaders['X-Sirius-CSRF']).toBeUndefined()
 
     await apiPost('/rca', {})
     const writeHeaders = (fetchMock.mock.calls[1][1] as RequestInit).headers as Record<string, string>
-    expect(writeHeaders['X-Helios-CSRF']).toBe('csrf-value')
+    expect(writeHeaders['X-Sirius-CSRF']).toBe('csrf-value')
   })
 
   it('announces the end of the session when the API answers 401', async () => {

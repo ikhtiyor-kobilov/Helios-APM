@@ -14,7 +14,7 @@ package playbook
 import (
 	"sort"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // Playbook identifiers. They are stable strings rather than an enum because

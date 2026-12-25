@@ -93,7 +93,7 @@ export interface AlertRule {
   definition: AlertRuleDefinition
   channel_ids: number[]
   escalation_channel_ids: number[]
-  /** `automatic` when HELIOS provisioned this rule on discovering the service.
+  /** `automatic` when SIRIUS provisioned this rule on discovering the service.
    *  It changes nothing about how the rule behaves; the console says which so
    *  a team can tell what they chose from what they were given. */
   origin?: RuleOrigin
@@ -277,7 +277,7 @@ export function deletePolicy(id: number): Promise<void> {
   return apiDelete<void>(`/alert-policies/${id}`)
 }
 
-/** A URL HELIOS asks on a schedule, whether or not real traffic arrives. */
+/** A URL SIRIUS asks on a schedule, whether or not real traffic arrives. */
 export interface SyntheticCheck {
   id: number
   name: string

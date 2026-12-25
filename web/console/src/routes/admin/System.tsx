@@ -12,7 +12,7 @@ import '../../transactions/transactions.css'
 import './admin.css'
 
 /*
- * HELIOS's own health: is it ready, are its background loops succeeding, is
+ * SIRIUS's own health: is it ready, are its background loops succeeding, is
  * its collector losing anything, how full is ClickHouse, how busy is the
  * control plane, how fast is the API.
  *
@@ -24,13 +24,13 @@ import './admin.css'
  */
 
 const PIPELINE_COUNTERS = [
-  ['helios.pipeline.accepted', 'system.pipeline.accepted'],
-  ['helios.pipeline.flushed', 'system.pipeline.flushed'],
-  ['helios.pipeline.spilled', 'system.pipeline.spilled'],
-  ['helios.pipeline.dropped', 'system.pipeline.dropped'],
-  ['helios.pipeline.flush_failures', 'system.pipeline.flushFailures'],
-  ['helios.pipeline.lost', 'system.pipeline.lost'],
-  ['helios.pipeline.wal_corrupt', 'system.pipeline.walCorrupt'],
+  ['sirius.pipeline.accepted', 'system.pipeline.accepted'],
+  ['sirius.pipeline.flushed', 'system.pipeline.flushed'],
+  ['sirius.pipeline.spilled', 'system.pipeline.spilled'],
+  ['sirius.pipeline.dropped', 'system.pipeline.dropped'],
+  ['sirius.pipeline.flush_failures', 'system.pipeline.flushFailures'],
+  ['sirius.pipeline.lost', 'system.pipeline.lost'],
+  ['sirius.pipeline.wal_corrupt', 'system.pipeline.walCorrupt'],
 ] as const
 
 export function System() {
@@ -163,7 +163,7 @@ export function System() {
                         {formatCount(s.values[metric] ?? 0)}
                       </td>
                     ))}
-                    <td className="num">{formatBytes(s.values['helios.pipeline.wal_bytes'] ?? 0)}</td>
+                    <td className="num">{formatBytes(s.values['sirius.pipeline.wal_bytes'] ?? 0)}</td>
                     <td className={streamStale(s, now) ? 'num cell-bad' : 'num'}>{formatRelative(s.at)}</td>
                   </tr>
                 ))}

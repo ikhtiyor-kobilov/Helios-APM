@@ -4,7 +4,7 @@
 -- Rows are pre-aggregated per trace. Queries must still GROUP BY trace_id:
 -- AggregatingMergeTree merges lazily, and a trace crossing midnight lands in
 -- two partitions.
-CREATE TABLE IF NOT EXISTS helios.trace_index
+CREATE TABLE IF NOT EXISTS sirius.trace_index
 (
     trace_id        FixedString(16),
     start_ts        SimpleAggregateFunction(min, DateTime64(9, 'UTC')),
@@ -25,7 +25,7 @@ ORDER BY (trace_id)
 TTL toDateTime(start_ts) + INTERVAL 7 DAY DELETE
 SETTINGS index_granularity = 8192, ttl_only_drop_parts = 1;
 
-CREATE MATERIALIZED VIEW IF NOT EXISTS helios.trace_index_mv TO helios.trace_index AS
+CREATE MATERIALIZED VIEW IF NOT EXISTS sirius.trace_index_mv TO sirius.trace_index AS
 -- Source columns are qualified with the table alias throughout. An unqualified
 -- `duration_ns` inside `... AS duration_ns` resolves to the alias itself, and
 -- ClickHouse rejects it as an aggregate nested in an aggregate.
@@ -43,5 +43,5 @@ SELECT
     countIf(s.status_code = 'error')                               AS error_count,
     groupUniqArray(toString(s.service_name))                       AS services,
     max(toString(s.deployment_env))                                AS deployment_env
-FROM helios.spans AS s
+FROM sirius.spans AS s
 GROUP BY s.trace_id;

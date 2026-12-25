@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 func TestPickErrorLog_TheSpansOwnLineBeatsAnEarlierOneOfTheTrace(t *testing.T) {
@@ -67,7 +67,7 @@ func TestCoverageOf(t *testing.T) {
 // stop at the first line rather than count a window of logs.
 func TestBuildLogCoverageQuery_StopsAtTheFirstLine(t *testing.T) {
 	window := model.TimeRange{From: time.Date(2026, 11, 26, 9, 0, 0, 0, time.UTC), To: time.Date(2026, 11, 26, 10, 0, 0, 0, time.UTC)}
-	sql, args := buildLogCoverageQuery("`helios`", []string{"b", "a", "b"}, window)
+	sql, args := buildLogCoverageQuery("`sirius`", []string{"b", "a", "b"}, window)
 	if strings.Count(sql, "LIMIT 1)") != 4 || strings.Contains(sql, "count(") {
 		t.Errorf("want two LIMIT 1 reads for each of two services and no count:\n%s", sql)
 	}
@@ -81,10 +81,10 @@ func TestBuildLogCoverageQuery_StopsAtTheFirstLine(t *testing.T) {
 
 func TestBuildErrorLogsQuery_ReadsOnlyErrorsOfTheSampledTraces(t *testing.T) {
 	window := model.TimeRange{From: time.Date(2026, 11, 26, 9, 0, 0, 0, time.UTC), To: time.Date(2026, 11, 26, 10, 0, 0, 0, time.UTC)}
-	sql, args := buildErrorLogsQuery("`helios`", []errorLogRef{
+	sql, args := buildErrorLogsQuery("`sirius`", []errorLogRef{
 		{trace: "B", service: "api"}, {trace: "A", service: "api"}, {trace: "B", service: "api"},
 	}, window)
-	for _, want := range []string{"FROM `helios`.logs", "trace_id IN ?", "service_name IN ?", "severity_number >= ?"} {
+	for _, want := range []string{"FROM `sirius`.logs", "trace_id IN ?", "service_name IN ?", "severity_number >= ?"} {
 		if !strings.Contains(sql, want) {
 			t.Errorf("query lacks %q:\n%s", want, sql)
 		}

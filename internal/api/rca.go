@@ -8,7 +8,7 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // maxRequestBody bounds what a POST may send. The RCA request is a handful of

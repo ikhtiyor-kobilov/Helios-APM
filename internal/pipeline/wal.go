@@ -51,7 +51,7 @@ type WALOptions struct {
 
 // WAL is a segmented, append-only log of record batches.
 //
-// It replaces a message broker in the HELIOS pipeline: when the ring buffer
+// It replaces a message broker in the SIRIUS pipeline: when the ring buffer
 // fills, records spill here instead of being dropped, and a crash loses only
 // what was never accepted. Records are self-contained, so a torn write at the tail
 // costs one batch rather than the segment.

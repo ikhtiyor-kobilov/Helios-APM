@@ -9,7 +9,7 @@ const items = new Map([
   [2, { id: 2, name: "nok" }],
 ]);
 
-app.get("/", (req, res) => res.json({ message: "salom, HELIOS" }));
+app.get("/", (req, res) => res.json({ message: "salom, SIRIUS" }));
 
 app.get("/items", (req, res) => res.json([...items.values()]));
 

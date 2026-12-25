@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/helios-io/helios/internal/logs"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/logs"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // Error fingerprinting: one identity for one problem.

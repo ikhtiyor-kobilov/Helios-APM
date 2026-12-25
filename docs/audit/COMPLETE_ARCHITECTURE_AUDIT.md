@@ -6,10 +6,10 @@ Toʻliq tavsif [../tizim.md](../tizim.md) da. Bu yerda faqat chegaralar, egalik 
 
 | Xizmat | Vazifasi | Nimaga yozadi |
 |---|---|---|
-| `helios-collector` | OTLP qabul, WAL, tail sampling, service graph | ClickHouse, oʻz WAL volumeʼi |
-| `helios serve` | REST/SSE API, alert evaluator, tergov workeri, deploy xulosasi, sintetik tekshiruvlar | PostgreSQL; ClickHouseʼda oʻchirish va kam yozuvlar |
-| `helios migrate` | Ikkala baza sxemasi, bir martalik | ClickHouse, PostgreSQL |
-| `helios-console` | nginx: SPA va `/api/` proxy | hech narsaga |
+| `sirius-collector` | OTLP qabul, WAL, tail sampling, service graph | ClickHouse, oʻz WAL volumeʼi |
+| `sirius serve` | REST/SSE API, alert evaluator, tergov workeri, deploy xulosasi, sintetik tekshiruvlar | PostgreSQL; ClickHouseʼda oʻchirish va kam yozuvlar |
+| `sirius migrate` | Ikkala baza sxemasi, bir martalik | ClickHouse, PostgreSQL |
+| `sirius-console` | nginx: SPA va `/api/` proxy | hech narsaga |
 
 Bu modulli monolit: bitta Go modul (test boʻlmagan ~67 ming qator, test ~46 ming qator),
 ikkita binar. Mikroservisga boʻlish uchun oʻlchangan sabab yoʻq.
@@ -32,7 +32,7 @@ index) → tergov (worker, advisory lock) → xabar navbati va kvitansiyasi (`no
 |---|---|---|
 | `spans`, `logs`, `metrics`, `*_1m`, `*_1h`, `transactions_*`, `service_edges_*` | collector | API |
 | PostgreSQL jadvallari | API | collector oʻqiydi: kalitlar, kvota, xato qoidalari; yozadi: xizmatlar roʻyxati va yangi xizmatning standart qoidalari |
-| Sxema | `helios migrate` | — |
+| Sxema | `sirius migrate` | — |
 
 ## Bogʻliqliklar
 

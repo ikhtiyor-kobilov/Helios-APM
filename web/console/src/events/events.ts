@@ -6,7 +6,7 @@ import type { Phrase } from '../i18n/phrase'
  *
  * A classic APM's Events view is the page an operator opens first after a page
  * goes off: what fired, what shipped, what was declared and what looked
- * strange, in the order it happened, on one list. HELIOS already records all
+ * strange, in the order it happened, on one list. SIRIUS already records all
  * four; they lived on four pages. This turns them into one shape so the page
  * can sort, filter and count them without knowing where each came from.
  */

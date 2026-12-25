@@ -1,6 +1,6 @@
 # Audit, 2026-12-23
 
-HELIOS kodining 2026-12-23 holatiga koʻra yozilgan 12 ta hisobot. Har topilma bir marta,
+SIRIUS kodining 2026-12-23 holatiga koʻra yozilgan 12 ta hisobot. Har topilma bir marta,
 [PRODUCTION_RISK_ASSESSMENT.md](PRODUCTION_RISK_ASSESSMENT.md) da toʻliq yozilgan. Boshqa
 hujjatlar unga raqami bilan havola qiladi (`F` — tuzatilgan, `O` — ochiq).
 

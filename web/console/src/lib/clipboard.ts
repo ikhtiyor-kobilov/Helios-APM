@@ -2,7 +2,7 @@
  * Copying to the clipboard, over plain HTTP too.
  *
  * navigator.clipboard exists only in a secure context — HTTPS or localhost.
- * HELIOS is most often opened as http://<server-ip>:8081, where the property
+ * SIRIUS is most often opened as http://<server-ip>:8081, where the property
  * is simply undefined, so `navigator.clipboard?.writeText(...)` did nothing
  * and said nothing: every copy button in the console looked broken. The old
  * execCommand('copy') path is deprecated but still works everywhere the async

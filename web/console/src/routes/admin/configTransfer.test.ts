@@ -83,8 +83,8 @@ describe('planImport', () => {
 describe('parseConfig', () => {
   it('names what is wrong with a file it cannot use', () => {
     expect(parseConfig('{nope')).toBe('config.error.json')
-    expect(parseConfig('{"helios_config": 9, "rules": []}')).toBe('config.error.version')
-    expect(parseConfig('{"helios_config": 1, "rules": {}}')).toBe('config.error.shape')
-    expect(parseConfig('{"helios_config": 1}')).toMatchObject({ rules: [], policies: [] })
+    expect(parseConfig('{"sirius_config": 9, "rules": []}')).toBe('config.error.version')
+    expect(parseConfig('{"sirius_config": 1, "rules": {}}')).toBe('config.error.shape')
+    expect(parseConfig('{"sirius_config": 1}')).toMatchObject({ rules: [], policies: [] })
   })
 })

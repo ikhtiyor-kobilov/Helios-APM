@@ -1,6 +1,6 @@
 -- Remote configuration for agents under an OpAMP supervisor.
 --
--- agent_remote_configs is what HELIOS asks an agent to run on top of its own
+-- agent_remote_configs is what SIRIUS asks an agent to run on top of its own
 -- files: the settings someone chose in the console, the YAML they became and
 -- its hash. The API writes it; the collector reads it on every report and
 -- sends it until the agent says it worked on that hash. A table of its own,

@@ -1,4 +1,4 @@
-# Python ilovani HELIOS'ga ulash
+# Python ilovani SIRIUS'ga ulash
 
 Python'da kodga tegmaysiz. `opentelemetry-instrument` jarayonni o'rab ishga
 tushiradi va import paytida qo'llab-quvvatlanadigan kutubxonalarga patch qo'yadi:
@@ -22,7 +22,7 @@ bo'lsangiz, buyruqni qayta ishga tushiring.
 ## 2. Muhit
 
 ```bash
-export OTEL_EXPORTER_OTLP_ENDPOINT="http://HELIOS-HOST:4318"
+export OTEL_EXPORTER_OTLP_ENDPOINT="http://SIRIUS-HOST:4318"
 export OTEL_EXPORTER_OTLP_PROTOCOL="http/protobuf"
 export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer <kalit>"
 export OTEL_SERVICE_NAME="checkout"
@@ -85,7 +85,7 @@ Python uchun `py-spy` pprof formatida yozadi:
 
 ```bash
 py-spy record -o cpu.pprof --format pprof --duration 30 --pid $(pgrep -f app.py)
-curl -XPOST "http://HELIOS-HOST:8080/api/v1/ingest/profiles?service=checkout&type=cpu" \
+curl -XPOST "http://SIRIUS-HOST:8080/api/v1/ingest/profiles?service=checkout&type=cpu" \
   -H "Authorization: Bearer <kalit>" --data-binary @cpu.pprof
 ```
 

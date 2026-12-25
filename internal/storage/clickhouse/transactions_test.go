@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 func TestBuildTransactionsQuery_ReadsTheRollup(t *testing.T) {
-	sql, args := buildTransactionsQuery("helios", model.TransactionFilter{Range: window})
+	sql, args := buildTransactionsQuery("sirius", model.TransactionFilter{Range: window})
 	assertBindable(t, sql, args)
 
 	// The numbers come from the rollup, which is kept for forty-five days.
@@ -34,7 +34,7 @@ func TestBuildTransactionsQuery_BindsEveryFilter(t *testing.T) {
 		{Range: window, Environment: "production", Service: "checkout", Limit: 10,
 			AllowedServices: []string{"checkout", "payment"}},
 	} {
-		sql, args := buildTransactionsQuery("helios", f)
+		sql, args := buildTransactionsQuery("sirius", f)
 		assertBindable(t, sql, args)
 	}
 }
@@ -44,7 +44,7 @@ func TestBuildTransactionsQuery_LeavesOutExcludedTransactions(t *testing.T) {
 		{Pattern: "GET /api/health"},
 		{Service: "webshop", Pattern: "* /internal/*"},
 	}
-	sql, args := buildTransactionsQuery("helios", model.TransactionFilter{Range: window, Exclude: rules})
+	sql, args := buildTransactionsQuery("sirius", model.TransactionFilter{Range: window, Exclude: rules})
 	assertBindable(t, sql, args)
 	if !strings.Contains(sql, "NOT (name LIKE ?)") {
 		t.Errorf("an every-service rule is not applied:\n%s", sql)
@@ -64,7 +64,7 @@ func TestBuildTransactionsQuery_LeavesOutExcludedTransactions(t *testing.T) {
 
 	// Asked for by name, a transaction is answered whatever the rules say: its
 	// page and an objective made on it still have to read.
-	sql, args = buildTransactionsQuery("helios", model.TransactionFilter{Range: window, Name: "GET /api/health", Exclude: rules})
+	sql, args = buildTransactionsQuery("sirius", model.TransactionFilter{Range: window, Name: "GET /api/health", Exclude: rules})
 	assertBindable(t, sql, args)
 	if strings.Contains(sql, "LIKE") {
 		t.Errorf("a lookup by name is filtered by the exclusion rules:\n%s", sql)
@@ -72,11 +72,11 @@ func TestBuildTransactionsQuery_LeavesOutExcludedTransactions(t *testing.T) {
 }
 
 func TestBuildTransactionsQuery_LimitIsAlwaysBounded(t *testing.T) {
-	sql, _ := buildTransactionsQuery("helios", model.TransactionFilter{Range: window, Limit: 10_000})
+	sql, _ := buildTransactionsQuery("sirius", model.TransactionFilter{Range: window, Limit: 10_000})
 	if !strings.Contains(sql, "LIMIT 200") {
 		t.Errorf("an absurd limit is not clamped:\n%s", sql)
 	}
-	sql, _ = buildTransactionsQuery("helios", model.TransactionFilter{Range: window})
+	sql, _ = buildTransactionsQuery("sirius", model.TransactionFilter{Range: window})
 	if !strings.Contains(sql, "LIMIT 25") {
 		t.Errorf("no limit does not fall back to the default:\n%s", sql)
 	}
@@ -86,7 +86,7 @@ func TestBuildTransactionsQuery_ScopesTheEntryPoint(t *testing.T) {
 	// Scoped to nothing must match nothing. The empty-but-not-nil slice is a
 	// caller with no teams, and treating it as unrestricted would hand them
 	// every transaction in the instance.
-	sql, _ := buildTransactionsQuery("helios", model.TransactionFilter{
+	sql, _ := buildTransactionsQuery("sirius", model.TransactionFilter{
 		Range: window, AllowedServices: []string{},
 	})
 	if !strings.Contains(sql, "1 = 0") {
@@ -101,7 +101,7 @@ var measured = []model.BusinessTransaction{
 }
 
 func TestBuildTransactionPathsQuery_GroupsByTraceBeforeCounting(t *testing.T) {
-	sql, args := buildTransactionPathsQuery("helios", model.TransactionFilter{Range: window}, measured)
+	sql, args := buildTransactionPathsQuery("sirius", model.TransactionFilter{Range: window}, measured)
 	assertBindable(t, sql, args)
 
 	// trace_index merges lazily, so one trace is several rows until it does.
@@ -116,7 +116,7 @@ func TestBuildTransactionPathsQuery_GroupsByTraceBeforeCounting(t *testing.T) {
 }
 
 func TestBuildTransactionPathsQuery_AsksOnlyForWhatWasMeasured(t *testing.T) {
-	sql, args := buildTransactionPathsQuery("helios", model.TransactionFilter{Range: window}, measured)
+	sql, args := buildTransactionPathsQuery("sirius", model.TransactionFilter{Range: window}, measured)
 	assertBindable(t, sql, args)
 
 	// Two names, not three: a repeated entry point is bound once, or a hundred
@@ -243,9 +243,9 @@ func TestMigration014CountsOnlyEntryPoints(t *testing.T) {
 	}
 	sql := strings.Join(strings.Fields(string(body)), " ")
 	for _, want := range []string{
-		"CREATE MATERIALIZED VIEW IF NOT EXISTS helios.transactions_1m_mv",
-		"TRUNCATE TABLE IF EXISTS helios.transactions_1m",
-		"INSERT INTO helios.transactions_1m",
+		"CREATE MATERIALIZED VIEW IF NOT EXISTS sirius.transactions_1m_mv",
+		"TRUNCATE TABLE IF EXISTS sirius.transactions_1m",
+		"INSERT INTO sirius.transactions_1m",
 	} {
 		if !strings.Contains(sql, want) {
 			t.Errorf("migration 014 does not carry %q", want)
@@ -260,7 +260,7 @@ func TestMigration014CountsOnlyEntryPoints(t *testing.T) {
 }
 
 func TestBuildTransactionPathsQuery_NamesATraceTheWayTheRollupDoes(t *testing.T) {
-	sql, args := buildTransactionPathsQuery("helios", model.TransactionFilter{Range: window}, measured)
+	sql, args := buildTransactionPathsQuery("sirius", model.TransactionFilter{Range: window}, measured)
 	assertBindable(t, sql, args)
 
 	if !strings.Contains(sql, "splitByChar('/'") {
@@ -298,7 +298,7 @@ func TestMigration012LadderMatchesTheGoLadder(t *testing.T) {
 
 func TestBuildTransactionBaselinesQuery_ReadsTheWeekBeforeTheWindow(t *testing.T) {
 	f := model.TransactionFilter{Range: window, Environment: "production"}
-	sql, args := buildTransactionBaselinesQuery("helios", f)
+	sql, args := buildTransactionBaselinesQuery("sirius", f)
 	assertBindable(t, sql, args)
 
 	// The window being graded must not decide its own baseline: a transaction
@@ -421,7 +421,7 @@ func TestBuildTransactionBaselinesQuery_ReadsATypeTheScanCanTake(t *testing.T) {
 	// A merged t-digest yields Float32. Scanning that into a float64 fails at
 	// the driver, which is a 500 on a page rather than a wrong number — but it
 	// is a 500 nothing in the test suite could have seen.
-	sql, _ := buildTransactionBaselinesQuery("helios", detailFilter2())
+	sql, _ := buildTransactionBaselinesQuery("sirius", detailFilter2())
 	if !strings.Contains(sql, "toFloat64(arrayElement(") {
 		t.Errorf("the baseline is read as the float it is not:\n%s", sql)
 	}
@@ -434,12 +434,12 @@ func detailFilter2() model.TransactionFilter {
 func TestBuildTransactionsQuery_NarrowsToAnApplicationWithoutRedacting(t *testing.T) {
 	// Services picks the rows — the application's entry points — and leaves
 	// AllowedServices, which also redacts each path, to the team scope.
-	sql, args := buildTransactionsQuery("helios", model.TransactionFilter{Range: window, Services: []string{"checkout"}})
+	sql, args := buildTransactionsQuery("sirius", model.TransactionFilter{Range: window, Services: []string{"checkout"}})
 	assertBindable(t, sql, args)
 	if !strings.Contains(sql, "service IN (?)") {
 		t.Errorf("an application's transactions are not narrowed to its services:\n%s", sql)
 	}
-	sql, _ = buildTransactionsQuery("helios", model.TransactionFilter{Range: window, Services: []string{}})
+	sql, _ = buildTransactionsQuery("sirius", model.TransactionFilter{Range: window, Services: []string{}})
 	if !strings.Contains(sql, "1 = 0") {
 		t.Errorf("an application with no visible services matched everything:\n%s", sql)
 	}

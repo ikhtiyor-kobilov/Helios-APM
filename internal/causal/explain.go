@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // "Why is this red?"

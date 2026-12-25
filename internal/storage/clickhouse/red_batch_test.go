@@ -5,11 +5,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 func TestREDPerServiceQuery_OneScanGroupedByService(t *testing.T) {
-	sql, args := buildREDPerServiceQuery("helios", model.REDFilter{
+	sql, args := buildREDPerServiceQuery("sirius", model.REDFilter{
 		Range: window, Environment: "prod", Step: 5 * time.Minute, AllowedServices: []string{"a", "b", "c"},
 	})
 	assertBindable(t, sql, args)

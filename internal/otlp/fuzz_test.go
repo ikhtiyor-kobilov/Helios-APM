@@ -10,7 +10,7 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 type discardLogs struct{}
@@ -24,7 +24,7 @@ func (discardMetrics) Push([]model.MetricPoint) error { return nil }
 // FuzzHTTPReceiver throws arbitrary bodies at every OTLP/HTTP endpoint, as
 // protobuf and as JSON, plain and gzipped.
 //
-// The receiver is the one part of HELIOS that parses bytes from anybody who
+// The receiver is the one part of SIRIUS that parses bytes from anybody who
 // can reach port 4318. Whatever arrives, it must answer with a status an
 // exporter knows what to do with — never panic, never a 5xx for a body that
 // is merely wrong — and every span it accepts must carry the identity the

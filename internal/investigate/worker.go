@@ -7,15 +7,15 @@ import (
 	"sync"
 	"time"
 
-	"github.com/helios-io/helios/internal/incident"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/incident"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // The background worker.
 //
 // It copies alerting.Runner exactly, and that is deliberate rather than lazy:
 // the operational shape is already understood here — one goroutine inside
-// `helios serve`, a PostgreSQL advisory lock so only one replica computes, a
+// `sirius serve`, a PostgreSQL advisory lock so only one replica computes, a
 // tick, and a bounded queue for the work somebody asked for by hand. A second
 // pattern for the same problem would be a second thing to reason about at 3am.
 //

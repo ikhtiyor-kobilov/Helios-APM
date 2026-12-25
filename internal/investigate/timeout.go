@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/helios-io/helios/internal/causal"
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/playbook"
+	"github.com/sirius-io/sirius/internal/causal"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/playbook"
 )
 
 // The caller's timeout budget.
@@ -125,7 +125,7 @@ func millisToNS(ms float64) uint64 {
 //
 // When every measured path slows by the same factor, with no errors anywhere
 // and nothing saturated, there is no component to name: the thing that changed
-// is underneath all of them. HELIOS ingests traces, logs and metrics, and none
+// is underneath all of them. SIRIUS ingests traces, logs and metrics, and none
 // of those measures a network link, a host's scheduler or DNS, so the honest
 // answer is the shape of the incident plus a statement of what would have to
 // be measured to name it.
@@ -239,14 +239,14 @@ func noteUniformLatency(result *Investigation, resources, hosts map[string]model
 		result.note(fmt.Sprintf(
 			"every measured path slowed by about %.1f× together, with no errors and nothing saturated — "+
 				"%d %s measured, none at a limit: no component stands out, and %s. Nothing in this "+
-				"telemetry measures the network or DNS, so neither can be named without a signal HELIOS "+
+				"telemetry measures the network or DNS, so neither can be named without a signal SIRIUS "+
 				"does not ingest", factor, len(hosts), plural(len(hosts), "host", "hosts"), ranking),
 			model.Say("say.note.uniformHostsFine", "ratio_x", math.Round(factor*10)/10, "count", len(hosts)))
 	default:
 		result.note(fmt.Sprintf(
 			"every measured path slowed by about %.1f× together, with no errors and nothing saturated: "+
 				"no component stands out, and %s. Nothing in this telemetry measures the network, "+
-				"the hosts or DNS, so none of those can be named without a signal HELIOS does not ingest",
+				"the hosts or DNS, so none of those can be named without a signal SIRIUS does not ingest",
 			factor, ranking),
 			model.Say("say.note.uniform", "ratio_x", math.Round(factor*10)/10))
 	}

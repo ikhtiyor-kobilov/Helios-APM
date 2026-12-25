@@ -111,7 +111,7 @@ const STANDALONE: Record<string, string> = {
 }
 
 /** The page's name for the browser tab, most specific first ("Errors ·
- *  bugshop-java"). Every tab read "HELIOS", so ten open ones could not be told
+ *  bugshop-java"). Every tab read "SIRIUS", so ten open ones could not be told
  *  apart, and a screen reader announced no page at all (WCAG 2.4.2). */
 export function titleCrumbs(pathname: string, search: string): Crumb[] {
   const trail = crumbs(pathname, search)

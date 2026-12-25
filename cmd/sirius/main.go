@@ -1,4 +1,4 @@
-// Command helios is the HELIOS control plane: the HTTP API the console and
+// Command sirius is the SIRIUS control plane: the HTTP API the console and
 // every other client talk to. It also owns schema migrations for both stores, so a deployment has
 // exactly one thing that may change the schema.
 package main
@@ -15,47 +15,47 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/helios-io/helios/internal/alerting"
-	"github.com/helios-io/helios/internal/api"
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/config"
-	"github.com/helios-io/helios/internal/deploywatch"
-	"github.com/helios-io/helios/internal/incident"
-	"github.com/helios-io/helios/internal/intelligence/rca"
-	"github.com/helios-io/helios/internal/investigate"
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/notify"
-	"github.com/helios-io/helios/internal/source"
-	"github.com/helios-io/helios/internal/storage/clickhouse"
-	"github.com/helios-io/helios/internal/storage/migrate"
-	"github.com/helios-io/helios/internal/storage/postgres"
-	"github.com/helios-io/helios/internal/synthetic"
-	"github.com/helios-io/helios/internal/telemetry"
-	"github.com/helios-io/helios/internal/versionwatch"
+	"github.com/sirius-io/sirius/internal/alerting"
+	"github.com/sirius-io/sirius/internal/api"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/config"
+	"github.com/sirius-io/sirius/internal/deploywatch"
+	"github.com/sirius-io/sirius/internal/incident"
+	"github.com/sirius-io/sirius/internal/intelligence/rca"
+	"github.com/sirius-io/sirius/internal/investigate"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/notify"
+	"github.com/sirius-io/sirius/internal/source"
+	"github.com/sirius-io/sirius/internal/storage/clickhouse"
+	"github.com/sirius-io/sirius/internal/storage/migrate"
+	"github.com/sirius-io/sirius/internal/storage/postgres"
+	"github.com/sirius-io/sirius/internal/synthetic"
+	"github.com/sirius-io/sirius/internal/telemetry"
+	"github.com/sirius-io/sirius/internal/versionwatch"
 )
 
-const usage = `helios — observability control plane
+const usage = `sirius — observability control plane
 
 usage:
-  helios serve       run the HTTP API
-  helios migrate     apply ClickHouse and PostgreSQL schema migrations
-  helios bootstrap   create the first owner account
-  helios version     print the build version
+  sirius serve       run the HTTP API
+  sirius migrate     apply ClickHouse and PostgreSQL schema migrations
+  sirius bootstrap   create the first owner account
+  sirius version     print the build version
 
   bootstrap flags:
     --reset-password   rewrite the password of an account that already exists,
                        which is how a lost owner password is recovered
 
 environment:
-  HELIOS_API_ADDR              default :8080
-  HELIOS_API_CORS_ORIGINS      comma separated, default http://localhost:5173
-  HELIOS_CLICKHOUSE_ADDR       default 127.0.0.1:9000
-  HELIOS_POSTGRES_HOST/PORT    default 127.0.0.1:15432
-  HELIOS_AUTH_ENABLED          default true; false serves every route openly
-  HELIOS_BOOTSTRAP_EMAIL       the first owner's address
-  HELIOS_BOOTSTRAP_PASSWORD    the first owner's password
-  HELIOS_LOG_LEVEL             debug|info|warn|error   (default info)
-  HELIOS_LOG_FORMAT            text|json               (default text)
+  SIRIUS_API_ADDR              default :8080
+  SIRIUS_API_CORS_ORIGINS      comma separated, default http://localhost:5173
+  SIRIUS_CLICKHOUSE_ADDR       default 127.0.0.1:9000
+  SIRIUS_POSTGRES_HOST/PORT    default 127.0.0.1:15432
+  SIRIUS_AUTH_ENABLED          default true; false serves every route openly
+  SIRIUS_BOOTSTRAP_EMAIL       the first owner's address
+  SIRIUS_BOOTSTRAP_PASSWORD    the first owner's password
+  SIRIUS_LOG_LEVEL             debug|info|warn|error   (default info)
+  SIRIUS_LOG_FORMAT            text|json               (default text)
 `
 
 // version is set at build time with -ldflags.
@@ -82,7 +82,7 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	logger := telemetry.NewLogger(os.Getenv("HELIOS_LOG_LEVEL"), os.Getenv("HELIOS_LOG_FORMAT"))
+	logger := telemetry.NewLogger(os.Getenv("SIRIUS_LOG_LEVEL"), os.Getenv("SIRIUS_LOG_FORMAT"))
 
 	switch os.Args[1] {
 	case "serve":
@@ -117,7 +117,7 @@ func run() error {
 
 // runServe starts the API.
 //
-// The console is not served here. It ships as its own image (helios-console)
+// The console is not served here. It ships as its own image (sirius-console)
 // that proxies /api/ to this listener, so a front-end release neither rebuilds
 // nor restarts the process that holds the background loops' leases.
 //
@@ -673,8 +673,8 @@ func bootstrapOwner(ctx context.Context, a *auth.Authenticator, store auth.Direc
 		// in this state serves the login screen and refuses every credential.
 		// Saying so at boot is the difference between a five-minute fix and an
 		// afternoon.
-		logger.Warn("no accounts exist: nobody can log in until `helios bootstrap` is run, " +
-			"or HELIOS_BOOTSTRAP_EMAIL and HELIOS_BOOTSTRAP_PASSWORD are set")
+		logger.Warn("no accounts exist: nobody can log in until `sirius bootstrap` is run, " +
+			"or SIRIUS_BOOTSTRAP_EMAIL and SIRIUS_BOOTSTRAP_PASSWORD are set")
 	}
 	return nil
 }
@@ -697,7 +697,7 @@ func runBootstrap(ctx context.Context, cfg config.Config, logger *slog.Logger, a
 	}
 
 	if cfg.Auth.BootstrapEmail == "" || cfg.Auth.BootstrapPassword == "" {
-		return errors.New("set HELIOS_BOOTSTRAP_EMAIL and HELIOS_BOOTSTRAP_PASSWORD first")
+		return errors.New("set SIRIUS_BOOTSTRAP_EMAIL and SIRIUS_BOOTSTRAP_PASSWORD first")
 	}
 
 	connectCtx, cancel := context.WithTimeout(ctx, 30*time.Second)

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 func TestRateOf_DropsTheFirstBucketAndCounterResets(t *testing.T) {
@@ -75,7 +75,7 @@ func TestBuildMetricQuery_OrdersBySeriesThenBucket(t *testing.T) {
 		GroupBy: []string{"host.name", "cpu"},
 	}
 
-	sql, _ := buildMetricQuery("`helios`", mq, time.Minute, false, false)
+	sql, _ := buildMetricQuery("`sirius`", mq, time.Minute, false, false)
 
 	if !strings.Contains(sql, "ORDER BY g0, g1, bucket") {
 		t.Errorf("wrong ordering:\n%s", sql)
@@ -90,7 +90,7 @@ func TestBuildMetricQuery_NarrowsToOneInstance(t *testing.T) {
 	// is empty on every row and would chart nothing.
 	mq := model.MetricQuery{Name: "jvm.thread.count", Range: testRange(), Instance: "orders-7f9"}
 
-	sql, args := buildMetricQuery("`helios`", mq, time.Minute, false, false)
+	sql, args := buildMetricQuery("`sirius`", mq, time.Minute, false, false)
 
 	if !strings.Contains(sql, "service_instance_id = ?") {
 		t.Errorf("instance not filtered:\n%s", sql)
@@ -107,7 +107,7 @@ func TestBuildMetricQuery_NarrowsToOneInstance(t *testing.T) {
 func TestBuildMetricQuery_HistogramReadsBucketsNotValues(t *testing.T) {
 	mq := model.MetricQuery{Name: "http.server.duration", Range: testRange()}
 
-	sql, _ := buildMetricQuery("`helios`", mq, time.Minute, false, true)
+	sql, _ := buildMetricQuery("`sirius`", mq, time.Minute, false, true)
 
 	if !strings.Contains(sql, "sumForEach(bucket_counts)") {
 		t.Errorf("histogram did not merge buckets:\n%s", sql)
@@ -123,7 +123,7 @@ func TestBuildMetricQuery_HistogramReadsBucketsNotValues(t *testing.T) {
 func TestBuildMetricQuery_CumulativeCounterTakesTheHighWaterMark(t *testing.T) {
 	mq := model.MetricQuery{Name: "http.server.requests", Range: testRange(), Aggregation: model.AggAvg}
 
-	sql, _ := buildMetricQuery("`helios`", mq, time.Minute, true, false)
+	sql, _ := buildMetricQuery("`sirius`", mq, time.Minute, true, false)
 
 	if !strings.Contains(sql, "max(value) AS value") {
 		t.Errorf("a rate must difference the bucket maximum, not the average:\n%s", sql)

@@ -1,4 +1,4 @@
-// Package postgres holds the HELIOS control plane store: identity, SLOs, alert
+// Package postgres holds the SIRIUS control plane store: identity, SLOs, alert
 // rules, incidents, baseline model state and the change-event log.
 package postgres
 
@@ -13,7 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/helios-io/helios/internal/config"
+	"github.com/sirius-io/sirius/internal/config"
 )
 
 //go:embed migrations/*.sql

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/playbook"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/playbook"
 )
 
 // The autopsy: the postmortem's factual half, written by the system.
@@ -437,7 +437,7 @@ func render(report Autopsy, in AutopsyInput) string {
 		title = fmt.Sprintf("Incident %d", report.IncidentID)
 	}
 	fmt.Fprintf(&b, "# Incident autopsy — %s\n\n", title)
-	fmt.Fprintf(&b, "Generated %s by HELIOS %s. Every number below is computed from telemetry and can be recomputed from the evidence beside it.\n\n",
+	fmt.Fprintf(&b, "Generated %s by SIRIUS %s. Every number below is computed from telemetry and can be recomputed from the evidence beside it.\n\n",
 		report.GeneratedAt.UTC().Format(time.RFC3339), in.Investigation.Engine)
 
 	section(&b, "1. What happened", report.WhatHappened)

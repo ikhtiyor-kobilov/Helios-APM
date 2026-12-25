@@ -10,7 +10,7 @@ import './graph.css'
  * The living service graph beside the login form: services, databases and
  * gateways with traffic running between them, a golden traced request
  * crossing the system now and then, and every so often one service failing
- * and the failure running back to its callers — what HELIOS is for, shown
+ * and the failure running back to its callers — what SIRIUS is for, shown
  * rather than said.
  *
  * It is decoration, and it is built so that nothing about signing in depends

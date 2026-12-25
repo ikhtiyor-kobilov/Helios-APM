@@ -3,7 +3,7 @@ package investigate
 import (
 	"testing"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // How often the engine is right, measured over the scenarios whose answer was

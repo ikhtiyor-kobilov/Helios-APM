@@ -6,7 +6,7 @@ import { useT } from '../i18n/I18nProvider'
 /*
  * The console's one copy button. Every copy used to be an inline
  * `navigator.clipboard?.writeText(...)` with no answer either way, so a copy
- * that failed (plain HTTP, which is how HELIOS is usually opened) looked the
+ * that failed (plain HTTP, which is how SIRIUS is usually opened) looked the
  * same as one that worked. This one says which, then goes back to its label.
  */
 

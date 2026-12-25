@@ -1,8 +1,8 @@
-# HELIOS
+# SIRIUS
 
 Self-hosted, OpenTelemetry-native observability for DevOps and SRE teams.
 
-Most APM tools show you *what* changed and leave *why* to you. HELIOS is built
+Most APM tools show you *what* changed and leave *why* to you. SIRIUS is built
 around the why:
 
 - **Causal RCA** — ranked root causes with the numbers behind every score, not a
@@ -78,7 +78,7 @@ store, no RAG. Every diagnosis is deterministic and explainable.
 
 Every phase is built. Phase 2's demo topology was dropped: it existed to give
 the analysis engine something to look at before there was anything real, and
-once HELIOS is pointed at real services it is only a second stack competing for
+once SIRIUS is pointed at real services it is only a second stack competing for
 the same host. The per-phase spec files have been dropped with it — `APM.md` is
 what was asked for, and the decisions live in the code's comments, as everywhere
 else here.
@@ -86,7 +86,7 @@ else here.
 ## Quick start
 
 ```bash
-git clone https://github.com/ikhtiyor-kobilov/Helios-APM.git && cd Helios-APM
+git clone https://github.com/ikhtiyor-kobilov/Sirius-APM.git && cd Sirius-APM
 docker compose up -d
 ```
 
@@ -99,21 +99,21 @@ Sign in at **`http://<host>:8081`** with the credentials `.env` ships:
 
 | | |
 |---|---|
-| e-mail | `admin@helios.local` |
-| password | `helios-change-me` |
+| e-mail | `admin@sirius.local` |
+| password | `sirius-change-me` |
 
 **Change that password before anyone else can reach the port.** It is in a
-public file, so every HELIOS checkout starts with the same one:
+public file, so every SIRIUS checkout starts with the same one:
 
 ```bash
-docker compose exec api helios bootstrap --reset-password
+docker compose exec api sirius bootstrap --reset-password
 ```
 
 The same applies to `CLICKHOUSE_PASSWORD` and `POSTGRES_PASSWORD`: they are
-public defaults. `HELIOS_BIND_IP` is `127.0.0.1`,
+public defaults. `SIRIUS_BIND_IP` is `127.0.0.1`,
 so the console, the API and the OTLP ports answer only on this machine, and the
-stores' ports are local by `HELIOS_DB_BIND_IP` as well. To send telemetry or
-open the console from another machine, set `HELIOS_BIND_IP=0.0.0.0` — and
+stores' ports are local by `SIRIUS_DB_BIND_IP` as well. To send telemetry or
+open the console from another machine, set `SIRIUS_BIND_IP=0.0.0.0` — and
 change the passwords first.
 
 The Makefile is a set of conveniences on top, not a requirement:
@@ -122,7 +122,7 @@ The Makefile is a set of conveniences on top, not a requirement:
 make up                # docker compose up -d, then wait until every service answers
 make traffic           # what has arrived in ClickHouse in the last five minutes
 make graph             # the service graph inferred from those traces
-make backup            # dump both stores to HELIOS_BACKUP_DIR, outside the tree
+make backup            # dump both stores to SIRIUS_BACKUP_DIR, outside the tree
 make backup-verify FROM=<dir>   # restore that backup into throwaway databases and diff it
 ```
 
@@ -133,7 +133,7 @@ when it did not, which of the three usual causes applies.
 
 Every endpoint but `/api/v1/health` needs a credential: a session cookie for
 the console, or an API key for a machine. The owner comes from
-`HELIOS_BOOTSTRAP_EMAIL` and `HELIOS_BOOTSTRAP_PASSWORD` and is created only
+`SIRIUS_BOOTSTRAP_EMAIL` and `SIRIUS_BOOTSTRAP_PASSWORD` and is created only
 while the `users` table is empty, so editing those values later changes nothing
 — use `--reset-password`. Blank them both and no account is created at all: the
 instance then refuses every credential and says so at start-up.
@@ -160,8 +160,8 @@ with the published ports wired in from the same `.env`.
 
 ## Console
 
-The stack publishes the console on `:8081` (`HELIOS_CONSOLE_HOST_PORT`). It is a
-React 19 + Vite single-page app shipped as its own image, `helios-console`
+The stack publishes the console on `:8081` (`SIRIUS_CONSOLE_HOST_PORT`). It is a
+React 19 + Vite single-page app shipped as its own image, `sirius-console`
 (`web/console/Dockerfile`): unprivileged nginx serving the bundle and proxying
 `/api/` to the API service. A front-end release is
 `docker compose up -d --build console` and leaves the API, its sessions and its
@@ -171,7 +171,7 @@ The browser still sees one origin. The app calls `/api/` on whatever address
 the console is published on — a bare IP, a hostname, behind a proxy — without
 an API base URL baked into the bundle or a CORS entry added per address. The
 proxy appends to `X-Forwarded-For`, and the API trusts it from the console's
-network only (`HELIOS_CONSOLE_NETWORK_SUBNET`), so login limits and the audit
+network only (`SIRIUS_CONSOLE_NETWORK_SUBNET`), so login limits and the audit
 log still see each user's own address. Port `8080` stays the API-only surface
 for scrape jobs and `curl`.
 
@@ -293,7 +293,7 @@ one primed frame instead of an empty graph.
 
 ## API
 
-`make up` starts the read API on `:8080` (`HELIOS_API_HOST_PORT` in `.env`). Every endpoint is REST and JSON;
+`make up` starts the read API on `:8080` (`SIRIUS_API_HOST_PORT` in `.env`). Every endpoint is REST and JSON;
 durations are nanoseconds throughout, named with an `_ns` suffix.
 
 ```
@@ -362,7 +362,7 @@ run, not lose the field for a year. Both endpoints need the control-plane
 database; without PostgreSQL they answer 503, because "nothing was deployed"
 and "nobody told us what was deployed" are different claims.
 
-Every deploy is **judged on its own**, `HELIOS_DEPLOY_VERDICT_DELAY` (15m) after
+Every deploy is **judged on its own**, `SIRIUS_DEPLOY_VERDICT_DELAY` (15m) after
 it ships, whether or not anybody opens its releases page — the deploy that
 needed the question is the one nobody asked it for. The new build is compared
 with the one it replaced, operation by operation, through the same comparison
@@ -371,7 +371,7 @@ compared by time instead (the minutes after the deploy against the half hour
 before), and the verdict says which it was, because that one is weaker. The
 verdict — `regressed`, `improved`, `unchanged` or `insufficient` — rides on the
 event in `/changes` and as a mark on the console's timeline; a regression is
-also sent, as a warning, to the channels named in `HELIOS_DEPLOY_CHANNELS`. A
+also sent, as a warning, to the channels named in `SIRIUS_DEPLOY_CHANNELS`. A
 deploy is judged once: the minutes after it do not change, and a deploy still
 unjudged six hours later is left alone.
 
@@ -429,13 +429,13 @@ certificate, none of which a self-hosted install behind NAT can assume. The
 message carries the RCA summary and inline **Acknowledge**, **Silence 1h** and
 **Open** buttons, and is edited in place when somebody taps one, so a group
 chat shows who acknowledged instead of accumulating replies. A tap is recorded
-as the Telegram user who made it, not as a HELIOS account: claiming otherwise
+as the Telegram user who made it, not as a SIRIUS account: claiming otherwise
 would put a name in the audit log that nobody proved. Webhook, Slack and email
 share the same queue, retry policy and receipts.
 
 Channels, rules and silences are stored in PostgreSQL and edited in the
 console, not in `.env` — a bot token in an environment file ends up in every
-`docker compose config` and every screen share. The evaluator runs inside `helios
+`docker compose config` and every screen share. The evaluator runs inside `sirius
 serve` on a 30-second ticker, holding a PostgreSQL advisory lock so two API
 replicas cannot both evaluate and both notify.
 
@@ -460,9 +460,9 @@ recovers.
 - **Reopening is allowed.** A problem that returns twenty minutes later is the
   same problem, and splitting it into a second incident splits its evidence.
   Reopening clears the resolution stamp so the duration stays honest.
-- **The postmortem is Markdown**, generated from what HELIOS already knows and
+- **The postmortem is Markdown**, generated from what SIRIUS already knows and
   marked where only a human can fill it in. It is pasted into whatever the team
-  already uses; a document that needs HELIOS running to be read is one nobody
+  already uses; a document that needs SIRIUS running to be read is one nobody
   keeps.
 
 **Annotations** put the rest of the context on the axis — a deploy nobody
@@ -584,20 +584,20 @@ instrumented, tagged `infrastructure` rather than `service`.
 Two Go binaries and three infrastructure containers.
 
 ```
-your services --OTLP--> helios-collector --> ClickHouse --> helios --> console
+your services --OTLP--> sirius-collector --> ClickHouse --> sirius --> console
                         ring buffer + WAL   spans          REST/SSE   React SPA
                         tail sampler        trace_index    RCA
                         service graph       RED rollups
                                             PostgreSQL (control plane)
 ```
 
-`helios-collector` owns the ingest hot path and holds no query state.
-`helios` serves the API, and is the only component permitted to change the
-schema. `helios-console` serves the app and proxies `/api/` to it.
+`sirius-collector` owns the ingest hot path and holds no query state.
+`sirius` serves the API, and is the only component permitted to change the
+schema. `sirius-console` serves the app and proxies `/api/` to it.
 
 ## Operating it
 
-HELIOS does not pick a platform for you. The same image and `.env` run on a
+SIRIUS does not pick a platform for you. The same image and `.env` run on a
 single host with `docker compose`, on any Docker orchestrator (build your stack
 from `docker-compose.yml`), or on Kubernetes with the Helm chart in
 `deploy/helm/`. Addresses, domains, credentials and replica counts are yours to
@@ -618,11 +618,11 @@ ones and compares every table against those recorded counts, so a backup can be
 proven without emptying anything.
 
 Both binaries can serve `net/http/pprof` on a separate listener, off unless
-`HELIOS_PPROF_ADDR` is set and refused at boot if it collides with a public
+`SIRIUS_PPROF_ADDR` is set and refused at boot if it collides with a public
 port:
 
 ```bash
-HELIOS_PPROF_ADDR=127.0.0.1:6060
+SIRIUS_PPROF_ADDR=127.0.0.1:6060
 go tool pprof http://127.0.0.1:6060/debug/pprof/profile?seconds=30
 make bench   # the per-span and per-question paths, for comparison
 ```

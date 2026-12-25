@@ -3,7 +3,7 @@ package postgres
 import (
 	"testing"
 
-	"github.com/helios-io/helios/internal/alerting"
+	"github.com/sirius-io/sirius/internal/alerting"
 )
 
 // A row written through the API carries no origin at all — the payload has no

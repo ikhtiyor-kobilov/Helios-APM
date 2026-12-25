@@ -4,11 +4,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 func TestBuildInstancesQuery_PutsTheBrokenOneFirst(t *testing.T) {
-	sql, args := buildInstancesQuery("helios", model.InstanceFilter{Range: window, Service: "checkout"})
+	sql, args := buildInstancesQuery("sirius", model.InstanceFilter{Range: window, Service: "checkout"})
 	assertBindable(t, sql, args)
 
 	// A list of forty pods is opened to find the one that is wrong.
@@ -22,7 +22,7 @@ func TestBuildInstancesQuery_PutsTheBrokenOneFirst(t *testing.T) {
 }
 
 func TestBuildInstancesQuery_TakesTheVersionItLastReported(t *testing.T) {
-	sql, _ := buildInstancesQuery("helios", model.InstanceFilter{Range: window, Service: "checkout"})
+	sql, _ := buildInstancesQuery("sirius", model.InstanceFilter{Range: window, Service: "checkout"})
 
 	// A pod restarted onto a new build reported both versions inside the
 	// window. The one it is running now is the last one it reported, and it is
@@ -33,7 +33,7 @@ func TestBuildInstancesQuery_TakesTheVersionItLastReported(t *testing.T) {
 }
 
 func TestBuildInstancesQuery_IsAlwaysBounded(t *testing.T) {
-	sql, _ := buildInstancesQuery("helios", model.InstanceFilter{
+	sql, _ := buildInstancesQuery("sirius", model.InstanceFilter{
 		Range: window, Service: "checkout", Limit: 10_000,
 	})
 	if !strings.Contains(sql, "LIMIT 500") {

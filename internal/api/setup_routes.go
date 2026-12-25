@@ -5,10 +5,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/ingest"
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/setup"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/ingest"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/setup"
 )
 
 // Quick setup. Three endpoints: what can be connected, the instructions for

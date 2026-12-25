@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/api"
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/config"
+	"github.com/sirius-io/sirius/internal/api"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/config"
 )
 
 // --- harness -----------------------------------------------------------------
@@ -416,7 +416,7 @@ func TestAuth_DisabledServesEverythingAsBefore(t *testing.T) {
 	h := newAuthServer(t, cfg)
 
 	if rec := request(t, h.handler, http.MethodGet, "/api/v1/services", ""); rec.Code != http.StatusOK {
-		t.Fatalf("status = %d; HELIOS_AUTH_ENABLED=false must behave exactly as before identity existed", rec.Code)
+		t.Fatalf("status = %d; SIRIUS_AUTH_ENABLED=false must behave exactly as before identity existed", rec.Code)
 	}
 }
 

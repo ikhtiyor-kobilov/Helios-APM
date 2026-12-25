@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // TierNodesStore is the per-service instance health the flow map rings each

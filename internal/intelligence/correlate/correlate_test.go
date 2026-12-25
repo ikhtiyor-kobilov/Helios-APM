@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/helios-io/helios/internal/intelligence/correlate"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/intelligence/correlate"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 var start = time.Date(2026, 9, 2, 14, 0, 0, 0, time.UTC)

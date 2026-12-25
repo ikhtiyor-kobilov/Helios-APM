@@ -4,7 +4,7 @@
 -- it receives as an error, whatever the application meant by asking. A rule
 -- here names such a failure once — an HTTP status or class, or an exception
 -- type — and the collector stores the matching spans as not failed, with the
--- rule's id on them (span attribute helios.error.rule).
+-- rule's id on them (span attribute sirius.error.rule).
 --
 -- service_name is empty for a rule that applies to every service. The triple
 -- is unique so that saving the same rule twice from the console is a no-op.

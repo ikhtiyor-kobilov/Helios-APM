@@ -1,4 +1,4 @@
-module github.com/helios-io/helios
+module github.com/sirius-io/sirius
 
 go 1.26.12
 

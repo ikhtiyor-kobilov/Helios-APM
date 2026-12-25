@@ -1,5 +1,5 @@
-# bugshop-java — HELIOS bilan amaliyot uchun nosoz do'kon (Java).
-# HELIOS lokal stack'i (helios_default tarmog'i) ishlab turishi kerak.
+# bugshop-java — SIRIUS bilan amaliyot uchun nosoz do'kon (Java).
+# SIRIUS lokal stack'i (sirius_default tarmog'i) ishlab turishi kerak.
 name: bugshop-java
 
 x-otel: &otel
@@ -78,7 +78,7 @@ services:
     mem_limit: 512m
     cpus: 0.75
     restart: unless-stopped
-    networks: [default, helios]
+    networks: [default, sirius]
 
   fulfilment:
     build: {context: ., target: fulfilment}
@@ -93,7 +93,7 @@ services:
     mem_limit: 384m
     cpus: 0.4
     restart: unless-stopped
-    networks: [default, helios]
+    networks: [default, sirius]
 
   storefront:
     build: {context: ., target: storefront}
@@ -108,7 +108,7 @@ services:
     mem_limit: 384m
     cpus: 0.5
     restart: unless-stopped
-    networks: [default, helios]
+    networks: [default, sirius]
 
   loadgen:
     build: ./loadgen
@@ -124,6 +124,6 @@ volumes:
   pgdata:
 
 networks:
-  helios:
+  sirius:
     external: true
-    name: helios_default
+    name: sirius_default

@@ -9,9 +9,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/ingest"
-	"github.com/helios-io/helios/internal/otlp"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/ingest"
+	"github.com/sirius-io/sirius/internal/otlp"
 )
 
 // resolverFunc lets each test state exactly what the control plane says.

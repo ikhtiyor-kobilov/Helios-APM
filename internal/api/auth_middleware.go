@@ -7,7 +7,7 @@ import (
 	"net/netip"
 	"strings"
 
-	"github.com/helios-io/helios/internal/auth"
+	"github.com/sirius-io/sirius/internal/auth"
 )
 
 // Identity at the edge. Three things happen here, in this order: a credential
@@ -41,7 +41,7 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !s.authEnabled {
 			// Every route behaves exactly as it did before identity existed.
-			// This is what keeps HELIOS_AUTH_ENABLED=false honest rather than
+			// This is what keeps SIRIUS_AUTH_ENABLED=false honest rather than
 			// subtly different.
 			next.ServeHTTP(w, r.WithContext(auth.WithPrincipal(r.Context(), auth.AnonymousPrincipal())))
 			return
@@ -122,7 +122,7 @@ func (s *Server) require(perm auth.Permission, next http.Handler) http.Handler {
 		if !ok {
 			// The header is what tells a client to go and get a credential
 			// rather than to give up.
-			w.Header().Set("WWW-Authenticate", `Bearer realm="helios"`)
+			w.Header().Set("WWW-Authenticate", `Bearer realm="sirius"`)
 			writeError(w, http.StatusUnauthorized, codeUnauthenticated,
 				"this endpoint needs a session or an API key")
 			return

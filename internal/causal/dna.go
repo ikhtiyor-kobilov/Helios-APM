@@ -5,7 +5,7 @@ import (
 	"math"
 	"sort"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // Service DNA: what normal looks like for one service, and how far today is

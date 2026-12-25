@@ -9,7 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // AgentStore keeps the latest OpAMP report of each agent. The collector writes
@@ -47,7 +47,7 @@ func (s *AgentStore) Agent(ctx context.Context, instanceUID string) (model.Agent
 	return agent, nil
 }
 
-// RemoteConfig is what HELIOS asks the agent to run, or model.ErrNotFound.
+// RemoteConfig is what SIRIUS asks the agent to run, or model.ErrNotFound.
 func (s *AgentStore) RemoteConfig(ctx context.Context, instanceUID string) (model.AgentRemoteConfig, error) {
 	var (
 		rc       model.AgentRemoteConfig

@@ -53,7 +53,7 @@ export class ErrorBoundary extends Component<Props, State> {
     // The stack is the only record of where this happened: the fallback shows
     // the message, and a message without a component trace is not something
     // anybody can act on from a screenshot.
-    console.error('helios: uncaught render error', error, info.componentStack)
+    console.error('sirius: uncaught render error', error, info.componentStack)
   }
 
   override componentDidUpdate(previous: Props) {

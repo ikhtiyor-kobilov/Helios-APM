@@ -12,7 +12,7 @@ import (
 )
 
 // Reads is the concurrency every read-path fan-out uses. It is a fraction of
-// HELIOS_CLICKHOUSE_MAX_CONNS on purpose: two console requests fanning out at
+// SIRIUS_CLICKHOUSE_MAX_CONNS on purpose: two console requests fanning out at
 // once must still leave the pool a connection for everything else.
 const Reads = 4
 

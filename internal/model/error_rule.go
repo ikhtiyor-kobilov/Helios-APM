@@ -52,7 +52,7 @@ const (
 
 // ErrorRuleAttribute is the span attribute that carries the ID of the rule
 // that took a failure out of the error count.
-const ErrorRuleAttribute = "helios.error.rule"
+const ErrorRuleAttribute = "sirius.error.rule"
 
 // maxErrorRuleMatch bounds a match. An exception type is a qualified class
 // name; anything longer is a pasted stack trace.
@@ -234,7 +234,7 @@ func (rs ErrorRules) Apply(spans []Span) int {
 			spans[i].Attributes = make(map[string]string, 1)
 		}
 		spans[i].Attributes[ErrorRuleAttribute] = strconv.FormatInt(id, 10)
-		// A status Helios itself had counted (HTTPErrorRange) is not one any
+		// A status Sirius itself had counted (HTTPErrorRange) is not one any
 		// more: the mark would say otherwise.
 		delete(spans[i].Attributes, ErrorDetectedAttribute)
 		changed++

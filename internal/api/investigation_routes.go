@@ -2,11 +2,11 @@ package api
 
 import (
 	"errors"
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/incident"
-	"github.com/helios-io/helios/internal/investigate"
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/playbook"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/incident"
+	"github.com/sirius-io/sirius/internal/investigate"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/playbook"
 	"net/http"
 )
 

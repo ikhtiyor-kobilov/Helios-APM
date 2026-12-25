@@ -93,7 +93,7 @@ describe('the mark beside the wordmark', () => {
 
   it('follows a theme chosen by hand: the sun at night in the day theme, the moon at noon in the night theme', () => {
     const drawIn = (choice: string, time: Date) => {
-      window.localStorage.setItem('helios.theme', choice)
+      window.localStorage.setItem('sirius.theme', choice)
       vi.setSystemTime(time)
       const { container, unmount } = render(<ThemeProvider><BrandMark /></ThemeProvider>)
       const body = container.querySelector('[data-body]')?.getAttribute('data-body')
@@ -103,7 +103,7 @@ describe('the mark beside the wordmark', () => {
     expect(drawIn('day', at(2))).toBe('sun')
     expect(drawIn('night', at(12))).toBe('moon')
     expect(drawIn('auto', at(2))).toBe('moon')
-    window.localStorage.removeItem('helios.theme')
+    window.localStorage.removeItem('sirius.theme')
   })
 
   it('leaves no timer behind when the shell unmounts', () => {

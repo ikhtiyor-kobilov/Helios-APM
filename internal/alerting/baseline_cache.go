@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // The history a deviation rule fits against, kept for one baseline step.

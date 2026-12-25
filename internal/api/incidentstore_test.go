@@ -5,8 +5,8 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/helios-io/helios/internal/incident"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/incident"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // The incident control plane in memory. The partial unique index is modelled,

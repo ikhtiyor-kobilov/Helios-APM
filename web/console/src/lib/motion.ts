@@ -7,7 +7,7 @@
  * animates from script — the flow map's WebGL scene, its glide, the theme fade.
  */
 
-export const MOTION_EVENT = 'helios:motion'
+export const MOTION_EVENT = 'sirius:motion'
 
 export function prefersReducedMotion(): boolean {
   if (typeof document !== 'undefined' && document.documentElement.dataset.motion === 'reduce') return true

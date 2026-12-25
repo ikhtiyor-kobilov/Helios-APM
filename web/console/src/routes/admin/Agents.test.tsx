@@ -85,7 +85,7 @@ describe('the agents page', () => {
     expect(screen.getByText('reports_status, reports_effective_config, reports_health')).toBeInTheDocument()
   })
 
-  it('says an agent without the supervisor cannot be changed from HELIOS', async () => {
+  it('says an agent without the supervisor cannot be changed from SIRIUS', async () => {
     const user = userEvent.setup()
     stub()
     render(<MemoryRouter><Agents /></MemoryRouter>)

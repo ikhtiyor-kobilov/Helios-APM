@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // MetricWriter inserts metric points into ClickHouse. It implements

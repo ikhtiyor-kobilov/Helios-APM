@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/helios-io/helios/internal/auth"
+	"github.com/sirius-io/sirius/internal/auth"
 )
 
 func TestNewAPIKey(t *testing.T) {
@@ -41,7 +41,7 @@ func TestParseAPIKey(t *testing.T) {
 
 	for name, bad := range map[string]string{
 		"empty":            "",
-		"wrong literal":    "helios_abcdefgh_" + strings.Repeat("a", 43),
+		"wrong literal":    "sirius_abcdefgh_" + strings.Repeat("a", 43),
 		"too few segments": "hlsk_abcdefgh",
 		"short prefix":     "hlsk_abc_" + strings.Repeat("a", 43),
 		"short secret":     "hlsk_abcdefgh_tooshort",

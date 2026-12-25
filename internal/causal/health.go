@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // Service health as one number, with the four numbers it came from.

@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // permAny marks a route that needs a principal but no particular permission.

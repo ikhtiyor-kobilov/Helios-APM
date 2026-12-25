@@ -2,7 +2,7 @@
 """End-to-end check of the console in a real browser.
 
 Drives Chromium over the DevTools protocol (Playwright's browser download, no
-Playwright package) against a running HELIOS:
+Playwright package) against a running SIRIUS:
 
   1. an anonymous visit to a protected page lands on /login
   2. the login form signs in
@@ -56,7 +56,7 @@ def find_chrome():
 
 class Browser:
     def __init__(self, chrome, port=9333):
-        self.profile = tempfile.mkdtemp(prefix="helios-e2e-")
+        self.profile = tempfile.mkdtemp(prefix="sirius-e2e-")
         args = [chrome, f"--remote-debugging-port={port}", "--remote-allow-origins=*",
                 "--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader",
                 "--enable-unsafe-swiftshader", f"--user-data-dir={self.profile}",
@@ -135,9 +135,9 @@ ERROR_STATE = "document.querySelector('.state-error') ? document.querySelector('
 
 # The CSRF token is the readable cookie; the session cookie rides along itself.
 API = """(async (method, path, body) => {
-  const csrf = (document.cookie.match(/(?:^|; )helios_csrf=([^;]+)/) || [])[1] || '';
+  const csrf = (document.cookie.match(/(?:^|; )sirius_csrf=([^;]+)/) || [])[1] || '';
   const r = await fetch(path, {method, credentials: 'include',
-    headers: {'Content-Type': 'application/json', 'X-Helios-CSRF': decodeURIComponent(csrf)},
+    headers: {'Content-Type': 'application/json', 'X-Sirius-CSRF': decodeURIComponent(csrf)},
     body: body ? JSON.stringify(body) : undefined});
   return {status: r.status, body: await r.text()};
 })"""
@@ -163,7 +163,7 @@ def main():
     b = Browser(find_chrome())
     try:
         b.send("Page.addScriptToEvaluateOnNewDocument",
-               source="try { localStorage.setItem('helios.tour.seen', 'yes') } catch {}")
+               source="try { localStorage.setItem('sirius.tour.seen', 'yes') } catch {}")
 
         b.goto(base + "/services")
         ok = b.wait("location.pathname === '/login' && !!document.querySelector('input[name=email]')")

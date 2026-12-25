@@ -1,4 +1,4 @@
-# PHP ilovani HELIOS'ga ulash
+# PHP ilovani SIRIUS'ga ulash
 
 PHP'da avtomatik instrumentatsiya `opentelemetry` PECL kengaytmasi orqali
 ishlaydi: u funksiya chaqiruvlariga hook qo'yadi, ustiga composer'dagi
@@ -33,7 +33,7 @@ composer require guzzlehttp/guzzle php-http/guzzle7-adapter
 
 ```bash
 export OTEL_PHP_AUTOLOAD_ENABLED=true
-export OTEL_EXPORTER_OTLP_ENDPOINT="http://HELIOS-HOST:4318"
+export OTEL_EXPORTER_OTLP_ENDPOINT="http://SIRIUS-HOST:4318"
 export OTEL_EXPORTER_OTLP_PROTOCOL="http/protobuf"
 export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer <kalit>"
 export OTEL_SERVICE_NAME="checkout"
@@ -46,7 +46,7 @@ berilishi kerak:
 ```ini
 ; /etc/php/8.3/fpm/pool.d/www.conf
 env[OTEL_PHP_AUTOLOAD_ENABLED] = true
-env[OTEL_EXPORTER_OTLP_ENDPOINT] = http://HELIOS-HOST:4318
+env[OTEL_EXPORTER_OTLP_ENDPOINT] = http://SIRIUS-HOST:4318
 env[OTEL_EXPORTER_OTLP_PROTOCOL] = http/protobuf
 env[OTEL_EXPORTER_OTLP_HEADERS] = Authorization=Bearer <kalit>
 env[OTEL_SERVICE_NAME] = checkout
@@ -82,9 +82,9 @@ joriy span'ning trace_id si bilan keladi.
 
 PHP'da jarayon so'rov bilan tugaydi, shuning uchun span'lar so'rov oxirida
 sinxron yuboriladi. Bu har bir so'rovga kechikish qo'shadi. Yuklamali
-prodda to'g'ri yechim — HELIOS'ga to'g'ridan-to'g'ri emas, **local
+prodda to'g'ri yechim — SIRIUS'ga to'g'ridan-to'g'ri emas, **local
 collector**'ga eksport qilish (`http://localhost:4318`), u esa paketlab
-HELIOS'ga yuboradi. [collector.md](collector.md) ga qarang.
+SIRIUS'ga yuboradi. [collector.md](collector.md) ga qarang.
 
 ## 6. Qo'lda span
 

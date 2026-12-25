@@ -1,5 +1,5 @@
 /*
- * The typed client for the HELIOS read API.
+ * The typed client for the SIRIUS read API.
  *
  * Requests are relative to the current origin. The Go binary serves the app
  * and mounts the API under /api/ on the same listener, so there is no base URL

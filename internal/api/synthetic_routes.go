@@ -8,12 +8,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/synthetic"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/synthetic"
 )
 
-// Synthetic checks: URLs HELIOS asks on a schedule. Read and written with the
+// Synthetic checks: URLs SIRIUS asks on a schedule. Read and written with the
 // alert permissions, because a check exists to be alerted on.
 
 // SyntheticChecks is the store behind the endpoints.

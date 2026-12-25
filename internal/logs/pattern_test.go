@@ -38,8 +38,8 @@ func TestPatternReplacesVariableParts(t *testing.T) {
 		},
 		{
 			name: "version tokens survive",
-			body: `starting helios v2 on h2 with utf8 encoding`,
-			want: `starting helios v2 on h2 with utf8 encoding`,
+			body: `starting sirius v2 on h2 with utf8 encoding`,
+			want: `starting sirius v2 on h2 with utf8 encoding`,
 		},
 		{
 			name: "hex literal",

@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/model"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/model"
 )
 
 // Transaction detection: the rules that take a transaction out of the list.

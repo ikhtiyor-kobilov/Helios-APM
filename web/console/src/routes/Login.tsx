@@ -125,7 +125,7 @@ export function Login() {
       <section className="login-panel" {...{ [IGNORE_ATTR]: '' }}>
         <div className="login-brand login-enter" style={step(0)}>
           <BrandMark />
-          <span className="brand-name">HELIOS</span>
+          <span className="brand-name">SIRIUS</span>
         </div>
 
         <div className="login-body">
@@ -186,7 +186,7 @@ export function Login() {
             <div className="login-field login-enter" style={step(2)} hidden={code !== null}>
               <div className="login-field-head">
                 <label htmlFor={`${ids}-password`}>{t('login.password')}</label>
-                {/* HELIOS sends no reset emails, so this does not pretend to:
+                {/* SIRIUS sends no reset emails, so this does not pretend to:
                     it says who can let somebody back in. */}
                 <button
                   type="button"

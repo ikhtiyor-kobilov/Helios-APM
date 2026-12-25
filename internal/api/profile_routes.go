@@ -7,9 +7,9 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/helios-io/helios/internal/auth"
-	"github.com/helios-io/helios/internal/model"
-	"github.com/helios-io/helios/internal/profiles"
+	"github.com/sirius-io/sirius/internal/auth"
+	"github.com/sirius-io/sirius/internal/model"
+	"github.com/sirius-io/sirius/internal/profiles"
 )
 
 // maxProfileBody bounds one pprof upload. A 30-second CPU profile of a busy
