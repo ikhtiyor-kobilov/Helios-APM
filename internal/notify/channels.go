@@ -4,13 +4,16 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
-	"encoding/json"
 	"fmt"
+	"mime"
+	"mime/quotedprintable"
 	"net"
 	"net/http"
 	"net/smtp"
 	"strings"
 	"time"
+
+	"github.com/sirius-io/sirius/internal/netguard"
 )
 
 // The three channels that share one path: a rendered message, one request, one
@@ -37,7 +40,11 @@ func (w *WebhookSender) Send(ctx context.Context, channel Channel, message Messa
 		return fmt.Errorf("%w: this channel needs a url", ErrPermanent)
 	}
 
-	payload, err := json.Marshal(map[string]any{
+	headers := map[string]string{}
+	if secret := channel.Setting("secret_header"); secret != "" {
+		headers[secret] = channel.Setting("secret")
+	}
+	return postJSON(ctx, w.client, "webhook", endpoint, headers, map[string]any{
 		"title":       message.Title,
 		"body":        message.Body,
 		"severity":    message.Severity,
@@ -45,35 +52,6 @@ func (w *WebhookSender) Send(ctx context.Context, channel Channel, message Messa
 		"fingerprint": message.Fingerprint,
 		"sent_at":     time.Now().UTC().Format(time.RFC3339),
 	})
-	if err != nil {
-		return fmt.Errorf("webhook: encode: %w", err)
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
-	if err != nil {
-		return fmt.Errorf("webhook: %w", err)
-	}
-	req.Header.Set("Content-Type", "application/json")
-	if secret := channel.Setting("secret_header"); secret != "" {
-		req.Header.Set(secret, channel.Setting("secret"))
-	}
-
-	resp, err := w.client.Do(req)
-	if err != nil {
-		return fmt.Errorf("webhook: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode >= 400 {
-		// 4xx other than 408 and 429 means the receiver understood and
-		// refused; retrying sends the same thing to the same objection.
-		if resp.StatusCode < 500 && resp.StatusCode != http.StatusRequestTimeout &&
-			resp.StatusCode != http.StatusTooManyRequests {
-			return fmt.Errorf("%w: webhook answered %s", ErrPermanent, resp.Status)
-		}
-		return fmt.Errorf("webhook answered %s", resp.Status)
-	}
-	return nil
 }
 
 // SlackSender posts to an incoming webhook.
@@ -98,30 +76,7 @@ func (s *SlackSender) Send(ctx context.Context, channel Channel, message Message
 	if message.URL != "" {
 		text += "\n<" + message.URL + "|Open in SIRIUS>"
 	}
-	payload, err := json.Marshal(map[string]any{"text": text})
-	if err != nil {
-		return fmt.Errorf("slack: encode: %w", err)
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
-	if err != nil {
-		return fmt.Errorf("slack: %w", err)
-	}
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := s.client.Do(req)
-	if err != nil {
-		return fmt.Errorf("slack: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode >= 400 {
-		if resp.StatusCode < 500 && resp.StatusCode != http.StatusTooManyRequests {
-			return fmt.Errorf("%w: slack answered %s", ErrPermanent, resp.Status)
-		}
-		return fmt.Errorf("slack answered %s", resp.Status)
-	}
-	return nil
+	return postJSON(ctx, s.client, "slack", endpoint, nil, map[string]any{"text": text})
 }
 
 // EmailSender delivers over SMTP.
@@ -154,10 +109,12 @@ func (e *EmailSender) Send(ctx context.Context, channel Channel, message Message
 		recipients[i] = strings.TrimSpace(recipients[i])
 	}
 
-	body := fmt.Sprintf("From: %s\r\nTo: %s\r\nSubject: %s\r\n\r\n%s\r\n\r\n%s\r\n",
-		from, strings.Join(recipients, ", "), message.Title, message.Body, message.URL)
+	body, err := mailText(from, recipients, message, time.Now())
+	if err != nil {
+		return fmt.Errorf("email: %w", err)
+	}
 
-	client, err := e.connect(net.JoinHostPort(host, port), host, channel)
+	client, err := e.connect(ctx, host, port, channel)
 	if err != nil {
 		return fmt.Errorf("email: %w", err)
 	}
@@ -181,26 +138,84 @@ func (e *EmailSender) Send(ctx context.Context, channel Channel, message Message
 	if err != nil {
 		return fmt.Errorf("email: %w", err)
 	}
-	if _, err := writer.Write([]byte(body)); err != nil {
+	if _, err := writer.Write(body); err != nil {
 		return fmt.Errorf("email: %w", err)
 	}
 	return writer.Close()
 }
 
-func (e *EmailSender) connect(addr, host string, channel Channel) (*smtp.Client, error) {
+// mailText is the message as it goes over the wire.
+//
+// The title carries names that arrive with the telemetry, so anybody with an
+// ingest key writes part of it: a line break in one would start a header of
+// their own. The subject is encoded, which also is what makes an Uzbek or
+// Russian one legible, and the addresses lose their line breaks.
+func mailText(from string, to []string, message Message, at time.Time) ([]byte, error) {
+	oneLine := strings.NewReplacer("\r", " ", "\n", " ")
+	var out bytes.Buffer
+	for _, header := range [][2]string{
+		{"From", oneLine.Replace(from)},
+		{"To", oneLine.Replace(strings.Join(to, ", "))},
+		{"Subject", mime.QEncoding.Encode("utf-8", oneLine.Replace(message.Title))},
+		{"Date", at.Format(time.RFC1123Z)},
+		{"MIME-Version", "1.0"},
+		{"Content-Type", "text/plain; charset=utf-8"},
+		{"Content-Transfer-Encoding", "quoted-printable"},
+		// An alert is not a conversation: no out-of-office answers to it.
+		{"Auto-Submitted", "auto-generated"},
+	} {
+		out.WriteString(header[0] + ": " + header[1] + "\r\n")
+	}
+	out.WriteString("\r\n")
+
+	text := message.Body
+	if message.URL != "" {
+		text += "\n\n" + message.URL
+	}
+	body := quotedprintable.NewWriter(&out)
+	if _, err := body.Write([]byte(text + "\n")); err != nil {
+		return nil, err
+	}
+	if err := body.Close(); err != nil {
+		return nil, err
+	}
+	return out.Bytes(), nil
+}
+
+// smtpsPort is SMTP with TLS from the first byte, where there is no STARTTLS to
+// wait for: a plain client and that server each wait for the other to speak.
+const smtpsPort = "465"
+
+func (e *EmailSender) connect(ctx context.Context, host, port string, channel Channel) (*smtp.Client, error) {
+	addr := net.JoinHostPort(host, port)
 	if e.dial != nil {
 		return e.dial(addr)
 	}
 
-	client, err := smtp.Dial(addr)
+	conn, err := netguard.Dialer(sendTimeout).DialContext(ctx, "tcp", addr)
 	if err != nil {
 		return nil, err
+	}
+	// One bound over the whole conversation: a server that accepts and then
+	// says nothing would otherwise hold the evaluation tick for ever.
+	_ = conn.SetDeadline(time.Now().Add(sendTimeout))
+	tlsConfig := &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}
+	if port == smtpsPort {
+		conn = tls.Client(conn, tlsConfig)
+	}
+	client, err := smtp.NewClient(conn, host)
+	if err != nil {
+		_ = conn.Close()
+		return nil, err
+	}
+	if port == smtpsPort {
+		return client, nil
 	}
 	// STARTTLS where the server offers it. Credentials over a plaintext
 	// connection is not a trade worth making silently, so a server that
 	// advertises the extension is always upgraded.
 	if ok, _ := client.Extension("STARTTLS"); ok {
-		if err := client.StartTLS(&tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}); err != nil {
+		if err := client.StartTLS(tlsConfig); err != nil {
 			_ = client.Close()
 			return nil, err
 		}
@@ -211,11 +226,15 @@ func (e *EmailSender) connect(addr, host string, channel Channel) (*smtp.Client,
 	return client, nil
 }
 
-// timeoutClient bounds a send. Thirty seconds is generous for a chat API and
-// short enough that a hung connection does not hold an evaluation tick.
+// sendTimeout is generous for a chat API or a mail server and short enough that
+// a hung connection does not hold an evaluation tick.
+const sendTimeout = 30 * time.Second
+
+// timeoutClient bounds a send and keeps it off addresses a channel has no
+// business reaching; see netguard.
 func timeoutClient(client *http.Client) *http.Client {
 	if client != nil {
 		return client
 	}
-	return &http.Client{Timeout: 30 * time.Second}
+	return netguard.Client(sendTimeout)
 }

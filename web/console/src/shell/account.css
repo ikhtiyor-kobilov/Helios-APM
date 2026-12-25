@@ -35,8 +35,8 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: var(--solar-glow);
-  color: var(--solar-100);
+  background: var(--accent-glow);
+  color: var(--accent-100);
   font-size: var(--text-xs);
   font-weight: 600;
   letter-spacing: 0.04em;

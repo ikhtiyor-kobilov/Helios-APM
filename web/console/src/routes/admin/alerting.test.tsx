@@ -703,6 +703,25 @@ describe('channels', () => {
     })
   })
 
+  // Every save said enabled: a channel switched off came back on with a rename.
+  it('leaves a channel that is off switched off, until it is turned on', async () => {
+    stub([
+      { match: '/channels/5', method: 'PUT', body: telegram },
+      { match: '/channels', method: 'GET', body: { channels: [{ ...telegram, enabled: false }] } },
+      { match: '/notifications', method: 'GET', body: { deliveries: [] } },
+    ])
+    const user = userEvent.setup()
+    renderPage(<Channels />)
+    const puts = () => calls.filter((call) => call.method === 'PUT').map((call) => (call.body as { enabled: boolean }).enabled)
+
+    await user.click(await screen.findByRole('button', { name: 'Edit' }))
+    await user.click(screen.getByRole('button', { name: 'Save channel' }))
+    await waitFor(() => expect(puts()).toEqual([false]))
+
+    await user.click(await screen.findByRole('button', { name: 'Enable' }))
+    await waitFor(() => expect(puts()).toEqual([false, true]))
+  })
+
   it('shows the fields each kind needs, and only those', async () => {
     stub([
       { match: '/channels', method: 'GET', body: { channels: [] } },

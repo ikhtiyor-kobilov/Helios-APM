@@ -78,7 +78,7 @@ func fullReport(seq uint64) *protobufs.AgentToServer {
 			},
 		},
 		EffectiveConfig: &protobufs.EffectiveConfig{ConfigMap: &protobufs.AgentConfigMap{ConfigMap: map[string]*protobufs.AgentConfigObject{
-			"": {ContentType: "text/yaml", Body: []byte("exporters:\n  otlphttp:\n    headers:\n      Authorization: Bearer hlsk_abcd1234_" + strings.Repeat("x", 43) + "\n")},
+			"": {ContentType: "text/yaml", Body: []byte("exporters:\n  otlphttp:\n    headers:\n      Authorization: Bearer srsk_abcd1234_" + strings.Repeat("x", 43) + "\n")},
 		}}},
 	}
 }
@@ -116,6 +116,16 @@ func newHandler(store *memoryStore) *Handler {
 	return h
 }
 
+func TestRedact_BothKeyPrefixes(t *testing.T) {
+	for _, key := range []string{"srsk_abcd1234_", "hlsk_abcd1234_"} {
+		key += strings.Repeat("x", 43)
+		out, ok := Redact("exporters:\n  otlphttp:\n    note: sent with " + key + "\n")
+		if !ok || strings.Contains(out, key) {
+			t.Errorf("Redact left a key in: %q", out)
+		}
+	}
+}
+
 func TestAFirstReportIsKeptAsTheAgentSentIt(t *testing.T) {
 	store := &memoryStore{agents: map[string]model.Agent{}}
 	rec, reply := post(t, newHandler(store), fullReport(0), true)
@@ -143,7 +153,7 @@ func TestAFirstReportIsKeptAsTheAgentSentIt(t *testing.T) {
 	if exporter.Healthy || exporter.LastError != "503 Service Unavailable" {
 		t.Errorf("nested component = %+v, want its own failure kept", exporter)
 	}
-	if strings.Contains(agent.EffectiveConfig, "hlsk_") || !strings.Contains(agent.EffectiveConfig, "Authorization: '[REDACTED]'") {
+	if strings.Contains(agent.EffectiveConfig, "srsk_") || !strings.Contains(agent.EffectiveConfig, "Authorization: '[REDACTED]'") {
 		t.Errorf("the key reached the store:\n%s", agent.EffectiveConfig)
 	}
 	want := []string{"reports_status", "reports_effective_config", "reports_health"}

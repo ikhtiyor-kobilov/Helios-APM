@@ -6,14 +6,14 @@
    brightest thing on the page. */
 
 .flowmap {
-  --flow-edge: color-mix(in srgb, var(--plasma-500) 26%, var(--fg-faint) 30%);
+  --flow-edge: color-mix(in srgb, var(--secondary-500) 26%, var(--fg-faint) 30%);
   --flow-ring-idle: color-mix(in srgb, var(--idle) 55%, var(--bg-raised));
   position: relative;
   min-height: 320px;
   border-radius: var(--radius-lg);
   background:
     radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--fg-faint) 16%, transparent) 1px, transparent 0) 0 0 / 24px 24px,
-    radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--plasma-500) 7%, transparent), transparent 70%),
+    radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--secondary-500) 7%, transparent), transparent 70%),
     color-mix(in srgb, var(--bg-void) 88%, transparent);
   box-shadow: 0 0 0 1px var(--line) inset;
   overflow: hidden;
@@ -87,7 +87,7 @@
 }
 
 .flow-edge.is-picked path:first-child {
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--solar-500) 70%, transparent));
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent-500) 70%, transparent));
 }
 
 .flow-node {
@@ -117,7 +117,7 @@
 
 .flow-node-select {
   fill: none;
-  stroke: var(--solar-500);
+  stroke: var(--accent-500);
   stroke-width: 2.2;
 }
 
@@ -149,7 +149,7 @@
 }
 
 .flow-label:focus-visible .flow-label-icon {
-  box-shadow: 0 0 0 2px var(--solar-500);
+  box-shadow: 0 0 0 2px var(--accent-500);
 }
 
 /* The circle fades; the words only go to the faint colour. At 0.28 opacity a
@@ -171,7 +171,7 @@
   left: 0;
   top: 0;
   border-radius: 50%;
-  border: 2px solid var(--solar-500);
+  border: 2px solid var(--accent-500);
   transform: translate(-50%, -50%) scale(1);
   opacity: 0;
   animation: flow-wave 900ms var(--ease-out) calc(var(--hop) * 160ms) 1 both;
@@ -272,7 +272,7 @@
 }
 
 .flow-label.is-selected .flow-label-name {
-  color: var(--solar-300);
+  color: var(--accent-300);
 }
 
 .flow-label.is-compact {
@@ -291,7 +291,7 @@
 }
 
 .flow-label.is-group.is-compact .flow-label-name {
-  color: var(--solar-300);
+  color: var(--accent-300);
 }
 
 .flow-label-badge {
@@ -317,12 +317,12 @@
 }
 
 .flow-alert-info {
-  background: var(--plasma-500);
+  background: var(--secondary-500);
 }
 
 .flow-deploy {
   font-size: 8px;
-  background: var(--solar-300);
+  background: var(--accent-300);
 }
 
 /* --- a line's label: calls a minute over the response time ------------- */
@@ -369,7 +369,7 @@
 
 .flow-edge-calls {
   font-weight: 650;
-  color: var(--plasma-300);
+  color: var(--secondary-300);
 }
 
 .flow-edge-time {
@@ -642,8 +642,8 @@
   height: 6px;
   margin: 0 11px;
   border-radius: 50%;
-  background: var(--plasma-500);
-  box-shadow: 0 0 8px var(--plasma-500);
+  background: var(--secondary-500);
+  box-shadow: 0 0 8px var(--secondary-500);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -659,6 +659,6 @@
 }
 
 .tier-glyph circle {
-  fill: var(--plasma-300);
+  fill: var(--secondary-300);
   stroke: none;
 }

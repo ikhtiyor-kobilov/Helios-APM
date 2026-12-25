@@ -152,10 +152,10 @@ export function TraceScatter({ traces, from, to, search }: { traces: TraceSummar
         >
           <div className="chart-tooltip-time">{formatClock(hover.start)}</div>
           <div className="scatter-tooltip-op">
-            <strong>{hover.root_service}</strong> {hover.root_operation}
+            <strong>{hover.root_service || t('traces.rootHidden')}</strong> {hover.root_operation}
           </div>
           <div className="chart-tooltip-row">
-            <i className="chart-swatch" style={{ background: hover.error_count > 0 ? 'var(--error)' : 'var(--plasma-500)' }} />
+            <i className="chart-swatch" style={{ background: hover.error_count > 0 ? 'var(--error)' : 'var(--secondary-500)' }} />
             <span>{t('traces.column.duration')}</span>
             <span className="num">{formatDurationNs(hover.duration_ns)}</span>
           </div>

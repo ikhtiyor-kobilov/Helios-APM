@@ -30,8 +30,8 @@ import { WidenRange } from '../ui/WidenRange'
  * on one pair of axes would draw a relationship the data does not claim.
  */
 
-const THROUGHPUT = 'var(--solar-500)'
-const LATENCY = 'var(--plasma-500)'
+const THROUGHPUT = 'var(--accent-500)'
+const LATENCY = 'var(--secondary-500)'
 const ERRORS = 'var(--error)'
 
 export function REDCharts({

@@ -15,12 +15,13 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"net"
 	"net/http"
 	"strings"
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/sirius-io/sirius/internal/netguard"
 )
 
 // Check is one URL asked on a schedule.
@@ -93,36 +94,15 @@ func Due(check Check, last, now time.Time) bool {
 // Prober runs one check.
 type Prober struct{ client *http.Client }
 
-// NewProber builds a prober whose connections refuse link-local addresses.
+// NewProber builds a prober that stays off the cloud metadata service; see
+// netguard.
 func NewProber() *Prober {
-	dialer := &net.Dialer{
-		Timeout: DefaultTimeout,
-		// Checked on the address actually dialled, after DNS: a name that
-		// resolves to the metadata endpoint is refused the same as the IP.
-		Control: func(_, address string, _ syscall.RawConn) error {
-			host, _, err := net.SplitHostPort(address)
-			if err != nil {
-				return err
-			}
-			return refuseLinkLocal(net.ParseIP(host))
-		},
-	}
 	transport := &http.Transport{
-		DialContext:         dialer.DialContext,
+		DialContext:         netguard.Dialer(DefaultTimeout).DialContext,
 		TLSHandshakeTimeout: DefaultTimeout,
 		DisableKeepAlives:   true,
 	}
 	return &Prober{client: &http.Client{Transport: transport}}
-}
-
-// refuseLinkLocal keeps a check off the cloud metadata service: a URL typed by
-// an editor and fetched from inside the deployment would otherwise hand the
-// instance's credentials to whoever can read the result.
-func refuseLinkLocal(ip net.IP) error {
-	if ip != nil && (ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast()) {
-		return fmt.Errorf("link-local address %s is not probed", ip)
-	}
-	return nil
 }
 
 // Probe runs the check once. It never returns an error: a failure to connect

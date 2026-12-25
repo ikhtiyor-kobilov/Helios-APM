@@ -99,6 +99,7 @@ export function Account() {
 
 function PasswordForm() {
   const t = useT()
+  const { refresh } = useAuth()
   const toast = useToast()
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
@@ -127,6 +128,8 @@ function PasswordForm() {
       // The other sessions were ended by the server; the list below should
       // say so without a reload.
       window.dispatchEvent(new CustomEvent(SESSIONS_CHANGED))
+      // And so should the reminder that this was still the first password.
+      void refresh()
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : t('accountPage.password.error'))
     } finally {

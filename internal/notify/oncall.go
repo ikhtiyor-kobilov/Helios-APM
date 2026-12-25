@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+
+	"github.com/sirius-io/sirius/internal/netguard"
 )
 
 // The two on-call services. Unlike chat, they keep an incident of their own
@@ -140,7 +142,7 @@ func postJSON(ctx context.Context, client *http.Client, name, endpoint string, h
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
 	if err != nil {
-		return fmt.Errorf("%s: %w", name, err)
+		return fmt.Errorf("%s: %w", name, netguard.HideURL(err))
 	}
 	req.Header.Set("Content-Type", "application/json")
 	for key, value := range headers {
@@ -148,16 +150,26 @@ func postJSON(ctx context.Context, client *http.Client, name, endpoint string, h
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return fmt.Errorf("%s: %w", name, err)
+		return fmt.Errorf("%s: %w", name, netguard.HideURL(err))
 	}
 	defer resp.Body.Close()
+	return answered(name, resp)
+}
 
-	if resp.StatusCode >= 400 {
-		if resp.StatusCode < 500 && resp.StatusCode != http.StatusRequestTimeout &&
-			resp.StatusCode != http.StatusTooManyRequests {
-			return fmt.Errorf("%w: %s answered %s", ErrPermanent, name, resp.Status)
-		}
+// answered turns a response into the outcome of a send. A 4xx other than 408
+// and 429 means the receiver understood and refused, so retrying sends the same
+// thing to the same objection; a redirect left unfollowed (see netguard.Client)
+// is a wrong address, which retrying does not fix either.
+func answered(name string, resp *http.Response) error {
+	switch code := resp.StatusCode; {
+	case code < 300:
+		return nil
+	case code < 400:
+		return fmt.Errorf("%w: %s answered %s: the address redirects elsewhere; use the final address",
+			ErrPermanent, name, resp.Status)
+	case code < 500 && code != http.StatusRequestTimeout && code != http.StatusTooManyRequests:
+		return fmt.Errorf("%w: %s answered %s", ErrPermanent, name, resp.Status)
+	default:
 		return fmt.Errorf("%s answered %s", name, resp.Status)
 	}
-	return nil
 }

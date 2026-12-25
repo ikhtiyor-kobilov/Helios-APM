@@ -26,6 +26,15 @@ describe('alignTrends', () => {
     expect(aligned.byService.get('a')!.calls).toEqual([3, 0, 1, 0])
   })
 
+  // Every sparkline ended in a fall: the minute that had just begun.
+  it('leaves out the ends of the window that are not whole buckets', () => {
+    const aligned = alignTrends([{ service: 'a', points: [point(1, 9), point(2, 9), point(3, 2)] }], {
+      range: { from: new Date(Date.parse(at(0)) + 20_000).toISOString(), to: new Date(Date.parse(at(3)) + 20_000).toISOString() },
+      step_seconds: 60,
+    })
+    expect(aligned.byService.get('a')!.calls).toEqual([9, 9])
+  })
+
   it('sorts buckets by time whatever order they came in', () => {
     const aligned = alignTrends([{ service: 'a', points: [point(2, 1), point(0, 3)] }])
     expect(aligned.timestamps).toEqual([at(0), at(2)])

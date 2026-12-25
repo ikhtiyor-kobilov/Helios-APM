@@ -168,12 +168,12 @@
 }
 
 .setup-rail li[data-state='current'] {
-  border-color: var(--solar-500);
+  border-color: var(--accent-500);
   color: var(--fg);
 }
 
 .setup-rail li[data-state='current'] .setup-rail-dot {
-  background: var(--solar-500);
+  background: var(--accent-500);
   color: var(--on-accent);
   animation: setup-breathe 1.8s ease-in-out infinite;
 }
@@ -258,9 +258,9 @@
 }
 
 .setup-chip[aria-pressed='true'] {
-  border-color: var(--solar-500);
+  border-color: var(--accent-500);
   background: var(--bg-hover);
-  box-shadow: 0 0 0 1px var(--solar-700) inset;
+  box-shadow: 0 0 0 1px var(--accent-700) inset;
 }
 
 .setup-chip:disabled {

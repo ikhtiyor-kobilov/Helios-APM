@@ -374,6 +374,7 @@
   "say.rca.note.noChanges": "Рядом с этим окном ни для одного кандидата изменений не записано.",
   "say.rca.note.noDownstream": "В этом окне у сервиса не наблюдалось нижестоящих зависимостей.",
   "say.rca.note.noShift": "В ряду симптома не найдено смены режима, поэтому приписывать нечего.",
+  "say.rca.note.outOfScope": "Ещё {count} {count|кандидат|кандидата|кандидатов} в сервисах, к которым у вас нет доступа.",
   "say.rca.rose": "{subject}: {metric} выросла с {before} до {after}",
   "say.rca.rose.at": "{subject}: {metric} выросла с {before} до {after} в {at}.",
   "say.rca.summary": "{parts}.",

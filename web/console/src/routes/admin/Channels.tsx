@@ -1,3 +1,4 @@
+import { RequirePermission } from '../../auth/guards'
 import { useResource } from '../../hooks/useResource'
 import { LOCALES, LOCALE_NAMES } from '../../i18n/i18n'
 import { getChannelPreview } from '../../lib/api'
@@ -106,7 +107,9 @@ export function Channels() {
      action did: see ui/Toast.tsx. */
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [editing, setEditing] = useState<number | null>(null)
+  const [editing, setEditing] = useState<NotificationChannel | null>(null)
+  // A refused test is retried for some seconds before it is reported.
+  const [testing, setTesting] = useState<number | null>(null)
 
   const [name, setName] = useState('')
   const [kind, setKind] = useState<NotificationChannel['kind']>('telegram')
@@ -142,9 +145,10 @@ export function Channels() {
     event.preventDefault()
     setBusy(true)
     try {
-      const payload = { name, kind, config, enabled: true }
+      // An edit is not a way to switch a channel back on.
+      const payload = { name, kind, config, enabled: editing?.enabled ?? true }
       if (editing === null) await createChannel(payload)
-      else await updateChannel(editing, payload)
+      else await updateChannel(editing.id, payload)
       reset()
       await load()
       toast.ok(t('channels.saved', { channel: name }))
@@ -156,7 +160,7 @@ export function Channels() {
   }
 
   function edit(channel: NotificationChannel) {
-    setEditing(channel.id)
+    setEditing(channel)
     setName(channel.name)
     setKind(channel.kind)
     // The markers come back as they arrived; a field left untouched keeps the
@@ -174,7 +178,7 @@ export function Channels() {
     if (!yes) return
     try {
       await deleteChannel(channel.id)
-      if (editing === channel.id) reset()
+      if (editing?.id === channel.id) reset()
       await load()
       toast.ok(t('channels.deleted', { channel: channel.name }))
     } catch (failure) {
@@ -182,7 +186,20 @@ export function Channels() {
     }
   }
 
+  async function toggle(channel: NotificationChannel) {
+    try {
+      const { name, kind, config } = channel
+      await updateChannel(channel.id, { name, kind, config, enabled: !channel.enabled })
+      if (editing?.id === channel.id) reset()
+      await load()
+      toast.ok(t(channel.enabled ? 'channels.disabled' : 'channels.enabled', { channel: name }))
+    } catch (failure) {
+      toast.error(failure instanceof ApiError ? failure.message : t('channels.error.save'))
+    }
+  }
+
   async function sendTest(channel: NotificationChannel) {
+    setTesting(channel.id)
     try {
       await testChannel(channel.id)
       toast.ok(t('channels.tested', { channel: channel.name }))
@@ -192,6 +209,9 @@ export function Channels() {
       // rather than during the incident. It is a toast like the rest, and a
       // toast carrying a failure stays until it is dismissed.
       toast.error(failure instanceof ApiError ? failure.message : t('channels.error.test'))
+      await load()
+    } finally {
+      setTesting(null)
     }
   }
 
@@ -209,44 +229,46 @@ export function Channels() {
 
       <MessagePreview />
 
-      <form data-guard className="admin-form admin-form-wide" onSubmit={(event) => void submit(event)}>
-        <input
-          required
-          placeholder={t('channels.name.placeholder')}
-          aria-label={t('channels.name')}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-        <Select
-          label={t('channels.kind')}
-          value={kind}
-          onChange={(value) => {
-            setKind(value as NotificationChannel['kind'])
-            setConfig({})
-          }}
-          options={KINDS.map((value) => ({ value, label: value }))}
-        />
-
-        {FIELDS[kind].map((field) => (
+      <RequirePermission permission="channels:write" fallback={<p className="admin-note">{t('admin.readOnly')}</p>}>
+        <form data-guard className="admin-form admin-form-wide" onSubmit={(event) => void submit(event)}>
           <input
-            key={field.key}
-            type={field.secret && config[field.key] !== SECRET_MARK ? 'password' : 'text'}
-            aria-label={t(field.labelKey)}
-            placeholder={field.placeholder ?? t(field.labelKey)}
-            value={config[field.key] ?? ''}
-            onChange={(event) => setConfig({ ...config, [field.key]: event.target.value })}
+            required
+            placeholder={t('channels.name.placeholder')}
+            aria-label={t('channels.name')}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
           />
-        ))}
+          <Select
+            label={t('channels.kind')}
+            value={kind}
+            onChange={(value) => {
+              setKind(value as NotificationChannel['kind'])
+              setConfig({})
+            }}
+            options={KINDS.map((value) => ({ value, label: value }))}
+          />
 
-        <button className="button button-primary" type="submit" disabled={busy}>
-          {busy ? t('settings.saving') : editing === null ? t('channels.add') : t('channels.save')}
-        </button>
-        {editing !== null && (
-          <button type="button" className="button" onClick={reset}>
-            {t('incidents.cancel')}
+          {FIELDS[kind].map((field) => (
+            <input
+              key={field.key}
+              type={field.secret && config[field.key] !== SECRET_MARK ? 'password' : 'text'}
+              aria-label={t(field.labelKey)}
+              placeholder={field.placeholder ?? t(field.labelKey)}
+              value={config[field.key] ?? ''}
+              onChange={(event) => setConfig({ ...config, [field.key]: event.target.value })}
+            />
+          ))}
+
+          <button className="button button-primary" type="submit" disabled={busy}>
+            {busy ? t('settings.saving') : editing === null ? t('channels.add') : t('channels.save')}
           </button>
-        )}
-      </form>
+          {editing !== null && (
+            <button type="button" className="button" onClick={reset}>
+              {t('incidents.cancel')}
+            </button>
+          )}
+        </form>
+      </RequirePermission>
 
       {channels.length === 0 ? (
         <ListEmpty loaded={loaded} failed={error !== null}>
@@ -271,18 +293,23 @@ export function Channels() {
                 <tr key={channel.id} className={channel.enabled ? undefined : 'admin-row-off'}>
                   <td>{channel.name}</td>
                   <td>{channel.kind}</td>
-                  <td className="admin-faint">{describeDestination(channel)}</td>
+                  <td className="admin-faint">{describeDestination(t, channel)}</td>
                   <td>{describeLastDelivery(t, term, channel.id, deliveries)}</td>
                   <td className="admin-actions">
-                    <button type="button" className="button" onClick={() => void sendTest(channel)}>
-                      {t('channels.sendTest')}
-                    </button>
-                    <button type="button" className="button" onClick={() => edit(channel)}>
-                      {t('rules.edit')}
-                    </button>
-                    <button type="button" className="button" onClick={() => void remove(channel)}>
-                      {t('admin.delete')}
-                    </button>
+                    <RequirePermission permission="channels:write">
+                      <button type="button" className="button" disabled={testing !== null} onClick={() => void sendTest(channel)}>
+                        {testing === channel.id ? t('channels.sendingTest') : t('channels.sendTest')}
+                      </button>
+                      <button type="button" className="button" onClick={() => void toggle(channel)}>
+                        {channel.enabled ? t('users.disable') : t('users.enable')}
+                      </button>
+                      <button type="button" className="button" onClick={() => edit(channel)}>
+                        {t('rules.edit')}
+                      </button>
+                      <button type="button" className="button" onClick={() => void remove(channel)}>
+                        {t('admin.delete')}
+                      </button>
+                    </RequirePermission>
                   </td>
                 </tr>
               ))}
@@ -331,24 +358,24 @@ export function Channels() {
 
 /** What a channel points at, without ever showing a secret: a chat ID or a host
  *  is enough to tell two channels apart. */
-function describeDestination(channel: NotificationChannel): string {
+function describeDestination(t: ReturnType<typeof useT>, channel: NotificationChannel): string {
   const value = (key: string) => {
     const raw = channel.config[key]
     return raw === undefined || raw === null ? '' : String(raw)
   }
   switch (channel.kind) {
     case 'telegram':
-      return value('chat_id') || 'no chat ID'
+      return value('chat_id') || t('channels.destination.none')
     case 'webhook':
-      return value('url') || 'no URL'
+      return value('url') || t('channels.destination.none')
     case 'slack':
-      return value('webhook_secret_url') ? 'webhook set' : 'no webhook'
+      return t(value('webhook_secret_url') ? 'channels.destination.hidden' : 'channels.destination.none')
     case 'email':
-      return [value('to'), value('host')].filter(Boolean).join(' via ') || 'no recipient'
+      return [value('to'), value('host')].filter(Boolean).join(' · ') || t('channels.destination.none')
     case 'pagerduty':
-      return value('routing_key') ? 'routing key set' : 'no routing key'
+      return t(value('routing_key') ? 'channels.destination.hidden' : 'channels.destination.none')
     case 'opsgenie':
-      return value('api_key') ? `API key set · ${value('region') || 'us'}` : 'no API key'
+      return value('api_key') ? `${t('channels.destination.hidden')} · ${value('region') || 'us'}` : t('channels.destination.none')
     default:
       return ''
   }

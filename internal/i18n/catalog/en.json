@@ -373,6 +373,7 @@
   "say.rca.note.noChanges": "No change was logged near this window for any candidate.",
   "say.rca.note.noDownstream": "No downstream dependency was observed for this service in this window.",
   "say.rca.note.noShift": "No regime shift was found in the symptom series, so there is nothing to attribute.",
+  "say.rca.note.outOfScope": "{count} more {count|candidate is|candidates are} in services outside your access.",
   "say.rca.rose": "{subject} {metric} rose from {before} to {after}",
   "say.rca.rose.at": "{subject} {metric} rose from {before} to {after} at {at}.",
   "say.rca.summary": "{parts}.",

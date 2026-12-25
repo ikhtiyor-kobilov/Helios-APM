@@ -47,8 +47,8 @@ import { WidenRange } from '../ui/WidenRange'
  * event seen three ways rather than three queries that happen to agree.
  */
 
-const LOAD = 'var(--solar-500)'
-const LATENCY = 'var(--plasma-500)'
+const LOAD = 'var(--accent-500)'
+const LATENCY = 'var(--secondary-500)'
 const ERRORS = 'var(--error)'
 
 export function TransactionView() {

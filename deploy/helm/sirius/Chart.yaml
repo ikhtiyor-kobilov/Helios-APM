@@ -8,7 +8,7 @@ type: application
 # product upgrade.
 version: 0.3.0
 appVersion: "0.1.0"
-home: https://github.com/sirius-io/sirius
+home: https://github.com/ikhtiyor-kobilov/Sirius-APM
 keywords:
   - observability
   - opentelemetry

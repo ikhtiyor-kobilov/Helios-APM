@@ -43,12 +43,12 @@
 }
 
 .choice-card:has(input:checked) {
-  border-color: var(--solar-500);
-  box-shadow: 0 0 0 1px var(--solar-500), var(--shadow-glow);
+  border-color: var(--accent-500);
+  box-shadow: 0 0 0 1px var(--accent-500), var(--shadow-glow);
 }
 
 .choice-card:has(input:focus-visible) {
-  outline: 2px solid var(--plasma-500);
+  outline: 2px solid var(--secondary-500);
   outline-offset: 2px;
 }
 
@@ -58,7 +58,7 @@
 
 .choice-card:has(input:checked) .choice-label::after {
   content: ' ✓';
-  color: var(--solar-500);
+  color: var(--accent-500);
 }
 
 .choice-hint {
@@ -113,7 +113,7 @@
 
 .sketch-row:first-child {
   width: 60%;
-  background: var(--solar-500);
+  background: var(--accent-500);
   opacity: 0.85;
 }
 

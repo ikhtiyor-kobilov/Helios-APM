@@ -10,6 +10,10 @@ package notify
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"net/url"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -68,6 +72,9 @@ func (c Channel) Setting(key string) string {
 // is the convention every one of them follows.
 var secretKeys = []string{"token", "password", "secret", "key"}
 
+// SecretMark stands for a value the API holds and does not show.
+const SecretMark = "•••••"
+
 // Redacted returns a copy safe to serialise. Secrets become a fixed marker
 // rather than being dropped, so the console can show that one is set without
 // showing what it is.
@@ -76,14 +83,91 @@ func (c Channel) Redacted() Channel {
 	for key, value := range c.Config {
 		if isSecret(key) {
 			if value != nil && value != "" {
-				redacted[key] = "•••••"
+				redacted[key] = SecretMark
 			}
 			continue
+		}
+		if text, ok := value.(string); ok && key == "url" {
+			value = maskURL(text)
 		}
 		redacted[key] = value
 	}
 	c.Config = redacted
 	return c
+}
+
+// maskURL keeps where a webhook goes and hides the rest. Most services that
+// take one put the credential in its path or query, so an address read off the
+// channel list is a way to post into somebody's chat.
+func maskURL(raw string) string {
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.Host == "" {
+		return SecretMark
+	}
+	where := parsed.Scheme + "://" + parsed.Host
+	if parsed.User == nil && parsed.RawQuery == "" && strings.Trim(parsed.Path, "/") == "" {
+		return where + parsed.Path
+	}
+	return where + "/" + SecretMark
+}
+
+// requiredSettings is what each kind cannot send without.
+var requiredSettings = map[string][]string{
+	KindTelegram:  {"bot_token", "chat_id"},
+	KindWebhook:   {"url"},
+	KindSlack:     {"webhook_secret_url"},
+	KindEmail:     {"host", "from", "to"},
+	KindPagerDuty: {"routing_key"},
+	KindOpsgenie:  {"api_key"},
+}
+
+// Keep fills in what an edit left as it was shown: a value sent back as
+// Redacted gave it, a secret left empty, a setting not sent at all. The two
+// channels have to be of one kind, since another kind's settings mean nothing.
+func (c Channel) Keep(existing Channel) error {
+	if c.Kind != existing.Kind {
+		return nil
+	}
+	shown := existing.Redacted().Config
+	passwordKept := false
+	for key, value := range existing.Config {
+		incoming, sent := c.Config[key]
+		if !sent || reflect.DeepEqual(incoming, shown[key]) || (incoming == "" && isSecret(key)) {
+			c.Config[key] = value
+			passwordKept = passwordKept || key == "password" && value != ""
+		}
+	}
+	// The saved password goes to whichever server is named here, so naming
+	// another one would hand it over to somebody who was never shown it.
+	if passwordKept && c.Setting("host") != existing.Setting("host") {
+		return errors.New("the server has changed: type its password, the saved one is for the old server")
+	}
+	return nil
+}
+
+// Check reports what keeps a channel from ever sending anything.
+func (c Channel) Check() error {
+	for _, key := range requiredSettings[c.Kind] {
+		if c.Setting(key) == "" {
+			return fmt.Errorf("a %s channel needs %s", c.Kind, key)
+		}
+	}
+	for key, value := range c.Config {
+		if text, ok := value.(string); ok && strings.Contains(text, SecretMark) {
+			return fmt.Errorf("%s has to be typed in full: part of it is hidden here", key)
+		}
+	}
+	for _, key := range []string{"url", "webhook_secret_url"} {
+		raw := c.Setting(key)
+		if raw == "" {
+			continue
+		}
+		parsed, err := url.Parse(raw)
+		if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+			return fmt.Errorf("%s must be an http:// or https:// address", key)
+		}
+	}
+	return nil
 }
 
 func isSecret(key string) bool {

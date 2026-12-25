@@ -140,6 +140,11 @@ type PostgresConfig struct {
 	Password string
 	SSLMode  string
 	MaxConns int
+	// SecretsKey encrypts the secrets kept in the control plane that have to
+	// be read back: second-factor seeds and channel tokens. Base64 of 32
+	// bytes; several, comma-separated, while one replaces another. Empty
+	// stores them as they are.
+	SecretsKey string
 }
 
 // DSN builds a libpq URL. User and password are percent-encoded, because both
@@ -262,6 +267,8 @@ func Load(lookup LookupFunc) (Config, error) {
 			Password: l.str("SIRIUS_POSTGRES_PASSWORD", "sirius_dev"),
 			SSLMode:  l.str("SIRIUS_POSTGRES_SSLMODE", "disable"),
 			MaxConns: l.int("SIRIUS_POSTGRES_MAX_CONNS", 8),
+
+			SecretsKey: l.str("SIRIUS_SECRETS_KEY", ""),
 		},
 		API: APIConfig{
 			Addr:            l.str("SIRIUS_API_ADDR", ":8080"),

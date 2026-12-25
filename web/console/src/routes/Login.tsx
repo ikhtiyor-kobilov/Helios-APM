@@ -3,6 +3,7 @@ import type { CSSProperties, FocusEvent, FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 
 import { ApiError } from '../lib/api'
+import { pathHere } from '../lib/safeLink'
 import { useAuth } from '../auth/AuthProvider'
 import { BrandMark } from '../shell/BrandMark'
 import { useI18n } from '../i18n/I18nProvider'
@@ -58,7 +59,7 @@ export function Login() {
   const [forgot, setForgot] = useState(false)
   const ids = useId()
 
-  const next = new URLSearchParams(search).get('next') || '/'
+  const next = pathHere(new URLSearchParams(search).get('next'))
   const leave = useCallback(() => navigate(next, { replace: true }), [navigate, next])
 
   // The success sequence is under a second, but it is the fifth sign-in of

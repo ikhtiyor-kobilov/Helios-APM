@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -187,6 +188,12 @@ func (s *Server) handleSetupStatus(w http.ResponseWriter, r *http.Request) error
 		counters, err := s.ingestEvents.IngestSummary(r.Context(), filter)
 		if err != nil {
 			s.logger.Warn("setup status could not read ingest counters", "error", err)
+		}
+		// What else the key has been sending is another team's, as often as not.
+		if allowed := principal(r).AllowedServices(); allowed != nil {
+			counters = slices.DeleteFunc(counters, func(c ingest.Summary) bool {
+				return c.Service != "" && !slices.Contains(allowed, c.Service)
+			})
 		}
 		evidence.Summaries = counters
 		// Without a prefix the filter matches every key, and Diagnose has to

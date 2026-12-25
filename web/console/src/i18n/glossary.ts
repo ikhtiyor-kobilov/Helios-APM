@@ -4,7 +4,7 @@ import type { Params } from './i18n'
  * The glossary.
  *
  * Every term here is one an operator meets on a screen before they meet its
- * definition: a burn rate on the SLO page, an evidence score on an
+ * definition: a percentile on every chart, an evidence score on an
  * investigation, a hotspot on the code panel. The list is ordered the way a
  * newcomer meets them, not alphabetically — an alphabetical glossary is a
  * reference, and this is a first read.

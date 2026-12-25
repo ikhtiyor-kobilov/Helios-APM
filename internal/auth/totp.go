@@ -227,8 +227,8 @@ func (a *Authenticator) DisableTOTP(ctx context.Context, userID int64, password 
 	if err != nil {
 		return err
 	}
-	if ok, _ := VerifyPassword(user.PasswordHash, password, a.params); !ok {
-		return ErrInvalidCredentials
+	if _, err := a.verifyOwnPassword(ctx, user, password); err != nil {
+		return err
 	}
 	return a.store.DeleteTOTP(ctx, userID)
 }

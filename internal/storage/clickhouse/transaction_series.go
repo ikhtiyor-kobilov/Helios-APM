@@ -44,7 +44,7 @@ func (q *Queries) TransactionSeries(ctx context.Context, f model.TransactionSeri
 			rows.Close()
 			return model.TransactionSeries{}, fmt.Errorf("scan transaction point: %w", err)
 		}
-		point.RED = model.NewRED(calls, errs, quantilesFrom(latency), step)
+		point.RED = model.NewRED(calls, errs, quantilesFrom(latency), bucketWindow(point.Timestamp, step, f.Range, tierClock()))
 		series.Points = append(series.Points, point)
 		ladders = append(ladders, countsFrom(under))
 	}

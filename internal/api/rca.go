@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/sirius-io/sirius/internal/intelligence/rca"
 	"github.com/sirius-io/sirius/internal/model"
 )
 
@@ -62,7 +63,7 @@ func (s *Server) handleRCA(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	writeJSON(w, http.StatusOK, result)
+	writeJSON(w, http.StatusOK, rca.Restrict(result, principal(r).AllowedServices()))
 	return nil
 }
 

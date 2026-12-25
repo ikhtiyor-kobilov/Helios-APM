@@ -96,7 +96,7 @@ th.num {
 }
 
 a {
-  color: var(--plasma-300);
+  color: var(--secondary-300);
   text-decoration: none;
 }
 a:hover {
@@ -190,8 +190,8 @@ textarea {
 :where(input:not([type='checkbox']):not([type='radio']):not([type='range'])):focus-visible,
 :where(textarea):focus-visible {
   outline: none;
-  border-color: var(--plasma-500);
-  box-shadow: 0 0 0 3px var(--plasma-glow);
+  border-color: var(--secondary-500);
+  box-shadow: 0 0 0 3px var(--secondary-glow);
 }
 
 /* Only once the operator has been there: :invalid would paint a required
@@ -242,7 +242,7 @@ textarea::placeholder {
    a link colour rather than as this console's accent. */
 input[type='checkbox'],
 input[type='radio'] {
-  accent-color: var(--solar-500);
+  accent-color: var(--accent-500);
   cursor: pointer;
 }
 
@@ -255,7 +255,7 @@ input[type='checkbox'] {
 }
 
 input[type='range'] {
-  accent-color: var(--solar-500);
+  accent-color: var(--accent-500);
 }
 
 /* Chrome paints autofilled fields with a fixed near-white background that no
@@ -274,13 +274,13 @@ input:-webkit-autofill:focus {
    otherwise be square; as a full-weight rule it also replaced the radius of
    every rounded control that took the focus — a pill became a box. */
 :where(:focus-visible) {
-  outline: 2px solid var(--plasma-500);
+  outline: 2px solid var(--secondary-500);
   outline-offset: 2px;
   border-radius: var(--radius-xs);
 }
 
 ::selection {
-  background: var(--solar-glow);
+  background: var(--accent-glow);
 }
 
 /* Scrollbars, so a dark panel does not get a bright grey gutter. */
@@ -419,11 +419,11 @@ input:-webkit-autofill:focus {
 }
 
 @supports (animation-timeline: scroll()) {
-  /* How far down the page you are: a hairline of the accent along the top
-     bar's foot, driven by the scroll itself, so it costs no script and never
+  /* How far down the page you are: a hairline of the accent along the
+     header's foot, driven by the scroll itself, so it costs no script and never
      lags the page. Absent on a page that does not scroll — the timeline is
      inactive there and the line stays at zero. */
-  .topbar::after {
+  .appbar::after {
     content: '';
     position: absolute;
     left: 0;
@@ -435,14 +435,14 @@ input:-webkit-autofill:focus {
     transform-origin: left;
     pointer-events: none;
     animation: scroll-progress linear both;
-    animation-timeline: scroll(nearest block);
+    animation-timeline: --page-scroll;
   }
 
-  /* The bar lifts off the page once something is under it: flat at the top,
+  /* The header lifts off the page once something is under it: flat at the top,
      a shadow from the first 80 px of scroll. */
-  .topbar {
-    animation: topbar-lift linear both;
-    animation-timeline: scroll(nearest block);
+  .appbar {
+    animation: appbar-lift linear both;
+    animation-timeline: --page-scroll;
     animation-range: 0 80px;
   }
 }
@@ -453,9 +453,9 @@ input:-webkit-autofill:focus {
   }
 }
 
-@keyframes topbar-lift {
+@keyframes appbar-lift {
   to {
-    box-shadow: var(--shadow-pop);
+    box-shadow: 0 14px 30px -22px var(--shadow-ink);
   }
 }
 
@@ -478,9 +478,11 @@ input:-webkit-autofill:focus {
 
   /* The rule below turns every animation into an instant one that has
      finished — for the scroll progress line that is a full-width bar on
-     every page, so it goes instead. */
-  .topbar::after {
-    display: none;
+     every page, and for the header the shadow of a page scrolled away — so
+     neither runs. */
+  .appbar,
+  .appbar::after {
+    animation: none;
   }
 
   *,
@@ -500,8 +502,9 @@ input:-webkit-autofill:focus {
   scroll-behavior: auto;
 }
 
-:root[data-motion='reduce'] .topbar::after {
-  display: none;
+:root[data-motion='reduce'] .appbar,
+:root[data-motion='reduce'] .appbar::after {
+  animation: none;
 }
 
 :root[data-motion='reduce'] *,
@@ -535,7 +538,7 @@ input:-webkit-autofill:focus {
 @keyframes field-flash {
   0%,
   40% {
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--solar-500) 70%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-500) 70%, transparent);
   }
   100% {
     box-shadow: 0 0 0 3px transparent;

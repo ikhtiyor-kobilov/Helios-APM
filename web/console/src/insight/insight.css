@@ -281,7 +281,7 @@
 .problem-table th:nth-child(1) { width: 68px; }
 .problem-table th:nth-child(3) { width: 96px; }
 .problem-table th:nth-child(4) { width: 100px; }
-.problem-table th:nth-child(5) { width: 36px; }
+.problem-table th:nth-child(5) { width: 48px; }
 
 .problem-table .align-right {
   text-align: right;
@@ -502,7 +502,7 @@
 }
 
 .problem-trace:hover {
-  color: var(--plasma-300);
+  color: var(--secondary-300);
   background: var(--bg-hover);
 }
 
@@ -689,7 +689,7 @@
 }
 
 .request-link:hover .request-op {
-  color: var(--plasma-300);
+  color: var(--secondary-300);
   text-decoration: underline;
 }
 
@@ -798,7 +798,7 @@
 
 .diagnosis-cause strong {
   margin-right: var(--sp-2);
-  color: var(--solar-300);
+  color: var(--accent-300);
 }
 
 .diagnosis-reasons,
@@ -837,7 +837,7 @@
 
 .attr-value:hover,
 .attr-value:focus-visible {
-  color: var(--plasma-300);
+  color: var(--secondary-300);
   text-decoration: underline;
 }
 

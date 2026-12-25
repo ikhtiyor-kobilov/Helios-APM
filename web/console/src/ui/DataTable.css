@@ -58,7 +58,7 @@
 
 .sort-active {
   opacity: 1;
-  color: var(--solar-300);
+  color: var(--accent-300);
 }
 
 .data-table td {
@@ -147,7 +147,7 @@
 }
 
 .data-table tbody tr:hover {
-  background: linear-gradient(90deg, color-mix(in srgb, var(--solar-500) 6%, transparent), color-mix(in srgb, var(--wash) 2.5%, transparent) 40%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent-500) 6%, transparent), color-mix(in srgb, var(--wash) 2.5%, transparent) 40%, transparent);
 }
 
 .data-table tbody tr:last-child td {
@@ -159,8 +159,8 @@
 }
 
 .data-table tbody tr.clickable:hover {
-  background: linear-gradient(90deg, color-mix(in srgb, var(--solar-500) 10%, transparent), color-mix(in srgb, var(--wash) 4%, transparent) 45%, color-mix(in srgb, var(--wash) 2%, transparent));
-  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--solar-500) 70%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent-500) 10%, transparent), color-mix(in srgb, var(--wash) 4%, transparent) 45%, color-mix(in srgb, var(--wash) 2%, transparent));
+  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent-500) 70%, transparent);
 }
 
 /* The first cell of a navigating row is a link, but it is not meant to look
@@ -180,14 +180,14 @@
 
 /* The row has no focus ring of its own any more — the link is the stop. */
 .data-table tbody tr .row-link:focus-visible {
-  outline: 2px solid var(--plasma-500);
+  outline: 2px solid var(--secondary-500);
   outline-offset: -2px;
   border-radius: var(--radius-xs);
 }
 
 .data-table tbody tr.active {
-  background: linear-gradient(90deg, color-mix(in srgb, var(--solar-500) 16%, transparent), color-mix(in srgb, var(--solar-500) 4%, transparent) 60%, transparent);
-  box-shadow: inset 2px 0 0 var(--solar-500);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent-500) 16%, transparent), color-mix(in srgb, var(--accent-500) 4%, transparent) 60%, transparent);
+  box-shadow: inset 2px 0 0 var(--accent-500);
 }
 
 .align-right,
@@ -219,7 +219,7 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: color-mix(in srgb, var(--plasma-500) 75%, transparent);
+  background: color-mix(in srgb, var(--secondary-500) 75%, transparent);
 }
 
 .magnitude-value {

@@ -74,13 +74,13 @@
 }
 
 .rca-strong {
-  border-color: color-mix(in srgb, var(--solar-500) 40%, var(--line));
-  background: linear-gradient(var(--solar-glow), transparent 60%), var(--bg-panel);
-  --tone: var(--solar-500);
+  border-color: color-mix(in srgb, var(--accent-500) 40%, var(--line));
+  background: linear-gradient(var(--accent-glow), transparent 60%), var(--bg-panel);
+  --tone: var(--accent-500);
 }
 
 .rca-likely {
-  --tone: var(--plasma-500);
+  --tone: var(--secondary-500);
 }
 
 .rca-weak {
@@ -258,10 +258,10 @@
 /* --- the change that landed ----------------------------------------------- */
 
 .rca-change {
-  border: 1px solid color-mix(in srgb, var(--solar-500) 30%, var(--line));
+  border: 1px solid color-mix(in srgb, var(--accent-500) 30%, var(--line));
   border-radius: var(--radius);
   padding: var(--sp-3);
-  background: var(--solar-glow);
+  background: var(--accent-glow);
 }
 
 .rca-change-head {

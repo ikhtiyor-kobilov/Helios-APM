@@ -43,12 +43,12 @@
 }
 
 .switch[aria-checked='true'] .switch-track {
-  border-color: var(--solar-500);
-  background: var(--solar-glow);
+  border-color: var(--accent-500);
+  background: var(--accent-glow);
 }
 
 .switch[aria-checked='true'] .switch-thumb {
-  background: var(--solar-500);
+  background: var(--accent-500);
   transform: translateX(16px);
 }
 
@@ -57,7 +57,7 @@
 }
 
 .switch:focus-visible .switch-track {
-  outline: 2px solid var(--plasma-500);
+  outline: 2px solid var(--secondary-500);
   outline-offset: 2px;
 }
 

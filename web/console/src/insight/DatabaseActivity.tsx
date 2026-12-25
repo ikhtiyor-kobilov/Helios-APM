@@ -29,7 +29,7 @@ const WAIT_COLORS: Record<string, string> = {
   CPU: 'var(--ok)',
   Lock: 'var(--crit)',
   LWLock: 'var(--warn)',
-  IO: 'var(--plasma-500)',
+  IO: 'var(--secondary-500)',
   Timeout: 'var(--idle)',
 }
 

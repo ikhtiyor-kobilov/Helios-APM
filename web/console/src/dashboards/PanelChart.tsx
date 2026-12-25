@@ -17,7 +17,7 @@ import { EmptyState, ErrorState, Spinner } from '../ui/primitives'
  * dashboard's owner gets an empty panel, not somebody else's numbers.
  */
 
-const COLOR = { rate: 'var(--solar-500)', errors: 'var(--error)', latency: 'var(--plasma-500)' }
+const COLOR = { rate: 'var(--accent-500)', errors: 'var(--error)', latency: 'var(--secondary-500)' }
 
 export function panelTitle(t: (key: string, vars?: Record<string, string | number>) => string, panel: DashboardPanel): string {
   if (panel.title) return panel.title

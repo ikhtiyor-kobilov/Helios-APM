@@ -580,6 +580,25 @@ func TestWrongMethodIs405(t *testing.T) {
 	}
 }
 
+// Left to reach the database these were a 500: a client's mistake counted as
+// the server's, on the error rate and in the log.
+func TestAnAddressThatIsNotTextIsABadRequest(t *testing.T) {
+	for _, target := range []string{"/api/v1/services?env=%00", "/api/v1/services?env=%ff", "/api/v1/services/%00", "/api/v1/services?env=%zz"} {
+		rec := httptest.NewRecorder()
+		newServer(t, &fakeStore{}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("%s: status = %d, want 400", target, rec.Code)
+		}
+	}
+	rec := httptest.NewRecorder()
+	newServer(t, &fakeStore{}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/services?env=%D0%B8%26x", nil))
+	if rec.Code != http.StatusOK {
+		t.Errorf("a name in another alphabet: status = %d, want 200", rec.Code)
+	}
+	log := &fakeChangeLog{}
+	assertStatus(t, post(t, newServerWithChanges(t, log), "/api/v1/ingest/changes", `{"service":"a\u0000b"}`), http.StatusBadRequest)
+}
+
 func TestCORS_AllowsTheConfiguredOriginOnly(t *testing.T) {
 	h := newServer(t, &fakeStore{})
 
@@ -625,6 +644,14 @@ func TestCORS_WildcardEchoesAnyOrigin(t *testing.T) {
 		}
 		if got := rec.Header().Get("Vary"); !strings.Contains(got, "Origin") {
 			t.Errorf("Vary = %q, want it to include Origin", got)
+		}
+		// With credentials, any page a signed-in person opens could read
+		// SIRIUS as them.
+		if got := rec.Header().Get("Access-Control-Allow-Credentials"); got != "" {
+			t.Errorf("Allow-Credentials = %q for an origin nobody named, want none", got)
+		}
+		if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+			t.Errorf("Cache-Control = %q, want no-store", got)
 		}
 	}
 
@@ -896,6 +923,18 @@ func TestChanges_RejectsAKindThatCouldNeverMatch(t *testing.T) {
 func TestChanges_WithoutAControlPlaneSaysSo(t *testing.T) {
 	rec := get(t, newServer(t, &fakeStore{}), "/api/v1/changes")
 	assertStatus(t, rec, http.StatusServiceUnavailable)
+}
+
+func TestIngestChange_RefusesALinkThatIsNotAWebAddress(t *testing.T) {
+	for _, link := range []string{"javascript:alert(document.cookie)", "data:text/html,x", "//evil.example", "/relative"} {
+		log := &fakeChangeLog{}
+		rec := post(t, newServerWithChanges(t, log), "/api/v1/ingest/changes",
+			`{"service":"checkout","links":{"pr":"`+link+`"}}`)
+		assertStatus(t, rec, http.StatusBadRequest)
+		if log.inserted.Service != "" {
+			t.Errorf("%s was stored", link)
+		}
+	}
 }
 
 func TestIngestChange_StoresWhatThePipelineSent(t *testing.T) {

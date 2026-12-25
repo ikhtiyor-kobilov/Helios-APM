@@ -75,7 +75,7 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 			// would make every subsequent request a 401 until the person
 			// thought to clear their own browser storage.
 			if viaCookie {
-				auth.ClearAuthCookies(w, s.auth.Config().CookieSecure)
+				auth.ClearAuthCookies(w, s.secureCookies(r))
 			}
 			next.ServeHTTP(w, r)
 			return

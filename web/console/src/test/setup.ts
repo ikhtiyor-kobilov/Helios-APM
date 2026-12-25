@@ -12,6 +12,11 @@ import { loadCatalog } from '../i18n/catalogs'
 // first rather than the page. A timeout here is a slow box, not a broken page.
 configure({ asyncUtilTimeout: 15000 })
 
+// jsdom's screen is 1024 wide and cannot be made wider, which is the tablet
+// layout. Without matchMedia the pages take their desktop one, which is what
+// these tests describe; a test about a narrower screen stubs it.
+Reflect.deleteProperty(window, 'matchMedia')
+
 afterEach(() => {
   cleanup()
 })

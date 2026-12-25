@@ -5,6 +5,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/sirius-io/sirius/internal/api"
@@ -272,6 +273,36 @@ func TestIncidentInvestigation_RespectsIncidentScope(t *testing.T) {
 		withSession(token, csrf))
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404 for an incident out of scope", rec.Code)
+	}
+}
+
+// The stored analysis covers the whole estate. Somebody who may see one service
+// is answered from an analysis of that service, whichever part they ask for.
+func TestIncidentInvestigation_IsComputedAgainWithinTheScope(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, csrf := h.scopedEditor(t, "scoped@example.com", "checkout")
+
+	one := h.incidents.seed(openIncident()) // service: checkout
+	stored := sampleInvestigation()
+	stored.Blast.Services = []string{"checkout", "ledger-secret"}
+	stored.Explanation.Summary = "ledger-secret failed first"
+	h.investigations.seed(one.ID, stored)
+
+	for _, part := range []string{"/investigation", "/root-cause", "/evidence", "/blast-radius", "/playbook", "/autopsy"} {
+		rec := request(t, h.handler, http.MethodGet, path(one.ID, part), "", withSession(token, csrf))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: status = %d, body = %s", part, rec.Code, rec.Body)
+		}
+		if strings.Contains(rec.Body.String(), "ledger-secret") {
+			t.Errorf("%s names a service outside the scope: %s", part, rec.Body)
+		}
+	}
+	rec := request(t, h.handler, http.MethodPost, path(one.ID, "/investigate"), "", withSession(token, csrf))
+	if rec.Code != http.StatusAccepted || strings.Contains(rec.Body.String(), "ledger-secret") {
+		t.Errorf("investigate = %d %s", rec.Code, rec.Body)
+	}
+	if got := h.investigator.scope(); len(got) != 1 || got[0] != "checkout" {
+		t.Errorf("the engine was allowed %v", got)
 	}
 }
 

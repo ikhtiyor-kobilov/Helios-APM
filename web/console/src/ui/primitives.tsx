@@ -126,7 +126,7 @@ export function Stat({
   /** The metric over the window, oldest first. Drawn when it has two points. */
   trend?: number[]
 }) {
-  const color = tone ? HEALTH_VAR[tone] : 'var(--plasma-500)'
+  const color = tone ? HEALTH_VAR[tone] : 'var(--secondary-500)'
   return (
     <div className="stat" style={tone ? ({ '--tone': HEALTH_VAR[tone] } as CSSProperties) : undefined}>
       <div className="stat-top">

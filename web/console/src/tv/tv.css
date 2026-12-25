@@ -12,8 +12,8 @@
   overflow: hidden;
   color: var(--fg);
   background:
-    radial-gradient(120% 80% at 10% -10%, color-mix(in srgb, var(--solar-500) 10%, transparent), transparent 60%),
-    radial-gradient(90% 70% at 110% 110%, color-mix(in srgb, var(--plasma-500) 10%, transparent), transparent 60%),
+    radial-gradient(120% 80% at 10% -10%, color-mix(in srgb, var(--accent-500) 10%, transparent), transparent 60%),
+    radial-gradient(90% 70% at 110% 110%, color-mix(in srgb, var(--secondary-500) 10%, transparent), transparent 60%),
     var(--bg-void);
 }
 

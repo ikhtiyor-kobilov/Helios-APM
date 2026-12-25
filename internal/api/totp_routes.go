@@ -94,6 +94,9 @@ func (s *Server) handleTOTPDisable(w http.ResponseWriter, r *http.Request) error
 		if errors.Is(err, auth.ErrInvalidCredentials) {
 			return badRequest("the password is wrong")
 		}
+		if errors.Is(err, auth.ErrAccountLocked) {
+			return accountLocked()
+		}
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)

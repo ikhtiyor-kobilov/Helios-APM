@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/sirius-io/sirius/internal/i18n"
+	"github.com/sirius-io/sirius/internal/netguard"
 )
 
 // Telegram, the channel that works on the device an engineer actually has at
@@ -157,13 +158,15 @@ func (t *TelegramSender) call(ctx context.Context, token, method string, payload
 	endpoint := fmt.Sprintf("%s/bot%s/%s", t.baseURL, url.PathEscape(token), method)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
-		return fmt.Errorf("telegram: %s: %w", method, err)
+		return fmt.Errorf("telegram: %s: %w", method, netguard.HideURL(err))
 	}
 	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := t.client.Do(req)
 	if err != nil {
-		return fmt.Errorf("telegram: %s: %w", method, err)
+		// The bot token is part of the address, and this error is stored with
+		// the delivery and shown on the console.
+		return fmt.Errorf("telegram: %s: %w", method, netguard.HideURL(err))
 	}
 	defer resp.Body.Close()
 
@@ -411,7 +414,7 @@ func httpClient(client *http.Client) *http.Client {
 	}
 	// No global timeout: the long poll legitimately takes thirty seconds, and
 	// the per-request context carries the bound instead.
-	return &http.Client{Transport: http.DefaultTransport}
+	return netguard.Client(0)
 }
 
 func baseURL(raw string) string {

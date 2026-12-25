@@ -51,12 +51,18 @@ ni o'chiring yoki `post_fork` hook'ida provider'ni qayta ishga tushiring.
 
 ```bash
 export OTEL_LOGS_EXPORTER="otlp"
-export OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED="true"
 ```
 
-Bu standart `logging` moduli yozuvlarini OTLP'ga chiqaradi va har biriga
+`opentelemetry-bootstrap` o'rnatgan `opentelemetry-instrumentation-logging`
+standart `logging` moduli yozuvlarini OTLP'ga chiqaradi va har biriga
 joriy trace_id/span_id ni qo'shadi — konsolda so'rovdan uning loglariga
 to'g'ridan-to'g'ri o'tiladi. `print()` chiqmaydi.
+
+Eski qo'llanmalardagi `OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED` ni
+**qo'ymang**: yangi versiyalarda (0.67b2 da tekshirilgan) u shu paketni chetlab
+o'tadi va loglar umuman kelmay qoladi. Loglar faqat shu o'zgaruvchi bilan
+kelayotgan bo'lsa, OpenTelemetry paketlari eski: ularni yangilab, keyin
+o'zgaruvchini olib tashlang.
 
 ## 5. Metrikalar
 

@@ -401,6 +401,9 @@ export interface Principal {
   denied_sections?: string[]
   /** False when the server is running with SIRIUS_AUTH_ENABLED=false. */
   auth_enabled: boolean
+  /** True while the account signs in with the password the deployment's
+   *  settings created it with. Absent from an older API. */
+  first_password?: boolean
 }
 
 export interface SessionSummary {

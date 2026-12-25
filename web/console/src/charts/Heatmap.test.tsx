@@ -66,6 +66,6 @@ describe('the latency heatmap', () => {
   it('spells out a cell for a reader who cannot see the colour', () => {
     render(<Heatmap data={data} />)
 
-    expect(screen.getByText(/40 spans between/)).toBeInTheDocument()
+    expect(screen.getByText(/· 40 spans$/)).toBeInTheDocument()
   })
 })

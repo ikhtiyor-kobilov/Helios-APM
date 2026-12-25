@@ -59,7 +59,7 @@ func (q *Queries) REDPerService(ctx context.Context, f model.REDFilter) (map[str
 		if err := rows.Scan(&service, &point.Timestamp, &calls, &errs, &latency); err != nil {
 			return nil, fmt.Errorf("scan red point: %w", err)
 		}
-		point.RED = model.NewRED(calls, errs, quantilesFrom(latency), step)
+		point.RED = model.NewRED(calls, errs, quantilesFrom(latency), bucketWindow(point.Timestamp, step, f.Range, tierClock()))
 		series := out[service]
 		series.Points = append(series.Points, point)
 		out[service] = series

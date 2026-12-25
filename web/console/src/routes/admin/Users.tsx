@@ -15,7 +15,8 @@ import { Select } from '../../ui/Select'
 import { Sheet } from '../../ui/Sheet'
 import { useToast } from '../../ui/Toast'
 import { ROLES, RoleCards } from './RoleCards'
-import { filterUsers, initials, userState } from './usersFilter'
+import { filterUsers, userState } from './usersFilter'
+import { monogram } from '../../lib/monogram'
 import type { UserState } from './usersFilter'
 import './users.css'
 
@@ -117,6 +118,7 @@ export function Users() {
   const { principal } = useAuth()
   const [params, setParams] = useSearchParams()
   const [users, setUsers] = useState<AdminUser[]>([])
+  const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set())
@@ -148,6 +150,7 @@ export function Users() {
     try {
       const response = await getUsers()
       setUsers(response.users)
+      setLoaded(true)
       setError(null)
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : t('admin.error.users'))
@@ -307,7 +310,7 @@ export function Users() {
             {shown.length === 0 && (
               <tr>
                 <td colSpan={7} className="users-empty">
-                  {users.length === 0 ? t('users.empty') : t('users.empty.filtered')}
+                  {users.length === 0 ? (loaded || error ? t('users.empty') : t('common.loading')) : t('users.empty.filtered')}
                 </td>
               </tr>
             )}
@@ -330,7 +333,7 @@ export function Users() {
                   <td>
                     <div className="person">
                       <span className="person-avatar" aria-hidden="true">
-                        {initials(user)}
+                        {monogram(user.display_name || user.email)}
                       </span>
                       <span className="person-text">
                         <Link to={`/admin/users/${user.id}`}>{user.display_name || user.email}</Link>

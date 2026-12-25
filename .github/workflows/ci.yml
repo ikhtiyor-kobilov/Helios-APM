@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
 
+# Every job only reads. A step that was taken over gets a token that cannot
+# push, release or touch a pull request.
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -77,6 +82,30 @@ jobs:
 
       - name: behaviour
         run: sh scripts/console-image.test.sh
+
+  # What ships, scanned: the two images and the manifests that run them.
+  image-scan:
+    name: image scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: build
+        run: |
+          docker build -t sirius:scan .
+          docker build -t sirius-console:scan web/console
+
+      - name: chart
+        run: make helm-lint
+
+      - name: manifests
+        run: make config-scan
+
+      - name: images
+        run: make image-scan SCAN_IMAGES="sirius:scan sirius-console:scan"
+
+      - name: sbom
+        run: make sbom SCAN_IMAGES="sirius:scan sirius-console:scan"
 
   vulncheck:
     name: vulncheck

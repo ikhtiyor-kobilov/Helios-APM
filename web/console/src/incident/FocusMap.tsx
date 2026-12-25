@@ -60,10 +60,9 @@ export function FocusMap({ range, env, focus, cause }: FocusMapProps) {
     <div className="focus-map">
       <FlowMap topology={focused} selected={selected} onSelect={setSelected} height={420} />
       <p className="focus-map-note">
-        {focused.nodes.length} of {topology.data?.nodes.length ?? 0} services — the blast radius and
-        every candidate.{' '}
+        {t('focusMap.note', { shown: focused.nodes.length, all: topology.data?.nodes.length ?? 0 })}{' '}
         {selected && (
-          <Link to={`/services/${encodeURIComponent(selected)}`}>Open {selected}</Link>
+          <Link to={`/services/${encodeURIComponent(selected)}`}>{t('focusMap.open', { service: selected })}</Link>
         )}
       </p>
     </div>

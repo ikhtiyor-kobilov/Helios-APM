@@ -360,7 +360,7 @@
 }
 
 .tx-flow-edge-label {
-  fill: var(--plasma-300);
+  fill: var(--secondary-300);
   font-weight: 600;
   font-family: var(--font-num);
   font-variant-numeric: tabular-nums;
@@ -383,7 +383,7 @@
 
 .tx-flow-entry-ring {
   fill: none;
-  stroke: var(--plasma-500);
+  stroke: var(--secondary-500);
   stroke-width: 1.4;
   stroke-dasharray: 3 3;
 }
@@ -403,7 +403,7 @@
 
 .tx-flow-node:focus-visible .tx-flow-entry-ring,
 .tx-flow-node:focus-visible .tx-flow-disc {
-  filter: drop-shadow(0 0 4px var(--plasma-300));
+  filter: drop-shadow(0 0 4px var(--secondary-300));
 }
 
 .tx-flow-name {
@@ -438,7 +438,7 @@
 }
 
 .tx-flow-badge {
-  fill: var(--solar-300);
+  fill: var(--accent-300);
   stroke: var(--bg-panel);
   stroke-width: 2;
 }
@@ -452,7 +452,7 @@
 
 /* The requests along a line: short dashes marching from caller to callee. */
 .tx-flow-pulse {
-  stroke: var(--plasma-300);
+  stroke: var(--secondary-300);
   stroke-width: 2.4;
   stroke-linecap: round;
   stroke-dasharray: 0.1 18;
@@ -505,7 +505,7 @@
 .tx-hot-bar i {
   display: block;
   height: 100%;
-  background: var(--solar-500);
+  background: var(--accent-500);
 }
 
 .tx-loop {
@@ -618,8 +618,8 @@
   width: 44px;
   height: 44px;
   border-radius: 12px;
-  background: var(--solar-glow);
-  color: var(--solar-300);
+  background: var(--accent-glow);
+  color: var(--accent-300);
   font-weight: 700;
   font-size: var(--text-sm);
   letter-spacing: 0.04em;
@@ -834,7 +834,7 @@
 }
 
 .db-verdict-new {
-  color: var(--plasma-300);
+  color: var(--secondary-300);
 }
 
 @media (max-width: 700px) {
@@ -861,7 +861,7 @@
 }
 
 .txth-very-slow {
-  --tone: var(--solar-500);
+  --tone: var(--accent-500);
 }
 
 .txth-stalled {
@@ -924,9 +924,9 @@
 }
 
 .tx-trace[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--solar-500) 18%, transparent);
-  color: var(--solar-100);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--solar-500) 55%, transparent) inset;
+  background: color-mix(in srgb, var(--accent-500) 18%, transparent);
+  color: var(--accent-100);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-500) 55%, transparent) inset;
 }
 
 /* What other pages know about the application, in one line under its bar. */

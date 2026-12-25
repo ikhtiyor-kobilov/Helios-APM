@@ -23,15 +23,15 @@
   --fg-muted: #98a1b6;
   --fg-faint: #626d84;
 
-  --solar-100: #ffe7b6;
-  --solar-300: #ffc861;
-  --solar-500: #f5a524;
-  --solar-700: #a86d09;
-  --solar-glow: rgba(245, 165, 36, 0.16);
+  --accent-100: #ffe7b6;
+  --accent-300: #ffc861;
+  --accent-500: #f5a524;
+  --accent-700: #a86d09;
+  --accent-glow: rgba(245, 165, 36, 0.16);
 
-  --plasma-300: #7dd3fc;
-  --plasma-500: #38bdf8;
-  --plasma-glow: rgba(56, 189, 248, 0.16);
+  --secondary-300: #7dd3fc;
+  --secondary-500: #38bdf8;
+  --secondary-glow: rgba(56, 189, 248, 0.16);
 
   --ok: #34d399;
   --warn: #fbbf24;

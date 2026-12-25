@@ -42,7 +42,7 @@
 }
 
 .center-name:hover {
-  color: var(--solar-300);
+  color: var(--accent-300);
 }
 
 /* The detail is the sentence the API wrote. In a third of a 1536px screen it
@@ -76,7 +76,7 @@
 
 .center-count {
   min-width: 42px;
-  color: var(--solar-300);
+  color: var(--accent-300);
   font-variant-numeric: tabular-nums;
   text-align: right;
 }

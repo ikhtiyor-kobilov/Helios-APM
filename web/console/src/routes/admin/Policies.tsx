@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 
+import { RequirePermission } from '../../auth/guards'
 import { ApiError, deletePolicy, getChannels, getPolicies, savePolicy } from '../../lib/api'
 import type { AlertPolicy, AlertPolicyInput, NotificationChannel, RuleKind, Severity } from '../../lib/api'
 import { useConfirm } from '../../ui/Confirm'
@@ -99,6 +100,18 @@ export function Policies() {
     }
   }
 
+  async function switchPolicy(policy: AlertPolicy) {
+    try {
+      const { id, ...rest } = policy
+      await savePolicy(id, { ...rest, enabled: !policy.enabled })
+      if (editing === id) reset()
+      await load()
+      toast.ok(t(policy.enabled ? 'policies.disabled' : 'policies.enabled', { policy: policy.name }))
+    } catch (failure) {
+      toast.error(failure instanceof ApiError ? failure.message : t('policies.error.save'))
+    }
+  }
+
   async function remove(policy: AlertPolicy) {
     const yes = await confirm({
       title: t('confirm.delete.title', { name: policy.name }),
@@ -111,6 +124,7 @@ export function Policies() {
       await deletePolicy(policy.id)
       if (editing === policy.id) reset()
       await load()
+      toast.ok(t('policies.deleted', { policy: policy.name }))
     } catch (failure) {
       toast.error(failure instanceof ApiError ? failure.message : t('policies.error.save'))
     }
@@ -129,86 +143,88 @@ export function Policies() {
         </p>
       )}
 
-      <form data-guard className="admin-form admin-form-wide" onSubmit={(event) => void submit(event)}>
-        <input
-          required
-          aria-label={t('policies.name')}
-          placeholder={t('policies.name')}
-          value={draft.name}
-          onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-        />
-        <input
-          aria-label={t('policies.services')}
-          placeholder={t('policies.services.placeholder')}
-          value={services}
-          onChange={(event) => setServices(event.target.value)}
-        />
-        <input
-          aria-label={t('policies.environments')}
-          placeholder={t('policies.environments.placeholder')}
-          value={environments}
-          onChange={(event) => setEnvironments(event.target.value)}
-        />
+      <RequirePermission permission="alerts:write" fallback={<p className="admin-note">{t('admin.readOnly')}</p>}>
+        <form data-guard className="admin-form admin-form-wide" onSubmit={(event) => void submit(event)}>
+          <input
+            required
+            aria-label={t('policies.name')}
+            placeholder={t('policies.name')}
+            value={draft.name}
+            onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+          />
+          <input
+            aria-label={t('policies.services')}
+            placeholder={t('policies.services.placeholder')}
+            value={services}
+            onChange={(event) => setServices(event.target.value)}
+          />
+          <input
+            aria-label={t('policies.environments')}
+            placeholder={t('policies.environments.placeholder')}
+            value={environments}
+            onChange={(event) => setEnvironments(event.target.value)}
+          />
 
-        <fieldset className="admin-fieldset">
-          <legend>{t('policies.severities')}</legend>
-          {SEVERITIES.map((severity) => (
-            <label key={severity} className="admin-check">
-              <input
-                type="checkbox"
-                checked={(draft.severities ?? []).includes(severity)}
-                onChange={(event) =>
-                  setDraft({ ...draft, severities: toggle(draft.severities, severity, event.target.checked) })
-                }
-              />
-              {severityLabel(t, severity)}
-            </label>
-          ))}
-        </fieldset>
-
-        <fieldset className="admin-fieldset">
-          <legend>{t('policies.kinds')}</legend>
-          {KINDS.map((kind) => (
-            <label key={kind} className="admin-check">
-              <input
-                type="checkbox"
-                checked={(draft.kinds ?? []).includes(kind)}
-                onChange={(event) => setDraft({ ...draft, kinds: toggle(draft.kinds, kind, event.target.checked) })}
-              />
-              {t(`rules.kind.${kind}`)}
-            </label>
-          ))}
-        </fieldset>
-
-        <fieldset className="admin-fieldset">
-          <legend>{t('rules.notify')}</legend>
-          {channels.length === 0 ? (
-            <p className="admin-empty">{t('rules.noChannels')}</p>
-          ) : (
-            channels.map((channel) => (
-              <label key={channel.id} className="admin-check">
+          <fieldset className="admin-fieldset">
+            <legend>{t('policies.severities')}</legend>
+            {SEVERITIES.map((severity) => (
+              <label key={severity} className="admin-check">
                 <input
                   type="checkbox"
-                  checked={(draft.channel_ids ?? []).includes(channel.id)}
+                  checked={(draft.severities ?? []).includes(severity)}
                   onChange={(event) =>
-                    setDraft({ ...draft, channel_ids: toggle(draft.channel_ids, channel.id, event.target.checked) })
+                    setDraft({ ...draft, severities: toggle(draft.severities, severity, event.target.checked) })
                   }
                 />
-                {channel.name} <span className="admin-faint">({channel.kind})</span>
+                {severityLabel(t, severity)}
               </label>
-            ))
-          )}
-        </fieldset>
+            ))}
+          </fieldset>
 
-        <button className="button button-primary" type="submit" disabled={busy}>
-          {editing === null ? t('policies.add') : t('policies.save')}
-        </button>
-        {editing !== null && (
-          <button type="button" className="button" onClick={reset}>
-            {t('incidents.cancel')}
+          <fieldset className="admin-fieldset">
+            <legend>{t('policies.kinds')}</legend>
+            {KINDS.map((kind) => (
+              <label key={kind} className="admin-check">
+                <input
+                  type="checkbox"
+                  checked={(draft.kinds ?? []).includes(kind)}
+                  onChange={(event) => setDraft({ ...draft, kinds: toggle(draft.kinds, kind, event.target.checked) })}
+                />
+                {t(`rules.kind.${kind}`)}
+              </label>
+            ))}
+          </fieldset>
+
+          <fieldset className="admin-fieldset">
+            <legend>{t('rules.notify')}</legend>
+            {channels.length === 0 ? (
+              <p className="admin-empty">{t('rules.noChannels')}</p>
+            ) : (
+              channels.map((channel) => (
+                <label key={channel.id} className="admin-check">
+                  <input
+                    type="checkbox"
+                    checked={(draft.channel_ids ?? []).includes(channel.id)}
+                    onChange={(event) =>
+                      setDraft({ ...draft, channel_ids: toggle(draft.channel_ids, channel.id, event.target.checked) })
+                    }
+                  />
+                  {channel.name} <span className="admin-faint">({channel.kind})</span>
+                </label>
+              ))
+            )}
+          </fieldset>
+
+          <button className="button button-primary" type="submit" disabled={busy}>
+            {editing === null ? t('policies.add') : t('policies.save')}
           </button>
-        )}
-      </form>
+          {editing !== null && (
+            <button type="button" className="button" onClick={reset}>
+              {t('incidents.cancel')}
+            </button>
+          )}
+        </form>
+      </RequirePermission>
 
       {policies.length === 0 ? (
         <ListEmpty loaded={loaded} failed={error !== null}>
@@ -240,12 +256,17 @@ export function Policies() {
                   <td>{policy.kinds?.map((kind) => t(`rules.kind.${kind}`)).join(', ') || any}</td>
                   <td>{names(policy.channel_ids)}</td>
                   <td className="admin-actions">
-                    <button type="button" className="button" onClick={() => edit(policy)}>
-                      {t('rules.edit')}
-                    </button>
-                    <button type="button" className="button" onClick={() => void remove(policy)}>
-                      {t('admin.delete')}
-                    </button>
+                    <RequirePermission permission="alerts:write">
+                      <button type="button" className="button" onClick={() => void switchPolicy(policy)}>
+                        {policy.enabled ? t('users.disable') : t('users.enable')}
+                      </button>
+                      <button type="button" className="button" onClick={() => edit(policy)}>
+                        {t('rules.edit')}
+                      </button>
+                      <button type="button" className="button" onClick={() => void remove(policy)}>
+                        {t('admin.delete')}
+                      </button>
+                    </RequirePermission>
                   </td>
                 </tr>
               ))}

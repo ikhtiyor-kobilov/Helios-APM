@@ -140,7 +140,7 @@ export function TraceReplay({
                 <button type="button" className="replay__span" onClick={() => onSelect?.(row.span.span_id)}>
                   {row.span.service} · {row.span.operation}
                 </button>
-                <span className="replay__elapsed">{formatDurationNs(cursorNs - row.startNs)} so far</span>
+                <span className="replay__elapsed">{t('replay.soFar', { duration: formatDurationNs(cursorNs - row.startNs) })}</span>
               </li>
             ))}
             {frame.running.length === 0 && <li className="replay__quiet">{t('replay.running.none')}</li>}

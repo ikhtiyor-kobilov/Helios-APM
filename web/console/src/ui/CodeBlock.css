@@ -31,14 +31,14 @@
 }
 
 /* Status and accent tokens only, so both themes get their own shades. */
-.syn-keyword { color: var(--plasma-300); }
+.syn-keyword { color: var(--secondary-300); }
 .syn-string { color: var(--ok); }
 .syn-number { color: var(--warn); }
 .syn-comment { color: var(--fg-faint); font-style: italic; }
 .syn-variable { color: var(--hue-4); }
 .syn-error { color: var(--error); font-weight: 600; }
 .syn-warn { color: var(--warn); font-weight: 600; }
-.syn-heading { color: var(--plasma-300); font-weight: 700; }
+.syn-heading { color: var(--secondary-300); font-weight: 700; }
 .syn-code { color: var(--hue-4); }
 
 /* A clipped statement in a row, with its copy beside it. */

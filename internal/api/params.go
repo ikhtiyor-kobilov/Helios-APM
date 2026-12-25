@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"time"
 
@@ -232,6 +233,23 @@ func requireServiceInScope(r *http.Request, name string) error {
 	return notFound("no such service: %s", name)
 }
 
+// scopeTraceSummary leaves out of a trace's one-line account the services the
+// caller may not see. A trace often starts in one of those: its root is then
+// empty, which the console says in words, rather than a name that is not theirs.
+func scopeTraceSummary(summary model.TraceSummary, allowed []string) model.TraceSummary {
+	services := make([]string, 0, len(summary.Services))
+	for _, name := range summary.Services {
+		if slices.Contains(allowed, name) {
+			services = append(services, name)
+		}
+	}
+	summary.Services = services
+	if !slices.Contains(allowed, summary.RootService) {
+		summary.RootService, summary.RootOperation = "", ""
+	}
+	return summary
+}
+
 // scopeTrace removes the spans of services the caller may not see.
 //
 // The second return is false when nothing is left to show, which the handler
@@ -256,12 +274,6 @@ func scopeTrace(trace model.Trace, allowed []string) (model.Trace, bool) {
 	// The summary is recomputed from what is left rather than kept, so the
 	// span count and the service list describe the response instead of the
 	// trace the caller was not shown.
-	services := make([]string, 0, len(trace.Services))
-	for _, name := range trace.Services {
-		if _, ok := permitted[name]; ok {
-			services = append(services, name)
-		}
-	}
 	// A linking span names its service, and a service the caller may not see
 	// is not shown by way of the trace that caused it either.
 	linked := make([]model.LinkedSpan, 0, len(trace.LinkedFrom))
@@ -273,7 +285,7 @@ func scopeTrace(trace model.Trace, allowed []string) (model.Trace, bool) {
 
 	trace.Spans = spans
 	trace.LinkedFrom = linked
-	trace.Services = services
+	trace.TraceSummary = scopeTraceSummary(trace.TraceSummary, allowed)
 	trace.SpanCount = uint64(len(spans))
 
 	var errorCount uint64

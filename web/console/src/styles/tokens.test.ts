@@ -39,7 +39,7 @@ function contrast(a: string, b: string): number {
 
 const SURFACES = ['bg-base', 'bg-panel', 'bg-raised', 'bg-hover']
 const TEXT = [
-  'fg', 'fg-muted', 'fg-faint', 'solar-100', 'solar-300', 'plasma-300', 'plasma-500',
+  'fg', 'fg-muted', 'fg-faint', 'accent-100', 'accent-300', 'secondary-300', 'secondary-500',
   'ok', 'warn', 'error', 'crit', 'idle',
   'grade-normal', 'grade-slow', 'grade-very-slow', 'grade-stalled', 'grade-error', 'grade-4xx', 'grade-suspicious',
 ]
@@ -55,7 +55,7 @@ describe.each([
   })
 
   it('puts readable text on the accent fill', () => {
-    expect(contrast(palette['on-accent']!, palette['solar-500']!)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(palette['on-accent']!, palette['accent-500']!)).toBeGreaterThanOrEqual(4.5)
   })
 })
 

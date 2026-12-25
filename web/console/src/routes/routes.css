@@ -41,12 +41,12 @@
 
 /* A link inside a table cell, which must not look like the surrounding text. */
 .cell-link {
-  color: var(--plasma-300);
+  color: var(--secondary-300);
   font-weight: 500;
 }
 
 .cell-link:hover {
-  color: var(--plasma-500);
+  color: var(--secondary-500);
   text-decoration: underline;
 }
 
@@ -175,11 +175,11 @@
 
 .instances-table tbody tr:hover,
 .instances-table tbody tr.active {
-  background: color-mix(in srgb, var(--solar-500) 8%, transparent);
+  background: color-mix(in srgb, var(--accent-500) 8%, transparent);
 }
 
 .instances-table tbody tr.active {
-  box-shadow: inset 2px 0 0 var(--solar-500);
+  box-shadow: inset 2px 0 0 var(--accent-500);
 }
 
 .instances-pick {
@@ -197,7 +197,7 @@
 }
 
 .instances-pick:focus-visible {
-  outline: 2px solid var(--plasma-500);
+  outline: 2px solid var(--secondary-500);
   outline-offset: 2px;
   border-radius: var(--radius-xs);
 }
@@ -409,8 +409,8 @@
   gap: var(--sp-2);
   padding: 4px 6px 4px 10px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--plasma-500) 12%, transparent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--plasma-500) 30%, transparent) inset;
+  background: color-mix(in srgb, var(--secondary-500) 12%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--secondary-500) 30%, transparent) inset;
 }
 
 .filter-chip code {

@@ -113,7 +113,7 @@
 }
 
 .alert-card.sev-info {
-  --tone: var(--plasma-500);
+  --tone: var(--secondary-500);
 }
 
 /* Resolved rows stay readable but stop competing: they are here as history. */
@@ -182,7 +182,7 @@
 }
 
 .alert-service:hover {
-  color: var(--plasma-300);
+  color: var(--secondary-300);
 }
 
 .alert-age {
@@ -267,7 +267,7 @@
 
 .alert-score {
   margin-right: var(--sp-2);
-  color: var(--solar-300);
+  color: var(--accent-300);
 }
 
 .alert-note,

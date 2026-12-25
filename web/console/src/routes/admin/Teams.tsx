@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 
+import { useAuth } from '../../auth/AuthProvider'
+import { RequirePermission } from '../../auth/guards'
 import {
   ApiError,
   createTeam,
@@ -44,6 +46,11 @@ export function Teams() {
   const [query] = useNameQuery()
   const confirm = useConfirm()
   const toast = useToast()
+  const { can } = useAuth()
+  const mayWrite = can('teams:write')
+  // Who else could join is only for somebody who may read the accounts; asking
+  // anyway refused the whole page to every viewer and editor.
+  const mayReadUsers = can('users:read')
   const [teams, setTeams] = useState<Team[]>([])
   const [users, setUsers] = useState<AdminUser[]>([])
   const [services, setServices] = useState<ServiceSummary[]>([])
@@ -54,9 +61,9 @@ export function Teams() {
   const [loaded, setLoaded] = useState(false)
   const load = useCallback(async () => {
     try {
-      const [teamList, userList] = await Promise.all([getTeams(), getUsers()])
+      const [teamList, userList] = await Promise.all([getTeams(), mayReadUsers ? getUsers() : null])
       setTeams(teamList.teams ?? [])
-      setUsers(userList.users)
+      setUsers(userList?.users ?? [])
       setError(null)
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : t('admin.error.teams'))
@@ -71,7 +78,7 @@ export function Teams() {
       // service picker just has nothing to offer.
       setServices([])
     }
-  }, [])
+  }, [mayReadUsers])
 
   useEffect(() => {
     void load()
@@ -144,19 +151,21 @@ export function Teams() {
         </p>
       )}
 
-      <form data-guard className="admin-form" onSubmit={onCreate}>
-        <input
-          type="text"
-          required
-          placeholder={t('teams.name.placeholder')}
-          aria-label={t('teams.name')}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-        <button className="button button-primary" type="submit" disabled={busy}>
-          {busy ? t('teams.creating') : t('teams.create')}
-        </button>
-      </form>
+      <RequirePermission permission="teams:write" fallback={<p className="admin-note">{t('admin.readOnly')}</p>}>
+        <form data-guard className="admin-form" onSubmit={onCreate}>
+          <input
+            type="text"
+            required
+            placeholder={t('teams.name.placeholder')}
+            aria-label={t('teams.name')}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+          <button className="button button-primary" type="submit" disabled={busy}>
+            {busy ? t('teams.creating') : t('teams.create')}
+          </button>
+        </form>
+      </RequirePermission>
 
       {teams.length > 0 && services.length > TEAM_FILTER_FROM && (
         <div className="registry-toolbar">
@@ -183,15 +192,17 @@ export function Teams() {
                 </p>
               </div>
               <div className="panel-actions">
-                <button type="button" className="button" onClick={() => void remove(team)}>
-                  {t('admin.delete')}
-                </button>
+                <RequirePermission permission="teams:write">
+                  <button type="button" className="button" onClick={() => void remove(team)}>
+                    {t('admin.delete')}
+                  </button>
+                </RequirePermission>
               </div>
             </header>
             <div className="panel-body">
-              <fieldset>
+              <fieldset disabled={!mayWrite}>
                 <legend className="admin-note">{t('teams.members')}</legend>
-                {users.map((user) => {
+                {(mayReadUsers ? users : (team.members ?? []).map((member) => ({ id: member.user_id, email: member.email }))).map((user) => {
                   const member = (team.members ?? []).some((entry) => entry.user_id === user.id)
                   return (
                     <label key={user.id} className="admin-chip">
@@ -207,7 +218,7 @@ export function Teams() {
                 })}
               </fieldset>
 
-              <fieldset>
+              <fieldset disabled={!mayWrite}>
                 <legend className="admin-note">{t('teams.services')}</legend>
                 {services.length === 0 ? (
                   <p className="admin-note">{t('teams.noServices')}</p>

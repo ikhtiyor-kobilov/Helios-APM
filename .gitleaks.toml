@@ -24,5 +24,8 @@ paths = [
 ]
 regexes = [
   '''sirius_dev''',
+  # The same local password before the rename. The scan reads the whole history,
+  # where it still is.
+  '''helios_dev''',
   '''0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz''',
 ]

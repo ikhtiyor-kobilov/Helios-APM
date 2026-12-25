@@ -103,7 +103,7 @@ export function Traces() {
       compare: (a, b) => a.root_service.localeCompare(b.root_service),
       render: (row) => (
         <span className="cell-service">
-          <span className="cell-name">{row.root_service}</span>
+          <span className="cell-name">{row.root_service || t('traces.rootHidden')}</span>
           <span className="cell-sub">{row.root_operation}</span>
         </span>
       ),

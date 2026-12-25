@@ -89,8 +89,8 @@
 /* The candidate the evidence points at is the answer to the page's question,
    so it is the only thing on it drawn in the accent colour. */
 .candidate-primary {
-  border-color: var(--solar-700);
-  background: linear-gradient(var(--solar-glow), transparent 70%), var(--bg-raised);
+  border-color: var(--accent-700);
+  background: linear-gradient(var(--accent-glow), transparent 70%), var(--bg-raised);
 }
 
 .candidate-head {
@@ -115,7 +115,7 @@
 
 .candidate-score {
   margin-left: auto;
-  color: var(--solar-300);
+  color: var(--accent-300);
   font-size: var(--text-lg);
   font-variant-numeric: tabular-nums;
 }
@@ -128,7 +128,7 @@
 
 .candidate-change {
   margin: var(--sp-2) 0 0;
-  color: var(--plasma-300);
+  color: var(--secondary-300);
   font-size: var(--text-sm);
 }
 
@@ -236,7 +236,7 @@
 }
 
 .evidence-kind {
-  color: var(--solar-300);
+  color: var(--accent-300);
   font-size: var(--text-xs);
   letter-spacing: 0.005em;
 }
@@ -281,7 +281,7 @@
   flex-direction: column;
   gap: 2px;
   padding: var(--sp-2) var(--sp-3);
-  border-left: 2px solid var(--solar-700);
+  border-left: 2px solid var(--accent-700);
   background: var(--bg-raised);
 }
 
@@ -294,7 +294,7 @@
    context, so a correlation cannot be read as a cause at a glance. */
 .rel-caused,
 .rel-propagated_to {
-  color: var(--solar-300);
+  color: var(--accent-300);
 }
 
 .rel-correlated_with,
@@ -489,7 +489,7 @@
 
 .time-chip-active {
   background: var(--bg-active);
-  color: var(--solar-300);
+  color: var(--accent-300);
 }
 
 .time-machine-cursor {
@@ -518,8 +518,8 @@
 .signal-cursor {
   margin: var(--sp-2) 0;
   padding: var(--sp-1) 0;
-  border-top: 1px dashed var(--solar-700);
-  color: var(--solar-300);
+  border-top: 1px dashed var(--accent-700);
+  color: var(--accent-300);
   font-size: var(--text-xs);
 }
 
@@ -532,7 +532,7 @@
 }
 
 .signal-first-bad {
-  color: var(--solar-300);
+  color: var(--accent-300);
 }
 
 .signal-time {
@@ -567,8 +567,8 @@
 .signal-badge {
   padding: 0 var(--sp-1);
   border-radius: var(--radius-xs);
-  background: var(--solar-glow);
-  color: var(--solar-300);
+  background: var(--accent-glow);
+  color: var(--accent-300);
 }
 
 .sev-dot {
@@ -598,7 +598,7 @@
 }
 
 .deploy-related {
-  color: var(--solar-300);
+  color: var(--accent-300);
 }
 
 .deploy-kind {
@@ -744,7 +744,7 @@
   margin-bottom: var(--sp-4);
   padding: var(--sp-3) var(--sp-4);
   border: 1px solid var(--line);
-  border-left: 3px solid var(--solar-500);
+  border-left: 3px solid var(--accent-500);
   border-radius: var(--radius);
   background: var(--bg-panel);
 }
@@ -857,7 +857,7 @@
 }
 
 .statement-verdict-new {
-  color: var(--plasma-300);
+  color: var(--secondary-300);
 }
 
 /* A failure that was already happening before the incident: on the timeline

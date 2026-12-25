@@ -12,7 +12,7 @@ func TestLimiter_LetsAnUnlimitedKeyThrough(t *testing.T) {
 	// Every key issued before phase 18 has this quota, and an upgrade that
 	// started refusing them would be an outage nobody configured.
 	for i := 0; i < 1000; i++ {
-		if !l.Allow("hel_abc", auth.Quota{}, 1<<20).Allowed {
+		if !l.Allow("srsk_abc", auth.Quota{}, 1<<20).Allowed {
 			t.Fatalf("an unlimited key was refused on request %d", i)
 		}
 	}
@@ -25,12 +25,12 @@ func TestLimiter_RefusesARequestLoop(t *testing.T) {
 
 	quota := auth.Quota{RPS: 5}
 	for i := 0; i < 5; i++ {
-		if !l.Allow("hel_abc", quota, 100).Allowed {
+		if !l.Allow("srsk_abc", quota, 100).Allowed {
 			t.Fatalf("request %d was refused inside the allowance", i)
 		}
 	}
 
-	decision := l.Allow("hel_abc", quota, 100)
+	decision := l.Allow("srsk_abc", quota, 100)
 	if decision.Allowed {
 		t.Fatal("the sixth request in one second was allowed")
 	}
@@ -45,7 +45,7 @@ func TestLimiter_RefusesARequestLoop(t *testing.T) {
 	at = at.Add(10 * time.Second)
 	allowedNow := 0
 	for i := 0; i < 20; i++ {
-		if l.Allow("hel_abc", quota, 100).Allowed {
+		if l.Allow("srsk_abc", quota, 100).Allowed {
 			allowedNow++
 		}
 	}
@@ -61,15 +61,15 @@ func TestLimiter_RefusesOneEnormousPayload(t *testing.T) {
 
 	// A request count would wave this through: it is one request.
 	quota := auth.Quota{BytesPerMinute: 1 << 20}
-	if !l.Allow("hel_abc", quota, 1<<19).Allowed {
+	if !l.Allow("srsk_abc", quota, 1<<19).Allowed {
 		t.Fatal("half the minute's volume was refused")
 	}
-	if l.Allow("hel_abc", quota, 1<<20).Allowed {
+	if l.Allow("srsk_abc", quota, 1<<20).Allowed {
 		t.Fatal("a payload past the minute's volume was allowed")
 	}
 
 	at = at.Add(time.Minute)
-	if !l.Allow("hel_abc", quota, 1<<19).Allowed {
+	if !l.Allow("srsk_abc", quota, 1<<19).Allowed {
 		t.Error("the volume window did not reset after a minute")
 	}
 }
@@ -80,15 +80,15 @@ func TestLimiter_CountsEachKeySeparately(t *testing.T) {
 	l.now = func() time.Time { return at }
 
 	quota := auth.Quota{RPS: 1}
-	if !l.Allow("hel_noisy", quota, 1).Allowed {
+	if !l.Allow("srsk_noisy", quota, 1).Allowed {
 		t.Fatal("the first key was refused its own allowance")
 	}
-	if l.Allow("hel_noisy", quota, 1).Allowed {
+	if l.Allow("srsk_noisy", quota, 1).Allowed {
 		t.Fatal("the noisy key was not throttled")
 	}
 	// The whole point: one exporter in a loop must not cost every other
 	// service its spans.
-	if !l.Allow("hel_quiet", quota, 1).Allowed {
+	if !l.Allow("srsk_quiet", quota, 1).Allowed {
 		t.Error("a second key was refused because another one was noisy")
 	}
 }
@@ -105,7 +105,7 @@ func TestLimiter_ForgetsIdleKeys(t *testing.T) {
 	at = at.Add(10 * time.Minute)
 	// The sweep runs when a new key appears, so one more arrival is what
 	// collects the eighty that went quiet.
-	l.Allow("hel_new", quota, 1)
+	l.Allow("srsk_new", quota, 1)
 
 	l.mu.Lock()
 	held := len(l.buckets)
@@ -116,5 +116,5 @@ func TestLimiter_ForgetsIdleKeys(t *testing.T) {
 }
 
 func prefix(i int) string {
-	return "hel_" + string(rune('a'+i%26)) + string(rune('a'+i/26))
+	return "srsk_" + string(rune('a'+i%26)) + string(rune('a'+i/26))
 }

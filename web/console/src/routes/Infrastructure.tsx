@@ -212,7 +212,7 @@ function HostTable({
       render: (host) => (
         <span className="infra-cell">
           <Meter value={host.cpu} label="CPU" />
-          <Sparkline values={seriesOf(host).cpu} label={t('infra.cpuOver', { host: host.name })} color="var(--solar-500)" width={90} height={20} />
+          <Sparkline values={seriesOf(host).cpu} label={t('infra.cpuOver', { host: host.name })} color="var(--accent-500)" width={90} height={20} />
         </span>
       ),
     },
@@ -224,7 +224,7 @@ function HostTable({
       render: (host) => (
         <span className="infra-cell">
           <Meter value={host.memory} label={t('infra.column.memory')} />
-          <Sparkline values={seriesOf(host).memory} label={t('infra.memoryOver', { host: host.name })} color="var(--plasma-500)" width={90} height={20} />
+          <Sparkline values={seriesOf(host).memory} label={t('infra.memoryOver', { host: host.name })} color="var(--secondary-500)" width={90} height={20} />
         </span>
       ),
     },

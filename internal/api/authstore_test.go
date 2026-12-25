@@ -604,6 +604,16 @@ func (m *memoryDirectory) TOTPForUser(_ context.Context, userID int64) (auth.TOT
 	return auth.TOTP{}, model.ErrNotFound
 }
 
+func (m *memoryDirectory) SpendTOTP(_ context.Context, read, spent auth.TOTP) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.totp[read.UserID].LastStep != read.LastStep {
+		return false, nil
+	}
+	m.totp[read.UserID] = spent
+	return true, nil
+}
+
 func (m *memoryDirectory) SaveTOTP(_ context.Context, t auth.TOTP) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()

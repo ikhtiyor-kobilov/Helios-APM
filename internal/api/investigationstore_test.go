@@ -107,6 +107,14 @@ func (m *memoryInvestigator) ExplainService(_ context.Context, service, _ string
 	return m.explanation, m.err
 }
 
+// Investigate answers with the services it was allowed, and nothing else.
+func (m *memoryInvestigator) Investigate(_ context.Context, req investigate.Request) (investigate.Investigation, error) {
+	m.record(req.Service, req.AllowedServices)
+	return investigate.Investigation{
+		IncidentID: req.IncidentID, Range: req.Range, Blast: model.BlastRadius{Services: req.AllowedServices},
+	}, m.err
+}
+
 func (m *memoryInvestigator) Playbooks(_ context.Context, service, _ string, _ model.TimeRange, allowed []string) ([]playbook.Playbook, error) {
 	m.record(service, allowed)
 	return m.playbooks, m.err

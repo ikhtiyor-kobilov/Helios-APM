@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { analyzeRootCause, ApiError } from '../lib/api'
 import type { MetricKind, RCACause, RCAResult, RCAWeights, SeriesPoint } from '../lib/api'
 import { useResource } from '../hooks/useResource'
-import { useT } from '../i18n/I18nProvider'
+import { useI18n, useT } from '../i18n/I18nProvider'
 import { useSay } from '../i18n/phrase'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { TimeSeriesChart } from '../charts/TimeSeriesChart'
@@ -36,8 +36,8 @@ import { WidenRange } from '../ui/WidenRange'
  * asked, not a dashboard tile.
  */
 
-const SYMPTOM = 'var(--solar-500)'
-const CANDIDATE = 'var(--plasma-500)'
+const SYMPTOM = 'var(--accent-500)'
+const CANDIDATE = 'var(--secondary-500)'
 
 /* Values only; the label is looked up at render, because this is built at
    import time before a locale has been resolved. */
@@ -228,7 +228,7 @@ function Cause({
   symptomLabel: string
   expanded: boolean
 }) {
-  const t = useT()
+  const { t, tn } = useI18n()
   const say = useSay()
   const [open, setOpen] = useState(initiallyExpanded)
   const subject = causeSubject(cause)
@@ -251,7 +251,7 @@ function Cause({
         <span className="rca-subject">
           <span className="rca-name">{subject}</span>
           <span className="rca-sub">
-            {cause.kind === 'call' ? 'call' : 'service'} · {cause.hops} hop{cause.hops === 1 ? '' : 's'} away
+            {t(cause.kind === 'call' ? 'rca.kind.call' : 'rca.kind.service')} · {tn('rca.hops', cause.hops)}
           </span>
         </span>
         <span className="rca-score">
@@ -341,7 +341,7 @@ function Cause({
 
           {cause.kind === 'service' && cause.service && (
             <Link className="button" to={`/services/${encodeURIComponent(cause.service)}`}>
-              Open {cause.service}
+              {t('focusMap.open', { service: cause.service })}
             </Link>
           )}
         </div>

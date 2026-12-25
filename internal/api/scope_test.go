@@ -313,3 +313,40 @@ func TestScope_ATransactionSeriesIsTheEntryPointsToSee(t *testing.T) {
 		t.Fatalf("a series for a service out of scope = %d, want 404", rec.Code)
 	}
 }
+
+// A trace usually starts at a gateway, and a team that owns a service behind it
+// is shown the trace. The gateway's name and route are not part of what is theirs.
+func TestScope_ATraceRootOutsideTheScopeIsNotNamed(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, _ := h.scopedSession(t, "scoped@example.com", "payments")
+	h.testStore.traces = []model.TraceSummary{
+		{RootService: "gateway", RootOperation: "POST /checkout", Services: []string{"gateway", "payments"}},
+		{RootService: "payments", RootOperation: "POST /charge", Services: []string{"payments"}},
+	}
+
+	rec := request(t, h.handler, http.MethodGet, "/api/v1/traces", "", withSession(token, ""))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+	if body := rec.Body.String(); strings.Contains(body, "gateway") || strings.Contains(body, "/checkout") {
+		t.Errorf("the list names a service outside the scope: %s", body)
+	} else if !strings.Contains(body, "POST /charge") {
+		t.Errorf("a root inside the scope was dropped: %s", body)
+	}
+}
+
+func TestScope_AnErrorDoesNotNameAnotherTeamsTransaction(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	token, _ := h.scopedSession(t, "scoped@example.com", "payments")
+	h.testStore.errorClasses = []model.ErrorClass{
+		{Service: "payments", Type: "Timeout", Transaction: &model.ErrorTransaction{Service: "gateway", Name: "POST /checkout"}},
+	}
+
+	rec := request(t, h.handler, http.MethodGet, "/api/v1/errors", "", withSession(token, ""))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Timeout") {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+	if strings.Contains(rec.Body.String(), "gateway") {
+		t.Errorf("the error names a service outside the scope: %s", rec.Body)
+	}
+}

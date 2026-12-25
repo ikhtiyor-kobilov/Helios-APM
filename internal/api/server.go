@@ -11,8 +11,10 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/sirius-io/sirius/internal/alerting"
 	"github.com/sirius-io/sirius/internal/auth"
@@ -223,6 +225,9 @@ type Investigator interface {
 	Health(ctx context.Context, service, environment string, window model.TimeRange, allowed []string) (model.HealthScore, error)
 	ExplainService(ctx context.Context, service, environment string, window model.TimeRange, allowed []string) (model.Explanation, error)
 	Playbooks(ctx context.Context, service, environment string, window model.TimeRange, allowed []string) ([]playbook.Playbook, error)
+	// Investigate runs the pipeline now. Only a scoped caller's view of an
+	// incident needs it; everybody else is served what the worker stored.
+	Investigate(ctx context.Context, req investigate.Request) (investigate.Investigation, error)
 }
 
 // Investigations reads what the worker computed about an incident.
@@ -397,6 +402,7 @@ type Server struct {
 	analysis     Analysis
 
 	investigator          Investigator
+	scopedInvestigations  scopedInvestigations
 	investigations        Investigations
 	investigationQueue    InvestigationQueue
 	transactionRules      TransactionRules
@@ -516,7 +522,7 @@ func NewServer(opts Options) (*Server, error) {
 		s.logger.Warn("authentication is disabled: every endpoint is served to anyone who can reach it")
 	}
 
-	s.handler = requestID(s.recover(s.logRequests(secureHeaders(s.cors(s.authenticate(s.routes()))))))
+	s.handler = requestID(s.recover(s.logRequests(secureHeaders(s.cors(refuseUnstorable(s.authenticate(s.routes())))))))
 	return s, nil
 }
 
@@ -652,9 +658,13 @@ func (s *Server) cors(next http.Handler) http.Handler {
 		origin := r.Header.Get("Origin")
 		if _, ok := s.origins[origin]; (ok || s.anyOrigin) && origin != "" {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
-			// Without this the console cannot send its session cookie to an
-			// API on another origin, which is exactly the development setup.
-			w.Header().Set("Access-Control-Allow-Credentials", "true")
+			if ok {
+				// Without this the console cannot send its session cookie to an
+				// API on another origin, which is exactly the development setup.
+				// Only for an origin that was named: with "*" it would let any
+				// page a signed-in person opens read SIRIUS as them.
+				w.Header().Set("Access-Control-Allow-Credentials", "true")
+			}
 			w.Header().Add("Vary", "Origin")
 			w.Header().Set("Access-Control-Expose-Headers", requestIDHeader)
 		}
@@ -694,6 +704,17 @@ func (w *statusRecorder) Flush() {
 
 func (w *statusRecorder) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
+// loggedPath is a path as a log may hold it. An invitation's token is the whole
+// credential, and it is in the path.
+func loggedPath(path string) string {
+	const invitations = "/api/v1/invitations/"
+	if rest, ok := strings.CutPrefix(path, invitations); ok && rest != "" {
+		_, tail, _ := strings.Cut(rest, "/")
+		return strings.TrimSuffix(invitations+"[token]/"+tail, "/")
+	}
+	return path
+}
+
 func (s *Server) logRequests(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		started := time.Now()
@@ -705,7 +726,7 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 		// point of an access log here.
 		s.logger.Debug("request",
 			"method", r.Method,
-			"path", r.URL.Path,
+			"path", loggedPath(r.URL.Path),
 			"query", r.URL.RawQuery,
 			"status", rec.status,
 			"request_id", w.Header().Get(requestIDHeader),
@@ -721,7 +742,7 @@ func (s *Server) recover(next http.Handler) http.Handler {
 		defer func() {
 			if p := recover(); p != nil {
 				s.logger.Error("handler panicked",
-					"method", r.Method, "path", r.URL.Path, "request_id", w.Header().Get(requestIDHeader), "panic", p)
+					"method", r.Method, "path", loggedPath(r.URL.Path), "request_id", w.Header().Get(requestIDHeader), "panic", p)
 				writeError(w, http.StatusInternalServerError, codeInternal,
 					"the request could not be completed")
 			}
@@ -729,6 +750,22 @@ func (s *Server) recover(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
+
+// refuseUnstorable answers an address that is not text with a 400. A NUL or a
+// broken UTF-8 sequence is a value neither store can hold or compare, so left to
+// reach one it came back as a 500: a client's mistake counted as ours.
+func refuseUnstorable(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query, err := url.QueryUnescape(r.URL.RawQuery)
+		if err != nil || !storable(query) || !storable(r.URL.Path) {
+			writeError(w, http.StatusBadRequest, codeBadRequest, "the address holds a character that is not text")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func storable(s string) bool { return utf8.ValidString(s) && !strings.ContainsRune(s, 0) }
 
 // secureHeaders sets the handful of headers that apply to every response,
 // including the error ones.
@@ -749,6 +786,9 @@ func secureHeaders(next http.Handler) http.Handler {
 		// There is nothing here worth framing, and a framed API is a
 		// clickjacking surface for the console beside it.
 		h.Set("X-Frame-Options", "DENY")
+		// Answers depend on who asked and are out of date in seconds. A handler
+		// whose answer may be kept says so itself.
+		h.Set("Cache-Control", "no-store")
 		next.ServeHTTP(w, r)
 	})
 }

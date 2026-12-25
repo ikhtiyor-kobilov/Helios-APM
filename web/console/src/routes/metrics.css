@@ -96,7 +96,7 @@
 
 .metric-name-active {
   background: var(--bg-active);
-  color: var(--solar-300);
+  color: var(--accent-300);
 }
 
 .metric-main {

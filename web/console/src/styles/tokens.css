@@ -1,10 +1,10 @@
 /*
  * The SIRIUS design system, as custom properties.
  *
- * SIRIUS is the sun, so the console keeps the reader's day (shell/
- * ThemeProvider): a light sky while it is light out, and the darkest night it
- * can draw while it is not. Both are the same design — glass panels over a
- * living sky (shell/SkyField), one accent, the sun's gold — lit two ways.
+ * The console keeps the reader's day (shell/ThemeProvider): a light sky while
+ * it is light out, and the darkest night it can draw while it is not. Both are
+ * the same design — glass panels over a living sky (shell/SkyField), one
+ * accent, gold — lit two ways.
  *
  * Night is the default, written on bare :root, because it is what the sign-in
  * page and anything outside the shell is drawn in; [data-theme="day"] swaps
@@ -13,17 +13,17 @@
  * is the one that can be stared at. Day surfaces are white glass over a pale
  * blue sky.
  *
- * The accent is the sun's gold in both; the secondary is the sky's blue, for
+ * The accent is gold in both; the secondary is the sky's blue, for
  * selection, links and data. Neither is ever a status. Status hues sit off
  * them and off each other, and each theme has its own: a green that is fine on
  * near-black is unreadable on white. Every text colour clears WCAG AA (4.5:1)
  * on every surface it is used on, in both themes (tokens.test.ts).
  *
- * The names are older than the palette. Components refer to --solar-500 and
- * --plasma-500 by role — accent, secondary — and stylesheets mix tints from
- * the tokens with color-mix() rather than copying them as rgba(), so a new
- * palette is this file and nothing else. A tint that lightens on night and
- * darkens on day is a mix of --wash; a shadow is a mix of --shadow-ink.
+ * Components refer to --accent-500 and --secondary-500 by role, never by
+ * colour, and stylesheets mix tints from the tokens with color-mix() rather
+ * than copying them as rgba(), so a new palette is this file and nothing else.
+ * A tint that lightens on night and darkens on day is a mix of --wash; a shadow
+ * is a mix of --shadow-ink.
  */
 
 :root {
@@ -62,14 +62,14 @@
   --fg-muted: #a9b0c4;
   --fg-faint: #8b92a9;
 
-  /* --- accent: the sun -------------------------------------------------
+  /* --- accent ----------------------------------------------------------
      100 and 300 are the accent as text (lightest is strongest on night),
      500 is the accent as a mark or a fill, 700 its shadow side. */
-  --solar-100: #fff1d0;
-  --solar-300: #ffcf70;
-  --solar-500: #f5ad35;
-  --solar-700: #b9660f;
-  --solar-glow: rgba(245, 173, 53, 0.22);
+  --accent-100: #fff1d0;
+  --accent-300: #ffcf70;
+  --accent-500: #f5ad35;
+  --accent-700: #b9660f;
+  --accent-glow: rgba(245, 173, 53, 0.22);
   /* Text on a filled accent: the primary button. Dark in both themes, because
      the fill is the sun's gold in both. */
   --on-accent: #1a0f00;
@@ -92,7 +92,7 @@
 
   /* --- the mark's sky ----------------------------------------------------
      The mark beside the wordmark follows the reader's own clock, so it needs
-     the three hues the solar accent is not: the two soft ones on either side
+     the three hues the accent is not: the two soft ones on either side
      of the day, and the moon that replaces the sun at night. They are the
      logo's and the backdrop's alone — nothing else on a status screen may be
      this colour, or an operator would start reading the time of day as a
@@ -104,9 +104,9 @@
   /* --- secondary, for selection, links and the first chart series ------
      The sky's blue against the gold accent: the one colour on the screen that
      is plainly not the accent and not a status. */
-  --plasma-300: #a6e3fb;
-  --plasma-500: #4cc3ef;
-  --plasma-glow: rgba(76, 195, 239, 0.16);
+  --secondary-300: #a6e3fb;
+  --secondary-500: #4cc3ef;
+  --secondary-glow: rgba(76, 195, 239, 0.16);
 
   /* --- the fourth service hue ------------------------------------------- */
   --hue-4: #ff8fcf;
@@ -145,8 +145,8 @@
   --shadow-pop: 0 24px 60px -20px rgba(0, 0, 0, 0.9),
     0 0 0 1px var(--line-strong),
     0 1px 0 rgba(220, 226, 255, 0.06) inset;
-  --shadow-glow: 0 0 0 1px color-mix(in srgb, var(--solar-500) 40%, transparent),
-    0 10px 40px -12px color-mix(in srgb, var(--solar-500) 45%, transparent);
+  --shadow-glow: 0 0 0 1px color-mix(in srgb, var(--accent-500) 40%, transparent),
+    0 10px 40px -12px color-mix(in srgb, var(--accent-500) 45%, transparent);
 
   /* --- geometry ---------------------------------------------------------
      Radii grow with the size of the thing: a chip is tight, a panel is soft,
@@ -182,8 +182,8 @@
   --shadow-pop: 0 24px 60px -20px rgba(2, 2, 14, 0.9),
     0 0 0 1px var(--line-strong),
     0 1px 0 rgba(214, 210, 255, 0.07) inset;
-  --shadow-glow: 0 0 0 1px color-mix(in srgb, var(--solar-500) 40%, transparent),
-    0 10px 40px -12px color-mix(in srgb, var(--solar-500) 45%, transparent);
+  --shadow-glow: 0 0 0 1px color-mix(in srgb, var(--accent-500) 40%, transparent),
+    0 10px 40px -12px color-mix(in srgb, var(--accent-500) 45%, transparent);
 
   /* --- layers ------------------------------------------------------------ */
   --z-backdrop: 0;
@@ -292,17 +292,17 @@
   --fg-muted: #3d4b61;
   --fg-faint: #56637a;
 
-  --solar-100: #6b2d05;
-  --solar-300: #8f4307;
-  --solar-500: #e0900f;
-  --solar-700: #fde3b4;
-  --solar-glow: rgba(224, 144, 15, 0.2);
+  --accent-100: #6b2d05;
+  --accent-300: #8f4307;
+  --accent-500: #e0900f;
+  --accent-700: #fde3b4;
+  --accent-glow: rgba(224, 144, 15, 0.2);
   --on-accent: #1c1102;
   --accent-gradient: linear-gradient(115deg, #ffd36b 0%, #f7b130 55%, #f29224 100%);
 
-  --plasma-300: #075985;
-  --plasma-500: #0868a3;
-  --plasma-glow: rgba(10, 118, 184, 0.14);
+  --secondary-300: #075985;
+  --secondary-500: #0868a3;
+  --secondary-glow: rgba(10, 118, 184, 0.14);
 
   --hue-4: #a91f6c;
 

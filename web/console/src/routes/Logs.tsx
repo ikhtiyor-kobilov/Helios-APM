@@ -378,7 +378,7 @@ export function Logs() {
                     id: 'total',
                     label: t('logs.series.all'),
                     values: chart.total,
-                    color: 'var(--plasma-500)',
+                    color: 'var(--secondary-500)',
                     kind: 'area',
                   },
                   {

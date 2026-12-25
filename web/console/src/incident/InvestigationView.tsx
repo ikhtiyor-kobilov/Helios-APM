@@ -937,7 +937,6 @@ interface AutopsyText {
   firstBad: string
   prevention: string[]
   missingAlerts: string[]
-  missingSlos: string[]
   missingResilience: string[]
 }
 
@@ -958,7 +957,6 @@ function useAutopsyText(): (autopsy: Autopsy) => AutopsyText {
       return a.prevention_playbook ? pb(a.prevention_playbook, text) : text
     }),
     missingAlerts: list(a.missing_alerts, a.missing_alerts_phrases),
-    missingSlos: list(a.missing_slos, a.missing_slos_phrases),
     missingResilience: list(a.missing_resilience, a.missing_resilience_phrases),
   })
 }
@@ -1017,7 +1015,6 @@ function AutopsySection({ incidentID }: { incidentID: number }) {
 
           <NameList title={t('inv.autopsy.prevention')} names={said.prevention} />
           <NameList title={t('inv.autopsy.noAlert')} names={said.missingAlerts} />
-          <NameList title={t('inv.autopsy.noSlo')} names={said.missingSlos} />
           <NameList title={t('inv.autopsy.noResilience')} names={said.missingResilience} />
 
           {/* The markdown is the artefact that leaves the console — it is what

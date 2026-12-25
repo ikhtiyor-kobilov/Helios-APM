@@ -31,8 +31,8 @@
    look like it had two different kinds of control in it. */
 .sel-trigger:focus-visible {
   outline: none;
-  border-color: var(--plasma-500);
-  box-shadow: 0 0 0 3px var(--plasma-glow);
+  border-color: var(--secondary-500);
+  box-shadow: 0 0 0 3px var(--secondary-glow);
 }
 
 .sel-trigger:disabled {
@@ -41,7 +41,7 @@
 }
 
 .sel-trigger[aria-expanded='true'] {
-  border-color: color-mix(in srgb, var(--solar-500) 45%, transparent);
+  border-color: color-mix(in srgb, var(--accent-500) 45%, transparent);
   background: var(--bg-active);
 }
 
@@ -62,7 +62,7 @@
 
 .sel-trigger[aria-expanded='true'] .sel-caret {
   transform: rotate(180deg);
-  color: var(--solar-300);
+  color: var(--accent-300);
 }
 
 /* --- the list ------------------------------------------------------------- */
@@ -111,7 +111,7 @@
 }
 
 .sel-option[aria-selected='true'] {
-  color: var(--solar-300);
+  color: var(--accent-300);
 }
 
 .sel-option[aria-disabled='true'] {
@@ -139,7 +139,7 @@
   grid-column: 2;
   width: 12px;
   height: 12px;
-  color: var(--solar-500);
+  color: var(--accent-500);
 }
 
 /* --- the filter ----------------------------------------------------------- */

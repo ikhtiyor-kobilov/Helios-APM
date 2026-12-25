@@ -11,6 +11,7 @@ import { formatDurationNs, formatPercent, formatRate, formatRelative } from '../
 import { HEALTH_KEY, HEALTH_VAR, healthOf } from '../lib/health'
 import { ruleTitle } from '../lib/ruleTitle'
 import { severityLabel } from '../lib/severity'
+import { alignTrends } from '../lib/trends'
 import { useQueryState, useWindowResolver } from '../state/query'
 import { useWatchlist } from '../watchlist/WatchlistProvider'
 import { tvOrder, tvPage } from './tvLayout'
@@ -63,7 +64,7 @@ export function TvMode() {
     ).map((row) => ({ ...row, summary: byName.get(row.name) }))
   }, [services.data, watched])
   const trendOf = useMemo(
-    () => new Map((trends.data?.trends ?? []).map((trend) => [trend.service, (trend.points ?? []).map((point) => point.calls)])),
+    () => (trends.data ? alignTrends(trends.data.trends ?? [], trends.data).byService : null),
     [trends.data],
   )
 
@@ -164,8 +165,8 @@ export function TvMode() {
               ) : (
                 <p className="tv-quiet">{t('watch.quiet')}</p>
               )}
-              {trendOf.get(row.name) && (
-                <Sparkline values={trendOf.get(row.name)!} label={t('watch.trend', { name: row.name })} color={HEALTH_VAR[row.health]} width={320} height={40} />
+              {trendOf?.has(row.name) && (
+                <Sparkline values={trendOf.get(row.name)!.calls} label={t('watch.trend', { name: row.name })} color={HEALTH_VAR[row.health]} width={320} height={40} />
               )}
             </li>
           ))}

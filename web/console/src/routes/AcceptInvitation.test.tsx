@@ -70,7 +70,9 @@ describe('accepting an invitation', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('This invitation link is not valid')
     expect(screen.queryByText('Checking the link…')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Create my account' })).toBeDisabled()
+    // Nor a form it could never send: the way on is the sign-in page.
+    expect(screen.queryByRole('button', { name: 'Create my account' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Go to sign in' })).toBeInTheDocument()
   })
 
   it('creates the account and sends them to sign in, not signed in', async () => {

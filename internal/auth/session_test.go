@@ -96,9 +96,9 @@ func TestTokenFromRequest(t *testing.T) {
 
 	t.Run("bearer header", func(t *testing.T) {
 		r := httptest.NewRequest(http.MethodGet, "/", nil)
-		r.Header.Set("Authorization", "Bearer hlsk_abcdefgh_secret")
+		r.Header.Set("Authorization", "Bearer srsk_abcdefgh_secret")
 		token, viaCookie := auth.TokenFromRequest(r)
-		if token != "hlsk_abcdefgh_secret" || viaCookie {
+		if token != "srsk_abcdefgh_secret" || viaCookie {
 			t.Fatalf("TokenFromRequest = %q, %v; a header credential is never ambient", token, viaCookie)
 		}
 	})
@@ -106,7 +106,7 @@ func TestTokenFromRequest(t *testing.T) {
 	t.Run("cookie wins over header", func(t *testing.T) {
 		r := httptest.NewRequest(http.MethodGet, "/", nil)
 		r.AddCookie(&http.Cookie{Name: auth.SessionCookie, Value: "cookie-token"})
-		r.Header.Set("Authorization", "Bearer hlsk_abcdefgh_secret")
+		r.Header.Set("Authorization", "Bearer srsk_abcdefgh_secret")
 		if token, viaCookie := auth.TokenFromRequest(r); token != "cookie-token" || !viaCookie {
 			t.Fatalf("TokenFromRequest = %q, %v", token, viaCookie)
 		}

@@ -71,10 +71,10 @@
   --mark: var(--warn);
 }
 .type-deploy {
-  --mark: var(--solar-500);
+  --mark: var(--accent-500);
 }
 .type-change {
-  --mark: var(--plasma-500);
+  --mark: var(--secondary-500);
 }
 
 /* The density strip: sixty columns across the window, each a stack of its
@@ -129,7 +129,7 @@
 }
 .lvl-info > .events-marker,
 .events-bin-stack .lvl-info {
-  background: var(--plasma-500);
+  background: var(--secondary-500);
 }
 
 /* The timeline: a time column, a rail of markers, and the event. */

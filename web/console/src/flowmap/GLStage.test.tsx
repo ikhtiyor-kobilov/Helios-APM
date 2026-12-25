@@ -75,11 +75,14 @@ beforeEach(() => {
   calls.motion = []
   calls.disposed = 0
   vi.stubGlobal('WebGL2RenderingContext', function WebGL2RenderingContext() {})
-  // jsdom has no PointerEvent, and without one fireEvent sends a bare Event
-  // with no button and no coordinates.
-  vi.stubGlobal('PointerEvent', class PointerEvent extends MouseEvent {})
+  // A pointer fireEvent makes up is not one the document is tracking, and
+  // jsdom refuses to capture it, as a browser would. A real press always is.
+  vi.spyOn(Element.prototype, 'setPointerCapture').mockImplementation(() => {})
 })
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 
 function draw(onSelect = vi.fn(), placesKey?: string) {
   const view = render(

@@ -221,7 +221,7 @@ single-tenant so that this stays true.
 
 Every endpoint but `/api/v1/health` needs a credential. There are two: a session
 cookie, minted by `POST /api/v1/auth/login` and held by the console, and an API
-key sent as `Authorization: Bearer hlsk_…`.
+key sent as `Authorization: Bearer srsk_…`.
 
 ### First login
 
@@ -1159,6 +1159,12 @@ user on a read-only root filesystem with no capabilities, and its image tag
 follows `image.tag` unless `console.image.tag` is set — both are built from one
 commit.
 
+Every pod meets the `restricted` Pod Security Standard: not root, a read-only
+root filesystem, no capabilities, the runtime's seccomp profile and no service
+account token. The Go pods run as 10001, and `fsGroup` 10001 is what lets the
+collector write to its WAL volume. An image built with another `SIRIUS_RUN_UID`
+needs `podSecurityContext` changed to match.
+
 Set `api.trustedProxies` to the cluster's pod CIDR. Every browser request
 reaches the API from a console pod, and without it the login limiter counts
 all users as one client; NOTES says so after an install that leaves it empty.
@@ -1200,6 +1206,44 @@ trace-ID-aware load balancer in front: an OpenTelemetry Collector with the
 `make helm-lint` runs `helm lint`, renders the default manifests, and renders
 them again with every optional object switched on.
 
+## The secrets key
+
+`SIRIUS_SECRETS_KEY` encrypts the two kinds of secret PostgreSQL has to be able
+to give back: a notification channel's credentials and a user's two-step
+secret. Passwords, sessions and API keys are stored as digests and need no key.
+Without one those two are stored as they are, the API says so in its log at
+every start, and a copy of the database is a copy of them.
+
+```bash
+openssl rand -base64 32          # put it in .env as SIRIUS_SECRETS_KEY
+docker compose up -d api         # existing secrets are encrypted at this start
+```
+
+On Kubernetes the key comes from a Secret (`secretsKey.existingSecret`), and
+only the API's pods are given it.
+
+- **Keep the key apart from the database backups.** One beside the other
+  protects nothing, and a backup without its key restores everything except
+  these secrets.
+- **To rotate**, put the new key first and keep the old one after a comma:
+  `SIRIUS_SECRETS_KEY=new,old`. Restart the API: it seals everything with the
+  first key. Once it has started, remove the old key and restart again.
+- **A missing or wrong key stops the API from starting**, and the log names the
+  row it could not open. That is on purpose: running on would mean alerts that
+  silently reach nobody.
+- **A lost key cannot be recovered.** What it sealed has to be entered again:
+  clear the channel configurations and the two-step secrets, start the API with
+  a new key, then edit each channel and let people enrol again. Back the
+  database up first; these two statements cannot be undone.
+
+  ```sql
+  UPDATE notification_channels SET config = '{}', is_enabled = false;
+  DELETE FROM user_totp;
+  ```
+- **Before rolling back** to a release that knows nothing of the key, take the
+  database backup made before the key was set. The older release reads a sealed
+  secret as the secret itself.
+
 ## Security posture
 
 - Every endpoint but `/api/v1/health`, `/api/v1/ready`, login and the
@@ -1218,6 +1262,18 @@ them again with every optional object switched on.
 - Every mutating request writes an audit row naming the actor, the route, the
   target and the status. The actor is kept as text as well as a foreign key, so
   a deleted user's actions still say who took them.
+- `Strict-Transport-Security` is left to whatever terminates TLS, because only
+  it knows that the host is served over TLS alone. Set it there once that is
+  true, for example `add_header Strict-Transport-Security "max-age=31536000"
+  always;` in an outer nginx.
+- A caller scoped to their teams is answered from their services alone. An
+  incident's stored analysis covers the whole estate, so theirs is computed
+  again within their scope; a trace that starts elsewhere is shown without its
+  root, an error without the other team's transaction, and an alert's frozen
+  cause without the candidates they may not see.
+- SIRIUS's own outgoing requests, to a webhook, a mail server or a synthetic
+  target, refuse link-local addresses, where cloud metadata lives. The check is
+  on the address dialled, so a name that resolves there is refused too.
 - `SIRIUS_SESSION_COOKIE_SECURE` should be `true` wherever the console is
   reached over TLS. It is off by default because the stack is routinely reached
   over plain HTTP on a LAN address.
@@ -1243,6 +1299,6 @@ them again with every optional object switched on.
 - Profiling is off unless configured, and cannot share a port with a public
   listener.
 - A notification channel's secrets — a bot token, an SMTP password, a webhook
-  secret — are never returned by any endpoint and are redacted in every log
-  line. Any config key containing `token`, `password`, `secret` or `key` is
+  secret — are never returned by any endpoint, are redacted in every log line,
+  and are encrypted in PostgreSQL once the secrets key is set (above). Any config key containing `token`, `password`, `secret` or `key` is
   treated as one, so a new channel kind fails closed rather than leaking.

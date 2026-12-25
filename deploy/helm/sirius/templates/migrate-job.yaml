@@ -25,15 +25,23 @@ spec:
         app.kubernetes.io/component: migrate
     spec:
       restartPolicy: Never
-      serviceAccountName: {{ include "sirius.serviceAccountName" . }}
+      # The namespace's default account, on purpose. A pre-install hook runs
+      # before the release's own objects exist, the chart's ServiceAccount
+      # among them, and a pod naming an account that is not there is never
+      # created: the first install would wait for this Job until it timed out.
+      automountServiceAccountToken: false
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
         - name: migrate
           image: {{ include "sirius.image" . | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
           args: ["migrate"]
           env:
             {{- include "sirius.env" . | nindent 12 }}
