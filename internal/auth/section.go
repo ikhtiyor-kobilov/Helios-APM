@@ -132,13 +132,14 @@ func SectionOfRoute(pattern string) Section {
 }
 
 // CanSeeSection reports whether this principal is shown the section. An instance
-// operator is never narrowed, for the reason AllowedServices gives, and a key is
-// narrowed by its scopes instead.
+// operator is never narrowed, for the reason AllowedServices gives. A key is
+// narrowed like the person who made it, on top of its scopes: otherwise it is
+// the way around what they are refused.
 func (p *Principal) CanSeeSection(section Section) bool {
 	if p == nil {
 		return false
 	}
-	if section == "" || p.Kind != KindUser || p.Role.AtLeast(RoleAdmin) {
+	if section == "" || p.Role.AtLeast(RoleAdmin) {
 		return true
 	}
 	return !slices.Contains(p.DeniedSections, section)

@@ -13,7 +13,7 @@ func testParams() setup.Params {
 		Environment:  "staging",
 		Endpoint:     "https://sirius.example.com:4318/",
 		GRPCEndpoint: "sirius.example.com:4317",
-		APIKey:       "hlsk_0011aabb_secret",
+		APIKey:       "srsk_0011aabb_secret",
 	}
 }
 
@@ -122,7 +122,7 @@ func TestDefaultsFillInAKeyPlaceholderThatCannotBeMistakenForAKey(t *testing.T) 
 	if !strings.Contains(body, "PASTE_YOUR_INGEST_KEY") {
 		t.Errorf("a snippet rendered without a key should say so loudly:\n%s", body)
 	}
-	if strings.Contains(body, "hlsk_") {
+	if strings.Contains(body, "srsk_") {
 		t.Error("the placeholder must not look like a real key")
 	}
 }

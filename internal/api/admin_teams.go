@@ -99,6 +99,8 @@ func (s *Server) handleListTeams(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+const teamNameTaken = "a team with that name already exists"
+
 func (s *Server) handleCreateTeam(w http.ResponseWriter, r *http.Request) error {
 	var req createTeamRequest
 	if err := decodeJSON(w, r, &req); err != nil {
@@ -110,7 +112,7 @@ func (s *Server) handleCreateTeam(w http.ResponseWriter, r *http.Request) error 
 
 	team, err := s.directory.CreateTeam(r.Context(), strings.TrimSpace(req.Name), req.Description)
 	if err != nil {
-		return adminError(err)
+		return adminErrorNaming(err, teamNameTaken)
 	}
 	writeJSON(w, http.StatusCreated, team)
 	return nil
@@ -130,7 +132,7 @@ func (s *Server) handlePatchTeam(w http.ResponseWriter, r *http.Request) error {
 		Name: req.Name, Description: req.Description,
 	})
 	if err != nil {
-		return adminError(err)
+		return adminErrorNaming(err, teamNameTaken)
 	}
 	writeJSON(w, http.StatusOK, team)
 	return nil

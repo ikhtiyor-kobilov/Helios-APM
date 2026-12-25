@@ -181,6 +181,36 @@ func boundedStep(step time.Duration) time.Duration {
 	return step.Truncate(rollupGrain)
 }
 
+// minRateWindow is the least a bucket is divided by: a second or two of a
+// minute that has just begun is too little to call a rate.
+const minRateWindow = 30 * time.Second
+
+// bucketWindow is how much of a series bucket the window has rows for: all of
+// it in the middle, and part of it at the ends. Rows are kept by the minute and
+// a minute is read when it starts inside the window, so the first bucket counts
+// from the first whole minute and the last one until the end of the window's
+// last minute, or until now while that minute is still filling. Dividing those
+// by the whole step drew every live chart falling to nothing at its right edge.
+func bucketWindow(bucket time.Time, step time.Duration, r model.TimeRange, now time.Time) time.Duration {
+	ceil := func(at time.Time) time.Time {
+		if whole := at.Truncate(rollupGrain); whole.Before(at) {
+			return whole.Add(rollupGrain)
+		}
+		return at
+	}
+	from, to := bucket, bucket.Add(step)
+	if first := ceil(r.From); first.After(from) {
+		from = first
+	}
+	if last := ceil(r.To); last.Before(to) {
+		to = last
+	}
+	if now.Before(to) {
+		to = now
+	}
+	return min(max(to.Sub(from), minRateWindow), step)
+}
+
 // --- services ---------------------------------------------------------------
 
 // entryPointKinds selects the spans that are work asked of a service: a
@@ -1199,7 +1229,7 @@ func (q *Queries) RED(ctx context.Context, f model.REDFilter) (model.REDSeries, 
 			return model.REDSeries{}, fmt.Errorf("scan red point: %w", err)
 		}
 		// Each point's rate is over its own bucket, not the whole range.
-		point.RED = model.NewRED(calls, errs, quantilesFrom(latency), step)
+		point.RED = model.NewRED(calls, errs, quantilesFrom(latency), bucketWindow(point.Timestamp, step, f.Range, tierClock()))
 		series.Points = append(series.Points, point)
 	}
 	return series, rows.Err()
@@ -1325,7 +1355,7 @@ func (q *Queries) EdgeRED(ctx context.Context, f model.EdgeREDFilter) (model.RED
 		if err := rows.Scan(&point.Timestamp, &calls, &errs, &latency); err != nil {
 			return model.REDSeries{}, fmt.Errorf("scan edge series point: %w", err)
 		}
-		point.RED = model.NewRED(calls, errs, quantilesFrom(latency), step)
+		point.RED = model.NewRED(calls, errs, quantilesFrom(latency), bucketWindow(point.Timestamp, step, f.Range, tierClock()))
 		series.Points = append(series.Points, point)
 	}
 	if err := rows.Err(); err != nil {

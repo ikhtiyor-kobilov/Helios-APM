@@ -380,6 +380,12 @@ func pathID(r *http.Request, name string) (int64, error) {
 // function so a new endpoint cannot answer 500 to a refusal the others answer
 // 403 to.
 func adminError(err error) error {
+	return adminErrorNaming(err, "an account with that email already exists")
+}
+
+// adminErrorNaming is adminError for a record that is not an account: what
+// already exists has to be said, and only the handler knows.
+func adminErrorNaming(err error, conflict string) error {
 	switch {
 	case errors.Is(err, auth.ErrForbidden):
 		return &httpError{status: http.StatusForbidden, code: codeForbidden, message: err.Error()}
@@ -387,7 +393,7 @@ func adminError(err error) error {
 		return badRequest("%s", err.Error())
 	case errors.Is(err, model.ErrConflict):
 		return &httpError{status: http.StatusConflict, code: "conflict",
-			message: "an account with that email already exists"}
+			message: conflict}
 	case errors.Is(err, model.ErrInvalid):
 		return badRequest("%s", err.Error())
 	case errors.Is(err, model.ErrNotFound):

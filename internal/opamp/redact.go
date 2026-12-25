@@ -33,7 +33,7 @@ var (
 	secretKey  = regexp.MustCompile(`(?i)(password|passwd|pwd|secret|token|api[_-]?key|apikey|authorization|credential|private[_-]?key|bearer|pem|dsn|datasource|connection[_-]?string|conn[_-]?str)`)
 	reference  = regexp.MustCompile(`^\$\{[^}]+\}$`)
 	bearer     = regexp.MustCompile(`(?i)(bearer\s+)[^\s"']+`)
-	siriusKey  = regexp.MustCompile(`hlsk_[A-Za-z0-9]{8}_[A-Za-z0-9_\-]{20,}`)
+	siriusKey  = regexp.MustCompile(`(?:srsk|hlsk)_[A-Za-z0-9]{8}_[A-Za-z0-9_\-]{20,}`)
 	urlUser    = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.\-]*://[^/@\s:]+):[^/@\s]+@`)
 	pairSecret = regexp.MustCompile(`(?i)\b(password|passwd|pwd|secret|token|api[_-]?key|apikey)=([^&\s;,'"]+)`)
 )

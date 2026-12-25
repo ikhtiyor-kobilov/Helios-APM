@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/sirius-io/sirius/internal/config"
@@ -148,6 +149,9 @@ type Store interface {
 	// factor; SaveTOTP replaces the account's record whole.
 	TOTPForUser(ctx context.Context, userID int64) (TOTP, error)
 	SaveTOTP(ctx context.Context, t TOTP) error
+	// SpendTOTP replaces the record only if it still is what was read, and says
+	// whether it did: two sign-ins racing with one code must not both pass.
+	SpendTOTP(ctx context.Context, read, spent TOTP) (bool, error)
 	DeleteTOTP(ctx context.Context, userID int64) error
 }
 
@@ -216,6 +220,14 @@ type Authenticator struct {
 	params Params
 	logger *slog.Logger
 	now    func() time.Time
+
+	// firstPassword remembers which password hash was last compared with the
+	// one the deployment's settings carry, and the answer.
+	firstPassword struct {
+		sync.Mutex
+		hash  string
+		inUse bool
+	}
 }
 
 func NewAuthenticator(opts Options) (*Authenticator, error) {
@@ -276,23 +288,14 @@ func (a *Authenticator) LoginWithCode(ctx context.Context, email, password, code
 		return LoginResult{}, fmt.Errorf("auth: look up %s: %w", email, err)
 	}
 
+	needsRehash, err := a.verifyOwnPassword(ctx, user, password)
+	if err != nil {
+		return LoginResult{}, err
+	}
+	// Only after the password held: said to anybody who typed the address, it
+	// would tell a stranger which accounts exist here.
 	if !user.IsActive {
 		return LoginResult{}, ErrAccountDisabled
-	}
-	if user.LockedUntil != nil && now.Before(*user.LockedUntil) {
-		return LoginResult{}, ErrAccountLocked
-	}
-
-	ok, needsRehash := VerifyPassword(user.PasswordHash, password, a.params)
-	if !ok {
-		locked, ferr := a.store.RecordLoginFailure(ctx, user.ID, a.cfg.LoginMaxAttempts, a.cfg.LoginLockout, now)
-		if ferr != nil {
-			a.logger.Error("could not record a failed login", "user", user.ID, "error", ferr)
-		}
-		if locked {
-			a.logger.Warn("account locked after repeated failures", "email", email, "ip", ip)
-		}
-		return LoginResult{}, ErrInvalidCredentials
 	}
 
 	if needsRehash {
@@ -318,15 +321,16 @@ func (a *Authenticator) LoginWithCode(ctx context.Context, email, password, code
 		}
 		updated, ok := checkSecondFactor(second, code, now)
 		if !ok {
-			if _, ferr := a.store.RecordLoginFailure(ctx, user.ID, a.cfg.LoginMaxAttempts, a.cfg.LoginLockout, now); ferr != nil {
-				a.logger.Error("could not record a failed sign-in code", "user", user.ID, "error", ferr)
-			}
+			a.recordFailure(ctx, user, now)
 			return LoginResult{}, ErrInvalidSecondFactor
 		}
-		// shortcut: read-then-write, so two logins racing with one code in the
-		// same second can both pass; a conditional UPDATE on last_step closes it.
-		if err := a.store.SaveTOTP(ctx, updated); err != nil {
+		spent, err := a.store.SpendTOTP(ctx, second, updated)
+		if err != nil {
 			return LoginResult{}, fmt.Errorf("auth: spend sign-in code: %w", err)
+		}
+		if !spent {
+			// Another sign-in used this code between the read and the write.
+			return LoginResult{}, ErrInvalidSecondFactor
 		}
 	}
 
@@ -362,6 +366,33 @@ func (a *Authenticator) LoginWithCode(ctx context.Context, email, password, code
 	}
 
 	return LoginResult{Principal: principal, Session: session, Token: token, CSRFToken: csrf}, nil
+}
+
+// verifyOwnPassword checks a password somebody typed as their own, at sign-in
+// and again where a signed-in person proves it is them. Both count towards the
+// one lockout: a borrowed session must not be a way to guess the password
+// without the limit the login form has.
+func (a *Authenticator) verifyOwnPassword(ctx context.Context, user User, password string) (needsRehash bool, err error) {
+	now := a.now()
+	if user.LockedUntil != nil && now.Before(*user.LockedUntil) {
+		return false, ErrAccountLocked
+	}
+	ok, needsRehash := VerifyPassword(user.PasswordHash, password, a.params)
+	if !ok {
+		a.recordFailure(ctx, user, now)
+		return false, ErrInvalidCredentials
+	}
+	return needsRehash, nil
+}
+
+func (a *Authenticator) recordFailure(ctx context.Context, user User, now time.Time) {
+	locked, err := a.store.RecordLoginFailure(ctx, user.ID, a.cfg.LoginMaxAttempts, a.cfg.LoginLockout, now)
+	if err != nil {
+		a.logger.Error("could not record a failed login", "user", user.ID, "error", err)
+	}
+	if locked {
+		a.logger.Warn("account locked after repeated failures", "user", user.ID)
+	}
 }
 
 // Logout revokes the session behind a token. It is idempotent: a token that
@@ -449,24 +480,28 @@ func (a *Authenticator) resolveAPIKey(ctx context.Context, plain string) (*Princ
 		}
 	}
 
-	role := owner.Role
-	if role == "" {
+	if owner.Role == "" {
 		// A key whose creator was deleted keeps working at the weakest role
 		// rather than at the strongest, which is the safe direction to fail.
-		role = RoleViewer
+		owner.Role = RoleViewer
+	}
+	if owner.ScopeMode == "" {
+		owner.ScopeMode = ScopeModeAll
 	}
 
-	return &Principal{
-		Kind:        KindAPIKey,
-		APIKeyID:    key.ID,
-		Quota:       Quota{RPS: key.QuotaRPS, BytesPerMinute: key.QuotaBytesPerMinute},
-		UserID:      owner.ID,
-		Email:       owner.Email,
-		DisplayName: key.Name,
-		Role:        role,
-		Scopes:      key.Scopes,
-		ScopeMode:   ScopeModeAll,
-	}, nil
+	// The creator's scope as it is now, not as it was when they made the key: an
+	// administrator who became a viewer of one team would otherwise keep reading
+	// everything through a key from before.
+	p, err := a.principalFor(ctx, owner)
+	if err != nil {
+		return nil, err
+	}
+	p.Kind = KindAPIKey
+	p.APIKeyID = key.ID
+	p.Quota = Quota{RPS: key.QuotaRPS, BytesPerMinute: key.QuotaBytesPerMinute}
+	p.DisplayName = key.Name
+	p.Scopes = key.Scopes
+	return p, nil
 }
 
 // principalFor loads the service scope a user's teams grant, if any.
@@ -503,8 +538,8 @@ func (a *Authenticator) ChangePassword(ctx context.Context, userID int64, curren
 	if err != nil {
 		return fmt.Errorf("auth: load user: %w", err)
 	}
-	if ok, _ := VerifyPassword(user.PasswordHash, current, a.params); !ok {
-		return ErrInvalidCredentials
+	if _, err := a.verifyOwnPassword(ctx, user, current); err != nil {
+		return err
 	}
 	if err := ValidatePassword(next); err != nil {
 		return err
@@ -646,6 +681,36 @@ func (a *Authenticator) Bootstrap(ctx context.Context, email, password string) (
 		return User{}, false, fmt.Errorf("auth: create owner: %w", err)
 	}
 	return user, true, nil
+}
+
+// FirstPasswordInUse reports whether an account still signs in with the
+// password the deployment's settings created it with. That one is written in a
+// file, and in the shipped .env it is the same for every install, so whoever
+// holds the account is told until it is changed.
+//
+// Comparing costs a full password hash and the answer is asked for on every
+// page load, so it is worked out once for each stored hash: a password changed
+// here, on another replica or from the command line is a new hash.
+func (a *Authenticator) FirstPasswordInUse(ctx context.Context, email string) (bool, error) {
+	email = NormalizeEmail(email)
+	if email == "" || a.cfg.BootstrapPassword == "" || email != NormalizeEmail(a.cfg.BootstrapEmail) {
+		return false, nil
+	}
+	user, err := a.store.UserByEmail(ctx, email)
+	if errors.Is(err, model.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("auth: load user: %w", err)
+	}
+
+	a.firstPassword.Lock()
+	defer a.firstPassword.Unlock()
+	if a.firstPassword.hash != user.PasswordHash {
+		inUse, _ := VerifyPassword(user.PasswordHash, a.cfg.BootstrapPassword, a.params)
+		a.firstPassword.hash, a.firstPassword.inUse = user.PasswordHash, inUse
+	}
+	return a.firstPassword.inUse, nil
 }
 
 // ResetPassword rewrites an account's password without knowing the old one. It

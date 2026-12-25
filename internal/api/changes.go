@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -104,6 +105,9 @@ func (s *Server) handleIngestChange(w http.ResponseWriter, r *http.Request) erro
 		}
 		return badRequest("body: %s", err)
 	}
+	if err := storableBody(body); err != nil {
+		return err
+	}
 
 	event, err := body.event(s.now())
 	if err != nil {
@@ -146,6 +150,15 @@ func (b changeBody) event(now time.Time) (model.ChangeEvent, error) {
 			return model.ChangeEvent{}, badRequest("occurred_at: %s", err)
 		}
 		occurred = parsed
+	}
+
+	// The console renders these as links, and whoever may record a deploy is a
+	// pipeline: "javascript:" from one would run in the reader's session.
+	for label, link := range b.Links {
+		parsed, err := url.Parse(link)
+		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+			return model.ChangeEvent{}, badRequest("links: %q must be an http or https address", label)
+		}
 	}
 
 	return model.ChangeEvent{

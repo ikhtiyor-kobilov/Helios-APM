@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -106,6 +107,9 @@ func (f *fakeStore) RecordLoginSuccess(_ context.Context, id int64, at time.Time
 
 func (f *fakeStore) RecordLoginFailure(_ context.Context, id int64, max int, lockout time.Duration, at time.Time) (bool, error) {
 	u := f.users[id]
+	if u.LockedUntil != nil && !at.Before(*u.LockedUntil) {
+		u.FailedLoginCount, u.LockedUntil = 0, nil
+	}
 	u.FailedLoginCount++
 	if u.FailedLoginCount >= max {
 		until := at.Add(lockout)
@@ -602,6 +606,14 @@ func (f *fakeStore) SaveTOTP(_ context.Context, t auth.TOTP) error {
 	}
 	f.totp[t.UserID] = t
 	return nil
+}
+
+func (f *fakeStore) SpendTOTP(ctx context.Context, read, spent auth.TOTP) (bool, error) {
+	current, ok := f.totp[read.UserID]
+	if !ok || current.LastStep != read.LastStep || !slices.Equal(current.RecoveryHashes, read.RecoveryHashes) {
+		return false, nil
+	}
+	return true, f.SaveTOTP(ctx, spent)
 }
 
 func (f *fakeStore) DeleteTOTP(_ context.Context, userID int64) error {

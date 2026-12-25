@@ -77,8 +77,8 @@ func TestCanSeeSection(t *testing.T) {
 	}
 
 	key := &Principal{Kind: KindAPIKey, Role: RoleViewer, DeniedSections: denied}
-	if !key.CanSeeSection(SectionLogs) {
-		t.Error("a key is narrowed by its scopes, not by sections")
+	if key.CanSeeSection(SectionLogs) {
+		t.Error("a key opened a section the person who made it is refused")
 	}
 
 	var nobody *Principal

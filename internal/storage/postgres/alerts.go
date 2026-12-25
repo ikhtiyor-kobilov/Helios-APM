@@ -13,6 +13,7 @@ import (
 	"github.com/sirius-io/sirius/internal/alerting"
 	"github.com/sirius-io/sirius/internal/model"
 	"github.com/sirius-io/sirius/internal/notify"
+	"github.com/sirius-io/sirius/internal/secretbox"
 )
 
 // The alerting control plane: rules, the state one row per fingerprint,
@@ -359,7 +360,7 @@ func (s *AlertStore) Channels(ctx context.Context) ([]notify.Channel, error) {
 
 	channels := make([]notify.Channel, 0, 8)
 	for rows.Next() {
-		channel, err := scanChannel(rows)
+		channel, err := scanChannel(rows, s.client.secrets)
 		if err != nil {
 			return nil, err
 		}
@@ -370,13 +371,16 @@ func (s *AlertStore) Channels(ctx context.Context) ([]notify.Channel, error) {
 
 func (s *AlertStore) Channel(ctx context.Context, id int64) (notify.Channel, error) {
 	row := s.client.Pool.QueryRow(ctx, "SELECT "+channelColumns+" FROM notification_channels WHERE id = $1", id)
-	return scanChannel(row)
+	return scanChannel(row, s.client.secrets)
 }
 
 func (s *AlertStore) SaveChannel(ctx context.Context, channel notify.Channel) (notify.Channel, error) {
 	config, err := json.Marshal(channel.Config)
 	if err != nil {
 		return notify.Channel{}, fmt.Errorf("encode channel config: %w", err)
+	}
+	if config, err = sealConfig(s.client.secrets, config); err != nil {
+		return notify.Channel{}, fmt.Errorf("seal channel config: %w", err)
 	}
 
 	var row pgx.Row
@@ -392,7 +396,7 @@ VALUES ($1, $2, $3, $4) RETURNING `+channelColumns,
 			channel.Name, channel.Kind, config, channel.Enabled)
 	}
 
-	saved, err := scanChannel(row)
+	saved, err := scanChannel(row, s.client.secrets)
 	if err != nil && isUniqueViolation(err) {
 		return notify.Channel{}, model.ErrConflict
 	}
@@ -571,7 +575,7 @@ func scanSilence(row scanner) (alerting.Silence, error) {
 	return silence, nil
 }
 
-func scanChannel(row scanner) (notify.Channel, error) {
+func scanChannel(row scanner, secrets *secretbox.Box) (notify.Channel, error) {
 	var (
 		channel notify.Channel
 		config  []byte
@@ -585,6 +589,10 @@ func scanChannel(row scanner) (notify.Channel, error) {
 		return notify.Channel{}, fmt.Errorf("scan channel: %w", err)
 	}
 	if len(config) > 0 {
+		config, _, err := openConfig(secrets, config)
+		if err != nil {
+			return notify.Channel{}, fmt.Errorf("config of channel %d: %w", channel.ID, err)
+		}
 		if err := json.Unmarshal(config, &channel.Config); err != nil {
 			return notify.Channel{}, fmt.Errorf("decode config of channel %d: %w", channel.ID, err)
 		}

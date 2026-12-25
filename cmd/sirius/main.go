@@ -204,6 +204,17 @@ func runServe(ctx context.Context, cfg config.Config, logger *slog.Logger) error
 			"error", err, "postgres", fmt.Sprintf("%s:%d", cfg.Postgres.Host, cfg.Postgres.Port))
 	} else {
 		defer pgClient.Close()
+		sealed, err := pgClient.SealSecrets(connectCtx)
+		if err != nil {
+			return fmt.Errorf("stored secrets: %w", err)
+		}
+		if sealed > 0 {
+			logger.Info("stored secrets encrypted with the current key", "count", sealed)
+		}
+		if cfg.Postgres.SecretsKey == "" {
+			logger.Warn("second-factor seeds and channel tokens are stored unencrypted: " +
+				"set SIRIUS_SECRETS_KEY to the output of `openssl rand -base64 32`")
+		}
 		readiness = append(readiness, api.ReadinessCheck{Name: "postgres", Check: pgClient.Pool.Ping})
 		controlPlaneStats = pgClient.ControlPlaneStats
 		store := postgres.NewChangeStore(pgClient)
@@ -663,6 +674,15 @@ func bootstrapOwner(ctx context.Context, a *auth.Authenticator, store auth.Direc
 
 	if !cfg.Auth.Enabled {
 		return nil
+	}
+	first, err := a.FirstPasswordInUse(ctx, cfg.Auth.BootstrapEmail)
+	if err != nil {
+		return err
+	}
+	if first {
+		logger.Warn("the first owner still signs in with the password from SIRIUS_BOOTSTRAP_PASSWORD, "+
+			"which anybody who can read the deployment's settings knows: change it in the console, or with "+
+			"`sirius bootstrap --reset-password`", "email", cfg.Auth.BootstrapEmail)
 	}
 	count, err := store.CountUsers(ctx)
 	if err != nil {

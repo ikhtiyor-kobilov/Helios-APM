@@ -95,6 +95,27 @@ func TestLogin_SetsBothCookiesAndReturnsThePrincipal(t *testing.T) {
 	}
 }
 
+// An install put behind TLS after it was set up still has the old line in its
+// .env; the session must not cross in the clear because of it.
+func TestLogin_CookiesAreSecureWhenTheRequestCameOverHTTPS(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	h.createAccount(t, "sre@example.com", auth.RoleEditor)
+	for proto, want := range map[string]bool{"https": true, "http": false, "": false} {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login",
+			strings.NewReader(`{"email":"sre@example.com","password":"a fine passphrase"}`))
+		req.Header.Set("Content-Type", "application/json")
+		if proto != "" {
+			req.Header.Set("X-Forwarded-Proto", proto)
+		}
+		rec := httptest.NewRecorder()
+		h.handler.ServeHTTP(rec, req)
+		cookie := sessionCookie(t, rec, auth.SessionCookie)
+		if cookie == nil || cookie.Secure != want {
+			t.Errorf("X-Forwarded-Proto %q: cookie = %+v, want Secure=%v", proto, cookie, want)
+		}
+	}
+}
+
 func TestLogin_BadCredentialsSetNoCookie(t *testing.T) {
 	h := newAuthServer(t, authTestConfig())
 	h.createAccount(t, "sre@example.com", auth.RoleEditor)

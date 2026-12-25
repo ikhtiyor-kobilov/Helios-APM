@@ -37,7 +37,7 @@ func TestSetup_SnippetCarriesTheInstanceEndpoint(t *testing.T) {
 	token, csrf := h.seed(t, "editor@example.com", auth.RoleEditor)
 
 	rec := request(t, h.handler, http.MethodPost, "/api/v1/setup/snippet",
-		`{"target":"python","service":"checkout","api_key":"hlsk_0011aabb_secret"}`, withSession(token, csrf))
+		`{"target":"python","service":"checkout","api_key":"srsk_0011aabb_secret"}`, withSession(token, csrf))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
 	}
@@ -45,7 +45,7 @@ func TestSetup_SnippetCarriesTheInstanceEndpoint(t *testing.T) {
 	if !strings.Contains(body, "https://sirius.example.com:4318") {
 		t.Errorf("the snippet does not carry this instance's endpoint: %s", body)
 	}
-	if !strings.Contains(body, "hlsk_0011aabb_secret") {
+	if !strings.Contains(body, "srsk_0011aabb_secret") {
 		t.Errorf("the snippet does not carry the key it was given: %s", body)
 	}
 }

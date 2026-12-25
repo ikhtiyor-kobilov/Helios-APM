@@ -12,7 +12,12 @@ import (
 // pasted into a chat message or committed to a repository can be recognised for
 // what it is by a secret scanner, and so this package can tell a key from a
 // session token without a database round trip.
-const APIKeyPrefix = "hlsk"
+const APIKeyPrefix = "srsk"
+
+// legacyAPIKeyPrefix starts the keys issued before the product was renamed. They
+// sit in collectors and pipelines nobody wants to visit for a rename, so they
+// keep working until they are revoked or expire; no new one is issued.
+const legacyAPIKeyPrefix = "hlsk"
 
 const (
 	// keyPrefixLength is the public half stored in clear. Eight characters is
@@ -105,7 +110,7 @@ func ParseAPIKey(s string) (prefix string, ok bool) {
 	// SplitN, not Split: the secret is base64url and routinely contains "_",
 	// so a plain split would cut the key into more pieces than it has fields.
 	parts := strings.SplitN(s, "_", 3)
-	if len(parts) != 3 || parts[0] != APIKeyPrefix {
+	if len(parts) != 3 || (parts[0] != APIKeyPrefix && parts[0] != legacyAPIKeyPrefix) {
 		return "", false
 	}
 	if len(parts[1]) != keyPrefixLength || len(parts[2]) < minSecretLength {

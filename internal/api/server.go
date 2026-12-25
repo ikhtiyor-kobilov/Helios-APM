@@ -11,8 +11,10 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/sirius-io/sirius/internal/alerting"
 	"github.com/sirius-io/sirius/internal/auth"
@@ -516,7 +518,7 @@ func NewServer(opts Options) (*Server, error) {
 		s.logger.Warn("authentication is disabled: every endpoint is served to anyone who can reach it")
 	}
 
-	s.handler = requestID(s.recover(s.logRequests(secureHeaders(s.cors(s.authenticate(s.routes()))))))
+	s.handler = requestID(s.recover(s.logRequests(secureHeaders(s.cors(refuseUnstorable(s.authenticate(s.routes())))))))
 	return s, nil
 }
 
@@ -652,9 +654,13 @@ func (s *Server) cors(next http.Handler) http.Handler {
 		origin := r.Header.Get("Origin")
 		if _, ok := s.origins[origin]; (ok || s.anyOrigin) && origin != "" {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
-			// Without this the console cannot send its session cookie to an
-			// API on another origin, which is exactly the development setup.
-			w.Header().Set("Access-Control-Allow-Credentials", "true")
+			if ok {
+				// Without this the console cannot send its session cookie to an
+				// API on another origin, which is exactly the development setup.
+				// Only for an origin that was named: with "*" it would let any
+				// page a signed-in person opens read SIRIUS as them.
+				w.Header().Set("Access-Control-Allow-Credentials", "true")
+			}
 			w.Header().Add("Vary", "Origin")
 			w.Header().Set("Access-Control-Expose-Headers", requestIDHeader)
 		}
@@ -730,6 +736,22 @@ func (s *Server) recover(next http.Handler) http.Handler {
 	})
 }
 
+// refuseUnstorable answers an address that is not text with a 400. A NUL or a
+// broken UTF-8 sequence is a value neither store can hold or compare, so left to
+// reach one it came back as a 500: a client's mistake counted as ours.
+func refuseUnstorable(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query, err := url.QueryUnescape(r.URL.RawQuery)
+		if err != nil || !storable(query) || !storable(r.URL.Path) {
+			writeError(w, http.StatusBadRequest, codeBadRequest, "the address holds a character that is not text")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func storable(s string) bool { return utf8.ValidString(s) && !strings.ContainsRune(s, 0) }
+
 // secureHeaders sets the handful of headers that apply to every response,
 // including the error ones.
 //
@@ -749,6 +771,9 @@ func secureHeaders(next http.Handler) http.Handler {
 		// There is nothing here worth framing, and a framed API is a
 		// clickjacking surface for the console beside it.
 		h.Set("X-Frame-Options", "DENY")
+		// Answers depend on who asked and are out of date in seconds. A handler
+		// whose answer may be kept says so itself.
+		h.Set("Cache-Control", "no-store")
 		next.ServeHTTP(w, r)
 	})
 }

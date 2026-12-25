@@ -42,9 +42,9 @@ func TestParseAPIKey(t *testing.T) {
 	for name, bad := range map[string]string{
 		"empty":            "",
 		"wrong literal":    "sirius_abcdefgh_" + strings.Repeat("a", 43),
-		"too few segments": "hlsk_abcdefgh",
-		"short prefix":     "hlsk_abc_" + strings.Repeat("a", 43),
-		"short secret":     "hlsk_abcdefgh_tooshort",
+		"too few segments": "srsk_abcdefgh",
+		"short prefix":     "srsk_abc_" + strings.Repeat("a", 43),
+		"short secret":     "srsk_abcdefgh_tooshort",
 		"session token":    "not-an-api-key-at-all",
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -52,6 +52,17 @@ func TestParseAPIKey(t *testing.T) {
 				t.Fatalf("ParseAPIKey(%q) accepted a malformed key", bad)
 			}
 		})
+	}
+}
+
+// A key from before the rename is in somebody's collector.
+func TestParseAPIKey_AcceptsAKeyFromBeforeTheRename(t *testing.T) {
+	prefix, ok := auth.ParseAPIKey("hlsk_0011aabb_" + strings.Repeat("a", 43))
+	if !ok || prefix != "0011aabb" {
+		t.Fatalf("ParseAPIKey = %q, %v; an old key must keep working", prefix, ok)
+	}
+	if plain, _, _, _ := auth.NewAPIKey(); !strings.HasPrefix(plain, "srsk_") {
+		t.Errorf("a new key starts with %q", plain[:5])
 	}
 }
 

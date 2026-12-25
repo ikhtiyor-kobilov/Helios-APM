@@ -1,11 +1,14 @@
 package api
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"math"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -87,9 +90,12 @@ type principalResponse struct {
 	// API refuses them on its own; the console uses this to not offer them.
 	DeniedSections []auth.Section `json:"denied_sections"`
 	AuthEnabled    bool           `json:"auth_enabled"`
+	// FirstPassword is true while the caller signs in with the password the
+	// deployment's settings created the account with.
+	FirstPassword bool `json:"first_password"`
 }
 
-func (s *Server) principalResponse(p *auth.Principal) principalResponse {
+func (s *Server) principalResponse(ctx context.Context, p *auth.Principal) principalResponse {
 	var out principalResponse
 	out.User.ID = p.UserID
 	out.User.Email = p.Email
@@ -97,6 +103,14 @@ func (s *Server) principalResponse(p *auth.Principal) principalResponse {
 	out.User.Role = string(p.Role)
 	out.User.Kind = string(p.Kind)
 	out.AuthEnabled = s.authEnabled
+	if p.Kind == auth.KindUser && s.auth != nil {
+		first, err := s.auth.FirstPasswordInUse(ctx, p.Email)
+		if err != nil {
+			// A reminder, not a gate: the page is worth more than it.
+			s.logger.Warn("could not check for the first password", "error", err)
+		}
+		out.FirstPassword = first
+	}
 
 	// What the principal actually holds, which for a key is the role narrowed
 	// by its scopes.
@@ -169,7 +183,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) error {
 			// Saying so is worth more than it costs: the person is already
 			// authenticated enough to have locked the account, and without it
 			// they retry into a wall.
-			status, message = http.StatusLocked, "this account is locked after repeated failures; try again later"
+			status, message = http.StatusLocked, accountLockedMessage
 		} else if errors.Is(err, auth.ErrAccountDisabled) {
 			status, message = http.StatusForbidden, "this account has been disabled"
 		} else if !errors.Is(err, auth.ErrInvalidCredentials) {
@@ -181,14 +195,14 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) error {
 		return &httpError{status: status, code: code, message: message}
 	}
 
-	secure := s.auth.Config().CookieSecure
+	secure := s.secureCookies(r)
 	auth.SetSessionCookie(w, result.Token, result.Session.ExpiresAt, secure)
 	auth.SetCSRFCookie(w, result.CSRFToken, result.Session.ExpiresAt, secure)
 
 	s.recordAudit(r, result.Principal, "POST /api/v1/auth/login", "login", result.Principal.Email,
 		http.StatusOK, map[string]any{"outcome": "success"})
 
-	writeJSON(w, http.StatusOK, s.principalResponse(result.Principal))
+	writeJSON(w, http.StatusOK, s.principalResponse(r.Context(), result.Principal))
 	return nil
 }
 
@@ -203,13 +217,31 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 	}
-	auth.ClearAuthCookies(w, s.auth.Config().CookieSecure)
+	auth.ClearAuthCookies(w, s.secureCookies(r))
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
 
+const accountLockedMessage = "this account is locked after repeated failures; try again later"
+
+func accountLocked() error {
+	return &httpError{status: http.StatusLocked, code: "account_locked", message: accountLockedMessage}
+}
+
+// secureCookies says whether this response's cookies may only travel over TLS.
+//
+// The setting forces it on; without it, a request that came over HTTPS decides
+// for itself, so an install put behind TLS later does not keep sending its
+// session in the clear because a line in .env still says false. The forwarded
+// header needs no trusted proxy here: whoever forges it only keeps their own
+// browser from sending their own cookie back.
+func (s *Server) secureCookies(r *http.Request) bool {
+	return s.auth.Config().CookieSecure || r.TLS != nil ||
+		strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
+}
+
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) error {
-	writeJSON(w, http.StatusOK, s.principalResponse(principal(r)))
+	writeJSON(w, http.StatusOK, s.principalResponse(r.Context(), principal(r)))
 	return nil
 }
 
@@ -230,6 +262,8 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) er
 		case errors.Is(err, auth.ErrInvalidCredentials):
 			return &httpError{status: http.StatusBadRequest, code: codeBadRequest,
 				message: "the current password is wrong"}
+		case errors.Is(err, auth.ErrAccountLocked):
+			return accountLocked()
 		case errors.Is(err, auth.ErrWeakPassword):
 			return badRequest("%s", err.Error())
 		default:
@@ -390,6 +424,15 @@ func decodeJSONUpTo(w http.ResponseWriter, r *http.Request, into any, limit int6
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(into); err != nil {
 		return badRequest("the request body is not the JSON this endpoint expects: %s", err.Error())
+	}
+	return storableBody(into)
+}
+
+// storableBody refuses a decoded body with a NUL in one of its strings: legal
+// JSON, and a value PostgreSQL has no way to hold.
+func storableBody(body any) error {
+	if raw, err := json.Marshal(body); err == nil && bytes.Contains(raw, []byte(`\u0000`)) {
+		return badRequest("the request body holds a NUL character, which is not text")
 	}
 	return nil
 }

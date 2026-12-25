@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/sirius-io/sirius/internal/config"
+	"github.com/sirius-io/sirius/internal/secretbox"
 )
 
 //go:embed migrations/*.sql
@@ -27,6 +28,8 @@ func Migrations() (fs.FS, error) {
 // Client wraps a pgx connection pool.
 type Client struct {
 	Pool *pgxpool.Pool
+	// secrets encrypts the values SIRIUS has to read back (secrets.go).
+	secrets *secretbox.Box
 }
 
 // Connect opens the control-plane pool and verifies it is reachable.
@@ -47,6 +50,10 @@ func Connect(ctx context.Context, cfg config.PostgresConfig) (*Client, error) {
 // PostgreSQL is still coming up recovers on its own once it answers. Only a
 // configuration that cannot be parsed is an error here.
 func Open(ctx context.Context, cfg config.PostgresConfig) (*Client, error) {
+	secrets, err := secretbox.Parse(cfg.SecretsKey)
+	if err != nil {
+		return nil, fmt.Errorf("SIRIUS_SECRETS_KEY: %w", err)
+	}
 	poolCfg, err := pgxpool.ParseConfig(cfg.DSN())
 	if err != nil {
 		return nil, fmt.Errorf("parse postgres dsn: %w", err)
@@ -59,7 +66,7 @@ func Open(ctx context.Context, cfg config.PostgresConfig) (*Client, error) {
 	if err != nil {
 		return nil, fmt.Errorf("connect postgres: %w", err)
 	}
-	return &Client{Pool: pool}, nil
+	return &Client{Pool: pool, secrets: secrets}, nil
 }
 
 // Ping reports whether the control plane answers now, naming where it looked.

@@ -119,8 +119,8 @@ func TestDiagnoseCarriesTheCollectorsOwnReason(t *testing.T) {
 // told its own key was over quota.
 func TestDiagnoseDoesNotBlameThisServiceForAnotherKeysRejection(t *testing.T) {
 	evidence := setup.Evidence{Service: "checkout", AllKeys: true, Summaries: []ingest.Summary{
-		{KeyPrefix: "hel_abc", Outcome: ingest.OutcomeQuotaRejected, Events: 40, Detail: "the key is over its volume quota", LastAt: at(2)},
-		{KeyPrefix: "hel_abc", Outcome: ingest.OutcomeAuthRejected, Events: 3, LastAt: at(1)},
+		{KeyPrefix: "srsk_abc", Outcome: ingest.OutcomeQuotaRejected, Events: 40, Detail: "the key is over its volume quota", LastAt: at(2)},
+		{KeyPrefix: "srsk_abc", Outcome: ingest.OutcomeAuthRejected, Events: 3, LastAt: at(1)},
 	}}
 
 	got := setup.Diagnose(evidence)
@@ -128,10 +128,10 @@ func TestDiagnoseDoesNotBlameThisServiceForAnotherKeysRejection(t *testing.T) {
 	if got.State != setup.StateWaiting {
 		t.Errorf("state = %q, want %q: nothing arrived for this service", got.State, setup.StateWaiting)
 	}
-	if len(got.OtherKeys) != 1 || got.OtherKeys[0] != "hel_abc" {
+	if len(got.OtherKeys) != 1 || got.OtherKeys[0] != "srsk_abc" {
 		t.Errorf("other keys = %v, want the prefix the rejection belongs to", got.OtherKeys)
 	}
-	if got.Hint == "" || !strings.Contains(got.Hint, "hel_abc") {
+	if got.Hint == "" || !strings.Contains(got.Hint, "srsk_abc") {
 		t.Errorf("hint = %q, want it to name the key the rejection belongs to", got.Hint)
 	}
 }
@@ -140,7 +140,7 @@ func TestDiagnoseDoesNotBlameThisServiceForAnotherKeysRejection(t *testing.T) {
 // name: a payload rejection names the service it was decoding for.
 func TestDiagnoseStillBlamesARejectionThatNamesThisService(t *testing.T) {
 	got := setup.Diagnose(setup.Evidence{Service: "checkout", AllKeys: true, Summaries: []ingest.Summary{
-		{KeyPrefix: "hel_zzz", Service: "checkout", Outcome: ingest.OutcomePayloadRejected, Events: 2, Detail: "malformed OTLP payload", LastAt: at(1)},
+		{KeyPrefix: "srsk_zzz", Service: "checkout", Outcome: ingest.OutcomePayloadRejected, Events: 2, Detail: "malformed OTLP payload", LastAt: at(1)},
 	}})
 
 	if got.State != setup.StatePayloadRejected {
@@ -155,7 +155,7 @@ func TestDiagnoseStillBlamesARejectionThatNamesThisService(t *testing.T) {
 // working: the ordering of the checks stays what it was.
 func TestDiagnoseIgnoresOtherKeysWhenSpansAreStored(t *testing.T) {
 	got := setup.Diagnose(setup.Evidence{Service: "checkout", Spans: 5, AllKeys: true, Summaries: []ingest.Summary{
-		{KeyPrefix: "hel_abc", Outcome: ingest.OutcomeQuotaRejected, Events: 40, LastAt: at(2)},
+		{KeyPrefix: "srsk_abc", Outcome: ingest.OutcomeQuotaRejected, Events: 40, LastAt: at(2)},
 	}})
 
 	if got.State != setup.StateConnected {
@@ -170,7 +170,7 @@ func TestDiagnoseIgnoresOtherKeysWhenSpansAreStored(t *testing.T) {
 // this key's: the behaviour that was there before must not change.
 func TestDiagnoseKeepsBlamingTheKeyWhenTheCountersAreScopedToIt(t *testing.T) {
 	got := setup.Diagnose(setup.Evidence{Service: "checkout", Summaries: []ingest.Summary{
-		{KeyPrefix: "hel_abc", Outcome: ingest.OutcomeQuotaRejected, Events: 40, Detail: "the key is over its volume quota", LastAt: at(2)},
+		{KeyPrefix: "srsk_abc", Outcome: ingest.OutcomeQuotaRejected, Events: 40, Detail: "the key is over its volume quota", LastAt: at(2)},
 	}})
 
 	if got.State != setup.StateThrottled {

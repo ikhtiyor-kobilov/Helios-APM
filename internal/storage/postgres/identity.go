@@ -209,15 +209,22 @@ WHERE id = $1`, id, at)
 // The count and the comparison happen in one statement on purpose: two
 // concurrent wrong guesses must not both read the old count and each write
 // old+1, which is how a lockout of five becomes a lockout of nine.
+//
+// A lockout that has run out starts the count again. Kept, the count would
+// still be at the limit and the first typo after the wait locked the account
+// for another one.
 func (s *IdentityStore) RecordLoginFailure(ctx context.Context, id int64, max int, lockout time.Duration, at time.Time) (bool, error) {
 	var lockedUntil *time.Time
 	err := s.client.Pool.QueryRow(ctx, `
 UPDATE users SET
-	failed_login_count = failed_login_count + 1,
-	locked_until = CASE WHEN failed_login_count + 1 >= $2 THEN $3::timestamptz ELSE locked_until END,
+	failed_login_count = CASE WHEN locked_until <= $4 THEN 1 ELSE failed_login_count + 1 END,
+	locked_until = CASE
+		WHEN (CASE WHEN locked_until <= $4 THEN 1 ELSE failed_login_count + 1 END) >= $2 THEN $3::timestamptz
+		WHEN locked_until <= $4 THEN NULL
+		ELSE locked_until END,
 	updated_at = now()
 WHERE id = $1
-RETURNING locked_until`, id, max, at.Add(lockout)).Scan(&lockedUntil)
+RETURNING locked_until`, id, max, at.Add(lockout), at).Scan(&lockedUntil)
 	if err != nil {
 		return false, fmt.Errorf("record failed login for %d: %w", id, err)
 	}
@@ -377,7 +384,8 @@ SELECT k.id, k.name, k.key_hash, k.key_prefix, k.scopes, coalesce(k.created_by, 
        k.last_used_at, k.expires_at, k.revoked_at, k.created_at,
        k.quota_rps, k.quota_bytes_per_minute,
        coalesce(u.id, 0), coalesce(u.email, ''), coalesce(u.display_name, ''),
-       coalesce(u.role, ''), coalesce(u.scope_mode, 'all'), coalesce(u.is_active, false)
+       coalesce(u.role, ''), coalesce(u.scope_mode, 'all'), coalesce(u.is_active, false),
+       coalesce(u.denied_sections, '{}')
 FROM api_keys k
 LEFT JOIN users u ON u.id = k.created_by
 WHERE k.key_hash = $1
@@ -390,11 +398,12 @@ WHERE k.key_hash = $1
 		scopes []string
 		role   string
 		scope  string
+		denied []string
 	)
 	err := row.Scan(&k.ID, &k.Name, &k.KeyHash, &k.KeyPrefix, &scopes, &k.CreatedBy,
 		&k.LastUsedAt, &k.ExpiresAt, &k.RevokedAt, &k.CreatedAt,
 		&k.QuotaRPS, &k.QuotaBytesPerMinute,
-		&u.ID, &u.Email, &u.DisplayName, &role, &scope, &u.IsActive)
+		&u.ID, &u.Email, &u.DisplayName, &role, &scope, &u.IsActive, &denied)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return auth.APIKey{}, auth.User{}, model.ErrNotFound
@@ -407,6 +416,7 @@ WHERE k.key_hash = $1
 	k.Scopes = parseKnownScopes(scopes)
 	u.Role = auth.Role(role)
 	u.ScopeMode = auth.ScopeMode(scope)
+	u.DeniedSections = knownSections(denied)
 	return k, u, nil
 }
 
@@ -777,6 +787,9 @@ SELECT secret, enabled_at, recovery_hashes, last_step FROM user_totp WHERE user_
 	if err != nil {
 		return auth.TOTP{}, fmt.Errorf("totp for %d: %w", userID, err)
 	}
+	if t.Secret, _, err = s.client.secrets.Open(totpPlace(userID), t.Secret); err != nil {
+		return auth.TOTP{}, fmt.Errorf("totp for %d: %w", userID, err)
+	}
 	return t, nil
 }
 
@@ -786,16 +799,41 @@ func (s *IdentityStore) SaveTOTP(ctx context.Context, t auth.TOTP) error {
 	if hashes == nil {
 		hashes = []string{}
 	}
-	_, err := s.client.Pool.Exec(ctx, `
+	secret, err := s.client.secrets.Seal(totpPlace(t.UserID), t.Secret)
+	if err != nil {
+		return fmt.Errorf("seal totp for %d: %w", t.UserID, err)
+	}
+	_, err = s.client.Pool.Exec(ctx, `
 INSERT INTO user_totp (user_id, secret, enabled_at, recovery_hashes, last_step, updated_at)
 VALUES ($1, $2, $3, $4, $5, now())
 ON CONFLICT (user_id) DO UPDATE SET secret = EXCLUDED.secret, enabled_at = EXCLUDED.enabled_at,
     recovery_hashes = EXCLUDED.recovery_hashes, last_step = EXCLUDED.last_step, updated_at = now()`,
-		t.UserID, t.Secret, t.EnabledAt, hashes, t.LastStep)
+		t.UserID, secret, t.EnabledAt, hashes, t.LastStep)
 	if err != nil {
 		return fmt.Errorf("save totp for %d: %w", t.UserID, err)
 	}
 	return nil
+}
+
+// SpendTOTP writes the record a used code leaves behind, provided nothing has
+// used one since it was read. The comparison and the write are one statement,
+// so of two sign-ins with the same code exactly one is told it was theirs.
+func (s *IdentityStore) SpendTOTP(ctx context.Context, read, spent auth.TOTP) (bool, error) {
+	before, after := read.RecoveryHashes, spent.RecoveryHashes
+	if before == nil {
+		before = []string{}
+	}
+	if after == nil {
+		after = []string{}
+	}
+	tag, err := s.client.Pool.Exec(ctx, `
+UPDATE user_totp SET recovery_hashes = $4, last_step = $5, updated_at = now()
+WHERE user_id = $1 AND last_step = $2 AND recovery_hashes = $3`,
+		read.UserID, read.LastStep, before, after, spent.LastStep)
+	if err != nil {
+		return false, fmt.Errorf("spend totp for %d: %w", read.UserID, err)
+	}
+	return tag.RowsAffected() == 1, nil
 }
 
 // DeleteTOTP turns an account's second factor off; none is not an error.

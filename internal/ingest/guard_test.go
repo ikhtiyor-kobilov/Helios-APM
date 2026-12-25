@@ -27,7 +27,7 @@ type recordingObserver struct{ events []ingest.Event }
 func (o *recordingObserver) Record(ev ingest.Event) { o.events = append(o.events, ev) }
 
 // a syntactically valid key: prefix, eight hex characters, and a long secret.
-const testKey = "hlsk_0011aabb_" + "0123456789012345678901234567890123456789012"
+const testKey = "srsk_0011aabb_" + "0123456789012345678901234567890123456789012"
 
 func guarded(t *testing.T, opts ingest.GuardOptions) (http.Handler, *bool, *string) {
 	t.Helper()

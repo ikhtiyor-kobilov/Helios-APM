@@ -54,6 +54,12 @@ func TestTeams_LifecycleAndScoping(t *testing.T) {
 		t.Errorf("slug = %q; a rename must not rewrite what links point at", team.Slug)
 	}
 
+	// The refusal spoke of an account with that email.
+	rec = request(t, h.handler, http.MethodPost, "/api/v1/admin/teams", `{"name":"Payments platform"}`, withSession(token, csrf))
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "a team with that name already exists") {
+		t.Fatalf("a second team of the same name = %d, body = %s", rec.Code, rec.Body)
+	}
+
 	rec = request(t, h.handler, http.MethodDelete, fmt.Sprintf("/api/v1/admin/teams/%d", team.ID), "", withSession(token, csrf))
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("delete = %d, body = %s", rec.Code, rec.Body)

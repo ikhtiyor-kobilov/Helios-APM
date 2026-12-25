@@ -5,7 +5,6 @@ import (
 	"io"
 	"log"
 	"log/slog"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -114,13 +113,11 @@ func TestProbeRefusesTheCloudMetadataAddress(t *testing.T) {
 	// A check is a URL an editor typed, fetched from inside the deployment:
 	// the instance metadata endpoint would hand its credentials to whoever
 	// can read the result.
-	for _, ip := range []string{"169.254.169.254", "fe80::1"} {
-		if err := refuseLinkLocal(net.ParseIP(ip)); err == nil {
-			t.Errorf("%s was allowed", ip)
+	for _, host := range []string{"169.254.169.254", "100.100.100.200"} {
+		result := NewProber().Probe(context.Background(), Check{URL: "http://" + host + "/latest/meta-data/"})
+		if result.OK || !strings.Contains(result.Error, "address refused") {
+			t.Errorf("%s: result = %+v, want it refused before connecting", host, result)
 		}
-	}
-	if err := refuseLinkLocal(net.ParseIP("10.0.0.5")); err != nil {
-		t.Errorf("a private address was refused: %v", err)
 	}
 }
 

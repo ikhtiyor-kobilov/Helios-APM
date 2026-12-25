@@ -827,6 +827,9 @@ func (s *Server) handleCreateChannel(w http.ResponseWriter, r *http.Request) err
 	if err != nil {
 		return err
 	}
+	if err := channel.Check(); err != nil {
+		return badRequest("%s", err.Error())
+	}
 	saved, err := s.alerts.SaveChannel(r.Context(), channel)
 	if err != nil {
 		return alertError(err)
@@ -854,11 +857,11 @@ func (s *Server) handleUpdateChannel(w http.ResponseWriter, r *http.Request) err
 		return err
 	}
 
-	for key, value := range existing.Config {
-		incoming, present := channel.Config[key]
-		if !present || incoming == "" || incoming == "•••••" {
-			channel.Config[key] = value
-		}
+	if err := channel.Keep(existing); err != nil {
+		return badRequest("%s", err.Error())
+	}
+	if err := channel.Check(); err != nil {
+		return badRequest("%s", err.Error())
 	}
 
 	saved, err := s.alerts.SaveChannel(r.Context(), channel)
