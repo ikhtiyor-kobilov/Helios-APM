@@ -128,7 +128,9 @@ echo "==> ClickHouse"
 # and a partial restore beside live tables is the state nobody can reason about.
 ch --query "DROP DATABASE IF EXISTS ${CLICKHOUSE_DB}"
 $COMPOSE cp "$SRC/clickhouse.zip" "clickhouse:/backups/${STAMP}.zip"
-ch --query "RESTORE DATABASE ${CLICKHOUSE_DB} FROM File('/backups/${STAMP}.zip')"
+# The profile caps a query at 30 s, which is for the console's reads: a dump of a
+# grown database takes longer, and was cut off half way.
+ch --max_execution_time 0 --query "RESTORE DATABASE ${CLICKHOUSE_DB} FROM File('/backups/${STAMP}.zip')"
 $COMPOSE exec -T clickhouse rm -f "/backups/${STAMP}.zip"
 
 echo "==> PostgreSQL"

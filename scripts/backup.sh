@@ -89,7 +89,9 @@ echo "==> ClickHouse → $DEST/clickhouse.zip"
 # It runs inside the container and writes to /backups, a bind mount the compose
 # file gives ClickHouse for exactly this; the file is then copied out, because a
 # backup that only exists inside the container it protects is not one.
-ch --query "BACKUP DATABASE ${CLICKHOUSE_DB} TO File('/backups/${STAMP}.zip')"
+# The profile caps a query at 30 s, which is for the console's reads: a dump of a
+# grown database takes longer, and was cut off half way.
+ch --max_execution_time 0 --query "BACKUP DATABASE ${CLICKHOUSE_DB} TO File('/backups/${STAMP}.zip')"
 $COMPOSE cp "clickhouse:/backups/${STAMP}.zip" "$DEST/clickhouse.zip"
 $COMPOSE exec -T clickhouse rm -f "/backups/${STAMP}.zip"
 

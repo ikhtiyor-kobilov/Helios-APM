@@ -63,7 +63,9 @@ $COMPOSE cp "$SRC/clickhouse.zip" "clickhouse:/backups/verify-${STAMP}.zip"
 # RESTORE ... AS renames the database on the way in. This is the whole reason
 # the check can be non-destructive: the archive knows its original name, and
 # ClickHouse will put it back under another one.
-ch --query "RESTORE DATABASE ${CLICKHOUSE_DB} AS ${CH_PROBE} FROM File('/backups/verify-${STAMP}.zip')" >/dev/null
+# The profile caps a query at 30 s, which is for the console's reads: a dump of a
+# grown database takes longer, and was cut off half way.
+ch --max_execution_time 0 --query "RESTORE DATABASE ${CLICKHOUSE_DB} AS ${CH_PROBE} FROM File('/backups/verify-${STAMP}.zip')" >/dev/null
 
 echo "==> restoring PostgreSQL into ${PG_PROBE}"
 psql_ -d postgres -tAc "CREATE DATABASE ${PG_PROBE}" >/dev/null
