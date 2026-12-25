@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -94,6 +95,13 @@ func (s *Server) handleListTeams(w http.ResponseWriter, r *http.Request) error {
 	teams, err := s.directory.ListTeams(r.Context())
 	if err != nil {
 		return err
+	}
+	// Somebody scoped to their teams is shown their teams: the rest of the list
+	// is the names of services they may not see, and who looks after them.
+	if caller := principal(r); caller.AllowedServices() != nil {
+		teams = slices.DeleteFunc(teams, func(team auth.Team) bool {
+			return !slices.ContainsFunc(team.Members, func(m auth.TeamMember) bool { return m.UserID == caller.UserID })
+		})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"teams": teams})
 	return nil

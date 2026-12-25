@@ -372,6 +372,7 @@
   "say.rca.note.noChanges": "Bu oraliq atrofida hech bir nomzod uchun oʻzgarish qayd etilmagan.",
   "say.rca.note.noDownstream": "Bu oraliqda bu xizmat boshqa xizmatni chaqirgani koʻrinmadi.",
   "say.rca.note.noShift": "Muammo koʻringan metrikada keskin oʻzgarish topilmadi, shuning uchun uni biror sababga bogʻlab boʻlmaydi.",
+  "say.rca.note.outOfScope": "Yana {count} ta nomzod sizga ochiq boʻlmagan xizmatlarda.",
   "say.rca.rose": "{subject}: {metric} {before}dan {after}gacha oshdi",
   "say.rca.rose.at": "{subject}: {metric} {at} vaqtida {before}dan {after}gacha oshdi.",
   "say.rca.summary": "{parts}.",

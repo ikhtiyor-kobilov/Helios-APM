@@ -447,6 +447,7 @@ func (s *Server) visibleIncident(r *http.Request) (incident.Incident, error) {
 			return incident.Incident{}, notFound("no such incident")
 		}
 	}
+	one.RCASnapshot = snapshotWithin(one.RCASnapshot, principal(r).AllowedServices())
 	return one, nil
 }
 

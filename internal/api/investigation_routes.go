@@ -232,6 +232,10 @@ func (s *Server) visibleInvestigation(r *http.Request) (incident.Incident, inves
 	if err != nil {
 		return incident.Incident{}, investigate.Investigation{}, err
 	}
+	stored, err = s.investigationWithin(r.Context(), one, stored, principal(r).AllowedServices())
+	if err != nil {
+		return incident.Incident{}, investigate.Investigation{}, err
+	}
 	return one, stored, nil
 }
 
@@ -385,7 +389,9 @@ func (s *Server) handleInvestigate(w http.ResponseWriter, r *http.Request) error
 		"queued_at":   s.now(),
 	}
 	if stored, err := s.investigations.LatestInvestigation(r.Context(), one.ID); err == nil {
-		response["current"] = stored
+		if within, err := s.investigationWithin(r.Context(), one, stored, principal(r).AllowedServices()); err == nil {
+			response["current"] = within
+		}
 	}
 	writeJSON(w, http.StatusAccepted, response)
 	return nil

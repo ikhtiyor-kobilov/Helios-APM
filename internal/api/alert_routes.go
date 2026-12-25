@@ -268,6 +268,7 @@ func (s *Server) handleAlertCause(w http.ResponseWriter, r *http.Request) error 
 	if err != nil {
 		return alertError(err)
 	}
+	snapshot = snapshotWithin(snapshot, principal(r).AllowedServices())
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	if len(snapshot) == 0 {

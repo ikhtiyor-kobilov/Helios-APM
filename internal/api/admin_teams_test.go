@@ -192,3 +192,33 @@ func TestInvitations_AdminCannotInviteAnOwner(t *testing.T) {
 		t.Fatalf("status = %d, want 403", rec.Code)
 	}
 }
+
+// The list carries people's addresses and the names of services. A caller held
+// to their teams gets their teams; everybody else gets all of them.
+func TestTeams_AScopedCallerIsShownTheirOwn(t *testing.T) {
+	h := newAuthServer(t, authTestConfig())
+	scoped, _ := h.scopedSession(t, "scoped@example.com", "payments")
+	viewer, _ := h.seed(t, "viewer@example.com", auth.RoleViewer)
+
+	var me int64
+	users, err := h.dir.ListUsers(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, user := range users {
+		if user.Email == "scoped@example.com" {
+			me = user.ID
+		}
+	}
+	h.dir.teams[901] = auth.Team{ID: 901, Name: "Mine", Members: []auth.TeamMember{{UserID: me, Email: "scoped@example.com"}}}
+	h.dir.teams[902] = auth.Team{ID: 902, Name: "Theirs", Members: []auth.TeamMember{{UserID: me + 1000, Email: "other@example.com"}}, Services: []auth.ServiceRef{{Name: "ledger"}}}
+
+	body := request(t, h.handler, http.MethodGet, "/api/v1/admin/teams", "", withSession(scoped, "")).Body.String()
+	if !strings.Contains(body, "Mine") || strings.Contains(body, "ledger") || strings.Contains(body, "other@example.com") {
+		t.Errorf("a scoped caller was shown %s", body)
+	}
+	body = request(t, h.handler, http.MethodGet, "/api/v1/admin/teams", "", withSession(viewer, "")).Body.String()
+	if !strings.Contains(body, "Mine") || !strings.Contains(body, "Theirs") {
+		t.Errorf("an unscoped caller was shown %s", body)
+	}
+}

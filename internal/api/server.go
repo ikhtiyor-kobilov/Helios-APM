@@ -225,6 +225,9 @@ type Investigator interface {
 	Health(ctx context.Context, service, environment string, window model.TimeRange, allowed []string) (model.HealthScore, error)
 	ExplainService(ctx context.Context, service, environment string, window model.TimeRange, allowed []string) (model.Explanation, error)
 	Playbooks(ctx context.Context, service, environment string, window model.TimeRange, allowed []string) ([]playbook.Playbook, error)
+	// Investigate runs the pipeline now. Only a scoped caller's view of an
+	// incident needs it; everybody else is served what the worker stored.
+	Investigate(ctx context.Context, req investigate.Request) (investigate.Investigation, error)
 }
 
 // Investigations reads what the worker computed about an incident.
@@ -399,6 +402,7 @@ type Server struct {
 	analysis     Analysis
 
 	investigator          Investigator
+	scopedInvestigations  scopedInvestigations
 	investigations        Investigations
 	investigationQueue    InvestigationQueue
 	transactionRules      TransactionRules
@@ -700,6 +704,17 @@ func (w *statusRecorder) Flush() {
 
 func (w *statusRecorder) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
+// loggedPath is a path as a log may hold it. An invitation's token is the whole
+// credential, and it is in the path.
+func loggedPath(path string) string {
+	const invitations = "/api/v1/invitations/"
+	if rest, ok := strings.CutPrefix(path, invitations); ok && rest != "" {
+		_, tail, _ := strings.Cut(rest, "/")
+		return strings.TrimSuffix(invitations+"[token]/"+tail, "/")
+	}
+	return path
+}
+
 func (s *Server) logRequests(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		started := time.Now()
@@ -711,7 +726,7 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 		// point of an access log here.
 		s.logger.Debug("request",
 			"method", r.Method,
-			"path", r.URL.Path,
+			"path", loggedPath(r.URL.Path),
 			"query", r.URL.RawQuery,
 			"status", rec.status,
 			"request_id", w.Header().Get(requestIDHeader),
@@ -727,7 +742,7 @@ func (s *Server) recover(next http.Handler) http.Handler {
 		defer func() {
 			if p := recover(); p != nil {
 				s.logger.Error("handler panicked",
-					"method", r.Method, "path", r.URL.Path, "request_id", w.Header().Get(requestIDHeader), "panic", p)
+					"method", r.Method, "path", loggedPath(r.URL.Path), "request_id", w.Header().Get(requestIDHeader), "panic", p)
 				writeError(w, http.StatusInternalServerError, codeInternal,
 					"the request could not be completed")
 			}

@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -536,6 +537,14 @@ func (s *Server) handleErrors(w http.ResponseWriter, r *http.Request) error {
 	if classes == nil {
 		classes = []model.ErrorClass{}
 	}
+	// The request a failure happened in is often another team's.
+	if allowed := principal(r).AllowedServices(); allowed != nil {
+		for i := range classes {
+			if tx := classes[i].Transaction; tx != nil && !slices.Contains(allowed, tx.Service) {
+				classes[i].Transaction = nil
+			}
+		}
+	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"range":  window,
@@ -880,6 +889,11 @@ func (s *Server) handleTraces(w http.ResponseWriter, r *http.Request) error {
 	}
 	if traces == nil {
 		traces = []model.TraceSummary{}
+	}
+	if allowed := principal(r).AllowedServices(); allowed != nil {
+		for i := range traces {
+			traces[i] = scopeTraceSummary(traces[i], allowed)
+		}
 	}
 
 	writeJSON(w, http.StatusOK, struct {
