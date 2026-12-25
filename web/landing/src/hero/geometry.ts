@@ -16,7 +16,7 @@ import type { HeroGraph, HeroNode, Point, Viewport } from './topology'
 /** The palette, as the shaders want it: linear-ish 0..1 triples of the same
  *  tokens the console uses, so the two products are visibly one product. */
 export const COLORS = {
-  /** --solar-500, the accent the product is named for. */
+  /** --solar-500, the accent. */
   service: [0.96, 0.65, 0.14] as [number, number, number],
   /** --plasma-300: a store is not a service and should not compete with one. */
   infrastructure: [0.49, 0.83, 0.99] as [number, number, number],

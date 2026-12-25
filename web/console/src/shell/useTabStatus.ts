@@ -18,8 +18,7 @@ import { titleCrumbs } from './crumbs'
  * is one small PostgreSQL read a minute, not a ClickHouse query.
  *
  * The alert icon is a second <link rel="icon"> added after the first: the
- * browser shows the last one, and BrandMark keeps steering the first by the
- * hour, so taking this one away gives the day or night mark back unchanged.
+ * browser shows the last one, so taking this one away gives the plain mark back.
  */
 
 const TITLE = 'SIRIUS'

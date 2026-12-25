@@ -120,12 +120,10 @@ code {
   text-decoration: none;
 }
 
-.wordmark-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--solar-500);
-  box-shadow: 0 0 0 4px var(--solar-glow);
+.wordmark-star {
+  width: 17px;
+  height: 17px;
+  fill: var(--plasma-300);
 }
 
 .nav nav {

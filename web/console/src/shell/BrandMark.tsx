@@ -1,104 +1,19 @@
-import { useEffect, useId, useState } from 'react'
-
-import { skyPhase, type SkyPhase } from './sky'
-import { useTheme } from './ThemeProvider'
 import './brand.css'
 
-/**
- * The phase the reader's own sky is in, kept current without a reload.
- *
- * Looked at once a minute: the phases follow the real sun, so their edges move
- * through the year, and the work is one sum.
- *
- * It also re-reads the clock whenever the tab comes back, because a timer on a
- * laptop that is then shut does not fire while the machine is asleep — without
- * this the mark would still be the moon at nine the next morning.
- */
-function useSkyPhase(): SkyPhase {
-  const [phase, setPhase] = useState<SkyPhase>(() => skyPhase(new Date()))
-
-  useEffect(() => {
-    const sync = () => setPhase(skyPhase(new Date()))
-    const timer = setInterval(sync, 60_000)
-    document.addEventListener('visibilitychange', sync)
-    window.addEventListener('focus', sync)
-    return () => {
-      clearInterval(timer)
-      document.removeEventListener('visibilitychange', sync)
-      window.removeEventListener('focus', sync)
-    }
-  }, [])
-
-  return phase
-}
-
 /*
- * The logo is a sun, and at four in the morning that was a lie.
+ * Sirius: the brightest star in the night sky, and the small companion that
+ * circles it. The favicons in public/ draw the same two shapes at twice the
+ * size, and the alert one turns the companion red.
  *
- * SIRIUS is named for the sun and the mark beside the wordmark has always
- * been one — including through the night shift, which is the one stretch
- * where nobody reading this console is having a sunny day. So the mark keeps
- * the reader's own hours: the sun while it is light out, the moon while it is
- * not, and dawn and dusk drawn in the colours those hours actually have.
- *
- * It is decoration, so it stays out of the accessibility tree: the link
- * around it already says where it goes, and "sun" announced before the word
- * SIRIUS tells a screen reader reader nothing they wanted.
+ * It is decoration, so it stays out of the accessibility tree: the link around
+ * it already says where it goes.
  */
-/*
- * The tab carries the same logo at a sixteenth of the size.
- *
- * A row of pinned tabs shining at two in the morning is most of what this
- * change is about, and the tab icon is a static file the browser fetched
- * before any of this ran — so the one thing that can follow the clock is the
- * link element pointing at it. Nothing is created if the document has no
- * icon link: an embedder that chose not to have one did not ask us for one.
- */
-function useFavicon(phase: SkyPhase) {
-  useEffect(() => {
-    const link = document.querySelector<HTMLLinkElement>('link[rel~="icon"]')
-    if (!link) return
-    link.setAttribute('href', phase === 'night' ? '/favicon-night.svg' : '/favicon.svg')
-  }, [phase])
-}
-
 export function BrandMark() {
-  const clock = useSkyPhase()
-  /* A theme picked by hand wins over the clock: the day theme with a moon in
-     it read as a mark stuck at night. Auto, and the sign-in page, keep the sky. */
-  const { choice, available } = useTheme()
-  const phase: SkyPhase = available && choice !== 'auto' ? choice : clock
-  useFavicon(phase)
-  /* The crescent is a circle with a second circle bitten out of it, and a
-     mask needs an id. useId because a mark that is drawn twice — the shell
-     and a test that rendered it again — must not have two masks answering to
-     the same name. */
-  const maskID = useId()
-  const night = phase === 'night'
-
   return (
-    <span className="brand-mark" data-phase={phase} aria-hidden="true">
+    <span className="brand-mark" aria-hidden="true">
       <svg viewBox="0 0 16 16">
-        {night ? (
-          <g data-body="moon">
-            <mask id={maskID}>
-              <rect width="16" height="16" fill="black" />
-              <circle cx="8" cy="8" r="5.6" fill="white" />
-              {/* Always a crescent, as in favicon-night.svg: tonight's real phase
-                  made a near-full moon a chipped disc nobody read as a moon. */}
-              <circle cx="11.6" cy="5.2" r="5.1" fill="black" />
-            </mask>
-            <circle cx="8" cy="8" r="5.6" mask={`url(#${maskID})`} />
-          </g>
-        ) : (
-          <g data-body="sun">
-            <circle cx="8" cy="8" r="3.6" />
-            <g className="brand-rays">
-              <path d="M8 0.8v1.8M8 13.4v1.8M0.8 8h1.8M13.4 8h1.8" />
-              <path d="M2.9 2.9l1.3 1.3M11.8 11.8l1.3 1.3M13.1 2.9l-1.3 1.3M4.2 11.8l-1.3 1.3" />
-            </g>
-          </g>
-        )}
+        <path d="M7 .2C7.7 4.6 9.4 6.9 13.4 8 9.4 9.1 7.7 11.4 7 15.8 6.3 11.4 4.6 9.1.6 8 4.6 6.9 6.3 4.6 7 .2Z" />
+        <circle cx="13" cy="3" r="1.7" />
       </svg>
     </span>
   )
