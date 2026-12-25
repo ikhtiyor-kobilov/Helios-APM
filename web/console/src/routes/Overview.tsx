@@ -71,6 +71,9 @@ export function Overview() {
   // Memoised: the insight panels refetch when their scope changes identity.
   const insightScope = useMemo(() => (members ? { services: members, entry: true } : SYSTEM), [members])
 
+  // Until the list has been read the totals are unknown, and a zero here is a
+  // statement: no calls, no errors, all quiet.
+  const read = services.data !== null
   const rows = useMemo<Row[]>(() => {
     const all = services.data?.services ?? []
     // Until the members are known an application shows nothing rather than
@@ -253,26 +256,26 @@ export function Overview() {
       <div className="stat-row">
         <Stat
           label={t('overview.stat.services')}
-          value={formatCount(rows.length)}
-          hint={t('overview.stat.unhealthy', { count: totals.unhealthy })}
+          value={read ? formatCount(rows.length) : '—'}
+          hint={read && t('overview.stat.unhealthy', { count: totals.unhealthy })}
           tone={totals.unhealthy > 0 ? 'error' : undefined}
         />
         <Stat
           label={t('overview.stat.calls')}
-          value={formatCount(totals.calls)}
+          value={read ? formatCount(totals.calls) : '—'}
           hint={t('overview.stat.inWindow')}
           trend={totalTrend.calls}
         />
         <Stat
           label={t('overview.stat.errorRate')}
-          value={formatPercent(totals.errorRate)}
-          hint={t('overview.stat.failed', { count: formatCount(totals.errors) })}
-          tone={healthOf({ calls: totals.calls, error_rate: totals.errorRate })}
+          value={read ? formatPercent(totals.errorRate) : '—'}
+          hint={read && t('overview.stat.failed', { count: formatCount(totals.errors) })}
+          tone={read ? healthOf({ calls: totals.calls, error_rate: totals.errorRate }) : undefined}
           trend={totalTrend.errorRate}
         />
         <Stat
           label={t('overview.stat.worstP99')}
-          value={formatDurationNs(totals.worstP99)}
+          value={read ? formatDurationNs(totals.worstP99) : '—'}
           hint={t('overview.stat.acrossAll')}
         />
       </div>

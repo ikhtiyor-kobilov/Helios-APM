@@ -118,6 +118,7 @@ export function Users() {
   const { principal } = useAuth()
   const [params, setParams] = useSearchParams()
   const [users, setUsers] = useState<AdminUser[]>([])
+  const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set())
@@ -149,6 +150,7 @@ export function Users() {
     try {
       const response = await getUsers()
       setUsers(response.users)
+      setLoaded(true)
       setError(null)
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : t('admin.error.users'))
@@ -308,7 +310,7 @@ export function Users() {
             {shown.length === 0 && (
               <tr>
                 <td colSpan={7} className="users-empty">
-                  {users.length === 0 ? t('users.empty') : t('users.empty.filtered')}
+                  {users.length === 0 ? (loaded || error ? t('users.empty') : t('common.loading')) : t('users.empty.filtered')}
                 </td>
               </tr>
             )}

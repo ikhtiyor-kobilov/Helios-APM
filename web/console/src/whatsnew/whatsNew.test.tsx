@@ -118,7 +118,7 @@ describe('the entries', () => {
 
 describe('the card', () => {
   it('tells the headline once to somebody who has not seen it', async () => {
-    stub({ seen: NEWEST_OPEN - 1 })
+    stub({ seen: HEADLINE.id - 1 })
     renderConsole()
 
     expect(await screen.findByRole('status', { name: 'What’s new' })).toBeInTheDocument()
@@ -171,14 +171,15 @@ describe('the card', () => {
   })
 
   it('counts what else is unread beside the headline', async () => {
-    // Unread: the headline and the open entry before it. An entry this reader
+    // Unread: the headline, the open entry before it and any after it. An entry this reader
     // lacks the permission for is not news to them and is not counted.
     const before = WHATS_NEW.find((entry) => !entry.requires && entry.id < HEADLINE.id)!
     stub({ seen: before.id - 1 })
     renderConsole()
 
     expect(await screen.findByRole('status', { name: 'What’s new' })).toBeInTheDocument()
-    expect(screen.getByText('1 more update')).toBeInTheDocument()
+    const more = WHATS_NEW.filter((entry) => !entry.requires && entry.id >= before.id).length - 1
+    expect(screen.getByText(more === 1 ? '1 more update' : `${more} more updates`)).toBeInTheDocument()
   })
 
   it('does not interrupt for an unread entry that is not a headline', async () => {

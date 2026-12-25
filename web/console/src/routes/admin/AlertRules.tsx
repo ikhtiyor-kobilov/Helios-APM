@@ -1,6 +1,7 @@
 import { cloneElement, useCallback, useEffect, useId, useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
 
+import { RequirePermission } from '../../auth/guards'
 import {
   ApiError,
   LOG_LEVELS,
@@ -32,6 +33,7 @@ import { NameSearch, useFilteredPage } from '../../ui/NameSearch'
 import { useSort } from '../../ui/useSort'
 import { Pager } from '../../ui/Pager'
 import { useConfirm } from '../../ui/Confirm'
+import { useToast } from '../../ui/Toast'
 import { ListEmpty } from './ListEmpty'
 import './admin.css'
 import { useT } from '../../i18n/I18nProvider'
@@ -146,6 +148,7 @@ export function AlertRules() {
 
   const [loaded, setLoaded] = useState(false)
   const confirm = useConfirm()
+  const toast = useToast()
   const load = useCallback(async () => {
     try {
       const [ruleResponse, channelResponse, checkResponse] = await Promise.all([
@@ -175,6 +178,7 @@ export function AlertRules() {
     try {
       if (editing === null) await createAlertRule(draft)
       else await updateAlertRule(editing, draft)
+      toast.ok(t('rules.saved', { rule: draft.name }))
       setDraft(blankRule())
       setEditing(null)
       setError(null)
@@ -201,8 +205,9 @@ export function AlertRules() {
         setDraft(blankRule())
       }
       await load()
+      toast.ok(t('rules.deleted', { rule: rule.name }))
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : t('rules.error.delete'))
+      toast.error(failure instanceof ApiError ? failure.message : t('rules.error.delete'))
     }
   }
 
@@ -217,8 +222,9 @@ export function AlertRules() {
     try {
       await updateAlertRule(rule.id, { ...ruleInput(rule), enabled: !rule.enabled })
       await load()
+      toast.ok(t(rule.enabled ? 'rules.disabled' : 'rules.enabled', { rule: rule.name }))
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : t('rules.error.change'))
+      toast.error(failure instanceof ApiError ? failure.message : t('rules.error.change'))
     }
   }
 
@@ -302,384 +308,386 @@ export function AlertRules() {
         </p>
       )}
 
-      <form data-guard className="admin-form admin-form-wide" onSubmit={(event) => void submit(event)}>
-        {/* Three questions, in the order a rule is thought through: what is
-            watched, when it fires, and how loud. A row of bare controls whose
-            placeholders vanished once they held "300" and "900" said none of it. */}
-        <fieldset className="admin-rule-group">
-          <legend>{t('rules.group.target')}</legend>
-          <Labelled label={t('rules.name')}>
-            <input
-              required
-              placeholder={t('rules.name.placeholder')}
-              value={draft.name}
-              onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-            />
-          </Labelled>
-          {/* What each kind means is the option's second line rather than a
-              clause bolted onto its name: a native <option> could carry only one
-              string, so the two had to share one. */}
-          <SelectField
-            layout="stacked"
-            label={t('rules.kind')}
-            value={draft.kind}
-            onChange={(value) =>
-              setDraft({
-                ...draft,
-                kind: value as RuleKind,
-                // A health rule's definition is a different shape; starting it
-                // from the defaults beats an empty builder.
-                ...(value === 'health' && !draft.definition.scope ? { definition: healthDefaults() } : {}),
-                // A log rule's threshold is a count of lines; the default one is
-                // a latency in nanoseconds and would never fire.
-                ...(value === 'log_match' ? { definition: { comparator: '>', threshold: 0 } } : {}),
-                // Availability as a share; 99% is a sensible first floor.
-                ...(value === 'synthetic' ? { definition: { threshold: 0.99 } } : {}),
-              })
-            }
-            wide
-            options={KINDS.map((kind) => ({
-              value: kind,
-              label: t(`rules.kind.${kind}`),
-              hint: t(`rules.kind.${kind}.hint`),
-            }))}
-          />
-          {draft.kind === 'health' ? (
-            <>
-              <SelectField
-                layout="stacked"
-                label={t('rules.health.scope')}
-                value={draft.definition.scope ?? 'service'}
-                onChange={(value) => {
-                  const scope = value as HealthScope
-                  // The share metrics exist only on a transaction; leaving one
-                  // behind on a tier scope is a rule the API refuses.
-                  const strip = (criteria: typeof draft.definition.critical) =>
-                    criteria && scope !== 'transaction'
-                      ? {
-                          ...criteria,
-                          conditions: criteria.conditions.filter(
-                            (condition) => condition.metric !== 'slow_share' && condition.metric !== 'stalled_share',
-                          ),
-                        }
-                      : criteria
-                  const definition = { ...draft.definition, scope }
-                  const critical = strip(draft.definition.critical)
-                  const warning = strip(draft.definition.warning)
-                  if (critical) definition.critical = critical
-                  if (warning) definition.warning = warning
-                  setDraft({ ...draft, operation: scope === 'transaction' ? (draft.operation ?? '') : '', definition })
-                }}
-                wide
-                options={(['service', 'transaction', 'database'] as HealthScope[]).map((scope) => ({
-                  value: scope,
-                  label: t(`rules.health.scope.${scope}`),
-                  hint: t(`rules.health.scope.${scope}.hint`),
-                }))}
-              />
-              <Labelled label={draft.definition.scope === 'database' ? t('rules.health.database') : t('common.service')}>
-                <input
-                  placeholder={
-                    draft.definition.scope === 'database'
-                      ? t('rules.health.database.placeholder')
-                      : t('rules.health.service.placeholder')
-                  }
-                  value={draft.service}
-                  onChange={(event) => setDraft({ ...draft, service: event.target.value })}
-                />
-              </Labelled>
-              {draft.definition.scope === 'transaction' && (
-                <Labelled label={t('rules.health.operation')}>
-                  <input
-                    placeholder={t('rules.health.operation.placeholder')}
-                    value={draft.operation ?? ''}
-                    onChange={(event) => setDraft({ ...draft, operation: event.target.value })}
-                  />
-                </Labelled>
-              )}
-              <Labelled label={t('admin.column.application')}>
-                <input
-                  placeholder={t('rules.health.application.placeholder')}
-                  value={draft.definition.application ?? ''}
-                  onChange={(event) => setDefinition({ application: event.target.value })}
-                />
-              </Labelled>
-              <Labelled label={t('rules.field.environment')}>
-                <input
-                  placeholder={t('rules.field.environment.placeholder')}
-                  value={draft.environment}
-                  onChange={(event) => setDraft({ ...draft, environment: event.target.value })}
-                />
-              </Labelled>
-            </>
-          ) : (
-            <>
-              <Labelled label={t('common.service')}>
-                <input
-                  required
-                  placeholder={t('rules.field.service.placeholder')}
-                  value={draft.service}
-                  onChange={(event) => setDraft({ ...draft, service: event.target.value })}
-                />
-              </Labelled>
-              <Labelled label={t('rules.field.environment')}>
-                <input
-                  placeholder={t('rules.field.environment.placeholder')}
-                  value={draft.environment}
-                  onChange={(event) => setDraft({ ...draft, environment: event.target.value })}
-                />
-              </Labelled>
-            </>
-          )}
-
-          {draft.kind === 'synthetic' && (
-            <SelectField
-              layout="stacked"
-              label={t('rules.synthetic.check')}
-              value={String(draft.definition.check_id ?? 0)}
-              onChange={(value) => setDefinition({ check_id: Number(value) })}
-              wide
-              options={[
-                { value: '0', label: t('rules.synthetic.choose') },
-                ...checks.map((check) => ({ value: String(check.id), label: check.name, hint: check.url })),
-              ]}
-            />
-          )}
-        </fieldset>
-
-        <fieldset className="admin-rule-group">
-          <legend>{t('rules.group.condition')}</legend>
-          {draft.kind === 'health' && (
-            <>
-              <Labelled label={t('rules.health.minCalls')}>
-                <input
-                  type="number"
-                  min="0"
-                  placeholder={t('rules.health.minCalls')}
-                  value={draft.definition.min_calls ?? 0}
-                  onChange={(event) => setDefinition({ min_calls: Number(event.target.value) })}
-                />
-              </Labelled>
-              {(['critical', 'warning'] as const).map((level) => (
-                <HealthCriteriaEditor
-                  key={level}
-                  level={level}
-                  scope={draft.definition.scope ?? 'service'}
-                  value={draft.definition[level]}
-                  onChange={(criteria) =>
-                    setDraft((current) => {
-                      const definition = { ...current.definition }
-                      if (criteria) definition[level] = criteria
-                      else delete definition[level]
-                      return { ...current, definition }
-                    })
-                  }
-                />
-              ))}
-            </>
-          )}
-          {draft.kind === 'synthetic' && (
-            <Labelled label={t('rules.synthetic.availability')}>
+      <RequirePermission permission="alerts:write" fallback={<p className="admin-note">{t('admin.readOnly')}</p>}>
+        <form data-guard className="admin-form admin-form-wide" onSubmit={(event) => void submit(event)}>
+          {/* Three questions, in the order a rule is thought through: what is
+              watched, when it fires, and how loud. A row of bare controls whose
+              placeholders vanished once they held "300" and "900" said none of it. */}
+          <fieldset className="admin-rule-group">
+            <legend>{t('rules.group.target')}</legend>
+            <Labelled label={t('rules.name')}>
               <input
-                type="number"
-                min={0}
-                max={100}
-                step="any"
-                placeholder={t('rules.synthetic.availability')}
-                value={Math.round((draft.definition.threshold ?? 0) * 10000) / 100}
-                onChange={(event) => setDefinition({ threshold: Number(event.target.value) / 100 })}
+                required
+                placeholder={t('rules.name.placeholder')}
+                value={draft.name}
+                onChange={(event) => setDraft({ ...draft, name: event.target.value })}
               />
             </Labelled>
-          )}
-
-          {draft.kind === 'log_match' && (
-            <>
-              <Labelled label={t('rules.log.search')}>
-                <input
-                  placeholder={t('rules.log.search.placeholder')}
-                  value={draft.definition.search ?? ''}
-                  onChange={(event) => setDefinition({ search: event.target.value })}
-                />
-              </Labelled>
-              <SelectField
-                layout="stacked"
-                label={t('rules.log.level')}
-                value={draft.definition.level ?? ''}
-                onChange={(value) => setDefinition({ level: value })}
-                options={[
-                  { value: '', label: t('logs.level.any') },
-                  ...LOG_LEVELS.map((name) => ({ value: name, label: t('logs.level.andAbove', { level: name }) })),
-                ]}
-              />
-              {/* Uncontrolled: rebuilding `key=value` from the parsed pair on
-                  every keystroke would put the `=` in before it was typed. */}
-              <Labelled label={t('rules.log.attribute')}>
-                <input
-                  key={editing ?? 'new'}
-                  placeholder="key=value"
-                  defaultValue={Object.entries(draft.definition.attributes ?? {})
-                    .map(([key, value]) => `${key}=${value}`)
-                    .join('')}
-                  onChange={(event) => {
-                    const [key, ...rest] = event.target.value.split('=')
-                    setDefinition({ attributes: key ? { [key]: rest.join('=') } : {} })
+            {/* What each kind means is the option's second line rather than a
+                clause bolted onto its name: a native <option> could carry only one
+                string, so the two had to share one. */}
+            <SelectField
+              layout="stacked"
+              label={t('rules.kind')}
+              value={draft.kind}
+              onChange={(value) =>
+                setDraft({
+                  ...draft,
+                  kind: value as RuleKind,
+                  // A health rule's definition is a different shape; starting it
+                  // from the defaults beats an empty builder.
+                  ...(value === 'health' && !draft.definition.scope ? { definition: healthDefaults() } : {}),
+                  // A log rule's threshold is a count of lines; the default one is
+                  // a latency in nanoseconds and would never fire.
+                  ...(value === 'log_match' ? { definition: { comparator: '>', threshold: 0 } } : {}),
+                  // Availability as a share; 99% is a sensible first floor.
+                  ...(value === 'synthetic' ? { definition: { threshold: 0.99 } } : {}),
+                })
+              }
+              wide
+              options={KINDS.map((kind) => ({
+                value: kind,
+                label: t(`rules.kind.${kind}`),
+                hint: t(`rules.kind.${kind}.hint`),
+              }))}
+            />
+            {draft.kind === 'health' ? (
+              <>
+                <SelectField
+                  layout="stacked"
+                  label={t('rules.health.scope')}
+                  value={draft.definition.scope ?? 'service'}
+                  onChange={(value) => {
+                    const scope = value as HealthScope
+                    // The share metrics exist only on a transaction; leaving one
+                    // behind on a tier scope is a rule the API refuses.
+                    const strip = (criteria: typeof draft.definition.critical) =>
+                      criteria && scope !== 'transaction'
+                        ? {
+                            ...criteria,
+                            conditions: criteria.conditions.filter(
+                              (condition) => condition.metric !== 'slow_share' && condition.metric !== 'stalled_share',
+                            ),
+                          }
+                        : criteria
+                    const definition = { ...draft.definition, scope }
+                    const critical = strip(draft.definition.critical)
+                    const warning = strip(draft.definition.warning)
+                    if (critical) definition.critical = critical
+                    if (warning) definition.warning = warning
+                    setDraft({ ...draft, operation: scope === 'transaction' ? (draft.operation ?? '') : '', definition })
                   }}
+                  wide
+                  options={(['service', 'transaction', 'database'] as HealthScope[]).map((scope) => ({
+                    value: scope,
+                    label: t(`rules.health.scope.${scope}`),
+                    hint: t(`rules.health.scope.${scope}.hint`),
+                  }))}
                 />
-              </Labelled>
+                <Labelled label={draft.definition.scope === 'database' ? t('rules.health.database') : t('common.service')}>
+                  <input
+                    placeholder={
+                      draft.definition.scope === 'database'
+                        ? t('rules.health.database.placeholder')
+                        : t('rules.health.service.placeholder')
+                    }
+                    value={draft.service}
+                    onChange={(event) => setDraft({ ...draft, service: event.target.value })}
+                  />
+                </Labelled>
+                {draft.definition.scope === 'transaction' && (
+                  <Labelled label={t('rules.health.operation')}>
+                    <input
+                      placeholder={t('rules.health.operation.placeholder')}
+                      value={draft.operation ?? ''}
+                      onChange={(event) => setDraft({ ...draft, operation: event.target.value })}
+                    />
+                  </Labelled>
+                )}
+                <Labelled label={t('admin.column.application')}>
+                  <input
+                    placeholder={t('rules.health.application.placeholder')}
+                    value={draft.definition.application ?? ''}
+                    onChange={(event) => setDefinition({ application: event.target.value })}
+                  />
+                </Labelled>
+                <Labelled label={t('rules.field.environment')}>
+                  <input
+                    placeholder={t('rules.field.environment.placeholder')}
+                    value={draft.environment}
+                    onChange={(event) => setDraft({ ...draft, environment: event.target.value })}
+                  />
+                </Labelled>
+              </>
+            ) : (
+              <>
+                <Labelled label={t('common.service')}>
+                  <input
+                    required
+                    placeholder={t('rules.field.service.placeholder')}
+                    value={draft.service}
+                    onChange={(event) => setDraft({ ...draft, service: event.target.value })}
+                  />
+                </Labelled>
+                <Labelled label={t('rules.field.environment')}>
+                  <input
+                    placeholder={t('rules.field.environment.placeholder')}
+                    value={draft.environment}
+                    onChange={(event) => setDraft({ ...draft, environment: event.target.value })}
+                  />
+                </Labelled>
+              </>
+            )}
+
+            {draft.kind === 'synthetic' && (
               <SelectField
                 layout="stacked"
-                label={t('rules.comparator')}
-                value={draft.definition.comparator ?? '>'}
-                onChange={(value) => setDefinition({ comparator: value as '>' | '<' })}
+                label={t('rules.synthetic.check')}
+                value={String(draft.definition.check_id ?? 0)}
+                onChange={(value) => setDefinition({ check_id: Number(value) })}
+                wide
                 options={[
-                  { value: '>', label: t('rules.comparator.above') },
-                  { value: '<', label: t('rules.comparator.below') },
+                  { value: '0', label: t('rules.synthetic.choose') },
+                  ...checks.map((check) => ({ value: String(check.id), label: check.name, hint: check.url })),
                 ]}
               />
-              <Labelled label={t('rules.log.count')}>
+            )}
+          </fieldset>
+
+          <fieldset className="admin-rule-group">
+            <legend>{t('rules.group.condition')}</legend>
+            {draft.kind === 'health' && (
+              <>
+                <Labelled label={t('rules.health.minCalls')}>
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder={t('rules.health.minCalls')}
+                    value={draft.definition.min_calls ?? 0}
+                    onChange={(event) => setDefinition({ min_calls: Number(event.target.value) })}
+                  />
+                </Labelled>
+                {(['critical', 'warning'] as const).map((level) => (
+                  <HealthCriteriaEditor
+                    key={level}
+                    level={level}
+                    scope={draft.definition.scope ?? 'service'}
+                    value={draft.definition[level]}
+                    onChange={(criteria) =>
+                      setDraft((current) => {
+                        const definition = { ...current.definition }
+                        if (criteria) definition[level] = criteria
+                        else delete definition[level]
+                        return { ...current, definition }
+                      })
+                    }
+                  />
+                ))}
+              </>
+            )}
+            {draft.kind === 'synthetic' && (
+              <Labelled label={t('rules.synthetic.availability')}>
                 <input
                   type="number"
                   min={0}
-                  placeholder={t('rules.log.count')}
-                  value={draft.definition.threshold ?? 0}
-                  onChange={(event) => setDefinition({ threshold: Number(event.target.value) })}
+                  max={100}
+                  step="any"
+                  placeholder={t('rules.synthetic.availability')}
+                  value={Math.round((draft.definition.threshold ?? 0) * 10000) / 100}
+                  onChange={(event) => setDefinition({ threshold: Number(event.target.value) / 100 })}
                 />
               </Labelled>
-            </>
-          )}
+            )}
 
-          {draft.kind !== 'heartbeat' &&
-            draft.kind !== 'health' &&
-            draft.kind !== 'log_match' &&
-            draft.kind !== 'synthetic' && (
-            <>
-              <SelectField
-                layout="stacked"
-                label={t('rules.metric')}
-                value={draft.definition.metric ?? 'latency_p99'}
-                onChange={(value) => setDefinition({ metric: value as AlertMetric })}
-                options={METRICS.map((metric) => ({ value: metric, label: t(`alert.metric.${metric}`) }))}
-              />
-              {draft.kind === 'threshold' ? (
-                <>
-                  <SelectField
-                    layout="stacked"
-                    label={t('rules.comparator')}
-                    value={draft.definition.comparator ?? '>'}
-                    onChange={(value) => setDefinition({ comparator: value as '>' | '<' })}
-                    options={[
-                      { value: '>', label: t('rules.comparator.above') },
-                      { value: '<', label: t('rules.comparator.below') },
-                    ]}
-                  />
-                  <Labelled label={`${t('rules.threshold')} (${unit.label})`}>
-                    <input
-                      type="number"
-                      step="any"
-                      value={unit.toShown(draft.definition.threshold ?? 0)}
-                      onChange={(event) => setDefinition({ threshold: unit.toStored(Number(event.target.value)) })}
-                    />
-                  </Labelled>
-                </>
-              ) : (
-                <Labelled label={t('rules.sigma')}>
+            {draft.kind === 'log_match' && (
+              <>
+                <Labelled label={t('rules.log.search')}>
                   <input
-                    type="number"
-                    step="0.1"
-                    placeholder={t('rules.sigma.placeholder')}
-                    value={draft.definition.sigma ?? 3}
-                    onChange={(event) => setDefinition({ sigma: Number(event.target.value) })}
+                    placeholder={t('rules.log.search.placeholder')}
+                    value={draft.definition.search ?? ''}
+                    onChange={(event) => setDefinition({ search: event.target.value })}
                   />
                 </Labelled>
-              )}
-            </>
-          )}
+                <SelectField
+                  layout="stacked"
+                  label={t('rules.log.level')}
+                  value={draft.definition.level ?? ''}
+                  onChange={(value) => setDefinition({ level: value })}
+                  options={[
+                    { value: '', label: t('logs.level.any') },
+                    ...LOG_LEVELS.map((name) => ({ value: name, label: t('logs.level.andAbove', { level: name }) })),
+                  ]}
+                />
+                {/* Uncontrolled: rebuilding `key=value` from the parsed pair on
+                    every keystroke would put the `=` in before it was typed. */}
+                <Labelled label={t('rules.log.attribute')}>
+                  <input
+                    key={editing ?? 'new'}
+                    placeholder="key=value"
+                    defaultValue={Object.entries(draft.definition.attributes ?? {})
+                      .map(([key, value]) => `${key}=${value}`)
+                      .join('')}
+                    onChange={(event) => {
+                      const [key, ...rest] = event.target.value.split('=')
+                      setDefinition({ attributes: key ? { [key]: rest.join('=') } : {} })
+                    }}
+                  />
+                </Labelled>
+                <SelectField
+                  layout="stacked"
+                  label={t('rules.comparator')}
+                  value={draft.definition.comparator ?? '>'}
+                  onChange={(value) => setDefinition({ comparator: value as '>' | '<' })}
+                  options={[
+                    { value: '>', label: t('rules.comparator.above') },
+                    { value: '<', label: t('rules.comparator.below') },
+                  ]}
+                />
+                <Labelled label={t('rules.log.count')}>
+                  <input
+                    type="number"
+                    min={0}
+                    placeholder={t('rules.log.count')}
+                    value={draft.definition.threshold ?? 0}
+                    onChange={(event) => setDefinition({ threshold: Number(event.target.value) })}
+                  />
+                </Labelled>
+              </>
+            )}
 
-          {draft.kind === 'heartbeat' && (
-            <Labelled label={t('rules.staleAfter')}>
+            {draft.kind !== 'heartbeat' &&
+              draft.kind !== 'health' &&
+              draft.kind !== 'log_match' &&
+              draft.kind !== 'synthetic' && (
+              <>
+                <SelectField
+                  layout="stacked"
+                  label={t('rules.metric')}
+                  value={draft.definition.metric ?? 'latency_p99'}
+                  onChange={(value) => setDefinition({ metric: value as AlertMetric })}
+                  options={METRICS.map((metric) => ({ value: metric, label: t(`alert.metric.${metric}`) }))}
+                />
+                {draft.kind === 'threshold' ? (
+                  <>
+                    <SelectField
+                      layout="stacked"
+                      label={t('rules.comparator')}
+                      value={draft.definition.comparator ?? '>'}
+                      onChange={(value) => setDefinition({ comparator: value as '>' | '<' })}
+                      options={[
+                        { value: '>', label: t('rules.comparator.above') },
+                        { value: '<', label: t('rules.comparator.below') },
+                      ]}
+                    />
+                    <Labelled label={`${t('rules.threshold')} (${unit.label})`}>
+                      <input
+                        type="number"
+                        step="any"
+                        value={unit.toShown(draft.definition.threshold ?? 0)}
+                        onChange={(event) => setDefinition({ threshold: unit.toStored(Number(event.target.value)) })}
+                      />
+                    </Labelled>
+                  </>
+                ) : (
+                  <Labelled label={t('rules.sigma')}>
+                    <input
+                      type="number"
+                      step="0.1"
+                      placeholder={t('rules.sigma.placeholder')}
+                      value={draft.definition.sigma ?? 3}
+                      onChange={(event) => setDefinition({ sigma: Number(event.target.value) })}
+                    />
+                  </Labelled>
+                )}
+              </>
+            )}
+
+            {draft.kind === 'heartbeat' && (
+              <Labelled label={t('rules.staleAfter')}>
+                <input
+                  type="number"
+                  placeholder={t('rules.staleAfter.placeholder')}
+                  value={draft.definition.stale_after_seconds ?? 300}
+                  onChange={(event) => setDefinition({ stale_after_seconds: Number(event.target.value) })}
+                />
+              </Labelled>
+            )}
+          </fieldset>
+
+          <fieldset className="admin-rule-group">
+            <legend>{t('rules.group.timing')}</legend>
+            {/* A health rule's severity is its level: critical and warning are
+                each their own criteria, so a single severity would contradict one
+                of them. */}
+            {draft.kind !== 'health' && (
+              <SelectField
+                layout="stacked"
+                label={t('rules.severity')}
+                value={draft.severity}
+                onChange={(value) => setDraft({ ...draft, severity: value as Severity })}
+                options={SEVERITIES.map((severity) => ({ value: severity, label: severityLabel(t, severity) }))}
+              />
+            )}
+            <Labelled label={t('rules.forSeconds')} hint={t('rules.forSeconds.hint')}>
               <input
                 type="number"
-                placeholder={t('rules.staleAfter.placeholder')}
-                value={draft.definition.stale_after_seconds ?? 300}
-                onChange={(event) => setDefinition({ stale_after_seconds: Number(event.target.value) })}
+                placeholder={t('rules.forSeconds.placeholder')}
+                value={draft.for_seconds}
+                onChange={(event) => setDraft({ ...draft, for_seconds: Number(event.target.value) })}
               />
             </Labelled>
-          )}
-        </fieldset>
+            <Labelled label={t('rules.escalate')} hint={t('rules.escalate.hint')}>
+              <input
+                type="number"
+                placeholder={t('rules.escalate.placeholder')}
+                value={draft.escalate_after_seconds}
+                onChange={(event) => setDraft({ ...draft, escalate_after_seconds: Number(event.target.value) })}
+              />
+            </Labelled>
+          </fieldset>
 
-        <fieldset className="admin-rule-group">
-          <legend>{t('rules.group.timing')}</legend>
-          {/* A health rule's severity is its level: critical and warning are
-              each their own criteria, so a single severity would contradict one
-              of them. */}
-          {draft.kind !== 'health' && (
-            <SelectField
-              layout="stacked"
-              label={t('rules.severity')}
-              value={draft.severity}
-              onChange={(value) => setDraft({ ...draft, severity: value as Severity })}
-              options={SEVERITIES.map((severity) => ({ value: severity, label: severityLabel(t, severity) }))}
-            />
-          )}
-          <Labelled label={t('rules.forSeconds')} hint={t('rules.forSeconds.hint')}>
-            <input
-              type="number"
-              placeholder={t('rules.forSeconds.placeholder')}
-              value={draft.for_seconds}
-              onChange={(event) => setDraft({ ...draft, for_seconds: Number(event.target.value) })}
-            />
-          </Labelled>
-          <Labelled label={t('rules.escalate')} hint={t('rules.escalate.hint')}>
-            <input
-              type="number"
-              placeholder={t('rules.escalate.placeholder')}
-              value={draft.escalate_after_seconds}
-              onChange={(event) => setDraft({ ...draft, escalate_after_seconds: Number(event.target.value) })}
-            />
-          </Labelled>
-        </fieldset>
+          <fieldset className="admin-fieldset">
+            <legend>{t('rules.notify')}</legend>
+            {channels.length === 0 ? (
+              <p className="admin-empty">{t('rules.noChannels')}</p>
+            ) : (
+              channels.map((channel) => (
+                <label key={channel.id} className="admin-check">
+                  <input
+                    type="checkbox"
+                    checked={draft.channel_ids.includes(channel.id)}
+                    onChange={(event) =>
+                      setDraft((current) => ({
+                        ...current,
+                        channel_ids: event.target.checked
+                          ? [...current.channel_ids, channel.id]
+                          : current.channel_ids.filter((id) => id !== channel.id),
+                      }))
+                    }
+                  />
+                  {channel.name} <span className="admin-faint">({channel.kind})</span>
+                </label>
+              ))
+            )}
+          </fieldset>
 
-        <fieldset className="admin-fieldset">
-          <legend>{t('rules.notify')}</legend>
-          {channels.length === 0 ? (
-            <p className="admin-empty">{t('rules.noChannels')}</p>
-          ) : (
-            channels.map((channel) => (
-              <label key={channel.id} className="admin-check">
-                <input
-                  type="checkbox"
-                  checked={draft.channel_ids.includes(channel.id)}
-                  onChange={(event) =>
-                    setDraft((current) => ({
-                      ...current,
-                      channel_ids: event.target.checked
-                        ? [...current.channel_ids, channel.id]
-                        : current.channel_ids.filter((id) => id !== channel.id),
-                    }))
-                  }
-                />
-                {channel.name} <span className="admin-faint">({channel.kind})</span>
-              </label>
-            ))
-          )}
-        </fieldset>
-
-        <button className="button button-primary" type="submit" disabled={busy}>
-          {busy ? t('settings.saving') : editing === null ? t('rules.add') : t('rules.save')}
-        </button>
-        {editing !== null && (
-          <button
-            type="button"
-            className="button"
-            onClick={() => {
-              setEditing(null)
-              setDraft(blankRule())
-            }}
-          >
-            {t('incidents.cancel')}
+          <button className="button button-primary" type="submit" disabled={busy}>
+            {busy ? t('settings.saving') : editing === null ? t('rules.add') : t('rules.save')}
           </button>
-        )}
-      </form>
+          {editing !== null && (
+            <button
+              type="button"
+              className="button"
+              onClick={() => {
+                setEditing(null)
+                setDraft(blankRule())
+              }}
+            >
+              {t('incidents.cancel')}
+            </button>
+          )}
+        </form>
+      </RequirePermission>
 
       {rules.length > 0 && (
         <div className="registry-toolbar">
@@ -756,15 +764,17 @@ export function AlertRules() {
                   </td>
                   <td className="admin-sticky-end">
                     <div className="admin-actions">
-                      <button type="button" className="button" onClick={() => void toggle(rule)}>
-                        {rule.enabled ? t('users.disable') : t('users.enable')}
-                      </button>
-                      <button type="button" className="button" onClick={() => edit(rule)}>
-                        {t('rules.edit')}
-                      </button>
-                      <button type="button" className="button" onClick={() => void remove(rule)}>
-                        {t('admin.delete')}
-                      </button>
+                      <RequirePermission permission="alerts:write">
+                        <button type="button" className="button" onClick={() => void toggle(rule)}>
+                          {rule.enabled ? t('users.disable') : t('users.enable')}
+                        </button>
+                        <button type="button" className="button" onClick={() => edit(rule)}>
+                          {t('rules.edit')}
+                        </button>
+                        <button type="button" className="button" onClick={() => void remove(rule)}>
+                          {t('admin.delete')}
+                        </button>
+                      </RequirePermission>
                     </div>
                   </td>
                 </tr>

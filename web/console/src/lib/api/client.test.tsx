@@ -41,6 +41,13 @@ describe('send when nothing answers', () => {
 
   it('gives up after the timeout with a timeout ApiError', async () => {
     vi.useFakeTimers()
+    // The platform's own timer is out of the fake clock's reach, so the same
+    // signal is built on setTimeout, which is not.
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      const controller = new AbortController()
+      setTimeout(() => controller.abort(new DOMException('timed out', 'TimeoutError')), ms)
+      return controller.signal
+    })
     vi.stubGlobal('fetch', vi.fn((_url: string, init: RequestInit) =>
       new Promise((_resolve, reject) => init.signal!.addEventListener('abort', () => reject(init.signal!.reason))),
     ))

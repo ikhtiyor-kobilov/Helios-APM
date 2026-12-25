@@ -178,7 +178,7 @@ export function TraceDetail() {
       <PageHeader
         title={
           <>
-            {summary?.root_service}
+            {summary && (summary.root_service || t('traces.rootHidden'))}
             <span className="page-title-sub">{summary?.root_operation}</span>
           </>
         }

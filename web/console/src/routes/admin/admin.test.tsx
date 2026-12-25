@@ -696,6 +696,39 @@ describe('the control page', () => {
     expect(screen.getByRole('combobox', { name: 'Administration' })).toHaveTextContent('Users')
   })
 
+  // The address of a screen with no link to it opened the screen, its buttons
+  // included, around the API's refusal.
+  it('does not open a screen the account may not read', async () => {
+    stub([], ['services:read', 'teams:read'])
+    render(
+      <MemoryRouter initialEntries={['/admin/users']}>
+        <ConfirmProvider>
+          <AuthProvider>
+            <Routes>
+              <Route path="/admin" element={<AdminLayout />}>
+                <Route path="users" element={<p>list</p>} />
+              </Route>
+            </Routes>
+          </AuthProvider>
+        </ConfirmProvider>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('This account has no access to this section')).toBeInTheDocument()
+    expect(screen.queryByText('list')).not.toBeInTheDocument()
+  })
+
+  it('shows the teams to somebody who may only read them, with nothing to change', async () => {
+    const team = { id: 3, name: 'Payments', slug: 'payments', members: [{ user_id: 9, email: 'lead@example.com' }], services: [] }
+    stub([{ match: '/admin/teams', body: { teams: [team] } }, { match: '/services', body: { services: [] } }], ['services:read', 'teams:read'])
+    renderPage(<Teams />)
+
+    expect(await screen.findByText('lead@example.com')).toBeInTheDocument()
+    expect(screen.getByText(/You can read this page/)).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: /lead@example.com/ })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
+    expect(calls.some((call) => call.url.includes('/admin/users'))).toBe(false)
+  })
+
   it('puts what wants attention on the sidebar, makes every number a way in, and lists the setup left', async () => {
     stub(
       [

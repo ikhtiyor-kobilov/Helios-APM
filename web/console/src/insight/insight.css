@@ -281,7 +281,7 @@
 .problem-table th:nth-child(1) { width: 68px; }
 .problem-table th:nth-child(3) { width: 96px; }
 .problem-table th:nth-child(4) { width: 100px; }
-.problem-table th:nth-child(5) { width: 36px; }
+.problem-table th:nth-child(5) { width: 48px; }
 
 .problem-table .align-right {
   text-align: right;

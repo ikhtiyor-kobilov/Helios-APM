@@ -94,7 +94,7 @@ export function Heatmap({ data, selected, onSelect }: HeatmapProps) {
             className="heatmap-swatch"
             style={{ background: heatColor(data.max_count, data.max_count, 1) }}
           />
-          failures
+          {t('heatmap.failures')}
         </span>
       </div>
     </div>
@@ -116,6 +116,7 @@ function Row({
   selected: HeatmapCell | null
   onSelect?: (cell: HeatmapCell) => void
 }) {
+  const t = useT()
   return (
     /*
      * A real element, not a fragment. The cells were direct children of the
@@ -139,6 +140,7 @@ function Row({
         const isSelected =
           selected !== null && selected.ts === cell.ts && selected.bucket === cell.bucket
         const errorRatio = cell.count > 0 ? cell.errors / cell.count : 0
+        const said = `${formatClock(cell.ts)} · ${label} · ${t('latency.spans', { count: formatCount(cell.count) })}`
 
         return (
           <button
@@ -149,14 +151,10 @@ function Row({
             style={{ background: heatColor(cell.count, max, errorRatio) }}
             // The title is the whole cell in words: a heatmap read with a
             // screen reader, or squinted at, is otherwise colour alone.
-            title={`${formatClock(cell.ts)} · ${label} · ${formatCount(cell.count)} spans${
-              cell.errors > 0 ? `, ${formatCount(cell.errors)} failed` : ''
-            }`}
+            title={`${said}${cell.errors > 0 ? ` · ${t('latency.failed', { count: formatCount(cell.errors) })}` : ''}`}
             onClick={() => onSelect?.(cell)}
           >
-            <span className="sr-only">
-              {formatCount(cell.count)} spans between {label} at {formatClock(cell.ts)}
-            </span>
+            <span className="sr-only">{said}</span>
           </button>
         )
       })}

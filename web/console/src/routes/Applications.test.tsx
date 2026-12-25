@@ -230,9 +230,8 @@ describe('one application', () => {
   it('reads the requests entering it, and a tier’s own once one is picked', async () => {
     const urls: string[] = []
     stub([{ match: '/applications/shop', body: detail }])
-    const fetcher = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
-    const inner = fetcher.getMockImplementation()!
-    fetcher.mockImplementation(async (input: RequestInfo | URL) => {
+    const inner = globalThis.fetch
+    vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
       urls.push(String(input))
       return inner(input)
     })

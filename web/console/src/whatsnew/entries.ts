@@ -32,6 +32,8 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
+  { id: 26, slug: 'channelSwitch', date: '2026-12-25', kind: 'feature', requires: 'channels:write', link: '/admin/channels' },
+  { id: 25, slug: 'rateEdge', date: '2026-12-25', kind: 'fix', link: '/services' },
   { id: 24, slug: 'recovery', date: '2026-12-23', kind: 'feature', highlight: true, link: '/incidents' },
   { id: 23, slug: 'releaseCode', date: '2026-12-23', kind: 'fix', link: '/errors' },
   { id: 22, slug: 'fixRisk', date: '2026-12-23', kind: 'feature', link: '/incidents' },

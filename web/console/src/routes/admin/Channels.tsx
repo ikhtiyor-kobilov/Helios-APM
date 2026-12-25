@@ -1,3 +1,4 @@
+import { RequirePermission } from '../../auth/guards'
 import { useResource } from '../../hooks/useResource'
 import { LOCALES, LOCALE_NAMES } from '../../i18n/i18n'
 import { getChannelPreview } from '../../lib/api'
@@ -228,44 +229,46 @@ export function Channels() {
 
       <MessagePreview />
 
-      <form data-guard className="admin-form admin-form-wide" onSubmit={(event) => void submit(event)}>
-        <input
-          required
-          placeholder={t('channels.name.placeholder')}
-          aria-label={t('channels.name')}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-        <Select
-          label={t('channels.kind')}
-          value={kind}
-          onChange={(value) => {
-            setKind(value as NotificationChannel['kind'])
-            setConfig({})
-          }}
-          options={KINDS.map((value) => ({ value, label: value }))}
-        />
-
-        {FIELDS[kind].map((field) => (
+      <RequirePermission permission="channels:write" fallback={<p className="admin-note">{t('admin.readOnly')}</p>}>
+        <form data-guard className="admin-form admin-form-wide" onSubmit={(event) => void submit(event)}>
           <input
-            key={field.key}
-            type={field.secret && config[field.key] !== SECRET_MARK ? 'password' : 'text'}
-            aria-label={t(field.labelKey)}
-            placeholder={field.placeholder ?? t(field.labelKey)}
-            value={config[field.key] ?? ''}
-            onChange={(event) => setConfig({ ...config, [field.key]: event.target.value })}
+            required
+            placeholder={t('channels.name.placeholder')}
+            aria-label={t('channels.name')}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
           />
-        ))}
+          <Select
+            label={t('channels.kind')}
+            value={kind}
+            onChange={(value) => {
+              setKind(value as NotificationChannel['kind'])
+              setConfig({})
+            }}
+            options={KINDS.map((value) => ({ value, label: value }))}
+          />
 
-        <button className="button button-primary" type="submit" disabled={busy}>
-          {busy ? t('settings.saving') : editing === null ? t('channels.add') : t('channels.save')}
-        </button>
-        {editing !== null && (
-          <button type="button" className="button" onClick={reset}>
-            {t('incidents.cancel')}
+          {FIELDS[kind].map((field) => (
+            <input
+              key={field.key}
+              type={field.secret && config[field.key] !== SECRET_MARK ? 'password' : 'text'}
+              aria-label={t(field.labelKey)}
+              placeholder={field.placeholder ?? t(field.labelKey)}
+              value={config[field.key] ?? ''}
+              onChange={(event) => setConfig({ ...config, [field.key]: event.target.value })}
+            />
+          ))}
+
+          <button className="button button-primary" type="submit" disabled={busy}>
+            {busy ? t('settings.saving') : editing === null ? t('channels.add') : t('channels.save')}
           </button>
-        )}
-      </form>
+          {editing !== null && (
+            <button type="button" className="button" onClick={reset}>
+              {t('incidents.cancel')}
+            </button>
+          )}
+        </form>
+      </RequirePermission>
 
       {channels.length === 0 ? (
         <ListEmpty loaded={loaded} failed={error !== null}>
@@ -293,18 +296,20 @@ export function Channels() {
                   <td className="admin-faint">{describeDestination(t, channel)}</td>
                   <td>{describeLastDelivery(t, term, channel.id, deliveries)}</td>
                   <td className="admin-actions">
-                    <button type="button" className="button" disabled={testing !== null} onClick={() => void sendTest(channel)}>
-                      {testing === channel.id ? t('channels.sendingTest') : t('channels.sendTest')}
-                    </button>
-                    <button type="button" className="button" onClick={() => void toggle(channel)}>
-                      {channel.enabled ? t('users.disable') : t('users.enable')}
-                    </button>
-                    <button type="button" className="button" onClick={() => edit(channel)}>
-                      {t('rules.edit')}
-                    </button>
-                    <button type="button" className="button" onClick={() => void remove(channel)}>
-                      {t('admin.delete')}
-                    </button>
+                    <RequirePermission permission="channels:write">
+                      <button type="button" className="button" disabled={testing !== null} onClick={() => void sendTest(channel)}>
+                        {testing === channel.id ? t('channels.sendingTest') : t('channels.sendTest')}
+                      </button>
+                      <button type="button" className="button" onClick={() => void toggle(channel)}>
+                        {channel.enabled ? t('users.disable') : t('users.enable')}
+                      </button>
+                      <button type="button" className="button" onClick={() => edit(channel)}>
+                        {t('rules.edit')}
+                      </button>
+                      <button type="button" className="button" onClick={() => void remove(channel)}>
+                        {t('admin.delete')}
+                      </button>
+                    </RequirePermission>
                   </td>
                 </tr>
               ))}

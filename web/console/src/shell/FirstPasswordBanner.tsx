@@ -17,7 +17,7 @@ export function FirstPasswordBanner() {
   return (
     <div className="connection-banner first-password" role="note">
       {t('firstPassword.note')}
-      {pathname !== '/account' && <Link to="/account">{t('firstPassword.change')}</Link>}
+      {pathname !== '/account' && <Link to="/account?tab=security">{t('firstPassword.change')}</Link>}
     </div>
   )
 }

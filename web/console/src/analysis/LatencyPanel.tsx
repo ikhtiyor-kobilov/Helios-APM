@@ -70,10 +70,10 @@ export function LatencyPanel({ service, operation }: LatencyPanelProps) {
 
   const columns = useMemo<Column<AttributeRow>[]>(
     () => [
-      { key: 'attribute', header: 'Attribute', render: (row) => `${row.key}=${row.value}` },
+      { key: 'attribute', header: t('latency.column.attribute'), render: (row) => `${row.key}=${row.value}` },
       {
         key: 'selection',
-        header: 'In this band',
+        header: t('latency.column.band'),
         align: 'right',
         numeric: true,
         render: (row) => formatPercent(row.selection_share),
@@ -81,7 +81,7 @@ export function LatencyPanel({ service, operation }: LatencyPanelProps) {
       },
       {
         key: 'baseline',
-        header: 'In the fast ones',
+        header: t('latency.column.fast'),
         align: 'right',
         numeric: true,
         render: (row) => formatPercent(row.baseline_share),
@@ -89,14 +89,14 @@ export function LatencyPanel({ service, operation }: LatencyPanelProps) {
       },
       {
         key: 'lift',
-        header: 'Lift',
+        header: t('latency.column.lift'),
         align: 'right',
         numeric: true,
         render: (row) => `${formatDecimal(row.lift, 1)}×`,
         compare: (a, b) => a.lift - b.lift,
       },
     ],
-    [],
+    [t],
   )
 
   return (
@@ -125,10 +125,10 @@ export function LatencyPanel({ service, operation }: LatencyPanelProps) {
             <div className="latency-detail">
               <div className="latency-selection">
                 <strong>{formatBand(selected.low_ns, selected.high_ns)}</strong>
-                <span>at {formatClock(selected.ts)}</span>
-                <span>{formatCount(selected.count)} spans</span>
+                <span>{formatClock(selected.ts)}</span>
+                <span>{t('latency.spans', { count: formatCount(selected.count) })}</span>
                 {selected.errors > 0 && (
-                  <span className="latency-failed">{formatCount(selected.errors)} failed</span>
+                  <span className="latency-failed">{t('latency.failed', { count: formatCount(selected.errors) })}</span>
                 )}
               </div>
 
@@ -142,7 +142,7 @@ export function LatencyPanel({ service, operation }: LatencyPanelProps) {
                       <li key={exemplar.trace_id}>
                         <Link to={`/traces/${exemplar.trace_id}`}>{shortId(exemplar.trace_id)}</Link>
                         <span>{formatDurationNs(exemplar.duration_ns)}</span>
-                        {exemplar.error && <span className="latency-failed">failed</span>}
+                        {exemplar.error && <span className="latency-failed">{t('latency.failedOne')}</span>}
                       </li>
                     ))}
                   </ul>
@@ -160,8 +160,10 @@ export function LatencyPanel({ service, operation }: LatencyPanelProps) {
                 ) : (
                   <>
                     <p className="latency-note">
-                      {formatCount(diff.data?.selection_total ?? 0)} spans in the band against{' '}
-                      {formatCount(diff.data?.baseline_total ?? 0)} faster ones.
+                      {t('latency.compared', {
+                        band: formatCount(diff.data?.selection_total ?? 0),
+                        fast: formatCount(diff.data?.baseline_total ?? 0),
+                      })}
                     </p>
                     <DataTable
                       columns={columns}

@@ -16,6 +16,7 @@ import { CopyButton } from '../../ui/CopyButton'
 import { formatRelative } from '../../lib/format'
 import { Sheet } from '../../ui/Sheet'
 import { useConfirm } from '../../ui/Confirm'
+import { useToast } from '../../ui/Toast'
 import { RoleCards } from './RoleCards'
 import './users.css'
 /*
@@ -30,6 +31,7 @@ import './users.css'
 export function Invitations() {
   const t = useT()
   const confirm = useConfirm()
+  const toast = useToast()
   const [invitations, setInvitations] = useState<Invitation[]>([])
   const [error, setError] = useState<string | null>(null)
   const [link, setLink] = useState<{ email: string; url: string } | null>(null)
@@ -89,8 +91,9 @@ export function Invitations() {
     try {
       await deleteInvitation(invitation.id)
       await load()
+      toast.ok(t('invitations.withdrawn', { email: invitation.email }))
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : t('admin.error.withdrawInvitation'))
+      toast.error(failure instanceof ApiError ? failure.message : t('admin.error.withdrawInvitation'))
     }
   }
 

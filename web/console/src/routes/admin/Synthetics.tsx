@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 
+import { RequirePermission } from '../../auth/guards'
 import {
   ApiError,
   deleteSyntheticCheck,
@@ -147,69 +148,71 @@ export function Synthetics() {
         </p>
       )}
 
-      <form data-guard className="admin-form admin-form-wide" onSubmit={(event) => void submit(event)}>
-        <input
-          required
-          aria-label={t('synthetics.name')}
-          placeholder={t('synthetics.name')}
-          value={draft.name}
-          onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-        />
-        <input
-          required
-          type="url"
-          aria-label={t('synthetics.url')}
-          placeholder="https://shop.example.com/health"
-          value={draft.url}
-          onChange={(event) => setDraft({ ...draft, url: event.target.value })}
-        />
-        <Select
-          label={t('synthetics.method')}
-          value={draft.method}
-          onChange={(value) => setDraft({ ...draft, method: value as 'GET' | 'HEAD' })}
-          options={[
-            { value: 'GET', label: 'GET' },
-            { value: 'HEAD', label: 'HEAD' },
-          ]}
-        />
-        <input
-          type="number"
-          aria-label={t('synthetics.expectStatus')}
-          placeholder={t('synthetics.expectStatus.placeholder')}
-          value={draft.expect_status || ''}
-          onChange={number('expect_status')}
-        />
-        <input
-          aria-label={t('synthetics.contains')}
-          placeholder={t('synthetics.contains.placeholder')}
-          value={draft.contains}
-          onChange={(event) => setDraft({ ...draft, contains: event.target.value })}
-        />
-        {/* Labels that stay on screen: these two always hold a value, so a
-            placeholder would never show and the form read "60" and "5000". */}
-        <label className="admin-labelled">
-          <span>{t('synthetics.interval')}</span>
-          <input type="number" min={30} value={draft.interval_seconds} onChange={number('interval_seconds')} />
-        </label>
-        <label className="admin-labelled">
-          <span>{t('synthetics.timeout')}</span>
-          <input type="number" min={100} value={draft.timeout_ms} onChange={number('timeout_ms')} />
-        </label>
-        <input
-          aria-label={t('common.service')}
-          placeholder={t('synthetics.service.placeholder')}
-          value={draft.service}
-          onChange={(event) => setDraft({ ...draft, service: event.target.value })}
-        />
-        <button className="button button-primary" type="submit" disabled={busy}>
-          {editing === null ? t('synthetics.add') : t('synthetics.save')}
-        </button>
-        {editing !== null && (
-          <button type="button" className="button" onClick={reset}>
-            {t('incidents.cancel')}
+      <RequirePermission permission="alerts:write" fallback={<p className="admin-note">{t('admin.readOnly')}</p>}>
+        <form data-guard className="admin-form admin-form-wide" onSubmit={(event) => void submit(event)}>
+          <input
+            required
+            aria-label={t('synthetics.name')}
+            placeholder={t('synthetics.name')}
+            value={draft.name}
+            onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+          />
+          <input
+            required
+            type="url"
+            aria-label={t('synthetics.url')}
+            placeholder="https://shop.example.com/health"
+            value={draft.url}
+            onChange={(event) => setDraft({ ...draft, url: event.target.value })}
+          />
+          <Select
+            label={t('synthetics.method')}
+            value={draft.method}
+            onChange={(value) => setDraft({ ...draft, method: value as 'GET' | 'HEAD' })}
+            options={[
+              { value: 'GET', label: 'GET' },
+              { value: 'HEAD', label: 'HEAD' },
+            ]}
+          />
+          <input
+            type="number"
+            aria-label={t('synthetics.expectStatus')}
+            placeholder={t('synthetics.expectStatus.placeholder')}
+            value={draft.expect_status || ''}
+            onChange={number('expect_status')}
+          />
+          <input
+            aria-label={t('synthetics.contains')}
+            placeholder={t('synthetics.contains.placeholder')}
+            value={draft.contains}
+            onChange={(event) => setDraft({ ...draft, contains: event.target.value })}
+          />
+          {/* Labels that stay on screen: these two always hold a value, so a
+              placeholder would never show and the form read "60" and "5000". */}
+          <label className="admin-labelled">
+            <span>{t('synthetics.interval')}</span>
+            <input type="number" min={30} value={draft.interval_seconds} onChange={number('interval_seconds')} />
+          </label>
+          <label className="admin-labelled">
+            <span>{t('synthetics.timeout')}</span>
+            <input type="number" min={100} value={draft.timeout_ms} onChange={number('timeout_ms')} />
+          </label>
+          <input
+            aria-label={t('common.service')}
+            placeholder={t('synthetics.service.placeholder')}
+            value={draft.service}
+            onChange={(event) => setDraft({ ...draft, service: event.target.value })}
+          />
+          <button className="button button-primary" type="submit" disabled={busy}>
+            {editing === null ? t('synthetics.add') : t('synthetics.save')}
           </button>
-        )}
-      </form>
+          {editing !== null && (
+            <button type="button" className="button" onClick={reset}>
+              {t('incidents.cancel')}
+            </button>
+          )}
+        </form>
+      </RequirePermission>
 
       {checks.length === 0 ? (
         <ListEmpty loaded={loaded} failed={error !== null}>
@@ -252,15 +255,17 @@ export function Synthetics() {
                     <td className="num">{day && day.runs > 0 ? formatPercent((day.runs - day.failures) / day.runs) : '—'}</td>
                     <td className="num">{day ? `${Math.round(day.avg_ms)} ms` : '—'}</td>
                     <td className="admin-actions">
-                      <button type="button" className="button" onClick={() => void run(row)}>
-                        {t('synthetics.runNow')}
-                      </button>
-                      <button type="button" className="button" onClick={() => edit(row)}>
-                        {t('rules.edit')}
-                      </button>
-                      <button type="button" className="button" onClick={() => void remove(row)}>
-                        {t('admin.delete')}
-                      </button>
+                      <RequirePermission permission="alerts:write">
+                        <button type="button" className="button" onClick={() => void run(row)}>
+                          {t('synthetics.runNow')}
+                        </button>
+                        <button type="button" className="button" onClick={() => edit(row)}>
+                          {t('rules.edit')}
+                        </button>
+                        <button type="button" className="button" onClick={() => void remove(row)}>
+                          {t('admin.delete')}
+                        </button>
+                      </RequirePermission>
                     </td>
                   </tr>
                 )

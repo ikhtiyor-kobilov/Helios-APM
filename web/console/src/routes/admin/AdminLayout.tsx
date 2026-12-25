@@ -23,8 +23,10 @@ import type { Resource } from '../../hooks/useResource'
 import { attention } from './attention'
 import type { Attention } from './attention'
 import { ADMIN_GROUPS } from './adminNav'
+import type { Tab } from './adminNav'
 import { badgeFor } from './overview'
 import { Select } from '../../ui/Select'
+import { EmptyState } from '../../ui/primitives'
 import type { Overview } from './overview'
 
 /*
@@ -109,7 +111,11 @@ export function AdminLayout() {
     .filter((group) => group.tabs.length > 0)
   // The screen open, a user's own page under its list: each screen names
   // itself, where all sixteen used to be headed only "Administration".
-  const here = visible.flatMap((group) => group.tabs).find((tab) => pathname === tab.to || pathname.startsWith(`${tab.to}/`))
+  const isHere = (tab: Tab) => pathname === tab.to || pathname.startsWith(`${tab.to}/`)
+  const here = visible.flatMap((group) => group.tabs).find(isHere)
+  // An address typed or followed to a screen this account has no link to. It
+  // opened the whole screen, buttons and all, around the API's refusal.
+  const refused = !here && ADMIN_GROUPS.some((group) => group.tabs.some(isHere))
 
   return (
     <section className="admin">
@@ -160,7 +166,11 @@ export function AdminLayout() {
             panels: a table floating on the backdrop read as unfinished. */}
         <div className="admin-surface">
           {here && <h2 className="admin-page-title">{t(here.labelKey)}</h2>}
-          <Outlet context={{ overview, alerts } satisfies AdminContext} />
+          {refused ? (
+            <EmptyState title={t('sectionGate.title')} hint={t('sectionGate.hint')} />
+          ) : (
+            <Outlet context={{ overview, alerts } satisfies AdminContext} />
+          )}
         </div>
       </div>
     </section>
