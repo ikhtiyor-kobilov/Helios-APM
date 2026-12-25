@@ -53,7 +53,7 @@
 }
 
 .views__apply:hover {
-  color: var(--plasma-300);
+  color: var(--secondary-300);
 }
 
 .views__apply,

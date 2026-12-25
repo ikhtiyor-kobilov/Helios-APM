@@ -19,7 +19,7 @@
 
 .replay__scrub {
   flex: 1;
-  accent-color: var(--solar-500);
+  accent-color: var(--accent-500);
 }
 
 .replay__clock {
@@ -56,7 +56,7 @@
 }
 
 .replay__mark--root-cause {
-  background: var(--solar-500);
+  background: var(--accent-500);
 }
 
 .replay__mark--first-bad {
@@ -113,7 +113,7 @@
 }
 
 .replay__span:hover {
-  color: var(--plasma-300);
+  color: var(--secondary-300);
 }
 
 .replay__badge {
@@ -133,8 +133,8 @@
 }
 
 .replay__badge--root-cause {
-  background: var(--solar-glow);
-  color: var(--solar-300);
+  background: var(--accent-glow);
+  color: var(--accent-300);
 }
 
 .replay__elapsed {

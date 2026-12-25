@@ -27,11 +27,3 @@ export interface UserFilter {
 export function filterUsers(users: readonly AdminUser[], filter: UserFilter, now: number): AdminUser[] {
   return users.filter((user) => (!filter.role || user.role === filter.role) && (!filter.state || userState(user, now) === filter.state))
 }
-
-/** Two letters for the avatar: the initials of the name, else of the address. */
-export function initials(user: Pick<AdminUser, 'display_name' | 'email'>): string {
-  const name = (user.display_name || user.email.split('@')[0] || '?').trim()
-  const parts = name.split(/[\s._-]+/).filter(Boolean)
-  const letters = parts.length > 1 ? parts[0]![0]! + parts[1]![0]! : name.slice(0, 2)
-  return letters.toUpperCase()
-}

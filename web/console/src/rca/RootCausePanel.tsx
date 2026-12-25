@@ -36,8 +36,8 @@ import { WidenRange } from '../ui/WidenRange'
  * asked, not a dashboard tile.
  */
 
-const SYMPTOM = 'var(--solar-500)'
-const CANDIDATE = 'var(--plasma-500)'
+const SYMPTOM = 'var(--accent-500)'
+const CANDIDATE = 'var(--secondary-500)'
 
 /* Values only; the label is looked up at render, because this is built at
    import time before a locale has been resolved. */

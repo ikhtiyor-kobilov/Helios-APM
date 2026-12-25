@@ -80,7 +80,7 @@
 
 .wf-row-selected {
   background: var(--bg-active);
-  border-left-color: var(--plasma-500);
+  border-left-color: var(--secondary-500);
 }
 
 .wf-row-error {
@@ -90,7 +90,7 @@
 /* The critical path is drawn on the bar, not the row edge: the edge already
    says selected or failed, and a span can be both and critical too. */
 .wf-row-critical .wf-bar {
-  box-shadow: 0 0 0 1px var(--plasma-300);
+  box-shadow: 0 0 0 1px var(--secondary-300);
 }
 
 /* --- the label column ----------------------------------------------------- */
@@ -408,8 +408,8 @@
 }
 
 .wf-flag-link {
-  background: var(--plasma-glow);
-  color: var(--plasma-300);
+  background: var(--secondary-glow);
+  color: var(--secondary-300);
 }
 
 /* A windowed list positions rows by arithmetic (trace/rowWindow.ts), so each

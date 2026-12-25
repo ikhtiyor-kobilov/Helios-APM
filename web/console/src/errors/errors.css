@@ -129,8 +129,8 @@
   color: var(--fg);
 }
 .errx-chip.is-active {
-  border-color: var(--solar-500);
-  background: color-mix(in srgb, var(--solar-500) 14%, transparent);
+  border-color: var(--accent-500);
+  background: color-mix(in srgb, var(--accent-500) 14%, transparent);
   color: var(--fg);
 }
 .errx-chip-count {
@@ -195,7 +195,7 @@
   background: var(--bg-hover);
 }
 .errx-row:focus-visible {
-  outline: 2px solid var(--solar-500);
+  outline: 2px solid var(--accent-500);
   outline-offset: -2px;
 }
 .errx-item.is-active > .errx-row {
@@ -338,10 +338,10 @@
   background: var(--idle);
 }
 .errx-side-server::before {
-  background: var(--plasma-500);
+  background: var(--secondary-500);
 }
 .errx-side-client::before {
-  background: var(--solar-500);
+  background: var(--accent-500);
 }
 .errx-side-producer::before,
 .errx-side-consumer::before {

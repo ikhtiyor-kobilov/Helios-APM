@@ -238,7 +238,7 @@ function IncidentTable({ rows }: { rows: Incident[] }) {
       align: 'right',
       compare: (a, b) => a.duration_seconds - b.duration_seconds,
       magnitude: (incident) => incident.duration_seconds,
-      magnitudeColor: (incident) => (incident.resolved_at ? 'var(--idle)' : `var(--${incident.severity === 'critical' ? 'crit' : incident.severity === 'warning' ? 'warn' : 'plasma-500'})`),
+      magnitudeColor: (incident) => (incident.resolved_at ? 'var(--idle)' : `var(--${incident.severity === 'critical' ? 'crit' : incident.severity === 'warning' ? 'warn' : 'secondary-500'})`),
       render: (incident) =>
         incident.resolved_at ? (
           <span className="cell-sub">{formatDuration(incident.duration_seconds)}</span>

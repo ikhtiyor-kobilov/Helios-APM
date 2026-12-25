@@ -24,10 +24,22 @@ describe('fillBuckets', () => {
     const filled = fillBuckets(series([point('2026-10-13T10:01:00Z', 60)]))
 
     expect(filled.map((p) => Date.parse(p.timestamp))).toEqual(
-      ['10:00', '10:01', '10:02', '10:03', '10:04'].map((at) => Date.parse(`2026-10-13T${at}:00Z`)),
+      ['10:01', '10:02', '10:03', '10:04'].map((at) => Date.parse(`2026-10-13T${at}:00Z`)),
     )
-    expect(filled.map((p) => p.calls)).toEqual([0, 60, 0, 0, 0])
-    expect(filled[2]!.calls_per_sec).toBe(0)
+    expect(filled.map((p) => p.calls)).toEqual([60, 0, 0, 0])
+    expect(filled[1]!.calls_per_sec).toBe(0)
+  })
+
+  // Every live chart began at zero and ended at zero, whatever the traffic.
+  it('leaves out an end bucket the window barely reaches', () => {
+    const read = (from: string, to: string, step: number) =>
+      fillBuckets({ ...series([]), range: { from, to }, step_seconds: step }).map((p) => p.timestamp.slice(11, 19))
+
+    // The store reads a minute that starts in the window: 10:00 never has a row.
+    expect(read('2026-10-13T10:00:30Z', '2026-10-13T10:03:10Z', 60)).toEqual(['10:01:00', '10:02:00'])
+    expect(read('2026-10-13T10:00:00Z', '2026-10-13T10:02:40Z', 60)).toEqual(['10:00:00', '10:01:00', '10:02:00'])
+    // Five minutes of which two are in the window are worth drawing.
+    expect(read('2026-10-13T10:02:10Z', '2026-10-13T10:11:00Z', 300)).toEqual(['10:00:00', '10:05:00', '10:10:00'])
   })
 
   it('leaves a series it cannot place alone', () => {
@@ -113,7 +125,7 @@ describe('fillTransactionPoints', () => {
     })
     const series: TransactionSeries = { service: 's', name: 'GET /', range: window5m, step_seconds: 60, points: [tx(at('10:03'), 6)] }
     const filled = fillTransactionPoints(series)
-    expect(filled.map((p) => p.calls)).toEqual([0, 0, 0, 6, 0])
+    expect(filled.map((p) => p.calls)).toEqual([0, 0, 6, 0])
     expect(filled[0]).toMatchObject({ normal: 0, failed: 0, calls_per_sec: 0 })
   })
 })

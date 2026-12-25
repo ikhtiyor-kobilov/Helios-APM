@@ -373,14 +373,12 @@ export interface Autopsy {
   recovery_seconds?: number
   recommended_prevention: string[] | null
   missing_alerts: string[] | null
-  missing_slos: string[] | null
   missing_resilience: string[] | null
   /** The lists' phrases, index for index. A prevention step's is null: it
    *  is the playbook's own text, said from `prevention_playbook`. */
   prevention_playbook?: string
   prevention_phrases?: (Phrase | null)[] | null
   missing_alerts_phrases?: (Phrase | null)[] | null
-  missing_slos_phrases?: (Phrase | null)[] | null
   missing_resilience_phrases?: (Phrase | null)[] | null
   markdown: string
 }

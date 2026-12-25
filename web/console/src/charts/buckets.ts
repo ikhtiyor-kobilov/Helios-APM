@@ -37,6 +37,42 @@ export function timeGrid(range: TimeRangeJSON | undefined, stepSeconds: number |
   return grid
 }
 
+/** What the rollups behind a rate are kept by. */
+const ROLLUP_MS = 60_000
+/** The least of a bucket worth drawing (minRateWindow in the store). */
+const MIN_RATE_MS = 30_000
+
+/**
+ * The grid of a series of rates: the window's buckets less an end one the
+ * window barely reaches.
+ *
+ * A minute is read when it starts inside the window, so a first bucket with no
+ * whole minute left in it never has a row, and a last one that began seconds
+ * ago has next to none. Filled with zeros, both were drawn as an outage at the
+ * edges of a chart of steady traffic.
+ */
+function rateGrid(range: TimeRangeJSON | undefined, stepSeconds: number | undefined): number[] | null {
+  const grid = timeGrid(range, stepSeconds)
+  if (!grid) return null
+  const step = stepSeconds! * 1000
+  const firstMinute = Math.ceil(Date.parse(range!.from) / ROLLUP_MS) * ROLLUP_MS
+  const to = Date.parse(range!.to)
+  const drawn = grid.filter((at) => at + step > firstMinute && to - at >= Math.min(step, MIN_RATE_MS))
+  return drawn.length > 0 ? drawn : grid
+}
+
+/** The grid of a series of counts: only buckets the window covers whole. A
+ *  count cannot be scaled up the way a rate is, and half a minute of calls
+ *  beside whole ones is a dip that never happened. */
+export function countGrid(range: TimeRangeJSON | undefined, stepSeconds: number | undefined): number[] | null {
+  const grid = timeGrid(range, stepSeconds)
+  if (!grid) return null
+  const from = Date.parse(range!.from)
+  const to = Date.parse(range!.to)
+  const whole = grid.filter((at) => at >= from && at + stepSeconds! * 1000 <= to)
+  return whole.length > 0 ? whole : grid
+}
+
 /** Each grid bucket's point, undefined where the store had none. */
 function onGrid<T extends { timestamp: string }>(grid: number[], points: readonly T[]): (T | undefined)[] {
   const byTime = new Map(points.map((point) => [Date.parse(point.timestamp), point]))
@@ -53,7 +89,7 @@ function onGrid<T extends { timestamp: string }>(grid: number[], points: readonl
  * error rate or latency; the chart turns those into gaps itself.
  */
 export function fillBuckets(series: REDSeries): REDPoint[] {
-  const grid = timeGrid(series.range, series.step_seconds)
+  const grid = rateGrid(series.range, series.step_seconds)
   if (!grid) return series.points
 
   return onGrid(grid, series.points).map(
@@ -121,7 +157,7 @@ export function metricChart(result: MetricResult): { timestamps: string[]; value
  *  calls in every grade. The page turns latency and error rate into gaps
  *  where there were no calls, as the service charts do. */
 export function fillTransactionPoints(series: TransactionSeries): TransactionPoint[] {
-  const grid = timeGrid(series.range, series.step_seconds)
+  const grid = rateGrid(series.range, series.step_seconds)
   if (!grid) return series.points
 
   return onGrid(grid, series.points).map(

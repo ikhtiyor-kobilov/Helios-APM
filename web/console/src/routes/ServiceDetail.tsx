@@ -160,7 +160,8 @@ export function ServiceDetail() {
               label={t('service.stat.calls')}
               value={formatCount(detail.data?.calls ?? 0)}
               hint={t('service.stat.inWindow')}
-              trend={trendOf((point) => point.calls)}
+              // The rate's shape: a count falls in the minute still being counted.
+              trend={trendOf((point) => point.calls_per_sec)}
             />
             <Stat
               label={t('service.stat.rate')}

@@ -1,5 +1,5 @@
 import type { ServiceTrend, TimeRangeJSON } from './api'
-import { timeGrid } from '../charts/buckets'
+import { countGrid } from '../charts/buckets'
 
 /*
  * Service trends, laid on one clock.
@@ -26,11 +26,11 @@ export interface AlignedTrends {
 
 export function alignTrends(
   trends: readonly ServiceTrend[],
-  /** The response's window and step. With them every bucket is on the axis,
-   *  including one no service reported in; without, only reported ones. */
+  /** The response's window and step. With them every whole bucket is on the
+   *  axis, including one no service reported in; without, only reported ones. */
   window?: { range: TimeRangeJSON; step_seconds: number },
 ): AlignedTrends {
-  const grid = window ? timeGrid(window.range, window.step_seconds) : null
+  const grid = window ? countGrid(window.range, window.step_seconds) : null
   let timestamps: string[]
   if (grid) {
     timestamps = grid.map((at) => new Date(at).toISOString())

@@ -37,7 +37,7 @@ const instructions = {
     {
       title: 'Environment',
       language: 'bash',
-      body: 'export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer hlsk_0011aabb_secret"',
+      body: 'export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer srsk_0011aabb_secret"',
     },
   ],
   notes: ['The endpoint must be reachable from wherever the service runs.'],
@@ -105,7 +105,7 @@ describe('quick setup', () => {
       '/setup/targets': targets,
       '/setup/keys': {
         api_key: { id: 1, name: 'quick setup: checkout', prefix: '0011aabb', scopes: ['ingest'], created_by: 1, created_at: '' },
-        key_shown_once: 'hlsk_0011aabb_secret',
+        key_shown_once: 'srsk_0011aabb_secret',
         key_prefix: '0011aabb',
         instructions,
       },
@@ -126,11 +126,11 @@ describe('quick setup', () => {
     await user.click(screen.getByRole('button', { name: 'Go' }))
 
     // The plaintext appears on its own exactly once, and the page says so.
-    expect(await screen.findByText('hlsk_0011aabb_secret')).toBeInTheDocument()
+    expect(await screen.findByText('srsk_0011aabb_secret')).toBeInTheDocument()
     expect(screen.getByText(/shown once/i)).toBeInTheDocument()
 
     // The snippet already carries the key: nothing has to be pasted into it.
-    expect(await screen.findByText(/Authorization=Bearer hlsk_0011aabb_secret/)).toBeInTheDocument()
+    expect(await screen.findByText(/Authorization=Bearer srsk_0011aabb_secret/)).toBeInTheDocument()
 
     const mint = calls.find((call) => call.url.includes('/setup/keys'))
     expect(mint?.method).toBe('POST')
@@ -144,7 +144,7 @@ describe('quick setup', () => {
       '/setup/targets': targets,
       '/setup/keys': {
         api_key: { id: 1, name: 'k', prefix: '0011aabb', scopes: ['ingest'], created_by: 1, created_at: '' },
-        key_shown_once: 'hlsk_0011aabb_secret',
+        key_shown_once: 'srsk_0011aabb_secret',
         key_prefix: '0011aabb',
         instructions,
       },
@@ -163,7 +163,7 @@ describe('quick setup', () => {
 
     await waitFor(() => {
       const snippet = calls.find((call) => call.url.includes('/setup/snippet'))
-      expect(snippet?.body).toMatchObject({ target: 'docker-compose', api_key: 'hlsk_0011aabb_secret' })
+      expect(snippet?.body).toMatchObject({ target: 'docker-compose', api_key: 'srsk_0011aabb_secret' })
     })
     expect(calls.filter((call) => call.url.includes('/setup/keys'))).toHaveLength(1)
   })
@@ -180,7 +180,7 @@ describe('quick setup', () => {
       '/setup/targets': targets,
       '/setup/keys': {
         api_key: { id: 1, name: 'k', prefix: '0011aabb', scopes: ['ingest'], created_by: 1, created_at: '' },
-        key_shown_once: 'hlsk_0011aabb_secret',
+        key_shown_once: 'srsk_0011aabb_secret',
         key_prefix: '0011aabb',
         instructions,
       },
@@ -213,7 +213,7 @@ describe('quick setup', () => {
       '/setup/targets': targets,
       '/setup/keys': {
         api_key: { id: 1, name: 'k', prefix: '0011aabb', scopes: ['ingest'], created_by: 1, created_at: '' },
-        key_shown_once: 'hlsk_0011aabb_secret',
+        key_shown_once: 'srsk_0011aabb_secret',
         key_prefix: '0011aabb',
         instructions,
       },

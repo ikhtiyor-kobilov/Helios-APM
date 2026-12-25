@@ -108,7 +108,7 @@ export function DeployCompare({ change }: { change: ChangeEvent }) {
           format={formatDurationNs}
           height={120}
           onRange={false}
-          series={[{ id: 'p95', label: 'p95', values: chart.p95, color: 'var(--plasma-500)' }]}
+          series={[{ id: 'p95', label: 'p95', values: chart.p95, color: 'var(--secondary-500)' }]}
         />
         <TimeSeriesChart
           label={t('compare.chart.errors', { service: change.service })}

@@ -60,7 +60,7 @@
   padding: var(--sp-3) 0;
   border-top: 1px solid var(--line-soft);
   /* The tone is per kind: a rollback and a deploy are not the same news. */
-  --tone: var(--plasma-500);
+  --tone: var(--secondary-500);
 }
 
 .timeline-event:first-child {
@@ -68,7 +68,7 @@
 }
 
 .kind-deploy {
-  --tone: var(--solar-500);
+  --tone: var(--accent-500);
 }
 
 .kind-rollback {
@@ -77,7 +77,7 @@
 
 .kind-config,
 .kind-feature_flag {
-  --tone: var(--plasma-500);
+  --tone: var(--secondary-500);
 }
 
 .kind-scale,
@@ -140,7 +140,7 @@
 }
 
 .timeline-service:hover {
-  color: var(--solar-300);
+  color: var(--accent-300);
 }
 
 .timeline-version {
@@ -169,7 +169,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--plasma-300);
+  color: var(--secondary-300);
   font-size: var(--text-sm);
   cursor: pointer;
 }
@@ -198,7 +198,7 @@
 }
 
 .timeline-links a {
-  color: var(--plasma-300);
+  color: var(--secondary-300);
   font-size: var(--text-sm);
 }
 

@@ -404,9 +404,9 @@ export function AlertRules() {
                   onChange={(event) => setDefinition({ application: event.target.value })}
                 />
               </Labelled>
-              <Labelled label={t('slo.field.environment')}>
+              <Labelled label={t('rules.field.environment')}>
                 <input
-                  placeholder={t('slo.field.environment.placeholder')}
+                  placeholder={t('rules.field.environment.placeholder')}
                   value={draft.environment}
                   onChange={(event) => setDraft({ ...draft, environment: event.target.value })}
                 />
@@ -417,14 +417,14 @@ export function AlertRules() {
               <Labelled label={t('common.service')}>
                 <input
                   required
-                  placeholder={t('slo.field.service.placeholder')}
+                  placeholder={t('rules.field.service.placeholder')}
                   value={draft.service}
                   onChange={(event) => setDraft({ ...draft, service: event.target.value })}
                 />
               </Labelled>
-              <Labelled label={t('slo.field.environment')}>
+              <Labelled label={t('rules.field.environment')}>
                 <input
-                  placeholder={t('slo.field.environment.placeholder')}
+                  placeholder={t('rules.field.environment.placeholder')}
                   value={draft.environment}
                   onChange={(event) => setDraft({ ...draft, environment: event.target.value })}
                 />

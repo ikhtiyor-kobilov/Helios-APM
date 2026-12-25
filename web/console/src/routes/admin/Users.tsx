@@ -15,7 +15,8 @@ import { Select } from '../../ui/Select'
 import { Sheet } from '../../ui/Sheet'
 import { useToast } from '../../ui/Toast'
 import { ROLES, RoleCards } from './RoleCards'
-import { filterUsers, initials, userState } from './usersFilter'
+import { filterUsers, userState } from './usersFilter'
+import { monogram } from '../../lib/monogram'
 import type { UserState } from './usersFilter'
 import './users.css'
 
@@ -330,7 +331,7 @@ export function Users() {
                   <td>
                     <div className="person">
                       <span className="person-avatar" aria-hidden="true">
-                        {initials(user)}
+                        {monogram(user.display_name || user.email)}
                       </span>
                       <span className="person-text">
                         <Link to={`/admin/users/${user.id}`}>{user.display_name || user.email}</Link>

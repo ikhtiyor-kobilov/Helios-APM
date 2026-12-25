@@ -26,6 +26,9 @@
     'sidebar main';
   height: 100%;
   transition: grid-template-columns var(--dur-slow) var(--ease-out);
+  /* The page scrolls in .shell-main and the header is beside it, not inside:
+     the timeline is lifted to the ancestor both share (global.css, .appbar). */
+  timeline-scope: --page-scroll;
 }
 
 :root[data-rail='collapsed'] .shell {
@@ -46,8 +49,8 @@
   pointer-events: none;
   background:
     /* The sun or the moon, where it really stands (shell/skyclock.ts). */
-    radial-gradient(900px 520px at var(--sky-x, 8%) var(--sky-y, -6%), color-mix(in srgb, var(--sky-hue, var(--solar-500)) var(--sky-strength, 7%), transparent), transparent 70%),
-    radial-gradient(800px 480px at 96% -10%, color-mix(in srgb, var(--plasma-500) 6%, transparent), transparent 70%),
+    radial-gradient(900px 520px at var(--sky-x, 8%) var(--sky-y, -6%), color-mix(in srgb, var(--sky-hue, var(--accent-500)) var(--sky-strength, 7%), transparent), transparent 70%),
+    radial-gradient(800px 480px at 96% -10%, color-mix(in srgb, var(--secondary-500) 6%, transparent), transparent 70%),
     linear-gradient(180deg, color-mix(in srgb, var(--wash) 2.5%, var(--bg-base)), var(--bg-base) 520px);
 }
 
@@ -337,11 +340,11 @@
 }
 
 .range-trigger > svg:first-child {
-  color: var(--solar-300);
+  color: var(--accent-300);
 }
 
 .range-trigger-fixed {
-  background: var(--solar-glow);
+  background: var(--accent-glow);
 }
 
 .range-caret {
@@ -404,8 +407,8 @@
 }
 
 .range-option.is-current {
-  background: var(--solar-glow);
-  color: var(--solar-100);
+  background: var(--accent-glow);
+  color: var(--accent-100);
 }
 
 .range-custom {
@@ -610,7 +613,7 @@
   padding: var(--sp-3) var(--sp-2) var(--sp-3);
   border-radius: var(--radius-xl);
   background:
-    radial-gradient(120% 40% at 0% 0%, color-mix(in srgb, var(--solar-500) 7%, transparent), transparent 60%),
+    radial-gradient(120% 40% at 0% 0%, color-mix(in srgb, var(--accent-500) 7%, transparent), transparent 60%),
     color-mix(in srgb, var(--bg-panel) 72%, transparent);
   backdrop-filter: blur(22px) saturate(1.4);
   -webkit-backdrop-filter: blur(22px) saturate(1.4);
@@ -759,9 +762,9 @@
 .nav-item-active {
   color: var(--fg);
   background:
-    linear-gradient(90deg, color-mix(in srgb, var(--solar-500) 16%, transparent), color-mix(in srgb, var(--solar-500) 3%, transparent) 70%),
+    linear-gradient(90deg, color-mix(in srgb, var(--accent-500) 16%, transparent), color-mix(in srgb, var(--accent-500) 3%, transparent) 70%),
     color-mix(in srgb, var(--wash) 4%, transparent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--solar-500) 18%, transparent) inset;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-500) 18%, transparent) inset;
 }
 
 .nav-item-active::before {
@@ -774,7 +777,7 @@
   margin-top: -9px;
   border-radius: 0 4px 4px 0;
   background: var(--accent-gradient);
-  box-shadow: 0 0 14px 2px color-mix(in srgb, var(--solar-500) 60%, transparent);
+  box-shadow: 0 0 14px 2px color-mix(in srgb, var(--accent-500) 60%, transparent);
   animation: rail-mark var(--dur-slow) var(--ease-spring) both;
 }
 
@@ -815,18 +818,18 @@
 }
 
 .nav-item-active .nav-icon svg {
-  color: var(--solar-300);
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--solar-500) 45%, transparent));
+  color: var(--accent-300);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent-500) 45%, transparent));
 }
 
 .nav-item-active .nav-icon svg rect {
   opacity: 1;
-  fill: var(--solar-500);
+  fill: var(--accent-500);
 }
 
 .nav-item-active .nav-icon svg circle {
-  fill: color-mix(in srgb, var(--solar-500) 30%, transparent);
-  stroke: var(--solar-500);
+  fill: color-mix(in srgb, var(--accent-500) 30%, transparent);
+  stroke: var(--accent-500);
 }
 
 .nav-label {
@@ -931,7 +934,7 @@
 }
 
 .app-switch-mark {
-  --dot: var(--solar-500);
+  --dot: var(--accent-500);
   flex: none;
   display: grid;
   place-items: center;
@@ -1195,6 +1198,7 @@
   display: flex;
   flex-direction: column;
   overflow: auto;
+  scroll-timeline: --page-scroll block;
   padding: var(--sp-4) var(--sp-5) var(--sp-6);
   min-width: 0;
   scroll-padding-top: var(--sp-4);
@@ -1484,7 +1488,7 @@
     width: 15px;
     height: 15px;
     fill: none;
-    stroke: var(--solar-300);
+    stroke: var(--accent-300);
     stroke-width: 1.5;
     stroke-linecap: round;
   }
@@ -1625,6 +1629,21 @@
   font-size: var(--text-sm);
 }
 
+/* In the page's flow rather than stuck over it: it is there on every page. */
+.first-password {
+  position: static;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-3);
+}
+
+.first-password a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* Time travel (shell/TimeScrubber): a toggle beside the window, and a strip
    under the bar that slides the window through the past. */
 .rewind-toggle {
@@ -1636,8 +1655,8 @@
 }
 
 .rewind-toggle[aria-pressed='true'] {
-  color: var(--solar-300);
-  box-shadow: 0 0 0 1px var(--solar-500) inset;
+  color: var(--accent-300);
+  box-shadow: 0 0 0 1px var(--accent-500) inset;
 }
 
 /* Hung under the app bar rather than wrapped into it: a second row inside
@@ -1711,7 +1730,7 @@
 .scrubber-mark.is-change::before {
   width: 2px;
   height: 9px;
-  background: var(--plasma-500);
+  background: var(--secondary-500);
 }
 
 .scrubber-at {

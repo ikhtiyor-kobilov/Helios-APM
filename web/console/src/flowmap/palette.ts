@@ -12,10 +12,10 @@ const MAP_TOKENS: Record<keyof MapPalette, string> = {
   panel: '--bg-panel',
   raised: '--bg-raised',
   faint: '--fg-faint',
-  accent: '--solar-500',
+  accent: '--accent-500',
   // The colour of a request in flight: the secondary, so the moving dots are
   // plainly data and never read as a status or as the accent.
-  flow: '--plasma-500',
+  flow: '--secondary-500',
   ok: '--ok',
   warn: '--warn',
   error: '--error',

@@ -18,6 +18,7 @@ import { useTabStatus } from './useTabStatus'
 import { useUnsavedGuard } from './useUnsavedGuard'
 import { useRouteFocus } from './useRouteFocus'
 import { ConnectionBanner } from './ConnectionBanner'
+import { FirstPasswordBanner } from './FirstPasswordBanner'
 import { useFieldValidity } from './useFieldValidity'
 import { WhatsNewCard } from '../whatsnew/WhatsNewCard'
 import { WhatsNewProvider } from '../whatsnew/WhatsNewProvider'
@@ -103,6 +104,7 @@ export function AppShell() {
             <main> is not focusable on its own. */}
         <main className="shell-main" id="content" tabIndex={-1} ref={main}>
           <ConnectionBanner />
+          <FirstPasswordBanner />
           <Breadcrumbs />
           {/* Around the routed page rather than around the shell: a page that
               throws must leave the rail and the top bar standing, so the way out

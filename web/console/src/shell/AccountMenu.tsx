@@ -6,6 +6,7 @@ import { LOCALE_NAMES } from '../i18n/i18n'
 import type { Locale } from '../i18n/i18n'
 import { Select } from '../ui/Select'
 import type { Principal } from '../lib/api'
+import { monogram } from '../lib/monogram'
 import { useTheme } from './ThemeProvider'
 import { THEME_CHOICES } from './skyclock'
 import type { ThemeChoice } from './skyclock'
@@ -202,12 +203,3 @@ export function AccountMenu({
   )
 }
 
-/** One or two letters from whatever the account is called. `?` when it is
- *  called nothing, which is what an instance with authentication off looks
- *  like. */
-function monogram(name: string): string {
-  const words = name.split(/[\s@._-]+/).filter(Boolean)
-  if (words.length === 0) return '?'
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase()
-  return (words[0][0] + words[1][0]).toUpperCase()
-}

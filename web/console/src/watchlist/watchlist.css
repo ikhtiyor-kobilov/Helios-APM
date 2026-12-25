@@ -29,7 +29,7 @@
 }
 
 .star-button.is-on {
-  color: var(--solar-500);
+  color: var(--accent-500);
 }
 
 .star-button.is-on svg {

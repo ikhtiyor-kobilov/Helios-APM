@@ -120,8 +120,16 @@ describe('formatRelative', () => {
     expect(formatRelative('2026-08-28T12:00:00Z', now)).toBe('3d ago')
   })
 
-  it('handles a clock that is behind the data', () => {
-    expect(formatRelative('2026-08-31T12:05:00Z', now)).toBe('in the future')
+  // A silence said it ended "in the future".
+  it('says how long until, for what is still to come', () => {
+    expect(formatRelative('2026-08-31T12:05:00Z', now)).toBe('in 5m')
+    expect(formatRelative('2026-08-31T14:30:00Z', now)).toBe('in 2h')
+    expect(formatRelative('2026-09-07T12:00:00Z', now, 'uz')).toBe('7 kun keyin')
+    expect(formatRelative('2026-09-07T12:00:00Z', now, 'ru')).toBe('через 7 д')
+  })
+
+  it('takes a clock a moment behind the data as now', () => {
+    expect(formatRelative('2026-08-31T12:00:03Z', now)).toBe('just now')
   })
 })
 

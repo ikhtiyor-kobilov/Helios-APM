@@ -61,7 +61,7 @@
 }
 
 .heatmap-cell:focus-visible {
-  outline: 2px solid var(--plasma-500);
+  outline: 2px solid var(--secondary-500);
   outline-offset: 1px;
 }
 

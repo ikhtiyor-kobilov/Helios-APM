@@ -5,6 +5,7 @@ import { Sparkline } from '../charts/Sparkline'
 import type { ServiceSummary, ServiceTrendsResponse } from '../lib/api'
 import { formatDurationNs, formatPercent, formatRate } from '../lib/format'
 import { HEALTH_VAR, healthOf } from '../lib/health'
+import { alignTrends } from '../lib/trends'
 import { useI18n } from '../i18n/I18nProvider'
 import { StatusDot } from '../ui/primitives'
 import { StarButton } from './StarButton'
@@ -33,7 +34,7 @@ export function WatchlistPanel({
 
   const byName = useMemo(() => new Map((services ?? []).map((service) => [service.name, service])), [services])
   const trendOf = useMemo(
-    () => new Map((trends?.trends ?? []).map((trend) => [trend.service, (trend.points ?? []).map((point) => point.calls)])),
+    () => (trends ? alignTrends(trends.trends ?? [], trends).byService : null),
     [trends],
   )
 
@@ -51,7 +52,7 @@ export function WatchlistPanel({
           // the quiet one somebody wanted to keep an eye on, and "no traffic"
           // is the reading.
           const health = service ? healthOf(service) : 'idle'
-          const calls = trendOf.get(name)
+          const calls = trendOf?.get(name)?.calls
           return (
             <li key={name} className={`watch-tile watch-${health}`}>
               <div className="watch-head">

@@ -28,8 +28,8 @@
 
 .explain__button:hover,
 .explain__button[aria-expanded='true'] {
-  border-color: var(--plasma-500);
-  color: var(--plasma-300);
+  border-color: var(--secondary-500);
+  color: var(--secondary-300);
 }
 
 .explain__popover {

@@ -499,7 +499,6 @@ describe('InvestigationView', () => {
             prevention_phrases: [null],
             missing_alerts: ['english alert line'],
             missing_alerts_phrases: [{ key: 'say.autopsy.alerts.chain', args: { component: 'payments-db' } }],
-            missing_slos: [],
             missing_resilience: [],
             markdown: '# Incident autopsy',
           },

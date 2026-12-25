@@ -65,7 +65,7 @@
 }
 
 .cg-count {
-  color: var(--solar-500);
+  color: var(--accent-500);
   font-variant-numeric: tabular-nums;
 }
 
@@ -79,7 +79,7 @@
 }
 
 .cg-hot > td:first-child {
-  box-shadow: inset 2px 0 0 var(--solar-500);
+  box-shadow: inset 2px 0 0 var(--accent-500);
 }
 
 .cg-error .cg-link {

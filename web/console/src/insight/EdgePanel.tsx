@@ -105,7 +105,7 @@ export function EdgeCharts({ client, server, connectionType }: { client?: string
         height={110}
         timestamps={chart.timestamps}
         format={formatRate}
-        series={[{ id: 'rate', label: t('service.chart.rate'), values: chart.rate, color: 'var(--plasma-500)', kind: 'area' }]}
+        series={[{ id: 'rate', label: t('service.chart.rate'), values: chart.rate, color: 'var(--secondary-500)', kind: 'area' }]}
       />
       <TimeSeriesChart
         label={t('map.edge.chart.errors', names)}
@@ -120,8 +120,8 @@ export function EdgeCharts({ client, server, connectionType }: { client?: string
         timestamps={chart.timestamps}
         format={formatDurationNs}
         series={[
-          { id: 'p95', label: 'p95', values: chart.p95, color: 'var(--solar-500)' },
-          { id: 'p50', label: 'p50', values: chart.p50, color: 'var(--solar-500)', weight: 'soft' },
+          { id: 'p95', label: 'p95', values: chart.p95, color: 'var(--accent-500)' },
+          { id: 'p50', label: 'p50', values: chart.p50, color: 'var(--accent-500)', weight: 'soft' },
         ]}
       />
     </div>

@@ -20,7 +20,7 @@
 }
 
 .chart-svg:focus-visible {
-  outline: 2px solid var(--plasma-500);
+  outline: 2px solid var(--secondary-500);
   outline-offset: 2px;
   border-radius: var(--radius-sm);
 }
@@ -171,7 +171,7 @@
 }
 
 .chart-marker:hover .chart-marker-line {
-  stroke: var(--solar-500);
+  stroke: var(--accent-500);
 }
 
 /* --- interaction: pick a bucket, drag to zoom ------------------------------ */
@@ -186,8 +186,8 @@
 }
 
 .chart-brush {
-  fill: var(--solar-glow);
-  stroke: var(--solar-500);
+  fill: var(--accent-glow);
+  stroke: var(--accent-500);
   stroke-width: 1;
   stroke-dasharray: 3 3;
 }
@@ -242,7 +242,7 @@
 }
 
 .scatter-dot {
-  fill: color-mix(in srgb, var(--plasma-500) 70%, transparent);
+  fill: color-mix(in srgb, var(--secondary-500) 70%, transparent);
   stroke: var(--bg-panel);
   stroke-width: 1;
   transition: r var(--dur-fast) var(--ease);

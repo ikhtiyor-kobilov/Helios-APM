@@ -111,7 +111,7 @@ export const uz: Catalog = {
   'keys.note': "Kalit oʻz doirasi bilan ham, uni yaratgan odamning roli bilan ham cheklanadi. Ingest kaliti telemetriya yozadi va hech narsa oʻqimaydi.",
   'keys.scope.ingest.hint': "Telemetriya yuboradi. Hech narsa oʻqimaydi — kollektorga qoʻyiladigan kalit.",
   'keys.scope.read.hint': "Yaratuvchisi oʻqiy oladiganini oʻqiydi. Boshqaruv panellari va skriptlar uchun.",
-  'keys.scope.write.hint': "Bundan tashqari qoidalar, SLO va reyestrni oʻzgartiradi. CI va avtomatik sozlash uchun.",
+  'keys.scope.write.hint': "Bundan tashqari qoidalar va reyestrni oʻzgartiradi. CI va avtomatik sozlash uchun.",
   'keys.scope.admin.hint': "Bundan tashqari odamlar va sozlamalarni boshqaradi. Pipeline uchun kamdan-kam kerak.",
   'keys.lifetime': "Amal qilish muddati",
   'keys.lifetime.0': "Muddatsiz",
@@ -916,6 +916,8 @@ export const uz: Catalog = {
   'state.error.title': 'Bu koʻrinishni yuklab boʻlmadi',
   'state.error.timeout': 'Server bir daqiqa ichida javob bermadi. Bu oraliq uchun soʻrov ogʻir boʻlishi mumkin — qisqaroq oraliqni tanlang yoki qayta urining.',
   'state.error.network': 'Serverga ulanib boʻlmadi. SIRIUS ishlayotganini tekshiring va qayta urining.',
+  'firstPassword.note': 'Parolingiz hali ham server sozlamalaridagi parol, uni boshqalar bilishi mumkin.',
+  'firstPassword.change': 'Oʻzgartirish',
   'connection.lost': 'SIRIUS bilan aloqa yoʻq. Koʻrinayotgan maʼlumot {time} holatida; aloqa tiklanganda oʻzi yangilanadi.',
   'state.error.ref': 'Murojaat raqami: {id}',
   'shell.crumbs': 'Siz shu yerdasiz',
@@ -923,7 +925,7 @@ export const uz: Catalog = {
   'inv.certainty.insufficient': 'Sababni aytish uchun dalil yetarli emas.',
   'trace.gaps.orphans.other': '{count} ta span ota spanʼisiz keldi (ota span namunaga tushmagan, kechikkan yoki exporter uni tashlab yuborgan). Ular eng yuqori darajada koʻrsatilgan.',
   'trace.gaps.skewed.other': '{count} ta span oʻz ota spanʼidan oldin boshlangan. Demak, hostlarning soatlari mos emas va shu xizmatlar orasidagi vaqt farqlari ham shuncha xato.',
-  'sampling.note': 'Tail sampling yoqilgan: bular saqlangan traceʼlar — barcha xatoli, sekin va kam uchraydiganlari hamda qolganining {share} qismi — shuning uchun bu yerdagi sonlar xatolar tomonga ogʻadi. Xizmat koʻrsatkichlari, tranzaksiyalar va SLOʼlar har bir spanʼni sanaydi.',
+  'sampling.note': 'Tail sampling yoqilgan: bular saqlangan traceʼlar — barcha xatoli, sekin va kam uchraydiganlari hamda qolganining {share} qismi — shuning uchun bu yerdagi sonlar xatolar tomonga ogʻadi. Xizmat koʻrsatkichlari va tranzaksiyalar har bir spanʼni sanaydi.',
   'admin.tab.system': 'Tizim holati',
   'admin.tab.agents': 'Agentlar',
   'agents.note': 'OpAMP orqali hisobot beradigan agentlar: har biri oʻzini nima deb aytadi, qayerda ishlaydi, holati qanday va qaysi konfiguratsiya bilan ishlaydi. Har bir qiymat agentning oʻz hisoboti.',
@@ -1248,9 +1250,9 @@ export const uz: Catalog = {
   'origin.automatic': 'avtomatik',
   'origin.automatic.hint':
     'SIRIUS buni xizmatni birinchi marta koʻrganda yozdi. Boshqalari kabi oʻzgartiring yoki oʻchiring — qaytadan yozilmaydi.',
-  'slo.field.service.placeholder': 'xizmat',
-  'slo.field.environment': 'Muhit',
-  'slo.field.environment.placeholder': 'muhit',
+  'rules.field.service.placeholder': 'xizmat',
+  'rules.field.environment': 'Muhit',
+  'rules.field.environment.placeholder': 'muhit',
 
   /* --- alerts and silences --- */
   'alert.threshold': '{metric}: {value} (chegara {threshold}, {side})',
@@ -2346,7 +2348,6 @@ export const uz: Catalog = {
   'inv.autopsy.recover': 'Tiklanish vaqti',
   'inv.autopsy.prevention': 'Tavsiya etilgan oldini olish',
   'inv.autopsy.noAlert': 'Ogohlantirishsiz xizmatlar',
-  'inv.autopsy.noSlo': 'Maqsadsiz xizmatlar',
   'inv.autopsy.noResilience': 'Yetishmayotgan barqarorlik',
   'inv.autopsy.markdown': 'Markdown',
 
@@ -2458,7 +2459,7 @@ export const uz: Catalog = {
   'users.search': 'E-pochta yoki ism boʻyicha filtr',
   'common.undo': "Bekor qilish",
   'role.viewer.hint': "Koʻrsatilganini oʻqiydi; hech narsani oʻzgartirmaydi.",
-  'role.editor.hint': "Bundan tashqari ogohlantirish qoidalari, SLO, hodisalar, oʻzgarishlar va reyestrni yozadi.",
+  'role.editor.hint': "Bundan tashqari ogohlantirish qoidalari, hodisalar, oʻzgarishlar va reyestrni yozadi.",
   'role.admin.hint': "Bundan tashqari odamlar, API kalitlar, jamoalar, kanallar, sozlamalar va audit logni boshqaradi.",
   'role.owner.hint': "Admin qila oladigan hamma narsa, hamda egalikni boshqaga oʻtkaza oladi.",
   'users.add.hint': "Akkaunt shu parol bilan darhol kira oladi. Parolni oʻzi tanlashi uchun buning oʻrniga taklifnoma yuboring.",
@@ -2539,7 +2540,7 @@ export const uz: Catalog = {
   'registry.purgeBody':
     'Bu xizmat yuborgan har bir span, log qatori, metrika nuqtasi va profil reyestr yozuvi bilan birga oʻchiriladi. Buni qaytarib boʻlmaydi.',
   'registry.purgePending':
-    'Uni nomlagan ogohlantirish qoidalari, SLOʼlar va oʻtgan insidentlar saqlanadi. Ular sodir boʻlgan voqealar yozuvi, har birining oʻz sahifasi bor.',
+    'Uni nomlagan ogohlantirish qoidalari va oʻtgan insidentlar saqlanadi. Ular sodir boʻlgan voqealar yozuvi, har birining oʻz sahifasi bor.',
   'registry.purgeConfirm': 'Tasdiqlash uchun {service} deb yozing',
 
   /* --- API keys, repositories and instance settings --- */
@@ -2681,6 +2682,11 @@ export const uz: Catalog = {
     'Hali kanallar yoʻq, shuning uchun ishga tushgan qoidaning boradigan joyi yoʻq.',
   'channels.column.destination': 'Manzil',
   'channels.column.lastDelivery': 'Oxirgi yetkazish',
+  'channels.sendingTest': 'Yuborilmoqda…',
+  'channels.disabled': '{channel} oʻchirildi: unga hech narsa yuborilmaydi',
+  'channels.enabled': '{channel} yoqildi',
+  'channels.destination.hidden': 'kiritilgan, koʻrsatilmaydi',
+  'channels.destination.none': 'kiritilmagan',
   'channels.sendTest': 'Sinov yuborish',
   'channels.deliveries': 'Soʻnggi yetkazishlar',
   'channels.deliveries.note':

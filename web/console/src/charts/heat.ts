@@ -13,7 +13,7 @@
 
 import { formatDurationNs } from '../lib/format'
 
-/** Hues, in degrees, of --plasma-500 and --error in tokens.css. They are
+/** Hues, in degrees, of --secondary-500 and --error in tokens.css. They are
  *  duplicated here rather than read from CSS because this function runs in a
  *  test with no stylesheet, and a colour that silently becomes transparent in
  *  a test is a chart nobody checks. */

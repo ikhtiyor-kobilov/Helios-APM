@@ -30,8 +30,8 @@ import { WidenRange } from '../ui/WidenRange'
 
 export type InsightChart = 'grades' | 'load' | 'response' | 'errors'
 
-const LOAD = 'var(--plasma-500)'
-const RESPONSE = 'var(--solar-300)'
+const LOAD = 'var(--secondary-500)'
+const RESPONSE = 'var(--accent-300)'
 const BASELINE = 'var(--fg-faint)'
 
 export function RequestCharts({

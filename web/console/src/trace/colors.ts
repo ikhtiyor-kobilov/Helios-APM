@@ -12,8 +12,8 @@
  */
 
 export const SERVICE_HUES = [
-  'var(--plasma-500)',
-  'var(--solar-500)',
+  'var(--secondary-500)',
+  'var(--accent-500)',
   'var(--ok)',
   'var(--hue-4)',
 ] as const

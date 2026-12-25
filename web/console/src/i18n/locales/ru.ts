@@ -120,7 +120,7 @@ export const ru: Catalog = {
   'keys.note': "Ключ ограничен своей областью и ролью того, кто его создал. Ключ ingest пишет телеметрию и ничего не читает.",
   'keys.scope.ingest.hint': "Отправляет телеметрию. Ничего не читает — его ставят в коллектор.",
   'keys.scope.read.hint': "Читает то, что может читать создатель. Для дашбордов и скриптов.",
-  'keys.scope.write.hint': "Ещё меняет правила, SLO и реестр. Для CI и провижининга.",
+  'keys.scope.write.hint': "Ещё меняет правила и реестр. Для CI и провижининга.",
   'keys.scope.admin.hint': "Ещё управляет людьми и настройками. Пайплайну это нужно редко.",
   'keys.lifetime': "Срок действия",
   'keys.lifetime.0': "Бессрочно",
@@ -935,6 +935,8 @@ export const ru: Catalog = {
   'state.error.title': 'Не удалось загрузить этот раздел',
   'state.error.timeout': 'Сервер не ответил за минуту. Запрос может быть слишком тяжёлым для этого окна — выберите окно короче или повторите.',
   'state.error.network': 'Не удалось связаться с сервером. Проверьте, что SIRIUS запущен, и повторите.',
+  'firstPassword.note': 'У вас всё ещё пароль из настроек сервера, его могут знать другие.',
+  'firstPassword.change': 'Сменить',
   'connection.lost': 'Нет связи с SIRIUS. Данные на экране — на {time}; обновятся сами, когда связь вернётся.',
   'state.error.ref': 'Номер обращения: {id}',
   'shell.crumbs': 'Вы здесь',
@@ -946,7 +948,7 @@ export const ru: Catalog = {
   'trace.gaps.skewed.one': '{count} спан начинается раньше своего родителя — часы хостов расходятся, и смещения между этими сервисами неточны на столько же.',
   'trace.gaps.skewed.few': '{count} спана начинаются раньше своего родителя — часы хостов расходятся, и смещения между этими сервисами неточны на столько же.',
   'trace.gaps.skewed.many': '{count} спанов начинаются раньше своего родителя — часы хостов расходятся, и смещения между этими сервисами неточны на столько же.',
-  'sampling.note': 'Включён tail sampling: это сохранённые трейсы — все с ошибками, медленные и редкие и {share} остальных, — поэтому счётчики здесь смещены к сбоям. Показатели сервисов, транзакции и SLO считают каждый спан.',
+  'sampling.note': 'Включён tail sampling: это сохранённые трейсы — все с ошибками, медленные и редкие и {share} остальных, — поэтому счётчики здесь смещены к сбоям. Показатели сервисов и транзакции считают каждый спан.',
   'admin.tab.system': 'Состояние системы',
   'admin.tab.agents': 'Агенты',
   'agents.note': 'Агенты, которые отчитываются по OpAMP: чем каждый себя называет, где работает, в каком состоянии и с какой конфигурацией. Каждое значение — собственный отчёт агента.',
@@ -1271,9 +1273,9 @@ export const ru: Catalog = {
   'origin.automatic': 'автоматически',
   'origin.automatic.hint':
     'SIRIUS записал это, когда впервые увидел сервис. Меняйте или удаляйте как любое другое — заново оно не пишется.',
-  'slo.field.service.placeholder': 'сервис',
-  'slo.field.environment': 'Среда',
-  'slo.field.environment.placeholder': 'среда',
+  'rules.field.service.placeholder': 'сервис',
+  'rules.field.environment': 'Среда',
+  'rules.field.environment.placeholder': 'среда',
 
   /* --- alerts and silences --- */
   'alert.threshold': '{metric}: {value} (порог {threshold}, {side})',
@@ -2372,7 +2374,6 @@ export const ru: Catalog = {
   'inv.autopsy.recover': 'Время до восстановления',
   'inv.autopsy.prevention': 'Рекомендуемая профилактика',
   'inv.autopsy.noAlert': 'Сервисы без оповещений',
-  'inv.autopsy.noSlo': 'Сервисы без целей',
   'inv.autopsy.noResilience': 'Отсутствующая устойчивость',
   'inv.autopsy.markdown': 'Markdown',
 
@@ -2483,7 +2484,7 @@ export const ru: Catalog = {
   'users.search': 'Фильтр по почте или имени',
   'common.undo': "Отменить",
   'role.viewer.hint': "Читает то, что ему показано; ничего не меняет.",
-  'role.editor.hint': "Ещё пишет правила алертов, SLO, инциденты, изменения и реестр.",
+  'role.editor.hint': "Ещё пишет правила алертов, инциденты, изменения и реестр.",
   'role.admin.hint': "Ещё управляет людьми, API-ключами, командами, каналами, настройками и журналом аудита.",
   'role.owner.hint': "Всё, что может админ, и может передать владение.",
   'users.add.hint': "Аккаунт сможет сразу войти с этим паролем. Чтобы человек выбрал пароль сам, отправьте приглашение.",
@@ -2586,7 +2587,7 @@ export const ru: Catalog = {
   'registry.purgeBody':
     'Каждый спан, строка лога, точка метрики и профиль, отправленные этим сервисом, будут удалены вместе с его записью в реестре. Это необратимо.',
   'registry.purgePending':
-    'Правила оповещений, SLO и прошлые инциденты с его именем сохраняются — это записи о произошедшем, и у каждой свой экран.',
+    'Правила оповещений и прошлые инциденты с его именем сохраняются — это записи о произошедшем, и у каждой свой экран.',
   'registry.purgeConfirm': 'Введите {service} для подтверждения',
 
   /* --- API keys, repositories and instance settings --- */
@@ -2727,6 +2728,11 @@ export const ru: Catalog = {
   'channels.empty': 'Каналов пока нет, поэтому сработавшему правилу некуда идти.',
   'channels.column.destination': 'Назначение',
   'channels.column.lastDelivery': 'Последняя доставка',
+  'channels.sendingTest': 'Отправка…',
+  'channels.disabled': '{channel} выключен: в него ничего не отправляется',
+  'channels.enabled': '{channel} включён',
+  'channels.destination.hidden': 'задано, не показывается',
+  'channels.destination.none': 'не задано',
   'channels.sendTest': 'Отправить тест',
   'channels.deliveries': 'Недавние доставки',
   'channels.deliveries.note':

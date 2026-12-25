@@ -103,7 +103,7 @@ const CHARTS: ChartSpec[] = [
   },
 ]
 
-const LINE_COLORS = ['var(--plasma-500)', 'var(--solar-500)', 'var(--ok)', 'var(--warn)', 'var(--error)', 'var(--plasma-300)']
+const LINE_COLORS = ['var(--secondary-500)', 'var(--accent-500)', 'var(--ok)', 'var(--warn)', 'var(--error)', 'var(--secondary-300)']
 
 /** The first candidate of each chart that the service reports, or nothing. */
 export function pickCharts(reported: readonly string[]): { key: string; metric: Candidate }[] {
@@ -210,7 +210,7 @@ export function NodeChart({ title, result }: { title: string; result: MetricResu
             id: label,
             label,
             values: values[index] ?? [],
-            color: LINE_COLORS[index % LINE_COLORS.length] ?? 'var(--plasma-500)',
+            color: LINE_COLORS[index % LINE_COLORS.length] ?? 'var(--secondary-500)',
           }
         })}
       />

@@ -114,7 +114,7 @@ export const en: Catalog = {
   'keys.note': "A key is narrowed by its scope as well as by the role of whoever created it. An ingest key writes telemetry and reads nothing.",
   'keys.scope.ingest.hint': "Sends telemetry. Reads nothing — the one to put in a collector.",
   'keys.scope.read.hint': "Reads what its creator may read. For dashboards and scripts.",
-  'keys.scope.write.hint': "Also changes rules, SLOs and the registry. For CI and provisioning.",
+  'keys.scope.write.hint': "Also changes rules and the registry. For CI and provisioning.",
   'keys.scope.admin.hint': "Also manages people and settings. Rarely what a pipeline needs.",
   'keys.lifetime': "Expires",
   'keys.lifetime.0': "Never",
@@ -927,6 +927,8 @@ export const en: Catalog = {
   'state.error.title': 'Could not load this view',
   'state.error.timeout': 'The server did not answer within a minute. The query may be too heavy for this window — try a shorter one, or try again.',
   'state.error.network': 'The server could not be reached. Check that SIRIUS is running, then try again.',
+  'firstPassword.note': 'Your password is still the one from the server settings, which other people may know.',
+  'firstPassword.change': 'Change it',
   'connection.lost': 'No connection to SIRIUS. What you see is from {time}; it updates by itself when the connection is back.',
   'state.error.ref': 'Reference: {id}',
   'shell.crumbs': 'You are here',
@@ -936,7 +938,7 @@ export const en: Catalog = {
   'trace.gaps.orphans.other': '{count} spans arrived without their parent (sampled away, late, or dropped by an exporter); they are shown at the top level.',
   'trace.gaps.skewed.one': '{count} span starts before its own parent did — the hosts\' clocks disagree, so offsets between those services are off by as much.',
   'trace.gaps.skewed.other': '{count} spans start before their own parent did — the hosts\' clocks disagree, so offsets between those services are off by as much.',
-  'sampling.note': 'Tail sampling is on: these are the kept traces — every failed, slow and rare one, and {share} of the rest — so counts here lean towards failures. Service rates, transactions and SLOs count every span.',
+  'sampling.note': 'Tail sampling is on: these are the kept traces — every failed, slow and rare one, and {share} of the rest — so counts here lean towards failures. Service rates, and transactions count every span.',
   'admin.tab.system': 'System health',
   'admin.tab.agents': 'Agents',
   'agents.note': 'Agents that report over OpAMP: what each says it is, where it runs, how it is doing and the configuration it runs. Every value is the agent’s own report.',
@@ -1264,9 +1266,9 @@ export const en: Catalog = {
   'origin.automatic': 'automatic',
   'origin.automatic.hint':
     'SIRIUS wrote this when it first saw the service. Change it or delete it like any other — it is not written again.',
-  'slo.field.service.placeholder': 'service',
-  'slo.field.environment': 'Environment',
-  'slo.field.environment.placeholder': 'environment',
+  'rules.field.service.placeholder': 'service',
+  'rules.field.environment': 'Environment',
+  'rules.field.environment.placeholder': 'environment',
 
   /* --- alerts and silences --- */
   'alert.threshold': '{metric} is {value} ({side} the threshold of {threshold})',
@@ -1901,7 +1903,7 @@ export const en: Catalog = {
   'userDetail.password.set': 'Set password',
   'userDetail.teams': 'Teams',
   'userDetail.self': 'This is your own account: to change it, ask another administrator.',
-  'userDetail.exempt': 'A {role} is never narrowed: somebody who cannot see a service cannot debug it. Lower the role to narrow this account.',
+  'userDetail.exempt': '{role} accounts are never narrowed: somebody who cannot see a service cannot debug it. Lower the role to narrow this account.',
   'userDetail.applications': 'Applications',
   'userDetail.applications.hint': 'Which applications this person sees. Services of an application are added automatically, and a team can grant more.',
   'userDetail.applications.none': 'No application reports yet.',
@@ -2362,7 +2364,6 @@ export const en: Catalog = {
   'inv.autopsy.recover': 'Time to recover',
   'inv.autopsy.prevention': 'Recommended prevention',
   'inv.autopsy.noAlert': 'Services with no alert',
-  'inv.autopsy.noSlo': 'Services with no objective',
   'inv.autopsy.noResilience': 'Missing resilience',
   'inv.autopsy.markdown': 'Markdown',
 
@@ -2473,7 +2474,7 @@ export const en: Catalog = {
   'users.search': 'Filter by email or name',
   'common.undo': "Undo",
   'role.viewer.hint': "Reads what it is shown; changes nothing.",
-  'role.editor.hint': "Also writes alert rules, SLOs, incidents, changes and the registry.",
+  'role.editor.hint': "Also writes alert rules, incidents, changes and the registry.",
   'role.admin.hint': "Also manages people, API keys, teams, channels, settings and the audit log.",
   'role.owner.hint': "Everything an admin can, and can hand ownership on.",
   'users.add.hint': "The account can sign in at once with this password. To let them choose their own, send an invitation instead.",
@@ -2564,7 +2565,7 @@ export const en: Catalog = {
   'registry.purgeBody':
     'Every span, log line, metric point and profile this service sent is deleted, along with its registry entry. This cannot be undone.',
   'registry.purgePending':
-    'Alert rules, SLOs and past incidents that name it are kept — they are records of what happened, and each has its own screen.',
+    'Alert rules and past incidents that name it are kept — they are records of what happened, and each has its own screen.',
   'registry.purgeConfirm': 'Type {service} to confirm',
 
   /* --- API keys, repositories and instance settings --- */
@@ -2705,6 +2706,11 @@ export const en: Catalog = {
   'channels.empty': 'No channels yet, so a firing rule has nowhere to go.',
   'channels.column.destination': 'Destination',
   'channels.column.lastDelivery': 'Last delivery',
+  'channels.sendingTest': 'Sending…',
+  'channels.disabled': '{channel} is off: nothing is sent to it',
+  'channels.enabled': '{channel} is on',
+  'channels.destination.hidden': 'set, not shown',
+  'channels.destination.none': 'not set',
   'channels.sendTest': 'Send test',
   'channels.deliveries': 'Recent deliveries',
   'channels.deliveries.note':

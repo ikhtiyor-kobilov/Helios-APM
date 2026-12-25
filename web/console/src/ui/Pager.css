@@ -22,9 +22,9 @@
 /* The current page wears the pressed-button look, the console's one "this is
    on" state, rather than a colour of its own. */
 .pager .pager-number[aria-current='page'] {
-  color: var(--solar-300);
-  border-color: color-mix(in srgb, var(--solar-500) 45%, transparent);
-  background: var(--solar-glow);
+  color: var(--accent-300);
+  border-color: color-mix(in srgb, var(--accent-500) 45%, transparent);
+  background: var(--accent-glow);
 }
 
 .pager-gap {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AdminUser } from '../../lib/api'
-import { filterUsers, initials, userState } from './usersFilter'
+import { filterUsers, userState } from './usersFilter'
 
 const NOW = Date.parse('2026-12-13T00:00:00Z')
 const user = (patch: Partial<AdminUser>): AdminUser =>
@@ -19,11 +19,5 @@ describe('people filters', () => {
     const list = [user({ id: 1 }), user({ id: 2, role: 'admin' }), user({ id: 3, role: 'admin', last_login_at: '2026-01-01T00:00:00Z' })]
     expect(filterUsers(list, { role: 'admin', state: '' }, NOW).map((u) => u.id)).toEqual([2, 3])
     expect(filterUsers(list, { role: 'admin', state: 'dormant' }, NOW).map((u) => u.id)).toEqual([3])
-  })
-
-  it('makes initials from the name, else from the address', () => {
-    expect(initials({ display_name: 'Ada Lovelace', email: 'x@y' })).toBe('AL')
-    expect(initials({ display_name: '', email: 'ada.lovelace@example.com' })).toBe('AL')
-    expect(initials({ display_name: 'sre', email: 'x@y' })).toBe('SR')
   })
 })

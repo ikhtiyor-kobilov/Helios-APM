@@ -143,7 +143,7 @@
 }
 
 .log-row.log-level-info {
-  border-left-color: var(--plasma-500);
+  border-left-color: var(--secondary-500);
 }
 
 .log-line {
@@ -208,7 +208,7 @@
 }
 
 .log-level-info .log-badge {
-  color: var(--plasma-300);
+  color: var(--secondary-300);
 }
 
 /* The message in the mono face at its lightest: a screen of logs is a lot of
@@ -252,7 +252,7 @@
 .log-pattern-open {
   background: none;
   border: 0;
-  color: var(--plasma-300);
+  color: var(--secondary-300);
   cursor: pointer;
   font: inherit;
   padding: 0;
@@ -418,7 +418,7 @@
 }
 
 .log-attr-value:hover {
-  color: var(--plasma-300);
+  color: var(--secondary-300);
 }
 
 .log-attr-copy {
@@ -431,7 +431,7 @@
 }
 
 .log-attr-copy:hover {
-  color: var(--plasma-300);
+  color: var(--secondary-300);
 }
 
 .log-more {
@@ -460,7 +460,7 @@
 
 .log-context-me {
   background: var(--bg-active);
-  outline: 1px solid var(--plasma-500);
+  outline: 1px solid var(--secondary-500);
 }
 
 /* --- root cause ------------------------------------------------------------ */
@@ -518,7 +518,7 @@
 .lrc-verdict {
   grid-column: 1 / -1;
   border: 1px solid var(--line);
-  border-left: 3px solid var(--plasma-500);
+  border-left: 3px solid var(--secondary-500);
   border-radius: var(--radius-sm);
   background: var(--bg-raised);
   padding: var(--sp-3) var(--sp-4);
@@ -586,7 +586,7 @@
 }
 
 .lrc-link {
-  color: var(--plasma-300);
+  color: var(--secondary-300);
   font-size: 12px;
 }
 

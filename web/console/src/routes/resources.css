@@ -82,12 +82,12 @@
 }
 
 .resource-bar-holds {
-  background: var(--solar-500);
+  background: var(--accent-500);
   opacity: 0.45;
 }
 
 .resource-bar-needs {
-  background: var(--plasma-500);
+  background: var(--secondary-500);
 }
 
 .resource-bar-legend {
@@ -123,11 +123,11 @@
 }
 
 .resource-legend-needs::before {
-  background: var(--plasma-500);
+  background: var(--secondary-500);
 }
 
 .resource-legend-holds::before {
-  background: var(--solar-500);
+  background: var(--accent-500);
   opacity: 0.45;
 }
 

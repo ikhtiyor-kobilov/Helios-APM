@@ -11,11 +11,11 @@ import './theme-fade.css'
 /*
  * Day and night for the console.
  *
- * SIRIUS is the sun, so the console keeps the reader's day: a light sky while
- * the sun is up and the darkest theme it has while it is not. The theme is an
- * attribute on <html> (tokens.css swaps the palette on it), and it is set by the
- * signed-in shell only: the sign-in page is a service graph in black space and
- * stays a night page whatever the hour.
+ * The console keeps the reader's day: a light sky while the sun is up and the
+ * darkest theme it has while it is not. The theme is an attribute on <html>
+ * (tokens.css swaps the palette on it), and it is set by the signed-in shell
+ * only: the sign-in page is a service graph in black space and stays a night
+ * page whatever the hour.
  *
  * The sun does not get to change a page under somebody's hands. How the change
  * is spread out over the evening is in skyclock.ts; this runs it.

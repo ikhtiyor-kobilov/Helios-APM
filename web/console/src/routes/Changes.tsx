@@ -13,6 +13,7 @@ import { useAppWindowResolver, useQueryState } from '../state/query'
 import { useAppMembers } from '../hooks/useAppMembers'
 import { EmptyState, ErrorState, PageHeader, Panel, Pill, Spinner } from '../ui/primitives'
 import { formatClock, formatDay, formatRelative } from '../lib/format'
+import { webAddress } from '../lib/safeLink'
 import { DeployVerdictMark, DeployVerdictReasons } from '../changes/DeployVerdict'
 import { DeployCompare } from '../changes/DeployCompare'
 import './logs.css'
@@ -292,7 +293,7 @@ function ChangeRow({ change, search }: { change: ChangeEvent; search: string }) 
                         {/* A link out of the console goes to a system nobody
                             here controls, so it opens in its own tab and
                             carries no referrer. */}
-                        <a href={href} target="_blank" rel="noreferrer noopener">
+                        <a href={webAddress(href)} target="_blank" rel="noreferrer noopener">
                           {label}
                         </a>
                       </li>

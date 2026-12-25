@@ -118,7 +118,7 @@ export function skyGlow(at: Date, place: Place = readerPlace(at)): Record<string
   const sun = sunAt(at, place)
   if (sun.elevation > -TWILIGHT_DEGREES) {
     const depth = twilightDepth(sun.elevation)
-    const hue = depth === 0 ? 'var(--solar-500)' : sun.rising ? 'var(--sky-dawn)' : 'var(--sky-dusk)'
+    const hue = depth === 0 ? 'var(--accent-500)' : sun.rising ? 'var(--sky-dawn)' : 'var(--sky-dusk)'
     return {
       '--sky-x': `${(50 + 50 * Math.sin(sun.hourAngle)).toFixed(1)}%`,
       '--sky-y': `${Math.min(30, Math.max(-10, 28 - sun.elevation)).toFixed(1)}%`,

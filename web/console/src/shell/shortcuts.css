@@ -102,5 +102,5 @@
    row's link, which is one cell, so the whole row says where you are. */
 table tbody tr.clickable:focus-within {
   background: var(--bg-hover);
-  box-shadow: inset 2px 0 0 var(--solar-500);
+  box-shadow: inset 2px 0 0 var(--accent-500);
 }

@@ -16,7 +16,8 @@ import './admin.css'
 import { formatRelative } from '../../lib/format'
 import { groupPermissions } from './permissionGroups'
 import { ROLES } from './RoleCards'
-import { initials, userState } from './usersFilter'
+import { userState } from './usersFilter'
+import { monogram } from '../../lib/monogram'
 import './users.css'
 /*
  * One account: who they are, which applications they see, which sections they are
@@ -77,6 +78,7 @@ export function UserDetail() {
   if (!access) return <Spinner />
 
   const isSelf = access.user.id === principal?.user.id
+  const canNarrow = editable && !access.exempt
   const state = userState(access.user, Date.now())
   const dirty =
     mode !== access.scope_mode ||
@@ -159,7 +161,7 @@ export function UserDetail() {
           control: role, state, how wide its view is, its teams and sessions. */}
       <header className="user-hero">
         <span className="person-avatar person-avatar-lg" aria-hidden="true">
-          {initials(access.user)}
+          {monogram(access.user.display_name || access.user.email)}
         </span>
         <div className="user-hero-text">
           <h2>{access.user.display_name || access.user.email}</h2>
@@ -246,8 +248,8 @@ export function UserDetail() {
       )}
 
       <form data-guard onSubmit={save} className="user-detail-form">
-        <fieldset disabled={!editable || access.exempt} className="user-detail-fieldset">
           <Panel title={t('userDetail.applications')} subtitle={t('userDetail.applications.hint')}>
+            <fieldset disabled={!canNarrow} className="user-detail-fieldset">
             <div className="user-detail-modes" role="radiogroup" aria-label={t('userDetail.applications')}>
               <label>
                 <input type="radio" name="scope" checked={mode === 'all'} onChange={() => setMode('all')} />
@@ -285,9 +287,11 @@ export function UserDetail() {
                   </ul>
                 </>
               ))}
+            </fieldset>
           </Panel>
 
           <Panel title={t('userDetail.sections')} subtitle={t('userDetail.sections.hint')}>
+            <fieldset disabled={!canNarrow} className="user-detail-fieldset">
             <ul className="user-detail-checks">
               {(model.data?.sections ?? []).map((section) => (
                 <li key={section}>
@@ -298,10 +302,10 @@ export function UserDetail() {
                 </li>
               ))}
             </ul>
+            </fieldset>
           </Panel>
-        </fieldset>
 
-        {editable && !access.exempt && (
+        {canNarrow && (
           <div className="user-detail-save">
             <button type="submit" className="button button-primary" disabled={!dirty || busy}>
               {t('userDetail.save')}

@@ -168,13 +168,27 @@ export function isSetTime(instant: string | Date | null | undefined): boolean {
   return Number.isFinite(ms) && then.getUTCFullYear() > 1
 }
 
-/** How long ago, in the reader's language, as compactly as a table cell
- *  needs. The language is the document's, which the i18n provider keeps in
+/** How long ago, or how long until, in the reader's language, as compactly as
+ *  a table cell needs: a silence, an invitation and a key each show when they
+ *  end, and "in the future" answered none of them. The language is the document's, which the i18n provider keeps in
  *  step with the reader's choice; English is the fallback. */
-const RELATIVE: Record<string, { future: string; now: string; s: string; m: string; h: string; d: string }> = {
-  en: { future: 'in the future', now: 'just now', s: '{n}s ago', m: '{n}m ago', h: '{n}h ago', d: '{n}d ago' },
-  ru: { future: 'в будущем', now: 'только что', s: '{n} с назад', m: '{n} мин назад', h: '{n} ч назад', d: '{n} д назад' },
-  uz: { future: 'kelajakda', now: 'hozirgina', s: '{n} s oldin', m: '{n} daq oldin', h: '{n} soat oldin', d: '{n} kun oldin' },
+type Elapsed = { s: string; m: string; h: string; d: string }
+const RELATIVE: Record<string, { now: string; past: Elapsed; future: Elapsed }> = {
+  en: {
+    now: 'just now',
+    past: { s: '{n}s ago', m: '{n}m ago', h: '{n}h ago', d: '{n}d ago' },
+    future: { s: 'in {n}s', m: 'in {n}m', h: 'in {n}h', d: 'in {n}d' },
+  },
+  ru: {
+    now: 'только что',
+    past: { s: '{n} с назад', m: '{n} мин назад', h: '{n} ч назад', d: '{n} д назад' },
+    future: { s: 'через {n} с', m: 'через {n} мин', h: 'через {n} ч', d: 'через {n} д' },
+  },
+  uz: {
+    now: 'hozirgina',
+    past: { s: '{n} s oldin', m: '{n} daq oldin', h: '{n} soat oldin', d: '{n} kun oldin' },
+    future: { s: '{n} s keyin', m: '{n} daq keyin', h: '{n} soat keyin', d: '{n} kun keyin' },
+  },
 }
 
 function documentLocale(): string {
@@ -205,18 +219,19 @@ export function formatRelative(instant: string | Date, now: Date = new Date(), l
   const ms = then.getTime()
   const say = (template: string, n: number) => template.replace('{n}', String(n))
 
-  const seconds = Math.round((now.getTime() - ms) / 1000)
-  if (seconds < 0) return words.future
+  const elapsed = Math.round((now.getTime() - ms) / 1000)
+  const seconds = Math.abs(elapsed)
+  const { s, m, h, d } = elapsed < 0 ? words.future : words.past
   if (seconds < 5) return words.now
-  if (seconds < 60) return say(words.s, seconds)
+  if (seconds < 60) return say(s, seconds)
 
   const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) return say(words.m, minutes)
+  if (minutes < 60) return say(m, minutes)
 
   const hours = Math.floor(minutes / 60)
-  if (hours < 24) return say(words.h, hours)
+  if (hours < 24) return say(h, hours)
 
-  return say(words.d, Math.floor(hours / 24))
+  return say(d, Math.floor(hours / 24))
 }
 
 /** Wall-clock time in the viewer's zone, to the second, with the day in

@@ -113,7 +113,7 @@ describe('the surfaces at the deepest twilight', () => {
 
   const SURFACES = ['bg-base', 'bg-panel', 'bg-raised', 'bg-hover']
   const TEXT = [
-    'fg', 'fg-muted', 'fg-faint', 'solar-100', 'solar-300', 'plasma-300', 'plasma-500',
+    'fg', 'fg-muted', 'fg-faint', 'accent-100', 'accent-300', 'secondary-300', 'secondary-500',
     'ok', 'warn', 'error', 'crit', 'idle',
     'grade-normal', 'grade-slow', 'grade-very-slow', 'grade-stalled', 'grade-error', 'grade-4xx', 'grade-suspicious',
   ]
@@ -147,7 +147,7 @@ describe('the light behind the panels', () => {
   })
 
   it('is the sun by day and warmer low down', () => {
-    expect(skyGlow(at(12), TASHKENT)['--sky-hue']).toBe('var(--solar-500)')
+    expect(skyGlow(at(12), TASHKENT)['--sky-hue']).toBe('var(--accent-500)')
     expect(skyGlow(at(17, 50), TASHKENT)['--sky-hue']).toBe('var(--sky-dusk)')
     expect(skyGlow(at(6, 50), TASHKENT)['--sky-hue']).toBe('var(--sky-dawn)')
   })

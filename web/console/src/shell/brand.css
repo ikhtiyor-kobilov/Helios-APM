@@ -15,8 +15,8 @@
   width: 17px;
   height: 17px;
   flex: none;
-  color: var(--plasma-300);
-  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--plasma-500) 35%, transparent));
+  color: var(--secondary-300);
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--secondary-500) 35%, transparent));
 }
 
 .brand-mark svg {
